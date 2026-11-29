@@ -446,6 +446,47 @@ export function useSettingsDraft(
     });
   }
 
+  // The default theme was edited in the gallery (#587): the site's copy of
+  // it follows, field by field, wherever it still holds what the theme had.
+  // A field since set differently on Site look (a light-mode look of its
+  // own, another font) is left as it is. Takes the theme before and after
+  // the edit, so it doesn't depend on which gallery this render saw.
+  function followDefaultTheme(prev: ThemePack, next: ThemePack) {
+    const fromPack = (pack: ThemePack): Record<string, unknown> => ({
+      design: pack.design,
+      scene: pack.scene,
+      accentFrom: pack.dark.accentFrom,
+      accentTo: pack.dark.accentTo,
+      background: pack.dark.background,
+      foreground: pack.dark.foreground,
+      designLight: pack.designLight,
+      sceneLight: pack.sceneLight,
+      backgroundLight: pack.light.background,
+      foregroundLight: pack.light.foreground,
+      tune: pack.tune,
+      status: pack.status,
+      statusLight: pack.statusLight,
+      wallpaper: pack.wallpaper,
+      wallpaperLight: pack.wallpaperLight,
+      font: pack.font,
+      headingFont: pack.headingFont,
+    });
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    setSettings((s) => {
+      if (s.theme.preset !== packKey(prev) && s.theme.preset !== prev.name) return s;
+      const was = fromPack(prev);
+      const now = fromPack(next);
+      const held = s.theme as Record<string, unknown>;
+      const patch: Record<string, unknown> = {};
+      for (const k of Object.keys(now)) {
+        // A font the theme doesn't carry leaves the site's own in place.
+        if ((k === "font" || k === "headingFont") && now[k] === undefined) continue;
+        if (same(held[k], was[k]) && !same(now[k], was[k])) patch[k] = now[k];
+      }
+      return Object.keys(patch).length > 0 ? { ...s, theme: { ...s.theme, ...patch } } : s;
+    });
+  }
+
   // Give light mode a wholly independent look (design + scene + surfaces) from a
   // different pack. An empty name means "same as dark" — clear the override and
   // re-seed the light surfaces from the dark default's pack.
@@ -548,6 +589,7 @@ export function useSettingsDraft(
     bangRows,
     updateBang,
     applyDefaultTheme,
+    followDefaultTheme,
     applyLightDefault,
   };
 }

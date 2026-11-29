@@ -1071,12 +1071,20 @@ export default async function HelpPage() {
         <Card title="Themes">
           <P>
             The <strong>Themes</strong> page is the gallery visitors choose
-            from in their theme builder, in the order shown. Edit a built-in
-            theme (design, scene, colors, fonts, tune and wallpaper, for light
-            and dark) or reset it to its original; add themes of your own,
-            duplicate one as a starting point, hide any from visitors, and
-            drag or use the arrows to reorder. Each card previews the theme as
-            visitors will see it. In your own theme builder, a saved theme
+            from in their theme builder, in the order shown: a tile for each
+            theme, with its dark and light looks side by side. Click a tile
+            and its editor opens under that row, with a preview that follows
+            every change: <strong>Look</strong> (name, design, scene and
+            colors, for the Dark or the Light look picked in its header),{" "}
+            <strong>Fonts</strong>, <strong>Fine-tune</strong> (the
+            design&apos;s sliders and a wallpaper) and{" "}
+            <strong>Gallery</strong> (whether visitors are offered it, and
+            whether it is the site default). Changes save as you make them.
+            Reset a built-in to its original, duplicate a theme as a starting
+            point, add one of your own with <strong>New theme</strong>, and
+            drag a tile by its handle, or use its menu, to reorder. The site
+            default follows edits to the theme it was taken from. In your own
+            theme builder, a saved theme
             can be added to the gallery from its card. <em>Visitors can
             change</em> in Admin → Site look decides how much of this
             visitors get: the whole builder, the gallery and the light/dark

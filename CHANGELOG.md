@@ -87,6 +87,24 @@ here.
     app, a reload reopens it, and Back closes it.
   - On a narrow screen the sections run across the top of the editor, and
     on a phone the editor takes the page, with a back button. (#585)
+- **Themes is a gallery of tiles.** Every theme's whole editor used to be
+  open at once, on a page some 4,600 pixels tall. Each theme is now a tile
+  showing its dark and light looks, and clicking one opens its editor under
+  that row.
+  - **Four sections:** Look (name, design, scene, colors), Fonts, Fine-tune
+    (the design's sliders and a wallpaper) and Gallery. A Dark / Light
+    switch in the editor's header picks which look you're editing, and a
+    preview beside the form follows every change.
+  - **Changes save as you make them,** with **Save now** beside them, as
+    everywhere else in the admin. Duplicate and Reset to original are in
+    the editor's footer and the tile's menu.
+  - **Site default is a switch on the theme,** in Gallery. A line above the
+    tiles says which theme is the default, the day and night schedule and
+    what visitors may change, with a link to Site look for the rest.
+  - **New theme** opens a blank editor at the end of the gallery; nothing
+    is added until you press Add theme.
+  - **Reordering** is by a tile's handle, or Move earlier, later, to start
+    and to end in its menu. (#587)
 - **The Monitor is part of Integrations.** Admin → Integrations shows each
   service live as a card, under the status ring and totals. They were a
   Monitor page and a Settings section, two pages apart.
@@ -112,6 +130,12 @@ here.
 
 ### Fixed
 
+- **The site default follows edits to its theme.** Changing a theme in the
+  admin's gallery didn't change the site's default look when that theme was
+  the default: the site kept the copy it took when the theme was chosen,
+  until you chose it again. Edits now reach the site as they save. Anything
+  set separately on Site look, such as a different light-mode look, is left
+  as it is. (#587)
 - **Card headings no longer skip a level** on the account page and the
   admin's pages, so a screen reader's heading list reads in order. (#582)
 - **Admins can find their passkeys.** Passkeys and personal API tokens are

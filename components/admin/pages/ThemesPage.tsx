@@ -2,13 +2,13 @@
 
 import { useAdmin } from "../AdminContext";
 import AdminPageFrame from "../AdminPageFrame";
-import ThemesManager from "../ThemesManager";
+import ThemesManager from "../themes/ThemesManager";
 
-export default function ThemesPage() {
-  const { themes, themesSave } = useAdmin();
+export default function ThemesPage({ edit }: { edit?: string }) {
+  const { themesSave } = useAdmin();
   return (
     <AdminPageFrame page="themes" save={themesSave}>
-      <ThemesManager themes={themes} />
+      <ThemesManager initialEdit={edit} />
     </AdminPageFrame>
   );
 }

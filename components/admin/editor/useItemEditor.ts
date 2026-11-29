@@ -276,6 +276,21 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
   }, [dispatch, syncUrl]);
   const discard = useCallback(() => dispatch({ type: "discard" }), [dispatch]);
 
+  // Replace the open item's draft with one that is already stored (it was
+  // reset to what it shipped as, say): nothing is pending afterwards.
+  const adopt = useCallback(
+    (d: D) => {
+      if (stateRef.current.open?.kind !== "item") return;
+      if (timer.current) clearTimeout(timer.current);
+      draftRef.current = d;
+      setDraft(d);
+      savedKey.current = keyOf(d);
+      dispatch({ type: "edited", dirty: false, invalid: null });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dispatch]
+  );
+
   // Forget an item that was deleted while its editor was open.
   const dropIfOpen = useCallback(
     (id: string) => {
@@ -407,6 +422,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     keepEditing,
     discard,
     dropIfOpen,
+    adopt,
     flashId,
   };
 }
