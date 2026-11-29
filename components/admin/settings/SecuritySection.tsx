@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Card } from "../ui";
 import ChangePassword from "../ChangePassword";
 import TwoFactor from "../TwoFactor";
 import Sessions from "../Sessions";
+import Passkeys from "../Passkeys";
 import SecurityChecklist from "../SecurityChecklist";
 import SecurityActivity from "../SecurityActivity";
 import StoredCredentials from "../StoredCredentials";
@@ -47,6 +49,24 @@ export default function SecuritySection({
             setVersion((v) => v + 1);
           }}
         />
+      </Card>
+
+      {/* The signed-in admin's own (#572), the same card as on its account
+          page: this section is where an admin looks for it. */}
+      <Card
+        title="Passkeys"
+        intro={
+          <>
+            Sign in with your fingerprint, face or device PIN instead of your password and code. A passkey counts as
+            two-factor on its own; your password stays as the way back in. Your API tokens are on{" "}
+            <Link href="/account" className="underline underline-offset-2 hover:text-ink-80">
+              your account page
+            </Link>
+            .
+          </>
+        }
+      >
+        <Passkeys />
       </Card>
 
       <Card

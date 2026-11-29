@@ -74,7 +74,7 @@ describe("adding a passkey", () => {
     expect(stored).toEqual([expect.objectContaining({ id: "cred-1", name: "Phone", rpId: HOST, counter: 0, publicKey: "AQID" })]);
     expect(await latestAuditEntry()).toMatchObject({ kind: "passkey.added", detail: "Phone" });
     const shown = await (await list(request("/api/passkeys", { session: sam }))).json();
-    expect(shown).toEqual({ host: HOST, passkeys: [expect.objectContaining({ id: "cred-1", name: "Phone" })] });
+    expect(shown).toEqual({ host: HOST, origin: TEST_ORIGIN, passkeys: [expect.objectContaining({ id: "cred-1", name: "Phone" })] });
     expect(JSON.stringify(shown)).not.toContain("AQID");
   });
 
@@ -90,6 +90,41 @@ describe("adding a passkey", () => {
     );
     expect(bad.status).toBe(400);
     expect((await add(request("/api/passkeys", { method: "POST", body: { response: { id: "x" } }, session: sam }))).status).toBe(400);
+  });
+});
+
+describe("where a passkey can't work (#573)", () => {
+  it("says an IP address is the trouble before the password is asked for, and makes no ceremony", async () => {
+    const stale = await memberSession("sam");
+    await staleSession(stale);
+    const res = await options(request("/api/passkeys/options", { method: "POST", session: stale, headers: { host: "192.168.1.10:3000" } }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/192\.168\.1\.10, an IP address/);
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("refuses when the browser is somewhere the answer wouldn't be checked against", async () => {
+    // A proxy terminating HTTPS without passing X-Forwarded-Proto on.
+    const res = await options(
+      request("/api/passkeys/options", { method: "POST", session: sam, headers: { origin: "https://dash.test" } })
+    );
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/This page is at https:\/\/dash\.test, but CtrlCenter thinks it is at http:\/\/dash\.test/);
+    const signIn = await signInOptions(request("/api/auth/passkey/options", { method: "POST", headers: { origin: "https://dash.test" } }));
+    expect(signIn.status).toBe(409);
+    expect((await signIn.json()).error).toMatch(/X-Forwarded-Proto/);
+  });
+
+  it("goes ahead when the browser's origin is the one expected", async () => {
+    const res = await options(request("/api/passkeys/options", { method: "POST", session: sam, headers: { origin: TEST_ORIGIN } }));
+    expect(res.status).toBe(200);
+  });
+
+  it("spells the origin the way a browser does, without a default port", async () => {
+    const shown = await (
+      await list(request("/api/passkeys", { session: sam, headers: { "x-forwarded-proto": "https", "x-forwarded-host": "dash.test:443" } }))
+    ).json();
+    expect(shown).toMatchObject({ host: HOST, origin: "https://dash.test" });
   });
 });
 

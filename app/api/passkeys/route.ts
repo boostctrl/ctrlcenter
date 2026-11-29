@@ -9,13 +9,17 @@ import { notifySecurityEvent } from "@/lib/security-alerts";
 import { log, errorReason } from "@/lib/log";
 
 // The asking account's passkeys (#537): what each is called, where it
-// works, when it was made and last used. Never the keys.
+// works, when it was made and last used. Never the keys. With them, the
+// host and origin CtrlCenter believes it is at, for the page to say before
+// anyone tries why a passkey can't be added from where it is.
 export async function GET(request: NextRequest) {
   const config = await readConfigInternal();
   const viewer = await viewerOf(request, config.auth);
   if (!viewer || viewer.token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { rpId, origin } = relyingParty(request);
   return NextResponse.json({
-    host: relyingParty(request).rpId,
+    host: rpId,
+    origin,
     passkeys: viewer.account.passkeys.map(({ id, name, rpId, createdAt, lastUsedAt }) => ({ id, name, rpId, createdAt, lastUsedAt })),
   });
 }

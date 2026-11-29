@@ -45,7 +45,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: "security",
     label: "Security",
-    blurb: "The password that guards this portal.",
+    blurb: "How you sign in (password, two-factor, passkeys) and how this deployment holds up.",
   },
   {
     id: "users",

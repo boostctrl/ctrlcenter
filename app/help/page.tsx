@@ -1166,13 +1166,18 @@ export default async function HelpPage() {
             variable. Changing the password signs out every other session.
           </P>
           <P>
-            <strong>Passkeys</strong>, on each account&apos;s page, sign in
-            with a fingerprint, face or device PIN instead of the password and
-            code: add one there, then choose <strong>Sign in with a
+            <strong>Passkeys</strong>, on each account&apos;s page
+            (<strong>Your account</strong> in the corner menu; an admin also
+            finds them under Settings → Security), sign in with a
+            fingerprint, face or device PIN instead of the password and code:
+            add one there, then choose <strong>Sign in with a
             passkey</strong> (or the browser&apos;s offer in the username
             field). A passkey counts as two-factor on its own, works at the
             address it was added at, and the password stays as the way back
-            in.
+            in. Browsers offer passkeys only over HTTPS at a domain name, not
+            over plain http or at an IP address; behind a reverse proxy, it
+            must pass on <Code>X-Forwarded-Proto</Code> and{" "}
+            <Code>X-Forwarded-Host</Code>.
           </P>
           <P>
             <strong>API tokens</strong>, on each account&apos;s page, let a

@@ -45,6 +45,25 @@ here.
 
 ### Fixed
 
+- **Admins can find their passkeys.** Passkeys and personal API tokens are
+  on your account page, and nothing took an admin there. The corner menu
+  now has **Your account** for admins as well as members, Settings →
+  Security has a Passkeys card, and your own row in Settings → Users links
+  to your account page. (#572)
+- **Passkeys say why they can't be added.** Browsers offer passkeys only
+  over HTTPS at a domain name. Over plain http the account page blamed the
+  browser; at an IP address adding one failed without a reason; and behind
+  a reverse proxy that doesn't pass on `X-Forwarded-Proto` and
+  `X-Forwarded-Host`, your device made a passkey that CtrlCenter then
+  turned down. The account page now says which of these is in the way and
+  what to change before you try, and signing in with a passkey says the
+  same. A proxy that sends the default port (`:443`) no longer breaks
+  passkeys, and a passkey you don't name is called after your browser and
+  device instead of "Passkey". (#573)
+- **"Sign out everywhere else" on your account page signs out only you.**
+  For an admin, that card listed every account's sessions as its own, and
+  the button signed out every member and every other admin. It now covers
+  your own sessions; Settings → Security still covers everyone's. (#574)
 - **A restart no longer announces an open warning again.** An app still
   warning, such as a certificate near expiry, was announced once more every
   time CtrlCenter restarted or was upgraded, and its daily reminder started

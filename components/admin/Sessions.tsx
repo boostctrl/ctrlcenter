@@ -69,8 +69,16 @@ export function describeUserAgent(ua: string): string {
 // `idleControl` off hides the site-wide idle timeout (an admin setting) on a
 // member's own account page (#423).
 // `signIn` is where ending this very session leads: the admin login from
-// the portal, the plain one from an account's own page (#450).
-export default function Sessions({ idleControl = true, signIn = "/admin/login" }: { idleControl?: boolean; signIn?: string } = {}) {
+// the portal, the plain one from an account's own page (#450). `own` keeps
+// the list, and "Sign out everywhere else", to the signed-in account's own
+// sessions: the account page's, where an admin otherwise saw, and ended,
+// everyone's (#574).
+export default function Sessions({
+  idleControl = true,
+  signIn = "/admin/login",
+  own = false,
+}: { idleControl?: boolean; signIn?: string; own?: boolean } = {}) {
+  const scope = own ? "?own=1" : "";
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [idleHours, setIdleHours] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -80,7 +88,7 @@ export default function Sessions({ idleControl = true, signIn = "/admin/login" }
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/sessions");
+      const res = await fetch(`/api/sessions${scope}`);
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         toast(apiErrorMessage(data, "Couldn't load sessions"), "error");
@@ -92,7 +100,7 @@ export default function Sessions({ idleControl = true, signIn = "/admin/login" }
     } catch {
       toast("Couldn't load sessions", "error");
     }
-  }, [toast]);
+  }, [toast, scope]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -149,7 +157,7 @@ export default function Sessions({ idleControl = true, signIn = "/admin/login" }
   async function endOthers() {
     setBusy(true);
     try {
-      const res = await fetch("/api/sessions/others", { method: "POST" });
+      const res = await fetch(`/api/sessions/others${scope}`, { method: "POST" });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         toast(apiErrorMessage(data, "Couldn't sign out other sessions"), "error");

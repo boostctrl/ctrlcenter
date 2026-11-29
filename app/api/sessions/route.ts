@@ -13,10 +13,12 @@ export async function GET(request: NextRequest) {
   if (!viewer) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  // An admin sees every session; a member only its own (#423).
+  // An admin sees every session; a member only its own (#423). `?own=1` is
+  // the account page's: an admin's own too, as it says (#574).
   const current = viewer.session.id;
+  const all = viewer.isAdmin && request.nextUrl.searchParams.get("own") !== "1";
   const sessions = (await listSessions())
-    .filter((s) => viewer.isAdmin || sessionAccount(s) === viewer.account.id)
+    .filter((s) => all || sessionAccount(s) === viewer.account.id)
     .map((s) => ({ ...s, current: s.id === current }));
   return NextResponse.json({ idleHours: await getIdleHours(), sessions });
 }
