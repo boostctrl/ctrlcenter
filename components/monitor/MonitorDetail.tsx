@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { DetailResult } from "@/lib/monitor-detail";
 import { MonitorIntegrationContext } from "./actions";
 import Icon from "@/components/Icon";
-import { settingsCardId } from "@/lib/nav";
 import { INTEGRATIONS_PATH } from "@/lib/admin-nav";
 import { SERVICE_META } from "@/lib/services/ids";
 import { LiveDot, OfflineState, StaleNotice } from "./kit";
@@ -152,7 +151,8 @@ export default function MonitorDetail({ initial }: { initial: DetailResult }) {
   });
 
   const meta = SERVICE_META[result.service];
-  const settingsHref = `${INTEGRATIONS_PATH}#${settingsCardId(result.label)}`;
+  // Its editor, on the Integrations page (#586).
+  const settingsHref = `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}`;
   return (
     <>
       {/* The page header (#508): the way back, then the service's logo,

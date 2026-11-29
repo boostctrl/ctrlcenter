@@ -591,7 +591,8 @@ export default async function HelpPage() {
           <P>
             Every app is checked on the interval set in{" "}
             <strong>Admin → Checks</strong>. Under{" "}
-            <strong>Advanced check settings</strong> in an app&apos;s form you can
+            <strong>Advanced check settings</strong> in an app&apos;s{" "}
+            <strong>Monitoring</strong> section you can
             give it its own interval, a longer timeout for a slow service, and a
             few quick retries so a brief blip doesn&apos;t count as an outage.
             Switch off <strong>Monitor this app</strong> for anything that
@@ -606,20 +607,28 @@ export default async function HelpPage() {
             Seerr, Portainer, TrueNAS or UniFi on the private{" "}
             <A href="/admin/integrations">Integrations</A> page (
             <strong>Admin → Integrations</strong>) — as many of each as you
-            run, each with its own name and a test-connection button — and the
-            same page shows them at a glance, above their connections.
-            A command deck at the top reads the whole system at once: a ring
+            run, each with its own name — and the same page shows them at a
+            glance. <strong>Connect a service</strong> asks for its address
+            and its key or login, with a test-connection button. A command
+            deck at the top reads the whole system at once: a ring
             with one arc per service, green when it&apos;s fine and red when
             it needs a look, beside the totals across your services and a
             list of what needs attention, each linking to the page that
-            explains it. Under it sits a tile per service.
-            Services you haven&apos;t connected wait in one row below the tiles.
+            explains it. Under it sits a card per service, with{" "}
+            <strong>Open</strong> for its own page and{" "}
+            <strong>Configure</strong>, which opens its settings right under
+            its row: its connection, the alerts it can send, and whether
+            actions are allowed. Changes there save as you make them, and a
+            stored key or password is never shown again: leave the field blank
+            to keep it, or type to replace it. <strong>Problems</strong>{" "}
+            narrows the cards to the ones that need a look.
+            Services you haven&apos;t connected wait in one row below the cards.
             Everything updates live while the tab is open: every few
             seconds for the busiest services (qBittorrent, Tautulli), up to
             half a minute for the slower ones (Sonarr, Radarr, TrueNAS).
           </P>
           <P>
-            Open a tile for that service&apos;s own page: its headline
+            Open a card for that service&apos;s own page: its headline
             numbers, then the detail. That&apos;s what&apos;s coming up and
             what was recently grabbed or imported for Sonarr and Radarr;
             requests waiting for approval for Seerr; who&apos;s streaming

@@ -185,6 +185,13 @@ export function useSettingsDraft(
       }),
     ]);
   const moveIntegration = (from: number, to: number) => setIntegrations((list) => reorder(list, from, to));
+  // Take in a change the Integrations page already stored itself (its editor
+  // saves one integration at a time, #586): the list here and the copy the
+  // next save is diffed against move together, so it isn't sent again.
+  const adoptIntegrations = (change: (list: Integration[]) => Integration[]) => {
+    savedIntegrations.current = change(savedIntegrations.current);
+    setIntegrations(change);
+  };
   const removeIntegration = async (id: string, label: string) => {
     const ok = await confirm({
       title: `Remove ${label}?`,
@@ -505,6 +512,7 @@ export function useSettingsDraft(
     updateIntegration,
     addIntegration,
     moveIntegration,
+    adoptIntegrations,
     removeIntegration,
     webhooks,
     updateWebhooks,

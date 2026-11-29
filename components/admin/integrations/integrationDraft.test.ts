@@ -1,0 +1,76 @@
+import { describe, it, expect } from "vitest";
+import { SECRET_PLACEHOLDER, configSchema, integrationSchema } from "@/lib/schema";
+import {
+  asStored,
+  blankIntegration,
+  boardsShowing,
+  integrationPayload,
+  integrationSummaries,
+  newIntegrationId,
+  shownSecret,
+  typedSecret,
+  validateIntegration,
+} from "./integrationDraft";
+
+// What an integration's editor stores, refuses to store, and says of its
+// sections (#586).
+const nas = integrationSchema.parse({ id: "nas", type: "truenas", name: " NAS ", url: " https://nas.lan ", apiKey: "k" });
+
+describe("an integration's draft", () => {
+  it("stores names and addresses trimmed, and the alert conditions in one order", () => {
+    expect(integrationPayload({ ...nas, alertOn: ["pool", "app"] })).toMatchObject({ name: "NAS", url: "https://nas.lan", alertOn: ["app", "pool"] });
+    expect("alertOn" in integrationPayload({ ...nas, alertOn: [] })).toBe(false);
+  });
+
+  it("wants an address of a new one, and a real one of any", () => {
+    expect(validateIntegration(blankIntegration("sonarr"), true)).toBe("It needs the service's address.");
+    // One already stored may have none yet: it shows as not connected.
+    expect(validateIntegration(blankIntegration("sonarr"), false)).toBeNull();
+    expect(validateIntegration({ ...nas, url: "nas.lan" }, false)).toBe("The address has to start with http:// or https://.");
+    expect(validateIntegration({ ...nas, url: "ftp://nas.lan" }, false)).toBe("The address has to start with http:// or https://.");
+    expect(validateIntegration(nas, true)).toBeNull();
+    // A field can name an environment variable instead.
+    expect(validateIntegration({ ...nas, url: "${NAS_URL}" }, true)).toBeNull();
+  });
+
+  it("gives a new one its type's id while that is free, else one of its own", () => {
+    expect(newIntegrationId("sonarr", ["radarr"], "ab12cd")).toBe("sonarr");
+    expect(newIntegrationId("sonarr", ["sonarr"], "ab12cd")).toBe("sonarr-ab12cd");
+  });
+
+  it("never shows a stored secret, and an emptied field stands for it", () => {
+    expect(shownSecret(SECRET_PLACEHOLDER)).toBe("");
+    expect(shownSecret("typed")).toBe("typed");
+    expect(typedSecret("", true)).toBe(SECRET_PLACEHOLDER);
+    expect(typedSecret("", false)).toBe("");
+    expect(typedSecret("new", true)).toBe("new");
+    // Once stored, what was typed is held as the placeholder; a variable's
+    // name is not a secret and stays.
+    expect(asStored({ ...nas, apiKey: "typed", password: "" })).toMatchObject({ apiKey: SECRET_PLACEHOLDER, password: "" });
+    expect(asStored({ ...nas, apiKey: "${NAS_KEY}" }).apiKey).toBe("${NAS_KEY}");
+  });
+
+  it("names the boards that show its tile", () => {
+    const config = configSchema.parse({
+      widgets: [{ id: "tile", type: "integration", integration: "nas" }],
+      boards: [
+        { id: "home", name: "Home", layout: { sections: [{ widget: "tile" }] } },
+        { id: "infra", name: "Infra", layout: { sections: [] } },
+      ],
+    });
+    expect(boardsShowing("nas", config.widgets, config.boards)).toEqual(["Home"]);
+    expect(boardsShowing("other", config.widgets, config.boards)).toEqual([]);
+  });
+
+  it("gives each section a line on what it holds", () => {
+    const s = integrationSummaries({ ...nas, alertOn: ["pool"] }, false, ["Home"]);
+    expect(s.connection).toBe("nas.lan");
+    expect(s.alerts).toMatch(/^1 of \d on$/);
+    expect(s.dashboard).toBe("On Home");
+    expect(integrationSummaries({ ...nas, enabled: false }, false, []).connection).toBe("Turned off");
+    const qb = integrationSchema.parse({ id: "qb", type: "qbittorrent", url: "http://q", allowActions: true });
+    // Actions only count once two-factor is on.
+    expect(integrationSummaries(qb, true, []).dashboard).toBe("Actions on · On no board");
+    expect(integrationSummaries(qb, false, []).dashboard).toBe("Read-only · On no board");
+  });
+});

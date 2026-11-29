@@ -9,6 +9,8 @@ vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
   useLookPrefs: () => ({ surfaceIsLight: false }),
 }));
+// The logo decodes its image after mount, which jsdom can't.
+vi.mock("@/components/Icon", () => ({ default: () => null }));
 // The frame reads the address for its sidebar; Security's Sessions card
 // holds a router (to sign out).
 vi.mock("next/navigation", async (original) => ({
@@ -65,6 +67,13 @@ let puts: Record<string, unknown[]>;
 const integrationSaves = () => (puts["/api/integrations"] ?? []) as ListPatch<Integration>[];
 const actionsSwitch = () =>
   screen.getByRole<HTMLInputElement>("switch", { name: "Allow actions from the dashboard" });
+// The integration's editor on the Integrations page, at one of its sections.
+async function configure(user: ReturnType<typeof userEvent.setup>, name: string, section: RegExp) {
+  await user.click(screen.getByRole("button", { name: `Configure ${name}` }));
+  const editor = screen.getByRole("region", { name: `Configure ${name}` });
+  await user.click(within(editor).getByRole("tab", { name: section }));
+  return editor;
+}
 
 beforeEach(() => {
   puts = {};
@@ -147,6 +156,7 @@ describe("two-factor authentication across pages (#384)", () => {
     await user.click(await screen.findByRole("button", { name: "I've saved my recovery codes" }));
 
     view.go(<IntegrationsPage snapshot={[]} />);
+    await configure(user, "qBittorrent", /^Dashboard/);
     expect(actionsSwitch().disabled).toBe(false);
     expect(screen.queryByText(/Needs two-factor authentication/)).toBeNull();
 
@@ -190,11 +200,13 @@ describe("two-factor authentication across pages (#384)", () => {
     expect(integrationSaves()[0].upsert![0].allowActions).toBe(false);
 
     view.go(<IntegrationsPage snapshot={[]} />);
+    const editor = await configure(user, "qBittorrent", /^Dashboard/);
     expect(actionsSwitch().disabled).toBe(true);
     expect(actionsSwitch().checked).toBe(false);
     screen.getByText(/Needs two-factor authentication/);
     // An unrelated edit afterwards still sends actions off.
-    await user.type(screen.getByLabelText("Name"), "Seedbox");
+    await user.click(within(editor).getByRole("tab", { name: /^Connection/ }));
+    await user.type(within(editor).getByLabelText("Name"), "Seedbox");
     await waitFor(() => expect(integrationSaves()).toHaveLength(2), { timeout: 2000 });
     expect(integrationSaves()[1].upsert![0]).toMatchObject({ name: "Seedbox", allowActions: false });
   });

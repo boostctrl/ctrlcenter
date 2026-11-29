@@ -59,7 +59,7 @@ describe("MonitorDetail", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Can’t reach Sonarr 4K" })).toBeDefined();
     expect(screen.getByText("Couldn't connect")).toBeDefined();
     expect(screen.getByRole("link", { name: "Check the settings" }).getAttribute("href")).toBe(
-      "/admin/integrations#settings-card-sonarr-4k"
+      "/admin/integrations?edit=sonarr-4k"
     );
   });
 

@@ -154,7 +154,8 @@ Built with Next.js 16, React 19, and Tailwind v4.
   each with a test-connection button) and the same
   signed-in-only **/admin/integrations** page shows them at a glance: a command
   deck with a status ring (one arc per service), the totals across them and
-  each problem linked to the page explaining it, then a tile per service. Each service has its own page as well — what's coming up and what
+  each problem linked to the page explaining it, then a card per service,
+  whose **Configure** opens its settings right under it. Each service has its own page as well — what's coming up and what
   was recently imported for Sonarr and Radarr, requests waiting for approval
   for Seerr, who's streaming for Tautulli, every torrent for qBittorrent,
   environments and containers for Portainer, pools, alerts and apps for

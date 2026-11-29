@@ -1,0 +1,242 @@
+import type { ReactNode } from "react";
+import type { ListPatch } from "@/lib/list-patch";
+import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { SECRET_PLACEHOLDER, configSchema, integrationSchema, type Integration } from "@/lib/schema";
+
+vi.mock("@/components/PrefsProvider", async (original) => ({
+  ...(await original<typeof import("@/components/PrefsProvider")>()),
+  useLookPrefs: () => ({ surfaceIsLight: false }),
+}));
+// The logo decodes its image after mount, which jsdom can't.
+vi.mock("@/components/Icon", () => ({ default: () => null }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
+  usePathname: () => "/admin/integrations",
+}));
+
+const { default: AdminShell } = await import("../AdminShell");
+const { default: IntegrationsPage } = await import("../pages/IntegrationsPage");
+
+// The Integrations page (#586): live cards, each opening its settings in the
+// shared in-place editor, under its own row.
+const config = configSchema.parse({});
+const nas = integrationSchema.parse({ id: "nas", type: "truenas", name: "NAS", url: "https://nas.lan", apiKey: SECRET_PLACEHOLDER });
+const sonarr = integrationSchema.parse({ id: "sonarr-4k", type: "sonarr", name: "Sonarr 4K", url: "http://sonarr.lan:8989", apiKey: SECRET_PLACEHOLDER });
+const base = { configured: true, enabled: true, urlSet: true, actionsAllowed: false, error: null, at: 0 };
+const SNAPSHOT = [
+  { ...base, id: "sonarr-4k", type: "sonarr", label: "Sonarr 4K", data: null, error: "Couldn't connect" },
+  {
+    ...base,
+    id: "nas",
+    type: "truenas",
+    label: "NAS",
+    data: { pools: [{ name: "tank", healthy: true, usedRatio: 0.4, free: 2 * 1024 ** 4 }], apps: [], alerts: [] },
+  },
+] as MonitorEntry[] as MonitorSnapshot;
+
+function mount(integrations: Integration[] = [sonarr, nas], page: ReactNode = <IntegrationsPage snapshot={SNAPSHOT} />) {
+  return render(
+    <AdminShell
+      initial={{
+        apps: [],
+        bookmarks: [],
+        settings: config.settings,
+        widgets: config.widgets,
+        boards: config.boards,
+        groups: [],
+        integrations,
+        themes: [],
+        twoFactorEnabled: false,
+      }}
+      account={{ id: "admin", name: "Admin" }}
+    >
+      {page}
+    </AdminShell>
+  );
+}
+
+// The list patches PUT to /api/integrations, oldest first.
+let saves: ListPatch<Integration>[];
+const cards = () => [...document.querySelectorAll<HTMLElement>("[data-card]")].map((c) => c.getAttribute("aria-label"));
+const editorOf = (name: string) => screen.getByRole("region", { name });
+
+beforeEach(() => {
+  saves = [];
+  window.history.replaceState(null, "", "/admin/integrations");
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/integrations" && init?.method === "PUT") saves.push(JSON.parse(String(init.body)));
+      if (url === "/api/monitor") return Response.json(SNAPSHOT);
+      if (String(url).includes("/history")) return Response.json({});
+      return Response.json({ ok: true });
+    })
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Integrations: the cards (#586)", () => {
+  it("shows every integration as a card, by cluster, each with Open and Configure", () => {
+    mount();
+    // Storage leads media, whatever order they were added in.
+    expect(cards()).toEqual(["NAS", "Sonarr 4K"]);
+    expect(screen.getByRole("link", { name: "Open NAS" }).getAttribute("href")).toBe("/admin/integrations/nas");
+    expect(screen.getByRole("link", { name: "Open Sonarr 4K" }).getAttribute("href")).toBe("/admin/integrations/sonarr-4k");
+    expect(screen.getByRole("button", { name: "Configure NAS" }).getAttribute("aria-expanded")).toBe("false");
+    // The types nobody has connected wait in one row.
+    const rest = screen.getByRole("region", { name: "Not connected yet" });
+    expect(within(rest).getAllByRole("button").map((b) => b.textContent)).toContain("+ Portainer");
+  });
+
+  it("opens a card's settings straight after it, and the button closes them again", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    const editor = editorOf("Configure NAS");
+    // After its own card and before the next one, spanning the grid.
+    const [nasCard, sonarrCard] = [...document.querySelectorAll("[data-card]")];
+    expect(nasCard.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(editor.compareDocumentPosition(sonarrCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(editor.parentElement!.className).toContain("col-span-full");
+    expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Connectionnas.lan",
+      "AlertsNone",
+      "DashboardOn no board",
+    ]);
+    expect(window.location.search).toBe("?edit=nas");
+    const button = screen.getByRole("button", { name: "Close NAS" });
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    await user.click(button);
+    expect(screen.queryByRole("region", { name: "Configure NAS" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Configure NAS" }));
+  });
+
+  it("keeps the open card in view under Problems, which lists only what needs attention", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    await user.click(screen.getByRole("button", { name: "Problems 1" }));
+    expect(cards()).toEqual(["NAS", "Sonarr 4K"]);
+    await user.click(screen.getByRole("button", { name: "Close NAS" }));
+    // Asked again, the view is just the problems.
+    await user.click(screen.getByRole("button", { name: "All 2" }));
+    await user.click(screen.getByRole("button", { name: "Problems 1" }));
+    expect(cards()).toEqual(["Sonarr 4K"]);
+  });
+
+  it("opens the integration an old card link named", async () => {
+    window.history.replaceState(null, "", "/admin/integrations#settings-card-sonarr-4k");
+    mount();
+    await screen.findByRole("region", { name: "Configure Sonarr 4K" });
+  });
+});
+
+describe("Integrations: configuring (#586)", () => {
+  it("never shows a stored key: the field is blank, typing replaces it, and emptying it keeps the stored one", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    const key = within(editorOf("Configure NAS")).getByLabelText<HTMLInputElement>(/^API key/);
+    expect(key.value).toBe("");
+    expect(key.placeholder).toBe("Stored. Type to replace it");
+    await user.type(key, "new-key");
+    await waitFor(() => expect(saves).toHaveLength(1), { timeout: 2000 });
+    // Only this integration goes out, with the key that was typed.
+    expect(saves[0]).toEqual({ upsert: [expect.objectContaining({ id: "nas", apiKey: "new-key" })] });
+    await user.clear(key);
+    await waitFor(() => expect(saves).toHaveLength(2), { timeout: 2000 });
+    expect(saves[1].upsert![0].apiKey).toBe(SECRET_PLACEHOLDER);
+  });
+
+  it("saves a change by itself, and doesn't send an address that isn't one", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    const editor = editorOf("Configure NAS");
+    await user.type(within(editor).getByLabelText("Name"), " 2");
+    await waitFor(() => expect(saves).toHaveLength(1), { timeout: 2000 });
+    expect(saves[0].upsert![0]).toMatchObject({ id: "nas", name: "NAS 2" });
+    await within(editor).findByText("Saved");
+
+    const url = within(editor).getByLabelText("URL");
+    await user.clear(url);
+    await user.type(url, "nas.lan");
+    within(editor).getByText("Not saved: The address has to start with http:// or https://.");
+    await new Promise((r) => setTimeout(r, 800));
+    expect(saves).toHaveLength(1);
+  });
+
+  it("turns a service's own alerts on from its Alerts section", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    const editor = editorOf("Configure NAS");
+    await user.click(within(editor).getByRole("tab", { name: /^Alerts/ }));
+    await user.click(within(editor).getAllByRole("switch")[0]);
+    await waitFor(() => expect(saves).toHaveLength(1), { timeout: 2000 });
+    expect(saves[0].upsert![0].alertOn).toHaveLength(1);
+    expect(within(editor).getByRole("tab", { name: /^Alerts/ }).textContent).toMatch(/1 of \d on/);
+  });
+
+  it("disconnects after asking, and takes the card away", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Configure Sonarr 4K" }));
+    await user.click(within(editorOf("Configure Sonarr 4K")).getByRole("button", { name: "Disconnect" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Disconnect" }));
+    await screen.findByText("Sonarr 4K disconnected");
+    expect(saves).toEqual([{ remove: ["sonarr-4k"] }]);
+    expect(cards()).toEqual(["NAS"]);
+    expect(screen.queryByRole("region", { name: "Configure Sonarr 4K" })).toBeNull();
+  });
+});
+
+describe("Integrations: connecting (#586)", () => {
+  it("opens a new service's editor at the end of the grid, with the suggested service chosen", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    const editor = editorOf("Connect a service");
+    const lastCard = [...document.querySelectorAll("[data-card]")].at(-1)!;
+    expect(lastCard.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(editor).getByLabelText<HTMLSelectElement>(/^Service/).value).toBe("portainer");
+
+    // It needs an address before it can be connected, and nothing is sent
+    // until Connect.
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    within(editor).getByText("It needs the service's address.");
+    await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan:9443");
+    await user.type(within(editor).getByLabelText(/^API key/), "ptr_123");
+    expect(saves).toHaveLength(0);
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await screen.findByText("Portainer connected");
+    // Its id is its type's while that is free.
+    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", type: "portainer", url: "https://portainer.lan:9443", apiKey: "ptr_123" })] }]);
+    expect(cards()).toEqual(["NAS", "Portainer", "Sonarr 4K"]);
+    expect(screen.queryByRole("region", { name: "Connect a service" })).toBeNull();
+  });
+
+  it("gives a second one of a type an id of its own", async () => {
+    const user = userEvent.setup();
+    mount([integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://sonarr.lan" })], <IntegrationsPage snapshot={[]} />);
+    await user.click(screen.getByRole("button", { name: "Connect a service" }));
+    const editor = editorOf("Connect a service");
+    await user.selectOptions(within(editor).getByLabelText(/^Service/), "sonarr");
+    await user.type(within(editor).getByLabelText("URL"), "http://sonarr-4k.lan");
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0].upsert![0].id).toMatch(/^sonarr-[a-z0-9]{6}$/);
+  });
+});

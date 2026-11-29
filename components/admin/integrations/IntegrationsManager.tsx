@@ -1,0 +1,621 @@
+"use client";
+
+import Link from "next/link";
+import { Fragment, useCallback, useEffect, useState } from "react";
+import type { MonitorSnapshot } from "@/lib/monitor";
+import { SECRET_PLACEHOLDER } from "@/lib/schema";
+import { MONITOR_GROUPS, SERVICE_IDS, SERVICE_META, integrationLabels, type ServiceId } from "@/lib/services/ids";
+import { integrationPath } from "@/lib/admin-nav";
+import { settingsCardId } from "@/lib/nav";
+import { buttonClasses } from "@/lib/buttons";
+import { newThemeId } from "@/lib/prefs";
+import Icon from "@/components/Icon";
+import { usePolling } from "@/components/usePolling";
+import { useNow } from "@/components/useNow";
+import CommandDeck from "@/components/monitor/CommandDeck";
+import Complication from "@/components/monitor/Complication";
+import { tileContent } from "@/components/monitor/glances";
+import { LiveDot } from "@/components/monitor/kit";
+import { sinceLabel } from "@/components/monitor/state";
+import { useAdmin } from "../AdminContext";
+import { useConfirm } from "../Confirm";
+import { useToast } from "../Toast";
+import IntegrationTest from "../IntegrationTest";
+import { saveIntegrations } from "../settingsApi";
+import { Hint, SelectField, TextField, ToggleRow, fieldLabelClasses } from "../ui";
+import InPlaceEditor, { type EditorSection } from "../editor/InPlaceEditor";
+import { useItemEditor } from "../editor/useItemEditor";
+import type { Target } from "../editor/editorMachine";
+import {
+  asStored,
+  blankIntegration,
+  boardsShowing,
+  hostOf,
+  integrationPayload,
+  integrationSummaries,
+  isEnvReference,
+  newIntegrationId,
+  shownSecret,
+  typedSecret,
+  validateIntegration,
+  type IntegrationDraft,
+} from "./integrationDraft";
+
+// The Integrations page (#586): every connected service live, as a grid of
+// cards, and how each is connected, in the editor a card opens under its own
+// row. It was a Monitor page and a Settings section, two pages apart.
+//
+// The cards read the shared snapshot (/api/monitor, polled, the same cache
+// however many tabs are open); the editor edits one integration and stores
+// it itself, then hands the result to the settings draft the other pages
+// read (adoptIntegrations).
+
+// Every few seconds (#531): each service's snapshot is only refetched once
+// its own live rate has passed (lib/monitor.ts), so a quick poll costs the
+// slow services nothing.
+const REFRESH_MS = 5_000;
+
+const isPlainHttp = (url: string) => /^http:\/\//i.test(url.trim());
+
+// A credential that is stored arrives as a placeholder and shows blank; what
+// is typed replaces it, and emptying the field keeps the stored one.
+function SecretField({
+  label,
+  value,
+  stored,
+  hint,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  // Whether the server holds one for this field.
+  stored: boolean;
+  hint?: string;
+  onChange: (value: string) => void;
+}) {
+  const kept = value === SECRET_PLACEHOLDER;
+  return (
+    <TextField
+      label={label}
+      // An environment reference is a name, not a secret: it reads as typed.
+      type={isEnvReference(value) ? "text" : "password"}
+      autoComplete="new-password"
+      placeholder={kept ? "Stored. Type to replace it" : ""}
+      value={shownSecret(value)}
+      onChange={(e) => onChange(typedSecret(e.target.value, stored))}
+      hint={hint}
+    />
+  );
+}
+
+export default function IntegrationsManager({ initial, initialEdit }: { initial: MonitorSnapshot; initialEdit?: string }) {
+  const { draft: settings, twoFactorEnabled } = useAdmin();
+  const { integrations, adoptIntegrations, moveIntegration } = settings;
+  const toast = useToast();
+  const confirm = useConfirm();
+  const labels = integrationLabels(integrations);
+
+  const [snapshot, setSnapshot] = useState(initial);
+  // When the shown snapshot last came back, for the freshness read: null on
+  // the server render and the first client paint so neither it nor the
+  // relative dates ("in 3d") can mismatch on hydration.
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const clock = useNow(5_000);
+  const now = updatedAt === null ? null : Math.max(clock, updatedAt);
+  const load = useCallback(async (signal: AbortSignal) => {
+    try {
+      const res = await fetch("/api/monitor", { signal });
+      if (!res.ok) return;
+      const next = (await res.json()) as MonitorSnapshot;
+      if (signal.aborted || !Array.isArray(next)) return;
+      setSnapshot(next);
+      setUpdatedAt(Date.now());
+    } catch {
+      // Network blip — the next poll will try again.
+    }
+  }, []);
+  // Seeded with server data, so the first poll waits a full interval; a save
+  // asks for one at once, so a card shows what was just changed.
+  const refresh = usePolling(load, REFRESH_MS, { immediate: false });
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setUpdatedAt(Date.now()));
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const editor = useItemEditor<IntegrationDraft>({
+    basePath: "/admin/integrations",
+    initialEdit,
+    draftOf: (target) => {
+      if (target.kind === "new") return blankIntegration((target.at as ServiceId | undefined) ?? "sonarr");
+      return integrations.find((i) => i.id === target.id) ?? null;
+    },
+    stored: integrationPayload,
+    validate: (d, target) => validateIntegration(d, target.kind === "new"),
+    save: async (id, d, opts) => {
+      const next = integrationPayload(d);
+      await saveIntegrations({ upsert: [next] }, { keepalive: opts?.keepalive });
+      adoptIntegrations((list) => list.map((i) => (i.id === id ? asStored(next) : i)));
+      void refresh();
+    },
+    add: async (d) => {
+      const id = newIntegrationId(
+        d.type,
+        integrations.map((i) => i.id),
+        newThemeId().slice(0, 6)
+      );
+      const next = { ...integrationPayload(d), id };
+      await saveIntegrations({ upsert: [next] });
+      adoptIntegrations((list) => [...list, asStored(next)]);
+      void refresh();
+      toast(`${next.name || SERVICE_META[next.type].label} connected`);
+      return { id };
+    },
+  });
+  const { target, draft, state } = editor;
+  const openId = target?.kind === "item" ? target.id : null;
+  const open = (next: Target, anchor?: Element | null) => editor.requestOpen(next, { anchor });
+
+  // A link from before the cards opened their own editor named a card by its
+  // title (#settings-card-sonarr-4k): open that integration's editor.
+  const requestOpen = editor.requestOpen;
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!hash.startsWith("settings-card-") || initialEdit) return;
+    const named = integrations.find((i) => settingsCardId(labels[i.id]) === hash);
+    if (named) requestOpen({ kind: "item", id: named.id });
+    // Once, for the address the page was opened at.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function disconnect(id: string) {
+    const label = labels[id] ?? "this service";
+    const ok = await confirm({
+      title: `Disconnect ${label}?`,
+      message: "Its connection settings go with it. The service itself isn't touched.",
+      confirmLabel: "Disconnect",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await saveIntegrations({ remove: [id] });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't disconnect it", "error");
+      return;
+    }
+    editor.dropIfOpen(id);
+    adoptIntegrations((list) => list.filter((i) => i.id !== id));
+    void refresh();
+    toast(`${label} disconnected`);
+  }
+
+  // The cards: every integration, by its type's cluster and then in the
+  // order they were added, each with its entry in the snapshot when it has
+  // one yet (one just connected waits for the next read).
+  const byId = new Map(snapshot.map((e) => [e.id, e]));
+  const ordered = MONITOR_GROUPS.flatMap((g) => integrations.filter((i) => SERVICE_META[i.type].group === g));
+  const cards = ordered.map((i) => {
+    const entry = byId.get(i.id);
+    const content = entry ? tileContent(entry, now, "admin") : null;
+    return { integration: i, entry, content, problem: !!content && (content.state === "unreachable" || content.state === "stale" || content.alert === true) };
+  });
+  const problems = cards.filter((c) => c.problem).length;
+  const [view, setView] = useState<"all" | "problems">("all");
+  // The card last opened stays whatever the view (rule 5 of #585).
+  const [pinned, setPinned] = useState<string | null>(null);
+  const shown = cards.filter((c) => view === "all" || c.problem || c.integration.id === openId || c.integration.id === pinned);
+  // The types nobody has connected (#509): one quiet row at the end.
+  const unused = SERVICE_IDS.filter((t) => !integrations.some((i) => i.type === t));
+  // The snapshot as the deck reads it: the integrations there are now.
+  const live = snapshot.filter((e) => integrations.some((i) => i.id === e.id));
+
+  function configure(id: string, anchor: Element | null) {
+    if (openId === id) {
+      editor.requestClose();
+      return;
+    }
+    setPinned(id);
+    open({ kind: "item", id }, anchor);
+  }
+
+  const set = editor.update;
+  const stored = openId ? integrations.find((i) => i.id === openId) : undefined;
+  const editorNode = target && draft ? renderEditor() : null;
+
+  function renderEditor() {
+    if (!target || !draft) return null;
+    const isNew = target.kind === "new";
+    const meta = SERVICE_META[draft.type];
+    const label = isNew ? draft.name.trim() || meta.label : (labels[draft.id] ?? meta.label);
+    const entry = openId ? byId.get(openId) : undefined;
+    const content = entry ? tileContent(entry, now, "admin") : null;
+    const onBoards = isNew ? [] : boardsShowing(draft.id, settings.widgets, settings.boards);
+    const summaries = integrationSummaries(draft, twoFactorEnabled, onBoards);
+    // The pre-3.0 variable still applies to the integration with the type's
+    // own id (the one a 2.x config migrated to).
+    const legacy = draft.id === draft.type ? meta.legacyEnv : null;
+    const among = ordered.filter((i) => SERVICE_META[i.type].group === meta.group);
+    const place = among.findIndex((i) => i.id === draft.id);
+    const swap = (by: number) => {
+      const other = among[place + by];
+      if (!other) return;
+      moveIntegration(
+        integrations.findIndex((i) => i.id === draft.id),
+        integrations.findIndex((i) => i.id === other.id)
+      );
+    };
+
+    const sections: EditorSection[] = [
+      {
+        id: "connection",
+        label: "Connection",
+        summary: summaries.connection,
+        dot: content?.state === "unreachable" ? "bg-status-down" : content?.state === "stale" ? "bg-status-warning" : undefined,
+        content: (
+          <>
+            {isNew && (
+              <SelectField
+                label="Service"
+                value={draft.type}
+                onChange={(e) => set({ ...blankIntegration(e.target.value as ServiceId), name: draft.name, url: draft.url })}
+                hint={meta.intro}
+              >
+                {SERVICE_IDS.map((t) => (
+                  <option key={t} value={t}>
+                    {SERVICE_META[t].label}
+                    {integrations.some((i) => i.type === t) ? " (another)" : ""}
+                  </option>
+                ))}
+              </SelectField>
+            )}
+            {!isNew && (
+              <ToggleRow
+                label="Turned on"
+                hint="Off keeps its settings and stops reading from the service."
+                checked={draft.enabled}
+                onChange={(enabled) => set({ ...draft, enabled })}
+              />
+            )}
+            {entry?.error && draft.enabled && (
+              <p role="status" className="rounded-lg border border-status-down/30 bg-status-down/10 px-3 py-2 text-xs text-ink-90">
+                {entry.error}
+              </p>
+            )}
+            <div className="grid gap-4 @[520px]:grid-cols-2">
+              <TextField
+                label="Name"
+                placeholder={meta.label}
+                value={draft.name}
+                maxLength={60}
+                onChange={(e) => set({ ...draft, name: e.target.value })}
+              />
+              <TextField
+                label={meta.urlLabel}
+                placeholder={meta.placeholder}
+                inputMode="url"
+                autoCapitalize="off"
+                spellCheck={false}
+                hint={
+                  meta.httpWarning && isPlainHttp(draft.url) ? <span className="text-status-warning">{meta.httpWarning}</span> : undefined
+                }
+                value={draft.url}
+                onChange={(e) => set({ ...draft, url: e.target.value })}
+              />
+            </div>
+            {meta.credentials === "userPass" ? (
+              <div className="grid gap-4 @[520px]:grid-cols-2">
+                <TextField
+                  label="Username"
+                  autoComplete="off"
+                  value={draft.username}
+                  onChange={(e) => set({ ...draft, username: e.target.value })}
+                />
+                <SecretField
+                  label="Password"
+                  value={draft.password}
+                  stored={stored?.password === SECRET_PLACEHOLDER}
+                  onChange={(password) => set({ ...draft, password })}
+                />
+              </div>
+            ) : (
+              <SecretField
+                label="API key"
+                value={draft.apiKey}
+                stored={stored?.apiKey === SECRET_PLACEHOLDER}
+                hint={meta.keyHint}
+                onChange={(apiKey) => set({ ...draft, apiKey })}
+              />
+            )}
+            {meta.insecureTls && (
+              <ToggleRow
+                label="Allow self-signed certificate"
+                hint="Skip TLS verification for this HTTPS controller. Leave off unless it uses a self-signed certificate."
+                checked={draft.allowInsecureTls}
+                onChange={(allowInsecureTls) => set({ ...draft, allowInsecureTls })}
+              />
+            )}
+            <IntegrationTest
+              service={draft.type}
+              integration={draft.id}
+              url={draft.url}
+              username={draft.username}
+              password={draft.password}
+              apiKey={draft.apiKey}
+              allowInsecureTls={draft.allowInsecureTls}
+            />
+            <Hint>
+              A {meta.credentials === "apiKey" ? "key" : "password"} is stored encrypted and never shown again; leave the
+              field blank to keep the one saved. Any field can name an environment variable instead: write{" "}
+              <code>{"${SONARR_4K_KEY}"}</code> and set that variable for the container.
+              {legacy && <> The {legacy} variable, if set, wins over this field.</>}
+            </Hint>
+          </>
+        ),
+      },
+    ];
+    if (meta.alertConditions) {
+      sections.push({
+        id: "alerts",
+        label: "Alerts",
+        summary: summaries.alerts,
+        content: (
+          <div role="group" aria-labelledby="integration-alert-on" className="flex flex-col gap-3">
+            <span id="integration-alert-on" className={fieldLabelClasses}>
+              Send an alert when
+            </span>
+            {meta.alertConditions.map((c) => (
+              <ToggleRow
+                key={c.id}
+                label={c.label}
+                hint={c.hint}
+                checked={draft.alertOn?.includes(c.id) ?? false}
+                onChange={(on) => {
+                  const rest = (draft.alertOn ?? []).filter((id) => id !== c.id);
+                  const alertOn = on ? [...rest, c.id] : rest;
+                  set({ ...draft, alertOn: alertOn.length > 0 ? alertOn : undefined });
+                }}
+              />
+            ))}
+            <Hint>
+              A warning, then a cleared warning when it&apos;s over, through your{" "}
+              <Link href="/admin/alerts" className="underline underline-offset-2 hover:text-ink-80">
+                alert channels
+              </Link>
+              . Read from the service once a minute; while the service can&apos;t be reached these send nothing, as its
+              app&apos;s uptime check covers that.
+            </Hint>
+          </div>
+        ),
+      });
+    }
+    sections.push({
+      id: "dashboard",
+      label: "Dashboard",
+      summary: summaries.dashboard,
+      content: (
+        <>
+          {meta.actions && (
+            <ToggleRow
+              label="Allow actions from the dashboard"
+              hint={
+                twoFactorEnabled
+                  ? "Off by default: its page stays read-only. When on, admins can act on this service from its page. Every action is logged."
+                  : "Needs two-factor authentication: turn it on in Admin → Security first. Until then its page stays read-only."
+              }
+              checked={twoFactorEnabled && draft.allowActions}
+              disabled={!twoFactorEnabled}
+              onChange={(allowActions) => set({ ...draft, allowActions })}
+            />
+          )}
+          <div className="flex flex-col gap-1.5 text-sm">
+            <span className={fieldLabelClasses}>As a tile on a board</span>
+            <p className="text-ink-80">
+              {onBoards.length > 0 ? `Shown on ${onBoards.join(", ")}.` : "Not on a board yet."}{" "}
+              <Link href="/admin/boards" className="underline underline-offset-2 hover:text-fg">
+                Boards &amp; widgets
+              </Link>{" "}
+              adds or removes its tile.
+            </p>
+          </div>
+          {!isNew && among.length > 1 && (
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span className={fieldLabelClasses}>Its place among your {meta.group.toLowerCase()} services</span>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => swap(-1)} disabled={place <= 0} className={buttonClasses("ghost", "sm")}>
+                  Move earlier
+                </button>
+                <button
+                  type="button"
+                  onClick={() => swap(1)}
+                  disabled={place === among.length - 1}
+                  className={buttonClasses("ghost", "sm")}
+                >
+                  Move later
+                </button>
+                <span className="text-xs text-ink-50">
+                  {place + 1} of {among.length}
+                </span>
+              </div>
+            </div>
+          )}
+        </>
+      ),
+    });
+
+    return (
+      <InPlaceEditor
+        label={isNew ? "Connect a service" : `Configure ${label}`}
+        icon={<Icon icon={meta.icon} name={meta.label} size={24} />}
+        title={isNew ? `New ${meta.label}` : label}
+        statusLine={
+          isNew ? (
+            "It joins the end of the grid once connected."
+          ) : (
+            <>
+              {content && <LiveDot state={content.state === "stale" ? "stale" : content.state === "live" ? "live" : "unreachable"} />}
+              <span className="truncate">
+                {label === meta.label ? meta.tagline : `${meta.label} · ${meta.tagline}`}
+                {hostOf(draft.url) ? ` · ${hostOf(draft.url)}` : ""}
+              </span>
+            </>
+          )
+        }
+        listName="Integrations"
+        noun="service"
+        addLabel="Connect"
+        deleteLabel="Disconnect"
+        state={state}
+        adding={editor.adding}
+        section={sections.some((s) => s.id === editor.section) ? editor.section : "connection"}
+        onSection={editor.setSection}
+        onClose={editor.requestClose}
+        onSaveNow={editor.saveNow}
+        onAdd={() => void editor.addNow()}
+        onDelete={target.kind === "item" ? () => void disconnect(target.id) : undefined}
+        onKeepEditing={editor.keepEditing}
+        onDiscard={editor.discard}
+        sections={sections}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div data-steps-aside className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* The freshness read: live, and how long ago the last refresh came
+            back. */}
+        {updatedAt !== null && now !== null && (
+          <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-fg/10 bg-fg/5 px-3 py-1 text-xs whitespace-nowrap">
+            <LiveDot state={now - updatedAt > 3 * REFRESH_MS ? "stale" : "live"} />
+            <span className="font-medium text-ink-80">Live</span>
+            <span className="text-ink-50">· updated {sinceLabel(now - updatedAt)}</span>
+          </span>
+        )}
+        <span className="flex-1" />
+        {cards.length > 0 && (
+          <div role="group" aria-label="Show" className="flex gap-1">
+            {(
+              [
+                ["all", `All ${cards.length}`],
+                ["problems", `Problems ${problems}`],
+              ] as const
+            ).map(([id, text]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={view === id}
+                onClick={() => {
+                  setView(id);
+                  setPinned(null);
+                }}
+                className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                  view === id ? "border-fg/25 bg-fg/10 font-medium text-fg" : "border-fg/10 text-ink-70 hover:bg-fg/5 hover:text-fg"
+                }`}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="button" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+          Connect a service
+        </button>
+      </div>
+
+      <div data-steps-aside>
+        <CommandDeck snapshot={live} now={now} />
+      </div>
+
+      {/* The cards, up to three across (the admin's own width allows no
+          more). The editor a card opens follows it
+          in the markup and spans every column; the grid is dense, so the
+          cards after it fill the rest of the opened card's row and the editor
+          sits under that row, whatever the column count. */}
+      <section aria-labelledby="integration-cards" className="@container">
+        <h2 id="integration-cards" className="sr-only">
+          Services
+        </h2>
+        {cards.length > 0 && shown.length === 0 && (
+          <p className="rounded-[var(--surface-radius)] border border-dashed border-fg/15 px-5 py-6 text-sm text-ink-60">
+            Nothing needs attention.
+          </p>
+        )}
+        <div className="grid grid-flow-row-dense grid-cols-1 gap-3 @[40rem]:grid-cols-2 @[60rem]:grid-cols-3">
+          {shown.map(({ integration: i, entry, content }) => {
+            const label = labels[i.id];
+            const isOpen = i.id === openId;
+            const dim = !content || content.state === "disabled" || content.state === "unconfigured";
+            return (
+              <Fragment key={i.id}>
+                <article
+                  aria-label={label}
+                  data-card={i.id}
+                  data-row={i.id}
+                  // On a phone the open editor is the page; its own card
+                  // steps aside with the rest.
+                  data-steps-aside
+                  className={`glass-card flex flex-col [--surface-lift:0px] ${
+                    isOpen ? "border-[color-mix(in_srgb,var(--accent-from)_45%,transparent)]" : ""
+                  } ${dim ? "[--surface-bg:transparent] [--surface-border-style:dashed] [--surface-shadow:none]" : ""}`}
+                >
+                  {content ? (
+                    <Complication bare label={label} {...content} />
+                  ) : (
+                    <Complication bare label={label} state="unconfigured" center="…" caption="" lines={["Waiting for its first reading"]} />
+                  )}
+                  <div className="flex items-center gap-2 border-t border-fg/10 px-3 py-2">
+                    {editor.flashId === i.id && (
+                      <span role="status" className="saved-tag text-xs font-semibold text-status-up">
+                        Saved
+                      </span>
+                    )}
+                    <span className="flex-1" />
+                    {entry?.configured && (
+                      <Link href={integrationPath(i.id)} aria-label={`Open ${label}`} className={buttonClasses("ghost", "sm")}>
+                        Open
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      data-row-open
+                      aria-label={isOpen ? `Close ${label}` : `Configure ${label}`}
+                      aria-expanded={isOpen}
+                      onClick={(e) => configure(i.id, e.currentTarget.closest("[data-card]"))}
+                      className={buttonClasses("ghost", "sm")}
+                    >
+                      {isOpen ? "Close" : "Configure"}
+                    </button>
+                  </div>
+                </article>
+                {isOpen && <div className="col-span-full">{editorNode}</div>}
+              </Fragment>
+            );
+          })}
+          {/* A new service's editor opens at the end, where its card will be. */}
+          {target?.kind === "new" && <div className="col-span-full">{editorNode}</div>}
+        </div>
+      </section>
+
+      {unused.length > 0 && (
+        <section
+          data-steps-aside
+          aria-label="Not connected yet"
+          className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[var(--surface-radius)] border border-dashed border-fg/15 px-5 py-4"
+        >
+          <p className="text-sm text-ink-60">{integrations.length === 0 ? "Connect a service to see it here." : "Not connected yet"}</p>
+          <div className="flex flex-wrap gap-2">
+            {unused.map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={(e) => open({ kind: "new", at: type }, e.currentTarget)}
+                className={buttonClasses("ghost", "sm")}
+              >
+                + {SERVICE_META[type].label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
