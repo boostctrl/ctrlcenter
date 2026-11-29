@@ -40,6 +40,9 @@ export default function InPlaceEditor({
   noun,
   addLabel,
   deleteLabel = "Delete",
+  headerExtra,
+  aside,
+  footerActions,
   onClose,
   onSaveNow,
   onAdd,
@@ -62,6 +65,13 @@ export default function InPlaceEditor({
   noun: string;
   addLabel?: string;
   deleteLabel?: string;
+  // A control for the whole editor, in its header (a theme's Dark / Light).
+  headerExtra?: ReactNode;
+  // Shown beside the form, whichever section is open (a theme's preview);
+  // above it once the editor is narrow.
+  aside?: ReactNode;
+  // More to do to the item, beside Delete in the footer.
+  footerActions?: ReactNode;
   onClose: () => void;
   onSaveNow: () => void;
   onAdd: () => void;
@@ -128,6 +138,7 @@ export default function InPlaceEditor({
           <h2 className="truncate text-base leading-tight font-semibold text-ink-90">{title}</h2>
           <p className="mt-0.5 flex min-w-0 items-center gap-2 truncate text-xs text-ink-50">{statusLine}</p>
         </div>
+        {headerExtra}
         <button type="button" onClick={onClose} aria-label="Close" className={`${buttonClasses("plain", "icon")} max-sm:hidden`}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <path d="M18 6L6 18 M6 6l12 12" />
@@ -177,6 +188,7 @@ export default function InPlaceEditor({
         >
           {current.content}
         </div>
+        {aside && <div className="order-first shrink-0 @[900px]:order-none @[900px]:w-72">{aside}</div>}
       </div>
 
       {state.asking ? (
@@ -202,6 +214,7 @@ export default function InPlaceEditor({
               {deleteLabel}
             </button>
           )}
+          {footerActions}
           <span role="status" className={`min-w-0 flex-1 basis-40 text-right text-xs ${TONE[line.tone]}`}>
             {line.text}
           </span>

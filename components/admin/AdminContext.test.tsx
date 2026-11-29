@@ -133,12 +133,14 @@ describe("what the admin pages share (#317, #584)", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Page title").value).toBe("Homelab");
   });
 
-  it("saves a theme added just before the Themes page was left", async () => {
+  it("saves a theme edited just before the Themes page was left", async () => {
     const user = userEvent.setup();
     const view = admin().open(<ThemesPage />);
-    await user.click(screen.getByRole("button", { name: "Add theme" }));
+    await user.click(screen.getByRole("button", { name: "Edit Mariana" }));
+    await user.type(within(screen.getByRole("region", { name: "Edit Mariana" })).getByLabelText("Name"), " Deep");
     view.go(<AppsPage />);
     await waitFor(() => expect(puts["/api/themes"]).toHaveLength(1), { timeout: 2000 });
+    expect((puts["/api/themes"][0] as { name?: string }[]).some((e) => e.name === "Mariana Deep")).toBe(true);
   });
 });
 

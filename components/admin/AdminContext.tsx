@@ -16,8 +16,7 @@ import { resolveThemeGallery, type ThemePack } from "@/lib/theme";
 import { useGroups, type GroupMerges, type GroupsState } from "./useGroups";
 import { useItems, useThemeGallery, type ItemsState, type ThemeGalleryState } from "./useAdminData";
 import { useSettingsDraft, type SettingsDraft } from "./settings/useSettingsDraft";
-import { useAutosave, type SaveState } from "./useAutosave";
-import { saveThemes } from "./settingsApi";
+import type { SaveState } from "./useAutosave";
 
 // What the admin's pages share (#584). The tabbed page held all of this in
 // one component and kept its tabs mounted, so an app added on one tab was
@@ -108,9 +107,7 @@ export function AdminProvider({ initial, children }: { initial: AdminInitial; ch
   // boards: hidden packs included, since the site default may well be one
   // visitors can't pick themselves.
   const themes = useThemeGallery(initial.themes);
-  // Saved from here, not from the Themes page: a save that failed is still
-  // on show, and still retried by the next edit, after a look at another page.
-  const themesSave = useAutosave(themes.entries, saveThemes);
+  const themesSave = themes.save;
   const themePacks = useMemo(() => resolveThemeGallery(themes.entries).map((r) => r.pack), [themes.entries]);
   const draft = useSettingsDraft(
     initial.settings,

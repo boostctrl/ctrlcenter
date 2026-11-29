@@ -16,11 +16,14 @@ export function ThemeTile({
   scene,
   colors,
   mode,
+  tall = false,
 }: {
   design: DesignId;
   scene: SceneId;
   colors: ColorSet;
   mode: Mode;
+  // The admin's gallery tiles (#587), a little taller than the builder's.
+  tall?: boolean;
 }) {
   // The scene swatch paints the accent deepened on light, as the scenes do.
   const from = mode === "light" ? `rgb(${deepenForLight(colors.accentFrom)})` : colors.accentFrom;
@@ -37,7 +40,7 @@ export function ThemeTile({
   } as CSSProperties;
   return (
     <span
-      className={`${mode === "light" ? "theme-light " : ""}block h-12 w-full overflow-hidden rounded-md p-1.5 ring-1 ring-fg/10`}
+      className={`${mode === "light" ? "theme-light " : ""}block ${tall ? "h-16" : "h-12"} w-full overflow-hidden rounded-md p-1.5 ring-1 ring-fg/10`}
       style={vars}
       aria-hidden
     >

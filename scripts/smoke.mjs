@@ -281,8 +281,23 @@ async function chromiumPhases(run) {
       await page.getByRole("button", { name: "Connect a service", exact: true }).click();
       await page.getByRole("region", { name: "Connect a service" }).waitFor({ timeout: 5_000 });
     });
+    // The Themes gallery with a tile's editor open (#587), at two of its
+    // sections, and a new theme's blank one.
+    await run(ctx, "/admin/themes", `admin-themes-editor-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: "Edit Mariana", exact: true }).click();
+      await page.locator("[data-inplace-editor]").waitFor({ timeout: 5_000 });
+    });
+    await run(ctx, "/admin/themes", `admin-themes-gallery-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: "Edit Outrun", exact: true }).click();
+      await page.locator("[data-inplace-editor]").getByRole("tab", { name: /^Gallery/ }).click();
+    });
+    await run(ctx, "/admin/themes", `admin-themes-new-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: "New theme", exact: true }).click();
+      await page.getByRole("region", { name: "New theme" }).getByRole("tab", { name: /^Fine-tune/ }).click();
+    });
     if (scheme === "light") await inPlaceEditor(ctx);
     if (scheme === "light") await integrationsGrid(ctx);
+    if (scheme === "light") await themesGallery(ctx);
     await adminNarrow(scheme, run);
     // The editor with a card selected (#313): its floating toolbar and
     // handles, audited too.
@@ -686,6 +701,66 @@ async function integrationsGrid(ctx) {
           data: { upsert: [{ ...radarr, name: "", apiKey: "\u2022".repeat(8) }] },
         });
     } catch {}
+  }
+}
+
+// The Themes gallery (#587). A tile in each row opens its editor under that
+// row, the tiles keeping their order; then a colour changed there is stored,
+// and the gallery is put back as it was.
+async function themesGallery(ctx) {
+  const page = await ctx.newPage();
+  try {
+    await page.goto(`${base}/admin/themes`);
+    const names = await page.locator("[data-card] [data-row-open]").evaluateAll((els) => els.map((e) => e.textContent));
+    if (names.length < 12) throw new Error(`only ${names.length} themes`);
+    const rows = await page.evaluate(() => {
+      const tops = [...document.querySelectorAll("[data-card]")].map((c) => Math.round(c.getBoundingClientRect().top));
+      // The index of the first tile in each row.
+      return [...new Set(tops)].map((t) => tops.indexOf(t));
+    });
+    for (const first of rows) {
+      // The second tile of the row where there is one: it has a neighbour on
+      // each side.
+      const at = Math.min(first + 1, names.length - 1);
+      await page.locator("[data-card]").nth(at).locator("[data-row-open]").click();
+      await page.locator("[data-inplace-editor]").waitFor({ timeout: 5_000 });
+      const seen = await page.evaluate((at) => {
+        const box = (el) => el.getBoundingClientRect();
+        const cards = [...document.querySelectorAll("[data-card]")];
+        const editor = box(document.querySelector("[data-inplace-editor]"));
+        const opened = box(cards[at]);
+        const order = [...cards]
+          .sort((a, b) => Math.round(box(a).top) - Math.round(box(b).top) || box(a).left - box(b).left)
+          .map((c) => c.querySelector("[data-row-open]").textContent);
+        return {
+          order,
+          under: editor.top >= opened.bottom - 1 && cards.every((c) => Math.round(box(c).top) === Math.round(opened.top) || box(c).bottom <= opened.top + 1 || box(c).top >= editor.bottom - 1),
+        };
+      }, at);
+      if (seen.order.join("|") !== names.join("|")) failures.push(`/admin/themes: opening ${names[at]} changed the tiles' order`);
+      if (!seen.under) failures.push(`/admin/themes: ${names[at]}'s editor isn't directly under its row`);
+      await page.keyboard.press("Escape");
+      await page.locator("[data-inplace-editor]").waitFor({ state: "detached", timeout: 5_000 });
+    }
+    console.log(`ok    /admin/themes: a tile in each of ${rows.length} rows opens its editor under that row`);
+
+    await page.getByRole("button", { name: "Edit Mariana", exact: true }).click();
+    const editor = page.getByRole("region", { name: "Edit Mariana", exact: true });
+    await editor.locator('input[type="color"]').first().fill("#123456");
+    await editor.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await page.locator("[data-inplace-editor]").waitFor({ state: "detached", timeout: 5_000 });
+    const config = await (await ctx.request.get(`${base}/api/config`)).json();
+    const stored = config.themes?.find((t) => t.builtin === "Mariana");
+    if (stored?.dark?.background !== "#123456") throw new Error("the colour wasn't stored");
+    console.log("ok    /admin/themes: a colour changed in a tile's editor is stored");
+  } catch (e) {
+    await page.screenshot({ path: path.join(OUT, "themes-failed.png"), fullPage: true }).catch(() => {});
+    failures.push(`themes gallery: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await page.close();
+    // The gallery as it shipped, for the phases after this one.
+    await ctx.request.put(`${base}/api/themes`, { headers: { Origin: base }, data: [] }).catch(() => {});
   }
 }
 

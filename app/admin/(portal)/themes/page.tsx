@@ -5,7 +5,10 @@ import ThemesPage from "@/components/admin/pages/ThemesPage";
 
 export const metadata: Metadata = { title: adminTitle("themes") };
 
-export default async function Page() {
+// ?edit=<key> names the theme whose editor is open (#587), read here as on
+// the Apps page.
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage(adminPage("themes").href);
-  return <ThemesPage />;
+  const { edit } = await searchParams;
+  return <ThemesPage edit={typeof edit === "string" ? edit : undefined} />;
 }
