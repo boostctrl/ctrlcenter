@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   monitoredApps,
   type AppItem,
@@ -55,7 +55,16 @@ export type AdminState = {
   monitored: { id: string; name: string }[];
   twoFactorEnabled: boolean;
   changeTwoFactor: (enabled: boolean) => void;
+  // What the open in-place editor has to say about leaving the page (#585):
+  // set by the page that holds one, asked by the frame before a link is
+  // followed. See useLeaveGuard.
+  leaveGuardRef: RefObject<LeaveGuard | null>;
 };
+
+// Asked with the address a link leads to. True lets the link go; false holds
+// it, and the guard takes it from there (it saves first, or asks, and then
+// goes to the address itself).
+export type LeaveGuard = (href: string) => boolean;
 
 const AdminContext = createContext<AdminState | null>(null);
 
@@ -63,6 +72,23 @@ export function useAdmin(): AdminState {
   const state = useContext(AdminContext);
   if (!state) throw new Error("useAdmin must be used inside the admin layout");
   return state;
+}
+
+// For a page with an in-place editor: have the frame ask `guard` before any
+// link out of the page is followed, for as long as the page is mounted.
+export function useLeaveGuard(guard: LeaveGuard) {
+  const { leaveGuardRef } = useAdmin();
+  const latest = useRef(guard);
+  useEffect(() => {
+    latest.current = guard;
+  });
+  useEffect(() => {
+    const ask: LeaveGuard = (href) => latest.current(href);
+    leaveGuardRef.current = ask;
+    return () => {
+      if (leaveGuardRef.current === ask) leaveGuardRef.current = null;
+    };
+  }, [leaveGuardRef]);
 }
 
 export function AdminProvider({ initial, children }: { initial: AdminInitial; children: ReactNode }) {
@@ -113,6 +139,8 @@ export function AdminProvider({ initial, children }: { initial: AdminInitial; ch
     }
   }
 
+  const leaveGuardRef = useRef<LeaveGuard | null>(null);
+
   return (
     <AdminContext.Provider
       value={{
@@ -125,6 +153,7 @@ export function AdminProvider({ initial, children }: { initial: AdminInitial; ch
         monitored,
         twoFactorEnabled,
         changeTwoFactor,
+        leaveGuardRef,
       }}
     >
       {children}

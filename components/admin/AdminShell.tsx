@@ -141,7 +141,31 @@ function Frame({
 }) {
   const pathname = usePathname();
   const current = adminPageAt(pathname);
-  const { draft } = useAdmin();
+  const { draft, leaveGuardRef } = useAdmin();
+
+  // A page with an in-place editor open gets a say before a link takes the
+  // admin away from it (#585): it saves what is pending first, and asks
+  // before dropping what can't be saved. Asked here, once, for every link in
+  // the frame and the page alike. Holding the click is enough: a Next link
+  // leaves a click alone once its default is prevented.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const guard = leaveGuardRef.current;
+      if (!guard || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+      const to = new URL(link.href, window.location.href);
+      // Another site, or a new tab, unloads or keeps this page: the browser's
+      // own "leave site?" covers the first. A link within this page (a card's
+      // anchor) goes nowhere.
+      if (to.origin !== window.location.origin) return;
+      if (to.pathname === window.location.pathname && to.search === window.location.search) return;
+      if (!guard(to.pathname + to.search + to.hash)) e.preventDefault();
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [leaveGuardRef]);
+
   const title = draft.settings.title.trim() || "CtrlCenter";
   const who = account.name || account.id;
 

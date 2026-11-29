@@ -98,9 +98,11 @@ describe("what the admin pages share (#317, #584)", () => {
   it("still lists an app added on Apps after a look at another page", async () => {
     const user = userEvent.setup();
     const view = admin().open(<AppsPage />);
-    await user.type(screen.getByLabelText("Name"), "Jellyfin");
-    await user.type(screen.getByLabelText("URL"), "http://jf.lan");
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Add app" }));
+    const editor = screen.getByRole("region", { name: "New app" });
+    await user.type(within(editor).getByLabelText("Name"), "Jellyfin");
+    await user.type(within(editor).getByLabelText(/^URL/), "http://jf.lan");
+    await user.click(within(editor).getByRole("button", { name: "Add app" }));
     await screen.findByText("Application added");
     view.go(<BookmarksPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Bookmarks" })).toBeDefined();

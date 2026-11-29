@@ -1,0 +1,220 @@
+import type { AppItem, Audience, Group } from "@/lib/schema";
+import { CHECK_TYPES, type AppStatus, type CheckType } from "@/lib/status";
+import { groupName } from "@/lib/groups";
+import { parseJsonQuery } from "@/lib/json-query";
+import { withHttpScheme } from "@/lib/urls";
+import { audienceSize } from "../editor/fields";
+
+// An app as its in-place editor holds it (#585): every field as typed, and
+// how that becomes what is stored. Plain functions, so what is sent, what
+// counts as valid and what each section says of itself are tested without a
+// browser.
+
+// The "up when" mode, held apart from the value so "Custom" can be chosen
+// even when the value happens to equal a preset.
+export type UpMode = "any" | "ok" | "custom";
+
+export type AppDraft = {
+  name: string;
+  subtitle: string;
+  // The group's name (#299): an existing group, a new one, or "" for none.
+  groupName: string;
+  // Comma-separated tags.
+  tags: string;
+  url: string;
+  icon: string;
+  private: boolean;
+  // Who else sees it while private (#423); null for admins only.
+  audience: Audience | null;
+  // "Admins and the people you choose" is picked, whether or not anyone is.
+  some: boolean;
+  expectStatus: string;
+  upMode: UpMode;
+  checkType: CheckType;
+  // Whether the check method was chosen by hand. Until it is, a new app's
+  // method follows its URL (guessCheckType, #296).
+  methodChosen: boolean;
+  port: string;
+  keyword: string;
+  jsonQuery: string;
+  // Days before a TLS certificate's expiry to warn (#294); "" = default/off.
+  certWarnDays: string;
+  // Whether the app gets status checks at all (#296).
+  monitor: boolean;
+  // Per-app check overrides (#292); "" = the global setting.
+  interval: string;
+  timeout: string;
+  retries: string;
+};
+
+export const BLANK_APP: AppDraft = {
+  name: "",
+  subtitle: "",
+  groupName: "",
+  tags: "",
+  url: "",
+  icon: "",
+  private: false,
+  audience: null,
+  some: false,
+  expectStatus: "",
+  upMode: "any",
+  checkType: "http",
+  methodChosen: false,
+  port: "",
+  keyword: "",
+  jsonQuery: "",
+  certWarnDays: "",
+  monitor: true,
+  interval: "",
+  timeout: "",
+  retries: "",
+};
+
+export function modeFromExpect(v: string): UpMode {
+  const t = v.trim();
+  if (t === "") return "any";
+  if (t === "200-399") return "ok";
+  return "custom";
+}
+
+const num = (v: number | null | undefined) => (v != null ? String(v) : "");
+
+export function draftOfApp(app: AppItem, groups: Group[]): AppDraft {
+  return {
+    name: app.name,
+    subtitle: app.subtitle,
+    groupName: app.group ? groupName(groups, app.group) : "",
+    tags: app.tags.join(", "),
+    url: app.url,
+    icon: app.icon,
+    private: app.private,
+    audience: app.audience ?? null,
+    some: app.private && audienceSize(app.audience) > 0,
+    expectStatus: app.expectStatus ?? "",
+    upMode: modeFromExpect(app.expectStatus ?? ""),
+    checkType: app.checkType ?? "http",
+    methodChosen: true,
+    port: num(app.port),
+    keyword: app.keyword ?? "",
+    jsonQuery: app.jsonQuery ?? "",
+    certWarnDays: num(app.certWarnDays),
+    monitor: app.monitor !== false,
+    interval: num(app.interval),
+    timeout: num(app.timeout),
+    retries: num(app.retries),
+  };
+}
+
+// The HTTP-family checks can watch an https site's certificate alongside
+// (#294); the TLS check does nothing else.
+export const watchesCert = (t: CheckType) => t === "http" || t === "keyword" || t === "json";
+export const isHttps = (url: string) => /^https:\/\//i.test(withHttpScheme(url));
+
+// Whether a field applies to the draft's check method.
+const applies = {
+  port: (d: AppDraft) => d.checkType === "tcp" || d.checkType === "dns",
+  certWarnDays: (d: AppDraft) => d.checkType === "tls" || (watchesCert(d.checkType) && isHttps(d.url)),
+};
+
+// What is sent to store the draft. Only the fields the chosen check method
+// uses go; the others are cleared, so switching method doesn't leave a stale
+// keyword or status list applying. Optional numbers go as numbers when
+// entered; a blank one is null when `editing`, which clears it back to the
+// default (an omitted field would keep the stored value).
+export function appPayload(d: AppDraft, editing: boolean) {
+  const optional = (v: string, on = true) => (on && v.trim() ? Number(v) : editing ? null : undefined);
+  const tags = d.tags
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  return {
+    name: d.name.trim(),
+    subtitle: d.subtitle.trim(),
+    groupName: d.groupName.trim(),
+    tags,
+    url: withHttpScheme(d.url),
+    icon: d.icon.trim(),
+    private: d.private,
+    // Only a private app has an audience; null clears a stored one.
+    audience: d.private && d.some ? d.audience : null,
+    monitor: d.monitor,
+    checkType: d.checkType,
+    expectStatus: d.checkType === "http" ? d.expectStatus.trim() : "",
+    keyword: d.checkType === "keyword" ? d.keyword : "",
+    jsonQuery: d.checkType === "json" ? d.jsonQuery : "",
+    port: optional(d.port, applies.port(d)),
+    certWarnDays: optional(d.certWarnDays, applies.certWarnDays(d)),
+    interval: optional(d.interval),
+    timeout: optional(d.timeout),
+    retries: optional(d.retries),
+  };
+}
+
+function numberProblem(label: string, v: string, min: number, max: number): string | null {
+  if (!v.trim()) return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= min && n <= max ? null : `${label} must be a whole number from ${min} to ${max}.`;
+}
+
+export function webAddressProblem(url: string): string | null {
+  if (!url.trim()) return "It needs a URL.";
+  try {
+    const u = new URL(withHttpScheme(url));
+    if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error();
+    return null;
+  } catch {
+    return "The URL isn't a web address (http:// or https://).";
+  }
+}
+
+// Why the draft can't be stored as it is, or null. The server checks again;
+// this is what keeps a half-typed address from being sent, and tells the
+// admin what is missing.
+export function validateApp(d: AppDraft): string | null {
+  if (!d.name.trim()) return "It needs a name.";
+  const address = webAddressProblem(d.url);
+  if (address) return address;
+  if (d.monitor) {
+    if (d.checkType === "json" && d.jsonQuery.trim()) {
+      const parsed = parseJsonQuery(d.jsonQuery);
+      if ("error" in parsed) return `JSON query: ${parsed.error}`;
+    }
+    const problem =
+      (applies.port(d) ? numberProblem("Port", d.port, 1, 65535) : null) ??
+      (applies.certWarnDays(d) ? numberProblem("The certificate warning", d.certWarnDays, 1, 365) : null) ??
+      numberProblem("Interval", d.interval, 1, 60) ??
+      numberProblem("Timeout", d.timeout, 1, 60) ??
+      numberProblem("Retries", d.retries, 0, 5);
+    if (problem) return problem;
+  }
+  return null;
+}
+
+export const host = (url: string): string => {
+  try {
+    return new URL(withHttpScheme(url)).host;
+  } catch {
+    return url.trim();
+  }
+};
+
+export const checkLabel = (t: CheckType) => CHECK_TYPES.find((c) => c.key === t)?.label ?? t;
+
+// A row's and the editor's one-word read of a live status.
+export function stateWord(status: AppStatus | undefined): string {
+  if (!status) return "Waiting for a check";
+  if (status.up) return status.warning ? "Warning" : "Up";
+  return status.maintenance ? "Maintenance" : "Down";
+}
+
+// The line under each section's name: what it holds as it stands.
+export function appSummaries(d: AppDraft, checksOn: boolean, status: AppStatus | undefined) {
+  const details = [d.subtitle.trim(), d.groupName.trim()].filter(Boolean).join(" · ") || host(d.url) || "Name and address";
+  const monitoring = !d.monitor
+    ? "Not checked"
+    : !checksOn
+      ? `${checkLabel(d.checkType)} · checks are off`
+      : `${checkLabel(d.checkType)} · ${stateWord(status).toLowerCase()}`;
+  return { details, monitoring };
+}

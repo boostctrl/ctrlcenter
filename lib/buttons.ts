@@ -4,7 +4,7 @@
 // hand-rolled near-misses. Plain module (no "use client") so server components
 // can use it too.
 
-export type ButtonVariant = "primary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "ghost" | "danger" | "plain";
 
 // "md" is the standalone button; "sm" is the compact in-card action (the
 // "+ Add …" rows and card-level links), sized to sit inside a form flow
@@ -33,6 +33,9 @@ export function buttonClasses(
     // button reads as active there, not disabled (#277).
     danger:
       "btn-danger border border-status-down/30 bg-status-down/10 text-status-down hover:bg-status-down/20",
+    // No frame until it is pointed at: for a control repeated down a list (a
+    // row's menu, #585), where a border on every row would be all you saw.
+    plain: "text-ink-70 hover:bg-fg/10 hover:text-fg",
   };
   return `${base} ${variants[variant]}`;
 }

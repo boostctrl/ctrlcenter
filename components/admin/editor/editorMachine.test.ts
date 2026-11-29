@@ -1,0 +1,162 @@
+import { describe, it, expect } from "vitest";
+import {
+  CLOSED,
+  NOT_ADDED,
+  reduce,
+  saveLine,
+  type EditorEffect,
+  type EditorEvent,
+  type EditorState,
+  type Leave,
+  type Target,
+} from "./editorMachine";
+
+// The closing rules of #585, one test each, over the pure machine.
+const item = (id: string): Target => ({ kind: "item", id });
+const NEW: Target = { kind: "new" };
+const open = (target: Target): Leave => ({ to: "open", target });
+const CLOSE: Leave = { to: "close" };
+
+// Run events in order; returns the final state and every effect raised.
+function run(events: EditorEvent[], from: EditorState = CLOSED): { state: EditorState; effects: EditorEffect[] } {
+  let state = from;
+  const effects: EditorEffect[] = [];
+  for (const e of events) {
+    const [next, fx] = reduce(state, e);
+    state = next;
+    effects.push(...fx);
+  }
+  return { state, effects };
+}
+const leave = (l: Leave): EditorEvent => ({ type: "leave", leave: l });
+const edited = (invalid: string | null = null): EditorEvent => ({ type: "edited", dirty: true, invalid });
+const performed = (effects: EditorEffect[]) => effects.filter((e) => e.type === "perform");
+
+describe("the in-place editor's rules (#585)", () => {
+  it("opens an item when nothing is open", () => {
+    const { state, effects } = run([leave(open(item("a")))]);
+    expect(state.open).toEqual(item("a"));
+    expect(performed(effects)).toEqual([{ type: "perform", leave: open(item("a")), closed: null, changed: false }]);
+  });
+
+  it("rule 1: opening another item closes the one that was open", () => {
+    const { state, effects } = run([leave(open(item("a"))), leave(open(item("b")))]);
+    expect(state.open).toEqual(item("b"));
+    expect(performed(effects)[1]).toMatchObject({ closed: item("a"), leave: open(item("b")) });
+  });
+
+  it("does nothing when asked to open what is already open", () => {
+    const { state, effects } = run([leave(open(item("a"))), edited(), leave(open(item("a")))]);
+    expect(state.open).toEqual(item("a"));
+    expect(state.dirty).toBe(true);
+    expect(effects).toHaveLength(1);
+  });
+
+  it("rule 2: closing saves what is pending first, then closes", () => {
+    const first = run([leave(open(item("a"))), edited(), leave(CLOSE)]);
+    // Still open, with the save asked for at once.
+    expect(first.state.open).toEqual(item("a"));
+    expect(first.effects.at(-1)).toEqual({ type: "flush" });
+    const done = run([{ type: "saveStarted" }, { type: "saveSucceeded", dirty: false }], first.state);
+    expect(done.state.open).toBeNull();
+    expect(done.effects).toEqual([{ type: "perform", leave: CLOSE, closed: item("a"), changed: true }]);
+  });
+
+  it("rule 2: another row, Add and a link out all save first too", () => {
+    for (const to of [open(item("b")), open(NEW), { to: "navigate", href: "/admin/themes" } as Leave]) {
+      const asked = run([leave(open(item("a"))), edited(), leave(to)]);
+      expect(asked.effects.at(-1)).toEqual({ type: "flush" });
+      const done = run([{ type: "saveStarted" }, { type: "saveSucceeded", dirty: false }], asked.state);
+      expect(done.effects).toEqual([{ type: "perform", leave: to, closed: item("a"), changed: true }]);
+    }
+  });
+
+  it("rule 2: a leave during a save waits for it, without a second save", () => {
+    const { state, effects } = run([leave(open(item("a"))), edited(), { type: "saveStarted" }, leave(CLOSE)]);
+    expect(state.open).toEqual(item("a"));
+    expect(effects.filter((e) => e.type === "flush")).toEqual([]);
+    expect(run([{ type: "saveSucceeded", dirty: false }], state).state.open).toBeNull();
+  });
+
+  it("rule 2: an edit made while the save was out is saved as well before leaving", () => {
+    const waiting = run([leave(open(item("a"))), edited(), { type: "saveStarted" }, leave(CLOSE)]);
+    const again = run([{ type: "saveSucceeded", dirty: true }], waiting.state);
+    expect(again.state.open).toEqual(item("a"));
+    expect(again.effects).toEqual([{ type: "flush" }]);
+    const done = run([{ type: "saveStarted" }, { type: "saveSucceeded", dirty: false }], again.state);
+    expect(done.state.open).toBeNull();
+  });
+
+  it("closes at once when nothing changed", () => {
+    const { state, effects } = run([leave(open(item("a"))), leave(CLOSE)]);
+    expect(state.open).toBeNull();
+    expect(performed(effects)[1]).toMatchObject({ closed: item("a"), changed: false });
+  });
+
+  it("rule 3: a draft that isn't valid asks before it is left, with the reason", () => {
+    const { state, effects } = run([leave(open(item("a"))), edited("Name is required."), leave(CLOSE)]);
+    expect(state.open).toEqual(item("a"));
+    expect(state.asking).toEqual({ leave: CLOSE, reason: "Name is required." });
+    expect(effects.filter((e) => e.type === "flush")).toEqual([]);
+  });
+
+  it("rule 3: a save that fails on the way out asks, with what went wrong", () => {
+    const asked = run([leave(open(item("a"))), edited(), leave(open(item("b")))]);
+    const failed = run([{ type: "saveStarted" }, { type: "saveFailed", message: "That address is already used." }], asked.state);
+    expect(failed.state.open).toEqual(item("a"));
+    expect(failed.state.asking).toEqual({ leave: open(item("b")), reason: "That address is already used." });
+  });
+
+  it("rule 3: Keep editing stays; Discard goes where the leave was headed", () => {
+    const asked = run([leave(open(item("a"))), edited("Name is required."), leave(open(item("b")))]);
+    const kept = run([{ type: "keepEditing" }], asked.state);
+    expect(kept.state.asking).toBeNull();
+    expect(kept.state.open).toEqual(item("a"));
+    const gone = run([{ type: "discard" }], asked.state);
+    expect(gone.state.open).toEqual(item("b"));
+    expect(gone.effects).toEqual([{ type: "perform", leave: open(item("b")), closed: item("a"), changed: false }]);
+  });
+
+  it("rule 3: a started new item asks, since it is only ever added by hand", () => {
+    const untouched = run([leave(open(NEW)), leave(CLOSE)]);
+    expect(untouched.state.open).toBeNull();
+    const started = run([leave(open(NEW)), edited(), leave(CLOSE)]);
+    expect(started.state.asking).toEqual({ leave: CLOSE, reason: NOT_ADDED });
+    const invalid = run([leave(open(NEW)), edited("URL is required."), leave(CLOSE)]);
+    expect(invalid.state.asking?.reason).toBe("URL is required.");
+  });
+
+  it("adding a new item closes its editor and reports the change", () => {
+    const { state, effects } = run([leave(open(NEW)), edited(), { type: "added" }]);
+    expect(state.open).toBeNull();
+    expect(effects.at(-1)).toEqual({ type: "perform", leave: CLOSE, closed: NEW, changed: true });
+  });
+
+  it("rule 4: the row is marked Saved only when something was stored", () => {
+    const saved = run([leave(open(item("a"))), edited(), { type: "saveStarted" }, { type: "saveSucceeded", dirty: false }, leave(CLOSE)]);
+    expect(saved.effects.at(-1)).toMatchObject({ type: "perform", changed: true });
+    const looked = run([leave(open(item("a"))), leave(CLOSE)]);
+    expect(looked.effects.at(-1)).toMatchObject({ type: "perform", changed: false });
+  });
+
+  it("a changed draft clears the last failure, so it is tried again", () => {
+    const failed = run([leave(open(item("a"))), edited(), { type: "saveStarted" }, { type: "saveFailed", message: "Offline" }]);
+    expect(failed.state.save).toBe("error");
+    const retyped = run([edited()], failed.state);
+    expect(retyped.state.save).toBe("idle");
+    expect(retyped.state.error).toBeNull();
+  });
+
+  it("says in one line what the save is doing or what is stopping it", () => {
+    const at = (events: EditorEvent[]) => saveLine(run([leave(open(item("a"))), ...events]).state).text;
+    expect(at([])).toBe("Changes save as you make them");
+    expect(at([edited()])).toBe("Saving…");
+    expect(at([edited(), { type: "saveStarted" }])).toBe("Saving…");
+    expect(at([edited(), { type: "saveStarted" }, { type: "saveSucceeded", dirty: false }])).toBe("Saved");
+    expect(at([edited("Name is required.")])).toBe("Not saved: Name is required.");
+    expect(at([edited(), { type: "saveStarted" }, { type: "saveFailed", message: "Offline" }])).toBe("Couldn't save: Offline");
+    // A new item only says what is missing once something was entered.
+    expect(saveLine(run([leave(open(NEW))]).state).text).toBe("");
+    expect(saveLine(run([leave(open(NEW)), edited("Name is required.")]).state).text).toBe("Name is required.");
+  });
+});

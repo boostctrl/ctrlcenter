@@ -61,6 +61,32 @@ here.
   them, and a change keeps saving if you move to another page. The old
   addresses, in bookmarks and in alerts already sent, lead to the pages
   that replaced them. (#584)
+- **Apps and bookmarks are edited in place.** The form that sat beside the
+  list is gone. Click a row and it opens into an editor right there, with
+  its settings in sections down the side: Details, Visibility and, for an
+  app, Monitoring, each with a line saying what it holds.
+  - **Changes save as you make them.** **Save now**, or Ctrl/⌘+S, saves at
+    once. A change that can't be saved yet, such as a half-typed address,
+    isn't sent: the editor says what is missing.
+  - **Closing never loses work.** Close, Esc, clicking another row, Add and
+    a link to another page all save first. If what's there can't be saved,
+    you're asked whether to keep editing or discard it.
+  - **A new item is added at the end,** where its editor opens, so nothing
+    else moves. On Bookmarks each group ends with its own Add. A row's
+    **⋯** menu has Move to top and Move to end, beside Move up and down.
+  - **Rows are lighter.** A drag handle, the name, who sees it, an app's
+    status, and the menu. Ticking apps for a group or tag is now a mode,
+    **Select**. **Filter** narrows the list; Apps can show one group.
+  - **Visibility** is one choice of three: everyone, admins only, or admins
+    and the people you choose. It replaces Only show when logged in.
+  - **Monitoring** shows an app's current state and its last 30 days above
+    its check settings.
+  - **Manage groups,** on both pages, replaces the Groups card on Boards &
+    widgets. A new group starts from **New group…** in the Group field.
+  - **The address follows the editor:** `/admin/apps?edit=<id>` opens that
+    app, a reload reopens it, and Back closes it.
+  - On a narrow screen the sections run across the top of the editor, and
+    on a phone the editor takes the page, with a back button. (#585)
 - **The Monitor is part of Integrations.** Admin → Integrations shows each
   service live, with how each is connected below it; they were a Monitor
   page and a Settings section. An integration's own page moved to

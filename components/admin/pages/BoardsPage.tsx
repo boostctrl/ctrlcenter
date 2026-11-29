@@ -14,7 +14,7 @@ export default function BoardsPage() {
   return (
     <AdminPageFrame page="boards" save={draft}>
       <CardGroup title="Boards and layout">
-        <LayoutSection d={draft} groupsState={groupsState} items={items} themePacks={themePacks} />
+        <LayoutSection d={draft} themePacks={themePacks} />
       </CardGroup>
       <CardGroup title="What each widget shows">
         <WidgetsSection d={draft} groups={groupsState.groups} tags={allTags(items.apps)} />

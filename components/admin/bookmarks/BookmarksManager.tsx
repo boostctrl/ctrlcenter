@@ -1,0 +1,569 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { BookmarkItem, Group, WidgetInstance } from "@/lib/schema";
+import { findGroupByName, groupBookmarks, groupName } from "@/lib/groups";
+import Icon from "@/components/Icon";
+import { RenameButton, RenameField } from "@/components/InlineRename";
+import { buttonClasses } from "@/lib/buttons";
+import { withHttpScheme } from "@/lib/urls";
+import { DragGrip, MoveButtons, TextField, controlClasses } from "../ui";
+import { useReorder, dropIndicatorClass, reorder } from "../useReorder";
+import { useToast } from "../Toast";
+import { fetchWithReauth } from "../reauth";
+import { useConfirm } from "../Confirm";
+import { apiErrorMessage } from "../apiError";
+import GroupsCard from "../GroupsCard";
+import type { GroupsState } from "../useGroups";
+import type { ItemsState } from "../useAdminData";
+import IconField from "../IconField";
+import InPlaceEditor from "../editor/InPlaceEditor";
+import RowMenu from "../editor/RowMenu";
+import { useItemEditor } from "../editor/useItemEditor";
+import { AddressField, GroupField, VisibilityFields, visibilitySummary } from "../editor/fields";
+import type { Target } from "../editor/editorMachine";
+import { host } from "../apps/appDraft";
+import { blankBookmark, bookmarkPayload, draftOfBookmark, validateBookmark, type BookmarkDraft } from "./bookmarkDraft";
+
+// The Bookmarks page (#585): bookmarks under their groups, each opening into
+// the same in-place editor Apps uses. A new bookmark's editor opens at the
+// end of the group it was started from (each group ends with its own Add),
+// or at the end of the list.
+
+export default function BookmarksManager({
+  items,
+  groupsState,
+  widgets = [],
+  initialEdit,
+}: {
+  // The shared bookmark list (#317).
+  items: ItemsState;
+  // The shared group list (#299): bookmarks are listed under their groups,
+  // in its order.
+  groupsState: GroupsState;
+  // For the groups' usage counts under Manage groups (#398).
+  widgets?: WidgetInstance[];
+  // The bookmark the address named (?edit=<id>).
+  initialEdit?: string;
+}) {
+  const { bookmarks, setBookmarks } = items;
+  const { groups, refresh: refreshGroups, save: saveGroups } = groupsState;
+  // Which group heading is showing its inline rename field, by id.
+  const [renamingGroup, setRenamingGroup] = useState<string | null>(null);
+  const toast = useToast();
+  const confirm = useConfirm();
+
+  async function send(url: string, method: "PUT" | "POST", d: BookmarkDraft, keepalive?: boolean): Promise<BookmarkItem> {
+    let res: Response;
+    try {
+      res = await fetchWithReauth(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bookmarkPayload(d)),
+        keepalive,
+      });
+    } catch {
+      throw new Error("the server couldn't be reached.");
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error(apiErrorMessage(data, "the server turned it down."));
+    }
+    const saved = (await res.json()) as BookmarkItem;
+    // Naming a group that didn't exist created it server-side.
+    if (!groups.some((g) => g.id === saved.group)) void refreshGroups();
+    return saved;
+  }
+
+  // The group the open bookmark was under when its editor opened. The editor
+  // stays there while the bookmark is edited, though a save may have moved
+  // the bookmark to another group: it shows up there once the editor closes.
+  const [openedIn, setOpenedIn] = useState<string | null>(null);
+  // The bookmark last opened or added stays in the list whatever the filter
+  // says (rule 5), until the filter is changed.
+  const [pinned, setPinned] = useState<string | null>(null);
+
+  const editor = useItemEditor<BookmarkDraft>({
+    basePath: "/admin/bookmarks",
+    initialEdit,
+    draftOf: (target) => {
+      if (target.kind === "new") {
+        setOpenedIn(target.at ?? null);
+        return blankBookmark(target.at ? groupName(groups, target.at) : "");
+      }
+      const b = bookmarks.find((x) => x.id === target.id);
+      setOpenedIn(b?.group ?? null);
+      return b ? draftOfBookmark(b, groups) : null;
+    },
+    stored: bookmarkPayload,
+    validate: validateBookmark,
+    save: async (id, d, opts) => {
+      const saved = await send(`/api/bookmarks/${id}`, "PUT", d, opts?.keepalive);
+      setBookmarks((prev) => prev.map((b) => (b.id === id ? saved : b)));
+    },
+    add: async (d) => {
+      const saved = await send("/api/bookmarks", "POST", d);
+      setBookmarks((prev) => [...prev, saved]);
+      setPinned(saved.id);
+      toast("Bookmark added");
+      return { id: saved.id };
+    },
+  });
+  const { target, draft, state } = editor;
+  const openId = target?.kind === "item" ? target.id : null;
+  const editing = target !== null;
+  const open = (next: Target, anchor?: Element | null) => {
+    if (next.kind === "item") setPinned(next.id);
+    editor.requestOpen(next, { anchor });
+  };
+
+  async function handleDelete(id: string) {
+    const index = bookmarks.findIndex((b) => b.id === id);
+    const removed = index >= 0 ? bookmarks[index] : undefined;
+    const ok = await confirm({
+      title: removed ? `Delete “${removed.name}”?` : "Delete this bookmark?",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/bookmarks/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        toast(apiErrorMessage(data, "Failed to delete"), "error");
+        return;
+      }
+    } catch {
+      toast("Failed to delete", "error");
+      return;
+    }
+    editor.dropIfOpen(id);
+    setBookmarks((prev) => prev.filter((b) => b.id !== id));
+    if (!removed) {
+      toast("Bookmark deleted");
+      return;
+    }
+    // Undo restores the same row (same id, so history and favorites still
+    // match) at its old position (#307).
+    toast(`Deleted “${removed.name}”`, "success", {
+      label: "Undo",
+      onClick: () => void undoDelete(removed, index),
+    });
+  }
+
+  async function undoDelete(item: BookmarkItem, index: number) {
+    try {
+      const res = await fetch("/api/bookmarks/restore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item, index }),
+      });
+      if (!res.ok) throw new Error();
+      setBookmarks(await res.json());
+      toast(`Restored “${item.name}”`);
+    } catch {
+      toast("Couldn't undo the delete", "error");
+    }
+  }
+
+  async function persistOrder(next: BookmarkItem[]) {
+    const previous = bookmarks;
+    setBookmarks(next); // optimistic
+    // A network failure counts as a failure too (#399).
+    let ok = false;
+    try {
+      const res = await fetchWithReauth("/api/bookmarks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: next.map((b) => b.id) }),
+      });
+      ok = res.ok;
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      setBookmarks(previous);
+      toast("Couldn't save the new order", "error");
+    }
+  }
+
+  // Commit a group's newly ordered bookmarks, rebuilding the flat list while
+  // leaving other groups' positions untouched. Shared by drag-and-drop and
+  // the row menu's moves.
+  function commitGroup(groupId: string, reordered: BookmarkItem[]) {
+    let gi = 0;
+    void persistOrder(bookmarks.map((b) => (b.group === groupId ? reordered[gi++] : b)));
+  }
+
+  async function persistGroups(next: Group[], done: string) {
+    try {
+      const moved = await saveGroups(next);
+      setBookmarks(moved.bookmarks);
+      toast(done);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't save the groups", "error");
+    }
+  }
+
+  // The group headings shown here are the groups with bookmarks; reordering
+  // them moves them within the full list (apps' groups keep their places).
+  async function persistGroupOrder(orderedIds: string[]) {
+    const shown = new Set(orderedIds);
+    let i = 0;
+    const next = groups.map((g) => (shown.has(g.id) ? groups.find((x) => x.id === orderedIds[i++])! : g));
+    await persistGroups(next, "Group order saved");
+  }
+
+  // Commit an inline group rename. An empty/unchanged field leaves everything
+  // untouched. Renaming onto another group's name merges the two, gated
+  // behind a confirm; the server moves every affected app and bookmark in one
+  // write. `to` comes trimmed from RenameField.
+  async function commitRename(id: string, to: string) {
+    const current = groups.find((g) => g.id === id);
+    if (!current || !to || to === current.name) {
+      setRenamingGroup(null);
+      return;
+    }
+    const other = findGroupByName(groups, to);
+    if (other && other.id !== id) {
+      const ok = await confirm({
+        title: `Merge “${current.name}” into “${other.name}”?`,
+        message: `Every app and bookmark in “${current.name}” moves into “${other.name}”.`,
+        confirmLabel: "Merge",
+      });
+      if (!ok) {
+        setRenamingGroup(null);
+        return;
+      }
+    }
+    await persistGroups(
+      groups.map((g) => (g.id === id ? { ...g, name: other && other.id !== id ? other.name : to } : g)),
+      other && other.id !== id ? "Groups merged" : "Group renamed"
+    );
+    // Only close OUR rename field: the save yielded, and the user may have
+    // already opened a rename on another group in the meantime.
+    setRenamingGroup((cur) => (cur === id ? null : cur));
+  }
+
+  const [query, setQuery] = useState("");
+  const filtering = query.trim() !== "";
+  const [managingGroups, setManagingGroups] = useState(false);
+
+  // Bookmarks under their groups, in the group list's order. A bookmark whose
+  // group the list doesn't carry (a hand edit) shows under its id, or
+  // "Other", and can't be renamed or reordered from here. The open bookmark
+  // is listed where its editor opened.
+  const views = useMemo(() => {
+    const placed = bookmarks.map((b) => (b.id === openId && openedIn !== null ? { ...b, group: openedIn } : b));
+    return groupBookmarks(placed, groups);
+  }, [bookmarks, groups, openId, openedIn]);
+  const known = new Set(groups.map((g) => g.id));
+  const orderedGroupIds = views.filter((v) => known.has(v.id)).map((v) => v.id);
+  const q = query.trim().toLowerCase();
+  const matches = (b: BookmarkItem) =>
+    !q || b.id === openId || b.id === pinned || [b.name, b.url].some((v) => v.toLowerCase().includes(q));
+
+  // Drag-and-drop for the group headings themselves. The per-group bookmark
+  // rows use their own `useReorder` inside `GroupRows` (hooks can't run in a
+  // loop). The heading is its own drop zone, so a row drag never bleeds into
+  // the group order.
+  const {
+    handlers: catHandlers,
+    grip: catGrip,
+    dragIndex: catDragIndex,
+    overIndex: catOverIndex,
+    dropEdge: catDropEdge,
+    move: moveGroup,
+  } = useReorder(orderedGroupIds, (ids) => void persistGroupOrder(ids));
+
+  const set = editor.update;
+  const editorNode =
+    target && draft ? (
+      <InPlaceEditor
+        label={target.kind === "new" ? "New bookmark" : `Edit ${draft.name.trim() || "bookmark"}`}
+        icon={<Icon icon={draft.icon} name={draft.name || "?"} size={24} />}
+        title={draft.name.trim() || (target.kind === "new" ? "New bookmark" : "Unnamed bookmark")}
+        statusLine={
+          target.kind === "new" ? (
+            draft.groupName.trim() ? `It joins the end of ${draft.groupName.trim()}.` : "Choose the group it joins."
+          ) : (
+            <span className="truncate">{host(draft.url)}</span>
+          )
+        }
+        listName="Bookmarks"
+        noun="bookmark"
+        state={state}
+        adding={editor.adding}
+        section={editor.section || "details"}
+        onSection={editor.setSection}
+        onClose={editor.requestClose}
+        onSaveNow={editor.saveNow}
+        onAdd={() => void editor.addNow()}
+        onDelete={target.kind === "item" ? () => void handleDelete(target.id) : undefined}
+        onKeepEditing={editor.keepEditing}
+        onDiscard={editor.discard}
+        sections={[
+          {
+            id: "details",
+            label: "Details",
+            summary: [draft.groupName.trim(), host(draft.url)].filter(Boolean).join(" · ") || "Name, group and address",
+            content: (
+              <>
+                <div className="grid gap-4 @[520px]:grid-cols-2">
+                  <TextField label="Name" required value={draft.name} onChange={(e) => set({ ...draft, name: e.target.value })} />
+                  <GroupField groups={groups} value={draft.groupName} onChange={(name) => set({ ...draft, groupName: name })} />
+                </div>
+                <AddressField
+                  value={draft.url}
+                  onChange={(url) => set({ ...draft, url })}
+                  onBlur={(typed) => set({ ...draft, url: withHttpScheme(typed) })}
+                />
+                <IconField value={draft.icon} onChange={(icon) => set({ ...draft, icon })} name={draft.name} />
+              </>
+            ),
+          },
+          {
+            id: "visibility",
+            label: "Visibility",
+            summary: visibilitySummary(draft),
+            content: (
+              <VisibilityFields
+                idPrefix="bookmark-audience"
+                noun="bookmark"
+                value={draft}
+                onChange={(v) => set({ ...draft, ...v })}
+                note="A group whose bookmarks are all hidden from someone disappears for them too."
+              />
+            ),
+          },
+        ]}
+      />
+    ) : null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Keeps the heading outline h1 → h2 → h3 for screen readers (#274). */}
+      <h2 className="sr-only">Your bookmarks</h2>
+      <div data-steps-aside className="flex flex-wrap items-center gap-2">
+        <label className="flex min-w-0 flex-1 basis-48 items-center sm:max-w-64">
+          <span className="sr-only">Filter bookmarks</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPinned(null);
+            }}
+            placeholder="Filter bookmarks"
+            className={`${controlClasses} w-full py-1.5 text-sm`}
+          />
+        </label>
+        <span className="hidden flex-1 sm:block" />
+        <button
+          type="button"
+          aria-expanded={managingGroups}
+          aria-controls="bookmarks-groups"
+          onClick={() => setManagingGroups((o) => !o)}
+          className={buttonClasses("ghost", "sm")}
+        >
+          Manage groups
+        </button>
+        <button type="button" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+          Add bookmark
+        </button>
+      </div>
+
+      {managingGroups && (
+        <div id="bookmarks-groups" data-steps-aside className="max-w-3xl">
+          <GroupsCard groupsState={groupsState} items={items} widgets={widgets} />
+        </div>
+      )}
+
+      <section aria-label="Bookmarks" data-editor-host className="glass-card @container flex flex-col gap-1 p-2 [--surface-lift:0px]">
+        {bookmarks.length === 0 && target?.kind !== "new" && (
+          <p className="px-3 py-6 text-sm text-ink-50">No bookmarks yet. Add your first one.</p>
+        )}
+        {bookmarks.length > 0 && filtering && !bookmarks.some(matches) && (
+          <p className="px-3 py-6 text-sm text-ink-50">No bookmarks match the filter.</p>
+        )}
+        {views.map(({ id, name, items: all }) => {
+          const shown = all.filter(matches);
+          const addingHere = target?.kind === "new" && target.at === id;
+          if (shown.length === 0 && !addingHere) return null;
+          const catIndex = orderedGroupIds.indexOf(id);
+          const movable = catIndex !== -1;
+          return (
+            <div key={id || "ungrouped"} className="flex flex-col">
+              <div
+                data-steps-aside
+                {...(movable && !editing && !filtering ? catHandlers(catIndex) : {})}
+                className={`flex items-center gap-2 px-2 pt-3 pb-1 transition-colors ${
+                  movable
+                    ? dropIndicatorClass(catIndex, { dragIndex: catDragIndex, overIndex: catOverIndex, dropEdge: catDropEdge })
+                    : ""
+                } ${catDragIndex === catIndex && movable ? "opacity-50" : ""}`}
+              >
+                {movable && !editing && !filtering && (
+                  <>
+                    <MoveButtons index={catIndex} count={orderedGroupIds.length} label={`group ${name}`} onMove={moveGroup} />
+                    <DragGrip {...catGrip(catIndex)} />
+                  </>
+                )}
+                {movable && renamingGroup === id ? (
+                  <RenameField
+                    initialValue={name}
+                    label={`Rename group ${name}`}
+                    onCommit={(v) => void commitRename(id, v)}
+                    onCancel={() => setRenamingGroup(null)}
+                    className="accent-focus min-w-0 rounded-md border border-fg/15 bg-fg/5 px-1.5 py-0.5 text-xs font-semibold tracking-[0.18em] text-fg uppercase outline-none"
+                  />
+                ) : (
+                  <>
+                    <h3 className="text-xs font-semibold tracking-[0.18em] text-ink-50 uppercase">{name}</h3>
+                    {movable && (
+                      <RenameButton
+                        label={`Rename group ${name}`}
+                        onClick={() => setRenamingGroup(id)}
+                        className="shrink-0 rounded-md p-1 text-ink-40 transition-colors hover:bg-fg/10 hover:text-ink-80"
+                      />
+                    )}
+                  </>
+                )}
+              </div>
+              <GroupRows
+                groupId={id}
+                all={all}
+                shown={shown}
+                openId={openId}
+                editorNode={editorNode}
+                flashId={editor.flashId}
+                canReorder={!editing && !filtering && movable}
+                editing={editing}
+                onReorder={commitGroup}
+                onOpen={open}
+                onDelete={handleDelete}
+              />
+              {addingHere
+                ? editorNode
+                : movable &&
+                  !filtering && (
+                    <button
+                      type="button"
+                      data-steps-aside
+                      onClick={(e) => open({ kind: "new", at: id }, e.currentTarget)}
+                      className="mx-2 mt-0.5 self-start rounded-lg px-2 py-1.5 text-xs text-ink-50 transition-colors hover:bg-fg/5 hover:text-ink-80"
+                    >
+                      + Add to {name}
+                    </button>
+                  )}
+            </div>
+          );
+        })}
+        {/* Started from the page's own Add: the editor opens at the end. */}
+        {target?.kind === "new" && target.at === undefined && editorNode}
+      </section>
+    </div>
+  );
+}
+
+// One group's bookmark rows, with drag-reorder scoped to this group (the
+// editor's Group field moves a bookmark to another group). Extracted so it
+// can own a `useReorder`: hooks can't be called per-iteration in the parent's
+// group loop. `onReorder` hands the group's newly ordered items back to the
+// parent, which rebuilds the flat bookmark list.
+function GroupRows({
+  groupId,
+  all,
+  shown,
+  openId,
+  editorNode,
+  flashId,
+  canReorder,
+  editing,
+  onReorder,
+  onOpen,
+  onDelete,
+}: {
+  groupId: string;
+  // The group's bookmarks, and those of them the filter shows.
+  all: BookmarkItem[];
+  shown: BookmarkItem[];
+  openId: string | null;
+  editorNode: React.ReactNode;
+  flashId: string | null;
+  canReorder: boolean;
+  editing: boolean;
+  onReorder: (groupId: string, next: BookmarkItem[]) => void;
+  onOpen: (target: Target, anchor?: Element | null) => void;
+  onDelete: (id: string) => void;
+}) {
+  const commit = (next: BookmarkItem[]) => onReorder(groupId, next);
+  const { handlers, grip, dragIndex, overIndex, dropEdge } = useReorder(all, commit);
+  const moveTo = (from: number, to: number) => {
+    if (from !== to && to >= 0 && to < all.length) commit(reorder(all, from, to));
+  };
+
+  return (
+    <>
+      {shown.map((bookmark) => {
+        const index = all.indexOf(bookmark);
+        if (bookmark.id === openId) return <div key={bookmark.id}>{editorNode}</div>;
+        return (
+          <div
+            key={bookmark.id}
+            data-row={bookmark.id}
+            data-steps-aside
+            {...(canReorder ? handlers(index) : {})}
+            className={`flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-fg/[0.04] ${dropIndicatorClass(
+              index,
+              { dragIndex, overIndex, dropEdge }
+            )} ${dragIndex === index ? "opacity-50" : ""}`}
+          >
+            <span className={`flex w-5 shrink-0 justify-center ${canReorder ? "" : "invisible"}`}>
+              <DragGrip {...grip(index)} />
+            </span>
+            {/* As on Apps: the button is the name, stretched over the cell. */}
+            <div className="relative flex min-w-0 flex-1 items-center gap-3 py-1">
+              <Icon icon={bookmark.icon} name={bookmark.name} size={24} />
+              <span className="min-w-0">
+                <span className="flex items-center gap-2 font-medium">
+                  <button
+                    type="button"
+                    data-row-open
+                    aria-label={`Edit ${bookmark.name}`}
+                    onClick={(e) => onOpen({ kind: "item", id: bookmark.id }, e.currentTarget.closest("[data-row]"))}
+                    className="row-open min-w-0 truncate text-left font-medium"
+                  >
+                    {bookmark.name}
+                  </button>
+                  {flashId === bookmark.id && (
+                    <span role="status" className="saved-tag shrink-0 text-xs font-semibold text-status-up">
+                      Saved
+                    </span>
+                  )}
+                </span>
+                <span className="block truncate text-xs text-ink-50">{host(bookmark.url)}</span>
+              </span>
+            </div>
+            <span className="w-auto shrink-0 truncate text-xs text-ink-70 @[40rem]:w-40">
+              <span className={bookmark.private ? "" : "hidden @[40rem]:inline"}>
+                {visibilitySummary({ private: bookmark.private, audience: bookmark.audience ?? null, some: true })}
+              </span>
+            </span>
+            <RowMenu
+              label={`More for ${bookmark.name}`}
+              actions={[
+                { label: "Edit", onSelect: () => onOpen({ kind: "item", id: bookmark.id }) },
+                { label: "Move up", onSelect: () => moveTo(index, index - 1), disabled: !canReorder || index === 0 },
+                { label: "Move down", onSelect: () => moveTo(index, index + 1), disabled: !canReorder || index === all.length - 1 },
+                { label: "Move to top", onSelect: () => moveTo(index, 0), disabled: editing || index === 0 },
+                { label: "Move to end", onSelect: () => moveTo(index, all.length - 1), disabled: editing || index === all.length - 1 },
+                { label: "Delete", onSelect: () => void onDelete(bookmark.id), danger: true },
+              ]}
+            />
+          </div>
+        );
+      })}
+    </>
+  );
+}
