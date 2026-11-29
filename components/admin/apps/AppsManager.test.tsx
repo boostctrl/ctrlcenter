@@ -1,0 +1,363 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { appItemSchema, type AppItem } from "@/lib/schema";
+import { ToastProvider } from "../Toast";
+import { ConfirmProvider } from "../Confirm";
+import { useItems } from "../useAdminData";
+import { useGroups } from "../useGroups";
+
+vi.mock("@/components/PrefsProvider", async (original) => ({
+  ...(await original<typeof import("@/components/PrefsProvider")>()),
+  useLookPrefs: () => ({ surfaceIsLight: false }),
+  useLocalePrefs: () => ({ timezone: "UTC" }),
+}));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
+}));
+// The page asks the admin frame to hold a link while an editor has work in
+// it; on its own there is no frame.
+vi.mock("../AdminContext", () => ({ useLeaveGuard: () => {} }));
+
+const { default: AppsManager } = await import("./AppsManager");
+
+// The Apps page and its in-place editor (#585).
+const app = (over: Partial<AppItem> & { id: string; name: string }) =>
+  appItemSchema.parse({ url: `https://${over.id}.example.com`, ...over });
+const plex = app({ id: "plex", name: "Plex" });
+const nas = app({ id: "nas", name: "NAS" });
+const wiki = app({ id: "wiki", name: "Wiki" });
+
+function Harness({ apps }: { apps: AppItem[] }) {
+  const items = useItems(apps, []);
+  const groupsState = useGroups([]);
+  return <AppsManager items={items} groupsState={groupsState} statusChecksEnabled={false} statusInterval={5} />;
+}
+const mount = (apps: AppItem[] = [plex, nas, wiki]) =>
+  render(
+    <ToastProvider>
+      <ConfirmProvider>
+        <Harness apps={apps} />
+      </ConfirmProvider>
+    </ToastProvider>
+  );
+
+// What was sent, oldest first, and how the next save answers.
+let sent: { url: string; method: string; body: Record<string, unknown> }[];
+let respond: (url: string, method: string, body: Record<string, unknown>) => Response | Promise<Response>;
+
+// The app the server would hand back for what was sent (a null clears a
+// field).
+const stored = (id: string, body: Record<string, unknown>) =>
+  appItemSchema.parse({ id, ...Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null)) });
+// The editor's footer Close (its header has the same, as an icon).
+const close = (editor: HTMLElement) => within(editor).getAllByRole("button", { name: "Close" }).at(-1)!;
+
+const list = () => screen.getByRole("region", { name: "Apps" });
+const rowNames = () =>
+  within(list())
+    .getAllByRole("button", { name: /^Edit / })
+    .map((b) => b.getAttribute("aria-label")!.slice(5));
+const editorOf = (name: string) => screen.getByRole("region", { name });
+// The whole row an app's button sits in: its name, subtitle and tags.
+const rowOf = (name: string) => screen.getByRole("button", { name: `Edit ${name}` }).closest<HTMLElement>("[data-row]")!;
+const puts = () => sent.filter((s) => s.method === "PUT");
+
+beforeEach(() => {
+  sent = [];
+  respond = (url, _method, body) => Response.json(stored(url.split("/").pop() === "apps" ? "new1" : url.split("/").pop()!, body));
+  window.history.replaceState(null, "", "/admin/apps");
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      // The group list's refresh hasn't come back yet.
+      if (url === "/api/groups") return new Promise<Response>(() => {});
+      if (method === "GET") return Response.json({});
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      sent.push({ url, method, body });
+      return respond(url, method, body);
+    })
+  );
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("Apps: editing in place (#585)", () => {
+  it("opens the row that was pressed into an editor, in the list, with its sections", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit NAS" }));
+    const editor = editorOf("Edit NAS");
+    // In the list, between the rows around it.
+    expect(list().contains(editor)).toBe(true);
+    expect(rowNames()).toEqual(["Plex", "Wiki"]);
+    expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Detailsnas.example.com",
+      "VisibilityEveryone",
+      "MonitoringHTTP · checks are off",
+    ]);
+    expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("NAS");
+    // The keyboard is in the editor, and the address names the app (rule 9).
+    expect(document.activeElement).toBe(within(editor).getByLabelText("Name"));
+    expect(window.location.search).toBe("?edit=nas");
+  });
+
+  it("saves a change by itself after a pause, and marks the row Saved once closed (rule 4)", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit NAS" }));
+    await user.type(within(editorOf("Edit NAS")).getByLabelText("Subtitle"), "TrueNAS");
+    expect(puts()).toHaveLength(0);
+    await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 2000 });
+    expect(puts()[0]).toMatchObject({ url: "/api/apps/nas", body: { name: "NAS", subtitle: "TrueNAS" } });
+    await within(editorOf("Edit NAS")).findByText("Saved");
+
+    await user.click(close(editorOf("Edit NAS")));
+    expect(screen.queryByRole("region", { name: "Edit NAS" })).toBeNull();
+    expect(rowOf("NAS").textContent).toContain("TrueNAS");
+    within(rowOf("NAS")).getByText("Saved");
+    // Rule 6: the keyboard is back on the row that was open.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit NAS" }));
+    expect(rowNames()).toEqual(["Plex", "NAS", "Wiki"]);
+  });
+
+  it("saves at once on Save now, and on Ctrl+S", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    const editor = editorOf("Edit Plex");
+    expect(within(editor).getByRole<HTMLButtonElement>("button", { name: "Save now" }).disabled).toBe(true);
+    await user.type(within(editor).getByLabelText("Subtitle"), "Media");
+    await user.click(within(editor).getByRole("button", { name: "Save now" }));
+    expect(puts()).toHaveLength(1);
+    await within(editor).findByText("Saved");
+    await user.type(within(editor).getByLabelText("Subtitle"), "!");
+    await user.keyboard("{Control>}s{/Control}");
+    expect(puts()).toHaveLength(2);
+    expect(puts()[1].body.subtitle).toBe("Media!");
+  });
+
+  it("rule 2: closing saves what is pending first", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    await user.type(within(editorOf("Edit Plex")).getByLabelText("Subtitle"), "Media");
+    await user.keyboard("{Escape}");
+    expect(puts()).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Edit Plex" })).toBeNull());
+    expect(rowOf("Plex").textContent).toContain("Media");
+  });
+
+  it("rules 1 and 2: pressing another row saves this one, then opens that one", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    await user.type(within(editorOf("Edit Plex")).getByLabelText("Subtitle"), "Media");
+    await user.click(screen.getByRole("button", { name: "Edit Wiki" }));
+    expect(puts()).toHaveLength(1);
+    await screen.findByRole("region", { name: "Edit Wiki" });
+    expect(screen.queryByRole("region", { name: "Edit Plex" })).toBeNull();
+    expect(screen.getAllByRole("region", { name: /^Edit / })).toHaveLength(1);
+    expect(window.location.search).toBe("?edit=wiki");
+  });
+
+  it("rule 3: a change that can't be saved isn't sent, and asks before it is left", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    const editor = editorOf("Edit Plex");
+    await user.clear(within(editor).getByLabelText("Name"));
+    await within(editor).findByText("Not saved: It needs a name.");
+    await new Promise((r) => setTimeout(r, 800));
+    expect(puts()).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Edit Wiki" }));
+    const ask = screen.getByRole("group", { name: "Changes that can't be saved" });
+    expect(ask.textContent).toContain("has changes that can't be saved. It needs a name.");
+    await user.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByRole("group", { name: "Changes that can't be saved" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Edit Wiki" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Edit Wiki" }));
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+    await screen.findByRole("region", { name: "Edit Wiki" });
+    // The stored app is as it was.
+    expect(rowNames()).toEqual(["Plex", "NAS"]);
+    expect(puts()).toHaveLength(0);
+  });
+
+  it("rule 3: a save the server turns down asks, with what it said", async () => {
+    const user = userEvent.setup();
+    respond = () => Response.json({ error: "That name is taken" }, { status: 400 });
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    await user.type(within(editorOf("Edit Plex")).getByLabelText("Subtitle"), "Media");
+    await user.click(close(editorOf("Edit Plex")));
+    const ask = await screen.findByRole("group", { name: "Changes that can't be saved" });
+    expect(ask.textContent).toContain("That name is taken");
+    expect(screen.getByRole("region", { name: "Edit Plex" })).toBeDefined();
+  });
+
+  it("rule 5: the open app stays in the list whatever the filter says", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    await user.type(screen.getByRole("searchbox", { name: "Filter apps" }), "wiki");
+    expect(screen.getByRole("region", { name: "Edit Plex" })).toBeDefined();
+    expect(rowNames()).toEqual(["Wiki"]);
+    // Select waits until the editor is closed.
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Select" }).disabled).toBe(true);
+  });
+
+  it("follows Back: it closes the editor the address opened", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    expect(window.location.search).toBe("?edit=plex");
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.queryByRole("region", { name: "Edit Plex" })).toBeNull();
+    expect(window.location.search).toBe("");
+  });
+});
+
+describe("Apps: adding (#585)", () => {
+  it("opens a new app's editor at the end of the list, and the app stays there once added", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Add app" }));
+    const editor = editorOf("New app");
+    // After every row: where the app will be.
+    expect(list().lastElementChild).toBe(editor);
+    expect(document.activeElement).toBe(within(editor).getByLabelText("Name"));
+    await user.type(within(editor).getByLabelText("Name"), "Jellyfin");
+    await user.type(within(editor).getByLabelText(/^URL/), "jf.lan:8096");
+    // Nothing is stored until Add.
+    await new Promise((r) => setTimeout(r, 800));
+    expect(sent).toHaveLength(0);
+    await user.click(within(editor).getByRole("button", { name: "Add app" }));
+    await screen.findByText("Application added");
+    expect(sent[0]).toMatchObject({ url: "/api/apps", method: "POST", body: { name: "Jellyfin", url: "http://jf.lan:8096" } });
+    expect(screen.queryByRole("region", { name: "New app" })).toBeNull();
+    // The rows above it haven't moved, and it is last.
+    expect(rowNames()).toEqual(["Plex", "NAS", "Wiki", "Jellyfin"]);
+    within(rowOf("Jellyfin")).getByText("Saved");
+  });
+
+  it("rule 5: keeps what was just added or closed in the list, whatever the filter says", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.type(screen.getByRole("searchbox", { name: "Filter apps" }), "wiki");
+    expect(rowNames()).toEqual(["Wiki"]);
+    await user.click(screen.getByRole("button", { name: "Add app" }));
+    const editor = editorOf("New app");
+    await user.type(within(editor).getByLabelText("Name"), "Jellyfin");
+    await user.type(within(editor).getByLabelText(/^URL/), "jf.lan");
+    await user.click(within(editor).getByRole("button", { name: "Add app" }));
+    await screen.findByText("Application added");
+    expect(rowNames()).toEqual(["Wiki", "Jellyfin"]);
+    // Until the filter is changed, which is asking again.
+    await user.type(screen.getByRole("searchbox", { name: "Filter apps" }), "!");
+    expect(screen.queryByRole("button", { name: "Edit Jellyfin" })).toBeNull();
+  });
+
+  it("says what a new app is missing instead of adding it", async () => {
+    const user = userEvent.setup();
+    mount([]);
+    await user.click(screen.getByRole("button", { name: "Add app" }));
+    const editor = editorOf("New app");
+    await user.type(within(editor).getByLabelText("Name"), "Jellyfin");
+    await user.click(within(editor).getByRole("button", { name: "Add app" }));
+    within(editor).getByText("It needs a URL.");
+    expect(sent).toHaveLength(0);
+    // Left with something in it, it asks; untouched, it would just close.
+    await user.click(within(editor).getByRole("button", { name: "Cancel" }));
+    screen.getByRole("group", { name: "Changes that can't be saved" });
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.queryByRole("region", { name: "New app" })).toBeNull();
+  });
+
+  // #473: after adding a push-check app under a new group, its editor stays
+  // open for the push URL, and its Group field showed the new group's id
+  // because the group list hadn't refreshed yet.
+  it("keeps a just-added push app open on its push URL, under the group name that was typed", async () => {
+    const user = userEvent.setup();
+    respond = (_url, _method, body) => Response.json({ ...body, id: "a1", group: "g_abc123", tags: [], pushToken: "tok123" });
+    mount([]);
+    await user.click(screen.getByRole("button", { name: "Add app" }));
+    const editor = editorOf("New app");
+    await user.type(within(editor).getByLabelText("Name"), "Nightly backup");
+    await user.type(within(editor).getByLabelText(/^URL/), "https://backup.example.com");
+    await user.selectOptions(within(editor).getByLabelText("Group"), "New group…");
+    await user.type(within(editor).getByLabelText("New group's name"), "Backups");
+    await user.click(within(editor).getByRole("tab", { name: /^Monitoring/ }));
+    await user.selectOptions(within(editor).getByLabelText(/^Check method/), "push");
+    await user.click(within(editor).getByRole("button", { name: "Add app" }));
+    expect(await screen.findByText("Application added — copy its push URL below")).toBeTruthy();
+    const stored = await screen.findByRole("region", { name: "Edit Nightly backup" });
+    expect(within(stored).getByLabelText<HTMLInputElement>("Push URL").value).toContain("/api/push/tok123");
+    await user.click(within(stored).getByRole("tab", { name: /^Details/ }));
+    expect(within(stored).getByLabelText<HTMLInputElement>("New group's name").value).toBe("Backups");
+  });
+});
+
+describe("Apps: the row menu and the list", () => {
+  it("moves a row to the top or the end without a drag", async () => {
+    const user = userEvent.setup();
+    respond = () => Response.json({ ok: true });
+    mount();
+    await user.click(screen.getByRole("button", { name: "More for Wiki" }));
+    await user.click(screen.getByRole("menuitem", { name: "Move to top" }));
+    expect(rowNames()).toEqual(["Wiki", "Plex", "NAS"]);
+    expect(sent.at(-1)).toMatchObject({ url: "/api/apps", method: "PATCH", body: { ids: ["wiki", "plex", "nas"] } });
+    await user.click(screen.getByRole("button", { name: "More for Wiki" }));
+    await user.click(screen.getByRole("menuitem", { name: "Move to end" }));
+    expect(rowNames()).toEqual(["Plex", "NAS", "Wiki"]);
+  });
+
+  it("ticks apps only in Select mode, where a row's press ticks it instead of opening it", async () => {
+    const user = userEvent.setup();
+    mount();
+    expect(screen.queryByRole("button", { name: "Select NAS" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    const nas = screen.getByRole("button", { name: "Select NAS" });
+    expect(nas.getAttribute("aria-pressed")).toBe("false");
+    await user.click(nas);
+    expect(nas.getAttribute("aria-pressed")).toBe("true");
+    within(screen.getByRole("region", { name: "Change the selected apps" })).getByText("1 app selected");
+    await user.click(screen.getByRole("button", { name: "Select Plex" }));
+    screen.getByText("2 apps selected");
+    expect(screen.queryByRole("region", { name: /^Edit / })).toBeNull();
+    // Done leaves the mode, and the rows open again.
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    screen.getByRole("region", { name: "Edit Plex" });
+  });
+
+  // #495: the panel's open state was worked out from the fields on every
+  // render, so clearing the last override snapped it shut under the cursor.
+  it("keeps Advanced check settings open while its fields are cleared", async () => {
+    const user = userEvent.setup();
+    mount([app({ id: "a", name: "Plex", interval: 5 })]);
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    await user.click(screen.getByRole("tab", { name: /^Monitoring/ }));
+    const panel = screen.getByText("Advanced check settings").closest("details")!;
+    expect(panel.open).toBe(true);
+    await user.clear(screen.getByLabelText(/^Interval/));
+    expect(panel.open).toBe(true);
+  });
+});

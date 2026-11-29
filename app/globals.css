@@ -1213,3 +1213,83 @@ select optgroup {
 [data-motion="off"] .motion-safe\:animate-ping {
   animation: none;
 }
+
+/* The in-place editor (#585): the row an admin opens settles in rather than
+   snapping, and a row whose editor just closed says "Saved" for a moment.
+   Neither moves under reduced motion or the Still motion level. */
+@keyframes inplace-editor-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes saved-tag {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.inplace-editor {
+  animation: inplace-editor-in 0.18s ease;
+}
+.saved-tag {
+  animation: saved-tag 2.4s ease forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .inplace-editor,
+  .saved-tag {
+    animation: none;
+  }
+}
+[data-motion="off"] .inplace-editor,
+[data-motion="off"] .saved-tag {
+  animation: none;
+}
+/* A row's name is the button that opens it; the button's hit area and its
+   focus ring are the whole cell it sits in. */
+.row-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0.5rem;
+}
+.row-open:focus-visible {
+  outline: none;
+}
+.row-open:focus-visible::after {
+  /* The ring every control gets (#274), drawn round the cell. */
+  outline: 2px solid var(--scene-from);
+  outline-offset: 2px;
+}
+/* On a phone the open editor is the page: the heading, the filter and the
+   other rows step aside until it closes, and its back button returns to
+   them. The page's heading stays for a screen reader, which still needs to
+   know which page this is. */
+@media (max-width: 639.98px) {
+  main:has([data-inplace-editor]) [data-steps-aside]:not([data-steps-aside="heading"]) {
+    display: none;
+  }
+  main:has([data-inplace-editor]) [data-steps-aside="heading"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* The list's card would only frame the editor a second time. */
+  main:has([data-inplace-editor]) [data-editor-host] {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .inplace-editor {
+    margin: 0;
+  }
+}

@@ -159,8 +159,15 @@ try {
   };
 
   await addBoards();
-  if (BROWSER === "webkit") await webkitSizedCells();
-  else await chromiumPhases(run);
+  if (BROWSER === "webkit") {
+    await webkitSizedCells();
+    // The editor's keyboard contract in Safari's engine too (#585): focus
+    // moves differently there (#430).
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await signIn(ctx);
+    await inPlaceEditor(ctx);
+    await ctx.close();
+  } else await chromiumPhases(run);
 } catch (e) {
   failures.push(`smoke run aborted: ${e instanceof Error ? e.message : e}`);
 } finally {
@@ -243,6 +250,26 @@ async function chromiumPhases(run) {
       await run(ctx, p, `${shot}-${scheme}`);
     }
     if (scheme === "light") await adminAddresses(ctx);
+    // The in-place editor (#585), open on an app and on a bookmark, and a new
+    // app's blank one, each audited.
+    await run(ctx, "/admin/apps", `admin-apps-editor-${scheme}`, async (page) => {
+      await page.locator("[data-row-open]").first().click();
+      await page.locator("[data-inplace-editor]").waitFor({ timeout: 5_000 });
+      await page.getByRole("tab", { name: /^Monitoring/ }).click();
+    });
+    await run(ctx, "/admin/apps", `admin-apps-new-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: "Add app", exact: true }).click();
+      await page.getByRole("region", { name: "New app" }).getByRole("tab", { name: /^Visibility/ }).click();
+    });
+    await run(ctx, "/admin/bookmarks", `admin-bookmarks-editor-${scheme}`, async (page) => {
+      await page.locator("[data-row-open]").first().click();
+      await page.locator("[data-inplace-editor]").waitFor({ timeout: 5_000 });
+    });
+    await run(ctx, "/admin/apps", `admin-apps-rowmenu-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: /^More for / }).first().click();
+      await page.getByRole("menu").waitFor({ timeout: 5_000 });
+    });
+    if (scheme === "light") await inPlaceEditor(ctx);
     await adminNarrow(scheme, run);
     // The editor with a card selected (#313): its floating toolbar and
     // handles, audited too.
@@ -458,6 +485,30 @@ async function adminNarrow(scheme, run) {
         for (const p of problems) failures.push(`/admin/${id} at ${width}px: ${p}`);
       });
     }
+    // On a phone the open editor is the page; wider, it sits in the list with
+    // its sections across the top once it is narrow.
+    await run(ctx, "/admin/apps", `admin-apps-editor-${name}-${scheme}`, async (page) => {
+      await page.locator("[data-row-open]").first().click();
+      const editor = page.locator("[data-inplace-editor]");
+      await editor.waitFor({ timeout: 5_000 });
+      const seen = await page.evaluate(() => {
+        // On show: laid out, and more than the one pixel a heading kept
+        // for screen readers alone takes.
+        const shown = (el) => !!el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().height > 1;
+        return {
+          rows: [...document.querySelectorAll("[data-row]")].filter(shown).length,
+          // The block the page's heading is in: on a phone it is clipped to
+          // a pixel while an editor is open, the h1 kept for screen readers.
+          heading: shown(document.querySelector("main h1")?.closest("[data-steps-aside]")),
+          h1: !!document.querySelector("main h1"),
+          spill: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      if (seen.spill > 0) failures.push(`/admin/apps editor at ${width}px: the page is ${seen.spill}px wider than the screen`);
+      if (width < 640 && (seen.rows > 0 || seen.heading)) failures.push(`/admin/apps editor at ${width}px: the list still shows behind the editor`);
+      if (width >= 640 && seen.rows === 0) failures.push(`/admin/apps editor at ${width}px: the other rows are gone`);
+      if (!seen.h1) failures.push(`/admin/apps editor at ${width}px: the page has lost its heading`);
+    });
     await run(ctx, "/admin/apps", `admin-menu-${name}-${scheme}`, async (page) => {
       await page.getByRole("button", { name: "Menu" }).click();
       const menu = page.getByRole("navigation", { name: "Admin" });
@@ -468,6 +519,69 @@ async function adminNarrow(scheme, run) {
     await ctx.close();
   }
   console.log(`ok    the admin folds its sidebar into a menu below 900px (${scheme})`);
+}
+
+// The in-place editor on /admin/apps, end to end (#585): a row opens into an
+// editor with the keyboard in it and the address naming it; an edit saves by
+// itself and is stored; Esc closes it, hands the focus back to the row and
+// clears the address; and a new app is added at the end, the rows above it
+// unmoved. Run in Chromium and in WebKit. The app it adds is deleted again.
+async function inPlaceEditor(ctx) {
+  const page = await ctx.newPage();
+  const say = (what) => {
+    throw new Error(what);
+  };
+  const rows = () => page.locator("[data-row-open]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  const focusLabel = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null);
+  try {
+    await page.goto(`${base}/admin/apps`);
+    const before = await rows();
+    const row = before[0];
+    if (!row) say("the apps list is empty");
+    await page.getByRole("button", { name: row, exact: true }).click();
+    const editor = page.getByRole("region", { name: row, exact: true });
+    await editor.waitFor({ timeout: 5_000 });
+    if (!(await editor.evaluate((el) => el.contains(document.activeElement)))) say("opening a row didn't move the focus into its editor");
+    const id = new URL(page.url()).searchParams.get("edit");
+    if (!id) say("the address doesn't name the open app");
+
+    const stamp = `smoke ${Date.now() % 100000}`;
+    await editor.getByRole("textbox", { name: "Subtitle", exact: true }).fill(stamp);
+    await editor.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor({ timeout: 10_000 });
+    const stored = await (await ctx.request.get(`${base}/api/apps`)).json();
+    if (stored.find((a) => a.id === id)?.subtitle !== stamp) say("the edit wasn't stored");
+
+    // A reload reopens it (rule 9).
+    await page.reload();
+    await page.getByRole("region", { name: row, exact: true }).waitFor({ timeout: 10_000 });
+
+    await page.keyboard.press("Escape");
+    await page.getByRole("region", { name: row, exact: true }).waitFor({ state: "detached", timeout: 5_000 });
+    if ((await focusLabel()) !== row) say(`closing left the focus on ${await focusLabel()}, not the row`);
+    if (new URL(page.url()).searchParams.has("edit")) say("the address still names the app after closing");
+
+    await page.getByRole("button", { name: "Add app", exact: true }).click();
+    const blank = page.getByRole("region", { name: "New app" });
+    await blank.getByRole("textbox", { name: "Name", exact: true }).fill("Smoke added");
+    await blank.getByRole("textbox", { name: "URL", exact: true }).fill("smoke-added.example.com");
+    await blank.getByRole("button", { name: "Add app", exact: true }).click();
+    await blank.waitFor({ state: "detached", timeout: 10_000 });
+    const after = await rows();
+    if (after.at(-1) !== "Edit Smoke added") say(`the new app is at ${after.indexOf("Edit Smoke added")}, not last`);
+    if (after.slice(0, -1).join("|") !== before.join("|")) say("adding an app moved the rows above it");
+    console.log(`ok    /admin/apps: a row edits in place, saves by itself, and a new app lands last (${BROWSER})`);
+  } catch (e) {
+    await page.screenshot({ path: path.join(OUT, `editor-failed-${BROWSER}.png`), fullPage: true }).catch(() => {});
+    failures.push(`in-place editor (${BROWSER}): ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    // Leave the list as the later phases expect it.
+    try {
+      const apps = await (await ctx.request.get(`${base}/api/apps`)).json();
+      for (const a of apps.filter((x) => x.name === "Smoke added"))
+        await ctx.request.delete(`${base}/api/apps/${a.id}`, { headers: { Origin: base } });
+    } catch {}
+    await page.close();
+  }
 }
 
 // The first-run setup (#304): with a fresh install's config swapped in, /admin

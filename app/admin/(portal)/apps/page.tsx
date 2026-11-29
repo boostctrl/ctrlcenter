@@ -5,7 +5,11 @@ import AppsPage from "@/components/admin/pages/AppsPage";
 
 export const metadata: Metadata = { title: adminTitle("apps") };
 
-export default async function Page() {
+// ?edit=<id> names the app whose editor is open (#585). Read here and handed
+// down, not through useSearchParams, which would put the page behind a
+// Suspense boundary (#132).
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage(adminPage("apps").href);
-  return <AppsPage />;
+  const { edit } = await searchParams;
+  return <AppsPage edit={typeof edit === "string" ? edit : undefined} />;
 }

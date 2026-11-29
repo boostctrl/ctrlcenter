@@ -38,7 +38,8 @@ export default function AdminPageFrame({
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+      {/* Steps aside on a phone while an in-place editor is open (#585). */}
+      <div data-steps-aside="heading" className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{label}</h1>
           <p className="mt-1 max-w-prose text-sm text-ink-50">{blurb}</p>

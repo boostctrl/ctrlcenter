@@ -1,0 +1,107 @@
+import { describe, it, expect } from "vitest";
+import { appItemSchema, type Group } from "@/lib/schema";
+import { visibilitySummary } from "../editor/fields";
+import { BLANK_APP, appPayload, appSummaries, draftOfApp, validateApp, type AppDraft } from "./appDraft";
+import { bookmarkPayload, blankBookmark, validateBookmark } from "../bookmarks/bookmarkDraft";
+
+// What an app's editor sends, what it refuses to send, and what its sections
+// say of themselves (#585).
+const draft = (over: Partial<AppDraft> = {}): AppDraft => ({ ...BLANK_APP, name: "Plex", url: "https://plex.lan", ...over });
+const GROUPS: Group[] = [{ id: "g_media", name: "Media" }];
+
+describe("an app's draft", () => {
+  it("reads a stored app back into the fields as typed", () => {
+    const app = appItemSchema.parse({
+      id: "a",
+      name: "Plex",
+      url: "https://plex.lan",
+      group: "g_media",
+      tags: ["video", "family"],
+      private: true,
+      audience: { users: ["sam"] },
+      expectStatus: "200-399",
+      interval: 10,
+    });
+    expect(draftOfApp(app, GROUPS)).toMatchObject({
+      groupName: "Media",
+      tags: "video, family",
+      private: true,
+      some: true,
+      upMode: "ok",
+      interval: "10",
+      timeout: "",
+      methodChosen: true,
+    });
+  });
+
+  it("sends a bare host with a scheme, tags as a list, and trims what was typed", () => {
+    expect(appPayload(draft({ name: " Plex ", url: "plex.lan:32400", tags: "video, ,family" }), false)).toMatchObject({
+      name: "Plex",
+      url: "http://plex.lan:32400",
+      tags: ["video", "family"],
+    });
+  });
+
+  it("sends only the fields the check method uses, so a change of method leaves nothing stale", () => {
+    const sent = appPayload(draft({ checkType: "keyword", keyword: "Welcome", expectStatus: "200-299", jsonQuery: "$.ok", port: "8080" }), true);
+    expect(sent).toMatchObject({ keyword: "Welcome", expectStatus: "", jsonQuery: "", port: null });
+  });
+
+  it("clears a blanked number when editing, and leaves it out when adding", () => {
+    expect(appPayload(draft({ interval: "" }), true).interval).toBeNull();
+    expect(appPayload(draft({ interval: "" }), false).interval).toBeUndefined();
+    expect(appPayload(draft({ interval: "15" }), true).interval).toBe(15);
+  });
+
+  it("sends an audience only for an app shared with chosen people", () => {
+    const audience = { users: ["sam"] };
+    expect(appPayload(draft({ private: true, some: true, audience }), true).audience).toEqual(audience);
+    // Admins only, or public again: the list that was ticked isn't sent.
+    expect(appPayload(draft({ private: true, some: false, audience }), true).audience).toBeNull();
+    expect(appPayload(draft({ private: false, some: true, audience }), true).audience).toBeNull();
+  });
+
+  it("says what stops a draft from being stored, and nothing when it can be", () => {
+    expect(validateApp(draft())).toBeNull();
+    expect(validateApp(draft({ name: "  " }))).toBe("It needs a name.");
+    expect(validateApp(draft({ url: "" }))).toBe("It needs a URL.");
+    expect(validateApp(draft({ url: "ftp://files.lan" }))).toBe("The URL isn't a web address (http:// or https://).");
+    expect(validateApp(draft({ url: "http://" }))).toBe("The URL isn't a web address (http:// or https://).");
+    // A bare host is one: it gets its scheme when stored.
+    expect(validateApp(draft({ url: "plex.lan:32400" }))).toBeNull();
+    expect(validateApp(draft({ interval: "0" }))).toBe("Interval must be a whole number from 1 to 60.");
+    expect(validateApp(draft({ retries: "2.5" }))).toBe("Retries must be a whole number from 0 to 5.");
+    expect(validateApp(draft({ checkType: "json", jsonQuery: "status ==" }))).toMatch(/^JSON query: /);
+    // What the chosen method doesn't use, and an app that isn't checked, can't hold it up.
+    expect(validateApp(draft({ checkType: "http", port: "99999" }))).toBeNull();
+    expect(validateApp(draft({ monitor: false, interval: "0" }))).toBeNull();
+  });
+
+  it("gives each section a line on what it holds", () => {
+    expect(appSummaries(draft({ subtitle: "Media", groupName: "Home" }), true, undefined).details).toBe("Media · Home");
+    expect(appSummaries(draft(), true, undefined).details).toBe("plex.lan");
+    expect(appSummaries(draft({ monitor: false }), true, undefined).monitoring).toBe("Not checked");
+    expect(appSummaries(draft(), false, undefined).monitoring).toBe("HTTP · checks are off");
+    expect(appSummaries(draft({ checkType: "tcp" }), true, { up: true, ms: 12 } as never).monitoring).toBe("TCP port · up");
+    expect(appSummaries(draft(), true, { up: false, ms: 0 } as never).monitoring).toBe("HTTP · down");
+  });
+
+  it("puts who sees an item in a few words", () => {
+    expect(visibilitySummary({ private: false, audience: null, some: false })).toBe("Everyone");
+    expect(visibilitySummary({ private: true, audience: null, some: false })).toBe("Admins only");
+    expect(visibilitySummary({ private: true, audience: { users: ["sam"], groups: ["family"] }, some: true })).toBe("Admins and 2 more");
+    // Chosen, with nobody ticked yet, is still admins only.
+    expect(visibilitySummary({ private: true, audience: {}, some: true })).toBe("Admins only");
+  });
+});
+
+describe("a bookmark's draft", () => {
+  it("needs a name, a group and a web address", () => {
+    const b = { ...blankBookmark("News"), name: "BBC", url: "bbc.co.uk" };
+    expect(validateBookmark(b)).toBeNull();
+    expect(bookmarkPayload(b)).toMatchObject({ name: "BBC", groupName: "News", url: "http://bbc.co.uk", audience: null });
+    expect(validateBookmark({ ...b, groupName: "" })).toBe("It needs a group.");
+    expect(validateBookmark({ ...b, name: "" })).toBe("It needs a name.");
+    expect(validateBookmark({ ...b, url: "" })).toBe("It needs a URL.");
+  });
+});

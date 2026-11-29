@@ -439,21 +439,32 @@ export default async function HelpPage() {
 
         <Card title="Apps, bookmarks & icons">
           <P>
-            Add and edit the tiles on the dashboard, and drag to reorder them.
+            <strong>Admin → Apps</strong> and <strong>Admin → Bookmarks</strong>{" "}
+            hold the tiles on the dashboard. Click a row to edit it right
+            there: it opens into an editor in the list, with its settings in
+            sections down the side. Changes save as you make them;{" "}
+            <strong>Save now</strong> (or Ctrl/⌘+S) saves at once, and a change
+            that can&apos;t be saved yet, such as a half-typed address, says
+            what is missing and asks before you leave it. <strong>Add</strong>{" "}
+            opens a blank editor at the end of the list, which is where the new
+            item stays. Drag a row by its handle to reorder it, or use its{" "}
+            <strong>⋯</strong> menu, which also has Move to top and Move to
+            end.
           </P>
           <ul className={LIST_CLASS}>
             <li>
               <strong>Apps</strong> carry a name, optional subtitle, URL, and
-              icon. Mark one <strong>Only show when logged in</strong> to keep
-              an internal service off the dashboard and status page for
-              signed-out visitors — it&apos;s still monitored and alerted on.
-              Admins see it; tick the members and groups who may too.
+              icon. Under <strong>Visibility</strong>, choose who sees one:
+              everyone, admins only, or admins and the members and groups you
+              tick. A hidden app is off the dashboard and the status page for
+              everyone else — it&apos;s still monitored and alerted on.
             </li>
             <li>
               <strong>Groups and tags.</strong> An app can belong to a{" "}
-              <strong>group</strong> and carry <strong>tags</strong>; type a
-              new group name in the form to start one. Tick several apps to
-              move them to a group or tag them at once. In{" "}
+              <strong>group</strong> and carry <strong>tags</strong>; choose{" "}
+              <strong>New group…</strong> to start one. <strong>Select</strong>{" "}
+              lets you tick several apps to move them to a group or tag them
+              at once. In{" "}
               <strong>Admin → Boards &amp; widgets → Applications</strong>, each
               Applications card shows one group, one tag, or everything, and
               can leave out the private apps or show only them, so a board can
@@ -461,16 +472,17 @@ export default async function HelpPage() {
               <strong>Private Applications</strong> card only you see.
             </li>
             <li>
-              <strong>Bookmarks</strong> are listed under their groups. The
-              bookmarks and the groups are drag-sortable, and a group can be
-              renamed from its heading; renaming one onto another&apos;s name
-              merges the two. A Bookmarks card shows every group or just one.
-              Bookmarks take the same <strong>Only show when logged in</strong>{" "}
-              flag as apps; a group whose bookmarks are all private disappears
-              for signed-out visitors too.
+              <strong>Bookmarks</strong> are listed under their groups, and
+              each group ends with its own <strong>Add</strong>. The bookmarks
+              and the groups are drag-sortable, and a group can be renamed from
+              its heading; renaming one onto another&apos;s name merges the
+              two. A Bookmarks card shows every group or just one. Bookmarks
+              take the same <strong>Visibility</strong> choice as apps; a group
+              whose bookmarks are all hidden from someone disappears for them
+              too.
             </li>
             <li>
-              <strong>Admin → Boards &amp; widgets → Groups</strong> lists every
+              <strong>Manage groups</strong>, on both pages, lists every
               group with what&apos;s in it: rename and reorder them there, give
               one an icon and a color (shown on its bookmark card&apos;s
               heading and its apps&apos; tags), and delete one once nothing

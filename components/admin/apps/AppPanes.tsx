@@ -1,0 +1,370 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useState } from "react";
+import type { Group } from "@/lib/schema";
+import { CHECK_TYPES, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
+import { ChipGroup } from "@/components/ChipGroup";
+import { StateDot, StatusTimeline } from "@/components/StatusTimeline";
+import { useLocalePrefs } from "@/components/PrefsProvider";
+import { usePolling } from "@/components/usePolling";
+import { guessCheckType, withHttpScheme } from "@/lib/urls";
+import { parseJsonQuery } from "@/lib/json-query";
+import { Hint, SelectField, TextField, ToggleRow, controlClasses, fieldLabelClasses } from "../ui";
+import IconField from "../IconField";
+import { CopyUrlField, useOrigin } from "../CopyUrlField";
+import { AddressField, GroupField } from "../editor/fields";
+import { isHttps, modeFromExpect, stateWord, watchesCert, type AppDraft } from "./appDraft";
+
+// The sections of an app's in-place editor (#585). Each edits the draft it
+// is handed; the editor decides when that is stored.
+
+type PaneProps = { d: AppDraft; set: (next: AppDraft) => void };
+
+export function AppDetails({ d, set, groups, tags }: PaneProps & { groups: Group[]; tags: string[] }) {
+  return (
+    <>
+      <div className="grid gap-4 @[520px]:grid-cols-2">
+        <TextField label="Name" required value={d.name} onChange={(e) => set({ ...d, name: e.target.value })} />
+        <TextField label="Subtitle" value={d.subtitle} onChange={(e) => set({ ...d, subtitle: e.target.value })} />
+      </div>
+      <AddressField
+        value={d.url}
+        onChange={(url) => set({ ...d, url })}
+        // The check method is guessed from what was typed, before the scheme
+        // is added.
+        onBlur={(typed) =>
+          set({ ...d, url: withHttpScheme(typed), checkType: d.methodChosen ? d.checkType : guessCheckType(typed) })
+        }
+      />
+      <IconField value={d.icon} onChange={(icon) => set({ ...d, icon })} name={d.name} />
+      <div className="grid gap-4 @[520px]:grid-cols-2">
+        <GroupField
+          optional
+          groups={groups}
+          value={d.groupName}
+          onChange={(groupName) => set({ ...d, groupName })}
+          hint="An apps widget can show one group."
+        />
+        <TextField
+          label="Tags"
+          list="app-tags"
+          placeholder="e.g. video, admin"
+          hint="Comma-separated."
+          value={d.tags}
+          onChange={(e) => set({ ...d, tags: e.target.value })}
+        />
+      </div>
+      <datalist id="app-tags">
+        {tags.map((t) => (
+          <option key={t} value={t} />
+        ))}
+      </datalist>
+    </>
+  );
+}
+
+// One-line description of what each check method does, shown under the picker.
+function checkTypeHint(t: CheckType): string {
+  switch (t) {
+    case "tcp":
+      return "Up when a TCP connection to the host & port opens.";
+    case "keyword":
+      return "Fetches the page; up only if the text below appears in the response.";
+    case "dns":
+      return "Sends a DNS query to the URL's host — up when it answers. For DNS servers like Pi-hole.";
+    case "icmp":
+      return "Pings the URL's host. Needs ICMP (NET_RAW) in containers.";
+    case "json":
+      return "Fetches the URL as JSON; up only if the query below holds.";
+    case "push":
+      return "Your job calls a secret URL each time it runs; up while those calls keep arriving.";
+    case "tls":
+      return "Reads the site's TLS certificate; warns before it expires and is down once it has.";
+    case "http":
+    default:
+      return "Sends an HTTP request to the URL and checks the response code.";
+  }
+}
+
+// A push-checked app's secret URL (#294), once the app is stored (the server
+// mints the token).
+function PushUrl({ token }: { token: string }) {
+  const origin = useOrigin();
+  if (!token) return <Hint>Add the app to get its push URL.</Hint>;
+  const url = origin ? `${origin}/api/push/${token}` : "";
+  return (
+    <div className="flex flex-col gap-2">
+      <CopyUrlField label="Push URL" ariaLabel="Push URL" url={url} />
+      <Hint>
+        Have your job call it each time it runs — e.g. <code>curl -fsS &lt;url&gt;</code> at the end of a backup script — and
+        set the interval under Advanced to how often it runs. Missing a run plus a minute counts as down.
+      </Hint>
+    </div>
+  );
+}
+
+// How the app stands now and how it has held up: the live state, and the
+// last 30 days as the status page draws them.
+function Uptime({ id, status }: { id: string; status: AppStatus | undefined }) {
+  const { timezone } = useLocalePrefs();
+  const [history, setHistory] = useState<{ points: BarPoint[]; uptime: number | null } | null>(null);
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const res = await fetch(`/api/status/history/${encodeURIComponent(id)}?tz=${encodeURIComponent(timezone)}`, {
+          cache: "no-store",
+          signal,
+        });
+        if (!res.ok) return;
+        const body = await res.json();
+        if (signal.aborted) return;
+        const points = body?.app?.series?.d30;
+        setHistory({ points: Array.isArray(points) ? points : [], uptime: body?.app?.uptime?.d30 ?? null });
+      } catch {
+        // The state line still reads; the strip waits for the next try.
+      }
+    },
+    [id, timezone]
+  );
+  usePolling(load, 60_000);
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-fg/10 bg-fg/[0.03] px-3 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+        <span className="flex items-center gap-2 font-medium text-ink-90">
+          <StateDot status={status} />
+          {stateWord(status)}
+          {status?.up && status.ms != null && <span className="font-normal text-ink-50">· {status.ms} ms</span>}
+        </span>
+        <span className="text-xs text-ink-50">
+          {history?.uptime != null ? `${history.uptime.toFixed(history.uptime === 100 ? 0 : 2)}% up over 30 days` : "Last 30 days"}
+        </span>
+      </div>
+      {history && history.points.length > 0 ? (
+        <StatusTimeline points={history.points} timeZone={timezone} range="d30" uptimePct={history.uptime} />
+      ) : (
+        <p className="text-xs text-ink-40">{history ? "No recorded history yet." : "Loading its history…"}</p>
+      )}
+    </div>
+  );
+}
+
+export function AppMonitoring({
+  d,
+  set,
+  id,
+  status,
+  pushToken,
+  checksOn,
+  defaultInterval,
+  advancedOpen,
+  onAdvancedOpen,
+}: PaneProps & {
+  // The stored app's id, or null for one being added.
+  id: string | null;
+  status: AppStatus | undefined;
+  pushToken: string;
+  // Whether status checks are on at all, and their interval (minutes).
+  checksOn: boolean;
+  defaultInterval: number;
+  // Held by the editor, so clearing a field doesn't snap the panel shut
+  // (#495).
+  advancedOpen: boolean;
+  onAdvancedOpen: (open: boolean) => void;
+}) {
+  return (
+    <>
+      <ToggleRow
+        label="Monitor this app"
+        hint="Check it with the status checks: a status dot, a row on the status page, and alerts. Off for things that don't need watching."
+        checked={d.monitor}
+        onChange={(monitor) => set({ ...d, monitor })}
+      />
+      {d.monitor && (
+        <>
+          {/* The per-app check settings only matter once checks are on; say
+              so rather than let them look live (#277). */}
+          {!checksOn ? (
+            <p className="rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 text-xs text-ink-70">
+              Status checks are off, so these settings won&apos;t run yet. Turn them on under{" "}
+              <Link href="/admin/checks" className="underline underline-offset-2 hover:text-fg">
+                Checks
+              </Link>
+              .
+            </p>
+          ) : (
+            id && <Uptime id={id} status={status} />
+          )}
+          <SelectField
+            label="Check method"
+            hint={checkTypeHint(d.checkType)}
+            value={d.checkType}
+            onChange={(e) => set({ ...d, methodChosen: true, checkType: e.target.value as CheckType })}
+          >
+            {CHECK_TYPES.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
+              </option>
+            ))}
+          </SelectField>
+
+          {(d.checkType === "tcp" || d.checkType === "dns") && (
+            <TextField
+              label="Port"
+              type="number"
+              min={1}
+              max={65535}
+              placeholder={d.checkType === "dns" ? "53" : "Defaults to the URL's port (or 443/80)"}
+              value={d.port}
+              onChange={(e) => set({ ...d, port: e.target.value })}
+            />
+          )}
+
+          {d.checkType === "tls" && (
+            <TextField
+              label="Warn before expiry (days)"
+              type="number"
+              min={1}
+              max={365}
+              placeholder="14 (default)"
+              value={d.certWarnDays}
+              onChange={(e) => set({ ...d, certWarnDays: e.target.value })}
+              hint="The app shows a warning this many days before its certificate expires. Uses the URL's port, or 443."
+            />
+          )}
+
+          {d.checkType === "push" && <PushUrl token={pushToken} />}
+
+          {d.checkType === "json" && (
+            <TextField
+              label="JSON query"
+              placeholder='$.status == "ok"'
+              value={d.jsonQuery}
+              onChange={(e) => set({ ...d, jsonQuery: e.target.value })}
+              hint={
+                d.jsonQuery.trim() && "error" in parseJsonQuery(d.jsonQuery) ? (
+                  <span className="text-status-down">{(parseJsonQuery(d.jsonQuery) as { error: string }).error}</span>
+                ) : (
+                  "A path from $, then optionally ==, !=, <, >, <= or >= and a value. Without a comparison the field just has to be there and truthy."
+                )
+              }
+            />
+          )}
+
+          {d.checkType === "keyword" && (
+            <TextField
+              label="Keyword in response"
+              placeholder="e.g. Welcome"
+              value={d.keyword}
+              onChange={(e) => set({ ...d, keyword: e.target.value })}
+            />
+          )}
+
+          {d.checkType === "http" && (
+            <div className="flex flex-col gap-2">
+              <span className={fieldLabelClasses}>Counts as up when</span>
+              <ChipGroup
+                label="Counts as up when"
+                equal
+                options={
+                  [
+                    { value: "any", label: "Any response" },
+                    { value: "ok", label: "2xx & 3xx" },
+                    { value: "custom", label: "Custom" },
+                  ] as const
+                }
+                value={d.upMode}
+                onChange={(upMode) =>
+                  set({
+                    ...d,
+                    upMode,
+                    expectStatus:
+                      upMode === "any"
+                        ? ""
+                        : upMode === "ok"
+                          ? "200-399"
+                          : modeFromExpect(d.expectStatus) === "custom"
+                            ? d.expectStatus
+                            : "200-299",
+                  })
+                }
+              />
+              {d.upMode === "custom" && (
+                <input
+                  aria-label="Response codes that count as up"
+                  value={d.expectStatus}
+                  onChange={(e) => set({ ...d, expectStatus: e.target.value })}
+                  placeholder="e.g. 200-299, 401"
+                  className={`${controlClasses} text-sm`}
+                />
+              )}
+              <Hint>
+                {d.upMode === "any"
+                  ? "Any reachable host counts as up — even a 4xx/5xx response."
+                  : d.upMode === "ok"
+                    ? "Up only on a 2xx or 3xx response."
+                    : "Up only when the response code is in these codes/ranges — e.g. mark a 404 as down."}
+              </Hint>
+            </div>
+          )}
+          {/* Per-app overrides of the global check settings (#292), tucked
+              away: the defaults suit almost every app. */}
+          <details
+            className="rounded-lg border border-fg/10 px-3 py-2"
+            open={advancedOpen}
+            onToggle={(e) => onAdvancedOpen(e.currentTarget.open)}
+          >
+            <summary className="cursor-pointer text-sm text-ink-70 select-none">Advanced check settings</summary>
+            <div className="mt-3 grid gap-3 @[520px]:grid-cols-3">
+              <TextField
+                label="Interval (min)"
+                type="number"
+                min={1}
+                max={60}
+                placeholder={`${defaultInterval} (default)`}
+                value={d.interval}
+                onChange={(e) => set({ ...d, interval: e.target.value })}
+              />
+              <TextField
+                label="Timeout (s)"
+                type="number"
+                min={1}
+                max={60}
+                placeholder="5 (default)"
+                value={d.timeout}
+                onChange={(e) => set({ ...d, timeout: e.target.value })}
+              />
+              <TextField
+                label="Retries"
+                type="number"
+                min={0}
+                max={5}
+                placeholder="0 (default)"
+                value={d.retries}
+                onChange={(e) => set({ ...d, retries: e.target.value })}
+              />
+            </div>
+            <Hint>
+              How often this app is checked, how long a check may take, and how many quick re-tries a failed check gets
+              before it counts as down. Leave blank to use the defaults.
+            </Hint>
+            {watchesCert(d.checkType) && isHttps(d.url) && (
+              <div className="mt-3">
+                <TextField
+                  label="Certificate warning (days)"
+                  type="number"
+                  min={1}
+                  max={365}
+                  placeholder="Off"
+                  value={d.certWarnDays}
+                  onChange={(e) => set({ ...d, certWarnDays: e.target.value })}
+                  hint="Also watch this site's TLS certificate, and show a warning this many days before it expires."
+                />
+              </div>
+            )}
+          </details>
+        </>
+      )}
+    </>
+  );
+}

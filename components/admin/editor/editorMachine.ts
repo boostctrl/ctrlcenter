@@ -1,0 +1,157 @@
+// The in-place editor's open, save and close logic (#585), kept apart from
+// React so each rule can be tested on its own. One editor is open at a time,
+// on an existing item or on a new one; an existing item saves by itself, a
+// new one is added by hand; and anything that would take the editor away
+// (Close, Esc, another row, Add, a link out of the page) is a "leave" that
+// saves what is pending first and asks before dropping what can't be saved.
+
+// What an editor is open on. `at` places a new item's editor (the group a
+// new bookmark starts in).
+export type Target = { kind: "item"; id: string } | { kind: "new"; at?: string };
+
+// Where a leave is headed once the editor lets go.
+export type Leave = { to: "close" } | { to: "open"; target: Target } | { to: "navigate"; href: string };
+
+export type EditorState = {
+  open: Target | null;
+  // The draft differs from what is stored (for a new item: something was
+  // entered).
+  dirty: boolean;
+  // Why the draft can't be stored as it is, or null.
+  invalid: string | null;
+  save: "idle" | "saving" | "saved" | "error";
+  // The last save's failure.
+  error: string | null;
+  // Something was stored while this editor was open, for the row's "Saved".
+  changed: boolean;
+  // A leave waiting for the save in flight.
+  pending: Leave | null;
+  // A leave waiting for an answer: the draft can't be saved, and why.
+  asking: { leave: Leave; reason: string } | null;
+};
+
+export type EditorEvent =
+  | { type: "leave"; leave: Leave }
+  // The draft changed (or was checked again).
+  | { type: "edited"; dirty: boolean; invalid: string | null }
+  | { type: "saveStarted" }
+  // `dirty` is whether the draft moved on while the save was out.
+  | { type: "saveSucceeded"; dirty: boolean }
+  | { type: "saveFailed"; message: string }
+  // A new item was added and its editor is done.
+  | { type: "added" }
+  | { type: "keepEditing" }
+  | { type: "discard" };
+
+export type EditorEffect =
+  // Save the draft now, without waiting out the debounce.
+  | { type: "flush" }
+  // The editor let go of `closed` (null when nothing was open): carry out the
+  // leave. `changed` is whether anything was stored while it was open.
+  | { type: "perform"; leave: Leave; closed: Target | null; changed: boolean };
+
+export const CLOSED: EditorState = {
+  open: null,
+  dirty: false,
+  invalid: null,
+  save: "idle",
+  error: null,
+  changed: false,
+  pending: null,
+  asking: null,
+};
+
+const opened = (target: Target): EditorState => ({ ...CLOSED, open: target });
+
+export const sameTarget = (a: Target | null, b: Target | null): boolean =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.kind === b.kind &&
+    (a.kind === "item" ? a.id === (b as typeof a).id : a.at === (b as typeof a).at));
+
+// What a new item's editor says when it is left with something in it.
+export const NOT_ADDED = "It hasn't been added yet.";
+
+// The state after a leave is carried out: closed, or open on the next item.
+function after(leave: Leave): EditorState {
+  return leave.to === "open" ? opened(leave.target) : CLOSED;
+}
+
+function perform(state: EditorState, leave: Leave): [EditorState, EditorEffect[]] {
+  return [after(leave), [{ type: "perform", leave, closed: state.open, changed: state.changed }]];
+}
+
+export function reduce(state: EditorState, event: EditorEvent): [EditorState, EditorEffect[]] {
+  switch (event.type) {
+    case "leave": {
+      const { leave } = event;
+      if (!state.open) return perform(state, leave);
+      // Asked to open what is already open: nothing to do.
+      if (leave.to === "open" && sameTarget(leave.target, state.open)) return [state, []];
+      // A save is out: wait for it, then decide.
+      if (state.save === "saving") return [{ ...state, pending: leave, asking: null }, []];
+      if (!state.dirty) return perform(state, leave);
+      // A new item is only ever added by hand; a draft that isn't valid, or
+      // whose last save failed and hasn't changed since, can't be stored.
+      if (state.open.kind === "new") return [{ ...state, asking: { leave, reason: state.invalid ?? NOT_ADDED } }, []];
+      if (state.invalid) return [{ ...state, asking: { leave, reason: state.invalid } }, []];
+      // Rule 2: save what is pending, then go.
+      return [{ ...state, pending: leave, asking: null }, [{ type: "flush" }]];
+    }
+    case "edited": {
+      if (!state.open) return [state, []];
+      return [
+        {
+          ...state,
+          dirty: event.dirty,
+          invalid: event.invalid,
+          // A changed draft is a fresh attempt: the last failure no longer
+          // describes it.
+          save: state.save === "error" || state.save === "saved" ? "idle" : state.save,
+          error: null,
+        },
+        [],
+      ];
+    }
+    case "saveStarted":
+      return state.open ? [{ ...state, save: "saving", error: null }, []] : [state, []];
+    case "saveSucceeded": {
+      if (!state.open) return [state, []];
+      const next: EditorState = { ...state, save: "saved", error: null, dirty: event.dirty, changed: true };
+      if (!state.pending) return [next, []];
+      // The draft moved on while the save was out: store that too before going.
+      if (event.dirty && !state.invalid) return [{ ...next, save: "idle" }, [{ type: "flush" }]];
+      if (event.dirty && state.invalid)
+        return [{ ...next, pending: null, asking: { leave: state.pending, reason: state.invalid } }, []];
+      return perform(next, state.pending);
+    }
+    case "saveFailed": {
+      if (!state.open) return [state, []];
+      const next: EditorState = { ...state, save: "error", error: event.message, pending: null };
+      return state.pending ? [{ ...next, asking: { leave: state.pending, reason: event.message } }, []] : [next, []];
+    }
+    case "added":
+      return state.open?.kind === "new" ? perform({ ...state, changed: true }, state.pending ?? { to: "close" }) : [state, []];
+    case "keepEditing":
+      return [{ ...state, asking: null, pending: null }, []];
+    case "discard":
+      return state.asking ? perform(state, state.asking.leave) : [state, []];
+  }
+}
+
+// One line for the editor's footer: what the save is doing, or what is
+// stopping it.
+export function saveLine(state: EditorState): { text: string; tone: "quiet" | "ok" | "warn" | "down" } {
+  if (state.open?.kind === "new") {
+    if (state.save === "saving") return { text: "Adding…", tone: "quiet" };
+    if (state.save === "error") return { text: `Couldn't add: ${state.error ?? "try again"}`, tone: "down" };
+    return state.invalid && state.dirty ? { text: state.invalid, tone: "warn" } : { text: "", tone: "quiet" };
+  }
+  if (state.save === "saving") return { text: "Saving…", tone: "quiet" };
+  if (state.dirty && state.invalid) return { text: `Not saved: ${state.invalid}`, tone: "warn" };
+  if (state.save === "error") return { text: `Couldn't save: ${state.error ?? "try again"}`, tone: "down" };
+  if (state.dirty) return { text: "Saving…", tone: "quiet" };
+  if (state.save === "saved") return { text: "Saved", tone: "ok" };
+  return { text: "Changes save as you make them", tone: "quiet" };
+}

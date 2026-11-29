@@ -33,9 +33,9 @@ Built with Next.js 16, React 19, and Tailwind v4.
     or tag, a Bookmarks widget one group or all of them.
   - **Drag-to-reorder** apps, bookmarks and groups from the admin UI
     (keyboard- and touch-friendly, not just mouse drag).
-  - **Private items** — mark an app or bookmark **Only show when logged in**
-    and it disappears for signed-out visitors (from the dashboard, search, and
-    the status page alike) while staying monitored and alerted on. A private
+  - **Private items** — set an app's or a bookmark's **Visibility** to admins
+    only and it disappears for signed-out visitors (from the dashboard, search,
+    and the status page alike) while staying monitored and alerted on. A private
     board, app or bookmark can be shared with named accounts and groups (its
     `audience`), so a member who signs in sees it too.
   - **Accounts** — Admin → Accounts & groups adds admins (who run the
@@ -140,7 +140,9 @@ Built with Next.js 16, React 19, and Tailwind v4.
   touch.
 
 - **Admin portal.** A password-gated UI to manage apps, bookmarks, and settings
-  without touching YAML, one sidebar with a page per subject: an icon picker
+  without touching YAML, one sidebar with a page per subject. Apps and
+  bookmarks are edited in place: a row opens into an editor in the list, and
+  changes save as you make them. Also: an icon picker
   with uploads, favicon, search engine and custom bangs, status checks and
   alerts, weather, the agenda, notes, countdowns, the RSS feed, the
   announcement banner, and a Backup page with **Export/Import** of the whole

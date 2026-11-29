@@ -2,9 +2,9 @@
 
 import { useAdmin } from "../AdminContext";
 import AdminPageFrame from "../AdminPageFrame";
-import AppsManager from "../AppsManager";
+import AppsManager from "../apps/AppsManager";
 
-export default function AppsPage() {
+export default function AppsPage({ edit }: { edit?: string }) {
   const { items, groupsState, draft } = useAdmin();
   return (
     <AdminPageFrame page="apps">
@@ -13,6 +13,8 @@ export default function AppsPage() {
         groupsState={groupsState}
         statusChecksEnabled={draft.settings.statusChecks}
         statusInterval={draft.settings.statusInterval}
+        widgets={draft.widgets}
+        initialEdit={edit}
       />
     </AdminPageFrame>
   );

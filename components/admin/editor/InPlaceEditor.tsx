@@ -1,0 +1,231 @@
+"use client";
+
+import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { buttonClasses } from "@/lib/buttons";
+import { saveLine, type EditorState } from "./editorMachine";
+
+// The editor a row opens into, in place (#585): a header (what is open and
+// how it stands), its sections down the left with a line each on what they
+// hold, the open section's form, and a footer with the save state. Under
+// about 680px of its own width the sections become a strip across the top,
+// and on a phone it is the whole page (see globals.css, data-inplace-editor).
+//
+// It shows; the list's useItemEditor decides. Esc asks to close, and
+// Ctrl/⌘+S saves at once.
+
+export type EditorSection = {
+  id: string;
+  label: string;
+  // One line on what the section holds as it stands.
+  summary: string;
+  // A dot beside the label, for a section with a state of its own.
+  dot?: string;
+  content: ReactNode;
+};
+
+const TONE = { quiet: "text-ink-50", ok: "text-status-up", warn: "text-status-warning", down: "text-status-down" };
+
+export default function InPlaceEditor({
+  label,
+  icon,
+  title,
+  statusLine,
+  // What the back button on a phone says: the list's name.
+  listName,
+  sections,
+  section,
+  onSection,
+  state,
+  adding,
+  noun,
+  onClose,
+  onSaveNow,
+  onAdd,
+  onDelete,
+  onKeepEditing,
+  onDiscard,
+}: {
+  label: string;
+  icon: ReactNode;
+  title: string;
+  statusLine: ReactNode;
+  listName: string;
+  sections: EditorSection[];
+  section: string;
+  onSection: (id: string) => void;
+  state: EditorState;
+  adding: boolean;
+  // "app", "bookmark": for the Add button.
+  noun: string;
+  onClose: () => void;
+  onSaveNow: () => void;
+  onAdd: () => void;
+  onDelete?: () => void;
+  onKeepEditing: () => void;
+  onDiscard: () => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const uid = useId();
+  const isNew = state.open?.kind === "new";
+  const current = sections.find((s) => s.id === section) ?? sections[0];
+  const line = saveLine(state);
+
+  function onKeyDown(e: KeyboardEvent) {
+    // A dialog opened from in here (the icon picker) is rendered elsewhere
+    // but its keys still bubble through React: leave those to it.
+    if (!(e.target instanceof Node) || !ref.current?.contains(e.target)) return;
+    if (e.key === "Escape" && !e.defaultPrevented) {
+      e.preventDefault();
+      if (state.asking) onKeepEditing();
+      else onClose();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      if (isNew) onAdd();
+      else onSaveNow();
+    }
+  }
+
+  // Arrow keys move between the sections, as a tab list does.
+  function onTabKey(e: KeyboardEvent, index: number) {
+    const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+    const to = e.key === "Home" ? 0 : e.key === "End" ? sections.length - 1 : step ? (index + step + sections.length) % sections.length : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    onSection(sections[to].id);
+    document.getElementById(`${uid}-tab-${sections[to].id}`)?.focus();
+  }
+
+  return (
+    <section
+      ref={ref}
+      data-inplace-editor
+      aria-label={label}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      // A card like any other, so the text tokens tuned for a card's surface
+      // keep their contrast (#273), with the accent on its border to mark it
+      // as the row that is open.
+      className="inplace-editor glass-card @container my-2 scroll-mt-20 border-[color-mix(in_srgb,var(--accent-from)_45%,transparent)] outline-none [--surface-lift:0px]"
+    >
+      <div className="flex items-center gap-3 border-b border-fg/10 py-3 pr-3 pl-4 sm:pl-5">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={`Back to ${listName}`}
+          className={`${buttonClasses("plain", "icon")} -ml-2 sm:hidden`}
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fg/5 ring-1 ring-fg/10">{icon}</span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base leading-tight font-semibold text-ink-90">{title}</h2>
+          <p className="mt-0.5 flex min-w-0 items-center gap-2 truncate text-xs text-ink-50">{statusLine}</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close" className={`${buttonClasses("plain", "icon")} max-sm:hidden`}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <path d="M18 6L6 18 M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-x-7 gap-y-3 px-4 pt-4 pb-5 sm:px-5 @[680px]:flex-row">
+        <div
+          role="tablist"
+          aria-label={`${title} settings`}
+          aria-orientation="vertical"
+          className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 pb-1 @[680px]:w-48 @[680px]:flex-col @[680px]:overflow-visible @[680px]:pb-0"
+        >
+          {sections.map((s, i) => {
+            const on = s.id === current.id;
+            return (
+              <button
+                key={s.id}
+                id={`${uid}-tab-${s.id}`}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-controls={`${uid}-pane`}
+                tabIndex={on ? 0 : -1}
+                onClick={() => onSection(s.id)}
+                onKeyDown={(e) => onTabKey(e, i)}
+                className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                  on ? "bg-fg/10 font-semibold text-fg" : "font-medium text-ink-70 hover:bg-fg/5 hover:text-fg"
+                }`}
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span>{s.label}</span>
+                  <span className="hidden truncate text-xs font-normal text-ink-50 @[680px]:block">{s.summary}</span>
+                </span>
+                {s.dot && <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${s.dot}`} />}
+              </button>
+            );
+          })}
+        </div>
+        <div
+          id={`${uid}-pane`}
+          role="tabpanel"
+          aria-labelledby={`${uid}-tab-${current.id}`}
+          data-editor-pane
+          className="flex min-w-0 flex-1 flex-col gap-4 @[680px]:min-h-[17rem]"
+        >
+          {current.content}
+        </div>
+      </div>
+
+      {state.asking ? (
+        <div
+          role="group"
+          aria-label="Changes that can't be saved"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-[var(--surface-radius)] border-t border-status-warning/40 bg-status-warning/10 px-4 py-3 sm:px-5"
+        >
+          <p role="alert" className="min-w-0 flex-1 basis-60 text-sm text-ink-90">
+            <strong className="font-semibold">{title}</strong> has changes that can&apos;t be saved. {state.asking.reason}
+          </p>
+          <button type="button" onClick={onKeepEditing} className={buttonClasses("primary", "sm")}>
+            Keep editing
+          </button>
+          <button type="button" onClick={onDiscard} className={buttonClasses("ghost", "sm")}>
+            Discard changes
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fg/10 px-4 py-3 sm:px-5">
+          {onDelete && (
+            <button type="button" onClick={onDelete} className={`${buttonClasses("danger", "sm")}`}>
+              Delete
+            </button>
+          )}
+          <span role="status" className={`min-w-0 flex-1 basis-40 text-right text-xs ${TONE[line.tone]}`}>
+            {line.text}
+          </span>
+          {isNew ? (
+            <>
+              <button type="button" onClick={onClose} className={buttonClasses("ghost", "sm")}>
+                Cancel
+              </button>
+              <button type="button" onClick={onAdd} disabled={adding} className={buttonClasses("primary", "sm")}>
+                Add {noun}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onSaveNow}
+                disabled={!state.dirty || !!state.invalid || state.save === "saving"}
+                className={buttonClasses("ghost", "sm")}
+              >
+                Save now
+              </button>
+              <button type="button" onClick={onClose} className={buttonClasses("primary", "sm")}>
+                Close
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
