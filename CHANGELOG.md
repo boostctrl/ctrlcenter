@@ -88,10 +88,25 @@ here.
   - On a narrow screen the sections run across the top of the editor, and
     on a phone the editor takes the page, with a back button. (#585)
 - **The Monitor is part of Integrations.** Admin → Integrations shows each
-  service live, with how each is connected below it; they were a Monitor
-  page and a Settings section. An integration's own page moved to
-  `/admin/integrations/<id>`, and the corner menu's **Monitor** link reads
-  **Integrations**. (#584)
+  service live as a card, under the status ring and totals. They were a
+  Monitor page and a Settings section, two pages apart.
+  - **Open** leads to the service's own page, now at
+    `/admin/integrations/<id>`. **Configure** opens its settings right under
+    its row, in the same editor apps and bookmarks use: Connection, with
+    Test connection; Alerts, for the services that can send them; and
+    Dashboard, for actions, the boards its tile is on, and its place among
+    your services.
+  - **Settings save as you change them,** with **Save now** beside them. An
+    address that isn't one yet isn't sent, and closing never loses a change.
+  - **A stored key or password is never shown again.** Its field is blank:
+    leave it so to keep what's saved, or type to replace it.
+  - **Connect a service** opens a blank one at the end of the grid, and the
+    Not connected yet row starts one for that service. Nothing is stored
+    until you press Connect.
+  - **Problems** narrows the cards to the ones that need a look.
+  - The corner menu's **Monitor** link reads **Integrations**, and old
+    links, to the Monitor or to an integration's settings card, still lead
+    to the right place. (#584, #586)
 - **The TrueNAS page lists every active alert,** up to 50, where it stopped
   at six, and the Integrations page counts them all. (#540)
 

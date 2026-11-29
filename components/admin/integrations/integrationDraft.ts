@@ -1,0 +1,101 @@
+import { SECRET_PLACEHOLDER, type Board, type Integration, type WidgetInstance } from "@/lib/schema";
+import { SERVICE_META, type ServiceId } from "@/lib/services/ids";
+import { boardName } from "@/lib/schema";
+
+// An integration as its in-place editor holds it (#586): the stored shape
+// itself, and what that needs around it. Plain functions, tested without a
+// browser.
+export type IntegrationDraft = Integration;
+
+// A new one of a type, not yet connected. Its id is settled when it is added.
+export const blankIntegration = (type: ServiceId): IntegrationDraft => ({
+  id: "",
+  type,
+  name: "",
+  enabled: true,
+  url: "",
+  username: "",
+  password: "",
+  apiKey: "",
+  allowInsecureTls: false,
+  allowActions: false,
+});
+
+// A field that names an environment variable instead of holding the value.
+export const isEnvReference = (v: string) => /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(v.trim());
+
+// What is stored of a draft: names and addresses trimmed, the alert
+// conditions in one order, absent when there are none.
+export function integrationPayload(d: IntegrationDraft): Integration {
+  const alertOn = [...(d.alertOn ?? [])].sort();
+  const { alertOn: _dropped, ...rest } = d;
+  void _dropped;
+  return { ...rest, name: d.name.trim(), url: d.url.trim(), ...(alertOn.length > 0 ? { alertOn } : {}) };
+}
+
+// Why the draft can't be stored as it is, or null. A stored integration may
+// have no address yet (it shows as not connected); a new one is connected to
+// something.
+export function validateIntegration(d: IntegrationDraft, isNew: boolean): string | null {
+  const url = d.url.trim();
+  if (!url) return isNew ? "It needs the service's address." : null;
+  if (isEnvReference(url)) return null;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error();
+    return null;
+  } catch {
+    return "The address has to start with http:// or https://.";
+  }
+}
+
+// A new integration's id: its type's while that is free (so the pre-3.0
+// environment variable applies to it, as to a migrated one), else the type
+// and a short suffix.
+export function newIntegrationId(type: ServiceId, taken: readonly string[], suffix: string): string {
+  return taken.includes(type) ? `${type}-${suffix}` : type;
+}
+
+// An integration as the page keeps it once stored: a password or key that
+// was typed is held as the placeholder the server would hand back, so it
+// isn't shown again and an emptied field stands for it.
+export function asStored(i: Integration): Integration {
+  const hide = (v: string) => (v !== "" && !isEnvReference(v) ? SECRET_PLACEHOLDER : v);
+  return { ...i, password: hide(i.password), apiKey: hide(i.apiKey) };
+}
+
+// A credential field's value as the admin sees it. A stored secret arrives as
+// a placeholder and is shown blank (#586): the field never holds the dots a
+// browser would offer to reveal or a password manager to "update".
+export const shownSecret = (v: string) => (v === SECRET_PLACEHOLDER ? "" : v);
+// What the field's value becomes when `typed` is entered. Emptied, a field
+// whose secret is stored goes back to standing for it.
+export const typedSecret = (typed: string, stored: boolean) => (typed === "" && stored ? SECRET_PLACEHOLDER : typed);
+
+export const hostOf = (url: string): string => {
+  const t = url.trim();
+  if (!t || isEnvReference(t)) return t;
+  try {
+    return new URL(t).host;
+  } catch {
+    return t;
+  }
+};
+
+// The boards that show this integration as a tile, by name.
+export function boardsShowing(id: string, widgets: readonly WidgetInstance[], boards: readonly Board[]): string[] {
+  const tiles = new Set(widgets.filter((w) => w.type === "integration" && w.integration === id).map((w) => w.id));
+  return boards.filter((b) => b.layout.sections.some((s) => tiles.has(s.widget))).map((b) => boardName(b));
+}
+
+// The line under each section's name.
+export function integrationSummaries(d: IntegrationDraft, twoFactor: boolean, onBoards: string[]) {
+  const meta = SERVICE_META[d.type];
+  const connection = !d.enabled ? "Turned off" : hostOf(d.url) || "No address yet";
+  const conditions = meta.alertConditions ?? [];
+  const on = conditions.filter((c) => d.alertOn?.includes(c.id)).length;
+  const alerts = on === 0 ? "None" : on === conditions.length ? "All on" : `${on} of ${conditions.length} on`;
+  const actions = meta.actions ? (twoFactor && d.allowActions ? "Actions on" : "Read-only") : null;
+  const tiles = onBoards.length > 0 ? `On ${onBoards.join(", ")}` : "On no board";
+  return { connection, alerts, dashboard: [actions, tiles].filter(Boolean).join(" · ") };
+}

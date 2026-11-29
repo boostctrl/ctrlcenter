@@ -19,6 +19,7 @@ export default function Complication({
   state,
   href,
   fill = false,
+  bare = false,
   center,
   caption,
   ring,
@@ -34,6 +35,9 @@ export default function Complication({
   // Fill its container (a board's grid cell) instead of sizing itself for
   // the Monitor face's flex rows.
   fill?: boolean;
+  // Just the content: no card of its own, for a card that frames it with
+  // more (the Integrations page's, with its Open and Configure, #586).
+  bare?: boolean;
   center: string;
   caption: string;
   // 0..1 gauge fill; omitted → a plain number badge (no decorative ring).
@@ -55,9 +59,11 @@ export default function Complication({
     : dim
       ? "grow-0 basis-60"
       : "grow basis-full sm:basis-[calc(50%-0.375rem)] lg:basis-[calc(33.333%-0.5rem)]";
-  const className = `glass-card flex min-h-[7rem] items-center gap-4 p-4 ${sizing} ${
-    dim ? "[--surface-bg:transparent] [--surface-border-style:dashed] [--surface-shadow:none]" : ""
-  }`;
+  const className = bare
+    ? "flex min-h-[6.5rem] w-full items-center gap-4 p-4"
+    : `glass-card flex min-h-[7rem] items-center gap-4 p-4 ${sizing} ${
+        dim ? "[--surface-bg:transparent] [--surface-border-style:dashed] [--surface-shadow:none]" : ""
+      }`;
   // The name and lines come first in the markup and the gauge is drawn
   // before them, so a screen reader announces the service before its
   // numbers: "Portainer, 2 stopped …, 13 running" (#518).

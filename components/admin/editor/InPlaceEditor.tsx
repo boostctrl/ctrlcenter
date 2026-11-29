@@ -38,6 +38,8 @@ export default function InPlaceEditor({
   state,
   adding,
   noun,
+  addLabel,
+  deleteLabel = "Delete",
   onClose,
   onSaveNow,
   onAdd,
@@ -55,8 +57,11 @@ export default function InPlaceEditor({
   onSection: (id: string) => void;
   state: EditorState;
   adding: boolean;
-  // "app", "bookmark": for the Add button.
+  // "app", "bookmark": for the Add button, unless `addLabel` names it
+  // ("Connect").
   noun: string;
+  addLabel?: string;
+  deleteLabel?: string;
   onClose: () => void;
   onSaveNow: () => void;
   onAdd: () => void;
@@ -194,7 +199,7 @@ export default function InPlaceEditor({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fg/10 px-4 py-3 sm:px-5">
           {onDelete && (
             <button type="button" onClick={onDelete} className={`${buttonClasses("danger", "sm")}`}>
-              Delete
+              {deleteLabel}
             </button>
           )}
           <span role="status" className={`min-w-0 flex-1 basis-40 text-right text-xs ${TONE[line.tone]}`}>
@@ -206,7 +211,7 @@ export default function InPlaceEditor({
                 Cancel
               </button>
               <button type="button" onClick={onAdd} disabled={adding} className={buttonClasses("primary", "sm")}>
-                Add {noun}
+                {addLabel ?? `Add ${noun}`}
               </button>
             </>
           ) : (

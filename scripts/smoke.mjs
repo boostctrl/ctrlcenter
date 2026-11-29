@@ -269,7 +269,20 @@ async function chromiumPhases(run) {
       await page.getByRole("button", { name: /^More for / }).first().click();
       await page.getByRole("menu").waitFor({ timeout: 5_000 });
     });
+    // The Integrations page with a card's settings open (#586), and a new
+    // service's blank ones.
+    await run(ctx, "/admin/integrations", `admin-integrations-editor-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: "Configure TrueNAS", exact: true }).click();
+      const editor = page.locator("[data-inplace-editor]");
+      await editor.waitFor({ timeout: 5_000 });
+      await editor.getByRole("tab", { name: /^Alerts/ }).click();
+    });
+    await run(ctx, "/admin/integrations", `admin-integrations-new-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: "Connect a service", exact: true }).click();
+      await page.getByRole("region", { name: "Connect a service" }).waitFor({ timeout: 5_000 });
+    });
     if (scheme === "light") await inPlaceEditor(ctx);
+    if (scheme === "light") await integrationsGrid(ctx);
     await adminNarrow(scheme, run);
     // The editor with a card selected (#313): its floating toolbar and
     // handles, audited too.
@@ -433,7 +446,7 @@ async function adminAddresses(ctx) {
       ["/admin?tab=settings&section=announcements", "/admin/announcements"],
       ["/admin?tab=settings&section=security", "/admin/security"],
       ["/admin?tab=settings&section=users", "/admin/people"],
-      ["/admin?tab=settings&section=integrations#settings-card-sonarr-4k", "/admin/integrations#settings-card-sonarr-4k"],
+      ["/admin?tab=settings&section=integrations", "/admin/integrations"],
       ["/admin/monitor", "/admin/integrations"],
       ["/admin/monitor/sonarr-4k", "/admin/integrations/sonarr-4k"],
     ]) {
@@ -443,15 +456,13 @@ async function adminAddresses(ctx) {
     }
     if (wrong.length) failures.push(`old admin addresses: ${wrong.join("; ")}`);
     else console.log("ok    the old admin addresses lead to the pages that replaced them");
-    // The card an anchor names is the one scrolled to.
-    const card = page.locator("#settings-card-sonarr-4k");
-    await page.goto(`${base}/admin/integrations#settings-card-sonarr-4k`);
-    await card.waitFor({ timeout: 10_000 });
-    await page.waitForFunction(() => {
-      const top = document.getElementById("settings-card-sonarr-4k")?.getBoundingClientRect().top ?? -1;
-      return top >= 0 && top < window.innerHeight;
-    }, null, { timeout: 5_000 });
-    console.log("ok    a link to one integration's card scrolls to it");
+    // A link from before the cards opened their own settings named a card by
+    // its title: it lands on the page with that integration's settings open,
+    // the anchor carried across the redirect (#586).
+    await page.goto(`${base}/admin?tab=settings&section=integrations#settings-card-sonarr-4k`);
+    await page.getByRole("region", { name: "Configure Sonarr 4K", exact: true }).waitFor({ timeout: 10_000 });
+    if (new URL(page.url()).searchParams.get("edit") !== "sonarr-4k") wrong.push("an old card link didn't open that integration's settings");
+    else console.log("ok    an old link to an integration's card opens its settings");
   } catch (e) {
     failures.push(`admin addresses: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
   } finally {
@@ -581,6 +592,100 @@ async function inPlaceEditor(ctx) {
         await ctx.request.delete(`${base}/api/apps/${a.id}`, { headers: { Origin: base } });
     } catch {}
     await page.close();
+  }
+}
+
+// The Integrations grid (#586). A card's settings open under the row the card
+// is in, across the whole grid, and the other cards keep their order: checked
+// at one, two and three columns, which is as many as the admin's width holds.
+// Then a change made there is stored.
+async function integrationsGrid(ctx) {
+  const columns = [];
+  for (const width of [660, 1000, 1500]) {
+    const page = await ctx.newPage();
+    try {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/admin/integrations`);
+      const before = await page.locator("[data-card]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+      if (before.length < 9) throw new Error(`only ${before.length} cards`);
+      // The second card: with more than one column, it has a neighbour on
+      // each side of its row.
+      await page.locator("[data-card]").nth(1).getByRole("button", { name: /^Configure / }).click();
+      await page.locator("[data-inplace-editor]").waitFor({ timeout: 5_000 });
+      const seen = await page.evaluate(() => {
+        const box = (el) => el.getBoundingClientRect();
+        const cards = [...document.querySelectorAll("[data-card]")];
+        const editor = box(document.querySelector("[data-inplace-editor]"));
+        const grid = box(document.querySelector("[data-inplace-editor]").parentElement.parentElement);
+        const opened = box(cards[1]);
+        const tops = [...new Set(cards.map((c) => Math.round(box(c).top)))];
+        // Reading order: by row, then left to right.
+        const visual = [...cards]
+          .sort((a, b) => Math.round(box(a).top) - Math.round(box(b).top) || box(a).left - box(b).left)
+          .map((c) => c.getAttribute("aria-label"));
+        return {
+          columns: cards.filter((c) => Math.round(box(c).top) === tops[0]).length,
+          order: visual,
+          // Straight under the opened card's row, before any later row.
+          under: editor.top >= opened.bottom - 1 && cards.every((c) => Math.round(box(c).top) === Math.round(opened.top) || box(c).bottom <= opened.top + 1 || box(c).top >= editor.bottom - 1),
+          rowFull: cards.filter((c) => Math.round(box(c).top) === Math.round(opened.top)).length,
+          wide: Math.abs(editor.width - grid.width) < 2,
+        };
+      });
+      columns.push(seen.columns);
+      const at = `/admin/integrations at ${width}px (${seen.columns} across)`;
+      if (seen.order.join("|") !== before.join("|")) failures.push(`${at}: opening a card's settings changed the cards' order`);
+      if (!seen.under) failures.push(`${at}: the settings aren't directly under the opened card's row`);
+      if (seen.rowFull !== Math.min(seen.columns, before.length)) failures.push(`${at}: the opened card's row has ${seen.rowFull} cards, not ${seen.columns}`);
+      if (!seen.wide) failures.push(`${at}: the settings don't span the grid`);
+    } catch (e) {
+      failures.push(`integrations grid at ${width}px: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+    } finally {
+      await page.close();
+    }
+  }
+  if (new Set(columns).size < 3) failures.push(`integrations grid: only tried ${[...new Set(columns)].join(", ")} columns`);
+  else console.log(`ok    a card's settings open under its own row at ${[...new Set(columns)].join(", ")} columns`);
+
+  // Configure, change, close, and see the change stored. Undone at the end.
+  const page = await ctx.newPage();
+  try {
+    await page.goto(`${base}/admin/integrations`);
+    await page.getByRole("button", { name: "Configure Radarr", exact: true }).click();
+    const editor = page.getByRole("region", { name: "Configure Radarr", exact: true });
+    await editor.getByRole("textbox", { name: "Name", exact: true }).fill("Radarr HD");
+    // The key is stored, and shown blank.
+    const key = editor.getByRole("textbox", { name: /^API key/ });
+    if ((await key.inputValue()) !== "") throw new Error("a stored key is shown in its field");
+    await page.getByRole("region", { name: "Configure Radarr HD", exact: true }).getByRole("status").filter({ hasText: /^Saved$/ }).waitFor({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await page.locator("[data-inplace-editor]").waitFor({ state: "detached", timeout: 5_000 });
+    await page.locator('[data-card][aria-label="Radarr HD"]').waitFor({ timeout: 10_000 });
+    const config = await (await ctx.request.get(`${base}/api/config`)).json();
+    if (config.integrations?.find((i) => i.id === "radarr")?.name !== "Radarr HD") throw new Error("the rename wasn't stored");
+    // Saving a card's settings must leave its stored key alone: it still
+    // answers.
+    const live = await (await ctx.request.get(`${base}/api/monitor`)).json();
+    const radarr = live.find((e) => e.id === "radarr");
+    if (!radarr?.data || radarr.error) throw new Error(`Radarr stopped answering after its settings were saved: ${radarr?.error ?? "no data"}`);
+    console.log("ok    /admin/integrations: a card's settings save by themselves and the card follows");
+  } catch (e) {
+    await page.screenshot({ path: path.join(OUT, "integrations-failed.png"), fullPage: true }).catch(() => {});
+    failures.push(`integrations settings: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await page.close();
+    // Put the name back for the phases after this one. The export leaves a
+    // key out, so the placeholder the admin's forms send goes in its place:
+    // a blank would clear the stored key.
+    try {
+      const config = await (await ctx.request.get(`${base}/api/config`)).json();
+      const radarr = config.integrations?.find((i) => i.id === "radarr");
+      if (radarr && radarr.name !== "")
+        await ctx.request.put(`${base}/api/integrations`, {
+          headers: { Origin: base },
+          data: { upsert: [{ ...radarr, name: "", apiKey: "\u2022".repeat(8) }] },
+        });
+    } catch {}
   }
 }
 
