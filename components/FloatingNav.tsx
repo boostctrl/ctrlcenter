@@ -55,9 +55,10 @@ export default function FloatingNav({ boards, weather, status, calendar, member,
       admin ? { href: "/admin/monitor", label: "Monitor" } : null,
       { href: "/help", label: "Help" },
       { href: "/settings", label: "Settings" },
-      // A member's password, second factor and sessions (#423); an admin
-      // has the portal's Security section.
-      member ? { href: "/account", label: "Your account" } : null,
+      // Every signed-in account's own page (#423): its password, second
+      // factor, passkeys, sessions and tokens. An admin's too: passkeys and
+      // tokens live nowhere else it could find them (#572).
+      visitor ? null : { href: "/account", label: "Your account" },
       // A visitor's way in (#450), back to this page afterwards.
       visitor ? { href: `/login?next=${encodeURIComponent(pathname)}`, label: "Sign in" } : null,
       admin ? { href: "/admin", label: "Admin portal" } : null,

@@ -7,17 +7,24 @@ import { useToast } from "./Toast";
 import { useConfirm } from "./Confirm";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
+import { describeUserAgent } from "./Sessions";
 import { relativeTime } from "@/components/StatusTimeline";
+import { passkeyObstacle } from "@/lib/passkey-obstacles";
 
-// An account's passkeys (#537), on its own page: each with where it works
-// and when it was last used, a way to add one through the browser's own
-// prompt, and to remove one. Adding and removing ask for the password
-// again.
+// An account's passkeys (#537), on its own page and in the admin portal's
+// Security section: each with where it works and when it was last used, a
+// way to add one through the browser's own prompt, and to remove one.
+// Adding and removing ask for the password again. When a passkey can't be
+// made from this address (plain http, an IP address, a proxy hiding the
+// public address), the card says why instead of offering a button that
+// can only fail (#573). An admin finds it in Security too (#572).
 type Item = { id: string; name: string; rpId: string; createdAt: number; lastUsedAt: number | null };
+// What the browser is and where it is, known only after mount.
+type Here = { secure: boolean; supported: boolean; origin: string; device: string };
 
 export default function Passkeys() {
-  const [data, setData] = useState<{ host: string; passkeys: Item[] } | null>(null);
-  const [supported, setSupported] = useState<boolean | null>(null);
+  const [data, setData] = useState<{ host: string; origin?: string; passkeys: Item[] } | null>(null);
+  const [here, setHere] = useState<Here | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -26,14 +33,27 @@ export default function Passkeys() {
 
   const load = useCallback(async () => {
     const res = await fetch("/api/passkeys").catch(() => null);
-    if (res?.ok) setData(await res.json());
+    const body = res?.ok ? await res.json().catch(() => null) : null;
+    // A card in Settings → Security as well (#572): an odd answer leaves it
+    // loading rather than taking the section down with it.
+    if (Array.isArray(body?.passkeys)) setData(body);
     setNow(Date.now());
   }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one read after mount, and what the browser can do
-    setSupported(browserSupportsWebAuthn());
+    setHere({
+      secure: window.isSecureContext,
+      supported: browserSupportsWebAuthn(),
+      origin: window.location.origin,
+      device: describeUserAgent(navigator.userAgent),
+    });
     void load();
   }, [load]);
+
+  const obstacle =
+    data && here
+      ? passkeyObstacle({ secure: here.secure, supported: here.supported, host: data.host, expectedOrigin: data.origin, origin: here.origin })
+      : null;
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -48,21 +68,30 @@ export default function Passkeys() {
       try {
         response = await startRegistration({ optionsJSON: await opts.json() });
       } catch (err) {
+        const reason = (err as Error).name;
         // Cancelled at the browser's prompt: nothing to say.
-        if ((err as Error).name !== "NotAllowedError") toast("The browser couldn't make a passkey", "error");
+        if (reason === "NotAllowedError" || reason === "AbortError") return;
+        toast(
+          reason === "InvalidStateError"
+            ? "This device already has a passkey for your account here."
+            : "The browser couldn't make a passkey",
+          "error"
+        );
         return;
       }
       const res = await fetchWithReauth("/api/passkeys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ response, name }),
+        // Unnamed, it's called after the browser it was made in, so two
+        // passkeys don't both read "Passkey".
+        body: JSON.stringify({ response, name: name.trim() || here?.device || "" }),
       });
       if (!res.ok) {
         toast(apiErrorMessage(await res.json().catch(() => null), "Couldn't add the passkey"), "error");
         return;
       }
       setName("");
-      toast("Passkey added");
+      toast("Passkey added. Choose “Sign in with a passkey” next time you sign in.");
       await load();
     } finally {
       setBusy(false);
@@ -104,14 +133,21 @@ export default function Passkeys() {
           ))}
         </ListPanel>
       )}
-      {supported === false ? (
-        <Hint>This browser can&apos;t make passkeys.</Hint>
+      {obstacle ? (
+        <p className="rounded-xl border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-ink-90">
+          {obstacle}
+        </p>
       ) : (
         <form onSubmit={add} className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1 basis-48">
-            <TextField label="Name it" placeholder="Phone" value={name} onChange={(e) => setName(e.target.value)} />
+            <TextField
+              label="Name it"
+              placeholder={here?.device || "Phone"}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </div>
-          <Button type="submit" size="sm" disabled={busy || supported !== true}>
+          <Button type="submit" size="sm" disabled={busy || !here}>
             Add a passkey
           </Button>
         </form>

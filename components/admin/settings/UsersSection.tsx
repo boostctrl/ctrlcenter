@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Button, Card, Hint, ListPanel, TextField, ToggleRow, controlClasses, fieldLabelClasses, subCardClasses } from "../ui";
 import { useToast } from "../Toast";
 import { useConfirm } from "../Confirm";
@@ -9,6 +10,7 @@ import { fetchWithReauth } from "../reauth";
 import { forgetAccounts } from "../AudiencePicker";
 import { relativeTime } from "@/components/StatusTimeline";
 import { ChipToggles } from "@/components/ChipGroup";
+import { buttonClasses } from "@/lib/buttons";
 
 // Settings → Users (#423): every account, with what it is and what it holds,
 // and the admin's work on it — add, rename, change role and groups, enable
@@ -279,7 +281,16 @@ export default function UsersSection() {
     <>
       <Card
         title="Accounts"
-        intro="Who can sign in. An admin runs this portal; a member signs in to see the boards, apps and bookmarks shared with them (pick those where each is set) and keeps their own password and second factor at /account."
+        intro={
+          <>
+            Who can sign in. An admin runs this portal; a member signs in to see the boards, apps and bookmarks shared
+            with them (pick those where each is set). Everyone keeps their own password, second factor and passkeys at{" "}
+            <Link href="/account" className="underline underline-offset-2 hover:text-ink-80">
+              /account
+            </Link>
+            .
+          </>
+        }
       >
         {listing === null ? (
           <Hint>Loading accounts…</Hint>
@@ -368,6 +379,13 @@ export default function UsersSection() {
                       ) : (
                         <div className="flex flex-wrap gap-2">
                           <Button type="button" size="sm" variant="ghost" onClick={() => startEdit(a)} disabled={busy}>Edit</Button>
+                          {/* Your own password, second factor, passkeys and
+                              tokens are changed on your own page (#572). */}
+                          {self && (
+                            <Link href="/account" className={buttonClasses("ghost", "sm")}>
+                              Your account
+                            </Link>
+                          )}
                           {!self && (
                             <Button type="button" size="sm" variant="ghost" onClick={() => setEnabled(a, !a.enabled)} disabled={busy}>
                               {a.enabled ? "Disable" : "Enable"}

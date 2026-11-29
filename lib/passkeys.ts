@@ -17,6 +17,7 @@ import {
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import type { NextRequest } from "next/server";
 import { publicOrigin } from "./oidc";
+import { passkeyObstacle } from "./passkey-obstacles";
 import type { Passkey, User } from "./schema/auth";
 
 export const PASSKEY_CHALLENGE_TTL = 300;
@@ -24,10 +25,24 @@ export const REGISTER_COOKIE = "ctrlcenter_passkey_add";
 export const SIGNIN_COOKIE = "ctrlcenter_passkey";
 
 // The relying party: the host the browser shows, without a port, and the
-// origin it must have come from.
+// origin it must have come from, spelled the way a browser reports one (a
+// default port like :443 from a proxy's X-Forwarded-Host dropped), or the
+// two never match (#573).
 export function relyingParty(request: NextRequest): { rpId: string; origin: string } {
-  const origin = publicOrigin(request);
-  return { rpId: new URL(origin).hostname, origin };
+  const url = new URL(publicOrigin(request));
+  return { rpId: url.hostname, origin: url.origin };
+}
+
+// Why this request's browser can't make or use a passkey here, or null:
+// an IP address, or an Origin that isn't the one its answer would be
+// checked against. Asked before the browser's prompt, so a passkey is
+// never made on the device for the server to turn down (#573).
+export function passkeyRequestObstacle(request: NextRequest, doing: "add" | "use"): string | null {
+  const { rpId, origin } = relyingParty(request);
+  return passkeyObstacle(
+    { secure: true, supported: true, host: rpId, expectedOrigin: origin, origin: request.headers.get("origin") },
+    doing
+  );
 }
 
 const b64url = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");

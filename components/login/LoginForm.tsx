@@ -7,6 +7,7 @@ import { TextField, Button } from "@/components/admin/ui";
 import { safeNextPath } from "@/lib/urls";
 import { buttonClasses } from "@/lib/buttons";
 import { oidcFailureMessage } from "@/lib/oidc-messages";
+import { isIpAddress } from "@/lib/passkey-obstacles";
 
 // The sign-in name last used in this browser (#423), so it needn't be
 // retyped; until one is, `admin` while that is the only account (#450),
@@ -96,7 +97,13 @@ function PasswordForm({
   const signInWithPasskey = useCallback(
     async (autofill: boolean): Promise<string | null> => {
       const opts = await fetch("/api/auth/passkey/options", { method: "POST" }).catch(() => null);
-      if (!opts?.ok) return autofill ? null : "Couldn't reach CtrlCenter. Check the connection and try again.";
+      if (!opts?.ok) {
+        if (autofill) return null;
+        if (!opts) return "Couldn't reach CtrlCenter. Check the connection and try again.";
+        // Why a passkey can't work from this address (#573), or a lockout.
+        const data = (await opts.json().catch(() => null)) as { error?: string } | null;
+        return data?.error || "Couldn't start signing in with a passkey.";
+      }
       let response;
       try {
         response = await startAuthentication({ optionsJSON: await opts.json(), useBrowserAutofill: autofill });
@@ -122,6 +129,9 @@ function PasswordForm({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- what the browser can do, known only after mount
     setPasskeys(browserSupportsWebAuthn());
+    // At an IP address no browser can offer a passkey (#573), so it isn't
+    // asked unprompted; the button, pressed, says why.
+    if (isIpAddress(window.location.hostname)) return;
     let live = true;
     void browserSupportsWebAuthnAutofill().then((ok) => {
       if (ok && live) void signInWithPasskey(true).then((err) => err && setError(err));

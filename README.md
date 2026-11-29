@@ -536,13 +536,20 @@ two-factor authentication** instead. The client secret can come from
 
 #### Passkeys
 
-Each account can add **passkeys** on its account page and then sign in with a
-fingerprint, face or device PIN instead of its password and code; the sign-in
-form offers them, and supporting browsers suggest one in the username field.
-A passkey asks for user verification, so it counts as two-factor on its own
-(an account an admin requires two-factor of can use one for that). Each is
-tied to the address it was added at, and the password stays as the way back
-in.
+Each account can add **passkeys** on its account page (**Your account** in
+the corner menu; an admin also finds them under Settings → Security) and then
+sign in with a fingerprint, face or device PIN instead of its password and
+code; the sign-in form offers them, and supporting browsers suggest one in the
+username field. A passkey asks for user verification, so it counts as
+two-factor on its own (an account an admin requires two-factor of can use one
+for that). Each is tied to the address it was added at, and the password
+stays as the way back in.
+
+Browsers only offer passkeys to a site on **HTTPS** at a **domain name**: not
+over plain http (`localhost` aside), and never at an IP address such as
+`192.168.1.10`. Behind a reverse proxy, the proxy must pass on
+`X-Forwarded-Proto` and `X-Forwarded-Host` so CtrlCenter knows the address the
+browser sees. The account page says which of these is in the way.
 
 #### API tokens
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { monitoredApps, type Board, type Integration, type Settings, type WidgetInstance } from "@/lib/schema";
 import { allTags } from "@/lib/groups";
 import type { GroupsState, GroupMerges } from "./useGroups";
@@ -200,7 +201,15 @@ export default function SettingsManager({
             <ForwardAuth />
             <Card
               title="API tokens"
-              intro="Every account's personal API tokens. Each account makes its own on its account page; revoke any here."
+              intro={
+                <>
+                  Every account&apos;s personal API tokens. Each account makes its own on its{" "}
+                  <Link href="/account" className="underline underline-offset-2 hover:text-ink-80">
+                    account page
+                  </Link>
+                  ; revoke any here.
+                </>
+              }
             >
               <ApiTokens all />
             </Card>

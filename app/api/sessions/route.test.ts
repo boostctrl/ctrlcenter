@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { adminSession, params, request, useScratchConfig } from "@/lib/testing/routes";
+import { adminSession, memberSession, params, request, useScratchConfig } from "@/lib/testing/routes";
 
 // Route-handler tests for the session list (#365): the real handlers, a
 // scratch volume, and tokens tied to session records — so ending a session
@@ -106,6 +106,26 @@ describe("/api/sessions", () => {
       request("/api/sessions/others", { method: "POST", session: mine, headers: { "sec-fetch-site": "cross-site" } })
     );
     expect(res.status).toBe(401);
+    expect((await list(mine)).status).toBe(200);
+  });
+});
+
+describe("an admin's own sessions, from its account page (#574)", () => {
+  it("lists and ends only the admin's own with ?own=1, and everyone's without", async () => {
+    const mine = await adminSession();
+    const myOther = await adminSession();
+    const member = await memberSession("own-sam");
+    const own = await GET(request("/api/sessions?own=1", { session: mine }));
+    const listed = (await own.json()).sessions as (Listed & { account?: string })[];
+    expect(listed.length).toBeGreaterThanOrEqual(2);
+    expect(listed.every((s) => (s.account ?? "admin") === "admin")).toBe(true);
+    expect((await list(mine)).sessions.some((s) => (s as Listed & { account?: string }).account === "own-sam")).toBe(true);
+
+    const res = await OTHERS(request("/api/sessions/others?own=1", { method: "POST", session: mine }));
+    expect(res.status).toBe(200);
+    expect((await list(myOther)).status).toBe(401);
+    // The member is still signed in.
+    expect((await GET(request("/api/sessions", { session: member }))).status).toBe(200);
     expect((await list(mine)).status).toBe(200);
   });
 });

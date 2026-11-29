@@ -76,7 +76,7 @@ export default function AccountPanels({
             <Passkeys />
           </Card>
           <Card title="Sessions" intro="Where your account is signed in. End one you don't recognise, or sign out everywhere else.">
-            <Sessions idleControl={false} signIn="/login" />
+            <Sessions idleControl={false} signIn="/login" own />
           </Card>
           <Card
             title="API tokens"

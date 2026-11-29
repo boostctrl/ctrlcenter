@@ -67,6 +67,7 @@ describe("Settings and two-factor authentication (#384)", () => {
         if (url === "/api/security") return Response.json({ rows: [] });
         if (url === "/api/security/events") return Response.json({ events: [] });
         if (url === "/api/sessions") return Response.json({ sessions: [], idleHours: 12 });
+        if (url === "/api/passkeys") return Response.json({ host: "localhost", origin: "http://localhost", passkeys: [] });
         if (url === "/api/2fa/setup") return Response.json({ secret: "JBSWY3DPEHPK3PXP", qr: "data:image/png;base64," });
         if (url === "/api/2fa/activate") return Response.json({ ok: true, recoveryCodes: ["aaaa-bbbb"] });
         if (url === "/api/2fa/disable") return Response.json({ ok: true, actionsDisabled: 1 });
