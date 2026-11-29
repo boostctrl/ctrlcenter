@@ -38,9 +38,9 @@ Built with Next.js 16, React 19, and Tailwind v4.
     the status page alike) while staying monitored and alerted on. A private
     board, app or bookmark can be shared with named accounts and groups (its
     `audience`), so a member who signs in sees it too.
-  - **Accounts** — Settings → Users adds admins (who run the portal) and
-    members (who sign in to see what is shared with them); each has its own
-    password, optional two-factor and sessions, kept at `/account`.
+  - **Accounts** — Admin → Accounts & groups adds admins (who run the
+    portal) and members (who sign in to see what is shared with them); each
+    has its own password, optional two-factor and sessions, kept at `/account`.
 
 - **Uptime, status & alerts.** Optional reachability checks put an online/offline
   dot on each app and power a dedicated **/status** page with per-service **uptime
@@ -140,16 +140,17 @@ Built with Next.js 16, React 19, and Tailwind v4.
   touch.
 
 - **Admin portal.** A password-gated UI to manage apps, bookmarks, and settings
-  without touching YAML: an icon picker with uploads, favicon, search engine and
-  custom bangs, status checks and alerts, weather, the agenda, notes, countdowns,
-  the RSS feed, the announcement banner, and one-click **Export/Import** of the
-  whole config (uploaded icons included).
+  without touching YAML, one sidebar with a page per subject: an icon picker
+  with uploads, favicon, search engine and custom bangs, status checks and
+  alerts, weather, the agenda, notes, countdowns, the RSS feed, the
+  announcement banner, and a Backup page with **Export/Import** of the whole
+  config (uploaded icons included).
 
-- **Private Monitor page.** Connect **qBittorrent, Sonarr, Radarr, AdGuard
+- **Private Integrations page.** Connect **qBittorrent, Sonarr, Radarr, AdGuard
   Home, Tautulli, Seerr, Portainer, TrueNAS and UniFi** — as many of each as you
-  run, say a 4K Sonarr beside an HD one — (Admin → Settings → Integrations,
-  each with a test-connection button) and a
-  signed-in-only **/admin/monitor** page shows them at a glance: a command
+  run, say a 4K Sonarr beside an HD one — (Admin → Integrations,
+  each with a test-connection button) and the same
+  signed-in-only **/admin/integrations** page shows them at a glance: a command
   deck with a status ring (one arc per service), the totals across them and
   each problem linked to the page explaining it, then a tile per service. Each service has its own page as well — what's coming up and what
   was recently imported for Sonarr and Radarr, requests waiting for approval
@@ -182,12 +183,12 @@ Built with Next.js 16, React 19, and Tailwind v4.
 | --- | --- |
 | **Theme builder** — one-tap themes, then colors, design, scene and font tabs with a live preview. ![The theme builder's Themes tab](docs/screenshots/theme-builder.png) | **Scene tab** — the scene in use with its intensity and motion, the scenes by family, and a wallpaper behind them. ![The theme builder's Scene tab](docs/screenshots/scene-tab.png) |
 | **Layout editor** — drag, resize and arrange every card on the page itself. ![The home page in edit mode](docs/screenshots/layout-editor.png) | **Status page** — uptime, response times and a 90-day timeline per service. ![The status page](docs/screenshots/status.png) |
-| **Weather** — current conditions, hourly and 7-day forecasts, sun and detail tiles. ![The weather page in light mode](docs/screenshots/weather.png) | **Admin: Themes** — the gallery visitors pick from, each card previewed in its own look. ![The admin Themes tab](docs/screenshots/admin-themes.png) |
-| **Monitor** — a command deck with a status ring and the totals across your services, then a tile for each. ![The Monitor page: a status ring reading 9 of 9 online beside totals for downloads, streams, DNS, network, storage, containers, requests and library, two TrueNAS alerts, then a tile per service](docs/screenshots/monitor.png) | **An integration's page** — Sonarr's next episode, its week, health checks, the calendar and recent activity. ![Sonarr's page on the Monitor](docs/screenshots/monitor-sonarr.png) |
+| **Weather** — current conditions, hourly and 7-day forecasts, sun and detail tiles. ![The weather page in light mode](docs/screenshots/weather.png) | **Admin: Themes** — the gallery visitors pick from, each card previewed in its own look. ![The admin Themes page](docs/screenshots/admin-themes.png) |
+| **Integrations** — a command deck with a status ring and the totals across your services, then a tile for each. ![The Integrations page: a status ring reading 9 of 9 online beside totals for downloads, streams, DNS, network, storage, containers, requests and library, two TrueNAS alerts, then a tile per service](docs/screenshots/monitor.png) | **An integration's page** — Sonarr's next episode, its week, health checks, the calendar and recent activity. ![Sonarr's own page under Integrations](docs/screenshots/monitor-sonarr.png) |
 | **Admin: Inbound webhooks** — Sonarr, Radarr and Seerr events relayed out, grouped into one notification, previewed as the email before it arrives. ![The inbound webhooks settings with the email preview](docs/screenshots/inbound-webhooks.png) | |
 
 Taken from the production build with the sample configuration (and, for the
-Monitor, the sample integration data below), in the default theme.
+Integrations page, the sample integration data below), in the default theme.
 
 ## AI disclaimer
 
@@ -216,7 +217,7 @@ at your own risk**, and review the code yourself first.
 3. Open **http://localhost:3000** for the dashboard and **/admin** to manage it
    (sign in as `admin` with `ADMIN_PASSWORD`). A new install starts with a short guided
    setup — location and time zone, your first apps, status checks and a
-   theme. Skip any step; it's all in Settings later.
+   theme. Skip any step; it's all in the admin later.
 
 Your data lives in `./config/config.yaml`, bind-mounted into the container and
 created automatically on first run (see [`config/config.example.yaml`](config/config.example.yaml)
@@ -290,7 +291,7 @@ settings:
     # backgroundLight: '#eceef3'  # light surface / ink
     # foregroundLight: '#181b24'
     # Optional, each also with a *Light twin for light mode (best set in the
-    # theme builder, then "set as site theme", or in Settings → General):
+    # theme builder, then "set as site theme", or in Admin → Site look):
     # designLight / sceneLight / fontLight   # a different look for light mode
     # tune: { radius: 100, border: 100, blur: 100, shadow: 100, fill: 100, glow: 100 }  # percent of the design's own
     # sceneIntensity: 100         # 0–100; sceneMotion: normal | calm | off
@@ -367,7 +368,7 @@ settings:
     topGap: 64              # space above the first row (px)
 
 themes:                     # the theme gallery visitors pick from, in this order
-                            # (Settings → Themes). Empty = the built-ins as shipped.
+                            # (Admin → Themes). Empty = the built-ins as shipped.
   - { key: Tide, builtin: Tide, name: Surf }        # a built-in, renamed
   - { key: Outrun, builtin: Outrun, hidden: true }  # a built-in hidden from visitors
   - key: custom-1a2b3c4d    # a theme of your own: name and both colorsets at
@@ -431,8 +432,8 @@ widgets:                    # every widget, with its content; any type can
   # worldClocks, systemStats, favorites, integration. A widget without a
   # row on a board waits, hidden, in that board's layout editor tray.
 
-integrations:               # the private Monitor page's connections, any number
-                            # of each type (best edited in Settings → Integrations)
+integrations:               # the private Integrations page's connections, any
+                            # number of each type (best edited in Admin → Integrations)
   - { id: sonarr, type: sonarr, url: "http://sonarr:8989", apiKey: "${SONARR_KEY}" }
   - { id: sonarr-4k, type: sonarr, name: Sonarr 4K, url: "http://sonarr4k:8989",
       apiKey: "${SONARR_4K_KEY}" }   # ${NAME}: read from the environment
@@ -472,9 +473,9 @@ bookmarks:
 
 ### Accounts
 
-Settings → Users adds accounts beside the founding `admin`. An **admin**
-runs the portal; a **member** signs in to see the public boards, apps and
-bookmarks plus the private ones shared with them (each private item's
+Admin → Accounts & groups adds accounts beside the founding `admin`. An
+**admin** runs the portal; a **member** signs in to see the public boards,
+apps and bookmarks plus the private ones shared with them (each private item's
 *audience*, above). Every account has its own password, optional two-factor
 and sessions, kept at `/account`. The accounts live under `auth.users` in
 `config.yaml`, written by the app:
@@ -485,25 +486,27 @@ auth:
     - id: admin            # the sign-in name; the founding admin is always `admin`
       role: admin
     - id: sam
-      name: Sam            # shown in the Users tab and the audit log
+      name: Sam            # shown on Accounts & groups and in the audit log
       role: member         # admin | member
       groups: [family]     # a board or item can be shared with a whole group
       enabled: true
-      passwordHash: …      # set from Settings → Users or /account, never by hand
+      passwordHash: …      # set from Admin → Accounts & groups or /account,
+                           # never by hand
       passwordSalt: …
-  groups: [family, ops]    # the groups list, kept from Settings → Users → Groups
+  groups: [family, ops]    # the groups list, kept from Admin → Accounts &
+                           # groups → Groups
 ```
 
-Groups are kept as a list on the same tab, so a group can exist before
+Groups are kept as a list on the same page, so a group can exist before
 anyone is in it. Renaming or merging one there rewrites every account and
 every audience that names it; removing one leaves what was shared with that
 group alone visible to admins only.
 
 #### Signing in through a provider
 
-Settings → Users → **Sign in with a provider** adds a "Sign in with …"
-button beside the password form, through any OpenID Connect provider. It
-signs in to the account **connected** to that provider account, by the
+Admin → Sign-in methods → **Sign in with a provider** adds a "Sign in
+with …" button beside the password form, through any OpenID Connect provider.
+It signs in to the account **connected** to that provider account, by the
 provider's own stable id for the person (issuer and subject), never by
 username: some providers let people choose their username. Each account
 connects once, from its account page (**Connect …**, after confirming it's
@@ -512,7 +515,7 @@ sign-in. A provider account connected to nothing here is refused, unless
 **Make an account for a new name** is on: then it gets a new member account,
 connected as it's made, as long as that name isn't an account here already.
 Passwords keep working, and an admin can disconnect an account in
-Settings → Users.
+Admin → Accounts & groups.
 
 With **Nextcloud** (the *OIDC Identity Provider* app):
 
@@ -537,7 +540,7 @@ two-factor authentication** instead. The client secret can come from
 #### Passkeys
 
 Each account can add **passkeys** on its account page (**Your account** in
-the corner menu; an admin also finds them under Settings → Security) and then
+the corner menu; an admin also finds them under Admin → Security) and then
 sign in with a fingerprint, face or device PIN instead of its password and
 code; the sign-in form offers them, and supporting browsers suggest one in the
 username field. A passkey asks for user verification, so it counts as
@@ -561,21 +564,22 @@ curl -H "Authorization: Bearer cct_…" https://ctrlcenter.example.com/api/statu
 ```
 
 A token sees what its account sees, and only on the status APIs
-(`/api/status`, `/api/status/history`), the Monitor's data (`/api/monitor`,
-`/api/monitor/<id>`, its `/history`) and the app and bookmark lists.
+(`/api/status`, `/api/status/history`), the Integrations page's data
+(`/api/monitor`, `/api/monitor/<id>`, its `/history`) and the app and
+bookmark lists.
 An admin's token can also be given **Read and act**, which adds the dashboard
 actions (`POST /api/monitor/action`) under the same opt-ins as the page. A
 token never reaches settings, accounts, tokens or backups. It is shown once
 when made; only its hash is kept (`api-tokens.json` beside the config). Each
-can expire, and every account's are listed in Settings → Users for an admin to
-revoke. A first use from a new address is recorded, and announced on the
+can expire, and every account's are listed in Admin → API tokens for an admin
+to revoke. A first use from a new address is recorded, and announced on the
 channels with Security on.
 
 #### Signing in through the reverse proxy (forward-auth)
 
 For a proxy that signs people in itself (Authelia, Authentik, oauth2-proxy)
-and passes who they are in headers, Settings → Users → **Sign in through the
-reverse proxy** signs each page load in to the account the user header names
+and passes who they are in headers, Admin → Sign-in methods → **Sign in through
+the reverse proxy** signs each page load in to the account the user header names
 (`Remote-User`), with the groups header's (`Remote-Groups`) names that are on
 the groups list. The headers are believed only on a connection from one of
 the **proxy addresses** you list (IP addresses or CIDR ranges; the card shows
@@ -620,11 +624,11 @@ for reuse. You can also paste a direct image URL or a `data:` URI.
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `ADMIN_PASSWORD` | yes | Bootstrap password for the `admin` account at `/admin`. After you set one in **Settings → Reset password**, login uses that. **Special characters:** quote the value in `.env` and double any literal `$` as `$$` (docker compose interpolates `$`), or a complex password can be mangled before the app sees it. |
+| `ADMIN_PASSWORD` | yes | Bootstrap password for the `admin` account at `/admin`. After you set one in **Admin → Security → Password**, login uses that. **Special characters:** quote the value in `.env` and double any literal `$` as `$$` (docker compose interpolates `$`), or a complex password can be mangled before the app sees it. |
 | `SESSION_SECRET` | no | Secret used to sign session cookies. If unset, a random one is generated on first start and kept in the config volume (`session-secret`); only if that volume isn't writable does it fall back to deriving one from `ADMIN_PASSWORD`. Set it yourself to manage the secret explicitly (e.g. `openssl rand -base64 32`). |
-| `CONFIG_PATH` | no | Path to the config file (default `./config/config.yaml`; the container sets `/config/config.yaml`). The uptime history (`status-history.db`, a SQLite database), the admin session list (`sessions.json`), the security log (`security-events.jsonl`), the inbound webhooks still waiting to go out as one (`webhook-digest.json`), the Monitor's last day of readings for its charts (`monitor-history.json`), the alerts still open, so a restart doesn't announce them again (`alert-state.json`), and uploaded custom icons (`uploads/`) are written beside it. |
+| `CONFIG_PATH` | no | Path to the config file (default `./config/config.yaml`; the container sets `/config/config.yaml`). The uptime history (`status-history.db`, a SQLite database), the admin session list (`sessions.json`), the security log (`security-events.jsonl`), the inbound webhooks still waiting to go out as one (`webhook-digest.json`), the Integrations page's last day of readings for its charts (`monitor-history.json`), the alerts still open, so a restart doesn't announce them again (`alert-state.json`), and uploaded custom icons (`uploads/`) are written beside it. |
 | `CONFIG_KEY` | no | Key for the stored credentials in `config.yaml` (integration passwords and API keys, alert channel tokens and webhook addresses, inbound webhook tokens, API widget header values, the SMTP and calendar passwords), which are encrypted at rest. If unset, a random key is generated on first start and kept beside the config (`config.key`); back it up with `config.yaml`. Set it to keep the key out of the volume (e.g. `openssl rand -base64 32`). To change it, set the new one and move the old one to `CONFIG_KEY_PREVIOUS` until the next save. |
-| `CTRLCENTER_OIDC_CLIENT_SECRET` | no | The sign-in provider's client secret (Settings → Users → Sign in with a provider), kept out of `config.yaml`; it wins over the stored one. |
+| `CTRLCENTER_OIDC_CLIENT_SECRET` | no | The sign-in provider's client secret (Admin → Sign-in methods → Sign in with a provider), kept out of `config.yaml`; it wins over the stored one. |
 | `CONFIG_KEY_PREVIOUS` | no | The `CONFIG_KEY` before the current one, accepted for reading while credentials move to the new key. |
 | `CTRLCENTER_SMTP_PASS` | no | Overrides the email-alert SMTP password, so the secret can stay out of `config.yaml`. |
 | `CTRLCENTER_CALDAV_PASS` | no | Overrides the private-calendar (CalDAV/WebDAV) password of the calendar widget with id `calendar` (the one a 2.x config migrates to), so that secret can stay out of `config.yaml` too. Other calendar widgets use only their own stored credentials. |
@@ -666,11 +670,11 @@ Playwright WebKit (Safari's engine, `npx playwright-core install webkit`),
 where a scrollable card is only reachable by Tab because the app makes it so;
 CI runs both.
 
-To see the Monitor and every integration's page with data, without the
-services themselves, run `node scripts/fake-services.mjs`: it serves invented
-sample data on port 4010 the way each service's API would, and prints the
-integrations to add. The smoke run uses the same data for its Monitor
-screenshots.
+To see the Integrations page and every integration's own page with data,
+without the services themselves, run `node scripts/fake-services.mjs`: it
+serves invented sample data on port 4010 the way each service's API would, and
+prints the integrations to add. The smoke run uses the same data for its
+Integrations screenshots.
 
 Work lands on `develop`; `main` only advances by fast-forward when a release
 is cut with `scripts/release.sh X.Y.Z`, whose `v*` tag push builds the image

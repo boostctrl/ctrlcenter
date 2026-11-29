@@ -76,7 +76,8 @@ config — and either way, look at the screenshots (step 5).
    ```
 
 Pages worth checking beyond the one you changed: `/` (the widget grid),
-`/help`, `/calendar`, `/weather`, `/status`, and `/admin` for settings-UI work.
+`/help`, `/calendar`, `/weather`, `/status`, and the admin pages
+(`/admin/apps`, `/admin/boards`, …) for admin-UI work.
 
 ## CSP / security-header changes: test via the LAN IP, not localhost
 
