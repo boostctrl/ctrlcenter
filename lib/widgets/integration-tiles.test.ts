@@ -149,7 +149,7 @@ describe("integrationTiles", () => {
       [sonarr, qbit],
       { isAdmin: true, now: NOW }
     );
-    expect(out.priv).toMatchObject({ label: "qBittorrent", href: "/admin/monitor/qb", state: "live" });
+    expect(out.priv).toMatchObject({ label: "qBittorrent", href: "/admin/integrations/qb", state: "live" });
     expect(JSON.stringify(out.priv)).toContain("LEAK");
     // A public tile reads the same for the admin as for visitors.
     expect(JSON.stringify(out.pub)).not.toContain("LEAK");

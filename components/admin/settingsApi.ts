@@ -4,14 +4,14 @@ import type {
   boardsUpdateSchema,
   settingsInputSchema,
 } from "@/lib/schema";
-import type { WidgetInstance } from "@/lib/schema";
+import type { ThemeEntryConfig, WidgetInstance } from "@/lib/schema";
 import type { WidgetEditContext } from "@/lib/config/widgets";
 import type { ListPatch } from "@/lib/list-patch";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
 
 // Save a partial settings update. /api/settings merges it key by key, so a
-// caller sends only the sections it owns (the bookmarks tab its category
+// caller sends only the sections it owns (the Bookmarks page its category
 // order) and never reverts anything saved from another surface. Throws with the API's error message, or `fallback` (also
 // for a network failure, so callers never show a raw "Failed to fetch").
 // `keepalive` lets a save fired from a page unload still complete.
@@ -146,4 +146,19 @@ export async function createWidget(type: string): Promise<WidgetInstance> {
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(apiErrorMessage(data, "Couldn't add the widget"));
   return data as WidgetInstance;
+}
+
+// The theme gallery, saved whole. Called by the admin frame's autosave, so
+// an edit still saves after the Themes page is left (#584).
+export async function saveThemes(entries: ThemeEntryConfig[], opts?: { keepalive?: boolean }): Promise<void> {
+  const res = await fetch("/api/themes", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(entries),
+    keepalive: opts?.keepalive,
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error(apiErrorMessage(data, "Failed to save themes"));
+  }
 }

@@ -23,15 +23,15 @@ here.
   An alert reads like "Pool used on Infra: 92 % (critical ≥ 90)". A channel
   narrowed to some apps lists these widgets beside them. Off by default.
   (#539)
-- **A site address in Settings → General.** Where you open CtrlCenter,
+- **A site address in Admin → General.** Where you open CtrlCenter,
   such as `https://home.example.com`. An alert about a widget links to its
   board there; left blank, it carries no link. (#539)
-- **TrueNAS alerts.** Under the TrueNAS integration in Settings →
+- **TrueNAS alerts.** Under the TrueNAS integration in Admin →
   Integrations, **Send alerts when** a pool isn't healthy, TrueNAS raises an
   alert of its own (a failing disk, say), or an app stops or crashes. Each
   sends a warning, and a cleared warning when it's over, through your alert
-  channels. They're read from the Monitor's once-a-minute snapshot, so they
-  add no requests to TrueNAS. While TrueNAS can't be reached they send nothing:
+  channels. They're read from the once-a-minute snapshot the Integrations
+  page shows, so they add no requests to TrueNAS. While TrueNAS can't be reached they send nothing:
   its app's uptime check covers that. A channel narrowed to some apps lists
   these integrations beside them. Each switch is off by default. (#540)
 - **The generic webhook says what an alert is about.** Its JSON gains
@@ -40,16 +40,44 @@ here.
 
 ### Changed
 
+- **The admin has one sidebar and a page for each subject.** It was a
+  single page with four tabs under a row of site links and a row of
+  buttons, and its Settings tab held a second menu of eight sections. One
+  sidebar now lists everything, and each entry is a page with its own
+  address, so Back, bookmarks and links work page by page:
+  - **Content:** Apps, Bookmarks, Boards & widgets (Home layout and
+    Widgets, together).
+  - **Monitoring:** Checks, Integrations, Alerts, Announcements, Inbound
+    webhooks. Monitoring's three cards are a page each.
+  - **Appearance:** Themes, Site look (the default look, from General).
+  - **People:** Accounts & groups, Sign-in methods, API tokens (the three
+    parts of Users).
+  - **System:** General, Security, Backup (Export and Import, which were
+    buttons in the header).
+
+  The sidebar also has **View dashboard** and a menu for your account,
+  Help and signing out. On a narrow screen it folds into a menu button
+  rather than stacking above the page. Settings still save as you change
+  them, and a change keeps saving if you move to another page. The old
+  addresses, in bookmarks and in alerts already sent, lead to the pages
+  that replaced them. (#584)
+- **The Monitor is part of Integrations.** Admin → Integrations shows each
+  service live, with how each is connected below it; they were a Monitor
+  page and a Settings section. An integration's own page moved to
+  `/admin/integrations/<id>`, and the corner menu's **Monitor** link reads
+  **Integrations**. (#584)
 - **The TrueNAS page lists every active alert,** up to 50, where it stopped
-  at six, and the Monitor counts them all. (#540)
+  at six, and the Integrations page counts them all. (#540)
 
 ### Fixed
 
+- **Card headings no longer skip a level** on the account page and the
+  admin's pages, so a screen reader's heading list reads in order. (#582)
 - **Admins can find their passkeys.** Passkeys and personal API tokens are
   on your account page, and nothing took an admin there. The corner menu
-  now has **Your account** for admins as well as members, Settings →
-  Security has a Passkeys card, and your own row in Settings → Users links
-  to your account page. (#572)
+  now has **Your account** for admins as well as members, Admin →
+  Security has a Passkeys card, and your own row in Admin → Accounts &
+  groups links to your account page. (#572)
 - **Passkeys say why they can't be added.** Browsers offer passkeys only
   over HTTPS at a domain name. Over plain http the account page blamed the
   browser; at an IP address adding one failed without a reason; and behind
@@ -63,7 +91,7 @@ here.
 - **"Sign out everywhere else" on your account page signs out only you.**
   For an admin, that card listed every account's sessions as its own, and
   the button signed out every member and every other admin. It now covers
-  your own sessions; Settings → Security still covers everyone's. (#574)
+  your own sessions; Admin → Security still covers everyone's. (#574)
 - **A restart no longer announces an open warning again.** An app still
   warning, such as a certificate near expiry, was announced once more every
   time CtrlCenter restarted or was upgraded, and its daily reminder started

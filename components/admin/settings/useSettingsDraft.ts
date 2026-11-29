@@ -78,7 +78,7 @@ export function useSettingsDraft(
     await saveWidgets(patch, { keepalive: opts?.keepalive });
     savedWidgets.current = next;
   });
-  // A group merge, here or in another tab, moved the widgets' filters on
+  // A group merge, on any admin page, moved the widgets' filters on
   // the server (#398): move them in this draft and in its saved snapshot
   // alike, so the Widgets section shows the surviving group and the next
   // save doesn't send the old id back.
@@ -318,7 +318,7 @@ export function useSettingsDraft(
     );
   };
   // The widgets with no settings of their own, switched on and off here; the
-  // content widgets have their switch beside their editor (Widgets tab).
+  // content widgets have their switch beside their editor (Boards & widgets).
   // Order mirrors roughly top-to-bottom on the page.
   const PLAIN_TYPES: WidgetType[] = ["greeting", "headerCard", "search", "favorites"];
   const widgetToggles = PLAIN_TYPES.flatMap((type) =>

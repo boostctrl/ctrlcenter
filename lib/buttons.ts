@@ -8,8 +8,9 @@ export type ButtonVariant = "primary" | "ghost" | "danger";
 
 // "md" is the standalone button; "sm" is the compact in-card action (the
 // "+ Add …" rows and card-level links), sized to sit inside a form flow
-// rather than end one.
-export type ButtonSize = "md" | "sm";
+// rather than end one; "icon" is a square one holding a single glyph, 44px
+// so it is a fair target on a phone (the admin's menu button, #584).
+export type ButtonSize = "md" | "sm" | "icon";
 
 export function buttonClasses(
   variant: ButtonVariant = "primary",
@@ -19,7 +20,11 @@ export function buttonClasses(
   // app/globals.css) so button corners follow the design's personality —
   // square on Bold, pills on Soft — independent of the card radius.
   const geometry =
-    size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm font-medium";
+    size === "sm"
+      ? "px-3 py-1.5 text-xs"
+      : size === "icon"
+        ? "inline-flex h-11 w-11 shrink-0 items-center justify-center"
+        : "px-4 py-2 text-sm font-medium";
   const base = `rounded-[var(--control-radius)] ${geometry} transition-colors disabled:opacity-50 disabled:cursor-not-allowed`;
   const variants: Record<ButtonVariant, string> = {
     primary: "btn-accent",

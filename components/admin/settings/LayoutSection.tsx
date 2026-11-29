@@ -326,7 +326,7 @@ export default function LayoutSection({
       <GroupsCard groupsState={groupsState} items={items} widgets={d.widgets} />
       <Card
         title="Visible widgets"
-        intro="Show or hide widgets on the home page (the first board). The content widgets (calendars, feeds, notes…) each have their own switch under Widgets; the split clock/weather/status widgets are managed in the home-page editor."
+        intro="Show or hide widgets on the home page (the first board). The content widgets (calendars, feeds, notes…) each have their own switch further down this page; the split clock/weather/status widgets are managed in the home-page editor."
       >
         <div className="flex flex-col gap-2.5">
           {widgetToggles.map((t) => (
@@ -357,7 +357,7 @@ export default function LayoutSection({
         </div>
         {!settings.settingsButton && (
           <Hint>
-            With the floating navigation menu off, reach this page directly at
+            With the floating navigation menu off, reach the admin directly at
             /admin.
           </Hint>
         )}

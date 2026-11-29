@@ -99,7 +99,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
           id: "totp",
           level: "bad",
           title: "Two-factor authentication",
-          detail: "Off: anyone with the password can sign in. Turn it on in Settings → Security before exposing the portal.",
+          detail: "Off: anyone with the password can sign in. Turn it on in Admin → Security before exposing the portal.",
         }
   );
 
@@ -230,7 +230,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
               id: "forward",
               level: "warn",
               title: "Sign-in from proxy headers",
-              detail: "On, but no proxy address is set, so the headers are never believed. Add the address your reverse proxy connects from in Settings → Users.",
+              detail: "On, but no proxy address is set, so the headers are never believed. Add the address your reverse proxy connects from in Admin → Sign-in methods.",
             }
           : {
               id: "forward",

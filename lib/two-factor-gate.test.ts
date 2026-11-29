@@ -10,7 +10,7 @@ describe("allowedBeforeTwoFactor", () => {
   });
 
   it("holds back everything else, a path that only starts the same way included", () => {
-    for (const path of ["/", "/b/home", "/admin", "/admin/monitor", "/accounts", "/api/accounts", "/api/2factor", "/api/status", "/api/apps"])
+    for (const path of ["/", "/b/home", "/admin", "/admin/apps", "/admin/integrations", "/admin/security", "/accounts", "/api/accounts", "/api/2factor", "/api/status", "/api/apps"])
       expect(allowedBeforeTwoFactor(path), path).toBe(false);
   });
 });

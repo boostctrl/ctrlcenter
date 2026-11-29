@@ -31,6 +31,27 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
 const OUT = path.resolve(process.env.SMOKE_OUT || path.join(ROOT, "smoke-screenshots"));
 const PASSWORD = "smoke-test-password";
+// The admin's pages, as lib/admin-nav.ts lists them (#584), and where /admin
+// lands. A page added there is added here, so it is rendered and audited.
+const ADMIN_PAGES = [
+  "apps",
+  "bookmarks",
+  "boards",
+  "checks",
+  "integrations",
+  "alerts",
+  "announcements",
+  "webhooks",
+  "themes",
+  "look",
+  "people",
+  "sign-in",
+  "tokens",
+  "general",
+  "security",
+  "backup",
+];
+const ADMIN_HOME = "/admin/apps";
 const BROWSER = process.env.SMOKE_BROWSER || "chromium";
 if (BROWSER !== "chromium" && BROWSER !== "webkit") {
   console.error(`SMOKE_BROWSER=${BROWSER}: use chromium (the default) or webkit.`);
@@ -181,6 +202,17 @@ async function chromiumPhases(run) {
       if (!new URL(r.finalUrl).pathname.startsWith("/admin/login")) {
         failures.push(`/admin: signed-out visitor landed on ${r.finalUrl}, not the login page`);
       }
+      // Every admin page is gated, not just the address the old portal had
+      // (#584); signing in then leads back to the page asked for.
+      const gated = [...ADMIN_PAGES.map((id) => `/admin/${id}`), "/admin/integrations/sonarr-4k"];
+      const open = [];
+      for (const p of gated) {
+        const res = await fetch(base + p, { redirect: "manual" });
+        const to = res.headers.get("location") ?? "";
+        if (res.status !== 307 || !to.includes(`/admin/login?next=${encodeURIComponent(p)}`)) open.push(`${p} (HTTP ${res.status})`);
+      }
+      if (open.length) failures.push(`signed-out admin pages not sent to the login form: ${open.join(", ")}`);
+      else console.log(`ok    all ${gated.length} admin pages send a signed-out visitor to the login form`);
     }
     await ctx.close();
   }
@@ -197,24 +229,21 @@ async function chromiumPhases(run) {
     await signIn(ctx);
     console.log(`ok    signed in through /admin/login (${scheme})`);
     for (const [p, shot] of [
-      ["/admin", "admin"],
-      ["/admin?tab=bookmarks", "admin-bookmarks"],
-      ["/admin?tab=settings", "admin-settings"],
-      ["/admin?tab=settings&section=widgets", "admin-widgets"],
-      ["/admin?tab=settings&section=layout", "admin-layout"],
-      ["/admin?tab=settings&section=integrations", "admin-integrations"],
-      ["/admin/monitor/sonarr-4k", "monitor-detail"],
+      // Every page in the admin's sidebar (#584).
+      ...ADMIN_PAGES.map((id) => [`/admin/${id}`, `admin-${id}`]),
+      ["/admin/integrations/sonarr-4k", "integration-detail"],
       // Every integration's page with its sample data (#507).
       ...["sonarr", "radarr", "seerr", "tautulli", "qbittorrent", "portainer", "truenas", "adguard", "unifi"].map((id) => [
-        `/admin/monitor/${id}`,
-        `monitor-${id}`,
+        `/admin/integrations/${id}`,
+        `integration-${id}`,
       ]),
       ["/b/infra", "board-private"],
-      ["/admin/monitor", "admin-monitor"],
       ["/?edit=1", "editor"],
     ]) {
       await run(ctx, p, `${shot}-${scheme}`);
     }
+    if (scheme === "light") await adminAddresses(ctx);
+    await adminNarrow(scheme, run);
     // The editor with a card selected (#313): its floating toolbar and
     // handles, audited too.
     await run(ctx, "/?edit=1", `editor-selected-${scheme}`, async (page) => {
@@ -222,7 +251,7 @@ async function chromiumPhases(run) {
       await page.getByRole("toolbar", { name: /controls$/ }).waitFor({ timeout: 5_000 });
     });
     // A widget's settings open beside the page (#303), straight from the
-    // Settings → Widgets "Edit in place" link; and the add-widget palette.
+    // Boards & widgets "Edit in place" link; and the add-widget palette.
     await run(ctx, "/?edit=1&configure=apps", `editor-panel-${scheme}`, async (page) => {
       await page.locator("[data-widget-panel]").getByText("Card title").waitFor({ timeout: 10_000 });
     });
@@ -358,6 +387,89 @@ async function themeMatrixPhase(run) {
   console.log(`ok    ${moved} canvas scenes rendered at full motion`);
 }
 
+// The addresses the admin had before each subject got a page of its own
+// (#584): the tabs and Settings sections of the one /admin page, and the
+// Monitor. Old bookmarks, sent alerts and saved help pages still hold them,
+// so each must lead to the page that took its place, a card's anchor included.
+async function adminAddresses(ctx) {
+  const page = await ctx.newPage();
+  try {
+    const wrong = [];
+    for (const [from, to] of [
+      ["/admin", ADMIN_HOME],
+      ["/admin?tab=bookmarks", "/admin/bookmarks"],
+      ["/admin?tab=themes", "/admin/themes"],
+      ["/admin?tab=settings", "/admin/general"],
+      ["/admin?tab=settings&section=layout", "/admin/boards"],
+      ["/admin?tab=settings&section=widgets", "/admin/boards"],
+      ["/admin?tab=settings&section=monitoring", "/admin/checks"],
+      ["/admin?tab=settings&section=announcements", "/admin/announcements"],
+      ["/admin?tab=settings&section=security", "/admin/security"],
+      ["/admin?tab=settings&section=users", "/admin/people"],
+      ["/admin?tab=settings&section=integrations#settings-card-sonarr-4k", "/admin/integrations#settings-card-sonarr-4k"],
+      ["/admin/monitor", "/admin/integrations"],
+      ["/admin/monitor/sonarr-4k", "/admin/integrations/sonarr-4k"],
+    ]) {
+      await page.goto(base + from);
+      const at = new URL(page.url());
+      if (at.pathname + at.search + at.hash !== to) wrong.push(`${from} led to ${at.pathname + at.search + at.hash}, not ${to}`);
+    }
+    if (wrong.length) failures.push(`old admin addresses: ${wrong.join("; ")}`);
+    else console.log("ok    the old admin addresses lead to the pages that replaced them");
+    // The card an anchor names is the one scrolled to.
+    const card = page.locator("#settings-card-sonarr-4k");
+    await page.goto(`${base}/admin/integrations#settings-card-sonarr-4k`);
+    await card.waitFor({ timeout: 10_000 });
+    await page.waitForFunction(() => {
+      const top = document.getElementById("settings-card-sonarr-4k")?.getBoundingClientRect().top ?? -1;
+      return top >= 0 && top < window.innerHeight;
+    }, null, { timeout: 5_000 });
+    console.log("ok    a link to one integration's card scrolls to it");
+  } catch (e) {
+    failures.push(`admin addresses: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await page.close();
+  }
+}
+
+// The admin below 900px (#584): the sidebar gives way to a bar with a menu
+// button, never stacking above the page, and nothing spills sideways. Checked
+// at a tablet's width and a phone's, with the menu open for the audit.
+async function adminNarrow(scheme, run) {
+  for (const [width, height, name] of [
+    [800, 900, "tablet"],
+    [390, 844, "phone"],
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme });
+    await signIn(ctx);
+    for (const id of ["apps", "boards", "integrations"]) {
+      await run(ctx, `/admin/${id}`, `admin-${id}-${name}-${scheme}`, async (page) => {
+        const problems = await page.evaluate(() => {
+          const out = [];
+          const shown = (el) => !!el && getComputedStyle(el).display !== "none";
+          if (shown(document.querySelector("aside"))) out.push("the sidebar is showing");
+          if (!shown(document.querySelector("header"))) out.push("the menu bar is missing");
+          const heading = document.querySelector("main h1")?.getBoundingClientRect();
+          if (!heading || heading.top > window.innerHeight / 2) out.push("the page's heading isn't near the top");
+          const spill = document.documentElement.scrollWidth - window.innerWidth;
+          if (spill > 0) out.push(`the page is ${spill}px wider than the screen`);
+          return out;
+        });
+        for (const p of problems) failures.push(`/admin/${id} at ${width}px: ${p}`);
+      });
+    }
+    await run(ctx, "/admin/apps", `admin-menu-${name}-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: "Menu" }).click();
+      const menu = page.getByRole("navigation", { name: "Admin" });
+      await menu.getByRole("link", { name: "Backup" }).waitFor({ timeout: 5_000 });
+      const box = await menu.boundingBox();
+      if (!box || box.x < 0 || box.x + box.width > width) failures.push(`/admin/apps at ${width}px: the menu runs off the screen`);
+    });
+    await ctx.close();
+  }
+  console.log(`ok    the admin folds its sidebar into a menu below 900px (${scheme})`);
+}
+
 // The first-run setup (#304): with a fresh install's config swapped in, /admin
 // leads to the setup (audited), and skipping it lands on the admin page for
 // good. Signed in first, while the config still has apps.
@@ -372,9 +484,9 @@ async function setupPhase(run) {
   try {
     await page.goto(`${base}/admin`);
     await page.getByRole("button", { name: "Skip setup" }).click();
-    await page.waitForURL((u) => u.pathname === "/admin", { timeout: 10_000 });
+    await page.waitForURL((u) => u.pathname === ADMIN_HOME, { timeout: 10_000 });
     await page.goto(`${base}/admin`);
-    if (new URL(page.url()).pathname !== "/admin") throw new Error("the setup showed again after Skip");
+    if (new URL(page.url()).pathname !== ADMIN_HOME) throw new Error("the setup showed again after Skip");
     console.log("ok    a fresh install starts with the setup, and Skip ends it for good");
   } catch (e) {
     failures.push(`setup: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
@@ -511,7 +623,8 @@ async function statusPhase(run) {
       await run(ctx, p, `${shot}-${scheme}`);
     }
     await signIn(ctx);
-    await run(ctx, "/admin?tab=settings&section=monitoring", `admin-monitoring-${scheme}`);
+    // Checks, Alerts and Inbound webhooks with status checks switched on.
+    for (const id of ["checks", "alerts", "webhooks"]) await run(ctx, `/admin/${id}`, `admin-${id}-on-${scheme}`);
     await ctx.close();
   }
 }
@@ -638,7 +751,7 @@ async function addBoards() {
 async function apiWidgetTest(ctx) {
   const page = await ctx.newPage();
   try {
-    await page.goto(`${base}/admin?tab=settings&section=widgets`);
+    await page.goto(`${base}/admin/boards`);
     await page.getByRole("button", { name: "Test", exact: true }).click();
     const shows = page.getByText("What the widget shows").locator("..");
     await shows.getByText("ok", { exact: true }).waitFor({ timeout: 15_000 });
@@ -1237,7 +1350,7 @@ function meanDiff(page, a, b) {
 }
 
 // Signed in through the real form. Enter before React has hydrated the form
-// submits it natively, to the login page itself, and the wait for /admin then
+// submits it natively, to the login page itself, and the wait for the admin then
 // runs out. WebKit's slow frame cadence in CI lost that race (#448), and
 // waiting for the network to go idle wasn't enough on ubuntu-26.04 (#498), so
 // this waits for the form's own submit handler: React keeps an element's
@@ -1261,12 +1374,12 @@ async function signIn(ctx) {
     );
     await login.fill('input[type="password"]', PASSWORD);
     await login.keyboard.press("Enter");
-    await login.waitForURL((u) => u.pathname === "/admin", { timeout: 30_000 });
+    await login.waitForURL((u) => u.pathname === ADMIN_HOME, { timeout: 30_000 });
   } catch (e) {
     await login.screenshot({ path: path.join(OUT, "signin-failed.png"), fullPage: true }).catch(() => {});
     const alerts = await login.getByRole("alert").allInnerTexts().catch(() => []);
     const seen = [`at ${login.url()}`, ...alerts.map((a) => `alert: ${a}`), ...errors.map((m) => `error: ${m}`)];
-    throw new Error(`sign-in didn't reach /admin (${seen.join("; ")}): ${String(e?.message ?? e).split("\n")[0]}`);
+    throw new Error(`sign-in didn't reach ${ADMIN_HOME} (${seen.join("; ")}): ${String(e?.message ?? e).split("\n")[0]}`);
   } finally {
     await login.close();
   }

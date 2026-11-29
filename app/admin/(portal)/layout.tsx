@@ -1,0 +1,56 @@
+import type { ReactNode } from "react";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import {
+  integrationsForAdmin,
+  readConfigInternal,
+  readUpgradeNotice,
+  settingsForAdmin,
+  widgetForAdmin,
+} from "@/lib/config";
+import { needsSetup } from "@/lib/setup";
+import { requireAdminViewer } from "@/lib/api-auth";
+import { ADMIN_HOME } from "@/lib/admin-nav";
+import AdminShell from "@/components/admin/AdminShell";
+
+export const dynamic = "force-dynamic";
+
+// The admin's frame (#584): every page under it shares one sidebar and one
+// copy of what they edit (AdminShell), read here once. A layout stays mounted
+// while its pages change, which is what keeps an app added on one page there
+// on the next, and an edit still saving after a look elsewhere (#317, #398).
+//
+// It is not re-rendered on a move between its pages, so it is not the gate:
+// each page calls requireAdminPage itself. The check here covers what the
+// layout hands its client tree, the full settings among it.
+export default async function AdminLayout({ children }: { children: ReactNode }) {
+  const config = await readConfigInternal();
+  // The proxy records the address asked for, so signing in returns to it.
+  const viewer = await requireAdminViewer((await headers()).get("x-pathname") ?? ADMIN_HOME, config.auth);
+  // A fresh install starts with the first-run setup (#304).
+  if (needsSetup(config)) redirect("/admin/setup");
+  // The one-time "upgraded to 3.0" banner (#306), until dismissed.
+  const upgradeNotice = await readUpgradeNotice();
+
+  return (
+    <AdminShell
+      initial={{
+        apps: config.apps,
+        bookmarks: config.bookmarks,
+        // Credentials stay on the server (#382): the forms get placeholders.
+        settings: settingsForAdmin(config.settings),
+        widgets: config.widgets.map(widgetForAdmin),
+        boards: config.boards,
+        groups: config.groups,
+        integrations: integrationsForAdmin(config.integrations),
+        themes: config.themes,
+        // Only the boolean crosses to the client, never the TOTP secret (#198).
+        twoFactorEnabled: config.auth.totp.enabled,
+      }}
+      account={{ id: viewer.account.id, name: viewer.account.name }}
+      upgradeNotice={upgradeNotice}
+    >
+      {children}
+    </AdminShell>
+  );
+}

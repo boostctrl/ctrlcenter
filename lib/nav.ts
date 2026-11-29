@@ -105,7 +105,8 @@ export function navPages(source: NavSource, viewer: Viewing | null): NavPages {
 
 // The anchor id a settings Card carries (components/admin/ui.tsx), derived
 // from its title. Links elsewhere — the Monitor's "Set up" buttons (#277) —
-// deep-link to one card via `#<id>`, which SettingsManager scrolls to on load.
+// deep-link to one card via `#<id>`, which the admin page scrolls to on load
+// (AdminPageFrame).
 export function settingsCardId(title: string): string {
   return (
     "settings-card-" +

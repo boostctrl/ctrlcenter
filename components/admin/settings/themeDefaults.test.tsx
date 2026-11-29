@@ -81,7 +81,7 @@ describe("site default theme by pack key (#446)", () => {
   function Picker({ theme, packs }: { theme: Partial<Settings["theme"]>; packs: ThemePack[] }) {
     const base = settingsSchema.parse({});
     const d = useSettingsDraft({ ...base, theme: { ...base.theme, ...theme } }, [], [], [], packs);
-    return <GeneralSection d={d} themePacks={packs} />;
+    return <GeneralSection d={d} themePacks={packs} only="look" />;
   }
   const selected = (label: string) =>
     (screen.getByRole("combobox", { name: new RegExp(`^${label}`) }) as HTMLSelectElement).selectedOptions[0]

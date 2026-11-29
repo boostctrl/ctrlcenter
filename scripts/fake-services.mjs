@@ -11,7 +11,7 @@
 //
 //   node scripts/fake-services.mjs [port]
 //
-// prints the integrations to add (Settings → Integrations, or the JSON for
+// prints the integrations to add (Admin → Integrations, or the JSON for
 // PUT /api/integrations). Every name, address and number here is invented.
 import http from "node:http";
 import { pathToFileURL } from "node:url";
@@ -692,6 +692,6 @@ export function startFakeServices(port = 0, host = "127.0.0.1") {
 // On its own: serve until stopped, and say how to connect.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const { base } = await startFakeServices(Number(process.argv[2] ?? 4010));
-  console.log(`Fake services on ${base}. Add these integrations (PUT /api/integrations, or by hand in Settings → Integrations):`);
+  console.log(`Fake services on ${base}. Add these integrations (PUT /api/integrations, or by hand in Admin → Integrations):`);
   console.log(JSON.stringify(fakeIntegrations(base), null, 2));
 }

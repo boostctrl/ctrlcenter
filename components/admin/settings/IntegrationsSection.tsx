@@ -1,5 +1,7 @@
 "use client";
 
+import { integrationPath } from "@/lib/admin-nav";
+import Link from "next/link";
 import { useState } from "react";
 import { integrationLabels, SERVICE_IDS, SERVICE_META, type ServiceId } from "@/lib/services/ids";
 import { isPlainHttp } from "@/lib/urls";
@@ -27,7 +29,7 @@ export default function IntegrationsSection({
     <>
       <Card
         title="Add an integration"
-        intro="Connect a service to the private Monitor page. Add as many of each as you run — two Sonarrs, a Portainer per host."
+        intro="Connect a service to see it live on this page. Add as many of each as you run — two Sonarrs, a Portainer per host."
       >
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -53,10 +55,6 @@ export default function IntegrationsSection({
         </Hint>
       </Card>
 
-      {integrations.length === 0 && (
-        <Card title="No integrations yet" intro="Add one above to see it on the Monitor page." />
-      )}
-
       {integrations.map((i, index) => {
         const meta = SERVICE_META[i.type];
         const label = labels[i.id];
@@ -78,7 +76,9 @@ export default function IntegrationsSection({
                 <span />
               )}
               <div className="flex items-center gap-2 text-xs text-ink-55">
-                Monitor page: /admin/monitor/{i.id}
+                <Link href={integrationPath(i.id)} className="underline underline-offset-2 hover:text-ink-80">
+                  Its page: {integrationPath(i.id)}
+                </Link>
                 <RemoveButton label={`Remove ${label}`} onClick={() => removeIntegration(i.id, label)} />
               </div>
             </div>
@@ -143,8 +143,8 @@ export default function IntegrationsSection({
                     label="Allow actions from the dashboard"
                     hint={
                       twoFactorEnabled
-                        ? "Off by default — the card stays read-only. When on, admins can act on this service from the Monitor page. Every action is logged."
-                        : "Needs two-factor authentication: turn it on in Settings → Security first. Until then the card stays read-only."
+                        ? "Off by default — the card stays read-only. When on, admins can act on this service from its page. Every action is logged."
+                        : "Needs two-factor authentication: turn it on in Admin → Security first. Until then the card stays read-only."
                     }
                     checked={twoFactorEnabled && i.allowActions}
                     disabled={!twoFactorEnabled}
@@ -170,8 +170,8 @@ export default function IntegrationsSection({
                       />
                     ))}
                     <Hint>
-                      A warning, then a cleared warning when it&apos;s over, through the channels in Monitoring →
-                      Alerts. Read from the Monitor once a minute; while the service can&apos;t be reached these send
+                      A warning, then a cleared warning when it&apos;s over, through the channels on the Alerts
+                      page. Read from the service once a minute; while the service can&apos;t be reached these send
                       nothing, as its app&apos;s uptime check covers that.
                     </Hint>
                   </div>

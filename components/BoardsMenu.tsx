@@ -142,13 +142,13 @@ export default function BoardsMenu({
   }
 
   // Delete this board, then edit the home board. Its widgets stay: on other
-  // boards, and in Settings → Widgets.
+  // boards, and in Admin → Boards & widgets.
   async function remove() {
     const next = boards.filter((b) => b.id !== currentId);
     const ok = await confirm({
       title: `Delete the ${nameOf(current)} board?`,
       message:
-        "Its arrangement goes; its widgets stay, on any other boards they're on and in Settings → Widgets." +
+        "Its arrangement goes; its widgets stay, on any other boards they're on and in Admin → Boards & widgets." +
         (index === 0 ? ` ${nameOf(next[0])} becomes the home page.` : ""),
       confirmLabel: "Delete board",
       danger: true,
@@ -400,10 +400,10 @@ export default function BoardsMenu({
             <p className="text-xs text-ink-55">
               All boards are also in{" "}
               <Link
-                href="/admin?tab=settings&section=layout"
+                href="/admin/boards"
                 className="underline hover:text-ink-80"
               >
-                Settings → Home layout
+                Admin → Boards &amp; widgets
               </Link>
               .
             </p>

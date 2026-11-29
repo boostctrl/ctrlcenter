@@ -36,7 +36,7 @@ is the public entry point. A couple of settings matter for a safe deployment:
 
 - Set a strong `ADMIN_PASSWORD` (or configure a password in the admin portal;
   one set there must be at least 12 characters).
-- Give other people their own accounts (Settings → Users) rather than the
+- Give other people their own accounts (Admin → Accounts & groups) rather than the
   admin password. A *member* sees only what is shared with them, reaches no
   admin page or API, and can change only its own password, second factor
   and sessions; the audit log and the Security alerts name the account
@@ -52,12 +52,12 @@ is the public entry point. A couple of settings matter for a safe deployment:
   image throttles each client by its real connection address. An IPv6 client
   counts by its /64 block, and wrong two-factor codes are counted across all
   addresses.
-- Consider turning on **two-factor authentication** (Settings → Security),
+- Consider turning on **two-factor authentication** (Admin → Security),
   especially if the portal is reachable beyond a network you fully trust.
 - Point an alert channel at somewhere you'll see it and leave its
   **Security** events on: a sign-in from a new address, a lockout, the second
   factor or password changing and dashboard actions turned on are sent
-  there, and Settings → Security keeps the recent activity.
+  there, and Admin → Security keeps the recent activity.
 
 See the [README](README.md) for the full configuration reference. Findings that
 require an already-compromised host, or a configuration the docs explicitly warn
@@ -65,7 +65,7 @@ against, may be considered out of scope.
 
 ## Running with integrations enabled
 
-The private Monitor page can connect to other self-hosted services (qBittorrent,
+The admin's Integrations page can connect to other self-hosted services (qBittorrent,
 Sonarr/Radarr, AdGuard Home, TrueNAS, UniFi, Tautulli, Seerr, Portainer). Those
 connections hold credentials and reach into your internal network, so a few
 practices matter. Integration data and the routes that fetch it are admin-only
@@ -113,7 +113,7 @@ deployment safe.
   (`api.open-meteo.com`; the server's own weather requests can go to a
   self-hosted instance through `CTRLCENTER_WEATHER_API`), and on their first
   visit asks `ipwho.is` for a rough location from their IP address, so the
-  weather starts out local; **Settings → Widgets → Weather** has a switch to
+  weather starts out local; **Admin → Boards & widgets → Weather** has a switch to
   turn that lookup off, and a visitor who sets a location themselves is never
   looked up again. *Use my location* asks `api.bigdatacloud.net` for a place
   name, and the city search asks Open-Meteo's geocoder. The admin's icon
@@ -122,7 +122,7 @@ deployment safe.
   (`lib/csp.ts`) allows exactly these hosts and no others.
 - **Exposing the portal to the internet.** A VPN or tunnel (Tailscale,
   WireGuard, Cloudflare Tunnel) is still the smallest attack surface, but a
-  public port is a supported deployment: open **Settings → Security** and
+  public port is a supported deployment: open **Admin → Security** and
   clear every red row of the checklist first — two-factor authentication on,
   a password set in the portal, HTTPS, `TRUSTED_PROXY_HOPS` matching your
   proxy, a persisted session secret — and keep a Security alert channel
@@ -136,7 +136,7 @@ deployment safe.
   password again. A sign-in from an address not seen in a month, and a
   session used from an address other than the one it signed in from, are
   announced on your Security channels. The remaining exposure is what a
-  session can read in its window: the Monitor page and the integrations'
+  session can read in its window: the Integrations page and the integrations'
   addresses. Keep secrets in environment variables where you can, and give
   each integration the least privilege its service allows (both above).
 - **Exports leave secrets out unless you ask.** `Export` writes a backup

@@ -6,6 +6,7 @@ import type { History } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import { formatBytes, formatSpeed } from "@/lib/format";
+import { integrationPath } from "@/lib/admin-nav";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
 import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
@@ -19,7 +20,7 @@ import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
 // that shows it. Everything is derived from the snapshot the tiles render,
 // in the same state vocabulary, so an arc means what a tile's dot means.
 
-const page = (id: string) => `/admin/monitor/${encodeURIComponent(id)}`;
+const page = integrationPath;
 
 const STATE_ARC: Record<ServiceState, string> = {
   live: "text-status-up",
@@ -337,7 +338,7 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
         .filter(Boolean)
         .join(" · ")
     : connected === 0
-      ? "Connect a service in Settings to get started."
+      ? "Add one below to get started."
       : `${connected} of ${snapshot.length} integrations connected`;
   const trends = useTrends(snapshot);
   const vitals = vitalsOf(snapshot, now, trends);

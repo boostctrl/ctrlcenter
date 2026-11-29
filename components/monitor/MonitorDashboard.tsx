@@ -1,23 +1,22 @@
 "use client";
 
-import type { NavPages } from "@/lib/nav";
 import { useCallback, useEffect, useState } from "react";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import { MONITOR_GROUPS, SERVICE_IDS, SERVICE_META } from "@/lib/services/ids";
-import PageNav from "@/components/PageNav";
-import ReauthDialog from "@/components/admin/ReauthDialog";
 import CommandDeck from "./CommandDeck";
 import Complication from "./Complication";
 import { sinceLabel, type ServiceState } from "./state";
 import { tileContent, type GlanceVisual } from "./glances";
 import { LiveDot } from "./kit";
 import { settingsCardId } from "@/lib/nav";
+import { INTEGRATIONS_PATH, integrationPath } from "@/lib/admin-nav";
 import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
 import { usePolling } from "@/components/usePolling";
 import { useNow } from "@/components/useNow";
 
-// The private Monitor cockpit (#207, #208): one cohesive "instrument face" — a
+// The live half of the Integrations page (#207, #208; the Monitor page until
+// #584 made it part of Integrations): one cohesive "instrument face" — a
 // system-health hero over domain-grouped clusters of clickable complications,
 // server-rendered from the shared snapshot cache and kept fresh by polling
 // /api/monitor (that same cache, so however many tabs are open the services see
@@ -26,16 +25,17 @@ import { useNow } from "@/components/useNow";
 // width (#520); a configured one drills into its
 // detail page, a switched-off one dims and points at its settings, and the
 // types nobody has set up share one quiet row at the end. The read-only
-// depth (full lists, actions) lives on /admin/monitor/[id].
+// depth (full lists, actions) lives on /admin/integrations/[id]. The admin
+// frame supplies the page, its heading and the "Confirm it's you" dialog.
 
 // Every few seconds (#531): each service's snapshot is only refetched once
 // its own live rate has passed (lib/monitor.ts), so a quick poll costs the
 // slow services nothing.
 const REFRESH_MS = 5_000;
-// An off tile opens its integration's settings card (#277); a type not set
-// up links to the Integrations section to add one.
-const SETTINGS = "/admin?tab=settings&section=integrations";
-const settingsLink = (label: string) => `${SETTINGS}#${settingsCardId(label)}`;
+// An off tile opens its integration's settings card (#277), further down
+// this same page; a type not set up links to the card that adds one.
+const settingsLink = (label: string) => `${INTEGRATIONS_PATH}#${settingsCardId(label)}`;
+const ADD = settingsLink("Add an integration");
 
 type ComplicationProps = {
   state: ServiceState;
@@ -56,17 +56,11 @@ function complicationFor(entry: MonitorEntry, now: number | null): ComplicationP
   const offOrNew = content.state === "disabled" || content.state === "unconfigured";
   return {
     ...content,
-    href: offOrNew ? settingsLink(entry.label) : `/admin/monitor/${encodeURIComponent(entry.id)}`,
+    href: offOrNew ? settingsLink(entry.label) : integrationPath(entry.id),
   };
 }
 
-export default function MonitorDashboard({
-  initial,
-  nav,
-}: {
-  initial: MonitorSnapshot;
-  nav: NavPages;
-}) {
+export default function MonitorDashboard({ initial }: { initial: MonitorSnapshot }) {
   const [snapshot, setSnapshot] = useState(initial);
   // When the shown snapshot last came back, for the header's freshness read —
   // null on the server render and the first client paint so neither it nor
@@ -83,7 +77,7 @@ export default function MonitorDashboard({
       const res = await fetch("/api/monitor", { signal });
       if (!res.ok) return;
       const next = (await res.json()) as MonitorSnapshot;
-      if (signal.aborted) return;
+      if (signal.aborted || !Array.isArray(next)) return;
       setSnapshot(next);
       setUpdatedAt(Date.now());
     } catch {
@@ -105,28 +99,20 @@ export default function MonitorDashboard({
   const unused = SERVICE_IDS.filter((t) => !snapshot.some((e) => e.type === t));
 
   return (
-    <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-6 px-6 pt-12 pb-24 sm:px-10 lg:pt-16">
-      {/* "Confirm it's you" for the destructive actions (#366). */}
-      <ReauthDialog />
-      <div>
-        <PageNav current={null} {...nav} />
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Monitor</h1>
-            <p className="mt-1 text-sm text-ink-50">
-              Live status of the services you&apos;ve connected. Only admins see this page.
-            </p>
-          </div>
-          {/* The freshness read, as on the integration pages: live, and how
-              long ago the last refresh came back. */}
-          {updatedAt !== null && now !== null && (
-            <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-fg/10 bg-fg/5 px-3.5 py-1.5 text-xs whitespace-nowrap">
-              <LiveDot state={now - updatedAt > 3 * REFRESH_MS ? "stale" : "live"} />
-              <span className="font-medium text-ink-80">Live</span>
-              <span className="text-ink-40">· updated {sinceLabel(now - updatedAt)}</span>
-            </span>
-          )}
-        </div>
+    <section aria-labelledby="monitor-live" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <h2 id="monitor-live" className="text-lg font-semibold tracking-tight">
+          Status
+        </h2>
+        {/* The freshness read, as on the integration pages: live, and how
+            long ago the last refresh came back. */}
+        {updatedAt !== null && now !== null && (
+          <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-fg/10 bg-fg/5 px-3.5 py-1.5 text-xs whitespace-nowrap">
+            <LiveDot state={now - updatedAt > 3 * REFRESH_MS ? "stale" : "live"} />
+            <span className="font-medium text-ink-80">Live</span>
+            <span className="text-ink-40">· updated {sinceLabel(now - updatedAt)}</span>
+          </span>
+        )}
       </div>
 
       {/* The command deck, then every integration's tile in one flow that
@@ -138,9 +124,9 @@ export default function MonitorDashboard({
         <CommandDeck snapshot={snapshot} now={now} />
         {snapshot.length > 0 && (
           <section aria-labelledby="monitor-services" className="flex flex-wrap gap-3">
-            <h2 id="monitor-services" className="sr-only">
+            <h3 id="monitor-services" className="sr-only">
               Services
-            </h2>
+            </h3>
             {MONITOR_GROUPS.flatMap((group) => snapshot.filter((e) => SERVICE_META[e.type].group === group)).map(
               (entry) => (
                 <Complication key={entry.id} label={entry.label} {...complicationFor(entry, now)} />
@@ -158,7 +144,7 @@ export default function MonitorDashboard({
             </p>
             <div className="flex flex-wrap gap-2">
               {unused.map((type) => (
-                <Link key={type} href={SETTINGS} className={buttonClasses("ghost", "sm")}>
+                <Link key={type} href={ADD} className={buttonClasses("ghost", "sm")}>
                   + {SERVICE_META[type].label}
                 </Link>
               ))}
@@ -166,6 +152,6 @@ export default function MonitorDashboard({
           </section>
         )}
       </div>
-    </main>
+    </section>
   );
 }

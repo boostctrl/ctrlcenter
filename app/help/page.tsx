@@ -416,11 +416,19 @@ export default async function HelpPage() {
       >
         <Card title="The admin portal">
           <P>
-            The <A href="/admin">admin portal</A> (password-protected) is
-            organized into four tabs: <strong>Applications</strong>,{" "}
-            <strong>Bookmarks</strong>, <strong>Themes</strong>, and{" "}
-            <strong>Settings</strong>. Changes save automatically as you make
-            them, and the header has one-click <em>Export</em> and{" "}
+            The <A href="/admin">admin portal</A> (password-protected) has a
+            sidebar with a page per subject, in five groups:{" "}
+            <strong>Content</strong> (Apps, Bookmarks, Boards &amp; widgets),{" "}
+            <strong>Monitoring</strong> (Checks, Integrations, Alerts,
+            Announcements, Inbound webhooks), <strong>Appearance</strong>{" "}
+            (Themes, Site look), <strong>People</strong> (Accounts &amp;
+            groups, Sign-in methods, API tokens) and <strong>System</strong>{" "}
+            (General, Security, Backup). Under them,{" "}
+            <em>View dashboard</em> leads back to the home page and the
+            account menu holds <em>Your account</em>, <em>Help</em> and{" "}
+            <em>Sign out</em>; on a narrow screen all of it sits behind a menu
+            button. Changes save automatically as you make them, and the{" "}
+            <strong>Backup</strong> page has <em>Export</em> and{" "}
             <em>Import</em> of the whole configuration. Import asks you to
             confirm first — showing how many apps and bookmarks the file holds,
             and the title it will set — and saves your previous configuration
@@ -446,7 +454,7 @@ export default async function HelpPage() {
               <strong>group</strong> and carry <strong>tags</strong>; type a
               new group name in the form to start one. Tick several apps to
               move them to a group or tag them at once. In{" "}
-              <strong>Settings → Widgets → Applications</strong>, each
+              <strong>Admin → Boards &amp; widgets → Applications</strong>, each
               Applications card shows one group, one tag, or everything, and
               can leave out the private apps or show only them, so a board can
               have separate Media and Infra cards, or a{" "}
@@ -462,8 +470,8 @@ export default async function HelpPage() {
               for signed-out visitors too.
             </li>
             <li>
-              <strong>Settings → Home layout → Groups</strong> lists every group
-              with what&apos;s in it: rename and reorder them there, give
+              <strong>Admin → Boards &amp; widgets → Groups</strong> lists every
+              group with what&apos;s in it: rename and reorder them there, give
               one an icon and a color (shown on its bookmark card&apos;s
               heading and its apps&apos; tags), and delete one once nothing
               uses it.
@@ -484,9 +492,10 @@ export default async function HelpPage() {
 
         <Card title="Search engine & custom bangs">
           <P>
-            Under <strong>Settings</strong>, choose the web-search engine used
-            when a query matches nothing: DuckDuckGo, Google, Bing, Brave, or a
-            custom <Code>%s</Code> URL template.
+            Under <strong>Admin → Boards &amp; widgets → Search engine</strong>,
+            choose the web-search engine used when a query matches nothing:
+            DuckDuckGo, Google, Bing, Brave, or a custom <Code>%s</Code> URL
+            template.
           </P>
           <P>
             Add your own <strong>bangs</strong> too: map a <Code>!key</Code> to
@@ -569,7 +578,7 @@ export default async function HelpPage() {
           </P>
           <P>
             Every app is checked on the interval set in{" "}
-            <strong>Settings → Monitoring</strong>. Under{" "}
+            <strong>Admin → Checks</strong>. Under{" "}
             <strong>Advanced check settings</strong> in an app&apos;s form you can
             give it its own interval, a longer timeout for a slow service, and a
             few quick retries so a brief blip doesn&apos;t count as an outage.
@@ -579,20 +588,20 @@ export default async function HelpPage() {
           </P>
         </Card>
 
-        <Card title="The Monitor page">
+        <Card title="The Integrations page">
           <P>
             Connect qBittorrent, Sonarr, Radarr, AdGuard Home, Tautulli,
-            Seerr, Portainer, TrueNAS or UniFi under{" "}
-            <strong>Settings → Integrations</strong> — as many of each as you
+            Seerr, Portainer, TrueNAS or UniFi on the private{" "}
+            <A href="/admin/integrations">Integrations</A> page (
+            <strong>Admin → Integrations</strong>) — as many of each as you
             run, each with its own name and a test-connection button — and the
-            private{" "}
-            <A href="/admin/monitor">Monitor</A> page shows them at a glance.
+            same page shows them at a glance, above their connections.
             A command deck at the top reads the whole system at once: a ring
             with one arc per service, green when it&apos;s fine and red when
             it needs a look, beside the totals across your services and a
             list of what needs attention, each linking to the page that
             explains it. Under it sits a tile per service.
-            Services you haven&apos;t connected wait in one row at the bottom.
+            Services you haven&apos;t connected wait in one row below the tiles.
             Everything updates live while the tab is open: every few
             seconds for the busiest services (qBittorrent, Tautulli), up to
             half a minute for the slower ones (Sonarr, Radarr, TrueNAS).
@@ -611,7 +620,7 @@ export default async function HelpPage() {
           </P>
           <P>
             CtrlCenter takes a reading from each connected service once a
-            minute, whether or not the Monitor is open, and keeps the last
+            minute, whether or not the page is open, and keeps the last
             day of them, so the pages can chart speeds, streams, clients and
             the like over the last hour or 24 hours, and the totals at the
             top show their trend. Point at a chart, or focus it and use the
@@ -659,9 +668,10 @@ export default async function HelpPage() {
           </P>
           <P>
             Notes are stored with the recorded uptime history, not the
-            configuration, but config <strong>Export</strong> bundles them
-            with the outages they describe, and <strong>Import</strong> puts
-            them back, so a move to a new host keeps them. The rest of the
+            configuration, but <strong>Export</strong> in Admin → Backup
+            bundles them with the outages they describe, and{" "}
+            <strong>Import</strong> puts them back, so a move to a new host
+            keeps them. The rest of the
             history starts over there.
           </P>
         </Card>
@@ -691,17 +701,18 @@ export default async function HelpPage() {
             coming back a recovery, checked on the server whether or not a
             page is open. It takes as many readings in a row as an outage
             takes failed checks. A channel narrowed to some apps lists these
-            widgets beside them. Set the <strong>Site address</strong> under
-            General and such an alert links to the widget&apos;s board.
+            widgets beside them. Set the <strong>Site address</strong> in
+            Admin → General and such an alert links to the widget&apos;s board.
           </P>
           <P>
             <strong>TrueNAS</strong> can alert on its health: under its
-            integration in Settings → Integrations, turn on{" "}
+            integration in Admin → Integrations, turn on{" "}
             <strong>Send alerts when</strong> a pool isn&apos;t healthy,
             TrueNAS raises an alert of its own, or an app stops or crashes.
             Each problem sends a warning, and a cleared warning when it&apos;s
-            over, read from the Monitor once a minute, so it adds no requests
-            to TrueNAS. It too takes as many readings in a row as an outage
+            over, read from the Integrations page&apos;s data once a minute, so
+            it adds no requests to TrueNAS. It too takes as many readings in a
+            row as an outage
             takes failed checks. While TrueNAS can&apos;t be reached these send
             nothing; its app&apos;s uptime check covers that. A channel narrowed
             to some apps lists the integrations with a switch on.
@@ -715,7 +726,8 @@ export default async function HelpPage() {
 
         <Card title="Inbound webhooks">
           <P>
-            The Monitor <em>polls</em> your services; inbound webhooks let{" "}
+            The Integrations page <em>polls</em> your services; inbound
+            webhooks let{" "}
             <strong>Sonarr</strong>, <strong>Radarr</strong>, and{" "}
             <strong>Seerr</strong> push events the moment they happen — a
             grab, an import, a request awaiting approval, a health issue —
@@ -758,8 +770,8 @@ export default async function HelpPage() {
             so it notifies no one.
           </P>
           <P>
-            Turn on <strong>Settings → Monitoring → Inbound webhooks</strong>,
-            enable a service, and copy its URL. In that app&apos;s{" "}
+            Turn on <strong>Admin → Inbound webhooks</strong>, enable a
+            service, and copy its URL. In that app&apos;s{" "}
             <strong>Connect → Webhook</strong> settings paste the URL, set the
             method to <strong>POST</strong>, and pick which events to send. Each
             service has its own token in the URL — <strong>Regenerate</strong>{" "}
@@ -816,7 +828,7 @@ export default async function HelpPage() {
           <P>
             A banner across the top of every page for notices, maintenance
             windows, or a heads-up for the household. Turn it on in{" "}
-            <strong>Settings → Announcements</strong> and write the message
+            <strong>Admin → Announcements</strong> and write the message
             using inline <strong>bold</strong>, <em>italic</em> and{" "}
             <span className="underline underline-offset-2">links</span>{" "}
             (http/https only; raw HTML is never rendered). Pick a tone — info,
@@ -850,7 +862,7 @@ export default async function HelpPage() {
           <P>
             Tell your household about maintenance and upcoming changes right on
             the <A href="/status">status page</A>, separate from the site-wide
-            banner. In <strong>Settings → Announcements</strong>{" "}
+            banner. In <strong>Admin → Announcements</strong>{" "}
             add an entry with a kind (maintenance, incident, or notice — it
             tints the card), a title, and a message in the same inline markdown
             subset. An optional start and end schedule it: an entry with a
@@ -881,8 +893,8 @@ export default async function HelpPage() {
           <P>
             A board is one dashboard: its own arrangement of widgets. The
             first board is the home page; add more in{" "}
-            <strong>Settings → Home layout → Boards</strong> (a Media board, an
-            Infra board…), and each gets its own address, /b/ and the
+            <strong>Admin → Boards &amp; widgets → Boards</strong> (a Media
+            board, an Infra board…), and each gets its own address, /b/ and the
             board&apos;s id. Rename and reorder them there, give one an icon
             to show beside its name in the menus, pin one of the site&apos;s
             themes on it (an Infra board in Circuit while the home board
@@ -921,7 +933,7 @@ export default async function HelpPage() {
             Any widget can appear more than once, each with its own content:
             a notes card for the household and another for the homelab, a
             calendar per person, a feed per topic. In{" "}
-            <strong>Settings → Widgets</strong>, <strong>Add</strong> puts
+            <strong>Admin → Boards &amp; widgets</strong>, <strong>Add</strong> puts
             another of a kind on the home board, each one has its own{" "}
             <strong>On the home page</strong> switch, and{" "}
             <strong>Remove</strong> takes it away with its content.
@@ -946,7 +958,7 @@ export default async function HelpPage() {
               editor bar lists every kind with what it shows. Pick one and it
               goes after the selected card, with its settings open beside the
               page (a sheet from the bottom on a phone) — the same settings as
-              in Settings → Widgets, saved as you type.
+              in Admin → Boards &amp; widgets, saved as you type.
             </li>
             <li>
               <strong>Configure a widget.</strong> <strong>Configure</strong>{" "}
@@ -1037,7 +1049,7 @@ export default async function HelpPage() {
       >
         <Card title="Themes">
           <P>
-            The <strong>Themes</strong> tab is the gallery visitors choose
+            The <strong>Themes</strong> page is the gallery visitors choose
             from in their theme builder, in the order shown. Edit a built-in
             theme (design, scene, colors, fonts, tune and wallpaper, for light
             and dark) or reset it to its original; add themes of your own,
@@ -1045,7 +1057,7 @@ export default async function HelpPage() {
             drag or use the arrows to reorder. Each card previews the theme as
             visitors will see it. In your own theme builder, a saved theme
             can be added to the gallery from its card. <em>Visitors can
-            change</em> in Settings → General decides how much of this
+            change</em> in Admin → Site look decides how much of this
             visitors get: the whole builder, the gallery and the light/dark
             mode only, or nothing at all (for kiosks and shared screens);
             signed-in admins are never limited. <em>Day &amp; night
@@ -1063,8 +1075,9 @@ export default async function HelpPage() {
 
         <Card title="Backup: export & import">
           <P>
-            <em>Export</em> downloads your whole configuration as a single JSON
-            file, and <em>Import</em> restores it. The admin password is never
+            In <strong>Admin → Backup</strong>, <em>Export</em> downloads your
+            whole configuration as a single JSON file, and <em>Import</em>{" "}
+            restores it. The admin password is never
             included in the export, and importing a file can&apos;t change or
             clear it. Password changes only happen through the flow below.
           </P>
@@ -1116,20 +1129,21 @@ export default async function HelpPage() {
             The corner menu&apos;s <strong>Sign in</strong> opens the form (at{" "}
             <strong>/login</strong>): the username <strong>admin</strong> and
             the password, or an account&apos;s own name.
-            <strong>Settings → Users</strong> adds more accounts: an <em>admin</em>
+            <strong>Admin → Accounts &amp; groups</strong> adds more accounts: an <em>admin</em>
             runs this portal, a <em>member</em> signs in to see the boards, apps
             and bookmarks shared with them. Every account keeps its own
             password, second factor and sessions at <strong>/account</strong>.
-            Under <strong>Groups</strong> on the same tab you keep the list of
+            Under <strong>Groups</strong> on the same page you keep the list of
             groups an account can join and a board or item can be shared
             with. Renaming a group, or merging it into another, changes it on
             every account and everything shared with it; removing one makes
             what was shared with that group alone visible to admins only.
           </P>
           <P>
-            <strong>Sign in with a provider</strong>, further down the same
-            tab, puts a &ldquo;Sign in with &hellip;&rdquo; button on the
-            sign-in page through an OpenID Connect provider — Nextcloud&apos;s
+            <strong>Sign in with a provider</strong>, in{" "}
+            <strong>Admin → Sign-in methods</strong>, puts a &ldquo;Sign in
+            with &hellip;&rdquo; button on the sign-in page through an OpenID
+            Connect provider — Nextcloud&apos;s
             OIDC Identity Provider app, Authentik, Authelia, Pocket ID.
             Register CtrlCenter there as a client with the redirect address
             the card shows, then fill in the issuer (for Nextcloud, its own
@@ -1146,8 +1160,8 @@ export default async function HelpPage() {
             the provider too.
           </P>
           <P>
-            <strong>Sign in through the reverse proxy</strong>, below it, is
-            for a proxy that signs people in itself — Authelia, Authentik,
+            <strong>Sign in through the reverse proxy</strong>, on the same
+            page, is for a proxy that signs people in itself — Authelia, Authentik,
             oauth2-proxy — and passes who they are in headers
             (<Code>Remote-User</Code>, <Code>Remote-Groups</Code>). A page
             load then signs in to the account of that name. The headers are
@@ -1168,7 +1182,7 @@ export default async function HelpPage() {
           <P>
             <strong>Passkeys</strong>, on each account&apos;s page
             (<strong>Your account</strong> in the corner menu; an admin also
-            finds them under Settings → Security), sign in with a
+            finds them under Admin → Security), sign in with a
             fingerprint, face or device PIN instead of the password and code:
             add one there, then choose <strong>Sign in with a
             passkey</strong> (or the browser&apos;s offer in the username
@@ -1183,14 +1197,14 @@ export default async function HelpPage() {
             <strong>API tokens</strong>, on each account&apos;s page, let a
             script, Home Assistant or an assistant read CtrlCenter as that
             account with <Code>Authorization: Bearer &lt;token&gt;</Code>: the
-            status APIs, the Monitor&apos;s data and the app and bookmark
-            lists, seeing what the account sees. An admin&apos;s token can
-            also take the dashboard actions. A token never changes settings
-            or accounts, is shown once when made, and can expire; Settings →
-            Users lists every account&apos;s for an admin to revoke.
+            status APIs, the Integrations page&apos;s data and the app and
+            bookmark lists, seeing what the account sees. An admin&apos;s token
+            can also take the dashboard actions. A token never changes settings
+            or accounts, is shown once when made, and can expire; Admin → API
+            tokens lists every account&apos;s for an admin to revoke.
           </P>
           <P>
-            <strong>Sessions</strong>, in <strong>Settings → Security</strong>,
+            <strong>Sessions</strong>, in <strong>Admin → Security</strong>,
             lists every browser the portal is signed in on and lets you end
             any of them, or sign out everywhere else after using a shared
             device. A session unused for a day ends on its own (<em>Sign out
@@ -1199,7 +1213,7 @@ export default async function HelpPage() {
           </P>
           <P>
             <strong>Two-factor authentication</strong>, in{" "}
-            <strong>Settings → Security</strong>, adds a time-based code from
+            <strong>Admin → Security</strong>, adds a time-based code from
             an authenticator app to sign-in. Turning it on shows one-time
             recovery codes — keep them somewhere safe, they are the way back
             in without the app — and turning it off asks for a current code.
@@ -1217,7 +1231,7 @@ export default async function HelpPage() {
             <strong>Confirm it&apos;s you</strong> dialog asks once.
           </P>
           <P>
-            <strong>Recent activity</strong>, in Settings → Security, lists
+            <strong>Recent activity</strong>, in Admin → Security, lists
             sign-ins and failed attempts, sign-outs, sessions ended, password
             and two-factor changes, confirmations, exports with secrets,
             credential edits and dashboard actions, each with where it came
@@ -1226,7 +1240,7 @@ export default async function HelpPage() {
             password changing, and actions turned on.
           </P>
           <P>
-            Settings → Security opens with a <strong>checklist</strong> of
+            Admin → Security opens with a <strong>checklist</strong> of
             what the app can see of your deployment — the second factor,
             where the password comes from, whether sign-ins arrive over
             HTTPS and through the proxy you configured, the session secret,

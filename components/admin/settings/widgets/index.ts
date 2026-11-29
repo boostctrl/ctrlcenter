@@ -92,7 +92,7 @@ export const INSTANCE_GROUPS: InstanceGroup[] = [
     type: "integration",
     title: "Integration tiles",
     intro:
-      "A service from Settings → Integrations as a tile on a board — the same one the Monitor shows. Only you see it unless you set it to everyone, who get counts and states only.",
+      "A service from Admin → Integrations as a tile on a board — the same one that page shows. Only you see it unless you set it to everyone, who get counts and states only.",
     add: "+ Add integration tile",
     Editor: IntegrationTileSettings,
   }),

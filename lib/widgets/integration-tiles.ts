@@ -3,6 +3,7 @@
 // only the finished tile. A tile set to "Everyone" is built from the type's
 // public view (counts and states, components/monitor/glances.ts); one left at
 // "Only me" never reaches a signed-out visitor at all.
+import { integrationPath } from "@/lib/admin-nav";
 import type { InstanceOf, Integration } from "../schema";
 import { getMonitorSnapshot } from "../monitor";
 import { integrationLabels } from "../services/ids";
@@ -40,7 +41,7 @@ export async function integrationTiles(
     out[w.id] = {
       ...tileContent(entry, now, w.visibility === "public" ? "public" : "admin"),
       label: labels[entry.id],
-      ...(isAdmin ? { href: `/admin/monitor/${encodeURIComponent(entry.id)}` } : {}),
+      ...(isAdmin ? { href: integrationPath(entry.id) } : {}),
     };
   }
   return out;

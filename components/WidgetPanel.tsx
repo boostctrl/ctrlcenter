@@ -31,9 +31,9 @@ const SITE_WIDE: Partial<Record<WidgetInstance["type"], string>> = {
   weather: "The weather location is a site-wide setting",
   headerCard: "What the header card shows follows the site-wide clock, weather and status settings",
   clock: "The clock follows each visitor's own time zone and format",
-  status: "Status checks are set up per app, with the switches in Settings → Monitoring",
+  status: "Status checks are set up per app, with the switches in Admin → Checks",
 };
-const WIDGETS_SETTINGS = "/admin?tab=settings&section=widgets";
+const WIDGETS_SETTINGS = "/admin/boards";
 
 export default function WidgetPanel({
   id,
@@ -176,7 +176,7 @@ function WidgetEditor({
         </Hint>
         {siteWide && (
           <Link href={WIDGETS_SETTINGS} className="text-sm text-ink-70 underline hover:text-ink-90">
-            Open Settings → Widgets
+            Open Boards &amp; widgets
           </Link>
         )}
       </div>

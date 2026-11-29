@@ -1,0 +1,155 @@
+"use client";
+
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { downloadJson } from "@/lib/download";
+import { Button, Card, Hint } from "./ui";
+import { useToast } from "./Toast";
+import { useConfirm } from "./Confirm";
+import { apiErrorMessage } from "./apiError";
+import { fetchWithReauth } from "./reauth";
+
+// Export and import of the whole configuration, on a page of their own
+// (#584); they were two buttons in the old portal's header, the export
+// behind a dialog. A backup leaves secrets out unless asked (#366), and an
+// import replaces everything, so it shows what the file holds and asks first.
+export default function Backup() {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [exportSecrets, setExportSecrets] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExport(e: FormEvent) {
+    e.preventDefault();
+    setExporting(true);
+    try {
+      // With secrets takes a recent confirmation (#366); fetchWithReauth
+      // collects it and retries.
+      const res = await fetchWithReauth(exportSecrets ? "/api/config?secrets=1" : "/api/config");
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        toast(apiErrorMessage(data, "Export failed"), "error");
+        return;
+      }
+      downloadJson("ctrlcenter-config.json", await res.json());
+      setExportSecrets(false);
+    } catch {
+      toast("Export failed", "error");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleImportFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // let the same file be picked again later
+    if (!file) return;
+    let config: unknown;
+    try {
+      config = JSON.parse(await file.text());
+    } catch {
+      toast("Couldn't read that file", "error");
+      return;
+    }
+
+    // Import swaps everything at once, so confirm first with a lenient summary
+    // of the picked file. The server does the real validation; this only reads
+    // the file defensively to preview it, falling back gracefully on anything
+    // odd (bad JSON never reaches here — it was caught above).
+    const c = (config ?? {}) as Record<string, unknown>;
+    const appCount = Array.isArray(c.apps) ? c.apps.length : 0;
+    const bookmarkCount = Array.isArray(c.bookmarks) ? c.bookmarks.length : 0;
+    const settings = (c.settings ?? {}) as Record<string, unknown>;
+    const title = typeof settings.title === "string" ? settings.title.trim() : "";
+    const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const titleClause = title ? ` and sets the title to “${title}”` : "";
+    const noteCount = Array.isArray(c.outageNotes) ? c.outageNotes.length : 0;
+    const notesClause = noteCount > 0 ? ` It also brings back ${plural(noteCount, "incident note")}.` : "";
+    const ok = await confirm({
+      title: "Replace the entire configuration?",
+      message:
+        `This file has ${plural(appCount, "app")} and ` +
+        `${plural(bookmarkCount, "bookmark")}${titleClause}. Importing it ` +
+        "replaces your entire configuration — apps, bookmarks, settings, " +
+        "layout, and themes. Your current configuration is first saved beside " +
+        "the config file as config.yaml.bak, so you can restore it." +
+        notesClause,
+      confirmLabel: "Replace configuration",
+      danger: true,
+    });
+    if (!ok) return;
+
+    try {
+      const res = await fetchWithReauth("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(config),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        toast(apiErrorMessage(data, "Import failed"), "error");
+        return;
+      }
+      toast("Config imported — reloading…");
+      setTimeout(() => window.location.reload(), 700);
+    } catch {
+      toast("Couldn't read that file", "error");
+    }
+  }
+
+  return (
+    <>
+      <Card
+        title="Export"
+        intro="Apps, bookmarks, settings, layout, themes and uploaded icons, as one JSON file."
+      >
+        <form onSubmit={handleExport} className="flex flex-col gap-4">
+          <Hint>
+            Passwords and keys are left out unless you include them; a file without them restores onto this instance
+            with its stored credentials kept. An API widget&apos;s address and request body go in as written either
+            way, so keep a token there in a header or a {"${NAME}"} reference.
+          </Hint>
+          <label className="flex cursor-pointer items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="accent-focus mt-0.5"
+              checked={exportSecrets}
+              onChange={(ev) => setExportSecrets(ev.target.checked)}
+            />
+            <span className="text-ink-70">
+              Include secrets
+              <span className="block text-xs text-ink-45">
+                Integration passwords and keys, calendar addresses and credentials, email credentials, webhook
+                tokens. Asks you to confirm your password. Store the file as you would any secret.
+              </span>
+            </span>
+          </label>
+          <div>
+            <Button type="submit" disabled={exporting}>
+              {exporting ? "Exporting…" : "Export"}
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      <Card
+        title="Import"
+        intro="Replace the whole configuration with an exported file. What you have now is first saved beside the config file as config.yaml.bak."
+      >
+        <div>
+          <Button variant="ghost" type="button" onClick={() => fileRef.current?.click()}>
+            Import a file
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportFile}
+            aria-label="Import configuration file"
+            className="hidden"
+          />
+        </div>
+      </Card>
+    </>
+  );
+}

@@ -6,7 +6,7 @@ import Complication from "./Complication";
 // before its numbers, and a stale read said in words, not only by the
 // dot's color.
 const tile = (state: "live" | "stale") =>
-  render(<Complication label="Sonarr" state={state} href="/admin/monitor/sonarr" center="14" caption="this week" lines={["Severance"]} />);
+  render(<Complication label="Sonarr" state={state} href="/admin/integrations/sonarr" center="14" caption="this week" lines={["Severance"]} />);
 
 describe("Complication", () => {
   it("reads the service's name first", () => {

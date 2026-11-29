@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ThemePack } from "@/lib/theme";
 import { FONTS, fontVar, type FontId } from "@/lib/fonts";
 import { DENSITIES, VISITOR_THEMING, packByRef, packKey, type Density } from "@/lib/theme";
@@ -10,12 +11,16 @@ import { WallpaperFields } from "@/components/theme-builder/WallpaperFields";
 import { WallpaperLibrary } from "./WallpaperLibrary";
 import type { SettingsDraft } from "./useSettingsDraft";
 
+// Its two cards are two pages now (#584): General (the site's identity)
+// and Site look (the default appearance). `only` says which this one is.
 export default function GeneralSection({
   d,
   themePacks,
+  only,
 }: {
   d: SettingsDraft;
   themePacks: ThemePack[];
+  only: "site" | "look";
 }) {
   const {
     settings,
@@ -38,6 +43,7 @@ export default function GeneralSection({
   const modeOptions = (["system", "light", "dark"] as const).map((m) => ({ value: m, label: m }));
   return (
     <>
+      {only === "site" && (
       <Card title="Site">
         <TextField
           label="Page title"
@@ -71,14 +77,20 @@ export default function GeneralSection({
           />
         </label>
       </Card>
+      )}
 
+      {only === "look" && (
       <Card
         title="Appearance"
         intro={
           <>
             The site-wide default look visitors see before they customize
             their own. Pick a theme as the default; edit the themes themselves
-            in the <span className="text-ink-60">Themes</span> tab.
+            on the{" "}
+            <Link href="/admin/themes" className="underline underline-offset-2 hover:text-ink-80">
+              Themes
+            </Link>{" "}
+            page.
           </>
         }
       >
@@ -279,7 +291,7 @@ export default function GeneralSection({
                 {schedule.mode === "sun" ? (
                   <p className="text-xs text-ink-40">
                     At the weather location ({settings.weather.latitude.toFixed(2)},{" "}
-                    {settings.weather.longitude.toFixed(2)}), set under Widgets → Weather.
+                    {settings.weather.longitude.toFixed(2)}), set under Boards &amp; widgets → Weather.
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
@@ -393,6 +405,7 @@ export default function GeneralSection({
           })}
         </div>
       </Card>
+      )}
     </>
   );
 }

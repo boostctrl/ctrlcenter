@@ -70,7 +70,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     label: "qBittorrent",
     credentials: "userPass",
     intro:
-      "Transfer speeds and the active torrent list on the Monitor page. Turn on actions to pause, resume, and delete torrents.",
+      "Transfer speeds and the active torrent list on its page. Turn on actions to pause, resume, and delete torrents.",
     urlLabel: "WebUI URL",
     placeholder: "http://192.168.1.10:8080",
     legacyEnv: "CTRLCENTER_QBITTORRENT_PASS",
@@ -83,7 +83,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
   sonarr: {
     label: "Sonarr",
     credentials: "apiKey",
-    intro: "Download queue, missing episodes, and health warnings, read-only, on the Monitor page.",
+    intro: "Download queue, missing episodes, and health warnings, read-only, on its page.",
     urlLabel: "URL",
     placeholder: "http://192.168.1.10:8989",
     keyHint: "Sonarr → Settings → General → API Key.",
@@ -96,7 +96,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
   radarr: {
     label: "Radarr",
     credentials: "apiKey",
-    intro: "Download queue, missing movies, and health warnings, read-only, on the Monitor page.",
+    intro: "Download queue, missing movies, and health warnings, read-only, on its page.",
     urlLabel: "URL",
     placeholder: "http://192.168.1.10:7878",
     keyHint: "Radarr → Settings → General → API Key.",
@@ -109,7 +109,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
   adguard: {
     label: "AdGuard Home",
     credentials: "userPass",
-    intro: "DNS query volume, blocked share, and protection status, read-only, on the Monitor page.",
+    intro: "DNS query volume, blocked share, and protection status, read-only, on its page.",
     urlLabel: "URL",
     placeholder: "http://192.168.1.10:3000",
     legacyEnv: "CTRLCENTER_ADGUARD_PASS",
@@ -122,7 +122,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     label: "Tautulli",
     credentials: "apiKey",
     intro:
-      "Active Plex streams — who's watching, progress, and transcodes — read-only, on the Monitor page.",
+      "Active Plex streams — who's watching, progress, and transcodes — read-only, on its page.",
     urlLabel: "URL",
     placeholder: "http://192.168.1.10:8181",
     keyHint: "Tautulli → Settings → Web Interface → API Key.",
@@ -136,7 +136,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     label: "Seerr",
     credentials: "apiKey",
     intro:
-      "Pending requests and their status on the Monitor page. Turn on actions to approve or deny requests. Seerr is the merged successor to Overseerr and Jellyseerr.",
+      "Pending requests and their status on its page. Turn on actions to approve or deny requests. Seerr is the merged successor to Overseerr and Jellyseerr.",
     urlLabel: "URL",
     placeholder: "http://192.168.1.10:5055",
     keyHint: "Seerr → Settings → General → API Key.",
@@ -151,7 +151,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     label: "Portainer",
     credentials: "apiKey",
     intro:
-      "Container states across every environment on the Monitor page. Turn on actions to start, stop, and restart containers and view their logs.",
+      "Container states across every environment on its page. Turn on actions to start, stop, and restart containers and view their logs.",
     urlLabel: "URL",
     placeholder: "https://192.168.1.10:9443",
     keyHint: "Portainer → My account → Access tokens → Add access token.",
@@ -165,7 +165,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
   truenas: {
     label: "TrueNAS",
     credentials: "apiKey",
-    intro: "Pool health, capacity, and active alerts, read-only, on the Monitor page.",
+    intro: "Pool health, capacity, and active alerts, read-only, on its page.",
     urlLabel: "URL",
     placeholder: "https://192.168.1.10",
     keyHint: "TrueNAS → Settings → API Keys → Add.",
@@ -198,7 +198,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     label: "UniFi",
     credentials: "userPass",
     intro:
-      "Internet/WAN status, connected client count, and device health, read-only, on the Monitor page.",
+      "Internet/WAN status, connected client count, and device health, read-only, on its page.",
     urlLabel: "Controller URL",
     placeholder: "https://192.168.1.1",
     legacyEnv: "CTRLCENTER_UNIFI_PASS",

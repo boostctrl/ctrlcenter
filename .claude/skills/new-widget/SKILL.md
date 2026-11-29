@@ -37,7 +37,7 @@ a fresh config gets one instance of it named after the type.
   - `sized`: scrolls at an explicit height instead of centering.
   - `align`: extra cell classes.
 - `empty`: the edit-mode placeholder that says why the cell is empty and where
-  to fix it ("… enable X in admin Settings → Widgets → Y").
+  to fix it ("… enable X in Admin → Boards & widgets → Y").
 `lib/layout.ts` derives `WIDGET_TYPES`, `WIDGET_LABELS`, `DEFAULT_SECTIONS`
 and the capability lists from this table, so don't edit those directly.
 
@@ -95,9 +95,10 @@ If it has content:
 Add `YourWidgetSettings.tsx`: the fields for one instance, taking
 `InstanceEditorProps<"yourType">` (`{ w, label, onChange }`; see
 `NotesSettings`). It owns any keyed row lists itself. List it in
-`INSTANCE_GROUPS` in `index.ts` with a title, intro and Add label; the Widgets
-section wraps each instance with its name, show switch and Remove. A type
-without content needs no editor (the Layout section lists its show switches).
+`INSTANCE_GROUPS` in `index.ts` with a title, intro and Add label; the Boards
+& widgets page (`/admin/boards`) wraps each instance with its name, show switch
+and Remove. A type without content needs no editor (the page's Visible widgets
+card lists its show switches).
 
 ## 6. Help: `app/help/widget-help.tsx`
 
@@ -123,8 +124,9 @@ contents automatically.
 - Run the quality gate, then the **visual-verify** skill.
   - Check `/` with the widget enabled, hidden, and at narrow spans, in light
     and dark.
-  - Check the editor (empty placeholder, tray) and admin Settings → Widgets.
+  - Check the editor (empty placeholder, tray) and Admin → Boards & widgets
+    (`/admin/boards`).
   - Verify the upgrade path live: point `CONFIG_PATH` at a copy of a config
     saved before your change and confirm the page renders unchanged.
-  - Add a second instance in Settings → Widgets and confirm both render
+  - Add a second instance in Admin → Boards & widgets and confirm both render
     independently.

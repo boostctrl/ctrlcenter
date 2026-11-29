@@ -9,9 +9,11 @@ vi.mock("@/components/PrefsProvider", async (original) => ({
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
+  usePathname: () => "/admin/announcements",
 }));
 
-const { default: AdminDashboard } = await import("../AdminDashboard");
+const { default: AdminShell } = await import("../AdminShell");
+const { default: AnnouncementsPage } = await import("../pages/AnnouncementsPage");
 
 // A window whose end is before its start (an overnight window entered on one
 // date) or can't be read counts as over when it holds apps, so the editor
@@ -25,19 +27,22 @@ function renderAnnouncements(entries: object[]) {
     settings: { statusAnnouncements: entries },
   });
   return render(
-    <AdminDashboard
-      initialApps={config.apps}
-      initialBookmarks={[]}
-      initialSettings={config.settings}
-      initialWidgets={config.widgets}
-      initialBoards={config.boards}
-      initialGroups={[]}
-      initialIntegrations={[]}
-      initialThemes={[]}
-      initialTwoFactorEnabled={false}
-      initialTab="settings"
-      initialSection="announcements"
-    />
+    <AdminShell
+      initial={{
+        apps: config.apps,
+        bookmarks: [],
+        settings: config.settings,
+        widgets: config.widgets,
+        boards: config.boards,
+        groups: [],
+        integrations: [],
+        themes: [],
+        twoFactorEnabled: false,
+      }}
+      account={{ id: "admin", name: "Admin" }}
+    >
+      <AnnouncementsPage />
+    </AdminShell>
   );
 }
 

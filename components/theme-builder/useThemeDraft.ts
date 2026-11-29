@@ -439,7 +439,7 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
       title: `Add “${t.name}” to the site's themes?`,
       message:
         "Every visitor can then pick it in their theme builder, and it can be " +
-        "edited in the admin Themes tab. It's a copy — later edits to this saved " +
+        "edited in Admin → Themes. It's a copy — later edits to this saved " +
         "theme won't follow.",
       confirmLabel: "Add to site themes",
     });

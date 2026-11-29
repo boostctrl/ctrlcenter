@@ -43,11 +43,11 @@ export default function UpgradeBanner({ notice }: { notice: UpgradeSummary }) {
       <p className="text-sm text-ink-70">Your configuration was upgraded on first start. What changed:</p>
       <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink-70">
         <li>
-          Your home page layout is now the <strong>Home</strong> board — add more boards in Settings → Home layout.
+          Your home page layout is now the <strong>Home</strong> board — add more boards on Boards &amp; widgets.
         </li>
         <li>
           Your widgets are now {plural(notice.widgets, "separate widget")} you can add more of, each with its own
-          content (Settings → Widgets, or <strong>Add widget</strong> in the layout editor).
+          content (Boards &amp; widgets, or <strong>Add widget</strong> in the layout editor).
         </li>
         {notice.groups > 0 && (
           <li>Your bookmark categories are now {plural(notice.groups, "group")} that apps can join too.</li>
@@ -56,20 +56,20 @@ export default function UpgradeBanner({ notice }: { notice: UpgradeSummary }) {
           <li>
             CtrlCenter holds at most {MAX_GROUPS} groups, so {plural(skipped.length, "category", "categories")}{" "}
             didn&apos;t fit: <em>{skipped.join(", ")}</em>. Those bookmarks are listed after the groups under
-            the category&apos;s id until you move them into a group (Settings → Bookmarks).
+            the category&apos;s id until you move them into a group (on the Bookmarks page).
           </li>
         )}
         {pastCap.map(({ label, max, ids }) => (
           <li key={label}>
             CtrlCenter holds at most {max} {label} and your file has {max + ids.length}, so you can&apos;t add
             another until the list is back within the limit. They&apos;re all kept, and you can edit or remove any
-            of them (Settings → Widgets); past the limit: <em>{ids.join(", ")}</em>.
+            of them (Boards &amp; widgets); past the limit: <em>{ids.join(", ")}</em>.
           </li>
         ))}
         {notice.integrations > 0 && (
           <li>
-            Your connected services are now {plural(notice.integrations, "integration")} in Settings →
-            Integrations, and you can add more than one of a kind. Their environment variables still work.
+            Your connected services are now {plural(notice.integrations, "integration")} on the Integrations
+            page, and you can add more than one of a kind. Their environment variables still work.
           </li>
         )}
       </ul>
