@@ -50,18 +50,18 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
       if (!e.newAddress) return null;
       return {
         title: "Sign-in from a new address",
-        body: `${who} signed in to the admin portal ${where(e)} with ${e.userAgent || "an unknown browser"}. If that wasn't you, sign out everywhere else in Settings → Security and change the password.`,
+        body: `${who} signed in to the admin portal ${where(e)} with ${e.userAgent || "an unknown browser"}. If that wasn't you, sign out everywhere else in Admin → Security and change the password.`,
       };
     case "session.moved":
       return {
         title: "Session used from a new address",
-        body: `A session of ${whose} that ${e.detail ?? "signed in elsewhere"} was just used ${where(e)} with ${e.userAgent || "an unknown browser"}. If that wasn't you, sign out everywhere else in Settings → Security and change the password.`,
+        body: `A session of ${whose} that ${e.detail ?? "signed in elsewhere"} was just used ${where(e)} with ${e.userAgent || "an unknown browser"}. If that wasn't you, sign out everywhere else in Admin → Security and change the password.`,
       };
     case "signin.locked":
       if (e.detail === CODES_LOCKED) {
         return {
           title: "Two-factor codes paused after repeated failures",
-          body: `Too many wrong authentication codes were tried for ${whose}, most recently ${where(e)}. Whoever is trying has the password: code sign-in is paused for a while, and nothing got in. Change the password in Settings → Security.`,
+          body: `Too many wrong authentication codes were tried for ${whose}, most recently ${where(e)}. Whoever is trying has the password: code sign-in is paused for a while, and nothing got in. Change the password in Admin → Security.`,
         };
       }
       if (e.detail === ACCOUNT_LOCKED) {

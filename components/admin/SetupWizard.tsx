@@ -411,7 +411,7 @@ function SecurityStep({
         If this portal will be reachable from the internet, add a second factor
         now: a code from an authenticator app at sign-in, so the password
         alone isn&apos;t enough. Dashboard actions on integrations need it too.
-        You can do this later in Settings → Security.
+        You can do this later in Admin → Security.
       </p>
       <TwoFactor enabled={enabled} onChange={onChange} />
       {enabled && <Hint>Done — keep the recovery codes somewhere safe.</Hint>}

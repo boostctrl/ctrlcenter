@@ -15,8 +15,8 @@ export default function SecuritySection({
   twoFactorEnabled,
   onTwoFactorChange,
 }: {
-  // Held by SettingsManager (#384): this section unmounts on every switch,
-  // and Integrations reads the same value.
+  // Held by the admin frame (#384, AdminContext): this page unmounts when
+  // another opens, and Integrations reads the same value.
   twoFactorEnabled: boolean;
   onTwoFactorChange: (enabled: boolean) => void;
 }) {

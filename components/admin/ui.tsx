@@ -474,9 +474,12 @@ export function Card({
           broken. */}
       <div className="flex items-start justify-between gap-4 [&:not(:only-child)]:border-b [&:not(:only-child)]:border-fg/10 [&:not(:only-child)]:pb-4">
         <div>
-          <h3 className="text-[15px] leading-snug font-semibold text-ink-90">
+          {/* A page's cards sit straight under its heading (#584), on the
+              admin pages and the account page alike, so a card is an h2: an
+              h3 here skipped a level (#582). */}
+          <h2 className="text-[15px] leading-snug font-semibold text-ink-90">
             {title}
-          </h3>
+          </h2>
           {intro && <p className="mt-1 text-[13px] text-ink-45">{intro}</p>}
         </div>
         {toggle && (

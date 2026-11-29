@@ -228,7 +228,7 @@ describe("checkIntegrationAlerts", () => {
     expect(await sent()).toEqual([
       {
         event: { id: "nas|alert|u1", type: "warning", detail: "Disk sda is failing" },
-        subject: { kind: "integration", id: "nas", name: "NAS", url: "https://home.example/admin/monitor/nas" },
+        subject: { kind: "integration", id: "nas", name: "NAS", url: "https://home.example/admin/integrations/nas" },
       },
     ]);
     await checkIntegrationAlerts(config(), [entry(3, {})]);

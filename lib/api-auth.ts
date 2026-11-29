@@ -170,8 +170,14 @@ export async function isAdminSession(auth?: AuthConfig): Promise<boolean> {
 // Redirects exactly like the proxy does, so the login page sends the admin
 // back here afterwards.
 export async function requireAdminPage(next: string, auth?: AuthConfig): Promise<void> {
+  await requireAdminViewer(next, auth);
+}
+
+// The same gate, handing back who passed it: the admin's layout shows the
+// signed-in account in its sidebar (#584).
+export async function requireAdminViewer(next: string, auth?: AuthConfig): Promise<Viewer> {
   const viewer = await viewerFromCookies(auth);
-  if (viewer?.isAdmin) return;
+  if (viewer?.isAdmin) return viewer;
   // A member (#423) has no business here and no need to sign in again:
   // back to their dashboard.
   redirect(viewer ? "/" : `/admin/login?next=${encodeURIComponent(next)}`);

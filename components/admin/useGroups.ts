@@ -13,16 +13,16 @@ export type GroupsMoved = {
   merged: Record<string, string>;
 };
 
-// The merges a Settings tab already open has to apply to its own widget
-// draft (#398): a counter, so each save's map is applied once.
+// The merges the settings draft has to apply to its own widgets (#398): a
+// counter, so each save's map is applied once.
 export type GroupMerges = { seq: number; map: Record<string, string> };
 
 // The groups apps and bookmarks belong to (#299), held once for the whole
-// admin so every tab sees a group the moment another one creates or renames
+// admin so every page sees a group the moment another one creates or renames
 // it. An item save may create a group server-side, so a form calls
 // `refresh` after naming a new one. `onSaved` hears every save, with what it
-// moved, so the dashboard can bring the apps, bookmarks and widgets every
-// tab holds into line, whichever tab saved (#398).
+// moved, so the admin frame can bring the apps, bookmarks and widgets every
+// page shows into line, whichever page saved (#398).
 export function useGroups(initial: Group[], onSaved?: (moved: GroupsMoved) => void) {
   const [groups, setGroups] = useState(initial);
   // The latest callback, for the save closure below (a ref, so the save

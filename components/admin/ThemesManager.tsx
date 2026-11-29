@@ -23,25 +23,10 @@ import { FONTS, fontVar, type FontId } from "@/lib/fonts";
 import { ChipGroup } from "@/components/ChipGroup";
 import { buttonClasses } from "@/lib/buttons";
 import { SelectField } from "./ui";
-import { apiErrorMessage } from "./apiError";
 import { useConfirm } from "./Confirm";
 import { TuneFields } from "@/components/theme-builder/TuneFields";
 import { WallpaperFields } from "@/components/theme-builder/WallpaperFields";
 import { PackPreview } from "@/components/theme-builder/PackPreview";
-import { useAutosave, SaveStatus, type SaveOptions } from "./useAutosave";
-
-async function saveThemes(entries: ThemeEntryConfig[], opts?: SaveOptions): Promise<void> {
-  const res = await fetch("/api/themes", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(entries),
-    keepalive: opts?.keepalive,
-  });
-  if (!res.ok) {
-    const data = await res.json().catch(() => null);
-    throw new Error(apiErrorMessage(data, "Failed to save themes"));
-  }
-}
 
 const colorClass =
   "h-8 w-8 shrink-0 cursor-pointer rounded border border-fg/10 bg-transparent";
@@ -66,13 +51,12 @@ function materialize(gallery: ResolvedThemeEntry[]): ThemeEntryConfig[] {
 export default function ThemesManager({
   themes,
 }: {
-  // Held by the admin page, so Settings' theme pickers show edits made here
-  // (#317).
+  // Held by the admin frame, with the autosave that persists it (#584), so
+  // the theme pickers on other pages show edits made here (#317) and an edit
+  // still saves once this page is left.
   themes: ThemeGalleryState;
 }) {
   const { entries, setEntries } = themes;
-  // Edits debounce-save automatically (local state stays authoritative).
-  const { status, error } = useAutosave(entries, saveThemes);
   const confirm = useConfirm();
   const gallery = useMemo(() => resolveThemeGallery(entries), [entries]);
   const [dragKey, setDragKey] = useState<string | null>(null);
@@ -203,17 +187,13 @@ export default function ThemesManager({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-prose text-sm text-ink-50">
-          The themes visitors can pick in the theme builder, in this order.
           Edit a built-in or reset it to its original, add themes of your own,
           hide any from visitors, and drag or use the arrows to reorder.
           Changes apply site-wide.
         </p>
-        <div className="flex items-center gap-3">
-          <SaveStatus status={status} error={error} />
-          <button type="button" onClick={addPack} className={buttonClasses("primary", "sm")}>
-            Add theme
-          </button>
-        </div>
+        <button type="button" onClick={addPack} className={buttonClasses("primary", "sm")}>
+          Add theme
+        </button>
       </div>
 
       {/* Three across once the shell affords it (#161) — pack cards are

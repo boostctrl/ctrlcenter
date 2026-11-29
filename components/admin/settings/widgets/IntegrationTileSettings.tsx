@@ -38,8 +38,8 @@ export default function IntegrationTileSettings({ w, onChange, integrations }: I
       <Hint>
         {tile.visibility === "public"
           ? "Everyone sees a reduced tile: counts and states only — no names, titles, hosts or errors."
-          : "Only you, signed in, see this tile; it opens the integration's Monitor page."}
-        {integrations.length === 0 && " Set up an integration under Settings → Integrations first."}
+          : "Only you, signed in, see this tile; it opens the integration's page."}
+        {integrations.length === 0 && " Set up an integration under Admin → Integrations first."}
       </Hint>
     </>
   );

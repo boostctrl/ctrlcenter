@@ -97,7 +97,7 @@ export function WallpaperLibrary({
       )}
       {items && items.length === 0 && (
         <p className="text-xs text-ink-40">
-          No uploaded wallpapers yet. Upload one from a wallpaper control above or in the Themes tab.
+          No uploaded wallpapers yet. Upload one from a wallpaper control above or on the Themes page.
         </p>
       )}
       {items && items.length > 0 && (

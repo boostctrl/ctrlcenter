@@ -1,60 +1,6 @@
 import type { DigestScope } from "@/lib/schema";
 import { announcementState } from "@/lib/status-announcements";
 
-// One nav entry per settings group; a single group shows at a time. The
-// grouping rule (#180), ordered identity → layout → content → operations →
-// communication → account: General is the site's identity and default look;
-// Home layout is which widgets show and how they're arranged; a card lives
-// under Widgets iff it configures what a home-page widget SHOWS; Monitoring
-// is the uptime infrastructure — status checks and their alerts are a
-// service, not widget content; Announcements gathers the two "tell visitors
-// something" surfaces (the site-wide banner and the status page's notices).
-// The blurb renders under the section header in the content pane.
-export const SETTINGS_SECTIONS = [
-  {
-    id: "general",
-    label: "General",
-    blurb: "Site identity and the default look visitors see.",
-  },
-  {
-    id: "layout",
-    label: "Home layout",
-    blurb: "Which widgets show on the home page, and how they're arranged.",
-  },
-  {
-    id: "widgets",
-    label: "Widgets",
-    blurb: "What each home-page widget shows.",
-  },
-  {
-    id: "monitoring",
-    label: "Monitoring",
-    blurb: "Uptime checks on your apps, and alerts when one goes down.",
-  },
-  {
-    id: "integrations",
-    label: "Integrations",
-    blurb:
-      "Connections to your self-hosted services, shown on the private Monitor page — signed-in admins only.",
-  },
-  {
-    id: "announcements",
-    label: "Announcements",
-    blurb: "Notices to visitors — a site-wide banner, or updates on the status page.",
-  },
-  {
-    id: "security",
-    label: "Security",
-    blurb: "How you sign in (password, two-factor, passkeys) and how this deployment holds up.",
-  },
-  {
-    id: "users",
-    label: "Users",
-    blurb: "Who can sign in: admins who run this portal, and members who see what is shared with them.",
-  },
-] as const;
-export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
-
 // Offered uptime-check intervals (minutes). The schema accepts 1–60, so a
 // hand-edited value can fall outside this list — the control shows it as an
 // extra read-only chip rather than pretending nothing is selected.

@@ -23,7 +23,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
   const { id } = await params;
   if (id === viewer.account.id) {
-    return NextResponse.json({ error: "Change your own password in Settings → Security" }, { status: 400 });
+    return NextResponse.json({ error: "Change your own password in Admin → Security" }, { status: 400 });
   }
   if (!findAccount(config.auth, id)) return NextResponse.json({ error: "No such account" }, { status: 404 });
   const recent = await requireRecentAuth(request, config.auth);

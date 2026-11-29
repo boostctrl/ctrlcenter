@@ -22,12 +22,16 @@ import WebhookPreview from "./WebhookPreview";
 import { DIGEST_PRESETS, DIGEST_SCOPE_OPTIONS, INTERVAL_PRESETS, digestPresetLabel } from "./constants";
 import type { SettingsDraft } from "./useSettingsDraft";
 
+// Each of its three cards is a page of its own now (#584): Checks, Alerts
+// and Inbound webhooks. `only` says which this one is.
 export default function MonitoringSection({
   d,
   apps,
+  only,
 }: {
   d: SettingsDraft;
   apps: { id: string; name: string }[];
+  only: "checks" | "alerts" | "webhooks";
 }) {
   const {
     settings,
@@ -61,6 +65,7 @@ export default function MonitoringSection({
   const saving = status === "saving";
   return (
     <>
+      {only === "checks" && (
       <Card
         title="Status checks"
         intro="Show an online/offline dot on each app and record its uptime. The server pings every app URL, so leave off if your apps aren't reachable from it."
@@ -112,7 +117,9 @@ export default function MonitoringSection({
           </>
         )}
       </Card>
+      )}
 
+      {only === "alerts" && (
       <Card
         title="Alerts"
         intro="Notify you when an app goes down or recovers, an API widget crosses its thresholds, or an integration reports a problem, through as many channels as you like. An app's alerts need the status checks on."
@@ -161,10 +168,12 @@ export default function MonitoringSection({
           </>
         )}
       </Card>
+      )}
 
+      {only === "webhooks" && (
       <Card
         title="Inbound webhooks"
-        intro="Let Sonarr, Radarr, and Seerr push events — a grab, an import, a request needing approval, a health issue — to CtrlCenter, relayed out through the alert channels above. Each service has its own URL; paste it into that app's webhook connection."
+        intro="Let Sonarr, Radarr, and Seerr push events — a grab, an import, a request needing approval, a health issue — to CtrlCenter, relayed out through your alert channels. Each service has its own URL; paste it into that app's webhook connection."
         toggle={{
           checked: webhooks.enabled,
           onChange: (enabled) => updateWebhooks({ enabled }),
@@ -174,8 +183,8 @@ export default function MonitoringSection({
           <>
             {!activeChannels(alerts).some((ch) => ch.onWebhooks) && (
               <p className="text-xs text-status-warning">
-                Add an alert channel that sends inbound webhooks, in Alerts
-                above. Events have nowhere to go until then.
+                Add an alert channel that sends inbound webhooks, on the Alerts
+                page. Events have nowhere to go until then.
               </p>
             )}
             {/* Stacked, not a ControlRow: five chips beside a label don't
@@ -335,6 +344,7 @@ export default function MonitoringSection({
           </>
         )}
       </Card>
+      )}
     </>
   );
 }

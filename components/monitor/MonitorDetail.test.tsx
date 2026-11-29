@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import type { DetailResult } from "@/lib/monitor-detail";
-import type { NavPages } from "@/lib/nav";
 import MonitorDetail from "./MonitorDetail";
 
 // An integration's page shell (#508): its header, the full-page state when
@@ -15,10 +14,9 @@ vi.mock("@/components/Icon", () => ({ default: () => null }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
-  usePathname: () => "/admin/monitor/sonarr",
+  usePathname: () => "/admin/integrations/sonarr-4k",
 }));
 
-const nav: NavPages = { boards: [], weather: false, status: false, calendar: false, member: false, visitor: false, admin: true };
 const sonarr = (over: Partial<DetailResult> = {}) =>
   ({
     id: "sonarr-4k",
@@ -49,19 +47,19 @@ afterEach(() => {
 
 describe("MonitorDetail", () => {
   it("heads the page with the name, what the service is, and the way back", () => {
-    render(<MonitorDetail initial={sonarr()} nav={nav} />);
+    render(<MonitorDetail initial={sonarr()} />);
     expect(screen.getByRole("heading", { level: 1, name: "Sonarr 4K" })).toBeDefined();
     expect(screen.getByText("Sonarr · TV series")).toBeDefined();
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(crumbs.querySelector('a[href="/admin/monitor"]')?.textContent).toBe("Monitor");
+    expect(crumbs.querySelector('a[href="/admin/integrations"]')?.textContent).toBe("Integrations");
   });
 
   it("fills the page with the offline state when the service can't be reached", () => {
-    render(<MonitorDetail initial={sonarr({ data: null, error: "Couldn't connect" })} nav={nav} />);
+    render(<MonitorDetail initial={sonarr({ data: null, error: "Couldn't connect" })} />);
     expect(screen.getByRole("heading", { level: 2, name: "Can’t reach Sonarr 4K" })).toBeDefined();
     expect(screen.getByText("Couldn't connect")).toBeDefined();
-    expect(screen.getByRole("link", { name: "Check the settings" }).getAttribute("href")).toMatch(
-      /^\/admin\?tab=settings&section=integrations#/
+    expect(screen.getByRole("link", { name: "Check the settings" }).getAttribute("href")).toBe(
+      "/admin/integrations#settings-card-sonarr-4k"
     );
   });
 
@@ -71,7 +69,7 @@ describe("MonitorDetail", () => {
       "fetch",
       vi.fn(async () => Response.json(sonarr({ data: null, error: "Couldn't connect" })))
     );
-    render(<MonitorDetail initial={sonarr()} nav={nav} />);
+    render(<MonitorDetail initial={sonarr()} />);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });

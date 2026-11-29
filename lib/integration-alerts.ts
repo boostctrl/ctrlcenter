@@ -13,6 +13,7 @@
 // takes as many readings in a row as an outage takes failed checks, and is
 // over at the first reading without it. The state is kept in
 // alert-state.json, so a restart announces nothing again.
+import { integrationPath } from "@/lib/admin-nav";
 import type { Config } from "./schema";
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { ServiceId, ServiceSnapshotMap } from "./services/registry";
@@ -213,7 +214,7 @@ export async function checkIntegrationAlerts(
             kind: "integration" as const,
             id: e.id,
             name: e.label,
-            url: siteLink(siteUrl, `/admin/monitor/${encodeURIComponent(e.id)}`),
+            url: siteLink(siteUrl, integrationPath(e.id)),
           },
         },
       ];

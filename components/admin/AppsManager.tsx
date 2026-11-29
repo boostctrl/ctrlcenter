@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import type { Audience, AppItem, Group } from "@/lib/schema";
 import { CHECK_TYPES, type CheckType } from "@/lib/status";
@@ -592,13 +593,10 @@ export default function AppsManager({
                 {!statusChecksEnabled && (
                   <p className="rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 text-xs text-ink-70">
                     Status checks are off, so these settings won&apos;t run yet. Turn
-                    them on in the{" "}
-                    <a
-                      href="/admin?tab=settings&section=monitoring"
-                      className="underline underline-offset-2 hover:text-fg"
-                    >
-                      Monitoring settings
-                    </a>
+                    them on under{" "}
+                    <Link href="/admin/checks" className="underline underline-offset-2 hover:text-fg">
+                      Checks
+                    </Link>
                     .
                   </p>
                 )}

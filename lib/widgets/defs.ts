@@ -104,7 +104,7 @@ export const WIDGET_DEFS = [
     hidden: false,
     titled: true,
     sized: true,
-    empty: "No calendar URL yet — add it in admin Settings → Widgets → Calendars — or no upcoming events.",
+    empty: "No calendar URL yet — add it in Admin → Boards & widgets → Calendars — or no upcoming events.",
   },
   // Ship dormant (hidden) so upgrades don't surprise existing dashboards; the
   // admin shows them from the layout editor or Settings → Layout.
@@ -116,7 +116,7 @@ export const WIDGET_DEFS = [
     hidden: true,
     titled: true,
     sized: true,
-    empty: "The note is empty — write it in admin Settings → Widgets → Notes.",
+    empty: "The note is empty — write it in Admin → Boards & widgets → Notes.",
   },
   {
     id: "feed",
@@ -127,7 +127,7 @@ export const WIDGET_DEFS = [
     titled: true,
     sized: true,
     empty:
-      "No feed URLs yet — add them in admin Settings → Widgets → RSS feeds.",
+      "No feed URLs yet — add them in Admin → Boards & widgets → RSS feeds.",
   },
   {
     id: "countdown",
@@ -137,7 +137,7 @@ export const WIDGET_DEFS = [
     hidden: true,
     titled: true,
     sized: true,
-    empty: "No dates yet — add them in admin Settings → Widgets → Countdowns.",
+    empty: "No dates yet — add them in Admin → Boards & widgets → Countdowns.",
   },
   {
     id: "worldClocks",
@@ -147,7 +147,7 @@ export const WIDGET_DEFS = [
     hidden: true,
     titled: true,
     sized: true,
-    empty: "No time zones yet — add them in admin Settings → Widgets → World clocks.",
+    empty: "No time zones yet — add them in Admin → Boards & widgets → World clocks.",
   },
   {
     id: "systemStats",
@@ -170,7 +170,7 @@ export const WIDGET_DEFS = [
     hidden: true,
     noStock: true,
     empty:
-      "No integration picked, or it's off — choose one in admin Settings → Widgets → Integrations, and set it up under Settings → Integrations.",
+      "No integration picked, or it's off — choose one in Admin → Boards & widgets → Integration tiles, and set it up under Admin → Integrations.",
   },
   // Any JSON endpoint as a stat, gauge, rows or a list (#302). No stock
   // instance: it needs a URL first.
@@ -183,7 +183,7 @@ export const WIDGET_DEFS = [
     titled: true,
     noStock: true,
     empty:
-      "No data yet — set its URL and fields in admin Settings → Widgets → API widgets, and check them with Test.",
+      "No data yet — set its URL and fields in Admin → Boards & widgets → API widgets, and check them with Test.",
   },
   {
     id: "favorites",

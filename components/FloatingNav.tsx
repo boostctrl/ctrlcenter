@@ -48,11 +48,12 @@ export default function FloatingNav({ boards, weather, status, calendar, member,
       weather ? { href: "/weather", label: "Weather" } : null,
       status ? { href: "/status", label: "Status" } : null,
       calendar ? { href: "/calendar", label: "Calendar" } : null,
-      // Monitor is a page to look at, like Status, so it sits with the
-      // pages; the links about the site come after it (#374). Both admin
-      // links live under /admin and are offered to an admin alone: anyone
-      // else would only be sent to sign in, or back here.
-      admin ? { href: "/admin/monitor", label: "Monitor" } : null,
+      // Integrations (the Monitor, until #584) is a page to look at, like
+      // Status, so it sits with the pages; the links about the site come
+      // after it (#374). Both admin links live under /admin and are offered
+      // to an admin alone: anyone else would only be sent to sign in, or
+      // back here.
+      admin ? { href: "/admin/integrations", label: "Integrations" } : null,
       { href: "/help", label: "Help" },
       { href: "/settings", label: "Settings" },
       // Every signed-in account's own page (#423): its password, second
