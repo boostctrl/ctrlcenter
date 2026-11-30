@@ -55,7 +55,7 @@ type FreshLink = { account: string; label: string; token: string; purpose: "invi
 const json = (body: unknown) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const draftFor = (a: Account): NewAccount => ({ ...BLANK_ACCOUNT, ...draftOfAccount(a), id: a.id });
 
-export default function PeopleManager({ initialEdit }: { initialEdit?: string }) {
+export default function PeopleManager({ initialEdit, initialSection }: { initialEdit?: string; initialSection?: string }) {
   const toast = useToast();
   const confirm = useConfirm();
   const origin = useOrigin();
@@ -96,6 +96,7 @@ export default function PeopleManager({ initialEdit }: { initialEdit?: string })
   const editor = useItemEditor<NewAccount>({
     basePath: "/admin/people",
     initialEdit,
+    initialSection,
     draftOf: (target) => {
       if (target.kind === "new") return BLANK_ACCOUNT;
       const found = accounts.find((a) => a.id === target.id);
@@ -138,8 +139,8 @@ export default function PeopleManager({ initialEdit }: { initialEdit?: string })
   useEffect(() => {
     if (!initialEdit || !listing || reopened.current) return;
     reopened.current = true;
-    if (!target) editor.requestOpen({ kind: "item", id: initialEdit });
-  }, [initialEdit, listing, target, editor]);
+    if (!target) editor.requestOpen({ kind: "item", id: initialEdit }, initialSection ? { section: initialSection } : {});
+  }, [initialEdit, initialSection, listing, target, editor]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a read of the sessions and tokens when an editor opens
     if (openId) void loadDetail();

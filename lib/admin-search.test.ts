@@ -1,0 +1,59 @@
+import { describe, it, expect } from "vitest";
+import fs from "fs";
+import path from "path";
+import { JUMP_TARGETS, searchJump } from "./admin-search";
+import { ADMIN_PAGES, adminPageAt } from "./admin-nav";
+
+const labels = (q: string) => searchJump(q).map((t) => t.label);
+
+describe("jump to a setting (#591)", () => {
+  it("finds every page by its name, first", () => {
+    for (const p of ADMIN_PAGES) expect(searchJump(p.label)[0], p.label).toMatchObject({ label: p.label, href: p.href, kind: "page" });
+    expect(searchJump("your account")[0]).toMatchObject({ href: "/account" });
+  });
+
+  it("finds a setting by its name, and by the other words for it", () => {
+    expect(searchJump("time zone")[0]).toMatchObject({ label: "Default time zone", where: "General", href: "/admin/general", card: "settings-card-site" });
+    expect(labels("timezone")).toContain("Default time zone");
+    expect(searchJump("favicon")[0]).toMatchObject({ where: "General" });
+    expect(searchJump("oidc")[0]).toMatchObject({ label: "Sign-in provider", href: "/admin/sign-in", card: "settings-card-sign-in-with-a-provider" });
+    // Of two that hold the word, the plainer name comes first.
+    expect(labels("time").slice(0, 2)).toEqual(["Default time zone", "Theme by time of day"]);
+    expect(searchJump("discord")[0]).toMatchObject({ label: "Alert channels", href: "/admin/alerts" });
+    expect(searchJump("restore")[0]).toMatchObject({ label: "Import a configuration", href: "/admin/backup", card: "settings-card-import" });
+    // Your own sign-in is on your account page.
+    expect(searchJump("passkey")[0]).toMatchObject({ label: "Passkeys", where: "Your account", href: "/account" });
+    expect(searchJump("2fa").map((t) => t.href)).toContain("/account");
+  });
+
+  it("matches the start of a word as it is typed, every word having to be found", () => {
+    expect(labels("the")[0]).toBe("Themes");
+    expect(labels("ann")[0]).toBe("Announcements");
+    expect(labels("check")[0]).toBe("Checks");
+    expect(labels("check interval")).toEqual(["Uptime check interval"]);
+    expect(labels("general weather")).toEqual(["Weather"]);
+    expect(searchJump("zzz")).toEqual([]);
+    expect(searchJump("   ")).toEqual([]);
+    expect(searchJump("a").length).toBeLessThanOrEqual(8);
+  });
+
+  it("leads only to pages that exist, and to cards that are on them", () => {
+    const sources = new Map<string, string>();
+    const read = (dir: string) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) read(full);
+        else if (/\.tsx$/.test(e.name) && !/\.test\./.test(e.name)) sources.set(full, fs.readFileSync(full, "utf8"));
+      }
+    };
+    read(path.join(__dirname, "..", "components", "admin"));
+    const titles = new Set([...sources.values()].flatMap((s) => [...s.matchAll(/title="([^"]+)"/g)].map((m) => m[1])));
+    const slug = (t: string) => "settings-card-" + t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+    const cards = new Set([...titles].map(slug));
+    for (const t of JUMP_TARGETS) {
+      if (t.href !== "/account") expect(adminPageAt(t.href), t.label).not.toBeNull();
+      if (t.card) expect(cards.has(t.card), `${t.label}: no card ${t.card}`).toBe(true);
+    }
+    expect(new Set(JUMP_TARGETS.map((t) => t.id)).size).toBe(JUMP_TARGETS.length);
+  });
+});

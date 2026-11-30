@@ -54,8 +54,31 @@ here.
   did it. (#577)
 - **Change your own display name** on your account page. Your sign-in name
   stays fixed. (#581)
+- **The admin opens on an Overview.** What needs you across the site, worst
+  first: an app that is down, an integration that can't be reached, an
+  account that has to set up two-factor and hasn't, and anything red or
+  amber on the security checklist, each with a link to where it is fixed.
+  When there is nothing, it says **All clear**. Under that are the latest
+  security activity and what is coming up: maintenance windows, and
+  certificates near their end. It refreshes by itself every minute. (#591)
+- **Counts in the admin's sidebar.** A page with something to look at says
+  so beside its name, "1 down" on Checks or "1 error" on Integrations, the
+  same things the Overview lists, so a problem shows from whichever page you
+  are on. (#591)
+- **Jump to a setting.** A field at the top of the admin's sidebar finds a
+  page or a setting by name. Press `/`, type a few letters ("time zone",
+  "passkey", "restore"), and Enter takes you there, to the card the setting
+  is in. On a narrow screen `/` opens the menu with the field ready. (#591)
 
 ### Changed
+
+- **`/admin` is the Overview.** It used to send you on to Apps. Signing in,
+  skipping or finishing the first-run setup, and the sidebar's first item
+  all land there now; Apps is one click below it. Addresses from the old
+  tabbed portal still lead to the page that replaced them. (#591)
+- **The admin's sidebar keeps its last links in reach.** On a short window
+  the list of pages scrolls by itself, with Jump to a setting above it and
+  View dashboard and your account below it staying put. (#591)
 
 - **Accounts & groups is a list that edits in place.** It was one long page
   of accounts, groups, an Add form that was always open and the sign-in

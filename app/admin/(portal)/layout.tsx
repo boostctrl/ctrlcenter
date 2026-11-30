@@ -11,6 +11,7 @@ import {
 import { needsSetup } from "@/lib/setup";
 import { requireAdminViewer } from "@/lib/api-auth";
 import { ADMIN_HOME } from "@/lib/admin-nav";
+import { overviewForRequest } from "@/lib/admin-overview-server";
 import AdminShell from "@/components/admin/AdminShell";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   if (needsSetup(config)) redirect("/admin/setup");
   // The one-time "upgraded to 3.0" banner (#306), until dismissed.
   const upgradeNotice = await readUpgradeNotice();
+  const overview = await overviewForRequest();
 
   return (
     <AdminShell
@@ -47,6 +49,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         // Only the boolean crosses to the client, never the TOTP secret (#198).
         twoFactorEnabled: config.auth.totp.enabled,
         me: { twoFactor: viewer.account.totp.enabled, passkeys: viewer.account.passkeys.length },
+        // What needs attention (#591), for the sidebar's counts.
+        overview,
       }}
       account={{ id: viewer.account.id, name: viewer.account.name }}
       upgradeNotice={upgradeNotice}

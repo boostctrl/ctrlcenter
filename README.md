@@ -142,7 +142,11 @@ Built with Next.js 16, React 19, and Tailwind v4.
   touch.
 
 - **Admin portal.** A password-gated UI to manage apps, bookmarks, and settings
-  without touching YAML, one sidebar with a page per subject. Apps and
+  without touching YAML, one sidebar with a page per subject. It opens on an
+  **Overview** of what needs you, worst first (an app down, an integration
+  that can't be reached, a security checklist row), each with a link to where
+  it is fixed; the sidebar carries the same counts on every page, and **Jump
+  to a setting** (press `/`) finds a page or a setting by name. Apps and
   bookmarks are edited in place: a row opens into an editor in the list, and
   changes save as you make them. Also: an icon picker
   with uploads, favicon, search engine and custom bangs, status checks and
@@ -188,12 +192,13 @@ Built with Next.js 16, React 19, and Tailwind v4.
 | --- | --- |
 | **Theme builder** — one-tap themes, then colors, design, scene and font tabs with a live preview. ![The theme builder's Themes tab](docs/screenshots/theme-builder.png) | **Scene tab** — the scene in use with its intensity and motion, the scenes by family, and a wallpaper behind them. ![The theme builder's Scene tab](docs/screenshots/scene-tab.png) |
 | **Layout editor** — drag, resize and arrange every card on the page itself. ![The home page in edit mode](docs/screenshots/layout-editor.png) | **Status page** — uptime, response times and a 90-day timeline per service. ![The status page](docs/screenshots/status.png) |
-| **Weather** — current conditions, hourly and 7-day forecasts, sun and detail tiles. ![The weather page in light mode](docs/screenshots/weather.png) | **Admin: Themes** — the gallery visitors pick from, a tile per theme that opens its editor under its row. ![The admin Themes page](docs/screenshots/admin-themes.png) |
+| **Weather** — current conditions, hourly and 7-day forecasts, sun and detail tiles. ![The weather page in light mode](docs/screenshots/weather.png) | **Admin: Themes** — the gallery visitors pick from, a tile per theme that opens its editor under its row. ![The admin Themes page, with one theme's editor open under its row](docs/screenshots/admin-themes.png) |
 | **Integrations** — a command deck with a status ring and the totals across your services, then a tile for each. ![The Integrations page: a status ring reading 9 of 9 online beside totals for downloads, streams, DNS, network, storage, containers, requests and library, two TrueNAS alerts, then a tile per service](docs/screenshots/monitor.png) | **An integration's page** — Sonarr's next episode, its week, health checks, the calendar and recent activity. ![Sonarr's own page under Integrations](docs/screenshots/monitor-sonarr.png) |
-| **Admin: Inbound webhooks** — Sonarr, Radarr and Seerr events relayed out, grouped into one notification, previewed as the email before it arrives. ![The inbound webhooks settings with the email preview](docs/screenshots/inbound-webhooks.png) | |
+| **Admin: Inbound webhooks** — Sonarr, Radarr and Seerr events relayed out, grouped into one notification, previewed as the email before it arrives. ![The Inbound webhooks page: the grouping options, a row per service with its address, and the email report with its preview](docs/screenshots/inbound-webhooks.png) | **Admin: Overview** — what needs you across the site, worst first, each with a link to where it is fixed, and the same counts in the sidebar. ![The admin Overview: tiles for apps, integrations, people and security, then a list of what needs attention with a link beside each](docs/screenshots/admin-overview.png) |
 
 Taken from the production build with the sample configuration (and, for the
-Integrations page, the sample integration data below), in the default theme.
+Integrations page and the admin Overview, the sample integration data below),
+in the default theme.
 
 ## AI disclaimer
 
@@ -713,6 +718,13 @@ changelog, issue hygiene — live in [CLAUDE.md](CLAUDE.md).
   feed (server-side, cached); [`lib/calendar.ts`](lib/calendar.ts) parses it
   (with recurrence expansion) and holds the client-safe display helpers;
   [`lib/search.ts`](lib/search.ts) resolves search bangs.
+- [`lib/admin-nav.ts`](lib/admin-nav.ts) is the one list of the admin's pages:
+  the sidebar, the page headings and the redirects from the addresses the
+  old tabbed portal used are built from it. Each page is a route under
+  `app/admin/(portal)/`, whose layout holds what the pages share
+  (`components/admin/AdminContext.tsx`). The Overview's judgement of what
+  needs attention is [`lib/admin-overview.ts`](lib/admin-overview.ts), and
+  what "Jump to a setting" finds is [`lib/admin-search.ts`](lib/admin-search.ts).
 - `app/api/` holds the admin CRUD/reorder routes plus `status`,
   `status/history` (the list, each service's detail with its outage log, and
   the admin's incident notes), and `health`.

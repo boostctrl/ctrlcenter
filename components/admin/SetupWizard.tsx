@@ -3,7 +3,7 @@
 // The first-run setup (#304): five short, skippable steps after the first
 // admin sign-in on a fresh install — where you are, your first apps, status
 // checks and alerts, two-factor authentication (#367), a theme. Each step saves ordinary config through the
-// usual admin APIs, so everything stays editable in admin Settings (or
+// usual admin APIs, so everything stays editable in the admin (or
 // config.yaml) afterwards. Finishing or skipping records settings.setupComplete
 // and the setup never shows again.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -17,6 +17,7 @@ import TwoFactor from "./TwoFactor";
 import ReauthDialog from "./ReauthDialog";
 import { Button, Hint, SelectField, TextArea, TextField, ToggleRow, fieldLabelClasses } from "./ui";
 import { saveSettingsPatch } from "./settingsApi";
+import { ADMIN_HOME } from "@/lib/admin-nav";
 import { NO_ZONES, getBrowserZones, subscribeZonesNever } from "./settings/zones";
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -89,7 +90,9 @@ export default function SetupWizard({
     }
   }
 
-  const next = () => (step === STEPS.length - 1 ? finish("/") : setStep(step + 1));
+  // The setup ends on the Overview (#591): what is left to look at, with the
+  // way to every page beside it.
+  const next = () => (step === STEPS.length - 1 ? finish(ADMIN_HOME) : setStep(step + 1));
 
   async function onSave(save: () => Promise<void>) {
     setSaving(true);
@@ -113,10 +116,10 @@ export default function SetupWizard({
         <div>
           <h1 className="text-3xl font-bold">Set up CtrlCenter</h1>
           <p className="mt-1 text-sm text-ink-60">
-            A few quick choices to get your dashboard going. Skip anything — it&apos;s all in admin Settings later.
+            A few quick choices to get your dashboard going. Skip anything — it&apos;s all in the admin later.
           </p>
         </div>
-        <Button variant="ghost" type="button" disabled={saving} onClick={() => finish("/admin")}>
+        <Button variant="ghost" type="button" disabled={saving} onClick={() => finish(ADMIN_HOME)}>
           Skip setup
         </Button>
       </div>
@@ -375,7 +378,7 @@ function AlertsStep({ settings, onSave }: StepProps) {
       />
       {statusChecks && (
         <div className="flex flex-col gap-3">
-          <Hint>Optionally, get told when an app goes down — more channels (email, Telegram…) are in Settings.</Hint>
+          <Hint>Optionally, get told when an app goes down — more channels (email, Telegram…) are in the admin, on Alerts.</Hint>
           <SelectField label="Send alerts to" value={format} onChange={(e) => setFormat(e.target.value as AlertType)}>
             {ALERT_TYPES.map((t) => (
               <option key={t} value={t}>
@@ -399,7 +402,7 @@ function AlertsStep({ settings, onSave }: StepProps) {
 
 // Two-factor authentication, offered right after the first sign-in (#367):
 // the one thing that makes a public port defensible. Enrolment runs through
-// the same card as Settings → Security; the step itself saves nothing.
+// the same card as the account page; the step itself saves nothing.
 function SecurityStep({
   onSave,
   enabled,
@@ -420,7 +423,7 @@ function SecurityStep({
 }
 
 function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[] }) {
-  // By the pack's gallery key, as admin Settings records it (#446).
+  // By the pack's gallery key, as the admin records it (#446).
   const [chosen, setChosen] = useState(() => {
     const pack = packByRef(packs, settings.theme.preset);
     return pack ? packKey(pack) : "";
@@ -430,7 +433,7 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
       onSubmit={() => {
         const pack = packByRef(packs, chosen);
         if (!pack) return void onSave(async () => {});
-        // As admin Settings → General applies a pack: both modes from it.
+        // As the admin's Site look page applies a pack: both modes from it.
         return void onSave(() =>
           saveSettingsPatch(
             {
