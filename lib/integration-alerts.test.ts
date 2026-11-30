@@ -83,9 +83,9 @@ describe("TrueNAS's conditions", () => {
       snap({ pools: [pool("tank", "ONLINE", true), pool("backup", "DEGRADED", false), pool("odd", "ONLINE", false)] })
     );
     expect(items(r)).toEqual({
-      tank: { bad: false, text: "pool tank is healthy again" },
-      backup: { bad: true, text: "pool backup is DEGRADED" },
-      odd: { bad: true, text: "pool odd isn't healthy" },
+      tank: { bad: false, text: "pool tank is healthy again", fact: { label: "Pool tank", value: "Healthy" } },
+      backup: { bad: true, text: "pool backup is DEGRADED", fact: { label: "Pool backup", value: "DEGRADED" } },
+      odd: { bad: true, text: "pool odd isn't healthy", fact: { label: "Pool odd", value: "Not healthy" } },
     });
     expect(r?.gone).toBeNull();
   });
@@ -103,9 +103,9 @@ describe("TrueNAS's conditions", () => {
       snap({ apps: [app("plex", "RUNNING"), app("immich", "CRASHED"), app("sonarr", "STOPPED"), app("radarr", "DEPLOYING")] })
     );
     expect(items(r)).toEqual({
-      plex: { bad: false, text: "app plex is running again" },
-      immich: { bad: true, text: "app immich crashed" },
-      sonarr: { bad: true, text: "app sonarr stopped" },
+      plex: { bad: false, text: "app plex is running again", fact: { label: "App plex", value: "Running" } },
+      immich: { bad: true, text: "app immich crashed", fact: { label: "App immich", value: "Crashed" } },
+      sonarr: { bad: true, text: "app sonarr stopped", fact: { label: "App sonarr", value: "Stopped" } },
       radarr: "hold",
     });
     expect(CONDITION_READERS.truenas!.app(snap({ unread: ["apps"] }))).toBeNull();
@@ -178,8 +178,8 @@ describe("the other types' conditions", () => {
     ];
     const r = CONDITION_READERS.unifi!.device(snap(states), ctx({ known: (item) => item === "m2" }));
     expect(items(r)).toEqual({
-      m1: { bad: false, text: "Office AP is back online" },
-      m2: { bad: true, text: "Garage AP is offline" },
+      m1: { bad: false, text: "Office AP is back online", fact: { label: "Office AP", value: "Online" } },
+      m2: { bad: true, text: "Garage AP is offline", fact: { label: "Garage AP", value: "Offline" } },
     });
     expect(r?.gone).toBeNull();
     // Without the device list the counts came from the health summary.
@@ -207,10 +207,14 @@ describe("the other types' conditions", () => {
     ]);
     const r = read(one, ctx({ detail, known: (item) => item === "1/db" }));
     expect(items(r)).toEqual({
-      "1/web": { bad: false, text: "container web is running normally again" },
+      "1/web": { bad: false, text: "container web is running normally again", fact: { label: "web", value: "Running" } },
       // A failing health check is a problem whenever it's seen.
-      "1/api": { bad: true, text: "container api is unhealthy" },
-      "1/db": { bad: true, text: "container db stopped (exit code 137)" },
+      "1/api": { bad: true, text: "container api is unhealthy", fact: { label: "api", value: "Unhealthy" } },
+      "1/db": {
+        bad: true,
+        text: "container db stopped (exit code 137)",
+        fact: { label: "db", value: "Stopped (exit code 137)" },
+      },
       // old-job was never seen running: how it was left, not news.
       "1/looping": "hold",
       // A job that finished is neither a problem nor a recovery.
@@ -222,7 +226,9 @@ describe("the other types' conditions", () => {
     // listed is unread: its containers aren't gone.
     const two: PortainerSnapshot = { endpoints: [endpoint(1, "local"), endpoint(2, "nas")], totals };
     const partial = read(two, ctx({ detail: lists([[1, [{ name: "api", health: "unhealthy" }]], [2, null]]) }));
-    expect(items(partial)).toEqual({ "1/api": { bad: true, text: "container api on local is unhealthy" } });
+    expect(items(partial)).toEqual({
+      "1/api": { bad: true, text: "container api on local is unhealthy", fact: { label: "api on local", value: "Unhealthy" } },
+    });
     expect(partial?.unread?.("2/anything")).toBe(true);
     expect(partial?.unread?.("1/api")).toBe(false);
     // Nothing loaded is no reading.
@@ -254,10 +260,14 @@ describe("Gluetun's conditions", () => {
 
   it("reads the tunnel, saying so when the client is still moving data", () => {
     const read = CONDITION_READERS.gluetun!.tunnel;
-    expect(items(read(snap()))).toEqual({ tunnel: { bad: false, text: "the VPN tunnel is back up" } });
-    expect(items(read(snap({ tunnel: "stopped", publicIp: null })))).toEqual({ tunnel: { bad: true, text: "the VPN tunnel is down" } });
+    const up = { label: "VPN tunnel", value: "Up" };
+    const down = { label: "VPN tunnel", value: "Down" };
+    expect(items(read(snap()))).toEqual({ tunnel: { bad: false, text: "the VPN tunnel is back up", fact: up } });
+    expect(items(read(snap({ tunnel: "stopped", publicIp: null })))).toEqual({
+      tunnel: { bad: true, text: "the VPN tunnel is down", fact: down },
+    });
     expect(items(read(snap({ tunnel: "stopped", publicIp: null, guarding: client() })))).toEqual({
-      tunnel: { bad: true, text: "the VPN tunnel is down, and qBittorrent is still moving data" },
+      tunnel: { bad: true, text: "the VPN tunnel is down, and qBittorrent is still moving data", fact: down },
     });
     // A status Gluetun doesn't name as either is no reading.
     expect(items(read(snap({ tunnel: "unknown" })))).toEqual({ tunnel: "hold" });
@@ -266,11 +276,21 @@ describe("Gluetun's conditions", () => {
   it("reads a client moving data from another address, and nothing while that can't be told", () => {
     const read = CONDITION_READERS.gluetun!.leak;
     expect(items(read(snap({ guarding: client() }), ctx))).toEqual({
-      leak: { bad: false, text: "qBittorrent is going through the VPN again" },
+      leak: {
+        bad: false,
+        text: "qBittorrent is going through the VPN again",
+        fact: { label: "qBittorrent", value: "Through the VPN" },
+      },
     });
     const exposed = read(snap({ guarding: client({ address: elsewhere }) }), ctx);
     // The addresses stay out of the message: one may be the home's.
-    expect(items(exposed)).toEqual({ leak: { bad: true, text: "qBittorrent is moving data from an address that isn't the VPN's" } });
+    expect(items(exposed)).toEqual({
+      leak: {
+        bad: true,
+        text: "qBittorrent is moving data from an address that isn't the VPN's",
+        fact: { label: "qBittorrent", value: "Outside the VPN" },
+      },
+    });
     expect(JSON.stringify(items(exposed))).not.toMatch(/198\.51|203\.0/);
     expect(exposed?.holdMs).toBe(5 * 60_000);
     // Not moving data, its last-seen address may be stale; unreported, or
@@ -301,8 +321,36 @@ describe("mergeEvents", () => {
   it("makes one message of what one reading found under one condition", () => {
     const merged = mergeEvents([ev("ap1"), ev("ap2"), ev("ap3")]);
     expect(merged).toEqual([
-      { key: "net|device|", integration: "net", condition: "device", type: "warning", detail: "ap1 is offline; ap2 is offline; ap3 is offline" },
+      {
+        key: "net|device|",
+        integration: "net",
+        condition: "device",
+        type: "warning",
+        detail: "ap1 is offline; ap2 is offline; ap3 is offline",
+        // The report (#534): a headline short enough to be one, over what
+        // each said, a line apiece, when not every one brought a row.
+        headline: "ap1 is offline and 2 more",
+        facts: [{ label: "Problems", value: "ap1 is offline\nap2 is offline\nap3 is offline" }],
+      },
     ]);
+  });
+
+  it("lists each item's own row in the report, twenty at most (#534)", () => {
+    const row = (item: string) => ev(item, { facts: [{ label: item, value: "Offline" }] });
+    expect(mergeEvents([row("ap1"), row("ap2")])[0].facts).toEqual([
+      { label: "ap1", value: "Offline" },
+      { label: "ap2", value: "Offline" },
+    ]);
+    const [many] = mergeEvents(Array.from({ length: 23 }, (_, i) => row(`ap${i + 1}`)));
+    expect(many.facts).toHaveLength(21);
+    expect(many.facts?.at(-1)).toEqual({ label: "And", value: "3 more" });
+    expect(many.headline).toBe("ap1 is offline and 22 more");
+    // A message that ends its own sentence doesn't end it twice.
+    const said = (item: string) => ev(item, { detail: `Disk ${item} is failing. ` });
+    expect(mergeEvents([said("sda"), said("sdb")])[0].headline).toBe("Disk sda is failing and 1 more");
+    // A clearing that brought no rows is listed as what it said.
+    const cleared = (item: string) => ev(item, { type: "cleared", detail: `resolved: ${item}` });
+    expect(mergeEvents([cleared("a"), cleared("b")])[0].facts).toEqual([{ label: "Cleared", value: "resolved: a\nresolved: b" }]);
   });
 
   it("names five and counts the rest", () => {

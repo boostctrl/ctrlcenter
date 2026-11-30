@@ -16,6 +16,7 @@ import {
   type NotificationLevel,
   type ReportFact,
   type ReportOptions,
+  type ReportSheet,
   type WebhookNotification,
   type WebhookReport,
 } from "./webhooks";
@@ -66,7 +67,8 @@ export function buildSubject(c: WebhookNotification, prefix = ""): string {
   const lead = cleanHeader(prefix);
   const r = c.report;
   if (!r) {
-    return clamp(cleanHeader(`${lead} ${c.title}`), SUBJECT_MAX) || "Notification";
+    // A report made here (an alert's) is titled by its own summary.
+    return clamp(cleanHeader(`${lead} ${c.sheet?.summary ?? c.title}`), SUBJECT_MAX) || "Notification";
   }
   const app = clamp(cleanHeader(r.app), 20);
   const head = `${lead ? `${lead} ` : ""}[${app}] ${cleanHeader(r.event)}`;
@@ -104,7 +106,8 @@ const L = {
   frame: "#f4f4f5",
 };
 
-const BAND: Record<NotificationLevel, string> = {
+// The band's colour by level, and a Discord embed's (lib/channel-reports.ts).
+export const BAND: Record<NotificationLevel, string> = {
   info: "#1e40af",
   success: "#15803d",
   warning: "#b45309",
@@ -282,7 +285,7 @@ export function relayOf(r: WebhookReport): string {
 
 // What the sheet renders: a report, or the stand-in made from a notification
 // that carries none.
-export type Sheet = Omit<WebhookReport, "service" | "eventType">;
+export type Sheet = ReportSheet;
 
 // What the synopsis switch hides: the plot overview, the one message that
 // can spoil (the parsers label only that "Overview"). A failure reason, a
@@ -292,6 +295,7 @@ export const spoiler = (r: Sheet, o: ReportOptions) => o.synopsis === false && r
 
 export function sheetOf(c: WebhookNotification): Sheet {
   if (c.report) return c.report;
+  if (c.sheet) return c.sheet;
   return {
     app: "CtrlCenter",
     event: "Notification",
@@ -419,11 +423,12 @@ function renderText(c: WebhookNotification, ctx: NotificationContext): string {
 }
 
 // Email content for a relayed notification. Pure, unit-tested; `ctx` carries
-// the clock so the time line is reproducible.
+// the clock so the time line is reproducible. An alert brings its own
+// subject, from the channel's template.
 export function buildNotificationEmail(
   c: WebhookNotification,
-  ctx: NotificationContext
+  ctx: NotificationContext,
+  subject = buildSubject(c, ctx.options?.subjectPrefix)
 ): { subject: string; text: string; html: string } {
-  const subject = buildSubject(c, ctx.options?.subjectPrefix);
   return { subject, text: renderText(c, ctx), html: renderHtml(c, ctx, subject) };
 }

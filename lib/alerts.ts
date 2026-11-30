@@ -3,6 +3,7 @@ import {
   activeChannels,
   channelNamer,
   channelReady,
+  sendsReports,
   wantsAlert,
   type AlertSubject,
   type AlertSubjectKind,
@@ -10,16 +11,26 @@ import {
 import { loadAlertState, readBook, writeBook } from "./alert-state";
 import { log, hostOf, errorReason } from "./log";
 import { resolveSecret } from "./secrets";
+import { readCappedBytes } from "./fetch-body";
 import { ServiceError, serviceFetch } from "./services/http";
-import { displayUrl, reportOptions, type NotificationContext, type WebhookNotification } from "./webhooks";
-import { buildNotificationEmail, escapeHtml } from "./webhook-email";
 import {
-  appriseNotification,
-  escapeMarkdown,
-  markdownLink,
-  quietMentions,
-  type AppriseMessage,
-} from "./webhook-markdown";
+  reportOptions,
+  type NotificationContext,
+  type ReportFact,
+  type ReportSheet,
+  type WebhookNotification,
+} from "./webhooks";
+import { buildNotificationEmail, buildSubject, isHttp, sheetOf } from "./webhook-email";
+import { appriseNotification, buildNotificationMarkdown, type AppriseMessage } from "./webhook-markdown";
+import {
+  PUSHOVER_ATTACHMENT_MAX,
+  discordReport,
+  escapeSlack,
+  pushPoster,
+  pushoverReport,
+  slackReport,
+  telegramReport,
+} from "./channel-reports";
 import { sampleNotification, type SampleId } from "./notification-samples";
 
 // Outbound alerting. The background poller (lib/status-poller.ts) feeds
@@ -35,7 +46,17 @@ import { sampleNotification, type SampleId } from "./notification-samples";
 // where its number stands (#539). `id` is the key the event's source keeps
 // its state under: for an app, its id.
 export type AlertEventType = "down" | "up" | "warning" | "cleared";
-export type AlertEvent = { id: string; type: AlertEventType; detail?: string };
+// `facts` are what a report shows under the headline (#534): a pool and
+// its status, a widget's number and its thresholds. `headline` is the
+// report's own, where the detail runs long: one message for several
+// problems names them all in its title and its first in the headline.
+export type AlertEvent = {
+  id: string;
+  type: AlertEventType;
+  detail?: string;
+  facts?: ReportFact[];
+  headline?: string;
+};
 
 // Per-app state carried between ticks. `confirmed` is the last state we've
 // committed to (and alerted on); `downStreak` counts consecutive failed polls so
@@ -131,7 +152,7 @@ export type AlertRequest = { url: string; init: RequestInit; unattached?: AlertR
 export function describeAlert(
   event: AlertEvent,
   app: AlertApp
-): { title: string; emoji: string; status: string; label: string; accent: string } {
+): { title: string; emoji: string; status: string; label: string } {
   const detailed = event.detail ? `${app.name}: ${event.detail}` : "";
   switch (event.type) {
     case "down":
@@ -142,7 +163,6 @@ export function describeAlert(
         // Something other than an app isn't a service that went down: a
         // widget past its critical threshold, say (#539).
         label: app.kind && app.kind !== "app" ? "Critical" : "Service down",
-        accent: "#dc2626",
       };
     case "warning":
       return {
@@ -150,7 +170,6 @@ export function describeAlert(
         emoji: "🟠",
         status: "warning",
         label: "Warning",
-        accent: "#d97706",
       };
     case "cleared":
       return {
@@ -158,7 +177,6 @@ export function describeAlert(
         emoji: "🟢",
         status: "up",
         label: "Cleared",
-        accent: "#16a34a",
       };
     case "up":
     default:
@@ -167,14 +185,55 @@ export function describeAlert(
         emoji: "🟢",
         status: "up",
         label: "Recovered",
-        accent: "#16a34a",
       };
   }
 }
 
-// Shape one alert event into a webhook request for the chosen channel. Discord,
-// Slack and ntfy each want a specific body/headers; "generic" posts a plain JSON
-// envelope for a user's own handler. `at` is passed in so this stays pure.
+// What an alert's report says of the site that sent it: the title in its
+// footer, and the zone its time is told in.
+export type AlertSite = { title: string; timeZone: string };
+
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// An alert as the report every channel renders (#534), laid out as a
+// relayed event's is: the subject and how it stands in the band, what
+// happened as the headline, the facts its source knows, and a link to the
+// app, or to where CtrlCenter shows what the alert is about.
+export function alertSheet(event: AlertEvent, app: AlertApp): ReportSheet {
+  const { title, label } = describeAlert(event, app);
+  const url = app.url.trim();
+  return {
+    app: app.name,
+    event: label,
+    level: event.type === "down" ? "error" : event.type === "warning" ? "warning" : "success",
+    headline: sentence(event.headline ?? event.detail ?? title),
+    summary: title,
+    facts: event.facts ?? [],
+    link: url
+      ? { label: app.kind && app.kind !== "app" ? "Open in CtrlCenter" : `Open ${app.name}`, url }
+      : undefined,
+  };
+}
+
+// The alert as a notification: the one line a channel without reports gets,
+// and the report for the rest.
+export function alertNotification(event: AlertEvent, app: AlertApp): NotificationContent {
+  const { title, emoji } = describeAlert(event, app);
+  const url = app.url.trim();
+  return { title: `${emoji} ${title}`, ...(url ? { url } : {}), sheet: alertSheet(event, app) };
+}
+
+const alertContext = (at: number, site?: AlertSite): NotificationContext => ({
+  at,
+  timeZone: site?.timeZone ?? "UTC",
+  siteTitle: site?.title ?? "CtrlCenter",
+});
+
+// Shape one alert event into a webhook request for the chosen channel: the
+// plain JSON envelope a "generic" webhook posts for a user's own handler,
+// and the one line a Discord, Slack or ntfy channel sends with its Full
+// report switch off (with it on: buildReportRequest, #534). `at` is passed
+// in so this stays pure.
 export function buildAlertRequest(
   type: AlertType,
   webhookUrl: string,
@@ -190,16 +249,16 @@ export function buildAlertRequest(
     case "slack":
       return jsonReq(webhookUrl, { text: app.url ? `${text}\n${app.url}` : text });
     case "ntfy": {
-      // The Title header is latin-1 only, so a non-ASCII service name would make
-      // fetch throw and the alert silently drop. Send Title only when it's safe;
-      // the full message (emoji and all) always rides in the UTF-8 body.
-      const asciiTitle = /^[\x20-\x7E]*$/.test(title) ? title : undefined;
+      // A header takes Latin-1 only, and fetch throws on anything else: a
+      // title beyond ASCII goes in the RFC 2047 form ntfy reads (#561), so
+      // "Pool used: 95 % (critical ≥ 90)" keeps its title as its recovery
+      // does. The full message (emoji and all) rides in the UTF-8 body.
       return {
         url: webhookUrl,
         init: {
           method: "POST",
           headers: {
-            ...(asciiTitle ? { Title: asciiTitle } : {}),
+            Title: headerText(title),
             Priority: event.type === "down" ? "high" : "default",
             Tags:
               event.type === "down"
@@ -292,16 +351,16 @@ export function buildNotificationRequest(
       // characters, beyond the reach of the bounded title, body and link).
       return jsonReq(webhookUrl, { text: escapeSlack(text) });
     case "ntfy": {
-      // Title header is latin-1 only (see buildAlertRequest); send it only when
-      // ASCII-safe, and put an optional link in the Click header ntfy honors.
-      const asciiTitle = /^[\x20-\x7E]*$/.test(c.title) ? c.title : undefined;
+      // The title as a header fetch will take (see buildAlertRequest), and
+      // an optional link in the Click header ntfy honors, encoded the same.
+      const click = headerUrl(c.url?.trim());
       return {
         url: webhookUrl,
         init: {
           method: "POST",
           headers: {
-            ...(asciiTitle ? { Title: asciiTitle } : {}),
-            ...(c.url ? { Click: c.url } : {}),
+            Title: headerText(c.title),
+            ...(click ? { Click: click } : {}),
           },
           // ntfy needs a non-empty body; fall back to the title when there's no
           // detail so the message never arrives blank.
@@ -318,23 +377,6 @@ export function buildNotificationRequest(
         at: new Date().toISOString(),
       });
   }
-}
-
-// Slack's three reserved characters, in the order its docs give.
-function escapeSlack(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-// The link line of an alert email. Only http(s) URLs become a link: the URL
-// can come from an inbound webhook payload (#204), and a javascript: or data:
-// href in an HTML email is a phishing/XSS vector in mail clients that honor
-// it. Anything else still shows, as plain text.
-function linkRow(url: string, accent: string): string {
-  const safe = escapeHtml(url);
-  const body = /^https?:\/\//i.test(url)
-    ? `<a href="${safe}" style="color:${accent};text-decoration:none">${safe}</a>`
-    : safe;
-  return `<p style="margin:0 0 4px">${body}</p>`;
 }
 
 // Render the subject from its template, substituting {service}/{status}
@@ -358,36 +400,25 @@ export function renderSubject(
   return out || `${app.name} is ${status}`;
 }
 
-// Email content for an alert (pure, unit-tested): a rendered subject, an HTML
-// body, and a plain-text fallback. The body keeps the fixed nice wording while
-// the subject is templated.
+// Email content for an alert (pure, unit-tested): the subject from the
+// channel's template, over the report a relayed event's email shows (#534) —
+// the subject and its status in the band, what happened, the facts, a button
+// to the app — dated in the site's own zone.
 export function buildEmailMessage(
   event: AlertEvent,
   app: AlertApp,
   at: number,
-  subjectTemplate = ""
+  subjectTemplate = "",
+  site?: AlertSite
 ): { subject: string; text: string; html: string } {
-  const { title, emoji, status, label, accent } = describeAlert(event, app);
-  const when = new Date(at).toISOString();
+  const { title, status } = describeAlert(event, app);
   // A warning's subject leads with its detail, and so does any event that
   // carries one (a widget's, #539); a custom template still wins.
   const subject =
     event.type === "warning" || event.type === "cleared" || event.detail
       ? renderSubject(subjectTemplate || title, app, status)
       : renderSubject(subjectTemplate, app, status);
-  const text = `${emoji} ${title}` + (app.url ? `\n${app.url}` : "") + `\n\nAt ${when}`;
-  const urlRow = app.url ? linkRow(app.url, accent) : "";
-  const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;padding:24px">
-<table role="presentation" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;width:100%;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
-<tr><td style="background:#ffffff;border-radius:12px;border-left:4px solid ${accent};padding:20px 24px">
-<p style="margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:${accent};font-weight:600">${label}</p>
-<h1 style="margin:0 0 12px;font-size:18px;color:#18181b">${escapeHtml(title)}</h1>
-${urlRow}
-<p style="margin:8px 0 0;font-size:12px;color:#71717a">At ${when}</p>
-</td></tr>
-</table>
-</body></html>`;
-  return { subject, text, html };
+  return buildNotificationEmail(alertNotification(event, app), alertContext(at, site), subject);
 }
 
 function jsonReq(url: string, payload: unknown): AlertRequest {
@@ -403,11 +434,11 @@ function jsonReq(url: string, payload: unknown): AlertRequest {
 
 const ALERT_TIMEOUT_MS = 5000;
 
-// What the services without a webhook-style payload get (Telegram, Gotify,
-// Pushover): a title, a body for services that show the title separately,
-// the whole text for those that don't, an optional link, and how urgent it
-// is. Apprise gets Markdown instead (#532, appriseAlert below and
-// lib/webhook-markdown.ts).
+// The one line, for the services without a webhook-style payload
+// (Telegram, Gotify, Pushover) on a channel whose Full report switch is off:
+// a title, a body for services that show the title separately, the whole
+// text for those that don't, an optional link, and how urgent it is. With
+// the switch on they get the report (#534, buildReportRequest below).
 export type PlainMessage = {
   title: string;
   body: string;
@@ -521,16 +552,169 @@ export function buildServiceRequest(ch: ServiceChannel, m: PlainMessage): AlertR
   }
 }
 
-// An uptime alert for Apprise (#532): the event as the title, as the other
-// services get it, over its status in bold and a link to the app.
-export function appriseAlert(event: AlertEvent, app: AlertApp): AppriseMessage {
-  const { title, emoji, label } = describeAlert(event, app);
-  const url = app.url.trim();
-  return {
-    title: quietMentions(title),
-    body: [`${emoji} **${escapeMarkdown(label)}**`, url ? markdownLink(displayUrl(url), url) : ""].filter(Boolean).join("  \n"),
-    type: event.type === "down" ? "failure" : event.type === "warning" ? "warning" : "success",
-  };
+// --- Reports (#534) ---
+
+// How urgent a message is, for the services that take a priority: an
+// alert's own event, and nothing more than usual for a relayed one.
+type Urgency = PlainMessage["level"];
+
+// A header's value as fetch will take it: ASCII as written, anything else
+// in the RFC 2047 form ntfy reads (#561), so a title with an accent or an
+// emoji arrives instead of being left out. A line break never gets in: it
+// would end the header.
+function headerText(s: string): string {
+  const line = s.replace(/[\r\n]+/g, " ");
+  return /^[\x20-\x7E]*$/.test(line) ? line : `=?UTF-8?B?${Buffer.from(line, "utf8").toString("base64")}?=`;
+}
+
+// A URL as a header's value: http(s) only, non-ASCII percent-encoded.
+function headerUrl(url: string | undefined): string | undefined {
+  if (!isHttp(url)) return undefined;
+  try {
+    return new URL(url).href;
+  } catch {
+    return undefined;
+  }
+}
+
+// ntfy takes a message of 4,096 bytes and turns a longer one into a file.
+const NTFY_MAX_BYTES = 3800;
+const bytes = (s: string) => Buffer.byteLength(s, "utf8");
+
+const NTFY_TAG: Record<Urgency, string | undefined> = {
+  down: "red_circle",
+  warning: "warning",
+  up: "green_circle",
+  info: undefined,
+};
+
+// The title a service with a title field shows: a relayed event's subject
+// line, an alert's own title.
+const reportTitle = (c: NotificationContent, ctx: NotificationContext) => buildSubject(c, ctx.options?.subjectPrefix);
+
+// The image Pushover is handed with a message: CtrlCenter fetches it, as
+// Pushover takes no URL.
+export type PosterImage = { bytes: Uint8Array; type: string };
+
+// The report as one of the direct services shows it natively (#534): a
+// Discord embed, Slack blocks, Markdown for ntfy and Gotify, HTML for
+// Telegram and Pushover, each with the poster the way the service takes
+// one. Pure, so each payload is unit-tested.
+export function buildReportRequest(
+  ch: Pick<AlertChannel, "type" | "format" | "url" | "token" | "chatId" | "userKey">,
+  c: NotificationContent,
+  ctx: NotificationContext,
+  urgency: Urgency = "info",
+  image?: PosterImage
+): AlertRequest {
+  const sheet = sheetOf(c);
+  const link = isHttp(sheet.link?.url) ? sheet.link.url : undefined;
+  const poster = pushPoster(c, ctx);
+  switch (ch.type) {
+    case "telegram": {
+      const api = `https://api.telegram.org/bot${ch.token.trim()}`;
+      const chat_id = ch.chatId.trim();
+      const { text, photo } = telegramReport(c, ctx);
+      const message = jsonReq(`${api}/sendMessage`, {
+        chat_id,
+        text,
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
+      });
+      // Telegram fetches the photo itself, and answers 400 when it can't:
+      // the report then goes as a message.
+      return photo
+        ? {
+            ...jsonReq(`${api}/sendPhoto`, { chat_id, photo: photo.url, caption: photo.caption, parse_mode: "HTML" }),
+            unattached: message,
+          }
+        : message;
+    }
+    case "gotify": {
+      const click = headerUrl(link);
+      return {
+        url: `${ch.url.trim().replace(/\/+$/, "")}/message`,
+        init: {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Gotify-Key": ch.token.trim() },
+          body: JSON.stringify({
+            title: reportTitle(c, ctx),
+            message: buildNotificationMarkdown(c, ctx, { max: MAX_TEXT }),
+            priority: urgency === "down" ? 8 : urgency === "warning" ? 6 : 5,
+            extras: {
+              "client::display": { contentType: "text/markdown" },
+              ...(click || poster
+                ? {
+                    "client::notification": {
+                      ...(click ? { click: { url: click } } : {}),
+                      ...(poster ? { bigImageUrl: poster } : {}),
+                    },
+                  }
+                : {}),
+            },
+          }),
+        },
+      };
+    }
+    case "pushover": {
+      const fields: Record<string, string> = {
+        token: ch.token.trim(),
+        user: ch.userKey.trim(),
+        title: clipChars(reportTitle(c, ctx), 250),
+        message: pushoverReport(c, ctx),
+        html: "1",
+        priority: urgency === "down" ? "1" : "0",
+      };
+      if (link && link.length <= 512) {
+        fields.url = link;
+        fields.url_title = clipChars(sheet.link?.label ?? "Open", 100);
+      }
+      const url = "https://api.pushover.net/1/messages.json";
+      const bare: AlertRequest = {
+        url,
+        init: {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams(fields).toString(),
+        },
+      };
+      if (!image) return bare;
+      // With the poster the form is multipart; fetch writes its header.
+      const form = new FormData();
+      for (const [k, v] of Object.entries(fields)) form.set(k, v);
+      form.set("attachment", new Blob([image.bytes as BlobPart], { type: image.type }), "poster");
+      return { url, init: { method: "POST", body: form }, unattached: bare };
+    }
+    case "webhook":
+    default:
+      switch (ch.format) {
+        case "discord":
+          return jsonReq(ch.url.trim(), discordReport(c, ctx));
+        case "slack":
+          return jsonReq(ch.url.trim(), slackReport(c, ctx));
+        case "ntfy":
+        default: {
+          const click = headerUrl(link);
+          const attach = headerUrl(poster);
+          const tag = NTFY_TAG[urgency];
+          return {
+            url: ch.url.trim(),
+            init: {
+              method: "POST",
+              headers: {
+                Title: headerText(reportTitle(c, ctx)),
+                Markdown: "yes",
+                Priority: urgency === "down" ? "high" : "default",
+                ...(tag ? { Tags: tag } : {}),
+                ...(click ? { Click: click } : {}),
+                ...(attach ? { Attach: attach } : {}),
+              },
+              body: buildNotificationMarkdown(c, ctx, { max: NTFY_MAX_BYTES, size: bytes }),
+            },
+          };
+        }
+      }
+  }
 }
 
 // The Apprise API's /notify request (#532): it fans out to whatever services
@@ -547,12 +731,31 @@ export function buildAppriseRequest(url: string, m: AppriseMessage): AlertReques
 // One thing to deliver: an alert about its subject, or a relayed
 // notification.
 type Outgoing =
-  | { kind: "alert"; event: AlertEvent; subject: AlertSubject; at: number }
+  | { kind: "alert"; event: AlertEvent; subject: AlertSubject; at: number; site?: AlertSite }
   | { kind: "notification"; content: NotificationContent; ctx: NotificationContext };
 
+// Either as the report the renderers read, with how urgent it is.
+function reportOf(out: Outgoing): { content: NotificationContent; ctx: NotificationContext; urgency: Urgency } {
+  if (out.kind === "notification") return { content: out.content, ctx: out.ctx, urgency: "info" };
+  const { type } = out.event;
+  return {
+    content: alertNotification(out.event, out.subject),
+    ctx: alertContext(out.at, out.site),
+    urgency: type === "down" || type === "warning" ? type : "up",
+  };
+}
+
 // The HTTP request for one channel and one message (every type but email,
-// which deliver() sends over SMTP).
-function requestFor(ch: AlertChannel, out: Outgoing): AlertRequest {
+// which deliver() sends over SMTP). `image` is the poster deliver() fetched
+// for a Pushover channel.
+function requestFor(ch: AlertChannel, out: Outgoing, image?: PosterImage): AlertRequest {
+  if (ch.type === "email") throw new Error("an email channel sends over SMTP");
+  if (sendsReports(ch)) {
+    const { content, ctx, urgency } = reportOf(out);
+    return ch.type === "apprise"
+      ? buildAppriseRequest(ch.url, appriseNotification(content, ctx, { tmdbLink: ch.tmdbLink }))
+      : buildReportRequest(ch, content, ctx, urgency, image);
+  }
   switch (ch.type) {
     case "webhook": {
       const url = ch.url.trim();
@@ -560,13 +763,6 @@ function requestFor(ch: AlertChannel, out: Outgoing): AlertRequest {
         ? buildAlertRequest(ch.format, url, out.event, out.subject, out.at)
         : buildNotificationRequest(ch.format, url, out.content);
     }
-    case "apprise":
-      return buildAppriseRequest(
-        ch.url,
-        out.kind === "alert"
-          ? appriseAlert(out.event, out.subject)
-          : appriseNotification(out.content, out.ctx, { tmdbLink: ch.tmdbLink })
-      );
     case "telegram":
     case "gotify":
     case "pushover":
@@ -574,8 +770,8 @@ function requestFor(ch: AlertChannel, out: Outgoing): AlertRequest {
         { ...ch, type: ch.type },
         out.kind === "alert" ? plainAlert(out.event, out.subject) : plainNotification(out.content)
       );
-    case "email":
-      throw new Error("an email channel sends over SMTP");
+    case "apprise":
+      throw new Error("an Apprise channel always sends the report");
   }
 }
 
@@ -603,8 +799,9 @@ async function fire(req: AlertRequest): Promise<ChannelResult & { status?: numbe
 // The answers that mean the attachment itself was refused, before anything
 // went out (#532): the Apprise API says 400 when it can't fetch one, or has
 // attachments turned off, and a proxy in front of it 413 to a body it finds
-// too large. A 424 means some service already took the message, so it is
-// never sent twice.
+// too large; Telegram says 400 to a photo it can't fetch, and Pushover a 4xx
+// of the two to an image it won't take (#534). A 424 means some service
+// already took the message, so it is never sent twice.
 const REFUSED_ATTACHMENT = new Set([400, 413]);
 
 // Channels already told, once a process, that their server refuses the
@@ -648,7 +845,7 @@ async function runEmail(cfg: SmtpConfig, out: Outgoing): Promise<ChannelResult> 
     const transport = await makeTransport(cfg);
     const { subject, text, html } =
       out.kind === "alert"
-        ? buildEmailMessage(out.event, out.subject, out.at, cfg.subject)
+        ? buildEmailMessage(out.event, out.subject, out.at, cfg.subject, out.site)
         : buildNotificationEmail(out.content, out.ctx);
     await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text, html });
     return { ok: true, detail: "sent" };
@@ -657,9 +854,42 @@ async function runEmail(cfg: SmtpConfig, out: Outgoing): Promise<ChannelResult> 
   }
 }
 
+// Where a poster CtrlCenter fetches itself may come from. Its address
+// arrives in a webhook's payload, so it is no address to fetch unseen:
+// only the two hosts Sonarr, Radarr and Seerr take their artwork from.
+const POSTER_HOSTS = new Set(["image.tmdb.org", "artworks.thetvdb.com"]);
+const POSTER_TYPES = new Set(["image/jpeg", "image/png", "image/gif"]);
+
+// The poster's bytes, for the one service that takes no URL (Pushover).
+// Undefined for anything but a small image from a host above: the message
+// then goes without it. Never throws.
+export async function fetchPoster(url: string | undefined): Promise<PosterImage | undefined> {
+  try {
+    if (!url) return undefined;
+    const at = new URL(url);
+    if (at.protocol !== "https:" || !POSTER_HOSTS.has(at.hostname)) return undefined;
+    const res = await serviceFetch(at.href, {}, ALERT_TIMEOUT_MS);
+    const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!res.ok || !POSTER_TYPES.has(type)) {
+      void res.body?.cancel().catch(() => {});
+      return undefined;
+    }
+    const body = await readCappedBytes(res, PUSHOVER_ATTACHMENT_MAX);
+    return body && body.length > 0 ? { bytes: body, type } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // Deliver to one channel. Never throws.
-function deliver(ch: AlertChannel, out: Outgoing, label = ""): Promise<ChannelResult> {
-  return ch.type === "email" ? runEmail(ch.smtp, out) : runRequest(requestFor(ch, out), label);
+async function deliver(ch: AlertChannel, out: Outgoing, label = ""): Promise<ChannelResult> {
+  if (ch.type === "email") return runEmail(ch.smtp, out);
+  let image: PosterImage | undefined;
+  if (ch.type === "pushover" && sendsReports(ch)) {
+    const { content, ctx } = reportOf(out);
+    image = await fetchPoster(pushPoster(content, ctx));
+  }
+  return runRequest(requestFor(ch, out, image), label);
 }
 
 // Deliver best-effort: a failed or slow channel must never disturb the poller
@@ -746,7 +976,8 @@ export type TestResult = ChannelResult & { id: string; label: string };
 // skipped; the form says what's missing. Never throws.
 export async function sendTestAlert(
   config: AlertConfig,
-  channelId?: string
+  channelId?: string,
+  site?: AlertSite
 ): Promise<{ results: TestResult[] }> {
   const channels =
     channelId === undefined
@@ -760,6 +991,7 @@ export async function sendTestAlert(
     event: { id: "test", type: "down" },
     subject: { kind: "app", id: "test", name: "CtrlCenter test alert", url: "" },
     at: Date.now(),
+    site,
   };
   const name = channelNamer(config.channels);
   const results = await Promise.all(
@@ -770,8 +1002,7 @@ export async function sendTestAlert(
 
 // Send a sample inbound-webhook event (#347, lib/notification-samples.ts)
 // through the real delivery path, so the admin can see the report options
-// land in a mailbox or the one-liner reach a phone without waiting for
-// Sonarr. Same channel choice as sendTestAlert, narrowed to the channels
+// land in a mailbox or a chat without waiting for Sonarr. Same channel choice as sendTestAlert, narrowed to the channels
 // that take inbound webhooks when none is named; the saved report options
 // apply, as a real event's would, the season sample is merged or single by
 // the saved burst window, and each service's saved Application URL is its
@@ -817,7 +1048,9 @@ export type SubjectAlert = { event: AlertEvent; subject: AlertSubject };
 export async function dispatchAlerts(
   config: AlertConfig,
   alerts: SubjectAlert[],
-  at = Date.now()
+  at = Date.now(),
+  // The site's title and zone, for the report's footer.
+  site?: AlertSite
 ): Promise<void> {
   if (!config.enabled || alerts.length === 0) return;
   const channels = activeChannels(config);
@@ -830,7 +1063,7 @@ export async function dispatchAlerts(
         event: event.type,
         channels: targets.map(name).join(", ") || "none",
       });
-      const out: Outgoing = { kind: "alert", event, subject, at };
+      const out: Outgoing = { kind: "alert", event, subject, at, site };
       return targets.map((ch) => deliverLogged(ch, name(ch), out));
     })
   );
@@ -846,7 +1079,8 @@ export async function processAlerts(
   results: { id: string; up: boolean; warning?: string }[],
   apps: { id: string; name: string; url: string }[],
   config: AlertConfig,
-  priorStreaks: Map<string, number>
+  priorStreaks: Map<string, number>,
+  site?: AlertSite
 ): Promise<void> {
   if (!config.enabled) return;
   if (activeChannels(config).length === 0) return;
@@ -874,6 +1108,7 @@ export async function processAlerts(
       const app = byId.get(event.id);
       return app ? [{ event, subject: { kind: "app", id: app.id, name: app.name, url: app.url } }] : [];
     }),
-    at
+    at,
+    site
   );
 }

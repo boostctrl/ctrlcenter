@@ -200,7 +200,17 @@ describe("checkWidgetAlerts", () => {
     await checkWidgetAlerts();
     expect(await sent()).toEqual([
       {
-        event: { id: "pool", type: "down", detail: "95 % (critical ≥ 90)" },
+        event: {
+          id: "pool",
+          type: "down",
+          detail: "95 % (critical ≥ 90)",
+          // The rows of its report (#534): the number, and each threshold.
+          facts: [
+            { label: "Reading", value: "95 %" },
+            { label: "Warning", value: "≥ 80" },
+            { label: "Critical", value: "≥ 90" },
+          ],
+        },
         subject: { kind: "widget", id: "pool", name: "Pool used on Home", url: "https://home.example/" },
       },
     ]);

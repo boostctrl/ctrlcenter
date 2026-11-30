@@ -850,14 +850,30 @@ export default async function HelpPage() {
             Overseerr or Jellyseerr install from before they merged into
             Seerr sends the same events. An email channel gets the event as
             a short report — subject <code>[App] Event: Title</code>, with
-            the poster, the key facts and a link back into the app. An{" "}
-            <strong>Apprise</strong> channel gets the same report as
+            the poster, the key facts and a link back into the app. The
+            chat and push channels get the same report, each in its
+            service&apos;s own formatting: a <strong>Discord</strong> embed
+            with the facts as fields and the poster as its thumbnail,{" "}
+            <strong>Slack</strong> blocks, a <strong>Telegram</strong>{" "}
+            photo under a formatted caption, <strong>Pushover</strong> with
+            the poster attached, and Markdown on <strong>ntfy</strong> and{" "}
+            <strong>Gotify</strong> with the poster and a tap that opens
+            the app. An <strong>Apprise</strong> channel gets it as
             Markdown with the poster attached, and Apprise renders it for
-            each service behind it: bold text and links on Discord, Slack,
-            Telegram and Nextcloud Talk, an HTML mail, Pushover with the
-            poster. A service Apprise can&apos;t send a file to, such as
-            Nextcloud Talk, gets the report without the poster. Every other
-            channel gets a one-line summary.
+            each service behind it; one it can&apos;t send a file to, such
+            as Nextcloud Talk, gets the report without the poster. Uptime,
+            widget and integration alerts arrive laid out the same way,
+            with what the alert knows as its facts: a pool and its status,
+            a widget&apos;s number and its thresholds.
+          </P>
+          <P>
+            Each of those channels has a <strong>Full report</strong>{" "}
+            switch, on by default. Turn it off for a channel that should
+            send one line instead — the ntfy app on iOS, for one, shows
+            Markdown as typed. A <strong>generic webhook</strong> always
+            sends its own JSON, unchanged, for a handler of your own to
+            read. Pushover takes no image by address, so CtrlCenter fetches
+            the poster itself to send along, and only from TMDB or TheTVDB.
           </P>
           <P>
             Nextcloud Talk can still show the poster as a link preview.
@@ -924,18 +940,19 @@ export default async function HelpPage() {
             like.
           </P>
           <P>
-            <strong>Email and Apprise report</strong> chooses what an email
-            or Apprise channel shows: the poster, the facts table and the
-            synopsis can each be switched off, and a{" "}
-            <strong>Subject prefix</strong> goes in front of every subject
-            and Apprise title for a mail rule to file on. The{" "}
-            <strong>Preview</strong> at the foot of the card renders a sample event —
-            a season import, a movie grab, a request, a health warning — as
-            the email, as the Markdown an Apprise channel gets (once you have
-            one) and as the one-liner the other channels get, in light and
-            dark mode, changing as you type. <strong>Send sample</strong>{" "}
-            delivers that event through a channel for real, with the options
-            as saved.
+            <strong>Report</strong> chooses what every channel shows for
+            a relayed event: the poster, the facts table and the synopsis
+            can each be switched off, and a <strong>Subject prefix</strong>{" "}
+            goes in front of every email subject and push title for a mail
+            rule to file on. The <strong>Preview</strong> at the foot of
+            the card renders a sample event — a season import, a movie
+            grab, a request, a health warning — as the email, as the
+            Markdown an Apprise, ntfy or Gotify channel gets (once you have
+            one) and as the one-line summary, in light and dark mode,
+            changing as you type. <strong>Send sample</strong> delivers
+            that event through a channel for real, with the options as
+            saved, which is how to see it in Discord, Slack, Telegram or
+            Pushover.
           </P>
         </Card>
 

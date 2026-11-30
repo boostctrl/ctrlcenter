@@ -45,7 +45,7 @@ const SETTINGS: Row[] = [
   ["Confirmations before down", "alerts", "Alerts", "retries flapping failures threshold"],
   ["Site-wide banner", "announcements", null, "notice message top of page"],
   ["Maintenance windows", "announcements", null, "scheduled downtime mute alerts status page incident"],
-  ["Email and Apprise report", "webhooks", "Email and Apprise report", "inbound webhook events"],
+  ["Report", "webhooks", "Report", "inbound webhook events email apprise chat push poster facts synopsis subject prefix"],
   ["Add a theme", "themes", null, "import colours scene backdrop wallpaper"],
   ["Default theme", "look", "Appearance", "site look colours"],
   ["Default mode", "look", "Appearance", "light dark system"],

@@ -126,3 +126,60 @@ describe("A channel's filter", () => {
     expect(screen.getByText("Apps, widgets & integrations")).toBeTruthy();
   });
 });
+
+// #534: the services that can show a report send one, with a switch back to
+// the one line.
+describe("A channel's Full report switch (#534)", () => {
+  const destination = (channel: AlertChannel) => {
+    const onChange = vi.fn();
+    render(
+      <ChannelDestination
+        channel={channel}
+        name={nameOf(channel)}
+        saving={false}
+        formatLabel={formatLabel}
+        urlPlaceholder={urlPlaceholder}
+        onChange={onChange}
+      />
+    );
+    return onChange;
+  };
+
+  it("is on for a service that shows one, saying how, and turns it off", async () => {
+    const onChange = destination(telegram);
+    const toggle = screen.getByRole("switch", { name: /^Full report/ });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText("An event arrives formatted, its poster as a photo. Off sends one line.")).toBeTruthy();
+    await userEvent.setup().click(toggle);
+    expect(onChange).toHaveBeenLastCalledWith({ rich: false });
+  });
+
+  it("is offered on a Discord, Slack or ntfy webhook, each saying how it shows", () => {
+    for (const [format, words] of [
+      ["discord", /as an embed/],
+      ["slack", /as blocks/],
+      ["ntfy", /the iOS app shows Markdown as typed/],
+    ] as const) {
+      const view = render(
+        <ChannelDestination
+          channel={{ ...chat, format }}
+          name="Chat"
+          saving={false}
+          formatLabel={formatLabel}
+          urlPlaceholder={urlPlaceholder}
+          onChange={() => {}}
+        />
+      );
+      expect(screen.getByRole("switch", { name: /^Full report/ })).toBeTruthy();
+      expect(screen.getByText(words)).toBeTruthy();
+      view.unmount();
+    }
+  });
+
+  it("isn't offered where it doesn't apply: a generic webhook, an email", () => {
+    destination(chat);
+    expect(screen.queryByRole("switch", { name: /^Full report/ })).toBeNull();
+    destination(email);
+    expect(screen.queryByRole("switch", { name: /^Full report/ })).toBeNull();
+  });
+});

@@ -146,8 +146,8 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
                         placeholder="https://"
                         hint={
                           svc === "seerr"
-                            ? "Where the email's “Open in Seerr” button leads. Seerr sends no address with its events."
-                            : `Where the email's “Open in ${label}” button leads when an event carries no address. ${label} sends its own once Settings → General → Application URL is set there.`
+                            ? "Where a report's “Open in Seerr” link leads. Seerr sends no address with its events."
+                            : `Where a report's “Open in ${label}” link leads when an event carries no address. ${label} sends its own once Settings → General → Application URL is set there.`
                         }
                         value={w.url}
                         onChange={(e) => updateWebhookService(svc, { url: e.target.value })}
@@ -160,16 +160,19 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
             })}
           </section>
 
-          {/* What the report carries (#347): the email's, and the Markdown
-              an Apprise channel gets (#532). The other push and chat
-              channels get the one-line summary whatever is set here. */}
+          {/* What the report carries (#347), on every channel that shows
+              one (#534): the email, the Markdown an Apprise, ntfy or Gotify
+              channel gets (#532), a Discord embed, Slack blocks, and the
+              HTML Telegram and Pushover take. A generic webhook, and a
+              channel with its Full report switch off, sends the one-line
+              summary whatever is set here. */}
           <Card
-            title="Email and Apprise report"
-            intro="What an email channel shows for an event, and an Apprise channel as far as the services behind it can. Every other channel gets the one-line summary."
+            title="Report"
+            intro="What a channel shows for an event, each in its service's own formatting. A generic webhook sends the one-line summary, and so does a channel with Full report turned off."
           >
             <ToggleRow
               label="Poster"
-              hint="The show or movie poster. Your mail client fetches it from TheTVDB or TMDB when the email is opened; an Apprise server fetches it to attach."
+              hint="The show or movie poster. A mail client fetches it from TheTVDB or TMDB when the email is opened; a chat or push service fetches it to show with the report."
               checked={webhooks.poster}
               onChange={(poster) => updateWebhooks({ poster })}
             />
@@ -187,7 +190,7 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
             />
             <TextField
               label="Subject prefix"
-              hint="Put in front of every webhook email subject and Apprise title, e.g. a tag your mail rules file on. Counts toward the 78-character limit."
+              hint="Put in front of every webhook email subject and push title, e.g. a tag your mail rules file on. Counts toward the 78-character limit."
               maxLength={40}
               placeholder="[Home]"
               autoComplete="off"

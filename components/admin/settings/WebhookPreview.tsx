@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 import type { AlertConfig, WebhooksConfig } from "@/lib/schema";
-import { CHANNEL_LABELS, activeChannels, channelNamer } from "@/lib/alert-channels";
+import { CHANNEL_LABELS, activeChannels, channelNamer, sendsReports } from "@/lib/alert-channels";
 import { buildNotificationEmail, buildPreheader, cleanHeader } from "@/lib/webhook-email";
 import { appriseNotification } from "@/lib/webhook-markdown";
 import {
@@ -34,12 +34,20 @@ const POSTER_URL = `data:image/svg+xml,${encodeURIComponent(POSTER_SVG)}`;
 
 type Scheme = "light" | "dark";
 
+// The channels whose report is Markdown, by the name the preview gives them.
+const MARKDOWN_READERS: { label: string; reads: (ch: AlertConfig["channels"][number]) => boolean }[] = [
+  { label: "Apprise", reads: (ch) => ch.type === "apprise" },
+  { label: "ntfy", reads: (ch) => ch.type === "webhook" && ch.format === "ntfy" },
+  { label: "Gotify", reads: (ch) => ch.type === "gotify" },
+];
+
 // What a relayed event looks like before it arrives (#347): the real
 // renderer run in the browser over the DRAFT options — every keystroke in
 // the subject prefix shows at once, ahead of the autosave — into a
-// sandboxed frame, plus the Markdown an Apprise channel gets (#532) when
-// there is one, the one-liner the other channels get, and a Send sample
-// per channel that takes inbound webhooks. The frame is `srcdoc`
+// sandboxed frame, plus the Markdown an Apprise, ntfy or Gotify channel
+// gets (#532, #534) when there is one, the one-line summary a channel
+// without the report sends, and a Send sample per channel that takes
+// inbound webhooks. The frame is `srcdoc`
 // with an empty sandbox: the email's inline styles apply under the page's
 // own policy, nothing in it can run or navigate, and its links are inert.
 export default function WebhookPreview({
@@ -88,21 +96,23 @@ export default function WebhookPreview({
       }),
     [notification, timeZone, siteTitle, poster, facts, synopsis, subjectPrefix]
   );
-  // What an Apprise channel gets, shown only once there is one: the
-  // Markdown as sent, which each service behind it renders its own way.
-  // With the TMDB link (#536) when any Apprise channel adds it.
-  const hasApprise = alerts.channels.some((ch) => ch.type === "apprise");
+  // What a channel that reads Markdown gets, shown only once there is one:
+  // the Markdown as sent, which Apprise's services, ntfy and Gotify each
+  // render their own way. With the TMDB link (#536) when any Apprise
+  // channel adds it.
+  const readers = MARKDOWN_READERS.filter((r) => alerts.channels.some((ch) => sendsReports(ch) && r.reads(ch))).map((r) => r.label);
+  const hasMarkdown = readers.length > 0;
   const tmdbLink = alerts.channels.some((ch) => ch.type === "apprise" && ch.tmdbLink);
-  const apprise = useMemo(
+  const markdown = useMemo(
     () =>
-      hasApprise
+      hasMarkdown
         ? appriseNotification(
             notification,
             { at: SAMPLE_AT, timeZone, siteTitle, options: { poster, facts, synopsis, subjectPrefix } },
             { tmdbLink }
           )
         : null,
-    [hasApprise, tmdbLink, notification, timeZone, siteTitle, poster, facts, synopsis, subjectPrefix]
+    [hasMarkdown, tmdbLink, notification, timeZone, siteTitle, poster, facts, synopsis, subjectPrefix]
   );
   // Dark is forced through Outlook.com's [data-ogsc] hook the template
   // already styles for, so the frame shows the dark rules whatever the
@@ -187,24 +197,26 @@ export default function WebhookPreview({
           </pre>
         </details>
 
-        {apprise && (
+        {markdown && (
           <details className="text-xs">
             <summary className="cursor-pointer text-ink-50 transition-colors hover:text-ink-80">
-              Apprise version (Markdown)
+              Markdown version ({readers.join(", ")})
             </summary>
             <pre className="mt-2 overflow-x-auto font-mono text-xs whitespace-pre-wrap text-ink-80">
-              {`${apprise.title}\n\n${apprise.body}`}
+              {`${markdown.title}\n\n${markdown.body}`}
             </pre>
             <p className="mt-2 text-ink-45">
-              Each service behind Apprise renders it in its own way; a real
-              event with a poster{poster ? " attaches it" : " goes without it while Poster is off"}.
+              Each service renders it in its own way; a real event with a
+              poster{poster ? " attaches it" : " goes without it while Poster is off"}.
             </p>
           </details>
         )}
 
+        {/* Discord, Slack, Telegram and Pushover lay the same report out
+            their own way; only a channel without it sends this line. */}
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs text-ink-45">
-            <span>{apprise ? "Other push and chat channels get" : "Push channels get"}</span>
+            <span>One-line summary</span>
             <span className="rounded-full border border-fg/15 px-2.5 py-1 text-xs text-ink-80">
               {notification.title}
             </span>
@@ -212,6 +224,10 @@ export default function WebhookPreview({
           {notification.body && (
             <p className="text-xs whitespace-pre-line text-ink-45">{notification.body}</p>
           )}
+          <p className="text-xs text-ink-45">
+            What a generic webhook sends, and a channel with Full report off.
+            Every other channel lays the report above out in its own formatting.
+          </p>
         </div>
 
         {receivers.length > 0 && (
