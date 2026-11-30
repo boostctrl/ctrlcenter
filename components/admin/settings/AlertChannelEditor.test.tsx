@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { alertsSchema, type AlertChannel } from "@/lib/schema";
-import { AlertChannelEditor } from "./AlertChannelEditor";
+import { channelNamer } from "@/lib/alert-channels";
+import { ChannelDestination, ChannelEvents } from "./AlertChannelEditor";
 
 // Each channel's Send test is named for the channel (#350), the way the
 // preview's Send sample buttons are, so a screen reader can tell the
@@ -18,26 +19,30 @@ const { channels } = alertsSchema.parse({
   ],
 });
 const [chat, telegram, email, hookA, hookB] = channels;
+const nameOf = channelNamer(channels);
 
 const formatLabel = { generic: "Generic JSON webhook", discord: "Discord", slack: "Slack", ntfy: "ntfy" };
 const urlPlaceholder = { generic: "", discord: "", slack: "", ntfy: "" };
 
-function renderChannel(channel: AlertChannel, saving = false) {
+// Both panes of a channel's editor, as the Alerts page hosts them (#589).
+function renderChannel(channel: AlertChannel, saving = false, stored = true) {
   return render(
-    <AlertChannelEditor
-      channel={channel}
-      channels={channels}
-      apps={[]}
-      saving={saving}
-      formatLabel={formatLabel}
-      urlPlaceholder={urlPlaceholder}
-      onChange={() => {}}
-      onRemove={() => {}}
-    />
+    <>
+      <ChannelDestination
+        channel={channel}
+        name={nameOf(channel)}
+        saving={saving}
+        stored={stored}
+        formatLabel={formatLabel}
+        urlPlaceholder={urlPlaceholder}
+        onChange={() => {}}
+      />
+      <ChannelEvents channel={channel} name={nameOf(channel)} apps={[]} onChange={() => {}} />
+    </>
   );
 }
 
-describe("AlertChannelEditor's Send test (#350)", () => {
+describe("A channel's Send test (#350)", () => {
   it("is named for the channel, keeping its visible label", () => {
     renderChannel(chat);
     const button = screen.getByRole("button", { name: "Send test from Chat" });
@@ -45,43 +50,38 @@ describe("AlertChannelEditor's Send test (#350)", () => {
     expect((button as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("falls back to the service's name, as the channel's heading does", () => {
+  it("falls back to the service's name", () => {
     renderChannel(telegram);
     expect(screen.getByRole("button", { name: "Send test from Telegram" })).toBeTruthy();
-    // The heading over the editor (the Service select lists Telegram too).
-    expect(screen.getByText("Telegram", { selector: "span" })).toBeTruthy();
   });
 
   it("ignores a blank name and waits out a save", () => {
     renderChannel(email, true);
     const button = screen.getByRole("button", { name: "Send test from Email (SMTP)" });
     expect((button as HTMLButtonElement).disabled).toBe(true);
+    // And says what it still needs before it can send.
+    expect(screen.getByText("Add an SMTP host, a from address and a to address to start sending.")).toBeTruthy();
   });
 
   it("tells two unnamed channels of one type apart by their place in the list (#434)", () => {
     renderChannel(hookA);
     renderChannel(hookB);
     const buttons = screen.getAllByRole("button", { name: /^Send test/ });
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Send test from Webhook",
-      "Send test from Webhook 2",
-    ]);
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Send test from Webhook", "Send test from Webhook 2"]);
     expect(buttons.map((b) => b.textContent)).toEqual(["Send test", "Send test"]);
-    // The second's other controls are told apart the same way, and so is
-    // its visible heading (#442).
-    expect(screen.getByRole("switch", { name: "Webhook 2 enabled" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove Webhook 2" })).toBeTruthy();
+    // The second's other controls are told apart the same way (#442).
     expect(screen.getByRole("group", { name: "Webhook 2: events" })).toBeTruthy();
-    expect(screen.getAllByText(/^Webhook( 2)?$/, { selector: "span" }).map((s) => s.textContent)).toEqual([
-      "Webhook",
-      "Webhook 2",
-    ]);
+  });
+
+  it("has nothing to test before the channel is added", () => {
+    renderChannel(chat, false, false);
+    expect(screen.queryByRole("button", { name: /^Send test/ })).toBeNull();
   });
 });
 
 // A channel's filter offers the API widgets (#539) and integrations (#540)
 // that send alerts beside the apps, each named by its kind and id.
-describe("AlertChannelEditor's filter", () => {
+describe("A channel's filter", () => {
   const filter = (
     channel: AlertChannel,
     widgets?: { id: string; name: string }[],
@@ -89,17 +89,13 @@ describe("AlertChannelEditor's filter", () => {
   ) => {
     const onChange = vi.fn();
     render(
-      <AlertChannelEditor
+      <ChannelEvents
         channel={channel}
-        channels={channels}
+        name={nameOf(channel)}
         apps={[{ id: "plex", name: "Plex" }]}
         widgets={widgets}
         integrations={integrations}
-        saving={false}
-        formatLabel={formatLabel}
-        urlPlaceholder={urlPlaceholder}
         onChange={onChange}
-        onRemove={() => {}}
       />
     );
     return onChange;

@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { AppItem, Group, WidgetInstance } from "@/lib/schema";
-import type { AppStatus, StatusResponse } from "@/lib/status";
 import Icon from "@/components/Icon";
 import { StateDot } from "@/components/StatusTimeline";
-import { usePolling } from "@/components/usePolling";
 import { buttonClasses } from "@/lib/buttons";
 import { allTags, groupName } from "@/lib/groups";
 import { Button, DragGrip, PrivateChip, UnmonitoredChip, controlClasses } from "../ui";
@@ -21,6 +19,7 @@ import type { ItemsState } from "../useAdminData";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { useItemEditor } from "../editor/useItemEditor";
+import { useAppStatuses } from "./useAppStatuses";
 import { VisibilityFields, visibilitySummary } from "../editor/fields";
 import type { Target } from "../editor/editorMachine";
 import { AppDetails, AppMonitoring } from "./AppPanes";
@@ -31,7 +30,6 @@ import { BLANK_APP, appPayload, appSummaries, draftOfApp, host, stateWord, valid
 // where its editor opened. The list, its order and the groups are the admin
 // frame's (AdminContext), so they outlast this page.
 
-const STATUS_POLL_MS = 60_000;
 const NO_GROUP = "\u0000none";
 
 // Whether an app has per-check overrides, which is when its editor opens
@@ -46,6 +44,7 @@ export default function AppsManager({
   statusInterval,
   widgets = [],
   initialEdit,
+  initialSection,
 }: {
   // The shared app list (#317) and group list (#299).
   items: ItemsState;
@@ -56,8 +55,10 @@ export default function AppsManager({
   statusInterval: number;
   // For the groups' usage counts under Manage groups (#398).
   widgets?: WidgetInstance[];
-  // The app the address named (?edit=<id>).
+  // The app the address named (?edit=<id>), and the section to open it on
+  // (?section=, from the Checks page).
   initialEdit?: string;
+  initialSection?: string;
 }) {
   const { apps, setApps } = items;
   const { groups, setGroups, refresh: refreshGroups } = groupsState;
@@ -65,18 +66,7 @@ export default function AppsManager({
   const confirm = useConfirm();
 
   // Each app's live state, for its row and its editor.
-  const [statuses, setStatuses] = useState<Map<string, AppStatus>>(new Map());
-  const loadStatuses = useCallback(async (signal: AbortSignal) => {
-    try {
-      const res = await fetch("/api/status", { cache: "no-store", signal });
-      if (!res.ok) return;
-      const data = (await res.json()) as StatusResponse;
-      if (!signal.aborted && Array.isArray(data?.results)) setStatuses(new Map(data.results.map((r) => [r.id, r])));
-    } catch {
-      // The next poll tries again.
-    }
-  }, []);
-  usePolling(loadStatuses, STATUS_POLL_MS, { enabled: statusChecksEnabled });
+  const statuses = useAppStatuses(statusChecksEnabled);
 
   const [advancedOpen, setAdvancedOpen] = useState(false);
   // The app last opened or added stays in the list whatever the filter says
@@ -108,6 +98,7 @@ export default function AppsManager({
   const editor = useItemEditor<AppDraft>({
     basePath: "/admin/apps",
     initialEdit,
+    initialSection,
     draftOf: (target) => {
       if (target.kind === "new") return BLANK_APP;
       const app = apps.find((a) => a.id === target.id);

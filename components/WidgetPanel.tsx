@@ -163,7 +163,7 @@ function WidgetEditor({
   onSaved: () => void;
 }) {
   const [widget, setWidget] = useState<WidgetInstance>(context.widget);
-  const { status, error } = useAutosave(widget, async (next, opts) => {
+  const { status, error, saveNow, canSaveNow } = useAutosave(widget, async (next, opts) => {
     await saveWidget(next, { keepalive: opts?.keepalive });
     onSaved();
   });
@@ -199,8 +199,13 @@ function WidgetEditor({
         tags={context.tags}
         integrations={context.integrations}
       />
-      <div className="text-xs">
-        <SaveStatus status={status} error={error} />
+      {/* The manual option beside the autosave, as on the admin's pages
+          (#589). */}
+      <div className="flex min-h-8 items-center justify-between gap-3 text-xs">
+        <span className="text-ink-50">{status === "idle" ? "Changes save as you make them" : <SaveStatus status={status} error={error} />}</span>
+        <button type="button" onClick={saveNow} disabled={!canSaveNow} className={buttonClasses("ghost", "sm")}>
+          Save now
+        </button>
       </div>
     </div>
   );

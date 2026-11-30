@@ -1015,9 +1015,96 @@ async function statusPhase(run) {
       await run(ctx, p, `${shot}-${scheme}`);
     }
     await signIn(ctx);
-    // Checks, Alerts and Inbound webhooks with status checks switched on.
-    for (const id of ["checks", "alerts", "webhooks"]) await run(ctx, `/admin/${id}`, `admin-${id}-on-${scheme}`);
+    // Checks, Alerts, Announcements and Inbound webhooks with status checks
+    // switched on, and something on each to list (#589).
+    for (const id of ["checks", "alerts", "announcements", "webhooks"]) await run(ctx, `/admin/${id}`, `admin-${id}-on-${scheme}`);
+    // A channel's editor at its second section, and a new channel's blank
+    // one; an announcement's editor, and the banner's.
+    await run(ctx, "/admin/alerts?edit=smoke-telegram", `admin-alerts-editor-${scheme}`, async (page) => {
+      await page.locator("[data-inplace-editor]").getByRole("tab", { name: /^What it hears/ }).click();
+    });
+    await run(ctx, "/admin/alerts", `admin-alerts-new-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: "Add channel", exact: true }).click();
+      await page.getByRole("region", { name: "New channel" }).waitFor({ timeout: 5_000 });
+    });
+    await run(ctx, "/admin/announcements?edit=smoke-window", `admin-announcements-editor-${scheme}`, async (page) => {
+      await page.locator("[data-inplace-editor]").getByRole("tab", { name: /^Schedule/ }).click();
+    });
+    await run(ctx, "/admin/announcements?edit=banner", `admin-announcements-banner-${scheme}`, async (page) => {
+      await page.locator("[data-inplace-editor]").getByRole("tab", { name: /^Display/ }).click();
+    });
+    if (scheme === "light") await monitoringPages(ctx);
     await ctx.close();
+  }
+}
+
+// The monitoring pages (#589), with the status phase's apps, channels and
+// maintenance window. The Checks table lists every app and leads to its
+// editor on Monitoring; a channel and the banner are stored from their own
+// editor and row; and Save now sends a settings change at once.
+async function monitoringPages(ctx) {
+  const page = await ctx.newPage();
+  const say = (what) => {
+    throw new Error(what);
+  };
+  const settings = async () => (await (await ctx.request.get(`${base}/api/config`)).json()).settings;
+  try {
+    await page.goto(`${base}/admin/checks`);
+    const apps = await (await ctx.request.get(`${base}/api/apps`)).json();
+    const rows = await page.locator("[data-check]").evaluateAll((els) => els.map((e) => e.getAttribute("data-check")));
+    if (rows.join("|") !== apps.map((a) => a.id).join("|")) say("the Checks table doesn't list every app, in order");
+    // Each state as the status phase set it up (an up app's time follows its word).
+    const now = (id, word) => page.locator(`[data-check="${id}"] td`).last().filter({ hasText: word }).waitFor({ timeout: 15_000 });
+    await now("smoke-down", /^Down$/);
+    await now("smoke-up", /^Up/);
+    await now("smoke-maint", /^Maintenance$/);
+
+    // Save now sends a change at once, without waiting out the pause.
+    const before = (await settings()).statusDefaultRange;
+    const other = before === "d30" ? "d90" : "d30";
+    const saveNow = page.getByRole("main").getByRole("button", { name: "Save now", exact: true });
+    if (!(await saveNow.isDisabled())) say("Save now is offered with nothing to save");
+    await page.getByRole("group", { name: "Default status range" }).getByRole("button", { name: other.slice(1) + "d", exact: true }).click();
+    await saveNow.click();
+    const stored = await eventually(page, async () => (await settings()).statusDefaultRange, (v) => v === other, 5_000);
+    if (!stored.ok) say("Save now didn't store the change");
+    await ctx.request.put(`${base}/api/settings`, { headers: { Origin: base }, data: { statusDefaultRange: before } });
+
+    // A row leads to the app's editor, open on Monitoring.
+    await page.locator('[data-check="smoke-down"]').getByRole("link", { name: "Smoke Down", exact: true }).click();
+    await page.waitForURL((u) => u.pathname === "/admin/apps" && u.searchParams.get("edit") === "smoke-down");
+    const tab = page.locator("[data-inplace-editor]").getByRole("tab", { name: /^Monitoring/ });
+    await tab.waitFor({ timeout: 10_000 });
+    if ((await tab.getAttribute("aria-selected")) !== "true") say("the app's editor didn't open on Monitoring");
+    console.log("ok    /admin/checks: lists every app's check, Save now stores at once, and a row opens the app on Monitoring");
+
+    // A channel is stored from its own editor.
+    await page.goto(`${base}/admin/alerts`);
+    await page.getByRole("button", { name: "Edit Phone", exact: true }).click();
+    const editor = page.locator("[data-inplace-editor]");
+    await editor.getByRole("textbox", { name: "Name", exact: true }).fill("Pager");
+    await editor.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor({ timeout: 10_000 });
+    const channels = (await settings()).alerts.channels;
+    if (channels.find((c) => c.id === "smoke-telegram")?.name !== "Pager") say("the channel's name wasn't stored");
+    if (channels.length !== 2) say("saving one channel changed how many there are");
+    await page.keyboard.press("Escape");
+    await editor.waitFor({ state: "detached", timeout: 5_000 });
+    if ((await page.locator("[data-row-open]").evaluateAll((els) => els.map((e) => e.textContent))).join("|") !== "Webhook|Pager")
+      say("the channel list doesn't show the stored names");
+
+    // The banner is switched on from its row.
+    await page.goto(`${base}/admin/announcements`);
+    const was = (await settings()).announcement.enabled;
+    await page.getByRole("switch", { name: "Show the site banner" }).evaluate((el) => el.click());
+    const flipped = await eventually(page, async () => (await settings()).announcement.enabled, (v) => v === !was, 5_000);
+    if (!flipped.ok) say("the banner's switch wasn't stored");
+    await ctx.request.put(`${base}/api/settings`, { headers: { Origin: base }, data: { announcement: { ...(await settings()).announcement, enabled: was } } });
+    console.log("ok    /admin/alerts and /admin/announcements: a channel and the banner are stored from their own editor and row");
+  } catch (e) {
+    await page.screenshot({ path: path.join(OUT, "monitoring-failed.png"), fullPage: true }).catch(() => {});
+    failures.push(`monitoring pages: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await page.close();
   }
 }
 

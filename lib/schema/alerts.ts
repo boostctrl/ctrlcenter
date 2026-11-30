@@ -1,6 +1,6 @@
 // Outbound uptime alerts: a list of channels (#291).
 import { z } from "zod";
-import { secretFields } from "./meta";
+import { SECRET_PLACEHOLDER, secretFields } from "./meta";
 import { patchOf } from "./input";
 import { lenientArray } from "./shared";
 
@@ -97,8 +97,13 @@ export const alertsSchema = z.object({
 });
 export type AlertConfig = z.infer<typeof alertsSchema>;
 
+// A stored address comes back as the placeholder the admin's forms were given
+// in its place (#382). It stands for a value that passed this check when it
+// was first saved, and the stored value is put back right after (#599):
+// refusing it made every save of the alert settings fail once a channel with
+// an address was stored.
 const httpOrBlank = (url: string | undefined) =>
-  url === undefined || url.trim() === "" || /^https?:\/\//i.test(url.trim());
+  url === undefined || url.trim() === "" || url === SECRET_PLACEHOLDER || /^https?:\/\//i.test(url.trim());
 
 // Admin input, derived from the stored schema (lib/schema/input.ts). A
 // channel's URL is optional (it stays inert until one is set), but when

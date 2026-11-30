@@ -1,14 +1,14 @@
 "use client";
 
-import { useAdmin } from "../AdminContext";
 import AdminPageFrame from "../AdminPageFrame";
-import AnnouncementsSection from "../settings/AnnouncementsSection";
+import AnnouncementsManager from "../announcements/AnnouncementsManager";
 
-export default function AnnouncementsPage() {
-  const { draft, monitored } = useAdmin();
+// The banner, the status page's announcements and its maintenance windows,
+// as one list that edits in place (#589). Each saves from its own editor.
+export default function AnnouncementsPage({ edit }: { edit?: string }) {
   return (
-    <AdminPageFrame page="announcements" save={draft} cards="two">
-      <AnnouncementsSection d={draft} apps={monitored} />
+    <AdminPageFrame page="announcements">
+      <AnnouncementsManager initialEdit={edit} />
     </AdminPageFrame>
   );
 }

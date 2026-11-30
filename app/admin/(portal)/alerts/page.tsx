@@ -5,7 +5,10 @@ import AlertsPage from "@/components/admin/pages/AlertsPage";
 
 export const metadata: Metadata = { title: adminTitle("alerts") };
 
-export default async function Page() {
+// ?edit=<id> names the item whose editor is open (#589), read here as on the
+// Apps page.
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage(adminPage("alerts").href);
-  return <AlertsPage />;
+  const { edit } = await searchParams;
+  return <AlertsPage edit={typeof edit === "string" ? edit : undefined} />;
 }

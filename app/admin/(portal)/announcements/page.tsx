@@ -5,7 +5,10 @@ import AnnouncementsPage from "@/components/admin/pages/AnnouncementsPage";
 
 export const metadata: Metadata = { title: adminTitle("announcements") };
 
-export default async function Page() {
+// ?edit=<id> names the item whose editor is open (#589), read here as on the
+// Apps page.
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage(adminPage("announcements").href);
-  return <AnnouncementsPage />;
+  const { edit } = await searchParams;
+  return <AnnouncementsPage edit={typeof edit === "string" ? edit : undefined} />;
 }

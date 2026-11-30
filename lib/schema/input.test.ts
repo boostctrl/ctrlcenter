@@ -8,6 +8,7 @@ import {
   webhooksUpdateSchema,
   widgetInstancesUpdateSchema,
   alertsUpdateSchema,
+  SECRET_PLACEHOLDER,
 } from "../schema";
 
 // Admin input schemas derived from the stored ones (#287).
@@ -53,6 +54,9 @@ describe("derived input schemas", () => {
       .channels[0];
     expect(alertsUpdateSchema.safeParse({ channels: [{ ...ch, url: "https://g.test" }] }).success).toBe(true);
     expect(alertsUpdateSchema.safeParse({ channels: [{ ...ch, url: "javascript:x" }] }).success).toBe(false);
+    // The placeholder the admin's forms get for a stored address stands for
+    // it, and comes back on every save (#599).
+    expect(alertsUpdateSchema.safeParse({ channels: [{ ...ch, url: SECRET_PLACEHOLDER }] }).success).toBe(true);
   });
 
   it("accept every stored settings section, so a new one can't be silently dropped", () => {

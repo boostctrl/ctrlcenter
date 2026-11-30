@@ -29,16 +29,18 @@ const plex = app({ id: "plex", name: "Plex" });
 const nas = app({ id: "nas", name: "NAS" });
 const wiki = app({ id: "wiki", name: "Wiki" });
 
-function Harness({ apps }: { apps: AppItem[] }) {
+function Harness({ apps, edit, section }: { apps: AppItem[]; edit?: string; section?: string }) {
   const items = useItems(apps, []);
   const groupsState = useGroups([]);
-  return <AppsManager items={items} groupsState={groupsState} statusChecksEnabled={false} statusInterval={5} />;
+  return (
+    <AppsManager items={items} groupsState={groupsState} statusChecksEnabled={false} statusInterval={5} initialEdit={edit} initialSection={section} />
+  );
 }
-const mount = (apps: AppItem[] = [plex, nas, wiki]) =>
+const mount = (apps: AppItem[] = [plex, nas, wiki], edit?: string, section?: string) =>
   render(
     <ToastProvider>
       <ConfirmProvider>
-        <Harness apps={apps} />
+        <Harness apps={apps} edit={edit} section={section} />
       </ConfirmProvider>
     </ToastProvider>
   );
@@ -219,6 +221,14 @@ describe("Apps: editing in place (#585)", () => {
     expect(rowNames()).toEqual(["Wiki"]);
     // Select waits until the editor is closed.
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Select" }).disabled).toBe(true);
+  });
+
+  it("opens on the section the address names, as the Checks page's links do (#589)", () => {
+    window.history.replaceState(null, "", "/admin/apps?edit=nas&section=monitoring");
+    mount([plex, nas, wiki], "nas", "monitoring");
+    const editor = editorOf("Edit NAS");
+    expect(within(editor).getByRole("tab", { name: /^Monitoring/ }).getAttribute("aria-selected")).toBe("true");
+    expect(within(editor).getByRole("switch", { name: /^Monitor this app/ })).toBeTruthy();
   });
 
   it("follows Back: it closes the editor the address opened", async () => {

@@ -15,11 +15,15 @@ export type SaveOptions = { keepalive?: boolean };
 // server-provided value, and runs `save` after `delay` ms of quiet. It never
 // writes back into the caller's state, so there's no save loop — the local form
 // state stays authoritative.
+//
+// `saveNow` is the manual option every autosaving page has (#585, #589): it
+// sends an edit still waiting out the pause at once, and tries a save that
+// failed again. `canSaveNow` says whether either is there to do.
 export function useAutosave<T>(
   value: T,
   save: (value: T, opts?: SaveOptions) => Promise<void>,
   delay = 600
-): { status: SaveState; error: string | null } {
+): { status: SaveState; error: string | null; saveNow: () => void; canSaveNow: boolean } {
   const [status, setStatus] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
   // Only real content changes should trigger a save (and identical re-renders
@@ -42,6 +46,10 @@ export function useAutosave<T>(
   // The edit still waiting out the debounce, if any, so it can be flushed when
   // the component unmounts or the page unloads instead of being dropped (#103).
   const pending = useRef<{ value: T } | null>(null);
+  // Runs the save that is waiting out the pause, now; and the last save that
+  // failed, for Save now to try again.
+  const fire = useRef<(() => void) | null>(null);
+  const failed = useRef<(() => void) | null>(null);
   const saveRef = useRef(save);
   useEffect(() => {
     saveRef.current = save;
@@ -55,24 +63,37 @@ export function useAutosave<T>(
     pending.current = { value };
     setStatus("saving");
     setError(null);
-    const t = setTimeout(() => {
+    const run = () => {
       // Committed to the chain now — the flush no longer needs to cover it.
       pending.current = null;
+      fire.current = null;
+      failed.current = null;
       // `.catch` first so a prior failed save never blocks the next one, then run
       // this save after the previous one has fully settled (preserving order).
       chain.current = chain.current.catch(() => undefined).then(async () => {
         try {
-          await save(value);
+          await saveRef.current(value);
           if (!cancelled && seq === latestSeq.current) setStatus("saved");
         } catch (e) {
           if (!cancelled && seq === latestSeq.current) {
             setStatus("error");
             setError(e instanceof Error ? e.message : "Couldn't save");
+            failed.current = () => {
+              setStatus("saving");
+              setError(null);
+              run();
+            };
           }
         }
       });
-    }, delay);
+    };
+    const t = setTimeout(run, delay);
+    fire.current = () => {
+      clearTimeout(t);
+      run();
+    };
     return () => {
+      // A newer edit takes over: its own save carries this one's changes.
       cancelled = true;
       clearTimeout(t);
     };
@@ -107,7 +128,8 @@ export function useAutosave<T>(
     };
   }, []);
 
-  return { status, error };
+  const saveNow = () => (fire.current ?? failed.current)?.();
+  return { status, error, saveNow, canSaveNow: status === "saving" || status === "error" };
 }
 
 // A subtle inline indicator for the autosave state.
