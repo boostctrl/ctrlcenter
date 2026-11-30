@@ -48,7 +48,13 @@ export type ArrHealthItem = { type: "notice" | "warning" | "error"; message: str
 export type ArrSnapshot = {
   upcoming: ArrUpcomingItem[];
   recent: ArrRecentItem[];
+  // The most severe first, and every error among them (up to
+  // HEALTH_ERROR_CAP): the health alert reads the errors (#540).
   health: ArrHealthItem[];
+  // The lists this snapshot couldn't read, which are then empty here.
+  // Absent when all were read. An unread list is no reading for the alert
+  // that watches it: empty would look like every problem passing at once.
+  unread?: "health"[];
 };
 
 export const ARR_UPCOMING_CAP = 6;
@@ -56,6 +62,8 @@ export const ARR_UPCOMING_CAP = 6;
 // enough recent history for an accurate "this week" count and its bar strip.
 export const ARR_RECENT_CAP = 14;
 const HEALTH_CAP = 5;
+// Errors are kept past the card's five, so the alert sees each one.
+const HEALTH_ERROR_CAP = 20;
 // How far ahead the "upcoming" window looks.
 const UPCOMING_WINDOW_DAYS = 14;
 // History page to scan before filtering down to grabs/imports (other event
@@ -239,10 +247,15 @@ export function mapHistory(
   return out;
 }
 
-function mapHealth(raw: unknown): ArrHealthItem[] {
+const HEALTH_RANK: Record<ArrHealthItem["type"], number> = { error: 0, warning: 1, notice: 2 };
+
+// Exported for the unit tests. The most severe first (in the service's own
+// order within a level), so the cap drops notices before errors; the errors
+// themselves are kept up to their own, higher cap.
+export function mapHealth(raw: unknown): ArrHealthItem[] {
   if (!Array.isArray(raw)) return [];
-  return (raw as RawHealth[])
-    .filter((h) => typeof h.message === "string" && h.message !== "")
+  const all = (raw as RawHealth[])
+    .filter((h) => !!h && typeof h.message === "string" && h.message !== "")
     .map(
       (h): ArrHealthItem => ({
         // A notice stays one (#491); anything else that isn't explicitly an
@@ -251,7 +264,9 @@ function mapHealth(raw: unknown): ArrHealthItem[] {
         message: h.message as string,
       })
     )
-    .slice(0, HEALTH_CAP);
+    .sort((a, b) => HEALTH_RANK[a.type] - HEALTH_RANK[b.type]);
+  const errors = all.filter((h) => h.type === "error").length;
+  return all.slice(0, Math.max(HEALTH_CAP, Math.min(errors, HEALTH_ERROR_CAP)));
 }
 
 // The detail page (#223) shows a fuller grab/import history than the glance
@@ -308,7 +323,7 @@ export async function getArrSnapshot(
   const recent =
     histR.status === "fulfilled" ? mapHistory(kind, histR.value, recentCap, base) : [];
   const health = healthR.status === "fulfilled" ? mapHealth(healthR.value) : [];
-  return { upcoming, recent, health };
+  return { upcoming, recent, health, ...(healthR.status === "rejected" ? { unread: ["health" as const] } : {}) };
 }
 
 // --- The detail page's extras (#523): what's downloading, what's wanted

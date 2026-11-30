@@ -66,7 +66,16 @@ export type UnifiSnapshot = {
   devices: { online: number; disconnected: number; pending: number };
   // Derived health issues, most severe first, capped for the card.
   issues: { level: "warning" | "error"; message: string }[];
+  // Each adopted device and whether it is connected, for the alert that
+  // watches them (#540): `id` is its MAC address where it has one, so a
+  // renamed device stays the same one. Absent when the device list couldn't
+  // be read (the counts above then come from the health summary), which is
+  // no reading for that alert. Capped at UNIFI_STATE_CAP.
+  deviceStates?: { id: string; name: string; up: boolean }[];
 };
+
+// How many devices the snapshot keeps the state of.
+export const UNIFI_STATE_CAP = 300;
 
 export const UNIFI_ISSUE_CAP = 6;
 const DEFAULT_SITE = "default";
@@ -218,6 +227,29 @@ export function countUnifiDevices(raw: unknown): UnifiSnapshot["devices"] | null
   return counts;
 }
 
+// Exported for the unit tests: each adopted device's state (#540), from the
+// same list the counts are taken from, or null when that didn't come back. A
+// device waiting to be adopted isn't one yet, so it is left out.
+export function unifiDeviceStates(raw: unknown): NonNullable<UnifiSnapshot["deviceStates"]> | null {
+  if (!Array.isArray(raw)) return null;
+  const out: NonNullable<UnifiSnapshot["deviceStates"]> = [];
+  const taken = new Set<string>();
+  for (const d of raw as RawDevice[]) {
+    if (!d || typeof d !== "object") continue;
+    const status = deviceStatus(d);
+    if (status === "pending") continue;
+    const name = d.name?.trim() || d.model?.trim() || d.mac?.trim() || "device";
+    // Two devices with no MAC and one name would be one item to the alert:
+    // the later ones are told apart by their place.
+    let id = d.mac?.trim().toLowerCase() || name;
+    for (let n = 2; taken.has(id); n++) id = `${d.mac?.trim().toLowerCase() || name} #${n}`;
+    taken.add(id);
+    out.push({ id, name, up: status === "online" });
+    if (out.length >= UNIFI_STATE_CAP) break;
+  }
+  return out;
+}
+
 // Exported for the unit tests: the client counts from the v2 active-client
 // list (#502), or null when it didn't come back as a list. On a live
 // controller the health summary counted 2 more WiFi clients than this list
@@ -346,6 +378,7 @@ export function mapUnifiHealth(
     disconnected: infra.reduce((n, s) => n + int(s.num_disconnected), 0),
     pending: infra.reduce((n, s) => n + int(s.num_pending), 0),
   };
+  const deviceStates = unifiDeviceStates(rawDevices);
 
   const issues: UnifiSnapshot["issues"] = [];
   // A subsystem reporting anything other than "ok" is the headline problem.
@@ -388,6 +421,7 @@ export function mapUnifiHealth(
     clients,
     devices,
     issues: issues.slice(0, UNIFI_ISSUE_CAP),
+    ...(deviceStates ? { deviceStates } : {}),
   };
 }
 

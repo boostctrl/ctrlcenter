@@ -6,15 +6,23 @@ import { configSchema, integrationsUpdateSchema } from "./schema";
 import { SERVICE_IDS, SERVICE_META, alertConditionsOn } from "./services/ids";
 import type { MonitorEntry } from "./monitor";
 import type { TruenasSnapshot } from "./services/truenas";
+import type { ArrSnapshot } from "./services/arr";
+import type { QbittorrentSnapshot } from "./services/qbittorrent";
+import type { UnifiSnapshot } from "./services/unifi";
+import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
 import { alertStateSaved, resetAlertState } from "./alert-state";
 import {
   CONDITION_READERS,
   checkIntegrationAlerts,
   evaluateHealth,
+  mergeEvents,
   resetCountedSnapshots,
   type ConditionReading,
+  type HealthEvent,
   type HealthState,
   type ItemReading,
+  type PortainerContainers,
+  type ReaderContext,
 } from "./integration-alerts";
 
 // Alerts from the integrations' health (#540).
@@ -22,6 +30,11 @@ vi.mock("./log", () => ({ log: { warn: vi.fn(), info: vi.fn() }, errorReason: (e
 vi.mock("./alerts", async (original) => ({
   ...(await original<typeof import("./alerts")>()),
   dispatchAlerts: vi.fn(async () => {}),
+}));
+// Portainer's condition lists an environment's containers itself.
+vi.mock("./services/portainer", async (original) => ({
+  ...(await original<typeof import("./services/portainer")>()),
+  listContainerStates: vi.fn(async () => []),
 }));
 
 describe("the conditions", () => {
@@ -99,6 +112,166 @@ describe("TrueNAS's conditions", () => {
   });
 });
 
+describe("the other types' conditions", () => {
+  const items = (r: ConditionReading | null) => Object.fromEntries(r?.items ?? []);
+  const ctx = (over: Partial<ReaderContext> = {}): ReaderContext => ({
+    integration: { type: "qbittorrent" },
+    known: () => false,
+    ...over,
+  });
+
+  it("reads Sonarr's and Radarr's failing health checks, one gone as resolved", () => {
+    const snap = (over: Partial<ArrSnapshot> = {}): ArrSnapshot => ({ upcoming: [], recent: [], health: [], ...over });
+    for (const type of ["sonarr", "radarr"] as const) {
+      const r = CONDITION_READERS[type]!.health(
+        snap({
+          health: [
+            { type: "error", message: "All indexers are unavailable" },
+            { type: "warning", message: "Indexer X is slow" },
+            { type: "notice", message: "Update available" },
+          ],
+        })
+      );
+      // A warning or a notice is on the service's page, not an alert.
+      expect(items(r)).toEqual({ "All indexers are unavailable": { bad: true, text: "All indexers are unavailable" } });
+      expect(r?.gone?.("All indexers are unavailable")).toBe("resolved: All indexers are unavailable");
+      expect(CONDITION_READERS[type]!.health(snap({ unread: ["health"] }))).toBeNull();
+    }
+  });
+
+  it("reads qBittorrent's stalled downloads, waiting the integration's own time", () => {
+    const snap = (stalled: QbittorrentSnapshot["stalled"], count = stalled.length): QbittorrentSnapshot => ({
+      downSpeed: 0,
+      upSpeed: 0,
+      counts: { total: 9, downloading: count, seeding: 0, paused: 0, errored: 0, stalled: count },
+      torrents: [],
+      stalled,
+    });
+    const read = CONDITION_READERS.qbittorrent!.stalled;
+    const r = read(snap([{ hash: "h1", name: "Ubuntu 24.04" }]), ctx());
+    expect(items(r)).toEqual({ h1: { bad: true, text: "download stalled: Ubuntu 24.04" } });
+    // Moving again, finished, paused or removed all read the same.
+    expect(r?.gone?.("download stalled: Ubuntu 24.04")).toBe("no longer stalled: Ubuntu 24.04");
+    expect(r?.holdMs).toBe(30 * 60_000);
+    expect(read(snap([]), ctx({ integration: { type: "qbittorrent", alertAfter: { stalled: 90 } } }))?.holdMs).toBe(90 * 60_000);
+    // Out of range, it is held to the condition's limits.
+    expect(read(snap([]), ctx({ integration: { type: "qbittorrent", alertAfter: { stalled: 1 } } }))?.holdMs).toBe(5 * 60_000);
+    // More stalled than the snapshot names: one dropping off the list may
+    // only have been crowded out, so it says nothing.
+    expect(read(snap([{ hash: "h1", name: "a" }], 80), ctx())?.gone).toBeNull();
+  });
+
+  it("reads UniFi's devices, one never seen connected as no news", () => {
+    const snap = (deviceStates?: UnifiSnapshot["deviceStates"]): UnifiSnapshot => ({
+      internet: { up: true, isp: null, wanIp: null, latencyMs: null, downRate: null, upRate: null },
+      clients: { total: 0, wireless: 0, wired: 0, guests: 0 },
+      devices: { online: 1, disconnected: 2, pending: 0 },
+      issues: [],
+      ...(deviceStates ? { deviceStates } : {}),
+    });
+    const states = [
+      { id: "m1", name: "Office AP", up: true },
+      { id: "m2", name: "Garage AP", up: false },
+      { id: "m3", name: "Spare AP", up: false },
+    ];
+    const r = CONDITION_READERS.unifi!.device(snap(states), ctx({ known: (item) => item === "m2" }));
+    expect(items(r)).toEqual({
+      m1: { bad: false, text: "Office AP is back online" },
+      m2: { bad: true, text: "Garage AP is offline" },
+    });
+    expect(r?.gone).toBeNull();
+    // Without the device list the counts came from the health summary.
+    expect(CONDITION_READERS.unifi!.device(snap(), ctx())).toBeNull();
+  });
+
+  it("reads Portainer's containers from the lists its loader read", () => {
+    const endpoint = (id: number, name: string) => ({ id, name, running: 1, stopped: 1, unhealthy: 0, total: 2, hasSnapshot: true });
+    const totals = { running: 0, stopped: 0, unhealthy: 0, total: 0 };
+    const one: PortainerSnapshot = { endpoints: [endpoint(1, "local")], totals };
+    const lists = (m: [number, ContainerState[] | null][]): PortainerContainers => new Map(m);
+    const read = CONDITION_READERS.portainer!.container;
+    const detail = lists([
+      [
+        1,
+        [
+          { name: "web", health: "ok" },
+          { name: "api", health: "unhealthy" },
+          { name: "db", health: "stopped", exitCode: 137 },
+          { name: "old-job", health: "stopped" },
+          { name: "looping", health: "other" },
+          { name: "backup", health: "other", exitCode: 0 },
+        ],
+      ],
+    ]);
+    const r = read(one, ctx({ detail, known: (item) => item === "1/db" }));
+    expect(items(r)).toEqual({
+      "1/web": { bad: false, text: "container web is running normally again" },
+      // A failing health check is a problem whenever it's seen.
+      "1/api": { bad: true, text: "container api is unhealthy" },
+      "1/db": { bad: true, text: "container db stopped (exit code 137)" },
+      // old-job was never seen running: how it was left, not news.
+      "1/looping": "hold",
+      // A job that finished is neither a problem nor a recovery.
+      "1/backup": "hold",
+    });
+    expect(r?.gone).toBeNull();
+
+    // With several environments each says where, and one that couldn't be
+    // listed is unread: its containers aren't gone.
+    const two: PortainerSnapshot = { endpoints: [endpoint(1, "local"), endpoint(2, "nas")], totals };
+    const partial = read(two, ctx({ detail: lists([[1, [{ name: "api", health: "unhealthy" }]], [2, null]]) }));
+    expect(items(partial)).toEqual({ "1/api": { bad: true, text: "container api on local is unhealthy" } });
+    expect(partial?.unread?.("2/anything")).toBe(true);
+    expect(partial?.unread?.("1/api")).toBe(false);
+    // Nothing loaded is no reading.
+    expect(read(one, ctx())).toBeNull();
+  });
+});
+
+describe("mergeEvents", () => {
+  const ev = (item: string, over: Partial<HealthEvent> = {}): HealthEvent => ({
+    key: `net|device|${item}`,
+    integration: "net",
+    condition: "device",
+    type: "warning",
+    detail: `${item} is offline`,
+    ...over,
+  });
+
+  it("leaves a single finding as it is", () => {
+    expect(mergeEvents([ev("ap1")])).toEqual([ev("ap1")]);
+    expect(mergeEvents([])).toEqual([]);
+  });
+
+  it("makes one message of what one reading found under one condition", () => {
+    const merged = mergeEvents([ev("ap1"), ev("ap2"), ev("ap3")]);
+    expect(merged).toEqual([
+      { key: "net|device|", integration: "net", condition: "device", type: "warning", detail: "ap1 is offline; ap2 is offline; ap3 is offline" },
+    ]);
+  });
+
+  it("names five and counts the rest", () => {
+    const [merged] = mergeEvents(Array.from({ length: 12 }, (_, i) => ev(`ap${i + 1}`)));
+    expect(merged.detail).toBe("ap1 is offline; ap2 is offline; ap3 is offline; ap4 is offline; ap5 is offline; and 7 more");
+  });
+
+  it("keeps apart another integration, another condition, and a clearing", () => {
+    const merged = mergeEvents([
+      ev("ap1"),
+      ev("ap2", { type: "cleared", detail: "ap2 is back online" }),
+      ev("ap3", { integration: "net2", key: "net2|device|ap3" }),
+      ev("ap4"),
+      ev("x", { condition: "other", key: "net|other|x" }),
+    ]);
+    expect(merged.map((e) => [e.integration, e.condition, e.type, e.detail])).toEqual([
+      ["net", "device", "warning", "ap1 is offline; ap4 is offline"],
+      ["net", "device", "cleared", "ap2 is back online"],
+      ["net2", "device", "warning", "ap3 is offline"],
+      ["net", "other", "warning", "x is offline"],
+    ]);
+  });
+});
+
 describe("evaluateHealth", () => {
   type Step = Record<string, ItemReading>;
   const run = (steps: Step[], opts: { confirmations?: number; gone?: ConditionReading["gone"] } = {}) => {
@@ -152,6 +325,49 @@ describe("evaluateHealth", () => {
       text: "y",
     });
     expect(run([{ a: bad("x") }, { a: ok("x") }]).state.size).toBe(0);
+  });
+
+  it("waits out a condition's own time before warning, however many readings come", () => {
+    const MIN = 60_000;
+    let state = new Map<string, HealthState>();
+    const out: string[][] = [];
+    const step = (minute: number, items: Step) => {
+      const reading = { items: new Map(Object.entries(items)), gone: (t: string) => `gone: ${t}`, holdMs: 30 * MIN };
+      const r = evaluateHealth(state, [{ integration: "qb", condition: "stalled", reading }], 2, minute * MIN);
+      state = r.next;
+      out.push(r.events.map((e) => `${e.type} ${e.detail}`));
+    };
+    step(0, { a: bad("a stalled") });
+    step(1, { a: bad("a stalled") });
+    step(29, { a: bad("a stalled") });
+    expect(out).toEqual([[], [], []]);
+    // When the run began is kept, so a restart doesn't start the wait over.
+    expect(state.get("qb|stalled|a")).toEqual({ warned: false, streak: 2, text: "a stalled", since: 0 });
+    step(30, { a: bad("a stalled") });
+    expect(out[3]).toEqual(["warning a stalled"]);
+    step(31, {});
+    expect(out[4]).toEqual(["cleared gone: a stalled"]);
+
+    // One that moves again before its time was never a problem.
+    out.length = 0;
+    step(40, { b: bad("b stalled") });
+    step(50, {});
+    step(60, { b: bad("b stalled") });
+    step(85, { b: bad("b stalled") });
+    expect(out).toEqual([[], [], [], []]);
+    step(90, { b: bad("b stalled") });
+    expect(out[4]).toEqual(["warning b stalled"]);
+  });
+
+  it("doesn't take an item it couldn't see for one that's gone", () => {
+    const prev = new Map<string, HealthState>([
+      ["ptr|container|1/db", { warned: true, streak: 2, text: "container db stopped" }],
+      ["ptr|container|2/web", { warned: true, streak: 2, text: "container web stopped" }],
+    ]);
+    const reading: ConditionReading = { items: new Map(), gone: (t) => `gone: ${t}`, unread: (item) => item.startsWith("2/") };
+    const { next, events } = evaluateHealth(prev, [{ integration: "ptr", condition: "container", reading }], 2);
+    expect(events.map((e) => e.detail)).toEqual(["gone: container db stopped"]);
+    expect([...next.keys()]).toEqual(["ptr|container|2/web"]);
   });
 
   it("leaves the other integrations and conditions alone", () => {
@@ -282,6 +498,289 @@ describe("checkIntegrationAlerts", () => {
     enabled = true;
     await checkIntegrationAlerts(config(), [failing(2)]);
     // Only the second counted, so no warning yet.
+    expect(await sent()).toEqual([]);
+  });
+});
+
+describe("checkIntegrationAlerts, the other types", () => {
+  let dir: string;
+  const MIN = 60_000;
+
+  const config = (integrations: Record<string, unknown>[], confirmations = 2) =>
+    configSchema.parse({
+      settings: { alerts: { enabled: true, confirmations, channels: [{ id: "c", type: "webhook", url: "https://hook" }] } },
+      integrations,
+    });
+  const entry = <T,>(id: string, type: MonitorEntry["type"], at: number, data: T): MonitorEntry =>
+    ({ id, type, label: id, configured: true, enabled: true, urlSet: true, actionsAllowed: false, data, error: null, at }) as MonitorEntry;
+  const sent = async () => {
+    const { dispatchAlerts } = await import("./alerts");
+    const all = vi.mocked(dispatchAlerts).mock.calls.flatMap((c) => c[1]);
+    vi.mocked(dispatchAlerts).mockClear();
+    return all.map((a) => `${a.event.type}: ${a.event.detail}`);
+  };
+  const restart = async () => {
+    await alertStateSaved();
+    resetAlertState();
+    resetCountedSnapshots();
+  };
+
+  beforeEach(async () => {
+    resetAlertState();
+    resetCountedSnapshots();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrl-integration-alerts-"));
+    vi.stubEnv("CONFIG_PATH", path.join(dir, "config.yaml"));
+    vi.mocked(listContainerStates).mockReset();
+    await sent();
+  });
+  afterEach(async () => {
+    await alertStateSaved();
+    resetAlertState();
+    vi.unstubAllEnvs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  describe("UniFi", () => {
+    const net = config([{ id: "net", type: "unifi", url: "https://unifi.lan", alertOn: ["device"] }]);
+    const snap = (at: number, up: Record<string, boolean>): MonitorEntry =>
+      entry<UnifiSnapshot>("net", "unifi", at, {
+        internet: { up: true, isp: null, wanIp: null, latencyMs: null, downRate: null, upRate: null },
+        clients: { total: 0, wireless: 0, wired: 0, guests: 0 },
+        devices: { online: 0, disconnected: 0, pending: 0 },
+        issues: [],
+        deviceStates: Object.entries(up).map(([name, isUp]) => ({ id: `mac-${name}`, name, up: isUp })),
+      });
+
+    it("says nothing about a device that was offline all along, and warns when one drops", async () => {
+      await checkIntegrationAlerts(net, [snap(1, { Office: true, Spare: false })]);
+      await checkIntegrationAlerts(net, [snap(2, { Office: true, Spare: false })]);
+      await checkIntegrationAlerts(net, [snap(3, { Office: true, Spare: false })]);
+      expect(await sent()).toEqual([]);
+      await checkIntegrationAlerts(net, [snap(4, { Office: false, Spare: false })]);
+      expect(await sent()).toEqual([]);
+      await checkIntegrationAlerts(net, [snap(5, { Office: false, Spare: false })]);
+      expect(await sent()).toEqual(["warning: Office is offline"]);
+      await checkIntegrationAlerts(net, [snap(6, { Office: true, Spare: false })]);
+      expect(await sent()).toEqual(["cleared: Office is back online"]);
+      // The spare comes up and later drops: now it is news.
+      await checkIntegrationAlerts(net, [snap(7, { Office: true, Spare: true })]);
+      await checkIntegrationAlerts(net, [snap(8, { Office: true, Spare: false })]);
+      await checkIntegrationAlerts(net, [snap(9, { Office: true, Spare: false })]);
+      expect(await sent()).toEqual(["warning: Spare is offline"]);
+    });
+
+    it("sends one message when several drop together", async () => {
+      const all = (up: boolean) => ({ "AP 1": up, "AP 2": up, "AP 3": up });
+      await checkIntegrationAlerts(net, [snap(1, all(true))]);
+      await checkIntegrationAlerts(net, [snap(2, all(false))]);
+      await checkIntegrationAlerts(net, [snap(3, all(false))]);
+      expect(await sent()).toEqual(["warning: AP 1 is offline; AP 2 is offline; AP 3 is offline"]);
+      await checkIntegrationAlerts(net, [snap(4, all(true))]);
+      expect(await sent()).toEqual(["cleared: AP 1 is back online; AP 2 is back online; AP 3 is back online"]);
+    });
+
+    it("still clears, after a restart, a device it warned about before", async () => {
+      await checkIntegrationAlerts(net, [snap(1, { Office: true })]);
+      await checkIntegrationAlerts(net, [snap(2, { Office: false })]);
+      await checkIntegrationAlerts(net, [snap(3, { Office: false })]);
+      expect(await sent()).toEqual(["warning: Office is offline"]);
+      await restart();
+      // Nothing was seen since the restart, but the book holds its problem.
+      await checkIntegrationAlerts(net, [snap(4, { Office: false })]);
+      expect(await sent()).toEqual([]);
+      await checkIntegrationAlerts(net, [snap(5, { Office: true })]);
+      expect(await sent()).toEqual(["cleared: Office is back online"]);
+    });
+  });
+
+  describe("Portainer", () => {
+    const ptr = config([{ id: "ptr", type: "portainer", url: "https://portainer.lan", apiKey: "k", alertOn: ["container"] }]);
+    const endpoint = (id: number, name: string, running: number, stopped: number, hasSnapshot = true) => ({
+      id,
+      name,
+      running,
+      stopped,
+      unhealthy: 0,
+      total: running + stopped,
+      hasSnapshot,
+    });
+    const snap = (at: number, endpoints: ReturnType<typeof endpoint>[]): MonitorEntry =>
+      entry<PortainerSnapshot>("ptr", "portainer", at, { endpoints, totals: { running: 0, stopped: 0, unhealthy: 0, total: 0 } });
+    const serve = (lists: Record<number, ContainerState[] | Error>) =>
+      vi.mocked(listContainerStates).mockImplementation(async (_cfg, id) => {
+        const list = lists[id];
+        if (list instanceof Error) throw list;
+        return list ?? [];
+      });
+    const ok = (name: string): ContainerState => ({ name, health: "ok" });
+    const stopped = (name: string): ContainerState => ({ name, health: "stopped" });
+
+    it("lists an environment's containers once, and again only when its counts change", async () => {
+      serve({ 1: [ok("web"), ok("db"), stopped("old-job")] });
+      await checkIntegrationAlerts(ptr, [snap(1, [endpoint(1, "local", 2, 1)])]);
+      await checkIntegrationAlerts(ptr, [snap(2, [endpoint(1, "local", 2, 1)])]);
+      await checkIntegrationAlerts(ptr, [snap(3, [endpoint(1, "local", 2, 1)])]);
+      expect(listContainerStates).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(listContainerStates).mock.calls[0]).toEqual([expect.objectContaining({ url: "https://portainer.lan", apiKey: "k" }), 1]);
+      // The job that had exited before the watch began is no news.
+      expect(await sent()).toEqual([]);
+
+      // db stops: the counts change, the list is read again and names it.
+      serve({ 1: [ok("web"), stopped("db"), stopped("old-job")] });
+      await checkIntegrationAlerts(ptr, [snap(4, [endpoint(1, "local", 1, 2)])]);
+      expect(listContainerStates).toHaveBeenCalledTimes(2);
+      expect(await sent()).toEqual([]);
+      // The second reading confirms it, from the list already read.
+      await checkIntegrationAlerts(ptr, [snap(5, [endpoint(1, "local", 1, 2)])]);
+      expect(listContainerStates).toHaveBeenCalledTimes(2);
+      expect(await sent()).toEqual(["warning: container db stopped"]);
+
+      serve({ 1: [ok("web"), ok("db"), stopped("old-job")] });
+      await checkIntegrationAlerts(ptr, [snap(6, [endpoint(1, "local", 2, 1)])]);
+      expect(await sent()).toEqual(["cleared: container db is running normally again"]);
+    });
+
+    it("keeps what it knew of an environment whose list fails, and of one Portainer has no counts for", async () => {
+      serve({ 1: [ok("web")], 2: [ok("nas-app")] });
+      await checkIntegrationAlerts(ptr, [snap(1, [endpoint(1, "local", 1, 0), endpoint(2, "nas", 1, 0)])]);
+      serve({ 1: [stopped("web")], 2: [stopped("nas-app")] });
+      await checkIntegrationAlerts(ptr, [snap(2, [endpoint(1, "local", 0, 1), endpoint(2, "nas", 0, 1)])]);
+      await checkIntegrationAlerts(ptr, [snap(3, [endpoint(1, "local", 0, 1), endpoint(2, "nas", 0, 1)])]);
+      expect(await sent()).toEqual(["warning: container web on local stopped; container nas-app on nas stopped"]);
+
+      // local comes back; nas's agent drops, then its list fails: its warning
+      // stays open, and nothing says it cleared.
+      serve({ 1: [ok("web")], 2: new Error("Timed out") });
+      await checkIntegrationAlerts(ptr, [snap(4, [endpoint(1, "local", 1, 0), endpoint(2, "nas", 0, 0, false)])]);
+      expect(await sent()).toEqual(["cleared: container web on local is running normally again"]);
+      await checkIntegrationAlerts(ptr, [snap(5, [endpoint(1, "local", 1, 0), endpoint(2, "nas", 1, 0)])]);
+      expect(await sent()).toEqual([]);
+      const { log } = await import("./log");
+      expect(vi.mocked(log.warn).mock.calls.filter(([m]) => String(m).includes("can't list"))).toHaveLength(1);
+      serve({ 1: [ok("web")], 2: [ok("nas-app")] });
+      await checkIntegrationAlerts(ptr, [snap(6, [endpoint(1, "local", 1, 0), endpoint(2, "nas", 1, 0)])]);
+      expect(await sent()).toEqual(["cleared: container nas-app on nas is running normally again"]);
+    });
+
+    it("leaves an environment unread, after a restart, until its list can be had", async () => {
+      serve({ 1: [ok("web")] });
+      await checkIntegrationAlerts(ptr, [snap(1, [endpoint(1, "local", 1, 0)])]);
+      serve({ 1: [stopped("web")] });
+      await checkIntegrationAlerts(ptr, [snap(2, [endpoint(1, "local", 0, 1)])]);
+      await checkIntegrationAlerts(ptr, [snap(3, [endpoint(1, "local", 0, 1)])]);
+      expect(await sent()).toEqual(["warning: container web stopped"]);
+      await restart();
+      serve({ 1: new Error("Couldn't connect") });
+      await checkIntegrationAlerts(ptr, [snap(4, [endpoint(1, "local", 0, 1)])]);
+      // The warning is still on the books for when the list is back.
+      serve({ 1: [ok("web")] });
+      await checkIntegrationAlerts(ptr, [snap(5, [endpoint(1, "local", 1, 0)])]);
+      expect(await sent()).toEqual(["cleared: container web is running normally again"]);
+    });
+  });
+
+  describe("qBittorrent", () => {
+    const qb = (alertAfter?: Record<string, number>) =>
+      config([{ id: "qb", type: "qbittorrent", url: "http://qb.lan", username: "u", password: "p", alertOn: ["stalled"], alertAfter }]);
+    const snap = (at: number, stalled: string[]): MonitorEntry =>
+      entry<QbittorrentSnapshot>("qb", "qbittorrent", at, {
+        downSpeed: 0,
+        upSpeed: 0,
+        counts: { total: 5, downloading: stalled.length, seeding: 0, paused: 0, errored: 0, stalled: stalled.length },
+        torrents: [],
+        stalled: stalled.map((name) => ({ hash: `h-${name}`, name })),
+      });
+
+    it("warns once a download has been stalled for half an hour, and when it no longer is", async () => {
+      for (let minute = 0; minute < 30; minute++) await checkIntegrationAlerts(qb(), [snap(minute + 1, ["Ubuntu"])], minute * MIN);
+      expect(await sent()).toEqual([]);
+      await checkIntegrationAlerts(qb(), [snap(31, ["Ubuntu"])], 30 * MIN);
+      expect(await sent()).toEqual(["warning: download stalled: Ubuntu"]);
+      await checkIntegrationAlerts(qb(), [snap(32, [])], 31 * MIN);
+      expect(await sent()).toEqual(["cleared: no longer stalled: Ubuntu"]);
+    });
+
+    it("waits the time the integration sets, and not again after a restart", async () => {
+      await checkIntegrationAlerts(qb({ stalled: 10 }), [snap(1, ["Debian"])], 0);
+      await checkIntegrationAlerts(qb({ stalled: 10 }), [snap(2, ["Debian"])], 5 * MIN);
+      await restart();
+      await checkIntegrationAlerts(qb({ stalled: 10 }), [snap(3, ["Debian"])], 10 * MIN);
+      expect(await sent()).toEqual(["warning: download stalled: Debian"]);
+    });
+
+    it("says nothing of a download that moves again before its time", async () => {
+      await checkIntegrationAlerts(qb(), [snap(1, ["Fedora"])], 0);
+      await checkIntegrationAlerts(qb(), [snap(2, ["Fedora"])], 20 * MIN);
+      await checkIntegrationAlerts(qb(), [snap(3, [])], 21 * MIN);
+      await checkIntegrationAlerts(qb(), [snap(4, ["Fedora"])], 40 * MIN);
+      expect(await sent()).toEqual([]);
+    });
+  });
+});
+
+describe("what the check remembers of an item (#540)", () => {
+  let dir: string;
+  const net = configSchema.parse({
+    settings: { alerts: { enabled: true, confirmations: 1, channels: [{ id: "c", type: "webhook", url: "https://hook" }] } },
+    integrations: [{ id: "net", type: "unifi", url: "https://unifi.lan", alertOn: ["device"] }],
+  });
+  const snap = (at: number, up: Record<string, boolean>): MonitorEntry =>
+    ({
+      id: "net",
+      type: "unifi",
+      label: "net",
+      configured: true,
+      enabled: true,
+      urlSet: true,
+      actionsAllowed: false,
+      error: null,
+      at,
+      data: {
+        internet: { up: true, isp: null, wanIp: null, latencyMs: null, downRate: null, upRate: null },
+        clients: { total: 0, wireless: 0, wired: 0, guests: 0 },
+        devices: { online: 0, disconnected: 0, pending: 0 },
+        issues: [],
+        deviceStates: Object.entries(up).map(([name, isUp]) => ({ id: name, name, up: isUp })),
+      },
+    }) as MonitorEntry;
+  const sent = async () => {
+    const { dispatchAlerts } = await import("./alerts");
+    const all = vi.mocked(dispatchAlerts).mock.calls.flatMap((c) => c[1]);
+    vi.mocked(dispatchAlerts).mockClear();
+    return all.map((a) => `${a.event.type}: ${a.event.detail}`);
+  };
+
+  beforeEach(async () => {
+    resetAlertState();
+    resetCountedSnapshots();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrl-integration-alerts-"));
+    vi.stubEnv("CONFIG_PATH", path.join(dir, "config.yaml"));
+    await sent();
+  });
+  afterEach(async () => {
+    await alertStateSaved();
+    resetAlertState();
+    vi.unstubAllEnvs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("forgets one that is no longer listed, so it is new if it comes back offline", async () => {
+    await checkIntegrationAlerts(net, [snap(1, { Camera: true })]);
+    // Forgotten in UniFi, then adopted again while unplugged.
+    await checkIntegrationAlerts(net, [snap(2, {})]);
+    await checkIntegrationAlerts(net, [snap(3, { Camera: false })]);
+    expect(await sent()).toEqual([]);
+    await checkIntegrationAlerts(net, [snap(4, { Camera: true })]);
+    await checkIntegrationAlerts(net, [snap(5, { Camera: false })]);
+    expect(await sent()).toEqual(["warning: Camera is offline"]);
+  });
+
+  it("forgets everything about a condition that is switched off", async () => {
+    await checkIntegrationAlerts(net, [snap(1, { Camera: true })]);
+    const off = configSchema.parse({ ...net, integrations: [{ ...net.integrations[0], alertOn: undefined }] });
+    await checkIntegrationAlerts(off, [snap(2, { Camera: true })]);
+    // Back on with the camera offline: it wasn't seen connected under this watch.
+    await checkIntegrationAlerts(net, [snap(3, { Camera: false })]);
     expect(await sent()).toEqual([]);
   });
 });

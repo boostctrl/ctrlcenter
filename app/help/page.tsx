@@ -756,17 +756,53 @@ export default async function HelpPage() {
             Admin → General and such an alert links to the widget&apos;s board.
           </P>
           <P>
-            <strong>TrueNAS</strong> can alert on its health: under its
-            integration in Admin → Integrations, turn on{" "}
-            <strong>Send alerts when</strong> a pool isn&apos;t healthy,
-            TrueNAS raises an alert of its own, or an app stops or crashes.
-            Each problem sends a warning, and a cleared warning when it&apos;s
-            over, read from the Integrations page&apos;s data once a minute, so
-            it adds no requests to TrueNAS. It too takes as many readings in a
-            row as an outage
-            takes failed checks. While TrueNAS can&apos;t be reached these send
-            nothing; its app&apos;s uptime check covers that. A channel narrowed
-            to some apps lists the integrations with a switch on.
+            Your <strong>integrations</strong> can alert on their health.
+            Open one in Admin → Integrations with{" "}
+            <strong>Configure</strong>, and its <strong>Alerts</strong>{" "}
+            section has a switch for each thing it can tell you about:
+          </P>
+          <ul className={LIST_CLASS}>
+            <li>
+              <strong>TrueNAS:</strong> a pool isn&apos;t healthy, TrueNAS
+              raises an alert of its own, or an app stops or crashes.
+            </li>
+            <li>
+              <strong>Sonarr and Radarr:</strong> one of their health checks
+              fails, such as an indexer or a download client they can&apos;t
+              reach. Their inbound webhooks pass on health issues as well, so
+              with both on you hear of each twice; the switch says so when
+              that service&apos;s webhook is on.
+            </li>
+            <li>
+              <strong>Portainer:</strong> a container that was running stops
+              with an error, or one fails its health check. One that finishes
+              its job or is stopped cleanly (exit code 0) says nothing, so a
+              nightly backup container doesn&apos;t alert every night.
+              Portainer counts its containers every few minutes, so this can
+              follow a little behind.
+            </li>
+            <li>
+              <strong>UniFi:</strong> an access point, switch, gateway or
+              other adopted device that was connected goes offline.
+            </li>
+            <li>
+              <strong>qBittorrent:</strong> a download gets no data for
+              longer than the time you set there (half an hour to begin
+              with).
+            </li>
+          </ul>
+          <P>
+            Each problem sends a warning, and a cleared warning when
+            it&apos;s over. Several found at once arrive as one message. A
+            switch says nothing about what was already stopped or offline
+            when you turned it on: it tells you when something that was fine
+            stops being fine. All of it is read from the Integrations
+            page&apos;s data once a minute, so it adds next to nothing to
+            what is asked of the service, and it takes as many readings in a
+            row as an outage takes failed checks. While a service can&apos;t
+            be reached these send nothing; its app&apos;s uptime check covers
+            that. A channel narrowed to some apps lists the integrations
+            with a switch on.
           </P>
           <P>
             A webhook or email set up before channels existed (2.12 and

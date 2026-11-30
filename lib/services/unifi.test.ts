@@ -6,6 +6,7 @@ import {
   mapUnifiHealth,
   mapUnifiDevices,
   countUnifiDevices,
+  unifiDeviceStates,
   countUnifiClients,
   UNIFI_ISSUE_CAP,
   UNIFI_DEVICE_CAP,
@@ -294,6 +295,42 @@ describe("countUnifiDevices", () => {
     expect(countUnifiDevices(devices)).toEqual({ online: 3, disconnected: 4, pending: 3 });
     expect(countUnifiDevices([])).toEqual({ online: 0, disconnected: 0, pending: 0 });
     expect(countUnifiDevices("nope")).toBeNull();
+  });
+});
+
+// #540: what the "a device goes offline" alert reads.
+describe("unifiDeviceStates", () => {
+  it("lists each adopted device by its MAC address, leaving out one still to be adopted", () => {
+    expect(
+      unifiDeviceStates([
+        { name: "Office AP", mac: "AA:BB:CC:00:00:01", type: "uap", state: 1 },
+        { name: "Garage AP", mac: "aa:bb:cc:00:00:02", type: "uap", state: 0 },
+        { model: "US8P60", mac: "aa:bb:cc:00:00:03", type: "usw", state: 5 },
+        { name: "New AP", mac: "aa:bb:cc:00:00:04", type: "uap", state: 2 },
+        { name: "Unadopted", mac: "aa:bb:cc:00:00:05", type: "uap", state: 1, adopted: false },
+        null,
+      ])
+    ).toEqual([
+      { id: "aa:bb:cc:00:00:01", name: "Office AP", up: true },
+      { id: "aa:bb:cc:00:00:02", name: "Garage AP", up: false },
+      { id: "aa:bb:cc:00:00:03", name: "US8P60", up: true },
+    ]);
+  });
+
+  it("tells apart devices that share a name and have no MAC address", () => {
+    const states = unifiDeviceStates([
+      { name: "Camera", state: 1 },
+      { name: "Camera", state: 0 },
+      { name: "Camera", state: 1 },
+    ]);
+    expect(states?.map((d) => d.id)).toEqual(["Camera", "Camera #2", "Camera #3"]);
+  });
+
+  it("is null when the list didn't come back, so the alert reads nothing", () => {
+    expect(unifiDeviceStates(undefined)).toBeNull();
+    expect(unifiDeviceStates({})).toBeNull();
+    expect(mapUnifiHealth([], undefined).deviceStates).toBeUndefined();
+    expect(mapUnifiHealth([], [{ name: "AP", mac: "m", state: 1 }]).deviceStates).toEqual([{ id: "m", name: "AP", up: true }]);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   resumeTorrent,
   simplifyTorrentState,
   TORRENT_LIST_CAP,
+  STALLED_LIST_CAP,
   type QbitSyncState,
   trackerHost,
 } from "./qbittorrent";
@@ -197,7 +198,9 @@ describe("getQbittorrentSnapshot", () => {
       seeding: 1,
       paused: 6, // pausedDL ×5 + stoppedUP
       errored: 1,
+      stalled: 1, // the stalledDL, also among the downloading
     });
+    expect(snap.stalled).toEqual([{ hash: "h1", name: "stalled-dl" }]);
     expect(snap.torrents).toHaveLength(TORRENT_LIST_CAP);
     // Actively transferring first, fastest first.
     expect(snap.torrents[0].name).toBe("active-dl");
@@ -205,6 +208,35 @@ describe("getQbittorrentSnapshot", () => {
     // qBittorrent's 8640000 "no estimate" ETA reads as null.
     expect(snap.torrents[0].eta).toBe(3600);
     expect(snap.torrents[1].eta).toBeNull();
+  });
+
+  // #540: the stalled-download alert reads these, past the card's short list.
+  it("names every stalled download, and only qBittorrent's own stalledDL", async () => {
+    const raw = (name: string, state: string) => ({ name, state, progress: 0.2, dlspeed: 0, upspeed: 0, size: 10 });
+    stubQbit({
+      torrents: [
+        ...Array.from({ length: 12 }, (_, i) => raw(`stuck ${String(i + 1).padStart(2, "0")}`, "stalledDL")),
+        // Seeding with no takers, and a state this version doesn't know (which
+        // the card files under "stalled"), are not stalled downloads.
+        raw("sharing", "stalledUP"),
+        raw("future", "someNewState"),
+        raw("moving", "downloading"),
+      ],
+    });
+    const snap = await getQbittorrentSnapshot(CFG);
+    expect(snap.counts.stalled).toBe(12);
+    expect(snap.stalled.map((t) => t.name)).toEqual(Array.from({ length: 12 }, (_, i) => `stuck ${String(i + 1).padStart(2, "0")}`));
+    expect(snap.stalled[0]).toEqual({ hash: "h0", name: "stuck 01" });
+    expect(snap.torrents).toHaveLength(TORRENT_LIST_CAP);
+  });
+
+  it("names no more stalled downloads than its cap, counting them all", async () => {
+    stubQbit({
+      torrents: Array.from({ length: STALLED_LIST_CAP + 5 }, (_, i) => ({ name: `t${i}`, state: "stalledDL", progress: 0, size: 1 })),
+    });
+    const snap = await getQbittorrentSnapshot(CFG);
+    expect(snap.counts.stalled).toBe(STALLED_LIST_CAP + 5);
+    expect(snap.stalled).toHaveLength(STALLED_LIST_CAP);
   });
 
   it("excludes queued and checking torrents from the downloading count", async () => {

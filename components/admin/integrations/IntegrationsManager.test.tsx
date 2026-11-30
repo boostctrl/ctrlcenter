@@ -190,6 +190,69 @@ describe("Integrations: configuring (#586)", () => {
     expect(within(editor).getByRole("tab", { name: /^Alerts/ }).textContent).toMatch(/1 of \d on/);
   });
 
+  it("asks how long a download has to be stalled once that alert is on (#540)", async () => {
+    const user = userEvent.setup();
+    const qb = integrationSchema.parse({ id: "qb", type: "qbittorrent", name: "Downloads", url: "http://qb.lan", username: "u", password: SECRET_PLACEHOLDER });
+    mount([qb, nas]);
+    await user.click(screen.getByRole("button", { name: "Configure Downloads" }));
+    const editor = editorOf("Configure Downloads");
+    await user.click(within(editor).getByRole("tab", { name: /^Alerts/ }));
+    // The time is only asked for a condition that is on.
+    expect(within(editor).queryByRole("spinbutton")).toBeNull();
+    await user.click(within(editor).getByRole("switch", { name: "A download stalls" }));
+    const minutes = within(editor).getByRole("spinbutton", { name: "Stalled for (minutes)" }) as HTMLInputElement;
+    expect(minutes.value).toBe("30");
+    await waitFor(() => expect(saves).toHaveLength(1), { timeout: 2000 });
+    // The type's own half hour isn't written into the config.
+    expect(saves[0].upsert![0]).toMatchObject({ alertOn: ["stalled"] });
+    expect("alertAfter" in saves[0].upsert![0]).toBe(false);
+
+    await user.clear(minutes);
+    await user.type(minutes, "45");
+    await waitFor(() => expect(saves).toHaveLength(2), { timeout: 2000 });
+    expect(saves[1].upsert![0].alertAfter).toEqual({ stalled: 45 });
+  });
+
+  it("says when Sonarr's inbound webhook already passes on its health issues (#540)", async () => {
+    const user = userEvent.setup();
+    const open = async () => {
+      await user.click(screen.getByRole("button", { name: "Configure Sonarr 4K" }));
+      const editor = editorOf("Configure Sonarr 4K");
+      await user.click(within(editor).getByRole("tab", { name: /^Alerts/ }));
+      return editor;
+    };
+    const plain = mount();
+    const editor = await open();
+    within(editor).getByRole("switch", { name: "A health check fails" });
+    expect(within(editor).queryByText(/hear of each one twice/)).toBeNull();
+    plain.unmount();
+
+    const relayed = configSchema.parse({ settings: { webhooks: { enabled: true, sonarr: { enabled: true, token: "t" } } } });
+    render(
+      <AdminShell
+        initial={{
+          apps: [],
+          bookmarks: [],
+          settings: relayed.settings,
+          widgets: relayed.widgets,
+          boards: relayed.boards,
+          groups: [],
+          integrations: [sonarr, nas],
+          themes: [],
+          twoFactorEnabled: false,
+        }}
+        account={{ id: "admin", name: "Admin" }}
+      >
+        <IntegrationsPage snapshot={SNAPSHOT} />
+      </AdminShell>
+    );
+    const warned = await open();
+    within(warned).getByText(/hear of each one twice/);
+    expect(within(warned).getByRole("link", { name: "inbound webhook" }).getAttribute("href")).toBe("/admin/webhooks");
+    // The switch is still the admin's to turn on, and starts off.
+    expect((within(warned).getByRole("switch", { name: "A health check fails" }) as HTMLInputElement).checked).toBe(false);
+  });
+
   it("disconnects after asking, and takes the card away", async () => {
     const user = userEvent.setup();
     mount();
