@@ -1,0 +1,353 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { configSchema, newInstance, type WidgetInstance } from "@/lib/schema";
+
+vi.mock("@/components/PrefsProvider", async (original) => ({
+  ...(await original<typeof import("@/components/PrefsProvider")>()),
+  useLookPrefs: () => ({ surfaceIsLight: false }),
+}));
+// The logo decodes its image after mount, which jsdom can't.
+vi.mock("@/components/Icon", () => ({ default: () => null }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
+  usePathname: () => "/admin/boards",
+}));
+
+const { default: AdminShell } = await import("../AdminShell");
+const { default: BoardsPage } = await import("../pages/BoardsPage");
+const { default: WidgetPanel } = await import("@/components/WidgetPanel");
+const { ConfirmProvider } = await import("../Confirm");
+
+// Boards & widgets (#588): a board at a time, each widget a row that opens
+// the shared in-place editor and is stored one at a time.
+const config = configSchema.parse({
+  boards: [
+    {
+      id: "home",
+      name: "Home",
+      layout: {
+        sections: [
+          { widget: "greeting", span: 16 },
+          { widget: "search", span: 24 },
+          { widget: "apps", span: 24 },
+          { widget: "notes", span: 8 },
+        ],
+      },
+    },
+    { id: "media", name: "Media", layout: { sections: [{ widget: "apps", span: 12 }] } },
+  ],
+});
+
+function mount(edit?: string, board?: string) {
+  return render(
+    <AdminShell
+      initial={{
+        apps: [],
+        bookmarks: [],
+        settings: config.settings,
+        widgets: config.widgets,
+        boards: config.boards,
+        groups: [],
+        integrations: [],
+        themes: [],
+        twoFactorEnabled: false,
+      }}
+      account={{ id: "admin", name: "Admin" }}
+    >
+      <BoardsPage edit={edit} board={board} />
+    </AdminShell>
+  );
+}
+
+type Sent = { url: string; method: string; body: Record<string, unknown> };
+let sent: Sent[];
+let respond: (url: string, method: string) => Response | Promise<Response>;
+const to = (url: string, method = "PUT") => sent.filter((s) => s.url === url && s.method === method);
+const rows = () => [...document.querySelectorAll<HTMLElement>("[data-row]")].map((r) => r.getAttribute("data-row"));
+const blocks = () => [...document.querySelectorAll<HTMLElement>("[data-block]")].map((b) => b.getAttribute("data-block"));
+const editorOf = (name: string) => screen.getByRole("region", { name });
+// The rows of one board in the last save of the boards.
+const savedRows = (board: string) => {
+  const patch = to("/api/boards").at(-1)?.body as { upsert?: { id: string; layout?: { sections: { widget: string; span?: number; hidden?: boolean }[] } }[] };
+  return patch?.upsert?.find((b) => b.id === board)?.layout?.sections;
+};
+
+beforeEach(() => {
+  sent = [];
+  respond = () => Response.json({ ok: true });
+  window.history.replaceState(null, "", "/admin/boards");
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      // The group list's refresh hasn't come back yet.
+      if (url === "/api/groups") return new Promise<Response>(() => {});
+      // Nobody to share a private board with.
+      if (url === "/api/accounts") return Response.json({ accounts: [], groups: [] });
+      if (method === "GET") return Response.json({});
+      sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : {} });
+      return respond(url, method);
+    })
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Boards & widgets: one board at a time (#588)", () => {
+  it("lists the board's widgets in page order, then the ones it doesn't show", () => {
+    mount();
+    expect(screen.getAllByRole("tab").map((t) => [t.textContent, t.getAttribute("aria-selected")])).toEqual([
+      ["Home", "true"],
+      ["Media", "false"],
+    ]);
+    expect(rows().slice(0, 4)).toEqual(["greeting", "search", "apps", "notes"]);
+    // The picture of the layout holds what is shown, each at its width.
+    expect(blocks()).toEqual(["greeting", "search", "apps", "notes"]);
+    expect(document.querySelector<HTMLElement>('[data-block="greeting"]')!.style.gridColumn).toBe("span 16 / span 16");
+    // Everything else the site has waits below, off this board.
+    const list = screen.getByRole("region", { name: "Widgets" });
+    expect(within(list).getByRole("heading", { name: "Not on this board" })).toBeTruthy();
+    expect(rows()).toContain("clock");
+    expect((screen.getByRole("switch", { name: "Show Clock on the Home board" }) as HTMLInputElement).checked).toBe(false);
+    // The page that opens the board in the layout editor.
+    expect(screen.getByRole("link", { name: "Arrange on the board" }).getAttribute("href")).toBe("/?edit=1");
+  });
+
+  it("shows another board's own arrangement", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("tab", { name: "Media" }));
+    expect(blocks()).toEqual(["apps"]);
+    expect(rows()[0]).toBe("apps");
+    expect(screen.getByRole("link", { name: "Arrange on the board" }).getAttribute("href")).toBe("/b/media?edit=1");
+    // A widget on another board says so.
+    expect(document.querySelector('[data-row="apps"]')!.textContent).toContain("Half width · also on Home");
+    expect(document.querySelector('[data-row="search"]')!.textContent).toContain("On Home");
+  });
+
+  it("starts on the board the address names, or the first that shows a linked widget", () => {
+    const { unmount } = mount(undefined, "media");
+    expect(screen.getByRole("tab", { name: "Media" }).getAttribute("aria-selected")).toBe("true");
+    unmount();
+    mount("notes");
+    expect(screen.getByRole("tab", { name: "Home" }).getAttribute("aria-selected")).toBe("true");
+    expect(editorOf("Edit Notes")).toBeTruthy();
+  });
+});
+
+describe("Boards & widgets: a widget's editor (#588)", () => {
+  it("opens a row into the editor in the list, from the row or from the picture", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit Notes", expanded: undefined }));
+    const editor = editorOf("Edit Notes");
+    expect(screen.getByRole("region", { name: "Widgets" }).contains(editor)).toBe(true);
+    expect(rows()).not.toContain("notes");
+    expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual(["SettingsWhat it shows", "PlacementA third width"]);
+    expect(window.location.search).toBe("?edit=notes");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: "Edit Notes" })).toBeNull();
+    // The picture opens the same editor.
+    await user.click(document.querySelector<HTMLElement>('[data-block="apps"]')!);
+    expect(editorOf("Edit Applications")).toBeTruthy();
+  });
+
+  it("stores the one widget, whole, as the panel beside a board does", async () => {
+    const user = userEvent.setup();
+    mount("notes");
+    const editor = editorOf("Edit Notes");
+    const title = within(editor).getByRole("textbox", { name: "Card title" });
+    await user.clear(title);
+    await user.type(title, "House rules");
+    await waitFor(() => expect(to("/api/widgets/notes").at(-1)?.body).toEqual({ ...newInstance("notes", "notes"), title: "House rules" }), {
+      timeout: 2000,
+    });
+    // Never the list: that was the save that raced the panel.
+    expect(to("/api/widgets")).toHaveLength(0);
+    // Its name follows, in the editor and in the picture.
+    expect(editorOf("Edit House rules")).toBeTruthy();
+    expect(document.querySelector('[data-block="notes"]')!.textContent).toBe("Edit House rules");
+  });
+
+  it("sends what the panel beside a board sends for the same edit", async () => {
+    const user = userEvent.setup();
+    const stock = config.widgets.find((w) => w.id === "notes")!;
+    const edit = async (within_: HTMLElement) => {
+      const title = await within(within_).findByRole("textbox", { name: "Card title" });
+      await user.clear(title);
+      await user.type(title, "House rules");
+      await user.type(within(within_).getByRole("textbox", { name: "Note (markdown)" }), "- Bay 3 is ours.");
+      await waitFor(() => expect(to("/api/widgets/notes").at(-1)?.body).toMatchObject({ content: "- Bay 3 is ours." }), { timeout: 3000 });
+      return to("/api/widgets/notes").at(-1)!.body;
+    };
+    // The panel loads the widget itself.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        if (method === "GET") return Response.json({ widget: stock, groups: [], tags: [], integrations: [], boards: ["Home"] });
+        sent.push({ url, method, body: JSON.parse(String(init?.body ?? "{}")) });
+        return Response.json({ ok: true });
+      })
+    );
+    const panel = render(
+      <ConfirmProvider>
+        <WidgetPanel id="notes" label="Notes" onClose={() => {}} onSaved={() => {}} onRemoved={() => {}} />
+      </ConfirmProvider>
+    );
+    const fromPanel = await edit(panel.container);
+    panel.unmount();
+    sent = [];
+    const page = mount("notes");
+    const fromPage = await edit(editorOf("Edit Notes"));
+    expect(fromPage).toEqual(fromPanel);
+    expect(fromPage).toEqual({ ...stock, title: "House rules", content: "- Bay 3 is ours." });
+    page.unmount();
+  });
+
+  it("keeps the search engine and bangs in the Search widget's editor", async () => {
+    const user = userEvent.setup();
+    mount("search");
+    const editor = editorOf("Edit Search");
+    await user.selectOptions(within(editor).getByRole("combobox", { name: "Search bar engine" }), "google");
+    // The site's setting, saved with the settings.
+    await waitFor(() => expect(to("/api/settings")).toHaveLength(1), { timeout: 2000 });
+    expect(to("/api/settings")[0].body).toMatchObject({ search: { engine: "google" } });
+    expect(to("/api/widgets/search")).toHaveLength(0);
+  });
+
+  it("says where a widget with nothing of its own is set up", () => {
+    mount("weather");
+    const editor = editorOf("Edit Weather");
+    expect(within(editor).getByRole("link", { name: "General" }).getAttribute("href")).toBe("/admin/general");
+  });
+});
+
+describe("Boards & widgets: what a board shows (#588)", () => {
+  it("takes a widget off the board and puts it back with its switch", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("switch", { name: "Show Notes on the Home board" }));
+    expect(blocks()).toEqual(["greeting", "search", "apps"]);
+    await waitFor(() => expect(savedRows("home")).toBeTruthy(), { timeout: 2000 });
+    expect(savedRows("home")!.find((r) => r.widget === "notes")?.hidden).toBe(true);
+    // One the board never placed joins the end.
+    await user.click(screen.getByRole("switch", { name: "Show Clock on the Home board" }));
+    expect(blocks()).toEqual(["greeting", "search", "apps", "clock"]);
+    // Only the boards are saved for it: the widget itself didn't change.
+    expect(sent.filter((s) => s.url.startsWith("/api/widgets"))).toHaveLength(0);
+  });
+
+  it("sets a widget's width from its Placement, and the picture follows", async () => {
+    const user = userEvent.setup();
+    mount("apps");
+    const editor = editorOf("Edit Applications");
+    await user.click(within(editor).getByRole("tab", { name: /^Placement/ }));
+    await user.click(within(editor).getByRole("button", { name: "Half" }));
+    expect(within(editor).getByRole("button", { name: "Half" }).getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector<HTMLElement>('[data-block="apps"]')!.style.gridColumn).toBe("span 12 / span 12");
+    await waitFor(() => expect(savedRows("home")?.find((r) => r.widget === "apps")?.span).toBe(12), { timeout: 2000 });
+    // The other board's own width for it stays.
+    expect(savedRows("media")).toBeUndefined();
+  });
+
+  it("moves a row from its menu, to the top and to the end", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "More for Notes" }));
+    await user.click(screen.getByRole("menuitem", { name: "Move to top" }));
+    expect(blocks()).toEqual(["notes", "greeting", "search", "apps"]);
+    await user.click(screen.getByRole("button", { name: "More for Notes" }));
+    expect((screen.getByRole("menuitem", { name: "Move up" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole("menuitem", { name: "Move to end" }));
+    expect(blocks()).toEqual(["greeting", "search", "apps", "notes"]);
+  });
+
+  it("adds a widget at the end of the board and opens it", async () => {
+    const user = userEvent.setup();
+    const fresh = { ...newInstance("countdown", "countdown-ab12cd34") } as WidgetInstance;
+    respond = (url, method) => (url === "/api/widgets" && method === "POST" ? Response.json(fresh, { status: 201 }) : Response.json({ ok: true }));
+    mount();
+    await user.click(screen.getByRole("button", { name: "Add widget" }));
+    // Every kind, with what it shows.
+    expect(screen.getByRole("menuitem", { name: /^Notes/ }).textContent).toContain("written in markdown");
+    await user.click(screen.getByRole("menuitem", { name: /^Countdown/ }));
+    await waitFor(() => expect(blocks().at(-1)).toBe("countdown-ab12cd34"));
+    expect(to("/api/widgets", "POST")[0].body).toEqual({ type: "countdown" });
+    expect(screen.getByRole("region", { name: /^Edit Countdown/ })).toBeTruthy();
+    await waitFor(() => expect(savedRows("home")?.at(-1)).toEqual({ widget: "countdown-ab12cd34", span: 8, hidden: false }), { timeout: 2000 });
+  });
+
+  it("removes a widget from every board, after saying which", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "More for Applications" }));
+    await user.click(screen.getByRole("menuitem", { name: "Remove widget" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog.textContent).toContain("these boards: Home, Media");
+    await user.click(within(dialog).getByRole("button", { name: "Remove widget" }));
+    await waitFor(() => expect(to("/api/widgets/apps", "DELETE")).toHaveLength(1));
+    await waitFor(() => expect(rows()).not.toContain("apps"));
+    expect(blocks()).toEqual(["greeting", "search", "notes"]);
+    // The server took its rows; nothing sends them again.
+    expect(to("/api/boards")).toHaveLength(0);
+  });
+});
+
+describe("Boards & widgets: the boards (#588)", () => {
+  it("leaves an open editor before showing another board, saving what was typed", async () => {
+    const user = userEvent.setup();
+    mount("notes");
+    const title = within(editorOf("Edit Notes")).getByRole("textbox", { name: "Card title" });
+    await user.clear(title);
+    await user.type(title, "Rules");
+    await user.click(screen.getByRole("tab", { name: "Media" }));
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Media" }).getAttribute("aria-selected")).toBe("true"));
+    expect(to("/api/widgets/notes").at(-1)?.body).toMatchObject({ title: "Rules" });
+    expect(screen.queryByRole("region", { name: /^Edit/ })).toBeNull();
+  });
+
+  it("stays on the board when a save fails and the admin keeps editing", async () => {
+    const user = userEvent.setup();
+    respond = (url) => (url === "/api/widgets/notes" ? Response.json({ error: "Nope" }, { status: 400 }) : Response.json({ ok: true }));
+    mount("notes");
+    const title = within(editorOf("Edit Notes")).getByRole("textbox", { name: "Card title" });
+    await user.clear(title);
+    await user.type(title, "Rules");
+    await user.click(screen.getByRole("tab", { name: "Media" }));
+    await user.click(await screen.findByRole("button", { name: "Keep editing" }));
+    expect(screen.getByRole("tab", { name: "Home" }).getAttribute("aria-selected")).toBe("true");
+    expect(editorOf("Edit Rules")).toBeTruthy();
+  });
+
+  it("makes a new board, which starts empty, and names it in its settings", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "New board" }));
+    await user.type(screen.getByRole("textbox", { name: "New board's name" }), "Infra");
+    await user.click(screen.getByRole("button", { name: "Add board" }));
+    expect(screen.getByRole("tab", { name: "Infra" }).getAttribute("aria-selected")).toBe("true");
+    expect(blocks()).toEqual([]);
+    expect(screen.getByText("Nothing is shown on this board yet.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Board settings" }));
+    const settings = screen.getByRole("region", { name: "Infra board settings" });
+    expect((within(settings).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Infra");
+    await user.selectOptions(within(settings).getByRole("combobox", { name: "Who can open it" }), "private");
+    await waitFor(
+      () => {
+        const patch = to("/api/boards").at(-1)?.body as { upsert?: { id: string; visibility: string }[] };
+        expect(patch?.upsert?.find((b) => b.id === "infra")?.visibility).toBe("private");
+      },
+      { timeout: 2000 }
+    );
+  });
+});

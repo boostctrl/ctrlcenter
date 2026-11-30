@@ -6,9 +6,22 @@ import { buttonClasses } from "@/lib/buttons";
 // A row's "…" menu (#585): what can be done to the row without opening it.
 // It also holds the moves a drag makes (up, down, to the top, to the end),
 // so a keyboard or a touch screen can reorder too.
-export type RowAction = { label: string; onSelect: () => void; danger?: boolean; disabled?: boolean };
+// `hint` is a second, quieter line under the label (what a kind of widget
+// shows, in the Add widget menu).
+export type RowAction = { label: string; onSelect: () => void; danger?: boolean; disabled?: boolean; hint?: string };
 
-export default function RowMenu({ label, actions }: { label: string; actions: RowAction[] }) {
+export default function RowMenu({
+  label,
+  actions,
+  text,
+  align = "right",
+}: {
+  label: string;
+  actions: RowAction[];
+  // A worded trigger ("Add widget") in place of the three dots.
+  text?: string;
+  align?: "left" | "right";
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -51,25 +64,29 @@ export default function RowMenu({ label, actions }: { label: string; actions: Ro
       <button
         ref={buttonRef}
         type="button"
-        aria-label={label}
+        aria-label={text ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
-        className={buttonClasses("plain", "icon")}
+        className={text ? buttonClasses("primary", "sm") : buttonClasses("plain", "icon")}
       >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
-          <circle cx="5" cy="12" r="1.6" />
-          <circle cx="12" cy="12" r="1.6" />
-          <circle cx="19" cy="12" r="1.6" />
-        </svg>
+        {text ?? (
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+            <circle cx="5" cy="12" r="1.6" />
+            <circle cx="12" cy="12" r="1.6" />
+            <circle cx="19" cy="12" r="1.6" />
+          </svg>
+        )}
       </button>
       {open && (
         <div
           id={id}
           role="menu"
           aria-label={label}
-          className="absolute top-full right-0 z-20 mt-1 flex min-w-44 flex-col rounded-xl border border-fg/10 bg-[var(--background)] p-1 shadow-lg"
+          className={`absolute top-full z-20 mt-1 flex max-h-[min(24rem,60vh)] flex-col overflow-y-auto rounded-xl border border-fg/10 bg-[var(--background)] p-1 shadow-lg ${
+            actions.some((a) => a.hint) ? "w-72 max-w-[calc(100vw-2rem)]" : "min-w-44"
+          } ${align === "left" ? "left-0" : "right-0"}`}
         >
           {actions.map((a) => (
             <button
@@ -87,6 +104,7 @@ export default function RowMenu({ label, actions }: { label: string; actions: Ro
               }`}
             >
               {a.label}
+              {a.hint && <span className="block text-xs text-ink-50">{a.hint}</span>}
             </button>
           ))}
         </div>

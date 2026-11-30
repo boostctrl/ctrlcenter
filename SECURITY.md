@@ -113,7 +113,7 @@ deployment safe.
   (`api.open-meteo.com`; the server's own weather requests can go to a
   self-hosted instance through `CTRLCENTER_WEATHER_API`), and on their first
   visit asks `ipwho.is` for a rough location from their IP address, so the
-  weather starts out local; **Admin → Boards & widgets → Weather** has a switch to
+  weather starts out local; **Admin → General → Weather** has a switch to
   turn that lookup off, and a visitor who sets a location themselves is never
   looked up again. *Use my location* asks `api.bigdatacloud.net` for a place
   name, and the city search asks Open-Meteo's geocoder. The admin's icon

@@ -1,15 +1,17 @@
 "use client";
 
 import { SEARCH_ENGINES, SEARCH_ENGINE_KEYS, type SearchEngine } from "@/lib/search";
-import { AddButton, Card, Hint, ListPanel, RemoveButton, SelectField, TextField, controlClasses } from "../../ui";
+import { AddButton, Hint, ListPanel, RemoveButton, SelectField, TextField, controlClasses, fieldLabelClasses } from "../../ui";
 import type { SettingsDraft } from "../useSettingsDraft";
 
-// The Search engine, Custom bangs cards in admin Settings → Widgets (#285).
+// What a Search widget searches with (#285): the engine, and your own bangs.
+// These are the site's, shared by every search bar, and sit in the Search
+// widget's editor on Boards & widgets (#588), which is where an admin looks
+// for them.
 export default function SearchSettings({ d }: { d: SettingsDraft }) {
   const { settings, setSettings, bangs, bangRows, updateBang } = d;
   return (
     <>
-      <Card title="Search engine">
         <SelectField
           label="Search bar engine"
           value={settings.search.engine}
@@ -43,20 +45,16 @@ export default function SearchSettings({ d }: { d: SettingsDraft }) {
           Pressing Enter in the search bar opens the top match, or searches
           here when nothing matches.
         </Hint>
-      </Card>
-      <Card
-        title="Custom bangs"
-        intro={
-          <>
-            Type <span className="text-ink-60">!key term</span> in the search
-            bar to jump to a site (use <span className="text-ink-60">%s</span>{" "}
-            for the term). Built-ins (<span className="text-ink-60">!yt</span>,{" "}
-            <span className="text-ink-60">!gh</span>,{" "}
-            <span className="text-ink-60">!w</span>…) plus your app names and
-            subtitles work already.
-          </>
-        }
-      >
+      <div role="group" aria-labelledby="search-bangs" className="flex flex-col gap-2">
+        <span id="search-bangs" className={fieldLabelClasses}>
+          Custom bangs
+        </span>
+        <Hint>
+          Type <span className="text-ink-60">!key term</span> in the search bar to jump to a site (use{" "}
+          <span className="text-ink-60">%s</span> for the term). Built-ins (<span className="text-ink-60">!yt</span>,{" "}
+          <span className="text-ink-60">!gh</span>, <span className="text-ink-60">!w</span>…) plus your app names and
+          subtitles work already.
+        </Hint>
         <ListPanel>
           {bangs.map((b, i) => (
             <div key={bangRows.keys[i] ?? i} className="flex items-center gap-2">
@@ -89,7 +87,7 @@ export default function SearchSettings({ d }: { d: SettingsDraft }) {
             + Add bang
           </AddButton>
         </ListPanel>
-      </Card>
+      </div>
     </>
   );
 }

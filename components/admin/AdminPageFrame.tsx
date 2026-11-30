@@ -64,14 +64,3 @@ function CardGrid({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-// A titled run of cards, on a page that holds more than one kind of thing
-// (Boards & widgets is the boards, then what each widget shows).
-export function CardGroup({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-      <CardGrid>{children}</CardGrid>
-    </section>
-  );
-}

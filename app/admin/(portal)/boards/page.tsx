@@ -5,7 +5,10 @@ import BoardsPage from "@/components/admin/pages/BoardsPage";
 
 export const metadata: Metadata = { title: adminTitle("boards") };
 
-export default async function Page() {
+// ?edit=<id> names the widget whose editor is open (#588), read here as on
+// the Apps page; ?board=<id> the board the page starts on.
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage(adminPage("boards").href);
-  return <BoardsPage />;
+  const { edit, board } = await searchParams;
+  return <BoardsPage edit={typeof edit === "string" ? edit : undefined} board={typeof board === "string" ? board : undefined} />;
 }

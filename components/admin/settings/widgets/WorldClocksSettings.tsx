@@ -6,7 +6,7 @@ import type { InstanceEditorProps } from "./index";
 
 type Item = { label: string; timeZone: string };
 
-// A World clocks widget's fields in admin Settings → Widgets (#285, #297).
+// A World clocks widget's fields in its editor (Admin → Boards & widgets) (#285, #297).
 export default function WorldClocksSettings({ w, label, onChange }: InstanceEditorProps<"worldClocks">) {
   const setItems = (update: (prev: Item[]) => Item[]) => onChange((prev) => ({ items: update(prev.items) }));
   const rows = useKeyedRows(w.items, setItems);

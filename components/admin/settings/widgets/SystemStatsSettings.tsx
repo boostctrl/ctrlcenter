@@ -7,7 +7,7 @@ import type { InstanceEditorProps } from "./index";
 
 type Disk = { label: string; path: string };
 
-// A System stats widget's fields in admin Settings → Widgets (#285, #297).
+// A System stats widget's fields in its editor (Admin → Boards & widgets) (#285, #297).
 export default function SystemStatsSettings({ w, label, onChange }: InstanceEditorProps<"systemStats">) {
   const setDisks = (update: (prev: Disk[]) => Disk[]) => onChange((prev) => ({ disks: update(prev.disks) }));
   const rows = useKeyedRows(w.disks, setDisks);

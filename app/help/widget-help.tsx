@@ -13,7 +13,7 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
         <P>
           A free-form card for anything worth keeping in view — maintenance
           reminders, runbook snippets, a message for the household. Write it
-          in <strong>Admin → Boards &amp; widgets → Notes</strong> using a safe markdown subset
+          in the card&apos;s settings on <strong>Admin → Boards &amp; widgets</strong> using a safe markdown subset
           (headings, bold and italic, links, lists, quotes, and code
           blocks), then show the card from the home-page layout editor. Raw
           HTML is displayed as text, never rendered.
@@ -28,8 +28,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
         <P>
           Show the latest headlines from one or more RSS, Atom, or JSON
           feeds — news sites, blogs, release notes — merged into a single list,
-          newest-first. Add feed URLs in{" "}
-          <strong>Admin → Boards &amp; widgets → RSS feeds</strong> (the{" "}
+          newest-first. Add feed URLs in the card&apos;s settings on{" "}
+          <strong>Admin → Boards &amp; widgets</strong> (the{" "}
           <strong>Test feed</strong> button confirms each is readable, and
           if you paste a site&apos;s home page it offers to fill in the
           feed it links to), pick how many entries to show, then show the
@@ -50,8 +50,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
       <>
         <P>
           Labeled dates shown as &ldquo;in N days&rdquo; rows — domain
-          renewals, birthdays, deadlines. Add them in{" "}
-          <strong>Admin → Boards &amp; widgets → Countdowns</strong>, then show the card from
+          renewals, birthdays, deadlines. Add them in the card&apos;s settings on{" "}
+          <strong>Admin → Boards &amp; widgets</strong>, then show the card from
           the home-page layout editor. Days count in each visitor&apos;s
           own time zone; today and tomorrow get an accent chip, and past
           dates dim and sink below the upcoming ones.
@@ -65,8 +65,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
       <>
         <P>
           Live clocks for the time zones you follow — one row each with its
-          current time and its own local date. Add zones in{" "}
-          <strong>Admin → Boards &amp; widgets → World clocks</strong> (each takes an
+          current time and its own local date. Add zones in the card&apos;s settings on{" "}
+          <strong>Admin → Boards &amp; widgets</strong> (each takes an
           optional label; leave it blank to use the zone&apos;s city name),
           then show the card from the home-page layout editor.
         </P>
@@ -79,10 +79,11 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
       <>
         <P>
           Put any service from <strong>Admin → Integrations</strong> on a
-          board as a tile — the same one that page shows. Add one in{" "}
-          <strong>Admin → Boards &amp; widgets → Integration tiles</strong>,
-          pick the integration, then place it from the board&apos;s layout
-          editor.
+          board as a tile — the same one that page shows. The quickest way is
+          the integration&apos;s own editor there: under{" "}
+          <strong>Dashboard</strong>, switch it on for each board. Or, on{" "}
+          <strong>Admin → Boards &amp; widgets</strong>, <strong>Add widget</strong>{" "}
+          → <strong>Integration</strong> and pick the service.
         </P>
         <P>
           A tile is yours alone by default: signed-out visitors don&apos;t get
@@ -101,8 +102,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
       <>
         <P>
           Show a number or a few values from any JSON endpoint — a NAS, a
-          router, a home-automation hub, your own script. Add one in{" "}
-          <strong>Admin → Boards &amp; widgets → API widgets</strong>: give it the URL
+          router, a home-automation hub, your own script. Add one with{" "}
+          <strong>Add widget</strong> on <strong>Admin → Boards &amp; widgets</strong>: give it the URL
           (and any headers or a POST body it needs), pick how to show it — a
           single stat, a gauge, label/value rows, or a list — and point each
           value at its place in the response with a JSONPath like{" "}
@@ -135,8 +136,8 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
         <P>
           CPU load, memory pressure, and disk fill of whatever runs the
           app, refreshed on each page load. Show the card from the
-          home-page layout editor; its title and extra disk rows live in{" "}
-          <strong>Admin → Boards &amp; widgets → System stats</strong>.
+          home-page layout editor; its title and extra disk rows live in its settings on{" "}
+          <strong>Admin → Boards &amp; widgets</strong>.
         </P>
         <P>
           The card names what it measures, because the two are genuinely

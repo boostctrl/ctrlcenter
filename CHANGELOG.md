@@ -105,6 +105,39 @@ here.
     is added until you press Add theme.
   - **Reordering** is by a tile's handle, or Move earlier, later, to start
     and to end in its menu. (#587)
+- **Boards & widgets shows one board at a time, and every widget edits in
+  place.** The page listed every widget's whole settings at once under a
+  card of boards, and its switches only ever showed or hid a widget on the
+  home page.
+  - **A board at a time.** Tabs pick the board. Under them is a small
+    picture of its layout, then its widgets in page order, each with a
+    **Shown** switch. The widgets it doesn't show wait below, saying which
+    other boards they're on. This works for every board, not only the home
+    page.
+  - **Press a widget,** in the list or in the picture, and it opens in the
+    editor apps and bookmarks use: **Settings** for what it shows, and
+    **Placement** for whether it's on this board and how wide it is (a
+    third, half, two thirds or full). The picture follows as you change it.
+  - **Changes save as you make them,** with **Save now** beside them. A
+    widget is saved by itself, exactly as it is from the panel beside a
+    board, so an edit made in one place can no longer undo one made in the
+    other.
+  - **Add widget** lists every kind with what it shows, puts the new one at
+    the end of the board and opens it. A row's **⋯** menu moves it up, down,
+    to the top or to the end, as dragging its handle does, and **Remove
+    widget** says which boards it comes off before deleting it.
+  - **Board settings** holds a board's name, icon, who can open it, its
+    theme, its place among the boards and Delete. **New board** starts an
+    empty one. **Arrange on the board** opens the board itself, for exact
+    sizes and heights.
+  - **The search engine and custom bangs** are in the Search widget's
+    editor. **Weather** (its location and units) and the **Floating
+    navigation menu** switch moved to Admin → General.
+  - **An integration's tile goes on a board from the integration:** under
+    Dashboard in its editor, a switch for each board.
+  - **The address follows the editor:** `/admin/boards?edit=<id>` opens that
+    widget, and the board panel's links for site-wide settings lead straight
+    to the right place. (#588)
 - **The Monitor is part of Integrations.** Admin → Integrations shows each
   service live as a card, under the status ring and totals. They were a
   Monitor page and a Settings section, two pages apart.
@@ -112,8 +145,8 @@ here.
     `/admin/integrations/<id>`. **Configure** opens its settings right under
     its row, in the same editor apps and bookmarks use: Connection, with
     Test connection; Alerts, for the services that can send them; and
-    Dashboard, for actions, the boards its tile is on, and its place among
-    your services.
+    Dashboard, for actions, the boards its tile is shown on, and its place
+    among your services.
   - **Settings save as you change them,** with **Save now** beside them. An
     address that isn't one yet isn't sent, and closing never loses a change.
   - **A stored key or password is never shown again.** Its field is blank:

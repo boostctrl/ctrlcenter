@@ -205,12 +205,17 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     dispatchRef.current = dispatch;
   }, [saveNow, dispatch]);
 
-  // Change the draft. An existing item saves after a pause; a new one waits
-  // for Add.
+  // Change the draft: to a value, or by a function of the latest one, so two
+  // changes batched in one tick compose instead of the second starting from
+  // the draft as rendered (#163). An existing item saves after a pause; a new
+  // one waits for Add.
   const update = useCallback(
-    (next: D) => {
+    (change: D | ((prev: D) => D)) => {
       const st = stateRef.current;
       if (!st.open) return;
+      const prev = draftRef.current;
+      const next = typeof change === "function" ? (prev === null ? null : (change as (prev: D) => D)(prev)) : change;
+      if (next === null) return;
       draftRef.current = next;
       setDraft(next);
       const dirty = keyOf(next) !== savedKey.current;

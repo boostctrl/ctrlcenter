@@ -15,7 +15,7 @@ import ApiSettings from "./ApiSettings";
 // instance as rendered, so "+ Add" clicked again before a repaint (several
 // clicks batched in one tick) started from the same list each time and only
 // the last row survived. Each editor now passes an updater, applied to the
-// latest instance the way Settings → Widgets and the in-place panel do.
+// latest instance the way Boards & widgets and the in-place panel do.
 
 vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
 

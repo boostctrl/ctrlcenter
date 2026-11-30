@@ -2,7 +2,7 @@
 
 // The layout editor's board menu (#303): switch to another board's editor;
 // rename, reorder, set who can open, or delete this one (#318); or start a
-// new board — without a trip to Settings → Layout. Saves the board list
+// new board — without a trip to Admin → Boards & widgets. Saves the board list
 // (PUT /api/boards; layouts aren't sent, so they're kept as stored).
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";

@@ -4,7 +4,8 @@ import { Card, Hint, NumberField, SelectField, ToggleRow, fieldLabelClasses } fr
 import CitySearch from "../../CitySearch";
 import type { SettingsDraft } from "../useSettingsDraft";
 
-// The Weather card in admin Settings → Widgets (#285).
+// The Weather card on Admin → General (#285; there since #588): the site's
+// location and units, which every weather widget and header card reads.
 export default function WeatherSettings({ d }: { d: SettingsDraft }) {
   const { settings, setSettings } = d;
   return (

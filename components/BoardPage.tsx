@@ -23,7 +23,7 @@ export default async function BoardPage({
   edit,
 }: {
   boardId: string | null;
-  // ?edit=1, the deep link from admin Settings → Layout (admins only).
+  // ?edit=1, the deep link from Admin → Boards & widgets (admins only).
   edit: boolean;
 }) {
   // readPublicConfig already dropped private apps/bookmarks for guests, and

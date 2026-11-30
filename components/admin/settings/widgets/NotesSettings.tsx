@@ -4,7 +4,7 @@ import type { InstanceOf } from "@/lib/schema";
 import { Hint, TextArea, TextField } from "../../ui";
 import type { InstanceEditorProps } from "./index";
 
-// A Notes widget's fields in admin Settings → Widgets (#285, #297).
+// A Notes widget's fields in its editor (Admin → Boards & widgets) (#285, #297).
 export default function NotesSettings({ w, onChange }: InstanceEditorProps<"notes">) {
   const notes: InstanceOf<"notes"> = w;
   return (

@@ -464,7 +464,7 @@ export default function Dashboard({
     setPanelId(id);
     select(id);
   };
-  // Settings → Widgets links here with ?configure=<id> (edit in place).
+  // A link can name a widget with ?configure=<id> (edit in place).
   useEffect(() => {
     if (!editing) return;
     const id = new URLSearchParams(window.location.search).get("configure");

@@ -4,6 +4,8 @@ import {
   asStored,
   blankIntegration,
   boardsShowing,
+  tileBoards,
+  tilesOf,
   integrationPayload,
   integrationSummaries,
   newIntegrationId,
@@ -60,6 +62,25 @@ describe("an integration's draft", () => {
     });
     expect(boardsShowing("nas", config.widgets, config.boards)).toEqual(["Home"]);
     expect(boardsShowing("other", config.widgets, config.boards)).toEqual([]);
+  });
+
+  it("says for every board whether it shows the tile, not counting a hidden one (#588)", () => {
+    const config = configSchema.parse({
+      widgets: [
+        { id: "tile", type: "integration", integration: "nas" },
+        { id: "other", type: "integration", integration: "plex" },
+      ],
+      boards: [
+        { id: "home", name: "Home", layout: { sections: [{ widget: "tile" }] } },
+        { id: "infra", name: "Infra", layout: { sections: [{ widget: "tile", hidden: true }, { widget: "other" }] } },
+      ],
+    });
+    expect(tilesOf("nas", config.widgets).map((w) => w.id)).toEqual(["tile"]);
+    expect(tileBoards("nas", config.widgets, config.boards)).toEqual([
+      { id: "home", name: "Home", shown: true },
+      { id: "infra", name: "Infra", shown: false },
+    ]);
+    expect(boardsShowing("nas", config.widgets, config.boards)).toEqual(["Home"]);
   });
 
   it("gives each section a line on what it holds", () => {

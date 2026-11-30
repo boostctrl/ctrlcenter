@@ -8,7 +8,7 @@ import ApiSettings from "./ApiSettings";
 
 type Api = InstanceOf<"api">;
 
-// The editor over live state, as Settings → Widgets and the in-place panel
+// The editor over live state, as Boards & widgets and the in-place panel
 // run it; `stored()` is the instance every patch so far adds up to.
 function setup(patch: Partial<Api> = {}) {
   const initial: Api = { ...newInstance("api", "api-1"), ...patch };

@@ -9,10 +9,10 @@ import { FeedHealthBadge } from "../FeedHealth";
 import type { FeedHealth } from "@/lib/feed";
 import { useKeyedRows } from "./useKeyedRows";
 
-// One feed widget's fields in admin Settings → Widgets (#167, #297): its URL
-// list (each row with a Test/autodiscover button and passive fetch-health
-// badge), title, entry count and summaries toggle. The surrounding instance
-// card (WidgetsSection) carries the name, show switch and Remove. Owns its
+// One feed widget's fields in its editor on Admin → Boards & widgets (#167,
+// #297): its URL list (each row with a Test/autodiscover button and passive
+// fetch-health badge), title, entry count and summaries toggle. The editor
+// around it carries the name, the Shown switch and Remove. Owns its
 // URL-rows keying, so it must be its own component (hooks can't be called
 // inside the parent's map).
 export function FeedCardEditor({

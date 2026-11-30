@@ -4,7 +4,7 @@ import type { InstanceOf } from "@/lib/schema";
 import { SelectField, TextField } from "../../ui";
 import type { InstanceEditorProps } from "./index";
 
-// A Bookmarks widget's fields in admin Settings → Widgets (#299): its title,
+// A Bookmarks widget's fields in its editor (Admin → Boards & widgets) (#299): its title,
 // and every group or just one.
 export default function BookmarksSettings({ w, onChange, groups }: InstanceEditorProps<"bookmarks">) {
   const bookmarks: InstanceOf<"bookmarks"> = w;
