@@ -32,6 +32,9 @@ import {
   telegramReport,
 } from "./channel-reports";
 import { sampleNotification, type SampleId } from "./notification-samples";
+import { quietKindOf, quietUntil } from "./quiet-hours";
+import { holdUntil } from "./webhook-digest";
+import type { QuietKind } from "./schema";
 
 // Outbound alerting. The background poller (lib/status-poller.ts) feeds
 // each tick's results through here; we detect down/recovery transitions and
@@ -906,6 +909,29 @@ async function deliverLogged(ch: AlertChannel, label: string, out: Outgoing): Pr
   });
 }
 
+// The summary a quiet channel is owed goes out through the relay, which
+// reads the config afresh (lib/webhook-relay.ts). Loaded when it is needed:
+// the relay imports this module.
+const sendHeld = async (c: NotificationContent, channel: string) => (await import("./webhook-relay")).relayHeld(c, channel);
+
+// Deliver to a channel, unless its quiet hours hold this kind of event
+// right now (#541, lib/quiet-hours.ts): the event then waits in the burst
+// merger's store (lib/webhook-digest.ts) and goes out with whatever else
+// the channel held, as one summary when the window ends — or, on a channel
+// set to drop them, goes nowhere. An event the store has no room to hold is
+// sent after all. A test or a sample never comes this way: it is sent
+// whatever the hour.
+async function deliverOrHold(ch: AlertChannel, label: string, out: Outgoing, kind: QuietKind, timeZone: string): Promise<void> {
+  const due = quietUntil(ch, kind, Date.now(), timeZone);
+  if (due === null) return deliverLogged(ch, label, out);
+  if (ch.quiet.drop) {
+    log.info("quiet hours: event dropped", { channel: label, kind });
+    return;
+  }
+  if (!holdUntil(reportOf(out).content, { channel: ch.id, due, send: sendHeld })) return deliverLogged(ch, label, out);
+  log.info("quiet hours: event held", { channel: label, kind, until: new Date(due).toISOString() });
+}
+
 // Relay one free-form notification (#204) out to every active channel that
 // takes inbound webhook events. A no-op when there's none; the caller checks
 // anyChannelReady first to answer clearly. `ctx` dates the email and names the
@@ -916,13 +942,27 @@ export async function sendNotification(
   ctx: NotificationContext = { at: Date.now(), timeZone: "UTC", siteTitle: "CtrlCenter" },
   // Which active channels take it: inbound webhook events by default; the
   // security notifications (#368) pick by the channel's own switch.
-  takes: (ch: AlertChannel) => boolean = (ch) => ch.onWebhooks
+  takes: (ch: AlertChannel) => boolean = (ch) => ch.onWebhooks,
+  // What kind it is to a channel's quiet hours (#541).
+  kind: QuietKind = "webhooks"
 ): Promise<void> {
   const channels = activeChannels(config).filter(takes);
   const name = channelNamer(config.channels);
   await Promise.all(
-    channels.map((ch) => deliverLogged(ch, name(ch), { kind: "notification", content: c, ctx }))
+    channels.map((ch) => deliverOrHold(ch, name(ch), { kind: "notification", content: c, ctx }, kind, ctx.timeZone))
   );
+}
+
+// Send one channel what it held through its quiet hours (#541), now they are
+// over: to that channel alone, whatever the hour, and nowhere when it has
+// been removed or switched off meanwhile.
+export async function sendToChannel(config: AlertConfig, channelId: string, c: NotificationContent, ctx: NotificationContext): Promise<void> {
+  const ch = activeChannels(config).find((x) => x.id === channelId);
+  if (!ch) {
+    log.info("quiet hours: summary dropped, its channel is gone or off", { channel: channelId });
+    return;
+  }
+  await deliverLogged(ch, channelNamer(config.channels)(ch), { kind: "notification", content: c, ctx });
 }
 
 // Whether any channel would receive a relayed notification: the webhook route
@@ -1064,7 +1104,7 @@ export async function dispatchAlerts(
         channels: targets.map(name).join(", ") || "none",
       });
       const out: Outgoing = { kind: "alert", event, subject, at, site };
-      return targets.map((ch) => deliverLogged(ch, name(ch), out));
+      return targets.map((ch) => deliverOrHold(ch, name(ch), out, quietKindOf(event.type), site?.timeZone ?? "UTC"));
     })
   );
 }

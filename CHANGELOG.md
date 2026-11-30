@@ -14,6 +14,17 @@ here.
 
 ### Added
 
+- **Quiet hours for each alert channel.** A channel's new **Quiet hours**
+  section (Admin → Alerts) holds some of its events back during a daily
+  window, by your site's time zone: say no grab or import notices from
+  11 PM to 7 AM. Warnings and inbound webhook events wait by default, while
+  outages and security notices still come through; you choose which. An
+  outage waits together with its recovery, and a warning with its clearing,
+  so neither arrives without the other. When the window ends the channel
+  gets one summary of what it held, with like events merged (a season
+  imported overnight is one line), or nothing if you prefer. What is held
+  survives a restart, and a test or a sample is always sent. Off by
+  default. (#541)
 - **The full report on Discord, Slack, Telegram, ntfy, Gotify and
   Pushover.** These channels used to get one line for an inbound webhook
   event. They now get what the email shows, each in its service's own

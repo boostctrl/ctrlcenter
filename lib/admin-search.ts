@@ -42,6 +42,7 @@ const SETTINGS: Row[] = [
     "add integration sonarr radarr plex qbittorrent portainer truenas adguard unifi seerr tautulli gluetun vpn api key",
   ],
   ["Alert channels", "alerts", null, "notifications discord slack ntfy gotify telegram email smtp webhook apprise pushover"],
+  ["Quiet hours", "alerts", null, "do not disturb night mute hold back summary schedule channel"],
   ["Confirmations before down", "alerts", "Alerts", "retries flapping failures threshold"],
   ["Site-wide banner", "announcements", null, "notice message top of page"],
   ["Maintenance windows", "announcements", null, "scheduled downtime mute alerts status page incident"],

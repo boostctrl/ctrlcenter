@@ -12,7 +12,7 @@ import { tightenPrivateFiles } from "./lib/config/files";
 import { readConfigInternal } from "./lib/config";
 import { collectSecurityFacts, securityChecklist } from "./lib/security-checklist";
 import { restoreWebhookDigests } from "./lib/webhook-digest";
-import { relayDigest } from "./lib/webhook-relay";
+import { relayDigest, relayHeld } from "./lib/webhook-relay";
 import { log, errorReason } from "./lib/log";
 
 export async function registerNode() {
@@ -29,7 +29,7 @@ export async function registerNode() {
 // burst still sends it.
 async function restorePendingDigests() {
   try {
-    await restoreWebhookDigests({ send: relayDigest });
+    await restoreWebhookDigests({ send: relayDigest, sendHeld: relayHeld });
   } catch (e) {
     log.warn(`can't restore pending webhook digests: ${errorReason(e)}`);
   }

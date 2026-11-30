@@ -36,6 +36,27 @@ const smtpShape = {
 export const smtpSchema = z.object(smtpShape);
 export type SmtpConfig = z.infer<typeof smtpSchema>;
 
+// A channel's quiet hours (#541): a daily window, in the site's time zone,
+// when the kinds of event it names wait. They go out as one summary when
+// the window ends, or not at all with `drop`. An outage and its recovery
+// are one kind, as are a warning and its clearing, so the second of a pair
+// is never held without the first. Outages and security notices go through
+// unless chosen.
+export const QUIET_KINDS = ["outages", "warnings", "webhooks", "security"] as const;
+export type QuietKind = (typeof QUIET_KINDS)[number];
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const QUIET_HOLDS: QuietKind[] = ["warnings", "webhooks"];
+export const quietHoursSchema = z.object({
+  enabled: z.boolean().catch(false).default(false),
+  // "HH:MM" on the 24-hour clock; a window that ends before it starts runs
+  // past midnight.
+  start: clockTime.catch("23:00").default("23:00"),
+  end: clockTime.catch("07:00").default("07:00"),
+  hold: z.array(z.enum(QUIET_KINDS)).catch(QUIET_HOLDS).default(QUIET_HOLDS),
+  drop: z.boolean().catch(false).default(false),
+});
+export type QuietHours = z.infer<typeof quietHoursSchema>;
+
 // One entry in the channel list (#291). Flat: each type reads the fields it
 // needs and ignores the rest, so switching a channel's type in the form keeps
 // what was typed. Unknown types or broken entries are dropped on read
@@ -88,6 +109,7 @@ export const alertChannelSchema = z.object({
   // preview it too.
   tmdbLink: z.boolean().catch(false).default(false),
   smtp: smtpSchema.default(smtpSchema.parse({})),
+  quiet: quietHoursSchema.default(quietHoursSchema.parse({})),
 });
 export type AlertChannel = z.infer<typeof alertChannelSchema>;
 

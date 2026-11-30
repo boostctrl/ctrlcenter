@@ -10,7 +10,7 @@ import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import { DragGrip, Switch } from "../ui";
 import { reorder, useReorder, dropIndicatorClass } from "../useReorder";
-import { ChannelDestination, ChannelEvents } from "../settings/AlertChannelEditor";
+import { ChannelDestination, ChannelEvents, ChannelQuiet } from "../settings/AlertChannelEditor";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { useItemEditor } from "../editor/useItemEditor";
@@ -151,6 +151,12 @@ export default function AlertsManager({ initialEdit }: { initialEdit?: string })
             label: "What it hears",
             summary: summaries.events,
             content: <ChannelEvents channel={ch} name={name} onChange={set} apps={monitored} widgets={alertWidgets} integrations={alertIntegrations} />,
+          },
+          {
+            id: "quiet",
+            label: "Quiet hours",
+            summary: summaries.quiet,
+            content: <ChannelQuiet channel={ch} name={name} onChange={set} timeZone={d.settings.timezone} />,
           },
         ]}
       />

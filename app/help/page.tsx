@@ -760,11 +760,24 @@ export default async function HelpPage() {
             which apps, so the outage of something
             critical can go to your phone while everything else goes to a chat
             room. The channels are a list: press one and it opens in place,
-            with <strong>Where it goes</strong> and{" "}
-            <strong>What it hears</strong>, saved as you change it. A
-            channel&apos;s switch in the list turns it off without losing its
-            settings, and <strong>Send test</strong> in its editor fires a
-            sample alert through it straight away.
+            with <strong>Where it goes</strong>,{" "}
+            <strong>What it hears</strong> and <strong>Quiet hours</strong>,
+            saved as you change it. A channel&apos;s switch in the list turns
+            it off without losing its settings, and <strong>Send test</strong>{" "}
+            in its editor fires a sample alert through it straight away.
+          </P>
+          <P>
+            <strong>Quiet hours</strong> hold some of a channel&apos;s events
+            back during a daily window, by the site&apos;s time zone: say no
+            grab or import notices from 11 PM to 7 AM. By default warnings
+            and inbound webhook events wait, while outages and security
+            notices still come through; you choose which. An outage waits
+            with its recovery, and a warning with its clearing, so neither
+            arrives without the other. When the window ends the channel gets
+            one summary of what it held, with like events merged as a burst
+            is (a season imported overnight is one line), or, if you prefer,
+            nothing. What is held survives a restart. A test or a sample is
+            always sent.
           </P>
           <P>
             An <strong>API widget</strong> can alert too: turn on its{" "}

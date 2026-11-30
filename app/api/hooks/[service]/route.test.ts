@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vite
 import fs from "node:fs/promises";
 import * as YAML from "js-yaml";
 import { useScratchConfig, request, params } from "@/lib/testing/routes";
-import { pendingWebhookDigests, resetWebhookDigest } from "@/lib/webhook-digest";
+import { pendingHeld, pendingWebhookDigests, resetWebhookDigest } from "@/lib/webhook-digest";
 import { log } from "@/lib/log";
 
 // Inbound webhooks (#204, #289): a public route gated only by its token. One
@@ -180,5 +180,65 @@ describe("POST /api/hooks/[service]", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe("https://hook.test");
     expect(pendingWebhookDigests()).toHaveLength(64);
+  });
+});
+
+// #541: a channel in its quiet hours holds a relayed event and gets it, with
+// whatever else it held, when the window ends — through the saved config.
+describe("POST /api/hooks/[service] during a channel's quiet hours (#541)", () => {
+  const QUIET = { enabled: true, start: "23:00", end: "07:00" };
+  const episode = (n: number) => ({
+    eventType: "Download",
+    series: { id: 1, title: "The Bear" },
+    episodes: [{ id: 100 + n, seasonNumber: 4, episodeNumber: n, title: `Ep ${n}` }],
+    episodeFile: { quality: "WEBDL-1080p", size: 1024 ** 3 },
+  });
+  const health = { eventType: "Health", level: "error", message: "Indexers unavailable due to failures", type: "IndexerStatusCheck" };
+
+  it("holds the event on the quiet channel, sends it on the other, and sums the night up in the morning", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-10T23:30:00Z"));
+    await seed(
+      [
+        { id: "phone", type: "webhook", url: "https://phone.test", quiet: QUIET },
+        { id: "desk", type: "webhook", url: "https://desk.test" },
+      ],
+      { digestSeconds: 0 }
+    );
+    // Two episodes of a season, hours apart, and a health issue.
+    expect(await (await hook("sonarr", "s3cret-token", episode(1))).json()).toEqual({ ok: true, delivered: true });
+    await vi.advanceTimersByTimeAsync(2 * 3_600_000);
+    await hook("sonarr", "s3cret-token", episode(2));
+    await hook("sonarr", "s3cret-token", health);
+    // The channel that isn't quiet got each as it came.
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["https://desk.test", "https://desk.test", "https://desk.test"]);
+    expect(pendingHeld()).toEqual([{ channel: "phone", events: 3, due: Date.parse("2026-06-11T07:00:00Z") }]);
+
+    fetchMock.mockClear();
+    await vi.advanceTimersByTimeAsync(5.5 * 3_600_000);
+    // The delivery re-reads the config (real file I/O) before it posts.
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls[0][0]).toBe("https://phone.test");
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body.title).toBe("2 updates during quiet hours");
+    // The two episodes merged as a burst would have merged them.
+    expect(body.message).toContain("Sonarr imported 2 episodes of The Bear (S04E01-E02)");
+    expect(body.message).toContain("Indexers unavailable");
+    expect(pendingHeld()).toEqual([]);
+  });
+
+  it("sends the morning's summary nowhere when its channel was removed in the night", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-10T23:30:00Z"));
+    await seed([{ id: "phone", type: "webhook", url: "https://phone.test", quiet: QUIET }], { digestSeconds: 0 });
+    await hook("sonarr", "s3cret-token", episode(1));
+    expect(pendingHeld()).toHaveLength(1);
+    await seed(CHANNELS);
+    const info = vi.spyOn(log, "info").mockImplementation(() => undefined);
+    await vi.advanceTimersByTimeAsync(8 * 3_600_000);
+    await vi.waitFor(() =>
+      expect(info).toHaveBeenCalledWith("quiet hours: summary dropped, its channel is gone or off", { channel: "phone" })
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -989,7 +989,8 @@ async function statusPhase(run) {
     enabled: true,
     channels: [
       { id: "smoke-webhook", type: "webhook", enabled: false, url: `http://127.0.0.1:${closedPort}/` },
-      { id: "smoke-telegram", type: "telegram", name: "Phone", token: "smoke", apps: ["smoke-down"] },
+      // With quiet hours on, so the editor's third section shows them (#541).
+      { id: "smoke-telegram", type: "telegram", name: "Phone", token: "smoke", apps: ["smoke-down"], quiet: { enabled: true } },
     ],
   };
   // Inbound webhooks with a service on, so the card shows its report
@@ -1046,10 +1047,16 @@ async function statusPhase(run) {
     await run(ctx, ADMIN_HOME, `admin-overview-on-${scheme}`, async (page) => {
       await page.locator('[data-attention="app:smoke-down"]').waitFor({ timeout: 10_000 });
     });
-    // A channel's editor at its second section, and a new channel's blank
-    // one; an announcement's editor, and the banner's.
+    // A channel's editor at its second and third sections (quiet hours on,
+    // #541), and a new channel's blank one; an announcement's editor, and
+    // the banner's.
     await run(ctx, "/admin/alerts?edit=smoke-telegram", `admin-alerts-editor-${scheme}`, async (page) => {
       await page.locator("[data-inplace-editor]").getByRole("tab", { name: /^What it hears/ }).click();
+    });
+    await run(ctx, "/admin/alerts?edit=smoke-telegram", `admin-alerts-quiet-${scheme}`, async (page) => {
+      const editor = page.locator("[data-inplace-editor]");
+      await editor.getByRole("tab", { name: /^Quiet hours/ }).click();
+      await editor.getByLabel("From").waitFor({ timeout: 5_000 });
     });
     await run(ctx, "/admin/alerts", `admin-alerts-new-${scheme}`, async (page) => {
       await page.getByRole("button", { name: "Add channel", exact: true }).click();

@@ -140,7 +140,7 @@ describe("Alerts: the channel list (#589)", () => {
 });
 
 describe("Alerts: a channel's editor (#589)", () => {
-  it("opens where its row was, with its two sections", async () => {
+  it("opens where its row was, with its three sections", async () => {
     const user = userEvent.setup();
     mount(CHANNELS);
     await user.click(screen.getByRole("button", { name: "Edit Webhook" }));
@@ -149,6 +149,8 @@ describe("Alerts: a channel's editor (#589)", () => {
     expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Where it goesWebhook",
       "What it hearsDown and recovered, about everything",
+      // When it stays quiet (#541).
+      "Quiet hoursOff",
     ]);
     expect(window.location.search).toBe("?edit=hook-a");
     expect(within(editor).getByRole("button", { name: "Send test from Webhook" })).toBeTruthy();
