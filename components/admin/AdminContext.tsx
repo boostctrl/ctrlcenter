@@ -36,6 +36,10 @@ export type AdminInitial = {
   themes: ThemeEntryConfig[];
   // Only the boolean crosses to the client, never the TOTP secret (#198).
   twoFactorEnabled: boolean;
+  // The signed-in admin's own second factor, for the Security page's
+  // pointer to the account page (#578): whether it has an authenticator, and
+  // how many passkeys.
+  me?: { twoFactor: boolean; passkeys: number };
 };
 
 export type AdminState = {
@@ -53,7 +57,8 @@ export type AdminState = {
   // pickers.
   monitored: { id: string; name: string }[];
   twoFactorEnabled: boolean;
-  changeTwoFactor: (enabled: boolean) => void;
+  // The signed-in admin's own second factor (#578).
+  me: { twoFactor: boolean; passkeys: number };
   // What the open in-place editor has to say about leaving the page (#585):
   // set by the page that holds one, asked by the frame before a link is
   // followed. See useLeaveGuard.
@@ -119,22 +124,11 @@ export function AdminProvider({ initial, children }: { initial: AdminInitial; ch
   );
   const monitored = useMemo(() => monitoredApps(items.apps).map(({ id, name }) => ({ id, name })), [items.apps]);
 
-  // Whether two-factor authentication is on, kept live here (#384): the
-  // Security page changes it and Integrations needs it to unlock the
-  // actions opt-in (#367) without a reload.
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(initial.twoFactorEnabled);
-  function changeTwoFactor(enabled: boolean) {
-    setTwoFactorEnabled(enabled);
-    if (enabled) return;
-    // Turning it off turned every integration's actions off on the server;
-    // clear them in the draft too, or its next save would send them back on,
-    // asking to confirm the password for a rename, and re-arming them if the
-    // factor comes back this session. Turning actions off needs no step-up
-    // (app/api/integrations), so the save this sets off goes straight out.
-    for (const i of draft.integrations) {
-      if (i.allowActions) draft.updateIntegration(i.id, { allowActions: false });
-    }
-  }
+  // Whether two-factor authentication is on (#384): Integrations needs it to
+  // unlock the actions opt-in (#367). It is changed on the account page
+  // (#578), outside this frame, which is read afresh on the way back in.
+  const twoFactorEnabled = initial.twoFactorEnabled;
+  const me = initial.me ?? { twoFactor: initial.twoFactorEnabled, passkeys: 0 };
 
   const leaveGuardRef = useRef<LeaveGuard | null>(null);
 
@@ -149,7 +143,7 @@ export function AdminProvider({ initial, children }: { initial: AdminInitial; ch
         draft,
         monitored,
         twoFactorEnabled,
-        changeTwoFactor,
+        me,
         leaveGuardRef,
       }}
     >

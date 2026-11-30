@@ -1181,8 +1181,18 @@ export default async function HelpPage() {
             the password, or an account&apos;s own name.
             <strong>Admin → Accounts &amp; groups</strong> adds more accounts: an <em>admin</em>
             runs this portal, a <em>member</em> signs in to see the boards, apps
-            and bookmarks shared with them. Every account keeps its own
-            password, second factor and sessions at <strong>/account</strong>.
+            and bookmarks shared with them. <strong>Add account</strong>{" "}
+            makes an <strong>invite link</strong> by default: you pass it on,
+            and the person chooses their own password from it. It works once,
+            for 72 hours, and is shown once. (You can set a first password to
+            hand over instead.) Press an account and it opens in place:{" "}
+            <strong>Profile</strong> for its name, role and groups;{" "}
+            <strong>Sign-in</strong> to send a reset link, require two-factor,
+            turn off a lost authenticator or remove a lost passkey; and{" "}
+            <strong>Sessions &amp; tokens</strong> to sign it out or revoke a
+            token. Every account, admins included, keeps its own display name,
+            password, second factor, passkeys, sessions and tokens on its
+            account page (<strong>Your account</strong> in the menus).
             Under <strong>Groups</strong> on the same page you keep the list of
             groups an account can join and a board or item can be shared
             with. Renaming a group, or merging it into another, changes it on
@@ -1225,14 +1235,16 @@ export default async function HelpPage() {
             sign-out address when you set one; otherwise the headers
             don&apos;t sign anyone back in until they choose{" "}
             <strong>Continue as &hellip;</strong> on the sign-in page.
-            Set or change the admin password from the portal. If none is set,
-            login falls back to the <Code>ADMIN_PASSWORD</Code> environment
-            variable. Changing the password signs out every other session.
+            Change your password on your account page. Until the founding
+            admin has set one there, its sign-in falls back to the{" "}
+            <Code>ADMIN_PASSWORD</Code> environment
+            variable. Changing a password signs out that account&apos;s other
+            sessions.
           </P>
           <P>
             <strong>Passkeys</strong>, on each account&apos;s page
-            (<strong>Your account</strong> in the corner menu; an admin also
-            finds them under Admin → Security), sign in with a
+            (<strong>Your account</strong> in the corner menu and the
+            admin&apos;s sidebar), sign in with a
             fingerprint, face or device PIN instead of the password and code:
             add one there, then choose <strong>Sign in with a
             passkey</strong> (or the browser&apos;s offer in the username
@@ -1254,16 +1266,17 @@ export default async function HelpPage() {
             tokens lists every account&apos;s for an admin to revoke.
           </P>
           <P>
-            <strong>Sessions</strong>, in <strong>Admin → Security</strong>,
-            lists every browser the portal is signed in on and lets you end
-            any of them, or sign out everywhere else after using a shared
-            device. A session unused for a day ends on its own (<em>Sign out
+            <strong>Sessions</strong>, on your account page, lists the
+            browsers you are signed in on and lets you end any of them, or
+            sign out everywhere else after using a shared device.{" "}
+            <strong>Admin → Security</strong> lists everyone&apos;s.
+            A session unused for a day ends on its own (<em>Sign out
             after</em> sets how long), and every session ends seven days after
             it signed in.
           </P>
           <P>
-            <strong>Two-factor authentication</strong>, in{" "}
-            <strong>Admin → Security</strong>, adds a time-based code from
+            <strong>Two-factor authentication</strong>, on your account
+            page, adds a time-based code from
             an authenticator app to sign-in. Turning it on shows one-time
             recovery codes — keep them somewhere safe, they are the way back
             in without the app — and turning it off asks for a current code.
@@ -1290,7 +1303,8 @@ export default async function HelpPage() {
             password changing, and actions turned on.
           </P>
           <P>
-            Admin → Security opens with a <strong>checklist</strong> of
+            Admin → Security is about the site rather than about you. It
+            opens with a <strong>checklist</strong> of
             what the app can see of your deployment — the second factor,
             where the password comes from, whether sign-ins arrive over
             HTTPS and through the proxy you configured, the session secret,

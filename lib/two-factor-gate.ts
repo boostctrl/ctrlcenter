@@ -10,7 +10,8 @@ const PAGES = ["/account", "/login", "/admin/login"];
 
 // The APIs the account page uses.
 // A passkey (#537) is a second factor too: an account held for one may add it.
-const APIS = ["/api/2fa", "/api/password", "/api/sessions", "/api/reauth", "/api/login", "/api/logout", "/api/auth", "/api/passkeys"];
+// Its own display name (#581) is on the same page, and harmless to change.
+const APIS = ["/api/2fa", "/api/password", "/api/sessions", "/api/reauth", "/api/login", "/api/logout", "/api/auth", "/api/passkeys", "/api/account"];
 
 const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 

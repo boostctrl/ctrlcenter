@@ -6,6 +6,7 @@ import { findAccount } from "@/lib/accounts";
 import { requireRecentAuth } from "@/lib/reauth";
 import { accountPasswordResetSchema } from "@/lib/schema";
 import { revokeSessions } from "@/lib/sessions";
+import { revokeInvites } from "@/lib/invites";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { notifySecurityEvent } from "@/lib/security-alerts";
 
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
   const { id } = await params;
   if (id === viewer.account.id) {
-    return NextResponse.json({ error: "Change your own password in Admin → Security" }, { status: 400 });
+    return NextResponse.json({ error: "Change your own password on your account page" }, { status: 400 });
   }
   if (!findAccount(config.auth, id)) return NextResponse.json({ error: "No such account" }, { status: 404 });
   const recent = await requireRecentAuth(request, config.auth);
@@ -40,6 +41,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     throw e;
   }
   await revokeSessions(undefined, id);
+  // A one-time link still waiting is overtaken by the password set here.
+  await revokeInvites(id);
   notifySecurityEvent(await recordSecurityEvent("password.reset", eventMeta(request, viewer.account.id), id));
   return NextResponse.json({ ok: true });
 }

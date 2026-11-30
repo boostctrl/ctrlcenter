@@ -428,7 +428,7 @@ export default function IntegrationsManager({ initial, initialEdit }: { initial:
               hint={
                 twoFactorEnabled
                   ? "Off by default: its page stays read-only. When on, admins can act on this service from its page. Every action is logged."
-                  : "Needs two-factor authentication: turn it on in Admin → Security first. Until then its page stays read-only."
+                  : "Needs two-factor authentication: turn it on from your account page first. Until then its page stays read-only."
               }
               checked={twoFactorEnabled && draft.allowActions}
               disabled={!twoFactorEnabled}

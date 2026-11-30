@@ -38,8 +38,53 @@ here.
   `kind` (`app` for now) and `id`, the app's id, which stays the same when
   the app is renamed. Every field it sent before is unchanged. (#559)
 
+- **Invite links for new accounts.** Adding an account no longer means
+  making up a password and sending it over chat. **Add account** gives you a
+  one-time link to pass on: the person opens it, chooses their own password,
+  and lands signed in on their account page, where they can add a passkey or
+  an authenticator straight away. The link works once, for 72 hours, and is
+  shown once. **Send reset link** does the same for a forgotten password,
+  and the old password keeps working until the link is used. Setting a first
+  password to hand over is still there. A link never stands in for a second
+  factor: an account that has one signs in the usual way afterwards. (#579)
+- **An admin can remove an account's lost passkey.** The account's row lists
+  its passkeys, with where each works and when it was last used, and
+  **Remove** beside each, for the phone or security key that went missing.
+  It asks you to confirm it's you, and is recorded with you as the one who
+  did it. (#577)
+- **Change your own display name** on your account page. Your sign-in name
+  stays fixed. (#581)
+
 ### Changed
 
+- **Accounts & groups is a list that edits in place.** It was one long page
+  of accounts, groups, an Add form that was always open and the sign-in
+  provider settings, with up to seven buttons under each account.
+  - **Accounts and Groups** are two views of the page. An account's row
+    says how it signs in: Password only, Authenticator, how many passkeys,
+    Invite not used yet, or Two-factor required, not set up.
+  - **Press an account** and it opens in the editor the rest of the admin
+    uses. **Profile** has its name, role and groups, which save as you
+    change them. **Sign-in** has the reset link, the two-factor
+    requirement, its passkeys and its sign-in provider. **Sessions &
+    tokens** signs it out everywhere and revokes its API tokens.
+  - **Disable and Remove** are in the editor's footer and the row's menu,
+    apart from everything else.
+  - **Sign-in methods** (the provider and the reverse proxy) and **API
+    tokens** have been pages of their own since the sidebar arrived. (#580,
+    #590)
+- **Your account page is the one place for your own sign-in, admins
+  included.** Password, authenticator app, passkeys and the sign-in provider
+  are one **Sign-in** card that says at a glance whether you have two-factor;
+  **Profile**, **Sessions** and **API tokens** are beside it. Admin →
+  Security had its own Password, Two-factor and Passkeys cards, which
+  drifted from this page; it now keeps what is about the site (the
+  checklist, everyone's sessions, stored credentials, recent activity) and
+  points here for the rest. (#578)
+- **A passkey counts as two-factor wherever it's said.** An account required
+  to have two-factor that has a passkey is no longer told to "set it up": it
+  is told to sign in with the passkey, and the admin's list shows it as
+  covered. (#575)
 - **The admin has one sidebar and a page for each subject.** It was a
   single page with four tabs under a row of site links and a row of
   buttons, and its Settings tab held a second menu of eight sections. One
@@ -192,6 +237,11 @@ here.
 
 ### Fixed
 
+- **The password card stopped talking about ADMIN_PASSWORD to everyone.**
+  It said "Admin password" and explained the `ADMIN_PASSWORD` environment
+  variable whoever was signed in, and even once a password was stored. It
+  now says **Your password**, and mentions the variable only to the one
+  account it still stands in for. (#576)
 - **Alert settings save again once a channel has an address.** After a
   webhook, Gotify or Apprise channel was stored, any later change under
   Alerts (the confirmations, a channel's name or events, another channel)

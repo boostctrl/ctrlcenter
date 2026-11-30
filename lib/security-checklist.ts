@@ -99,7 +99,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
           id: "totp",
           level: "bad",
           title: "Two-factor authentication",
-          detail: "Off: anyone with the password can sign in. Turn it on in Admin → Security before exposing the portal.",
+          detail: "Off: anyone with the password can sign in. Turn it on from your account page before exposing the portal.",
         }
   );
 

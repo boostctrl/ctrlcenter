@@ -148,7 +148,10 @@ describe("Boards & widgets: a widget's editor (#588)", () => {
   it("opens a row into the editor in the list, from the row or from the picture", async () => {
     const user = userEvent.setup();
     mount();
-    await user.click(screen.getByRole("button", { name: "Edit Notes", expanded: undefined }));
+    // Its row's button; its block in the picture is named the same, and
+    // opens the same editor.
+    expect(screen.getAllByRole("button", { name: "Edit Notes" })).toHaveLength(2);
+    await user.click(document.querySelector<HTMLElement>('[data-row="notes"] [data-row-open]')!);
     const editor = editorOf("Edit Notes");
     expect(screen.getByRole("region", { name: "Widgets" }).contains(editor)).toBe(true);
     expect(rows()).not.toContain("notes");

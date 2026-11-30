@@ -354,6 +354,7 @@ async function chromiumPhases(run) {
     await ctx.close();
   }
 
+  await accountsPhase(run);
   await statusPhase(run);
   await setupPhase(run);
   await upgradePhase(run);
@@ -1862,6 +1863,123 @@ async function signIn(ctx) {
     throw new Error(`sign-in didn't reach ${ADMIN_HOME} (${seen.join("; ")}): ${String(e?.message ?? e).split("\n")[0]}`);
   } finally {
     await login.close();
+  }
+}
+
+// Sign in through /login as a named account, once there is more than one:
+// the form then asks who. `lands` says where a successful sign-in arrives.
+async function signInAs(ctx, username, password, lands) {
+  const login = await ctx.newPage();
+  try {
+    await login.goto(`${base}/login`);
+    await login.waitForFunction(
+      () => {
+        const form = document.querySelector('input[type="password"]')?.form;
+        const key = form && Object.keys(form).find((k) => k.startsWith("__reactProps$"));
+        return !!key && typeof form[key].onSubmit === "function";
+      },
+      null,
+      { timeout: 30_000 }
+    );
+    await login.getByLabel("Username").fill(username);
+    await login.fill('input[type="password"]', password);
+    await login.keyboard.press("Enter");
+    await login.waitForURL((u) => lands(u.pathname), { timeout: 30_000 });
+  } catch (e) {
+    await login.screenshot({ path: path.join(OUT, "signin-as-failed.png"), fullPage: true }).catch(() => {});
+    throw new Error(`sign-in as ${username} failed at ${login.url()}: ${String(e?.message ?? e).split("\n")[0]}`);
+  } finally {
+    await login.close();
+  }
+}
+
+// Accounts (#590). With a member added and another invited by link: the
+// account page as a member and as an admin, the page a one-time link opens
+// (live, and gone), and the Accounts & groups editor, each audited in both
+// schemes. Then the invite is used: its password is chosen, the person
+// lands signed in on their account page, and the link works no more. Both
+// accounts are removed at the end, so the later phases sign in as before.
+async function accountsPhase(run) {
+  const MEMBER = { id: "smoke-member", name: "Smoke Member", password: "smoke-member-password" };
+  const admin = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await signIn(admin);
+  const api = (method, pathname, data) => admin.request[method](`${base}${pathname}`, { headers: { Origin: base }, ...(data ? { data } : {}) });
+  const say = (what) => {
+    throw new Error(what);
+  };
+  try {
+    const made = await api("post", "/api/accounts", { ...MEMBER, mustChangePassword: false });
+    if (!made.ok()) say(`adding the member failed: HTTP ${made.status()}`);
+    const invited = await api("post", "/api/accounts", { id: "smoke-invited", name: "Smoke Invited", invite: true });
+    if (!invited.ok()) say(`adding the invited account failed: HTTP ${invited.status()}`);
+    const token = (await invited.json()).invite?.token;
+    if (!/^cci_[0-9a-f]{8}_[0-9a-f]{40}$/.test(token ?? "")) say("the invite came back without its link");
+
+    for (const scheme of ["light", "dark"]) {
+      const opts = { viewport: { width: 1440, height: 900 }, colorScheme: scheme };
+      const a = await browser.newContext(opts);
+      await signInAs(a, "admin", PASSWORD, (p) => p === "/");
+      await run(a, "/admin/people", `admin-people-accounts-${scheme}`, async (page) => {
+        // The row says so once (in its own column at this width; under the
+        // name on a narrow one).
+        await page.locator('[data-row="smoke-invited"]').filter({ hasText: "Invite not used yet" }).waitFor({ timeout: 10_000 });
+      });
+      await run(a, "/admin/people?edit=smoke-member", `admin-people-editor-${scheme}`, async (page) => {
+        await page.locator("[data-inplace-editor]").getByRole("tab", { name: /^Sign-in/ }).click();
+      });
+      await run(a, "/admin/people?edit=smoke-member", `admin-people-sessions-${scheme}`, async (page) => {
+        await page.locator("[data-inplace-editor]").getByRole("tab", { name: /^Sessions/ }).click();
+      });
+      await run(a, "/admin/people", `admin-people-new-${scheme}`, async (page) => {
+        await page.getByRole("button", { name: "Add account", exact: true }).click();
+        await page.getByRole("region", { name: "New account" }).getByRole("tab", { name: /^Access/ }).click();
+      });
+      await run(a, "/admin/people", `admin-people-groups-${scheme}`, async (page) => {
+        await page.getByRole("tab", { name: /^Groups/ }).click();
+        await page.getByRole("region", { name: "Groups" }).waitFor({ timeout: 5_000 });
+      });
+      // The account page: an admin's, which is where its own sign-in lives
+      // now, and a member's (#582).
+      await run(a, "/account", `account-admin-${scheme}`);
+      await a.close();
+      const m = await browser.newContext(opts);
+      await signInAs(m, MEMBER.id, MEMBER.password, (p) => p === "/");
+      await run(m, "/account", `account-member-${scheme}`);
+      await m.close();
+      // Where a one-time link leads, signed out: a live one, and one that
+      // never was.
+      const v = await browser.newContext(opts);
+      await run(v, `/invite/${token}`, `invite-${scheme}`);
+      await run(v, `/invite/cci_00000000_${"0".repeat(40)}`, `invite-gone-${scheme}`);
+      await v.close();
+    }
+
+    // The invited person uses the link.
+    const guest = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await guest.newPage();
+    await page.goto(`${base}/invite/${token}`);
+    await page.getByLabel("New password").fill("smoke-invited-password");
+    await page.getByLabel("The same again").fill("smoke-invited-password");
+    await page.getByRole("button", { name: "Set password", exact: true }).click();
+    await page.waitForURL((u) => u.pathname === "/account", { timeout: 30_000 });
+    await page.getByText(/Your password is set, and you're signed in/).waitFor({ timeout: 10_000 });
+    if (!(await page.getByText("Smoke Invited").first().isVisible())) say("the account page isn't the invited account's");
+    await guest.close();
+    const listed = (await (await api("get", "/api/accounts")).json()).accounts.find((x) => x.id === "smoke-invited");
+    if (!listed?.hasPassword || listed.invite !== null) say("using the link didn't set the password and spend the link");
+    if (listed.sessions !== 1) say(`the invited account holds ${listed.sessions} sessions after using its link, not 1`);
+    const again = await browser.newContext();
+    const gone = await again.newPage();
+    await gone.goto(`${base}/invite/${token}`);
+    await gone.getByRole("heading", { name: "This link can't be used" }).waitFor({ timeout: 10_000 });
+    await again.close();
+    console.log("ok    an invite link sets a password once, signs the person in on their account page, and then is gone");
+  } catch (e) {
+    failures.push(`accounts: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    // One account again, so the sign-in form asks for the password alone.
+    for (const id of ["smoke-member", "smoke-invited"]) await api("delete", `/api/accounts/${id}`).catch(() => {});
+    await admin.close();
   }
 }
 

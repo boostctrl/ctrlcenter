@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { Button, Hint, ListPanel, TextField, subCardClasses } from "./ui";
 import { useToast } from "./Toast";
@@ -22,7 +22,9 @@ type Item = { id: string; name: string; rpId: string; createdAt: number; lastUse
 // What the browser is and where it is, known only after mount.
 type Here = { secure: boolean; supported: boolean; origin: string; device: string };
 
-export default function Passkeys() {
+// `onCount` hears how many the account has, each time the list is read: the
+// account page's two-factor summary counts a passkey (#575).
+export default function Passkeys({ onCount }: { onCount?: (count: number) => void } = {}) {
   const [data, setData] = useState<{ host: string; origin?: string; passkeys: Item[] } | null>(null);
   const [here, setHere] = useState<Here | null>(null);
   const [name, setName] = useState("");
@@ -30,13 +32,20 @@ export default function Passkeys() {
   const [now, setNow] = useState(() => Date.now());
   const toast = useToast();
   const confirm = useConfirm();
+  const onCountRef = useRef(onCount);
+  useEffect(() => {
+    onCountRef.current = onCount;
+  });
 
   const load = useCallback(async () => {
     const res = await fetch("/api/passkeys").catch(() => null);
     const body = res?.ok ? await res.json().catch(() => null) : null;
-    // A card in Settings → Security as well (#572): an odd answer leaves it
-    // loading rather than taking the section down with it.
-    if (Array.isArray(body?.passkeys)) setData(body);
+    // An odd answer leaves it loading rather than taking the page down
+    // with it (#572).
+    if (Array.isArray(body?.passkeys)) {
+      setData(body);
+      onCountRef.current?.(body.passkeys.length);
+    }
     setNow(Date.now());
   }, []);
   useEffect(() => {

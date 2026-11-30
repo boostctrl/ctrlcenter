@@ -7,6 +7,8 @@ import { hashPassword } from "@/lib/auth";
 import { requireRecentAuth } from "@/lib/reauth";
 import { accountCreateSchema, userSchema } from "@/lib/schema";
 import { listSessions, sessionAccount } from "@/lib/sessions";
+import { createInvite, pendingInvites } from "@/lib/invites";
+import { passwordConfigured } from "@/lib/accounts";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { notifySecurityEvent } from "@/lib/security-alerts";
 
@@ -23,6 +25,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const sessions = await listSessions();
+  const invites = await pendingInvites();
   const accounts = accountsOf(config.auth).map((u) => ({
     id: u.id,
     name: u.name,
@@ -32,8 +35,15 @@ export async function GET(request: NextRequest) {
     totp: u.totp.enabled,
     mustChangePassword: u.mustChangePassword,
     requireTwoFactor: u.requireTwoFactor,
-    // How many passkeys it has (#537); never the keys.
+    // How many passkeys it has (#537), and which (#577): the name each was
+    // given, where it works and when it was last used; never the keys.
     passkeys: u.passkeys.length,
+    passkeyList: u.passkeys.map(({ id, name, rpId, createdAt, lastUsedAt }) => ({ id, name, rpId, createdAt, lastUsedAt })),
+    // Whether it can sign in with a password at all: one made with an
+    // invite has none until the link is used (#579).
+    hasPassword: passwordConfigured(u),
+    // Its one-time link, while one is waiting to be used; never the link.
+    invite: invites.has(u.id) ? { purpose: invites.get(u.id)!.purpose, expiresAt: invites.get(u.id)!.expiresAt } : null,
     // The provider account it is connected to (#555), by the name it had.
     provider: u.provider ? { name: u.provider.name } : null,
     createdAt: u.createdAt,
@@ -52,8 +62,9 @@ export async function GET(request: NextRequest) {
 }
 
 // A new account (#423), with the first password the admin hands over and,
-// by default, a new one to be chosen at its first sign-in. Step-up: it
-// creates a way in.
+// by default, a new one to be chosen at its first sign-in; or with none and
+// a one-time invite link (#579), which comes back once, here, for the admin
+// to pass on. Step-up: it creates a way in.
 export async function POST(request: NextRequest) {
   const config = await readConfigInternal();
   const viewer = await viewerOf(request, config.auth);
@@ -66,10 +77,12 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, { status: 400 });
   }
-  const { password, ...rest } = parsed.data;
-  const { hash, salt } = await hashPassword(password);
+  const { password, invite, ...rest } = parsed.data;
+  const { hash, salt } = password !== undefined ? await hashPassword(password) : { hash: "", salt: "" };
   const account = userSchema.parse({
     ...rest,
+    // The person chooses the password themselves from an invite.
+    ...(invite ? { mustChangePassword: false } : {}),
     passwordHash: hash,
     passwordSalt: salt,
     createdAt: new Date().toISOString(),
@@ -81,7 +94,22 @@ export async function POST(request: NextRequest) {
     throw e;
   }
   notifySecurityEvent(await recordSecurityEvent("account.created", eventMeta(request, viewer.account.id), account.id));
-  const { passwordHash: _h, passwordSalt: _s, totp: _t, ...shown } = account;
-  void _h; void _s; void _t;
-  return NextResponse.json({ ...shown, totp: false, sessions: 0 }, { status: 201 });
+  const link = invite ? await createInvite(account.id, "invite", viewer.account.id) : null;
+  if (link) await recordSecurityEvent("invite.created", eventMeta(request, viewer.account.id), `invite for ${account.id}`);
+  const { passwordHash: _h, passwordSalt: _s, totp: _t, passkeys: _p, ...shown } = account;
+  void _h; void _s; void _t; void _p;
+  return NextResponse.json(
+    {
+      ...shown,
+      totp: false,
+      passkeys: 0,
+      passkeyList: [],
+      hasPassword: !invite,
+      sessions: 0,
+      // The link's token, once: the page builds the address from where it
+      // is open, which the server can't know behind a proxy.
+      invite: link ? { token: link.token, purpose: link.record.purpose, expiresAt: link.record.expiresAt } : null,
+    },
+    { status: 201 }
+  );
 }

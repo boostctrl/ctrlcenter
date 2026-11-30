@@ -50,18 +50,18 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
       if (!e.newAddress) return null;
       return {
         title: "Sign-in from a new address",
-        body: `${who} signed in to the admin portal ${where(e)} with ${e.userAgent || "an unknown browser"}. If that wasn't you, sign out everywhere else in Admin → Security and change the password.`,
+        body: `${who} signed in to the admin portal ${where(e)} with ${e.userAgent || "an unknown browser"}. If that wasn't you, sign out everywhere else and change the password, on your account page.`,
       };
     case "session.moved":
       return {
         title: "Session used from a new address",
-        body: `A session of ${whose} that ${e.detail ?? "signed in elsewhere"} was just used ${where(e)} with ${e.userAgent || "an unknown browser"}. If that wasn't you, sign out everywhere else in Admin → Security and change the password.`,
+        body: `A session of ${whose} that ${e.detail ?? "signed in elsewhere"} was just used ${where(e)} with ${e.userAgent || "an unknown browser"}. If that wasn't you, sign out everywhere else and change the password, on your account page.`,
       };
     case "signin.locked":
       if (e.detail === CODES_LOCKED) {
         return {
           title: "Two-factor codes paused after repeated failures",
-          body: `Too many wrong authentication codes were tried for ${whose}, most recently ${where(e)}. Whoever is trying has the password: code sign-in is paused for a while, and nothing got in. Change the password in Admin → Security.`,
+          body: `Too many wrong authentication codes were tried for ${whose}, most recently ${where(e)}. Whoever is trying has the password: code sign-in is paused for a while, and nothing got in. Change the password on your account page.`,
         };
       }
       if (e.detail === ACCOUNT_LOCKED) {
@@ -98,6 +98,16 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
       return {
         title: "Password reset for an account",
         body: `${who} reset the password of ${e.detail ?? "an account"} ${where(e)}. That account's sessions were signed out, and it must choose a new password at its next sign-in.`,
+      };
+    case "invite.created":
+      return {
+        title: "One-time sign-in link made",
+        body: `${who} made a one-time link for ${e.detail ?? "an account"} ${where(e)}. Whoever opens it can choose that account's password, once, within 72 hours.`,
+      };
+    case "invite.used":
+      return {
+        title: "Password chosen from a one-time link",
+        body: `The password of ${whose} was chosen from a one-time link ${where(e)}. Its other sessions were signed out. If nobody expected that, reset the password and check who was sent the link.`,
       };
     case "actions.enabled":
       return {

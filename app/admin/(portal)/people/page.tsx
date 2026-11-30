@@ -5,7 +5,10 @@ import PeoplePage from "@/components/admin/pages/PeoplePage";
 
 export const metadata: Metadata = { title: adminTitle("people") };
 
-export default async function Page() {
+// ?edit=<id> names the account whose editor is open (#590), read here as on
+// the Apps page.
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage(adminPage("people").href);
-  return <PeoplePage />;
+  const { edit } = await searchParams;
+  return <PeoplePage edit={typeof edit === "string" ? edit : undefined} />;
 }

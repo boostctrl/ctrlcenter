@@ -39,8 +39,10 @@ Built with Next.js 16, React 19, and Tailwind v4.
     board, app or bookmark can be shared with named accounts and groups (its
     `audience`), so a member who signs in sees it too.
   - **Accounts** — Admin → Accounts & groups adds admins (who run the
-    portal) and members (who sign in to see what is shared with them); each
-    has its own password, optional two-factor and sessions, kept at `/account`.
+    portal) and members (who sign in to see what is shared with them), by a
+    one-time invite link they choose their own password from; each has its
+    own password, optional two-factor, passkeys and sessions, kept at
+    `/account`.
 
 - **Uptime, status & alerts.** Optional reachability checks put an online/offline
   dot on each app and power a dedicated **/status** page with per-service **uptime
@@ -479,9 +481,16 @@ bookmarks:
 Admin → Accounts & groups adds accounts beside the founding `admin`. An
 **admin** runs the portal; a **member** signs in to see the public boards,
 apps and bookmarks plus the private ones shared with them (each private item's
-*audience*, above). Every account has its own password, optional two-factor
-and sessions, kept at `/account`. The accounts live under `auth.users` in
-`config.yaml`, written by the app:
+*audience*, above). **Add account** makes a one-time **invite link** to pass
+on: the person opens it and chooses their own password. It works once, for 72
+hours. (A first password to hand over is still there for those who prefer
+it, and **Send reset link** does the same for a forgotten password.) Every
+account, admins included, has its own display name, password, optional
+two-factor, passkeys and sessions, kept at `/account`; an admin can remove a
+lost passkey or turn off a lost authenticator from the account's row. The
+accounts live under `auth.users` in `config.yaml`, written by the app; a
+link that hasn't been used yet is kept, as a hash, in `invites.json` beside
+it:
 
 ```yaml
 auth:
@@ -543,7 +552,7 @@ two-factor authentication** instead. The client secret can come from
 #### Passkeys
 
 Each account can add **passkeys** on its account page (**Your account** in
-the corner menu; an admin also finds them under Admin → Security) and then
+the corner menu and the admin's sidebar) and then
 sign in with a fingerprint, face or device PIN instead of its password and
 code; the sign-in form offers them, and supporting browsers suggest one in the
 username field. A passkey asks for user verification, so it counts as
@@ -627,9 +636,9 @@ for reuse. You can also paste a direct image URL or a `data:` URI.
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `ADMIN_PASSWORD` | yes | Bootstrap password for the `admin` account at `/admin`. After you set one in **Admin → Security → Password**, login uses that. **Special characters:** quote the value in `.env` and double any literal `$` as `$$` (docker compose interpolates `$`), or a complex password can be mangled before the app sees it. |
+| `ADMIN_PASSWORD` | yes | Bootstrap password for the `admin` account at `/admin`. After you set one on **Your account → Sign-in**, login uses that. **Special characters:** quote the value in `.env` and double any literal `$` as `$$` (docker compose interpolates `$`), or a complex password can be mangled before the app sees it. |
 | `SESSION_SECRET` | no | Secret used to sign session cookies. If unset, a random one is generated on first start and kept in the config volume (`session-secret`); only if that volume isn't writable does it fall back to deriving one from `ADMIN_PASSWORD`. Set it yourself to manage the secret explicitly (e.g. `openssl rand -base64 32`). |
-| `CONFIG_PATH` | no | Path to the config file (default `./config/config.yaml`; the container sets `/config/config.yaml`). The uptime history (`status-history.db`, a SQLite database), the admin session list (`sessions.json`), the security log (`security-events.jsonl`), the inbound webhooks still waiting to go out as one (`webhook-digest.json`), the Integrations page's last day of readings for its charts (`monitor-history.json`), the alerts still open, so a restart doesn't announce them again (`alert-state.json`), and uploaded custom icons (`uploads/`) are written beside it. |
+| `CONFIG_PATH` | no | Path to the config file (default `./config/config.yaml`; the container sets `/config/config.yaml`). The uptime history (`status-history.db`, a SQLite database), the admin session list (`sessions.json`), the one-time invite and reset links not yet used (`invites.json`, hashes only), the security log (`security-events.jsonl`), the inbound webhooks still waiting to go out as one (`webhook-digest.json`), the Integrations page's last day of readings for its charts (`monitor-history.json`), the alerts still open, so a restart doesn't announce them again (`alert-state.json`), and uploaded custom icons (`uploads/`) are written beside it. |
 | `CONFIG_KEY` | no | Key for the stored credentials in `config.yaml` (integration passwords and API keys, alert channel tokens and webhook addresses, inbound webhook tokens, API widget header values, the SMTP and calendar passwords), which are encrypted at rest. If unset, a random key is generated on first start and kept beside the config (`config.key`); back it up with `config.yaml`. Set it to keep the key out of the volume (e.g. `openssl rand -base64 32`). To change it, set the new one and move the old one to `CONFIG_KEY_PREVIOUS` until the next save. |
 | `CTRLCENTER_OIDC_CLIENT_SECRET` | no | The sign-in provider's client secret (Admin → Sign-in methods → Sign in with a provider), kept out of `config.yaml`; it wins over the stored one. |
 | `CONFIG_KEY_PREVIOUS` | no | The `CONFIG_KEY` before the current one, accepted for reading while credentials move to the new key. |
