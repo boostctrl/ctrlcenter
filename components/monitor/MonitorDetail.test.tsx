@@ -77,4 +77,36 @@ describe("MonitorDetail", () => {
     expect(screen.getByRole("region", { name: "Coming up" })).toBeDefined();
     expect(screen.queryByText("Can’t reach Sonarr 4K")).toBeNull();
   });
+
+  // #205: Gluetun's page leads with what is wrong when its guard is broken.
+  it("leads a Gluetun's page with the guard when torrents move outside the VPN", () => {
+    const gluetun = (data: object) =>
+      ({ id: "vpn", service: "gluetun", label: "VPN", actionsAllowed: false, openUrl: null, data, error: null }) as DetailResult;
+    const client = { id: "qb", label: "Downloads", transferring: true, active: 2, address: { v4: "198.51.100.7", v6: null } };
+    const view = render(
+      <MonitorDetail initial={gluetun({ tunnel: "running", publicIp: "203.0.113.42", location: "Amsterdam, Netherlands", forwardedPort: 51413, guarding: client })} />
+    );
+    screen.getByText("Tunnel up. Downloads is moving data from an address that isn't the VPN's.");
+    screen.getByText("Exposed");
+    screen.getByText("Mismatch");
+    expect(screen.getByRole("link", { name: "Downloads" }).getAttribute("href")).toBe("/admin/integrations/qb");
+    view.unmount();
+
+    // Coming out at the VPN's address, the page is calm and says so.
+    render(
+      <MonitorDetail
+        initial={gluetun({
+          tunnel: "running",
+          publicIp: "203.0.113.42",
+          location: "Amsterdam, Netherlands",
+          forwardedPort: 51413,
+          guarding: { ...client, address: { v4: "203.0.113.42", v6: null } },
+        })}
+      />
+    );
+    expect(screen.queryByText("Exposed")).toBeNull();
+    screen.getByText("Holding");
+    screen.getByText("Match");
+    screen.getByText("51413");
+  });
 });

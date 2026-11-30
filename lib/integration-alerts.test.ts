@@ -9,6 +9,7 @@ import type { TruenasSnapshot } from "./services/truenas";
 import type { ArrSnapshot } from "./services/arr";
 import type { QbittorrentSnapshot } from "./services/qbittorrent";
 import type { UnifiSnapshot } from "./services/unifi";
+import type { GluetunSnapshot, GuardedClient } from "./services/gluetun";
 import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
 import { alertStateSaved, resetAlertState } from "./alert-state";
 import {
@@ -146,6 +147,7 @@ describe("the other types' conditions", () => {
       counts: { total: 9, downloading: count, seeding: 0, paused: 0, errored: 0, stalled: count },
       torrents: [],
       stalled,
+      external: null,
     });
     const read = CONDITION_READERS.qbittorrent!.stalled;
     const r = read(snap([{ hash: "h1", name: "Ubuntu 24.04" }]), ctx());
@@ -225,6 +227,59 @@ describe("the other types' conditions", () => {
     expect(partial?.unread?.("1/api")).toBe(false);
     // Nothing loaded is no reading.
     expect(read(one, ctx())).toBeNull();
+  });
+});
+
+// #205: the VPN guard's two conditions.
+describe("Gluetun's conditions", () => {
+  const items = (r: ConditionReading | null) => Object.fromEntries(r?.items ?? []);
+  const VPN = "203.0.113.42";
+  const client = (over: Partial<GuardedClient> = {}): GuardedClient => ({
+    id: "qb",
+    label: "qBittorrent",
+    transferring: true,
+    active: 2,
+    address: { v4: VPN, v6: null },
+    ...over,
+  });
+  const snap = (over: Partial<GluetunSnapshot> = {}): GluetunSnapshot => ({
+    tunnel: "running",
+    publicIp: VPN,
+    location: null,
+    forwardedPort: null,
+    ...over,
+  });
+  const ctx: ReaderContext = { integration: { type: "gluetun" }, known: () => false };
+  const elsewhere = { v4: "198.51.100.7", v6: null };
+
+  it("reads the tunnel, saying so when the client is still moving data", () => {
+    const read = CONDITION_READERS.gluetun!.tunnel;
+    expect(items(read(snap()))).toEqual({ tunnel: { bad: false, text: "the VPN tunnel is back up" } });
+    expect(items(read(snap({ tunnel: "stopped", publicIp: null })))).toEqual({ tunnel: { bad: true, text: "the VPN tunnel is down" } });
+    expect(items(read(snap({ tunnel: "stopped", publicIp: null, guarding: client() })))).toEqual({
+      tunnel: { bad: true, text: "the VPN tunnel is down, and qBittorrent is still moving data" },
+    });
+    // A status Gluetun doesn't name as either is no reading.
+    expect(items(read(snap({ tunnel: "unknown" })))).toEqual({ tunnel: "hold" });
+  });
+
+  it("reads a client moving data from another address, and nothing while that can't be told", () => {
+    const read = CONDITION_READERS.gluetun!.leak;
+    expect(items(read(snap({ guarding: client() }), ctx))).toEqual({
+      leak: { bad: false, text: "qBittorrent is going through the VPN again" },
+    });
+    const exposed = read(snap({ guarding: client({ address: elsewhere }) }), ctx);
+    // The addresses stay out of the message: one may be the home's.
+    expect(items(exposed)).toEqual({ leak: { bad: true, text: "qBittorrent is moving data from an address that isn't the VPN's" } });
+    expect(JSON.stringify(items(exposed))).not.toMatch(/198\.51|203\.0/);
+    expect(exposed?.holdMs).toBe(5 * 60_000);
+    // Not moving data, its last-seen address may be stale; unreported, or
+    // with the tunnel down, there is nothing to compare.
+    expect(items(read(snap({ guarding: client({ address: elsewhere, transferring: false }) }), ctx))).toEqual({ leak: "hold" });
+    expect(items(read(snap({ guarding: client({ address: null }) }), ctx))).toEqual({ leak: "hold" });
+    expect(items(read(snap({ tunnel: "stopped", publicIp: null, guarding: client({ address: elsewhere }) }), ctx))).toEqual({ leak: "hold" });
+    // Nothing behind it is no reading at all.
+    expect(read(snap(), ctx)).toBeNull();
   });
 });
 
@@ -689,6 +744,7 @@ describe("checkIntegrationAlerts, the other types", () => {
         counts: { total: 5, downloading: stalled.length, seeding: 0, paused: 0, errored: 0, stalled: stalled.length },
         torrents: [],
         stalled: stalled.map((name) => ({ hash: `h-${name}`, name })),
+        external: null,
       });
 
     it("warns once a download has been stalled for half an hour, and when it no longer is", async () => {
@@ -782,5 +838,80 @@ describe("what the check remembers of an item (#540)", () => {
     // Back on with the camera offline: it wasn't seen connected under this watch.
     await checkIntegrationAlerts(net, [snap(3, { Camera: false })]);
     expect(await sent()).toEqual([]);
+  });
+});
+
+describe("checkIntegrationAlerts, the VPN guard (#205)", () => {
+  let dir: string;
+  const MIN = 60_000;
+  const VPN = "203.0.113.42";
+  const vpn = configSchema.parse({
+    settings: { alerts: { enabled: true, confirmations: 2, channels: [{ id: "c", type: "webhook", url: "https://hook" }] } },
+    integrations: [{ id: "vpn", type: "gluetun", name: "VPN", url: "http://gluetun.lan:8000", alertOn: ["tunnel", "leak"] }],
+  });
+  const snap = (at: number, over: Partial<GluetunSnapshot> = {}, address: string | null = VPN): MonitorEntry =>
+    ({
+      id: "vpn",
+      type: "gluetun",
+      label: "VPN",
+      configured: true,
+      enabled: true,
+      urlSet: true,
+      actionsAllowed: false,
+      error: null,
+      at,
+      data: {
+        tunnel: "running",
+        publicIp: VPN,
+        location: null,
+        forwardedPort: null,
+        guarding: { id: "qb", label: "qBittorrent", transferring: true, active: 1, address: address ? { v4: address, v6: null } : null },
+        ...over,
+      },
+    }) as MonitorEntry;
+  const sent = async () => {
+    const { dispatchAlerts } = await import("./alerts");
+    const all = vi.mocked(dispatchAlerts).mock.calls.flatMap((c) => c[1]);
+    vi.mocked(dispatchAlerts).mockClear();
+    return all.map((a) => `${a.event.type}: ${a.event.detail}`);
+  };
+
+  beforeEach(async () => {
+    resetAlertState();
+    resetCountedSnapshots();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrl-integration-alerts-"));
+    vi.stubEnv("CONFIG_PATH", path.join(dir, "config.yaml"));
+    await sent();
+  });
+  afterEach(async () => {
+    await alertStateSaved();
+    resetAlertState();
+    vi.unstubAllEnvs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("warns when the tunnel goes down, and when it is back", async () => {
+    await checkIntegrationAlerts(vpn, [snap(1)], 0);
+    await checkIntegrationAlerts(vpn, [snap(2, { tunnel: "stopped", publicIp: null })], MIN);
+    await checkIntegrationAlerts(vpn, [snap(3, { tunnel: "stopped", publicIp: null })], 2 * MIN);
+    expect(await sent()).toEqual(["warning: the VPN tunnel is down, and qBittorrent is still moving data"]);
+    await checkIntegrationAlerts(vpn, [snap(4)], 3 * MIN);
+    expect(await sent()).toEqual(["cleared: the VPN tunnel is back up"]);
+  });
+
+  it("rides out a change of exit, and warns when the mismatch lasts", async () => {
+    await checkIntegrationAlerts(vpn, [snap(1)], 0);
+    // The VPN reconnects elsewhere; qBittorrent catches up two minutes on.
+    await checkIntegrationAlerts(vpn, [snap(2, {}, "198.51.100.7")], MIN);
+    await checkIntegrationAlerts(vpn, [snap(3, {}, "198.51.100.7")], 2 * MIN);
+    await checkIntegrationAlerts(vpn, [snap(4)], 3 * MIN);
+    expect(await sent()).toEqual([]);
+
+    for (let m = 4; m <= 8; m++) await checkIntegrationAlerts(vpn, [snap(m + 1, {}, "198.51.100.7")], m * MIN);
+    expect(await sent()).toEqual([]);
+    await checkIntegrationAlerts(vpn, [snap(10, {}, "198.51.100.7")], 9 * MIN);
+    expect(await sent()).toEqual(["warning: qBittorrent is moving data from an address that isn't the VPN's"]);
+    await checkIntegrationAlerts(vpn, [snap(11)], 10 * MIN);
+    expect(await sent()).toEqual(["cleared: qBittorrent is going through the VPN again"]);
   });
 });

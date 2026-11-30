@@ -12,6 +12,7 @@ import type { ServiceSnapshotMap } from "@/lib/services/registry";
 import type { MonitorEntry } from "@/lib/monitor";
 import { serviceState, type ServiceState } from "@/lib/monitor-state";
 import { formatBytes, formatEta, formatSpeed } from "@/lib/format";
+import { guardVerdict } from "@/lib/vpn-guard";
 
 // A service's tile visual — chosen so it always means something:
 //   spark    — a line sparkline over a per-unit series (AdGuard query volume)
@@ -176,6 +177,34 @@ export const GLANCES: {
       ring: total > 0 ? wireless / total : undefined,
       alert: !d.internet.up || d.devices.disconnected > 0,
       lines: [`${wireless} wifi · ${wired} wired`, line(wan), devices],
+    };
+  },
+  gluetun: (d) => {
+    const v = guardVerdict(d);
+    const up = d.tunnel === "running";
+    const client = d.guarding;
+    return {
+      center: v.level === "bad" ? "!" : "VPN",
+      caption: !up ? "tunnel down" : v.exposed ? "exposed" : "tunnel up",
+      // A whole ring, in the danger colour when the guard is broken: there
+      // is no proportion to show, only whether it holds.
+      ring: 1,
+      alert: v.level === "bad",
+      lines: [
+        up ? line(d.publicIp ? `${d.publicIp}${d.location ? ` · ${d.location}` : ""}` : "Connected") : "VPN is down",
+        ...(client
+          ? [
+              line(
+                v.unguarded
+                  ? `⚠ ${client.label} is moving data`
+                  : v.exposed
+                    ? `⚠ ${client.label} isn't behind it`
+                    : `${client.label}: ${client.transferring ? "moving data" : client.active > 0 ? `${client.active} active` : "idle"}`
+              ),
+            ]
+          : []),
+        ...(up && d.forwardedPort ? [`Port ${d.forwardedPort} forwarded`] : []),
+      ],
     };
   },
   truenas: (d) => {
@@ -393,6 +422,17 @@ export const PUBLIC_GLANCES: {
           ? `${plural(d.devices.disconnected, "device")} down`
           : `${plural(d.devices.online, "device")} online`,
       ],
+    };
+  },
+  // A visitor sees whether the VPN is up, and nothing of where it comes out.
+  gluetun: (d) => {
+    const up = d.tunnel === "running";
+    return {
+      center: up ? "VPN" : "!",
+      caption: up ? "tunnel up" : "tunnel down",
+      ring: 1,
+      alert: !up,
+      lines: [up ? "Connected" : "VPN is down"],
     };
   },
   truenas: (d) => {

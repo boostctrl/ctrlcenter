@@ -318,3 +318,80 @@ describe("integration instances (#300)", () => {
   });
 });
 
+// #205: a Gluetun entry carries the qBittorrent it guards, read from that
+// integration's own snapshot.
+describe("the VPN guard's client", () => {
+  const VPN = "203.0.113.42";
+  function stubBoth(opts: { qbFails?: boolean; address?: string; down?: number } = {}) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input));
+        if (url.host === "gluetun.local:8000") {
+          if (url.pathname === "/v1/vpn/status") return new Response(JSON.stringify({ status: "running" }));
+          if (url.pathname === "/v1/publicip/ip") return new Response(JSON.stringify({ public_ip: VPN }));
+          return new Response("{}", { status: 404 });
+        }
+        if (opts.qbFails) return new Response("boom", { status: 500 });
+        if (url.pathname === "/api/v2/auth/login") return new Response("Ok.", { headers: { "set-cookie": "SID=abc; path=/" } });
+        if (url.pathname === "/api/v2/sync/maindata")
+          return new Response(
+            JSON.stringify({
+              rid: 1,
+              full_update: true,
+              torrents: { h1: { name: "t", state: "downloading" }, h2: { name: "u", state: "uploading" } },
+              server_state: { dl_info_speed: opts.down ?? 5000, up_info_speed: 0, last_external_address_v4: opts.address ?? VPN },
+            })
+          );
+        return new Response("not found", { status: 404 });
+      })
+    );
+  }
+  const pair = (gluetun: Partial<Integration> = {}, qbUrl = "http://qb.local:8080") =>
+    integrations({
+      gluetun: { enabled: true, url: "http://gluetun.local:8000", apiKey: "k", ...gluetun },
+      qbittorrent: { enabled: true, url: qbUrl, username: "u", password: "p", name: "Downloads" },
+    });
+  const guarding = (snap: MonitorSnapshot) => {
+    const e = at(snap, "gluetun");
+    return e.type === "gluetun" ? e.data?.guarding : undefined;
+  };
+  beforeEach(() => {
+    const g = globalThis as { __ctrlcenterQbitSessions?: Map<string, unknown>; __ctrlcenterQbitSync?: Map<string, unknown> };
+    g.__ctrlcenterQbitSessions?.clear();
+    g.__ctrlcenterQbitSync?.clear();
+  });
+
+  it("is the first qBittorrent, with whether it is moving data and where it sees itself", async () => {
+    stubBoth();
+    expect(guarding(await getMonitorSnapshot(pair(), false))).toEqual({
+      id: "qbittorrent",
+      label: "Downloads",
+      transferring: true,
+      active: 2,
+      address: { v4: VPN, v6: null },
+    });
+  });
+
+  it("is left out when the Gluetun guards nothing, or names one that isn't there", async () => {
+    stubBoth();
+    expect(guarding(await getMonitorSnapshot(pair({ guards: false }), false))).toBeUndefined();
+    swrCache("monitor", 0).deleteWhere(() => true);
+    expect(guarding(await getMonitorSnapshot(pair({ guards: "another" }), false))).toBeUndefined();
+  });
+
+  it("is left out while the qBittorrent can't be read, which says nothing of this moment", async () => {
+    stubBoth({ qbFails: true });
+    const snap = await getMonitorSnapshot(pair(), false);
+    expect(at(snap, "qbittorrent").error).not.toBeNull();
+    expect(at(snap, "gluetun").error).toBeNull();
+    expect(guarding(snap)).toBeUndefined();
+  });
+
+  it("doesn't write the client into the cached snapshot other readers share", async () => {
+    stubBoth();
+    await getMonitorSnapshot(pair(), false);
+    // The same cached Gluetun snapshot, now with nothing behind it.
+    expect(guarding(await getMonitorSnapshot(pair({ guards: false }), false))).toBeUndefined();
+  });
+});

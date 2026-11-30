@@ -23,6 +23,7 @@ import type { ServiceId, ServiceSnapshotMap } from "./services/registry";
 import { alertAfterMinutes, alertConditionsOn } from "./services/ids";
 import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
 import { resolveIntegration } from "./services/resolve";
+import { guardVerdict, sameAddress } from "./vpn-guard";
 import { activeChannels } from "./alert-channels";
 import { dispatchAlerts } from "./alerts";
 import { loadAlertState, readBook, writeBook } from "./alert-state";
@@ -150,6 +151,50 @@ export const CONDITION_READERS: Readers = {
         else if (known(dev.id)) items.set(dev.id, { bad: true, text: `${dev.name} is offline` });
       }
       return { items, gone: null };
+    },
+  },
+  gluetun: {
+    // The VPN itself. A status Gluetun doesn't name as running or stopped is
+    // neither.
+    tunnel: (d) => ({
+      items: new Map<string, ItemReading>([
+        [
+          "tunnel",
+          d.tunnel === "running"
+            ? { bad: false, text: "the VPN tunnel is back up" }
+            : d.tunnel === "stopped"
+              ? {
+                  bad: true,
+                  text: guardVerdict(d).unguarded
+                    ? `the VPN tunnel is down, and ${d.guarding?.label} is still moving data`
+                    : "the VPN tunnel is down",
+                }
+              : "hold",
+        ],
+      ]),
+      gone: null,
+    }),
+    // The qBittorrent behind it, reaching the internet some other way. It
+    // reports the address it last detected, which trails a change of exit and
+    // stands still while nothing moves: only a mismatch while it is moving
+    // data counts, and only once it has lasted. Without a client to compare
+    // (none set, or its snapshot couldn't be read) there is no reading. The
+    // addresses stay out of the message: one of them may be the home's.
+    leak: (d, ctx) => {
+      const client = d.guarding;
+      if (!client) return null;
+      const same = d.tunnel === "running" ? sameAddress(d) : null;
+      const item: ItemReading =
+        same === true
+          ? { bad: false, text: `${client.label} is going through the VPN again` }
+          : same === false && client.transferring
+            ? { bad: true, text: `${client.label} is moving data from an address that isn't the VPN's` }
+            : "hold";
+      return {
+        items: new Map([["leak", item]]),
+        gone: null,
+        holdMs: (ctx ? alertAfterMinutes(ctx.integration, "leak") : 0) * 60_000,
+      };
     },
   },
   truenas: {

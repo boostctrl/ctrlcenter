@@ -20,7 +20,7 @@ export function resolveIntegration(
 ): ResolvedIntegration {
   const meta = SERVICE_META[i.type];
   const legacy = (field: "password" | "apiKey", stored: string) =>
-    i.id === i.type && (meta.credentials === "apiKey") === (field === "apiKey")
+    i.id === i.type && meta.legacyEnv && (meta.credentials === "apiKey") === (field === "apiKey")
       ? resolveSecret(meta.legacyEnv, stored)
       : stored;
   return {

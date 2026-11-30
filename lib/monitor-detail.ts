@@ -15,7 +15,8 @@
 
 import type { Integration } from "./schema";
 import { isServiceConfigured, SERVICES, type DetailData, type ServiceId } from "./services/registry";
-import { integrationLabels } from "./services/ids";
+import { guardedBy, integrationLabels, SERVICE_META } from "./services/ids";
+import { getMonitorSnapshot, guardedClient } from "./monitor";
 import { resolveIntegration } from "./services/resolve";
 import { ServiceError } from "./services/http";
 import { log, errorReason } from "./log";
@@ -77,9 +78,20 @@ export async function getServiceDetail(
     actionsAllowed: integration.allowActions === true && actionsEnabled,
   };
   const resolved = resolveIntegration(integration);
-  const base = { ...head, openUrl: openUrlOf(resolved.url) };
+  const base = { ...head, openUrl: SERVICE_META[integration.type].noWebUi ? null : openUrlOf(resolved.url) };
   try {
     const data = await SERVICES[integration.type].detail(resolved);
+    // A Gluetun's page shows what it guards too (#205): the qBittorrent
+    // behind it, from the snapshot the Monitor's cache holds.
+    if (integration.type === "gluetun") {
+      const behind = guardedBy(integration, integrations);
+      const client = behind ? guardedClient((await getMonitorSnapshot([behind], actionsEnabled))[0]) : null;
+      // Named as the whole list names it ("qBittorrent 2").
+      if (client) {
+        const guarding = { ...client, label: integrationLabels(integrations)[client.id] };
+        return { ...base, data: { ...data, guarding }, error: null } as DetailResult;
+      }
+    }
     return { ...base, data, error: null } as DetailResult;
   } catch (e) {
     const reason = e instanceof ServiceError ? e.message : "Detail failed";

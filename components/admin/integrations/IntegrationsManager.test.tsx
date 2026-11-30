@@ -253,6 +253,38 @@ describe("Integrations: configuring (#586)", () => {
     expect((within(warned).getByRole("switch", { name: "A health check fails" }) as HTMLInputElement).checked).toBe(false);
   });
 
+  it("lets a Gluetun say which qBittorrent runs behind it (#205)", async () => {
+    const user = userEvent.setup();
+    const vpn = integrationSchema.parse({ id: "vpn", type: "gluetun", name: "VPN", url: "http://gluetun.lan:8000" });
+    const qb = (id: string, name: string) =>
+      integrationSchema.parse({ id, type: "qbittorrent", name, url: `http://${id}.lan`, username: "u", password: SECRET_PLACEHOLDER });
+    mount([vpn, qb("qb", "Downloads"), qb("qb-2", "Seedbox")]);
+    await user.click(screen.getByRole("button", { name: "Configure VPN" }));
+    const editor = editorOf("Configure VPN");
+    // The field's hint is part of its label.
+    const behind = within(editor).getByRole("combobox", { name: /^qBittorrent behind it/ }) as HTMLSelectElement;
+    // Nothing chosen yet: the first qBittorrent is the one in effect.
+    expect(behind.value).toBe("qb");
+    expect([...behind.options].map((o) => o.textContent)).toEqual(["Downloads", "Seedbox", "None"]);
+    // A key is optional for a Gluetun that answers without one.
+    within(editor).getByText(/Leave blank for a Gluetun that answers without one/);
+
+    await user.selectOptions(behind, "qb-2");
+    await waitFor(() => expect(saves).toHaveLength(1), { timeout: 2000 });
+    expect(saves[0].upsert![0].guards).toBe("qb-2");
+    await user.selectOptions(behind, "");
+    await waitFor(() => expect(saves).toHaveLength(2), { timeout: 2000 });
+    expect(saves[1].upsert![0].guards).toBe(false);
+    expect(behind.value).toBe("");
+  });
+
+  it("offers no such choice to a type that guards nothing", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    expect(within(editorOf("Configure NAS")).queryByRole("combobox", { name: /behind it/ })).toBeNull();
+  });
+
   it("disconnects after asking, and takes the card away", async () => {
     const user = userEvent.setup();
     mount();

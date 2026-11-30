@@ -39,7 +39,7 @@ const SETTINGS: Row[] = [
     "Connect a service",
     "integrations",
     null,
-    "add integration sonarr radarr plex qbittorrent portainer truenas adguard unifi seerr tautulli api key",
+    "add integration sonarr radarr plex qbittorrent portainer truenas adguard unifi seerr tautulli gluetun vpn api key",
   ],
   ["Alert channels", "alerts", null, "notifications discord slack ntfy gotify telegram email smtp webhook apprise pushover"],
   ["Confirmations before down", "alerts", "Alerts", "retries flapping failures threshold"],

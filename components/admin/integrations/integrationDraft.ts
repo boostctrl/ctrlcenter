@@ -29,7 +29,7 @@ export const isEnvReference = (v: string) => /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.te
 // is kept only while its switch is on and it differs from the type's own.
 export function integrationPayload(d: IntegrationDraft): Integration {
   const alertOn = [...(d.alertOn ?? [])].sort();
-  const { alertOn: _on, alertAfter: _after, ...rest } = d;
+  const { alertOn: _on, alertAfter: _after, guards, ...rest } = d;
   void _on;
   void _after;
   const alertAfter = Object.fromEntries(
@@ -45,6 +45,8 @@ export function integrationPayload(d: IntegrationDraft): Integration {
     url: d.url.trim(),
     ...(alertOn.length > 0 ? { alertOn } : {}),
     ...(Object.keys(alertAfter).length > 0 ? { alertAfter } : {}),
+    // Only a type that stands guard keeps what it guards.
+    ...(SERVICE_META[d.type].guards && guards !== undefined ? { guards } : {}),
   };
 }
 

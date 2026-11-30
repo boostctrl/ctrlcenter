@@ -33,3 +33,36 @@ describe("Sonarr and Radarr glance health line", () => {
     expect(g.lines).toEqual(["No recent activity"]);
   });
 });
+
+// #205: the VPN guard's card.
+describe("Gluetun's glance", () => {
+  const client = { id: "qb", label: "qBittorrent", transferring: true, active: 3, address: { v4: "203.0.113.42", v6: null } };
+  const up = { tunnel: "running" as const, publicIp: "203.0.113.42", location: "Amsterdam, Netherlands", forwardedPort: 51413 };
+
+  it("shows where the tunnel comes out, what is behind it and the forwarded port", () => {
+    expect(GLANCES.gluetun({ ...up, guarding: client }, NOW)).toEqual({
+      center: "VPN",
+      caption: "tunnel up",
+      ring: 1,
+      alert: false,
+      lines: ["203.0.113.42 · Amsterdam, Netherl…", "qBittorrent: moving data", "Port 51413 forwarded"],
+    });
+    expect(GLANCES.gluetun({ ...up, forwardedPort: null }, NOW).lines).toEqual(["203.0.113.42 · Amsterdam, Netherl…"]);
+  });
+
+  it("is loud when torrents move while the tunnel is down", () => {
+    const g = GLANCES.gluetun({ tunnel: "stopped", publicIp: null, location: null, forwardedPort: null, guarding: client }, NOW);
+    expect(g).toMatchObject({ center: "!", caption: "tunnel down", ring: 1, alert: true });
+    expect(g.lines).toEqual(["VPN is down", "⚠ qBittorrent is moving data"]);
+  });
+
+  it("is loud when the client moves data from another address, and calm when it only last saw one", () => {
+    const elsewhere = { ...client, address: { v4: "198.51.100.7", v6: null } };
+    const exposed = GLANCES.gluetun({ ...up, guarding: elsewhere }, NOW);
+    expect(exposed).toMatchObject({ center: "!", caption: "exposed", ring: 1, alert: true });
+    expect(exposed.lines[1]).toBe("⚠ qBittorrent isn't behind it");
+    const idle = GLANCES.gluetun({ ...up, guarding: { ...elsewhere, transferring: false } }, NOW);
+    expect(idle).toMatchObject({ center: "VPN", caption: "tunnel up", ring: 1, alert: false });
+    expect(idle.lines[1]).toBe("qBittorrent: 3 active");
+  });
+});

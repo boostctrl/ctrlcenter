@@ -24,6 +24,7 @@ import ArrDetail from "./detail/ArrDetail";
 import SeerrDetail from "./detail/SeerrDetail";
 import PortainerDetail from "./detail/PortainerDetail";
 import TruenasDetail from "./detail/TruenasDetail";
+import GluetunDetail from "./detail/GluetunDetail";
 
 // The client shell for a service's page (#208): the shared header
 // (breadcrumb, logo, name, status, #508) plus a poll of /api/monitor/[id]
@@ -94,6 +95,8 @@ function renderBody(result: DetailResult, refresh: () => void): ReactNode {
       return result.data && <TruenasDetail data={result.data} />;
     case "unifi":
       return result.data && <UnifiDetail data={result.data} />;
+    case "gluetun":
+      return result.data && <GluetunDetail data={result.data} />;
   }
 }
 
