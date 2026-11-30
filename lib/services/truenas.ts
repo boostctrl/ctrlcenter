@@ -4,12 +4,14 @@
 //
 // It speaks TrueNAS's JSON-RPC 2.0 API over a WebSocket at /api/current
 // (#230): REST, which it used to read, is deprecated in 25.04, raises an
-// alert each time it is called from 25.10.1, and is gone in TrueNAS 26.
-// Each reading opens a session, signs in with the key, makes its calls in
-// parallel and closes. A TrueNAS too old to have the WebSocket API (24.10
-// and earlier), or one behind a proxy that doesn't pass WebSockets on, is
-// read over REST as before, with the key as a Bearer token; so is a single
-// method this TrueNAS's WebSocket API doesn't have.
+// alert each time it is called from 25.10.1, and is gone in TrueNAS 27 (the
+// release first announced as 26). Each reading opens a session, signs in
+// with the key, makes its calls in parallel and closes. A TrueNAS too old to
+// have the WebSocket API (24.10 and earlier), or one behind a proxy that
+// doesn't pass WebSockets on, is read over REST as before, with the key as a
+// Bearer token; so is a single method this TrueNAS's WebSocket API doesn't
+// have. So is an address on plain http: a key that signs in to the
+// WebSocket API without https is revoked on the spot, where REST lets it be.
 //
 // The card answers "is my storage healthy": per-pool status and capacity, and
 // the active (non-dismissed) alerts, which already cover SMART failures,
@@ -31,7 +33,7 @@ import { log, hostOf } from "../log";
 
 // `username` is the TrueNAS user the key belongs to: with it, the session
 // signs in as TrueNAS 25.04 and later ask (auth.login_ex); without it, by
-// the key alone, which TrueNAS keeps until version 27.
+// the key alone, which TrueNAS keeps until version 28.
 export type TruenasConfig = { url: string; apiKey: string; username?: string };
 
 export type TruenasPool = {
@@ -245,7 +247,7 @@ export function mapTruenasApps(raw: unknown): TruenasApp[] {
 
 // TrueNAS 25.04 and later revoke an API key the first time it arrives over
 // plain http (#560), and then answer like any wrong key: over http, a
-// refused key says it may be that. The same goes for a plain ws:// session.
+// refused key says it may be that.
 export const REVOKED_OVER_HTTP =
   "Invalid API key. TrueNAS 25.04 and later revoke a key sent over plain http: reset it in TrueNAS and use the https address.";
 
@@ -290,12 +292,19 @@ export function truenasRpcUrl(base: string): string {
   return `${base.replace(/^http/i, "ws")}/api/current`;
 }
 
+// What TrueNAS answers a key it won't sign in: EXPIRED for one past its
+// date and for one it has just revoked for arriving without https, which is
+// how a proxy in front of TrueNAS that reaches it over plain http costs the
+// key; DENIED for a user without API access.
+export const KEY_EXPIRED =
+  "TrueNAS says the API key is expired or revoked. It revokes a key that reaches it without https, as through a proxy that talks plain http to it: reset the key in TrueNAS.";
+const KEY_DENIED = "TrueNAS denies the key's user access to its API";
+
 // Sign the session in with the key: as the key's user when one is set
-// (auth.login_ex with API_KEY_PLAIN, which TrueNAS 25.04 and later want),
-// else by the key alone (auth.login_with_api_key, deprecated, removed in
-// TrueNAS 27).
-async function signIn(rpc: RpcSession, cfg: TruenasConfig, base: string): Promise<void> {
-  const refused = isPlainHttp(base) ? REVOKED_OVER_HTTP : "Invalid API key";
+// (auth.login_ex with API_KEY_PLAIN, as TrueNAS 25.04 and later want), else
+// by the key alone (auth.login_with_api_key, which TrueNAS looks the user up
+// for and removes in version 28).
+async function signIn(rpc: RpcSession, cfg: TruenasConfig): Promise<void> {
   const username = cfg.username?.trim();
   if (username) {
     const r = await rpc.call<{ response_type?: unknown } | null>("auth.login_ex", [
@@ -303,16 +312,26 @@ async function signIn(rpc: RpcSession, cfg: TruenasConfig, base: string): Promis
     ]);
     const outcome = r && typeof r === "object" ? r.response_type : undefined;
     if (outcome === "SUCCESS") return;
-    if (outcome === "EXPIRED") throw new ServiceError("The API key has expired: make a new one in TrueNAS");
-    throw new ServiceError(isPlainHttp(base) ? refused : `${refused}, or it isn't ${username}'s`);
+    if (outcome === "EXPIRED") throw new ServiceError(KEY_EXPIRED);
+    if (outcome === "DENIED") throw new ServiceError(KEY_DENIED);
+    throw new ServiceError(`Invalid API key, or it isn't ${username}'s`);
   }
   const ok = await rpc.call<unknown>("auth.login_with_api_key", [cfg.apiKey]).catch((e: unknown) => {
     if (e instanceof RpcError && e.code === METHOD_NOT_FOUND) {
-      throw new ServiceError("This TrueNAS signs in by the key's user: add the username the key belongs to");
+      throw new ServiceError("This TrueNAS signs a key in with its user: add the user the key belongs to");
     }
     throw e;
   });
-  if (ok !== true) throw new ServiceError(refused);
+  if (ok !== true) throw new ServiceError("Invalid API key");
+}
+
+// Whether the WebSocket API may be asked at `base`. Not over plain http to
+// another machine: TrueNAS revokes a key that signs in that way. Loopback is
+// a secure transport to TrueNAS, as it is here.
+function rpcAllowed(base: string): boolean {
+  if (!isPlainHttp(base)) return true;
+  const host = new URL(base).hostname;
+  return host === "localhost" || host === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(host);
 }
 
 // Addresses already said, once a process, to be read over REST.
@@ -322,24 +341,32 @@ const toldRest = new Set<string>();
 // has one, signed in and closed after; else over REST. Nothing at the
 // address answering as a WebSocket is the only thing that falls back: a
 // session that opened and then failed (a refused key, a timeout) fails the
-// reading, as a REST error would have.
-async function withTruenas<T>(cfg: TruenasConfig, read: (src: Source) => Promise<T>): Promise<T> {
+// reading, as a REST error would have. `session` sees the session too, for
+// the probe.
+async function withTruenas<T>(
+  cfg: TruenasConfig,
+  read: (src: Source, session?: RpcSession) => Promise<T>
+): Promise<T> {
   const base = serviceBase(cfg.url);
+  const overRest = async (why: string) => {
+    const out = await read(restSource(cfg));
+    if (!toldRest.has(base)) {
+      toldRest.add(base);
+      log.info(`TrueNAS read over REST: ${why}`, { host: hostOf(base) });
+    }
+    return out;
+  };
+  if (!rpcAllowed(base)) return overRest("its address is plain http");
   let rpc: RpcSession;
   try {
     rpc = await openRpc(truenasRpcUrl(base));
   } catch (e) {
     if (!(e instanceof RpcUnavailable)) throw e;
-    const out = await read(restSource(cfg));
-    if (!toldRest.has(base)) {
-      toldRest.add(base);
-      log.info("TrueNAS has no WebSocket API at this address; reading it over REST", { host: hostOf(base) });
-    }
-    return out;
+    return overRest("no WebSocket API answered at its address");
   }
   try {
-    await signIn(rpc, cfg, base);
-    return await read(rpcSource(cfg, rpc));
+    await signIn(rpc, cfg);
+    return await read(rpcSource(cfg, rpc), rpc);
   } finally {
     rpc.close();
   }
@@ -547,13 +574,26 @@ export function getTruenasDetail(cfg: TruenasConfig): Promise<TruenasDetail> {
 // Fresh reachability check for the admin's "Test connection" button.
 // system.info needs the key and names the version, so success proves both
 // the key and that TrueNAS is on the other end. It says when the older REST
-// API answered, which TrueNAS 26 no longer has.
+// API answered, which TrueNAS 27 no longer has, and — signed in by the key
+// alone — whose key it is, for the Key's user field.
 export async function probeTruenas(cfg: TruenasConfig): Promise<ProbeResult> {
   return runProbe("truenas", () =>
-    withTruenas(cfg, async (src) => {
+    withTruenas(cfg, async (src, session) => {
       const info = await src.get<{ version?: string } | null>({ method: "system.info", rest: "/api/v2.0/system/info" });
       const version = typeof info?.version === "string" && info.version !== "" ? ` ${info.version}` : "";
-      return `TrueNAS${version}${src.api === "rest" ? " (over its older REST API)" : ""}`;
+      if (src.api === "rest") {
+        const why = rpcAllowed(serviceBase(cfg.url))
+          ? "no WebSocket API answered at this address"
+          : "use the https address, as TrueNAS 27 has none";
+        return `TrueNAS${version}, over its older REST API: ${why}`;
+      }
+      const owner = cfg.username?.trim()
+        ? ""
+        : await session
+            ?.call<{ pw_name?: unknown } | null>("auth.me")
+            .then((me) => (typeof me?.pw_name === "string" ? me.pw_name.slice(0, 64) : ""))
+            .catch(() => "");
+      return `TrueNAS${version}${owner ? `. Set Key's user to ${owner}` : ""}`;
     })
   );
 }

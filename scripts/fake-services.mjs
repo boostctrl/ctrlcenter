@@ -575,6 +575,7 @@ export function truenasRpc(req, socket, calls = []) {
       return reply(signedIn);
     }
     if (!signedIn) return fail(-32001, "Not authenticated", "ENOTAUTHENTICATED");
+    if (msg.method === "auth.me") return reply({ pw_name: "truenas_admin", pw_uid: 950 });
     const path = TRUENAS_METHODS[msg.method];
     if (!path) return fail(-32601, "Method not found");
     const body = truenas(path);

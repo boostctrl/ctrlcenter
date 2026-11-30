@@ -16,6 +16,7 @@ import {
   mapTruenasPoolDetail,
   mapTruenasDisks,
   REVOKED_OVER_HTTP,
+  KEY_EXPIRED,
 } from "./truenas";
 
 // Over REST: the address has no WebSocket API (nothing listens there; the
@@ -273,8 +274,24 @@ describe("probeTruenas", () => {
     stubApi({});
     expect(await probeTruenas(CFG)).toEqual({
       ok: true,
-      detail: "TrueNAS TrueNAS-SCALE-24.04 (over its older REST API)",
+      detail: "TrueNAS TrueNAS-SCALE-24.04, over its older REST API: no WebSocket API answered at this address",
     });
+  });
+
+  // TrueNAS revokes a key that signs in to its WebSocket API without https,
+  // where REST lets it be: a plain http address on another machine is read
+  // over REST, and the key is never offered to the WebSocket API (#230).
+  it("reads a plain http address over REST, and says to use https", async () => {
+    const fetchMock = stubApi({});
+    const ws = vi.spyOn(globalThis, "WebSocket");
+    const lan = { ...CFG, url: "http://nas.lan" };
+    expect((await getTruenasSnapshot(lan)).pools).toHaveLength(2);
+    expect(await probeTruenas(lan)).toEqual({
+      ok: true,
+      detail: "TrueNAS TrueNAS-SCALE-24.04, over its older REST API: use the https address, as TrueNAS 27 has none",
+    });
+    expect(ws).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls[0][0]).toBe("http://nas.lan/api/v2.0/pool");
   });
 
   it("folds an unreachable service into the result shape", async () => {
@@ -408,17 +425,28 @@ describe("over the WebSocket API (#230)", () => {
     expect(calls.find((c) => c.method === "disk.temperatures")?.params).toEqual([[]]);
   });
 
-  it("names the version in the probe, with nothing said of REST", async () => {
+  it("names the version in the probe, and whose key it is when no user is set", async () => {
     noRest();
-    const { url } = await truenasAt();
-    expect(await probeTruenas({ url, apiKey: FAKE_KEY })).toEqual({ ok: true, detail: "TrueNAS TrueNAS-SCALE-25.04.1" });
+    const { url, calls } = await truenasAt();
+    expect(await probeTruenas({ url, apiKey: FAKE_KEY })).toEqual({
+      ok: true,
+      detail: "TrueNAS TrueNAS-SCALE-25.04.1. Set Key's user to truenas_admin",
+    });
+    expect(calls.map((c) => c.method)).toContain("auth.me");
+    expect(await probeTruenas({ url, apiKey: FAKE_KEY, username: "truenas_admin" })).toEqual({
+      ok: true,
+      detail: "TrueNAS TrueNAS-SCALE-25.04.1",
+    });
   });
 
-  it("refuses a wrong key, saying over plain http that it may have been revoked (#560)", async () => {
+  it("refuses a wrong key, naming the user it was tried as", async () => {
     const fetchMock = noRest();
     const { url } = await truenasAt();
-    await expect(getTruenasSnapshot({ url, apiKey: "wrong" })).rejects.toThrow(REVOKED_OVER_HTTP);
-    expect(await probeTruenas({ url, apiKey: "wrong", username: "truenas_admin" })).toEqual({ ok: false, error: REVOKED_OVER_HTTP });
+    await expect(getTruenasSnapshot({ url, apiKey: "wrong" })).rejects.toThrow(/^Invalid API key$/);
+    expect(await probeTruenas({ url, apiKey: "wrong", username: "truenas_admin" })).toEqual({
+      ok: false,
+      error: "Invalid API key, or it isn't truenas_admin's",
+    });
     // A refused key is no reason to try REST.
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -459,21 +487,21 @@ describe("over the WebSocket API (#230)", () => {
     const { url } = await truenasAt(partial({ "pool.query": [] }));
     expect(await probeTruenas({ url, apiKey: "k" })).toEqual({
       ok: false,
-      error: "This TrueNAS signs in by the key's user: add the username the key belongs to",
+      error: "This TrueNAS signs a key in with its user: add the user the key belongs to",
     });
   });
 
-  it("says when the key has expired, or isn't the user's", async () => {
+  it("says when TrueNAS calls the key expired or revoked, or denies its user the API", async () => {
     noRest();
     const { url } = await truenasAt(partial({ "auth.login_ex": { response_type: "EXPIRED" } }));
-    expect(await probeTruenas({ url, apiKey: "k", username: "admin" })).toEqual({
-      ok: false,
-      error: "The API key has expired: make a new one in TrueNAS",
-    });
+    expect(await probeTruenas({ url, apiKey: "k", username: "admin" })).toEqual({ ok: false, error: KEY_EXPIRED });
+    expect(KEY_EXPIRED).toMatch(/proxy that talks plain http/);
     server?.closeAllConnections();
     await new Promise<void>((r) => server!.close(() => r()));
-    // Refused over plain http: the revoked-key message, whoever the user.
-    const other = await truenasAt(partial({ "auth.login_ex": { response_type: "AUTH_ERR" } }));
-    expect(await probeTruenas({ url: other.url, apiKey: "k", username: "admin" })).toEqual({ ok: false, error: REVOKED_OVER_HTTP });
+    const denied = await truenasAt(partial({ "auth.login_ex": { response_type: "DENIED" } }));
+    expect(await probeTruenas({ url: denied.url, apiKey: "k", username: "admin" })).toEqual({
+      ok: false,
+      error: "TrueNAS denies the key's user access to its API",
+    });
   });
 });
