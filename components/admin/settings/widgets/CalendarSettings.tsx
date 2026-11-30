@@ -4,7 +4,7 @@ import { Hint, NumberRow, SelectField, TextField, ToggleRow } from "../../ui";
 import CalendarTest from "../../CalendarTest";
 import type { InstanceEditorProps } from "./index";
 
-// A Calendar widget's fields in admin Settings → Widgets (#285, #297).
+// A Calendar widget's fields in its editor (Admin → Boards & widgets) (#285, #297).
 export default function CalendarSettings({ w, onChange }: InstanceEditorProps<"calendar">) {
   return (
     <>

@@ -6,21 +6,17 @@ import {
   type WebhookService,
   alertChannelSchema,
   feedUrls,
-  newInstance,
-  MAX_FEED_CARDS,
   MAX_BOARDS,
   newBoardId,
   integrationSchema,
 } from "@/lib/schema";
 import { packByRef, packDesign, packKey, packScene, type ThemePack } from "@/lib/theme";
 import { newThemeId } from "@/lib/prefs";
-import { defaultSpanFor, resolveLayout, type WidgetType } from "@/lib/layout";
 import { instanceLabels } from "@/lib/widgets/labels";
-import { applyInstancePatch, type InstancePatch } from "./instancePatch";
 import { useConfirm } from "../Confirm";
 import { useAutosave, type SaveOptions, type SaveState } from "../useAutosave";
 import { settingsPatch } from "../settingsPatch";
-import { saveBoards, saveIntegrations, saveSettingsPatch, saveWidgets } from "../settingsApi";
+import { saveBoards, saveIntegrations, saveSettingsPatch } from "../settingsApi";
 import { diffList } from "@/lib/list-patch";
 import { remapWidgetGroups } from "@/lib/groups";
 import type { GroupMerges } from "../useGroups";
@@ -31,9 +27,6 @@ import { useKeyedRows } from "./useKeyedRows";
 // The settings form's state: the draft settings object, the autosave that
 // persists it, and the per-section updaters every section component edits
 // it through. One hook so the sections share a single draft and autosave.
-
-// A fresh instance id: the type, then a short random suffix.
-const newInstanceId = (type: WidgetType) => `${type}-${newThemeId().slice(0, 8)}`;
 
 type Row = Board["layout"]["sections"][number];
 
@@ -47,9 +40,13 @@ export function useSettingsDraft(
   groupMerges: GroupMerges = { seq: 0, map: {} }
 ) {
   const [settings, setSettings] = useState<Settings>(initialSettings);
-  // The widget instances (#297), with their own autosave to /api/widgets. A
-  // feed card's blank URL rows are trimmed up front (the resolved list, like
-  // the home page uses), so a half-typed row saved earlier doesn't linger.
+  // The widget instances (#297), as stored. Nothing here saves them: a
+  // widget's editor on Boards & widgets stores it itself, one widget at a
+  // time, exactly as the panel beside a board does (#588), and hands the
+  // result to adoptWidgets. The list was saved from this draft until then,
+  // which raced the panel. A feed card's blank URL rows are trimmed up front
+  // (the resolved list, like the home page uses), so a half-typed row saved
+  // earlier doesn't linger.
   const [widgets, setWidgets] = useState<WidgetInstance[]>(() =>
     initialWidgets.map((w) => (w.type === "feed" ? { ...w, urls: feedUrls(w) } : w))
   );
@@ -66,32 +63,21 @@ export function useSettingsDraft(
     saved.current = next;
   }, []);
   const settingsSave = useAutosave(settings, save);
-  // Each list goes out as what changed since its last successful save
-  // (#396), never as the whole page-load copy: an instance the layout editor
-  // added meanwhile, or an edit it made in place, isn't overwritten by an
-  // unrelated edit here. A failed save leaves the snapshot, so the change
-  // goes out again with the next one.
-  const savedWidgets = useRef<WidgetInstance[]>(widgets);
-  const widgetsSave = useAutosave(widgets, async (next, opts) => {
-    const patch = diffList(savedWidgets.current, next);
-    if (!patch) return;
-    await saveWidgets(patch, { keepalive: opts?.keepalive });
-    savedWidgets.current = next;
-  });
   // A group merge, on any admin page, moved the widgets' filters on
-  // the server (#398): move them in this draft and in its saved snapshot
-  // alike, so the Widgets section shows the surviving group and the next
-  // save doesn't send the old id back.
+  // the server (#398): move them here too, so a widget's editor shows the
+  // surviving group and its next save doesn't send the old id back.
   const appliedMerge = useRef(groupMerges.seq);
   useEffect(() => {
     if (groupMerges.seq === appliedMerge.current) return;
     appliedMerge.current = groupMerges.seq;
-    savedWidgets.current = remapWidgetGroups(savedWidgets.current, groupMerges.map);
     setWidgets((ws) => remapWidgetGroups(ws, groupMerges.map));
   }, [groupMerges]);
   // The boards (#298), with their own autosave to /api/boards. A board's rows
   // go out only when this form changed them since the last save, so it can't
-  // overwrite an arrangement the on-page editor saved meanwhile.
+  // overwrite an arrangement the on-page editor saved meanwhile. Each list
+  // goes out as what changed since its last successful save (#396), never as
+  // the whole page-load copy; a failed save leaves the snapshot, so the
+  // change goes out again with the next one.
   const [boards, setBoards] = useState<Board[]>(initialBoards);
   const savedBoards = useRef<Board[]>(initialBoards);
   // Which boards exist on the server yet: a new board's page 404s until its
@@ -133,7 +119,7 @@ export function useSettingsDraft(
     savedIntegrations.current = next;
   });
   // One status for the header: saving while any is, else the latest error.
-  const saves = [settingsSave, widgetsSave, boardsSave, integrationsSave];
+  const saves = [settingsSave, boardsSave, integrationsSave];
   const status: SaveState = saves.some((x) => x.status === "saving")
     ? "saving"
     : saves.some((x) => x.status === "error")
@@ -229,25 +215,21 @@ export function useSettingsDraft(
         : { enabled }
     );
 
-  // Widget visibility lives on the home board's layout rows (the on-page
-  // editor owns the arrangement; these switches are the same `hidden` flags),
-  // by instance id. An instance the board has no row for is hidden there;
-  // showing it adds the row at the end.
-  const homeWidgets = resolveLayout(boards[0]?.layout.sections, widgets);
-  const isWidgetShown = (id: string) => homeWidgets.find((w) => w.id === id)?.hidden === false;
-  const updateHomeRows = (update: (rows: Row[]) => Row[]) =>
-    setBoards((bs) =>
-      bs.map((b, i) => (i === 0 ? { ...b, layout: { ...b.layout, sections: update(b.layout.sections) } } : b))
-    );
-  const setWidgetShown = (id: string, shown: boolean) => {
-    const type = widgets.find((w) => w.id === id)?.type;
-    if (!type) return;
-    updateHomeRows((rows) =>
-      rows.some((r) => r.widget === id)
-        ? rows.map((r) => (r.widget === id ? { ...r, hidden: !shown } : r))
-        : [...rows, { widget: id, span: defaultSpanFor(type), hidden: !shown }]
-    );
+  // Take in a change to the widgets that is already stored (#588): one
+  // saved from its editor, one added, one removed.
+  const adoptWidgets = (change: (list: WidgetInstance[]) => WidgetInstance[]) => setWidgets(change);
+  // Likewise for the boards, when the server changed their rows itself
+  // (removing a widget takes it off every board).
+  const adoptBoards = (change: (list: Board[]) => Board[]) => {
+    savedBoards.current = change(savedBoards.current);
+    setBoards(change);
   };
+  // Change one board's placed widgets: their order, width, and whether each
+  // shows. Saved with the boards.
+  const updateBoardRows = (boardId: string, update: (rows: Row[]) => Row[]) =>
+    setBoards((bs) =>
+      bs.map((b) => (b.id === boardId ? { ...b, layout: { ...b.layout, sections: update(b.layout.sections) } } : b))
+    );
 
   // Board management (#298): add, rename, reorder, set visibility, delete.
   // Deleting a board takes only its arrangement; the widget instances it
@@ -293,44 +275,8 @@ export function useSettingsDraft(
     setBoards((bs) => bs.filter((b) => b.id !== id));
   };
 
-  // The widget instances (#297).
+  // What the admin calls each widget instance (#297).
   const widgetLabels = instanceLabels(widgets);
-  const instancesOf = (type: WidgetType) => widgets.filter((w) => w.type === type);
-  const updateWidget = (id: string, patch: InstancePatch<WidgetInstance>) =>
-    setWidgets((ws) => ws.map((w) => (w.id === id ? applyInstancePatch(w, patch) : w)));
-  // A new instance goes to the end of the list and onto the board, shown: the
-  // admin asked for it, and an empty one renders nothing until filled in.
-  const addWidget = (type: WidgetType) => {
-    if (type === "feed" && instancesOf("feed").length >= MAX_FEED_CARDS) return;
-    const id = newInstanceId(type);
-    const fresh = newInstance(type, id);
-    setWidgets((ws) => [...ws, type === "feed" ? { ...fresh, urls: [""] } : fresh]);
-    updateHomeRows((rows) => [...rows, { widget: id, span: defaultSpanFor(type), hidden: false }]);
-  };
-  const removeWidget = async (id: string) => {
-    const ok = await confirm({
-      title: `Remove ${widgetLabels[id] ?? "this widget"}?`,
-      message: "Its content goes with it.",
-      confirmLabel: "Remove",
-      danger: true,
-    });
-    if (!ok) return;
-    setWidgets((ws) => ws.filter((w) => w.id !== id));
-    // Off every board it was placed on.
-    setBoards((bs) =>
-      bs.map((b) => ({
-        ...b,
-        layout: { ...b.layout, sections: b.layout.sections.filter((r) => r.widget !== id) },
-      }))
-    );
-  };
-  // The widgets with no settings of their own, switched on and off here; the
-  // content widgets have their switch beside their editor (Boards & widgets).
-  // Order mirrors roughly top-to-bottom on the page.
-  const PLAIN_TYPES: WidgetType[] = ["greeting", "headerCard", "search", "favorites"];
-  const widgetToggles = PLAIN_TYPES.flatMap((type) =>
-    instancesOf(type).map((w) => ({ id: w.id, label: widgetLabels[w.id] }))
-  );
   const alertTypeLabel: Record<AlertType, string> = {
     generic: "Generic JSON webhook",
     discord: "Discord",
@@ -549,6 +495,9 @@ export function useSettingsDraft(
     addChannel,
     updateChannel,
     removeChannel,
+    adoptWidgets,
+    adoptBoards,
+    updateBoardRows,
     integrations,
     updateIntegration,
     addIntegration,
@@ -566,15 +515,8 @@ export function useSettingsDraft(
     updateBoard,
     moveBoard,
     removeBoard,
-    isWidgetShown,
-    setWidgetShown,
-    widgetToggles,
     widgets,
     widgetLabels,
-    instancesOf,
-    updateWidget,
-    addWidget,
-    removeWidget,
     alertTypeLabel,
     alertUrlPlaceholder,
     announcement,

@@ -1,24 +1,19 @@
 "use client";
 
-import { allTags } from "@/lib/groups";
 import { useAdmin } from "../AdminContext";
-import AdminPageFrame, { CardGroup } from "../AdminPageFrame";
-import LayoutSection from "../settings/LayoutSection";
-import WidgetsSection from "../settings/WidgetsSection";
+import AdminPageFrame from "../AdminPageFrame";
+import BoardsManager from "../boards/BoardsManager";
 
-// The boards and how each is arranged, then what each widget on them shows:
-// two Settings sections until #584, one page since. #588 turns the pair into
-// one editor.
-export default function BoardsPage() {
-  const { draft, groupsState, items, themePacks } = useAdmin();
+// The boards, and the widgets on each (#588): one board at a time, every
+// widget a row that opens the shared in-place editor. The status in the
+// heading is the boards' own autosave (which widgets show, how wide, in what
+// order, and each board's settings); a widget's settings save from its
+// editor, one widget at a time.
+export default function BoardsPage({ edit, board }: { edit?: string; board?: string }) {
+  const { draft } = useAdmin();
   return (
     <AdminPageFrame page="boards" save={draft}>
-      <CardGroup title="Boards and layout">
-        <LayoutSection d={draft} themePacks={themePacks} />
-      </CardGroup>
-      <CardGroup title="What each widget shows">
-        <WidgetsSection d={draft} groups={groupsState.groups} tags={allTags(items.apps)} />
-      </CardGroup>
+      <BoardsManager initialEdit={edit} initialBoard={board} />
     </AdminPageFrame>
   );
 }

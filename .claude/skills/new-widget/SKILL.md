@@ -37,7 +37,7 @@ a fresh config gets one instance of it named after the type.
   - `sized`: scrolls at an explicit height instead of centering.
   - `align`: extra cell classes.
 - `empty`: the edit-mode placeholder that says why the cell is empty and where
-  to fix it ("… enable X in Admin → Boards & widgets → Y").
+  to fix it ("… add them in its settings (Admin → Boards & widgets)").
 `lib/layout.ts` derives `WIDGET_TYPES`, `WIDGET_LABELS`, `DEFAULT_SECTIONS`
 and the capability lists from this table, so don't edit those directly.
 
@@ -95,10 +95,15 @@ If it has content:
 Add `YourWidgetSettings.tsx`: the fields for one instance, taking
 `InstanceEditorProps<"yourType">` (`{ w, label, onChange }`; see
 `NotesSettings`). It owns any keyed row lists itself. List it in
-`INSTANCE_GROUPS` in `index.ts` with a title, intro and Add label; the Boards
-& widgets page (`/admin/boards`) wraps each instance with its name, show switch
-and Remove. A type without content needs no editor (the page's Visible widgets
-card lists its show switches).
+`INSTANCE_GROUPS` in `index.ts` with a title and intro. Two places host it,
+and both store the widget one at a time (`PUT /api/widgets/[id]`): the
+widget's in-place editor on the Boards & widgets page (`/admin/boards`,
+`components/admin/boards/BoardsManager.tsx`), under its Settings section, and
+the panel beside a board (`components/WidgetPanel.tsx`). Don't add a second
+way to save a widget. A type without content needs no editor: its row still
+has the Shown switch and Placement, and its Settings section says there is
+nothing to set up (add a line to `NOTHING` in `BoardsManager.tsx` and to
+`SITE_WIDE` in `WidgetPanel.tsx` if its behaviour is set somewhere else).
 
 ## 6. Help: `app/help/widget-help.tsx`
 
@@ -128,5 +133,5 @@ contents automatically.
     (`/admin/boards`).
   - Verify the upgrade path live: point `CONFIG_PATH` at a copy of a config
     saved before your change and confirm the page renders unchanged.
-  - Add a second instance in Admin → Boards & widgets and confirm both render
-    independently.
+  - Add a second instance with Add widget in Admin → Boards & widgets and
+    confirm both render independently.

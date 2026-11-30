@@ -15,10 +15,11 @@ import { applyListPatch } from "@/lib/list-patch";
 import { requireRecentAuth } from "@/lib/reauth";
 import { widgetsChangeTarget } from "@/lib/reauth-targets";
 
-// Admin-only: the widget instances (#297). Settings → Widgets sends what it
-// changed since its last save (#396: upsert / remove / order, applied to the
-// stored list so an instance added in the layout editor meanwhile survives);
-// a plain array replaces the list whole.
+// Admin-only: the widget instances (#297), as a list. A patch (#396: upsert /
+// remove / order) is applied to the stored list, so an instance added
+// meanwhile survives; a plain array replaces the list whole. The admin pages
+// no longer save through it: since #588 a widget is stored one at a time
+// (PUT /api/widgets/[id]) from its editor. It stays for scripts and restores.
 export async function PUT(request: NextRequest) {
   if (!(await isAdminRequest(request))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -37,7 +38,7 @@ export async function PUT(request: NextRequest) {
   }
   // A list already past a cap on a kind (a 2.x file upgraded with more feed
   // cards than fit, #426) saves as long as it doesn't add another of that
-  // kind, so Settings → Widgets can edit it and trim it down.
+  // kind, so the list can still be edited and trimmed down.
   const parsed = widgetInstancesUpdateSchemaFor(stored).safeParse(list);
   if (!parsed.success) {
     return NextResponse.json(

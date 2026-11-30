@@ -55,16 +55,6 @@ export async function saveSettingsPatch(
   await putJson("/api/settings", patch, fallback, keepalive);
 }
 
-// Save what changed in the widget-instance list (#297, #396): the instances
-// this form touched, the ids it removed, the order when it changed. The
-// server applies it to the stored list. Throws like saveSettingsPatch.
-export async function saveWidgets(
-  patch: ListPatch<unknown>,
-  { keepalive }: { keepalive?: boolean } = {}
-): Promise<void> {
-  await putJson("/api/widgets", patch, "Failed to save widgets", keepalive);
-}
-
 // Save what changed in the board list (#298, #396): the boards this form
 // touched (names, visibility, icon, theme, and a layout when it changed),
 // the ids it removed, the order when it changed.

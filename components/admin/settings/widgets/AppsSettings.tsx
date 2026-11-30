@@ -4,7 +4,7 @@ import type { InstanceOf } from "@/lib/schema";
 import { SelectField, TextField } from "../../ui";
 import type { InstanceEditorProps } from "./index";
 
-// An Applications widget's fields in admin Settings → Widgets (#299): its
+// An Applications widget's fields in its editor (Admin → Boards & widgets) (#299): its
 // title and which apps it shows. Two of them make "Media" and "Infra" cards.
 export default function AppsSettings({ w, onChange, groups, tags }: InstanceEditorProps<"apps">) {
   const apps: InstanceOf<"apps"> = w;

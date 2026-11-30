@@ -464,9 +464,9 @@ export default async function HelpPage() {
               <strong>group</strong> and carry <strong>tags</strong>; choose{" "}
               <strong>New group…</strong> to start one. <strong>Select</strong>{" "}
               lets you tick several apps to move them to a group or tag them
-              at once. In{" "}
-              <strong>Admin → Boards &amp; widgets → Applications</strong>, each
-              Applications card shows one group, one tag, or everything, and
+              at once. On{" "}
+              <strong>Admin → Boards &amp; widgets</strong>, each
+              Applications card&apos;s settings show one group, one tag, or everything, and
               can leave out the private apps or show only them, so a board can
               have separate Media and Infra cards, or a{" "}
               <strong>Private Applications</strong> card only you see.
@@ -504,7 +504,8 @@ export default async function HelpPage() {
 
         <Card title="Search engine & custom bangs">
           <P>
-            Under <strong>Admin → Boards &amp; widgets → Search engine</strong>,
+            On <strong>Admin → Boards &amp; widgets</strong>, open the{" "}
+            <strong>Search</strong> widget and
             choose the web-search engine used when a query matches nothing:
             DuckDuckGo, Google, Bing, Brave, or a custom <Code>%s</Code> URL
             template.
@@ -913,14 +914,15 @@ export default async function HelpPage() {
         <Card title="Boards">
           <P>
             A board is one dashboard: its own arrangement of widgets. The
-            first board is the home page; add more in{" "}
-            <strong>Admin → Boards &amp; widgets → Boards</strong> (a Media
+            first board is the home page; add more with <strong>New board</strong> on{" "}
+            <strong>Admin → Boards &amp; widgets</strong> (a Media
             board, an Infra board…), and each gets its own address, /b/ and the
-            board&apos;s id. Rename and reorder them there, give one an icon
-            to show beside its name in the menus, pin one of the site&apos;s
+            board&apos;s id. <strong>Board settings</strong> there renames and
+            reorders them, gives one an icon
+            to show beside its name in the menus, and pins one of the site&apos;s
             themes on it (an Infra board in Circuit while the home board
-            stays as it is; visitors&apos; own choices still apply over it),
-            and <strong>Arrange</strong> opens one in the layout editor.
+            stays as it is; visitors&apos; own choices still apply over it);{" "}
+            <strong>Arrange on the board</strong> opens one in the layout editor.
           </P>
           <P>
             Set a board to <strong>Private</strong> and it&apos;s for admins, and for the members and groups you tick under it:
@@ -945,19 +947,26 @@ export default async function HelpPage() {
 
         <Card title="Home-page components">
           <P>
-            The dashboard is a grid of widgets you arrange in place. Toggle
+            The dashboard is a grid of widgets you arrange in place. Choose
             what appears — the greeting, clock, search box, apps, bookmarks,
-            the favorites row, and the floating navigation menu — then shape
-            the layout directly on the page.
+            the favorites row — then shape
+            the layout directly on the page. (The floating navigation menu
+            is switched on and off on <strong>Admin → General</strong>.)
           </P>
           <P>
             Any widget can appear more than once, each with its own content:
             a notes card for the household and another for the homelab, a
-            calendar per person, a feed per topic. In{" "}
-            <strong>Admin → Boards &amp; widgets</strong>, <strong>Add</strong> puts
-            another of a kind on the home board, each one has its own{" "}
-            <strong>On the home page</strong> switch, and{" "}
-            <strong>Remove</strong> takes it away with its content.
+            calendar per person, a feed per topic.{" "}
+            <strong>Admin → Boards &amp; widgets</strong> shows one board at a
+            time: a small picture of its layout, then its widgets in page
+            order. <strong>Add widget</strong> puts another of a kind at the
+            end of that board and opens it; each widget&apos;s{" "}
+            <strong>Shown</strong> switch takes it off the board or puts it
+            back; press a widget (in the list or in the picture) and its
+            settings open in place, saved as you type, with its width under{" "}
+            <strong>Placement</strong>; drag the rows to reorder. A
+            widget&apos;s menu has <strong>Remove widget</strong>, which
+            takes it away from every board with its content.
           </P>
           <ul className={LIST_CLASS}>
             <li>

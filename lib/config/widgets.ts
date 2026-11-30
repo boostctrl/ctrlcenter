@@ -1,5 +1,6 @@
-// Widget instances (#297): the admin edits the whole list at once in
-// Settings → Widgets, or one instance in place from the layout editor (#303).
+// Widget instances (#297): the admin edits one at a time, from its editor on
+// Boards & widgets (#588) or in place from the layout editor (#303); the
+// whole list can still be replaced through the API.
 import { randomUUID } from "node:crypto";
 import {
   boardName,
@@ -66,7 +67,7 @@ export class InvalidWidgetsError extends Error {}
 
 // Save one instance, adding it when its id is new — checked against the rules
 // for the whole list (caps, URL schemes), so editing one in place can't get
-// past what Settings → Widgets enforces. The others are left exactly as
+// past what a save of the whole list enforces. The others are left exactly as
 // stored. A list already past a cap on a kind (a 2.x file upgraded with more
 // feed cards than fit, #426) is held only to what's stored: an edit in place
 // saves, and only adding another of that kind is refused, so the list can

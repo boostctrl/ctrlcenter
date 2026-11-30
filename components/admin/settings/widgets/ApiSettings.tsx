@@ -47,7 +47,7 @@ const addField = (prev: Api): Partial<Api> => {
 const addHeader = (prev: Api): Partial<Api> =>
   prev.headers.length < MAX_API_HEADERS ? { headers: [...prev.headers, { name: "", value: "" }] } : {};
 
-// An API widget's fields in admin Settings → Widgets (#302): where to fetch,
+// An API widget's fields in its editor (Admin → Boards & widgets) (#302): where to fetch,
 // what to pick out with JSONPath, how to show it and who sees it — and a Test
 // button that shows the raw response beside what the paths pick.
 export default function ApiSettings({ w, onChange }: InstanceEditorProps<"api">) {

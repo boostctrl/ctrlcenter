@@ -82,11 +82,30 @@ export const hostOf = (url: string): string => {
   }
 };
 
-// The boards that show this integration as a tile, by name.
-export function boardsShowing(id: string, widgets: readonly WidgetInstance[], boards: readonly Board[]): string[] {
-  const tiles = new Set(widgets.filter((w) => w.type === "integration" && w.integration === id).map((w) => w.id));
-  return boards.filter((b) => b.layout.sections.some((s) => tiles.has(s.widget))).map((b) => boardName(b));
+// The widgets that are this integration's tiles.
+export const tilesOf = (id: string, widgets: readonly WidgetInstance[]): WidgetInstance[] =>
+  widgets.filter((w) => w.type === "integration" && w.integration === id);
+
+// Every board, and whether it shows this integration as a tile. A tile a
+// board has placed but hidden doesn't count.
+export function tileBoards(
+  id: string,
+  widgets: readonly WidgetInstance[],
+  boards: readonly Board[]
+): { id: string; name: string; shown: boolean }[] {
+  const tiles = new Set(tilesOf(id, widgets).map((w) => w.id));
+  return boards.map((b) => ({
+    id: b.id,
+    name: boardName(b),
+    shown: b.layout.sections.some((s) => tiles.has(s.widget) && !s.hidden),
+  }));
 }
+
+// The boards that show this integration as a tile, by name.
+export const boardsShowing = (id: string, widgets: readonly WidgetInstance[], boards: readonly Board[]): string[] =>
+  tileBoards(id, widgets, boards)
+    .filter((b) => b.shown)
+    .map((b) => b.name);
 
 // The line under each section's name.
 export function integrationSummaries(d: IntegrationDraft, twoFactor: boolean, onBoards: string[]) {

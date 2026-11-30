@@ -4,7 +4,7 @@ import type { InstanceOf } from "@/lib/schema";
 import { Hint, SelectField } from "../../ui";
 import type { InstanceEditorProps } from "./index";
 
-// An integration tile's fields in admin Settings → Widgets (#301): which
+// An integration tile's fields in its editor (Admin → Boards & widgets) (#301): which
 // integration, and who sees it. The tile is the one the Monitor shows; a
 // tile for everyone shows only counts and states.
 export default function IntegrationTileSettings({ w, onChange, integrations }: InstanceEditorProps<"integration">) {

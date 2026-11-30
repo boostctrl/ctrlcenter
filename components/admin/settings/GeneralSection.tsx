@@ -76,6 +76,13 @@ export default function GeneralSection({
             className={controlClasses}
           />
         </label>
+        {/* Here since #588: it is the site's, not a widget of any board. */}
+        <ToggleRow
+          label="Floating navigation menu"
+          hint="The corner menu on every board: boards, search, settings and sign-in. With it off, reach the admin directly at /admin."
+          checked={settings.settingsButton}
+          onChange={(settingsButton) => setSettings({ ...settings, settingsButton })}
+        />
       </Card>
       )}
 
@@ -291,7 +298,7 @@ export default function GeneralSection({
                 {schedule.mode === "sun" ? (
                   <p className="text-xs text-ink-40">
                     At the weather location ({settings.weather.latitude.toFixed(2)},{" "}
-                    {settings.weather.longitude.toFixed(2)}), set under Boards &amp; widgets → Weather.
+                    {settings.weather.longitude.toFixed(2)}), set under General → Weather.
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">

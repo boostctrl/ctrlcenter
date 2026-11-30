@@ -1,0 +1,639 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { MAX_BOARDS, MAX_BOARD_NAME, MAX_FEED_CARDS, boardName, newBoardId, type WidgetInstance } from "@/lib/schema";
+import { defaultSpanFor, type LayoutWidget, type WidgetType } from "@/lib/layout";
+import { WIDGET_DEFS } from "@/lib/widgets/defs";
+import { instanceLabels } from "@/lib/widgets/labels";
+import { integrationLabels } from "@/lib/services/ids";
+import { allTags } from "@/lib/groups";
+import { packByRef, packKey } from "@/lib/theme";
+import { buttonClasses } from "@/lib/buttons";
+import { ChipGroup } from "@/components/ChipGroup";
+import { useAdmin } from "../AdminContext";
+import AudiencePicker from "../AudiencePicker";
+import IconChooser from "../IconChooser";
+import { useConfirm } from "../Confirm";
+import { useToast } from "../Toast";
+import { useFeedHealth } from "../FeedHealth";
+import { createWidget, deleteWidget, saveWidget } from "../settingsApi";
+import { DragGrip, Hint, Switch, ToggleRow, controlClasses, fieldLabelClasses } from "../ui";
+import { useReorder, dropIndicatorClass } from "../useReorder";
+import { INSTANCE_GROUPS } from "../settings/widgets";
+import SearchSettings from "../settings/widgets/SearchSettings";
+import { applyInstancePatch, type InstancePatch } from "../settings/instancePatch";
+import InPlaceEditor from "../editor/InPlaceEditor";
+import RowMenu from "../editor/RowMenu";
+import { useItemEditor } from "../editor/useItemEditor";
+import type { Target } from "../editor/editorMachine";
+import { WIDTHS, boardRows, rowLine, shownElsewhere, typeLabel, widthLabel, withPlace, withShown, withSpan } from "./boardView";
+
+// The Boards & widgets page (#588): a board at a time, as a small picture of
+// its layout over its widgets in page order. A widget's row opens into the
+// shared in-place editor, which hosts the same per-type editor the panel on
+// the board does and stores the widget the same way, one at a time
+// (PUT /api/widgets/[id]). Whether a widget shows on the board, how wide it
+// is and where it sits are the board's, and save with the boards.
+//
+// It replaces the Home layout and Widgets sections, which listed every
+// widget's whole editor at once and saved the list through the settings
+// draft, racing the panel.
+
+// What a widget with no settings of its own says in their place.
+const NOTHING: Partial<Record<WidgetType, string>> = {
+  weather: "The weather location and units are the site's, on General.",
+  clock: "The clock follows each visitor's own time zone and format.",
+  status: "Status checks are set up per app, and switched on under Checks.",
+};
+
+export default function BoardsManager({ initialEdit, initialBoard }: { initialEdit?: string; initialBoard?: string }) {
+  const { draft: d, groupsState, items, themePacks } = useAdmin();
+  const { boards, widgets, savedBoardIds, updateBoardRows, updateBoard, moveBoard, removeBoard, addBoard, adoptWidgets, adoptBoards } = d;
+  const toast = useToast();
+  const confirm = useConfirm();
+
+  // The board named in the address; else, for a link to one widget, the
+  // first board that shows it; else the home board.
+  const [boardId, setBoardId] = useState(() => {
+    if (initialBoard && boards.some((b) => b.id === initialBoard)) return initialBoard;
+    const showing = initialEdit ? boards.find((b) => b.layout.sections.some((r) => r.widget === initialEdit && !r.hidden)) : undefined;
+    return (showing ?? boards[0]).id;
+  });
+  const boardIndex = Math.max(0, boards.findIndex((b) => b.id === boardId));
+  const board = boards[boardIndex];
+  const name = boardName(board);
+  const href = boardIndex === 0 ? "/" : `/b/${board.id}`;
+  const rows = boardRows(board, widgets);
+  const shown = rows.filter((r) => !r.hidden);
+  const rest = rows.filter((r) => r.hidden);
+  // Health covers every URL the boards have fetched; each feed reads its own
+  // rows out of it. Polls while any feed card exists.
+  const feedHealth = useFeedHealth(widgets.some((w) => w.type === "feed"));
+  const labels = integrationLabels(d.integrations);
+  const integrationOptions = d.integrations.map((i) => ({ id: i.id, label: labels[i.id] }));
+
+  const editor = useItemEditor<WidgetInstance>({
+    basePath: "/admin/boards",
+    initialEdit,
+    draftOf: (target) => (target.kind === "item" ? (widgets.find((w) => w.id === target.id) ?? null) : null),
+    stored: (w) => w,
+    // The server says what is wrong with a widget; nothing here can tell.
+    validate: () => null,
+    save: async (id, w, opts) => {
+      await saveWidget(w, { keepalive: opts?.keepalive });
+      adoptWidgets((list) => list.map((x) => (x.id === id ? w : x)));
+    },
+    // A widget is made by Add widget, which stores it at once.
+    add: async () => Promise.reject(new Error("Use Add widget.")),
+  });
+  const { target, draft, state } = editor;
+  const openId = target?.kind === "item" ? target.id : null;
+  const editing = target !== null;
+  const open = (next: Target, anchor?: Element | null) => editor.requestOpen(next, { anchor });
+  // The open widget's name follows its title as it is typed.
+  const widgetLabels = instanceLabels(draft && openId ? widgets.map((w) => (w.id === openId ? draft : w)) : widgets);
+
+  // Another board, once the open editor has let go (rule 2 of #585: leaving
+  // saves first, and asks when it can't).
+  const wanted = useRef<string | null>(null);
+  function switchBoard(id: string) {
+    if (id === boardId) return;
+    if (!editing) {
+      setBoardId(id);
+      return;
+    }
+    wanted.current = id;
+    editor.requestClose();
+  }
+  useEffect(() => {
+    if (!editing && wanted.current) {
+      setBoardId(wanted.current);
+      wanted.current = null;
+    }
+  }, [editing]);
+
+  const setShown = (w: LayoutWidget, on: boolean) => updateBoardRows(board.id, (list) => withShown(list, w.id, w.type, on));
+  const place = (id: string, to: number) =>
+    updateBoardRows(board.id, (list) =>
+      withPlace(
+        list,
+        shown.map((s) => s.id),
+        id,
+        to
+      )
+    );
+  const { handlers, grip, dragIndex, overIndex, dropEdge } = useReorder(shown, (next) => {
+    const order = next.map((n) => n.id);
+    updateBoardRows(board.id, (list) => {
+      const byId = new Map(list.map((r) => [r.widget, r]));
+      return [...order.flatMap((id) => byId.get(id) ?? []), ...list.filter((r) => !order.includes(r.widget))];
+    });
+  });
+
+  async function add(type: WidgetType) {
+    if (type === "feed" && widgets.filter((w) => w.type === "feed").length >= MAX_FEED_CARDS) {
+      toast(`A site holds at most ${MAX_FEED_CARDS} feed cards`, "error");
+      return;
+    }
+    try {
+      const fresh = await createWidget(type);
+      adoptWidgets((list) => [...list, fresh]);
+      // It joins the end of this board, and opens to be set up.
+      updateBoardRows(board.id, (list) => [...list.filter((r) => r.widget !== fresh.id), { widget: fresh.id, span: defaultSpanFor(type), hidden: false }]);
+      editor.requestOpen({ kind: "item", id: fresh.id }, { seed: fresh });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't add the widget", "error");
+    }
+  }
+
+  async function remove(id: string) {
+    const label = widgetLabels[id] ?? "this widget";
+    const on = boards.filter((b) => b.layout.sections.some((r) => r.widget === id && !r.hidden)).map((b) => boardName(b));
+    const where =
+      on.length === 0 ? "It isn't on any board right now." : `It comes off ${on.length === 1 ? `the ${on[0]} board` : `these boards: ${on.join(", ")}`}.`;
+    const ok = await confirm({
+      title: `Remove ${label}?`,
+      message: `${where} Its settings and content go with it. To take it off this board only, switch off Shown.`,
+      confirmLabel: "Remove widget",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await deleteWidget(id);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't remove the widget", "error");
+      return;
+    }
+    editor.dropIfOpen(id);
+    adoptWidgets((list) => list.filter((w) => w.id !== id));
+    // The server took it off every board with it.
+    adoptBoards((list) => list.map((b) => ({ ...b, layout: { ...b.layout, sections: b.layout.sections.filter((r) => r.widget !== id) } })));
+    toast(`Removed ${label}`);
+  }
+
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [newName, setNewName] = useState<string | null>(null);
+  function createBoard() {
+    const typed = (newName ?? "").trim();
+    if (!typed) return;
+    const id = newBoardId(
+      typed,
+      boards.map((b) => b.id)
+    );
+    addBoard(typed);
+    setNewName(null);
+    wanted.current = null;
+    setBoardId(id);
+  }
+
+  const lineOf = (w: LayoutWidget) => rowLine(w, widgetLabels[w.id] ?? typeLabel(w.type), shownElsewhere(w.id, boards, board.id));
+  const openRow = openId ? rows.find((r) => r.id === openId) : undefined;
+  const editorNode = target && draft && openRow ? renderEditor(draft, openRow) : null;
+
+  function renderEditor(w: WidgetInstance, row: LayoutWidget) {
+    const label = widgetLabels[w.id] ?? typeLabel(w.type);
+    const group = INSTANCE_GROUPS.find((g) => g.type === w.type);
+    // By the latest draft, so an editor's batched row changes compose (#163).
+    const patch = (p: InstancePatch<WidgetInstance>) => editor.update((prev) => applyInstancePatch(prev, p));
+    const custom = !WIDTHS.some((x) => x.span === row.span);
+    return (
+      <InPlaceEditor
+        label={`Edit ${label}`}
+        icon={
+          <span aria-hidden className="text-sm font-bold text-ink-70">
+            {typeLabel(w.type).slice(0, 1)}
+          </span>
+        }
+        title={label}
+        statusLine={lineOf(row)}
+        listName="Boards & widgets"
+        noun="widget"
+        deleteLabel="Remove widget"
+        state={state}
+        adding={false}
+        section={editor.section || "settings"}
+        onSection={editor.setSection}
+        onClose={editor.requestClose}
+        onSaveNow={editor.saveNow}
+        onAdd={() => undefined}
+        onDelete={() => void remove(w.id)}
+        onKeepEditing={() => {
+          wanted.current = null;
+          editor.keepEditing();
+        }}
+        onDiscard={editor.discard}
+        sections={[
+          {
+            id: "settings",
+            label: "Settings",
+            summary: group ? "What it shows" : w.type === "search" ? "Engine and bangs" : w.type === "headerCard" ? "Clock" : "Nothing to set up",
+            content: group ? (
+              <>
+                <Hint>{group.intro}</Hint>
+                <group.Editor
+                  w={w as never}
+                  label={label}
+                  onChange={(p) => patch(p as InstancePatch<WidgetInstance>)}
+                  feedHealth={feedHealth}
+                  groups={groupsState.groups}
+                  tags={allTags(items.apps)}
+                  integrations={integrationOptions}
+                />
+              </>
+            ) : w.type === "search" ? (
+              <>
+                <Hint>These are the site&apos;s: every search bar, on every board, uses them.</Hint>
+                <SearchSettings d={d} />
+              </>
+            ) : w.type === "headerCard" ? (
+              <>
+                <ToggleRow
+                  label="Date & clock"
+                  hint="Beside the weather and the status summary in this card."
+                  checked={w.showClock}
+                  onChange={(showClock) => patch({ showClock } as InstancePatch<WidgetInstance>)}
+                />
+                <Hint>The weather follows the site&apos;s location, on General; the status summary follows the status checks.</Hint>
+              </>
+            ) : (
+              <p className="text-sm text-ink-70">
+                {NOTHING[w.type] ?? "This widget has nothing to set up: it shows what it shows."}{" "}
+                {w.type === "weather" && (
+                  <Link href="/admin/general" className="underline underline-offset-2 hover:text-fg">
+                    General
+                  </Link>
+                )}
+                {w.type === "status" && (
+                  <Link href="/admin/checks" className="underline underline-offset-2 hover:text-fg">
+                    Checks
+                  </Link>
+                )}
+              </p>
+            ),
+          },
+          {
+            id: "placement",
+            label: "Placement",
+            summary: row.hidden ? `Not on ${name}` : `${widthLabel(row.span)} width`,
+            content: (
+              <>
+                <ToggleRow
+                  label={`Shown on the ${name} board`}
+                  hint="A widget that isn't shown keeps its settings, and can be on another board."
+                  checked={!row.hidden}
+                  onChange={(on) => setShown(row, on)}
+                />
+                <div className="flex flex-col gap-2">
+                  <span className={fieldLabelClasses}>Width</span>
+                  <ChipGroup
+                    label="Width"
+                    equal
+                    options={[
+                      ...WIDTHS.map((x) => ({ value: String(x.span), label: x.label })),
+                      ...(custom ? [{ value: String(row.span), label: "Custom" }] : []),
+                    ]}
+                    value={String(row.span)}
+                    onChange={(span) => updateBoardRows(board.id, (list) => withSpan(list, row.id, row.type, Number(span)))}
+                  />
+                  <Hint>
+                    {custom ? `${widthLabel(row.span)}, set on the board. ` : ""}For its exact size, height and place, use{" "}
+                    <Link href={`${href}?edit=1`} className="underline underline-offset-2 hover:text-ink-80">
+                      Arrange on the board
+                    </Link>
+                    .
+                  </Hint>
+                </div>
+              </>
+            ),
+          },
+        ]}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div data-steps-aside className="flex flex-wrap items-center gap-2">
+        <div role="tablist" aria-label="Boards" className="flex min-w-0 flex-wrap gap-1">
+          {boards.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              role="tab"
+              aria-selected={b.id === board.id}
+              onClick={() => switchBoard(b.id)}
+              className={`rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                b.id === board.id ? "bg-fg/10 font-semibold text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
+              }`}
+            >
+              {boardName(b)}
+            </button>
+          ))}
+        </div>
+        {boards.length < MAX_BOARDS && newName === null && (
+          <button type="button" onClick={() => setNewName("")} className={buttonClasses("ghost", "sm")}>
+            New board
+          </button>
+        )}
+        <span className="flex-1" />
+        <button type="button" aria-expanded={settingsOpen} aria-controls="board-settings" onClick={() => setSettingsOpen((o) => !o)} className={buttonClasses("ghost", "sm")}>
+          Board settings
+        </button>
+        {savedBoardIds.has(board.id) && (
+          <Link href={`${href}?edit=1`} className={buttonClasses("ghost", "sm")}>
+            Arrange on the board
+          </Link>
+        )}
+        <RowMenu
+          text="Add widget"
+          label="Add a widget to this board"
+          actions={WIDGET_DEFS.map((def) => ({ label: def.label, hint: def.blurb, onSelect: () => void add(def.id as WidgetType) }))}
+        />
+      </div>
+
+      {newName !== null && (
+        <form
+          data-steps-aside
+          className="glass-card flex flex-wrap items-end gap-2 p-3 [--surface-lift:0px]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            createBoard();
+          }}
+        >
+          <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5 text-sm">
+            <span className={fieldLabelClasses}>New board&apos;s name</span>
+            <input
+              autoFocus
+              value={newName}
+              maxLength={MAX_BOARD_NAME}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Media, Infra, Family…"
+              className={controlClasses}
+            />
+          </label>
+          <button type="submit" disabled={!newName.trim()} className={buttonClasses("primary", "sm")}>
+            Add board
+          </button>
+          <button type="button" onClick={() => setNewName(null)} className={buttonClasses("ghost", "sm")}>
+            Cancel
+          </button>
+          <p className="basis-full text-xs text-ink-50">
+            It starts empty: show widgets on it from the list below. Widgets are shared, so the same notes card can sit on two boards.
+          </p>
+        </form>
+      )}
+
+      {settingsOpen && (
+        <section
+          id="board-settings"
+          data-steps-aside
+          aria-label={`${name} board settings`}
+          className="glass-card @container flex flex-col gap-3 p-4 [--surface-lift:0px]"
+        >
+          <div className="grid grid-cols-1 items-end gap-3 @[40rem]:grid-cols-[auto_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span className={fieldLabelClasses}>Icon</span>
+              <IconChooser value={board.icon ?? ""} onChange={(icon) => updateBoard(board.id, { icon })} label={`Icon for the ${name} board`} name={name} />
+            </div>
+            <label className="flex min-w-0 flex-col gap-1.5 text-sm">
+              <span className={fieldLabelClasses}>Name</span>
+              <input
+                value={board.name}
+                maxLength={MAX_BOARD_NAME}
+                onChange={(e) => updateBoard(board.id, { name: e.target.value })}
+                placeholder={board.id}
+                className={controlClasses}
+              />
+            </label>
+            <label className="flex min-w-0 flex-col gap-1.5 text-sm">
+              <span className={fieldLabelClasses}>Who can open it</span>
+              <select
+                value={board.visibility}
+                onChange={(e) => updateBoard(board.id, { visibility: e.target.value === "private" ? "private" : "public" })}
+                className={controlClasses}
+              >
+                <option value="public">Everyone</option>
+                <option value="private">Private</option>
+              </select>
+            </label>
+            {/* A pinned theme is stored by the pack's gallery key, so a
+                rename keeps the pin (#395); a pin saved by name still selects
+                its pack. */}
+            <label className="flex min-w-0 flex-col gap-1.5 text-sm">
+              <span className={fieldLabelClasses}>Theme</span>
+              <select
+                value={(() => {
+                  const pack = packByRef(themePacks, board.theme);
+                  return pack ? packKey(pack) : "";
+                })()}
+                onChange={(e) => updateBoard(board.id, { theme: e.target.value })}
+                className={controlClasses}
+              >
+                <option value="">Site theme</option>
+                {themePacks.map((p) => (
+                  <option key={packKey(p)} value={packKey(p)}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {board.visibility === "private" && (
+            <AudiencePicker idPrefix={`board-${board.id}-audience`} value={board.audience} onChange={(audience) => updateBoard(board.id, { audience })} />
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="min-w-0 flex-1 basis-60 text-xs text-ink-50">
+              {boardIndex === 0 ? "The home page, at /." : `At ${href}.`} Boards are offered in the corner menu in this order, and with the 1–9, [ and ] keys.
+              {board.visibility === "private" && boardIndex === 0 && boards.length > 1
+                ? " Visitors who aren't signed in get the first board open to everyone instead."
+                : ""}
+            </p>
+            {boards.length > 1 && (
+              <>
+                <button type="button" disabled={boardIndex === 0} onClick={() => moveBoard(boardIndex, boardIndex - 1)} className={buttonClasses("ghost", "sm")}>
+                  Move earlier
+                </button>
+                <button
+                  type="button"
+                  disabled={boardIndex === boards.length - 1}
+                  onClick={() => moveBoard(boardIndex, boardIndex + 1)}
+                  className={buttonClasses("ghost", "sm")}
+                >
+                  Move later
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fallback = boards[boardIndex === 0 ? 1 : 0].id;
+                    void removeBoard(board.id, name).then(() => setBoardId((cur) => (cur === board.id ? fallback : cur)));
+                  }}
+                  className={buttonClasses("danger", "sm")}
+                >
+                  Delete board
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* The board in small: each shown widget at its width, in page order.
+          A block opens that widget's row below. */}
+      <section data-steps-aside aria-label="Layout preview" className="glass-card flex flex-col gap-2 p-3 [--surface-lift:0px]">
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-xs text-ink-50">
+          <span className="font-semibold tracking-wider text-ink-70 uppercase">Layout preview</span>
+          <span>Press a widget to open it below.</span>
+        </p>
+        {shown.length === 0 ? (
+          <p className="px-1 py-3 text-sm text-ink-50">Nothing is shown on this board yet.</p>
+        ) : (
+          <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1.5">
+            {shown.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                data-block={w.id}
+                onClick={(e) => open({ kind: "item", id: w.id }, e.currentTarget)}
+                style={{ gridColumn: `span ${w.span} / span ${w.span}` }}
+                className={`flex h-9 min-w-0 items-center rounded-lg border px-2 text-left text-xs transition-colors ${
+                  w.id === openId ? "border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-fg/10" : "border-fg/10 bg-fg/[0.04] hover:bg-fg/10"
+                }`}
+              >
+                <span className="truncate font-medium text-ink-90">
+                  <span className="sr-only">Edit </span>
+                  {widgetLabels[w.id]}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section aria-label="Widgets" data-editor-host className="glass-card @container flex flex-col p-2 [--surface-lift:0px]">
+        {shown.map((w, index) =>
+          w.id === openId ? (
+            <div key={w.id}>{editorNode}</div>
+          ) : (
+            <WidgetRow
+              key={w.id}
+              w={w}
+              label={widgetLabels[w.id]}
+              line={lineOf(w)}
+              boardName={name}
+              flash={editor.flashId === w.id}
+              dragProps={editing ? {} : handlers(index)}
+              gripProps={editing ? null : grip(index)}
+              indicator={`${dropIndicatorClass(index, { dragIndex, overIndex, dropEdge })} ${dragIndex === index ? "opacity-50" : ""}`}
+              onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
+              onShown={(on) => setShown(w, on)}
+              actions={[
+                { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
+                { label: "Move up", onSelect: () => place(w.id, index - 1), disabled: editing || index === 0 },
+                { label: "Move down", onSelect: () => place(w.id, index + 1), disabled: editing || index === shown.length - 1 },
+                { label: "Move to top", onSelect: () => place(w.id, 0), disabled: editing || index === 0 },
+                { label: "Move to end", onSelect: () => place(w.id, shown.length - 1), disabled: editing || index === shown.length - 1 },
+                { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
+              ]}
+            />
+          )
+        )}
+        {rest.length > 0 && (
+          <h2 data-steps-aside className="px-2 pt-4 pb-1 text-xs font-semibold tracking-[0.18em] text-ink-50 uppercase">
+            Not on this board
+          </h2>
+        )}
+        {rest.map((w) =>
+          w.id === openId ? (
+            <div key={w.id}>{editorNode}</div>
+          ) : (
+            <WidgetRow
+              key={w.id}
+              w={w}
+              label={widgetLabels[w.id]}
+              line={lineOf(w)}
+              boardName={name}
+              flash={editor.flashId === w.id}
+              dragProps={{}}
+              gripProps={null}
+              indicator=""
+              onOpen={(anchor) => open({ kind: "item", id: w.id }, anchor)}
+              onShown={(on) => setShown(w, on)}
+              actions={[
+                { label: "Edit", onSelect: () => open({ kind: "item", id: w.id }) },
+                { label: "Remove widget", onSelect: () => void remove(w.id), danger: true },
+              ]}
+            />
+          )
+        )}
+      </section>
+    </div>
+  );
+}
+
+// One widget of the board: its name (the button that opens it), whether it
+// shows there, and its menu.
+function WidgetRow({
+  w,
+  label,
+  line,
+  boardName,
+  flash,
+  dragProps,
+  gripProps,
+  indicator,
+  onOpen,
+  onShown,
+  actions,
+}: {
+  w: LayoutWidget;
+  label: string;
+  line: string;
+  boardName: string;
+  flash: boolean;
+  dragProps: object;
+  gripProps: object | null;
+  indicator: string;
+  onOpen: (anchor: Element | null) => void;
+  onShown: (on: boolean) => void;
+  actions: React.ComponentProps<typeof RowMenu>["actions"];
+}) {
+  return (
+    <div
+      data-row={w.id}
+      data-steps-aside
+      {...dragProps}
+      className={`flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-fg/[0.04] ${indicator}`}
+    >
+      <span className={`flex w-5 shrink-0 justify-center ${gripProps ? "" : "invisible"}`}>
+        <DragGrip {...(gripProps ?? {})} />
+      </span>
+      <div className="relative flex min-w-0 flex-1 items-center gap-3 py-1">
+        <span className="min-w-0">
+          <span className="flex items-center gap-2 font-medium">
+            <button
+              type="button"
+              data-row-open
+              aria-label={`Edit ${label}`}
+              onClick={(e) => onOpen(e.currentTarget.closest("[data-row]"))}
+              className={`row-open min-w-0 truncate text-left font-medium ${w.hidden ? "text-ink-70" : ""}`}
+            >
+              {label}
+            </button>
+            {flash && (
+              <span role="status" className="saved-tag shrink-0 text-xs font-semibold text-status-up">
+                Saved
+              </span>
+            )}
+          </span>
+          <span className="block truncate text-xs text-ink-50">{line}</span>
+        </span>
+      </div>
+      <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-ink-70">
+        <span className="hidden @[30rem]:inline">Shown</span>
+        <Switch checked={!w.hidden} onChange={onShown} label={`Show ${label} on the ${boardName} board`} />
+      </label>
+      <RowMenu label={`More for ${label}`} actions={actions} />
+    </div>
+  );
+}

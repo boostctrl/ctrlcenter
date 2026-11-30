@@ -21,7 +21,8 @@ import { useAdmin } from "../AdminContext";
 import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import IntegrationTest from "../IntegrationTest";
-import { saveIntegrations } from "../settingsApi";
+import { createWidget, saveIntegrations, saveWidget } from "../settingsApi";
+import { withShown } from "../boards/boardView";
 import { Hint, SelectField, TextField, ToggleRow, fieldLabelClasses } from "../ui";
 import InPlaceEditor, { type EditorSection } from "../editor/InPlaceEditor";
 import { useItemEditor } from "../editor/useItemEditor";
@@ -36,6 +37,8 @@ import {
   isEnvReference,
   newIntegrationId,
   shownSecret,
+  tileBoards,
+  tilesOf,
   typedSecret,
   validateIntegration,
   type IntegrationDraft,
@@ -218,6 +221,32 @@ export default function IntegrationsManager({ initial, initialEdit }: { initial:
   }
 
   const set = editor.update;
+
+  // Show or hide the integration's tile on a board (#588). Its first tile
+  // is made here; a board's rows save with the boards.
+  async function setTile(id: string, boardId: string, on: boolean) {
+    const mine = tilesOf(id, settings.widgets);
+    if (!on) {
+      settings.updateBoardRows(boardId, (rows) => rows.map((r) => (mine.some((w) => w.id === r.widget) ? { ...r, hidden: true } : r)));
+      return;
+    }
+    let tile = mine[0];
+    if (!tile) {
+      try {
+        const fresh = await createWidget("integration");
+        if (fresh.type !== "integration") throw new Error("Couldn't make the tile");
+        const made = { ...fresh, integration: id };
+        await saveWidget(made);
+        settings.adoptWidgets((list) => [...list, made]);
+        tile = made;
+      } catch (e) {
+        toast(e instanceof Error ? e.message : "Couldn't make the tile", "error");
+        return;
+      }
+    }
+    const tileId = tile.id;
+    settings.updateBoardRows(boardId, (rows) => withShown(rows, tileId, "integration", true));
+  }
   const stored = openId ? integrations.find((i) => i.id === openId) : undefined;
   const editorNode = target && draft ? renderEditor() : null;
 
@@ -406,15 +435,30 @@ export default function IntegrationsManager({ initial, initialEdit }: { initial:
               onChange={(allowActions) => set({ ...draft, allowActions })}
             />
           )}
-          <div className="flex flex-col gap-1.5 text-sm">
+          <div role="group" aria-label="As a tile on a board" className="flex flex-col gap-2.5 text-sm">
             <span className={fieldLabelClasses}>As a tile on a board</span>
-            <p className="text-ink-80">
-              {onBoards.length > 0 ? `Shown on ${onBoards.join(", ")}.` : "Not on a board yet."}{" "}
-              <Link href="/admin/boards" className="underline underline-offset-2 hover:text-fg">
-                Boards &amp; widgets
-              </Link>{" "}
-              adds or removes its tile.
-            </p>
+            {isNew ? (
+              <p className="text-ink-70">Add it first; then it can go on a board from here.</p>
+            ) : (
+              <>
+                {tileBoards(draft.id, settings.widgets, settings.boards).map((b) => (
+                  <ToggleRow
+                    key={b.id}
+                    label={`Show on the ${b.name} board`}
+                    checked={b.shown}
+                    onChange={(on) => void setTile(draft.id, b.id, on)}
+                  />
+                ))}
+                <Hint>
+                  The same live tile as its card here, at the end of the board. Only you see it unless its tile is set to everyone; that, and its
+                  width and place, are on{" "}
+                  <Link href="/admin/boards" className="underline underline-offset-2 hover:text-ink-80">
+                    Boards &amp; widgets
+                  </Link>
+                  .
+                </Hint>
+              </>
+            )}
           </div>
           {!isNew && among.length > 1 && (
             <div className="flex flex-col gap-1.5 text-sm">

@@ -26,7 +26,7 @@ export function EditModeProvider({
   initialEditing?: boolean;
   children: ReactNode;
 }) {
-  // initialEditing comes from the /?edit=1 deep link (admin Settings → Layout);
+  // initialEditing comes from the /?edit=1 deep link (Admin → Boards & widgets);
   // it's honored only for admins, so the link renders a plain page otherwise.
   const [editing, setEditing] = useState(isAdmin && initialEditing);
   return (

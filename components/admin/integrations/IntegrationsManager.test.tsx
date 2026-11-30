@@ -228,6 +228,46 @@ describe("Integrations: connecting (#586)", () => {
     expect(screen.queryByRole("region", { name: "Connect a service" })).toBeNull();
   });
 
+  it("puts its tile on a board from the Dashboard section, making the tile the first time (#588)", async () => {
+    const user = userEvent.setup();
+    const sent: { url: string; method: string; body: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        if (url === "/api/monitor") return Response.json(SNAPSHOT);
+        if (method === "GET") return Response.json({});
+        sent.push({ url, method, body: JSON.parse(String(init?.body ?? "{}")) });
+        if (url === "/api/widgets" && method === "POST") {
+          return Response.json({ id: "integration-ab12cd34", type: "integration", integration: "", view: "glance", visibility: "admin" }, { status: 201 });
+        }
+        return Response.json({ ok: true });
+      })
+    );
+    mount();
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    const editor = editorOf("Configure NAS");
+    await user.click(within(editor).getByRole("tab", { name: /^Dashboard/ }));
+    const onHome = within(editor).getByRole("switch", { name: "Show on the Home board" }) as HTMLInputElement;
+    expect(onHome.checked).toBe(false);
+    await user.click(onHome);
+    // A tile is made for it, pointed at this integration, and stored on its own.
+    await waitFor(() => expect(sent.filter((s) => s.url === "/api/widgets/integration-ab12cd34")).toHaveLength(1));
+    expect(sent.find((s) => s.url === "/api/widgets")?.body).toEqual({ type: "integration" });
+    expect(sent.find((s) => s.url === "/api/widgets/integration-ab12cd34")?.body).toMatchObject({ type: "integration", integration: "nas" });
+    // Then it joins the end of the board, saved with the boards.
+    await waitFor(() => expect(sent.filter((s) => s.url === "/api/boards")).toHaveLength(1), { timeout: 2000 });
+    const board = (sent.find((s) => s.url === "/api/boards")!.body as { upsert: { id: string; layout: { sections: { widget: string; hidden?: boolean }[] } }[] }).upsert[0];
+    expect(board.layout.sections.at(-1)).toMatchObject({ widget: "integration-ab12cd34", hidden: false });
+    expect((within(editor).getByRole("switch", { name: "Show on the Home board" }) as HTMLInputElement).checked).toBe(true);
+    expect(within(editor).getByRole("tab", { name: /^Dashboard/ }).textContent).toContain("On Home");
+    // Off again hides the tile there; the tile itself stays.
+    await user.click(within(editor).getByRole("switch", { name: "Show on the Home board" }));
+    await waitFor(() => expect(sent.filter((s) => s.url === "/api/boards")).toHaveLength(2), { timeout: 2000 });
+    expect(sent.filter((s) => s.method === "DELETE")).toHaveLength(0);
+    expect(sent.filter((s) => s.url === "/api/widgets" && s.method === "POST")).toHaveLength(1);
+  });
+
   it("gives a second one of a type an id of its own", async () => {
     const user = userEvent.setup();
     mount([integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://sonarr.lan" })], <IntegrationsPage snapshot={[]} />);

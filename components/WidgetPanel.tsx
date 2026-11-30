@@ -1,7 +1,7 @@
 "use client";
 
 // The layout editor's widget settings panel (#303): one widget's content,
-// edited in place beside the board — the same editor as Settings → Widgets —
+// edited in place beside the board — the same editor as Admin → Boards & widgets —
 // in a side panel on large screens and a bottom sheet on small ones. Loaded
 // on demand (next/dynamic), so visitors never download the editors.
 //
@@ -26,14 +26,18 @@ import { Hint } from "./admin/ui";
 
 // Widget types whose settings are site-wide rather than per widget, and where
 // they live.
-const SITE_WIDE: Partial<Record<WidgetInstance["type"], string>> = {
-  search: "The search engine and bangs are site-wide settings",
-  weather: "The weather location is a site-wide setting",
-  headerCard: "What the header card shows follows the site-wide clock, weather and status settings",
-  clock: "The clock follows each visitor's own time zone and format",
-  status: "Status checks are set up per app, with the switches in Admin → Checks",
+const SITE_WIDE: Partial<Record<WidgetInstance["type"], { text: string; href?: string; link?: string }>> = {
+  search: { text: "The search engine and bangs are site-wide settings", link: "Open them in Boards & widgets" },
+  weather: { text: "The weather location is a site-wide setting", href: "/admin/general", link: "Open General" },
+  headerCard: {
+    text: "What the header card shows follows the site-wide weather and status settings; its clock is switched on and off in its own settings",
+    link: "Open it in Boards & widgets",
+  },
+  clock: { text: "The clock follows each visitor's own time zone and format" },
+  status: { text: "Status checks are set up per app, with the switches in Admin → Checks", href: "/admin/checks", link: "Open Checks" },
 };
-const WIDGETS_SETTINGS = "/admin/boards";
+// A widget's own editor on Admin → Boards & widgets (#588).
+const widgetSettings = (id: string) => `/admin/boards?edit=${encodeURIComponent(id)}`;
 
 export default function WidgetPanel({
   id,
@@ -171,12 +175,12 @@ function WidgetEditor({
     return (
       <div className="flex flex-col gap-2">
         <Hint>
-          {siteWide ? `${siteWide}.` : "This widget has nothing to set up — it shows what it shows."} Its size,
+          {siteWide ? `${siteWide.text}.` : "This widget has nothing to set up — it shows what it shows."} Its size,
           place and heading are set right here on the page.
         </Hint>
-        {siteWide && (
-          <Link href={WIDGETS_SETTINGS} className="text-sm text-ink-70 underline hover:text-ink-90">
-            Open Boards &amp; widgets
+        {siteWide?.link && (
+          <Link href={siteWide.href ?? widgetSettings(widget.id)} className="text-sm text-ink-70 underline hover:text-ink-90">
+            {siteWide.link}
           </Link>
         )}
       </div>

@@ -295,9 +295,27 @@ async function chromiumPhases(run) {
       await page.getByRole("button", { name: "New theme", exact: true }).click();
       await page.getByRole("region", { name: "New theme" }).getByRole("tab", { name: /^Fine-tune/ }).click();
     });
+    // Boards & widgets with a widget's editor open (#588), at each of its
+    // sections; the board's settings; and the Add widget menu.
+    await run(ctx, "/admin/boards?edit=apps", `admin-boards-editor-${scheme}`, async (page) => {
+      await page.locator("[data-inplace-editor]").getByText("Card title").waitFor({ timeout: 5_000 });
+    });
+    await run(ctx, "/admin/boards", `admin-boards-placement-${scheme}`, async (page) => {
+      await page.locator("[data-block]").first().click();
+      await page.locator("[data-inplace-editor]").getByRole("tab", { name: /^Placement/ }).click();
+    });
+    await run(ctx, "/admin/boards?board=infra", `admin-boards-settings-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: "Board settings", exact: true }).click();
+      await page.getByRole("region", { name: "Infra board settings" }).waitFor({ timeout: 5_000 });
+    });
+    await run(ctx, "/admin/boards", `admin-boards-add-${scheme}`, async (page) => {
+      await page.getByRole("button", { name: "Add widget", exact: true }).click();
+      await page.getByRole("menu").waitFor({ timeout: 5_000 });
+    });
     if (scheme === "light") await inPlaceEditor(ctx);
     if (scheme === "light") await integrationsGrid(ctx);
     if (scheme === "light") await themesGallery(ctx);
+    if (scheme === "light") await boardsPage(ctx);
     await adminNarrow(scheme, run);
     // The editor with a card selected (#313): its floating toolbar and
     // handles, audited too.
@@ -305,8 +323,8 @@ async function chromiumPhases(run) {
       await page.locator("[data-widget-id]").nth(1).click();
       await page.getByRole("toolbar", { name: /controls$/ }).waitFor({ timeout: 5_000 });
     });
-    // A widget's settings open beside the page (#303), straight from the
-    // Boards & widgets "Edit in place" link; and the add-widget palette.
+    // A widget's settings open beside the page (#303), straight from a link
+    // that names it; and the add-widget palette.
     await run(ctx, "/?edit=1&configure=apps", `editor-panel-${scheme}`, async (page) => {
       await page.locator("[data-widget-panel]").getByText("Card title").waitFor({ timeout: 10_000 });
     });
@@ -764,6 +782,86 @@ async function themesGallery(ctx) {
   }
 }
 
+// Boards & widgets (#588). The picture of a board opens a widget's editor in
+// its row; a width set there moves the picture and is stored with the board;
+// a title typed there is stored as that one widget, and survives leaving for
+// another board without waiting. Everything is put back at the end.
+async function boardsPage(ctx) {
+  const page = await ctx.newPage();
+  const say = (what) => {
+    throw new Error(what);
+  };
+  const config = async () => (await ctx.request.get(`${base}/api/config`)).json();
+  const before = await config();
+  const home = before.boards[0];
+  try {
+    await page.goto(`${base}/admin/boards`);
+    const shown = home.layout.sections.filter((r) => !r.hidden).map((r) => r.widget);
+    const blocks = await page.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block")));
+    if (blocks.join("|") !== shown.join("|")) say(`the picture shows ${blocks.join(", ")}, the board ${shown.join(", ")}`);
+    const rows = await page.locator("[data-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row")));
+    if (rows.slice(0, shown.length).join("|") !== shown.join("|")) say("the rows aren't in the board's order");
+    if (rows.length !== before.widgets.length) say(`${rows.length} rows for ${before.widgets.length} widgets`);
+
+    // The picture opens the widget's editor, in its own row.
+    await page.locator('[data-block="apps"]').click();
+    const editor = page.locator("[data-inplace-editor]");
+    await editor.waitFor({ timeout: 5_000 });
+    if (new URL(page.url()).searchParams.get("edit") !== "apps") say("the address doesn't name the open widget");
+    const placed = await page.evaluate((order) => {
+      const at = order.indexOf("apps");
+      const top = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? null;
+      const editorTop = top("[data-inplace-editor]");
+      const prev = at > 0 ? top(`[data-row="${order[at - 1]}"]`) : -Infinity;
+      const next = at < order.length - 1 ? top(`[data-row="${order[at + 1]}"]`) : Infinity;
+      return prev < editorTop && editorTop < next;
+    }, shown);
+    if (!placed) say("the editor isn't where the widget's row was");
+
+    // Its width: the picture follows at once, and the board stores it.
+    const row = home.layout.sections.find((r) => r.widget === "apps");
+    const to = (row?.span ?? 24) === 12 ? 24 : 12;
+    await editor.getByRole("tab", { name: /^Placement/ }).click();
+    await editor.getByRole("button", { name: to === 12 ? "Half" : "Full", exact: true }).click();
+    const span = () => page.locator('[data-block="apps"]').evaluate((el) => el.style.gridColumn);
+    if ((await span()) !== `span ${to} / span ${to}`) say(`the picture shows ${await span()} after the width changed`);
+    const width = await eventually(
+      page,
+      async () => (await config()).boards[0].layout.sections.find((r) => r.widget === "apps")?.span,
+      (stored) => stored === to,
+      15_000
+    );
+    if (!width.ok) say(`the width wasn't stored (the board still has ${width.state})`);
+
+    // Its title: stored as this one widget, and not lost by leaving for
+    // another board before the pause is up.
+    await editor.getByRole("tab", { name: /^Settings/ }).click();
+    const stamp = `Smoke ${Date.now() % 100000}`;
+    await editor.getByRole("textbox", { name: "Card title", exact: true }).fill(stamp);
+    await page.getByRole("tab", { name: "Media", exact: true }).click();
+    await page.locator("[data-inplace-editor]").waitFor({ state: "detached", timeout: 10_000 });
+    if ((await page.getByRole("tab", { name: "Media", exact: true }).getAttribute("aria-selected")) !== "true") say("the page stayed on the board it was leaving");
+    const after = await config();
+    if (after.widgets.find((w) => w.id === "apps")?.title !== stamp) say("the title typed before leaving wasn't stored");
+    if (after.widgets.length !== before.widgets.length) say("saving one widget changed how many there are");
+    const media = before.boards.find((b) => b.id === "media").layout.sections.filter((r) => !r.hidden).map((r) => r.widget);
+    const mediaBlocks = await page.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block")));
+    if (mediaBlocks.join("|") !== media.join("|")) say("the Media board shows another board's arrangement");
+    console.log("ok    /admin/boards: a widget opens from the picture, its width and title are stored, and leaving saves first");
+  } catch (e) {
+    await page.screenshot({ path: path.join(OUT, "boards-failed.png"), fullPage: true }).catch(() => {});
+    failures.push(`boards & widgets: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await page.close();
+    // The board and the widget as they were, for the phases after this one.
+    await ctx.request
+      .put(`${base}/api/boards/${home.id}/layout`, { headers: { Origin: base }, data: { sections: home.layout.sections } })
+      .catch(() => {});
+    const apps = before.widgets.find((w) => w.id === "apps");
+    if (apps) await ctx.request.put(`${base}/api/widgets/apps`, { headers: { Origin: base }, data: apps }).catch(() => {});
+  }
+}
+
 // The first-run setup (#304): with a fresh install's config swapped in, /admin
 // leads to the setup (audited), and skipping it lands on the admin page for
 // good. Signed in first, while the config still has apps.
@@ -925,7 +1023,7 @@ async function statusPhase(run) {
 
 // Two boards beside the example's home board (#298): a public one, and a
 // private one only the admin can open. Then two integrations of one type. Saved through the admin API, the way
-// Settings → Layout saves them; the home board keeps its stored rows.
+// Boards & widgets saves them; the home board keeps its stored rows.
 async function addBoards() {
   const ctx = await browser.newContext();
   await signIn(ctx);
@@ -1045,7 +1143,8 @@ async function addBoards() {
 async function apiWidgetTest(ctx) {
   const page = await ctx.newPage();
   try {
-    await page.goto(`${base}/admin/boards`);
+    // In the widget's own editor on Boards & widgets (#588).
+    await page.goto(`${base}/admin/boards?edit=health-api`);
     await page.getByRole("button", { name: "Test", exact: true }).click();
     const shows = page.getByText("What the widget shows").locator("..");
     await shows.getByText("ok", { exact: true }).waitFor({ timeout: 15_000 });

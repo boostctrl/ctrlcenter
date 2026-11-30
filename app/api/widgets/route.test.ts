@@ -115,7 +115,7 @@ describe("PUT /api/widgets with a patch (#396)", () => {
       id: bd.id, name: bd.name, visibility: bd.visibility,
       ...(i === 0 ? { layout: { sections: [{ widget: "p-b", span: 1 }, { widget: added.id, span: 1 }] } } : {}),
     })));
-    // Settings → Widgets, from before the add: edits a, removes b.
+    // A list patch from before the add: edits a, removes b.
     const res = await put({ upsert: [{ ...a, content: "a2" }], remove: ["p-b"] });
     expect(res.status).toBe(200);
     const stored = (await readConfigInternal());
