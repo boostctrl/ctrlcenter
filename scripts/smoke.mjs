@@ -31,8 +31,9 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
 const OUT = path.resolve(process.env.SMOKE_OUT || path.join(ROOT, "smoke-screenshots"));
 const PASSWORD = "smoke-test-password";
-// The admin's pages, as lib/admin-nav.ts lists them (#584), and where /admin
-// lands. A page added there is added here, so it is rendered and audited.
+// The admin's pages, as lib/admin-nav.ts lists them under its groups (#584),
+// and where the admin opens: the Overview, at /admin itself (#591). A page
+// added there is added here, so it is rendered and audited.
 const ADMIN_PAGES = [
   "apps",
   "bookmarks",
@@ -51,7 +52,7 @@ const ADMIN_PAGES = [
   "security",
   "backup",
 ];
-const ADMIN_HOME = "/admin/apps";
+const ADMIN_HOME = "/admin";
 const BROWSER = process.env.SMOKE_BROWSER || "chromium";
 if (BROWSER !== "chromium" && BROWSER !== "webkit") {
   console.error(`SMOKE_BROWSER=${BROWSER}: use chromium (the default) or webkit.`);
@@ -236,7 +237,8 @@ async function chromiumPhases(run) {
     await signIn(ctx);
     console.log(`ok    signed in through /admin/login (${scheme})`);
     for (const [p, shot] of [
-      // Every page in the admin's sidebar (#584).
+      // Every page in the admin's sidebar (#584), the Overview first (#591).
+      [ADMIN_HOME, "admin-overview"],
       ...ADMIN_PAGES.map((id) => [`/admin/${id}`, `admin-${id}`]),
       ["/admin/integrations/sonarr-4k", "integration-detail"],
       // Every integration's page with its sample data (#507).
@@ -471,6 +473,8 @@ async function adminAddresses(ctx) {
     const wrong = [];
     for (const [from, to] of [
       ["/admin", ADMIN_HOME],
+      ["/admin?tab=apps", "/admin/apps"],
+      ["/admin?tab=nonsense", "/admin?tab=nonsense"],
       ["/admin?tab=bookmarks", "/admin/bookmarks"],
       ["/admin?tab=themes", "/admin/themes"],
       ["/admin?tab=settings", "/admin/general"],
@@ -506,16 +510,23 @@ async function adminAddresses(ctx) {
 
 // The admin below 900px (#584): the sidebar gives way to a bar with a menu
 // button, never stacking above the page, and nothing spills sideways. Checked
-// at a tablet's width and a phone's, with the menu open for the audit.
+// at a tablet's width and a phone's, with the menu open for the audit. Every
+// page is laid out at both widths (#591); the dark scheme, whose colours the
+// wide pass has already audited page for page, repeats the busiest few.
 async function adminNarrow(scheme, run) {
+  const every = [
+    [ADMIN_HOME, "overview"],
+    ...ADMIN_PAGES.map((id) => [`/admin/${id}`, id]),
+  ];
+  const pages = scheme === "light" ? every : every.filter(([, id]) => ["overview", "apps", "boards", "integrations"].includes(id));
   for (const [width, height, name] of [
     [800, 900, "tablet"],
     [390, 844, "phone"],
   ]) {
     const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme });
     await signIn(ctx);
-    for (const id of ["apps", "boards", "integrations"]) {
-      await run(ctx, `/admin/${id}`, `admin-${id}-${name}-${scheme}`, async (page) => {
+    for (const [address, id] of pages) {
+      await run(ctx, address, `admin-${id}-${name}-${scheme}`, async (page) => {
         const problems = await page.evaluate(() => {
           const out = [];
           const shown = (el) => !!el && getComputedStyle(el).display !== "none";
@@ -527,7 +538,7 @@ async function adminNarrow(scheme, run) {
           if (spill > 0) out.push(`the page is ${spill}px wider than the screen`);
           return out;
         });
-        for (const p of problems) failures.push(`/admin/${id} at ${width}px: ${p}`);
+        for (const p of problems) failures.push(`${address} at ${width}px: ${p}`);
       });
     }
     // On a phone the open editor is the page; wider, it sits in the list with
@@ -561,9 +572,20 @@ async function adminNarrow(scheme, run) {
       const box = await menu.boundingBox();
       if (!box || box.x < 0 || box.x + box.width > width) failures.push(`/admin/apps at ${width}px: the menu runs off the screen`);
     });
+    // "/" opens the menu with the keyboard in its field (#591), and what is
+    // typed there swaps the pages for what it finds.
+    await run(ctx, "/admin/apps", `admin-jump-${name}-${scheme}`, async (page) => {
+      await page.locator("main h1").click();
+      await page.keyboard.press("/");
+      const field = page.getByRole("navigation", { name: "Admin" }).getByRole("combobox", { name: "Jump to a page or setting" });
+      await field.waitFor({ timeout: 5_000 });
+      if (!(await field.evaluate((el) => el === document.activeElement))) failures.push(`/admin/apps at ${width}px: "/" didn't put the keyboard in the menu's field`);
+      await page.keyboard.type("pass");
+      await page.getByRole("option", { name: /^Passkeys/ }).waitFor({ timeout: 5_000 });
+    });
     await ctx.close();
   }
-  console.log(`ok    the admin folds its sidebar into a menu below 900px (${scheme})`);
+  console.log(`ok    the admin folds its sidebar into a menu below 900px, on ${pages.length} page${pages.length === 1 ? "" : "s"} (${scheme})`);
 }
 
 // The in-place editor on /admin/apps, end to end (#585): a row opens into an
@@ -1019,6 +1041,11 @@ async function statusPhase(run) {
     // Checks, Alerts, Announcements and Inbound webhooks with status checks
     // switched on, and something on each to list (#589).
     for (const id of ["checks", "alerts", "announcements", "webhooks"]) await run(ctx, `/admin/${id}`, `admin-${id}-on-${scheme}`);
+    // The Overview with an app down, a window running and a certificate
+    // near its end to list (#591).
+    await run(ctx, ADMIN_HOME, `admin-overview-on-${scheme}`, async (page) => {
+      await page.locator('[data-attention="app:smoke-down"]').waitFor({ timeout: 10_000 });
+    });
     // A channel's editor at its second section, and a new channel's blank
     // one; an announcement's editor, and the banner's.
     await run(ctx, "/admin/alerts?edit=smoke-telegram", `admin-alerts-editor-${scheme}`, async (page) => {
@@ -1035,7 +1062,82 @@ async function statusPhase(run) {
       await page.locator("[data-inplace-editor]").getByRole("tab", { name: /^Display/ }).click();
     });
     if (scheme === "light") await monitoringPages(ctx);
+    if (scheme === "light") await overviewPage(ctx, !!tlsPort);
     await ctx.close();
+  }
+}
+
+// The Overview (#591), with the status phase's apps and the integrations
+// added earlier: what is wrong is listed, worst first, with a link to where
+// it is fixed, and what isn't is left out; the sidebar's items carry the same
+// counts; and "Jump to a setting" takes the keyboard on "/", finds a setting
+// by name and lands on its card.
+async function overviewPage(ctx, hasWarning) {
+  const page = await ctx.newPage();
+  const say = (what) => {
+    throw new Error(what);
+  };
+  try {
+    await page.goto(base + ADMIN_HOME);
+    const listed = async () => page.locator("[data-attention]").evaluateAll((els) => els.map((e) => e.getAttribute("data-attention")));
+    await page.locator('[data-attention="app:smoke-down"]').waitFor({ timeout: 10_000 });
+    const ids = await listed();
+    if (!ids.includes("integration:sonarr-4k")) say("the unreachable integration isn't listed");
+    for (const quiet of ["app:smoke-up", "app:smoke-maint", "app:smoke-warn", "integration:sonarr"])
+      if (ids.includes(quiet)) say(`${quiet} is listed with nothing wrong with it`);
+    // Worst first: nothing amber above something red.
+    const levels = await page.locator("[data-attention] > span[aria-hidden]").evaluateAll((els) => els.map((e) => (e.className.includes("status-down") ? 0 : 1)));
+    if (levels.some((l, i) => i > 0 && l < levels[i - 1])) say("the list isn't worst first");
+    if (await page.locator("[data-all-clear]").count()) say("it says all clear with an app down");
+
+    // The same counts beside the sidebar's items.
+    const badge = async (id) => (await page.locator(`aside [data-nav-badge="${id}"]`).textContent().catch(() => null))?.trim();
+    if ((await badge("checks")) !== "1 down") say(`Checks is marked "${await badge("checks")}", not "1 down"`);
+    if ((await badge("integrations")) !== "1 error") say(`Integrations is marked "${await badge("integrations")}", not "1 error"`);
+    if (!/^\d+ to look at$/.test((await badge("overview")) ?? "")) say("the Overview's own item carries no count");
+    if (parseInt((await badge("overview")) ?? "0", 10) !== ids.length) say("the Overview's count isn't the number of things it lists");
+
+    // What is coming up: the window running, and the certificate near its end.
+    const main = page.getByRole("main");
+    await main.getByText("Smoke maintenance", { exact: true }).waitFor({ timeout: 5_000 });
+    if (hasWarning && !(await main.getByText(/^Certificate expires/).count())) say("the certificate near its end isn't under Coming up");
+
+    // An item leads to where it is fixed: the app's check, open in its editor.
+    await page.locator('[data-attention="app:smoke-down"]').getByRole("link", { name: /^Open its check/ }).click();
+    await page.waitForURL((u) => u.pathname === "/admin/apps" && u.searchParams.get("edit") === "smoke-down", { timeout: 10_000 });
+    const editor = page.getByRole("region", { name: "Edit Smoke Down", exact: true });
+    await editor.getByRole("tab", { name: /^Monitoring/, selected: true }).waitFor({ timeout: 5_000 });
+    await page.keyboard.press("Escape");
+    console.log("ok    the Overview lists what is wrong, worst first, with the same counts in the sidebar");
+
+    // Jump to a setting: "/" from anywhere that isn't typing, then a name.
+    await page.goto(base + ADMIN_HOME);
+    await page.locator("main h1").click();
+    await page.keyboard.press("/");
+    const field = page.locator("aside").getByRole("combobox", { name: "Jump to a page or setting" });
+    if (!(await field.evaluate((el) => el === document.activeElement))) say('"/" didn\'t put the keyboard in "Jump to a setting"');
+    await page.keyboard.type("time zone");
+    const first = page.locator("aside").getByRole("option").first();
+    if ((await first.getAttribute("aria-selected")) !== "true" || !/^Default time zone/.test((await first.textContent()) ?? "")) say("typing a setting's name didn't find it first");
+    await page.keyboard.press("Enter");
+    await page.waitForURL((u) => u.pathname === "/admin/general", { timeout: 10_000 });
+    await page.locator("#settings-card-site[data-jump-landed]").waitFor({ timeout: 5_000 });
+    if (!(await page.evaluate(() => document.activeElement?.id === "settings-card-site"))) say("the keyboard didn't follow to the card");
+    if ((await field.inputValue()) !== "") say("the field kept what was typed after going there");
+    // A page by name, and Escape to clear.
+    await page.keyboard.press("/");
+    await page.keyboard.type("zzzz");
+    await page.locator("aside").getByText("No page or setting by that name.").waitFor({ timeout: 5_000 });
+    await page.keyboard.press("Escape");
+    if ((await field.inputValue()) !== "") say("Escape didn't clear the field");
+    await page.keyboard.type("backup");
+    await page.keyboard.press("Enter");
+    await page.waitForURL((u) => u.pathname === "/admin/backup", { timeout: 10_000 });
+    console.log('ok    "Jump to a setting" finds a setting by name and lands on its card');
+  } catch (e) {
+    failures.push(`overview: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await page.close();
   }
 }
 

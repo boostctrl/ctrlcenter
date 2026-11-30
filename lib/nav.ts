@@ -103,10 +103,10 @@ export function navPages(source: NavSource, viewer: Viewing | null): NavPages {
   };
 }
 
-// The anchor id a settings Card carries (components/admin/ui.tsx), derived
-// from its title. Links elsewhere — the Monitor's "Set up" buttons (#277) —
-// deep-link to one card via `#<id>`, which the admin page scrolls to on load
-// (AdminPageFrame).
+// The id a settings Card carries (components/admin/ui.tsx), derived from its
+// title. It is where the admin's "Jump to a setting" lands (#591,
+// lib/admin-search.ts), and what a link from before the rework still names
+// with `#<id>`: the browser scrolls to it on arrival.
 export function settingsCardId(title: string): string {
   return (
     "settings-card-" +

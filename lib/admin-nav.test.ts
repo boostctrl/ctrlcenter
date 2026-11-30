@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { ADMIN_HOME, ADMIN_NAV, adminPage, adminPageAt, integrationPath, legacyAdminPath } from "./admin-nav";
+import { ADMIN_HOME, ADMIN_NAV, ADMIN_OVERVIEW, ADMIN_PAGES, adminPage, adminPageAt, integrationPath, legacyAdminPath } from "./admin-nav";
 
+// The pages under the sidebar's groups; the Overview stands above them, at
+// /admin itself (#591).
 const pages = ADMIN_NAV.flatMap((g) => g.pages);
 const ROOT = path.join(__dirname, "..");
 
@@ -14,6 +16,16 @@ describe("the admin's pages (#584)", () => {
       expect(p.href).toBe(`/admin/${p.id}`);
       expect(fs.existsSync(path.join(ROOT, "app", "admin", "(portal)", p.id, "page.tsx")), p.href).toBe(true);
     }
+    expect(ADMIN_PAGES).toEqual([ADMIN_OVERVIEW, ...pages]);
+  });
+
+  it("opens on the Overview, at /admin itself (#591)", () => {
+    expect(ADMIN_OVERVIEW).toMatchObject({ id: "overview", href: "/admin" });
+    expect(ADMIN_HOME).toBe("/admin");
+    expect(fs.existsSync(path.join(ROOT, "app", "admin", "(portal)", "page.tsx"))).toBe(true);
+    // The redirect-only page it replaced is gone: two pages can't share an address.
+    expect(fs.existsSync(path.join(ROOT, "app", "admin", "page.tsx"))).toBe(false);
+    expect(adminPage("overview").label).toBe("Overview");
   });
 
   it("serves no admin page the sidebar doesn't list", () => {
@@ -38,12 +50,14 @@ describe("the admin's pages (#584)", () => {
     // A page whose address merely starts the same is another page.
     expect(adminPageAt("/admin/sign-in")?.id).toBe("sign-in");
     expect(adminPageAt("/admin/appsmith")).toBeNull();
-    expect(adminPageAt("/admin")).toBeNull();
+    // Every page is beneath the Overview's address; only /admin itself is it.
+    expect(adminPageAt("/admin")?.id).toBe("overview");
+    expect(adminPageAt("/admin/setup")).toBeNull();
     expect(adminPage("look").label).toBe("Site look");
   });
 
-  it("lands /admin on a page that exists", () => {
-    expect(pages.some((p) => p.href === ADMIN_HOME)).toBe(true);
+  it("keeps /admin itself, with nothing of the old portal in its address, on the Overview", () => {
+    expect(ADMIN_PAGES.some((p) => p.href === ADMIN_HOME)).toBe(true);
     expect(legacyAdminPath()).toBe(ADMIN_HOME);
   });
 

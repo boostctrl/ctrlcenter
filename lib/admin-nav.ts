@@ -7,6 +7,7 @@
 // Plain module (no "use client"): the server pages read it for their titles.
 
 export type AdminPageId =
+  | "overview"
   | "apps"
   | "bookmarks"
   | "boards"
@@ -35,6 +36,16 @@ export type AdminPage = {
 };
 
 export type AdminNavGroup = { title: string; pages: AdminPage[] };
+
+// Where the admin opens (#591): what needs attention across the site. It
+// stands above the groups in the sidebar, at /admin itself.
+export const ADMIN_OVERVIEW: AdminPage = {
+  id: "overview",
+  label: "Overview",
+  href: "/admin",
+  blurb: "What needs you across the site, worst first.",
+  icon: "M3 3h8v10H3z M13 3h8v6h-8z M13 11h8v10h-8z M3 15h8v6H3z",
+};
 
 export const ADMIN_NAV: AdminNavGroup[] = [
   {
@@ -176,7 +187,9 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   },
 ];
 
-const PAGES = ADMIN_NAV.flatMap((g) => g.pages);
+// Every page, in the sidebar's order.
+export const ADMIN_PAGES: AdminPage[] = [ADMIN_OVERVIEW, ...ADMIN_NAV.flatMap((g) => g.pages)];
+const PAGES = ADMIN_PAGES;
 
 export function adminPage(id: AdminPageId): AdminPage {
   // Every id is in the list above; the type says so.
@@ -188,12 +201,14 @@ export const adminTitle = (id: AdminPageId) => `${adminPage(id).label} — Admin
 
 // The page a path belongs to, for the sidebar's current item: its own
 // address, or one beneath it (an integration's own page is Integrations).
+// Every page is beneath the Overview's address, so that one matches exactly.
 export function adminPageAt(pathname: string): AdminPage | null {
-  return PAGES.find((p) => pathname === p.href || pathname.startsWith(`${p.href}/`)) ?? null;
+  return PAGES.find((p) => pathname === p.href || (p !== ADMIN_OVERVIEW && pathname.startsWith(`${p.href}/`))) ?? null;
 }
 
-// Where /admin itself lands until the Overview page exists (#591).
-export const ADMIN_HOME = "/admin/apps";
+// Where the admin opens: signing in, finishing the setup and an address it
+// doesn't know all land on the Overview (#591).
+export const ADMIN_HOME = ADMIN_OVERVIEW.href;
 
 // An integration's own page, and the list. Alerts already sent carry the old
 // /admin/monitor/<id> address, which redirects here.
@@ -216,9 +231,11 @@ const LEGACY_SECTIONS: Record<string, string> = {
 
 // Where an old `/admin?tab=…&section=…` address goes. A bookmark, a link in
 // an alert or a help page from before the rework still lands on the right
-// page; anything unrecognised lands where /admin does. A `#settings-card-…`
-// hash rides along with the redirect, since the browser keeps it.
+// page; anything unrecognised stays where /admin is, on the Overview. A
+// `#settings-card-…` hash rides along with the redirect, since the browser
+// keeps it.
 export function legacyAdminPath(tab?: string, section?: string): string {
+  if (tab === "apps") return "/admin/apps";
   if (tab === "bookmarks") return "/admin/bookmarks";
   if (tab === "themes") return "/admin/themes";
   if (tab === "settings") return LEGACY_SECTIONS[section ?? ""] ?? "/admin/general";

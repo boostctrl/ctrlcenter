@@ -105,6 +105,11 @@ has the Shown switch and Placement, and its Settings section says there is
 nothing to set up (add a line to `NOTHING` in `BoardsManager.tsx` and to
 `SITE_WIDE` in `WidgetPanel.tsx` if its behaviour is set somewhere else).
 
+If the widget brings a site-wide setting onto an admin page (as weather does
+on General), list it in `SETTINGS` in `lib/admin-search.ts` with the page and
+the card it is in, so the sidebar's "Jump to a setting" finds it by name;
+`lib/admin-search.test.ts` fails on a card that isn't there.
+
 ## 6. Help: `app/help/widget-help.tsx`
 
 Add a `{ title, body }` entry under the widget's id. It renders as a card under

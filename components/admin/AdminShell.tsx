@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ADMIN_NAV, adminPageAt, type AdminPage } from "@/lib/admin-nav";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { ADMIN_NAV, ADMIN_OVERVIEW, adminPageAt, type AdminPage } from "@/lib/admin-nav";
+import { searchJump, type JumpTarget } from "@/lib/admin-search";
+import type { NavBadge, Overview } from "@/lib/admin-overview";
 import { buttonClasses } from "@/lib/buttons";
 import { signOut } from "@/lib/sign-out";
 import type { UpgradeSummary } from "@/lib/config/upgrade";
@@ -72,28 +74,185 @@ const itemClasses = (active: boolean, roomy: boolean) =>
     active ? "bg-fg/10 font-medium text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
   }`;
 
-// The pages, grouped. `roomy` gives each a taller row for a finger, in the
-// menu that opens on a narrow screen.
-function NavList({ current, roomy = false, onNavigate }: { current: AdminPage | null; roomy?: boolean; onNavigate?: () => void }) {
+// A count beside a page's name (#591): what the Overview lists for it, in
+// the colour of the worst of them.
+const BADGE: Record<NavBadge["level"], string> = {
+  bad: "nav-count-bad",
+  warn: "nav-count-warn",
+  info: "bg-fg/10 text-ink-70",
+};
+
+function NavItem({
+  page,
+  current,
+  roomy,
+  badge,
+  onNavigate,
+}: {
+  page: AdminPage;
+  current: boolean;
+  roomy: boolean;
+  badge?: NavBadge;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link href={page.href} aria-current={current ? "page" : undefined} onClick={onNavigate} className={itemClasses(current, roomy)}>
+      <Glyph d={page.icon} />
+      <span className="min-w-0 flex-1">{page.label}</span>
+      {badge && (
+        <span data-nav-badge={page.id} className={`shrink-0 rounded-full px-2 py-px text-[11px] font-semibold whitespace-nowrap ${BADGE[badge.level]}`}>
+          {/* "3" alone says little read out after the page's name. */}
+          {/^\d+$/.test(badge.text) ? (
+            <>
+              {badge.text}
+              <span className="sr-only"> to look at</span>
+            </>
+          ) : (
+            badge.text
+          )}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+const SEARCH = "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.3-4.3";
+
+// The sidebar's content (#584, #591): "Jump to a setting", then the pages,
+// grouped, the Overview above the groups. Typing in the field swaps the
+// pages for what it finds, in place: the pages and the settings on them by
+// name, Enter going to the first (or the one the arrow keys chose). `roomy`
+// gives each row a finger's height, in the menu that opens on a narrow
+// screen.
+function NavList({
+  current,
+  overview,
+  roomy = false,
+  inputRef,
+  onNavigate,
+  onJump,
+}: {
+  current: AdminPage | null;
+  overview: Overview | null;
+  roomy?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  onNavigate?: () => void;
+  // A result was chosen: the frame lands on its card once the page is up.
+  onJump: (target: JumpTarget) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState(0);
+  const results = useMemo(() => searchJump(query), [query]);
+  const active = Math.min(picked, Math.max(0, results.length - 1));
+  const listId = useId();
+  const searching = query.trim() !== "";
+  const badges = overview?.badges ?? {};
+
+  const go = (target: JumpTarget) => {
+    setQuery("");
+    setPicked(0);
+    onJump(target);
+    onNavigate?.();
+  };
+
   return (
     <>
-      {ADMIN_NAV.map((group) => (
-        <div key={group.title} className="flex flex-col gap-px">
-          <p className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-ink-50 uppercase">{group.title}</p>
-          {group.pages.map((p) => (
-            <Link
-              key={p.id}
-              href={p.href}
-              aria-current={current?.id === p.id ? "page" : undefined}
-              onClick={onNavigate}
-              className={itemClasses(current?.id === p.id, roomy)}
-            >
-              <Glyph d={p.icon} />
-              {p.label}
-            </Link>
-          ))}
-        </div>
-      ))}
+      <label
+        className={`flex items-center gap-2 rounded-lg border border-fg/10 bg-fg/[0.06] px-2.5 text-ink-60 transition-colors focus-within:border-[var(--accent-to)] hover:border-fg/25 ${
+          roomy ? "py-2.5" : "py-1.5"
+        }`}
+      >
+        <Glyph d={SEARCH} className="h-4 w-4" />
+        <input
+          ref={inputRef}
+          type="text"
+          role="combobox"
+          aria-label="Jump to a page or setting"
+          aria-keyshortcuts="/"
+          aria-expanded={searching}
+          aria-controls={searching ? listId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={searching && results.length > 0 ? `${listId}-${active}` : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Jump to a setting"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPicked(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              if (results.length === 0) return;
+              e.preventDefault();
+              setPicked((active + (e.key === "ArrowDown" ? 1 : results.length - 1)) % results.length);
+            } else if (e.key === "Enter") {
+              if (!searching) return;
+              e.preventDefault();
+              // A real click on the link, so the frame's leave guard is asked
+              // as it is for any link.
+              document.getElementById(`${listId}-${active}`)?.click();
+            } else if (e.key === "Escape" && query !== "") {
+              // The first Escape clears what was typed; the menu around the
+              // field closes on the next.
+              e.stopPropagation();
+              e.nativeEvent.stopImmediatePropagation();
+              setQuery("");
+              setPicked(0);
+            }
+          }}
+          className="min-w-0 flex-1 bg-transparent text-sm text-ink-90 outline-none placeholder:text-ink-50"
+        />
+        {!searching && (
+          <kbd aria-hidden className="rounded-md border border-fg/15 px-1.5 font-mono text-[11px] leading-[18px] text-ink-50 pointer-coarse:hidden">
+            /
+          </kbd>
+        )}
+      </label>
+
+      {/* The pages scroll between the field and the links under them, which
+          stay put however short the window is. */}
+      <div className={`flex flex-col gap-1 ${roomy ? "" : "-mx-1 min-h-0 flex-1 overflow-y-auto px-1"}`}>
+        {searching ? (
+          <>
+            <div id={listId} role="listbox" aria-label="Pages and settings" className="flex flex-col gap-px pt-1">
+              {results.map((t, i) => (
+                <Link
+                  key={t.id}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  tabIndex={-1}
+                  href={t.href}
+                  onClick={() => go(t)}
+                  onMouseMove={() => setPicked(i)}
+                  className={`${itemClasses(i === active, roomy)} justify-between`}
+                >
+                  <span className="min-w-0">{t.label}</span>
+                  <span className="shrink-0 text-xs font-normal text-ink-50">{t.where}</span>
+                </Link>
+              ))}
+            </div>
+            <p role="status" className={results.length === 0 ? "px-2.5 py-2 text-[13px] text-ink-50" : "sr-only"}>
+              {results.length === 0 ? "No page or setting by that name." : `${results.length} found. Enter opens the first.`}
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-col gap-px">
+              <NavItem page={ADMIN_OVERVIEW} current={current?.id === "overview"} roomy={roomy} badge={badges.overview} onNavigate={onNavigate} />
+            </div>
+            {ADMIN_NAV.map((group) => (
+              <div key={group.title} className="flex flex-col gap-px">
+                <p className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-ink-50 uppercase">{group.title}</p>
+                {group.pages.map((p) => (
+                  <NavItem key={p.id} page={p} current={current?.id === p.id} roomy={roomy} badge={badges[p.id]} onNavigate={onNavigate} />
+                ))}
+              </div>
+            ))}
+          </>
+        )}
+      </div>
     </>
   );
 }
@@ -141,7 +300,7 @@ function Frame({
 }) {
   const pathname = usePathname();
   const current = adminPageAt(pathname);
-  const { draft, leaveGuardRef } = useAdmin();
+  const { draft, leaveGuardRef, overview, refreshOverview } = useAdmin();
 
   // A page with an in-place editor open gets a say before a link takes the
   // admin away from it (#585): it saves what is pending first, and asks
@@ -169,18 +328,124 @@ function Frame({
   const title = draft.settings.title.trim() || "CtrlCenter";
   const who = account.name || account.id;
 
+  // A move between pages is a moment something may have been fixed: the
+  // counts are re-read then, as well as every minute.
+  const readFor = useRef(pathname);
+  useEffect(() => {
+    if (readFor.current === pathname) return;
+    readFor.current = pathname;
+    refreshOverview();
+  }, [pathname, refreshOverview]);
+
+  // "Jump to a setting" (#591) lands on the card a setting is in: scrolled
+  // to and marked for a moment, once the page it is on is up.
+  const landing = useRef<{ path: string; card: string } | null>(null);
+  const land = useCallback((card: string) => {
+    let tries = 0;
+    const attempt = () => {
+      const el = document.getElementById(card);
+      if (!el) {
+        if (tries++ < 60) requestAnimationFrame(attempt);
+        return;
+      }
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
+      // No further than it takes to show the card: one already on screen
+      // stays where it is, under the page's heading. One taller than the
+      // window shows from its top.
+      let mine = true;
+      const show = () => {
+        if (!mine || !el.isConnected) return;
+        const fits = el.getBoundingClientRect().height <= window.innerHeight - 96;
+        el.scrollIntoView({ block: fits ? "nearest" : "start", behavior: still ? "auto" : "smooth" });
+      };
+      show();
+      // The page may still be filling in (a card above reading its list),
+      // which moves the card after the first look: it is shown again as the
+      // page settles, unless the admin has taken the scrolling over.
+      const settle = [300, 700, 1200].map((ms) => window.setTimeout(show, ms));
+      const taken = () => {
+        mine = false;
+      };
+      const signs = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+      // From the next turn: the Enter that chose this is still on its way
+      // up the page.
+      window.setTimeout(() => {
+        for (const type of signs) window.addEventListener(type, taken, { once: true, passive: true });
+      }, 0);
+      // The keyboard goes with it, so Tab carries on into the card's fields
+      // and not back through the sidebar.
+      el.tabIndex = -1;
+      el.focus({ preventScroll: true });
+      el.setAttribute("data-jump-landed", "");
+      window.setTimeout(() => {
+        el.removeAttribute("data-jump-landed");
+        settle.forEach((t) => window.clearTimeout(t));
+        for (const type of signs) window.removeEventListener(type, taken);
+      }, 2000);
+    };
+    attempt();
+  }, []);
+  const onJump = useCallback(
+    (target: JumpTarget) => {
+      if (!target.card) return;
+      if (target.href === window.location.pathname) land(target.card);
+      else landing.current = { path: target.href, card: target.card };
+    },
+    [land]
+  );
+  useEffect(() => {
+    const due = landing.current;
+    if (!due || due.path !== pathname) return;
+    landing.current = null;
+    land(due.card);
+  }, [pathname, land]);
+
   // The menu on a narrow screen, and the account menu in the sidebar. Each
   // closes on Escape and on a press outside it; following a link closes it
   // too, and so does the page changing by any other route.
   const [navOpen, setNavOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  // The menu was opened by "/": the keyboard goes to its field.
+  const [jumpOnOpen, setJumpOnOpen] = useState(false);
   const [seenPath, setSeenPath] = useState(pathname);
   if (seenPath !== pathname) {
     setSeenPath(pathname);
     setNavOpen(false);
+    setJumpOnOpen(false);
     setAccountOpen(false);
   }
+  const closeNav = () => {
+    setNavOpen(false);
+    setJumpOnOpen(false);
+  };
   const accountRef = useRef<HTMLDivElement>(null);
+  const jumpRef = useRef<HTMLInputElement>(null);
+  const menuJumpRef = useRef<HTMLInputElement>(null);
+  // "/" puts the keyboard in the field, from anywhere that isn't typing: the
+  // sidebar's, or on a narrow screen the menu's, opened for it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const at = e.target instanceof HTMLElement ? e.target : null;
+      if (at && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) return;
+      // A dialog over the page has the keyboard to itself.
+      if (document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      const field = jumpRef.current;
+      if (field && field.offsetParent !== null) {
+        field.focus();
+        return;
+      }
+      setJumpOnOpen(true);
+      setNavOpen(true);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    if (!navOpen || !jumpOnOpen) return;
+    menuJumpRef.current?.focus();
+  }, [navOpen, jumpOnOpen]);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -191,6 +456,7 @@ function Frame({
       // link that is no longer there.
       (navOpen ? menuButtonRef : accountButtonRef).current?.focus();
       setNavOpen(false);
+      setJumpOnOpen(false);
       setAccountOpen(false);
     };
     const onDown = (e: MouseEvent) => {
@@ -227,7 +493,7 @@ function Frame({
           aria-label={navOpen ? "Close menu" : "Menu"}
           aria-expanded={navOpen}
           aria-controls="admin-menu"
-          onClick={() => setNavOpen((o) => !o)}
+          onClick={() => (navOpen ? closeNav() : setNavOpen(true))}
           className={buttonClasses("ghost", "icon")}
         >
           <Glyph d={navOpen ? "M18 6L6 18 M6 6l12 12" : "M4 6h16 M4 12h16 M4 18h16"} className="h-5 w-5" />
@@ -243,13 +509,13 @@ function Frame({
             aria-label="Admin"
             className="absolute top-full left-2 mt-1.5 flex max-h-[calc(100vh-5rem)] w-[min(20rem,calc(100vw-1rem))] flex-col gap-1 overflow-y-auto rounded-2xl border border-fg/10 bg-[var(--background)] p-2 shadow-lg"
           >
-            <NavList current={current} roomy onNavigate={() => setNavOpen(false)} />
+            <NavList current={current} overview={overview} roomy inputRef={menuJumpRef} onNavigate={closeNav} onJump={onJump} />
             <div className="mt-1 flex flex-col gap-px border-t border-fg/10 pt-2">
-              <Link href="/" onClick={() => setNavOpen(false)} className={itemClasses(false, true)}>
+              <Link href="/" onClick={closeNav} className={itemClasses(false, true)}>
                 <Glyph d={HOME} />
                 View dashboard
               </Link>
-              <AccountLinks roomy onNavigate={() => setNavOpen(false)} />
+              <AccountLinks roomy onNavigate={closeNav} />
             </div>
           </nav>
         )}
@@ -259,22 +525,22 @@ function Frame({
           type="button"
           aria-label="Close menu"
           tabIndex={-1}
-          onClick={() => setNavOpen(false)}
+          onClick={closeNav}
           className="fixed inset-0 z-20 cursor-default bg-black/10 min-[900px]:hidden"
         />
       )}
 
       {/* Wide screens: the sidebar, which stays put while the page scrolls.
           It doesn't lift on hover the way a card does. */}
-      <aside className="glass-card sticky top-6 hidden max-h-[calc(100vh-3rem)] w-60 shrink-0 flex-col gap-1 overflow-y-auto p-2.5 [--surface-lift:0px] min-[900px]:flex">
+      <aside className="glass-card sticky top-6 hidden max-h-[calc(100vh-3rem)] w-60 shrink-0 flex-col gap-1 p-2.5 [--surface-lift:0px] min-[900px]:flex">
         <div className="px-2.5 pt-1.5 pb-1">
           <p className="truncate text-sm font-semibold text-ink-90">{title}</p>
           <p className="text-xs text-ink-50">Admin</p>
         </div>
-        <nav aria-label="Admin" className="flex flex-col gap-1">
-          <NavList current={current} />
+        <nav aria-label="Admin" className="flex min-h-0 flex-1 flex-col gap-1">
+          <NavList current={current} overview={overview} inputRef={jumpRef} onJump={onJump} />
         </nav>
-        <div className="mt-2 flex flex-col gap-px border-t border-fg/10 pt-2">
+        <div className="mt-1 flex flex-col gap-px border-t border-fg/10 pt-2">
           <Link href="/" className={itemClasses(false, false)}>
             <Glyph d={HOME} />
             View dashboard

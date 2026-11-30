@@ -49,6 +49,8 @@ const ADMIN_PREFIXES = [
   "/api/sign-in",
   // Step-up confirmation (#366).
   "/api/reauth",
+  // What needs the admin, for the Overview page and the sidebar (#591).
+  "/api/overview",
 ];
 
 function needsAuth(pathname: string): boolean {

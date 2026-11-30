@@ -1,0 +1,210 @@
+import { describe, it, expect } from "vitest";
+import { buildOverview, isOverview, type OverviewFacts } from "./admin-overview";
+import type { ChecklistRow } from "./security-checklist";
+
+const NOW = Date.parse("2026-07-10T12:00:00Z");
+const app = (id: string, name = id) => ({ id, name, url: `https://${id}.example.com` });
+const up = { up: true, status: 200, ms: 20 };
+const account = (id: string, over: Partial<OverviewFacts["accounts"][number]> = {}) => ({
+  id,
+  name: "",
+  enabled: true,
+  requireTwoFactor: false,
+  totp: false,
+  passkeys: 0,
+  ...over,
+});
+const row = (id: string, level: ChecklistRow["level"], title = id): ChecklistRow => ({ id, level, title, detail: `${title} detail` }) as ChecklistRow;
+
+const facts = (over: Partial<OverviewFacts> = {}): OverviewFacts => ({
+  now: NOW,
+  checksOn: true,
+  apps: [
+    { app: app("nas", "NAS"), status: up },
+    { app: app("plex", "Plex"), status: up },
+  ],
+  integrations: [{ id: "sonarr", label: "Sonarr", error: null }],
+  accounts: [account("admin"), account("sam")],
+  checklist: [row("password", "ok"), row("https", "ok")],
+  announcements: [],
+  timeZone: "UTC",
+  ...over,
+});
+
+describe("the Overview (#591)", () => {
+  it("is all clear when nothing is wrong", () => {
+    const o = buildOverview(facts());
+    expect(o.attention).toEqual([]);
+    expect(o.upcoming).toEqual([]);
+    expect(o.badges).toEqual({});
+    expect(o.stats.map((s) => [s.id, s.value, s.level])).toEqual([
+      ["apps", "2 of 2 up", "ok"],
+      ["integrations", "1 of 1 healthy", "ok"],
+      ["people", "2 accounts", "ok"],
+      ["security", "Nothing to fix", "ok"],
+    ]);
+  });
+
+  it("lists an app that is down, linking to its check", () => {
+    const o = buildOverview(
+      facts({
+        apps: [
+          { app: app("nas", "NAS"), status: { up: false, status: 502, ms: 9 } },
+          { app: app("plex", "Plex"), status: up },
+        ],
+      })
+    );
+    expect(o.attention).toEqual([
+      expect.objectContaining({
+        id: "app:nas",
+        level: "bad",
+        title: "NAS is down",
+        detail: "Its last check got HTTP 502.",
+        where: "Checks",
+        href: "/admin/apps?edit=nas&section=monitoring",
+      }),
+    ]);
+    expect(o.badges.checks).toEqual({ text: "1 down", level: "bad" });
+    expect(o.badges.overview).toEqual({ text: "1", level: "bad" });
+    expect(o.stats[0]).toMatchObject({ value: "1 of 2 up", detail: "NAS is down", level: "bad" });
+  });
+
+  it("leaves out an app that is down for maintenance, one never checked, and every app while checks are off", () => {
+    const apps = [
+      { app: app("nas"), status: { up: false, status: null, ms: 0, maintenance: true } },
+      { app: app("plex"), status: null },
+    ];
+    const quiet = buildOverview(facts({ apps }));
+    expect(quiet.attention).toEqual([]);
+    // Neither counts as up: nothing has said so.
+    expect(quiet.stats[0]).toMatchObject({ value: "0 of 2 up", detail: "1 under maintenance", level: "ok" });
+    const fresh = buildOverview(facts({ apps: [{ app: app("nas"), status: null }] }));
+    expect(fresh.stats[0]).toMatchObject({ value: "Checking", detail: "Waiting on the first checks.", level: "off" });
+    const part = buildOverview(facts({ apps: [{ app: app("nas"), status: up }, { app: app("plex"), status: null }] }));
+    expect(part.stats[0]).toMatchObject({ value: "1 of 2 up", detail: "1 not checked yet", level: "ok" });
+    const down = [{ app: app("nas"), status: { up: false, status: null, ms: 0 } }];
+    expect(buildOverview(facts({ apps: down })).attention).toHaveLength(1);
+    const off = buildOverview(facts({ apps: down, checksOn: false }));
+    expect(off.attention).toEqual([]);
+    expect(off.stats[0]).toMatchObject({ value: "Checks are off", level: "off" });
+  });
+
+  it("lists an integration in error, linking to its settings", () => {
+    const o = buildOverview(
+      facts({
+        integrations: [
+          { id: "sonarr", label: "Sonarr", error: null },
+          { id: "qb", label: "qBittorrent", error: "Connection refused" },
+        ],
+      })
+    );
+    expect(o.attention).toEqual([
+      expect.objectContaining({
+        id: "integration:qb",
+        level: "bad",
+        title: "qBittorrent can't be reached",
+        detail: "Connection refused",
+        where: "Integrations",
+        href: "/admin/integrations?edit=qb",
+      }),
+    ]);
+    expect(o.badges.integrations).toEqual({ text: "1 error", level: "bad" });
+    expect(o.stats[1]).toMatchObject({ value: "1 of 2 healthy", level: "bad" });
+  });
+
+  it("says it is still checking while the integrations' first reading is out", () => {
+    const o = buildOverview(facts({ integrations: null }));
+    expect(o.attention).toEqual([]);
+    expect(o.stats[1]).toMatchObject({ value: "Checking", level: "off" });
+  });
+
+  it("lists an account that must have a second factor and has none, a passkey counting as one", () => {
+    const o = buildOverview(
+      facts({
+        accounts: [
+          account("admin", { requireTwoFactor: true, totp: true }),
+          account("sam", { name: "Sam", requireTwoFactor: true }),
+          account("kit", { requireTwoFactor: true, passkeys: 1 }),
+          account("gone", { requireTwoFactor: true, enabled: false }),
+          account("free"),
+        ],
+      })
+    );
+    expect(o.attention).toEqual([
+      expect.objectContaining({
+        id: "account:sam",
+        level: "warn",
+        title: "Sam hasn't set up two-factor",
+        where: "Accounts & groups",
+        href: "/admin/people?edit=sam&section=sign-in",
+      }),
+    ]);
+    expect(o.badges.people).toEqual({ text: "1", level: "warn" });
+    // The count is of the accounts that can sign in.
+    expect(o.stats[2]).toMatchObject({ value: "4 accounts", level: "warn" });
+  });
+
+  it("lists the checklist's red and amber rows, your own second factor on your account page", () => {
+    const o = buildOverview(
+      facts({
+        checklist: [row("password", "ok"), row("totp", "warn", "Two-factor authentication is off"), row("https", "bad", "Served over plain HTTP")],
+      })
+    );
+    expect(o.attention.map((a) => [a.id, a.level, a.where, a.href])).toEqual([
+      ["security:https", "bad", "Security", "/admin/security"],
+      ["security:totp", "warn", "Your account", "/account"],
+    ]);
+    expect(o.badges.security).toEqual({ text: "2", level: "bad" });
+    expect(o.stats[3]).toMatchObject({ value: "1 to fix", detail: "and 1 worth a look", level: "bad" });
+    const red = buildOverview(facts({ checklist: [row("https", "bad", "Served over plain HTTP")] }));
+    expect(red.stats[3]).toMatchObject({ value: "1 to fix", detail: "Served over plain HTTP", level: "bad" });
+    const amber = buildOverview(facts({ checklist: [row("totp", "warn", "Two-factor authentication is off")] }));
+    expect(amber.stats[3]).toMatchObject({ value: "1 worth a look", level: "warn" });
+    expect(amber.badges.security).toEqual({ text: "1", level: "warn" });
+  });
+
+  it("puts the worst first, and counts everything on the Overview's own badge", () => {
+    const o = buildOverview(
+      facts({
+        apps: [{ app: app("nas", "NAS"), status: { up: false, status: null, ms: 0 } }],
+        integrations: [{ id: "qb", label: "qBittorrent", error: "Timed out" }],
+        accounts: [account("sam", { requireTwoFactor: true })],
+        checklist: [row("totp", "warn"), row("https", "bad")],
+      })
+    );
+    expect(o.attention.map((a) => a.level)).toEqual(["bad", "bad", "bad", "warn", "warn"]);
+    expect(o.attention[0].detail).toBe("Its last check got no answer.");
+    expect(o.badges.overview).toEqual({ text: "5", level: "bad" });
+  });
+
+  it("lists what is coming up: windows still to run, and certificates near their end", () => {
+    const o = buildOverview(
+      facts({
+        apps: [{ app: app("nas", "NAS"), status: { ...up, warning: "Certificate expires in 9 days" } }],
+        announcements: [
+          { id: "a", kind: "maintenance", title: "NAS firmware", body: "", startsAt: "2026-07-11T08:00:00Z", endsAt: "2026-07-11T10:00:00Z", apps: ["nas"] },
+          { id: "b", kind: "info", title: "", body: "Hello", startsAt: "", endsAt: "", apps: [] },
+          { id: "c", kind: "incident", title: "Old", body: "", startsAt: "", endsAt: "2026-07-01T00:00:00Z", apps: [] },
+        ],
+      })
+    );
+    // A warning is on its way, not broken: it isn't something to fix now.
+    expect(o.attention).toEqual([]);
+    expect(o.upcoming).toEqual([
+      { id: "warning:nas", level: "warn", what: "NAS", detail: "Certificate expires in 9 days", when: "Soon" },
+      { id: "announcement:b", level: "info", what: "Notice", detail: "Notice on the status page.", when: "Showing now" },
+      {
+        id: "announcement:a",
+        level: "info",
+        what: "NAS firmware",
+        detail: "Maintenance: holds alerts for 1 app while it runs.",
+        when: expect.stringMatching(/Jul 11.*8:00.*10:00/),
+      },
+    ]);
+  });
+
+  it("tells its own answers from anything else", () => {
+    expect(isOverview(buildOverview(facts()))).toBe(true);
+    for (const v of [null, undefined, [], {}, { attention: [] }, "x"]) expect(isOverview(v)).toBe(false);
+  });
+});

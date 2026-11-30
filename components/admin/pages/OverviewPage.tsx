@@ -1,0 +1,213 @@
+"use client";
+
+import Link from "next/link";
+import { buttonClasses } from "@/lib/buttons";
+import type { Overview, OverviewLevel, OverviewStat } from "@/lib/admin-overview";
+import type { SecurityEvent } from "@/lib/security-events";
+import { useNow } from "@/components/useNow";
+import { useMounted } from "@/components/monitor/kit/time";
+import { sinceLabel } from "@/components/monitor/state";
+import { LiveDot } from "@/components/monitor/kit/states";
+import { relativeTime } from "../../StatusTimeline";
+import { useAdmin } from "../AdminContext";
+import AdminPageFrame from "../AdminPageFrame";
+import { describeEvent } from "../SecurityActivity";
+
+// The Overview (#591): where the admin opens. What needs attention across
+// the site, worst first, each with a link to where it is fixed; how the four
+// areas stand; the latest security activity; and what is coming up. The
+// content is the frame's own reading (AdminContext), so the page and the
+// counts in the sidebar never disagree, re-read every minute.
+
+const DOT: Record<OverviewLevel | "ok" | "off", string> = {
+  ok: "bg-status-up",
+  bad: "bg-status-down",
+  warn: "bg-status-warning",
+  info: "bg-status-info",
+  off: "bg-fg/25",
+};
+// What a dot's colour says, for a screen reader.
+const LEVEL: Record<OverviewLevel, string> = {
+  bad: "Needs fixing",
+  warn: "Worth a look",
+  info: "For your information",
+};
+
+// A reading older than this has missed two refreshes: the dot says so.
+const STALE_MS = 3 * 60_000;
+
+function Dot({ level, className = "" }: { level: keyof typeof DOT; className?: string }) {
+  return <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[level]} ${className}`} />;
+}
+
+function Stat({ stat }: { stat: OverviewStat }) {
+  return (
+    <Link href={stat.href} data-stat={stat.id} className="glass-card flex min-w-0 flex-col gap-1 px-[18px] py-4">
+      <span className="text-[11px] font-semibold tracking-wider text-ink-50 uppercase">{stat.label}</span>
+      <span className="text-2xl font-bold tracking-tight text-ink-90">{stat.value}</span>
+      <span className="flex items-start gap-2 text-[13px] text-ink-60">
+        <Dot level={stat.level} className="mt-[5px] h-2 w-2" />
+        <span className="min-w-0 break-words">{stat.detail}</span>
+      </span>
+    </Link>
+  );
+}
+
+function Panel({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="glass-card flex min-w-0 flex-col px-2 pt-1.5 pb-2 [--surface-lift:0px]">
+      <div className="flex items-center justify-between gap-3 px-3 pt-3 pb-2">
+        <h2 className="text-[15px] leading-snug font-semibold text-ink-90">{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const asideLink = "text-[13px] font-medium text-ink-60 underline-offset-2 hover:text-ink-90 hover:underline";
+
+export default function OverviewPage({ initial, events }: { initial: Overview; events: SecurityEvent[] }) {
+  const { overview: shared } = useAdmin();
+  // The page's own reading is fresh on arrival; the frame's takes over as it
+  // refreshes.
+  const overview = shared && shared.checkedAt >= initial.checkedAt ? shared : initial;
+  const mounted = useMounted();
+  const clock = useNow(5_000);
+  const now = Math.max(clock, overview.checkedAt);
+  const { attention, upcoming, stats } = overview;
+
+  return (
+    <AdminPageFrame
+      page="overview"
+      aside={
+        // After mount: the server's clock and the browser's needn't agree on
+        // how many seconds ago it was.
+        mounted && (
+          <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-fg/10 bg-fg/5 px-3 py-1 text-xs whitespace-nowrap">
+            <LiveDot state={now - overview.checkedAt > STALE_MS ? "stale" : "live"} />
+            <span className="font-medium text-ink-80">Live</span>
+            <span className="text-ink-50">· checked {sinceLabel(now - overview.checkedAt)}</span>
+          </span>
+        )
+      }
+    >
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-3.5">
+        {stats.map((s) => (
+          <Stat key={s.id} stat={s} />
+        ))}
+      </div>
+
+      <Panel
+        title="Needs attention"
+        aside={
+          attention.length > 0 && <span className="text-[13px] text-ink-50">{attention.length === 1 ? "1 item" : `${attention.length} items`}</span>
+        }
+      >
+        {attention.length === 0 ? (
+          <div data-all-clear className="flex items-center gap-3.5 border-t border-fg/10 px-3 py-4">
+            <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-status-up/15 text-status-up">
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M20 6L9 17l-5-5" />
+              </svg>
+            </span>
+            <div>
+              <p className="font-semibold text-ink-90">All clear</p>
+              <p className="text-[13px] text-ink-50">Nothing needs you right now.</p>
+            </div>
+          </div>
+        ) : (
+          <ul className="flex flex-col">
+            {attention.map((a) => (
+              <li key={a.id} data-attention={a.id} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-fg/10 px-3 py-3">
+                <Dot level={a.level} />
+                <div className="min-w-0 flex-[1_1_18rem]">
+                  <p className="font-semibold text-ink-90">
+                    <span className="sr-only">{LEVEL[a.level]}: </span>
+                    {a.title}
+                  </p>
+                  <p className="text-[13px] break-words text-ink-50">{a.detail}</p>
+                </div>
+                <span className="rounded-full border border-fg/10 bg-fg/5 px-2.5 py-0.5 text-xs whitespace-nowrap text-ink-60">{a.where}</span>
+                <Link href={a.href} className={buttonClasses("ghost", "sm")}>
+                  {a.action}
+                  <span className="sr-only">: {a.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] items-start gap-3.5">
+        <Panel
+          title="Recent activity"
+          aside={
+            <Link href="/admin/security" className={asideLink}>
+              All activity
+            </Link>
+          }
+        >
+          {events.length === 0 ? (
+            <p className="border-t border-fg/10 px-3 py-3 text-[13px] text-ink-50">Nothing yet. Sign-ins and security changes will show here.</p>
+          ) : (
+            <ul className="flex flex-col">
+              {events.map((e, i) => (
+                <li key={`${e.at}-${i}`} className="flex items-baseline gap-3 border-t border-fg/10 px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium break-words text-ink-90">{describeEvent(e)}</p>
+                    <p className="text-[13px] text-ink-50">
+                      {e.account && !e.manyAccounts ? `${e.account} · ` : ""}
+                      {e.ip ?? "Unknown address"}
+                    </p>
+                  </div>
+                  {mounted && (
+                    <time dateTime={new Date(e.at).toISOString()} className="shrink-0 text-xs whitespace-nowrap text-ink-50">
+                      {relativeTime(e.at, now)}
+                    </time>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel
+          title="Coming up"
+          aside={
+            <Link href="/admin/announcements" className={asideLink}>
+              Announcements
+            </Link>
+          }
+        >
+          {upcoming.length === 0 ? (
+            <p className="border-t border-fg/10 px-3 py-3 text-[13px] text-ink-50">
+              Nothing scheduled. Maintenance windows and certificates near their end will show here.
+            </p>
+          ) : (
+            <ul className="flex flex-col">
+              {upcoming.map((u) => (
+                <li key={u.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-fg/10 px-3 py-2.5">
+                  <Dot level={u.level} />
+                  <div className="min-w-0 flex-[1_1_12rem]">
+                    <p className="text-sm font-medium break-words text-ink-90">{u.what}</p>
+                    <p className="text-[13px] break-words text-ink-50">{u.detail}</p>
+                  </div>
+                  <span className="rounded-full border border-fg/10 bg-fg/5 px-2.5 py-0.5 text-xs text-ink-60">{u.when}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+    </AdminPageFrame>
+  );
+}

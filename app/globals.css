@@ -1248,6 +1248,50 @@ select optgroup {
 [data-motion="off"] .saved-tag {
   animation: none;
 }
+/* A count beside a page's name in the admin's sidebar (#591): the status
+   colour as a tint with its own colour as the text, which on its own lands
+   just under 4.5:1 at this size, so the text leans a step toward the
+   foreground: deeper on a light surface, paler on a dark one. */
+.nav-count-bad {
+  background: color-mix(in srgb, var(--status-down) 15%, transparent);
+  color: color-mix(in srgb, var(--status-down) 75%, var(--foreground));
+}
+.nav-count-warn {
+  background: color-mix(in srgb, var(--status-warning) 15%, transparent);
+  color: color-mix(in srgb, var(--status-warning) 75%, var(--foreground));
+}
+/* "Jump to a setting" (#591) lands on the card a setting is in, clear of the
+   bar that sticks to the top of a narrow screen, and marks it for a moment. */
+[id^="settings-card-"] {
+  scroll-margin: 4.5rem 0 1.5rem;
+}
+/* The card takes the keyboard on landing, so Tab carries on from it; its
+   mark is the ring below, not a focus ring that would stay. */
+[id^="settings-card-"]:focus {
+  outline: none;
+}
+@keyframes jump-landed {
+  0%,
+  60% {
+    outline-color: var(--accent-to);
+  }
+  100% {
+    outline-color: transparent;
+  }
+}
+[id^="settings-card-"][data-jump-landed] {
+  outline: 2px solid var(--accent-to);
+  outline-offset: 3px;
+  animation: jump-landed 2s ease forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-jump-landed] {
+    animation: none;
+  }
+}
+[data-motion="off"] [data-jump-landed] {
+  animation: none;
+}
 /* A row's name is the button that opens it; the button's hit area and its
    focus ring are the whole cell it sits in. */
 .row-open::after {

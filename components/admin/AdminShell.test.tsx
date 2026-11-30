@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
-import { ADMIN_NAV } from "@/lib/admin-nav";
+import { ADMIN_NAV, ADMIN_PAGES } from "@/lib/admin-nav";
+import { buildOverview, type Overview, type OverviewFacts } from "@/lib/admin-overview";
 
 vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
@@ -20,9 +21,28 @@ const { default: AdminShell } = await import("./AdminShell");
 // The admin's frame (#584): one sidebar for every page, the same list behind
 // a menu button on a narrow screen, and the signed-in account's own links.
 const config = configSchema.parse({ settings: { title: "Homelab" } });
-const frame = () => (
+const facts = (over: Partial<OverviewFacts> = {}): OverviewFacts => ({
+  now: Date.now(),
+  checksOn: true,
+  apps: [],
+  integrations: [],
+  accounts: [],
+  checklist: [],
+  announcements: [],
+  timeZone: "UTC",
+  ...over,
+});
+const troubled = buildOverview(
+  facts({
+    apps: [{ app: { id: "nas", name: "NAS", url: "http://nas.lan" }, status: { up: false, status: null, ms: 0 } }],
+    integrations: [{ id: "qb", label: "qBittorrent", error: "Timed out" }],
+    checklist: [{ id: "https", level: "warn", title: "HTTPS", detail: "Plain HTTP." }],
+  })
+);
+const frame = (overview?: Overview) => (
   <AdminShell
     initial={{
+      overview,
       apps: [],
       bookmarks: [],
       settings: config.settings,
@@ -53,9 +73,9 @@ describe("AdminShell", () => {
   it("lists every page once in the sidebar, under its group", () => {
     render(frame());
     const nav = sidebar().getByRole("navigation", { name: "Admin" });
-    expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(
-      ADMIN_NAV.flatMap((g) => g.pages.map((p) => p.href))
-    );
+    // The Overview first, above the groups (#591).
+    expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(ADMIN_PAGES.map((p) => p.href));
+    expect(ADMIN_PAGES[0].href).toBe("/admin");
     for (const group of ADMIN_NAV) within(nav).getByText(group.title);
     sidebar().getByText("Homelab");
   });
@@ -95,7 +115,7 @@ describe("AdminShell", () => {
     const menu = bar().getByRole("navigation", { name: "Admin" });
     expect(bar().getByRole("button", { name: "Close menu" }).getAttribute("aria-expanded")).toBe("true");
     expect(within(menu).getAllByRole("link").map((a) => a.textContent)).toEqual([
-      ...ADMIN_NAV.flatMap((g) => g.pages.map((p) => p.label)),
+      ...ADMIN_PAGES.map((p) => p.label),
       "View dashboard",
       "Your account",
       "Help",
@@ -114,5 +134,123 @@ describe("AdminShell", () => {
     reopened.addEventListener("click", (e) => e.preventDefault());
     await user.click(within(reopened).getByRole("link", { name: "Themes" }));
     expect(bar().queryByRole("navigation")).toBeNull();
+  });
+
+  it("marks the Overview only at /admin itself", () => {
+    pathname = "/admin";
+    render(frame());
+    const current = sidebar()
+      .getAllByRole("link")
+      .filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.textContent)).toEqual(["Overview"]);
+  });
+
+  describe("the counts beside the pages (#591)", () => {
+    it("shows what the Overview lists, on the pages it is about", () => {
+      render(frame(troubled));
+      const badge = (name: RegExp) => sidebar().getByRole("link", { name }).querySelector("[data-nav-badge]")?.textContent;
+      expect(badge(/^Overview/)).toBe("3 to look at");
+      expect(badge(/^Checks/)).toBe("1 down");
+      expect(badge(/^Integrations/)).toBe("1 error");
+      expect(badge(/^Security/)).toBe("1 to look at");
+      expect(sidebar().getByRole("link", { name: "Apps" }).querySelector("[data-nav-badge]")).toBeNull();
+    });
+
+    it("shows none when all is clear, and reads them itself when the layout gave it none", async () => {
+      const fetched = vi.fn(async (url: RequestInfo | URL) => (String(url) === "/api/overview" ? Response.json(troubled) : Response.json({ ok: true })));
+      vi.stubGlobal("fetch", fetched);
+      const view = render(frame(buildOverview(facts())));
+      expect(document.querySelector("[data-nav-badge]")).toBeNull();
+      // Seeded by the layout: nothing is fetched on arrival.
+      expect(fetched.mock.calls.filter(([u]) => String(u) === "/api/overview")).toHaveLength(0);
+      view.unmount();
+
+      render(frame());
+      await waitFor(() => expect(sidebar().getByRole("link", { name: /^Checks/ }).textContent).toContain("1 down"));
+    });
+
+    it("keeps the last reading when an answer isn't one", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Unauthorized" }, { status: 401 })));
+      render(frame(troubled));
+      // A move between pages re-reads; the sign-in answer changes nothing.
+      pathname = "/admin/themes";
+      await act(async () => {});
+      expect(sidebar().getByRole("link", { name: /^Checks/ }).textContent).toContain("1 down");
+    });
+  });
+
+  describe("jump to a setting (#591)", () => {
+    const field = () => sidebar().getByRole("combobox", { name: "Jump to a page or setting" });
+
+    it("swaps the pages for what it finds, and goes there on Enter", async () => {
+      const user = userEvent.setup();
+      render(frame());
+      const clicked: string[] = [];
+      sidebar()
+        .getByRole("navigation", { name: "Admin" })
+        .addEventListener("click", (e) => {
+          const a = (e.target as HTMLElement).closest("a");
+          if (a) clicked.push(a.getAttribute("href") ?? "");
+          e.preventDefault();
+        });
+      expect(field().getAttribute("aria-expanded")).toBe("false");
+
+      await user.type(field(), "time");
+      expect(field().getAttribute("aria-expanded")).toBe("true");
+      const list = sidebar().getByRole("listbox", { name: "Pages and settings" });
+      const options = within(list).getAllByRole("option");
+      expect(options[0].textContent).toBe("Default time zoneGeneral");
+      expect(options[0].getAttribute("aria-selected")).toBe("true");
+      expect(field().getAttribute("aria-activedescendant")).toBe(options[0].id);
+      // The pages give way while there is something typed.
+      expect(sidebar().queryByRole("link", { name: "Backup" })).toBeNull();
+
+      // The arrow keys choose another; Enter follows it and puts the pages back.
+      await user.keyboard("{ArrowDown}");
+      expect(within(list).getAllByRole("option")[1].getAttribute("aria-selected")).toBe("true");
+      await user.keyboard("{ArrowUp}{Enter}");
+      expect(clicked).toEqual(["/admin/general"]);
+      expect((field() as HTMLInputElement).value).toBe("");
+      sidebar().getByRole("link", { name: "Backup" });
+    });
+
+    it("says so when nothing matches, and Escape clears what was typed", async () => {
+      const user = userEvent.setup();
+      render(frame());
+      await user.type(field(), "zzzz");
+      expect(sidebar().getByRole("status").textContent).toBe("No page or setting by that name.");
+      expect(sidebar().queryAllByRole("option")).toHaveLength(0);
+      await user.keyboard("{Escape}");
+      expect((field() as HTMLInputElement).value).toBe("");
+      sidebar().getByRole("link", { name: "Backup" });
+    });
+
+    it("takes the keyboard on /, but not from a field being typed in", async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          {frame()}
+          <input aria-label="Elsewhere" />
+        </>
+      );
+      // jsdom lays nothing out, so the sidebar's field reads as hidden and
+      // the menu's takes the key, as on a narrow screen.
+      await user.keyboard("/");
+      const menu = bar().getByRole("navigation", { name: "Admin" });
+      await waitFor(() => expect(document.activeElement).toBe(within(menu).getByRole("combobox")));
+      expect((document.activeElement as HTMLInputElement).value).toBe("");
+
+      // The first Escape belongs to the field's text, the next closes the menu.
+      await user.keyboard("pa{Escape}");
+      expect(bar().queryByRole("navigation")).not.toBeNull();
+      await user.keyboard("{Escape}");
+      expect(bar().queryByRole("navigation")).toBeNull();
+
+      const other = screen.getByRole("textbox", { name: "Elsewhere" });
+      await user.click(other);
+      await user.keyboard("a/b");
+      expect((other as HTMLInputElement).value).toBe("a/b");
+      expect(bar().queryByRole("navigation")).toBeNull();
+    });
   });
 });

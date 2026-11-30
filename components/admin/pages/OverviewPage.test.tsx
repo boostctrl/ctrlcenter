@@ -1,0 +1,172 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { configSchema } from "@/lib/schema";
+import { buildOverview, type Overview, type OverviewFacts } from "@/lib/admin-overview";
+import type { SecurityEvent } from "@/lib/security-events";
+
+vi.mock("@/components/PrefsProvider", async (original) => ({
+  ...(await original<typeof import("@/components/PrefsProvider")>()),
+  useLookPrefs: () => ({ surfaceIsLight: false }),
+}));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
+  usePathname: () => "/admin",
+}));
+
+const { default: AdminShell } = await import("../AdminShell");
+const { default: OverviewPage } = await import("./OverviewPage");
+
+// The Overview (#591): what needs attention, worst first, each with a link
+// to where it is fixed; "All clear" when nothing does.
+const NOW = Date.parse("2026-07-10T12:00:00Z");
+const config = configSchema.parse({});
+const facts = (over: Partial<OverviewFacts> = {}): OverviewFacts => ({
+  now: NOW,
+  checksOn: true,
+  apps: [{ app: { id: "plex", name: "Plex", url: "http://plex.lan" }, status: { up: true, status: 200, ms: 12 } }],
+  integrations: [{ id: "sonarr", label: "Sonarr", error: null }],
+  accounts: [{ id: "admin", name: "", enabled: true, requireTwoFactor: false, totp: true, passkeys: 0 }],
+  checklist: [{ id: "https", level: "ok", title: "HTTPS", detail: "Every session signed in over HTTPS." }],
+  announcements: [],
+  timeZone: "UTC",
+  ...over,
+});
+const troubled = facts({
+  apps: [{ app: { id: "nas", name: "NAS", url: "http://nas.lan" }, status: { up: false, status: 503, ms: 4 } }],
+  integrations: [{ id: "qb", label: "qBittorrent", error: "Timed out" }],
+  accounts: [{ id: "sam", name: "Sam", enabled: true, requireTwoFactor: true, totp: false, passkeys: 0 }],
+  checklist: [
+    { id: "totp", level: "bad", title: "Two-factor authentication", detail: "Off." },
+    { id: "provider", level: "warn", title: "Sign-in provider", detail: "Reached over plain http." },
+    { id: "secret", level: "warn", title: "Session secret", detail: "Generated at start." },
+  ],
+});
+
+function open(initial: Overview, events: SecurityEvent[] = [], shared?: Overview) {
+  return render(
+    <AdminShell
+      initial={{
+        apps: [],
+        bookmarks: [],
+        settings: config.settings,
+        widgets: config.widgets,
+        boards: config.boards,
+        groups: [],
+        integrations: [],
+        themes: [],
+        twoFactorEnabled: false,
+        overview: shared ?? initial,
+      }}
+      account={{ id: "admin", name: "Admin" }}
+    >
+      <OverviewPage initial={initial} events={events} />
+    </AdminShell>
+  );
+}
+const main = () => within(screen.getByRole("main"));
+const item = (id: string) => {
+  const li = document.querySelector<HTMLElement>(`[data-attention="${id}"]`);
+  if (!li) throw new Error(`nothing listed for ${id}`);
+  return within(li);
+};
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("OverviewPage", () => {
+  it("says all is clear when nothing needs attention", () => {
+    open(buildOverview(facts()));
+    main().getByRole("heading", { level: 1, name: "Overview" });
+    main().getByText("All clear");
+    main().getByText("Nothing needs you right now.");
+    expect(document.querySelector("[data-attention]")).toBeNull();
+    // The four areas, each a link to its page.
+    expect(
+      [...document.querySelectorAll<HTMLAnchorElement>("[data-stat]")].map((a) => [a.dataset.stat, a.getAttribute("href"), a.textContent])
+    ).toEqual([
+      ["apps", "/admin/checks", "Apps1 of 1 upEverything is answering."],
+      ["integrations", "/admin/integrations", "Integrations1 of 1 healthyEvery service is answering."],
+      ["people", "/admin/people", "People1 accountNobody is waiting on anything."],
+      ["security", "/admin/security", "SecurityNothing to fixThe checklist is all green."],
+    ]);
+    main().getByText(/Nothing scheduled/);
+    main().getByText(/Nothing yet/);
+  });
+
+  it("lists each thing that needs attention with where it is fixed, worst first", () => {
+    open(buildOverview(troubled));
+    expect(main().queryByText("All clear")).toBeNull();
+    main().getByText("6 items");
+    expect([...document.querySelectorAll<HTMLElement>("[data-attention]")].map((li) => li.dataset.attention)).toEqual([
+      "app:nas",
+      "integration:qb",
+      "security:totp",
+      "account:sam",
+      "security:provider",
+      "security:secret",
+    ]);
+
+    // An app that is down: its check, in its editor.
+    item("app:nas").getByText("NAS is down");
+    item("app:nas").getByText("Its last check got HTTP 503.");
+    expect(item("app:nas").getByRole("link", { name: "Open its check: NAS is down" }).getAttribute("href")).toBe("/admin/apps?edit=nas&section=monitoring");
+    // An integration in error: its settings.
+    item("integration:qb").getByText("Timed out");
+    expect(item("integration:qb").getByRole("link", { name: /^Configure/ }).getAttribute("href")).toBe("/admin/integrations?edit=qb");
+    // An account required to have a second factor, without one.
+    expect(item("account:sam").getByRole("link", { name: /^Open account/ }).getAttribute("href")).toBe("/admin/people?edit=sam&section=sign-in");
+    // The checklist's rows: your own second factor on your account page, a
+    // sign-in method on its page, the rest on Security.
+    expect(item("security:totp").getByRole("link", { name: /^Set up/ }).getAttribute("href")).toBe("/account");
+    expect(item("security:provider").getByRole("link", { name: /^Open/ }).getAttribute("href")).toBe("/admin/sign-in");
+    expect(item("security:secret").getByRole("link", { name: /^Open checklist/ }).getAttribute("href")).toBe("/admin/security");
+    // A screen reader hears how bad each is, which the dot only shows.
+    item("app:nas").getByText("Needs fixing:");
+    item("account:sam").getByText("Worth a look:");
+  });
+
+  it("lists the latest security activity and what is coming up", () => {
+    const events: SecurityEvent[] = [
+      { at: NOW - 60_000, kind: "signin.fail", ip: "203.0.113.9", userAgent: "curl", account: "admin", count: 3 },
+      { at: NOW - 120_000, kind: "account.created", ip: null, userAgent: "", detail: "sam" },
+    ];
+    open(
+      buildOverview(
+        facts({
+          apps: [{ app: { id: "plex", name: "Plex", url: "https://plex.lan" }, status: { up: true, status: 200, ms: 9, warning: "Certificate expires in 6 days" } }],
+          announcements: [{ id: "w", kind: "maintenance", title: "Router swap", body: "", startsAt: "2026-07-11T08:00:00Z", endsAt: "2026-07-11T09:00:00Z", apps: [] }],
+        })
+      ),
+      events
+    );
+    main().getByText("Failed sign-in × 3");
+    main().getByText("admin · 203.0.113.9");
+    main().getByText("Account added: sam");
+    main().getByText("Unknown address");
+    expect(main().getByRole("link", { name: "All activity" }).getAttribute("href")).toBe("/admin/security");
+    main().getByText("Plex");
+    main().getByText("Certificate expires in 6 days");
+    main().getByText("Router swap");
+    main().getByText("Maintenance on the status page.");
+    expect(main().getByRole("link", { name: "Announcements" }).getAttribute("href")).toBe("/admin/announcements");
+    // A certificate near its end is on its way, not something broken.
+    main().getByText("All clear");
+  });
+
+  it("shows the frame's reading once it is the newer one, so the page and the sidebar agree", () => {
+    const first = buildOverview(facts());
+    const later = buildOverview({ ...troubled, now: NOW + 60_000 });
+    open(first, [], later);
+    item("app:nas").getByText("NAS is down");
+    expect(screen.getByRole("complementary").querySelector('[data-nav-badge="checks"]')?.textContent).toBe("1 down");
+  });
+
+  it("keeps its own reading while the frame's is the older one", () => {
+    const stale = buildOverview({ ...troubled, now: NOW - 60_000 });
+    open(buildOverview(facts()), [], stale);
+    main().getByText("All clear");
+  });
+});

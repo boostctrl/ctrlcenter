@@ -1,0 +1,59 @@
+// The facts the Overview is built from (#591), read from what the app
+// already holds: the poller's latest checks, the integrations' snapshot, the
+// security checklist and the accounts. Server only; the judgement is in
+// ./admin-overview.ts.
+import { cache } from "react";
+import { monitoredApps, type Config } from "./schema";
+import { readConfigInternal } from "./config";
+import { accountsOf } from "./accounts";
+import { currentStatuses } from "./status-current";
+import { getMonitorSnapshot } from "./monitor";
+import { collectSecurityFacts, securityChecklist } from "./security-checklist";
+import { buildOverview, type Overview } from "./admin-overview";
+
+// How long a read waits on the integrations and on a probe of the apps the
+// poller has nothing current for. Both are cached, and a stale snapshot is
+// served at once while it refreshes; only the first read after a start or an
+// edit waits on the services themselves, and an unreachable one would hold
+// the whole admin up for its timeout. Past this the Overview says it is
+// still checking, and the next read has the answer.
+const SNAPSHOT_WAIT_MS = 1500;
+
+export async function gatherOverview(config: Config, now = Date.now()): Promise<Overview> {
+  const checksOn = config.settings.statusChecks;
+  const monitored = monitoredApps(config.apps);
+  // The same answers /api/status gives: the poller's latest checks, a down
+  // app inside a maintenance window marked so.
+  const statuses = checksOn ? currentStatuses(monitored, config.settings, now, { waitMs: SNAPSHOT_WAIT_MS }).catch(() => null) : null;
+  const reading = getMonitorSnapshot(config.integrations, config.auth.totp.enabled).catch(() => null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const snapshot = await Promise.race([
+    reading,
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), SNAPSHOT_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  const results = (await statuses)?.results;
+  return buildOverview({
+    now,
+    checksOn,
+    apps: monitored.map((app) => ({ app, status: results?.get(app.id) ?? null })),
+    integrations: snapshot ? snapshot.filter((e) => e.enabled && e.configured).map((e) => ({ id: e.id, label: e.label, error: e.error })) : null,
+    accounts: accountsOf(config.auth).map((u) => ({
+      id: u.id,
+      name: u.name,
+      enabled: u.enabled,
+      requireTwoFactor: u.requireTwoFactor,
+      totp: u.totp.enabled,
+      passkeys: u.passkeys.length,
+    })),
+    checklist: securityChecklist(await collectSecurityFacts(config)),
+    announcements: config.settings.statusAnnouncements,
+    timeZone: config.settings.timezone,
+  });
+}
+
+// The same, once per request: the admin's layout seeds the sidebar's counts
+// with it and the Overview page shows it, from one reading.
+export const overviewForRequest = cache(async (): Promise<Overview> => gatherOverview(await readConfigInternal()));

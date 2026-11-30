@@ -1,0 +1,156 @@
+// "Jump to a setting" (#591): what the field at the top of the admin's
+// sidebar finds. Every page, and the settings on them by the names they go
+// by on the page, each with the page it is on and, for a setting in one card
+// of a longer page, that card (the page scrolls to it).
+//
+// Plain data and a plain match, so both are tested without a browser. A
+// setting added to a page is added here, by its label.
+import { ADMIN_PAGES, adminPage, type AdminPageId } from "./admin-nav";
+import { settingsCardId } from "./nav";
+
+export type JumpTarget = {
+  id: string;
+  label: string;
+  // The page it is on, by name: shown beside it.
+  where: string;
+  href: string;
+  // The card to scroll to, by its element id.
+  card?: string;
+  // Other words people look for it by.
+  words: string;
+  kind: "page" | "setting";
+};
+
+const ACCOUNT = "Your account";
+
+// [label, page, card title, other words]
+type Row = [label: string, page: AdminPageId | "account", card?: string | null, words?: string];
+const SETTINGS: Row[] = [
+  ["Add an app", "apps", null, "new service tile"],
+  ["Groups", "apps", null, "sections categories"],
+  ["Add a bookmark", "bookmarks", null, "new link"],
+  ["Search engine and bangs", "boards", null, "search bar default engine custom bang shortcuts"],
+  ["Add a board", "boards", null, "new page"],
+  ["Add a widget", "boards", null, "clock calendar feed notes"],
+  ["Status checks", "checks", "Status checks", "uptime monitoring on off"],
+  ["Uptime check interval", "checks", "Status checks", "how often poll frequency"],
+  ["Default status range", "checks", "Status checks", "status page history days"],
+  [
+    "Connect a service",
+    "integrations",
+    null,
+    "add integration sonarr radarr plex qbittorrent portainer truenas adguard unifi seerr tautulli api key",
+  ],
+  ["Alert channels", "alerts", null, "notifications discord slack ntfy gotify telegram email smtp webhook apprise pushover"],
+  ["Confirmations before down", "alerts", "Alerts", "retries flapping failures threshold"],
+  ["Site-wide banner", "announcements", null, "notice message top of page"],
+  ["Maintenance windows", "announcements", null, "scheduled downtime mute alerts status page incident"],
+  ["Email and Apprise report", "webhooks", "Email and Apprise report", "inbound webhook events"],
+  ["Add a theme", "themes", null, "import colours scene backdrop wallpaper"],
+  ["Default theme", "look", "Appearance", "site look colours"],
+  ["Default mode", "look", "Appearance", "light dark system"],
+  ["Fonts", "look", "Appearance", "default font heading typeface"],
+  ["Theme by time of day", "look", "Appearance", "switch day night schedule sunrise sunset"],
+  ["Density", "look", "Appearance", "compact comfortable spacing"],
+  ["What visitors can change", "look", "Appearance", "lock theme picker"],
+  ["Add an account", "people", null, "new user member admin invite one-time link"],
+  ["Account groups", "people", null, "who sees what sharing audience"],
+  ["Require two-factor", "people", null, "2fa enforce second factor of an account"],
+  ["Sign-in provider", "sign-in", "Sign in with a provider", "sign in with oidc oauth sso single sign-on authentik authelia keycloak google"],
+  ["Reverse proxy sign-in", "sign-in", "Sign in through the reverse proxy", "sign in through forward auth trusted header remote-user"],
+  ["Page title", "general", "Site", "site name"],
+  ["Favicon", "general", "Site", "site icon tab icon"],
+  ["Site address", "general", "Site", "url domain link in alerts"],
+  ["Default time zone", "general", "Site", "timezone clock"],
+  ["Floating navigation menu", "general", "Site", "corner menu settings button"],
+  ["Weather", "general", "Weather", "location city units celsius fahrenheit forecast"],
+  ["Security checklist", "security", "Checklist", "hardening https session secret"],
+  ["Sessions", "security", "Sessions", "signed in devices sign out everywhere idle timeout"],
+  ["Stored credentials", "security", "Stored credentials", "encryption key secrets rotate"],
+  ["Recent activity", "security", "Recent activity", "security log audit sign-ins"],
+  ["Export the configuration", "backup", "Export", "download backup json secrets"],
+  ["Import a configuration", "backup", "Import", "restore upload"],
+  ["Your password", "account", null, "change password"],
+  ["Two-factor authentication", "account", null, "2fa totp authenticator app codes"],
+  ["Passkeys", "account", null, "webauthn fingerprint face security key"],
+  ["Your API tokens", "account", null, "personal access token script"],
+];
+
+export const JUMP_TARGETS: JumpTarget[] = [
+  ...ADMIN_PAGES.map(
+    (p): JumpTarget => ({
+      id: `page:${p.id}`,
+      label: p.label,
+      where: "Page",
+      href: p.href,
+      words: p.blurb,
+      kind: "page",
+    }),
+  ),
+  {
+    id: "page:account",
+    label: ACCOUNT,
+    where: "Page",
+    href: "/account",
+    words: "profile name password two-factor passkeys tokens sessions",
+    kind: "page",
+  },
+  ...SETTINGS.map(([label, page, card, words = ""], i): JumpTarget => {
+    const on = page === "account" ? { label: ACCOUNT, href: "/account" } : adminPage(page);
+    return {
+      id: `setting:${i}`,
+      label,
+      where: on.label,
+      href: on.href,
+      ...(card ? { card: settingsCardId(card) } : {}),
+      words,
+      kind: "setting",
+    };
+  }),
+];
+
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+// How well a target answers the words typed, or 0 when it doesn't: every
+// word has to be found somewhere in it. A name that starts with what was
+// typed beats one that holds it, which beats a match in the other words. A
+// page found by its name beats a setting of the same standing; one found
+// only by what it is for gives way to the setting that says so by name.
+function score(t: JumpTarget, words: string[], whole: string): number {
+  const label = fold(t.label);
+  const rest = ` ${fold(`${t.where} ${t.words}`)}`;
+  const labelWords = ` ${label}`;
+  let total = 0;
+  let named = false;
+  for (const w of words) {
+    if (labelWords.includes(` ${w}`)) total += 3;
+    else if (label.includes(w)) total += 2;
+    else if (rest.includes(` ${w}`)) {
+      total += 1;
+      continue;
+    } else return 0;
+    named = true;
+  }
+  if (label.startsWith(whole)) total += 4;
+  if (label === whole) total += 4;
+  return total * 3 + (t.kind === "page" ? (named ? 1 : -1) : 0);
+}
+
+// The targets that answer `query`, best first; none for a blank query.
+export function searchJump(query: string, limit = 8, targets: JumpTarget[] = JUMP_TARGETS): JumpTarget[] {
+  const whole = fold(query);
+  if (!whole) return [];
+  const words = whole.split(" ");
+  return targets
+    .map((t, i) => ({ t, i, s: score(t, words, whole) }))
+    .filter((r) => r.s > 0)
+    // Of two that answer equally, the plainer name is the likelier one.
+    .sort((a, b) => b.s - a.s || a.t.label.length - b.t.label.length || a.i - b.i)
+    .slice(0, limit)
+    .map((r) => r.t);
+}

@@ -18,10 +18,13 @@ import { SaveStatus, type SaveState } from "./useAutosave";
 export default function AdminPageFrame({
   page,
   save,
+  aside,
   cards,
   children,
 }: {
   page: AdminPageId;
+  // Beside the heading, on a page that saves nothing: how fresh it is.
+  aside?: ReactNode;
   // The page's autosave: its state, and the manual option beside it (#589).
   save?: { status: SaveState; error: string | null; saveNow?: () => void; canSaveNow?: boolean };
   cards?: "one" | "two";
@@ -44,15 +47,6 @@ export default function AdminPageFrame({
     return () => document.removeEventListener("keydown", onKey);
   }, [saveNow]);
 
-  // Honor a #settings-card-… hash once on mount (the anchor each card
-  // carries), so a link can point at one card on a long page: the
-  // Integrations tiles do, for a service that is switched off.
-  useEffect(() => {
-    const hash = window.location.hash;
-    if (!hash.startsWith("#settings-card-")) return;
-    document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, []);
-
   return (
     <>
       {/* Steps aside on a phone while an in-place editor is open (#585). */}
@@ -61,6 +55,7 @@ export default function AdminPageFrame({
           <h1 className="text-2xl font-bold tracking-tight">{label}</h1>
           <p className="mt-1 max-w-prose text-sm text-ink-50">{blurb}</p>
         </div>
+        {aside}
         {save && (
           <div className="flex items-center gap-3">
             <SaveStatus status={save.status} error={save.error} />

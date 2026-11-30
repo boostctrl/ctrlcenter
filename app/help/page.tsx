@@ -416,8 +416,18 @@ export default async function HelpPage() {
       >
         <Card title="The admin portal">
           <P>
-            The <A href="/admin">admin portal</A> (password-protected) has a
-            sidebar with a page per subject, in five groups:{" "}
+            The <A href="/admin">admin portal</A> (password-protected) opens
+            on the <strong>Overview</strong>: what needs you across the site,
+            worst first. An app that is down, an integration that can&apos;t
+            be reached, an account that has to set up two-factor and
+            hasn&apos;t, and anything red or amber on the security checklist
+            are each listed with a link to where it is fixed, and it says{" "}
+            <em>All clear</em> when there is nothing. Under that are the
+            latest security activity and what is coming up: maintenance
+            windows, and certificates near their end.
+          </P>
+          <P>
+            Beside it, a sidebar has a page per subject, in five groups:{" "}
             <strong>Content</strong> (Apps, Bookmarks, Boards &amp; widgets),{" "}
             <strong>Monitoring</strong> (Checks, Integrations, Alerts,
             Announcements, Inbound webhooks), <strong>Appearance</strong>{" "}
@@ -427,7 +437,16 @@ export default async function HelpPage() {
             <em>View dashboard</em> leads back to the home page and the
             account menu holds <em>Your account</em>, <em>Help</em> and{" "}
             <em>Sign out</em>; on a narrow screen all of it sits behind a menu
-            button. Changes save automatically as you make them, and every
+            button. A page with something to look at carries a count beside
+            its name (<em>1 down</em> beside Checks, say), the same ones the
+            Overview lists, so a problem shows from whichever page you are
+            on. At the top, <strong>Jump to a setting</strong> finds a page
+            or a setting by name: press <Kbd>/</Kbd>, type a few letters
+            (<em>time zone</em>, <em>passkey</em>, <em>restore</em>), and
+            Enter takes you there.
+          </P>
+          <P>
+            Changes save automatically as you make them, and every
             page that saves this way has <strong>Save now</strong> beside its
             status (Ctrl/⌘+S does the same) for saving at once. The{" "}
             <strong>Backup</strong> page has <em>Export</em> and{" "}

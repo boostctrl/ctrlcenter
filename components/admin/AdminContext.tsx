@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   monitoredApps,
   type AppItem,
@@ -13,6 +13,8 @@ import {
   type WidgetInstance,
 } from "@/lib/schema";
 import { resolveThemeGallery, type ThemePack } from "@/lib/theme";
+import { isOverview, type Overview } from "@/lib/admin-overview";
+import { usePolling } from "../usePolling";
 import { useGroups, type GroupMerges, type GroupsState } from "./useGroups";
 import { useItems, useThemeGallery, type ItemsState, type ThemeGalleryState } from "./useAdminData";
 import { useSettingsDraft, type SettingsDraft } from "./settings/useSettingsDraft";
@@ -40,6 +42,9 @@ export type AdminInitial = {
   // pointer to the account page (#578): whether it has an authenticator, and
   // how many passkeys.
   me?: { twoFactor: boolean; passkeys: number };
+  // What needs attention across the site (#591), as the layout read it: the
+  // sidebar's counts are there from the first paint.
+  overview?: Overview;
 };
 
 export type AdminState = {
@@ -59,6 +64,11 @@ export type AdminState = {
   twoFactorEnabled: boolean;
   // The signed-in admin's own second factor (#578).
   me: { twoFactor: boolean; passkeys: number };
+  // What needs attention across the site (#591): the Overview page's content
+  // and the counts beside the sidebar's items, re-read every minute and on
+  // request. Null until the first reading.
+  overview: Overview | null;
+  refreshOverview: () => void;
   // What the open in-place editor has to say about leaving the page (#585):
   // set by the page that holds one, asked by the frame before a link is
   // followed. See useLeaveGuard.
@@ -69,6 +79,9 @@ export type AdminState = {
 // it, and the guard takes it from there (it saves first, or asks, and then
 // goes to the address itself).
 export type LeaveGuard = (href: string) => boolean;
+
+// How often the frame re-reads what needs attention.
+const OVERVIEW_REFRESH_MS = 60_000;
 
 const AdminContext = createContext<AdminState | null>(null);
 
@@ -130,6 +143,21 @@ export function AdminProvider({ initial, children }: { initial: AdminInitial; ch
   const twoFactorEnabled = initial.twoFactorEnabled;
   const me = initial.me ?? { twoFactor: initial.twoFactorEnabled, passkeys: 0 };
 
+  // What needs attention (#591). A reading that isn't one (a sign-in page,
+  // an error) leaves the last good one showing.
+  const [overview, setOverview] = useState<Overview | null>(initial.overview ?? null);
+  const readOverview = usePolling(
+    async (signal) => {
+      const res = await fetch("/api/overview", { signal, cache: "no-store" });
+      if (!res.ok) return;
+      const data: unknown = await res.json().catch(() => null);
+      if (isOverview(data)) setOverview(data);
+    },
+    OVERVIEW_REFRESH_MS,
+    { immediate: !initial.overview }
+  );
+  const refreshOverview = useCallback(() => void readOverview(), [readOverview]);
+
   const leaveGuardRef = useRef<LeaveGuard | null>(null);
 
   return (
@@ -144,6 +172,8 @@ export function AdminProvider({ initial, children }: { initial: AdminInitial; ch
         monitored,
         twoFactorEnabled,
         me,
+        overview,
+        refreshOverview,
         leaveGuardRef,
       }}
     >
