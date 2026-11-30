@@ -36,14 +36,30 @@
 // the time it was due, so a restart in the middle of a burst loses nothing
 // and sends it once the process is back. A spool that can't be written is
 // logged once, and the groups stay in memory as before it existed.
+//
+// A channel's quiet hours hold here too (#541). What a channel may not send
+// during its window (lib/quiet-hours.ts) joins a group of its own, due when
+// the window ends rather than when a burst goes quiet, and goes out to that
+// one channel as a summary (mergeHeld). Like events still merge inside it —
+// a season imported overnight is one line — and it is spooled with the
+// rest, so a restart during the night loses nothing.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 import type { DigestScope } from "./schema";
-import { keyForLog, mergeDigests, type DigestGroup, type DigestItem, type WebhookNotification } from "./webhooks";
+import {
+  keyForLog,
+  mergeDigests,
+  mergeHeld,
+  type DigestGroup,
+  type DigestItem,
+  type WebhookNotification,
+} from "./webhooks";
 
 export type DigestSend = (c: WebhookNotification) => Promise<void>;
+// A quiet channel's summary, to the channel that held it.
+export type HeldSend = (c: WebhookNotification, channel: string) => Promise<void>;
 
 // Bounds. A whole-series import can run to hundreds of events; past the kept
 // cap the rest are counted, not kept — by id, so a repeat of one counts once
@@ -64,6 +80,10 @@ const MAX_ITEMS = 100;
 const MAX_DROPPED_IDS = 10 * MAX_ITEMS;
 const MAX_GROUPS = 64;
 const MAX_BURSTS = 32;
+// What one channel holds through its quiet hours: a night can bring more
+// kinds of news than a burst's ten minutes. Past it the rest are counted,
+// and the summary says how many.
+const MAX_HELD = 100;
 const CAP_WINDOWS = 5;
 const MAX_CAP_MS = 10 * 60 * 1000;
 
@@ -96,6 +116,10 @@ type Burst = {
 
 type Group = {
   key: string;
+  // The channel whose quiet hours this group holds for (#541), and how many
+  // events came once it was full. Unset for a burst's group.
+  quiet?: string;
+  more?: number;
   firstAt: number;
   // When the timer fires: spooled, so a restart re-arms the group for it.
   due: number;
@@ -113,6 +137,8 @@ const state = globalSingleton("__ctrlcenterWebhookDigest", () => ({
   persistFailed: false,
   // Whether the last write left groups out for size (#506), so it's said once.
   spoolTrimmed: false,
+  // Numbers the held events that name no digest, each its own line.
+  seq: 0,
 }));
 
 // The group a burst key joins under a scope: its own, its sender's, or the
@@ -140,6 +166,36 @@ function armAt(g: Group, due: number, now: number): void {
   // Never hold the process open for a pending digest (lib/fetch-body.ts does
   // the same for its timeouts); a shutdown leaves it to the spool.
   g.timer.unref?.();
+}
+
+// Add an event to a group under a burst's key: the burst's next event, or
+// the first of a new one — unless the group already holds `max` bursts,
+// when nothing is added and null says so. A later event about a kept item
+// (same id) replaces it in place.
+function gather(g: Group, key: string, n: WebhookNotification, max: number): Burst | null {
+  let b = g.bursts.get(key);
+  if (b) {
+    b.events += 1;
+    b.last = n;
+  } else {
+    if (g.bursts.size >= max) return null;
+    b = { first: n, last: n, events: 1, items: new Map(), dropped: 0, droppedIds: new Set(), sources: new Map() };
+    g.bursts.set(key, b);
+  }
+  const items = n.digest?.items ?? [];
+  for (const it of items.slice(0, MAX_EVENT_ITEMS)) {
+    if (b.items.has(it.id) || b.items.size < MAX_ITEMS) {
+      b.items.set(it.id, it);
+      b.sources.set(it.id, n);
+    } else if (!b.droppedIds.has(it.id)) {
+      if (b.droppedIds.size < MAX_DROPPED_IDS) b.droppedIds.add(it.id);
+      b.dropped += 1;
+    }
+  }
+  // Items past the per-event read cap were never looked at, so they can't
+  // be deduped, but they count: the merged title says how many there were.
+  if (items.length > MAX_EVENT_ITEMS) b.dropped += items.length - MAX_EVENT_ITEMS;
+  return b;
 }
 
 // Add an event to its group, opening one when none is pending, and (re)arm
@@ -176,30 +232,38 @@ export function holdForDigest(
     g = { key: gkey, firstAt: now, due: now, bursts: new Map(), send: o.send };
     state.groups.set(gkey, g);
   }
-  let b = g.bursts.get(d.key);
-  if (b) {
-    b.events += 1;
-    b.last = n;
-  } else {
-    if (g.bursts.size >= MAX_BURSTS) return false;
-    b = { first: n, last: n, events: 1, items: new Map(), dropped: 0, droppedIds: new Set(), sources: new Map() };
-    g.bursts.set(d.key, b);
-  }
-  for (const it of d.items.slice(0, MAX_EVENT_ITEMS)) {
-    if (b.items.has(it.id) || b.items.size < MAX_ITEMS) {
-      b.items.set(it.id, it);
-      b.sources.set(it.id, n);
-    } else if (!b.droppedIds.has(it.id)) {
-      if (b.droppedIds.size < MAX_DROPPED_IDS) b.droppedIds.add(it.id);
-      b.dropped += 1;
-    }
-  }
-  // Items past the per-event read cap were never looked at, so they can't
-  // be deduped, but they count: the merged title says how many there were.
-  if (d.items.length > MAX_EVENT_ITEMS) b.dropped += d.items.length - MAX_EVENT_ITEMS;
+  const b = gather(g, d.key, n, MAX_BURSTS);
+  if (!b) return false;
   // An import's arrival makes the upgrade deletes it covers redundant.
   if (d.folds) fold(groupKeyOf(d.folds, d.sender, scope), d.folds, b);
   arm(g, o.windowMs, now);
+  persist();
+  return true;
+}
+
+// A quiet channel's group, by a key no burst's can be: a burst's opens on
+// its service ("sonarr|…") or is "*".
+const heldKey = (channel: string) => `quiet:${channel}`;
+
+// Hold an event for a channel until its quiet hours end (#541): `due` is
+// when, and `send` what delivers the summary to that channel then. An event
+// that names a digest joins its like, as in a burst; anything else — an
+// alert, a health issue, a burst already merged — is a line of its own.
+// Past MAX_HELD lines the rest are counted. Each hold re-arms the group for
+// `due`, so a window whose end was changed is followed from the next event.
+// Returns whether it is held: not when the store has no room for another
+// group, and the caller then sends it at once.
+export function holdUntil(n: WebhookNotification, o: { channel: string; due: number; send: HeldSend }): boolean {
+  const now = Date.now();
+  const key = heldKey(o.channel);
+  let g = state.groups.get(key);
+  if (!g) {
+    if (state.groups.size >= MAX_GROUPS) return false;
+    g = { key, quiet: o.channel, more: 0, firstAt: now, due: o.due, bursts: new Map(), send: (c) => o.send(c, o.channel) };
+    state.groups.set(key, g);
+  }
+  if (!gather(g, n.digest?.key ?? `#${now}.${state.seq++}`, n, MAX_HELD)) g.more = (g.more ?? 0) + 1;
+  armAt(g, o.due, now);
   persist();
   return true;
 }
@@ -260,10 +324,15 @@ async function flush(key: string): Promise<void> {
   try {
     // Merged inside the try: a group read back from a spool someone edited
     // may not merge, and a timer's callback has no other catch.
-    await g.send(mergeDigests(bursts));
-    log.info("webhook digest relayed", { key: logged, events, items });
+    if (g.quiet !== undefined) {
+      await g.send(mergeHeld(bursts, g.more ?? 0));
+      log.info("quiet hours over: held events sent as one", { channel: g.quiet, events: events + (g.more ?? 0) });
+    } else {
+      await g.send(mergeDigests(bursts));
+      log.info("webhook digest relayed", { key: logged, events, items });
+    }
   } catch (e) {
-    log.warn("webhook digest failed", { key: logged, reason: errorReason(e) });
+    log.warn(g.quiet !== undefined ? "quiet hours summary failed" : "webhook digest failed", { key: logged, reason: errorReason(e) });
   }
 }
 
@@ -287,7 +356,7 @@ type SpoolBurst = {
   dropped: number;
   droppedIds: string[];
 };
-type SpoolGroup = { key: string; firstAt: number; due: number; bursts: SpoolBurst[] };
+type SpoolGroup = { key: string; quiet?: string; more?: number; firstAt: number; due: number; bursts: SpoolBurst[] };
 type SpoolFile = { version: number; groups: SpoolGroup[] };
 
 // The spool's text: the whole snapshot, or past MAX_SPOOL_BYTES the groups
@@ -314,6 +383,7 @@ function snapshot(): SpoolFile {
     version: FILE_VERSION,
     groups: [...state.groups.values()].map((g) => ({
       key: g.key,
+      ...(g.quiet !== undefined ? { quiet: g.quiet, more: g.more ?? 0 } : {}),
       firstAt: g.firstAt,
       due: g.due,
       bursts: [...g.bursts].map(([key, b]) => ({
@@ -391,6 +461,22 @@ function isNotification(v: unknown): v is WebhookNotification {
   if (r !== undefined && !(isObj(r) && typeof r.service === "string" && typeof r.event === "string" && Array.isArray(r.facts))) {
     return false;
   }
+  // A report made here: a held alert's (#541).
+  const s = v.sheet;
+  if (
+    s !== undefined &&
+    !(
+      isObj(s) &&
+      typeof s.app === "string" &&
+      typeof s.event === "string" &&
+      typeof s.level === "string" &&
+      typeof s.headline === "string" &&
+      typeof s.summary === "string" &&
+      Array.isArray(s.facts)
+    )
+  ) {
+    return false;
+  }
   const d = v.digest;
   if (d !== undefined && !(isObj(d) && typeof d.key === "string" && typeof d.lead === "string" && Array.isArray(d.items))) {
     return false;
@@ -423,9 +509,12 @@ function spoolGroups(v: unknown): SpoolGroup[] | undefined {
     if (!isObj(g) || typeof g.key !== "string" || !isTime(g.firstAt) || !isTime(g.due) || !Array.isArray(g.bursts)) {
       return undefined;
     }
-    const bursts = g.bursts.slice(0, MAX_BURSTS).map(spoolBurst);
+    // A quiet channel's group names its channel, and holds more.
+    const quiet = g.quiet === undefined ? undefined : typeof g.quiet === "string" ? g.quiet : null;
+    if (quiet === null || (g.more !== undefined && !isCount(g.more))) return undefined;
+    const bursts = g.bursts.slice(0, quiet === undefined ? MAX_BURSTS : MAX_HELD).map(spoolBurst);
     if (!bursts.every((b): b is SpoolBurst => b !== undefined)) return undefined;
-    groups.push({ key: g.key, firstAt: g.firstAt, due: g.due, bursts });
+    groups.push({ key: g.key, ...(quiet === undefined ? {} : { quiet, more: g.more ?? 0 }), firstAt: g.firstAt, due: g.due, bursts });
   }
   return groups;
 }
@@ -437,7 +526,7 @@ function spoolGroups(v: unknown): SpoolGroup[] | undefined {
 function adopt(g: Group, sb: SpoolBurst): void {
   const b = g.bursts.get(sb.key);
   if (!b) {
-    if (g.bursts.size >= MAX_BURSTS) return;
+    if (g.bursts.size >= (g.quiet === undefined ? MAX_BURSTS : MAX_HELD)) return;
     g.bursts.set(sb.key, {
       first: sb.first,
       last: sb.last,
@@ -467,7 +556,7 @@ function adopt(g: Group, sb: SpoolBurst): void {
 // the restore to it) takes the spooled bursts and keeps its own timer.
 // Returns how many groups came back. For instrumentation-node.ts, once per
 // process.
-export async function restoreWebhookDigests(o: { send: DigestSend }): Promise<number> {
+export async function restoreWebhookDigests(o: { send: DigestSend; sendHeld?: HeldSend }): Promise<number> {
   let raw: string;
   try {
     raw = await fs.readFile(spoolPath(), "utf8");
@@ -495,8 +584,18 @@ export async function restoreWebhookDigests(o: { send: DigestSend }): Promise<nu
     let g = state.groups.get(sg.key);
     if (!g) {
       if (state.groups.size >= MAX_GROUPS) break;
-      g = { key: sg.key, firstAt: sg.firstAt, due: sg.due, bursts: new Map(), send: o.send };
+      // What a channel held through its quiet hours goes back to that
+      // channel (#541); with nothing to send it there, it is left behind.
+      const { quiet } = sg;
+      const sendHeld = o.sendHeld;
+      if (quiet !== undefined && !sendHeld) continue;
+      g =
+        quiet !== undefined && sendHeld
+          ? { key: sg.key, quiet, more: sg.more ?? 0, firstAt: sg.firstAt, due: sg.due, bursts: new Map(), send: (c) => sendHeld(c, quiet) }
+          : { key: sg.key, firstAt: sg.firstAt, due: sg.due, bursts: new Map(), send: o.send };
       state.groups.set(sg.key, g);
+    } else if (g.quiet !== undefined) {
+      g.more = (g.more ?? 0) + (sg.more ?? 0);
     }
     for (const sb of sg.bursts) adopt(g, sb);
     if (!g.bursts.size) {
@@ -512,10 +611,22 @@ export async function restoreWebhookDigests(o: { send: DigestSend }): Promise<nu
 
 // What is waiting, by group key and item count. For the route tests.
 export function pendingWebhookDigests(): { key: string; count: number }[] {
-  return [...state.groups.values()].map((g) => ({
-    key: g.key,
-    count: [...g.bursts.values()].reduce((sum, b) => sum + b.items.size + b.dropped, 0),
-  }));
+  return [...state.groups.values()]
+    .filter((g) => g.quiet === undefined)
+    .map((g) => ({
+      key: g.key,
+      count: [...g.bursts.values()].reduce((sum, b) => sum + b.items.size + b.dropped, 0),
+    }));
+}
+
+// What each channel is holding through its quiet hours (#541): how many
+// events, and until when.
+export function pendingHeld(): { channel: string; events: number; due: number }[] {
+  return [...state.groups.values()].flatMap((g) =>
+    g.quiet === undefined
+      ? []
+      : [{ channel: g.quiet, events: [...g.bursts.values()].reduce((sum, b) => sum + b.events, 0) + (g.more ?? 0), due: g.due }]
+  );
 }
 
 // The spool write in flight, if any: a test waits on it before reading the

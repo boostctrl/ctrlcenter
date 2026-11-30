@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { alertsSchema, type AlertChannel } from "@/lib/schema";
 import { channelNamer } from "@/lib/alert-channels";
-import { ChannelDestination, ChannelEvents } from "./AlertChannelEditor";
+import { ChannelDestination, ChannelEvents, ChannelQuiet } from "./AlertChannelEditor";
 
 // Each channel's Send test is named for the channel (#350), the way the
 // preview's Send sample buttons are, so a screen reader can tell the
@@ -181,5 +181,69 @@ describe("A channel's Full report switch (#534)", () => {
     expect(screen.queryByRole("switch", { name: /^Full report/ })).toBeNull();
     destination(email);
     expect(screen.queryByRole("switch", { name: /^Full report/ })).toBeNull();
+  });
+});
+
+// #541: a channel's quiet hours, in its editor's third section.
+describe("A channel's quiet hours (#541)", () => {
+  const night = Date.parse("2026-06-10T23:30:00Z");
+  const quietPane = (channel: AlertChannel, now = night, timeZone = "UTC") => {
+    const onChange = vi.fn();
+    render(<ChannelQuiet channel={channel} name={nameOf(channel)} onChange={onChange} timeZone={timeZone} now={now} />);
+    return onChange;
+  };
+  const withQuiet = (over: Record<string, unknown> = {}): AlertChannel => ({ ...chat, quiet: { ...chat.quiet, enabled: true, ...over } });
+
+  it("is a switch while off, saying whose clock it goes by", async () => {
+    const onChange = quietPane(chat);
+    expect(screen.getByText(/by the site's clock \(UTC\)/)).toBeTruthy();
+    expect(screen.queryByLabelText("From")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("switch", { name: /^Quiet hours/ }));
+    expect(onChange).toHaveBeenLastCalledWith({ quiet: { ...chat.quiet, enabled: true } });
+  });
+
+  it("sets the window, the kinds it holds, and what happens when it ends", async () => {
+    const user = userEvent.setup();
+    const onChange = quietPane(withQuiet());
+    expect((screen.getByLabelText("From") as HTMLInputElement).value).toBe("23:00");
+    expect((screen.getByLabelText(/^Until/) as HTMLInputElement).value).toBe("07:00");
+    // Past midnight, it says so.
+    expect(screen.getByText("The next morning.")).toBeTruthy();
+    // Warnings and inbound webhooks are held by default; outages and security go through.
+    const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    expect([pressed("Down & recovered"), pressed("Warnings"), pressed("Inbound webhooks"), pressed("Security")]).toEqual([
+      "false",
+      "true",
+      "true",
+      "false",
+    ]);
+    await user.click(screen.getByRole("button", { name: "Down & recovered" }));
+    expect(onChange).toHaveBeenLastCalledWith({ quiet: expect.objectContaining({ hold: ["warnings", "webhooks", "outages"] }) });
+    await user.click(screen.getByRole("button", { name: "Send nothing" }));
+    expect(onChange).toHaveBeenLastCalledWith({ quiet: expect.objectContaining({ drop: true }) });
+  });
+
+  it("takes a whole time only, so a half-typed one never saves", () => {
+    const onChange = quietPane(withQuiet());
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "22:30" } });
+    expect(onChange).toHaveBeenLastCalledWith({ quiet: expect.objectContaining({ start: "22:30" }) });
+    onChange.mockClear();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("says when it is quiet right now, by the site's clock", () => {
+    quietPane(withQuiet());
+    expect(screen.getByRole("status").textContent).toBe("Quiet now, until 7:00 AM.");
+  });
+
+  it("says nothing of the kind outside the window, or when it holds nothing", () => {
+    quietPane(withQuiet(), Date.parse("2026-06-10T12:00:00Z"));
+    expect(screen.queryByRole("status")).toBeNull();
+    // 23:30 UTC is still evening in New York.
+    quietPane(withQuiet(), night, "America/New_York");
+    expect(screen.queryByRole("status")).toBeNull();
+    quietPane(withQuiet({ hold: [] }));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

@@ -5,12 +5,14 @@ import path from "node:path";
 import {
   MAX_SPOOL_BYTES,
   holdForDigest,
+  holdUntil,
+  pendingHeld,
   pendingWebhookDigests,
   resetWebhookDigest,
   restoreWebhookDigests,
   webhookDigestSpooled,
 } from "./webhook-digest";
-import { keyForLog, parseArrWebhook } from "./webhooks";
+import { keyForLog, mergeHeld, parseArrWebhook, type WebhookNotification } from "./webhooks";
 import { log } from "./log";
 
 // The burst store (#346) on fake timers: when a group goes out, what it
@@ -665,5 +667,198 @@ describe("the digest spool (#351)", () => {
     expect(send.mock.calls[0][0]).toMatchObject({ title: "Sonarr imported 2 episodes of The Bear (S04E01-E02)" });
     await webhookDigestSpooled();
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+// #541: what a channel may not send during its quiet hours waits here, due
+// when the window ends, and goes out to that channel as one summary.
+describe("holdUntil (quiet hours, #541)", () => {
+  const HOUR = 60 * MIN;
+  const heldSend = () => vi.fn<(c: WebhookNotification, channel: string) => Promise<void>>().mockResolvedValue(undefined);
+  // An alert as lib/alerts.ts hands it over: a report made here, no digest.
+  const alert = (app: string, headline: string, level: "warning" | "error" | "success" = "warning"): WebhookNotification => ({
+    title: `🟠 ${app}: ${headline}`,
+    url: `https://home.example/${app.toLowerCase()}`,
+    sheet: {
+      app,
+      event: level === "error" ? "Service down" : level === "success" ? "Cleared" : "Warning",
+      level,
+      headline,
+      summary: `${app}: ${headline}`,
+      facts: [],
+      link: { label: "Open in CtrlCenter", url: `https://home.example/${app.toLowerCase()}` },
+    },
+  });
+  const morning = () => Date.now() + 8 * HOUR;
+
+  it("holds until the window ends, then sends the channel one summary", async () => {
+    const send = heldSend();
+    const due = morning();
+    expect(holdUntil(alert("TrueNAS", "Pool tank is DEGRADED"), { channel: "phone", due, send })).toBe(true);
+    await vi.advanceTimersByTimeAsync(2 * HOUR);
+    expect(holdUntil(movie(1), { channel: "phone", due, send })).toBe(true);
+    expect(pendingHeld()).toEqual([{ channel: "phone", events: 2, due }]);
+    // It is no burst: the hook route's list of pending bursts leaves it out.
+    expect(pendingWebhookDigests()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(6 * HOUR - 1);
+    expect(send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [summary, channel] = send.mock.calls[0];
+    expect(channel).toBe("phone");
+    expect(summary.title).toBe("2 updates during quiet hours");
+    expect(summary.body).toBe("🟠 TrueNAS: Pool tank is DEGRADED\nRadarr grabbed: Movie 1 (2026)");
+    expect(summary.sheet).toMatchObject({
+      app: "CtrlCenter",
+      event: "Quiet hours",
+      // The most serious of what was held.
+      level: "warning",
+      headline: "2 updates during quiet hours",
+      facts: [
+        { label: "TrueNAS · Warning", value: "Pool tank is DEGRADED", href: "https://home.example/truenas" },
+        { label: "Radarr · Grabbed", value: "Movie 1 (2026)" },
+      ],
+    });
+    expect(pendingHeld()).toEqual([]);
+  });
+
+  it("sends a single held event as itself", async () => {
+    const send = heldSend();
+    const only = alert("Plex", "Certificate expires in 3 days");
+    holdUntil(only, { channel: "phone", due: morning(), send });
+    await vi.advanceTimersByTimeAsync(8 * HOUR);
+    expect(send).toHaveBeenCalledWith(only, "phone");
+  });
+
+  it("merges like events as a burst does: a season imported overnight is one row", async () => {
+    const send = heldSend();
+    const due = morning();
+    for (let e = 1; e <= 8; e += 1) {
+      holdUntil(imported(e), { channel: "phone", due, send });
+      await vi.advanceTimersByTimeAsync(20 * MIN);
+    }
+    holdUntil(alert("Plex", "Certificate expires in 3 days"), { channel: "phone", due, send });
+    expect(pendingHeld()).toEqual([{ channel: "phone", events: 9, due }]);
+    await vi.advanceTimersByTimeAsync(8 * HOUR);
+    const [summary] = send.mock.calls[0];
+    expect(summary.title).toBe("2 updates during quiet hours");
+    expect(summary.sheet?.facts[0].label).toBe("Sonarr · Imported");
+    expect(summary.sheet?.facts[0].value).toContain("The Bear S04E01-E08");
+  });
+
+  it("keeps each channel's own, and apart from the bursts", async () => {
+    const send = heldSend();
+    const relay = sent();
+    const due = morning();
+    holdUntil(movie(1), { channel: "phone", due, send });
+    holdUntil(movie(1), { channel: "desk", due: due + HOUR, send });
+    holdUntil(movie(2), { channel: "desk", due: due + HOUR, send });
+    // The same event still joins its burst, for the channels that aren't quiet.
+    holdForDigest(movie(1), { windowMs: MIN, send: relay });
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(relay).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(8 * HOUR);
+    expect(send.mock.calls.map((c) => c[1])).toEqual(["phone"]);
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(send.mock.calls.map((c) => [c[1], c[0].title])).toEqual([
+      ["phone", "Radarr grabbed: Movie 1 (2026)"],
+      // Two movies grabbed are one burst, so one event: it goes as itself.
+      ["desk", "Radarr grabbed 2 movies"],
+    ]);
+  });
+
+  it("follows a window whose end moved, from the next event", async () => {
+    const send = heldSend();
+    holdUntil(movie(1), { channel: "phone", due: morning(), send });
+    // The admin moved the end two hours earlier.
+    holdUntil(alert("Plex", "Certificate expires in 3 days"), { channel: "phone", due: Date.now() + 6 * HOUR, send });
+    await vi.advanceTimersByTimeAsync(6 * HOUR);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts what comes past a hundred lines, and says so", async () => {
+    const send = heldSend();
+    const due = morning();
+    for (let i = 0; i < 103; i += 1) holdUntil(alert(`App ${i}`, "Warning"), { channel: "phone", due, send });
+    expect(pendingHeld()).toEqual([{ channel: "phone", events: 103, due }]);
+    await vi.advanceTimersByTimeAsync(8 * HOUR);
+    const [summary] = send.mock.calls[0];
+    expect(summary.title).toBe("103 updates during quiet hours");
+    // Twenty-four rows, then the count of the rest.
+    expect(summary.sheet?.facts).toHaveLength(25);
+    expect(summary.sheet?.facts.at(-1)).toEqual({ label: "And", value: "79 more" });
+    expect(summary.body?.split("\n").at(-1)).toBe("and 95 more");
+  });
+
+  it("is spooled, and goes back to its channel after a restart", async () => {
+    const due = morning();
+    holdUntil(alert("TrueNAS", "Pool tank is DEGRADED"), { channel: "phone", due, send: heldSend() });
+    holdUntil(movie(1), { channel: "phone", due, send: heldSend() });
+    await webhookDigestSpooled();
+    const file = JSON.parse(fs.readFileSync(spool(), "utf8")) as { groups: { key: string; quiet?: string; due: number }[] };
+    expect(file.groups).toMatchObject([{ key: "quiet:phone", quiet: "phone", due }]);
+
+    // A restart three hours in.
+    resetWebhookDigest();
+    await vi.advanceTimersByTimeAsync(3 * HOUR);
+    const relay = sent();
+    const send = heldSend();
+    expect(await restoreWebhookDigests({ send: relay, sendHeld: send })).toBe(1);
+    expect(pendingHeld()).toEqual([{ channel: "phone", events: 2, due }]);
+    await vi.advanceTimersByTimeAsync(5 * HOUR);
+    expect(relay).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][1]).toBe("phone");
+    expect(send.mock.calls[0][0].title).toBe("2 updates during quiet hours");
+    await webhookDigestSpooled();
+    expect(fs.existsSync(spool())).toBe(false);
+  });
+
+  it("sends at once what a restart found already due", async () => {
+    holdUntil(movie(1), { channel: "phone", due: morning(), send: heldSend() });
+    await webhookDigestSpooled();
+    resetWebhookDigest();
+    // Down through the end of the window.
+    await vi.advanceTimersByTimeAsync(9 * HOUR);
+    const send = heldSend();
+    await restoreWebhookDigests({ send: sent(), sendHeld: send });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("won't read back a held alert whose report isn't one", async () => {
+    holdUntil(alert("Plex", "x"), { channel: "phone", due: morning(), send: heldSend() });
+    await webhookDigestSpooled();
+    const file = JSON.parse(fs.readFileSync(spool(), "utf8"));
+    file.groups[0].bursts[0].first.sheet = { app: "Plex" };
+    fs.writeFileSync(spool(), JSON.stringify(file));
+    resetWebhookDigest();
+    vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    expect(await restoreWebhookDigests({ send: sent(), sendHeld: heldSend() })).toBe(0);
+  });
+});
+
+describe("mergeHeld (#541)", () => {
+  const group = (first: WebhookNotification) => ({ first, events: 1, items: [], dropped: 0 });
+
+  it("names a row by whose it was and how it stood, with what happened", () => {
+    const merged = mergeHeld([
+      group({ title: "Backup finished", body: "All good", url: "https://x.test/" }),
+      group(movie(1)),
+      group({
+        title: "🔴 Plex is down",
+        sheet: { app: "Plex", event: "Service down", level: "error", headline: "Plex is down", summary: "Plex is down", facts: [] },
+      }),
+    ]);
+    expect(merged.sheet?.level).toBe("error");
+    expect(merged.sheet?.facts).toEqual([
+      // A notification with no report of its own.
+      { label: "Notification", value: "Backup finished", href: "https://x.test/" },
+      { label: "Radarr · Grabbed", value: "Movie 1 (2026)" },
+      { label: "Plex · Service down", value: "Plex is down" },
+    ]);
+    // It is a report made here: nothing says it was relayed from an app.
+    expect(merged.report).toBeUndefined();
   });
 });

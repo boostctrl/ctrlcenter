@@ -20,6 +20,7 @@ import {
   alertNotification,
   buildReportRequest,
   fetchPoster,
+  sendToChannel,
   plainAlert,
   plainNotification,
   processAlerts,
@@ -32,6 +33,7 @@ import {
   type AlertEvent,
 } from "./alerts";
 import { sendsReports } from "./alert-channels";
+import { pendingHeld, resetWebhookDigest, webhookDigestSpooled } from "./webhook-digest";
 import { alertChannelSchema, alertsSchema, settingsSchema } from "./schema";
 import { parseArrWebhook } from "./webhooks";
 import { appriseNotification } from "./webhook-markdown";
@@ -1585,5 +1587,143 @@ describe("Reports on the direct channels (#534)", () => {
         timestamp: "2026-06-30T12:00:00.000Z",
       });
     });
+  });
+});
+
+// #541: a channel's quiet hours. What it may not send waits in the burst
+// merger's store and goes out as one summary when the window ends.
+describe("Quiet hours (#541)", () => {
+  let dir: string;
+  let fetchMock: ReturnType<typeof vi.fn>;
+  const HOUR = 3_600_000;
+  const site = { title: "Home", timeZone: "UTC" };
+  const ctx = (at: number) => ({ at, timeZone: "UTC", siteTitle: "Home" });
+  const plex = { kind: "app" as const, id: "plex", name: "Plex", url: "https://plex.test/" };
+  const quiet = (over: Record<string, unknown> = {}) => ({ enabled: true, start: "23:00", end: "07:00", ...over });
+  const event = { title: "Sonarr imported The Bear S04E01", body: "WEBDL-1080p", url: "https://sonarr.test/" };
+  // What reached each host, as the generic webhook's payload.
+  const got = () =>
+    fetchMock.mock.calls.map((c) => [new URL(String(c[0])).host, JSON.parse((c[1] as RequestInit).body as string) as Record<string, unknown>] as const);
+  const hosts = () => got().map(([host]) => host).sort();
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrl-quiet-"));
+    vi.stubEnv("CONFIG_PATH", path.join(dir, "config.yaml"));
+    vi.useFakeTimers();
+    // Half past eleven at night, by the site's clock.
+    vi.setSystemTime(new Date("2026-06-10T23:30:00Z"));
+    fetchMock = vi.fn().mockImplementation(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(async () => {
+    resetWebhookDigest();
+    await webhookDigestSpooled();
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.doUnmock("./webhook-relay");
+  });
+
+  const config = (channels: Record<string, unknown>[]) => alertsSchema.parse({ enabled: true, channels: channels.map((c) => channel(c)) });
+
+  it("holds what the window names and lets the rest by, channel by channel", async () => {
+    const cfg = config([
+      { id: "phone", url: "https://phone.test/h", quiet: quiet() },
+      { id: "desk", url: "https://desk.test/h" },
+    ]);
+    // A relayed event: held on the quiet channel, sent on the other.
+    await sendNotification(cfg, event, ctx(Date.now()));
+    expect(hosts()).toEqual(["desk.test"]);
+    // A warning waits too; an outage and a security notice go through.
+    fetchMock.mockClear();
+    await dispatchAlerts(cfg, [{ event: { id: "plex", type: "warning", detail: "Certificate expires in 3 days" }, subject: plex }], Date.now(), site);
+    expect(hosts()).toEqual(["desk.test"]);
+    fetchMock.mockClear();
+    await dispatchAlerts(cfg, [{ event: { id: "plex", type: "down" }, subject: plex }], Date.now(), site);
+    expect(hosts()).toEqual(["desk.test", "phone.test"]);
+    fetchMock.mockClear();
+    await sendNotification(cfg, { title: "Sign-in from a new address" }, ctx(Date.now()), (ch) => ch.onSecurity, "security");
+    expect(hosts()).toEqual(["desk.test", "phone.test"]);
+    expect(pendingHeld()).toEqual([{ channel: "phone", events: 2, due: Date.parse("2026-06-11T07:00:00Z") }]);
+  });
+
+  it("holds an outage and its recovery alike once the window names outages", async () => {
+    const cfg = config([{ id: "phone", url: "https://phone.test/h", quiet: quiet({ hold: ["outages"] }) }]);
+    await dispatchAlerts(cfg, [{ event: { id: "plex", type: "down" }, subject: plex }], Date.now(), site);
+    await dispatchAlerts(cfg, [{ event: { id: "plex", type: "up" }, subject: plex }], Date.now(), site);
+    // A warning isn't named, so it goes out.
+    await dispatchAlerts(cfg, [{ event: { id: "plex", type: "warning", detail: "slow" }, subject: plex }], Date.now(), site);
+    expect(got().map(([, body]) => body.status)).toEqual(["warning"]);
+    expect(pendingHeld()[0].events).toBe(2);
+  });
+
+  it("goes by the site's clock", async () => {
+    const cfg = config([{ id: "phone", url: "https://phone.test/h", quiet: quiet() }]);
+    // 23:30 UTC is 19:30 in New York: not quiet there yet.
+    await sendNotification(cfg, event, { at: Date.now(), timeZone: "America/New_York", siteTitle: "Home" });
+    expect(hosts()).toEqual(["phone.test"]);
+    expect(pendingHeld()).toEqual([]);
+  });
+
+  it("sends the channel one summary when the window ends, and nothing is held outside it", async () => {
+    // The relay reads the saved config; here it is handed this one.
+    const cfg = config([{ id: "phone", url: "https://phone.test/h", quiet: quiet() }]);
+    vi.doMock("./webhook-relay", () => ({
+      relayHeld: (summary: Parameters<typeof sendToChannel>[2], id: string) => sendToChannel(cfg, id, summary, ctx(Date.now())),
+    }));
+    await sendNotification(cfg, event, ctx(Date.now()));
+    await dispatchAlerts(cfg, [{ event: { id: "plex", type: "warning", detail: "Certificate expires in 3 days" }, subject: plex }], Date.now(), site);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(7.5 * HOUR - 1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    // The relay is loaded when first needed, which takes a real moment.
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(got()).toEqual([
+      [
+        "phone.test",
+        expect.objectContaining({
+          title: "2 updates during quiet hours",
+          message: "Sonarr imported The Bear S04E01\n🟠 Plex: Certificate expires in 3 days",
+        }),
+      ],
+    ]);
+    // Seven in the morning: the window is over, and a new event goes out.
+    fetchMock.mockClear();
+    await sendNotification(cfg, event, ctx(Date.now()));
+    expect(hosts()).toEqual(["phone.test"]);
+    expect(pendingHeld()).toEqual([]);
+  });
+
+  it("drops what it would have held on a channel set to drop", async () => {
+    const cfg = config([{ id: "phone", url: "https://phone.test/h", quiet: quiet({ drop: true }) }]);
+    await sendNotification(cfg, event, ctx(Date.now()));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(pendingHeld()).toEqual([]);
+  });
+
+  it("sends a test or a sample whatever the hour", async () => {
+    const cfg = config([{ id: "phone", url: "https://phone.test/h", quiet: quiet({ hold: ["outages", "warnings", "webhooks", "security"] }) }]);
+    const { results } = await sendTestAlert(cfg, "phone");
+    expect(results).toMatchObject([{ id: "phone", ok: true }]);
+    const settings = settingsSchema.parse({ alerts: cfg, webhooks: { enabled: true } });
+    await sendSampleNotification(settings, "radarr-grab", "phone");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(pendingHeld()).toEqual([]);
+  });
+
+  it("sends the summary nowhere once its channel is gone or switched off", async () => {
+    const cfg = config([{ id: "phone", url: "https://phone.test/h", enabled: false }]);
+    await sendToChannel(cfg, "phone", event, ctx(Date.now()));
+    await sendToChannel(cfg, "gone", event, ctx(Date.now()));
+    expect(fetchMock).not.toHaveBeenCalled();
+    // And to the channel alone, even at night, when it is there.
+    const on = config([
+      { id: "phone", url: "https://phone.test/h", quiet: quiet() },
+      { id: "desk", url: "https://desk.test/h" },
+    ]);
+    await sendToChannel(on, "phone", event, ctx(Date.now()));
+    expect(hosts()).toEqual(["phone.test"]);
   });
 });

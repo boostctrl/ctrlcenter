@@ -1418,6 +1418,63 @@ export function mergeDigests(groups: DigestGroup[]): WebhookNotification {
   };
 }
 
+// --- What a channel held through its quiet hours (#541) ---
+
+// How many of the held events the summary gives a row; the rest are counted.
+const HELD_ROWS = 24;
+
+// Fold what a channel held through its quiet hours into the one notification
+// it gets when they end: a count over a row per event — whose it was and how
+// it stood ("Sonarr · Imported", "TrueNAS · Warning") beside what happened,
+// linked to where it leads — at the level of the most serious. Like events
+// have already merged (mergeDigest), so a season imported overnight is one
+// row. A single held event goes out as itself: its own report says more than
+// a count of one. `more` is how many came past what was kept. Pure.
+export function mergeHeld(groups: DigestGroup[], more = 0): WebhookNotification {
+  const subs = groups.map(mergeDigest);
+  if (subs.length === 1 && more === 0) return subs[0];
+  const n = subs.length + more;
+  const nouns = new Set(Object.values(NOUN_LABELS));
+  const rows: ReportFact[] = subs.slice(0, HELD_ROWS).map((s) => {
+    const r = s.report;
+    const made = s.sheet;
+    // A relayed event by its summary over its list; an alert by what
+    // happened, its subject being the row's label already.
+    const head = r?.summary ?? made?.headline ?? s.title;
+    const rest = r?.facts.find((f) => nouns.has(f.label))?.value ?? r?.chips?.join(" · ") ?? "";
+    const about = r ?? made;
+    const link = about?.link?.url ?? s.url;
+    return {
+      label: clamp(about ? `${about.app} · ${about.event}` : "Notification", MAX_LABEL),
+      value: clamp(rest && rest !== head ? `${head}\n${rest}` : head, MAX_FACT),
+      // One line can be a link; a row with its list under it is not.
+      ...(link && !(rest && rest !== head) ? { href: link } : {}),
+    };
+  });
+  if (n > rows.length) rows.push({ label: "And", value: `${n - rows.length} more` });
+  const level = subs.reduce<NotificationLevel>((worst, s) => {
+    const l = (s.report ?? s.sheet)?.level ?? "info";
+    return LEVEL_RANK[l] > LEVEL_RANK[worst] ? l : worst;
+  }, "info");
+  const title = `${n} updates during quiet hours`;
+  return {
+    title,
+    body: lineList(
+      subs.map((s) => s.title),
+      n,
+      BODY_LINES
+    ),
+    sheet: {
+      app: "CtrlCenter",
+      event: "Quiet hours",
+      level,
+      headline: title,
+      summary: title,
+      facts: rows,
+    },
+  };
+}
+
 // Dispatch to the right parser for the addressed service.
 export function parseWebhook(
   service: WebhookService,

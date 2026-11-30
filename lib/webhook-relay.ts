@@ -7,7 +7,7 @@
 // lives apart from lib/webhook-digest.ts, which knows nothing of channels
 // or config.
 import { readConfigInternal } from "./config";
-import { anyChannelReady, sendNotification } from "./alerts";
+import { anyChannelReady, sendNotification, sendToChannel } from "./alerts";
 import { reportOptions, type WebhookNotification } from "./webhooks";
 import { log } from "./log";
 
@@ -25,5 +25,22 @@ export async function relayDigest(merged: WebhookNotification): Promise<void> {
     timeZone: settings.timezone,
     siteTitle: settings.title,
     options: reportOptions(settings.webhooks),
+  });
+}
+
+// Delivery of what a channel held through its quiet hours (#541): the
+// summary, to that channel alone, when its window ends — and for a group
+// read back from the spool at startup. The config is read afresh here too,
+// so a channel removed or switched off during the night gets nothing, and
+// a single relayed event that waited takes the report options of the
+// morning. The summary of several takes none: its rows are all it says, so
+// the Facts table switch doesn't empty it.
+export async function relayHeld(summary: WebhookNotification, channelId: string): Promise<void> {
+  const { settings } = await readConfigInternal();
+  await sendToChannel(settings.alerts, channelId, summary, {
+    at: Date.now(),
+    timeZone: settings.timezone,
+    siteTitle: settings.title,
+    ...(summary.report ? { options: reportOptions(settings.webhooks) } : {}),
   });
 }

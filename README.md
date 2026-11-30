@@ -70,8 +70,9 @@ Built with Next.js 16, React 19, and Tailwind v4.
   offline, a qBittorrent download stalled, a Gluetun VPN tunnel down or
   qBittorrent reaching the internet around it.
   Each channel picks its
-  events and what it hears about, and flap-dampening confirmations keep a
-  single blip quiet. **Inbound
+  events and what it hears about, and can keep **quiet hours**: a nightly
+  window that holds back what you choose and sends one summary when it ends.
+  Flap-dampening confirmations keep a single blip quiet. **Inbound
   webhooks** let **Sonarr, Radarr and Seerr** push their own events — a
   grab, an import, a request awaiting approval, a health issue — out through
   the same channels. Every channel gets a short report with the poster, the

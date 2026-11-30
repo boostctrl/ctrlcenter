@@ -1,8 +1,11 @@
 "use client";
 
-import type { AlertChannel, AlertType } from "@/lib/schema";
+import type { AlertChannel, AlertType, QuietKind } from "@/lib/schema";
 import { ALERT_TYPES, CHANNEL_TYPES } from "@/lib/schema";
 import { CHANNEL_LABELS, missingFields, subjectFilterKey } from "@/lib/alert-channels";
+import { quietEnd } from "@/lib/quiet-hours";
+import { formatInZone } from "@/lib/datetime";
+import { useNow } from "@/components/useNow";
 import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
 import { ControlRow, NumberField, SelectField, TextField, ToggleRow, fieldLabelClasses } from "../ui";
 import AlertTest from "../AlertTest";
@@ -161,6 +164,96 @@ const REPORT_HINT: Record<Exclude<AlertType, "generic">, string> = {
   slack: "An event arrives as blocks: the headline, the facts, the poster and a link.",
   ntfy: "An event arrives as Markdown with its poster attached. The Android and web apps show it formatted; the iOS app shows Markdown as typed.",
 };
+
+// What a window can hold (#541): an outage with its recovery and a warning
+// with its clearing, each a pair held or let by together.
+const QUIET_OPTIONS: { value: QuietKind; label: string }[] = [
+  { value: "outages", label: "Down & recovered" },
+  { value: "warnings", label: "Warnings" },
+  { value: "webhooks", label: "Inbound webhooks" },
+  { value: "security", label: "Security" },
+];
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// When it stays quiet (#541): a daily window by the site's clock, which
+// events wait through it, and what becomes of them when it ends.
+export function ChannelQuiet({
+  channel: ch,
+  name,
+  onChange,
+  timeZone,
+  now: fixedNow,
+}: PaneProps & {
+  // The site's zone, which the window is told in, and — for a test — the
+  // time to say whether it is quiet right now; else the clock, read each
+  // minute.
+  timeZone: string;
+  now?: number;
+}) {
+  const ticking = useNow(60_000);
+  const now = fixedNow ?? ticking;
+  const q = ch.quiet;
+  const set = (patch: Partial<AlertChannel["quiet"]>) => onChange({ quiet: { ...q, ...patch } });
+  // A time field half typed, or cleared, reads as nothing: the saved time
+  // stays until there is a whole one.
+  const time = (key: "start" | "end") => (e: { target: { value: string } }) => {
+    if (CLOCK.test(e.target.value)) set({ [key]: e.target.value });
+  };
+  const until = quietEnd(q, now, timeZone);
+  return (
+    <>
+      <ToggleRow
+        label="Quiet hours"
+        hint={`Hold some events back during a daily window, by the site's clock (${timeZone}).`}
+        checked={q.enabled}
+        onChange={(enabled) => set({ enabled })}
+      />
+      {q.enabled && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="From" type="time" value={q.start} onChange={time("start")} />
+            <TextField
+              label="Until"
+              type="time"
+              value={q.end}
+              onChange={time("end")}
+              hint={q.end < q.start ? "The next morning." : q.end === q.start ? "The same time is no window." : undefined}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className={fieldLabelClasses}>Hold back</span>
+            <ChipToggles label={`${name}: held during quiet hours`} options={QUIET_OPTIONS} selected={q.hold} onChange={(hold) => set({ hold })} />
+            <p className="text-xs text-ink-45">
+              Everything else is sent as it happens. An outage is held with its recovery, and a warning with its clearing, so neither arrives
+              without the other. A test or a sample is always sent.
+            </p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className={fieldLabelClasses}>When quiet hours end</span>
+            <ChipGroup
+              label={`${name}: when quiet hours end`}
+              fit
+              options={[
+                { value: "summary", label: "Send a summary" },
+                { value: "drop", label: "Send nothing" },
+              ]}
+              value={q.drop ? "drop" : "summary"}
+              onChange={(v) => set({ drop: v === "drop" })}
+            />
+            <p className="text-xs text-ink-45">
+              {q.drop ? "What was held is dropped." : "One notification lists what was held. It survives a restart."}
+            </p>
+          </div>
+          {until !== null && q.hold.length > 0 && (
+            <p role="status" className="text-xs text-ink-70">
+              Quiet now, until {formatInZone(new Date(until), timeZone, { hour: "numeric", minute: "2-digit" })}.
+            </p>
+          )}
+        </>
+      )}
+    </>
+  );
+}
 
 // "a, b and c".
 export function andList(items: string[]): string {

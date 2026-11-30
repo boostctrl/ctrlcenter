@@ -1,5 +1,6 @@
 import { alertChannelSchema, type AlertChannel } from "@/lib/schema";
 import { CHANNEL_LABELS, missingFields } from "@/lib/alert-channels";
+import { quietWindowLabel } from "@/lib/quiet-hours";
 
 // An alert channel as the Alerts page lists it (#589). Plain functions over
 // the stored channel, tested without a browser.
@@ -38,14 +39,27 @@ export function channelProblem(ch: AlertChannel): string | null {
   return missing.length > 0 ? `Needs ${andList(missing)}` : null;
 }
 
-// One line for a channel's row: what stops it, or what it is and hears.
-// Its service is named only when its own name doesn't already say it.
+// Its quiet hours (#541), in a few words: the window, and what becomes of
+// what it holds. "Off" while there are none, or none that hold anything.
+export function quietLine(ch: AlertChannel): string {
+  const q = ch.quiet;
+  if (!q.enabled || q.hold.length === 0 || q.start === q.end) return "Off";
+  return `${quietWindowLabel(q)}, ${q.drop ? "then nothing" : "then a summary"}`;
+}
+
+// One line for a channel's row: what stops it, or what it is and hears, and
+// its quiet hours when it has them. Its service is named only when its own
+// name doesn't already say it.
 export function channelLine(ch: AlertChannel, label: string): { text: string; warn: boolean } {
   const problem = channelProblem(ch);
   if (problem) return { text: problem, warn: true };
   const service = label.startsWith(CHANNEL_LABELS[ch.type]) ? null : CHANNEL_LABELS[ch.type];
   const hears = `${eventsLine(ch)}, ${subjectsLine(ch)}`;
-  return { text: [service, ch.enabled ? hears : `Off · ${hears.charAt(0).toLowerCase()}${hears.slice(1)}`].filter(Boolean).join(" · "), warn: false };
+  const quiet = quietLine(ch) === "Off" ? null : `quiet ${quietWindowLabel(ch.quiet)}`;
+  return {
+    text: [service, ch.enabled ? hears : `Off · ${hears.charAt(0).toLowerCase()}${hears.slice(1)}`, quiet].filter(Boolean).join(" · "),
+    warn: false,
+  };
 }
 
 // The line under each of the editor's sections.
@@ -53,6 +67,7 @@ export function channelSummaries(ch: AlertChannel) {
   return {
     destination: channelProblem(ch) ?? (ch.enabled ? CHANNEL_LABELS[ch.type] : `${CHANNEL_LABELS[ch.type]} · off`),
     events: `${eventsLine(ch)}, ${subjectsLine(ch)}`,
+    quiet: quietLine(ch),
   };
 }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { alertChannelSchema, type AlertChannel } from "@/lib/schema";
-import { blankChannel, channelLine, channelProblem, channelSummaries, eventsLine, newChannelProblem, subjectsLine } from "./channelView";
+import { blankChannel, channelLine, channelProblem, channelSummaries, eventsLine, newChannelProblem, quietLine, subjectsLine } from "./channelView";
 
 // An alert channel as the Alerts page lists it (#589).
 const ch = (over: Record<string, unknown> = {}): AlertChannel => alertChannelSchema.parse({ id: "c", type: "webhook", url: "https://hook.test", ...over });
@@ -44,9 +44,27 @@ describe("a channel's row", () => {
   });
 
   it("gives each of its editor's sections a line", () => {
-    expect(channelSummaries(ch())).toEqual({ destination: "Webhook", events: "Every kind of event, about everything" });
+    expect(channelSummaries(ch())).toEqual({ destination: "Webhook", events: "Every kind of event, about everything", quiet: "Off" });
     expect(channelSummaries(ch({ enabled: false })).destination).toBe("Webhook · off");
     expect(channelSummaries(ch({ url: "" })).destination).toBe("Needs a webhook URL");
+  });
+});
+
+// #541: its quiet hours, on its row and under the editor's section.
+describe("a channel's quiet hours", () => {
+  const quiet = (over: Record<string, unknown> = {}) => ch({ quiet: { enabled: true, ...over } });
+
+  it("says the window and what becomes of what it holds", () => {
+    expect(quietLine(quiet())).toBe("11:00 PM–7:00 AM, then a summary");
+    expect(quietLine(quiet({ drop: true }))).toBe("11:00 PM–7:00 AM, then nothing");
+    expect(channelLine(quiet({ name: "Phone" }), "Phone").text).toBe("Webhook · Every kind of event, about everything · quiet 11:00 PM–7:00 AM");
+  });
+
+  it("says Off while there are none, or none that hold anything", () => {
+    expect(quietLine(ch())).toBe("Off");
+    expect(quietLine(quiet({ hold: [] }))).toBe("Off");
+    expect(quietLine(quiet({ start: "07:00", end: "07:00" }))).toBe("Off");
+    expect(channelLine(quiet({ hold: [] }), "Webhook").text).toBe("Every kind of event, about everything");
   });
 });
 

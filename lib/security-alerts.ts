@@ -132,7 +132,8 @@ export function notifySecurityEvent(e: SecurityEvent): void {
         settings.alerts,
         content,
         { at: e.at, timeZone: settings.timezone, siteTitle: settings.title },
-        (ch) => ch.onSecurity
+        (ch) => ch.onSecurity,
+        "security"
       );
     } catch (err) {
       log.warn("security notification failed", { reason: errorReason(err) });
