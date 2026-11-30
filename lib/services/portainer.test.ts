@@ -4,7 +4,9 @@ import {
   DockerLogTail,
   getPortainerSnapshot,
   listContainers,
+  listContainerStates,
   mapContainers,
+  mapContainerStates,
   probePortainer,
   restartContainer,
   startContainer,
@@ -183,6 +185,54 @@ describe("listContainers", () => {
     expect(String(url)).toBe(
       "http://portainer.local:9443/api/endpoints/2/docker/containers/json?all=1"
     );
+    expect((init.headers as Record<string, string>)["X-API-Key"]).toBe("ptr_key");
+  });
+});
+
+// #540: what the "a container stops or turns unhealthy" alert reads.
+describe("container states", () => {
+  it("reads each container as well, stopped, unhealthy or in between", () => {
+    expect(
+      mapContainerStates([
+        { Names: ["/web"], State: "running", Status: "Up 3 hours" },
+        { Names: ["/db"], State: "running", Status: "Up 3 hours (healthy)" },
+        { Names: ["/api"], State: "running", Status: "Up 2 minutes (unhealthy)" },
+        { Names: ["/warming"], State: "running", Status: "Up 4 seconds (health: starting)" },
+        { Names: ["/job"], State: "exited", Status: "Exited (0) 2 days ago" },
+        { Names: ["/killed"], State: "exited", Status: "Exited (137) 4 minutes ago" },
+        { Names: ["/unsaid"], State: "exited" },
+        { Names: ["/crashed"], State: "dead", Status: "Dead" },
+        { Names: ["/looping"], State: "restarting", Status: "Restarting (1) 3 seconds ago" },
+        { Names: ["/held"], State: "paused", Status: "Up 1 hour (Paused)" },
+        { Names: ["/fresh"], State: "created", Status: "Created" },
+        { Names: [], State: "running" },
+        null,
+      ])
+    ).toEqual([
+      { name: "web", health: "ok" },
+      { name: "db", health: "ok" },
+      { name: "api", health: "unhealthy" },
+      { name: "warming", health: "ok" },
+      // Finished, or stopped cleanly: not something going wrong.
+      { name: "job", health: "other", exitCode: 0 },
+      { name: "killed", health: "stopped", exitCode: 137 },
+      { name: "unsaid", health: "stopped" },
+      { name: "crashed", health: "stopped" },
+      { name: "looping", health: "other" },
+      { name: "held", health: "other" },
+      { name: "fresh", health: "other" },
+    ]);
+    expect(mapContainerStates("nope")).toEqual([]);
+  });
+
+  it("lists one environment's with the key", async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify([{ Names: ["/app"], State: "exited", Status: "Exited (1) 2 minutes ago" }]))
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await listContainerStates(CFG, 7)).toEqual([{ name: "app", health: "stopped", exitCode: 1 }]);
+    const [url, init] = fetchMock.mock.calls[0] as [RequestInfo, RequestInit];
+    expect(String(url)).toBe("http://portainer.local:9443/api/endpoints/7/docker/containers/json?all=1");
     expect((init.headers as Record<string, string>)["X-API-Key"]).toBe("ptr_key");
   });
 });

@@ -24,6 +24,18 @@ describe("an integration's draft", () => {
     expect("alertOn" in integrationPayload({ ...nas, alertOn: [] })).toBe(false);
   });
 
+  it("stores a condition's time only while its switch is on and it isn't the type's own (#540)", () => {
+    const qb = integrationSchema.parse({ id: "qb", type: "qbittorrent", url: "http://qb.lan", username: "u", password: "p" });
+    expect(integrationPayload({ ...qb, alertOn: ["stalled"], alertAfter: { stalled: 45 } }).alertAfter).toEqual({ stalled: 45 });
+    // The type's own half hour needn't be written down.
+    expect("alertAfter" in integrationPayload({ ...qb, alertOn: ["stalled"], alertAfter: { stalled: 30 } })).toBe(false);
+    // Switched off, its time goes with it; a time for a condition the type hasn't is dropped.
+    expect("alertAfter" in integrationPayload({ ...qb, alertAfter: { stalled: 45 } })).toBe(false);
+    expect(integrationPayload({ ...qb, alertOn: ["stalled"], alertAfter: { stalled: 45, pool: 9 } }).alertAfter).toEqual({ stalled: 45 });
+    // Held to the condition's limits.
+    expect(integrationPayload({ ...qb, alertOn: ["stalled"], alertAfter: { stalled: 2 } }).alertAfter).toEqual({ stalled: 5 });
+  });
+
   it("wants an address of a new one, and a real one of any", () => {
     expect(validateIntegration(blankIntegration("sonarr"), true)).toBe("It needs the service's address.");
     // One already stored may have none yet: it shows as not connected.

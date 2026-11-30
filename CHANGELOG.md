@@ -26,14 +26,31 @@ here.
 - **A site address in Admin → General.** Where you open CtrlCenter,
   such as `https://home.example.com`. An alert about a widget links to its
   board there; left blank, it carries no link. (#539)
-- **TrueNAS alerts.** Under the TrueNAS integration in Admin →
-  Integrations, **Send alerts when** a pool isn't healthy, TrueNAS raises an
-  alert of its own (a failing disk, say), or an app stops or crashes. Each
-  sends a warning, and a cleared warning when it's over, through your alert
-  channels. They're read from the once-a-minute snapshot the Integrations
-  page shows, so they add no requests to TrueNAS. While TrueNAS can't be reached they send nothing:
-  its app's uptime check covers that. A channel narrowed to some apps lists
-  these integrations beside them. Each switch is off by default. (#540)
+- **Alerts from your integrations.** An integration's **Alerts** section
+  (Admin → Integrations → Configure) has a switch for each thing it can tell
+  you about:
+  - **TrueNAS**: a pool isn't healthy, TrueNAS raises an alert of its own (a
+    failing disk, say), or an app stops or crashes.
+  - **Sonarr and Radarr**: one of their health checks fails, such as an
+    indexer or a download client they can't reach.
+  - **Portainer**: a container that was running stops with an error, or one
+    fails its health check. The alert names the container. One that
+    finishes its job or is stopped cleanly says nothing.
+  - **UniFi**: an access point, switch or other adopted device that was
+    connected goes offline.
+  - **qBittorrent**: a download gets no data for longer than a time you set,
+    half an hour unless you change it.
+
+  Each sends a warning, and a cleared warning when it's over, through your
+  alert channels. Several found at once arrive as one message: a switch
+  that drops and takes five access points with it is one alert, not five.
+  Turning a switch on says nothing about what was already stopped or
+  offline; it tells you when something that was fine stops being fine. They
+  are read from the once-a-minute snapshot the Integrations page shows, so
+  they add next to nothing to what is asked of your services. While a
+  service can't be reached they send nothing: its app's uptime check covers
+  that. A channel narrowed to some apps lists these integrations beside
+  them. Every switch is off by default. (#540)
 - **The generic webhook says what an alert is about.** Its JSON gains
   `kind` (`app` for now) and `id`, the app's id, which stays the same when
   the app is renamed. Every field it sent before is unchanged. (#559)

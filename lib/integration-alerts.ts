@@ -1,28 +1,34 @@
 // Alerts from the integrations' health (#540): a TrueNAS pool that isn't
-// healthy, an alert TrueNAS raises, an app that stops. Each condition is a
-// switch on the integration (`alertOn`, the type's SERVICE_META
-// alertConditions), off by default. Each problem it finds sends a warning,
-// and a cleared warning when it's over, through the alert channels like any
-// other alert (dispatchAlerts, lib/alerts.ts).
+// healthy, a Sonarr health check failing, a container stopping, a UniFi
+// device dropping off, a download stalling. Each condition is a switch on
+// the integration (`alertOn`, the type's SERVICE_META alertConditions), off
+// by default. Each problem it finds sends a warning, and a cleared warning
+// when it's over, through the alert channels like any other alert
+// (dispatchAlerts, lib/alerts.ts).
 //
 // Read from the Monitor's background sampler (lib/monitor-sampler.ts), so
 // alerts add no requests: each minute's snapshot, as the Monitor shows it.
-// Only a new, good snapshot is a reading. An integration that can't be
-// reached alerts nothing (its app's uptime check covers that) and leaves its
-// state as it was, and so does a list a snapshot couldn't read. A problem
-// takes as many readings in a row as an outage takes failed checks, and is
-// over at the first reading without it. The state is kept in
-// alert-state.json, so a restart announces nothing again.
+// (Portainer's snapshot holds counts and no names, so its condition reads an
+// environment's containers when that environment's counts change.) Only a
+// new, good snapshot is a reading. An integration that can't be reached
+// alerts nothing (its app's uptime check covers that) and leaves its state
+// as it was, and so does a list a snapshot couldn't read. A problem takes as
+// many readings in a row as an outage takes failed checks, and is over at
+// the first reading without it. The state is kept in alert-state.json, so a
+// restart announces nothing again.
 import { integrationPath } from "@/lib/admin-nav";
-import type { Config } from "./schema";
+import type { Config, Integration } from "./schema";
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { ServiceId, ServiceSnapshotMap } from "./services/registry";
-import { alertConditionsOn } from "./services/ids";
+import { alertAfterMinutes, alertConditionsOn } from "./services/ids";
+import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
+import { resolveIntegration } from "./services/resolve";
 import { activeChannels } from "./alert-channels";
 import { dispatchAlerts } from "./alerts";
 import { loadAlertState, readBook, writeBook } from "./alert-state";
 import { siteLink } from "./urls";
 import { globalSingleton } from "./singleton";
+import { log, errorReason } from "./log";
 
 // What one condition reads of one item in a snapshot: past the condition,
 // with what the warning says, or not, with what the clearing says; or "hold"
@@ -39,13 +45,113 @@ export type ItemReading = { bad: boolean; text: string } | "hold";
 export type ConditionReading = {
   items: Map<string, ItemReading>;
   gone: ((warned: string) => string) | null;
+  // For a condition about time (a download stalled): how long an item has
+  // to stay past it before its warning, on top of the readings one takes.
+  holdMs?: number;
+  // The items this reading couldn't see (an environment whose containers
+  // couldn't be listed): one of them missing from `items` is not gone.
+  unread?: (item: string) => boolean;
 };
+
+// What a reader can ask beyond the snapshot.
+export type ReaderContext = {
+  // The integration as it is set up, for a condition's own options.
+  integration: Pick<Integration, "type" | "alertAfter">;
+  // Whether an item was read as fine before, or has a problem on the books
+  // already. A condition about something that stops (a container, a device)
+  // asks, so what was never seen running isn't announced as having stopped:
+  // turning the switch on says nothing about what was off all along.
+  known: (item: string) => boolean;
+  // What the condition's loader read for this snapshot, when it has one.
+  detail?: unknown;
+};
+
+type Reader<D> = (data: D, ctx?: ReaderContext) => ConditionReading | null;
 
 // Each type's conditions, by the ids SERVICE_META lists. A reader returns
 // null when the snapshot couldn't see that part this time.
-type Readers = { [K in ServiceId]?: Record<string, (data: ServiceSnapshotMap[K]) => ConditionReading | null> };
+type Readers = { [K in ServiceId]?: Record<string, Reader<ServiceSnapshotMap[K]>> };
+
+// Sonarr's and Radarr's failing health checks. They carry no id, so each is
+// known by its message; one that goes away has passed.
+const arrHealth: Reader<ServiceSnapshotMap["sonarr"]> = (d) =>
+  d.unread?.includes("health")
+    ? null
+    : {
+        items: new Map(
+          d.health.filter((h) => h.type === "error").map((h): [string, ItemReading] => [h.message, { bad: true, text: h.message }])
+        ),
+        gone: (warned) => `resolved: ${warned}`,
+      };
+
+const STALLED = "download stalled: ";
+
+// The containers of the environments a Portainer snapshot lists, as the
+// loader below read them; null for an environment it couldn't read.
+export type PortainerContainers = Map<number, ContainerState[] | null>;
 
 export const CONDITION_READERS: Readers = {
+  qbittorrent: {
+    stalled: (d, ctx) => ({
+      items: new Map(d.stalled.map((t): [string, ItemReading] => [t.hash, { bad: true, text: STALLED + t.name }])),
+      // Moving again, finished, paused or removed: none of them is stalled.
+      // With more stalled than the snapshot names, one that drops off the
+      // list may only have been crowded out, and is forgotten quietly.
+      gone:
+        d.counts.stalled > d.stalled.length
+          ? null
+          : (warned) => `no longer stalled: ${warned.startsWith(STALLED) ? warned.slice(STALLED.length) : warned}`,
+      holdMs: (ctx ? alertAfterMinutes(ctx.integration, "stalled") : 0) * 60_000,
+    }),
+  },
+  sonarr: { health: arrHealth },
+  radarr: { health: arrHealth },
+  portainer: {
+    container: (d, ctx) => {
+      const lists = ctx?.detail as PortainerContainers | undefined;
+      if (!lists) return null;
+      const known = ctx?.known ?? (() => true);
+      const several = d.endpoints.length > 1;
+      const items = new Map<string, ItemReading>();
+      const unread = new Set<string>();
+      for (const e of d.endpoints) {
+        const containers = lists.get(e.id);
+        if (!containers) {
+          unread.add(`${e.id}/`);
+          continue;
+        }
+        for (const c of containers) {
+          const key = `${e.id}/${c.name}`;
+          const where = `container ${c.name}${several ? ` on ${e.name}` : ""}`;
+          if (c.health === "ok") items.set(key, { bad: false, text: `${where} is running normally again` });
+          else if (c.health === "unhealthy") items.set(key, { bad: true, text: `${where} is unhealthy` });
+          // One that was never seen running is how it was left, not news.
+          else if (c.health === "stopped") {
+            const how = c.exitCode === undefined ? "" : ` (exit code ${c.exitCode})`;
+            if (known(key)) items.set(key, { bad: true, text: `${where} stopped${how}` });
+          } else items.set(key, "hold");
+        }
+      }
+      return {
+        items,
+        gone: null,
+        unread: (item) => unread.has(item.slice(0, item.indexOf("/") + 1)),
+      };
+    },
+  },
+  unifi: {
+    device: (d, ctx) => {
+      if (!d.deviceStates) return null;
+      const known = ctx?.known ?? (() => true);
+      const items = new Map<string, ItemReading>();
+      for (const dev of d.deviceStates) {
+        if (dev.up) items.set(dev.id, { bad: false, text: `${dev.name} is back online` });
+        // Adopted but never seen connected (a spare in a drawer) isn't news.
+        else if (known(dev.id)) items.set(dev.id, { bad: true, text: `${dev.name} is offline` });
+      }
+      return { items, gone: null };
+    },
+  },
   truenas: {
     pool: (d) => ({
       items: new Map(
@@ -84,19 +190,24 @@ export const CONDITION_READERS: Readers = {
   },
 };
 
-function readCondition(e: MonitorEntry, condition: string): ConditionReading | null {
-  const read = (CONDITION_READERS[e.type] as Record<string, (data: unknown) => ConditionReading | null> | undefined)?.[
-    condition
-  ];
-  return read && e.data ? read(e.data) : null;
+function readCondition(e: MonitorEntry, condition: string, ctx: ReaderContext): ConditionReading | null {
+  const read = (CONDITION_READERS[e.type] as Record<string, Reader<unknown>> | undefined)?.[condition];
+  return read && e.data ? read(e.data, ctx) : null;
 }
 
 // One problem between readings: whether its warning went out, how many new
 // readings in a row have found it (stopping at the confirmations a warning
 // needs), and what the last one said, for the clearing of an item that
-// goes away.
-export type HealthState = { warned: boolean; streak: number; text: string };
-export type HealthEvent = { key: string; integration: string; type: "warning" | "cleared"; detail: string };
+// goes away. `since` is when this run of readings began, kept for a
+// condition about time.
+export type HealthState = { warned: boolean; streak: number; text: string; since?: number };
+export type HealthEvent = {
+  key: string;
+  integration: string;
+  condition: string;
+  type: "warning" | "cleared";
+  detail: string;
+};
 export type HealthReading = { integration: string; condition: string; reading: ConditionReading };
 
 // The book's key for one item of one condition of one integration.
@@ -111,34 +222,63 @@ const TEXT_MAX = 300;
 export function evaluateHealth(
   prev: Map<string, HealthState>,
   readings: HealthReading[],
-  confirmations: number
+  confirmations: number,
+  now = Date.now()
 ): { next: Map<string, HealthState>; events: HealthEvent[] } {
   const need = Math.max(1, Math.floor(confirmations));
   const next = new Map(prev);
   const events: HealthEvent[] = [];
   for (const { integration, condition, reading } of readings) {
     const prefix = healthKey(integration, condition, "");
+    const holdMs = Math.max(0, reading.holdMs ?? 0);
     for (const [item, r] of reading.items) {
       if (r === "hold") continue;
       const key = prefix + item;
       const cur = next.get(key);
       if (r.bad) {
         const streak = Math.min(need, (cur?.streak ?? 0) + 1);
-        const warned = cur?.warned === true || streak >= need;
-        if (warned && !cur?.warned) events.push({ key, integration, type: "warning", detail: r.text });
-        next.set(key, { warned, streak, text: r.text.slice(0, TEXT_MAX) });
+        const since = cur?.since ?? now;
+        const warned = cur?.warned === true || (streak >= need && now - since >= holdMs);
+        if (warned && !cur?.warned) events.push({ key, integration, condition, type: "warning", detail: r.text });
+        next.set(key, { warned, streak, text: r.text.slice(0, TEXT_MAX), ...(holdMs > 0 ? { since } : {}) });
       } else if (cur) {
-        if (cur.warned) events.push({ key, integration, type: "cleared", detail: r.text });
+        if (cur.warned) events.push({ key, integration, condition, type: "cleared", detail: r.text });
         next.delete(key);
       }
     }
     for (const [key, cur] of next) {
-      if (!key.startsWith(prefix) || reading.items.has(key.slice(prefix.length))) continue;
-      if (cur.warned && reading.gone) events.push({ key, integration, type: "cleared", detail: reading.gone(cur.text) });
+      const item = key.slice(prefix.length);
+      if (!key.startsWith(prefix) || reading.items.has(item) || reading.unread?.(item)) continue;
+      if (cur.warned && reading.gone)
+        events.push({ key, integration, condition, type: "cleared", detail: reading.gone(cur.text) });
       next.delete(key);
     }
   }
   return { next, events };
+}
+
+// How many problems one message names before it counts the rest.
+const MERGE_NAMED = 5;
+
+// One message for what one reading found under one condition: a switch that
+// drops takes every access point behind it, and that is one piece of news,
+// not ten. Events come out in the order their first one was found.
+export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
+  const groups = new Map<string, HealthEvent[]>();
+  for (const e of events) {
+    const group = `${e.integration}|${e.condition}|${e.type}`;
+    groups.set(group, [...(groups.get(group) ?? []), e]);
+  }
+  return [...groups.values()].map((group) => {
+    if (group.length === 1) return group[0];
+    const named = group.slice(0, MERGE_NAMED).map((e) => e.detail);
+    const rest = group.length - named.length;
+    return {
+      ...group[0],
+      key: healthKey(group[0].integration, group[0].condition, ""),
+      detail: [...named, ...(rest > 0 ? [`and ${rest} more`] : [])].join("; "),
+    };
+  });
 }
 
 // A problem as alert-state.json holds it.
@@ -151,7 +291,8 @@ function isHealthState(v: unknown): v is HealthState {
     typeof h.streak === "number" &&
     Number.isInteger(h.streak) &&
     h.streak >= 0 &&
-    typeof h.text === "string"
+    typeof h.text === "string" &&
+    (h.since === undefined || (typeof h.since === "number" && Number.isFinite(h.since)))
   );
 }
 
@@ -159,52 +300,130 @@ function isHealthState(v: unknown): v is HealthState {
 // only: the Monitor's cache starts empty after a restart, so its first
 // snapshot then is a new one.
 const counted = globalSingleton("__ctrlcenterHealthReadings", () => new Map<string, number>());
+// The items read as fine at some reading, by their book key (see
+// ReaderContext.known). In memory only: after a restart an item is known
+// again at its first good reading, or by the problem the book holds for it.
+const seen = globalSingleton("__ctrlcenterHealthSeen", () => new Set<string>());
+// Each Portainer environment's containers as last listed, with the counts
+// the snapshot showed then.
+type ListedContainers = { counts: string; containers: ContainerState[] };
+const listed = globalSingleton("__ctrlcenterHealthContainers", () => new Map<string, Map<number, ListedContainers>>());
+// The environments whose list last failed, so the log says so once.
+const unlisted = globalSingleton("__ctrlcenterHealthUnlisted", () => new Set<string>());
 
-// For the tests: forget which snapshots were counted, as a restart would.
+// For the tests: forget what was counted, seen and listed, as a restart would.
 export function resetCountedSnapshots(): void {
   counted.clear();
+  seen.clear();
+  listed.clear();
+  unlisted.clear();
 }
+
+// Portainer's snapshot has each environment's counts and no names, so the
+// alert reads an environment's containers itself: once to begin with, and
+// again whenever its counts change, not every minute. An environment
+// Portainer holds no counts for (its agent is down), or whose list fails,
+// keeps the list it had; with none, it is unread this time.
+async function loadContainers(integration: Integration, data: PortainerSnapshot): Promise<PortainerContainers> {
+  const cache = listed.get(integration.id) ?? new Map<number, ListedContainers>();
+  listed.set(integration.id, cache);
+  const live = new Set(data.endpoints.map((e) => e.id));
+  for (const id of cache.keys()) if (!live.has(id)) cache.delete(id);
+  const cfg = resolveIntegration(integration);
+  await Promise.all(
+    data.endpoints.map(async (e) => {
+      if (!e.hasSnapshot) return;
+      const counts = `${e.running}/${e.stopped}/${e.unhealthy}/${e.total}`;
+      if (cache.get(e.id)?.counts === counts) return;
+      const tag = `${integration.id}/${e.id}`;
+      try {
+        cache.set(e.id, { counts, containers: await listContainerStates(cfg, e.id) });
+        unlisted.delete(tag);
+      } catch (err) {
+        if (!unlisted.has(tag)) {
+          unlisted.add(tag);
+          log.warn("integration alerts: can't list an environment's containers", {
+            integration: integration.id,
+            environment: e.name,
+            reason: errorReason(err),
+          });
+        }
+      }
+    })
+  );
+  return new Map(data.endpoints.map((e) => [e.id, cache.get(e.id)?.containers ?? null]));
+}
+
+// What a condition reads beyond the snapshot, where it needs to.
+const DETAIL_LOADERS: { [K in ServiceId]?: Record<string, (i: Integration, data: ServiceSnapshotMap[K]) => Promise<unknown>> } = {
+  portainer: { container: loadContainers },
+};
 
 // One run of the check, on the snapshot the sampler just read.
 export async function checkIntegrationAlerts(
   config: Pick<Config, "settings" | "integrations">,
-  snapshot: MonitorSnapshot
+  snapshot: MonitorSnapshot,
+  now = Date.now()
 ): Promise<void> {
   const alerts = config.settings.alerts;
   if (!alerts.enabled || activeChannels(alerts).length === 0) return;
   await loadAlertState();
   const watched = new Map<string, string[]>();
+  const byId = new Map<string, Integration>();
   for (const i of config.integrations) {
     const on = alertConditionsOn(i);
-    if (on.length > 0) watched.set(i.id, on);
+    if (on.length === 0) continue;
+    watched.set(i.id, on);
+    byId.set(i.id, i);
   }
   // A condition switched off, or an integration removed, takes its problems
-  // along, quietly.
+  // along, quietly, and what was known of its items.
   const prev = readBook("health", isHealthState);
-  for (const key of prev.keys()) {
+  const isWatched = (key: string) => {
     const [id, condition] = key.split("|");
-    if (!watched.get(id)?.includes(condition)) prev.delete(key);
-  }
+    return watched.get(id)?.includes(condition) === true;
+  };
+  for (const key of prev.keys()) if (!isWatched(key)) prev.delete(key);
+  for (const key of seen) if (!isWatched(key)) seen.delete(key);
   for (const id of counted.keys()) if (!watched.has(id)) counted.delete(id);
+  for (const id of listed.keys()) if (!watched.get(id)?.includes("container")) listed.delete(id);
   const readings: HealthReading[] = [];
   const entries = new Map<string, MonitorEntry>();
   for (const e of snapshot) {
     const conditions = watched.get(e.id);
-    if (!conditions || !e.data || e.error !== null || e.at === null || e.at <= (counted.get(e.id) ?? 0)) continue;
+    const integration = byId.get(e.id);
+    if (!conditions || !integration || !e.data || e.error !== null || e.at === null || e.at <= (counted.get(e.id) ?? 0)) continue;
     counted.set(e.id, e.at);
     entries.set(e.id, e);
     for (const condition of conditions) {
-      const reading = readCondition(e, condition);
-      if (reading) readings.push({ integration: e.id, condition, reading });
+      const load = (DETAIL_LOADERS[e.type] as Record<string, (i: Integration, data: unknown) => Promise<unknown>> | undefined)?.[
+        condition
+      ];
+      const prefix = healthKey(e.id, condition, "");
+      const reading = readCondition(e, condition, {
+        integration,
+        known: (item) => seen.has(prefix + item) || prev.has(prefix + item),
+        ...(load ? { detail: await load(integration, e.data) } : {}),
+      });
+      if (!reading) continue;
+      for (const [item, r] of reading.items) if (r !== "hold" && !r.bad) seen.add(prefix + item);
+      // What this reading no longer lists is no longer known: a host that
+      // runs a job under a new name each night would otherwise be remembered
+      // one name at a time.
+      for (const key of seen) {
+        const item = key.slice(prefix.length);
+        if (key.startsWith(prefix) && !reading.items.has(item) && !reading.unread?.(item)) seen.delete(key);
+      }
+      readings.push({ integration: e.id, condition, reading });
     }
   }
-  const { next, events } = evaluateHealth(prev, readings, alerts.confirmations);
+  const { next, events } = evaluateHealth(prev, readings, alerts.confirmations, now);
   writeBook("health", next);
   if (events.length === 0) return;
   const siteUrl = config.settings.siteUrl;
   await dispatchAlerts(
     alerts,
-    events.flatMap((ev) => {
+    mergeEvents(events).flatMap((ev) => {
       const e = entries.get(ev.integration);
       if (!e) return [];
       return [

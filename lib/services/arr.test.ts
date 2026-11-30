@@ -9,6 +9,7 @@ import {
   mapMissing,
   mapDisks,
   mapLibrary,
+  mapHealth,
   ARR_UPCOMING_CAP,
   ARR_RECENT_CAP,
 } from "./arr";
@@ -144,7 +145,39 @@ describe("getArrSnapshot (sonarr)", () => {
       ],
     });
     const snap = await getArrSnapshot("sonarr", CFG);
-    expect(snap.health.map((h) => h.type)).toEqual(["error", "notice", "warning", "warning"]);
+    // The most severe first (#540), each level in the service's own order.
+    expect(snap.health.map((h) => [h.type, h.message])).toEqual([
+      ["error", "Root folder missing"],
+      ["warning", "Indexer down"],
+      ["warning", "Something"],
+      ["notice", "Update available"],
+    ]);
+    expect(snap.unread).toBeUndefined();
+  });
+
+  // #540: the health alert reads the errors, so the cap mustn't hide one.
+  it("keeps every error past the card's five, dropping the mildest first", () => {
+    const of = (type: string, n: number) => Array.from({ length: n }, (_, i) => ({ type, message: `${type} ${i + 1}` }));
+    const mixed = mapHealth([...of("notice", 3), ...of("warning", 3), ...of("error", 2)]);
+    expect(mixed.map((h) => h.message)).toEqual(["error 1", "error 2", "warning 1", "warning 2", "warning 3"]);
+    const many = mapHealth([...of("warning", 4), ...of("error", 9)]);
+    expect(many.filter((h) => h.type === "error")).toHaveLength(9);
+    expect(many).toHaveLength(9);
+    expect(mapHealth(of("error", 40))).toHaveLength(20);
+    expect(mapHealth("nonsense")).toEqual([]);
+    expect(mapHealth([null, { type: "error" }, { type: "error", message: "" }])).toEqual([]);
+  });
+
+  // #540: an empty list would read as every failing check passing at once.
+  it("says so when the health list couldn't be read", async () => {
+    stubEndpoints({
+      calendar: [],
+      health: [{ type: "error", message: "never seen" }],
+      fail: (url) => (url.includes("/health") ? 500 : null),
+    });
+    const snap = await getArrSnapshot("sonarr", CFG);
+    expect(snap.health).toEqual([]);
+    expect(snap.unread).toEqual(["health"]);
   });
 
   it("tolerates a failed history endpoint without blanking the card", async () => {

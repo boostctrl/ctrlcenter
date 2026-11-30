@@ -285,6 +285,54 @@ export async function listContainers(
   );
 }
 
+// A container as the health alert reads it (#540): running and well,
+// stopped by something going wrong, failing its health check, or anything
+// else, which is neither: paused, created, restarting, and one that left
+// with exit code 0. That last is a job that finished or a service stopped
+// cleanly, and a nightly backup container mustn't raise an alert a night.
+export type ContainerHealth = "ok" | "stopped" | "unhealthy" | "other";
+export type ContainerState = {
+  name: string;
+  health: ContainerHealth;
+  // What it left with, when it stopped and Docker said.
+  exitCode?: number;
+};
+
+// A big host's whole list, bounded all the same.
+export const PORTAINER_STATE_CAP = 1000;
+
+// Exported for the unit tests. Docker's list carries a failing health check
+// and an exit code only in the status line: "Up 2 hours (unhealthy)",
+// "Exited (137) 4 minutes ago".
+export function mapContainerStates(raw: unknown): ContainerState[] {
+  const list = Array.isArray(raw) ? (raw as RawContainer[]) : [];
+  return list.slice(0, PORTAINER_STATE_CAP).flatMap((c): ContainerState[] => {
+    if (!c || typeof c !== "object") return [];
+    const name = (c.Names?.[0] ?? "").replace(/^\//, "").trim();
+    if (!name) return [];
+    const state = typeof c.State === "string" ? c.State : "";
+    const status = typeof c.Status === "string" ? c.Status : "";
+    if (state === "running") return [{ name, health: /\(unhealthy\)/i.test(status) ? "unhealthy" : "ok" }];
+    if (state === "dead") return [{ name, health: "stopped" }];
+    if (state === "exited") {
+      const code = /^Exited \((-?\d+)\)/.exec(status)?.[1];
+      // With no code to go by, a stopped container is taken at its word.
+      if (code === undefined) return [{ name, health: "stopped" }];
+      const exitCode = Number(code);
+      return [{ name, health: exitCode === 0 ? "other" : "stopped", exitCode }];
+    }
+    return [{ name, health: "other" }];
+  });
+}
+
+// One environment's containers with how each is doing: read by the health
+// alert when that environment's counts change, not on a schedule.
+export async function listContainerStates(cfg: PortainerConfig, endpointId: number): Promise<ContainerState[]> {
+  return mapContainerStates(
+    await portainerJson<RawContainer[]>(cfg, `/api/endpoints/${endpointId}/docker/containers/json?all=1`)
+  );
+}
+
 // start / stop / restart, proxied to Docker. Docker answers 204 on success and
 // 304 when the container is already in the target state (start an already-up
 // container) — both are success. 401/403 surface as an invalid key. The id is

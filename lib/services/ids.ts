@@ -24,8 +24,15 @@ export const SERVICE_IDS = [
 export type ServiceId = (typeof SERVICE_IDS)[number];
 
 // A health condition an integration can send alerts about (#540): its id in
-// the integration's `alertOn` list, and the switch's words.
-export type AlertCondition = { id: string; label: string; hint: string };
+// the integration's `alertOn` list, and the switch's words. `after` makes it
+// a condition about time: it alerts once it has lasted that many minutes,
+// which the admin can change (the integration's `alertAfter`).
+export type AlertCondition = {
+  id: string;
+  label: string;
+  hint: string;
+  after?: { label: string; minutes: number; min: number; max: number };
+};
 
 export type ServiceMeta = {
   label: string;
@@ -79,6 +86,14 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     tagline: "Downloads",
     icon: "qbittorrent",
     liveMs: 3_000,
+    alertConditions: [
+      {
+        id: "stalled",
+        label: "A download stalls",
+        hint: "It gets no data for longer than the time below. Cleared when it moves again, finishes, or is paused or removed.",
+        after: { label: "Stalled for (minutes)", minutes: 30, min: 5, max: 1440 },
+      },
+    ],
   },
   sonarr: {
     label: "Sonarr",
@@ -92,6 +107,13 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     tagline: "TV series",
     icon: "sonarr",
     liveMs: 30_000,
+    alertConditions: [
+      {
+        id: "health",
+        label: "A health check fails",
+        hint: "Sonarr's own checks at error level, such as an indexer or a download client it can't reach. Cleared when Sonarr clears it.",
+      },
+    ],
   },
   radarr: {
     label: "Radarr",
@@ -105,6 +127,13 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     tagline: "Movies",
     icon: "radarr",
     liveMs: 30_000,
+    alertConditions: [
+      {
+        id: "health",
+        label: "A health check fails",
+        hint: "Radarr's own checks at error level, such as an indexer or a download client it can't reach. Cleared when Radarr clears it.",
+      },
+    ],
   },
   adguard: {
     label: "AdGuard Home",
@@ -161,6 +190,13 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     tagline: "Containers",
     icon: "portainer",
     liveMs: 15_000,
+    alertConditions: [
+      {
+        id: "container",
+        label: "A container stops or turns unhealthy",
+        hint: "One that was running stops with an error, or one fails its health check. Cleared when it's running and healthy again. One that finishes or is stopped cleanly says nothing. Portainer counts its containers every few minutes, so this can follow a little behind.",
+      },
+    ],
   },
   truenas: {
     label: "TrueNAS",
@@ -207,6 +243,13 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     tagline: "Network",
     icon: "unifi",
     liveMs: 10_000,
+    alertConditions: [
+      {
+        id: "device",
+        label: "A device goes offline",
+        hint: "An access point, switch, gateway or other adopted device that was connected drops off. Cleared when it's back.",
+      },
+    ],
   },
 };
 
@@ -221,6 +264,16 @@ export function alertConditionsOn(i: {
 }): string[] {
   if (!i.enabled || i.url.trim() === "" || !i.alertOn?.length) return [];
   return (SERVICE_META[i.type].alertConditions ?? []).map((c) => c.id).filter((id) => i.alertOn?.includes(id));
+}
+
+// How long one of an integration's conditions has to last before it alerts,
+// in minutes: what the admin set, kept within the condition's limits, else
+// the condition's own time. Zero for a condition that isn't about time.
+export function alertAfterMinutes(i: { type: ServiceId; alertAfter?: Record<string, number> }, condition: string): number {
+  const after = SERVICE_META[i.type].alertConditions?.find((c) => c.id === condition)?.after;
+  if (!after) return 0;
+  const set = i.alertAfter?.[condition];
+  return typeof set === "number" && Number.isFinite(set) ? Math.min(after.max, Math.max(after.min, Math.round(set))) : after.minutes;
 }
 
 export const SERVICE_LABELS = Object.fromEntries(

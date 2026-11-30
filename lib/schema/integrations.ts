@@ -40,6 +40,11 @@ export const integrationSchema = z.object({
   // lists (SERVICE_META's alertConditions): `alertOn: [pool, app]`. Each is
   // off until listed. Optional, so a list saved without it still saves.
   alertOn: z.array(z.string().max(32)).max(16).optional().catch(undefined),
+  // How many minutes a condition has to last before it alerts, for the ones
+  // that are about time (a download stalled, #540): `alertAfter: { stalled:
+  // 45 }`. A condition not named here waits its type's own time
+  // (SERVICE_META's `after.minutes`).
+  alertAfter: z.record(z.string().max(32), z.number().int().min(1).max(10080)).optional().catch(undefined),
 });
 export type Integration = z.infer<typeof integrationSchema>;
 

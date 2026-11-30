@@ -1,5 +1,5 @@
 import { SECRET_PLACEHOLDER, type Board, type Integration, type WidgetInstance } from "@/lib/schema";
-import { SERVICE_META, type ServiceId } from "@/lib/services/ids";
+import { SERVICE_META, alertAfterMinutes, type ServiceId } from "@/lib/services/ids";
 import { boardName } from "@/lib/schema";
 
 // An integration as its in-place editor holds it (#586): the stored shape
@@ -25,12 +25,27 @@ export const blankIntegration = (type: ServiceId): IntegrationDraft => ({
 export const isEnvReference = (v: string) => /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(v.trim());
 
 // What is stored of a draft: names and addresses trimmed, the alert
-// conditions in one order, absent when there are none.
+// conditions in one order, absent when there are none. A condition's time
+// is kept only while its switch is on and it differs from the type's own.
 export function integrationPayload(d: IntegrationDraft): Integration {
   const alertOn = [...(d.alertOn ?? [])].sort();
-  const { alertOn: _dropped, ...rest } = d;
-  void _dropped;
-  return { ...rest, name: d.name.trim(), url: d.url.trim(), ...(alertOn.length > 0 ? { alertOn } : {}) };
+  const { alertOn: _on, alertAfter: _after, ...rest } = d;
+  void _on;
+  void _after;
+  const alertAfter = Object.fromEntries(
+    (SERVICE_META[d.type].alertConditions ?? []).flatMap((c): [string, number][] => {
+      if (!c.after || !alertOn.includes(c.id)) return [];
+      const minutes = alertAfterMinutes(d, c.id);
+      return minutes === c.after.minutes ? [] : [[c.id, minutes]];
+    })
+  );
+  return {
+    ...rest,
+    name: d.name.trim(),
+    url: d.url.trim(),
+    ...(alertOn.length > 0 ? { alertOn } : {}),
+    ...(Object.keys(alertAfter).length > 0 ? { alertAfter } : {}),
+  };
 }
 
 // Why the draft can't be stored as it is, or null. A stored integration may

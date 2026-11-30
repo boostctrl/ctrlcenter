@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import type { MonitorSnapshot } from "@/lib/monitor";
 import { SECRET_PLACEHOLDER } from "@/lib/schema";
-import { MONITOR_GROUPS, SERVICE_IDS, SERVICE_META, integrationLabels, type ServiceId } from "@/lib/services/ids";
+import { MONITOR_GROUPS, SERVICE_IDS, SERVICE_META, alertAfterMinutes, integrationLabels, type ServiceId } from "@/lib/services/ids";
 import { integrationPath } from "@/lib/admin-nav";
 import { settingsCardId } from "@/lib/nav";
 import { buttonClasses } from "@/lib/buttons";
@@ -23,7 +23,7 @@ import { useToast } from "../Toast";
 import IntegrationTest from "../IntegrationTest";
 import { createWidget, saveIntegrations, saveWidget } from "../settingsApi";
 import { withShown } from "../boards/boardView";
-import { Hint, SelectField, TextField, ToggleRow, fieldLabelClasses } from "../ui";
+import { Hint, NumberRow, SelectField, TextField, ToggleRow, fieldLabelClasses } from "../ui";
 import InPlaceEditor, { type EditorSection } from "../editor/InPlaceEditor";
 import { useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
@@ -262,6 +262,11 @@ export default function IntegrationsManager({ initial, initialEdit }: { initial:
     // The pre-3.0 variable still applies to the integration with the type's
     // own id (the one a 2.x config migrated to).
     const legacy = draft.id === draft.type ? meta.legacyEnv : null;
+    // Sonarr's and Radarr's inbound webhooks pass on health issues too
+    // (#204): with the polled check on as well, each would arrive twice.
+    const inbound = settings.settings.webhooks;
+    const relayedHealth =
+      (draft.type === "sonarr" || draft.type === "radarr") && inbound.enabled && inbound[draft.type].enabled;
     const among = ordered.filter((i) => SERVICE_META[i.type].group === meta.group);
     const place = among.findIndex((i) => i.id === draft.id);
     const swap = (by: number) => {
@@ -391,19 +396,42 @@ export default function IntegrationsManager({ initial, initialEdit }: { initial:
             <span id="integration-alert-on" className={fieldLabelClasses}>
               Send an alert when
             </span>
-            {meta.alertConditions.map((c) => (
-              <ToggleRow
-                key={c.id}
-                label={c.label}
-                hint={c.hint}
-                checked={draft.alertOn?.includes(c.id) ?? false}
-                onChange={(on) => {
-                  const rest = (draft.alertOn ?? []).filter((id) => id !== c.id);
-                  const alertOn = on ? [...rest, c.id] : rest;
-                  set({ ...draft, alertOn: alertOn.length > 0 ? alertOn : undefined });
-                }}
-              />
-            ))}
+            {meta.alertConditions.map((c) => {
+              const on = draft.alertOn?.includes(c.id) ?? false;
+              return (
+                <Fragment key={c.id}>
+                  <ToggleRow
+                    label={c.label}
+                    hint={c.hint}
+                    checked={on}
+                    onChange={(next) => {
+                      const rest = (draft.alertOn ?? []).filter((id) => id !== c.id);
+                      const alertOn = next ? [...rest, c.id] : rest;
+                      set({ ...draft, alertOn: alertOn.length > 0 ? alertOn : undefined });
+                    }}
+                  />
+                  {on && c.after && (
+                    <NumberRow
+                      label={c.after.label}
+                      min={c.after.min}
+                      max={c.after.max}
+                      value={alertAfterMinutes(draft, c.id)}
+                      onChange={(minutes) => set({ ...draft, alertAfter: { ...draft.alertAfter, [c.id]: minutes } })}
+                    />
+                  )}
+                </Fragment>
+              );
+            })}
+            {relayedHealth && (
+              <p className="rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 text-xs text-ink-70">
+                {meta.label}&apos;s{" "}
+                <Link href="/admin/webhooks" className="underline underline-offset-2 hover:text-ink-90">
+                  inbound webhook
+                </Link>{" "}
+                is on and already passes on its health issues as they happen. With the switch above on as well, you
+                would hear of each one twice.
+              </p>
+            )}
             <Hint>
               A warning, then a cleared warning when it&apos;s over, through your{" "}
               <Link href="/admin/alerts" className="underline underline-offset-2 hover:text-ink-80">

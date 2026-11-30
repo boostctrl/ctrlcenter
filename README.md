@@ -64,8 +64,10 @@ Built with Next.js 16, React 19, and Tailwind v4.
   (generic JSON, Discord, Slack, or ntfy), **email** over SMTP (works with
   SMTP2GO, Gmail, Fastmail, any relay), **Telegram**, **Gotify**, **Pushover**,
   or an **Apprise** API server. An **API widget** can alert too, when its
-  number crosses its warn or critical threshold, and so can **TrueNAS**, when
-  a pool isn't healthy, it raises an alert of its own, or an app stops.
+  number crosses its warn or critical threshold, and so can your
+  **integrations**: a TrueNAS pool that isn't healthy, a Sonarr or Radarr
+  health check failing, a Portainer container stopping, a UniFi device going
+  offline, a qBittorrent download stalled.
   Each channel picks its
   events and what it hears about, and flap-dampening confirmations keep a
   single blip quiet. **Inbound
@@ -453,6 +455,12 @@ integrations:               # the private Integrations page's connections, any
       apiKey: "${TRUENAS_KEY}",    # and later revoke a key sent over plain http
       alertOn: [pool, alert, app] }  # alert when a pool isn't healthy, TrueNAS
                                      # raises an alert, or an app stops
+  # alertOn by type: truenas pool | alert | app; sonarr and radarr health;
+  # portainer container; unifi device; qbittorrent stalled
+  - { id: qbittorrent, type: qbittorrent, url: "http://qbittorrent:8080",
+      username: admin, password: "${QBIT_PASS}",
+      alertOn: [stalled],            # alert when a download gets no data...
+      alertAfter: { stalled: 45 } }  # ...for 45 minutes (30 when left out)
 
 groups:                     # what apps and bookmarks are sorted into, in order
   - { id: media, name: Media, icon: jellyfin, color: violet }  # icon and color

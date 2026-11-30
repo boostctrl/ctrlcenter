@@ -78,11 +78,19 @@ export type QbittorrentSnapshot = {
     seeding: number;
     paused: number;
     errored: number;
+    // Of the downloading: those getting no data (qBittorrent's stalledDL).
+    stalled: number;
   };
   // The most interesting torrents — actively transferring first, then
   // unfinished downloads — capped for the card.
   torrents: QbittorrentTorrent[];
+  // The stalled downloads by name, past the card's short list, for the
+  // alert that watches them (#540). Capped at STALLED_LIST_CAP.
+  stalled: { hash: string; name: string }[];
 };
+
+// How many stalled downloads the snapshot names.
+export const STALLED_LIST_CAP = 50;
 
 // How many torrents the snapshot carries. The card is a glanceable summary,
 // not a torrent manager; the full list lives in qBittorrent itself.
@@ -459,6 +467,7 @@ function summarize(state: QbitSyncState): {
   upSpeed: number;
   counts: QbittorrentSnapshot["counts"];
   sorted: QbittorrentTorrent[];
+  stalled: QbittorrentSnapshot["stalled"];
 } {
   // Entries, not values: the map key IS the torrent's info-hash, which the
   // actions target.
@@ -486,12 +495,21 @@ function summarize(state: QbitSyncState): {
     })
   );
 
+  // A stalled download is qBittorrent's own stalledDL and nothing else: the
+  // "stalled" bucket also takes a state this version doesn't know, which
+  // mustn't raise an alert.
+  const stalled = rows
+    .filter(([, t]) => t.state === "stalledDL")
+    .map(([hash, t]) => ({ hash, name: typeof t.name === "string" ? t.name : "(unnamed)" }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
   const counts = {
     total: torrents.length,
     downloading: 0,
     seeding: 0,
     paused: 0,
     errored: 0,
+    stalled: stalled.length,
   };
   for (const t of torrents) {
     // "downloading" is the active download phase only — actually downloading,
@@ -519,6 +537,7 @@ function summarize(state: QbitSyncState): {
     upSpeed: num(state.serverState.up_info_speed),
     counts,
     sorted,
+    stalled: stalled.slice(0, STALLED_LIST_CAP),
   };
 }
 
@@ -527,8 +546,8 @@ export async function getQbittorrentSnapshot(
 ): Promise<QbittorrentSnapshot> {
   const base = serviceBase(cfg.url);
   const state = await syncMaindata(base, cfg);
-  const { downSpeed, upSpeed, counts, sorted } = summarize(state);
-  return { downSpeed, upSpeed, counts, torrents: sorted.slice(0, TORRENT_LIST_CAP) };
+  const { downSpeed, upSpeed, counts, sorted, stalled } = summarize(state);
+  return { downSpeed, upSpeed, counts, torrents: sorted.slice(0, TORRENT_LIST_CAP), stalled };
 }
 
 // The detail view (#208): the same overview with a much larger torrent list and
