@@ -4,7 +4,16 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import type { MonitorSnapshot } from "@/lib/monitor";
 import { SECRET_PLACEHOLDER } from "@/lib/schema";
-import { MONITOR_GROUPS, SERVICE_IDS, SERVICE_META, alertAfterMinutes, integrationLabels, type ServiceId } from "@/lib/services/ids";
+import {
+  GUARDS_NOTHING,
+  MONITOR_GROUPS,
+  SERVICE_IDS,
+  SERVICE_META,
+  alertAfterMinutes,
+  guardedBy,
+  integrationLabels,
+  type ServiceId,
+} from "@/lib/services/ids";
 import { integrationPath } from "@/lib/admin-nav";
 import { settingsCardId } from "@/lib/nav";
 import { buttonClasses } from "@/lib/buttons";
@@ -262,6 +271,10 @@ export default function IntegrationsManager({ initial, initialEdit }: { initial:
     // The pre-3.0 variable still applies to the integration with the type's
     // own id (the one a 2.x config migrated to).
     const legacy = draft.id === draft.type ? meta.legacyEnv : null;
+    // What this one stands guard over (Gluetun and the qBittorrent behind
+    // it, #205): the candidates, and the one in effect.
+    const guardable = meta.guards ? integrations.filter((i) => i.type === meta.guards) : [];
+    const guarded = guardedBy(draft, integrations);
     // Sonarr's and Radarr's inbound webhooks pass on health issues too
     // (#204): with the polled check on as well, each would arrive twice.
     const inbound = settings.settings.webhooks;
@@ -358,6 +371,25 @@ export default function IntegrationsManager({ initial, initialEdit }: { initial:
                 hint={meta.keyHint}
                 onChange={(apiKey) => set({ ...draft, apiKey })}
               />
+            )}
+            {meta.guards && (
+              <SelectField
+                label={`${SERVICE_META[meta.guards].label} behind it`}
+                value={guarded?.id ?? ""}
+                onChange={(e) => set({ ...draft, guards: e.target.value || GUARDS_NOTHING })}
+                hint={
+                  guardable.length === 0
+                    ? `Connect a ${SERVICE_META[meta.guards].label} and it is watched from here: its page and its alerts say when it moves data without the VPN.`
+                    : `The one whose traffic runs through this tunnel. ${meta.label} then says when it moves data while the tunnel is down, or from an address that isn't the VPN's.`
+                }
+              >
+                {guardable.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {labels[i.id]}
+                  </option>
+                ))}
+                <option value="">None</option>
+              </SelectField>
             )}
             {meta.insecureTls && (
               <ToggleRow

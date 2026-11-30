@@ -7,6 +7,7 @@ import { usePolling } from "@/components/usePolling";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import { formatBytes, formatSpeed } from "@/lib/format";
 import { integrationPath } from "@/lib/admin-nav";
+import { guardVerdict } from "@/lib/vpn-guard";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
 import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
@@ -234,6 +235,25 @@ function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: Trends 
       trend: trends.unifi,
     });
   }
+  const vpn = ofType("gluetun");
+  if (vpn.length) {
+    const verdicts = vpn.map((e) => guardVerdict(e.data!));
+    const worst = verdicts.find((v) => v.level === "bad") ?? verdicts.find((v) => v.level === "warn") ?? verdicts[0];
+    const first = vpn[0].data!;
+    out.push({
+      label: "VPN",
+      value: verdicts.every((v) => v.headline === "Tunnel up") ? "Tunnel up" : "Tunnel down",
+      sub: worst.unguarded
+        ? "Torrents moving without it"
+        : worst.exposed
+          ? "Torrents not behind it"
+          : worst.level === "bad"
+            ? "Nothing gets out"
+            : (first.location ?? first.publicIp ?? "Connected"),
+      tone: worst.level === "bad" ? "down" : worst.level === "warn" ? "warn" : undefined,
+      href: page(vpn[verdicts.indexOf(worst)].id),
+    });
+  }
   const tn = ofType("truenas");
   if (tn.length) {
     const pools = tn.flatMap((e) => e.data!.pools);
@@ -299,7 +319,14 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
   const connected = live + stale + offline;
 
   const alerts = snapshot.flatMap((e) => (e.type === "truenas" ? (e.data?.alerts ?? []) : []));
-  const attention = offline > 0 || alerts.some((a) => a.level === "critical");
+  // A VPN that is down, or torrents moving outside it (#205). One that
+  // can't be reached is counted with the offline ones.
+  const guards = snapshot.flatMap((e) => {
+    if (e.type !== "gluetun" || !e.data || serviceState(e) === "unreachable") return [];
+    const v = guardVerdict(e.data);
+    return v.level === "bad" ? [{ entry: e, verdict: v }] : [];
+  });
+  const attention = offline > 0 || guards.length > 0 || alerts.some((a) => a.level === "critical");
   const tone: Tone = attention ? "down" : stale > 0 ? "warn" : connected > 0 ? "up" : "muted";
   const verdict = attention
     ? "Attention needed"
@@ -312,6 +339,12 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
   // What's wrong, each linking to the page that shows it: the TrueNAS
   // alerts, then any integration that can't be reached (#509).
   const problems: { tone: "down" | "warn"; message: string; source: string; href: string }[] = [
+    ...guards.map(({ entry, verdict }) => ({
+      tone: "down" as const,
+      message: `${verdict.headline}. ${verdict.detail}`,
+      source: entry.label,
+      href: page(entry.id),
+    })),
     ...snapshot.flatMap((e) =>
       e.type === "truenas"
         ? (e.data?.alerts ?? []).map((a) => ({
@@ -334,7 +367,11 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
   const showProblems = (attention || stale > 0) && problems.length > 0;
   const PROBLEM_CAP = 5;
   const summary = attention
-    ? [offline ? `${offline} offline` : null, alerts.length ? `${alerts.length} alert${alerts.length === 1 ? "" : "s"}` : null]
+    ? [
+        offline ? `${offline} offline` : null,
+        guards.length ? "VPN guard" : null,
+        alerts.length ? `${alerts.length} alert${alerts.length === 1 ? "" : "s"}` : null,
+      ]
         .filter(Boolean)
         .join(" · ")
     : connected === 0

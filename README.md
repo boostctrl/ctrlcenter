@@ -67,7 +67,8 @@ Built with Next.js 16, React 19, and Tailwind v4.
   number crosses its warn or critical threshold, and so can your
   **integrations**: a TrueNAS pool that isn't healthy, a Sonarr or Radarr
   health check failing, a Portainer container stopping, a UniFi device going
-  offline, a qBittorrent download stalled.
+  offline, a qBittorrent download stalled, a Gluetun VPN tunnel down or
+  qBittorrent reaching the internet around it.
   Each channel picks its
   events and what it hears about, and flap-dampening confirmations keep a
   single blip quiet. **Inbound
@@ -157,7 +158,7 @@ Built with Next.js 16, React 19, and Tailwind v4.
   config (uploaded icons included).
 
 - **Private Integrations page.** Connect **qBittorrent, Sonarr, Radarr, AdGuard
-  Home, Tautulli, Seerr, Portainer, TrueNAS and UniFi** — as many of each as you
+  Home, Tautulli, Seerr, Portainer, TrueNAS, UniFi and Gluetun** — as many of each as you
   run, say a 4K Sonarr beside an HD one — (Admin → Integrations,
   each with a test-connection button) and the same
   signed-in-only **/admin/integrations** page shows them at a glance: a command
@@ -169,7 +170,10 @@ Built with Next.js 16, React 19, and Tailwind v4.
   environments and containers for Portainer, pools, alerts and apps for
   TrueNAS, the most-blocked domains for AdGuard Home, and clients and devices
   for UniFi, with charts of the last hour and day from readings CtrlCenter
-  takes once a minute. Read-only by default;
+  takes once a minute. **Gluetun** stands guard over the qBittorrent behind
+  it: its card and page say whether the VPN tunnel is up and where it comes
+  out, and turn red when torrents move while the tunnel is down or from an
+  address that isn't the VPN's. Read-only by default;
   for **qBittorrent, Seerr, and Portainer** you can opt in per integration
   ("Allow actions from the dashboard") to act from the page — pause/resume/delete
   torrents, approve/deny requests, and start/stop/restart containers with a
@@ -456,11 +460,17 @@ integrations:               # the private Integrations page's connections, any
       alertOn: [pool, alert, app] }  # alert when a pool isn't healthy, TrueNAS
                                      # raises an alert, or an app stops
   # alertOn by type: truenas pool | alert | app; sonarr and radarr health;
-  # portainer container; unifi device; qbittorrent stalled
+  # portainer container; unifi device; qbittorrent stalled; gluetun tunnel | leak
   - { id: qbittorrent, type: qbittorrent, url: "http://qbittorrent:8080",
       username: admin, password: "${QBIT_PASS}",
       alertOn: [stalled],            # alert when a download gets no data...
       alertAfter: { stalled: 45 } }  # ...for 45 minutes (30 when left out)
+  - { id: gluetun, type: gluetun, url: "http://gluetun:8000",  # its control server
+      apiKey: "${GLUETUN_KEY}",      # an apikey role in Gluetun's auth config
+      guards: qbittorrent,           # the qBittorrent behind it: left out, the
+                                     # first one; false for none
+      alertOn: [tunnel, leak] }      # the tunnel is down; qBittorrent moves
+                                     # data from an address that isn't the VPN's
 
 groups:                     # what apps and bookmarks are sorted into, in order
   - { id: media, name: Media, icon: jellyfin, color: violet }  # icon and color

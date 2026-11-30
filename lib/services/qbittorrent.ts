@@ -87,6 +87,10 @@ export type QbittorrentSnapshot = {
   // The stalled downloads by name, past the card's short list, for the
   // alert that watches them (#540). Capped at STALLED_LIST_CAP.
   stalled: { hash: string; name: string }[];
+  // The address the internet sees it at, as it last detected it (5.1 and
+  // later report this; null before that or until it has detected one). The
+  // VPN guard compares it with the tunnel's (#205).
+  external: { v4: string | null; v6: string | null } | null;
 };
 
 // How many stalled downloads the snapshot names.
@@ -343,6 +347,9 @@ type RawServerState = {
   global_ratio?: string | number;
   free_space_on_disk?: number;
   connection_status?: string;
+  // qBittorrent 5.1 and later: "" until one is detected.
+  last_external_address_v4?: string;
+  last_external_address_v6?: string;
 };
 type RawTorrent = {
   name?: string;
@@ -468,6 +475,7 @@ function summarize(state: QbitSyncState): {
   counts: QbittorrentSnapshot["counts"];
   sorted: QbittorrentTorrent[];
   stalled: QbittorrentSnapshot["stalled"];
+  external: QbittorrentSnapshot["external"];
 } {
   // Entries, not values: the map key IS the torrent's info-hash, which the
   // actions target.
@@ -538,7 +546,17 @@ function summarize(state: QbitSyncState): {
     counts,
     sorted,
     stalled: stalled.slice(0, STALLED_LIST_CAP),
+    external: externalAddress(state.serverState),
   };
+}
+
+// Exported for the unit tests. An address is kept only when it reads as one,
+// so nothing else a server might put there travels on.
+export function externalAddress(s: Partial<RawServerState>): QbittorrentSnapshot["external"] {
+  const one = (v: unknown, pattern: RegExp) => (typeof v === "string" && pattern.test(v.trim()) ? v.trim().toLowerCase() : null);
+  const v4 = one(s.last_external_address_v4, /^\d{1,3}(\.\d{1,3}){3}$/);
+  const v6 = one(s.last_external_address_v6, /^[0-9a-f:.]{2,45}$/i);
+  return v4 || v6 ? { v4, v6: v6 && v6.includes(":") ? v6 : null } : null;
 }
 
 export async function getQbittorrentSnapshot(
@@ -546,8 +564,8 @@ export async function getQbittorrentSnapshot(
 ): Promise<QbittorrentSnapshot> {
   const base = serviceBase(cfg.url);
   const state = await syncMaindata(base, cfg);
-  const { downSpeed, upSpeed, counts, sorted, stalled } = summarize(state);
-  return { downSpeed, upSpeed, counts, torrents: sorted.slice(0, TORRENT_LIST_CAP), stalled };
+  const { downSpeed, upSpeed, counts, sorted, stalled, external } = summarize(state);
+  return { downSpeed, upSpeed, counts, torrents: sorted.slice(0, TORRENT_LIST_CAP), stalled, external };
 }
 
 // The detail view (#208): the same overview with a much larger torrent list and

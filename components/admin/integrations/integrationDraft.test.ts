@@ -36,6 +36,14 @@ describe("an integration's draft", () => {
     expect(integrationPayload({ ...qb, alertOn: ["stalled"], alertAfter: { stalled: 2 } }).alertAfter).toEqual({ stalled: 5 });
   });
 
+  it("keeps what it guards only for a type that stands guard (#205)", () => {
+    const vpn = integrationSchema.parse({ id: "vpn", type: "gluetun", url: "http://gluetun.lan:8000" });
+    expect(integrationPayload({ ...vpn, guards: "qb" }).guards).toBe("qb");
+    expect(integrationPayload({ ...vpn, guards: false }).guards).toBe(false);
+    expect("guards" in integrationPayload(vpn)).toBe(false);
+    expect("guards" in integrationPayload({ ...nas, guards: "qb" })).toBe(false);
+  });
+
   it("wants an address of a new one, and a real one of any", () => {
     expect(validateIntegration(blankIntegration("sonarr"), true)).toBe("It needs the service's address.");
     // One already stored may have none yet: it shows as not connected.

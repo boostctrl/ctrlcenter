@@ -45,6 +45,13 @@ export const integrationSchema = z.object({
   // 45 }`. A condition not named here waits its type's own time
   // (SERVICE_META's `after.minutes`).
   alertAfter: z.record(z.string().max(32), z.number().int().min(1).max(10080)).optional().catch(undefined),
+  // For a type that stands guard over another (Gluetun over qBittorrent,
+  // #205): the id of the integration behind it, or `false` for none. Left
+  // out, it is the first integration of the guarded type.
+  guards: z
+    .union([integrationId, z.literal(false)])
+    .optional()
+    .catch(undefined),
 });
 export type Integration = z.infer<typeof integrationSchema>;
 

@@ -19,7 +19,8 @@ import {
   type ServiceId,
   type ServiceSnapshotMap,
 } from "./services/registry";
-import { integrationLabels, SERVICE_META } from "./services/ids";
+import { guardedBy, integrationLabels, SERVICE_META } from "./services/ids";
+import type { GuardedClient } from "./services/gluetun";
 import { resolveIntegration } from "./services/resolve";
 import { ServiceError } from "./services/http";
 import { log, errorReason } from "./log";
@@ -175,6 +176,38 @@ export function invalidateService(id: string): void {
 // `actionsEnabled` is whether the site lets dashboard actions run at all
 // (two-factor authentication on, #367); the guard enforces it, this only
 // decides whether the cards offer the controls.
+// What a Gluetun guards (#205), from the snapshot of the qBittorrent behind
+// it: whether it is moving data, and the address it sees itself at. Null
+// when that integration has nothing to read just now (off, unreachable, or
+// answering with data from before a failed refresh, which says nothing of
+// this moment).
+export function guardedClient(entry: MonitorEntry | undefined): GuardedClient | null {
+  if (!entry || entry.type !== "qbittorrent" || !entry.data || entry.error !== null) return null;
+  const d = entry.data;
+  return {
+    id: entry.id,
+    label: entry.label,
+    transferring: d.downSpeed > 0 || d.upSpeed > 0,
+    active: d.counts.downloading + d.counts.seeding,
+    address: d.external ?? null,
+  };
+}
+
+// Give each Gluetun entry the client it guards. The snapshots are cached
+// apart, so this is put together on every read, from what each cache holds.
+function withGuards(entries: MonitorEntry[], integrations: Integration[]): MonitorEntry[] {
+  return entries.map((e) => {
+    if (e.type !== "gluetun" || !e.data) return e;
+    const guard = integrations.find((i) => i.id === e.id);
+    const behind = guard && guardedBy(guard, integrations);
+    const client = behind ? guardedClient(entries.find((x) => x.id === behind.id)) : null;
+    // A copy: the cached snapshot is shared with every other reader.
+    const { guarding: _old, ...rest } = e.data;
+    void _old;
+    return { ...e, data: client ? { ...rest, guarding: client } : rest };
+  });
+}
+
 export async function getMonitorSnapshot(
   integrations: Integration[],
   actionsEnabled: boolean
@@ -182,10 +215,11 @@ export async function getMonitorSnapshot(
   const labels = integrationLabels(integrations);
   // The type and its status are correlated by construction (statusFor runs
   // the integration's own type's snapshot); the cast restores the union.
-  return Promise.all(
+  const entries = await Promise.all(
     integrations.map(
       async (i) =>
         ({ id: i.id, type: i.type, label: labels[i.id], ...(await statusFor(i, actionsEnabled)) }) as MonitorEntry
     )
   );
+  return withGuards(entries, integrations);
 }

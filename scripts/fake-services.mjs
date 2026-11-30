@@ -340,6 +340,10 @@ function qbittorrentMaindata() {
       global_ratio: "0.53",
       free_space_on_disk: 2.4 * TB,
       connection_status: "connected",
+      // qBittorrent 5.1 and later: the address it last saw itself at, here
+      // the one the sample Gluetun comes out at (#205).
+      last_external_address_v4: VPN_EXIT,
+      last_external_address_v6: "",
     },
   };
 }
@@ -570,6 +574,20 @@ function send(res, status, body, headers = {}) {
   res.end(text);
 }
 
+// --- Gluetun's control server (/v1) ---
+
+// Where the sample VPN comes out: an address from a range kept for
+// documentation, as every address here is.
+const VPN_EXIT = "203.0.113.42";
+
+function gluetun(path) {
+  if (path === "/v1/vpn/status") return { status: "running" };
+  if (path === "/v1/publicip/ip")
+    return { public_ip: VPN_EXIT, region: "North Holland", country: "Netherlands", city: "Amsterdam", organization: "Example VPN" };
+  if (path === "/v1/portforward") return { port: 51413 };
+  return undefined;
+}
+
 // Whether a request carries the fake credentials the service expects.
 function authorized(service, req, url) {
   const h = req.headers;
@@ -579,6 +597,7 @@ function authorized(service, req, url) {
     case "seerr":
       return h["x-api-key"] === FAKE_KEY;
     case "portainer":
+    case "gluetun":
       return h["x-api-key"] === FAKE_KEY;
     case "truenas":
       return h.authorization === `Bearer ${FAKE_KEY}`;
@@ -640,6 +659,9 @@ function handle(req, res) {
     case "unifi":
       body = unifi(bare);
       break;
+    case "gluetun":
+      body = gluetun(bare);
+      break;
   }
   if (body === undefined) return send(res, 404, { error: "Not found" });
   return send(res, 200, body);
@@ -673,6 +695,7 @@ export function fakeIntegrations(base) {
     row("truenas", "truenas", "", key),
     row("adguard", "adguard", "", login),
     row("unifi", "unifi", "", login),
+    row("gluetun", "gluetun", "", key),
   ];
 }
 

@@ -629,7 +629,7 @@ export default async function HelpPage() {
         <Card title="The Integrations page">
           <P>
             Connect qBittorrent, Sonarr, Radarr, AdGuard Home, Tautulli,
-            Seerr, Portainer, TrueNAS or UniFi on the private{" "}
+            Seerr, Portainer, TrueNAS, UniFi or Gluetun on the private{" "}
             <A href="/admin/integrations">Integrations</A> page (
             <strong>Admin → Integrations</strong>) — as many of each as you
             run, each with its own name — and the same page shows them at a
@@ -663,6 +663,27 @@ export default async function HelpPage() {
             Home; and clients and devices for UniFi. If a service stops
             answering, its page keeps showing the last data it had and says
             how old it is.
+          </P>
+          <P>
+            <strong>Gluetun</strong> is the VPN container qBittorrent is
+            often run behind, and connecting it adds a guard. Its card and
+            page show whether the tunnel is up, the address it comes out at
+            and the port it forwards. Beside a qBittorrent it also says what
+            a healthy-looking qBittorrent hides: torrents moving while the
+            tunnel is down, or from an address that isn&apos;t the
+            VPN&apos;s. The comparison needs qBittorrent 5.1 or later, which
+            reports the address it last saw itself at; that address trails a
+            change of VPN server by a few minutes, so a difference only
+            counts while data is moving. Its settings choose which
+            qBittorrent runs behind it (the first one, unless you say
+            otherwise, or none). Gluetun&apos;s control server listens on
+            port 8000 and, since 3.40, answers only to a role in its auth
+            config: give CtrlCenter an <Code>apikey</Code> role with the
+            routes <Code>GET /v1/vpn/status</Code>,{" "}
+            <Code>GET /v1/publicip/ip</Code> and{" "}
+            <Code>GET /v1/portforward</Code>, and paste the key into the
+            integration. CtrlCenter only reads; it never pauses a torrent or
+            restarts the VPN.
           </P>
           <P>
             CtrlCenter takes a reading from each connected service once a
@@ -789,6 +810,13 @@ export default async function HelpPage() {
               <strong>qBittorrent:</strong> a download gets no data for
               longer than the time you set there (half an hour to begin
               with).
+            </li>
+            <li>
+              <strong>Gluetun:</strong> the VPN tunnel goes down, or the
+              qBittorrent behind it moves data from an address that
+              isn&apos;t the VPN&apos;s for longer than the time you set
+              (five minutes to begin with). The message never carries the
+              addresses themselves.
             </li>
           </ul>
           <P>

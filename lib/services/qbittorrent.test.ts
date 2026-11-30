@@ -9,6 +9,7 @@ import {
   simplifyTorrentState,
   TORRENT_LIST_CAP,
   STALLED_LIST_CAP,
+  externalAddress,
   type QbitSyncState,
   trackerHost,
 } from "./qbittorrent";
@@ -228,6 +229,16 @@ describe("getQbittorrentSnapshot", () => {
     expect(snap.stalled.map((t) => t.name)).toEqual(Array.from({ length: 12 }, (_, i) => `stuck ${String(i + 1).padStart(2, "0")}`));
     expect(snap.stalled[0]).toEqual({ hash: "h0", name: "stuck 01" });
     expect(snap.torrents).toHaveLength(TORRENT_LIST_CAP);
+  });
+
+  // #205: the VPN guard compares this with the tunnel's address.
+  it("reads the address it last saw itself at, when it reports one", async () => {
+    stubQbit({ transfer: { dl_info_speed: 1, up_info_speed: 0, last_external_address_v4: "203.0.113.42", last_external_address_v6: "" } as never });
+    expect((await getQbittorrentSnapshot(CFG)).external).toEqual({ v4: "203.0.113.42", v6: null });
+    expect(externalAddress({ last_external_address_v4: "", last_external_address_v6: "2001:DB8::42" })).toEqual({ v4: null, v6: "2001:db8::42" });
+    // Before 5.1 it says nothing; and only something that reads as an address is kept.
+    expect(externalAddress({})).toBeNull();
+    expect(externalAddress({ last_external_address_v4: "<script>", last_external_address_v6: "not an address" })).toBeNull();
   });
 
   it("names no more stalled downloads than its cap, counting them all", async () => {

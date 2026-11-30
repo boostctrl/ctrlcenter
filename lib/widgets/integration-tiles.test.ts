@@ -72,6 +72,13 @@ const SNAPSHOTS: Record<ServiceId, unknown> = {
     devices: { online: 4, disconnected: 1, pending: 0 },
     issues: [{ level: "warning", message: L("issue") }],
   },
+  gluetun: {
+    tunnel: "running",
+    publicIp: L("exit-ip"),
+    location: L("city"),
+    forwardedPort: 51413,
+    guarding: { id: "qb", label: L("client"), transferring: true, active: 2, address: { v4: L("home-ip"), v6: null } },
+  },
 };
 
 afterEach(() => vi.clearAllMocks());

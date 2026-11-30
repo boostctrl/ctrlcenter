@@ -26,6 +26,20 @@ here.
 - **A site address in Admin → General.** Where you open CtrlCenter,
   such as `https://home.example.com`. An alert about a widget links to its
   board there; left blank, it carries no link. (#539)
+- **Gluetun, as a VPN guard for qBittorrent.** A new integration for the
+  VPN container qBittorrent is often run behind. Its card and page show
+  whether the tunnel is up, the address it comes out at and the port it
+  forwards. Beside a qBittorrent it also catches what a healthy-looking
+  qBittorrent hides: torrents moving while the tunnel is down, or from an
+  address that isn't the VPN's. Either turns the card red and leads the
+  Integrations page's list of problems. Two alerts go with it, both off by
+  default: the tunnel goes down, and qBittorrent moves data around the VPN
+  for more than five minutes (a time you can change). Comparing addresses
+  needs qBittorrent 5.1 or later. Connect it in Admin → Integrations with
+  the address of Gluetun's control server (port 8000) and an API key from an
+  `apikey` role in Gluetun's auth config that lists `GET /v1/vpn/status`,
+  `GET /v1/publicip/ip` and `GET /v1/portforward`. CtrlCenter only reads: it
+  never pauses a torrent or restarts the VPN. (#205)
 - **Alerts from your integrations.** An integration's **Alerts** section
   (Admin → Integrations → Configure) has a switch for each thing it can tell
   you about:
@@ -40,6 +54,8 @@ here.
     connected goes offline.
   - **qBittorrent**: a download gets no data for longer than a time you set,
     half an hour unless you change it.
+  - **Gluetun**: the VPN tunnel goes down, or qBittorrent moves data from an
+    address that isn't the VPN's (#205).
 
   Each sends a warning, and a cleared warning when it's over, through your
   alert channels. Several found at once arrive as one message: a switch

@@ -20,6 +20,7 @@ export const SERVICE_IDS = [
   "portainer",
   "truenas",
   "unifi",
+  "gluetun",
 ] as const;
 export type ServiceId = (typeof SERVICE_IDS)[number];
 
@@ -49,7 +50,16 @@ export type ServiceMeta = {
   httpWarning?: string;
   // The pre-3.0 environment variable for its secret. It still applies to the
   // integration whose id is the type's (the one a 2.x config migrated to).
-  legacyEnv: string;
+  // A type added since 3.0 has none.
+  legacyEnv?: string;
+  // The key may be left blank: the service can answer without one.
+  keyOptional?: boolean;
+  // Its address is an API with no page of its own to open (Gluetun's control
+  // server), so its page offers no "Open …" link.
+  noWebUi?: boolean;
+  // Runs in front of an integration of another type, which the admin picks
+  // (the integration's `guards`): Gluetun and the qBittorrent behind it.
+  guards?: ServiceId;
   // Has dashboard actions behind the allowActions opt-in (#201/#202/#203).
   actions?: boolean;
   // Offers "allow self-signed certificate" (HTTPS-only controllers).
@@ -71,6 +81,10 @@ export type ServiceMeta = {
 // The Monitor face's clusters, in order: the infrastructure leads, media
 // follows.
 export const MONITOR_GROUPS = ["Network", "Storage & Containers", "Media"] as const;
+
+// The id an integration's `guards` holds for "nothing", where leaving it
+// out means the first integration of the guarded type.
+export const GUARDS_NOTHING = false;
 
 export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
   qbittorrent: {
@@ -251,7 +265,51 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
       },
     ],
   },
+  gluetun: {
+    label: "Gluetun",
+    credentials: "apiKey",
+    intro:
+      "The VPN tunnel's status, where it comes out and the port it forwards, read-only, on its page. Beside a qBittorrent it stands guard: it says when torrents move while the tunnel is down, or from an address that isn't the VPN's.",
+    urlLabel: "Control server URL",
+    placeholder: "http://192.168.1.10:8000",
+    keyHint:
+      'An apikey role in Gluetun\'s auth config (/gluetun/auth/config.toml) with the routes "GET /v1/vpn/status", "GET /v1/publicip/ip" and "GET /v1/portforward". Leave blank for a Gluetun that answers without one.',
+    keyOptional: true,
+    noWebUi: true,
+    guards: "qbittorrent",
+    group: "Network",
+    tagline: "VPN tunnel",
+    icon: "gluetun",
+    liveMs: 15_000,
+    alertConditions: [
+      {
+        id: "tunnel",
+        label: "The VPN tunnel goes down",
+        hint: "Gluetun reports the VPN as stopped. Cleared when it's running again.",
+      },
+      {
+        id: "leak",
+        label: "qBittorrent isn't going through the VPN",
+        hint: "The qBittorrent behind it moves data from an address that isn't the tunnel's, for longer than the time below. Needs qBittorrent 5.1 or later, which reports its own address. Cleared when the two match again.",
+        after: { label: "For (minutes)", minutes: 5, min: 1, max: 120 },
+      },
+    ],
+  },
 };
+
+// The integration one stands guard over (SERVICE_META's `guards`): the one
+// its `guards` names when that is of the guarded type, the first of that type
+// when it names none, and none when it says so (`guards: false`) or its own
+// type guards nothing.
+export function guardedBy<T extends { id: string; type: ServiceId }>(
+  guard: { type: ServiceId; guards?: string | false },
+  integrations: readonly T[]
+): T | null {
+  const type = SERVICE_META[guard.type].guards;
+  if (!type || guard.guards === GUARDS_NOTHING) return null;
+  const candidates = integrations.filter((i) => i.type === type);
+  return (typeof guard.guards === "string" ? candidates.find((i) => i.id === guard.guards) : candidates[0]) ?? null;
+}
 
 // The conditions an integration sends alerts about: those its `alertOn`
 // names that its type has, in the type's order. None while it's off or has
