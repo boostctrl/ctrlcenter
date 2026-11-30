@@ -52,12 +52,21 @@ is the public entry point. A couple of settings matter for a safe deployment:
   image throttles each client by its real connection address. An IPv6 client
   counts by its /64 block, and wrong two-factor codes are counted across all
   addresses.
-- Consider turning on **two-factor authentication** (Admin → Security),
+- Consider turning on **two-factor authentication** (Your account → Sign-in),
   especially if the portal is reachable beyond a network you fully trust.
 - Point an alert channel at somewhere you'll see it and leave its
   **Security** events on: a sign-in from a new address, a lockout, the second
-  factor or password changing and dashboard actions turned on are sent
-  there, and Admin → Security keeps the recent activity.
+  factor or password changing, a one-time sign-in link made or used, and
+  dashboard actions turned on are sent there, and Admin → Security keeps the
+  recent activity.
+- An **invite or reset link** (Admin → Accounts & groups) lets whoever opens
+  it choose that account's password, once, within 72 hours. Send it over a
+  channel you trust. Its token is part of the address, so it can appear in
+  your reverse proxy's access log until it is used or runs out; the app
+  keeps only a hash of it. A link never stands in for a second factor: an
+  account with an authenticator or a passkey still signs in with it
+  afterwards. Take a link back from the account's row if it went to the
+  wrong place.
 
 See the [README](README.md) for the full configuration reference. Findings that
 require an already-compromised host, or a configuration the docs explicitly warn

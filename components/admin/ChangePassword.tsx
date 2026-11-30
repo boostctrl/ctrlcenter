@@ -8,10 +8,11 @@ import { useFocusTrap } from "./useFocusTrap";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
 
-// `own` is the account page's wording (#423): any account changing the
-// password it signs in with. Without it, the admin portal's Security card,
-// which still explains the ADMIN_PASSWORD fallback.
-export default function ChangePassword({ own = false }: { own?: boolean } = {}) {
+// The signed-in account changing the password it signs in with (#423), on
+// its account page, which is the one place for it, admins included (#578).
+// `envPassword` is true only for the account ADMIN_PASSWORD stands in for
+// right now (#576): the founding admin, while it has no stored password.
+export default function ChangePassword({ envPassword = false }: { envPassword?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -72,15 +73,15 @@ export default function ChangePassword({ own = false }: { own?: boolean } = {}) 
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
-        <span className="text-sm text-ink-70">{own ? "Your password" : "Admin password"}</span>
-        {own ? (
-          <p className="text-xs text-ink-40">Change the password you sign in with.</p>
-        ) : (
+        <span className="text-sm text-ink-70">Your password</span>
+        {envPassword ? (
           <p className="text-xs text-ink-40">
-            Set a password stored with the app. Until you do, the
+            You sign in with the
             <code className="mx-1 rounded bg-fg/10 px-1">ADMIN_PASSWORD</code>
-            environment variable is used.
+            environment variable for now. Set a password here and it is stored with the app, where it can be changed without a restart.
           </p>
+        ) : (
+          <p className="text-xs text-ink-40">Change the password you sign in with.</p>
         )}
       </div>
       <Button
@@ -89,7 +90,7 @@ export default function ChangePassword({ own = false }: { own?: boolean } = {}) 
         className="shrink-0"
         onClick={() => setOpen(true)}
       >
-        {own ? "Change password" : "Reset password"}
+        {envPassword ? "Set a password" : "Change password"}
       </Button>
 
       {/* The dialog goes to <body> (#409): this card is a glass surface
@@ -102,7 +103,7 @@ export default function ChangePassword({ own = false }: { own?: boolean } = {}) 
           onMouseDown={close}
           role="dialog"
           aria-modal="true"
-          aria-label={own ? "Change password" : "Reset admin password"}
+          aria-label="Change password"
         >
           <form
             ref={trapRef}
@@ -110,7 +111,7 @@ export default function ChangePassword({ own = false }: { own?: boolean } = {}) 
             onMouseDown={(e) => e.stopPropagation()}
             className="glass-card flex w-full max-w-md flex-col gap-4 p-6 text-left"
           >
-            <h3 className="font-semibold">{own ? "Change password" : "Reset password"}</h3>
+            <h3 className="font-semibold">{envPassword ? "Set a password" : "Change password"}</h3>
             <TextField
               label="Current password"
               type="password"

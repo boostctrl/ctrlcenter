@@ -6,6 +6,7 @@ import { requireRecentAuth } from "@/lib/reauth";
 import { accountUpdateSchema, FOUNDING_ACCOUNT_ID } from "@/lib/schema";
 import { revokeSessions } from "@/lib/sessions";
 import { revokeAccountTokens } from "@/lib/api-tokens";
+import { revokeInvites } from "@/lib/invites";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { notifySecurityEvent } from "@/lib/security-alerts";
 
@@ -65,8 +66,9 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (!recent.ok) return recent.response;
   await deleteAccount(id);
   await revokeSessions(undefined, id);
-  // Its API tokens (#538) go with it.
+  // Its API tokens (#538) go with it, and a one-time link still waiting.
   await revokeAccountTokens(id);
+  await revokeInvites(id);
   notifySecurityEvent(await recordSecurityEvent("account.deleted", eventMeta(request, viewer.account.id), id));
   return new NextResponse(null, { status: 204 });
 }

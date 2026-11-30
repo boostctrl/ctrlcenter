@@ -136,16 +136,26 @@ export type AuthConfig = z.infer<typeof authSchema>;
 // an edit to one, and a password reset. A group name is a slug like a
 // sign-in name.
 const groupList = z.array(z.string().regex(USER_ID_PATTERN, "A group name is lowercase letters, digits, dots, dashes or underscores")).max(64);
-export const accountCreateSchema = z.object({
-  id: userSchema.shape.id,
-  name: z.string().trim().max(80).default(""),
-  role: userRoleSchema.default("member"),
-  groups: groupList.default([]),
-  password: z.string().min(12, "A password must be at least 12 characters"),
-  // Make the first sign-in set a new password: on by default.
-  mustChangePassword: z.boolean().default(true),
-  requireTwoFactor: z.boolean().default(false),
-});
+export const accountCreateSchema = z
+  .object({
+    id: userSchema.shape.id,
+    name: z.string().trim().max(80).default(""),
+    role: userRoleSchema.default("member"),
+    groups: groupList.default([]),
+    // The first password the admin hands over; or none, with `invite`
+    // (#579): the account is made without one, and a one-time link lets the
+    // person choose it.
+    password: z.string().min(12, "A password must be at least 12 characters").optional(),
+    invite: z.boolean().default(false),
+    // Make the first sign-in set a new password: on by default. Moot with an
+    // invite, where the person chooses it themselves.
+    mustChangePassword: z.boolean().default(true),
+    requireTwoFactor: z.boolean().default(false),
+  })
+  .refine((a) => a.invite !== (a.password !== undefined), {
+    message: "Give a first password, or ask for an invite link",
+    path: ["password"],
+  });
 export const accountUpdateSchema = z.object({
   name: z.string().trim().max(80).optional(),
   role: userRoleSchema.optional(),
@@ -156,6 +166,15 @@ export const accountUpdateSchema = z.object({
 });
 export const accountPasswordResetSchema = z.object({
   password: z.string().min(12, "A password must be at least 12 characters"),
+});
+// Choosing a password from a one-time link (POST /api/invites/[token], #579).
+export const inviteAcceptSchema = z.object({
+  password: z.string().min(12, "A password must be at least 12 characters"),
+});
+// An account's own display name (PATCH /api/account, #581). The sign-in name
+// is fixed; everything else about an account is an admin's to set.
+export const accountSelfUpdateSchema = z.object({
+  name: z.string().trim().max(80),
 });
 
 // Request bodies for the 2FA routes.

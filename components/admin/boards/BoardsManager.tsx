@@ -501,8 +501,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                 }`}
               >
                 <span className="truncate font-medium text-ink-90">
-                  <span className="sr-only">Edit </span>
-                  {widgetLabels[w.id]}
+                  <span className="sr-only">Edit</span> {widgetLabels[w.id]}
                 </span>
               </button>
             ))}

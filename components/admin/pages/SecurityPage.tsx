@@ -5,10 +5,10 @@ import AdminPageFrame from "../AdminPageFrame";
 import SecuritySection from "../settings/SecuritySection";
 
 export default function SecurityPage() {
-  const { twoFactorEnabled, changeTwoFactor } = useAdmin();
+  const { me } = useAdmin();
   return (
-    <AdminPageFrame page="security" cards="two">
-      <SecuritySection twoFactorEnabled={twoFactorEnabled} onTwoFactorChange={changeTwoFactor} />
+    <AdminPageFrame page="security">
+      <SecuritySection me={me} />
     </AdminPageFrame>
   );
 }

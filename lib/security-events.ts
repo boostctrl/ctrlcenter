@@ -60,6 +60,10 @@ export const SECURITY_EVENT_KINDS = [
   // Passkeys (#537): added or removed; `detail` names the passkey.
   "passkey.added",
   "passkey.removed",
+  // One-time links for choosing a password (#579): made by an admin for an
+  // account (`detail` names it and says invite or reset), and used.
+  "invite.created",
+  "invite.used",
 ] as const;
 export type SecurityEventKind = (typeof SECURITY_EVENT_KINDS)[number];
 

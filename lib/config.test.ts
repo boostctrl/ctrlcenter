@@ -1061,6 +1061,20 @@ describe("readConfigInternal stays off public surfaces", () => {
     // Public but token-gated push pings (#294): matches the per-app token,
     // which only the unfiltered config carries. Answers with no config data.
     "app/api/push/[token]/route.ts",
+    // Admin-only, per account (#577, #579): a one-time link for an account,
+    // and removing one of its passkeys. Each reads `auth` to find the
+    // account, and answers with the link's token or nothing.
+    "app/api/accounts/[id]/invite/route.ts",
+    "app/api/accounts/[id]/passkeys/[passkeyId]/route.ts",
+    // The signed-in account's own display name (#581): reads `auth` to tell
+    // who is asking. Answers with the name it was sent.
+    "app/api/account/route.ts",
+    // Public but token-gated (#579): where a one-time link is opened and
+    // used. Each reads `auth` to find the one account the link names, and
+    // shows or changes nothing else: the page prints that account's name,
+    // the route sets its password.
+    "app/api/invites/[token]/route.ts",
+    "app/invite/[token]/page.tsx",
   ];
 
   it("only allowlisted files under app/ use the unfiltered read", async () => {

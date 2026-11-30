@@ -4,14 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "./Toast";
 import ChangePassword from "./ChangePassword";
 
-// The one card, two wordings (#423): the admin portal's Security card
-// explains the ADMIN_PASSWORD fallback; the account page speaks to whoever
-// is signed in.
+// The account's own password card (#423), on the account page, which is the
+// one place for it (#578). It mentions ADMIN_PASSWORD only to the account
+// that variable stands in for (#576).
 describe("ChangePassword", () => {
   it("speaks to the account on its own page, with no mention of the admin", async () => {
     render(
       <ToastProvider>
-        <ChangePassword own />
+        <ChangePassword />
       </ToastProvider>
     );
     expect(screen.getByText("Your password")).toBeTruthy();
@@ -26,7 +26,7 @@ describe("ChangePassword", () => {
     const user = userEvent.setup();
     render(
       <ToastProvider>
-        <ChangePassword own />
+        <ChangePassword />
       </ToastProvider>
     );
     await user.click(screen.getByRole("button", { name: "Change password" }));
@@ -39,13 +39,18 @@ describe("ChangePassword", () => {
     expect((screen.getByLabelText("New password (min 12 characters)") as HTMLInputElement).value).toBe("");
   });
 
-  it("keeps the admin portal's wording by default", () => {
+  it("explains ADMIN_PASSWORD only to the account it stands in for (#576)", () => {
     render(
       <ToastProvider>
-        <ChangePassword />
+        <ChangePassword envPassword />
       </ToastProvider>
     );
-    expect(screen.getByText("Admin password")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reset password" })).toBeTruthy();
+    expect(screen.getByText("Your password")).toBeTruthy();
+    expect(screen.getByText(/environment variable for now/)).toBeTruthy();
+    expect(screen.getByText("ADMIN_PASSWORD")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set a password" })).toBeTruthy();
+    // Nothing reads as one shared portal password any more.
+    expect(screen.queryByText("Admin password")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reset password" })).toBeNull();
   });
 });

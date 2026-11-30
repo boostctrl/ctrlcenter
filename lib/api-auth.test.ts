@@ -42,6 +42,9 @@ const PUBLIC_ROUTES = [
   // Signing in with a passkey (#537): its options, and the answer.
   "app/api/auth/passkey/options/route.ts",
   "app/api/auth/passkey/route.ts",
+  // Choosing a password from a one-time link (#579): no session, the link's
+  // token is the proof. Same-origin only, throttled, single use.
+  "app/api/invites/[token]/route.ts",
   // Inbound webhooks (#204): authenticated by a per-service URL token.
   "app/api/hooks/[service]/route.ts",
   // Push checks (#294): authenticated by a per-app URL token.

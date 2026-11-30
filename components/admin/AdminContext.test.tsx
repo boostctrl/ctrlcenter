@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { ListPatch } from "@/lib/list-patch";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -35,7 +34,7 @@ const saved: AppItem = configSchema.parse({ apps: [{ id: "a1", name: "Jellyfin",
 const qb = (patch: Partial<Integration> = {}) =>
   integrationSchema.parse({ id: "qb", type: "qbittorrent", url: "http://q", username: "u", password: "p", ...patch });
 
-function admin({ twoFactorEnabled = false, integrations = [] as Integration[] } = {}) {
+function admin({ twoFactorEnabled = false, integrations = [] as Integration[], me = undefined as { twoFactor: boolean; passkeys: number } | undefined } = {}) {
   const frame = (page: ReactNode) => (
     <AdminShell
       initial={{
@@ -48,6 +47,7 @@ function admin({ twoFactorEnabled = false, integrations = [] as Integration[] } 
         integrations,
         themes: [],
         twoFactorEnabled,
+        me,
       }}
       account={{ id: "admin", name: "Admin" }}
     >
@@ -57,14 +57,13 @@ function admin({ twoFactorEnabled = false, integrations = [] as Integration[] } 
   return {
     open(page: ReactNode) {
       const view = render(frame(page));
-      return { go: (next: ReactNode) => view.rerender(frame(next)) };
+      return { go: (next: ReactNode) => view.rerender(frame(next)), unmount: () => view.unmount() };
     },
   };
 }
 
 // The bodies PUT to an address, oldest first.
 let puts: Record<string, unknown[]>;
-const integrationSaves = () => (puts["/api/integrations"] ?? []) as ListPatch<Integration>[];
 const actionsSwitch = () =>
   screen.getByRole<HTMLInputElement>("switch", { name: "Allow actions from the dashboard" });
 // The integration's editor on the Integrations page, at one of its sections.
@@ -144,72 +143,45 @@ describe("what the admin pages share (#317, #584)", () => {
   });
 });
 
-// One live copy of whether two-factor authentication is on (#384): a page
-// unmounts when another opens, so the Security card used to come back with
-// the page-load value, and Integrations kept the actions opt-in (#367)
-// locked until a reload.
-describe("two-factor authentication across pages (#384)", () => {
-  it("unlocks the actions opt-in once it's on, and Security still shows it on after a look elsewhere", async () => {
+// Whether two-factor authentication is on (#384) is read from the server
+// when the frame loads. It is changed on the account page (#578), outside
+// the frame, so the frame holds no control for it: Integrations reads it,
+// and Security points to the account page.
+describe("two-factor authentication and the admin (#384, #578)", () => {
+  it("unlocks the actions opt-in on Integrations when it is on", async () => {
     const user = userEvent.setup();
-    const view = admin({ integrations: [qb()] }).open(<SecurityPage />);
-    await user.click(screen.getByRole("button", { name: "Enable" }));
-    await user.type(await screen.findByLabelText("6-digit code"), "123456");
-    await user.click(screen.getByRole("button", { name: "Activate" }));
-    await user.click(await screen.findByRole("button", { name: "I've saved my recovery codes" }));
-
-    view.go(<IntegrationsPage snapshot={[]} />);
+    admin({ twoFactorEnabled: true, integrations: [qb()] }).open(<IntegrationsPage snapshot={[]} />);
     await configure(user, "qBittorrent", /^Dashboard/);
     expect(actionsSwitch().disabled).toBe(false);
     expect(screen.queryByText(/Needs two-factor authentication/)).toBeNull();
-
-    view.go(<SecurityPage />);
-    expect(screen.queryByRole("button", { name: "Enable" })).toBeNull();
-    screen.getByRole("button", { name: "Disable" });
-    screen.getByText(/^On — a code from your authenticator app/);
   });
 
-  it("opens the two-factor and password dialogs over the page, not inside their cards (#409)", async () => {
-    // A glass card is the containing block for anything fixed inside it, so
-    // a dialog left in its card covered only the card and the next card
-    // covered its buttons. They go to <body>.
+  it("keeps it locked while it is off, and says where to turn it on", async () => {
     const user = userEvent.setup();
-    admin().open(<SecurityPage />);
-    await user.click(screen.getByRole("button", { name: "Enable" }));
-    const twoFactor = await screen.findByRole("dialog", { name: "Two-factor authentication" });
-    expect(twoFactor.parentElement).toBe(document.body);
-    expect(twoFactor.closest("section")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-
-    await user.click(screen.getByRole("button", { name: "Reset password" }));
-    const password = await screen.findByRole("dialog", { name: "Reset admin password" });
-    expect(password.parentElement).toBe(document.body);
-    expect(password.closest("section")).toBeNull();
-  });
-
-  it("clears the actions opt-in from the draft when it's turned off, so a later save doesn't send it back", async () => {
-    const user = userEvent.setup();
-    const view = admin({ twoFactorEnabled: true, integrations: [qb({ allowActions: true })] }).open(<SecurityPage />);
-    await user.click(screen.getByRole("button", { name: "Disable" }));
-    const dialog = screen.getByRole("dialog", { name: "Two-factor authentication" });
-    await user.type(within(dialog).getByLabelText("Authentication code"), "123456");
-    await user.click(within(dialog).getByRole("button", { name: "Disable" }));
-    await screen.findByRole("button", { name: "Enable" });
-
-    // The cleared draft goes out with actions off — no step-up, since turning
-    // them off never needs one (app/api/integrations).
-    await waitFor(() => expect(integrationSaves()).toHaveLength(1), { timeout: 2000 });
-    // The list goes out as what changed (#396): the one integration, actions off.
-    expect(integrationSaves()[0].upsert![0].allowActions).toBe(false);
-
-    view.go(<IntegrationsPage snapshot={[]} />);
-    const editor = await configure(user, "qBittorrent", /^Dashboard/);
+    admin({ integrations: [qb()] }).open(<IntegrationsPage snapshot={[]} />);
+    await configure(user, "qBittorrent", /^Dashboard/);
     expect(actionsSwitch().disabled).toBe(true);
     expect(actionsSwitch().checked).toBe(false);
-    screen.getByText(/Needs two-factor authentication/);
-    // An unrelated edit afterwards still sends actions off.
-    await user.click(within(editor).getByRole("tab", { name: /^Connection/ }));
-    await user.type(within(editor).getByLabelText("Name"), "Seedbox");
-    await waitFor(() => expect(integrationSaves()).toHaveLength(2), { timeout: 2000 });
-    expect(integrationSaves()[1].upsert![0]).toMatchObject({ name: "Seedbox", allowActions: false });
+    screen.getByText(/Needs two-factor authentication: turn it on from your account page first/);
+  });
+
+  it("keeps Security to what is about the site, with a pointer to your own sign-in", () => {
+    const view = admin().open(<SecurityPage />);
+    const main = within(screen.getByRole("main"));
+    expect(main.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Checklist",
+      "Sessions",
+      "Your sign-in",
+      "Stored credentials",
+      "Recent activity",
+    ]);
+    // No password, authenticator or passkey controls of its own any more.
+    expect(main.queryByRole("button", { name: /Enable|Disable|Reset password|Change password|Add a passkey/ })).toBeNull();
+    const card = main.getByRole("heading", { name: "Your sign-in" }).closest("section") as HTMLElement;
+    expect(within(card).getByText("Two-factor off")).toBeDefined();
+    expect(within(card).getByRole("link", { name: "Open your account" }).getAttribute("href")).toBe("/account");
+    view.unmount();
+    admin({ twoFactorEnabled: true, me: { twoFactor: true, passkeys: 2 } }).open(<SecurityPage />);
+    screen.getByText("Two-factor on: authenticator app and 2 passkeys");
   });
 });

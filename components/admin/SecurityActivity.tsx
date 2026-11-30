@@ -44,6 +44,8 @@ const LABEL: Record<SecurityEventKind, string> = {
   "provider.unlinked": "Sign-in provider disconnected",
   "passkey.added": "Passkey added",
   "passkey.removed": "Passkey removed",
+  "invite.created": "One-time sign-in link made",
+  "invite.used": "Password chosen from a one-time link",
 };
 
 // The entries that mean something went wrong, or that reshape the account.
@@ -61,6 +63,8 @@ const NOTABLE: ReadonlySet<SecurityEventKind> = new Set([
   "password.reset",
   "actions.enabled",
   "export.secrets",
+  "invite.created",
+  "invite.used",
 ]);
 
 export function describeEvent(e: SecurityEvent): string {

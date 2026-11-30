@@ -46,6 +46,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         themes: config.themes,
         // Only the boolean crosses to the client, never the TOTP secret (#198).
         twoFactorEnabled: config.auth.totp.enabled,
+        me: { twoFactor: viewer.account.totp.enabled, passkeys: viewer.account.passkeys.length },
       }}
       account={{ id: viewer.account.id, name: viewer.account.name }}
       upgradeNotice={upgradeNotice}
