@@ -45,6 +45,9 @@ export type ServiceMeta = {
   placeholder: string;
   // Where to find the API key (API-key types).
   keyHint?: string;
+  // An API-key type that also takes the user the key belongs to, beside it
+  // (TrueNAS's sign-in, #230): its field's hint.
+  keyUserHint?: string;
   // Shown beside an http:// address, when sending the credentials over
   // plain http costs more than their privacy (TrueNAS, #560).
   httpWarning?: string;
@@ -219,6 +222,8 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     urlLabel: "URL",
     placeholder: "https://192.168.1.10",
     keyHint: "TrueNAS → Settings → API Keys → Add.",
+    keyUserHint:
+      "The TrueNAS user the key belongs to, such as truenas_admin: TrueNAS 25.04 and later sign a key in with its user, and TrueNAS 28 will need it. Test connection names it.",
     httpWarning:
       "Plain http: TrueNAS 25.04 and later revoke an API key the first time it arrives over http, and it stays unusable until you reset it in TrueNAS. Use the https address.",
     legacyEnv: "CTRLCENTER_TRUENAS_KEY",

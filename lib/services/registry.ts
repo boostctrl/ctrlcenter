@@ -144,7 +144,7 @@ export const SERVICES: {
   truenas: {
     snapshot: (cfg) => getTruenasSnapshot(cfg),
     detail: (cfg) => getTruenasDetail(cfg),
-    probe: ({ url, apiKey }) => probeTruenas({ url, apiKey }),
+    probe: ({ url, apiKey, username }) => probeTruenas({ url, apiKey, username }),
   },
   unifi: {
     snapshot: (cfg) => getUnifiSnapshot(cfg),

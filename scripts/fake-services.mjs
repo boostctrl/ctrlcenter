@@ -13,6 +13,7 @@
 //
 // prints the integrations to add (Admin → Integrations, or the JSON for
 // PUT /api/integrations). Every name, address and number here is invented.
+import crypto from "node:crypto";
 import http from "node:http";
 import { pathToFileURL } from "node:url";
 
@@ -462,6 +463,126 @@ function truenas(path) {
   return undefined;
 }
 
+// --- TrueNAS over its WebSocket API (/api/current, #230) ---
+
+// A WebSocket's server side, as little of it as a test needs (RFC 6455):
+// the handshake, a client's masked text frames — whole, as Node's client
+// sends them — a ping answered, and a close. `onText` gets each message and
+// a `send` for text back. Exported for the tests of the JSON-RPC client.
+export function acceptWebSocket(req, socket, onText) {
+  const key = req.headers["sec-websocket-key"];
+  if (typeof key !== "string" || String(req.headers.upgrade).toLowerCase() !== "websocket") {
+    socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+    return;
+  }
+  const accept = crypto.createHash("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  const frame = (op, payload) => {
+    const n = payload.length;
+    const head = n < 126 ? Buffer.from([0x80 | op, n]) : n < 65536 ? Buffer.alloc(4) : Buffer.alloc(10);
+    if (n >= 126) {
+      head[0] = 0x80 | op;
+      head[1] = n < 65536 ? 126 : 127;
+      if (n < 65536) head.writeUInt16BE(n, 2);
+      else head.writeBigUInt64BE(BigInt(n), 2);
+    }
+    return Buffer.concat([head, payload]);
+  };
+  const ws = {
+    send: (text) => socket.writable && socket.write(frame(0x1, Buffer.from(text, "utf8"))),
+    close: () => {
+      if (socket.writable) socket.end(frame(0x8, Buffer.alloc(0)));
+    },
+  };
+  let buf = Buffer.alloc(0);
+  socket.on("data", (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    while (buf.length >= 2) {
+      const op = buf[0] & 0x0f;
+      let len = buf[1] & 0x7f;
+      let at = 2;
+      if (len === 126) {
+        if (buf.length < 4) return;
+        len = buf.readUInt16BE(2);
+        at = 4;
+      } else if (len === 127) {
+        if (buf.length < 10) return;
+        len = Number(buf.readBigUInt64BE(2));
+        at = 10;
+      }
+      const mask = buf[1] & 0x80 ? buf.subarray(at, at + 4) : null;
+      if (mask) at += 4;
+      if (buf.length < at + len) return;
+      const data = Buffer.from(buf.subarray(at, at + len));
+      if (mask) for (let i = 0; i < data.length; i += 1) data[i] ^= mask[i & 3];
+      buf = buf.subarray(at + len);
+      if (op === 0x8) return ws.close();
+      if (op === 0x9) socket.write(frame(0xa, data));
+      else if (op === 0x1) onText(data.toString("utf8"), ws);
+    }
+  });
+  socket.on("error", () => undefined);
+}
+
+// The JSON-RPC methods the client calls, by the REST path whose sample
+// answers them.
+const TRUENAS_METHODS = {
+  "pool.query": "/api/v2.0/pool",
+  "app.query": "/api/v2.0/app",
+  "alert.list": "/api/v2.0/alert/list",
+  "system.info": "/api/v2.0/system/info",
+  "disk.query": "/api/v2.0/disk",
+  "disk.temperatures": "/api/v2.0/disk/temperatures",
+};
+
+// A query's options, as TrueNAS reads them: `select` keeps only the fields
+// named, `limit` the first so many.
+function queryOptions(rows, options) {
+  if (!Array.isArray(rows) || !options || typeof options !== "object") return rows;
+  let out = rows;
+  if (Array.isArray(options.select)) {
+    out = out.map((row) => Object.fromEntries(options.select.filter((f) => f in row).map((f) => [f, row[f]])));
+  }
+  if (typeof options.limit === "number" && options.limit > 0) out = out.slice(0, options.limit);
+  return out;
+}
+
+// One JSON-RPC session at /truenas/api/current: a sign-in with the key
+// (auth.login_ex's API_KEY_PLAIN, or the older auth.login_with_api_key),
+// then the read methods, each refused until signed in. `calls` records
+// what was asked, for the tests.
+export function truenasRpc(req, socket, calls = []) {
+  let signedIn = false;
+  acceptWebSocket(req, socket, (text, ws) => {
+    let msg;
+    try {
+      msg = JSON.parse(text);
+    } catch {
+      return;
+    }
+    calls.push({ method: msg.method, params: msg.params });
+    const reply = (result) => ws.send(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }));
+    const fail = (code, message, errname) =>
+      ws.send(JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code, message, data: { error: 13, errname, reason: message } } }));
+    const params = Array.isArray(msg.params) ? msg.params : [];
+    if (msg.method === "auth.login_ex") {
+      const p = params[0] ?? {};
+      signedIn = p.mechanism === "API_KEY_PLAIN" && p.api_key === FAKE_KEY && typeof p.username === "string" && p.username !== "";
+      return reply(signedIn ? { response_type: "SUCCESS", user_info: { username: p.username } } : { response_type: "AUTH_ERR" });
+    }
+    if (msg.method === "auth.login_with_api_key") {
+      signedIn = params[0] === FAKE_KEY;
+      return reply(signedIn);
+    }
+    if (!signedIn) return fail(-32001, "Not authenticated", "ENOTAUTHENTICATED");
+    if (msg.method === "auth.me") return reply({ pw_name: "truenas_admin", pw_uid: 950 });
+    const path = TRUENAS_METHODS[msg.method];
+    if (!path) return fail(-32601, "Method not found");
+    const body = truenas(path);
+    return reply(msg.method.endsWith(".query") ? queryOptions(body, params[1]) : body);
+  });
+}
+
 // --- AdGuard Home (/control) ---
 
 function adguard(path) {
@@ -703,6 +824,11 @@ export function fakeIntegrations(base) {
 // and a close function.
 export function startFakeServices(port = 0, host = "127.0.0.1") {
   const server = http.createServer(handle);
+  // TrueNAS's JSON-RPC API (#230); anything else asking to upgrade is refused.
+  server.on("upgrade", (req, socket) => {
+    if (new URL(req.url ?? "/", "http://fake.local").pathname === "/truenas/api/current") return truenasRpc(req, socket);
+    socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+  });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, host, () => {
