@@ -30,6 +30,8 @@ export type ItemEditorOptions<D> = {
   basePath: string;
   // The item the address named when the page loaded.
   initialEdit?: string;
+  // The section that item opens on, when the address names one.
+  initialSection?: string;
   // An existing item's draft (null once the item is gone), or a new one's.
   draftOf: (target: Target) => D | null;
   // What would be stored of a draft: drafts that store alike are alike.
@@ -332,7 +334,8 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       }
     };
     if (opts.current.initialEdit) {
-      seed.current = null;
+      // On the section the address names, when it names one.
+      seed.current = opts.current.initialSection ? { section: opts.current.initialSection } : null;
       dispatch({ type: "leave", leave: { to: "open", target: { kind: "item", id: opts.current.initialEdit } } });
     }
     window.addEventListener("popstate", fromAddress);

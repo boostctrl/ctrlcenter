@@ -138,6 +138,35 @@ here.
   - **The address follows the editor:** `/admin/boards?edit=<id>` opens that
     widget, and the board panel's links for site-wide settings lead straight
     to the right place. (#588)
+- **Checks, Alerts, Announcements and Inbound webhooks are pages in their
+  own right.** Each was one tall card: a switch, with everything it governed
+  unfolded beneath it.
+  - **Checks** lists every app's check in one table under the switch: how
+    it's checked, what counts as up, how often, and how it's doing now.
+    Press an app and its editor opens on Monitoring, which is still the one
+    place a check is changed.
+  - **Alerts** shows your channels as a list. Press one and it opens in
+    place, with **Where it goes** (the service, its details and Send test)
+    and **What it hears** (which events, about which apps, widgets and
+    integrations). A channel's row has its on/off switch and says what it
+    still needs before it can send. **Add channel** opens a blank one at
+    the end; nothing is stored until you press Add channel.
+  - **Announcements** is one list: the site banner first, then each
+    status-page announcement and maintenance window with whether it's
+    active, scheduled or expired. Each opens in place, and the banner's
+    switch is on its row.
+  - **Inbound webhooks** has a row per service with its switch, its address
+    and its token, between how bursts are grouped and what the report
+    carries.
+  - **Channels and announcements save one at a time,** as you change them,
+    from their own editor, with the same closing rules as apps and
+    bookmarks. (#589)
+- **Save now, everywhere something saves by itself.** Pages whose settings
+  save as you change them (General, Site look, Checks, Alerts, Inbound
+  webhooks, and a board's own changes on Boards & widgets) now have **Save
+  now** beside their Saving / Saved status; Ctrl/⌘+S does the same. It sends
+  a change at once instead of after the short pause, and tries again a save
+  that failed. The widget panel beside a board has it too. (#589)
 - **The Monitor is part of Integrations.** Admin → Integrations shows each
   service live as a card, under the status ring and totals. They were a
   Monitor page and a Settings section, two pages apart.
@@ -163,6 +192,13 @@ here.
 
 ### Fixed
 
+- **Alert settings save again once a channel has an address.** After a
+  webhook, Gotify or Apprise channel was stored, any later change under
+  Alerts (the confirmations, a channel's name or events, another channel)
+  failed with "Channel URLs must start with http(s)" from the next page
+  load on: the stored address is hidden from the form, and the stand-in
+  the form sends back was refused. It now saves, keeping the stored
+  address. (#599)
 - **The site default follows edits to its theme.** Changing a theme in the
   admin's gallery didn't change the site's default look when that theme was
   the default: the site kept the copy it took when the theme was chosen,

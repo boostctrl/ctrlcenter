@@ -427,7 +427,9 @@ export default async function HelpPage() {
             <em>View dashboard</em> leads back to the home page and the
             account menu holds <em>Your account</em>, <em>Help</em> and{" "}
             <em>Sign out</em>; on a narrow screen all of it sits behind a menu
-            button. Changes save automatically as you make them, and the{" "}
+            button. Changes save automatically as you make them, and every
+            page that saves this way has <strong>Save now</strong> beside its
+            status (Ctrl/⌘+S does the same) for saving at once. The{" "}
             <strong>Backup</strong> page has <em>Export</em> and{" "}
             <em>Import</em> of the whole configuration. Import asks you to
             confirm first — showing how many apps and bookmarks the file holds,
@@ -591,7 +593,10 @@ export default async function HelpPage() {
           </P>
           <P>
             Every app is checked on the interval set in{" "}
-            <strong>Admin → Checks</strong>. Under{" "}
+            <strong>Admin → Checks</strong>, which also lists every
+            app&apos;s check in one table: how it is checked, what counts as
+            up, how often, and how it is doing now. Press an app there and its
+            editor opens on <strong>Monitoring</strong>. Under{" "}
             <strong>Advanced check settings</strong> in an app&apos;s{" "}
             <strong>Monitoring</strong> section you can
             give it its own interval, a longer timeout for a slow service, and a
@@ -701,7 +706,8 @@ export default async function HelpPage() {
         <Card title="Alerts">
           <P>
             Get notified when a monitored service goes down and when it
-            recovers. Under the master <strong>Alerts</strong> switch, add as
+            recovers. On <strong>Admin → Alerts</strong>, turn on the master{" "}
+            <strong>Alerts</strong> switch and add as
             many <strong>channels</strong> as you like: a webhook (Discord,
             Slack, ntfy or a generic JSON endpoint), email through your SMTP
             server, <strong>Telegram</strong>, <strong>Gotify</strong>,{" "}
@@ -713,8 +719,12 @@ export default async function HelpPage() {
             such as a certificate near expiry, inbound webhook events) and for
             which apps, so the outage of something
             critical can go to your phone while everything else goes to a chat
-            room. <strong>Send test</strong> on a channel fires a sample alert
-            through it straight away.
+            room. The channels are a list: press one and it opens in place,
+            with <strong>Where it goes</strong> and{" "}
+            <strong>What it hears</strong>, saved as you change it. A
+            channel&apos;s switch in the list turns it off without losing its
+            settings, and <strong>Send test</strong> in its editor fires a
+            sample alert through it straight away.
           </P>
           <P>
             An <strong>API widget</strong> can alert too: turn on its{" "}
@@ -849,8 +859,9 @@ export default async function HelpPage() {
         <Card title="Announcement banner">
           <P>
             A banner across the top of every page for notices, maintenance
-            windows, or a heads-up for the household. Turn it on in{" "}
-            <strong>Admin → Announcements</strong> and write the message
+            windows, or a heads-up for the household. It is the first row on{" "}
+            <strong>Admin → Announcements</strong>: its switch turns it on,
+            and pressing it opens it in place. Write the message
             using inline <strong>bold</strong>, <em>italic</em> and{" "}
             <span className="underline underline-offset-2">links</span>{" "}
             (http/https only; raw HTML is never rendered). Pick a tone — info,
@@ -884,8 +895,9 @@ export default async function HelpPage() {
           <P>
             Tell your household about maintenance and upcoming changes right on
             the <A href="/status">status page</A>, separate from the site-wide
-            banner. In <strong>Admin → Announcements</strong>{" "}
-            add an entry with a kind (maintenance, incident, or notice — it
+            banner. On <strong>Admin → Announcements</strong>,{" "}
+            <strong>Add announcement</strong> starts
+            an entry with a kind (maintenance, incident, or notice — it
             tints the card), a title, and a message in the same inline markdown
             subset. An optional start and end schedule it: an entry with a
             future start shows as <em>scheduled</em> until its window opens,

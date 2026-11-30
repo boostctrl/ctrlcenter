@@ -50,3 +50,25 @@ describe("WidgetPanel Remove", () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
   });
 });
+
+// The manual option beside the panel's autosave (#589), as on the admin's
+// pages.
+describe("WidgetPanel Save now", () => {
+  const puts = () => fetchMock.mock.calls.filter(([url, init]) => url === "/api/widgets/notes-2" && init?.method === "PUT");
+
+  it("has nothing to do until the widget is changed, then sends it at once", async () => {
+    const user = userEvent.setup();
+    setup();
+    const saveNow = (await screen.findByRole("button", { name: "Save now" })) as HTMLButtonElement;
+    expect(saveNow.disabled).toBe(true);
+    screen.getByText("Changes save as you make them");
+    await user.type(screen.getByRole("textbox", { name: "Card title" }), "!");
+    expect(saveNow.disabled).toBe(false);
+    await user.click(saveNow);
+    // At once: well inside the pause the autosave would have waited out.
+    await vi.waitFor(() => expect(puts()).toHaveLength(1), { timeout: 300 });
+    expect(JSON.parse(String(puts()[0][1].body))).toEqual({ ...notes, title: `${notes.title}!` });
+    await vi.waitFor(() => expect(saveNow.disabled).toBe(true));
+    screen.getByText("Saved");
+  });
+});

@@ -2,13 +2,13 @@
 
 import { useAdmin } from "../AdminContext";
 import AdminPageFrame from "../AdminPageFrame";
-import MonitoringSection from "../settings/MonitoringSection";
+import WebhooksManager from "../webhooks/WebhooksManager";
 
 export default function WebhooksPage() {
-  const { draft, monitored } = useAdmin();
+  const { draft } = useAdmin();
   return (
     <AdminPageFrame page="webhooks" save={draft} cards="one">
-      <MonitoringSection d={draft} apps={monitored} only="webhooks" />
+      <WebhooksManager d={draft} />
     </AdminPageFrame>
   );
 }

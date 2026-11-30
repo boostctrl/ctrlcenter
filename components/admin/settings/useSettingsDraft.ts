@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Audience, AlertType, Board, BoardVisibility, Integration, Settings, SettingsInput, WidgetInstance } from "@/lib/schema";
 import {
   type WebhookService,
-  alertChannelSchema,
   feedUrls,
   MAX_BOARDS,
   newBoardId,
@@ -128,6 +127,22 @@ export function useSettingsDraft(
         ? "saved"
         : "idle";
   const error = saves.map((x) => x.error).find((e) => e) ?? null;
+  // The manual option (#589): send whatever is waiting out its pause at
+  // once, and try again what failed.
+  const saveNow = () => saves.forEach((x) => x.saveNow());
+  const canSaveNow = saves.some((x) => x.canSaveNow);
+  // Store a change to the settings at once, from an in-place editor (#589):
+  // an alert channel, an announcement. The editor waits on it and shows its
+  // own state. What was stored is then taken into the draft and the copy the
+  // autosave is diffed against alike, so nothing is sent twice. `change` is
+  // applied to whatever each holds by then, so it must only touch its own
+  // item.
+  const storeSettings = async (change: (s: Settings) => Settings, opts?: SaveOptions) => {
+    const patch = settingsPatch(saved.current, change(saved.current));
+    if (Object.keys(patch).length > 0) await saveSettingsPatch(patch as SettingsInput, { keepalive: opts?.keepalive });
+    saved.current = change(saved.current);
+    setSettings(change);
+  };
   const confirm = useConfirm();
 
   const theme = settings.theme;
@@ -137,24 +152,8 @@ export function useSettingsDraft(
   const alerts = settings.alerts;
   const updateAlerts = (patch: Partial<Settings["alerts"]>) =>
     setSettings((s) => ({ ...s, alerts: { ...s.alerts, ...patch } }));
-  // The channel list (#291). Updaters compose off the latest state, like the
-  // other list editors, so quick successive adds can't drop a row.
-  type Channel = Settings["alerts"]["channels"][number];
-  const setChannels = (update: (prev: Channel[]) => Channel[]) =>
-    setSettings((s) => ({ ...s, alerts: { ...s.alerts, channels: update(s.alerts.channels) } }));
-  const addChannel = () =>
-    setChannels((cs) => [...cs, alertChannelSchema.parse({ id: newThemeId(), type: "webhook" })]);
-  const updateChannel = (id: string, patch: Partial<Channel>) =>
-    setChannels((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  const removeChannel = async (id: string, label: string) => {
-    const ok = await confirm({
-      title: `Remove the ${label} channel?`,
-      confirmLabel: "Remove",
-      danger: true,
-    });
-    if (!ok) return;
-    setChannels((cs) => cs.filter((c) => c.id !== id));
-  };
+  // The channels themselves (#291) are stored from the Alerts page, each from
+  // its own editor (#589, storeSettings).
 
   // The integrations (#300): a list of instances with their own autosave.
   const updateIntegration = (id: string, patch: Partial<Integration>) =>
@@ -290,50 +289,14 @@ export function useSettingsDraft(
     ntfy: "https://ntfy.sh/your-topic",
   };
 
+  // The site banner and the status page's announcements are stored from the
+  // Announcements page, each from its own editor (#589, storeSettings).
   const announcement = settings.announcement;
-  const updateAnnouncement = (patch: Partial<Settings["announcement"]>) =>
-    setSettings((s) => ({
-      ...s,
-      announcement: { ...s.announcement, ...patch },
-    }));
+  const statusAnnouncements = settings.statusAnnouncements;
 
-  // Every list editor below threads a FUNCTIONAL updater through setSettings
+  // The list editor below threads a FUNCTIONAL updater through setSettings
   // (update off the latest sub-array, never a render-captured snapshot), so a
   // batched pair of row mutations can't drop data — see useKeyedRows.
-  // Status-page announcements: a client-managed list saved whole through the
-  // settings autosave (each entry carries a client-minted id, like a saved
-  // theme). Start/end are stored as UTC ISO instants; the datetime-local inputs
-  // convert to/from the browser's local wall clock.
-  const statusAnnouncements = settings.statusAnnouncements;
-  const setStatusAnnouncements = (
-    update: (prev: Settings["statusAnnouncements"]) => Settings["statusAnnouncements"]
-  ) =>
-    setSettings((s) => ({
-      ...s,
-      statusAnnouncements: update(s.statusAnnouncements),
-    }));
-  const updateStatusAnnouncement = (
-    i: number,
-    patch: Partial<Settings["statusAnnouncements"][number]>
-  ) =>
-    setStatusAnnouncements((items) =>
-      items.map((a, idx) => (idx === i ? { ...a, ...patch } : a))
-    );
-  const addStatusAnnouncement = () =>
-    setStatusAnnouncements((items) => [
-      ...items,
-      { id: newThemeId(), title: "", body: "", kind: "info", startsAt: "", endsAt: "", apps: [] },
-    ]);
-  const removeStatusAnnouncement = async (i: number) => {
-    const ok = await confirm({
-      title: "Remove this announcement?",
-      confirmLabel: "Remove",
-      danger: true,
-    });
-    if (!ok) return;
-    setStatusAnnouncements((items) => items.filter((_, idx) => idx !== i));
-  };
-
   const bangs = settings.search.bangs;
   const setBangs = (
     update: (prev: Settings["search"]["bangs"]) => Settings["search"]["bangs"]
@@ -487,14 +450,14 @@ export function useSettingsDraft(
     setSettings,
     status,
     error,
+    saveNow,
+    canSaveNow,
+    storeSettings,
     confirm,
     theme,
     updateTheme,
     alerts,
     updateAlerts,
-    addChannel,
-    updateChannel,
-    removeChannel,
     adoptWidgets,
     adoptBoards,
     updateBoardRows,
@@ -520,12 +483,7 @@ export function useSettingsDraft(
     alertTypeLabel,
     alertUrlPlaceholder,
     announcement,
-    updateAnnouncement,
     statusAnnouncements,
-    setStatusAnnouncements,
-    updateStatusAnnouncement,
-    addStatusAnnouncement,
-    removeStatusAnnouncement,
     bangs,
     setBangs,
     bangRows,

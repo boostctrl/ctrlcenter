@@ -69,6 +69,30 @@ describe("/api/settings keeps credentials on the server (#382)", () => {
     expect((await readConfigInternal()).settings.alerts.channels[0].token).toBe("");
   });
 
+  it("saves the alert settings again once a channel with an address is stored (#599)", async () => {
+    const { alertChannelSchema, SECRET_PLACEHOLDER } = await import("@/lib/schema");
+    const { readConfigInternal } = await import("@/lib/config");
+    const hook = alertChannelSchema.parse({ id: "hook", type: "webhook", url: "https://hook.test/abc" });
+    const gotify = alertChannelSchema.parse({ id: "push", type: "gotify", url: "https://gotify.test", token: "tok" });
+    expect((await put({ alerts: { channels: [hook, gotify] } })).status).toBe(200);
+    // The admin's forms get a placeholder for each address...
+    const read = async () => (await (await route.GET(request("/api/settings", { session }))).json()).alerts;
+    const alerts = await read();
+    expect(alerts.channels.map((c: { url: string }) => c.url)).toEqual([SECRET_PLACEHOLDER, SECRET_PLACEHOLDER]);
+    // ...and saving what they were given, with something else changed, works
+    // and keeps the stored addresses.
+    const saved = await put({ alerts: { ...alerts, confirmations: 3, channels: [{ ...alerts.channels[0], name: "Chat" }, alerts.channels[1]] } });
+    expect(saved.status).toBe(200);
+    const stored = (await readConfigInternal()).settings.alerts;
+    expect(stored.confirmations).toBe(3);
+    expect(stored.channels.map((c) => [c.name, c.url])).toEqual([
+      ["Chat", "https://hook.test/abc"],
+      ["", "https://gotify.test"],
+    ]);
+    // An address that isn't one is still refused.
+    expect((await put({ alerts: { channels: [{ ...alerts.channels[0], url: "javascript:x" }] } })).status).toBe(400);
+  });
+
   it("asks a stale session to confirm before silencing the Security notifications", async () => {
     const { alertChannelSchema } = await import("@/lib/schema");
     const channel = alertChannelSchema.parse({ id: "sec", type: "telegram", token: "t", chatId: "1", onSecurity: true });

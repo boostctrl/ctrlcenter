@@ -4,6 +4,8 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -35,11 +37,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  // The dismissals still to come, dropped with the provider: a toast raised
+  // just before the page went away would otherwise set state on a tree that
+  // is gone.
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const t of pending) clearTimeout(t);
+      pending.clear();
+    };
+  }, []);
+
   const push = useCallback<PushToast>(
     (message, type = "success", action) => {
       const id = nextId++;
       setToasts((prev) => [...prev, { id, message, type, action }]);
-      setTimeout(() => dismiss(id), action ? ACTION_DURATION_MS : DURATION_MS);
+      const t = setTimeout(
+        () => {
+          timers.current.delete(t);
+          dismiss(id);
+        },
+        action ? ACTION_DURATION_MS : DURATION_MS
+      );
+      timers.current.add(t);
     },
     [dismiss]
   );

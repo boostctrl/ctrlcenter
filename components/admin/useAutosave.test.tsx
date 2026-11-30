@@ -61,7 +61,7 @@ describe("useAutosave", () => {
     const { result, rerender } = setup(save);
     rerender({ value: "x" });
     await act(() => vi.advanceTimersByTimeAsync(600));
-    expect(result.current).toEqual({ status: "error", error: "disk full" });
+    expect(result.current).toMatchObject({ status: "error", error: "disk full" });
     fail = false;
     rerender({ value: "y" });
     await act(() => vi.advanceTimersByTimeAsync(600));
@@ -76,6 +76,65 @@ describe("useAutosave", () => {
     await act(() => vi.advanceTimersByTimeAsync(0));
     // A plain request: keepalive is for the page going away only (#399).
     expect(save).toHaveBeenCalledWith("unsaved", undefined);
+  });
+});
+
+// The manual option beside every autosave (#589).
+describe("useAutosave's Save now", () => {
+  it("has nothing to do until something is waiting", async () => {
+    const save = vi.fn(async () => {});
+    const { result } = setup(save);
+    expect(result.current.canSaveNow).toBe(false);
+    act(() => result.current.saveNow());
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("sends an edit still waiting out the pause at once, and only once", async () => {
+    const save = vi.fn(async () => {});
+    const { result, rerender } = setup(save);
+    rerender({ value: "typed" });
+    expect(result.current.canSaveNow).toBe(true);
+    act(() => result.current.saveNow());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith("typed");
+    expect(result.current).toMatchObject({ status: "saved", canSaveNow: false });
+    // The pause it would have waited out sends nothing more.
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries a failed save again", async () => {
+    let fail = true;
+    const save = vi.fn(async () => {
+      if (fail) throw new Error("disk full");
+    });
+    const { result, rerender } = setup(save);
+    rerender({ value: "x" });
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(result.current).toMatchObject({ status: "error", canSaveNow: true });
+    fail = false;
+    act(() => result.current.saveNow());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith("x");
+    expect(result.current).toMatchObject({ status: "saved", error: null, canSaveNow: false });
+  });
+
+  it("keeps a save it started ahead of the edit made after it", async () => {
+    const order: string[] = [];
+    const save = vi.fn(async (v: string) => {
+      await new Promise((r) => setTimeout(r, v === "first" ? 1000 : 10));
+      order.push(v);
+    });
+    const { result, rerender } = setup(save);
+    rerender({ value: "first" });
+    act(() => result.current.saveNow());
+    rerender({ value: "second" });
+    act(() => result.current.saveNow());
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(order).toEqual(["first", "second"]);
   });
 });
 

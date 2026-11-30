@@ -1,0 +1,57 @@
+import type { AnnouncementConfig, StatusAnnouncement } from "@/lib/schema";
+import { STATUS_ANNOUNCEMENT_KIND_META, windowProblem, type AnnouncementState } from "@/lib/status-announcements";
+
+// The Announcements page's one list (#589): the site banner, then each
+// status-page announcement and maintenance window. Plain functions over what
+// is stored, tested without a browser.
+
+// The banner's place in the list and in the address (?edit=banner). An
+// announcement's own id is random, so it can't collide.
+export const BANNER_ID = "banner";
+
+export type AnnouncementDraft = { kind: "banner"; value: AnnouncementConfig } | { kind: "status"; value: StatusAnnouncement };
+
+export const blankAnnouncement = (id: string): StatusAnnouncement => ({ id, title: "", body: "", kind: "info", startsAt: "", endsAt: "", apps: [] });
+
+// A message as one short line: its markdown marks dropped, its space
+// collapsed, cut at a word.
+export function excerpt(text: string, max = 90): string {
+  const plain = text
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain.length <= max) return plain;
+  const cut = plain.slice(0, max);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > max * 0.6 ? cut.lastIndexOf(" ") : max).trimEnd()}…`;
+}
+
+export function bannerLine(b: AnnouncementConfig): string {
+  const message = excerpt(b.message);
+  if (!message) return "No message yet";
+  return b.enabled ? message : `Off · ${message}`;
+}
+
+// What an announcement is called: its title, else the start of its message.
+export const announcementName = (a: StatusAnnouncement): string => a.title.trim() || excerpt(a.body, 48) || "Untitled announcement";
+
+const appsCount = (a: StatusAnnouncement): string | null =>
+  a.kind === "maintenance" && a.apps.length > 0 ? `${a.apps.length} ${a.apps.length === 1 ? "app" : "apps"} under maintenance` : null;
+
+// One line for an announcement's row: what kind it is, what it covers, and
+// the start of what it says (when the title isn't already that).
+export function announcementLine(a: StatusAnnouncement): string {
+  const body = a.title.trim() ? excerpt(a.body, 70) : "";
+  return [STATUS_ANNOUNCEMENT_KIND_META[a.kind].label, appsCount(a), body].filter(Boolean).join(" · ");
+}
+
+// When it shows, in a few words, for the Schedule section.
+export function scheduleLine(a: StatusAnnouncement, state: AnnouncementState): string {
+  if (windowProblem(a) !== null) return "Check its times";
+  if (!a.startsAt && !a.endsAt) return "Shown until you remove it";
+  return state === "expired" ? "Over" : state === "scheduled" ? "Scheduled" : a.endsAt ? "Showing, with an end" : "Showing, with no end";
+}
+
+// Why a new announcement can't be added yet.
+export const newAnnouncementProblem = (a: StatusAnnouncement): string | null =>
+  !a.title.trim() && !a.body.trim() ? "It needs a title or a message." : null;

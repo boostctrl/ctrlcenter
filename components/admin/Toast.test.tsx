@@ -50,4 +50,18 @@ describe("ToastProvider", () => {
     expect(onUndo).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
+
+  it("drops a toast's pending dismissal when the page it was raised on goes away", () => {
+    vi.useFakeTimers();
+    const { unmount } = render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>
+    );
+    fireEvent.click(screen.getByText("go"));
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    // Nothing left to fire into a tree that is gone.
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

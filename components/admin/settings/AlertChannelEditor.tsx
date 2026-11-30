@@ -2,23 +2,13 @@
 
 import type { AlertChannel, AlertType } from "@/lib/schema";
 import { ALERT_TYPES, CHANNEL_TYPES } from "@/lib/schema";
-import { CHANNEL_LABELS, channelNamer, missingFields, subjectFilterKey } from "@/lib/alert-channels";
+import { CHANNEL_LABELS, missingFields, subjectFilterKey } from "@/lib/alert-channels";
 import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
-import {
-  ControlRow,
-  NumberField,
-  RemoveButton,
-  SelectField,
-  Switch,
-  TextField,
-  ToggleRow,
-  fieldLabelClasses,
-  subCardClasses,
-} from "../ui";
+import { ControlRow, NumberField, SelectField, TextField, ToggleRow, fieldLabelClasses } from "../ui";
 import AlertTest from "../AlertTest";
 
-type Event = "onDown" | "onRecovery" | "onWarning" | "onWebhooks" | "onSecurity";
-const EVENTS: { value: Event; label: string }[] = [
+export type ChannelEvent = "onDown" | "onRecovery" | "onWarning" | "onWebhooks" | "onSecurity";
+export const EVENTS: { value: ChannelEvent; label: string }[] = [
   { value: "onDown", label: "Down" },
   { value: "onRecovery", label: "Recovered" },
   { value: "onWarning", label: "Warnings" },
@@ -43,42 +33,85 @@ function filterWords(widgets: boolean, integrations: boolean): { label: string; 
   return { label: "Apps", hint: "Which apps' outages reach this channel." };
 }
 
-// One entry of the alert channel list (#291): its type, the fields that type
-// needs, which events and apps it takes, and its own Send test, named for the
-// channel so two of them never sound alike to a screen reader (#350) — a
-// namesake by its position in the list (#434).
-export function AlertChannelEditor({
+// A channel's editor, in two panes (#291, #589): where it goes, and what it
+// hears about. The Alerts page hosts them as the sections of the channel's
+// in-place editor. Their controls are named for the channel, so two of them
+// never sound alike to a screen reader (#350) — a namesake by its position in
+// the list (#434).
+
+type PaneProps = {
+  channel: AlertChannel;
+  // What the channel is called, told from its namesakes (#434, #442): the
+  // second unnamed webhook is "Webhook 2".
+  name: string;
+  onChange: (patch: Partial<AlertChannel>) => void;
+};
+
+// Where it goes: the service, its own name, the fields that service needs,
+// and a test through the stored channel.
+export function ChannelDestination({
   channel: ch,
-  channels,
+  name,
+  onChange,
+  saving,
+  stored = true,
+  formatLabel,
+  urlPlaceholder,
+}: PaneProps & {
+  // The Send test goes through the stored channel, so it waits out a save.
+  saving: boolean;
+  // False for a channel that isn't added yet: there is nothing to test.
+  stored?: boolean;
+  formatLabel: Record<AlertType, string>;
+  urlPlaceholder: Record<AlertType, string>;
+}) {
+  const missing = missingFields(ch);
+  const smtp = (patch: Partial<AlertChannel["smtp"]>) => onChange({ smtp: { ...ch.smtp, ...patch } });
+  return (
+    <>
+      <ToggleRow
+        label="Send to this channel"
+        hint="Off keeps its settings and sends nothing."
+        checked={ch.enabled}
+        onChange={(enabled) => onChange({ enabled })}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label="Service" value={ch.type} onChange={(e) => onChange({ type: e.target.value as AlertChannel["type"] })}>
+          {CHANNEL_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {CHANNEL_LABELS[t]}
+            </option>
+          ))}
+        </SelectField>
+        <TextField label="Name" placeholder={CHANNEL_LABELS[ch.type]} value={ch.name} onChange={(e) => onChange({ name: e.target.value })} />
+      </div>
+
+      <ChannelFields ch={ch} onChange={onChange} smtp={smtp} formatLabel={formatLabel} urlPlaceholder={urlPlaceholder} />
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {stored && <AlertTest channel={ch.id} ready={missing.length === 0} saving={saving} ariaLabel={`Send test from ${name}`} />}
+        {missing.length > 0 && <p className="text-xs text-status-warning">Add {andList(missing)} to start sending.</p>}
+      </div>
+    </>
+  );
+}
+
+// What it hears about: which events, and about which apps, widgets and
+// integrations.
+export function ChannelEvents({
+  channel: ch,
+  name,
+  onChange,
   apps,
   widgets = [],
   integrations = [],
-  saving,
-  formatLabel,
-  urlPlaceholder,
-  onChange,
-  onRemove,
-}: {
-  channel: AlertChannel;
-  // The whole list, for a name that tells this channel from a namesake.
-  channels: AlertChannel[];
+}: PaneProps & {
   // The monitored apps, the API widgets that send alerts (#539) and the
   // integrations that do (#540), for the filter.
   apps: { id: string; name: string }[];
   widgets?: { id: string; name: string }[];
   integrations?: { id: string; name: string }[];
-  saving: boolean;
-  formatLabel: Record<AlertType, string>;
-  urlPlaceholder: Record<AlertType, string>;
-  onChange: (patch: Partial<AlertChannel>) => void;
-  onRemove: () => void;
 }) {
-  // Told from its namesakes (#434, #442): the second unnamed webhook's
-  // heading reads "Webhook 2", and its controls are "Webhook 2 enabled",
-  // "Send test from Webhook 2".
-  const name = channelNamer(channels)(ch);
-  const missing = missingFields(ch);
-  const smtp = (patch: Partial<AlertChannel["smtp"]>) => onChange({ smtp: { ...ch.smtp, ...patch } });
   // An app filter naming apps that no longer exist (deleted since) still
   // counts as "only some", so the chips show and the stale ids can be cleared.
   const someApps = ch.apps.length > 0;
@@ -90,67 +123,19 @@ export function AlertChannelEditor({
     ...integrations.map((i) => ({ value: subjectFilterKey({ kind: "integration", id: i.id }), label: i.name })),
   ];
   const filter = filterWords(widgets.length > 0, integrations.length > 0);
-
   return (
-    <div className={`${subCardClasses} flex flex-col gap-3 p-3`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className={`${fieldLabelClasses} truncate`}>{name}</span>
-        <div className="flex shrink-0 items-center gap-2">
-          <label className="flex cursor-pointer items-center">
-            <Switch
-              checked={ch.enabled}
-              onChange={(enabled) => onChange({ enabled })}
-              label={`${name} enabled`}
-            />
-          </label>
-          <RemoveButton label={`Remove ${name}`} onClick={onRemove} />
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField
-          label="Service"
-          value={ch.type}
-          onChange={(e) => onChange({ type: e.target.value as AlertChannel["type"] })}
-        >
-          {CHANNEL_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {CHANNEL_LABELS[t]}
-            </option>
-          ))}
-        </SelectField>
-        <TextField
-          label="Name"
-          placeholder={CHANNEL_LABELS[ch.type]}
-          value={ch.name}
-          onChange={(e) => onChange({ name: e.target.value })}
-        />
-      </div>
-
-      <ChannelFields
-        ch={ch}
-        onChange={onChange}
-        smtp={smtp}
-        formatLabel={formatLabel}
-        urlPlaceholder={urlPlaceholder}
-      />
-
+    <>
       <div className="flex flex-col gap-1.5">
         <span className={fieldLabelClasses}>Send on</span>
         <ChipToggles
           label={`${name}: events`}
           options={EVENTS}
           selected={EVENTS.filter((e) => ch[e.value]).map((e) => e.value)}
-          onChange={(on) =>
-            onChange(Object.fromEntries(EVENTS.map((e) => [e.value, on.includes(e.value)])))
-          }
+          onChange={(on) => onChange(Object.fromEntries(EVENTS.map((e) => [e.value, on.includes(e.value)])))}
         />
       </div>
 
-      <ControlRow
-        label={filter.label}
-        hint={filter.hint}
-      >
+      <ControlRow label={filter.label} hint={filter.hint}>
         <ChipGroup
           label={`${name}: apps`}
           shrink
@@ -165,34 +150,13 @@ export function AlertChannelEditor({
           }
         />
       </ControlRow>
-      {someApps && (
-        <ChipToggles
-          label={`${name}: alert for`}
-          options={subjects}
-          selected={ch.apps}
-          onChange={(ids) => onChange({ apps: ids })}
-        />
-      )}
-
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <AlertTest
-          channel={ch.id}
-          ready={missing.length === 0}
-          saving={saving}
-          ariaLabel={`Send test from ${name}`}
-        />
-        {missing.length > 0 && (
-          <p className="text-xs text-status-warning">
-            Add {andList(missing)} to start sending.
-          </p>
-        )}
-      </div>
-    </div>
+      {someApps && <ChipToggles label={`${name}: alert for`} options={subjects} selected={ch.apps} onChange={(ids) => onChange({ apps: ids })} />}
+    </>
   );
 }
 
 // "a, b and c".
-function andList(items: string[]): string {
+export function andList(items: string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
