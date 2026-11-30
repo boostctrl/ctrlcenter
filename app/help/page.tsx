@@ -700,6 +700,16 @@ export default async function HelpPage() {
             address is http.
           </P>
           <P>
+            CtrlCenter reads TrueNAS 25.04 and later over its WebSocket API,
+            which replaces the REST API TrueNAS 26 removes. Set{" "}
+            <strong>Key&apos;s user</strong> beside the API key to the TrueNAS
+            user the key belongs to, such as <code>truenas_admin</code>:
+            that is how TrueNAS wants a key signed in, and TrueNAS 27 will
+            need it. A TrueNAS older than 25.04, or one behind a reverse
+            proxy that doesn&apos;t pass WebSockets on, is read over REST as
+            before, and <strong>Test connection</strong> says so.
+          </P>
+          <P>
             Everything about it is admin-only: the page, the data it polls,
             and the stored credentials all sit behind your sign-in, and
             nothing from an integration ever appears on the public dashboard.

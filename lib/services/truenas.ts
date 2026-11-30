@@ -1,7 +1,15 @@
-// Typed client for the TrueNAS SCALE middleware REST API (#193). Server-side
-// only — calls happen inside admin-gated routes via the monitor cache, and
-// the API key never reaches the browser. TrueNAS authenticates with an API
-// key as a Bearer token.
+// Typed client for the TrueNAS SCALE middleware (#193). Server-side only —
+// calls happen inside admin-gated routes via the monitor cache, and the API
+// key never reaches the browser.
+//
+// It speaks TrueNAS's JSON-RPC 2.0 API over a WebSocket at /api/current
+// (#230): REST, which it used to read, is deprecated in 25.04, raises an
+// alert each time it is called from 25.10.1, and is gone in TrueNAS 26.
+// Each reading opens a session, signs in with the key, makes its calls in
+// parallel and closes. A TrueNAS too old to have the WebSocket API (24.10
+// and earlier), or one behind a proxy that doesn't pass WebSockets on, is
+// read over REST as before, with the key as a Bearer token; so is a single
+// method this TrueNAS's WebSocket API doesn't have.
 //
 // The card answers "is my storage healthy": per-pool status and capacity, and
 // the active (non-dismissed) alerts, which already cover SMART failures,
@@ -9,6 +17,7 @@
 // write actions are permanently out of scope for the dashboard.
 
 import {
+  ServiceError,
   serviceBase,
   serviceRequest,
   parseJson,
@@ -16,9 +25,14 @@ import {
   runProbe,
   type ProbeResult,
 } from "./http";
+import { METHOD_NOT_FOUND, RpcError, RpcUnavailable, openRpc, type RpcSession } from "./jsonrpc-ws";
 import { isPlainHttp } from "../urls";
+import { log, hostOf } from "../log";
 
-export type TruenasConfig = { url: string; apiKey: string };
+// `username` is the TrueNAS user the key belongs to: with it, the session
+// signs in as TrueNAS 25.04 and later ask (auth.login_ex); without it, by
+// the key alone, which TrueNAS keeps until version 27.
+export type TruenasConfig = { url: string; apiKey: string; username?: string };
 
 export type TruenasPool = {
   name: string;
@@ -77,12 +91,17 @@ export const TRUENAS_APP_CAP = 60;
 // list and look resolved. The Monitor's summary keeps to its own few.
 export const TRUENAS_ALERT_CAP = 50;
 
-// Each TrueNAS app object is large (it carries the app's full config and catalog
-// metadata), so a host with dozens of apps returns a body far past the default
-// service cap — which would fail the whole fetch as "Response too large" and
-// show no apps at all. Give the app query a generous budget so the full roster
-// comes back.
+// Over REST each app object is large (it carries the app's full config and
+// catalog metadata), so a host with dozens of apps returns a body far past the
+// default service cap — which would fail the whole fetch as "Response too
+// large" and show no apps at all. The REST read of an older TrueNAS keeps this
+// budget; the WebSocket API's app.query asks for the few fields it shows
+// (APP_FIELDS) and fits the default cap.
 export const TRUENAS_MAX_BYTES = 24 * 1024 * 1024;
+
+// The fields of an app the snapshot reads: its config and catalog metadata,
+// which made the REST answer large, stay behind.
+const APP_FIELDS = ["name", "state", "upgrade_available", "active_workloads"];
 
 // --- Raw API shapes (only the fields the snapshot uses) ---
 
@@ -224,53 +243,125 @@ export function mapTruenasApps(raw: unknown): TruenasApp[] {
   return apps.slice(0, TRUENAS_APP_CAP);
 }
 
-async function truenasJson<T>(
-  cfg: TruenasConfig,
-  path: string,
-  maxBytes?: number
-): Promise<T> {
-  return truenasCall<T>(cfg, path, {}, maxBytes);
-}
-
 // TrueNAS 25.04 and later revoke an API key the first time it arrives over
 // plain http (#560), and then answer like any wrong key: over http, a
-// refused key says it may be that.
+// refused key says it may be that. The same goes for a plain ws:// session.
 export const REVOKED_OVER_HTTP =
   "Invalid API key. TrueNAS 25.04 and later revoke a key sent over plain http: reset it in TrueNAS and use the https address.";
 
-async function truenasCall<T>(
-  cfg: TruenasConfig,
-  path: string,
-  init: RequestInit = {},
-  maxBytes?: number
-): Promise<T> {
+// --- Reading TrueNAS, over either API ---
+
+// One call, as both APIs ask for it: the JSON-RPC method and its params, and
+// the REST path (with its request, and a byte budget) that answers the same.
+type Call = { method: string; params?: unknown[]; rest: string; init?: RequestInit; maxBytes?: number };
+
+// What a reading calls through: the WebSocket session, or REST.
+type Source = { api: "websocket" | "rest"; get<T>(c: Call): Promise<T> };
+
+async function restCall<T>(cfg: TruenasConfig, c: Pick<Call, "rest" | "init" | "maxBytes">): Promise<T> {
   const base = serviceBase(cfg.url);
+  const init = c.init ?? {};
   const { res, text } = await serviceRequest(
-    `${base}${path}`,
+    `${base}${c.rest}`,
     { ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${cfg.apiKey}` } },
-    maxBytes
+    c.maxBytes
   );
   const refused = isPlainHttp(base) ? REVOKED_OVER_HTTP : "Invalid API key";
   throwForStatus(res, { 401: refused, 403: refused });
   return parseJson<T>(text);
 }
 
-export async function getTruenasSnapshot(
-  cfg: TruenasConfig
-): Promise<TruenasSnapshot> {
+const restSource = (cfg: TruenasConfig): Source => ({ api: "rest", get: (c) => restCall(cfg, c) });
+
+// The session's calls. A method this TrueNAS's WebSocket API doesn't have
+// is asked of REST instead, as long as REST is there.
+const rpcSource = (cfg: TruenasConfig, rpc: RpcSession): Source => ({
+  api: "websocket",
+  get: <T,>(c: Call) =>
+    rpc.call<T>(c.method, c.params ?? []).catch((e: unknown) => {
+      if (e instanceof RpcError && e.code === METHOD_NOT_FOUND) return restCall<T>(cfg, c);
+      throw e;
+    }),
+});
+
+// The WebSocket API's address for a TrueNAS at `base`: ws:// beside
+// http://, wss:// beside https://, under any path the address has.
+export function truenasRpcUrl(base: string): string {
+  return `${base.replace(/^http/i, "ws")}/api/current`;
+}
+
+// Sign the session in with the key: as the key's user when one is set
+// (auth.login_ex with API_KEY_PLAIN, which TrueNAS 25.04 and later want),
+// else by the key alone (auth.login_with_api_key, deprecated, removed in
+// TrueNAS 27).
+async function signIn(rpc: RpcSession, cfg: TruenasConfig, base: string): Promise<void> {
+  const refused = isPlainHttp(base) ? REVOKED_OVER_HTTP : "Invalid API key";
+  const username = cfg.username?.trim();
+  if (username) {
+    const r = await rpc.call<{ response_type?: unknown } | null>("auth.login_ex", [
+      { mechanism: "API_KEY_PLAIN", username, api_key: cfg.apiKey },
+    ]);
+    const outcome = r && typeof r === "object" ? r.response_type : undefined;
+    if (outcome === "SUCCESS") return;
+    if (outcome === "EXPIRED") throw new ServiceError("The API key has expired: make a new one in TrueNAS");
+    throw new ServiceError(isPlainHttp(base) ? refused : `${refused}, or it isn't ${username}'s`);
+  }
+  const ok = await rpc.call<unknown>("auth.login_with_api_key", [cfg.apiKey]).catch((e: unknown) => {
+    if (e instanceof RpcError && e.code === METHOD_NOT_FOUND) {
+      throw new ServiceError("This TrueNAS signs in by the key's user: add the username the key belongs to");
+    }
+    throw e;
+  });
+  if (ok !== true) throw new ServiceError(refused);
+}
+
+// Addresses already said, once a process, to be read over REST.
+const toldRest = new Set<string>();
+
+// Run a reading against TrueNAS: over a WebSocket session when the address
+// has one, signed in and closed after; else over REST. Nothing at the
+// address answering as a WebSocket is the only thing that falls back: a
+// session that opened and then failed (a refused key, a timeout) fails the
+// reading, as a REST error would have.
+async function withTruenas<T>(cfg: TruenasConfig, read: (src: Source) => Promise<T>): Promise<T> {
+  const base = serviceBase(cfg.url);
+  let rpc: RpcSession;
+  try {
+    rpc = await openRpc(truenasRpcUrl(base));
+  } catch (e) {
+    if (!(e instanceof RpcUnavailable)) throw e;
+    const out = await read(restSource(cfg));
+    if (!toldRest.has(base)) {
+      toldRest.add(base);
+      log.info("TrueNAS has no WebSocket API at this address; reading it over REST", { host: hostOf(base) });
+    }
+    return out;
+  }
+  try {
+    await signIn(rpc, cfg, base);
+    return await read(rpcSource(cfg, rpc));
+  } finally {
+    rpc.close();
+  }
+}
+
+// The snapshot's three lists, through either API.
+async function readSnapshot(src: Source): Promise<TruenasSnapshot> {
   const [poolsR, appsR, alertsR] = await Promise.allSettled([
-    truenasJson<RawPool[]>(cfg, "/api/v2.0/pool"),
-    // An explicit limit (in case the endpoint imposes a smaller default page)
-    // plus a raised byte budget, so the whole app roster comes back.
-    truenasJson<RawApp[]>(
-      cfg,
-      `/api/v2.0/app?limit=${TRUENAS_APP_CAP}`,
-      TRUENAS_MAX_BYTES
-    ),
-    truenasJson<RawAlert[]>(cfg, "/api/v2.0/alert/list"),
+    src.get<RawPool[]>({ method: "pool.query", rest: "/api/v2.0/pool" }),
+    // Only the fields shown, and no config (it comes only when asked for);
+    // over REST, an explicit limit and a raised byte budget, so the whole
+    // roster comes back.
+    src.get<RawApp[]>({
+      method: "app.query",
+      params: [[], { select: APP_FIELDS, limit: TRUENAS_APP_CAP }],
+      rest: `/api/v2.0/app?limit=${TRUENAS_APP_CAP}`,
+      maxBytes: TRUENAS_MAX_BYTES,
+    }),
+    src.get<RawAlert[]>({ method: "alert.list", rest: "/api/v2.0/alert/list" }),
   ]);
   // Pools failing means the key or host is wrong — surface it. A failed apps or
-  // alert list alone (an older SCALE without /app, or a key-scope quirk)
+  // alert list alone (an older SCALE without apps, or a key-scope quirk)
   // shouldn't blank the pools; those sections just come back empty.
   if (poolsR.status === "rejected") throw poolsR.reason;
   const unread = [
@@ -283,6 +374,10 @@ export async function getTruenasSnapshot(
     alerts: alertsR.status === "fulfilled" ? mapTruenasAlerts(alertsR.value) : [],
     ...(unread.length > 0 ? { unread } : {}),
   };
+}
+
+export function getTruenasSnapshot(cfg: TruenasConfig): Promise<TruenasSnapshot> {
+  return withTruenas(cfg, readSnapshot);
 }
 
 // --- The detail page's extras (#528): the system, each disk with its
@@ -424,41 +519,41 @@ export function mapTruenasDisks(raw: unknown, pools: unknown, temperatures: unkn
 
 // The detail read: the snapshot, plus the system, disks and each pool's
 // scan, each best effort, so one TrueNAS won't answer leaves its part empty.
-export async function getTruenasDetail(cfg: TruenasConfig): Promise<TruenasDetail> {
-  const quiet = <T,>(path: string, init?: RequestInit) =>
-    truenasCall<T>(cfg, path, init).catch(() => null);
-  const [snapshot, system, pools, disks, temperatures] = await Promise.all([
-    getTruenasSnapshot(cfg),
-    quiet<unknown>("/api/v2.0/system/info"),
-    quiet<unknown>("/api/v2.0/pool"),
-    quiet<unknown>(`/api/v2.0/disk?limit=${TRUENAS_DISK_CAP}`),
-    quiet<unknown>("/api/v2.0/disk/temperatures", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ names: [] }),
-    }),
-  ]);
-  return {
-    ...snapshot,
-    system: mapTruenasSystem(system),
-    disks: mapTruenasDisks(disks, pools, temperatures),
-    poolDetail: mapTruenasPoolDetail(pools),
-  };
+// One session for all of it.
+export function getTruenasDetail(cfg: TruenasConfig): Promise<TruenasDetail> {
+  return withTruenas(cfg, async (src) => {
+    const quiet = <T,>(c: Call) => src.get<T>(c).catch(() => null);
+    const [snapshot, system, pools, disks, temperatures] = await Promise.all([
+      readSnapshot(src),
+      quiet<unknown>({ method: "system.info", rest: "/api/v2.0/system/info" }),
+      quiet<unknown>({ method: "pool.query", rest: "/api/v2.0/pool" }),
+      quiet<unknown>({ method: "disk.query", params: [[], { limit: TRUENAS_DISK_CAP }], rest: `/api/v2.0/disk?limit=${TRUENAS_DISK_CAP}` }),
+      quiet<unknown>({
+        method: "disk.temperatures",
+        params: [[]],
+        rest: "/api/v2.0/disk/temperatures",
+        init: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names: [] }) },
+      }),
+    ]);
+    return {
+      ...snapshot,
+      system: mapTruenasSystem(system),
+      disks: mapTruenasDisks(disks, pools, temperatures),
+      poolDetail: mapTruenasPoolDetail(pools),
+    };
+  });
 }
 
-// Fresh reachability check for the admin's "Test connection" button. The
-// system/info endpoint needs the key and names the version, so success proves
-// both the key and that TrueNAS is on the other end.
+// Fresh reachability check for the admin's "Test connection" button.
+// system.info needs the key and names the version, so success proves both
+// the key and that TrueNAS is on the other end. It says when the older REST
+// API answered, which TrueNAS 26 no longer has.
 export async function probeTruenas(cfg: TruenasConfig): Promise<ProbeResult> {
-  return runProbe("truenas", async () => {
-    const info = await truenasJson<{ version?: string }>(
-      cfg,
-      "/api/v2.0/system/info"
-    );
-    const version =
-      typeof info.version === "string" && info.version !== ""
-        ? ` ${info.version}`
-        : "";
-    return `TrueNAS${version}`;
-  });
+  return runProbe("truenas", () =>
+    withTruenas(cfg, async (src) => {
+      const info = await src.get<{ version?: string } | null>({ method: "system.info", rest: "/api/v2.0/system/info" });
+      const version = typeof info?.version === "string" && info.version !== "" ? ` ${info.version}` : "";
+      return `TrueNAS${version}${src.api === "rest" ? " (over its older REST API)" : ""}`;
+    })
+  );
 }

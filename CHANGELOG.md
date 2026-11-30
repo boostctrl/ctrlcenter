@@ -138,6 +138,16 @@ here.
 
 ### Changed
 
+- **TrueNAS is read over its WebSocket API.** TrueNAS deprecated the REST
+  API CtrlCenter used in 25.04, raises an alert each time it is called from
+  25.10.1, and removes it in TrueNAS 26. CtrlCenter now reads TrueNAS 25.04
+  and later the way TrueNAS asks, over its WebSocket API, and asks for only
+  the app fields it shows, so a TrueNAS with many apps answers much less.
+  Add the TrueNAS user the API key belongs to (such as `truenas_admin`) as
+  the integration's new **Key's user**: that is how TrueNAS wants a key
+  signed in, and TrueNAS 27 will need it. A TrueNAS older than 25.04, or one
+  behind a reverse proxy that doesn't pass WebSockets on, is read over REST
+  as before, and **Test connection** says so. (#230)
 - **Alerts arrive as reports too.** An outage, a recovery, a warning, a
   widget past its threshold or an integration's problem is laid out like a
   relayed event on every channel that shows reports, email included: what

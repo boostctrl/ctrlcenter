@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Duplex } from "node:stream";
+import { FAKE_KEY, acceptWebSocket, truenasRpc } from "../../scripts/fake-services.mjs";
 import {
   getTruenasSnapshot,
+  getTruenasDetail,
   probeTruenas,
   mapTruenasPools,
   mapTruenasApps,
@@ -13,7 +18,10 @@ import {
   REVOKED_OVER_HTTP,
 } from "./truenas";
 
-const CFG = { url: "http://truenas.local/", apiKey: "1-abcdef" };
+// Over REST: the address has no WebSocket API (nothing listens there; the
+// REST answers are stubbed), as on a TrueNAS older than 25.04 (#230).
+const CFG = { url: "http://127.0.0.1:9/", apiKey: "1-abcdef" };
+const HTTPS = "https://127.0.0.1:9";
 
 const POOLS = [
   {
@@ -93,7 +101,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("getTruenasSnapshot", () => {
+describe("getTruenasSnapshot over REST (a TrueNAS without the WebSocket API)", () => {
   it("maps pools and active alerts", async () => {
     const fetchMock = stubApi({});
     const snap = await getTruenasSnapshot(CFG);
@@ -179,7 +187,7 @@ describe("getTruenasSnapshot", () => {
 
   it("maps a 401 on the pool list to an invalid-key message", async () => {
     stubApi({ fail: (url) => (url.includes("/api/v2.0/pool") ? 401 : null) });
-    await expect(getTruenasSnapshot({ ...CFG, url: "https://truenas.local/" })).rejects.toThrow(/^Invalid API key$/);
+    await expect(getTruenasSnapshot({ ...CFG, url: `${HTTPS}/` })).rejects.toThrow(/^Invalid API key$/);
   });
 
   it("says a key refused over plain http may have been revoked for it (#560)", async () => {
@@ -187,7 +195,7 @@ describe("getTruenasSnapshot", () => {
     await expect(getTruenasSnapshot(CFG)).rejects.toThrow(REVOKED_OVER_HTTP);
     stubApi({ fail: () => 403 });
     expect(await probeTruenas(CFG)).toEqual({ ok: false, error: REVOKED_OVER_HTTP });
-    expect(await probeTruenas({ ...CFG, url: "https://truenas.local" })).toEqual({ ok: false, error: "Invalid API key" });
+    expect(await probeTruenas({ ...CFG, url: HTTPS })).toEqual({ ok: false, error: "Invalid API key" });
   });
 });
 
@@ -261,11 +269,11 @@ describe("mapTruenasAlerts", () => {
 });
 
 describe("probeTruenas", () => {
-  it("names the version that answered", async () => {
+  it("names the version that answered, and that it was the older REST API", async () => {
     stubApi({});
     expect(await probeTruenas(CFG)).toEqual({
       ok: true,
-      detail: "TrueNAS TrueNAS-SCALE-24.04",
+      detail: "TrueNAS TrueNAS-SCALE-24.04 (over its older REST API)",
     });
   });
 
@@ -324,5 +332,148 @@ describe("the TrueNAS detail's extras (#528)", () => {
       ["nvme0n1", "fast", null, "SSD"],
       ["sdz", null, null, ""],
     ]);
+  });
+});
+
+// #230: TrueNAS's JSON-RPC API over a WebSocket at /api/current, against
+// the sample TrueNAS (scripts/fake-services.mjs) or a server of the test's
+// own. REST is stubbed to fail, so nothing reads it unnoticed.
+describe("over the WebSocket API (#230)", () => {
+  type Call = { method: string; params: unknown[] };
+  let server: http.Server | null = null;
+  afterEach(async () => {
+    server?.closeAllConnections();
+    await new Promise<void>((r) => (server ? server.close(() => r()) : r()));
+    server = null;
+  });
+  // A TrueNAS at http://127.0.0.1:<port>, its WebSocket API answered by
+  // `rpc` (the sample by default); what was called is in `calls`.
+  async function truenasAt(rpc?: (req: http.IncomingMessage, socket: Duplex, calls: Call[]) => void) {
+    const calls: Call[] = [];
+    server = http.createServer((_, res) => res.writeHead(404).end());
+    server.on("upgrade", (req: http.IncomingMessage, socket: Duplex) => {
+      if (req.url !== "/api/current") return socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
+      (rpc ?? truenasRpc)(req, socket, calls);
+    });
+    await new Promise<void>((r) => server!.listen(0, "127.0.0.1", () => r()));
+    return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, calls };
+  }
+  const noRest = () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response("REST isn't here", { status: 410 }));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+
+  it("reads the snapshot in one session, asking for only the app fields it shows", async () => {
+    const fetchMock = noRest();
+    const { url, calls } = await truenasAt();
+    const snap = await getTruenasSnapshot({ url, apiKey: FAKE_KEY });
+    expect(snap.pools.map((p) => [p.name, p.healthy])).toEqual([
+      ["tank", true],
+      ["fast", true],
+      ["backup", false],
+    ]);
+    expect(snap.apps[0]).toMatchObject({ name: "minio", running: false });
+    expect(snap.apps.find((a) => a.name === "immich")).toMatchObject({ containers: 4, upgradeAvailable: true });
+    expect(snap.alerts.map((a) => a.level)).toEqual(["critical", "warning"]);
+    expect(snap.unread).toBeUndefined();
+    // Signed in by the key alone (no user set), then the three calls.
+    expect(calls.map((c) => c.method)).toEqual(["auth.login_with_api_key", "pool.query", "app.query", "alert.list"]);
+    // No config, no catalog metadata: only what the card and page read.
+    expect(calls.find((c) => c.method === "app.query")?.params).toEqual([
+      [],
+      { select: ["name", "state", "upgrade_available", "active_workloads"], limit: 60 },
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("signs in as the key's user when one is set", async () => {
+    noRest();
+    const { url, calls } = await truenasAt();
+    await getTruenasSnapshot({ url, apiKey: FAKE_KEY, username: " truenas_admin " });
+    expect(calls[0]).toEqual({
+      method: "auth.login_ex",
+      params: [{ mechanism: "API_KEY_PLAIN", username: "truenas_admin", api_key: FAKE_KEY }],
+    });
+  });
+
+  it("reads the detail in the same single session", async () => {
+    noRest();
+    const { url, calls } = await truenasAt();
+    const detail = await getTruenasDetail({ url, apiKey: FAKE_KEY });
+    expect(detail.system).toMatchObject({ version: "TrueNAS-SCALE-25.04.1", hostname: "nas", cores: 16 });
+    expect(detail.disks[0]).toMatchObject({ name: "sdg", pool: "backup", temperature: 52 });
+    expect(detail.poolDetail.find((p) => p.name === "backup")?.scan).toMatchObject({ kind: "resilver", errors: 3 });
+    expect(calls.filter((c) => c.method.startsWith("auth."))).toHaveLength(1);
+    expect(calls.find((c) => c.method === "disk.temperatures")?.params).toEqual([[]]);
+  });
+
+  it("names the version in the probe, with nothing said of REST", async () => {
+    noRest();
+    const { url } = await truenasAt();
+    expect(await probeTruenas({ url, apiKey: FAKE_KEY })).toEqual({ ok: true, detail: "TrueNAS TrueNAS-SCALE-25.04.1" });
+  });
+
+  it("refuses a wrong key, saying over plain http that it may have been revoked (#560)", async () => {
+    const fetchMock = noRest();
+    const { url } = await truenasAt();
+    await expect(getTruenasSnapshot({ url, apiKey: "wrong" })).rejects.toThrow(REVOKED_OVER_HTTP);
+    expect(await probeTruenas({ url, apiKey: "wrong", username: "truenas_admin" })).toEqual({ ok: false, error: REVOKED_OVER_HTTP });
+    // A refused key is no reason to try REST.
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // A TrueNAS whose WebSocket API answers `methods` and refuses any other
+  // as not found, signed in by the key.
+  const partial = (methods: Record<string, unknown>) => (req: http.IncomingMessage, socket: Duplex, calls: Call[]) =>
+    acceptWebSocket(req, socket, (text: string, ws: { send: (t: string) => void }) => {
+      const msg = JSON.parse(text) as { id: number; method: string; params: unknown[] };
+      calls.push({ method: msg.method, params: msg.params });
+      const answer = msg.method in methods ? { result: methods[msg.method] } : { error: { code: -32601, message: "Method not found" } };
+      ws.send(JSON.stringify({ jsonrpc: "2.0", id: msg.id, ...answer }));
+    });
+
+  it("asks REST for a method this TrueNAS's WebSocket API doesn't have", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) =>
+      String(input).endsWith("/api/v2.0/disk/temperatures") ? new Response(JSON.stringify({ sda: 41 })) : new Response("no", { status: 404 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { url } = await truenasAt(
+      partial({
+        "auth.login_with_api_key": true,
+        "pool.query": POOLS,
+        "app.query": APPS,
+        "alert.list": ALERTS,
+        "system.info": { version: "25.04.0" },
+        "disk.query": [{ name: "sda", model: "M", size: 1, type: "HDD" }],
+      })
+    );
+    const detail = await getTruenasDetail({ url, apiKey: "k" });
+    expect(detail.disks).toEqual([{ name: "sda", model: "M", size: 1, kind: "HDD", pool: null, temperature: 41 }]);
+    expect(fetchMock.mock.calls.map((c) => String(c[0]))).toEqual([`${url}/api/v2.0/disk/temperatures`]);
+    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toMatchObject({ Authorization: "Bearer k" });
+  });
+
+  it("says to add the key's user once the key alone can't sign in", async () => {
+    noRest();
+    const { url } = await truenasAt(partial({ "pool.query": [] }));
+    expect(await probeTruenas({ url, apiKey: "k" })).toEqual({
+      ok: false,
+      error: "This TrueNAS signs in by the key's user: add the username the key belongs to",
+    });
+  });
+
+  it("says when the key has expired, or isn't the user's", async () => {
+    noRest();
+    const { url } = await truenasAt(partial({ "auth.login_ex": { response_type: "EXPIRED" } }));
+    expect(await probeTruenas({ url, apiKey: "k", username: "admin" })).toEqual({
+      ok: false,
+      error: "The API key has expired: make a new one in TrueNAS",
+    });
+    server?.closeAllConnections();
+    await new Promise<void>((r) => server!.close(() => r()));
+    // Refused over plain http: the revoked-key message, whoever the user.
+    const other = await truenasAt(partial({ "auth.login_ex": { response_type: "AUTH_ERR" } }));
+    expect(await probeTruenas({ url: other.url, apiKey: "k", username: "admin" })).toEqual({ ok: false, error: REVOKED_OVER_HTTP });
   });
 });

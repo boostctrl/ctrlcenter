@@ -278,6 +278,24 @@ describe("Integrations: configuring (#586)", () => {
     expect(behind.value).toBe("");
   });
 
+  it("asks a TrueNAS for the user its key belongs to, saved with it (#230)", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    const editor = editorOf("Configure NAS");
+    // The field's hint is part of its label.
+    const field = within(editor).getByRole("textbox", { name: /^Key's user/ });
+    await user.type(field, "truenas_admin");
+    await waitFor(() => expect(saves.at(-1)?.upsert?.[0].username).toBe("truenas_admin"), { timeout: 2000 });
+  });
+
+  it("asks no user of a type whose key is all it signs in with", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Configure Sonarr 4K" }));
+    expect(within(editorOf("Configure Sonarr 4K")).queryByRole("textbox", { name: /^Key's user/ })).toBeNull();
+  });
+
   it("offers no such choice to a type that guards nothing", async () => {
     const user = userEvent.setup();
     mount();

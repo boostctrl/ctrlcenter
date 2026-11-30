@@ -363,6 +363,27 @@ export default function IntegrationsManager({ initial, initialEdit }: { initial:
                   onChange={(password) => set({ ...draft, password })}
                 />
               </div>
+            ) : meta.keyUserHint ? (
+              // The key and the user it belongs to (TrueNAS, #230).
+              <div className="grid gap-4 @[520px]:grid-cols-2">
+                <SecretField
+                  label="API key"
+                  value={draft.apiKey}
+                  stored={stored?.apiKey === SECRET_PLACEHOLDER}
+                  hint={meta.keyHint}
+                  onChange={(apiKey) => set({ ...draft, apiKey })}
+                />
+                <TextField
+                  label="Key's user"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder="truenas_admin"
+                  hint={meta.keyUserHint}
+                  value={draft.username}
+                  onChange={(e) => set({ ...draft, username: e.target.value })}
+                />
+              </div>
             ) : (
               <SecretField
                 label="API key"

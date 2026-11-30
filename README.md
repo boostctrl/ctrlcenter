@@ -461,6 +461,7 @@ integrations:               # the private Integrations page's connections, any
       apiKey: "${PORTAINER_TOKEN}", allowActions: true }
   - { id: truenas, type: truenas, url: "https://truenas.lan",  # https: TrueNAS 25.04
       apiKey: "${TRUENAS_KEY}",    # and later revoke a key sent over plain http
+      username: truenas_admin,     # the key's user: how TrueNAS signs a key in
       alertOn: [pool, alert, app] }  # alert when a pool isn't healthy, TrueNAS
                                      # raises an alert, or an app stops
   # alertOn by type: truenas pool | alert | app; sonarr and radarr health;
