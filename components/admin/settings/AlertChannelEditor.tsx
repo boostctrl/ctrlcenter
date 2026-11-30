@@ -155,6 +155,13 @@ export function ChannelEvents({
   );
 }
 
+// How each webhook format shows a report, for its switch's hint.
+const REPORT_HINT: Record<Exclude<AlertType, "generic">, string> = {
+  discord: "An event arrives as an embed: the headline, the facts, the poster and a link.",
+  slack: "An event arrives as blocks: the headline, the facts, the poster and a link.",
+  ntfy: "An event arrives as Markdown with its poster attached. The Android and web apps show it formatted; the iOS app shows Markdown as typed.",
+};
+
 // "a, b and c".
 export function andList(items: string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
@@ -193,6 +200,12 @@ function ChannelFields({
     />
   );
 
+  // The report in place of one line (#534), on by default. Each service
+  // shows it its own way, so each says how; off is the line it always sent.
+  const report = (how: string) => (
+    <ToggleRow label="Full report" hint={`${how} Off sends one line.`} checked={ch.rich} onChange={(rich) => onChange({ rich })} />
+  );
+
   switch (ch.type) {
     case "webhook":
       return (
@@ -209,6 +222,9 @@ function ChannelFields({
             ))}
           </SelectField>
           {url("Webhook URL", urlPlaceholder[ch.format])}
+          {/* A generic webhook's payload is read by a handler of the
+              admin's own, so it stays as it is. */}
+          {ch.format !== "generic" && report(REPORT_HINT[ch.format])}
         </>
       );
     case "telegram":
@@ -222,6 +238,7 @@ function ChannelFields({
             onChange={(e) => onChange({ chatId: e.target.value })}
             hint="Message the bot first. A group or channel ID starts with -."
           />
+          {report("An event arrives formatted, its poster as a photo.")}
         </>
       );
     case "gotify":
@@ -229,6 +246,7 @@ function ChannelFields({
         <>
           {url("Server URL", "https://gotify.example.com")}
           {secret("token", "App token", "Create an application in Gotify for CtrlCenter.")}
+          {report("An event arrives as Markdown, its poster in the Android notification.")}
         </>
       );
     case "pushover":
@@ -236,6 +254,7 @@ function ChannelFields({
         <>
           {secret("token", "API token", "Register CtrlCenter as an application in Pushover.")}
           {secret("userKey", "User key", "Your user key, or a delivery group's key.")}
+          {report("An event arrives formatted, with its poster, which CtrlCenter fetches from TMDB or TheTVDB to send along.")}
         </>
       );
     case "apprise":

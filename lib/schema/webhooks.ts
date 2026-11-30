@@ -55,15 +55,17 @@ export const webhooksSchema = z.object({
   // Which events share a burst (#359): like events, everything from one
   // app, or everything. Nothing when the window is off.
   digestScope: z.enum(DIGEST_SCOPES).default("event"),
-  // What the email report carries (#347; lib/webhook-email.ts): the poster
-  // beside the headline, the facts table (quality, size, release group,
-  // indexer, requester…) and the synopsis — an overview can spoil an
-  // episode. Every other channel gets the one-line summary regardless. All
-  // on by default, so a config from before these existed reads the same.
+  // What the report carries (#347; lib/webhook-email.ts), on every channel
+  // that shows one (#534): the poster beside the headline, the facts table
+  // (quality, size, release group, indexer, requester…) and the synopsis —
+  // an overview can spoil an episode. A channel sending one line sends it
+  // regardless. All on by default, so a config from before these existed
+  // reads the same.
   poster: z.boolean().default(true),
   facts: z.boolean().default(true),
   synopsis: z.boolean().default(true),
-  // Put in front of every webhook email subject, for a mail rule to file on.
+  // Put in front of every webhook email subject and push title, for a mail
+  // rule to file on.
   // Short: it counts toward the subject's 78-character cap, and the renderer
   // cleans it like any other header text.
   subjectPrefix: z.string().max(40).default(""),

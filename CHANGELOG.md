@@ -14,6 +14,28 @@ here.
 
 ### Added
 
+- **The full report on Discord, Slack, Telegram, ntfy, Gotify and
+  Pushover.** These channels used to get one line for an inbound webhook
+  event. They now get what the email shows, each in its service's own
+  formatting:
+  - **Discord**: an embed, coloured by how the event went, with the facts as
+    fields, the poster as its thumbnail and the headline linked back into
+    the app.
+  - **Slack**: blocks, with the facts two to a row and the poster beside
+    the headline.
+  - **Telegram**: the poster as a photo with the report as its caption, or
+    a formatted message when there is no poster.
+  - **Pushover**: a formatted message with the poster attached and a link
+    that opens the app. Pushover takes no image by address, so CtrlCenter
+    fetches the poster to send along, and only from TMDB or TheTVDB.
+  - **ntfy** and **Gotify**: Markdown, with the poster and a tap that opens
+    the app.
+
+  The poster, facts table, synopsis and subject prefix switches in Admin →
+  Inbound webhooks apply to all of them. Each of these channels has a **Full
+  report** switch (Admin → Alerts), on by default: turn it off to get the
+  one line again, which the ntfy app on iOS needs because it shows Markdown
+  as typed. A generic webhook's JSON is unchanged. (#534)
 - **An API widget can send alerts when its number crosses its thresholds.**
   Turn on **Send alerts** in the widget's settings: going past warn sends a
   warning, past critical a down alert, and coming back a recovery, through
@@ -105,6 +127,18 @@ here.
 
 ### Changed
 
+- **Alerts arrive as reports too.** An outage, a recovery, a warning, a
+  widget past its threshold or an integration's problem is laid out like a
+  relayed event on every channel that shows reports, email included: what
+  it is about and how it stands, what happened, and a link to the app or to
+  where CtrlCenter shows it. Alerts from integrations and widgets list what
+  they know as facts, such as each pool with its status, or a widget's
+  number beside its thresholds; one message about several problems lists
+  each. The time in an alert email is now in your site's time zone, and an
+  email channel's subject template works as before. (#534)
+- **"Email and Apprise report" is now "Report".** The card in Admin →
+  Inbound webhooks covers every channel, and its preview shows the Markdown
+  that ntfy and Gotify channels get as well as Apprise. (#534)
 - **`/admin` is the Overview.** It used to send you on to Apps. Signing in,
   skipping or finishing the first-run setup, and the sidebar's first item
   all land there now; Apps is one click below it. Addresses from the old
@@ -292,6 +326,12 @@ here.
   at six, and the Integrations page counts them all. (#540)
 
 ### Fixed
+
+- **An ntfy notification keeps its title when the title isn't plain
+  ASCII.** A title with an accent, an emoji or a symbol was left out, so
+  every widget alert past a threshold ("Pool used: 95 % (critical ≥ 90)")
+  arrived untitled while its recovery had one. A link with such characters
+  in it no longer stops the notification from sending either. (#561)
 
 - **The password card stopped talking about ADMIN_PASSWORD to everyone.**
   It said "Admin password" and explained the `ADMIN_PASSWORD` environment

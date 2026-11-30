@@ -165,6 +165,32 @@ describe("WebhookPreview (#347)", () => {
     expect(screen.queryByRole("button", { name: /^Send sample/ })).toBeNull();
   });
 
+  it("shows the Markdown a channel that reads it gets, named for the ones there are (#532, #534)", () => {
+    const { rerender } = render(<WebhookPreview {...props} />);
+    // A generic webhook and an email read none.
+    expect(screen.queryByText(/^Markdown version/)).toBeNull();
+    // What a channel without the report sends is always shown, and says so.
+    expect(screen.getByText("One-line summary")).toBeTruthy();
+    expect(screen.getByText(/What a generic webhook sends, and a channel with Full report off\./)).toBeTruthy();
+    const readers = alertsSchema.parse({
+      channels: [
+        { id: "n", type: "webhook", format: "ntfy", url: "https://ntfy.test/t" },
+        { id: "g", type: "gotify", url: "https://gotify.test", token: "t" },
+        { id: "a", type: "apprise", url: "http://apprise.test/notify" },
+        { id: "d", type: "webhook", format: "discord", url: "https://discord.test/h" },
+      ],
+    });
+    rerender(<WebhookPreview {...props} alerts={readers} />);
+    expect(screen.getByText("Markdown version (Apprise, ntfy, Gotify)")).toBeTruthy();
+    expect(screen.getByText(/\*\*The Bear\*\*/)).toBeTruthy();
+    // One sending the line isn't a reader.
+    const [ntfy, gotify, , discord] = readers.channels;
+    rerender(<WebhookPreview {...props} alerts={{ ...readers, channels: [{ ...ntfy, rich: false }, gotify, discord] }} />);
+    expect(screen.getByText("Markdown version (Gotify)")).toBeTruthy();
+    rerender(<WebhookPreview {...props} alerts={{ ...readers, channels: [discord] }} />);
+    expect(screen.queryByText(/^Markdown version/)).toBeNull();
+  });
+
   it("tells two unnamed channels of one type apart by their place in the channel list (#434)", () => {
     const twins = alertsSchema.parse({
       channels: [

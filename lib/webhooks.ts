@@ -26,8 +26,9 @@ export type ReportFact = {
   mono?: boolean;
 };
 
-// Everything a channel might show about one event. The email renders it all;
-// toContent() flattens it to the one-liner the chat and push channels get.
+// Everything a channel might show about one event. The email renders it
+// all, and so does each chat and push service as far as it can (#534);
+// toContent() flattens it to the one line a channel without reports sends.
 // Every string here is payload text, cut to a readable length as it is read
 // (the bounds below) but never escaped — the renderer escapes.
 export type WebhookReport = {
@@ -125,14 +126,20 @@ export type WebhookDigest = {
   folds?: string;
 };
 
+// What a renderer reads of a report: everything but where it was parsed from.
+export type ReportSheet = Omit<WebhookReport, "service" | "eventType">;
+
 // What the channels relay: the flat contract every builder reads, plus the
 // report the email renders and, for an event that may be one of a burst, the
-// digest it joins.
+// digest it joins. `sheet` is a report made here rather than parsed from a
+// payload — an alert's (#534) — which every renderer shows as it would a
+// relayed one, without the "relayed from" line.
 export type WebhookNotification = {
   title: string;
   body?: string;
   url?: string;
   report?: WebhookReport;
+  sheet?: ReportSheet;
   digest?: WebhookDigest;
 };
 
@@ -1194,8 +1201,8 @@ export function parseSeerrWebhook(payload: unknown, opts: ParseOptions = {}): We
   );
 }
 
-// Flatten a report to what the chat and push channels relay — one line, a
-// short detail, a link — and carry the report along for the email, and the
+// Flatten a report to the one line a channel without reports relays — a
+// title, a short detail, a link — and carry the report along for the rest, and the
 // digest for the burst store when the event may be one of a burst. Payload
 // text can hold newlines; the title becomes an ntfy header, so it gets one
 // line. What heads the report is composed of bounded strings but can

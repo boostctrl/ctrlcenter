@@ -12,6 +12,7 @@
 import { readConfigInternal } from "./config";
 import { activeChannels, alertingWidgets, widgetAlertName, type AlertSubject } from "./alert-channels";
 import { dispatchAlerts, type AlertEvent, type AlertEventType } from "./alerts";
+import type { ReportFact } from "./webhooks";
 import { loadAlertState, readBook, writeBook } from "./alert-state";
 import { apiTone, formatApiValue, getApiHeadline, type ApiHeadline, type ApiTone } from "./api-widget";
 import { boardName, type Board, type InstanceOf } from "./schema";
@@ -98,6 +99,17 @@ export function thresholdDetail(
   }
 }
 
+// The same as the rows of the alert's report (#534): the number, and each
+// threshold it is held against.
+export function thresholdFacts(reading: Pick<ApiHeadline, "text">, t: ApiWidget["thresholds"]): ReportFact[] {
+  const op = t.direction === "above" ? "≥" : "≤";
+  return [
+    { label: "Reading", value: reading.text },
+    ...(t.warn === null ? [] : [{ label: "Warning", value: `${op} ${formatApiValue(t.warn)}` }]),
+    ...(t.critical === null ? [] : [{ label: "Critical", value: `${op} ${formatApiValue(t.critical)}` }]),
+  ];
+}
+
 // What the alert is about: the widget by its alert name
 // (widgetAlertName), on the board it shows on, linked there when the site
 // address is set. A widget on several boards is named by the first that
@@ -171,11 +183,17 @@ export async function checkWidgetAlerts(): Promise<void> {
       if (!r) return [];
       return [
         {
-          event: { ...event, detail: thresholdDetail(event.type, r.headline, r.w.thresholds) },
+          event: {
+            ...event,
+            detail: thresholdDetail(event.type, r.headline, r.w.thresholds),
+            facts: thresholdFacts(r.headline, r.w.thresholds),
+          },
           subject: widgetSubject(r.w, ctx),
         },
       ];
-    })
+    }),
+    Date.now(),
+    { title: settings.title, timeZone: settings.timezone }
   );
 }
 

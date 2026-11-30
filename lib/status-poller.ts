@@ -112,7 +112,8 @@ async function round(): Promise<void> {
       results.filter((r) => !maintenance.has(r.id)),
       apps,
       settings.alerts,
-      prior
+      prior,
+      { title: settings.title, timeZone: settings.timezone }
     );
   } catch (e) {
     // Best-effort; try again next tick. But leave a trace — a persistently

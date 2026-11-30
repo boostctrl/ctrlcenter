@@ -28,14 +28,17 @@ import { activeChannels } from "./alert-channels";
 import { dispatchAlerts } from "./alerts";
 import { loadAlertState, readBook, writeBook } from "./alert-state";
 import { siteLink } from "./urls";
+import type { ReportFact } from "./webhooks";
 import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 
 // What one condition reads of one item in a snapshot: past the condition,
 // with what the warning says, or not, with what the clearing says; or "hold"
 // for an item between the two (an app deploying), which is no reading
-// either way.
-export type ItemReading = { bad: boolean; text: string } | "hold";
+// either way. `fact` is the item as a row of the alert's report (#534):
+// what it is, and how it stands. A problem that is all message (a health
+// check's, an alert's) has none.
+export type ItemReading = { bad: boolean; text: string; fact?: ReportFact } | "hold";
 
 // What one condition reads in one snapshot: each item it can see, by a key
 // that stays the same while the item does (a pool's name, a TrueNAS alert's
@@ -124,12 +127,13 @@ export const CONDITION_READERS: Readers = {
         for (const c of containers) {
           const key = `${e.id}/${c.name}`;
           const where = `container ${c.name}${several ? ` on ${e.name}` : ""}`;
-          if (c.health === "ok") items.set(key, { bad: false, text: `${where} is running normally again` });
-          else if (c.health === "unhealthy") items.set(key, { bad: true, text: `${where} is unhealthy` });
+          const fact = (value: string) => ({ label: `${c.name}${several ? ` on ${e.name}` : ""}`, value });
+          if (c.health === "ok") items.set(key, { bad: false, text: `${where} is running normally again`, fact: fact("Running") });
+          else if (c.health === "unhealthy") items.set(key, { bad: true, text: `${where} is unhealthy`, fact: fact("Unhealthy") });
           // One that was never seen running is how it was left, not news.
           else if (c.health === "stopped") {
             const how = c.exitCode === undefined ? "" : ` (exit code ${c.exitCode})`;
-            if (known(key)) items.set(key, { bad: true, text: `${where} stopped${how}` });
+            if (known(key)) items.set(key, { bad: true, text: `${where} stopped${how}`, fact: fact(`Stopped${how}`) });
           } else items.set(key, "hold");
         }
       }
@@ -146,9 +150,10 @@ export const CONDITION_READERS: Readers = {
       const known = ctx?.known ?? (() => true);
       const items = new Map<string, ItemReading>();
       for (const dev of d.deviceStates) {
-        if (dev.up) items.set(dev.id, { bad: false, text: `${dev.name} is back online` });
+        if (dev.up) items.set(dev.id, { bad: false, text: `${dev.name} is back online`, fact: { label: dev.name, value: "Online" } });
         // Adopted but never seen connected (a spare in a drawer) isn't news.
-        else if (known(dev.id)) items.set(dev.id, { bad: true, text: `${dev.name} is offline` });
+        else if (known(dev.id))
+          items.set(dev.id, { bad: true, text: `${dev.name} is offline`, fact: { label: dev.name, value: "Offline" } });
       }
       return { items, gone: null };
     },
@@ -161,13 +166,14 @@ export const CONDITION_READERS: Readers = {
         [
           "tunnel",
           d.tunnel === "running"
-            ? { bad: false, text: "the VPN tunnel is back up" }
+            ? { bad: false, text: "the VPN tunnel is back up", fact: { label: "VPN tunnel", value: "Up" } }
             : d.tunnel === "stopped"
               ? {
                   bad: true,
                   text: guardVerdict(d).unguarded
                     ? `the VPN tunnel is down, and ${d.guarding?.label} is still moving data`
                     : "the VPN tunnel is down",
+                  fact: { label: "VPN tunnel", value: "Down" },
                 }
               : "hold",
         ],
@@ -186,9 +192,17 @@ export const CONDITION_READERS: Readers = {
       const same = d.tunnel === "running" ? sameAddress(d) : null;
       const item: ItemReading =
         same === true
-          ? { bad: false, text: `${client.label} is going through the VPN again` }
+          ? {
+              bad: false,
+              text: `${client.label} is going through the VPN again`,
+              fact: { label: client.label, value: "Through the VPN" },
+            }
           : same === false && client.transferring
-            ? { bad: true, text: `${client.label} is moving data from an address that isn't the VPN's` }
+            ? {
+                bad: true,
+                text: `${client.label} is moving data from an address that isn't the VPN's`,
+                fact: { label: client.label, value: "Outside the VPN" },
+              }
             : "hold";
       return {
         items: new Map([["leak", item]]),
@@ -203,8 +217,12 @@ export const CONDITION_READERS: Readers = {
         d.pools.map((p): [string, ItemReading] => [
           p.name,
           p.healthy
-            ? { bad: false, text: `pool ${p.name} is healthy again` }
-            : { bad: true, text: p.status === "ONLINE" ? `pool ${p.name} isn't healthy` : `pool ${p.name} is ${p.status}` },
+            ? { bad: false, text: `pool ${p.name} is healthy again`, fact: { label: `Pool ${p.name}`, value: "Healthy" } }
+            : {
+                bad: true,
+                text: p.status === "ONLINE" ? `pool ${p.name} isn't healthy` : `pool ${p.name} is ${p.status}`,
+                fact: { label: `Pool ${p.name}`, value: p.status === "ONLINE" ? "Not healthy" : p.status },
+              },
         ])
       ),
       gone: null,
@@ -224,9 +242,13 @@ export const CONDITION_READERS: Readers = {
               d.apps.map((a): [string, ItemReading] => [
                 a.name,
                 a.running
-                  ? { bad: false, text: `app ${a.name} is running again` }
+                  ? { bad: false, text: `app ${a.name} is running again`, fact: { label: `App ${a.name}`, value: "Running" } }
                   : a.state === "STOPPED" || a.state === "CRASHED"
-                    ? { bad: true, text: `app ${a.name} ${a.state === "CRASHED" ? "crashed" : "stopped"}` }
+                    ? {
+                        bad: true,
+                        text: `app ${a.name} ${a.state === "CRASHED" ? "crashed" : "stopped"}`,
+                        fact: { label: `App ${a.name}`, value: a.state === "CRASHED" ? "Crashed" : "Stopped" },
+                      }
                     : "hold",
               ])
             ),
@@ -246,12 +268,16 @@ function readCondition(e: MonitorEntry, condition: string, ctx: ReaderContext): 
 // goes away. `since` is when this run of readings began, kept for a
 // condition about time.
 export type HealthState = { warned: boolean; streak: number; text: string; since?: number };
+// `facts` are the report's rows (#534): the item's own, or, for one message
+// about several, each of theirs. `headline` is set on a merged one alone.
 export type HealthEvent = {
   key: string;
   integration: string;
   condition: string;
   type: "warning" | "cleared";
   detail: string;
+  facts?: ReportFact[];
+  headline?: string;
 };
 export type HealthReading = { integration: string; condition: string; reading: ConditionReading };
 
@@ -284,10 +310,12 @@ export function evaluateHealth(
         const streak = Math.min(need, (cur?.streak ?? 0) + 1);
         const since = cur?.since ?? now;
         const warned = cur?.warned === true || (streak >= need && now - since >= holdMs);
-        if (warned && !cur?.warned) events.push({ key, integration, condition, type: "warning", detail: r.text });
+        if (warned && !cur?.warned)
+          events.push({ key, integration, condition, type: "warning", detail: r.text, ...(r.fact ? { facts: [r.fact] } : {}) });
         next.set(key, { warned, streak, text: r.text.slice(0, TEXT_MAX), ...(holdMs > 0 ? { since } : {}) });
       } else if (cur) {
-        if (cur.warned) events.push({ key, integration, condition, type: "cleared", detail: r.text });
+        if (cur.warned)
+          events.push({ key, integration, condition, type: "cleared", detail: r.text, ...(r.fact ? { facts: [r.fact] } : {}) });
         next.delete(key);
       }
     }
@@ -302,8 +330,10 @@ export function evaluateHealth(
   return { next, events };
 }
 
-// How many problems one message names before it counts the rest.
+// How many problems one message names before it counts the rest, and how
+// many its report lists.
 const MERGE_NAMED = 5;
+const MERGE_LISTED = 20;
 
 // One message for what one reading found under one condition: a switch that
 // drops takes every access point behind it, and that is one piece of news,
@@ -318,10 +348,25 @@ export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
     if (group.length === 1) return group[0];
     const named = group.slice(0, MERGE_NAMED).map((e) => e.detail);
     const rest = group.length - named.length;
+    // The report (#534): each item a row when every one has one, else what
+    // each says, a line apiece; and a headline short enough to be one.
+    const listed = group.slice(0, MERGE_LISTED);
+    const unlisted = group.length - listed.length;
+    const facts: ReportFact[] = group.every((e) => e.facts?.length)
+      ? [...listed.flatMap((e) => e.facts ?? []), ...(unlisted > 0 ? [{ label: "And", value: `${unlisted} more` }] : [])]
+      : [
+          {
+            label: group[0].type === "warning" ? "Problems" : "Cleared",
+            value: [...listed.map((e) => e.detail), ...(unlisted > 0 ? [`and ${unlisted} more`] : [])].join("\n"),
+          },
+        ];
     return {
       ...group[0],
       key: healthKey(group[0].integration, group[0].condition, ""),
       detail: [...named, ...(rest > 0 ? [`and ${rest} more`] : [])].join("; "),
+      facts,
+      // A message that ends its own sentence (an alert's) doesn't end it twice.
+      headline: `${group[0].detail.replace(/[\s.,;:!?]+$/, "")} and ${group.length - 1} more`,
     };
   });
 }
@@ -473,7 +518,13 @@ export async function checkIntegrationAlerts(
       if (!e) return [];
       return [
         {
-          event: { id: ev.key, type: ev.type, detail: ev.detail },
+          event: {
+            id: ev.key,
+            type: ev.type,
+            detail: ev.detail,
+            ...(ev.facts ? { facts: ev.facts } : {}),
+            ...(ev.headline ? { headline: ev.headline } : {}),
+          },
           subject: {
             kind: "integration" as const,
             id: e.id,
@@ -482,6 +533,8 @@ export async function checkIntegrationAlerts(
           },
         },
       ];
-    })
+    }),
+    now,
+    { title: config.settings.title, timeZone: config.settings.timezone }
   );
 }

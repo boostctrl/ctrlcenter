@@ -74,11 +74,14 @@ Built with Next.js 16, React 19, and Tailwind v4.
   single blip quiet. **Inbound
   webhooks** let **Sonarr, Radarr and Seerr** push their own events — a
   grab, an import, a request awaiting approval, a health issue — out through
-  the same channels: email gets a short report with the poster and the key
-  facts, Apprise the same report as Markdown with the poster attached (or,
-  for Nextcloud Talk, a TMDB link whose preview shows it), everything else
-  a one-liner, and a burst (a season's episodes, a busy
-  minute across apps) goes out as one notification.
+  the same channels. Every channel gets a short report with the poster, the
+  key facts and a link back into the app, in its service's own formatting: an
+  email, a Discord embed, Slack blocks, a Telegram photo with a caption,
+  Pushover with the poster attached, Markdown on ntfy, Gotify and Apprise
+  (or, for Nextcloud Talk, a TMDB link whose preview shows the poster).
+  Alerts arrive laid out the same way. A channel can send one line instead,
+  a generic webhook keeps its plain JSON, and a burst (a season's episodes,
+  a busy minute across apps) goes out as one notification.
 
 - **Theming.** A builder with a live preview, built on independent axes you
   combine and save:
@@ -200,7 +203,7 @@ Built with Next.js 16, React 19, and Tailwind v4.
 | **Layout editor** — drag, resize and arrange every card on the page itself. ![The home page in edit mode](docs/screenshots/layout-editor.png) | **Status page** — uptime, response times and a 90-day timeline per service. ![The status page](docs/screenshots/status.png) |
 | **Weather** — current conditions, hourly and 7-day forecasts, sun and detail tiles. ![The weather page in light mode](docs/screenshots/weather.png) | **Admin: Themes** — the gallery visitors pick from, a tile per theme that opens its editor under its row. ![The admin Themes page, with one theme's editor open under its row](docs/screenshots/admin-themes.png) |
 | **Integrations** — a command deck with a status ring and the totals across your services, then a tile for each. ![The Integrations page: a status ring reading 9 of 9 online beside totals for downloads, streams, DNS, network, storage, containers, requests and library, two TrueNAS alerts, then a tile per service](docs/screenshots/monitor.png) | **An integration's page** — Sonarr's next episode, its week, health checks, the calendar and recent activity. ![Sonarr's own page under Integrations](docs/screenshots/monitor-sonarr.png) |
-| **Admin: Inbound webhooks** — Sonarr, Radarr and Seerr events relayed out, grouped into one notification, previewed as the email before it arrives. ![The Inbound webhooks page: the grouping options, a row per service with its address, and the email report with its preview](docs/screenshots/inbound-webhooks.png) | **Admin: Overview** — what needs you across the site, worst first, each with a link to where it is fixed, and the same counts in the sidebar. ![The admin Overview: tiles for apps, integrations, people and security, then a list of what needs attention with a link beside each](docs/screenshots/admin-overview.png) |
+| **Admin: Inbound webhooks** — Sonarr, Radarr and Seerr events relayed out, grouped into one notification, previewed as the email before it arrives. ![The Inbound webhooks page: the grouping options, a row per service with its address, and the report options with their preview](docs/screenshots/inbound-webhooks.png) | **Admin: Overview** — what needs you across the site, worst first, each with a link to where it is fixed, and the same counts in the sidebar. ![The admin Overview: tiles for apps, integrations, people and security, then a list of what needs attention with a link beside each](docs/screenshots/admin-overview.png) |
 
 Taken from the production build with the sample configuration (and, for the
 Integrations page and the admin Overview, the sample integration data below),

@@ -17,7 +17,9 @@ import {
   sendSampleNotification,
   buildServiceRequest,
   buildAppriseRequest,
-  appriseAlert,
+  alertNotification,
+  buildReportRequest,
+  fetchPoster,
   plainAlert,
   plainNotification,
   processAlerts,
@@ -29,8 +31,10 @@ import {
   type AppAlertState,
   type AlertEvent,
 } from "./alerts";
+import { sendsReports } from "./alert-channels";
 import { alertChannelSchema, alertsSchema, settingsSchema } from "./schema";
 import { parseArrWebhook } from "./webhooks";
+import { appriseNotification } from "./webhook-markdown";
 
 // Stub nodemailer's transport so the email path is exercised without SMTP.
 // sendMail is reconfigured per test (resolve = delivered, reject = failure).
@@ -168,6 +172,9 @@ describe("evaluateWarnings", () => {
   });
 });
 
+// A fixed clock and site for the reports.
+const ctx0 = { at: Date.parse("2026-06-30T12:00:00Z"), timeZone: "UTC", siteTitle: "Home" };
+
 describe("describeAlert", () => {
   const app = { kind: "app" as const, id: "plex", name: "Plex", url: "" };
   it("words each event", () => {
@@ -189,7 +196,7 @@ describe("describeAlert", () => {
     expect(generic).toMatchObject({ status: "warning", detail: "Certificate expires in 3 days" });
     expect(buildEmailMessage(e, app, 0).subject).toBe("Plex: Certificate expires in 3 days");
     expect(buildEmailMessage(e, app, 0, "{service} is {status}").subject).toBe("Plex is warning");
-    const apprise = buildAppriseRequest("http://a.test", appriseAlert(e, app));
+    const apprise = buildAppriseRequest("http://a.test", appriseNotification(alertNotification(e, app), ctx0));
     expect(JSON.parse(apprise.init.body as string).type).toBe("warning");
   });
 
@@ -277,13 +284,38 @@ describe("buildAlertRequest", () => {
     expect(req.init.body).toContain(app.url);
   });
 
-  it("ntfy drops a non-ASCII Title (latin-1 header) but keeps it in the body", () => {
+  // A header takes Latin-1 only; ntfy reads the RFC 2047 form (#561).
+  it("ntfy sends a title beyond ASCII encoded, so it isn't left out, and keeps it in the body", () => {
     const unicode = { ...app, name: "Café 日本", url: "https://x.example" };
     const req = buildAlertRequest("ntfy", "https://ntfy.sh/topic", down, unicode, at);
     const headers = req.init.headers as Record<string, string>;
-    expect(headers.Title).toBeUndefined();
+    expect(headers.Title).toMatch(/^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/);
+    expect(Buffer.from(headers.Title.slice(10, -2), "base64").toString("utf8")).toBe("Café 日本 is down");
+    expect(() => new Headers(headers)).not.toThrow();
     expect(headers.Priority).toBe("high");
     expect(req.init.body).toContain("Café 日本 is down");
+    // A widget past its threshold, and its recovery: both keep a title.
+    const pool = { kind: "widget" as const, id: "pool", name: "Pool used on Home", url: "" };
+    const title = (e: AlertEvent) => (buildAlertRequest("ntfy", "https://ntfy.sh/topic", e, pool, at).init.headers as Record<string, string>).Title;
+    expect(Buffer.from(title({ id: "pool", type: "down", detail: "95 % (critical ≥ 90)" }).slice(10, -2), "base64").toString("utf8")).toBe(
+      "Pool used on Home: 95 % (critical ≥ 90)"
+    );
+    expect(title({ id: "pool", type: "up", detail: "70 %, back under 90" })).toBe("Pool used on Home: 70 %, back under 90");
+  });
+
+  it("ntfy: a relayed event's title and link are headers fetch will send, whatever they hold (#561)", () => {
+    const req = buildNotificationRequest("ntfy", "https://ntfy.sh/topic", {
+      title: "Sonarr imported Amélie 映画",
+      body: "WEBDL-1080p",
+      url: "https://sonarr.example/series/映画",
+    });
+    const headers = req.init.headers as Record<string, string>;
+    expect(() => new Headers(headers)).not.toThrow();
+    expect(Buffer.from(headers.Title.slice(10, -2), "base64").toString("utf8")).toBe("Sonarr imported Amélie 映画");
+    expect(headers.Click).toBe("https://sonarr.example/series/%E6%98%A0%E7%94%BB");
+    // An address that isn't http(s) is no link to tap.
+    const odd = buildNotificationRequest("ntfy", "https://ntfy.sh/topic", { title: "T", url: "javascript:alert(1)" });
+    expect(odd.init.headers).toEqual({ Title: "T" });
   });
 
   // Discord's shaping is shared with relayed notifications (#433): a service
@@ -365,12 +397,35 @@ describe("buildEmailMessage", () => {
       at
     );
     expect(subject).toBe("Jellyfin is down"); // default template
-    expect(text).toContain("🔴 Jellyfin is down");
-    expect(text).toContain(app.url);
+    // The report a relayed event's email shows (#534): the app and how it
+    // stands in the band, what happened under it, a button to the app.
+    expect(text).toContain("JELLYFIN · SERVICE DOWN");
+    expect(text).toContain("Jellyfin is down");
+    expect(text).toContain(`Open Jellyfin: ${app.url}`);
     expect(text).toContain("2026-06-30T12:00:00.000Z");
     expect(html).toContain("Jellyfin is down");
-    expect(html).toContain(app.url);
+    expect(html).toContain(`href="${app.url}"`);
     expect(html).toContain("<html");
+    // The down band is the error red.
+    expect(html).toContain("#b91c1c");
+  });
+
+  it("dates the report in the site's zone, under its title, with the event's facts (#534)", () => {
+    const { text, html } = buildEmailMessage(
+      { id: "nas|pool|tank", type: "warning", detail: "pool tank is DEGRADED", facts: [{ label: "Pool tank", value: "DEGRADED" }] },
+      { kind: "integration", name: "TrueNAS", url: "https://home.example/admin/integrations/nas" },
+      at,
+      "",
+      { title: "Home", timeZone: "America/New_York" }
+    );
+    expect(text).toContain("TRUENAS · WARNING");
+    expect(text).toContain("Pool tank is DEGRADED");
+    expect(text).toMatch(/Pool tank\s+DEGRADED/);
+    expect(text).toContain("Open in CtrlCenter: https://home.example/admin/integrations/nas");
+    expect(text).toContain("CtrlCenter · Home");
+    expect(text).toContain("Jun 30, 2026, 8:00 AM EDT");
+    expect(text).not.toContain("relayed from");
+    expect(html).toContain("DEGRADED");
   });
 
   it("omits the URL line/row when there's no URL and renders the up status", () => {
@@ -380,8 +435,9 @@ describe("buildEmailMessage", () => {
       at
     );
     expect(subject).toBe("DB is up"); // default template, {status} = up
-    expect(text).toContain("🟢 DB recovered");
-    expect(text).not.toContain("\nhttp");
+    expect(text).toContain("DB · RECOVERED");
+    expect(text).toContain("DB recovered");
+    expect(text).not.toContain("http");
     expect(html).not.toContain("href");
   });
 
@@ -1099,22 +1155,37 @@ describe("sendNotification", () => {
 describe("Apprise (#532)", () => {
   const app = { name: "Plex", url: "https://plex.test/" };
 
+  const alert = (event: AlertEvent, a: { name: string; url: string }) => appriseNotification(alertNotification(event, a), ctx0);
+
   it("posts an uptime alert as Markdown: the status in bold over a link to the app", () => {
-    const req = buildAppriseRequest(" http://apprise:8000/notify/cc ", appriseAlert({ id: "a", type: "down" }, app));
+    const req = buildAppriseRequest(" http://apprise:8000/notify/cc ", alert({ id: "a", type: "down" }, app));
     expect(req.url).toBe("http://apprise:8000/notify/cc");
     expect(req.unattached).toBeUndefined();
     expect(JSON.parse(req.init.body as string)).toEqual({
       title: "Plex is down",
-      body: "🔴 **Service down**  \n[plex.test](https://plex.test/)",
+      body: "🔴 **Service down**\n\n[Open Plex](https://plex.test/)\n\nCtrlCenter · Home · Jun 30, 2026, 12:00 PM UTC",
       type: "failure",
       format: "markdown",
     });
-    const up = appriseAlert({ id: "a", type: "up" }, { name: "Plex", url: "" });
-    expect(up).toEqual({ title: "Plex recovered", body: "🟢 **Recovered**", type: "success" });
+    const up = alert({ id: "a", type: "up" }, { name: "Plex", url: "" });
+    expect(up).toEqual({
+      title: "Plex recovered",
+      body: "🟢 **Recovered**\n\nCtrlCenter · Home · Jun 30, 2026, 12:00 PM UTC",
+      type: "success",
+    });
+  });
+
+  it("lists an alert's facts under its status (#534)", () => {
+    const m = alert(
+      { id: "nas|pool|tank", type: "warning", detail: "pool tank is DEGRADED", facts: [{ label: "Pool tank", value: "DEGRADED" }] },
+      { name: "TrueNAS", url: "" }
+    );
+    expect(m.title).toBe("TrueNAS: pool tank is DEGRADED");
+    expect(m.body).toBe("🟠 **Warning**\n\n**Pool tank:** DEGRADED\n\nCtrlCenter · Home · Jun 30, 2026, 12:00 PM UTC");
   });
 
   it("keeps a service named to page a channel from paging it (#533, #535)", () => {
-    const m = appriseAlert({ id: "a", type: "down" }, { name: "@everyone <@&42>", url: "" });
+    const m = alert({ id: "a", type: "down" }, { name: "@everyone <@&42>", url: "" });
     expect(m.title).toBe("@\u200beveryone <\u200b@&42> is down");
   });
 
@@ -1193,6 +1264,326 @@ describe("Apprise (#532)", () => {
       vi.stubGlobal("fetch", fetchMock);
       await sendNotification(config, grab!, { at: 0, timeZone: "UTC", siteTitle: "Lab", options: { poster: false } });
       expect(sent(fetchMock)[0]).not.toHaveProperty("attach");
+    });
+  });
+});
+
+// #534: the report on the direct chat and push channels.
+describe("Reports on the direct channels (#534)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const grab = parseArrWebhook("radarr", {
+    eventType: "Grab",
+    instanceName: "Radarr",
+    applicationUrl: "https://radarr.example",
+    movie: {
+      id: 7,
+      title: "Arrival",
+      year: 2016,
+      tmdbId: 329865,
+      overview: "A linguist is recruited to talk with visitors.",
+      images: [{ coverType: "poster", remoteUrl: "https://image.tmdb.org/t/p/original/arrival.jpg" }],
+    },
+    release: { quality: "Bluray-1080p", size: 1024 ** 3 * 9, releaseTitle: "Arrival.2016.1080p.BluRay-GRP" },
+  })!;
+  const poster = "https://image.tmdb.org/t/p/w780/arrival.jpg";
+  const ch = (over: Record<string, unknown>) => channel(over);
+  const json = (req: { init: RequestInit }) => JSON.parse(req.init.body as string) as Record<string, unknown>;
+  const down = alertNotification({ id: "a", type: "down" }, { kind: "app", name: "Plex", url: "https://plex.test/" });
+
+  it("says which channels send reports", () => {
+    expect(sendsReports(ch({ format: "generic" }))).toBe(false);
+    for (const format of ["discord", "slack", "ntfy"]) expect(sendsReports(ch({ format }))).toBe(true);
+    for (const type of ["telegram", "gotify", "pushover", "apprise", "email"]) expect(sendsReports(ch({ type }))).toBe(true);
+    // The channel's own switch sends one line again; email and Apprise have none.
+    for (const type of ["telegram", "gotify", "pushover"]) expect(sendsReports(ch({ type, rich: false }))).toBe(false);
+    expect(sendsReports(ch({ format: "discord", rich: false }))).toBe(false);
+    expect(sendsReports(ch({ type: "apprise", rich: false }))).toBe(true);
+    // On unless turned off, for a channel saved before the switch was there.
+    expect(ch({ type: "telegram" }).rich).toBe(true);
+  });
+
+  it("Discord: an embed, to the webhook as it is", () => {
+    const req = buildReportRequest(ch({ format: "discord", url: " https://discord.test/hook " }), grab, ctx0);
+    expect(req.url).toBe("https://discord.test/hook");
+    const body = json(req);
+    expect(body.allowed_mentions).toEqual({ parse: [] });
+    expect(body).not.toHaveProperty("content");
+    expect((body.embeds as Record<string, unknown>[])[0]).toMatchObject({
+      author: { name: "Radarr · Grabbed" },
+      title: "Arrival",
+      thumbnail: { url: poster },
+    });
+  });
+
+  it("Slack: blocks over the one line a notification shows", () => {
+    const body = json(buildReportRequest(ch({ format: "slack" }), grab, ctx0));
+    expect(body.text).toBe(grab.title);
+    expect((body.blocks as { type: string }[])[0].type).toBe("header");
+  });
+
+  it("ntfy: Markdown, with the poster attached and the link on a tap", () => {
+    const req = buildReportRequest(ch({ format: "ntfy", url: "https://ntfy.test/topic" }), grab, ctx0);
+    expect(req.init.headers).toEqual({
+      Title: "[Radarr] Grabbed: Arrival (2016)",
+      Markdown: "yes",
+      Priority: "default",
+      Click: "https://radarr.example/",
+      Attach: poster,
+    });
+    expect(req.init.body).toContain("**Arrival**");
+    expect(req.init.body).toContain("**Quality:** Bluray-1080p");
+    expect(req.init.body).toContain("[Open in Radarr](https://radarr.example)");
+  });
+
+  it("ntfy: an alert keeps its priority and tag, and a title beyond ASCII goes encoded", () => {
+    const req = buildReportRequest(ch({ format: "ntfy" }), down, ctx0, "down");
+    expect(req.init.headers).toMatchObject({ Title: "Plex is down", Priority: "high", Tags: "red_circle", Click: "https://plex.test/" });
+    expect(req.init.body).toBe("🔴 **Service down**\n\n[Open Plex](https://plex.test/)\n\nCtrlCenter · Home · Jun 30, 2026, 12:00 PM UTC");
+    // A header takes only Latin-1; ntfy reads the RFC 2047 form.
+    const cafe = alertNotification({ id: "a", type: "warning", detail: "certificat expiré" }, { name: "Café", url: "" });
+    const title = (buildReportRequest(ch({ format: "ntfy" }), cafe, ctx0, "warning").init.headers as Record<string, string>).Title;
+    expect(title).toMatch(/^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/);
+    expect(Buffer.from(title.slice(10, -2), "base64").toString("utf8")).toBe("Café: certificat expiré");
+    // And every header is one fetch will send.
+    expect(() => new Headers(buildReportRequest(ch({ format: "ntfy" }), cafe, ctx0).init.headers)).not.toThrow();
+  });
+
+  it("ntfy: stays under the 4,096 bytes past which a message turns into a file", () => {
+    const wordy = { ...grab, report: { ...grab.report!, message: "日本語のあらすじ。".repeat(70), facts: Array.from({ length: 80 }, (_, i) => ({ label: `項目 ${i}`, value: "値 ".repeat(20) })) } };
+    const req = buildReportRequest(ch({ format: "ntfy" }), wordy, ctx0);
+    expect(Buffer.byteLength(req.init.body as string, "utf8")).toBeLessThanOrEqual(4096);
+    expect(req.init.body).toMatch(/…and \d+ more/);
+  });
+
+  it("Gotify: Markdown, the poster as the big image and the link on a tap", () => {
+    const req = buildReportRequest(ch({ type: "gotify", url: "https://gotify.test/", token: " tok " }), grab, ctx0);
+    expect(req.url).toBe("https://gotify.test/message");
+    expect((req.init.headers as Record<string, string>)["X-Gotify-Key"]).toBe("tok");
+    const body = json(req);
+    expect(body).toMatchObject({
+      title: "[Radarr] Grabbed: Arrival (2016)",
+      priority: 5,
+      extras: {
+        "client::display": { contentType: "text/markdown" },
+        "client::notification": { click: { url: "https://radarr.example/" }, bigImageUrl: poster },
+      },
+    });
+    expect(body.message).toContain("**Arrival**");
+    // An alert without a link or a poster asks for neither.
+    const alert = alertNotification({ id: "a", type: "down" }, { name: "Plex", url: "" });
+    const plain = json(buildReportRequest(ch({ type: "gotify", url: "https://gotify.test", token: "tok" }), alert, ctx0, "down"));
+    expect(plain.priority).toBe(8);
+    expect(plain.extras).toEqual({ "client::display": { contentType: "text/markdown" } });
+  });
+
+  it("Telegram: the poster as a photo under an HTML caption, and the message alone as its twin", () => {
+    const req = buildReportRequest(ch({ type: "telegram", token: " 123:abc ", chatId: " -100 " }), grab, ctx0);
+    expect(req.url).toBe("https://api.telegram.org/bot123:abc/sendPhoto");
+    const photo = json(req);
+    expect(photo).toMatchObject({ chat_id: "-100", photo: poster, parse_mode: "HTML" });
+    expect(photo.caption).toContain("🔵 Radarr · Grabbed\n<b>Arrival</b>");
+    expect(req.unattached?.url).toBe("https://api.telegram.org/bot123:abc/sendMessage");
+    expect(json(req.unattached!)).toEqual({
+      chat_id: "-100",
+      text: photo.caption,
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+    });
+    // Without a poster it is the message from the start.
+    const bare = buildReportRequest(ch({ type: "telegram", token: "t", chatId: "1" }), down, ctx0, "down");
+    expect(bare.url).toMatch(/\/sendMessage$/);
+    expect(bare.unattached).toBeUndefined();
+  });
+
+  it("Pushover: HTML under the title, the link in its own field", () => {
+    const req = buildReportRequest(ch({ type: "pushover", token: " app ", userKey: " user " }), grab, ctx0);
+    expect(req.unattached).toBeUndefined();
+    const form = Object.fromEntries(new URLSearchParams(req.init.body as string));
+    expect(form).toMatchObject({
+      token: "app",
+      user: "user",
+      title: "[Radarr] Grabbed: Arrival (2016)",
+      html: "1",
+      priority: "0",
+      url: "https://radarr.example",
+      url_title: "Open in Radarr",
+    });
+    expect(form.message).toContain("<b>Arrival</b>");
+    expect(form.message).not.toContain("radarr.example");
+    expect(form).not.toHaveProperty("attachment");
+    const alert = Object.fromEntries(
+      new URLSearchParams(buildReportRequest(ch({ type: "pushover", token: "a", userKey: "u" }), down, ctx0, "down").init.body as string)
+    );
+    expect(alert).toMatchObject({ title: "Plex is down", priority: "1", url: "https://plex.test/", url_title: "Open Plex" });
+  });
+
+  it("Pushover: sends the poster it was handed as the attachment, with a twin without it", async () => {
+    const image = { bytes: new Uint8Array([0xff, 0xd8, 0xff]), type: "image/jpeg" };
+    const req = buildReportRequest(ch({ type: "pushover", token: "a", userKey: "u" }), grab, ctx0, "info", image);
+    const form = req.init.body as FormData;
+    expect(form).toBeInstanceOf(FormData);
+    // fetch writes the multipart header itself.
+    expect(req.init.headers).toBeUndefined();
+    expect(form.get("html")).toBe("1");
+    const file = form.get("attachment") as File;
+    expect(file.type).toBe("image/jpeg");
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(image.bytes);
+    expect(new URLSearchParams(req.unattached!.init.body as string).get("message")).toBe(form.get("message"));
+  });
+
+  describe("fetchPoster", () => {
+    const jpeg = (init: ResponseInit = {}) =>
+      new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "content-type": "image/jpeg" }, ...init });
+
+    it("fetches an image from TMDB or TheTVDB", async () => {
+      const fetchMock = vi.fn().mockImplementation(async () => jpeg());
+      vi.stubGlobal("fetch", fetchMock);
+      expect(await fetchPoster("https://image.tmdb.org/t/p/w780/a.jpg")).toEqual({ bytes: Buffer.from([1, 2, 3]), type: "image/jpeg" });
+      expect(await fetchPoster("https://artworks.thetvdb.com/banners/posters/1.jpg")).toBeDefined();
+      expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+        "https://image.tmdb.org/t/p/w780/a.jpg",
+        "https://artworks.thetvdb.com/banners/posters/1.jpg",
+      ]);
+    });
+
+    it("fetches nothing from anywhere else: the address comes in a webhook's payload", async () => {
+      const fetchMock = vi.fn().mockImplementation(async () => jpeg());
+      vi.stubGlobal("fetch", fetchMock);
+      for (const url of [
+        undefined,
+        "http://image.tmdb.org/t/p/w780/a.jpg",
+        "https://169.254.169.254/latest/meta-data",
+        "https://localhost/a.jpg",
+        "https://image.tmdb.org.evil.test/a.jpg",
+        "https://evil.test/image.tmdb.org/a.jpg",
+        "https://image.tmdb.org@evil.test/a.jpg",
+        "not a url",
+      ]) {
+        expect(await fetchPoster(url)).toBeUndefined();
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("takes only an image, of a size Pushover would, and never throws", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response("<html>", { headers: { "content-type": "text/html" } })));
+      expect(await fetchPoster("https://image.tmdb.org/a.jpg")).toBeUndefined();
+      vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => jpeg({ status: 404 })));
+      expect(await fetchPoster("https://image.tmdb.org/a.jpg")).toBeUndefined();
+      const big = new Response(new Uint8Array(5 * 1024 * 1024 + 1), { headers: { "content-type": "image/jpeg" } });
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(big));
+      expect(await fetchPoster("https://image.tmdb.org/a.jpg")).toBeUndefined();
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+      expect(await fetchPoster("https://image.tmdb.org/a.jpg")).toBeUndefined();
+      // A redirect off the host is refused, as every service request's is.
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { location: "https://evil.test/a.jpg" } }))
+      );
+      expect(await fetchPoster("https://image.tmdb.org/a.jpg")).toBeUndefined();
+    });
+  });
+
+  describe("delivery", () => {
+    const urls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.map((c) => String(c[0]));
+
+    it("Telegram: sends the message alone when the photo is refused", async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('{"ok":false,"description":"Bad Request: failed to get HTTP URL content"}', { status: 400 }))
+        .mockResolvedValueOnce(new Response('{"ok":true}', { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      const config = alertsSchema.parse({ channels: [ch({ id: "tg", type: "telegram", token: "t", chatId: "1" })] });
+      await sendNotification(config, grab, ctx0);
+      expect(urls(fetchMock)).toEqual(["https://api.telegram.org/bott/sendPhoto", "https://api.telegram.org/bott/sendMessage"]);
+    });
+
+    it("Pushover: fetches the poster and attaches it; without one it sends the form", async () => {
+      const fetchMock = vi.fn().mockImplementation(async (url: string) =>
+        url.startsWith("https://image.tmdb.org/")
+          ? new Response(new Uint8Array([9, 9]), { headers: { "content-type": "image/png" } })
+          : new Response('{"status":1}', { status: 200 })
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const config = alertsSchema.parse({ channels: [ch({ id: "po", type: "pushover", token: "a", userKey: "u" })] });
+      await sendNotification(config, grab, ctx0);
+      expect(urls(fetchMock)).toEqual([poster, "https://api.pushover.net/1/messages.json"]);
+      const form = (fetchMock.mock.calls[1][1] as RequestInit).body as FormData;
+      expect((form.get("attachment") as File).type).toBe("image/png");
+
+      // The Poster switch off: nothing is fetched.
+      fetchMock.mockClear();
+      await sendNotification(config, grab, { ...ctx0, options: { poster: false } });
+      expect(urls(fetchMock)).toEqual(["https://api.pushover.net/1/messages.json"]);
+      expect(typeof (fetchMock.mock.calls[0][1] as RequestInit).body).toBe("string");
+    });
+
+    it("Pushover: a poster that can't be fetched costs the message nothing", async () => {
+      const fetchMock = vi.fn().mockImplementation(async (url: string) =>
+        url.startsWith("https://image.tmdb.org/") ? new Response(null, { status: 404 }) : new Response('{"status":1}', { status: 200 })
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const config = alertsSchema.parse({ channels: [ch({ id: "po", type: "pushover", token: "a", userKey: "u" })] });
+      await sendNotification(config, grab, ctx0);
+      expect(typeof (fetchMock.mock.calls[1][1] as RequestInit).body).toBe("string");
+    });
+
+    it("sends one line, as before, from a channel with the report turned off, and from a generic webhook", async () => {
+      const fetchMock = vi.fn().mockImplementation(async () => new Response(null, { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      const config = alertsSchema.parse({
+        enabled: true,
+        channels: [
+          ch({ id: "d", format: "discord", url: "https://discord.test/hook", rich: false }),
+          ch({ id: "t", type: "telegram", token: "t", chatId: "1", rich: false }),
+          ch({ id: "g", format: "generic", url: "https://generic.test/hook" }),
+        ],
+      });
+      await sendNotification(config, grab, ctx0);
+      const sent = Object.fromEntries(
+        fetchMock.mock.calls.map((c) => [new URL(String(c[0])).host, JSON.parse((c[1] as RequestInit).body as string) as Record<string, unknown>])
+      );
+      expect(sent["discord.test"]).toEqual({
+        content: `${grab.title}\n${grab.body}\n${grab.url}`,
+        allowed_mentions: { parse: [] },
+      });
+      expect(sent["api.telegram.org"]).toMatchObject({ text: `${grab.title}\n${grab.body}\n${grab.url}`, disable_web_page_preview: true });
+      expect(sent["api.telegram.org"]).not.toHaveProperty("parse_mode");
+      // A generic webhook's fields are read by a handler of the admin's own.
+      expect(Object.keys(sent["generic.test"]).sort()).toEqual(["at", "message", "title", "url"]);
+
+      // An alert, the same: the report where it is on, the line where it isn't.
+      fetchMock.mockClear();
+      const plex = { kind: "app" as const, id: "plex", name: "Plex", url: "https://plex.test/" };
+      await dispatchAlerts(config, [{ event: { id: "plex", type: "down" }, subject: plex }], ctx0.at, { title: "Home", timeZone: "UTC" });
+      const alerts = Object.fromEntries(
+        fetchMock.mock.calls.map((c) => [new URL(String(c[0])).host, JSON.parse((c[1] as RequestInit).body as string) as Record<string, unknown>])
+      );
+      expect(alerts["discord.test"]).toEqual({ content: "🔴 Plex is down\nhttps://plex.test/", allowed_mentions: { parse: [] } });
+      expect(alerts["generic.test"]).toMatchObject({ service: "Plex", status: "down", message: "🔴 Plex is down", kind: "app", id: "plex" });
+    });
+
+    it("sends an alert as a report, with its facts, footed by the site's title", async () => {
+      const fetchMock = vi.fn().mockImplementation(async () => new Response(null, { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      const config = alertsSchema.parse({ enabled: true, channels: [ch({ id: "d", format: "discord", url: "https://discord.test/hook" })] });
+      const nas = { kind: "integration" as const, id: "nas", name: "TrueNAS", url: "https://home.example/admin/integrations/nas" };
+      await dispatchAlerts(
+        config,
+        [{ event: { id: "nas|pool|tank", type: "warning", detail: "pool tank is DEGRADED", facts: [{ label: "Pool tank", value: "DEGRADED" }] }, subject: nas }],
+        ctx0.at,
+        { title: "Home", timeZone: "UTC" }
+      );
+      const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string) as { embeds: Record<string, unknown>[] };
+      expect(body.embeds[0]).toEqual({
+        author: { name: "TrueNAS · Warning" },
+        title: "Pool tank is DEGRADED",
+        url: "https://home.example/admin/integrations/nas",
+        color: 0xb45309,
+        fields: [{ name: "Pool tank", value: "DEGRADED", inline: true }],
+        footer: { text: "CtrlCenter · Home" },
+        timestamp: "2026-06-30T12:00:00.000Z",
+      });
     });
   });
 });

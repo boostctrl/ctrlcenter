@@ -76,6 +76,12 @@ export const alertChannelSchema = z.object({
   chatId: secret(),
   // Pushover user (or group) key.
   userKey: credential(),
+  // Discord, Slack, ntfy, Telegram, Gotify and Pushover: send an event as
+  // the report the service can show (#534) — an embed, blocks, Markdown or
+  // HTML, with the poster. Off sends the one line they always got, for a
+  // client that shows the formatting as typed (ntfy on iOS reads no
+  // Markdown). A generic webhook's payload is its own either way.
+  rich: z.boolean().catch(true).default(true),
   // Apprise: end a relayed event with the title's TMDB page as a plain link
   // (#536), whose link preview shows the poster where no image can go
   // (Nextcloud Talk). Off by default: the server's other destinations would

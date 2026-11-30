@@ -68,7 +68,7 @@ describe("Inbound webhooks (#589)", () => {
     mount({ enabled: false });
     expect(screen.getByRole("switch", { name: "Inbound webhooks enabled" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Services" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Email and Apprise report" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Report" })).toBeNull();
   });
 
   it("has a row per service, each with its switch, and its address once it is on", () => {

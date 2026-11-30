@@ -45,6 +45,15 @@ export function activeChannels(config: AlertConfig): AlertChannel[] {
   return config.channels.filter((ch) => ch.enabled && channelReady(ch));
 }
 
+// Whether a channel sends an event as the report its service can show
+// (#534): every type but a generic webhook, whose payload is read by a
+// handler of the admin's own, and unless the channel's own switch says one
+// line. Email and Apprise have no such switch.
+export function sendsReports(ch: Pick<AlertChannel, "type" | "format" | "rich">): boolean {
+  if (ch.type === "email" || ch.type === "apprise") return true;
+  return ch.rich && !(ch.type === "webhook" && ch.format === "generic");
+}
+
 // What an alert is about (#559): an app going down, recovering or warning;
 // next, a widget crossing its thresholds (#539) and an integration's health
 // (#540). `id` is the thing's own id, which a rename leaves alone: the

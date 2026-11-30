@@ -1,5 +1,7 @@
 // The Markdown for a relayed webhook event (#532): what an Apprise channel
-// gets in place of the one-liner the other chat and push channels relay. The
+// gets, and an ntfy or Gotify one (#534), which read Markdown themselves;
+// the other direct services lay the same report out natively
+// (lib/channel-reports.ts). An alert's report comes through here as well. The
 // Apprise API takes it as `format: "markdown"` and renders it in each
 // destination's own terms — Markdown kept for Discord, Slack and Telegram,
 // HTML for a mail or Pushover — so the report the email shows (the headline,
@@ -14,11 +16,13 @@
 
 import {
   buildSubject,
+  cleanHeader,
   isHttp,
   relayOf,
   sheetOf,
   spoiler,
   whenOf,
+  type Sheet,
 } from "./webhook-email";
 import {
   clamp,
@@ -54,6 +58,20 @@ export const APPRISE_TYPE: Record<NotificationLevel, AppriseType> = {
 export type MarkdownOptions = {
   // The title's TMDB page as a plain link (#536).
   tmdbLink?: boolean;
+  // The service's own cap in place of MARKDOWN_MAX, and how it counts:
+  // ntfy's is in bytes (#534).
+  max?: number;
+  size?: (s: string) => number;
+};
+
+// The mark a level gets where no colour can say it: beside the app and the
+// event on a service without a title of its own, and on an alert's first
+// line. An alert's are the ones its one-line message always carried.
+export const LEVEL_EMOJI: Record<NotificationLevel, string> = {
+  info: "🔵",
+  success: "🟢",
+  warning: "🟠",
+  error: "🔴",
 };
 
 export type AppriseMessage = {
@@ -132,7 +150,7 @@ function code(s: string): string {
 
 // One line of a fact's value: a link when it carries an http(s) one, code
 // when it is a release name, else escaped text.
-function factValue(f: ReportFact, line: string): string {
+export function factValue(f: ReportFact, line: string): string {
   if (f.mono) return code(line);
   return isHttp(f.href) ? markdownLink(line, f.href) : escapeMarkdown(line);
 }
@@ -154,6 +172,65 @@ function factLines(f: ReportFact): string[] {
 const block = (lines: string[]) => lines.join("  \n");
 
 const size = (s: string) => Array.from(s).length;
+
+// What a report sheds to fit a service's cap, least missed first: the
+// synopsis, cut by what's over (escaping can add a little, so it is measured
+// again) and dropped once too short to be worth reading; then the facts, a
+// line at a time from the end, saying how many went. `render` puts the body
+// together from what is left, so nothing is cut through the middle of a
+// link or a tag. Shared by every renderer with a cap (#534).
+export function fitReport(
+  parts: { facts: string[]; message: string },
+  render: (facts: string[], message: string) => string,
+  max: number,
+  measure: (s: string) => number = size
+): string {
+  let { facts, message } = parts;
+  const body = () => render(facts, message);
+  for (let over = measure(body()) - max; message && over > 0; over = measure(body()) - max) {
+    const keep = size(message) - over - 1;
+    message = keep >= MESSAGE_MIN ? clamp(message, keep) : "";
+  }
+  const all = facts;
+  for (let kept = all.length - 1; kept >= 0 && measure(body()) > max; kept--) {
+    facts = [...all.slice(0, kept), `…and ${all.length - kept} more`];
+  }
+  return body();
+}
+
+// A report made here, not relayed: an alert's.
+export const madeHere = (c: WebhookNotification) => !!c.sheet && !c.report;
+
+// What an alert's body says under a title of its own. The title says what
+// happened, so the body opens on how it stands, and says what happened once
+// more only where the title had to cut it short.
+export function alertOpening(c: WebhookNotification, ctx: NotificationContext): { status: string; said?: string } {
+  const r = sheetOf(c);
+  const prefix = ctx.options?.subjectPrefix;
+  const whole = cleanHeader(`${cleanHeader(prefix ?? "")} ${r.summary}`);
+  return {
+    status: r.event,
+    ...(buildSubject(c, prefix) === whole ? {} : { said: r.summary }),
+  };
+}
+
+// The synopsis as every renderer shows it: the email's 600 characters, and
+// none of an overview the Synopsis switch hides.
+export function synopsisOf(r: Sheet, o: ReportOptions): string {
+  return !spoiler(r, o) && r.message ? clamp(r.message, MESSAGE_MAX) : "";
+}
+
+// The footer's words, less the time a renderer adds where the service
+// doesn't stamp its own.
+export function footerOf(c: WebhookNotification, ctx: NotificationContext): string {
+  return `CtrlCenter · ${ctx.siteTitle}${c.report ? ` · relayed from ${relayOf(c.report)}` : ""}`;
+}
+
+// The poster a channel shows: an https one, while the Poster switch is on.
+export function posterOf(c: WebhookNotification, ctx: NotificationContext): string | undefined {
+  const url = sheetOf(c).image?.url;
+  return ctx.options?.poster !== false && url && /^https:\/\//i.test(url) ? url : undefined;
+}
 
 // What a TMDB page the parsers build looks like: nothing else goes out as a
 // bare link, unescaped.
@@ -188,30 +265,26 @@ export function buildNotificationMarkdown(
   const page =
     m.tmdbLink && o.poster !== false && o.synopsis !== false && TMDB_PAGE.test(r.page ?? "") ? r.page : undefined;
 
-  const head = block([`**${escapeMarkdown(r.headline)}**`, ...(r.subtitle ? [escapeMarkdown(r.subtitle)] : [])]);
+  // The title above it says what an alert is about, so its body opens on
+  // how it stands; a relayed event's opens on what it is about, the title
+  // being its subject line.
+  const opening = madeHere(c) ? alertOpening(c, ctx) : null;
+  const head = opening
+    ? block([`${LEVEL_EMOJI[r.level]} **${escapeMarkdown(opening.status)}**`, ...(opening.said ? [escapeMarkdown(opening.said)] : [])])
+    : block([`**${escapeMarkdown(r.headline)}**`, ...(r.subtitle ? [escapeMarkdown(r.subtitle)] : [])]);
   const link = r.link?.url ? markdownLink(r.link.label, r.link.url) : "";
-  const relay = c.report ? ` · relayed from ${relayOf(c.report)}` : "";
-  const footer = escapeMarkdown(`CtrlCenter · ${ctx.siteTitle}${relay} · ${when.local}`);
-  const assemble = (facts: string[], message: string) =>
-    [head, block(facts), message, link, page, footer].filter(Boolean).join("\n\n");
-
-  let facts = o.facts === false ? [] : r.facts.filter((f) => !page || f.href !== page).flatMap(factLines);
+  const footer = escapeMarkdown(`${footerOf(c, ctx)} · ${when.local}`);
   const label = r.messageLabel ?? "Message";
-  let text = !spoiler(r, o) && r.message ? clamp(r.message, MESSAGE_MAX) : "";
-  const body = () => assemble(facts, text ? quote(label, text) : "");
-
-  // The synopsis first: cut by what's over (escaping can add a little, so
-  // it is measured again), dropped once too short to be worth reading.
-  for (let over = size(body()) - MARKDOWN_MAX; text && over > 0; over = size(body()) - MARKDOWN_MAX) {
-    const keep = size(text) - over - 1;
-    text = keep >= MESSAGE_MIN ? clamp(text, keep) : "";
-  }
-  // Then the facts, a line at a time from the end, saying how many went.
-  const all = facts;
-  for (let kept = all.length - 1; kept >= 0 && size(body()) > MARKDOWN_MAX; kept--) {
-    facts = [...all.slice(0, kept), `…and ${all.length - kept} more`];
-  }
-  return body();
+  return fitReport(
+    {
+      facts: o.facts === false ? [] : r.facts.filter((f) => !page || f.href !== page).flatMap(factLines),
+      message: synopsisOf(r, o),
+    },
+    (facts, message) =>
+      [head, block(facts), message ? quote(label, message) : "", link, page, footer].filter(Boolean).join("\n\n"),
+    m.max ?? MARKDOWN_MAX,
+    m.size
+  );
 }
 
 // What an Apprise channel sends for a relayed notification: the email's
@@ -222,13 +295,11 @@ export function appriseNotification(
   ctx: NotificationContext,
   m: MarkdownOptions = {}
 ): AppriseMessage {
-  const r = sheetOf(c);
-  const o: ReportOptions = ctx.options ?? {};
-  const poster = o.poster !== false && r.image?.url && /^https:\/\//i.test(r.image.url) ? r.image.url : undefined;
+  const poster = posterOf(c, ctx);
   return {
-    title: quietMentions(buildSubject(c, o.subjectPrefix)),
+    title: quietMentions(buildSubject(c, ctx.options?.subjectPrefix)),
     body: buildNotificationMarkdown(c, ctx, m),
-    type: APPRISE_TYPE[r.level],
+    type: APPRISE_TYPE[sheetOf(c).level],
     ...(poster ? { attach: poster } : {}),
   };
 }
