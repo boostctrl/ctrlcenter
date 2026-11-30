@@ -68,6 +68,21 @@ async function settle(page, origin, { quietMs = 500, timeoutMs = 15000 } = {}) {
   page.off("requestfailed", done);
 }
 
+// Wait for what is still animating to finish, so the audit and the
+// screenshot see the page as it comes to rest. An in-place editor fades in
+// over 180 ms, and an audit that caught it part-way read its primary button
+// at three-quarters opacity, as 4.05:1 (#591's CI run). Endless animations (a
+// scene, a live dot's pulse) never finish and are left alone; anything else
+// has `timeoutMs` to.
+async function motionDone(page, timeoutMs = 3000) {
+  await page.evaluate(async (cap) => {
+    const ending = document
+      .getAnimations()
+      .filter((a) => a.playState !== "finished" && a.playState !== "idle" && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity));
+    await Promise.race([Promise.all(ending.map((a) => a.finished.catch(() => {}))), new Promise((resolve) => setTimeout(resolve, cap))]);
+  }, timeoutMs);
+}
+
 // Check one page. `context` is a Playwright BrowserContext (so callers control
 // cookies and color scheme); `screenshot` is an optional output path; `axe`
 // adds the accessibility audit; `before(page)` puts the page in a state worth
@@ -102,6 +117,7 @@ export async function checkPage(context, url, { screenshot, axe = false, before 
   await page.goto(url, { waitUntil: "load" });
   await settle(page, origin);
   if (before) await before(page);
+  await motionDone(page);
 
   const styled = await page.evaluate(() => document.styleSheets.length > 0);
   if (!styled)
