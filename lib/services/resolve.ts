@@ -27,7 +27,10 @@ export function resolveIntegration(
     url: expandEnvRefs(i.url),
     username: expandEnvRefs(i.username),
     password: expandEnvRefs(legacy("password", i.password)),
-    apiKey: expandEnvRefs(legacy("apiKey", i.apiKey)),
+    // A key never holds a space or a line break, and a pasted one can carry
+    // either at its ends: sent as it is, it reads as a wrong key. A password
+    // may hold spaces, so it is left as typed.
+    apiKey: expandEnvRefs(legacy("apiKey", i.apiKey)).trim(),
     allowInsecureTls: i.allowInsecureTls,
   };
 }

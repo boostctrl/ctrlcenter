@@ -21,6 +21,9 @@ here.
   than blaming the key. Remember that to the proxy CtrlCenter is one more
   client, often on a Docker network rather than your LAN, so its access list
   has to let CtrlCenter's address through. (#230)
+- **A pasted API key works even with a space or line break at either end.**
+  A key copied with one used to be sent as it was and refused as a wrong
+  key, for every integration that signs in with a key. (#230)
 
 ## [3.4.0-rc.1] - 2026-11-30
 

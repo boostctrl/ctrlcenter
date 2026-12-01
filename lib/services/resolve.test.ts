@@ -18,6 +18,15 @@ describe("resolveIntegration", () => {
     expect(r).toMatchObject({ url: "http://s.lan:8989", apiKey: "k-env", username: "" });
   });
 
+  it("sends a pasted key without the spaces or line breaks a copy left at its ends", () => {
+    expect(resolveIntegration(sonarr({ apiKey: "  12-abcdef\n" })).apiKey).toBe("12-abcdef");
+    vi.stubEnv("S_KEY", "k-env\r\n");
+    expect(resolveIntegration(sonarr({ id: "x", apiKey: "${S_KEY}" })).apiKey).toBe("k-env");
+    // A password may hold spaces of its own.
+    const qb = resolveIntegration(integrationSchema.parse({ id: "qb", type: "qbittorrent", password: " p w " }));
+    expect(qb.password).toBe(" p w ");
+  });
+
   it("lets the pre-3.0 variable beat the stored secret only for the id = type integration", () => {
     vi.stubEnv("CTRLCENTER_SONARR_KEY", "legacy");
     expect(resolveIntegration(sonarr()).apiKey).toBe("legacy");
