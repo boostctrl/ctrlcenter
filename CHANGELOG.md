@@ -12,145 +12,6 @@ here.
 
 ## [Unreleased]
 
-## [3.4.0-rc.3] - 2026-12-01
-
-### Changed
-
-- **Help is a help center.** It was one page of 34 cards, thirteen screens
-  tall on a computer and nearly forty on a phone. Now `/help` opens on a
-  search box and the topics, and each topic is a page of its own, in one
-  readable column, with the other topics beside it and what's on the page
-  listed. Searching finds the part of a topic your words are in. Visitors
-  and members see the topics about using CtrlCenter; the admin guide
-  appears once you're signed in as an admin, grouped the way the admin
-  portal's sidebar is, and every admin page now has a **Help** link to the
-  topic about it. Links to the old page's sections still land in the right
-  place.
-- **The corner menu is grouped, and its button is a menu, not a gear.**
-  Its links come in labelled groups, each with an icon: Boards, Pages,
-  Help and settings, and what's yours (your account, signing in or out,
-  and for an admin the portal, Integrations and Edit layout). The page
-  you're on is marked rather than left out. On a phone the menu spans the
-  screen, two groups to a row.
-
-### Fixed
-
-- **Your account page fits a phone.** The "Set a password" button ran past
-  the edge of the screen, so the page scrolled sideways.
-- **Settings with a three-way choice read properly on a phone.** On Site
-  look, "Visitors can change" was squeezed into a column a word wide
-  beside its choices; the choices now go under their label when there
-  isn't room for both.
-- **The calendar page no longer sends visitors to the admin.** With no
-  calendar on any board it said "Enable it in admin settings", to
-  everyone. Visitors now read that there's no calendar yet, and an admin
-  is pointed at Boards & widgets.
-- **The account page says what a passkey does.** It said a passkey beside
-  the password counts as two-factor; a passkey signs you in by itself,
-  but the password still signs in alone unless the authenticator app is
-  on too.
-- **The back arrow at the top of a page is easier to tap on a phone.**
-- **The example configuration and the setup wizard's starter apps show
-  an icon for every app.** The dashboard-icons set no longer has Immich's or
-  Tautulli's icon, so new installs showed letters in their place: the
-  starter Photos app is now PhotoPrism, and Tautulli shows its letter until
-  the set has an icon for it again. Installs that already saved those icons
-  keep them. (#614)
-- **Status checks behind split-horizon DNS are documented.** When your
-  apps' names resolve to a local proxy at home but to a public one outside,
-  CtrlCenter's container has to ask your local DNS server, or every check
-  goes out through the internet and a WAN outage marks every app down. The
-  README, the compose file and the Status checks help topic now say how to
-  set that up and check it. (#568)
-
-### Security
-
-- **An account that must set up two-factor stays held to its account page.**
-  Until it set up its second factor, such an account could still read the
-  admin portal's page data by sending a request header of its own on a page
-  address with a dot in it, and an admin held this way could list and end
-  every account's sessions and change the idle timeout. It now gets
-  nothing beyond its own page, where it acts on its own sessions only.
-  Pages at such addresses also get the Content-Security-Policy every other
-  page has. (#618, #619)
-- **A one-time link is good only while the admin who made it still is one.**
-  A link to choose an account's password, made by an admin who has since
-  been removed, demoted or disabled, used to work all the same, so one
-  handed out from a stolen session outlived the clean-up. Such links are
-  now void. An account's own link also goes when it changes its password
-  or is disabled, and an admin's password change withdraws the links that
-  admin made. Each account's used link now sends its own security notice,
-  rather than one in ten minutes for all of them. (#616, #617)
-- **A passkey alone no longer reads as "Two-factor on".** An account with a
-  passkey and no authenticator app was shown with two-factor on, though its
-  password still signs in by itself. Your account page and the admin's
-  Security page now say two-factor is off and why, and suggest an
-  authenticator app to close that gap. (#620)
-- **Sending an alert channel's stored token somewhere new asks for your
-  password.** Changing a saved channel's type, or its address while it
-  keeps a stored token, or the Telegram chat or Pushover user it sends to,
-  used to save on the session alone, keeping the stored token: a stolen
-  session could have pointed a Telegram channel at its own server and
-  collected the bot token with a test. Those changes now ask you to confirm
-  your password first, as changing an email channel's server already did.
-  (#621)
-- **Alerts show a service's own words as written in Slack and Discord.** An
-  integration's alert can carry text the service got from elsewhere, such
-  as a torrent's name or a health message. Sent as one line (a channel
-  with its full report off), that text went to Slack and Discord as it
-  was, so a torrent named with `<!channel>` paged a whole Slack channel and
-  a Markdown link could pass a bad address off as a good one. It's now
-  escaped there as it already was in full reports, and so are the one-line
-  Discord messages from inbound webhooks. (#622)
-- **A webhook's poster is taken only from TMDB and TheTVDB.** The poster a
-  Sonarr, Radarr or Seerr event names was handed on to Apprise, ntfy,
-  Gotify, Telegram and the email as it came, and each of those fetches it:
-  someone holding a leaked webhook address could have had your Apprise
-  server, or a phone at home, request any address, such as your router's.
-  A poster from anywhere else is now left out, everywhere. (#623)
-
-## [3.4.0-rc.2] - 2026-11-30
-
-### Changed
-
-- **The README is current again.** Its screenshots are retaken from this
-  release, with two new ones (an app's editor opened in place, and an alert
-  channel's quiet hours), and its feature list now covers every check
-  method, warning alerts and the admin pages as they are. (#604)
-
-### Fixed
-
-- **Admin cards fill the page.** General, Site look, API tokens and Inbound
-  webhooks stopped their card at two-thirds of the page, and so did the
-  settings card on Checks and Alerts above a list that ran the full width.
-  Every card now spans the page, its fields going two to a row where there
-  is room. (#612)
-- **Close closes an app opened from the Checks page.** Following an app's
-  link on the Checks page and then pressing Close sent the page back to the
-  top with the app's editor open again, on Details. Close now closes it and
-  leaves you on the Apps list; Back still returns to Checks. (#613)
-- **The Bookmarks list names its columns**, Bookmark and Who sees it, as the
-  Apps list does. (#611)
-- **The status page's uptime figures line up.** On a wide screen, a row
-  whose average response time had three digits wrapped its figures onto
-  three lines while its neighbours used two; every row now fits them the
-  same way. (#604)
-- **A TrueNAS that a proxy turns CtrlCenter away from no longer reports
-  "Invalid API key".** When a reverse proxy in front of TrueNAS refuses
-  CtrlCenter, with an access list or a sign-in page, CtrlCenter now says the
-  request was refused there and that the proxy is the likely cause, rather
-  than blaming the key. Remember that to the proxy CtrlCenter is one more
-  client, often on a Docker network rather than your LAN, so its access list
-  has to let CtrlCenter's address through. (#230)
-- **The TrueNAS integration says where TrueNAS keeps API keys.** It
-  pointed at Settings → API Keys; TrueNAS 25.04 and later keep them under
-  your user menu (top right) → My API Keys. (#230)
-- **A pasted API key works even with a space or line break at either end.**
-  A key copied with one used to be sent as it was and refused as a wrong
-  key, for every integration that signs in with a key. (#230)
-
-## [3.4.0-rc.1] - 2026-11-30
-
 ### Added
 
 - **Quiet hours for each alert channel.** A channel's new **Quiet hours**
@@ -242,7 +103,6 @@ here.
 - **The generic webhook says what an alert is about.** Its JSON gains
   `kind` (`app` for now) and `id`, the app's id, which stays the same when
   the app is renamed. Every field it sent before is unchanged. (#559)
-
 - **Invite links for new accounts.** Adding an account no longer means
   making up a password and sending it over chat. **Add account** gives you a
   one-time link to pass on: the person opens it, chooses their own password,
@@ -251,7 +111,10 @@ here.
   shown once. **Send reset link** does the same for a forgotten password,
   and the old password keeps working until the link is used. Setting a first
   password to hand over is still there. A link never stands in for a second
-  factor: an account that has one signs in the usual way afterwards. (#579)
+  factor: an account that has one signs in the usual way afterwards. A link
+  stops working once the admin who made it is removed, demoted or disabled,
+  or once its account changes its password or is disabled. (#579, #616,
+  #617)
 - **An admin can remove an account's lost passkey.** The account's row lists
   its passkeys, with where each works and when it was last used, and
   **Remove** beside each, for the phone or security key that went missing.
@@ -309,7 +172,6 @@ here.
 - **The admin's sidebar keeps its last links in reach.** On a short window
   the list of pages scrolls by itself, with Jump to a setting above it and
   View dashboard and your account below it staying put. (#591)
-
 - **Accounts & groups is a list that edits in place.** It was one long page
   of accounts, groups, an Add form that was always open and the sign-in
   provider settings, with up to seven buttons under each account.
@@ -334,7 +196,7 @@ here.
   drifted from this page; it now keeps what is about the site (the
   checklist, everyone's sessions, stored credentials, recent activity) and
   points here for the rest. (#578)
-- **A passkey counts as two-factor wherever it's said.** An account required
+- **A passkey meets a two-factor requirement.** An account an admin requires
   to have two-factor that has a passkey is no longer told to "set it up": it
   is told to sign in with the passkey, and the admin's list shows it as
   covered. (#575)
@@ -487,6 +349,26 @@ here.
     to the right place. (#584, #586)
 - **The TrueNAS page lists every active alert,** up to 50, where it stopped
   at six, and the Integrations page counts them all. (#540)
+- **Help is a help center.** It was one page of 34 cards, thirteen screens
+  tall on a computer and nearly forty on a phone. Now `/help` opens on a
+  search box and the topics, and each topic is a page of its own, in one
+  readable column, with the other topics beside it and what's on the page
+  listed. Searching finds the part of a topic your words are in. Visitors
+  and members see the topics about using CtrlCenter; the admin guide
+  appears once you're signed in as an admin, grouped the way the admin
+  portal's sidebar is, and every admin page now has a **Help** link to the
+  topic about it. Links to the old page's sections still land in the right
+  place.
+- **The corner menu is grouped, and its button is a menu, not a gear.**
+  Its links come in labelled groups, each with an icon: Boards, Pages,
+  Help and settings, and what's yours (your account, signing in or out,
+  and for an admin the portal, Integrations and Edit layout). The page
+  you're on is marked rather than left out. On a phone the menu spans the
+  screen, two groups to a row.
+- **The README is current again.** Its screenshots are retaken from this
+  release, with two new ones (an app's editor opened in place, and an alert
+  channel's quiet hours), and its feature list now covers every check
+  method, warning alerts and the admin pages as they are. (#604)
 
 ### Fixed
 
@@ -495,7 +377,6 @@ here.
   every widget alert past a threshold ("Pool used: 95 % (critical ≥ 90)")
   arrived untitled while its recovery had one. A link with such characters
   in it no longer stops the notification from sending either. (#561)
-
 - **The password card stopped talking about ADMIN_PASSWORD to everyone.**
   It said "Admin password" and explained the `ADMIN_PASSWORD` environment
   variable whoever was signed in, and even once a password was stored. It
@@ -518,9 +399,9 @@ here.
   admin's pages, so a screen reader's heading list reads in order. (#582)
 - **Admins can find their passkeys.** Passkeys and personal API tokens are
   on your account page, and nothing took an admin there. The corner menu
-  now has **Your account** for admins as well as members, Admin →
-  Security has a Passkeys card, and your own row in Admin → Accounts &
-  groups links to your account page. (#572)
+  now has **Your account** for admins as well as members, and Admin →
+  Security and your own row in Admin → Accounts & groups link to it.
+  (#572)
 - **Passkeys say why they can't be added.** Browsers offer passkeys only
   over HTTPS at a domain name. Over plain http the account page blamed the
   browser; at an IP address adding one failed without a reason; and behind
@@ -540,9 +421,84 @@ here.
   time CtrlCenter restarted or was upgraded, and its daily reminder started
   over. Open warnings are now kept in `alert-state.json` beside the config.
   (#559)
+- **The status page's uptime figures line up.** On a wide screen, a row
+  whose average response time had three digits wrapped its figures onto
+  three lines while its neighbours used two; every row now fits them the
+  same way. (#604)
+- **A TrueNAS that a proxy turns CtrlCenter away from no longer reports
+  "Invalid API key".** When a reverse proxy in front of TrueNAS refuses
+  CtrlCenter, with an access list or a sign-in page, CtrlCenter now says the
+  request was refused there and that the proxy is the likely cause, rather
+  than blaming the key. Remember that to the proxy CtrlCenter is one more
+  client, often on a Docker network rather than your LAN, so its access list
+  has to let CtrlCenter's address through. (#230)
+- **The TrueNAS integration says where TrueNAS keeps API keys.** It
+  pointed at Settings → API Keys; TrueNAS 25.04 and later keep them under
+  your user menu (top right) → My API Keys. (#230)
+- **A pasted API key works even with a space or line break at either end.**
+  A key copied with one used to be sent as it was and refused as a wrong
+  key, for every integration that signs in with a key. (#230)
+- **Settings with a three-way choice read properly on a phone.** On Site
+  look, "Visitors can change" was squeezed into a column a word wide
+  beside its choices; the choices now go under their label when there
+  isn't room for both.
+- **The calendar page no longer sends visitors to the admin.** With no
+  calendar on any board it said "Enable it in admin settings", to
+  everyone. Visitors now read that there's no calendar yet, and an admin
+  is pointed at Boards & widgets.
+- **The back arrow at the top of a page is easier to tap on a phone.**
+- **The example configuration and the setup wizard's starter apps show
+  an icon for every app.** The dashboard-icons set no longer has Immich's or
+  Tautulli's icon, so new installs showed letters in their place: the
+  starter Photos app is now PhotoPrism, and Tautulli shows its letter until
+  the set has an icon for it again. Installs that already saved those icons
+  keep them. (#614)
+- **Status checks behind split-horizon DNS are documented.** When your
+  apps' names resolve to a local proxy at home but to a public one outside,
+  CtrlCenter's container has to ask your local DNS server, or every check
+  goes out through the internet and a WAN outage marks every app down. The
+  README, the compose file and the Status checks help topic now say how to
+  set that up and check it. (#568)
 
 ### Security
 
+- **An account that must set up two-factor stays held to its account page.**
+  Until it set up its second factor, such an account could still read the
+  admin portal's page data by sending a request header of its own on a page
+  address with a dot in it, and an admin held this way could list and end
+  every account's sessions and change the idle timeout. It now gets
+  nothing beyond its own page, where it acts on its own sessions only.
+  Pages at such addresses also get the Content-Security-Policy every other
+  page has. (#618, #619)
+- **Sending an alert channel's stored token somewhere new asks for your
+  password.** Changing a saved channel's type, or its address while it
+  keeps a stored token, or the Telegram chat or Pushover user it sends to,
+  used to save on the session alone, keeping the stored token: a stolen
+  session could have pointed a Telegram channel at its own server and
+  collected the bot token with a test. Those changes now ask you to confirm
+  your password first, as changing an email channel's server already did.
+  (#621)
+- **A webhook's poster is taken only from TMDB and TheTVDB.** The poster a
+  Sonarr, Radarr or Seerr event names was handed on to Apprise, ntfy,
+  Gotify, Telegram and the email as it came, and each of those fetches it:
+  someone holding a leaked webhook address could have had your Apprise
+  server, or a phone at home, request any address, such as your router's.
+  A poster from anywhere else is now left out, everywhere. (#623)
+- **Alerts show a service's own words as written in Slack and Discord.** An
+  integration's alert can carry text the service got from elsewhere, such
+  as a torrent's name or a health message. Sent as one line (a channel
+  with its full report off), that text went to Slack and Discord as it
+  was, so a torrent named with `<!channel>` paged a whole Slack channel and
+  a Markdown link could pass a bad address off as a good one. It's now
+  escaped there as it already was in full reports, and so are the one-line
+  Discord messages from inbound webhooks. (#622)
+- **A passkey alone is no longer called two-factor.** Your account page and
+  Help said a passkey counts as two-factor on its own, but your password
+  still signs in by itself unless the authenticator app is on too. They now
+  say a passkey signs you in by itself, and an account with a passkey and no
+  authenticator app reads as two-factor off, on your account page and the
+  admin's Security page, with a suggestion to add the app. Where an admin
+  requires two-factor, a passkey still meets it. (#620)
 - **A warning for TrueNAS on plain http.** TrueNAS 25.04 and later revoke an
   API key the first time it arrives over plain http, and it stays unusable
   until it's reset in TrueNAS. The TrueNAS card now warns when its address
@@ -4907,10 +4863,7 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0-rc.3...HEAD
-[3.4.0-rc.3]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0-rc.2...v3.4.0-rc.3
-[3.4.0-rc.2]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0-rc.1...v3.4.0-rc.2
-[3.4.0-rc.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.1...v3.4.0-rc.1
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.1...HEAD
 [3.3.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.2.1...v3.3.0
 [3.2.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.2.0...v3.2.1
