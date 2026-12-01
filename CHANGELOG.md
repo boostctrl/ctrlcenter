@@ -12,6 +12,8 @@ here.
 
 ## [Unreleased]
 
+## [3.4.0-rc.2] - 2026-11-30
+
 ### Changed
 
 - **The README is current again.** Its screenshots are retaken from this
@@ -4808,7 +4810,8 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0-rc.1...HEAD
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0-rc.2...HEAD
+[3.4.0-rc.2]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0-rc.1...v3.4.0-rc.2
 [3.4.0-rc.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.1...v3.4.0-rc.1
 [3.3.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.2.1...v3.3.0
