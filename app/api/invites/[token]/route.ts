@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/api-auth";
 import { noteSignIn, readConfigInternal, setAccountPassword } from "@/lib/config";
-import { findAccount, mustSetUpTwoFactor } from "@/lib/accounts";
+import { findAccount, isAdminAccount, mustSetUpTwoFactor } from "@/lib/accounts";
 import { hashPassword, issueSession, setSessionCookie, verifyEnvPassword } from "@/lib/auth";
 import { clientKey, pruneRateLimit, rateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { WINDOW_MS } from "@/lib/login-throttle";
@@ -56,7 +56,11 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
   const config = await readConfigInternal();
   const account = findAccount(config.auth, pending.account);
-  if (!account || !account.enabled) {
+  // A link is good only while the admin who made it still is one (#616):
+  // one handed out before that admin was removed, demoted or disabled (or
+  // from a session since taken back) is void.
+  const maker = findAccount(config.auth, pending.createdBy);
+  if (!account || !account.enabled || !maker?.enabled || !isAdminAccount(maker)) {
     await consumeInvite(token);
     return NextResponse.json({ error: GONE }, { status: 410 });
   }

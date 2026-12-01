@@ -33,7 +33,11 @@ const lastNotified = globalSingleton(
 );
 export function notificationDue(e: SecurityEvent, now = Date.now()): boolean {
   if (e.kind === "signin.ok") return true;
-  const key = `${e.kind}:${e.detail ?? ""}`;
+  // A used link counts per account (#616): it takes a live link to cause
+  // one, and a second account's coming soon after is worth hearing of.
+  // Elsewhere the account can be whatever a stranger typed, so it stays out.
+  const who = e.kind === "invite.used" ? `:${e.account ?? ""}` : "";
+  const key = `${e.kind}${who}:${e.detail ?? ""}`;
   const last = lastNotified.get(key);
   if (last !== undefined && now - last < NOTIFY_COOLDOWN_MS) return false;
   lastNotified.set(key, now);

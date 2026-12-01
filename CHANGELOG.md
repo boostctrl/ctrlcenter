@@ -22,6 +22,14 @@ here.
   nothing beyond its own page, where it acts on its own sessions only.
   Pages at such addresses also get the Content-Security-Policy every other
   page has. (#618, #619)
+- **A one-time link is good only while the admin who made it still is one.**
+  A link to choose an account's password, made by an admin who has since
+  been removed, demoted or disabled, used to work all the same, so one
+  handed out from a stolen session outlived the clean-up. Such links are
+  now void. An account's own link also goes when it changes its password
+  or is disabled, and an admin's password change withdraws the links that
+  admin made. Each account's used link now sends its own security notice,
+  rather than one in ten minutes for all of them. (#616, #617)
 
 ## [3.4.0-rc.2] - 2026-11-30
 
