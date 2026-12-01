@@ -35,6 +35,14 @@ here.
   password still signs in by itself. Your account page and the admin's
   Security page now say two-factor is off and why, and suggest an
   authenticator app to close that gap. (#620)
+- **Sending an alert channel's stored token somewhere new asks for your
+  password.** Changing a saved channel's type, or its address while it
+  keeps a stored token, or the Telegram chat or Pushover user it sends to,
+  used to save on the session alone, keeping the stored token: a stolen
+  session could have pointed a Telegram channel at its own server and
+  collected the bot token with a test. Those changes now ask you to confirm
+  your password first, as changing an email channel's server already did.
+  (#621)
 
 ## [3.4.0-rc.2] - 2026-11-30
 
