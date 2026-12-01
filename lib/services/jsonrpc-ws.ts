@@ -29,8 +29,27 @@ export class RpcError extends ServiceError {
 
 // The session couldn't be opened at all: nothing answered as a WebSocket at
 // the address (a service too old to have the endpoint, a proxy that doesn't
-// pass the upgrade), as against one that answered and then failed.
-export class RpcUnavailable extends ServiceError {}
+// pass the upgrade or turns the client away), as against one that answered
+// and then failed. `reason` is the client's own account, for the log only:
+// it can name the address.
+export class RpcUnavailable extends ServiceError {
+  constructor(
+    message: string,
+    readonly reason = ""
+  ) {
+    super(message);
+  }
+}
+
+// What a failed handshake says of itself: the underlying error's cause (a
+// refused connection, a certificate it won't trust) over the client's
+// generic "non-101 status code".
+function failure(ev: Event): string {
+  const e = (ev as ErrorEvent).error as { message?: unknown; cause?: { message?: unknown } } | undefined;
+  const cause = typeof e?.cause?.message === "string" ? e.cause.message : "";
+  const own = typeof e?.message === "string" ? e.message : typeof (ev as ErrorEvent).message === "string" ? (ev as ErrorEvent).message : "";
+  return (cause || own || "no reason given").slice(0, 200);
+}
 
 export type RpcSession = {
   call<T>(method: string, params?: unknown[]): Promise<T>;
@@ -126,8 +145,8 @@ export function openRpc(
         p.resolve(reply.result);
       }
     });
-    ws.addEventListener("error", () => {
-      end(opened ? new ServiceError("Connection lost") : new RpcUnavailable("No WebSocket API at this address"));
+    ws.addEventListener("error", (ev: Event) => {
+      end(opened ? new ServiceError("Connection lost") : new RpcUnavailable("No WebSocket API at this address", failure(ev)));
     });
     ws.addEventListener("close", () => {
       end(opened ? new ServiceError("Connection closed") : new RpcUnavailable("No WebSocket API at this address"));

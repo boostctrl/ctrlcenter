@@ -12,6 +12,29 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Admin cards fill the page.** General, Site look, API tokens and Inbound
+  webhooks stopped their card at two-thirds of the page, and so did the
+  settings card on Checks and Alerts above a list that ran the full width.
+  Every card now spans the page, its fields going two to a row where there
+  is room. (#612)
+- **The Bookmarks list names its columns**, Bookmark and Who sees it, as the
+  Apps list does. (#611)
+- **A TrueNAS that a proxy turns CtrlCenter away from no longer reports
+  "Invalid API key".** When a reverse proxy in front of TrueNAS refuses
+  CtrlCenter, with an access list or a sign-in page, CtrlCenter now says the
+  request was refused there and that the proxy is the likely cause, rather
+  than blaming the key. Remember that to the proxy CtrlCenter is one more
+  client, often on a Docker network rather than your LAN, so its access list
+  has to let CtrlCenter's address through. (#230)
+- **The TrueNAS integration says where TrueNAS keeps API keys.** It
+  pointed at Settings → API Keys; TrueNAS 25.04 and later keep them under
+  your user menu (top right) → My API Keys. (#230)
+- **A pasted API key works even with a space or line break at either end.**
+  A key copied with one used to be sent as it was and refused as a wrong
+  key, for every integration that signs in with a key. (#230)
+
 ## [3.4.0-rc.1] - 2026-11-30
 
 ### Added

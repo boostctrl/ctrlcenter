@@ -12,9 +12,10 @@ import { SaveStatus, type SaveState } from "./useAutosave";
 // always had: one column, two once the cell gives each about 500px (a
 // container query, so the split follows the cell, not the viewport). A grid,
 // not CSS columns (#134/#180): DOM order is reading order, and a card growing
-// never moves its neighbours. "one" is for a page that is a single card, held
-// to a readable width instead of stretched across the page or left filling
-// half of a two-column grid.
+// never moves its neighbours. "one" is for a page that is a single card: it
+// spans the page, as every other page's cards do, rather than filling half
+// of a two-column grid. A card's own fields go two to a row where it is wide
+// enough.
 export default function AdminPageFrame({
   page,
   save,
@@ -70,7 +71,7 @@ export default function AdminPageFrame({
       {cards === "two" ? (
         <CardGrid>{children}</CardGrid>
       ) : cards === "one" ? (
-        <div className="flex max-w-3xl flex-col gap-4">{children}</div>
+        <div className="flex flex-col gap-4">{children}</div>
       ) : (
         children
       )}

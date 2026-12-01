@@ -15,9 +15,7 @@ export default function ChecksPage() {
   const statuses = useAppStatuses(statusChecks);
   return (
     <AdminPageFrame page="checks" save={draft}>
-      <div className="flex max-w-3xl flex-col gap-4">
-        <MonitoringSection d={draft} only="checks" />
-      </div>
+      <MonitoringSection d={draft} only="checks" />
       <ChecksTable apps={items.apps} statuses={statuses} checksOn={statusChecks} siteInterval={statusInterval} />
     </AdminPageFrame>
   );
