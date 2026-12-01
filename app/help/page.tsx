@@ -711,7 +711,10 @@ export default async function HelpPage() {
             plain http address are read over REST as before, and Test
             connection says so. TrueNAS revokes a key that reaches its
             WebSocket API without https, so a reverse proxy in front of
-            TrueNAS has to reach it over https too.
+            TrueNAS has to reach it over https too. A proxy&apos;s access
+            list has to let CtrlCenter&apos;s own address through: to the
+            proxy it is one more client, often on a Docker network rather
+            than your LAN.
           </P>
           <P>
             Everything about it is admin-only: the page, the data it polls,

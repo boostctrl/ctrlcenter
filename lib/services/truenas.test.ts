@@ -3,6 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { FAKE_KEY, acceptWebSocket, truenasRpc } from "../../scripts/fake-services.mjs";
+import { log } from "../log";
 import {
   getTruenasSnapshot,
   getTruenasDetail,
@@ -186,17 +187,28 @@ describe("getTruenasSnapshot over REST (a TrueNAS without the WebSocket API)", (
     expect(snap.unread).toEqual(["apps"]);
   });
 
-  it("maps a 401 on the pool list to an invalid-key message", async () => {
+  // Where the WebSocket API didn't answer either, a refusal is likelier
+  // something in front of TrueNAS turning CtrlCenter away — a proxy's access
+  // list, a sign-in page — than a wrong key, and says so (#230).
+  it("says a refusal may be a proxy's when no WebSocket API answered either", async () => {
     stubApi({ fail: (url) => (url.includes("/api/v2.0/pool") ? 401 : null) });
-    await expect(getTruenasSnapshot({ ...CFG, url: `${HTTPS}/` })).rejects.toThrow(/^Invalid API key$/);
+    await expect(getTruenasSnapshot({ ...CFG, url: `${HTTPS}/` })).rejects.toThrow(
+      /^Refused with HTTP 401, and TrueNAS's WebSocket API didn't answer either\. If a proxy is in front of TrueNAS, its access list or sign-in is likely turning CtrlCenter away; otherwise check the API key\.$/
+    );
+    stubApi({ fail: () => 403 });
+    expect(await probeTruenas({ ...CFG, url: HTTPS })).toEqual({
+      ok: false,
+      error:
+        "Refused with HTTP 403, and TrueNAS's WebSocket API didn't answer either. If a proxy is in front of TrueNAS, its access list or sign-in is likely turning CtrlCenter away; otherwise check the API key.",
+    });
   });
 
   it("says a key refused over plain http may have been revoked for it (#560)", async () => {
+    const lan = { ...CFG, url: "http://nas.lan" };
     stubApi({ fail: (url) => (url.includes("/api/v2.0/pool") ? 401 : null) });
-    await expect(getTruenasSnapshot(CFG)).rejects.toThrow(REVOKED_OVER_HTTP);
+    await expect(getTruenasSnapshot(lan)).rejects.toThrow(REVOKED_OVER_HTTP);
     stubApi({ fail: () => 403 });
-    expect(await probeTruenas(CFG)).toEqual({ ok: false, error: REVOKED_OVER_HTTP });
-    expect(await probeTruenas({ ...CFG, url: HTTPS })).toEqual({ ok: false, error: "Invalid API key" });
+    expect(await probeTruenas(lan)).toEqual({ ok: false, error: REVOKED_OVER_HTTP });
   });
 });
 
@@ -437,6 +449,24 @@ describe("over the WebSocket API (#230)", () => {
       ok: true,
       detail: "TrueNAS TrueNAS-SCALE-25.04.1",
     });
+  });
+
+  // A proxy in front of TrueNAS with an access list that leaves CtrlCenter
+  // out: it refuses the WebSocket, then REST, before TrueNAS sees the key.
+  it("says when something in front of TrueNAS refuses both APIs, and logs why the WebSocket failed", async () => {
+    const info = vi.spyOn(log, "info").mockImplementation(() => undefined);
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response("<html>403 Forbidden</html>", { status: 403 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { url } = await truenasAt((_req, socket) => socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"));
+    expect(await probeTruenas({ url, apiKey: "k", username: "admin" })).toEqual({
+      ok: false,
+      error:
+        "Refused with HTTP 403, and TrueNAS's WebSocket API didn't answer either. If a proxy is in front of TrueNAS, its access list or sign-in is likely turning CtrlCenter away; otherwise check the API key.",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const told = info.mock.calls.find((c) => String(c[0]).startsWith("TrueNAS read over REST"));
+    expect(told?.[0]).toBe("TrueNAS read over REST: no WebSocket API answered at its address");
+    expect(told?.[1]).toMatchObject({ host: expect.stringMatching(/^127\.0\.0\.1:/), reason: expect.any(String) });
   });
 
   it("refuses a wrong key, naming the user it was tried as", async () => {

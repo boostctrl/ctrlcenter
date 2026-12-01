@@ -12,6 +12,16 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A TrueNAS that a proxy turns CtrlCenter away from no longer reports
+  "Invalid API key".** When a reverse proxy in front of TrueNAS refuses
+  CtrlCenter, with an access list or a sign-in page, CtrlCenter now says the
+  request was refused there and that the proxy is the likely cause, rather
+  than blaming the key. Remember that to the proxy CtrlCenter is one more
+  client, often on a Docker network rather than your LAN, so its access list
+  has to let CtrlCenter's address through. (#230)
+
 ## [3.4.0-rc.1] - 2026-11-30
 
 ### Added

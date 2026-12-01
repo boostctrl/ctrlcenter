@@ -260,7 +260,19 @@ type Call = { method: string; params?: unknown[]; rest: string; init?: RequestIn
 // What a reading calls through: the WebSocket session, or REST.
 type Source = { api: "websocket" | "rest"; get<T>(c: Call): Promise<T> };
 
-async function restCall<T>(cfg: TruenasConfig, c: Pick<Call, "rest" | "init" | "maxBytes">): Promise<T> {
+// A refusal where the WebSocket API should have answered too. Something in
+// front of TrueNAS turning CtrlCenter away (a proxy's access list, a sign-in
+// page) refuses both, and isn't a wrong key: say what it is likelier to be.
+const refusedBoth = (status: number) =>
+  `Refused with HTTP ${status}, and TrueNAS's WebSocket API didn't answer either. If a proxy is in front of TrueNAS, its access list or sign-in is likely turning CtrlCenter away; otherwise check the API key.`;
+
+async function restCall<T>(
+  cfg: TruenasConfig,
+  c: Pick<Call, "rest" | "init" | "maxBytes">,
+  // Why REST is being asked: the WebSocket API didn't answer at all, as
+  // against a plain http address or a single method it lacks.
+  noWebSocket = false
+): Promise<T> {
   const base = serviceBase(cfg.url);
   const init = c.init ?? {};
   const { res, text } = await serviceRequest(
@@ -269,11 +281,14 @@ async function restCall<T>(cfg: TruenasConfig, c: Pick<Call, "rest" | "init" | "
     c.maxBytes
   );
   const refused = isPlainHttp(base) ? REVOKED_OVER_HTTP : "Invalid API key";
-  throwForStatus(res, { 401: refused, 403: refused });
+  throwForStatus(res, noWebSocket ? { 401: refusedBoth(401), 403: refusedBoth(403) } : { 401: refused, 403: refused });
   return parseJson<T>(text);
 }
 
-const restSource = (cfg: TruenasConfig): Source => ({ api: "rest", get: (c) => restCall(cfg, c) });
+const restSource = (cfg: TruenasConfig, noWebSocket = false): Source => ({
+  api: "rest",
+  get: (c) => restCall(cfg, c, noWebSocket),
+});
 
 // The session's calls. A method this TrueNAS's WebSocket API doesn't have
 // is asked of REST instead, as long as REST is there.
@@ -348,21 +363,20 @@ async function withTruenas<T>(
   read: (src: Source, session?: RpcSession) => Promise<T>
 ): Promise<T> {
   const base = serviceBase(cfg.url);
-  const overRest = async (why: string) => {
-    const out = await read(restSource(cfg));
+  const overRest = async (why: string, noWebSocket: boolean, reason = "") => {
     if (!toldRest.has(base)) {
       toldRest.add(base);
-      log.info(`TrueNAS read over REST: ${why}`, { host: hostOf(base) });
+      log.info(`TrueNAS read over REST: ${why}`, { host: hostOf(base), ...(reason ? { reason } : {}) });
     }
-    return out;
+    return read(restSource(cfg, noWebSocket));
   };
-  if (!rpcAllowed(base)) return overRest("its address is plain http");
+  if (!rpcAllowed(base)) return overRest("its address is plain http", false);
   let rpc: RpcSession;
   try {
     rpc = await openRpc(truenasRpcUrl(base));
   } catch (e) {
     if (!(e instanceof RpcUnavailable)) throw e;
-    return overRest("no WebSocket API answered at its address");
+    return overRest("no WebSocket API answered at its address", true, e.reason);
   }
   try {
     await signIn(rpc, cfg);
