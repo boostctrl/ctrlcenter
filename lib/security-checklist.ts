@@ -7,7 +7,7 @@
 // No network probes and no guess at "is this exposed to the internet": the
 // rows state what the app can see and let the admin judge.
 
-import { foundingAccount } from "./accounts";
+import { accountsOf, foundingAccount, passwordConfigured } from "./accounts";
 import type { Config } from "./schema";
 import { integrationLabels } from "./services/ids";
 import { persistedSessionSecret } from "./session-secret";
@@ -59,6 +59,10 @@ export type SecurityFacts = {
   // Signing in through a provider (#504), and whether its address is plain
   // http (#558).
   provider: { enabled: boolean; http: boolean };
+  // Whether any enabled admin account can sign in with a password, and
+  // whether any has a passkey: the ways in that need neither the provider
+  // nor the proxy (#570).
+  adminFallback: { password: boolean; passkey: boolean };
   // Whether any TrueNAS integration is set up, and the labels of those
   // reached over plain http (#560).
   truenas: { enabled: boolean; http: string[] };
@@ -241,6 +245,42 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
     );
   }
 
+  // Only with a provider or the proxy signing people in: whether an admin
+  // can still get in when that is down (#570). A provider that is down
+  // leaves the app at its usual address, where a password or a passkey
+  // works. A proxy that is down leaves only the app's own address, and a
+  // passkey belongs to the address it was made at, so there only a password
+  // counts.
+  if (f.forwardAuth.enabled || f.provider.enabled) {
+    const { password, passkey } = f.adminFallback;
+    rows.push(
+      f.forwardAuth.enabled && !password
+        ? {
+            id: "fallback",
+            level: "warn",
+            title: "Signing in without the proxy",
+            detail:
+              "No admin account has a password, so nobody can administer the portal while the reverse proxy is down: reached at its own address, a passkey made at the proxy's address doesn't work. Set a password for an admin in Admin → Accounts & groups.",
+          }
+        : !password && !passkey
+          ? {
+              id: "fallback",
+              level: "warn",
+              title: "Signing in without the provider",
+              detail:
+                "No admin account has a password or a passkey, so nobody can administer the portal while the sign-in provider is down. Add a passkey from your account page, or set a password for an admin in Admin → Accounts & groups.",
+            }
+          : {
+              id: "fallback",
+              level: "ok",
+              title: f.forwardAuth.enabled ? "Signing in without the proxy" : "Signing in without the provider",
+              detail: f.forwardAuth.enabled
+                ? "An admin has a password, so can still sign in at the app's own address while the reverse proxy is down."
+                : `An admin has a ${password ? "password" : "passkey"}, so can still sign in while the sign-in provider is down.`,
+            }
+    );
+  }
+
   const c = f.credentials;
   const n = (k: number) => `${k} stored credential${k === 1 ? "" : "s"}`;
   rows.push(
@@ -377,6 +417,18 @@ export async function collectSecurityFacts(
       enabled: config.settings.signIn.oidc.enabled,
       http: /^http:\/\//i.test(config.settings.signIn.oidc.issuer.trim()),
     },
+    adminFallback: adminFallback(config.auth),
     truenas: truenasFacts(config.integrations),
+  };
+}
+
+// Which ways in the enabled admin accounts have between them that need
+// neither a provider nor the proxy (#570). ADMIN_PASSWORD counts for the
+// founding account while it stands in for its password.
+export function adminFallback(auth: Config["auth"]): SecurityFacts["adminFallback"] {
+  const admins = accountsOf(auth).filter((u) => u.role === "admin" && u.enabled);
+  return {
+    password: admins.some((u) => passwordConfigured(u)),
+    passkey: admins.some((u) => u.passkeys.length > 0),
   };
 }

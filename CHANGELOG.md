@@ -22,6 +22,14 @@ here.
 
 ### Security
 
+- **A warning before a sign-in outage can lock every admin out.** With
+  sign-in through a provider or the reverse proxy turned on, the security
+  checklist (Admin → Security) now says whether an admin could still get in
+  if that were down. For a provider, an admin needs a password or a passkey.
+  For the reverse proxy only a password counts: with the proxy down you
+  reach CtrlCenter at its own address, where a passkey made at the proxy's
+  address doesn't work. The row is amber, with the fix, when no admin
+  account has one. (#570)
 - **A TrueNAS reply can no longer take more memory than its 4 MB limit.**
   CtrlCenter measured each reply from TrueNAS only once it had arrived
   whole, and a compressed reply could unpack to over a hundred megabytes
