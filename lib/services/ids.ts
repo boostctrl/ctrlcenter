@@ -221,9 +221,9 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     intro: "Pool health, capacity, and active alerts, read-only, on its page.",
     urlLabel: "URL",
     placeholder: "https://192.168.1.10",
-    keyHint: "TrueNAS → Settings → API Keys → Add.",
+    keyHint: "In TrueNAS, open your user menu (top right) → My API Keys → Add.",
     keyUserHint:
-      "The TrueNAS user the key belongs to, such as truenas_admin: TrueNAS 25.04 and later sign a key in with its user, and TrueNAS 28 will need it. Test connection names it.",
+      "The TrueNAS user the key belongs to: the one signed in when it was added, such as truenas_admin. TrueNAS 25.04 and later sign a key in with its user, and TrueNAS 28 will need it. Test connection names it.",
     httpWarning:
       "Plain http: TrueNAS 25.04 and later revoke an API key the first time it arrives over http, and it stays unusable until you reset it in TrueNAS. Use the https address.",
     legacyEnv: "CTRLCENTER_TRUENAS_KEY",

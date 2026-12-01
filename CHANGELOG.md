@@ -21,6 +21,9 @@ here.
   than blaming the key. Remember that to the proxy CtrlCenter is one more
   client, often on a Docker network rather than your LAN, so its access list
   has to let CtrlCenter's address through. (#230)
+- **The TrueNAS integration says where TrueNAS keeps API keys.** It
+  pointed at Settings → API Keys; TrueNAS 25.04 and later keep them under
+  your user menu (top right) → My API Keys. (#230)
 - **A pasted API key works even with a space or line break at either end.**
   A key copied with one used to be sent as it was and refused as a wrong
   key, for every integration that signs in with a key. (#230)
