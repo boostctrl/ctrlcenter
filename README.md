@@ -58,9 +58,12 @@ Built with Next.js 16, React 19, and Tailwind v4.
   and announcements (`/status/feed.xml`), and each app a shields-style **SVG
   badge** (`/api/status/badge/<id>.svg`). Each service picks a **check
   method** — HTTP (choose which status codes count as up, so a `404` reads as
-  **down**), **TCP port**, **keyword** in the response body, **DNS** resolution, or
-  **ICMP ping** — so non-web services can be monitored too. **Alerts** fire when a
-  service goes down or recovers, to as many channels as you like: a **webhook**
+  **down**), **TCP port**, **keyword** in the response body, **DNS** resolution,
+  **ICMP ping**, a **JSON query** on the response, a **push** heartbeat the
+  service sends itself (a backup job, a cron task), or a **TLS certificate**'s
+  expiry — so non-web services can be monitored too. **Alerts** fire when a
+  service goes down, recovers or starts to warn (a certificate near expiry),
+  to as many channels as you like: a **webhook**
   (generic JSON, Discord, Slack, or ntfy), **email** over SMTP (works with
   SMTP2GO, Gmail, Fastmail, any relay), **Telegram**, **Gotify**, **Pushover**,
   or an **Apprise** API server. An **API widget** can alert too, when its
@@ -153,27 +156,28 @@ Built with Next.js 16, React 19, and Tailwind v4.
   **Overview** of what needs you, worst first (an app down, an integration
   that can't be reached, a security checklist row), each with a link to where
   it is fixed; the sidebar carries the same counts on every page, and **Jump
-  to a setting** (press `/`) finds a page or a setting by name. Apps and
-  bookmarks are edited in place: a row opens into an editor in the list, and
-  changes save as you make them. Also: an icon picker
-  with uploads, favicon, search engine and custom bangs, status checks and
-  alerts, weather, the agenda, notes, countdowns, the RSS feed, the
-  announcement banner, and a Backup page with **Export/Import** of the whole
-  config (uploaded icons included).
+  to a setting** (press `/`) finds a page or a setting by name. Every list is
+  edited in place — apps, bookmarks, boards and widgets, integrations, themes,
+  alert channels, announcements and accounts: a row opens into an editor
+  right under it, and changes save as you make them. Also: an icon picker
+  with uploads, favicon, search engine and custom bangs, a **Checks** page for
+  how status checks run, an **Alerts** page for the channels and what each
+  hears, weather, the agenda, the announcement banner, and a Backup page with
+  **Export/Import** of the whole config (uploaded icons included).
 
 - **Private Integrations page.** Connect **qBittorrent, Sonarr, Radarr, AdGuard
-  Home, Tautulli, Seerr, Portainer, TrueNAS, UniFi and Gluetun** — as many of each as you
-  run, say a 4K Sonarr beside an HD one — (Admin → Integrations,
-  each with a test-connection button) and the same
-  signed-in-only **/admin/integrations** page shows them at a glance: a command
-  deck with a status ring (one arc per service), the totals across them and
-  each problem linked to the page explaining it, then a card per service,
-  whose **Configure** opens its settings right under it. Each service has its own page as well — what's coming up and what
-  was recently imported for Sonarr and Radarr, requests waiting for approval
-  for Seerr, who's streaming for Tautulli, every torrent for qBittorrent,
-  environments and containers for Portainer, pools, alerts and apps for
-  TrueNAS, the most-blocked domains for AdGuard Home, and clients and devices
-  for UniFi, with charts of the last hour and day from readings CtrlCenter
+  Home, Tautulli, Seerr, Portainer, TrueNAS, UniFi and Gluetun** — as many of
+  each as you run, say a 4K Sonarr beside an HD one — each with a
+  test-connection button, and the signed-in-only **/admin/integrations** page
+  shows them at a glance: a command deck with a status ring (one arc per
+  service), the totals across them and each problem linked to the page
+  explaining it, then a card per service, whose **Configure** opens its
+  settings right under it. Each service has its own page as well — what's
+  coming up and what was recently imported for Sonarr and Radarr, requests
+  waiting for approval for Seerr, who's streaming for Tautulli, every torrent
+  for qBittorrent, environments and containers for Portainer, pools, alerts
+  and apps for TrueNAS, the most-blocked domains for AdGuard Home, and clients
+  and devices for UniFi, with charts of the last hour and day from readings CtrlCenter
   takes once a minute. **Gluetun** stands guard over the qBittorrent behind
   it: its card and page say whether the VPN tunnel is up and where it comes
   out, and turn red when torrents move while the tunnel is down or from an
@@ -203,12 +207,14 @@ Built with Next.js 16, React 19, and Tailwind v4.
 | **Theme builder** — one-tap themes, then colors, design, scene and font tabs with a live preview. ![The theme builder's Themes tab](docs/screenshots/theme-builder.png) | **Scene tab** — the scene in use with its intensity and motion, the scenes by family, and a wallpaper behind them. ![The theme builder's Scene tab](docs/screenshots/scene-tab.png) |
 | **Layout editor** — drag, resize and arrange every card on the page itself. ![The home page in edit mode](docs/screenshots/layout-editor.png) | **Status page** — uptime, response times and a 90-day timeline per service. ![The status page](docs/screenshots/status.png) |
 | **Weather** — current conditions, hourly and 7-day forecasts, sun and detail tiles. ![The weather page in light mode](docs/screenshots/weather.png) | **Admin: Themes** — the gallery visitors pick from, a tile per theme that opens its editor under its row. ![The admin Themes page, with one theme's editor open under its row](docs/screenshots/admin-themes.png) |
-| **Integrations** — a command deck with a status ring and the totals across your services, then a tile for each. ![The Integrations page: a status ring reading 9 of 9 online beside totals for downloads, streams, DNS, network, storage, containers, requests and library, two TrueNAS alerts, then a tile per service](docs/screenshots/monitor.png) | **An integration's page** — Sonarr's next episode, its week, health checks, the calendar and recent activity. ![Sonarr's own page under Integrations](docs/screenshots/monitor-sonarr.png) |
+| **Integrations** — a command deck with a status ring and the totals across your services, then a tile for each. ![The Integrations page: a status ring reading 10 of 10 online beside totals for downloads, streams, DNS, network, VPN, storage, containers, requests and library, two TrueNAS alerts, then a tile per service](docs/screenshots/monitor.png) | **An integration's page** — Sonarr's next episode, its week, health checks, the calendar and recent activity. ![Sonarr's own page under Integrations](docs/screenshots/monitor-sonarr.png) |
+| **Admin: Apps** — the list grouped as the dashboard is, with a row opened into its editor in place. ![The admin Apps page: apps by group, one row open into its editor with Details, Visibility and Monitoring tabs](docs/screenshots/admin-apps.png) | **Admin: Alerts** — a channel's quiet hours: what waits overnight, sent as one summary when the window ends. ![The admin Alerts page: the channel list with the Phone channel open on its Quiet hours tab](docs/screenshots/admin-alerts.png) |
 | **Admin: Inbound webhooks** — Sonarr, Radarr and Seerr events relayed out, grouped into one notification, previewed as the email before it arrives. ![The Inbound webhooks page: the grouping options, a row per service with its address, and the report options with their preview](docs/screenshots/inbound-webhooks.png) | **Admin: Overview** — what needs you across the site, worst first, each with a link to where it is fixed, and the same counts in the sidebar. ![The admin Overview: tiles for apps, integrations, people and security, then a list of what needs attention with a link beside each](docs/screenshots/admin-overview.png) |
 
-Taken from the production build with the sample configuration (and, for the
-Integrations page and the admin Overview, the sample integration data below),
-in the default theme.
+Taken from the production build in the default theme, with the sample
+configuration in [`scripts/screenshots.yaml`](scripts/screenshots.yaml) and
+the sample integration data below. `npm run build && npm run screenshots`
+retakes them all (see [Development](#development)).
 
 ## AI disclaimer
 
@@ -715,6 +721,13 @@ without the services themselves, run `node scripts/fake-services.mjs`: it
 serves invented sample data on port 4010 the way each service's API would, and
 prints the integrations to add. The smoke run uses the same data for its
 Integrations screenshots.
+
+`npm run screenshots` (after `npm run build`) retakes the screenshots above
+into `docs/screenshots/`, or only those named (`npm run screenshots --
+dashboard status`). It serves the build with the sample configuration in
+`scripts/screenshots.yaml` and the sample services, and needs the internet:
+the sample apps point at the projects' own sites, and the weather comes from
+Open-Meteo.
 
 Work lands on `develop`; `main` only advances by fast-forward when a release
 is cut with `scripts/release.sh X.Y.Z`, whose `v*` tag push builds the image

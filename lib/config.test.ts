@@ -78,6 +78,31 @@ describe("comment-preserving writes (#279)", () => {
     expect(read.apps.map((a) => a.id)).toEqual(ids.filter((id) => id !== app.id).reverse());
   });
 
+  // The README's screenshots are taken from it (scripts/screenshots.mjs,
+  // #604): a schema change that drops part of it would show only in a shot.
+  it("reads the screenshots' sample config whole", async () => {
+    const text = await fs.readFile(path.join(__dirname, "..", "scripts", "screenshots.yaml"), "utf8");
+    const raw = YAML.load(text) as {
+      apps: unknown[];
+      bookmarks: unknown[];
+      groups: unknown[];
+      widgets: { id: string }[];
+      boards: { layout: { sections: unknown[] } }[];
+      settings: { alerts: { channels: unknown[] } };
+    };
+    await fs.writeFile(configPath, text, "utf8");
+    const read = await config.readConfigInternal();
+    expect(read.apps).toHaveLength(raw.apps.length);
+    expect(read.bookmarks).toHaveLength(raw.bookmarks.length);
+    expect(read.groups).toHaveLength(raw.groups.length);
+    expect(read.widgets.map((w) => w.id)).toEqual(raw.widgets.map((w) => w.id));
+    expect(read.boards[0].layout.sections).toHaveLength(raw.boards[0].layout.sections.length);
+    expect(read.settings.alerts.channels).toHaveLength(raw.settings.alerts.channels.length);
+    expect(read.settings.alerts.channels.find((c) => c.id === "phone")?.quiet.enabled).toBe(true);
+    expect(read.settings.webhooks.sonarr.enabled).toBe(true);
+    expect(read.settings.weather.enabled).toBe(true);
+  });
+
   it("still writes a file it can't edit in place (merge keys)", async () => {
     await fs.writeFile(
       configPath,
