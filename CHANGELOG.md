@@ -48,6 +48,18 @@ here.
   but the password still signs in alone unless the authenticator app is
   on too.
 - **The back arrow at the top of a page is easier to tap on a phone.**
+- **The example configuration and the setup wizard's starter apps show
+  an icon for every app.** The dashboard-icons set no longer has Immich's or
+  Tautulli's icon, so new installs showed letters in their place: the
+  starter Photos app is now PhotoPrism, and Tautulli shows its letter until
+  the set has an icon for it again. Installs that already saved those icons
+  keep them. (#614)
+- **Status checks behind split-horizon DNS are documented.** When your
+  apps' names resolve to a local proxy at home but to a public one outside,
+  CtrlCenter's container has to ask your local DNS server, or every check
+  goes out through the internet and a WAN outage marks every app down. The
+  README, the compose file and the Status checks help topic now say how to
+  set that up and check it. (#568)
 
 ### Security
 

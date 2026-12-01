@@ -15,6 +15,12 @@ services:
     # DNS, and keyword checks work regardless.
     # cap_add:
     #   - NET_RAW
+    # Status checks look names up through this container's DNS, which is the
+    # host's unless set here. Behind split-horizon DNS (local rewrites in
+    # AdGuard Home or Pi-hole for names that are public too), point it at
+    # your local DNS server, or every check goes out through the internet.
+    # dns:
+    #   - 192.168.1.53
     volumes:
       # config.yaml lives here (plus uptime history and uploaded custom icons),
       # written when you save in /admin. The container's entrypoint fixes

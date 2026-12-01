@@ -30,7 +30,7 @@ const EXAMPLE_APPS = [
   { name: "File Storage", subtitle: "Nextcloud", url: "https://files.example.com", icon: "nextcloud" },
   { name: "Password Manager", subtitle: "Vaultwarden", url: "https://vault.example.com", icon: "vaultwarden" },
   { name: "Media Server", subtitle: "Jellyfin", url: "https://media.example.com", icon: "jellyfin" },
-  { name: "Photos", subtitle: "Immich", url: "https://photos.example.com", icon: "immich" },
+  { name: "Photos", subtitle: "PhotoPrism", url: "https://photos.example.com", icon: "photoprism" },
   { name: "Service Status", subtitle: "Uptime Kuma", url: "https://status.example.com", icon: "uptime-kuma" },
   { name: "Web Search", subtitle: "SearXNG", url: "https://search.example.com", icon: "searxng" },
 ];
@@ -334,7 +334,7 @@ function AppsStep({ onSave }: StepProps) {
       )}
       <ToggleRow
         label="Also add a few examples"
-        hint="Nextcloud, Jellyfin, Immich and friends, at placeholder addresses to change later."
+        hint="Nextcloud, Jellyfin, PhotoPrism and friends, at placeholder addresses to change later."
         checked={examples}
         onChange={setExamples}
       />

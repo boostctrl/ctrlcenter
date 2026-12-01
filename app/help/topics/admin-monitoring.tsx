@@ -69,6 +69,24 @@ export function Checks() {
           back on.
         </P>
       </Part>
+      <Part title="Checks and your DNS">
+        <P>
+          A check looks its app&apos;s name up afresh each time, through the
+          CtrlCenter container&apos;s DNS server, and connects to the same
+          address as the dashboard link. If your names resolve one way
+          outside (a public record, perhaps behind Cloudflare) and another at
+          home (a rewrite in AdGuard Home or Pi-hole pointing at your reverse
+          proxy), the container must ask your local DNS server, or every check
+          goes out through the internet: a WAN outage then marks every app
+          down while the apps are fine. Set <Code>dns:</Code> on the container
+          to your local DNS server; the{" "}
+          <A href="https://github.com/boostctrl/ctrlcenter#status-checks-and-split-horizon-dns" external>
+            README
+          </A>{" "}
+          shows how, and how to see what a name resolves to inside the
+          container.
+        </P>
+      </Part>
     </>
   );
 }

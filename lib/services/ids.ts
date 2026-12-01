@@ -175,7 +175,8 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     legacyEnv: "CTRLCENTER_TAUTULLI_KEY",
     group: "Media",
     tagline: "Plex activity",
-    icon: "tautulli",
+    // None: dashboard-icons dropped Tautulli's (#614), so its letter shows.
+    icon: "",
     liveMs: 5_000,
   },
   seerr: {
