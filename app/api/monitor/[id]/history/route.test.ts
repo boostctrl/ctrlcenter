@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { adminSession, memberSession, request, useScratchConfig } from "@/lib/testing/routes";
 
 // An integration's recorded history (#530): admin-only, and only for an
@@ -6,13 +6,24 @@ import { adminSession, memberSession, request, useScratchConfig } from "@/lib/te
 let GET: typeof import("./route").GET;
 let admin: string;
 
+// The clock stands still: the reading below and the request for the last
+// hour must fall in the same minute, or the hour's last slot is still empty
+// and the test fails on whichever run straddles a minute's turn.
+const NOW = Date.UTC(2026, 10, 20, 12, 0, 30);
+
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
   // A 2.x-shaped config: its qBittorrent becomes the integration "qbittorrent".
   await useScratchConfig("settings:\n  integrations:\n    qbittorrent:\n      enabled: true\n      url: http://qb.lan\n");
   ({ GET } = await import("./route"));
   admin = await adminSession();
   const { recordSnapshot } = await import("@/lib/monitor-history");
   recordSnapshot("qbittorrent", "qbittorrent", { downSpeed: 10, upSpeed: 1 });
+});
+
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 const get = (id: string, session?: string, range = "") =>
