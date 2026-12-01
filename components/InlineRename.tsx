@@ -20,7 +20,7 @@ export function RenameButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={className}
+      className={`inline-flex min-h-6 min-w-6 items-center justify-center ${className ?? ""}`}
     >
       <svg
         width="12"

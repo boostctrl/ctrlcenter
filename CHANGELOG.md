@@ -12,6 +12,14 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Reorder and rename buttons big enough to tap.** The up and down arrows
+  that reorder groups, feeds, clocks and disks in the admin, and the pencil
+  that renames a bookmark group, were smaller than a fingertip. They are
+  now a full 44 px on a touch screen and 24 px with a mouse, and the two
+  arrows sit side by side everywhere. (#626)
+
 ### Security
 
 - **A TrueNAS reply can no longer take more memory than its 4 MB limit.**

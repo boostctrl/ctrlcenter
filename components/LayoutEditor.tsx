@@ -446,7 +446,7 @@ export function WidgetFrame({
 
   const controls = (
     <FrameToolbar label={label} docked={!isLarge} frameRef={frameRef}>
-      <MoveButtons index={index} count={count} label={label} onMove={onMove} flow row />
+      <MoveButtons index={index} count={count} label={label} onMove={onMove} flow />
       {isLarge && (
         <StepGroup
           title={`Column width: ${widget.span} of ${GRID_COLUMNS} columns — drag the right edge to resize. Widths apply on large screens.`}
