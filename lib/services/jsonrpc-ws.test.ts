@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
+import crypto from "node:crypto";
+import zlib from "node:zlib";
 import { acceptWebSocket } from "../../scripts/fake-services.mjs";
 import { METHOD_NOT_FOUND, RpcError, RpcUnavailable, openRpc } from "./jsonrpc-ws";
 
@@ -78,7 +80,47 @@ describe("openRpc", () => {
   it("refuses a message past the cap", async () => {
     const url = await serve((msg, ws) => answer(ws, msg.id, "x".repeat(5000)));
     const rpc = await openRpc(url, { maxBytes: 1000 });
-    await expect(rpc.call("big")).rejects.toThrow("Response too large");
+    await expect(rpc.call("big")).rejects.toThrow(/too large/);
+  });
+
+  // #624: a server that has the client accept compression can send a small
+  // frame that inflates to far more than the cap. The client must stop
+  // inflating at the cap, not hand the whole message over to be measured.
+  it("stops a compressed message at the cap, before it is inflated whole", async () => {
+    const inflated = 64 * 1024 * 1024;
+    let sent = 0;
+    let peer: Duplex | null = null;
+    server = http.createServer((_, res) => res.writeHead(404).end());
+    server.on("upgrade", (req: http.IncomingMessage, socket: Duplex) => {
+      peer = socket;
+      socket.on("error", () => undefined);
+      const accept = crypto.createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+      socket.write(
+        `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\nSec-WebSocket-Extensions: permessage-deflate\r\n\r\n`
+      );
+      // One compressed text frame (FIN, RSV1), as permessage-deflate has it:
+      // a sync-flushed raw deflate stream without its last four bytes.
+      socket.once("data", () => {
+        const body = zlib.deflateRawSync(Buffer.alloc(inflated, 0x20), { level: 9, finishFlush: zlib.constants.Z_SYNC_FLUSH }).subarray(0, -4);
+        const head = Buffer.alloc(10);
+        head[0] = 0x80 | 0x40 | 0x1;
+        head[1] = 127;
+        head.writeBigUInt64BE(BigInt(body.length), 2);
+        sent = body.length;
+        socket.write(Buffer.concat([head, body]));
+      });
+    });
+    await new Promise<void>((r) => server!.listen(0, "127.0.0.1", () => r()));
+    const url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}/api/current`;
+
+    const rpc = await openRpc(url);
+    const e = await rpc.call("big").catch((err: unknown) => err);
+    (peer as Duplex | null)?.destroy();
+    // Refused by the client itself: the message handler's own check would
+    // have said "Response too large" after taking all 64 MB.
+    expect(e).toMatchObject({ message: "Connection lost, or the response was too large" });
+    expect(sent).toBeGreaterThan(0);
+    expect(sent).toBeLessThan(1024 * 1024);
   });
 
   it("fails what is waiting when the server hangs up", async () => {

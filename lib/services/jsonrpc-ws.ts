@@ -5,7 +5,8 @@
 //
 // Bounded as a service request is (lib/services/http.ts): one deadline for
 // the whole session, from the handshake to the last answer, and a cap on any
-// one message. A WebSocket handshake follows no redirect, so the credentials
+// one message, which the client enforces as the message arrives (#624). A
+// WebSocket handshake follows no redirect, so the credentials
 // sent once it is open go nowhere but the saved address. Failures are
 // ServiceErrors worded for the admin, with no URL in them.
 
@@ -71,6 +72,34 @@ function errorText(e: NonNullable<Reply["error"]>): string {
   return (reason || message || "The service refused the call").split("\n")[0].slice(0, 200);
 }
 
+// A dispatcher that makes Node's WebSocket refuse a message past `maxBytes`
+// while it is still arriving (#624). Without one the client takes up to
+// 128 MiB a message, inflated from a frame a thousandth the size when the
+// server has it compressed, and compression can't be declined from here: the
+// size check in the message handler below would come after the memory was
+// spent. Node keeps its Agent class to itself, so this builds another of
+// whatever the global dispatcher is, and uses it only once it reports the
+// limit back. Null when it can't be had (a runtime that names things
+// differently); the handler's own check then stands alone, as it did.
+type Limited = { webSocketOptions?: { maxPayloadSize?: number } };
+const limited = new Map<number, object | null>();
+function payloadLimit(maxBytes: number): object | null {
+  const known = limited.get(maxBytes);
+  if (known !== undefined) return known;
+  let dispatcher: object | null = null;
+  try {
+    const global = (globalThis as Record<symbol, unknown>)[Symbol.for("undici.globalDispatcher.1")] as
+      | { constructor: new (o: unknown) => Limited }
+      | undefined;
+    const made = global ? new global.constructor({ webSocket: { maxPayloadSize: maxBytes } }) : null;
+    if (made?.webSocketOptions?.maxPayloadSize === maxBytes) dispatcher = made;
+  } catch {
+    // No such class, or it takes other options.
+  }
+  limited.set(maxBytes, dispatcher);
+  return dispatcher;
+}
+
 // Open a session at `url` (ws: or wss:). Resolves once the socket is open;
 // rejects with RpcUnavailable when it never opens, or a ServiceError when the
 // deadline passes first.
@@ -83,7 +112,9 @@ export function openRpc(
   return new Promise((resolveOpen, rejectOpen) => {
     let ws: WebSocket;
     try {
-      ws = new WebSocket(url);
+      const dispatcher = payloadLimit(maxBytes);
+      // The options argument is Node's own; the DOM's types know only protocols.
+      ws = dispatcher ? new WebSocket(url, { dispatcher } as unknown as string[]) : new WebSocket(url);
     } catch {
       rejectOpen(new RpcUnavailable("Set a valid http(s) URL"));
       return;
@@ -146,7 +177,9 @@ export function openRpc(
       }
     });
     ws.addEventListener("error", (ev: Event) => {
-      end(opened ? new ServiceError("Connection lost") : new RpcUnavailable("No WebSocket API at this address", failure(ev)));
+      // The client reports a message past its limit as it does a dropped
+      // connection, with no reason given, so the words cover both.
+      end(opened ? new ServiceError("Connection lost, or the response was too large") : new RpcUnavailable("No WebSocket API at this address", failure(ev)));
     });
     ws.addEventListener("close", () => {
       end(opened ? new ServiceError("Connection closed") : new RpcUnavailable("No WebSocket API at this address"));

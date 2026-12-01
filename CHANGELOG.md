@@ -12,6 +12,17 @@ here.
 
 ## [Unreleased]
 
+### Security
+
+- **A TrueNAS reply can no longer take more memory than its 4 MB limit.**
+  CtrlCenter measured each reply from TrueNAS only once it had arrived
+  whole, and a compressed reply could unpack to over a hundred megabytes
+  first. Whatever answered at the TrueNAS address you saved could use that,
+  once a minute, to strain a small container. The connection now stops at
+  the limit while the reply is still arriving. A reply over the limit, like
+  a dropped connection, shows on the card as "Connection lost, or the
+  response was too large". (#624)
+
 ## [3.4.0] - 2026-12-01
 
 ### Added
