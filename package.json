@@ -16,7 +16,8 @@
     "test:watch": "vitest",
     "prepare": "git config core.hooksPath .githooks || true",
     "smoke": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/smoke.mjs",
-    "smoke:webkit": "SMOKE_BROWSER=webkit node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/smoke.mjs"
+    "smoke:webkit": "SMOKE_BROWSER=webkit node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/smoke.mjs",
+    "screenshots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/screenshots.mjs"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.0.0",

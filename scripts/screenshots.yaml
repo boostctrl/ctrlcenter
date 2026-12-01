@@ -1,0 +1,112 @@
+# The sample configuration the README's screenshots are taken from
+# (scripts/screenshots.mjs, #604). Apps point at the projects' public sites,
+# so their status checks come back up; integrations are added by the script,
+# pointed at the sample services (scripts/fake-services.mjs). The countdown's
+# dates are set by the script, relative to the day it runs. Every icon is one
+# the dashboard-icons set has as an SVG: a name it doesn't have shows as a
+# letter (#614).
+schemaVersion: 3
+settings:
+  setupComplete: true
+  title: Home
+  timezone: America/Chicago
+  statusChecks: true
+  weather:
+    enabled: true
+    latitude: 41.8781
+    longitude: -87.6298
+    units: imperial
+  # Something to send to, so the Alerts and Inbound webhooks pages have a
+  # channel to show. Nothing is sent: the address answers nothing.
+  alerts:
+    enabled: true
+    channels:
+      - id: chat
+        type: webhook
+        name: Household chat
+        format: discord
+        url: http://127.0.0.1:9/hook
+      - id: phone
+        type: webhook
+        format: ntfy
+        name: Phone
+        url: http://127.0.0.1:9/alerts
+        quiet: { enabled: true, start: "23:00", end: "07:00" }
+      - id: mail
+        type: email
+        name: Mail
+        smtp: { host: smtp.example.com, port: 587, from: home@example.com, to: me@example.com }
+  webhooks:
+    enabled: true
+    sonarr: { enabled: true, token: 5f9c2b7e1a4d8c3f6b0e9a2d7c4f1b8e }
+    radarr: { enabled: true, token: 9a1d4e7b2c5f8a0d3e6b9c2f5a8d1e4b }
+groups:
+  - { id: media, name: Media }
+  - { id: infrastructure, name: Infrastructure }
+  - { id: files, name: Files & home }
+  - { id: reading, name: Reading }
+  - { id: tools, name: Tools }
+apps:
+  - { id: plex, name: Plex, subtitle: Movies and shows, url: "https://www.plex.tv", icon: plex-alt, group: media }
+  - { id: jellyfin, name: Jellyfin, subtitle: Media server, url: "https://jellyfin.org", icon: jellyfin, group: media }
+  - { id: sonarr, name: Sonarr, subtitle: Series, url: "https://sonarr.tv", icon: sonarr, group: media }
+  - { id: radarr, name: Radarr, subtitle: Movies, url: "https://radarr.video", icon: radarr, group: media }
+  - { id: seerr, name: Seerr, subtitle: Requests, url: "https://seerr.dev", icon: seerr, group: media }
+  - { id: prowlarr, name: Prowlarr, subtitle: Indexers, url: "https://prowlarr.com", icon: prowlarr, group: media }
+  - { id: proxmox, name: Proxmox, subtitle: Hypervisor, url: "https://www.proxmox.com", icon: proxmox, group: infrastructure }
+  - { id: portainer, name: Portainer, subtitle: Containers, url: "https://www.portainer.io", icon: portainer, group: infrastructure }
+  - { id: home-assistant, name: Home Assistant, subtitle: Automation, url: "https://www.home-assistant.io", icon: home-assistant-alt, group: infrastructure }
+  - { id: grafana, name: Grafana, subtitle: Dashboards, url: "https://grafana.com", icon: grafana, group: infrastructure }
+  - { id: pi-hole, name: Pi-hole, subtitle: DNS, url: "https://pi-hole.net", icon: pi-hole, group: infrastructure }
+  - { id: tailscale, name: Tailscale, subtitle: VPN, url: "https://tailscale.com", icon: tailscale, group: infrastructure }
+  - { id: nextcloud, name: Nextcloud, subtitle: Files, url: "https://nextcloud.com", icon: nextcloud, group: files }
+  - { id: photoprism, name: PhotoPrism, subtitle: Photos, url: "https://www.photoprism.app", icon: photoprism, group: files }
+  - { id: vaultwarden, name: Vaultwarden, subtitle: Passwords, url: "https://github.com/dani-garcia/vaultwarden", icon: vaultwarden, group: files }
+  - { id: paperless, name: Paperless, subtitle: Documents, url: "https://docs.paperless-ngx.com", icon: paperless-ngx, group: files }
+bookmarks:
+  - { id: hn, group: reading, name: Hacker News, url: "https://news.ycombinator.com", icon: ycombinator }
+  - { id: lobsters, group: reading, name: Lobsters, url: "https://lobste.rs", icon: "" }
+  - { id: selfhosted, group: reading, name: r/selfhosted, url: "https://www.reddit.com/r/selfhosted", icon: reddit }
+  - { id: codeberg, group: tools, name: Codeberg, url: "https://codeberg.org", icon: codeberg }
+  - { id: regex101, group: tools, name: regex101, url: "https://regex101.com", icon: "" }
+  - { id: crontab, group: tools, name: crontab.guru, url: "https://crontab.guru", icon: "" }
+widgets:
+  - { id: greeting, type: greeting }
+  - { id: headerCard, type: headerCard }
+  - { id: search, type: search }
+  - { id: favorites, type: favorites }
+  - { id: media, type: apps, title: Media, filter: { group: media } }
+  - { id: infrastructure, type: apps, title: Infrastructure, filter: { group: infrastructure } }
+  - id: this-week
+    type: notes
+    title: This week
+    content: |-
+      - Rotate the backup drive on **Friday**
+      - Renew the wildcard certificate
+      - Try the new Alpine theme on the kitchen tablet
+  - { id: countdown, type: countdown, title: Coming up, items: [] }
+  - id: clocks
+    type: worldClocks
+    title: World clocks
+    items:
+      - { label: Chicago, timeZone: America/Chicago }
+      - { label: London, timeZone: Europe/London }
+      - { label: Tokyo, timeZone: Asia/Tokyo }
+  - { id: files, type: apps, title: Files & home, filter: { group: files } }
+  - { id: bookmarks, type: bookmarks }
+boards:
+  - id: home
+    name: Home
+    layout:
+      sections:
+        - { widget: greeting, span: 16 }
+        - { widget: headerCard, span: 8 }
+        - { widget: search, span: 24 }
+        - { widget: favorites, span: 24 }
+        - { widget: media, span: 12 }
+        - { widget: infrastructure, span: 12 }
+        - { widget: this-week, span: 8 }
+        - { widget: countdown, span: 8 }
+        - { widget: clocks, span: 8 }
+        - { widget: files, span: 24 }
+        - { widget: bookmarks, span: 24 }

@@ -12,6 +12,13 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The README is current again.** Its screenshots are retaken from this
+  release, with two new ones (an app's editor opened in place, and an alert
+  channel's quiet hours), and its feature list now covers every check
+  method, warning alerts and the admin pages as they are. (#604)
+
 ### Fixed
 
 - **Admin cards fill the page.** General, Site look, API tokens and Inbound
@@ -21,6 +28,10 @@ here.
   is room. (#612)
 - **The Bookmarks list names its columns**, Bookmark and Who sees it, as the
   Apps list does. (#611)
+- **The status page's uptime figures line up.** On a wide screen, a row
+  whose average response time had three digits wrapped its figures onto
+  three lines while its neighbours used two; every row now fits them the
+  same way. (#604)
 - **A TrueNAS that a proxy turns CtrlCenter away from no longer reports
   "Invalid API key".** When a reverse proxy in front of TrueNAS refuses
   CtrlCenter, with an access list or a sign-in page, CtrlCenter now says the

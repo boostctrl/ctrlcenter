@@ -224,7 +224,7 @@ export default function StatusPage({
                       muted, so a healthy mature app's column is two lines, not
                       four. flex-wrap lets an outsized latency value wrap under
                       the % (still right-aligned) instead of truncating the
-                      fixed w-32 column. Latency renders only when the range has
+                      fixed-width column. Latency renders only when the range has
                       a sample, so a range with no latency data shows nothing
                       (not a dash). */}
                   <p className="flex flex-wrap items-baseline justify-end gap-x-1 tabular-nums">
@@ -342,8 +342,11 @@ export default function StatusPage({
                         is. Only from sm up: below that the strip wraps anyway,
                         so the reserved 128px only squeezed the name to a stub
                         ("Home A…") — there the figures move to the second row
-                        and the name gets the full width (#110). */}
-                    <div className="hidden w-32 shrink-0 text-right sm:block">
+                        and the name gets the full width (#110). From lg up the
+                        column has room for "100.0% · avg 116 ms" on one line,
+                        so rows don't wrap by how many digits their latency
+                        has. */}
+                    <div className="hidden w-32 shrink-0 text-right sm:block lg:w-40">
                       {figures}
                     </div>
                   </div>
