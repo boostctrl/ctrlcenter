@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
-import { adminSession, memberSession, request, useScratchConfig } from "@/lib/testing/routes";
+import { adminSession, memberSession, otherAdminSession, request, useScratchConfig } from "@/lib/testing/routes";
 import { totpCode } from "@/lib/totp";
 
 // An admin can require a second factor of an account (#449). Until it has
@@ -13,6 +13,8 @@ let PATCH: typeof import("./[id]/route").PATCH;
 let dropTotp: typeof import("./[id]/totp/route").DELETE;
 let login: typeof import("../login/route").POST;
 let disable: typeof import("../2fa/disable/route").POST;
+let listSessions: typeof import("../sessions/route").GET;
+let setIdle: typeof import("../sessions/route").PATCH;
 let admin: string;
 
 beforeAll(async () => {
@@ -25,6 +27,7 @@ beforeAll(async () => {
   ({ DELETE: dropTotp } = await import("./[id]/totp/route"));
   ({ POST: login } = await import("../login/route"));
   ({ POST: disable } = await import("../2fa/disable/route"));
+  ({ GET: listSessions, PATCH: setIdle } = await import("../sessions/route"));
   admin = await adminSession();
 });
 
@@ -63,6 +66,25 @@ describe("requiring two-factor of an account (#449)", () => {
     await activateTotp("rae", SECRET, []);
     expect((await proxy(request("/b/home", { session: rae }))).status).toBe(200);
     expect((await viewerOf(request("/api/status", { session: rae })))?.account.id).toBe("rae");
+  });
+
+  // Held, an admin acts on its account page's calls as a member does: its
+  // own sessions, not everyone's, and nothing site-wide (#619).
+  it("gives a held admin a member's powers on the routes it may reach", async () => {
+    const boss = await otherAdminSession("boss");
+    expect((await require2fa("boss")).status).toBe(200);
+    const viewer = await viewerOf(request("/api/sessions", { session: boss }));
+    expect(viewer?.account.id).toBe("boss");
+    expect(viewer?.isAdmin).toBe(false);
+    const listed = await listSessions(request("/api/sessions", { session: boss }));
+    const accounts = new Set(((await listed.json()).sessions as { account: string }[]).map((s) => s.account));
+    expect([...accounts]).toEqual(["boss"]);
+    const idle = await setIdle(request("/api/sessions", { method: "PATCH", session: boss, body: { idleHours: 1 } }));
+    expect(idle.status).toBe(401);
+    // Set up, it is an admin again.
+    const { activateTotp } = await import("@/lib/config");
+    await activateTotp("boss", SECRET, []);
+    expect((await viewerOf(request("/api/sessions", { session: boss })))?.isAdmin).toBe(true);
   });
 
   it("sends the sign-in to the account page, and keeps a required factor on", async () => {

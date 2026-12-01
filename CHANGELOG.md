@@ -12,6 +12,17 @@ here.
 
 ## [Unreleased]
 
+### Security
+
+- **An account that must set up two-factor stays held to its account page.**
+  Until it set up its second factor, such an account could still read the
+  admin portal's page data by sending a request header of its own on a page
+  address with a dot in it, and an admin held this way could list and end
+  every account's sessions and change the idle timeout. It now gets
+  nothing beyond its own page, where it acts on its own sessions only.
+  Pages at such addresses also get the Content-Security-Policy every other
+  page has. (#618, #619)
+
 ## [3.4.0-rc.2] - 2026-11-30
 
 ### Changed

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isHttps, sessionTokenFrom, verifySession, type LiveSession } from "./auth";
 import { findAccount, isAdminAccount, sessionNeedsTwoFactor } from "./accounts";
@@ -42,11 +42,14 @@ export async function viewerOf(request: NextRequest, auth?: AuthConfig): Promise
   const live = await verifySession(sessionTokenFrom(request.cookies), await authOf(auth));
   if (!live) return null;
   // An account that must set up two-factor first reaches only what its
-  // account page calls (#449); anywhere else it's a visitor.
-  if (sessionNeedsTwoFactor(live.account, live.session) && !allowedBeforeTwoFactor(request.nextUrl.pathname)) return null;
+  // account page calls (#449); anywhere else it's a visitor. Where it may
+  // go, it acts with a member's powers, an admin's included (#619): its own
+  // sessions, never everyone's, nor the site's idle timeout.
+  const held = sessionNeedsTwoFactor(live.account, live.session);
+  if (held && !allowedBeforeTwoFactor(request.nextUrl.pathname)) return null;
   // A session used from a new address announces itself once (#382).
   await watchSessionAddress(request, live.session);
-  return { ...live, isAdmin: isAdminAccount(live.account) };
+  return { ...live, isAdmin: !held && isAdminAccount(live.account) };
 }
 
 // Wrong tokens from one address are cut off after this many in the window;
@@ -91,13 +94,16 @@ async function tokenViewer(request: NextRequest, token: string, auth: AuthConfig
 // The same for server components (no NextRequest there — the cookie comes
 // from next/headers). Presentation-only trust: the APIs a page's affordances
 // call re-check the session themselves.
-export async function viewerFromCookies(auth?: AuthConfig): Promise<Viewer | null> {
+//
+// The proxy sends an account that must set up two-factor to its page
+// (#449). Any other page that renders for it all the same renders as a
+// visitor's would: only the page it is held to asks for it, with `held`,
+// and sees it with a member's powers. Never by a request header, which a
+// client can send itself where the proxy doesn't run (#618).
+export async function viewerFromCookies(auth?: AuthConfig, opts: { held?: boolean } = {}): Promise<Viewer | null> {
   const live = await verifySession(sessionTokenFrom(await cookies()), await authOf(auth));
   if (!live) return null;
-  // The proxy sends an account that must set up two-factor to its page
-  // (#449); should any other page render for it all the same, it renders as
-  // a visitor's would.
-  if (sessionNeedsTwoFactor(live.account, live.session) && !allowedBeforeTwoFactor((await headers()).get("x-pathname") ?? "")) return null;
+  if (sessionNeedsTwoFactor(live.account, live.session)) return opts.held ? { ...live, isAdmin: false } : null;
   return { ...live, isAdmin: isAdminAccount(live.account) };
 }
 
@@ -203,7 +209,7 @@ export async function viewerIsAdmin(): Promise<boolean> {
   return isAdminSession((await readConfigInternal()).auth);
 }
 
-export async function readPublicConfig(request?: NextRequest): Promise<{
+export async function readPublicConfig(request?: NextRequest, opts: { held?: boolean } = {}): Promise<{
   config: Omit<Config, "auth">;
   isAdmin: boolean;
   // Who is looking (#423): null for a signed-out visitor. Private apps and
@@ -211,7 +217,7 @@ export async function readPublicConfig(request?: NextRequest): Promise<{
   viewer: Viewer | null;
 }> {
   const config = await readConfigInternal();
-  const viewer = request ? await viewerOf(request, config.auth) : await viewerFromCookies(config.auth);
+  const viewer = request ? await viewerOf(request, config.auth) : await viewerFromCookies(config.auth, opts);
   const isAdmin = viewer?.isAdmin === true;
   const safe = stripSecrets(stripAuth(config));
   const apps = visibleTo(safe.apps, viewer);
