@@ -51,6 +51,12 @@ here.
   a Markdown link could pass a bad address off as a good one. It's now
   escaped there as it already was in full reports, and so are the one-line
   Discord messages from inbound webhooks. (#622)
+- **A webhook's poster is taken only from TMDB and TheTVDB.** The poster a
+  Sonarr, Radarr or Seerr event names was handed on to Apprise, ntfy,
+  Gotify, Telegram and the email as it came, and each of those fetches it:
+  someone holding a leaked webhook address could have had your Apprise
+  server, or a phone at home, request any address, such as your router's.
+  A poster from anywhere else is now left out, everywhere. (#623)
 
 ## [3.4.0-rc.2] - 2026-11-30
 

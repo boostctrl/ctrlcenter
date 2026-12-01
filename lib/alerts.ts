@@ -14,6 +14,7 @@ import { resolveSecret } from "./secrets";
 import { readCappedBytes } from "./fetch-body";
 import { ServiceError, serviceFetch } from "./services/http";
 import {
+  POSTER_HOSTS,
   reportOptions,
   type NotificationContext,
   type ReportFact,
@@ -863,10 +864,9 @@ async function runEmail(cfg: SmtpConfig, out: Outgoing): Promise<ChannelResult> 
   }
 }
 
-// Where a poster CtrlCenter fetches itself may come from. Its address
-// arrives in a webhook's payload, so it is no address to fetch unseen:
-// only the two hosts Sonarr, Radarr and Seerr take their artwork from.
-const POSTER_HOSTS = new Set(["image.tmdb.org", "artworks.thetvdb.com"]);
+// Where a poster CtrlCenter fetches itself may come from: the hosts the
+// parsers already hold every poster to (POSTER_HOSTS, lib/webhooks.ts,
+// #623), checked again here before any fetch.
 const POSTER_TYPES = new Set(["image/jpeg", "image/png", "image/gif"]);
 
 // The poster's bytes, for the one service that takes no URL (Pushover).
