@@ -43,6 +43,14 @@ here.
   collected the bot token with a test. Those changes now ask you to confirm
   your password first, as changing an email channel's server already did.
   (#621)
+- **Alerts show a service's own words as written in Slack and Discord.** An
+  integration's alert can carry text the service got from elsewhere, such
+  as a torrent's name or a health message. Sent as one line (a channel
+  with its full report off), that text went to Slack and Discord as it
+  was, so a torrent named with `<!channel>` paged a whole Slack channel and
+  a Markdown link could pass a bad address off as a good one. It's now
+  escaped there as it already was in full reports, and so are the one-line
+  Discord messages from inbound webhooks. (#622)
 
 ## [3.4.0-rc.2] - 2026-11-30
 

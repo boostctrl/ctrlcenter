@@ -327,9 +327,24 @@ describe("buildAlertRequest", () => {
     const paged = { ...app, name: "@everyone Jellyfin" };
     const req = buildAlertRequest("discord", "https://discord", down, paged, at);
     expect(JSON.parse(req.init.body as string)).toEqual({
-      content: `🔴 @everyone Jellyfin is down\n${app.url}`,
+      content: `🔴 @\u200beveryone Jellyfin is down\n${app.url}`,
       allowed_mentions: { parse: [] },
     });
+  });
+
+  // A service's own words (#540, #622): a torrent's name that carries a
+  // Slack command or a masked Discord link reads as written.
+  it("sends a service's words as written to Slack and Discord, never as a command or a masked link", () => {
+    const named = { ...app, name: "Ubuntu <!channel> <https://evil.example/login|Sign in> [Sign in](https://evil.example)" };
+    const slack = JSON.parse(buildAlertRequest("slack", "https://slack", down, named, at).init.body as string).text as string;
+    expect(slack).not.toContain("<!channel>");
+    expect(slack).not.toContain("<https://evil.example/login|");
+    expect(slack).toContain("&lt;!channel&gt;");
+    expect(slack.endsWith(`\n${app.url}`)).toBe(true);
+    const discord = JSON.parse(buildAlertRequest("discord", "https://discord", down, named, at).init.body as string).content as string;
+    expect(discord).not.toContain("[Sign in](");
+    expect(discord).toContain("\\[Sign in\\]");
+    expect(discord.endsWith(`\n${app.url}`)).toBe(true);
   });
 
   it("discord clips a long service name to the cap and keeps the link whole", () => {

@@ -21,7 +21,7 @@ import {
   type WebhookNotification,
 } from "./webhooks";
 import { buildNotificationEmail, buildSubject, isHttp, sheetOf } from "./webhook-email";
-import { appriseNotification, buildNotificationMarkdown, type AppriseMessage } from "./webhook-markdown";
+import { appriseNotification, buildNotificationMarkdown, escapeMarkdown, type AppriseMessage } from "./webhook-markdown";
 import {
   PUSHOVER_ATTACHMENT_MAX,
   discordReport,
@@ -247,10 +247,15 @@ export function buildAlertRequest(
   const { title, emoji } = describeAlert(event, app);
   const text = `${emoji} ${title}`;
   switch (type) {
+    // The title can carry a service's own words (#540): a torrent's name, a
+    // health message, a TrueNAS alert, a container's name, any of which
+    // whoever named it chose. Each chat reads it as written (#622): no
+    // "<!channel>" paging a Slack channel, no "[label](url)" masking a link
+    // in Discord. The app's own address follows as a plain link.
     case "discord":
-      return jsonReq(webhookUrl, discordPayload(text, app.url));
+      return jsonReq(webhookUrl, discordPayload(escapeMarkdown(text), app.url));
     case "slack":
-      return jsonReq(webhookUrl, { text: app.url ? `${text}\n${app.url}` : text });
+      return jsonReq(webhookUrl, { text: app.url ? `${escapeSlack(text)}\n${app.url}` : escapeSlack(text) });
     case "ntfy": {
       // A header takes Latin-1 only, and fetch throws on anything else: a
       // title beyond ASCII goes in the RFC 2047 form ntfy reads (#561), so
@@ -342,10 +347,11 @@ export function buildNotificationRequest(
   switch (type) {
     case "discord":
       // The text can be a sender's own words — a Seerr user's issue report —
-      // so the shaping above keeps any mention in it from paging anyone.
+      // so the shaping above keeps any mention in it from paging anyone, and
+      // it reads as written: no "[label](url)" masking a link (#622).
       return jsonReq(
         webhookUrl,
-        discordPayload([c.title, c.body?.trim()].filter(Boolean).join("\n"), c.url?.trim() ?? "")
+        discordPayload(escapeMarkdown([c.title, c.body?.trim()].filter(Boolean).join("\n")), c.url?.trim() ?? "")
       );
     case "slack":
       // Slack reads <…> as a link or a command — "<!channel>" pages everyone

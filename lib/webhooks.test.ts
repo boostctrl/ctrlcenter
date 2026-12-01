@@ -785,10 +785,13 @@ describe("notification channel shaping", () => {
       title: "Seerr issue: Dune",
       body: "@everyone it buffers <@&1234>",
     });
+    // Quieted in the text too, and a tag or a link shows as written (#622).
     expect(JSON.parse(shout.init.body as string)).toMatchObject({
-      content: "Seerr issue: Dune\n@everyone it buffers <@&1234>",
+      content: "Seerr issue: Dune\n@\u200beveryone it buffers \\<\u200b@&1234>",
       allowed_mentions: { parse: [] },
     });
+    const masked = buildNotificationRequest("discord", "https://d/hook", { title: "Seerr issue: Dune", body: "[Sign in](https://evil.example)" });
+    expect(JSON.parse(masked.init.body as string).content).toBe("Seerr issue: Dune\n\\[Sign in\\](https://evil.example)");
   });
 
   it("Slack gets <, > and & escaped, so a relayed <!channel> or masked link shows as written (#401)", () => {
