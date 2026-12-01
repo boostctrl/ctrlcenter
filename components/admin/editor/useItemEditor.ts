@@ -92,7 +92,11 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     if (window.location.pathname !== base) return;
     if (window.location.pathname + window.location.search === want) return;
     if (target?.kind === "item") {
-      if (pushed.current) window.history.replaceState(null, "", want);
+      // An entry already naming this item is the one it opened on (a link
+      // with ?section=, #613): tidied in place, not pushed over. Pushing
+      // over it would make Close go Back to it, and that opens it again.
+      const named = new URLSearchParams(window.location.search).get("edit") === target.id;
+      if (pushed.current || named) window.history.replaceState(null, "", want);
       else {
         window.history.pushState(null, "", want);
         pushed.current = true;

@@ -231,6 +231,24 @@ describe("Apps: editing in place (#585)", () => {
     expect(within(editor).getByRole("switch", { name: /^Monitor this app/ })).toBeTruthy();
   });
 
+  // The Checks page's link is the entry the editor opened on: Close takes the
+  // editor away and leaves that entry as the list, instead of going Back to
+  // it and opening the editor again on Details (#613).
+  it("closes for good when it opened from a link that names a section", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/admin/apps?edit=nas&section=monitoring");
+    const before = window.history.length;
+    mount([plex, nas, wiki], "nas", "monitoring");
+    expect(window.location.search).toBe("?edit=nas");
+    expect(window.history.length).toBe(before);
+    await user.click(close(editorOf("Edit NAS")));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.queryByRole("region", { name: "Edit NAS" })).toBeNull();
+    expect(window.location.search).toBe("");
+  });
+
   it("follows Back: it closes the editor the address opened", async () => {
     const user = userEvent.setup();
     mount();

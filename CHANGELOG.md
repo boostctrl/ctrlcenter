@@ -26,6 +26,10 @@ here.
   settings card on Checks and Alerts above a list that ran the full width.
   Every card now spans the page, its fields going two to a row where there
   is room. (#612)
+- **Close closes an app opened from the Checks page.** Following an app's
+  link on the Checks page and then pressing Close sent the page back to the
+  top with the app's editor open again, on Details. Close now closes it and
+  leaves you on the Apps list; Back still returns to Checks. (#613)
 - **The Bookmarks list names its columns**, Bookmark and Who sees it, as the
   Apps list does. (#611)
 - **The status page's uptime figures line up.** On a wide screen, a row
