@@ -12,6 +12,8 @@ here.
 
 ## [Unreleased]
 
+## [3.4.0-rc.3] - 2026-12-01
+
 ### Changed
 
 - **Help is a help center.** It was one page of 34 cards, thirteen screens
@@ -4905,7 +4907,8 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0-rc.2...HEAD
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0-rc.3...HEAD
+[3.4.0-rc.3]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0-rc.2...v3.4.0-rc.3
 [3.4.0-rc.2]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0-rc.1...v3.4.0-rc.2
 [3.4.0-rc.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.1...v3.4.0-rc.1
 [3.3.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.0...v3.3.1
