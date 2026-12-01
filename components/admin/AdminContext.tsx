@@ -39,9 +39,9 @@ export type AdminInitial = {
   // Only the boolean crosses to the client, never the TOTP secret (#198).
   twoFactorEnabled: boolean;
   // The signed-in admin's own second factor, for the Security page's
-  // pointer to the account page (#578): whether it has an authenticator, and
-  // how many passkeys.
-  me?: { twoFactor: boolean; passkeys: number };
+  // pointer to the account page (#578): whether it has an authenticator,
+  // how many passkeys, and whether an admin requires two-factor of it (#620).
+  me?: { twoFactor: boolean; passkeys: number; twoFactorRequired: boolean };
   // What needs attention across the site (#591), as the layout read it: the
   // sidebar's counts are there from the first paint.
   overview?: Overview;
@@ -63,7 +63,7 @@ export type AdminState = {
   monitored: { id: string; name: string }[];
   twoFactorEnabled: boolean;
   // The signed-in admin's own second factor (#578).
-  me: { twoFactor: boolean; passkeys: number };
+  me: { twoFactor: boolean; passkeys: number; twoFactorRequired: boolean };
   // What needs attention across the site (#591): the Overview page's content
   // and the counts beside the sidebar's items, re-read every minute and on
   // request. Null until the first reading.
@@ -141,7 +141,7 @@ export function AdminProvider({ initial, children }: { initial: AdminInitial; ch
   // unlock the actions opt-in (#367). It is changed on the account page
   // (#578), outside this frame, which is read afresh on the way back in.
   const twoFactorEnabled = initial.twoFactorEnabled;
-  const me = initial.me ?? { twoFactor: initial.twoFactorEnabled, passkeys: 0 };
+  const me = initial.me ?? { twoFactor: initial.twoFactorEnabled, passkeys: 0, twoFactorRequired: false };
 
   // What needs attention (#591). A reading that isn't one (a sign-in page,
   // an error) leaves the last good one showing.

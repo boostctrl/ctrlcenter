@@ -30,6 +30,11 @@ here.
   or is disabled, and an admin's password change withdraws the links that
   admin made. Each account's used link now sends its own security notice,
   rather than one in ten minutes for all of them. (#616, #617)
+- **A passkey alone no longer reads as "Two-factor on".** An account with a
+  passkey and no authenticator app was shown with two-factor on, though its
+  password still signs in by itself. Your account page and the admin's
+  Security page now say two-factor is off and why, and suggest an
+  authenticator app to close that gap. (#620)
 
 ## [3.4.0-rc.2] - 2026-11-30
 

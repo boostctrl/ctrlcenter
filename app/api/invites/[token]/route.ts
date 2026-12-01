@@ -24,7 +24,9 @@ const MAX_ATTEMPTS = 10;
 //
 // The account is signed in straight away only when the link is all it has
 // to show. One with an authenticator or a passkey signs in the usual way
-// afterwards, so a link never stands in for a second factor.
+// afterwards, so a link never stands in for its authenticator code. (With a
+// passkey alone the password it sets signs in by itself, as any password
+// of that account does: a passkey isn't a second factor for it, #620.)
 export async function POST(request: NextRequest, { params }: Params) {
   // A cross-site page must not be able to spend a link or sign the browser in.
   if (!isSameOriginRequest(request)) {

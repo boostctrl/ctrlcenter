@@ -100,7 +100,7 @@ describe("AccountPanels: one home for your own sign-in (#578)", () => {
 
   it("welcomes someone who just chose a password from an invite, and nudges them to a second factor (#579)", () => {
     const { unmount } = mount({ welcome: true });
-    expect(screen.getByText(/Your password is set, and you're signed in\. Add a passkey or an authenticator app below/)).toBeDefined();
+    expect(screen.getByText(/Your password is set, and you're signed in\. Add an authenticator app below/)).toBeDefined();
     unmount();
     mount({ welcome: true, twoFactorEnabled: true });
     expect(screen.getByText("Your password is set, and you're signed in.")).toBeDefined();

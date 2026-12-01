@@ -58,7 +58,7 @@ export default function AccountPanels({
 }) {
   const [twoFactor, setTwoFactor] = useState(twoFactorEnabled);
   const [passkeys, setPasskeys] = useState(passkeyCount);
-  const second = secondFactorSummary(twoFactor, passkeys);
+  const second = secondFactorSummary(twoFactor, passkeys, twoFactorRequired);
   return (
     <ToastProvider>
       <ConfirmProvider>
@@ -68,7 +68,7 @@ export default function AccountPanels({
           {welcome && !mustChangePassword && (
             <p role="status" className="rounded-xl border border-status-up/40 bg-status-up/10 px-4 py-3 text-sm text-ink-90">
               Your password is set, and you&apos;re signed in.
-              {second.on ? "" : " Add a passkey or an authenticator app below, so a password alone can't sign in as you."}
+              {second.on ? "" : " Add an authenticator app below, so a password alone can't sign in as you."}
             </p>
           )}
           {mustChangePassword && (
