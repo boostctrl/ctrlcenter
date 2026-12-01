@@ -71,8 +71,10 @@ export default function ChangePassword({ envPassword = false }: { envPassword?: 
   }
 
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div>
+    // Wraps on a phone, the button under the words: ADMIN_PASSWORD can't
+    // break, and the words would otherwise push the button off the screen.
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="min-w-0 flex-1 basis-56">
         <span className="text-sm text-ink-70">Your password</span>
         {envPassword ? (
           <p className="text-xs text-ink-40">

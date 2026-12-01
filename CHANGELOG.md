@@ -31,6 +31,24 @@ here.
   you're on is marked rather than left out. On a phone the menu spans the
   screen, two groups to a row.
 
+### Fixed
+
+- **Your account page fits a phone.** The "Set a password" button ran past
+  the edge of the screen, so the page scrolled sideways.
+- **Settings with a three-way choice read properly on a phone.** On Site
+  look, "Visitors can change" was squeezed into a column a word wide
+  beside its choices; the choices now go under their label when there
+  isn't room for both.
+- **The calendar page no longer sends visitors to the admin.** With no
+  calendar on any board it said "Enable it in admin settings", to
+  everyone. Visitors now read that there's no calendar yet, and an admin
+  is pointed at Boards & widgets.
+- **The account page says what a passkey does.** It said a passkey beside
+  the password counts as two-factor; a passkey signs you in by itself,
+  but the password still signs in alone unless the authenticator app is
+  on too.
+- **The back arrow at the top of a page is easier to tap on a phone.**
+
 ### Security
 
 - **An account that must set up two-factor stays held to its account page.**

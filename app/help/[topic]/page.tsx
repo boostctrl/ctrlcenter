@@ -48,13 +48,13 @@ export default async function HelpTopicPage({ params }: Params) {
           <aside aria-label="Help topics" className="flex flex-col gap-5 lg:sticky lg:top-8 lg:w-60 lg:shrink-0">
             <HelpSearch compact />
             <details className="group rounded-xl border border-fg/10 lg:hidden">
-              <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 text-sm">
-                <span>
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-sm">
+                <span className="min-w-0">
                   <span className="text-ink-60">{group.title} · </span>
                   <span className="font-semibold">{topic.title}</span>
                 </span>
-                <span className="text-xs text-ink-60 group-open:hidden">All topics</span>
-                <span className="hidden text-xs text-ink-60 group-open:inline">Close</span>
+                <span className="shrink-0 text-xs text-ink-60 group-open:hidden">All topics</span>
+                <span className="hidden shrink-0 text-xs text-ink-60 group-open:inline">Close</span>
               </summary>
               <div className="border-t border-fg/10 px-4 py-4">
                 <TopicList isAdmin={isAdmin} current={topic.id} />

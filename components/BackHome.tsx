@@ -21,7 +21,9 @@ export default function BackHome({
   return (
     <Link
       href="/"
-      className={`inline-flex items-center gap-1.5 text-sm text-ink-50 transition-colors hover:text-ink-80 ${className}`}
+      // Icon-only on a phone, it gets a tap area beyond the 16px arrow,
+      // padded out and pulled back so nothing around it moves.
+      className={`inline-flex items-center gap-1.5 text-sm text-ink-50 transition-colors hover:text-ink-80 ${compact ? "max-sm:-m-2 max-sm:p-2" : ""} ${className}`}
     >
       <svg
         width="16"

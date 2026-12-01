@@ -284,9 +284,10 @@ export function YourAccount() {
           fingerprint, face or device PIN instead of the password and code:
           add one there, then choose <strong>Sign in with a
           passkey</strong> (or the browser&apos;s offer in the username
-          field). A passkey counts as two-factor on its own, works at the
-          address it was added at, and the password stays as the way back
-          in. Browsers offer passkeys only over HTTPS at a domain name, not
+          field). Signing in with a passkey counts as two-factor, and it
+          works at the address it was added at. The password stays as the
+          way back in, and signs in by itself unless the authenticator app
+          is on as well. Browsers offer passkeys only over HTTPS at a domain name, not
           over plain http or at an IP address; behind a reverse proxy, it
           must pass on <Code>X-Forwarded-Proto</Code> and{" "}
           <Code>X-Forwarded-Host</Code>.

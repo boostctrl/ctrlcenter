@@ -102,7 +102,7 @@ export default function AccountPanels({
 
           <Card
             title="Sign-in"
-            intro="How you prove it's you. A password alone can be guessed or phished; an authenticator app or a passkey beside it counts as two-factor."
+            intro="How you prove it's you. A password alone can be guessed or phished: an authenticator app makes a password sign-in ask for a code too, and a passkey signs you in without the password at all."
           >
             <p className="flex items-center gap-2 text-sm">
               <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${second.on ? "bg-status-up" : "bg-status-warning"}`} />
@@ -120,8 +120,8 @@ export default function AccountPanels({
               <div>
                 <span className="text-sm text-ink-70">Passkeys</span>
                 <p className="text-xs text-ink-40">
-                  Your fingerprint, face or device PIN instead of a password and code. A passkey counts as two-factor on its own; your
-                  password stays as the way back in.
+                  Your fingerprint, face or device PIN instead of a password and code. Signing in with one counts as two-factor;
+                  your password stays as the way back in, and signs in alone unless the authenticator app is on too.
                 </p>
               </div>
               <Passkeys onCount={setPasskeys} />

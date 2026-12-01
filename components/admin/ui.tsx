@@ -379,8 +379,11 @@ export function ControlRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 text-sm">
-      <div className="text-ink-70">
+    // Wraps when the control and its words don't fit side by side (a phone,
+    // a three-way choice): the control goes under them, rather than the
+    // words being squeezed to a word a line.
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+      <div className="min-w-0 flex-1 basis-48 text-ink-70">
         {label}
         {hint && <p className="text-xs text-ink-45">{hint}</p>}
       </div>
