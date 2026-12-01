@@ -12,6 +12,15 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The corner menu is grouped, and its button is a menu, not a gear.**
+  Its links come in labelled groups, each with an icon: Boards, Pages,
+  Help and settings, and what's yours (your account, signing in or out,
+  and for an admin the portal, Integrations and Edit layout). The page
+  you're on is marked rather than left out. On a phone the menu spans the
+  screen, two groups to a row.
+
 ### Security
 
 - **An account that must set up two-factor stays held to its account page.**
