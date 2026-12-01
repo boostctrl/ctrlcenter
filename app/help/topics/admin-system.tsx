@@ -1,0 +1,229 @@
+// The admin guide: people and the system. Moved from the one long
+// help page (#277) into its topics; each Part is a section with its own
+// heading and anchor (app/help/ui.tsx).
+import { A, Code, P, Part } from "../ui";
+
+export function Accounts() {
+  return (
+    <>
+      <Part title="Signing in">
+        <P>
+          The corner menu&apos;s <strong>Sign in</strong> opens the form (at{" "}
+          <strong>/login</strong>): the username <strong>admin</strong> and
+          the password, or an account&apos;s own name.
+        </P>
+      </Part>
+      <Part title="Accounts and groups">
+        <P>
+          <strong>Admin → Accounts &amp; groups</strong> adds more accounts: an <em>admin</em>
+          runs this portal, a <em>member</em> signs in to see the boards, apps
+          and bookmarks shared with them. <strong>Add account</strong>{" "}
+          makes an <strong>invite link</strong> by default: you pass it on,
+          and the person chooses their own password from it. It works once,
+          for 72 hours, and is shown once. (You can set a first password to
+          hand over instead.) Press an account and it opens in place:{" "}
+          <strong>Profile</strong> for its name, role and groups;{" "}
+          <strong>Sign-in</strong> to send a reset link, require two-factor,
+          turn off a lost authenticator or remove a lost passkey; and{" "}
+          <strong>Sessions &amp; tokens</strong> to sign it out or revoke a
+          token. Every account, admins included, keeps its own display name,
+          password, second factor, passkeys, sessions and tokens on its
+          account page (<strong>Your account</strong> in the menus).
+        </P>
+        <P>
+          Under <strong>Groups</strong> on the same page you keep the list of
+          groups an account can join and a board or item can be shared
+          with. Renaming a group, or merging it into another, changes it on
+          every account and everything shared with it; removing one makes
+          what was shared with that group alone visible to admins only.
+        </P>
+      </Part>
+      <Part title="Signing in with a provider">
+        <P>
+          <strong>Sign in with a provider</strong>, in{" "}
+          <strong>Admin → Sign-in methods</strong>, puts a &ldquo;Sign in
+          with &hellip;&rdquo; button on the sign-in page through an OpenID
+          Connect provider — Nextcloud&apos;s
+          OIDC Identity Provider app, Authentik, Authelia, Pocket ID.
+          Register CtrlCenter there as a client with the redirect address
+          the card shows, then fill in the issuer (for Nextcloud, its own
+          address), the client ID and the secret. Each person then connects
+          their account once, from its account page, and the button signs
+          in to the account connected to that provider account, never to
+          one that merely shares its username. A provider account connected
+          to nothing is refused, unless you let it make a member account for
+          a new name that isn&apos;t taken here. The provider&apos;s
+          groups that are on the groups list count for that sign-in. An
+          account with its own second factor still enters its code, unless
+          the provider says it used one or you tell CtrlCenter the provider
+          requires one. &ldquo;Confirm it&apos;s you&rdquo; can go through
+          the provider too.
+        </P>
+      </Part>
+      <Part title="Signing in through the reverse proxy">
+        <P>
+          <strong>Sign in through the reverse proxy</strong>, on the same
+          page, is for a proxy that signs people in itself — Authelia, Authentik,
+          oauth2-proxy — and passes who they are in headers
+          (<Code>Remote-User</Code>, <Code>Remote-Groups</Code>). A page
+          load then signs in to the account of that name. The headers are
+          believed only on a connection from the proxy&apos;s own address,
+          which you add there (the card shows the address the page came
+          from), so nobody reaching CtrlCenter another way can send them;
+          this needs the Docker image. The proxy must set or remove these
+          headers on every request it passes on, paths it lets through
+          without signing in included, or anyone could send their own
+          through it. Signing out goes to the proxy&apos;s
+          sign-out address when you set one; otherwise the headers
+          don&apos;t sign anyone back in until they choose{" "}
+          <strong>Continue as &hellip;</strong> on the sign-in page.
+          Change your password on your account page. Until the founding
+          admin has set one there, its sign-in falls back to the{" "}
+          <Code>ADMIN_PASSWORD</Code> environment
+          variable. Changing a password signs out that account&apos;s other
+          sessions.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Security() {
+  return (
+    <>
+      <Part title="The Security page">
+        <P>
+          Admin → Security is about the site rather than about you. It
+          opens with a <strong>checklist</strong> of
+          what the app can see of your deployment — the second factor,
+          where the password comes from, whether sign-ins arrive over
+          HTTPS and through the proxy you configured, the session secret,
+          the stored credentials, dashboard actions, the idle timeout, and a
+          sign-in provider or TrueNAS reached over plain http —
+          each green, amber or red with the fix. Clear the red rows before
+          putting the portal on a public port; they are also logged when the
+          server starts.
+        </P>
+      </Part>
+      <Part title="Recent activity">
+        <P>
+          <strong>Recent activity</strong>, in Admin → Security, lists
+          sign-ins and failed attempts, sign-outs, sessions ended, password
+          and two-factor changes, confirmations, exports with secrets,
+          credential edits and dashboard actions, each with where it came
+          from. Alert channels with <em>Security</em> on are told about a
+          sign-in from a new address, a lockout, the second factor or
+          password changing, and actions turned on.
+        </P>
+      </Part>
+      <Part title="Stored credentials">
+        <P>
+          <strong>Stored credentials</strong> — the passwords, keys and
+          tokens kept for integrations, alert channels, inbound webhooks,
+          API widgets and calendars — are
+          encrypted in <Code>config.yaml</Code>, so a copy of the file on its
+          own gives none of them away. The key is <Code>CONFIG_KEY</Code> when
+          you set one, otherwise a random key kept in{" "}
+          <Code>config.key</Code> beside the config: back the two up
+          together. <strong>Encrypt now</strong> encrypts any still in
+          plaintext (a value typed into the file by hand works, and is
+          encrypted at the next save), and <strong>Replace key</strong> saves
+          every credential again under a new key. A <Code>{"${NAME}"}</Code>{" "}
+          reference stays as it is. An older version of ctrlcenter can&apos;t
+          read the encrypted values: export a backup with secrets before
+          going back to one.
+        </P>
+      </Part>
+      <Part title="Deployment">
+        <P>
+          ctrlcenter is meant to run <strong>behind a reverse proxy</strong>{" "}
+          (for TLS and a stable address). Login attempts are rate-limited per
+          client IP — the one your proxy reports in{" "}
+          <Code>X-Forwarded-For</Code>, or the connection&apos;s own address
+          when there&apos;s no proxy.
+        </P>
+        <P>
+          Set <Code>TRUSTED_PROXY_HOPS</Code> to how many proxies sit in
+          front of the app (default <Code>1</Code>). If you expose ctrlcenter{" "}
+          <strong>directly, with no proxy</strong>, set it to <Code>0</Code>{" "}
+          so each visitor is limited by their actual connection. Otherwise a
+          visitor can spoof <Code>X-Forwarded-For</Code> to forge a fresh IP
+          on each request and slip past the per-IP login throttle.
+        </P>
+        <P>
+          Installation, environment variables, and the full configuration
+          reference live in the{" "}
+          <A href="https://github.com/boostctrl/ctrlcenter#readme" external>
+            project README
+          </A>
+          .
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Backup() {
+  return (
+    <>
+      <Part title="Export and import">
+        <P>
+          In <strong>Admin → Backup</strong>, <em>Export</em> downloads your
+          whole configuration as a single JSON file, and <em>Import</em>{" "}
+          restores it. The admin password is never
+          included in the export, and importing a file can&apos;t change or
+          clear it. A password changes only on its account&apos;s own page,
+          or from a link an admin sends (see{" "}
+          <A href="/help/accounts">Accounts and sign-in</A>).
+        </P>
+        <P>
+          <strong>Treat a backup file as a secret.</strong> A default export
+          leaves your credentials out: integration passwords and keys,
+          calendar addresses and their credentials, email credentials and
+          webhook tokens are blanked, and restoring that file onto this
+          instance keeps the ones stored here. Tick <em>Include secrets</em>{" "}
+          for a complete copy, which asks for your password first. Either
+          way, an API widget&apos;s address and request body are included as
+          written, so keep a token there in a header or a{" "}
+          <Code>{"${NAME}"}</Code> reference. The admin password is never
+          included.
+        </P>
+        <P>
+          Icons and wallpapers you uploaded are bundled into the export
+          and restored on import, so a backup moved to a new instance keeps
+          them. Backups made before bundling still import fine. Incident
+          notes ride along too, with the outages they describe.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Upgrading() {
+  return (
+    <>
+      <Part title="From 2.x to 3.0">
+        <P>
+          3.0 organizes the config differently — boards, widgets with their
+          own content, groups, integrations — and converts a 2.x file by
+          itself on first start. The 2.x file is kept beside it as{" "}
+          <Code>config.v2.bak.yaml</Code>, never overwritten: if a different
+          copy from an earlier upgrade already has that name, this one is
+          dated instead (<Code>config.v2.bak.YYYY-MM-DD.yaml</Code>). The admin
+          portal shows a one-time banner saying what moved where, and which
+          file to roll back to, until you dismiss it.
+        </P>
+        <P>
+          To go back, stop the container, copy the backup over the live
+          config and run the <Code>:2.13</Code> image; 2.x refuses a 3.0
+          file rather than guessing at it, and anything changed since the
+          upgrade is lost. The{" "}
+          <A href="https://github.com/boostctrl/ctrlcenter#upgrading-to-30" external>
+            README
+          </A>{" "}
+          has the full table of what moved.
+        </P>
+      </Part>
+    </>
+  );
+}

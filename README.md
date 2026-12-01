@@ -196,9 +196,11 @@ Built with Next.js 16, React 19, and Tailwind v4.
 
 - **Self-hosted & simple.** A single YAML config, a prebuilt multi-arch Docker
   image, an installable PWA manifest, `/api/health` for orchestrators, and an
-  in-app **/help** page that documents every feature where visitors will look
-  for it. Every page outside the dashboard opens with the same slim navigation
-  strip, so weather, status, calendar, help, and settings stay one click apart.
+  in-app **help center** at `/help`: a page per topic, searchable, with the
+  admin guide shown to admins and a Help link from every admin page to the
+  topic about it. Every page outside the dashboard opens with the same slim
+  navigation strip, and the menu in the corner holds the same places on every
+  page, so weather, status, calendar, help, and settings stay one click apart.
 
 ## Screenshots
 

@@ -14,6 +14,16 @@ here.
 
 ### Changed
 
+- **Help is a help center.** It was one page of 34 cards, thirteen screens
+  tall on a computer and nearly forty on a phone. Now `/help` opens on a
+  search box and the topics, and each topic is a page of its own, in one
+  readable column, with the other topics beside it and what's on the page
+  listed. Searching finds the part of a topic your words are in. Visitors
+  and members see the topics about using CtrlCenter; the admin guide
+  appears once you're signed in as an admin, grouped the way the admin
+  portal's sidebar is, and every admin page now has a **Help** link to the
+  topic about it. Links to the old page's sections still land in the right
+  place.
 - **The corner menu is grouped, and its button is a menu, not a gear.**
   Its links come in labelled groups, each with an icon: Boards, Pages,
   Help and settings, and what's yours (your account, signing in or out,

@@ -188,9 +188,10 @@ async function chromiumPhases(run) {
       viewport: { width: 1440, height: 900 },
       colorScheme: scheme,
     });
-    const pages = ["/", "/b/media", "/status", "/weather", "/calendar", "/help", "/settings", "/login", "/admin/login"];
+    // The help center (#277): its front door, a topic, and a search.
+    const pages = ["/", "/b/media", "/status", "/weather", "/calendar", "/help", "/help/search", "/help?q=passkey", "/settings", "/login", "/admin/login"];
     for (const p of pages) {
-      await run(ctx, p, `${p === "/" ? "home" : p.slice(1).replace(/\//g, "-")}-${scheme}`);
+      await run(ctx, p, `${p === "/" ? "home" : p.slice(1).replace(/[^a-z0-9]+/gi, "-")}-${scheme}`);
     }
     // Admin pages bounce a signed-out visitor to the login form, and a
     // private board is a plain 404 (#298).
@@ -248,6 +249,10 @@ async function chromiumPhases(run) {
       ]),
       ["/b/infra", "board-private"],
       ["/?edit=1", "editor"],
+      // The admin guide (#277): its front door, a topic, and a search.
+      ["/help", "help-admin"],
+      ["/help/alerts", "help-alerts"],
+      ["/help?q=quiet+hours", "help-search-admin"],
     ]) {
       await run(ctx, p, `${shot}-${scheme}`);
     }

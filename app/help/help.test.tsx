@@ -1,0 +1,83 @@
+import { describe, it, expect } from "vitest";
+import {
+  ADMIN_PAGE_HELP,
+  HELP_GROUPS,
+  HELP_TOPICS,
+  OLD_HELP_ANCHORS,
+  helpGroup,
+  topicVisible,
+  visibleTopics,
+} from "@/lib/help-topics";
+import { ADMIN_NAV, ADMIN_OVERVIEW } from "@/lib/admin-nav";
+import { TOPIC_BODIES } from "./topics";
+import { partsOf } from "./ui";
+import { searchHelp } from "./search";
+
+// The help center (#277): a page per topic, the admin guide an admin's
+// alone, and every link into it landing somewhere real.
+const partIds = (id: string) => partsOf(TOPIC_BODIES[id]()).map((p) => p.id);
+
+describe("the help center's topics", () => {
+  it("each has its words, a group, and at least one part, with no anchor twice", () => {
+    expect(new Set(HELP_TOPICS.map((t) => t.id)).size).toBe(HELP_TOPICS.length);
+    expect(Object.keys(TOPIC_BODIES).sort()).toEqual(HELP_TOPICS.map((t) => t.id).sort());
+    for (const t of HELP_TOPICS) {
+      expect(HELP_GROUPS.some((g) => g.id === t.group), t.id).toBe(true);
+      const ids = partIds(t.id);
+      expect(ids.length, t.id).toBeGreaterThan(0);
+      expect(new Set(ids).size, t.id).toBe(ids.length);
+    }
+  });
+
+  it("shows the admin guide to an admin alone", () => {
+    const everyone = visibleTopics(false);
+    expect(everyone.length).toBeGreaterThan(0);
+    expect(everyone.every((t) => !helpGroup(t.group).forAdmins)).toBe(true);
+    expect(visibleTopics(true)).toHaveLength(HELP_TOPICS.length);
+    const alerts = HELP_TOPICS.find((t) => t.id === "alerts")!;
+    expect(topicVisible(alerts, false)).toBe(false);
+    expect(topicVisible(alerts, true)).toBe(true);
+  });
+
+  it("sends every admin page's Help link to a topic and part that exist", () => {
+    const pages = [ADMIN_OVERVIEW, ...ADMIN_NAV.flatMap((g) => g.pages)];
+    for (const page of pages) {
+      const help = ADMIN_PAGE_HELP[page.id];
+      expect(help, page.id).toBeDefined();
+      expect(TOPIC_BODIES[help.topic], page.id).toBeDefined();
+      if (help.section) expect(partIds(help.topic), page.id).toContain(help.section);
+    }
+  });
+
+  it("lands every link to the old one-page help on the part it became", () => {
+    for (const [anchor, to] of Object.entries(OLD_HELP_ANCHORS)) {
+      expect(partIds(to.topic), anchor).toContain(to.section);
+    }
+  });
+
+  it("links each admin topic to a page of the portal", () => {
+    const hrefs = new Set([ADMIN_OVERVIEW, ...ADMIN_NAV.flatMap((g) => g.pages)].map((p) => p.href));
+    for (const t of HELP_TOPICS.filter((t) => t.admin)) {
+      expect(hrefs.has(t.admin!.href), t.id).toBe(true);
+    }
+  });
+});
+
+describe("searching help", () => {
+  it("finds a part by its words, and a visitor only in the topics it sees", () => {
+    const quiet = searchHelp("quiet hours", true);
+    expect(quiet[0]?.topic.id).toBe("alerts");
+    expect(quiet[0]?.parts[0]?.id).toBe("quiet-hours");
+    expect(searchHelp("quiet hours", false).some((h) => h.topic.id === "alerts")).toBe(false);
+    const bang = searchHelp("bang", false);
+    expect(bang.some((h) => h.topic.id === "search")).toBe(true);
+    expect(searchHelp("zzzz-not-a-word", true)).toEqual([]);
+  });
+
+  it("shows a few words around the match", () => {
+    const [hit] = searchHelp("passkey", false);
+    const snippet = hit.parts[0].snippet;
+    expect(snippet.match.toLowerCase()).toBe("passkey");
+    expect((snippet.before + snippet.after).length).toBeGreaterThan(10);
+  });
+});

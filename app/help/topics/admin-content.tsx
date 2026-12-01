@@ -1,0 +1,378 @@
+// The admin guide: the portal, content and appearance. Moved from the one long
+// help page (#277) into its topics; each Part is a section with its own
+// heading and anchor (app/help/ui.tsx).
+import { A, Code, Kbd, LIST_CLASS, P, Part } from "../ui";
+import { WIDGET_DEFS } from "@/lib/widgets/defs";
+import { WIDGET_HELP } from "../widget-help";
+
+export function AdminPortal() {
+  return (
+    <>
+      <Part title="The Overview and the sidebar">
+        <P>
+          The <A href="/admin">admin portal</A> (password-protected) opens
+          on the <strong>Overview</strong>: what needs you across the site,
+          worst first. An app that is down, an integration that can&apos;t
+          be reached, an account that has to set up two-factor and
+          hasn&apos;t, and anything red or amber on the security checklist
+          are each listed with a link to where it is fixed, and it says{" "}
+          <em>All clear</em> when there is nothing. Under that are the
+          latest security activity and what is coming up: maintenance
+          windows, and certificates near their end.
+        </P>
+        <P>
+          Beside it, a sidebar has a page per subject, in five groups:{" "}
+          <strong>Content</strong> (Apps, Bookmarks, Boards &amp; widgets),{" "}
+          <strong>Monitoring</strong> (Checks, Integrations, Alerts,
+          Announcements, Inbound webhooks), <strong>Appearance</strong>{" "}
+          (Themes, Site look), <strong>People</strong> (Accounts &amp;
+          groups, Sign-in methods, API tokens) and <strong>System</strong>{" "}
+          (General, Security, Backup). Under them,{" "}
+          <em>View dashboard</em> leads back to the home page and the
+          account menu holds <em>Your account</em>, <em>Help</em> and{" "}
+          <em>Sign out</em>; on a narrow screen all of it sits behind a menu
+          button. A page with something to look at carries a count beside
+          its name (<em>1 down</em> beside Checks, say), the same ones the
+          Overview lists, so a problem shows from whichever page you are
+          on. At the top, <strong>Jump to a setting</strong> finds a page
+          or a setting by name: press <Kbd>/</Kbd>, type a few letters
+          (<em>time zone</em>, <em>passkey</em>, <em>restore</em>), and
+          Enter takes you there.
+        </P>
+        <P>
+          Changes save automatically as you make them, and every
+          page that saves this way has <strong>Save now</strong> beside its
+          status (Ctrl/⌘+S does the same) for saving at once. The{" "}
+          <strong>Backup</strong> page has <em>Export</em> and{" "}
+          <em>Import</em> of the whole configuration. Import asks you to
+          confirm first — showing how many apps and bookmarks the file holds,
+          and the title it will set — and saves your previous configuration
+          to <Code>config.yaml.bak</Code> beside the config file, so a
+          mistaken import can be undone.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Apps() {
+  return (
+    <>
+      <Part title="Apps, bookmarks and icons">
+        <P>
+          <strong>Admin → Apps</strong> and <strong>Admin → Bookmarks</strong>{" "}
+          hold the tiles on the dashboard. Click a row to edit it right
+          there: it opens into an editor in the list, with its settings in
+          sections down the side. Changes save as you make them;{" "}
+          <strong>Save now</strong> (or Ctrl/⌘+S) saves at once, and a change
+          that can&apos;t be saved yet, such as a half-typed address, says
+          what is missing and asks before you leave it. <strong>Add</strong>{" "}
+          opens a blank editor at the end of the list, which is where the new
+          item stays. Drag a row by its handle to reorder it, or use its{" "}
+          <strong>⋯</strong> menu, which also has Move to top and Move to
+          end.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>Apps</strong> carry a name, optional subtitle, URL, and
+            icon. Under <strong>Visibility</strong>, choose who sees one:
+            everyone, admins only, or admins and the members and groups you
+            tick. A hidden app is off the dashboard and the status page for
+            everyone else — it&apos;s still monitored and alerted on.
+          </li>
+          <li>
+            <strong>Groups and tags.</strong> An app can belong to a{" "}
+            <strong>group</strong> and carry <strong>tags</strong>; choose{" "}
+            <strong>New group…</strong> to start one. <strong>Select</strong>{" "}
+            lets you tick several apps to move them to a group or tag them
+            at once. On{" "}
+            <strong>Admin → Boards &amp; widgets</strong>, each
+            Applications card&apos;s settings show one group, one tag, or everything, and
+            can leave out the private apps or show only them, so a board can
+            have separate Media and Infra cards, or a{" "}
+            <strong>Private Applications</strong> card only you see.
+          </li>
+          <li>
+            <strong>Bookmarks</strong> are listed under their groups, and
+            each group ends with its own <strong>Add</strong>. The bookmarks
+            and the groups are drag-sortable, and a group can be renamed from
+            its heading; renaming one onto another&apos;s name merges the
+            two. A Bookmarks card shows every group or just one. Bookmarks
+            take the same <strong>Visibility</strong> choice as apps; a group
+            whose bookmarks are all hidden from someone disappears for them
+            too.
+          </li>
+          <li>
+            <strong>Manage groups</strong>, on both pages, lists every
+            group with what&apos;s in it: rename and reorder them there, give
+            one an icon and a color (shown on its bookmark card&apos;s
+            heading and its apps&apos; tags), and delete one once nothing
+            uses it.
+          </li>
+          <li>
+            <strong>Icons</strong> are matched by name against the
+            dashboard-icons project. The server fetches each icon once and
+            keeps a copy in its data folder, so every icon in use keeps
+            rendering with no internet at all — only <em>browsing</em> the
+            full set in the icon picker needs a connection. On a fully
+            offline install you can still upload your own: PNG, JPG, WebP,
+            GIF, SVG, or ICO up to 512&nbsp;KB, auto-squared so it sits
+            cleanly. The browser-tab <strong>favicon</strong> is set the
+            same way.
+          </li>
+        </ul>
+      </Part>
+    </>
+  );
+}
+
+export function Boards() {
+  return (
+    <>
+      <Part title="Boards">
+        <P>
+          A board is one dashboard: its own arrangement of widgets. The
+          first board is the home page; add more with <strong>New board</strong> on{" "}
+          <strong>Admin → Boards &amp; widgets</strong> (a Media
+          board, an Infra board…), and each gets its own address, /b/ and the
+          board&apos;s id. <strong>Board settings</strong> there renames and
+          reorders them, gives one an icon
+          to show beside its name in the menus, and pins one of the site&apos;s
+          themes on it (an Infra board in Circuit while the home board
+          stays as it is; visitors&apos; own choices still apply over it);{" "}
+          <strong>Arrange on the board</strong> opens one in the layout editor.
+        </P>
+        <P>
+          Set a board to <strong>Private</strong> and it&apos;s for admins, and for the members and groups you tick under it:
+          visitors who aren&apos;t signed in get a &ldquo;not found&rdquo;
+          page, and it never shows up in their menu. If the first board is
+          private, signed-out visitors land on the first board open to
+          everyone instead.
+        </P>
+        <P>
+          With more than one board, the menu in the corner lists them under{" "}
+          <strong>Boards</strong>, and
+          the keyboard switches between them: <Kbd>1</Kbd>–<Kbd>9</Kbd> open
+          a board by its place in the list, and <Kbd>[</Kbd> and{" "}
+          <Kbd>]</Kbd> step to the previous and next one.
+        </P>
+        <P>
+          Widgets are shared between boards: the same notes card can sit on
+          two of them, and editing it changes both. A new board starts
+          empty, with every widget waiting in the editor&apos;s tray;
+          deleting a board keeps its widgets.
+        </P>
+      </Part>
+      <Part title="Home-page components">
+        <P>
+          The dashboard is a grid of widgets you arrange in place. Choose
+          what appears — the greeting, clock, search box, apps, bookmarks,
+          the favorites row — then shape
+          the layout directly on the page. (The floating navigation menu
+          is switched on and off on <strong>Admin → General</strong>.)
+        </P>
+        <P>
+          Any widget can appear more than once, each with its own content:
+          a notes card for the household and another for the homelab, a
+          calendar per person, a feed per topic.{" "}
+          <strong>Admin → Boards &amp; widgets</strong> shows one board at a
+          time: a small picture of its layout, then its widgets in page
+          order. <strong>Add widget</strong> puts another of a kind at the
+          end of that board and opens it; each widget&apos;s{" "}
+          <strong>Shown</strong> switch takes it off the board or puts it
+          back; press a widget (in the list or in the picture) and its
+          settings open in place, saved as you type, with its width under{" "}
+          <strong>Placement</strong>; drag the rows to reorder. A
+          widget&apos;s menu has <strong>Remove widget</strong>, which
+          takes it away from every board with its content.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>Select a card.</strong> The editor shows the page just
+            as visitors see it, each card outlined with its name. Click a
+            card (or Tab to it and press <Kbd>Enter</Kbd>) and its
+            controls appear in a small toolbar above it — on a phone, in
+            the bar at the bottom. <Kbd>Esc</Kbd> deselects it.
+          </li>
+          <li>
+            <strong>Reorder.</strong> Drag a card anywhere on it — on a
+            phone, press and hold it first. The page shows where everything
+            lands before you let go, scrolls when you reach the edge, and{" "}
+            <Kbd>Esc</Kbd> cancels. The move arrows and the arrow keys on a
+            selected card do the same one step at a time.
+          </li>
+          <li>
+            <strong>Add a widget.</strong> <strong>Add widget</strong> in the
+            editor bar lists every kind with what it shows. Pick one and it
+            goes after the selected card, with its settings open beside the
+            page (a sheet from the bottom on a phone) — the same settings as
+            in Admin → Boards &amp; widgets, saved as you type.
+          </li>
+          <li>
+            <strong>Configure a widget.</strong> <strong>Configure</strong>{" "}
+            in a selected card&apos;s toolbar, or on its chip in the tray,
+            opens the same settings for a widget that&apos;s already there.
+            <strong> Remove widget</strong> at their foot deletes it for
+            good, from every board; to take it off just this board, hide it
+            instead.
+          </li>
+          <li>
+            <strong>Boards.</strong> The <strong>Board</strong> menu in the
+            editor bar switches to another board&apos;s editor; renames,
+            reorders or deletes this one, sets who can open it or pins a
+            theme on it; and starts a new board. Deleting a board keeps its
+            widgets.
+          </li>
+          <li>
+            <strong>Hide or place from the tray.</strong> Drag a card onto
+            the tray below the page to hide it, or a hidden widget from the
+            tray to exactly where you want it.
+          </li>
+          <li>
+            <strong>Resize.</strong> Drag a card&apos;s right edge to set its{" "}
+            <strong>width</strong> in columns (the columns show while you
+            drag), its bottom edge to set its <strong>height</strong>, or any
+            corner for both. Heights snap to 20px steps, and back to
+            automatic when you drag near the content&apos;s own height. The
+            steppers do the same in exact steps,
+            and so do <Kbd>Shift</Kbd>+arrow keys on a selected card.
+            A <strong>Fill</strong> button widens a card to close the gap
+            when it doesn&apos;t reach the end of its row.
+          </li>
+          <li>
+            <strong>Explicit height.</strong> Making a card taller than its
+            content gives it presence — the greeting and header card center
+            in it, restoring the classic header — while a shorter height
+            keeps the heading in place and scrolls the content inside the
+            card or the app grid.
+          </li>
+          <li>
+            <strong>The More menu</strong> in a card&apos;s toolbar adds{" "}
+            <strong>space on any side</strong> (above, below, or beside a
+            card sharing its row), sets <strong>cards per row</strong> for
+            the app and bookmark grids, and hides a section&apos;s heading.
+          </li>
+          <li>
+            <strong>Toolbar controls</strong> set the{" "}
+            <strong>card gap</strong> between all cards, the{" "}
+            <strong>top gap</strong> above the first row, and the{" "}
+            <strong>UI scale</strong> that sizes the whole dashboard up or
+            down. These apply to every board.
+          </li>
+          <li>
+            <strong>Undo any misstep.</strong> <strong>Undo</strong> (
+            <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd>) takes back the last change — a
+            whole drag counts as one — and <strong>Redo</strong> (
+            <Kbd>Ctrl</Kbd>+<Kbd>Shift</Kbd>+<Kbd>Z</Kbd> or{" "}
+            <Kbd>Ctrl</Kbd>+<Kbd>Y</Kbd>) puts it back,{" "}
+            <strong>Revert</strong> restores the layout you started the
+            session with, and <strong>Reset</strong> returns the whole
+            arrangement to its out-of-the-box defaults (on a board other
+            than the home board, it clears the board instead).
+          </li>
+        </ul>
+        <P>
+          The editor previews exactly what the live page shows, keeping cards
+          in the order you place them. Weather and the status row have their
+          own switches alongside their setup.
+        </P>
+      </Part>
+      {WIDGET_DEFS.flatMap(({ id }) => {
+        const help = WIDGET_HELP[id];
+        return help
+          ? [
+              <Part key={id} title={help.title}>
+                {help.body}
+              </Part>,
+            ]
+          : [];
+      })}
+    </>
+  );
+}
+
+export function SearchEngine() {
+  return (
+    <>
+      <Part title="Search engine and custom bangs">
+        <P>
+          On <strong>Admin → Boards &amp; widgets</strong>, open the{" "}
+          <strong>Search</strong> widget and
+          choose the web-search engine used when a query matches nothing:
+          DuckDuckGo, Google, Bing, Brave, or a custom <Code>%s</Code> URL
+          template.
+        </P>
+        <P>
+          Add your own <strong>bangs</strong> too: map a <Code>!key</Code> to
+          any <Code>%s</Code> template. Custom bangs override the built-ins,
+          which override the automatic per-app bangs.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function CalendarFeeds() {
+  return (
+    <>
+      <Part title="A calendar feed">
+        <P>
+          Point the calendar at a published <Code>.ics</Code> feed or a
+          CalDAV URL (a <Code>webcal://</Code> address works too), with
+          optional Basic-auth credentials for a private feed. The{" "}
+          <strong>Test feed</strong> button reports whether it&apos;s
+          reachable and how many upcoming events it sees.
+        </P>
+        <P>
+          A <em>Hide when no upcoming events</em> option drops the home
+          &ldquo;Upcoming&rdquo; card entirely when the agenda is empty.
+        </P>
+        <P>
+          Add a calendar widget per feed, for each person or each kind of
+          event. The <A href="/calendar">calendar page</A> merges every
+          calendar shown on the home page.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Themes() {
+  return (
+    <>
+      <Part title="The site's themes">
+        <P>
+          The <strong>Themes</strong> page is the gallery visitors choose
+          from in their theme builder, in the order shown: a tile for each
+          theme, with its dark and light looks side by side. Click a tile
+          and its editor opens under that row, with a preview that follows
+          every change: <strong>Look</strong> (name, design, scene and
+          colors, for the Dark or the Light look picked in its header),{" "}
+          <strong>Fonts</strong>, <strong>Fine-tune</strong> (the
+          design&apos;s sliders and a wallpaper) and{" "}
+          <strong>Gallery</strong> (whether visitors are offered it, and
+          whether it is the site default). Changes save as you make them.
+          Reset a built-in to its original, duplicate a theme as a starting
+          point, add one of your own with <strong>New theme</strong>, and
+          drag a tile by its handle, or use its menu, to reorder. The site
+          default follows edits to the theme it was taken from. In your own
+          theme builder, a saved theme
+          can be added to the gallery from its card. <em>Visitors can
+          change</em> in Admin → Site look decides how much of this
+          visitors get: the whole builder, the gallery and the light/dark
+          mode only, or nothing at all (for kiosks and shared screens);
+          signed-in admins are never limited. <em>Day &amp; night
+          schedule</em> there switches the site between two gallery themes
+          by time of day: at sunrise and sunset, worked out for the weather
+          location with no network, or at fixed times in the site&apos;s
+          time zone, each with its own appearance mode if you like. An open
+          page switches on time without a reload; visitors&apos; own
+          choices still win, and they can turn the schedule off. <em>Uploaded
+          wallpapers</em> lists every wallpaper uploaded to the site, says
+          which theme uses it, and deletes the ones you no longer need; the
+          bundled patterns ship with the app, so they are not listed there.
+        </P>
+      </Part>
+    </>
+  );
+}
