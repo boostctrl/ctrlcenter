@@ -448,7 +448,7 @@ export default function AppsManager({
       )}
 
       {managingGroups && (
-        <div id="apps-groups" data-steps-aside className="max-w-3xl">
+        <div id="apps-groups" data-steps-aside>
           <GroupsCard groupsState={groupsState} items={items} widgets={widgets} />
         </div>
       )}

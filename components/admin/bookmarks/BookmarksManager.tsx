@@ -374,12 +374,26 @@ export default function BookmarksManager({
       </div>
 
       {managingGroups && (
-        <div id="bookmarks-groups" data-steps-aside className="max-w-3xl">
+        <div id="bookmarks-groups" data-steps-aside>
           <GroupsCard groupsState={groupsState} items={items} widgets={widgets} />
         </div>
       )}
 
       <section aria-label="Bookmarks" data-editor-host className="glass-card @container flex flex-col gap-1 p-2 [--surface-lift:0px]">
+        {/* The columns, named as on Apps: each row's grip, name and who
+            sees it, and its menu. */}
+        {bookmarks.length > 0 && (
+          <div
+            data-steps-aside
+            aria-hidden
+            className="flex items-center gap-3 border-b border-fg/10 px-2 pt-1 pb-2 text-[11px] font-semibold tracking-wider text-ink-50 uppercase"
+          >
+            <span className="w-5 shrink-0" />
+            <span className="min-w-0 flex-1">Bookmark</span>
+            <span className="hidden w-40 shrink-0 @[40rem]:block">Who sees it</span>
+            <span className="w-11 shrink-0" />
+          </div>
+        )}
         {bookmarks.length === 0 && target?.kind !== "new" && (
           <p className="px-3 py-6 text-sm text-ink-50">No bookmarks yet. Add your first one.</p>
         )}

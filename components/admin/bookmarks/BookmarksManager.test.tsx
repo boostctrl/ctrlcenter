@@ -76,6 +76,14 @@ describe("Bookmarks: editing in place (#585)", () => {
     screen.getByRole("button", { name: "+ Add to News" });
   });
 
+  it("names its columns over the list, as Apps does (#611)", () => {
+    mount();
+    const list = screen.getByRole("region", { name: "Bookmarks" });
+    const header = list.firstElementChild as HTMLElement;
+    expect(header.getAttribute("aria-hidden")).toBe("true");
+    expect(header.textContent).toBe("BookmarkWho sees it");
+  });
+
   it("opens a group's new bookmark at the end of that group, with the group filled in, and adds it there", async () => {
     const user = userEvent.setup();
     mount();

@@ -12,9 +12,7 @@ export default function AlertsPage({ edit }: { edit?: string }) {
   const { draft } = useAdmin();
   return (
     <AdminPageFrame page="alerts" save={draft}>
-      <div className="flex max-w-3xl flex-col gap-4">
-        <MonitoringSection d={draft} only="alerts" />
-      </div>
+      <MonitoringSection d={draft} only="alerts" />
       <AlertsManager initialEdit={edit} />
     </AdminPageFrame>
   );

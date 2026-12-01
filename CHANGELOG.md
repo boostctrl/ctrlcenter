@@ -14,6 +14,13 @@ here.
 
 ### Fixed
 
+- **Admin cards fill the page.** General, Site look, API tokens and Inbound
+  webhooks stopped their card at two-thirds of the page, and so did the
+  settings card on Checks and Alerts above a list that ran the full width.
+  Every card now spans the page, its fields going two to a row where there
+  is room. (#612)
+- **The Bookmarks list names its columns**, Bookmark and Who sees it, as the
+  Apps list does. (#611)
 - **A TrueNAS that a proxy turns CtrlCenter away from no longer reports
   "Invalid API key".** When a reverse proxy in front of TrueNAS refuses
   CtrlCenter, with an access list or a sign-in page, CtrlCenter now says the
