@@ -73,9 +73,9 @@ apps:
     icon: jellyfin
   - id: 3dea3dc7-89db-44e9-a32d-54392e94b8a8
     name: Photos
-    subtitle: Immich
+    subtitle: PhotoPrism
     url: https://photos.example.com
-    icon: immich
+    icon: photoprism
   - id: a5bb1c52-fedd-45e7-a99e-d837cc467d14
     name: Service Status
     subtitle: Uptime Kuma

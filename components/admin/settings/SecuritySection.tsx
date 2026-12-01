@@ -14,10 +14,10 @@ import StoredCredentials from "../StoredCredentials";
 // idle timeout, the stored credentials and the recent activity. An admin's
 // own password, second factor and passkeys are on its account page, like
 // everyone's; a short card here says so and where things stand.
-export default function SecuritySection({ me }: { me: { twoFactor: boolean; passkeys: number } }) {
+export default function SecuritySection({ me }: { me: { twoFactor: boolean; passkeys: number; twoFactorRequired: boolean } }) {
   // Bumped when the stored credentials change, so the checklist re-reads.
   const [version, setVersion] = useState(0);
-  const second = secondFactorSummary(me.twoFactor, me.passkeys);
+  const second = secondFactorSummary(me.twoFactor, me.passkeys, me.twoFactorRequired);
   const checklist = (
     <Card
       title="Checklist"

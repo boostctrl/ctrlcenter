@@ -52,6 +52,17 @@ describe("notification pacing (#392)", () => {
     expect(notificationDue(ev({ newAddress: true, ip: "198.51.100.4" }), t + 4000)).toBe(true);
   });
 
+  // A used link is paced per account (#616); a failed sign-in, whose account
+  // a stranger can name, is not.
+  it("paces a used link per account, and other notices per kind", () => {
+    const t = Date.now() + 60 * 60_000;
+    expect(notificationDue(ev({ kind: "invite.used", account: "sam", detail: "reset" }), t)).toBe(true);
+    expect(notificationDue(ev({ kind: "invite.used", account: "sam", detail: "reset" }), t + 1000)).toBe(false);
+    expect(notificationDue(ev({ kind: "invite.used", account: "tia", detail: "reset" }), t + 2000)).toBe(true);
+    expect(notificationDue(ev({ kind: "signin.locked", account: "sam" }), t + 3000)).toBe(true);
+    expect(notificationDue(ev({ kind: "signin.locked", account: "tia" }), t + 4000)).toBe(false);
+  });
+
   it("says when it was the codes that ran out, not one address's passwords", () => {
     const n = securityNotification(ev({ kind: "signin.locked", detail: CODES_LOCKED }));
     expect(n?.title).toMatch(/codes paused/);

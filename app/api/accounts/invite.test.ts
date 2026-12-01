@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
-import { useScratchConfig, request, adminSession, memberSession, staleSession, latestAuditEntry, params } from "@/lib/testing/routes";
+import { useScratchConfig, request, adminSession, memberSession, otherAdminSession, staleSession, latestAuditEntry, params } from "@/lib/testing/routes";
 
 // One-time links for choosing a password (#579): an invite in place of a
 // first password, and a reset link; made by an admin, used once by whoever
@@ -14,6 +14,7 @@ let resetPassword: typeof import("./[id]/password/route").POST;
 let accept: typeof import("../invites/[token]/route").POST;
 let login: typeof import("../login/route").POST;
 let sessionsGet: typeof import("../sessions/route").GET;
+let changeOwn: typeof import("../password/route").POST;
 let config: typeof import("@/lib/config");
 let invites: typeof import("@/lib/invites");
 let admin: string;
@@ -30,6 +31,7 @@ beforeAll(async () => {
   ({ POST: accept } = await import("../invites/[token]/route"));
   ({ POST: login } = await import("../login/route"));
   ({ GET: sessionsGet } = await import("../sessions/route"));
+  ({ POST: changeOwn } = await import("../password/route"));
   config = await import("@/lib/config");
   invites = await import("@/lib/invites");
   admin = await adminSession();
@@ -203,5 +205,51 @@ describe("a reset link", () => {
     expect((await removeAccount(request("/api/accounts/sam", { method: "DELETE", session: admin }), params({ id: "sam" }))).status).toBe(204);
     expect(await invites.findInvite(c.token)).toBeNull();
     expect((await use(c.token, "sam-fourth-secret")).status).toBe(410);
+  });
+});
+
+// A link outlives neither its maker's standing nor its account's own
+// password change (#616, #617).
+describe("a link and who stands behind it", () => {
+  const made = async (target: string, by: string) => ((await json(await link(target, by))) as { token: string }).token;
+
+  it("is void once the admin who made it is removed, demoted or disabled (#616)", async () => {
+    expect((await create({ id: "tia", role: "member", password: "tia-first-secret1", mustChangePassword: false })).status).toBe(201);
+
+    const removed = await made("tia", await otherAdminSession("mal"));
+    expect((await removeAccount(request("/api/accounts/mal", { method: "DELETE", session: admin }), params({ id: "mal" }))).status).toBe(204);
+    expect(await invites.findInvite(removed)).toBeNull();
+    expect((await use(removed, "tia-taken-over-1")).status).toBe(410);
+
+    const demoted = await made("tia", await otherAdminSession("max"));
+    await patchAccount(request("/api/accounts/max", { method: "PATCH", body: { role: "member" }, session: admin }), params({ id: "max" }));
+    expect(await invites.findInvite(demoted)).toBeNull();
+
+    const disabled = await made("tia", await otherAdminSession("mia"));
+    await patchAccount(request("/api/accounts/mia", { method: "PATCH", body: { enabled: false }, session: admin }), params({ id: "mia" }));
+    expect(await invites.findInvite(disabled)).toBeNull();
+
+    // However its maker stopped being one, the link checks at the door.
+    const behind = await made("tia", await otherAdminSession("moe"));
+    await config.updateAccount("moe", { role: "member" });
+    expect((await use(behind, "tia-taken-over-1")).status).toBe(410);
+    expect((await signIn("tia", "tia-first-secret1")).status).toBe(200);
+  });
+
+  it("goes when its account changes its own password, or is disabled (#617)", async () => {
+    expect((await create({ id: "uma", role: "member", password: "uma-first-secret1", mustChangePassword: false })).status).toBe(201);
+    const signedIn = await signIn("uma", "uma-first-secret1");
+    const uma = /homepage_admin_session=([^;]+)/.exec(sessionCookie(signedIn))![1];
+
+    const token = await made("uma", admin);
+    const changed = await changeOwn(request("/api/password", { method: "POST", body: { current: "uma-first-secret1", next: "uma-second-secret" }, session: uma }));
+    expect(changed.status).toBe(200);
+    expect(await invites.findInvite(token)).toBeNull();
+    expect((await use(token, "uma-taken-over-1")).status).toBe(410);
+
+    const again = await made("uma", admin);
+    await patchAccount(request("/api/accounts/uma", { method: "PATCH", body: { enabled: false }, session: admin }), params({ id: "uma" }));
+    await patchAccount(request("/api/accounts/uma", { method: "PATCH", body: { enabled: true }, session: admin }), params({ id: "uma" }));
+    expect((await use(again, "uma-taken-over-1")).status).toBe(410);
   });
 });

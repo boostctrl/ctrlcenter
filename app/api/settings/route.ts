@@ -5,7 +5,7 @@ import { isAdminRequest } from "@/lib/api-auth";
 import { getSettings, readConfigInternal, updateSettings } from "@/lib/config";
 import { settingsInputSchema } from "@/lib/schema";
 import { requireRecentAuth } from "@/lib/reauth";
-import { alertChannelsChangeTarget } from "@/lib/reauth-targets";
+import { alertChannelsChangeTarget, alertChannelsRedirect } from "@/lib/reauth-targets";
 
 export async function GET(request: NextRequest) {
   if (!(await isAdminRequest(request))) {
@@ -29,13 +29,16 @@ export async function PUT(request: NextRequest) {
   const { auth, settings: stored } = await readConfigInternal();
   const patch = restoreSettingsPatch(parsed.data, stored);
   // Step-up (#378) when the save re-points an email channel's SMTP server,
-  // which the password (CTRLCENTER_SMTP_PASS, when set) signs in to, and
-  // (#382) when it would silence the Security notifications.
+  // which the password (CTRLCENTER_SMTP_PASS, when set) signs in to; (#382)
+  // when it would silence the Security notifications; and (#621) when it
+  // sends a saved channel's stored token somewhere new, or its messages to
+  // someone new.
   const channels = patch.alerts?.channels;
   if (
     channels &&
     (alertChannelsChangeTarget(channels, stored.alerts.channels) ||
-      alertChannelsDropSecurity(channels, stored.alerts.channels))
+      alertChannelsDropSecurity(channels, stored.alerts.channels) ||
+      alertChannelsRedirect(channels, stored.alerts.channels))
   ) {
     const recent = await requireRecentAuth(request, auth);
     if (!recent.ok) return recent.response;

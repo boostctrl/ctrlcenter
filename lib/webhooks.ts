@@ -322,6 +322,21 @@ function httpsUrl(v: unknown): string | undefined {
   const s = text(v);
   return s.length <= MAX_URL && /^https:\/\//i.test(s) && !/(null|undefined)$/i.test(s) ? s : undefined;
 }
+// The hosts Sonarr, Radarr and Seerr take their artwork from. A poster
+// arrives in a webhook's payload, so it is no address to hand on unseen: a
+// channel's server (Apprise, Telegram), a phone (ntfy, Gotify) and a mail
+// client all fetch it, and so does CtrlCenter for Pushover. One of these
+// hosts, or no poster at all (#623).
+export const POSTER_HOSTS: ReadonlySet<string> = new Set(["image.tmdb.org", "artworks.thetvdb.com"]);
+export function posterUrl(v: unknown): string | undefined {
+  const url = httpsUrl(v);
+  if (!url) return undefined;
+  try {
+    return POSTER_HOSTS.has(new URL(url).hostname) ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
 function httpUrl(v: unknown): string | undefined {
   const s = text(v);
   return s.length <= MAX_URL && /^https?:\/\//i.test(s) ? s : undefined;
@@ -492,7 +507,7 @@ function arrImage(images: unknown, title: string): WebhookReport["image"] {
   const imgs = list(images).map(asRecord);
   for (const type of ["poster", "fanart", "banner"]) {
     const hit = imgs.find((i) => str(i.coverType).toLowerCase() === type);
-    const url = hit && httpsUrl(hit.remoteUrl);
+    const url = hit && posterUrl(hit.remoteUrl);
     if (url) return { url, alt: title ? `${title} poster` : "Poster" };
   }
   return undefined;
@@ -1154,7 +1169,7 @@ export function parseSeerrWebhook(payload: unknown, opts: ParseOptions = {}): We
   if (page) push(facts, "TMDB", displayUrl(page), { href: page });
 
   const text = nt === "ISSUE_COMMENT" ? prose(comment.comment_message) : message;
-  const url = httpsUrl(p.image);
+  const url = posterUrl(p.image);
   const image = url ? { url, alt: `${subject || "Media"} poster` } : undefined;
   // A request event with a subject may be one of a run; the item names the
   // requester so a burst from several people still says who asked. The

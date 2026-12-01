@@ -49,6 +49,26 @@ describe("/api/settings", () => {
     const settings = await (await route.GET(request("/api/settings", { session }))).json();
     expect(settings.alerts.channels[0].smtp.host).toBe("smtp.lan");
   });
+
+  // The form sends the stored token back as a placeholder; switching the
+  // channel's type and address must not carry it off on the session alone
+  // (#621).
+  it("asks a stale session to confirm before a saved channel's token goes somewhere new", async () => {
+    const { alertChannelSchema } = await import("@/lib/schema");
+    const tg = alertChannelSchema.parse({ id: "tg", type: "telegram", token: "123:bot-token", chatId: "42" });
+    expect((await put({ alerts: { channels: [tg] } })).status).toBe(200);
+    const stale = await adminSession();
+    await staleSession(stale);
+    const putAs = (body: unknown) => route.PUT(request("/api/settings", { method: "PUT", body, session: stale }));
+    const shown = (await (await route.GET(request("/api/settings", { session }))).json()).alerts.channels[0];
+    expect((await putAs({ alerts: { channels: [{ ...shown, name: "Phone" }] } })).status).toBe(200);
+    const moved = await putAs({ alerts: { channels: [{ ...shown, type: "gotify", url: "https://attacker.example" }] } });
+    expect(moved.status).toBe(403);
+    expect(await moved.json()).toMatchObject({ reauthRequired: true });
+    const { readConfigInternal } = await import("@/lib/config");
+    const kept = (await readConfigInternal()).settings.alerts.channels.find((c) => c.id === "tg");
+    expect(kept).toMatchObject({ type: "telegram", url: "" });
+  });
 });
 
 describe("/api/settings keeps credentials on the server (#382)", () => {

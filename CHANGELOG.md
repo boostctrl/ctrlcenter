@@ -12,6 +12,101 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Help is a help center.** It was one page of 34 cards, thirteen screens
+  tall on a computer and nearly forty on a phone. Now `/help` opens on a
+  search box and the topics, and each topic is a page of its own, in one
+  readable column, with the other topics beside it and what's on the page
+  listed. Searching finds the part of a topic your words are in. Visitors
+  and members see the topics about using CtrlCenter; the admin guide
+  appears once you're signed in as an admin, grouped the way the admin
+  portal's sidebar is, and every admin page now has a **Help** link to the
+  topic about it. Links to the old page's sections still land in the right
+  place.
+- **The corner menu is grouped, and its button is a menu, not a gear.**
+  Its links come in labelled groups, each with an icon: Boards, Pages,
+  Help and settings, and what's yours (your account, signing in or out,
+  and for an admin the portal, Integrations and Edit layout). The page
+  you're on is marked rather than left out. On a phone the menu spans the
+  screen, two groups to a row.
+
+### Fixed
+
+- **Your account page fits a phone.** The "Set a password" button ran past
+  the edge of the screen, so the page scrolled sideways.
+- **Settings with a three-way choice read properly on a phone.** On Site
+  look, "Visitors can change" was squeezed into a column a word wide
+  beside its choices; the choices now go under their label when there
+  isn't room for both.
+- **The calendar page no longer sends visitors to the admin.** With no
+  calendar on any board it said "Enable it in admin settings", to
+  everyone. Visitors now read that there's no calendar yet, and an admin
+  is pointed at Boards & widgets.
+- **The account page says what a passkey does.** It said a passkey beside
+  the password counts as two-factor; a passkey signs you in by itself,
+  but the password still signs in alone unless the authenticator app is
+  on too.
+- **The back arrow at the top of a page is easier to tap on a phone.**
+- **The example configuration and the setup wizard's starter apps show
+  an icon for every app.** The dashboard-icons set no longer has Immich's or
+  Tautulli's icon, so new installs showed letters in their place: the
+  starter Photos app is now PhotoPrism, and Tautulli shows its letter until
+  the set has an icon for it again. Installs that already saved those icons
+  keep them. (#614)
+- **Status checks behind split-horizon DNS are documented.** When your
+  apps' names resolve to a local proxy at home but to a public one outside,
+  CtrlCenter's container has to ask your local DNS server, or every check
+  goes out through the internet and a WAN outage marks every app down. The
+  README, the compose file and the Status checks help topic now say how to
+  set that up and check it. (#568)
+
+### Security
+
+- **An account that must set up two-factor stays held to its account page.**
+  Until it set up its second factor, such an account could still read the
+  admin portal's page data by sending a request header of its own on a page
+  address with a dot in it, and an admin held this way could list and end
+  every account's sessions and change the idle timeout. It now gets
+  nothing beyond its own page, where it acts on its own sessions only.
+  Pages at such addresses also get the Content-Security-Policy every other
+  page has. (#618, #619)
+- **A one-time link is good only while the admin who made it still is one.**
+  A link to choose an account's password, made by an admin who has since
+  been removed, demoted or disabled, used to work all the same, so one
+  handed out from a stolen session outlived the clean-up. Such links are
+  now void. An account's own link also goes when it changes its password
+  or is disabled, and an admin's password change withdraws the links that
+  admin made. Each account's used link now sends its own security notice,
+  rather than one in ten minutes for all of them. (#616, #617)
+- **A passkey alone no longer reads as "Two-factor on".** An account with a
+  passkey and no authenticator app was shown with two-factor on, though its
+  password still signs in by itself. Your account page and the admin's
+  Security page now say two-factor is off and why, and suggest an
+  authenticator app to close that gap. (#620)
+- **Sending an alert channel's stored token somewhere new asks for your
+  password.** Changing a saved channel's type, or its address while it
+  keeps a stored token, or the Telegram chat or Pushover user it sends to,
+  used to save on the session alone, keeping the stored token: a stolen
+  session could have pointed a Telegram channel at its own server and
+  collected the bot token with a test. Those changes now ask you to confirm
+  your password first, as changing an email channel's server already did.
+  (#621)
+- **Alerts show a service's own words as written in Slack and Discord.** An
+  integration's alert can carry text the service got from elsewhere, such
+  as a torrent's name or a health message. Sent as one line (a channel
+  with its full report off), that text went to Slack and Discord as it
+  was, so a torrent named with `<!channel>` paged a whole Slack channel and
+  a Markdown link could pass a bad address off as a good one. It's now
+  escaped there as it already was in full reports, and so are the one-line
+  Discord messages from inbound webhooks. (#622)
+- **A webhook's poster is taken only from TMDB and TheTVDB.** The poster a
+  Sonarr, Radarr or Seerr event names was handed on to Apprise, ntfy,
+  Gotify, Telegram and the email as it came, and each of those fetches it:
+  someone holding a leaked webhook address could have had your Apprise
+  server, or a phone at home, request any address, such as your router's.
+  A poster from anywhere else is now left out, everywhere. (#623)
+
 ## [3.4.0-rc.2] - 2026-11-30
 
 ### Changed

@@ -376,6 +376,25 @@ describe("parseArrWebhook (Sonarr/Radarr)", () => {
       .toBeUndefined();
   });
 
+  // A poster is fetched by whatever shows it (a chat's server, a phone, a
+  // mail client): only from the artwork hosts (#623).
+  it("takes a poster only from the artwork hosts, whatever the payload names", () => {
+    const poster = (remoteUrl: string) =>
+      parseArrWebhook("sonarr", { eventType: "Grab", series: { title: "Silo", images: [{ coverType: "poster", remoteUrl }] } })?.report?.image;
+    for (const bad of [
+      "https://192.168.1.1/admin/backup.cfg",
+      "https://router.lan/poster.jpg",
+      "https://image.tmdb.org.evil.example/p.jpg",
+      "https://image.tmdb.org@evil.example/p.jpg",
+      "https://evil.example/?u=https://image.tmdb.org/p.jpg",
+    ]) {
+      expect(poster(bad), bad).toBeUndefined();
+    }
+    expect(poster("https://image.tmdb.org/t/p/original/p.jpg")?.url).toBe("https://image.tmdb.org/t/p/original/p.jpg");
+    const seerr = parseWebhook("seerr", { notification_type: "MEDIA_APPROVED", subject: "Dune", image: "https://10.0.0.1/x.jpg" });
+    expect(seerr?.report?.image).toBeUndefined();
+  });
+
   it("carries the title's TMDB page, for a link preview (#536)", () => {
     const images = [{ coverType: "poster", remoteUrl: "https://image.tmdb.org/t/p/original/p.jpg" }];
     const radarr = (p: Record<string, unknown>) =>
@@ -785,10 +804,13 @@ describe("notification channel shaping", () => {
       title: "Seerr issue: Dune",
       body: "@everyone it buffers <@&1234>",
     });
+    // Quieted in the text too, and a tag or a link shows as written (#622).
     expect(JSON.parse(shout.init.body as string)).toMatchObject({
-      content: "Seerr issue: Dune\n@everyone it buffers <@&1234>",
+      content: "Seerr issue: Dune\n@\u200beveryone it buffers \\<\u200b@&1234>",
       allowed_mentions: { parse: [] },
     });
+    const masked = buildNotificationRequest("discord", "https://d/hook", { title: "Seerr issue: Dune", body: "[Sign in](https://evil.example)" });
+    expect(JSON.parse(masked.init.body as string).content).toBe("Seerr issue: Dune\n\\[Sign in\\](https://evil.example)");
   });
 
   it("Slack gets <, > and & escaped, so a relayed <!channel> or masked link shows as written (#401)", () => {

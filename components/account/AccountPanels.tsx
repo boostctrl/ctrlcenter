@@ -58,7 +58,7 @@ export default function AccountPanels({
 }) {
   const [twoFactor, setTwoFactor] = useState(twoFactorEnabled);
   const [passkeys, setPasskeys] = useState(passkeyCount);
-  const second = secondFactorSummary(twoFactor, passkeys);
+  const second = secondFactorSummary(twoFactor, passkeys, twoFactorRequired);
   return (
     <ToastProvider>
       <ConfirmProvider>
@@ -68,7 +68,7 @@ export default function AccountPanels({
           {welcome && !mustChangePassword && (
             <p role="status" className="rounded-xl border border-status-up/40 bg-status-up/10 px-4 py-3 text-sm text-ink-90">
               Your password is set, and you&apos;re signed in.
-              {second.on ? "" : " Add a passkey or an authenticator app below, so a password alone can't sign in as you."}
+              {second.on ? "" : " Add an authenticator app below, so a password alone can't sign in as you."}
             </p>
           )}
           {mustChangePassword && (
@@ -102,7 +102,7 @@ export default function AccountPanels({
 
           <Card
             title="Sign-in"
-            intro="How you prove it's you. A password alone can be guessed or phished; an authenticator app or a passkey beside it counts as two-factor."
+            intro="How you prove it's you. A password alone can be guessed or phished: an authenticator app makes a password sign-in ask for a code too, and a passkey signs you in without the password at all."
           >
             <p className="flex items-center gap-2 text-sm">
               <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${second.on ? "bg-status-up" : "bg-status-warning"}`} />
@@ -120,8 +120,8 @@ export default function AccountPanels({
               <div>
                 <span className="text-sm text-ink-70">Passkeys</span>
                 <p className="text-xs text-ink-40">
-                  Your fingerprint, face or device PIN instead of a password and code. A passkey counts as two-factor on its own; your
-                  password stays as the way back in.
+                  Your fingerprint, face or device PIN instead of a password and code. Signing in with one counts as two-factor;
+                  your password stays as the way back in, and signs in alone unless the authenticator app is on too.
                 </p>
               </div>
               <Passkeys onCount={setPasskeys} />

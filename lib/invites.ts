@@ -185,6 +185,22 @@ export async function revokeInvites(account: string): Promise<number> {
   return n;
 }
 
+// Withdraw every link an admin made (#616): it was removed, demoted or
+// disabled, or changed its password, so a link it handed out (perhaps from
+// a stolen session) can't outlive it. How many went.
+export async function revokeInvitesBy(admin: string): Promise<number> {
+  const store = await ready();
+  let n = 0;
+  for (const [id, i] of store.invites) {
+    if (i.createdBy === admin) {
+      store.invites.delete(id);
+      n++;
+    }
+  }
+  if (n) await persist(store);
+  return n;
+}
+
 // Each account's live link, by account, for the admin's list.
 export async function pendingInvites(now = Date.now()): Promise<Map<string, InviteView>> {
   const store = await ready();

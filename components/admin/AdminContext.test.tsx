@@ -34,7 +34,7 @@ const saved: AppItem = configSchema.parse({ apps: [{ id: "a1", name: "Jellyfin",
 const qb = (patch: Partial<Integration> = {}) =>
   integrationSchema.parse({ id: "qb", type: "qbittorrent", url: "http://q", username: "u", password: "p", ...patch });
 
-function admin({ twoFactorEnabled = false, integrations = [] as Integration[], me = undefined as { twoFactor: boolean; passkeys: number } | undefined } = {}) {
+function admin({ twoFactorEnabled = false, integrations = [] as Integration[], me = undefined as { twoFactor: boolean; passkeys: number; twoFactorRequired: boolean } | undefined } = {}) {
   const frame = (page: ReactNode) => (
     <AdminShell
       initial={{
@@ -181,7 +181,7 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     expect(within(card).getByText("Two-factor off")).toBeDefined();
     expect(within(card).getByRole("link", { name: "Open your account" }).getAttribute("href")).toBe("/account");
     view.unmount();
-    admin({ twoFactorEnabled: true, me: { twoFactor: true, passkeys: 2 } }).open(<SecurityPage />);
-    screen.getByText("Two-factor on: authenticator app and 2 passkeys");
+    admin({ twoFactorEnabled: true, me: { twoFactor: true, passkeys: 2, twoFactorRequired: false } }).open(<SecurityPage />);
+    screen.getByText("Two-factor on: authenticator app, and 2 passkeys");
   });
 });

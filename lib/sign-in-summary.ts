@@ -2,14 +2,26 @@
 // the admin's list of accounts. Plain functions, shared by the server and
 // the client.
 //
-// A passkey counts as two-factor on its own (#537, #575): an account with
-// one and no authenticator app has a second factor, in everything said
-// here.
+// A passkey is a strong way in on its own (#537), but not a second factor
+// for the password: a password sign-in asks for a code only when the
+// authenticator app is on (lib/credentials.ts). Where an admin requires
+// two-factor, a password sign-in is held to the account page until one is
+// made with the passkey (#575), so there the passkey counts; elsewhere the
+// password still signs in alone, and the summary says so (#620).
+
+const passkeyCount = (n: number) => (n === 1 ? "a passkey" : `${n} passkeys`);
 
 // What the account has for a second factor.
-export function secondFactorSummary(authenticator: boolean, passkeys: number): { text: string; on: boolean } {
-  const parts = [authenticator ? "authenticator app" : null, passkeys === 1 ? "a passkey" : passkeys > 1 ? `${passkeys} passkeys` : null].filter(Boolean);
-  return parts.length > 0 ? { text: `Two-factor on: ${parts.join(" and ")}`, on: true } : { text: "Two-factor off", on: false };
+export function secondFactorSummary(authenticator: boolean, passkeys: number, required = false): { text: string; on: boolean } {
+  if (authenticator) {
+    return { text: `Two-factor on: authenticator app${passkeys > 0 ? `, and ${passkeyCount(passkeys)}` : ""}`, on: true };
+  }
+  if (passkeys > 0) {
+    return required
+      ? { text: `Two-factor on: ${passkeyCount(passkeys)}`, on: true }
+      : { text: `Two-factor off: ${passkeyCount(passkeys)}, but the password still signs in alone`, on: false };
+  }
+  return { text: "Two-factor off", on: false };
 }
 
 export type SignInFacts = {

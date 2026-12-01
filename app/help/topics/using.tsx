@@ -1,0 +1,369 @@
+// Using CtrlCenter: the help topics for everyone who opens the dashboard. Moved from the one long
+// help page (#277) into its topics; each Part is a section with its own
+// heading and anchor (app/help/ui.tsx).
+import { A, Code, Kbd, LIST_CLASS, P, Part } from "../ui";
+import { BUILTIN_BANGS } from "@/lib/search";
+import { SCENES } from "@/lib/theme";
+
+export function GettingAround() {
+  return (
+    <>
+      <Part title="The pages and the menu">
+        <P>
+          Every page outside the home dashboard opens with the same slim
+          navigation strip: a link back to the dashboard, then the
+          site&apos;s other boards and pages, with the one you&apos;re on
+          highlighted.
+        </P>
+        <P>
+          The menu button in the corner (three lines) opens the same places
+          from any page, the dashboard included, in up to four groups:{" "}
+          <strong>Boards</strong>, when there is more than one;{" "}
+          <strong>Pages</strong>, the weather, status and calendar pages the
+          admin has turned on; <strong>Help and settings</strong>; and what
+          is yours: <strong>Your account</strong>, signing in or out, and for
+          an admin the admin portal, Integrations and{" "}
+          <strong>Edit layout</strong>. The page you are on is marked. On a
+          phone the menu spans the screen above the button, two groups to a
+          row. <Kbd>Esc</Kbd> or a click outside it closes it.
+        </P>
+        <P>
+          The status glance in the dashboard&apos;s header card — the pulse
+          dot with <em>Uptime &amp; outages</em> beside it — is the quick
+          way into the <A href="/status">status page</A>.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Search() {
+  return (
+    <>
+      <Part title="Searching">
+        <P>
+          Start typing to filter your apps and bookmarks at once. It matches
+          on name, subtitle, URL, an app&apos;s tags and a bookmark&apos;s group, and opening
+          anything launches it in a new tab.
+        </P>
+        <ul className="flex flex-col gap-2 text-sm text-ink-70">
+          <li className="flex items-baseline gap-3">
+            <Kbd>/</Kbd>
+            <span>
+              Jump to the search box from anywhere on the page, as long as
+              you&apos;re not already typing in a field.
+            </span>
+          </li>
+          <li className="flex items-baseline gap-3">
+            <Kbd>Enter</Kbd>
+            <span>
+              Open the top match, which is outlined while you type. A{" "}
+              <Code>!bang</Code> takes priority, and if nothing matches it
+              runs a web search instead.
+            </span>
+          </li>
+          <li className="flex items-baseline gap-3">
+            <Kbd>Esc</Kbd>
+            <span>Clear the box and unfocus it.</span>
+          </li>
+          <li className="flex items-baseline gap-3">
+            <Kbd>P</Kbd>
+            <span>
+              With an app card focused (<Kbd>Tab</Kbd> to it), pin it to or
+              unpin it from your favorites.
+            </span>
+          </li>
+        </ul>
+      </Part>
+      <Part title="Bang shortcuts">
+        <P>
+          Begin a query with <Code>!</Code> to jump straight to a site
+          instead of filtering. <Code>!key term</Code> searches that site,
+          and <Code>!key</Code> on its own opens its home page. An
+          unrecognized bang falls back to a web search of your text.
+        </P>
+        <div>
+          <p className="mb-1.5 text-xs tracking-wide text-ink-45 uppercase">
+            Built-in
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {Object.entries(BUILTIN_BANGS).map(([key, b]) => (
+              <span
+                key={key}
+                title={b.label}
+                className="rounded-md border border-fg/10 bg-fg/[0.04] px-2 py-1 text-xs text-ink-70"
+              >
+                <span className="font-mono text-ink-90">!{key}</span>{" "}
+                <span className="text-ink-45">{b.label}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+        <P>
+          Every app also gets its own bang from its name and subtitle, so an
+          app named &ldquo;Plex&rdquo; answers to <Code>!plex</Code>. The
+          admin can add custom bangs too, and those take priority over the
+          built-ins.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Favorites() {
+  return (
+    <>
+      <Part title="Pinning an app">
+        <P>
+          Hover an app card and click the star (
+          <span
+            className="align-middle text-[color:var(--accent-from)]"
+            aria-hidden
+          >
+            ★
+          </span>
+          ) to pin it, then click again to unpin. Pinned apps collect in a{" "}
+          <strong>Favorites</strong> row on the dashboard, in the order you
+          pinned them. Favorites live in this browser only, so no account is
+          needed.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function YourSettings() {
+  return (
+    <>
+      <Part title="Your preferences">
+        <P>
+          Open <A href="/settings">Settings</A> (in the menu in the corner) to
+          tailor your view. Every option is saved in this browser only.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>Appearance mode.</strong> Light, dark, or follow your
+            device.
+          </li>
+          <li>
+            <strong>Motion.</strong> <em>Reduced</em> stills the scene
+            behind the page and the surface animations, whatever the theme
+            says.
+          </li>
+          <li>
+            <strong>Greeting name.</strong> The name shown in &ldquo;Good
+            evening, …&rdquo;.
+          </li>
+          <li>
+            <strong>Time zone.</strong> Used by the clock and the calendar.
+          </li>
+          <li>
+            <strong>Weather location and units.</strong> Set a spot or tap{" "}
+            <em>Use my location</em>, and switch between °F and °C (when the
+            admin has weather on). On a first visit your browser asks
+            ipwho.is for a rough location from its IP address, unless the
+            admin has turned that off; <em>Use my location</em> asks
+            bigdatacloud.net for the place name. Setting a location yourself
+            stops both.
+          </li>
+          <li>
+            <strong>Reset all settings.</strong> Wipe your personalizations
+            back to the site defaults.
+          </li>
+        </ul>
+      </Part>
+      <Part title="Themes and looks">
+        <P>
+          The theme builder in <A href="/settings">Settings</A> makes the
+          dashboard yours, with a live preview as you go: the page itself,
+          and a miniature beside the controls. The theme, palette, design,
+          scene and font in use are marked, and once you tweak a theme the
+          builder says so and offers to revert.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>Design.</strong> The card surface style, from Glass and
+            Frost to Cyber, Emboss, and Sketch (18 in all).
+          </li>
+          <li>
+            <strong>Tune.</strong> Sliders over the chosen design: corner
+            radius, border weight, blur, shadow depth, card opacity and the
+            scene glow, each as a percentage of the design&apos;s own value.
+          </li>
+          <li>
+            <strong>Scene.</strong> The animated backdrop: Aurora,
+            Starfield, Petals, Comets, and more ({SCENES.length - 1} in all), or none. The
+            tab opens on the scene in use, with how strongly it shows,
+            whether it moves at full speed, calmly or not at all, and a
+            way to turn it off; below it the scenes sit in rows by kind —
+            light, sky, water, land, lines — with the still ones marked.
+            Put a wallpaper behind it, blurred and dimmed to taste: one of
+            the bundled patterns (linen, hatch, honeycomb, grain or a
+            vignette), a photo by its web address, or an upload if you are
+            the admin; <em>None</em> in the same row takes it away again.
+          </li>
+          <li>
+            <strong>Accent and colors.</strong> The accent gradient, custom
+            surface colors, and the status colors: up, down, warning and
+            info for the dots, errors and notices. Or pick one accent and
+            let <em>Build a palette</em> derive the rest for both modes,
+            with contrast checked.
+          </li>
+          <li>
+            <strong>Font.</strong> Pick from twelve typefaces, from
+            geometric sans to serif and mono, a separate face for headings
+            if you like, and a density: compact, comfortable or spacious.
+          </li>
+        </ul>
+        <P>
+          Light and dark can carry wholly independent looks. Like the rest of
+          your preferences, everything stays on your device, so each visitor
+          gets their own. A site&apos;s admin may limit this to picking one
+          of the site&apos;s themes, or lock the theme altogether; the
+          Settings page says so when they have. A site that switches its
+          theme by time of day shows a <em>Day &amp; night theme</em>
+          switch in Settings, to follow it or keep the usual theme. To carry a look elsewhere, <em>Copy as code</em>{" "}
+          puts it on the clipboard as a short code; <em>Paste a code</em> in
+          another browser&apos;s builder applies and saves it, and a link of
+          the form <Code>/settings#theme=&lt;code&gt;</Code> offers to do the
+          same on arrival, naming any wallpaper host that isn&apos;t this
+          site&apos;s, and changes nothing until you accept. Export and
+          Import move your whole list as a file. Signed-in admins get two extra controls here: the
+          globe on a saved theme makes that look the site-wide default every
+          visitor starts from, and the grid adds it to the site&apos;s theme
+          gallery for every visitor to pick — both copies, so editing the
+          saved theme later doesn&apos;t change the site.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Pages() {
+  return (
+    <>
+      <Part title="The pages">
+        <P>
+          When the admin enables them, each gets a card or widget on the home
+          page and a full page of its own.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <A href="/weather">Weather</A> shows current conditions with an
+            hourly and 7-day forecast, sunrise and sunset, and detail tiles
+            for your location and units.
+          </li>
+          <li>
+            <A href="/status">Status</A> reports per-service uptime over a
+            range you pick, with a 90-day timeline for each monitored
+            service. Click anywhere on a service&apos;s card to open its
+            detail view: a larger, finer-grained uptime graph,
+            response-time analytics, every range&apos;s uptime at once, the
+            outage log — exact start and end times, with any note the admin
+            has attached to an incident — and how the check is configured.
+          </li>
+          <li>
+            <A href="/calendar">Calendar</A> shows your full upcoming agenda
+            in your own time zone. The home &ldquo;Upcoming&rdquo; card links
+            here.
+          </li>
+        </ul>
+      </Part>
+    </>
+  );
+}
+
+export function YourAccount() {
+  return (
+    <>
+      <Part title="Passkeys">
+        <P>
+          <strong>Passkeys</strong>, on each account&apos;s page
+          (<strong>Your account</strong> in the corner menu and the
+          admin&apos;s sidebar), sign in with a
+          fingerprint, face or device PIN instead of the password and code:
+          add one there, then choose <strong>Sign in with a
+          passkey</strong> (or the browser&apos;s offer in the username
+          field). Signing in with a passkey counts as two-factor, and it
+          works at the address it was added at. The password stays as the
+          way back in, and signs in by itself unless the authenticator app
+          is on as well. Browsers offer passkeys only over HTTPS at a domain name, not
+          over plain http or at an IP address; behind a reverse proxy, it
+          must pass on <Code>X-Forwarded-Proto</Code> and{" "}
+          <Code>X-Forwarded-Host</Code>.
+        </P>
+      </Part>
+      <Part title="Two-factor authentication">
+        <P>
+          <strong>Two-factor authentication</strong>, on your account
+          page, adds a time-based code from
+          an authenticator app to sign-in. Turning it on shows one-time
+          recovery codes — keep them somewhere safe, they are the way back
+          in without the app — and turning it off asks for a current code.
+          It is optional for signing in, but dashboard actions on
+          integrations need it: the opt-in can only be turned on once it
+          is, and turning it off turns actions off too.
+        </P>
+      </Part>
+      <Part title="Confirming it's you">
+        <P>
+          Some changes ask for your password again, and the authenticator
+          code when the second factor is on: changing the password, turning
+          two-factor authentication on or off, editing an integration&apos;s
+          address or credentials or turning its actions on, exporting with
+          secrets, restoring a backup, and the destructive dashboard
+          actions. Signing in counts for ten minutes; after that a{" "}
+          <strong>Confirm it&apos;s you</strong> dialog asks once.
+        </P>
+      </Part>
+      <Part title="Sessions">
+        <P>
+          <strong>Sessions</strong>, on your account page, lists the
+          browsers you are signed in on and lets you end any of them, or
+          sign out everywhere else after using a shared device.{" "}
+          <strong>Admin → Security</strong> lists everyone&apos;s.
+          A session unused for a day ends on its own (<em>Sign out
+          after</em> sets how long), and every session ends seven days after
+          it signed in.
+        </P>
+      </Part>
+      <Part title="API tokens">
+        <P>
+          <strong>API tokens</strong>, on each account&apos;s page, let a
+          script, Home Assistant or an assistant read CtrlCenter as that
+          account with <Code>Authorization: Bearer &lt;token&gt;</Code>: the
+          status APIs, the Integrations page&apos;s data and the app and
+          bookmark lists, seeing what the account sees. An admin&apos;s token
+          can also take the dashboard actions. A token never changes settings
+          or accounts, is shown once when made, and can expire; Admin → API
+          tokens lists every account&apos;s for an admin to revoke.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Privacy() {
+  return (
+    <>
+      <Part title="Your data">
+        <P>
+          Everything you personalize (appearance, greeting, time zone,
+          weather location, theme, and favorites) is stored in your
+          browser&apos;s local storage. It never leaves your device and
+          isn&apos;t tied to any account, so two people on the same
+          ctrlcenter each see their own setup. <em>Reset all settings</em>{" "}
+          clears it.
+        </P>
+      </Part>
+      <Part title="Installing it as an app">
+        <P>
+          ctrlcenter is a progressive web app, so you can install it from
+          your browser&apos;s menu (&ldquo;Install&rdquo; on desktop, or
+          &ldquo;Add to Home Screen&rdquo; on mobile). It then opens in its
+          own window, using the name and icon the admin has set.
+        </P>
+      </Part>
+    </>
+  );
+}

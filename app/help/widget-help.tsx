@@ -1,6 +1,6 @@
 // Each widget's help card for /help (#285), keyed by widget id beside the
 // widget registry (lib/widgets/defs.ts) and listed there in registry order,
-// under "For admins: the home page".
+// in the Boards and widgets topic (app/help/topics/admin-content.tsx).
 import type { ReactNode } from "react";
 import type { WidgetType } from "@/lib/layout";
 import { P } from "./ui";

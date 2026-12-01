@@ -7,11 +7,14 @@ import { SIGNED_OUT_COOKIE, forwardIdentity, shouldSignInFromHeaders } from "@/l
 import { bearerOf, tokenAllowed } from "@/lib/token-routes";
 import { contentSecurityPolicy } from "@/lib/csp";
 
-// Run on every routed request (HTML + API), excluding Next internals and static
-// files, so the per-request CSP nonce is applied everywhere. Auth gating is
-// scoped to the admin paths below.
+// Run on every routed request (HTML + API), excluding Next internals and the
+// static files in public/, so the per-request CSP nonce is applied
+// everywhere. Not every path with a dot in it: a page's dynamic segment can
+// hold one (/admin/integrations/x.y), and such a page needs the CSP and the
+// proxy's own x-pathname like any other (#618). Auth gating is scoped to the
+// admin paths below.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|.*\\.[\\w]+$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|manifest\\.webmanifest$|backgrounds/).*)"],
 };
 
 const ADMIN_PREFIXES = [

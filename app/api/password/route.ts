@@ -11,6 +11,7 @@ import { setAccountPassword } from "@/lib/config";
 import { usesEnvPassword } from "@/lib/accounts";
 import { passwordChangeSchema } from "@/lib/schema";
 import { revokeSessions } from "@/lib/sessions";
+import { revokeInvites, revokeInvitesBy } from "@/lib/invites";
 import { requireRecentAuth } from "@/lib/reauth";
 import { clientKey, pruneRateLimit, rateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS } from "@/lib/login-throttle";
@@ -78,8 +79,13 @@ export async function POST(request: NextRequest) {
   await setAccountPassword(account.id, hash, salt);
 
   // This account's other sessions end — the token was signed against the
-  // old hash — and everyone else stays signed in (#423).
+  // old hash — and everyone else stays signed in (#423). A link to choose
+  // this account's password goes too (#617), as do the links it made as an
+  // admin (#616): a password change is what an owner does on suspecting a
+  // leak.
   await revokeSessions(undefined, account.id);
+  await revokeInvites(account.id);
+  await revokeInvitesBy(account.id);
   const { token } = await issueSession(request, { id: account.id, passwordHash: hash });
   notifySecurityEvent(await recordSecurityEvent("password.changed", eventMeta(request, account.id)));
   const response = NextResponse.json({ ok: true });

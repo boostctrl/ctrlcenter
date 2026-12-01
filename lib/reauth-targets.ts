@@ -60,6 +60,30 @@ export function alertChannelsChangeTarget(next: ChannelTarget[], stored: Channel
   });
 }
 
+// Whether a channel list sends a saved channel's stored credential to a new
+// place, or its messages to someone new (#621). The form sends a stored
+// credential back as a placeholder, and the save puts the stored value in
+// its place by the channel's id, whatever else changed: so a session that
+// could switch a Telegram channel to Gotify at its own address, keeping the
+// bot token, would collect the token with a test send. Counted for a saved
+// channel only: one that is new has no stored credential to carry.
+//  - its type changes;
+//  - its address changes while it keeps a stored token or user key;
+//  - its Telegram chat or its Pushover user changes, which is where its
+//    messages (the Security notifications among them) go.
+type ChannelRoute = Pick<AlertChannel, "id" | "type"> & { url?: string; token?: string; chatId?: string; userKey?: string };
+export function alertChannelsRedirect(next: ChannelRoute[], stored: ChannelRoute[]): boolean {
+  const t = (v: string | undefined) => (v ?? "").trim();
+  return next.some((c) => {
+    const was = stored.find((o) => o.id === c.id);
+    if (!was) return false;
+    if (c.type !== was.type) return true;
+    const keeps = (t(c.token) !== "" && t(c.token) === t(was.token)) || (t(c.userKey) !== "" && t(c.userKey) === t(was.userKey));
+    if (keeps && t(c.url) !== t(was.url)) return true;
+    return t(c.chatId) !== t(was.chatId) || t(c.userKey) !== t(was.userKey);
+  });
+}
+
 // Whether a channel list silences the Security notifications (#382): a
 // stored channel that carried them, enabled, is gone, switched off, or has
 // its Security switch turned off. A stolen session could otherwise quiet the

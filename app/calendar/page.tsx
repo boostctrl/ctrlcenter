@@ -58,12 +58,20 @@ export default async function CalendarPage() {
         </div>
 
         {!enabled ? (
-          <p className="text-ink-50">
-            The calendar is turned off.{" "}
-            <Link href="/admin" className="underline hover:text-ink-80">
-              Enable it in admin settings
-            </Link>
-            .
+          // What turns it on is an admin's to do; a visitor is told only
+          // that there's nothing here.
+          <p className="text-ink-60">
+            There&apos;s no calendar here yet.
+            {viewer?.isAdmin && (
+              <>
+                {" "}
+                Put a Calendar widget with a feed on a board, in{" "}
+                <Link href="/admin/boards" className="underline hover:text-ink-80">
+                  Boards &amp; widgets
+                </Link>
+                .
+              </>
+            )}
           </p>
         ) : (
           <CalendarView

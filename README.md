@@ -196,9 +196,11 @@ Built with Next.js 16, React 19, and Tailwind v4.
 
 - **Self-hosted & simple.** A single YAML config, a prebuilt multi-arch Docker
   image, an installable PWA manifest, `/api/health` for orchestrators, and an
-  in-app **/help** page that documents every feature where visitors will look
-  for it. Every page outside the dashboard opens with the same slim navigation
-  strip, so weather, status, calendar, help, and settings stay one click apart.
+  in-app **help center** at `/help`: a page per topic, searchable, with the
+  admin guide shown to admins and a Help link from every admin page to the
+  topic about it. Every page outside the dashboard opens with the same slim
+  navigation strip, and the menu in the corner holds the same places on every
+  page, so weather, status, calendar, help, and settings stay one click apart.
 
 ## Screenshots
 
@@ -650,6 +652,31 @@ has no password of its own. A backup carries the accounts: with secrets,
 whole; without, the roster alone, each to be given a password after a
 restore. A restore never changes or removes an account the instance already
 has.
+
+### Status checks and split-horizon DNS
+
+A status check looks up its app's name afresh each time, through the
+CtrlCenter container's DNS server, and connects to the same address as the
+dashboard link. Many homelabs answer those names twice: a public record
+(often a Cloudflare-proxied wildcard) and a local rewrite in AdGuard Home or
+Pi-hole that points them at the reverse proxy on the LAN. Docker gives the
+container the host's DNS servers, so when those aren't your AdGuard Home or
+Pi-hole, the container never sees the local rewrites. Every check then goes
+out through the internet and the public proxy, and a WAN outage marks every
+app down, and alerts on it, while the apps themselves are fine.
+
+Point the container at your local DNS server, in `docker-compose.yml`:
+
+```yaml
+    dns:
+      - 192.168.1.53   # your AdGuard Home or Pi-hole
+```
+
+To see which address a name gets inside the container:
+
+```bash
+docker exec ctrlcenter node -e "require('dns').lookup('app.example.com',{all:true},(e,a)=>console.log(e||a))"
+```
 
 ### Icons
 

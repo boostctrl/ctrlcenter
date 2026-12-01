@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { newInstance, type WidgetInstance } from "./schema";
-import { alertChannelsChangeTarget, widgetsChangeTarget } from "./reauth-targets";
+import { alertChannelsChangeTarget, alertChannelsRedirect, widgetsChangeTarget } from "./reauth-targets";
 
 // Which saves re-point where a secret is sent, and so need a recent
 // confirmation (#378).
@@ -63,3 +63,30 @@ describe("alertChannelsChangeTarget", () => {
     expect(alertChannelsChangeTarget([{ ...hook, type: "email", smtp: { host: "x" } }], [hook])).toBe(true);
   });
 });
+
+// A saved channel's stored token sent somewhere new, or its messages to
+// someone new (#621).
+describe("alertChannelsRedirect", () => {
+  const telegram = { id: "tg", type: "telegram" as const, url: "", token: "bot-token", chatId: "1234", userKey: "" };
+  const gotify = { id: "go", type: "gotify" as const, url: "https://gotify.lan", token: "app-token", chatId: "", userKey: "" };
+  const discord = { id: "dc", type: "webhook" as const, url: "https://discord.com/api/webhooks/1/a", token: "", chatId: "", userKey: "" };
+
+  it("passes edits that move no stored secret", () => {
+    expect(alertChannelsRedirect([telegram, gotify, discord], [telegram, gotify, discord])).toBe(false);
+    // A new channel has nothing stored to carry.
+    expect(alertChannelsRedirect([telegram, { ...gotify, id: "go2", url: "https://elsewhere" }], [telegram])).toBe(false);
+    // A webhook's address is its own credential: a new one moves nothing stored.
+    expect(alertChannelsRedirect([{ ...discord, url: "https://discord.com/api/webhooks/2/b" }], [discord])).toBe(false);
+    // A new token typed in moves nothing stored either.
+    expect(alertChannelsRedirect([{ ...gotify, url: "https://other.lan", token: "new-token" }], [gotify])).toBe(false);
+  });
+
+  it("flags a saved channel's new type, its address with a kept token, and a new chat or user", () => {
+    expect(alertChannelsRedirect([{ ...telegram, type: "gotify", url: "https://attacker.example" }], [telegram])).toBe(true);
+    expect(alertChannelsRedirect([{ ...gotify, url: "https://attacker.example" }], [gotify])).toBe(true);
+    expect(alertChannelsRedirect([{ ...telegram, chatId: "9999" }], [telegram])).toBe(true);
+    const pushover = { id: "po", type: "pushover" as const, url: "", token: "app", chatId: "", userKey: "user-a" };
+    expect(alertChannelsRedirect([{ ...pushover, userKey: "user-b" }], [pushover])).toBe(true);
+  });
+});
+

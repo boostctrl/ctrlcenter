@@ -62,8 +62,11 @@ describe("how an account signs in (#575)", () => {
   it("sums the second factor up for the account's own page", () => {
     expect(secondFactorSummary(false, 0)).toEqual({ text: "Two-factor off", on: false });
     expect(secondFactorSummary(true, 0)).toEqual({ text: "Two-factor on: authenticator app", on: true });
-    expect(secondFactorSummary(false, 1)).toEqual({ text: "Two-factor on: a passkey", on: true });
-    expect(secondFactorSummary(true, 3)).toEqual({ text: "Two-factor on: authenticator app and 3 passkeys", on: true });
+    // A passkey isn't a second factor for the password (#620), unless an
+    // admin requires two-factor, which holds a password sign-in (#575).
+    expect(secondFactorSummary(false, 1)).toEqual({ text: "Two-factor off: a passkey, but the password still signs in alone", on: false });
+    expect(secondFactorSummary(false, 1, true)).toEqual({ text: "Two-factor on: a passkey", on: true });
+    expect(secondFactorSummary(true, 3)).toEqual({ text: "Two-factor on: authenticator app, and 3 passkeys", on: true });
   });
 });
 

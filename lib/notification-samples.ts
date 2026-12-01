@@ -36,10 +36,11 @@ export function sampleAvailable(id: SampleId, o: { digest: boolean; scope: Diges
 // same bytes on every render (a Send sample is dated when it goes).
 export const SAMPLE_AT = Date.UTC(2026, 9, 10, 18, 42);
 
-// The parsers only take an https poster, so the payloads carry this stand-in
-// and finish() swaps in the caller's URL — or drops the poster when there is
-// none. It never reaches a renderer: .invalid is reserved and resolves nowhere.
-const POSTER_STAND_IN = "https://preview.invalid/poster.jpg";
+// The parsers only take a poster from the artwork hosts (#623), so the
+// payloads carry this stand-in on one of them, and finish() swaps in the
+// caller's URL, or drops the poster when there is none. It never reaches a
+// renderer, and its name says so wherever it would.
+const POSTER_STAND_IN = "https://image.tmdb.org/t/p/w600_and_h900_bestv2/preview.invalid.jpg";
 
 // The Bear, season 4: title and file size per episode.
 const BEAR: [string, number][] = [

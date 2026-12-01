@@ -1,0 +1,579 @@
+// The admin guide: monitoring. Moved from the one long
+// help page (#277) into its topics; each Part is a section with its own
+// heading and anchor (app/help/ui.tsx).
+import { A, Code, Kbd, LIST_CLASS, P, Part } from "../ui";
+
+export function Checks() {
+  return (
+    <>
+      <Part title="Uptime monitoring">
+        <P>
+          Give any app a health check and its results show on{" "}
+          <A href="/status">/status</A>. Pick the method that fits the
+          service.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>HTTP.</strong> A request that can require a specific
+            status code or a keyword in the response body.
+          </li>
+          <li>
+            <strong>TCP.</strong> A port accepts a connection.
+          </li>
+          <li>
+            <strong>DNS.</strong> The host resolves.
+          </li>
+          <li>
+            <strong>Ping.</strong> An ICMP echo (the container must be
+            allowed to ping).
+          </li>
+          <li>
+            <strong>JSON query.</strong> Fetches a JSON endpoint and checks
+            a field, e.g. <code>$.status == &quot;ok&quot;</code> or{" "}
+            <code>$.queue.depth &lt; 50</code>. Without a comparison the
+            field only has to be present and truthy.
+          </li>
+          <li>
+            <strong>Push (heartbeat).</strong> For cron jobs and backups:
+            the app gets a secret URL that your job calls each time it runs
+            (<code>curl -fsS</code> is enough), and it counts as down when a
+            run is missed. Set its interval to how often the job runs.
+          </li>
+          <li>
+            <strong>TLS certificate.</strong> Reads the site&apos;s
+            certificate and shows an amber warning a set number of days
+            before it expires (14 by default), turning down once it has. An
+            HTTPS check can watch its certificate the same way: set{" "}
+            <strong>Certificate warning</strong> under Advanced.
+          </li>
+        </ul>
+        <P>
+          A background poller records history on its own schedule, so uptime
+          accrues even when no one has the page open. Completed outages are
+          recorded with the exact moment the check failed and the moment it
+          recovered, and each service&apos;s detail page lists them for 90
+          days.
+        </P>
+        <P>
+          Every app is checked on the interval set in{" "}
+          <strong>Admin → Checks</strong>, which also lists every
+          app&apos;s check in one table: how it is checked, what counts as
+          up, how often, and how it is doing now. Press an app there and its
+          editor opens on <strong>Monitoring</strong>. Under{" "}
+          <strong>Advanced check settings</strong> in an app&apos;s{" "}
+          <strong>Monitoring</strong> section you can
+          give it its own interval, a longer timeout for a slow service, and a
+          few quick retries so a brief blip doesn&apos;t count as an outage.
+          Switch off <strong>Monitor this app</strong> for anything that
+          doesn&apos;t need watching; its history is kept for when it&apos;s
+          back on.
+        </P>
+      </Part>
+      <Part title="Checks and your DNS">
+        <P>
+          A check looks its app&apos;s name up afresh each time, through the
+          CtrlCenter container&apos;s DNS server, and connects to the same
+          address as the dashboard link. If your names resolve one way
+          outside (a public record, perhaps behind Cloudflare) and another at
+          home (a rewrite in AdGuard Home or Pi-hole pointing at your reverse
+          proxy), the container must ask your local DNS server, or every check
+          goes out through the internet: a WAN outage then marks every app
+          down while the apps are fine. Set <Code>dns:</Code> on the container
+          to your local DNS server; the{" "}
+          <A href="https://github.com/boostctrl/ctrlcenter#status-checks-and-split-horizon-dns" external>
+            README
+          </A>{" "}
+          shows how, and how to see what a name resolves to inside the
+          container.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Integrations() {
+  return (
+    <>
+      <Part title="Connecting a service">
+        <P>
+          Connect qBittorrent, Sonarr, Radarr, AdGuard Home, Tautulli,
+          Seerr, Portainer, TrueNAS, UniFi or Gluetun on the private{" "}
+          <A href="/admin/integrations">Integrations</A> page (
+          <strong>Admin → Integrations</strong>) — as many of each as you
+          run, each with its own name — and the same page shows them at a
+          glance. <strong>Connect a service</strong> asks for its address
+          and its key or login, with a test-connection button. A command
+          deck at the top reads the whole system at once: a ring
+          with one arc per service, green when it&apos;s fine and red when
+          it needs a look, beside the totals across your services and a
+          list of what needs attention, each linking to the page that
+          explains it. Under it sits a card per service, with{" "}
+          <strong>Open</strong> for its own page and{" "}
+          <strong>Configure</strong>, which opens its settings right under
+          its row: its connection, the alerts it can send, and whether
+          actions are allowed. Changes there save as you make them, and a
+          stored key or password is never shown again: leave the field blank
+          to keep it, or type to replace it. <strong>Problems</strong>{" "}
+          narrows the cards to the ones that need a look.
+          Services you haven&apos;t connected wait in one row below the cards.
+          Everything updates live while the tab is open: every few
+          seconds for the busiest services (qBittorrent, Tautulli), up to
+          half a minute for the slower ones (Sonarr, Radarr, TrueNAS).
+        </P>
+      </Part>
+      <Part title="Each service's page">
+        <P>
+          Open a card for that service&apos;s own page: its headline
+          numbers, then the detail. That&apos;s what&apos;s coming up and
+          what was recently grabbed or imported for Sonarr and Radarr;
+          requests waiting for approval for Seerr; who&apos;s streaming
+          for Tautulli; every torrent for qBittorrent; environments and
+          their containers for Portainer; pools, alerts and apps for
+          TrueNAS; the query trend and most-blocked domains for AdGuard
+          Home; and clients and devices for UniFi. If a service stops
+          answering, its page keeps showing the last data it had and says
+          how old it is.
+        </P>
+      </Part>
+      <Part title="Gluetun, the VPN guard">
+        <P>
+          <strong>Gluetun</strong> is the VPN container qBittorrent is
+          often run behind, and connecting it adds a guard. Its card and
+          page show whether the tunnel is up, the address it comes out at
+          and the port it forwards. Beside a qBittorrent it also says what
+          a healthy-looking qBittorrent hides: torrents moving while the
+          tunnel is down, or from an address that isn&apos;t the
+          VPN&apos;s. The comparison needs qBittorrent 5.1 or later, which
+          reports the address it last saw itself at; that address trails a
+          change of VPN server by a few minutes, so a difference only
+          counts while data is moving. Its settings choose which
+          qBittorrent runs behind it (the first one, unless you say
+          otherwise, or none). Gluetun&apos;s control server listens on
+          port 8000 and, since 3.40, answers only to a role in its auth
+          config: give CtrlCenter an <Code>apikey</Code> role with the
+          routes <Code>GET /v1/vpn/status</Code>,{" "}
+          <Code>GET /v1/publicip/ip</Code> and{" "}
+          <Code>GET /v1/portforward</Code>, and paste the key into the
+          integration. CtrlCenter only reads; it never pauses a torrent or
+          restarts the VPN.
+        </P>
+      </Part>
+      <Part title="Readings and history">
+        <P>
+          CtrlCenter takes a reading from each connected service once a
+          minute, whether or not the page is open, and keeps the last
+          day of them, so the pages can chart speeds, streams, clients and
+          the like over the last hour or 24 hours, and the totals at the
+          top show their trend. Point at a chart, or focus it and use the
+          arrow keys, to read any moment.
+        </P>
+      </Part>
+      <Part title="TrueNAS">
+        <P>
+          Give TrueNAS its https address: TrueNAS 25.04 and later revoke an
+          API key the first time it arrives over plain http, and it stays
+          unusable until you reset it in TrueNAS. The card warns when the
+          address is http.
+        </P>
+        <P>
+          CtrlCenter reads TrueNAS 25.04 and later over its WebSocket API,
+          which replaces the REST API TrueNAS 27 removes. Set{" "}
+          <strong>Key&apos;s user</strong> beside the API key to the TrueNAS
+          user the key belongs to, such as <code>truenas_admin</code>:
+          that is how TrueNAS wants a key signed in, and TrueNAS 28 will
+          need it. <strong>Test connection</strong> names the user when
+          the field is empty. A TrueNAS older than 25.04, one behind a
+          reverse proxy that doesn&apos;t pass WebSockets on, and one at a
+          plain http address are read over REST as before, and Test
+          connection says so. TrueNAS revokes a key that reaches its
+          WebSocket API without https, so a reverse proxy in front of
+          TrueNAS has to reach it over https too. A proxy&apos;s access
+          list has to let CtrlCenter&apos;s own address through: to the
+          proxy it is one more client, often on a Docker network rather
+          than your LAN.
+        </P>
+      </Part>
+      <Part title="Who can see it">
+        <P>
+          Everything about it is admin-only: the page, the data it polls,
+          and the stored credentials all sit behind your sign-in, and
+          nothing from an integration ever appears on the public dashboard.
+          Any field can name an environment variable instead of holding the
+          secret: write <Code>{"${SONARR_4K_KEY}"}</Code> and set that
+          variable for the container. It&apos;s read on the server and never
+          shown in the admin.
+        </P>
+      </Part>
+      <Part title="Actions from the page">
+        <P>
+          Connections are read-only by default. For{" "}
+          <strong>qBittorrent</strong>, <strong>Seerr</strong>, and{" "}
+          <strong>Portainer</strong> you can turn on{" "}
+          <strong>Allow actions from the dashboard</strong> per integration
+          to control them from the page — pause, resume, or delete torrents;
+          approve or deny requests; start, stop, or restart containers and
+          read their logs. Actions stay off until you enable them, need
+          two-factor sign-in turned on, ask before anything destructive, and
+          are logged on the server. Leave the switch off and the dashboard
+          can look but never touch.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Alerts() {
+  return (
+    <>
+      <Part title="Channels">
+        <P>
+          Get notified when a monitored service goes down and when it
+          recovers. On <strong>Admin → Alerts</strong>, turn on the master{" "}
+          <strong>Alerts</strong> switch and add as
+          many <strong>channels</strong> as you like: a webhook (Discord,
+          Slack, ntfy or a generic JSON endpoint), email through your SMTP
+          server, <strong>Telegram</strong>, <strong>Gotify</strong>,{" "}
+          <strong>Pushover</strong>, or an <strong>Apprise</strong> API
+          server, which forwards to dozens of other services.
+        </P>
+      </Part>
+      <Part title="What a channel hears">
+        <P>
+          Each channel chooses what it sends (downs, recoveries, warnings
+          such as a certificate near expiry, inbound webhook events) and for
+          which apps, so the outage of something
+          critical can go to your phone while everything else goes to a chat
+          room. The channels are a list: press one and it opens in place,
+          with <strong>Where it goes</strong>,{" "}
+          <strong>What it hears</strong> and <strong>Quiet hours</strong>,
+          saved as you change it. A channel&apos;s switch in the list turns
+          it off without losing its settings, and <strong>Send test</strong>{" "}
+          in its editor fires a sample alert through it straight away.
+        </P>
+      </Part>
+      <Part title="Quiet hours">
+        <P>
+          <strong>Quiet hours</strong> hold some of a channel&apos;s events
+          back during a daily window, by the site&apos;s time zone: say no
+          grab or import notices from 11 PM to 7 AM. By default warnings
+          and inbound webhook events wait, while outages and security
+          notices still come through; you choose which. An outage waits
+          with its recovery, and a warning with its clearing, so neither
+          arrives without the other. When the window ends the channel gets
+          one summary of what it held, with like events merged as a burst
+          is (a season imported overnight is one line), or, if you prefer,
+          nothing. What is held survives a restart. A test or a sample is
+          always sent.
+        </P>
+      </Part>
+      <Part title="API widgets">
+        <P>
+          An <strong>API widget</strong> can alert too: turn on its{" "}
+          <strong>Send alerts</strong> switch and its number going past the
+          warn threshold sends a warning, past critical a down alert, and
+          coming back a recovery, checked on the server whether or not a
+          page is open. It takes as many readings in a row as an outage
+          takes failed checks. A channel narrowed to some apps lists these
+          widgets beside them. Set the <strong>Site address</strong> in
+          Admin → General and such an alert links to the widget&apos;s board.
+        </P>
+      </Part>
+      <Part title="Integrations' health">
+        <P>
+          Your <strong>integrations</strong> can alert on their health.
+          Open one in Admin → Integrations with{" "}
+          <strong>Configure</strong>, and its <strong>Alerts</strong>{" "}
+          section has a switch for each thing it can tell you about:
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>TrueNAS:</strong> a pool isn&apos;t healthy, TrueNAS
+            raises an alert of its own, or an app stops or crashes.
+          </li>
+          <li>
+            <strong>Sonarr and Radarr:</strong> one of their health checks
+            fails, such as an indexer or a download client they can&apos;t
+            reach. Their inbound webhooks pass on health issues as well, so
+            with both on you hear of each twice; the switch says so when
+            that service&apos;s webhook is on.
+          </li>
+          <li>
+            <strong>Portainer:</strong> a container that was running stops
+            with an error, or one fails its health check. One that finishes
+            its job or is stopped cleanly (exit code 0) says nothing, so a
+            nightly backup container doesn&apos;t alert every night.
+            Portainer counts its containers every few minutes, so this can
+            follow a little behind.
+          </li>
+          <li>
+            <strong>UniFi:</strong> an access point, switch, gateway or
+            other adopted device that was connected goes offline.
+          </li>
+          <li>
+            <strong>qBittorrent:</strong> a download gets no data for
+            longer than the time you set there (half an hour to begin
+            with).
+          </li>
+          <li>
+            <strong>Gluetun:</strong> the VPN tunnel goes down, or the
+            qBittorrent behind it moves data from an address that
+            isn&apos;t the VPN&apos;s for longer than the time you set
+            (five minutes to begin with). The message never carries the
+            addresses themselves.
+          </li>
+        </ul>
+        <P>
+          Each problem sends a warning, and a cleared warning when
+          it&apos;s over. Several found at once arrive as one message. A
+          switch says nothing about what was already stopped or offline
+          when you turned it on: it tells you when something that was fine
+          stops being fine. All of it is read from the Integrations
+          page&apos;s data once a minute, so it adds next to nothing to
+          what is asked of the service, and it takes as many readings in a
+          row as an outage takes failed checks. While a service can&apos;t
+          be reached these send nothing; its app&apos;s uptime check covers
+          that. A channel narrowed to some apps lists the integrations
+          with a switch on.
+        </P>
+      </Part>
+      <Part title="Channels from 2.12 and earlier">
+        <P>
+          A webhook or email set up before channels existed (2.12 and
+          earlier) became a regular channel in the list when you upgraded
+          to 3.0, sending as before.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function InboundWebhooks() {
+  return (
+    <>
+      <Part title="What they relay">
+        <P>
+          The Integrations page <em>polls</em> your services; inbound
+          webhooks let{" "}
+          <strong>Sonarr</strong>, <strong>Radarr</strong>, and{" "}
+          <strong>Seerr</strong> push events the moment they happen — a
+          grab, an import, a request awaiting approval, a health issue —
+          relayed straight out through your alert channels (see{" "}
+          <A href="/help/alerts">Alerts</A>). An
+          Overseerr or Jellyseerr install from before they merged into
+          Seerr sends the same events. An email channel gets the event as
+          a short report — subject <code>[App] Event: Title</code>, with
+          the poster, the key facts and a link back into the app. The
+          chat and push channels get the same report, each in its
+          service&apos;s own formatting: a <strong>Discord</strong> embed
+          with the facts as fields and the poster as its thumbnail,{" "}
+          <strong>Slack</strong> blocks, a <strong>Telegram</strong>{" "}
+          photo under a formatted caption, <strong>Pushover</strong> with
+          the poster attached, and Markdown on <strong>ntfy</strong> and{" "}
+          <strong>Gotify</strong> with the poster and a tap that opens
+          the app. An <strong>Apprise</strong> channel gets it as
+          Markdown with the poster attached, and Apprise renders it for
+          each service behind it; one it can&apos;t send a file to, such
+          as Nextcloud Talk, gets the report without the poster. Uptime,
+          widget and integration alerts arrive laid out the same way,
+          with what the alert knows as its facts: a pool and its status,
+          a widget&apos;s number and its thresholds.
+        </P>
+      </Part>
+      <Part title="Full report or one line">
+        <P>
+          Each of those channels has a <strong>Full report</strong>{" "}
+          switch, on by default. Turn it off for a channel that should
+          send one line instead — the ntfy app on iOS, for one, shows
+          Markdown as typed. A <strong>generic webhook</strong> always
+          sends its own JSON, unchanged, for a handler of your own to
+          read. Pushover takes no image by address, so CtrlCenter fetches
+          the poster itself to send along, and only from TMDB or TheTVDB.
+        </P>
+      </Part>
+      <Part title="Posters in Nextcloud Talk">
+        <P>
+          Nextcloud Talk can still show the poster as a link preview.
+          Turn on the Apprise channel&apos;s{" "}
+          <strong>TMDB link for a poster preview</strong> and each relayed
+          movie or series ends with its TMDB page as a plain link; Talk
+          previews the first plain link in a message as a card with the
+          poster, the title and TMDB&apos;s overview. Your Nextcloud server
+          fetches the preview, so it needs to reach themoviedb.org. The
+          link is left out while the report&apos;s Poster or Synopsis
+          switch is off, and the switch is off by default: the link goes
+          to every service behind the Apprise URL, and Discord and Slack
+          preview it too.
+        </P>
+      </Part>
+      <Part title="Markdown in ntfy and Gotify">
+        <P>
+          Apprise passes Markdown to ntfy and Gotify as plain text unless
+          their URL asks for it: add <code>?format=markdown</code> to it in
+          Apprise. On a Discord URL the same switch turns the message into
+          an embed, its edge coloured by the event — blue for a grab, green
+          for an import, yellow for a warning, red for a failure. Should
+          the Apprise server refuse the poster (attachments turned off, or
+          the image out of reach), the event goes again without it. A
+          mention in relayed text, such as a Seerr comment&apos;s{" "}
+          <code>@all</code>, reaches Apprise broken by an invisible space,
+          so it notifies no one.
+        </P>
+      </Part>
+      <Part title="Setting one up">
+        <P>
+          Turn on <strong>Admin → Inbound webhooks</strong>, enable a
+          service, and copy its URL. In that app&apos;s{" "}
+          <strong>Connect → Webhook</strong> settings paste the URL, set the
+          method to <strong>POST</strong>, and pick which events to send. Each
+          service has its own token in the URL — <strong>Regenerate</strong>{" "}
+          rotates it if one leaks — and events need an alert channel that
+          sends inbound webhooks to land anywhere. A service&apos;s{" "}
+          <strong>Application URL</strong>, beside its webhook URL, is where
+          the email&apos;s <em>Open in Seerr</em> button leads: Seerr sends
+          no address with its events, and Sonarr and Radarr send their own,
+          so for them it only fills in when that is blank.
+        </P>
+      </Part>
+      <Part title="Bursts">
+        <P>
+          A season import arrives as one event per episode. CtrlCenter waits
+          for the burst to go quiet — <strong>Group bursts for</strong>, a
+          minute by default; a burst that never goes quiet is sent after
+          five windows, ten minutes at most — and sends one notification:
+          &ldquo;Sonarr imported 8 episodes of The Bear (S04E01-E08)&rdquo;
+          with the episodes listed. A batch of movies in Radarr and a run of
+          Seerr requests merge the same way. Set it to <strong>Off</strong>{" "}
+          for one message per event. Health issues, updates, failed
+          downloads and a sender&apos;s Test are never held. The delete
+          Sonarr posts for the file an upgrade replaced goes with the
+          import, not as a deletion of its own. Events still waiting when
+          CtrlCenter restarts are kept beside the config and sent once it
+          is back.
+        </P>
+      </Part>
+      <Part title="What shares a burst">
+        <P>
+          <strong>Group together</strong> decides what shares a burst.{" "}
+          <em>Like events</em> keeps kinds apart, as above. <em>Everything
+          from an app</em> sends all that one app posted in the window as
+          one notification — &ldquo;Sonarr: 2 updates&rdquo;, listing the
+          import and the grab before it, each with its own line and facts.{" "}
+          <em>Everything</em> does the same across
+          every service: &ldquo;Sonarr and Radarr: 4 updates&rdquo;. The
+          preview offers <em>A busy minute</em> to show what that looks
+          like.
+        </P>
+      </Part>
+      <Part title="The report">
+        <P>
+          <strong>Report</strong> chooses what every channel shows for
+          a relayed event: the poster, the facts table and the synopsis
+          can each be switched off, and a <strong>Subject prefix</strong>{" "}
+          goes in front of every email subject and push title for a mail
+          rule to file on. The <strong>Preview</strong> at the foot of
+          the card renders a sample event — a season import, a movie
+          grab, a request, a health warning — as the email, as the
+          Markdown an Apprise, ntfy or Gotify channel gets (once you have
+          one) and as the one-line summary, in light and dark mode,
+          changing as you type. <strong>Send sample</strong> delivers
+          that event through a channel for real, with the options as
+          saved, which is how to see it in Discord, Slack, Telegram or
+          Pushover.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Announcements() {
+  return (
+    <>
+      <Part title="The announcement banner">
+        <P>
+          A banner across the top of every page for notices, maintenance
+          windows, or a heads-up for the household. It is the first row on{" "}
+          <strong>Admin → Announcements</strong>: its switch turns it on,
+          and pressing it opens it in place. Write the message
+          using inline <strong>bold</strong>, <em>italic</em> and{" "}
+          <span className="underline underline-offset-2">links</span>{" "}
+          (http/https only; raw HTML is never rendered). Pick a tone — info,
+          warning, success, or your accent color — and optionally let
+          visitors dismiss it, in which case it reappears whenever you change
+          the message.
+        </P>
+      </Part>
+      <Part title="Status announcements">
+        <P>
+          Tell your household about maintenance and upcoming changes right on
+          the <A href="/status">status page</A>, separate from the site-wide
+          banner. On <strong>Admin → Announcements</strong>,{" "}
+          <strong>Add announcement</strong> starts
+          an entry with a kind (maintenance, incident, or notice — it
+          tints the card), a title, and a message in the same inline markdown
+          subset. An optional start and end schedule it: an entry with a
+          future start shows as <em>scheduled</em> until its window opens,
+          then drops off on its own once the end passes. Times display in
+          each visitor&apos;s own time zone, and the section appears even when
+          status checks are off.
+        </P>
+        <P>
+          A <strong>maintenance</strong> entry can also name the apps it
+          covers, which makes it a maintenance window. While it runs, those
+          apps&apos; alerts are held, and if they go down they show as{" "}
+          <em>Under maintenance</em> in blue rather than as an outage: the
+          timeline marks the time in blue too, and it doesn&apos;t count
+          against uptime. An app still down when the window closes alerts as
+          usual. A window whose end comes before its start, or can&apos;t be
+          read, counts as over, so a typo can&apos;t hold alerts for good; the
+          entry shows a warning until it&apos;s fixed.
+        </P>
+      </Part>
+      <Part title="Incident notes">
+        <P>
+          Explain an outage where people will look for the explanation.
+          While signed in, open a service&apos;s detail page from{" "}
+          <A href="/status">/status</A>: every recorded outage in the log
+          offers <em>Add note</em> (or a pencil beside an existing note).
+          Type the reason — &ldquo;planned maintenance&rdquo;, &ldquo;ISP
+          fault&rdquo; — and press <Kbd>Enter</Kbd>; clearing the text
+          deletes the note after a confirmation. Visitors see a note
+          wherever they can see the service itself.
+        </P>
+        <P>
+          Notes are stored with the recorded uptime history, not the
+          configuration, but <strong>Export</strong> in Admin → Backup
+          bundles them with the outages they describe, and{" "}
+          <strong>Import</strong> puts them back, so a move to a new host
+          keeps them. The rest of the
+          history starts over there.
+        </P>
+      </Part>
+    </>
+  );
+}
+
+export function Badges() {
+  return (
+    <>
+      <Part title="Badges and the status feed">
+        <P>
+          Each monitored app has a shields-style badge for a README or wiki
+          at <code>/api/status/badge/&lt;id&gt;.svg</code> (the id is in
+          the app&apos;s status page address). It shows whether the app is up,
+          or with <code>?type=uptime</code> or <code>?type=response</code> its
+          uptime or average response time; add <code>&amp;range=</code>
+          <code>1h</code>, <code>24h</code>, <code>30d</code> (the default)
+          or <code>90d</code>, and <code>&amp;label=</code> to change the
+          left-hand text. A private app&apos;s badge only works while signed
+          in.
+        </P>
+        <P>
+          The <A href="/status/feed.xml">status feed</A> lists outages, with
+          their incident notes, and status announcements, so a feed reader
+          can tell you when something goes down. Like the status page, it
+          leaves private apps out.
+        </P>
+      </Part>
+    </>
+  );
+}

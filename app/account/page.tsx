@@ -16,7 +16,8 @@ export const dynamic = "force-dynamic";
 // that is signed in. It is the only home for anyone's own sign-in, admins
 // included (#578). A visitor is sent to sign in and comes back here.
 export default async function AccountPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [{ config, viewer }, query] = await Promise.all([readPublicConfig(), searchParams]);
+  // The one page an account held for two-factor setup may open (#449, #618).
+  const [{ config, viewer }, query] = await Promise.all([readPublicConfig(undefined, { held: true }), searchParams]);
   if (!viewer) redirect("/login?next=/account");
   const { account } = viewer;
   const nav = navPages(config, viewer);

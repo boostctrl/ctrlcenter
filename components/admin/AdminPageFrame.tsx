@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import Link from "next/link";
 import { adminPage, type AdminPageId } from "@/lib/admin-nav";
+import { ADMIN_PAGE_HELP, helpHref } from "@/lib/help-topics";
 import { buttonClasses } from "@/lib/buttons";
 import { SaveStatus, type SaveState } from "./useAutosave";
 
@@ -32,6 +34,8 @@ export default function AdminPageFrame({
   children: ReactNode;
 }) {
   const { label, blurb } = adminPage(page);
+  // The help topic about this page, one click away (#277).
+  const help = ADMIN_PAGE_HELP[page];
   const saveNow = save?.saveNow;
 
   // Ctrl/⌘+S saves the page's own settings at once. An open in-place editor
@@ -54,7 +58,12 @@ export default function AdminPageFrame({
       <div data-steps-aside="heading" className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{label}</h1>
-          <p className="mt-1 max-w-prose text-sm text-ink-50">{blurb}</p>
+          <p className="mt-1 max-w-prose text-sm text-ink-50">
+            {blurb}{" "}
+            <Link href={helpHref(help.topic, help.section)} className="whitespace-nowrap text-ink-60 underline underline-offset-2 hover:text-fg">
+              Help<span className="sr-only"> with {label}</span>
+            </Link>
+          </p>
         </div>
         {aside}
         {save && (
