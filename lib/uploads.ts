@@ -1,11 +1,19 @@
 import fs from "fs/promises";
 import path from "path";
-import { CONFIG_DIR } from "./config";
 
 // Uploaded custom icons live beside config.yaml so they persist in the same
 // mounted volume as the rest of the app's data (not in /public, which is baked
 // into the build and isn't writable at runtime in the standalone container).
-const UPLOADS_DIR = path.join(CONFIG_DIR, "uploads");
+// Resolved per call and untraced, like the other runtime files beside
+// config.yaml (#370): built on a module-level constant, Next's file tracing
+// followed the directory and copied a dev checkout's uploads into the standalone
+// output (#554).
+function uploadsDir(): string {
+  const configPath =
+    process.env.CONFIG_PATH ||
+    path.join(/* turbopackIgnore: true */ process.cwd(), "config", "config.yaml");
+  return path.join(/* turbopackIgnore: true */ path.dirname(configPath), "uploads");
+}
 
 // Icons are small; cap uploads so config storage can't be filled with large
 // images.
@@ -80,11 +88,15 @@ function slugifyBase(name: string): string {
 }
 
 // Absolute path for a stored icon, or null if the name is unsafe or would resolve
-// outside the uploads dir (defense in depth on top of isSafeName).
+// outside the uploads dir (defense in depth on top of isSafeName). The fs
+// calls that take its result carry their own turbopackIgnore: the mark on the
+// join here doesn't follow the path out of this function, and unmarked they
+// traced the whole config directory (#554).
 function iconPath(name: string): string | null {
   if (!isSafeName(name)) return null;
-  const full = path.join(UPLOADS_DIR, name);
-  const rel = path.relative(UPLOADS_DIR, full);
+  const dir = uploadsDir();
+  const full = path.join(/* turbopackIgnore: true */ dir, name);
+  const rel = path.relative(dir, full);
   if (rel.startsWith("..") || path.isAbsolute(rel)) return null;
   return full;
 }
@@ -143,9 +155,9 @@ export async function saveIcon(
   const squared = await squareIcon(type, data);
   const ext = extForType(squared.type);
   if (!ext) throw new Error("Unsupported image type");
-  await fs.mkdir(UPLOADS_DIR, { recursive: true });
+  await fs.mkdir(uploadsDir(), { recursive: true });
   const name = `${slugifyBase(originalName)}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
-  await fs.writeFile(path.join(UPLOADS_DIR, name), squared.data);
+  await fs.writeFile(path.join(/* turbopackIgnore: true */ uploadsDir(), name), squared.data);
   return { name, url: uploadUrl(name) };
 }
 
@@ -158,9 +170,9 @@ export async function saveWallpaper(
 ): Promise<UploadedIcon> {
   const ext = WALLPAPER_TYPES.has(type) ? extForType(type) : null;
   if (!ext) throw new Error("Unsupported image type");
-  await fs.mkdir(UPLOADS_DIR, { recursive: true });
+  await fs.mkdir(uploadsDir(), { recursive: true });
   const name = `${WALLPAPER_PREFIX}${slugifyBase(originalName)}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
-  await fs.writeFile(path.join(UPLOADS_DIR, name), data);
+  await fs.writeFile(path.join(/* turbopackIgnore: true */ uploadsDir(), name), data);
   return { name, url: uploadUrl(name) };
 }
 
@@ -171,7 +183,7 @@ export function isWallpaperType(type: string): boolean {
 export async function listIcons(): Promise<UploadedIcon[]> {
   let entries: string[];
   try {
-    entries = await fs.readdir(UPLOADS_DIR);
+    entries = await fs.readdir(uploadsDir());
   } catch {
     return []; // no uploads dir yet
   }
@@ -189,7 +201,7 @@ export async function readIcon(
   const type = EXT_TO_TYPE[extOf(name)];
   if (!type) return null;
   try {
-    const buf = await fs.readFile(full);
+    const buf = await fs.readFile(/* turbopackIgnore: true */ full);
     // A standalone ArrayBuffer (sliced to this file's bytes) is a valid response
     // BodyInit; the raw Node Buffer's generic type isn't.
     const data = buf.buffer.slice(
@@ -206,7 +218,7 @@ export async function deleteIcon(name: string): Promise<boolean> {
   const full = iconPath(name);
   if (!full) return false;
   try {
-    await fs.unlink(full);
+    await fs.unlink(/* turbopackIgnore: true */ full);
     return true;
   } catch {
     return false;
@@ -281,10 +293,10 @@ export async function writeBundledIcons(
   icons: { name: string; bytes: Uint8Array }[]
 ): Promise<void> {
   if (icons.length === 0) return;
-  await fs.mkdir(UPLOADS_DIR, { recursive: true });
+  await fs.mkdir(uploadsDir(), { recursive: true });
   for (const { name, bytes } of icons) {
     const full = iconPath(name);
     if (!full) continue; // names were validated; belt and braces
-    await fs.writeFile(full, bytes);
+    await fs.writeFile(/* turbopackIgnore: true */ full, bytes);
   }
 }
