@@ -52,6 +52,8 @@ const CHANNELS = [
 // The settings patches PUT to /api/settings, oldest first.
 let saves: { alerts?: { channels: AlertChannel[]; confirmations?: number } }[];
 let respond: () => Response;
+// What /api/alerts/deliveries answers (#567).
+let deliveries: unknown;
 const rows = () => [...document.querySelectorAll<HTMLElement>("[data-row]")].map((r) => r.getAttribute("data-row"));
 const lastChannels = () => saves.at(-1)!.alerts!.channels;
 const editorOf = (name: string) => screen.getByRole("region", { name });
@@ -59,6 +61,7 @@ const editorOf = (name: string) => screen.getByRole("region", { name });
 beforeEach(() => {
   saves = [];
   respond = () => Response.json({ ok: true });
+  deliveries = { channels: {} };
   window.history.replaceState(null, "", "/admin/alerts");
   vi.stubGlobal(
     "fetch",
@@ -67,6 +70,7 @@ beforeEach(() => {
         saves.push(JSON.parse(String(init.body)));
         return respond();
       }
+      if (url === "/api/alerts/deliveries") return Response.json(deliveries);
       return Response.json({ ok: true });
     })
   );
@@ -140,18 +144,22 @@ describe("Alerts: the channel list (#589)", () => {
 });
 
 describe("Alerts: a channel's editor (#589)", () => {
-  it("opens where its row was, with its three sections", async () => {
+  it("opens where its row was, with its sections", async () => {
     const user = userEvent.setup();
     mount(CHANNELS);
     await user.click(screen.getByRole("button", { name: "Edit Webhook" }));
     const editor = editorOf("Edit Webhook");
     expect(rows()).toEqual(["chat", "hook-b"]);
-    expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "Where it goesWebhook",
-      "What it hearsDown and recovered, about everything",
-      // When it stays quiet (#541).
-      "Quiet hoursOff",
-    ]);
+    await waitFor(() =>
+      expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual([
+        "Where it goesWebhook",
+        "What it hearsDown and recovered, about everything",
+        // When it stays quiet (#541).
+        "Quiet hoursOff",
+        // What it was sent, once the server has said (#567).
+        "Recent deliveriesNothing sent yet",
+      ])
+    );
     expect(window.location.search).toBe("?edit=hook-a");
     expect(within(editor).getByRole("button", { name: "Send test from Webhook" })).toBeTruthy();
   });
@@ -228,5 +236,45 @@ describe("Alerts: the page's own settings (#589)", () => {
     // At once: well inside the pause the autosave would have waited out.
     await waitFor(() => expect(saves.at(-1)?.alerts?.confirmations).toBe(4), { timeout: 300 });
     await waitFor(() => expect((saveNow as HTMLButtonElement).disabled).toBe(true));
+  });
+});
+
+// #567: what each channel was sent, and what became of it.
+describe("Alerts: each channel's recent deliveries (#567)", () => {
+  const at = Date.parse("2026-12-02T16:07:00Z");
+  const log = {
+    recent: [
+      { at, what: "🔴 Plex is down", outcome: "retrying", detail: "HTTP 503; trying again for up to an hour" },
+      { at: at - 3_600_000, what: "🟢 NAS recovered", outcome: "sent", detail: "HTTP 204" },
+    ],
+    skipped: [{ at, what: "🔴 Jellyfin is down", outcome: "skipped", detail: "narrowed to others" }],
+  };
+
+  it("says on a channel's row how its last delivery went, warning when it went wrong", async () => {
+    deliveries = { channels: { "hook-a": log, chat: { recent: [{ ...log.recent[1] }], skipped: [] } } };
+    mount(CHANNELS);
+    const row = (id: string) => document.querySelector(`[data-row="${id}"]`)!;
+    await waitFor(() => expect(row("hook-a").textContent).toMatch(/Trying again since .+: HTTP 503/));
+    expect(row("chat").textContent).toMatch(/Last sent /);
+    // A channel that has been sent nothing says nothing more.
+    expect(row("hook-b").textContent).not.toMatch(/Last|Trying/);
+  });
+
+  it("lists its deliveries and its skips, each with what became of it", async () => {
+    deliveries = { channels: { "hook-a": log } };
+    const user = userEvent.setup();
+    mount(CHANNELS);
+    await user.click(screen.getByRole("button", { name: "Edit Webhook" }));
+    const editor = editorOf("Edit Webhook");
+    const tab = await within(editor).findByRole("tab", { name: /^Recent deliveries/ });
+    await waitFor(() => expect(tab.textContent).toMatch(/Trying again since/));
+    await user.click(tab);
+    const sent = within(editor).getByRole("region", { name: "Deliveries" });
+    const lines = within(sent).getAllByRole("listitem").map((li) => li.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^🔴 Plex is down.*Trying again.*HTTP 503; trying again for up to an hour$/);
+    expect(lines[1]).toMatch(/^🟢 NAS recovered.*Sent.*HTTP 204$/);
+    const skipped = within(editor).getByRole("region", { name: "Skipped" });
+    expect(within(skipped).getByRole("listitem").textContent).toMatch(/^🔴 Jellyfin is down.*Skipped.*narrowed to others$/);
   });
 });

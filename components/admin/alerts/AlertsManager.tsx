@@ -1,6 +1,9 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import type { AlertChannel, Settings } from "@/lib/schema";
+import type { ChannelLog } from "@/lib/delivery-log";
+import { usePolling } from "@/components/usePolling";
 import { CHANNEL_LABELS, alertingWidgets, channelNamer, widgetAlertName } from "@/lib/alert-channels";
 import { alertConditionsOn, integrationLabels } from "@/lib/services/ids";
 import { newThemeId } from "@/lib/prefs";
@@ -15,7 +18,27 @@ import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
-import { blankChannel, channelLine, channelSummaries, newChannelProblem } from "./channelView";
+import { blankChannel, channelLine, channelSummaries, lastDelivery, newChannelProblem } from "./channelView";
+import DeliveryLog from "./DeliveryLog";
+
+// Each channel's recent deliveries (#567), read from the server and read
+// again every 30 seconds while the page is open. Null until the first read.
+function useDeliveryLogs(): Record<string, ChannelLog> | null {
+  const [logs, setLogs] = useState<Record<string, ChannelLog> | null>(null);
+  const load = useCallback(async (signal: AbortSignal) => {
+    try {
+      const res = await fetch("/api/alerts/deliveries", { cache: "no-store", signal });
+      if (!res.ok) return;
+      const body = await res.json();
+      if (signal.aborted) return;
+      setLogs(body && typeof body.channels === "object" && body.channels ? body.channels : {});
+    } catch {
+      // The rows read without it; the next poll tries again.
+    }
+  }, []);
+  usePolling(load, 30_000);
+  return logs;
+}
 
 // The alert channels (#589): a list, each channel opening into the shared
 // in-place editor where its row is. They were every channel's whole form at
@@ -38,6 +61,8 @@ export default function AlertsManager({ initialEdit }: { initialEdit?: string })
   const channels = alerts.channels;
   const toast = useToast();
   const confirm = useConfirm();
+  const logs = useDeliveryLogs();
+  const timeZone = d.settings.timezone;
 
   // The API widgets (#539) and integrations (#540) that send alerts, for a
   // channel's filter.
@@ -158,6 +183,17 @@ export default function AlertsManager({ initialEdit }: { initialEdit?: string })
             summary: summaries.quiet,
             content: <ChannelQuiet channel={ch} name={name} onChange={set} timeZone={d.settings.timezone} />,
           },
+          // A channel not yet added has sent nothing.
+          ...(isNew
+            ? []
+            : [
+                {
+                  id: "deliveries",
+                  label: "Recent deliveries",
+                  summary: lastDelivery(logs?.[ch.id], timeZone)?.text ?? (logs ? "Nothing sent yet" : "Reading…"),
+                  content: <DeliveryLog log={logs?.[ch.id]} timeZone={timeZone} loaded={logs !== null} />,
+                },
+              ]),
         ]}
       />
     );
@@ -190,6 +226,7 @@ export default function AlertsManager({ initialEdit }: { initialEdit?: string })
         if (ch.id === openId) return <div key={ch.id}>{editorNode}</div>;
         const name = nameOf(ch);
         const line = channelLine(ch, name);
+        const delivered = lastDelivery(logs?.[ch.id], timeZone);
         const last = index === channels.length - 1;
         return (
           <div
@@ -223,6 +260,9 @@ export default function AlertsManager({ initialEdit }: { initialEdit?: string })
                   )}
                 </span>
                 <span className={`block truncate text-xs ${line.warn ? "text-status-warning" : "text-ink-50"}`}>{line.text}</span>
+                {delivered && (
+                  <span className={`block truncate text-xs ${delivered.warn ? "text-status-warning" : "text-ink-50"}`}>{delivered.text}</span>
+                )}
               </span>
             </div>
             <label className="flex shrink-0 cursor-pointer items-center">

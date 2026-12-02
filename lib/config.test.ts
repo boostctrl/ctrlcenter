@@ -1022,6 +1022,9 @@ describe("readConfigInternal stays off public surfaces", () => {
     "app/api/accounts/[id]/sessions/end/route.ts",
     "app/api/accounts/[id]/totp/route.ts",
     "app/api/alerts/test/route.ts",
+    // Each alert channel's recent deliveries (#567): admin-only, read once
+    // per poll for the check and the channel list alike.
+    "app/api/alerts/deliveries/route.ts",
     "app/api/config/route.ts",
     // Admin-only integration snapshot: reads once, then gates on the hash.
     "app/api/monitor/route.ts",

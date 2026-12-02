@@ -1,6 +1,17 @@
 import { describe, it, expect } from "vitest";
 import { alertChannelSchema, type AlertChannel } from "@/lib/schema";
-import { blankChannel, channelLine, channelProblem, channelSummaries, eventsLine, newChannelProblem, quietLine, subjectsLine } from "./channelView";
+import {
+  blankChannel,
+  channelLine,
+  channelProblem,
+  channelSummaries,
+  deliveryTime,
+  eventsLine,
+  lastDelivery,
+  newChannelProblem,
+  quietLine,
+  subjectsLine,
+} from "./channelView";
 
 // An alert channel as the Alerts page lists it (#589).
 const ch = (over: Record<string, unknown> = {}): AlertChannel => alertChannelSchema.parse({ id: "c", type: "webhook", url: "https://hook.test", ...over });
@@ -74,5 +85,29 @@ describe("a new channel", () => {
     expect(fresh).toMatchObject({ id: "n1", type: "webhook", enabled: true, onDown: true, apps: [] });
     expect(newChannelProblem(fresh)).toBe("It needs a webhook URL.");
     expect(newChannelProblem({ ...fresh, url: "https://hook.test" })).toBeNull();
+  });
+});
+
+// #567: a channel's last delivery, in a few words.
+describe("a channel's last delivery", () => {
+  const at = Date.parse("2026-12-02T16:07:00Z");
+  const one = (outcome: string, detail = "HTTP 204") => ({ recent: [{ at, what: "🔴 Plex is down", outcome, detail }], skipped: [] }) as never;
+
+  it("says when it was sent, in the site's zone, and nothing before anything was", () => {
+    expect(lastDelivery(undefined, "UTC")).toBeNull();
+    expect(lastDelivery({ recent: [], skipped: [] }, "UTC")).toBeNull();
+    expect(lastDelivery(one("sent"), "America/Chicago")).toEqual({ text: "Last sent Dec 2, 10:07 AM", warn: false });
+    expect(deliveryTime({ at }, "UTC")).toBe("Dec 2, 4:07 PM");
+  });
+
+  it("warns, saying why, when it is being tried again, waiting, failed or dropped", () => {
+    expect(lastDelivery(one("retrying", "HTTP 503; trying again for up to an hour"), "UTC")).toEqual({
+      text: "Trying again since Dec 2, 4:07 PM: HTTP 503",
+      warn: true,
+    });
+    expect(lastDelivery(one("waiting", "behind earlier ones"), "UTC")?.warn).toBe(true);
+    expect(lastDelivery(one("failed", "HTTP 404"), "UTC")).toEqual({ text: "Last failed Dec 2, 4:07 PM: HTTP 404", warn: true });
+    expect(lastDelivery(one("dropped", "after an hour: HTTP 503"), "UTC")?.text).toBe("Last dropped Dec 2, 4:07 PM: after an hour: HTTP 503");
+    expect(lastDelivery(one("held", "quiet hours"), "UTC")).toEqual({ text: "Last held for quiet hours Dec 2, 4:07 PM", warn: false });
   });
 });

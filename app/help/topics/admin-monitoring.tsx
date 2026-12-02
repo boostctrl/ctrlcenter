@@ -256,6 +256,15 @@ export function Alerts() {
           it off without losing its settings, and <strong>Send test</strong>{" "}
           in its editor fires a sample alert through it straight away.
         </P>
+        <P>
+          When a channel stays quiet, its <strong>Recent deliveries</strong>{" "}
+          section says why: what it was sent lately and what became of each
+          (sent, being tried again, held for quiet hours, dropped), and the
+          alerts it skipped and the reason, such as switched off, not one of
+          the events it sends, or narrowed to other apps. Its row in the
+          list says how its last delivery went. The last 20 deliveries and
+          the last 10 skips are kept, across restarts.
+        </P>
       </Part>
       <Part title="Quiet hours">
         <P>

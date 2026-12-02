@@ -1,6 +1,8 @@
 import { alertChannelSchema, type AlertChannel } from "@/lib/schema";
 import { CHANNEL_LABELS, missingFields } from "@/lib/alert-channels";
 import { quietWindowLabel } from "@/lib/quiet-hours";
+import { formatInZone, normalizeIntlSpaces } from "@/lib/datetime";
+import type { ChannelLog, DeliveryEntry, DeliveryOutcome } from "@/lib/delivery-log";
 
 // An alert channel as the Alerts page lists it (#589). Plain functions over
 // the stored channel, tested without a browser.
@@ -76,4 +78,41 @@ export function channelSummaries(ch: AlertChannel) {
 export function newChannelProblem(ch: AlertChannel): string | null {
   const missing = missingFields(ch);
   return missing.length > 0 ? `It needs ${andList(missing)}.` : null;
+}
+
+// A channel's recent deliveries (#567): each outcome's word, and how it reads
+// at a glance (good, worth a look, or bad).
+export const OUTCOMES: Record<DeliveryOutcome, { label: string; tone: "up" | "warning" | "down" | "plain" }> = {
+  sent: { label: "Sent", tone: "up" },
+  retrying: { label: "Trying again", tone: "warning" },
+  waiting: { label: "Waiting", tone: "warning" },
+  held: { label: "Held", tone: "plain" },
+  failed: { label: "Failed", tone: "down" },
+  dropped: { label: "Dropped", tone: "down" },
+  skipped: { label: "Skipped", tone: "plain" },
+};
+
+// When a delivery was, in the site's zone: "Dec 2, 10:07 AM".
+export const deliveryTime = (e: Pick<DeliveryEntry, "at">, timeZone: string): string =>
+  normalizeIntlSpaces(formatInZone(new Date(e.at), timeZone, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
+
+// The latest delivery in a few words, for the channel's row and its editor:
+// "Last sent Dec 2, 10:07 AM", or, when it went wrong, why. Null before the
+// channel has been sent anything.
+export function lastDelivery(log: ChannelLog | undefined, timeZone: string): { text: string; warn: boolean } | null {
+  const last = log?.recent[0];
+  if (!last) return null;
+  const when = deliveryTime(last, timeZone);
+  switch (last.outcome) {
+    case "sent":
+      return { text: `Last sent ${when}`, warn: false };
+    case "held":
+      return { text: `Last held for quiet hours ${when}`, warn: false };
+    case "retrying":
+      return { text: `Trying again since ${when}: ${last.detail.split(";")[0]}`, warn: true };
+    case "waiting":
+      return { text: `Waiting since ${when}`, warn: true };
+    default:
+      return { text: `Last ${OUTCOMES[last.outcome].label.toLowerCase()} ${when}: ${last.detail}`, warn: true };
+  }
 }

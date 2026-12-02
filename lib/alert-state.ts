@@ -25,9 +25,10 @@ export const MAX_BOOK_ENTRIES = 2000;
 
 // The books, one per source of alerts: the apps' warnings, the API
 // widgets' thresholds (lib/widget-alerts.ts) and the integrations' health
-// (lib/integration-alerts.ts); and the deliveries a channel couldn't take,
-// waiting to be tried again (#565, lib/alerts.ts).
-export type AlertBook = "warnings" | "thresholds" | "health" | "deliveries";
+// (lib/integration-alerts.ts); the deliveries a channel couldn't take,
+// waiting to be tried again (#565, lib/alerts.ts); and each channel's
+// recent deliveries (#567, lib/delivery-log.ts).
+export type AlertBook = "warnings" | "thresholds" | "health" | "deliveries" | "sent";
 
 type State = {
   // Each book as plain JSON, as it was read or last written, and its text,

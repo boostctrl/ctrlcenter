@@ -36,6 +36,7 @@ import {
   type AlertEvent,
 } from "./alerts";
 import { log } from "./log";
+import { deliveryLogs } from "./delivery-log";
 import { sendsReports } from "./alert-channels";
 import { pendingHeld, resetWebhookDigest, webhookDigestSpooled } from "./webhook-digest";
 import { alertChannelSchema, alertsSchema, settingsSchema } from "./schema";
@@ -1065,10 +1066,10 @@ describe("processAlerts", () => {
     await processAlerts(warning, apps, config, prior);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await alertStateSaved();
-    expect(JSON.parse(fs.readFileSync(stateFile(), "utf8"))).toEqual({
-      version: 1,
-      books: { warnings: { a: { lastSent: T0 } } },
-    });
+    // The file holds each channel's recent deliveries too (#567).
+    const saved = JSON.parse(fs.readFileSync(stateFile(), "utf8"));
+    expect(saved.version).toBe(1);
+    expect(saved.books.warnings).toEqual({ a: { lastSent: T0 } });
 
     await restart();
     now.mockReturnValue(T0 + 60 * 60_000);
@@ -1089,8 +1090,11 @@ describe("processAlerts", () => {
     await processAlerts([{ id: "a", up: true }], apps, config, prior);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).status).toBe("cleared");
     await alertStateSaved();
-    // Nothing left open, so nothing left on disk.
-    expect(fs.existsSync(stateFile())).toBe(false);
+    // Nothing left open, so no warnings book; the channel's recent
+    // deliveries (#567) are what's left in the file.
+    const saved = JSON.parse(fs.readFileSync(stateFile(), "utf8"));
+    expect(saved.books.warnings).toBeUndefined();
+    expect(Object.keys(saved.books)).toEqual(["sent"]);
   });
 
   it("forgets the warning of an app that is no longer monitored", async () => {
@@ -1925,5 +1929,110 @@ describe("trying failed deliveries again (#565)", () => {
     answer(200);
     await retryDeliveries(cfg, 5, Date.now() + 5 * MIN);
     expect(await pendingDeliveries()).toEqual([]);
+  });
+});
+
+// #567: each channel's recent deliveries, kept in alert-state.json: what it
+// was sent and what became of each, one line per delivery however many tries
+// it takes, and the alerts it skipped and why.
+describe("each channel's recent deliveries (#567)", () => {
+  const MIN = 60_000;
+  const apps = [
+    { id: "a", name: "Alpha", url: "" },
+    { id: "b", name: "Beta", url: "" },
+  ];
+  const prior = new Map([
+    ["a", 0],
+    ["b", 0],
+  ]);
+  let dir: string;
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    delete (globalThis as { __ctrlcenterAlertState?: unknown }).__ctrlcenterAlertState;
+    resetAlertState();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrl-sent-"));
+    vi.stubEnv("CONFIG_PATH", path.join(dir, "config.yaml"));
+    fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    vi.spyOn(log, "info").mockImplementation(() => undefined);
+  });
+  afterEach(async () => {
+    await alertStateSaved();
+    resetAlertState();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const lines = async (id: string, list: "recent" | "skipped" = "recent") =>
+    ((await deliveryLogs([id]))[id]?.[list] ?? []).map((e) => `${e.what} | ${e.outcome} | ${e.detail}`);
+
+  it("records what each channel was sent, and why each other one skipped it", async () => {
+    const config = alertsSchema.parse({
+      enabled: true,
+      confirmations: 1,
+      channels: [
+        channel({ id: "all", url: "https://all.test" }),
+        channel({ id: "off", url: "https://off.test", enabled: false }),
+        channel({ id: "noUp", url: "https://noup.test", onRecovery: false }),
+        channel({ id: "onlyB", url: "https://b.test", apps: ["b"] }),
+        channel({ id: "unset", url: "" }),
+      ],
+    });
+    await processAlerts([{ id: "a", up: false }], apps, config, prior);
+    await processAlerts([{ id: "a", up: true }], apps, config, prior);
+    expect(await lines("all")).toEqual(["🟢 Alpha recovered | sent | HTTP 204", "🔴 Alpha is down | sent | HTTP 204"]);
+    expect(await lines("off", "skipped")).toEqual(["🟢 Alpha recovered | skipped | switched off", "🔴 Alpha is down | skipped | switched off"]);
+    expect(await lines("noUp", "skipped")).toEqual(["🟢 Alpha recovered | skipped | doesn't send recoveries"]);
+    expect(await lines("onlyB", "skipped")).toEqual(["🟢 Alpha recovered | skipped | narrowed to others", "🔴 Alpha is down | skipped | narrowed to others"]);
+    expect(await lines("unset", "skipped")).toHaveLength(2);
+    expect((await lines("unset", "skipped"))[0]).toMatch(/not set up yet$/);
+  });
+
+  it("keeps one line per delivery, however many tries it takes, through a restart", async () => {
+    const config = alertsSchema.parse({ enabled: true, confirmations: 1, channels: [channel({ id: "hook", url: "https://hook.test" })] });
+    fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    await processAlerts([{ id: "a", up: false }], apps, config, prior);
+    expect(await lines("hook")).toEqual(["🔴 Alpha is down | retrying | HTTP 503; trying again for up to an hour"]);
+    await retryDeliveries(config, 5, Date.now() + 5 * MIN);
+    expect(await lines("hook")).toEqual(["🔴 Alpha is down | retrying | HTTP 503 on try 2; trying again"]);
+    await alertStateSaved();
+    resetAlertState();
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await retryDeliveries(config, 5, Date.now() + 10 * MIN);
+    expect(await lines("hook")).toEqual(["🔴 Alpha is down | sent | HTTP 204 on try 3, 10 min late"]);
+  });
+
+  it("names a refusal, and the note that took a down's place", async () => {
+    const config = alertsSchema.parse({ enabled: true, confirmations: 1, channels: [channel({ id: "hook", url: "https://hook.test" })] });
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
+    await processAlerts([{ id: "b", up: false }], apps, config, prior);
+    expect(await lines("hook")).toEqual(["🔴 Beta is down | failed | HTTP 404"]);
+    fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    await processAlerts([{ id: "a", up: false }], apps, config, prior);
+    await processAlerts([{ id: "a", up: true }], apps, config, prior);
+    const [note] = await lines("hook");
+    expect(note).toMatch(/^🟢 Alpha was down from .+ \| waiting \| one note in place of its down alert, which hadn't gone out \(HTTP 503\)$/);
+  });
+
+  it("keeps the last 20 deliveries and, apart, the last 10 skips", async () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({ id: `app${i}`, name: `App ${i}`, url: "" }));
+    const config = alertsSchema.parse({
+      enabled: true,
+      confirmations: 1,
+      channels: [channel({ id: "hook", url: "https://hook.test" }), channel({ id: "few", url: "https://few.test", apps: ["none"] })],
+    });
+    await processAlerts(
+      many.map((a) => ({ id: a.id, up: false })),
+      many,
+      config,
+      new Map(many.map((a) => [a.id, 0]))
+    );
+    expect(await lines("hook")).toHaveLength(20);
+    expect(await lines("few", "skipped")).toHaveLength(10);
+    expect(await lines("few")).toEqual([]);
   });
 });

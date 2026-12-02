@@ -12,6 +12,7 @@ import { mapLimit } from "./concurrency";
 import { publishChecks } from "./status-latest";
 import { monitoredApps } from "./schema";
 import { processAlerts, retryDeliveries } from "./alerts";
+import { pruneDeliveryLogs } from "./delivery-log";
 import { maintenanceApps } from "./status-announcements";
 import { log, errorReason } from "./log";
 import type { StatusResult } from "./status";
@@ -57,6 +58,8 @@ async function retryPending(): Promise<void> {
   try {
     const { settings } = await readConfigInternal();
     await retryDeliveries(settings.alerts, settings.statusInterval ?? 5);
+    // A removed channel's recent deliveries (#567) go with it.
+    await pruneDeliveryLogs(settings.alerts.channels.map((c) => c.id));
   } catch (e) {
     log.warn("alert retry pass failed", { reason: errorReason(e) });
   }

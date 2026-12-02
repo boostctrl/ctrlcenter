@@ -27,6 +27,16 @@ here.
   rejected token, isn't, and neither is an Apprise server's answer that
   some of its services already have the message. What is waiting survives
   a restart. (#565)
+- **Each alert channel shows its recent deliveries.** A channel's new
+  **Recent deliveries** section (Admin → Alerts) lists what it was sent
+  lately and what became of each: sent, being tried again, held for quiet
+  hours, failed or dropped, with the answer it got ("HTTP 503"). It also
+  lists the alerts it skipped and why: switched off, not one of the events
+  it sends, or narrowed to other apps. Its row in the list says how its
+  last delivery went, so a channel that stayed quiet can be explained
+  without the container log. The last 20 deliveries and the last 10 skips
+  are kept, across restarts; relayed webhook events and security notices
+  are listed too. (#567)
 
 ### Changed
 

@@ -71,21 +71,29 @@ export function subjectFilterKey(s: Pick<AlertSubject, "kind" | "id">): string {
   return s.kind === "app" ? s.id : `${s.kind}:${s.id}`;
 }
 
-// Whether a channel takes this event about this subject. A cleared warning is
-// a recovery from a warning, so it needs both switches.
+// Why a channel doesn't take this event about this subject, in a few words,
+// or null when it does: the channel's recent deliveries name a skip by it
+// (#567). A cleared warning is a recovery from a warning, so it needs both
+// switches.
+export function whyNotAlert(
+  ch: AlertChannel,
+  type: "down" | "up" | "warning" | "cleared",
+  subject: Pick<AlertSubject, "kind" | "id">
+): string | null {
+  if (type === "down" && !ch.onDown) return "doesn't send downs";
+  if ((type === "up" || type === "cleared") && !ch.onRecovery) return "doesn't send recoveries";
+  if ((type === "warning" || type === "cleared") && !ch.onWarning) return "doesn't send warnings";
+  if (ch.apps.length > 0 && !ch.apps.includes(subjectFilterKey(subject))) return "narrowed to others";
+  return null;
+}
+
+// Whether a channel takes this event about this subject.
 export function wantsAlert(
   ch: AlertChannel,
   type: "down" | "up" | "warning" | "cleared",
   subject: Pick<AlertSubject, "kind" | "id">
 ): boolean {
-  const wanted = {
-    down: ch.onDown,
-    up: ch.onRecovery,
-    warning: ch.onWarning,
-    cleared: ch.onWarning && ch.onRecovery,
-  }[type];
-  if (!wanted) return false;
-  return ch.apps.length === 0 || ch.apps.includes(subjectFilterKey(subject));
+  return whyNotAlert(ch, type, subject) === null;
 }
 
 // The API widgets that send alerts (#539): showing one number, with the
