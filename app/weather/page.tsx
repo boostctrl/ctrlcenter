@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { readPublicConfig } from "@/lib/api-auth";
 import { fetchForecast } from "@/lib/weather";
 import WeatherDetails from "@/components/WeatherDetails";
@@ -28,8 +29,20 @@ export default async function WeatherPage() {
         {weather.enabled ? (
           <WeatherDetails initial={initial} />
         ) : (
-          <p className="text-ink-50">
-            The weather widget is turned off in settings.
+          // Turning it on is an admin's to do; a visitor is told only that
+          // it's off (#632).
+          <p className="text-ink-60">
+            Weather isn&apos;t turned on.
+            {viewer?.isAdmin && (
+              <>
+                {" "}
+                Turn it on in{" "}
+                <Link href="/admin/general" className="underline hover:text-ink-80">
+                  Admin → General
+                </Link>
+                .
+              </>
+            )}
           </p>
         )}
       </main>

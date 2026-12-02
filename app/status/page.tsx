@@ -51,12 +51,20 @@ export default async function StatusRoute() {
                 maintenance notice is content in its own right — it renders
                 above the "turned off" note. */}
             <StatusAnnouncements announcements={settings.statusAnnouncements} />
-            <p className="text-ink-50">
-              Status checks are turned off.{" "}
-              <Link href="/admin" className="underline hover:text-ink-80">
-                Enable them in admin settings
-              </Link>
-              .
+            {/* Turning checks on is an admin's to do; a visitor is told only
+                that they're off (#632). */}
+            <p className="text-ink-60">
+              Status checks aren&apos;t turned on.
+              {viewer?.isAdmin && (
+                <>
+                  {" "}
+                  Turn them on in{" "}
+                  <Link href="/admin/checks" className="underline hover:text-ink-80">
+                    Admin → Checks
+                  </Link>
+                  .
+                </>
+              )}
             </p>
           </>
         )}

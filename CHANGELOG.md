@@ -21,6 +21,11 @@ here.
   With a mouse they stay in the corner, clear of the tick on the theme in
   use. The pencil beside an outage's note on the status page gets a 44 px
   target too, without making its row taller. (#630)
+- **The status and weather pages no longer send visitors to the admin.**
+  With status checks or the weather off, they told everyone to turn them on
+  in "admin settings", which a visitor can't do and which no longer exists.
+  They now say it's off; an admin is also pointed at Admin → Checks or
+  Admin → General. (#632)
 
 ## [3.4.1] - 2026-12-01
 
