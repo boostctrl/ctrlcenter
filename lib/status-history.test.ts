@@ -17,6 +17,7 @@ import {
   loadHistory,
   flush,
   recordResults,
+  openOutageStarts,
   priorDownStreaks,
   pruneHistory,
   PRUNE_GRACE_MS,
@@ -561,6 +562,23 @@ describe("recordResults maintenance (#293)", () => {
       (ms) => String(ms)
     );
     expect(maintOnly[0]).toMatchObject({ uptime: 100, maint: true });
+  });
+});
+
+describe("openOutageStarts (#566)", () => {
+  beforeEach(resetHistoryState);
+  const down = (id: string) => ({ id, up: false, status: 503, ms: 5000 });
+  const up = (id: string) => ({ id, up: true, status: 200, ms: 100 });
+
+  it("gives each open outage's first failed check, until the app is back", () => {
+    const t0 = Date.now() - 10 * MIN;
+    recordResults([up("a"), up("b")], t0);
+    recordResults([down("a"), up("b")], t0 + MIN);
+    recordResults([down("a"), up("b")], t0 + 2 * MIN);
+    expect(openOutageStarts(["a", "b", "never"])).toEqual(new Map([["a", t0 + MIN]]));
+    expect(openOutageStarts(["b"])).toEqual(new Map());
+    recordResults([up("a"), up("b")], t0 + 3 * MIN);
+    expect(openOutageStarts(["a"])).toEqual(new Map());
   });
 });
 

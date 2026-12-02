@@ -438,7 +438,7 @@ export default function BookmarksManager({
                       <RenameButton
                         label={`Rename group ${name}`}
                         onClick={() => setRenamingGroup(id)}
-                        className="shrink-0 rounded-md p-1 text-ink-40 transition-colors hover:bg-fg/10 hover:text-ink-80"
+                        className="shrink-0 rounded-md text-ink-40 transition-colors hover:bg-fg/10 hover:text-ink-80 pointer-coarse:h-11 pointer-coarse:w-11"
                       />
                     )}
                   </>

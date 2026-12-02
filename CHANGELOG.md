@@ -12,6 +12,43 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **A recovery alert says how long the outage lasted.** "Plex recovered"
+  is now "Plex recovered after about 4 min", on every channel, so you no
+  longer have to find the down alert and compare the times. It says
+  "about" because an outage begins somewhere between two checks. The
+  generic webhook's payload gains a `downtime` field, in seconds, on a
+  recovery; its other fields are unchanged, and so is the email's
+  subject. (#566)
+
+### Fixed
+
+- **Reorder and rename buttons big enough to tap.** The up and down arrows
+  that reorder groups, feeds, clocks and disks in the admin, and the pencil
+  that renames a bookmark group, were smaller than a fingertip. They are
+  now a full 44 px on a touch screen and 24 px with a mouse, and the two
+  arrows sit side by side everywhere. (#626)
+
+### Security
+
+- **A warning before a sign-in outage can lock every admin out.** With
+  sign-in through a provider or the reverse proxy turned on, the security
+  checklist (Admin → Security) now says whether an admin could still get in
+  if that were down. For a provider, an admin needs a password or a passkey.
+  For the reverse proxy only a password counts: with the proxy down you
+  reach CtrlCenter at its own address, where a passkey made at the proxy's
+  address doesn't work. The row is amber, with the fix, when no admin
+  account has one. (#570)
+- **A TrueNAS reply can no longer take more memory than its 4 MB limit.**
+  CtrlCenter measured each reply from TrueNAS only once it had arrived
+  whole, and a compressed reply could unpack to over a hundred megabytes
+  first. Whatever answered at the TrueNAS address you saved could use that,
+  once a minute, to strain a small container. The connection now stops at
+  the limit while the reply is still arriving. A reply over the limit, like
+  a dropped connection, shows on the card as "Connection lost, or the
+  response was too large". (#624)
+
 ## [3.4.0] - 2026-12-01
 
 ### Added

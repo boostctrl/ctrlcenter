@@ -14,7 +14,6 @@
 
 import fs from "fs/promises";
 import path from "path";
-import { CONFIG_DIR } from "./config";
 import { readCappedBytes } from "./fetch-body";
 import { log, hostOf, errorReason } from "./log";
 import { globalSingleton } from "./singleton";
@@ -22,7 +21,16 @@ import { globalSingleton } from "./singleton";
 // Cached CDN icons live in their own subdir (not uploads/ — an upload's name
 // could otherwise collide with a slug) inside the same mounted volume. Untraced
 // like CONFIG_PATH (lib/config/store.ts): a runtime dir, not a build input.
-const CACHE_DIR = path.join(/* turbopackIgnore: true */ CONFIG_DIR, "icons");
+// Resolved per call and untraced, like the other runtime files beside
+// config.yaml (#370): built on a module-level constant, Next's file tracing
+// followed the directory and copied a dev checkout's icon cache into the standalone
+// output (#554).
+function cacheDir(): string {
+  const configPath =
+    process.env.CONFIG_PATH ||
+    path.join(/* turbopackIgnore: true */ process.cwd(), "config", "config.yaml");
+  return path.join(/* turbopackIgnore: true */ path.dirname(configPath), "icons");
+}
 
 const CDN_SVG_BASE =
   "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/svg";
@@ -162,7 +170,7 @@ async function withUpstreamSlot<T>(fn: () => Promise<T>): Promise<T> {
 
 async function writeFileAtomic(dest: string, data: Uint8Array | string): Promise<void> {
   const tmp = `${dest}.tmp`;
-  await fs.mkdir(CACHE_DIR, { recursive: true });
+  await fs.mkdir(cacheDir(), { recursive: true });
   await fs.writeFile(tmp, data);
   await fs.rename(tmp, dest);
 }
@@ -176,14 +184,14 @@ async function listCachedIcons(): Promise<
 > {
   let names: string[];
   try {
-    names = await fs.readdir(CACHE_DIR);
+    names = await fs.readdir(cacheDir());
   } catch {
     return [];
   }
   const out: { file: string; slug: string; size: number; mtimeMs: number }[] = [];
   for (const name of names) {
     if (!name.endsWith(".svg")) continue;
-    const file = path.join(CACHE_DIR, name);
+    const file = path.join(/* turbopackIgnore: true */ cacheDir(), name);
     try {
       const st = await fs.stat(file);
       if (st.isFile())
@@ -298,7 +306,7 @@ async function fetchAndStore(slug: string, file: string): Promise<Uint8Array | n
 // unreachable with no cached copy.
 export async function getCdnIcon(slug: string): Promise<Uint8Array | null> {
   if (!isCdnIconSlug(slug)) return null;
-  const file = path.join(CACHE_DIR, `${slug}.svg`);
+  const file = path.join(/* turbopackIgnore: true */ cacheDir(), `${slug}.svg`);
   try {
     const bytes = await fs.readFile(file);
     touchOnServe(slug, file);
@@ -317,7 +325,7 @@ export async function getCdnIcon(slug: string): Promise<Uint8Array | null> {
   return pending;
 }
 
-const METADATA_FILE = path.join(CACHE_DIR, "metadata.json");
+const metadataFile = () => path.join(/* turbopackIgnore: true */ cacheDir(), "metadata.json");
 
 async function fetchMetadata(): Promise<string | null> {
   try {
@@ -329,7 +337,7 @@ async function fetchMetadata(): Promise<string | null> {
     const text = await res.text();
     if (text.length === 0 || text.length > MAX_METADATA_BYTES) return null;
     JSON.parse(text); // must be valid JSON, not an error page
-    await writeFileAtomic(METADATA_FILE, text);
+    await writeFileAtomic(metadataFile(), text);
     return text;
   } catch (e) {
     log.debug("icon metadata fetch failed", { reason: errorReason(e) });
@@ -348,9 +356,9 @@ export async function getCdnIconMetadata(): Promise<string | null> {
   // A fresh-enough disk copy (from a previous process) avoids refetching on
   // every boot; its mtime is the fetch time.
   try {
-    const stat = await fs.stat(METADATA_FILE);
+    const stat = await fs.stat(metadataFile());
     if (Date.now() - stat.mtimeMs < METADATA_TTL_MS) {
-      const text = await fs.readFile(METADATA_FILE, "utf8");
+      const text = await fs.readFile(metadataFile(), "utf8");
       state.metadata = { text, at: stat.mtimeMs };
       return text;
     }
@@ -371,7 +379,7 @@ export async function getCdnIconMetadata(): Promise<string | null> {
   // remember it in memory with a short-lived stamp so the next TTL check
   // retries the CDN soon rather than pinning stale data for a day.
   try {
-    const text = await fs.readFile(METADATA_FILE, "utf8");
+    const text = await fs.readFile(metadataFile(), "utf8");
     state.metadata = { text, at: Date.now() - METADATA_TTL_MS + NEGATIVE_TTL_MS };
     return text;
   } catch {

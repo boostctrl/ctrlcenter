@@ -4,6 +4,7 @@ import {
   loadHistory,
   recordResults,
   flush,
+  openOutageStarts,
   priorDownStreaks,
   pruneHistory,
 } from "./status-history";
@@ -85,6 +86,11 @@ async function round(): Promise<void> {
     const prior = priorDownStreaks(
       apps.map((a) => ({ id: a.id, intervalMs: (a.interval ?? globalMinutes) * 60_000 }))
     );
+    // How long each app that is back had been down (#566), read while its
+    // outage is still open: from the first failed check to this good one.
+    const downtimes = new Map<string, number>();
+    const starts = openOutageStarts(results.filter((r) => r.up).map((r) => r.id));
+    for (const [id, since] of starts) downtimes.set(id, Math.max(0, Math.round((now - since) / 1000)));
     // Apps under an active maintenance window (#293): recorded as maintenance
     // and left out of alerting until the window ends.
     const maintenance = maintenanceApps(settings.statusAnnouncements, now);
@@ -113,7 +119,8 @@ async function round(): Promise<void> {
       apps,
       settings.alerts,
       prior,
-      { title: settings.title, timeZone: settings.timezone }
+      { title: settings.title, timeZone: settings.timezone },
+      downtimes
     );
   } catch (e) {
     // Best-effort; try again next tick. But leave a trace — a persistently

@@ -533,26 +533,23 @@ export function MoveButtons({
   label,
   onMove,
   flow = false,
-  row = false,
 }: {
   index: number;
   count: number;
   label: string;
   onMove: (from: number, to: number) => void;
   flow?: boolean;
-  // Side by side at every size (a toolbar row), not stacked below lg.
-  row?: boolean;
 }) {
-  // On coarse pointers these are the ONLY reorder path (HTML5 drag needs a
-  // mouse), so they grow toward the touch-target guideline there (#102).
+  // Side by side, each a 24 px target (WCAG 2.5.8): stacked, two that size
+  // would stand taller than the row they sit in (#626). On coarse pointers
+  // these are the ONLY reorder path (HTML5 drag needs a mouse), so there
+  // they are the full 44 px a fingertip wants (#102).
   const btn =
-    "flex h-4 w-5 items-center justify-center rounded text-[10px] leading-none text-ink-55 select-none hover:bg-fg/10 hover:text-fg disabled:pointer-events-none disabled:opacity-20 pointer-coarse:h-9 pointer-coarse:w-9 pointer-coarse:text-sm";
+    "flex h-6 w-6 items-center justify-center rounded text-[10px] leading-none text-ink-55 select-none hover:bg-fg/10 hover:text-fg disabled:pointer-events-none disabled:opacity-20 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:text-sm";
   const prevLabel = flow ? `Move ${label} earlier` : `Move ${label} up`;
   const nextLabel = flow ? `Move ${label} later` : `Move ${label} down`;
   return (
-    <div
-      className={`flex shrink-0 gap-0.5 ${row ? "flex-row" : flow ? "flex-col lg:flex-row" : "flex-col"}`}
-    >
+    <div className="flex shrink-0 gap-0.5">
       <button
         type="button"
         aria-label={prevLabel}

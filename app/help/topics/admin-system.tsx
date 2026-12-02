@@ -98,8 +98,9 @@ export function Security() {
           what the app can see of your deployment — the second factor,
           where the password comes from, whether sign-ins arrive over
           HTTPS and through the proxy you configured, the session secret,
-          the stored credentials, dashboard actions, the idle timeout, and a
-          sign-in provider or TrueNAS reached over plain http —
+          the stored credentials, dashboard actions, the idle timeout, a
+          sign-in provider or TrueNAS reached over plain http, and whether
+          an admin could still sign in with the provider or the proxy down —
           each green, amber or red with the fix. Clear the red rows before
           putting the portal on a public port; they are also logged when the
           server starts.

@@ -11,6 +11,8 @@ let settings: {
 };
 let apps: { id: string; interval?: number; monitor?: boolean }[];
 
+// The open outages the history reports, by app.
+let outageStarts: [string, number][] = [];
 vi.mock("./config", () => ({
   readConfigInternal: vi.fn(async () => ({ settings, apps })),
 }));
@@ -28,6 +30,7 @@ vi.mock("./status-check", () => ({
 }));
 vi.mock("./status-history", () => ({
   loadHistory: vi.fn(async () => {}),
+  openOutageStarts: vi.fn((ids: string[]) => new Map<string, number>(outageStarts.filter(([id]) => ids.includes(id)))),
   priorDownStreaks: vi.fn(() => {
     calls.push("prior");
     return new Map();
@@ -52,6 +55,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-09T12:00:00Z"));
   calls.length = 0;
+  outageStarts = [];
   warn.mockClear();
   settings = { statusChecks: true, statusInterval: 5, alerts: {}, statusAnnouncements: [] };
   apps = [{ id: "a" }, { id: "b" }];
@@ -115,6 +119,19 @@ describe("status poller tick", () => {
     expect(vi.mocked(recordResults).mock.lastCall?.[2]).toEqual(new Set(["b"]));
     const alerted = vi.mocked(processAlerts).mock.lastCall?.[0] as { id: string }[];
     expect(alerted.map((r) => r.id)).toEqual(["a"]);
+  });
+
+  // #566: read before the round is recorded, which closes the outage.
+  it("tells the alerts how long each app that is back was down", async () => {
+    const { processAlerts } = await import("./alerts");
+    const { openOutageStarts, recordResults } = await import("./status-history");
+    outageStarts = [["a", Date.now() - 4 * 60_000]];
+    await tick();
+    expect(vi.mocked(openOutageStarts).mock.lastCall?.[0]).toEqual(["a", "b"]);
+    expect(vi.mocked(openOutageStarts).mock.invocationCallOrder.at(-1)).toBeLessThan(
+      vi.mocked(recordResults).mock.invocationCallOrder.at(-1)!
+    );
+    expect(vi.mocked(processAlerts).mock.lastCall?.[5]).toEqual(new Map([["a", 240]]));
   });
 
   it("checks each app on its own interval (#292)", async () => {
