@@ -16,6 +16,8 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
+          // A scratch CONFIG_PATH for every file (vitest.setup.config.ts).
+          setupFiles: ["./vitest.setup.config.ts"],
           include: [
             "lib/**/*.test.ts",
             "app/**/*.test.ts",
@@ -29,7 +31,7 @@ export default defineConfig({
           name: "dom",
           environment: "jsdom",
           include: ["components/**/*.test.tsx", "app/**/*.test.tsx"],
-          setupFiles: ["./vitest.setup.dom.ts"],
+          setupFiles: ["./vitest.setup.config.ts", "./vitest.setup.dom.ts"],
         },
       },
     ],

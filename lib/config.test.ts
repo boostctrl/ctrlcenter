@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
@@ -34,6 +34,12 @@ beforeAll(async () => {
   configPath = path.join(dir, "config.yaml");
   process.env.CONFIG_PATH = configPath;
   config = await import("./config");
+});
+
+// The scratch directory goes with the file, rather than piling up in the
+// system's temp directory run after run.
+afterAll(async () => {
+  await fs.rm(path.dirname(configPath), { recursive: true, force: true });
 });
 
 beforeEach(async () => {

@@ -60,6 +60,9 @@ next-env.d.ts
 /config/sessions.json
 /config/security-events.jsonl
 /config/webhook-digest.json
+# The alerts' state (#559): open warnings, deliveries waiting to be tried
+# again (#565) and each channel's recent deliveries (#567).
+/config/alert-state.json
 
 # browser smoke-test screenshots (npm run smoke)
 /smoke-screenshots/
