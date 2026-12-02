@@ -467,6 +467,18 @@ export function priorDownStreaks(
   return out;
 }
 
+// When each of these apps' open outage began, for those that have one. The
+// poller reads it BEFORE recordResults, which closes the outage of an app
+// that is back, to tell the recovery alert how long it lasted (#566).
+export function openOutageStarts(ids: readonly string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const id of ids) {
+    const since = state.downSince.get(id);
+    if (since !== undefined) out.set(id, since);
+  }
+  return out;
+}
+
 // Tally one round of results into the current hour, pruning anything older than
 // the retention window. `maintenance` holds the apps under an active maintenance window (#293):
 // their down checks are tallied as maintenance, which stays out of uptime and

@@ -4,6 +4,7 @@
 export * from "./aggregate";
 export {
   loadHistory,
+  openOutageStarts,
   priorDownStreaks,
   recordResults,
   pruneHistory,

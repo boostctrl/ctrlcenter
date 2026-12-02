@@ -190,6 +190,29 @@ describe("describeAlert", () => {
     expect(describeAlert({ id: "a", type: "cleared" }, app).title).toBe("Plex: warning cleared");
   });
 
+  // #566: a recovery says how long the outage lasted, as an estimate.
+  it("says how long a recovered app was down", () => {
+    const after = (downtime: number) => describeAlert({ id: "a", type: "up", downtime }, app).title;
+    expect(after(240)).toBe("Plex recovered after about 4 min");
+    expect(after(5)).toBe("Plex recovered after about 1 min");
+    expect(after(3600)).toBe("Plex recovered after about 1 hr");
+    expect(after(2 * 3600 + 5 * 60)).toBe("Plex recovered after about 2 hr 5 min");
+    expect(after(24 * 3600)).toBe("Plex recovered after about 1 day");
+    expect(after(3 * 24 * 3600 + 4 * 3600 + 120)).toBe("Plex recovered after about 3 days 4 hr");
+    // A recovery with its own detail (a widget's, #539) keeps its words.
+    expect(describeAlert({ id: "a", type: "up", detail: "Pool used: 60 %", downtime: 240 }, app).title).toBe("Plex: Pool used: 60 %");
+    // The email's subject is the template's, as before; the body says it.
+    const mail = buildEmailMessage({ id: "a", type: "up", downtime: 240 }, app, ctx0.at);
+    expect(mail.subject).toBe("Plex is up");
+    expect(mail.text).toContain("Plex recovered after about 4 min");
+    // The generic webhook gains the seconds as their own field.
+    const body = (e: Parameters<typeof buildAlertRequest>[2]) =>
+      JSON.parse(buildAlertRequest("generic", "https://hook.test", e, app, ctx0.at).init.body as string);
+    expect(body({ id: "a", type: "up", downtime: 240 })).toMatchObject({ status: "up", downtime: 240, message: "🟢 Plex recovered after about 4 min" });
+    expect(body({ id: "a", type: "up" })).not.toHaveProperty("downtime");
+    expect(body({ id: "a", type: "down" })).not.toHaveProperty("downtime");
+  });
+
   it("carries a warning into each format", () => {
     const e = { id: "a", type: "warning" as const, detail: "Certificate expires in 3 days" };
     const ntfy = buildAlertRequest("ntfy", "https://n.test", e, app, 0);
@@ -1013,6 +1036,17 @@ describe("processAlerts", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     await processAlerts([{ id: "a", up: true }], apps, config, new Map());
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).status).toBe("up");
+  });
+
+  // #566: the poller hands over how long each app that is back was down.
+  it("puts an outage's length on its recovery alert, and on nothing else", async () => {
+    const config = alertsSchema.parse({ enabled: true, confirmations: 1, channels: [channel({ url: "https://all.test" })] });
+    const downtimes = new Map([["a", 240]]);
+    await processAlerts([{ id: "a", up: false }], apps, config, prior, undefined, downtimes);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("downtime");
+    await processAlerts([{ id: "a", up: true }], apps, config, prior, undefined, downtimes);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ status: "up", downtime: 240 });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).message).toContain("recovered after about 4 min");
   });
 
   // A certificate near expiry was announced once more by every restart and

@@ -54,10 +54,14 @@ export type AlertEventType = "down" | "up" | "warning" | "cleared";
 // its status, a widget's number and its thresholds. `headline` is the
 // report's own, where the detail runs long: one message for several
 // problems names them all in its title and its first in the headline.
+// `downtime` is how long an app's outage lasted, in seconds, on its
+// recovery (#566). Its own field, not `detail`: an event with a detail leads
+// the email subject with its title.
 export type AlertEvent = {
   id: string;
   type: AlertEventType;
   detail?: string;
+  downtime?: number;
   facts?: ReportFact[];
   headline?: string;
 };
@@ -149,6 +153,20 @@ export type AlertApp = { name: string; url: string; kind?: AlertSubjectKind };
 // server refuses the attachment itself (an Apprise poster, #532).
 export type AlertRequest = { url: string; init: RequestInit; unattached?: AlertRequest };
 
+// A downtime in a recovery's words: "4 min", "2 hr 5 min", "3 days 4 hr".
+// Never under a minute, and the title says "about": an outage began
+// somewhere between the last good check and the first failed one, so it is
+// known only to within a check interval.
+export function downtimeWords(seconds: number): string {
+  const mins = Math.max(1, Math.round(seconds / 60));
+  if (mins < 60) return `${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return mins % 60 ? `${hrs} hr ${mins % 60} min` : `${hrs} hr`;
+  const days = Math.floor(hrs / 24);
+  const d = `${days} day${days === 1 ? "" : "s"}`;
+  return hrs % 24 ? `${d} ${hrs % 24} hr` : d;
+}
+
 // The words and look of one event, shared by every format. `status` is what
 // the email subject's {status} becomes. An event with a detail is titled
 // "name: detail" whatever its type: an app's down, recovery and cleared
@@ -185,7 +203,11 @@ export function describeAlert(
     case "up":
     default:
       return {
-        title: detailed || `${app.name} recovered`,
+        title:
+          detailed ||
+          (event.downtime !== undefined
+            ? `${app.name} recovered after about ${downtimeWords(event.downtime)}`
+            : `${app.name} recovered`),
         emoji: "🟢",
         status: "up",
         label: "Recovered",
@@ -290,6 +312,7 @@ export function buildAlertRequest(
         url: app.url,
         status: event.type,
         ...(event.detail ? { detail: event.detail } : {}),
+        ...(event.downtime !== undefined ? { downtime: event.downtime } : {}),
         message: text,
         at: new Date(at).toISOString(),
         kind: app.kind,
@@ -1126,7 +1149,10 @@ export async function processAlerts(
   apps: { id: string; name: string; url: string }[],
   config: AlertConfig,
   priorStreaks: Map<string, number>,
-  site?: AlertSite
+  site?: AlertSite,
+  // How long each app that just came back had been down, in seconds (#566):
+  // from the status history, which keeps an outage's start across a restart.
+  downtimes?: Map<string, number>
 ): Promise<void> {
   if (!config.enabled) return;
   if (activeChannels(config).length === 0) return;
@@ -1137,6 +1163,10 @@ export async function processAlerts(
     notifyOnRecovery: true,
   });
   g.__ctrlcenterAlertState = next;
+  for (const event of events) {
+    const downtime = event.type === "up" ? downtimes?.get(event.id) : undefined;
+    if (downtime !== undefined) event.downtime = downtime;
+  }
   // Warnings keep their own state (#310), saved beside the config (#559) so a
   // restart neither announces an app still warning once more nor restarts
   // its daily reminder. An app no longer monitored takes its warning along.

@@ -12,6 +12,16 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **A recovery alert says how long the outage lasted.** "Plex recovered"
+  is now "Plex recovered after about 4 min", on every channel, so you no
+  longer have to find the down alert and compare the times. It says
+  "about" because an outage begins somewhere between two checks. The
+  generic webhook's payload gains a `downtime` field, in seconds, on a
+  recovery; its other fields are unchanged, and so is the email's
+  subject. (#566)
+
 ### Fixed
 
 - **Reorder and rename buttons big enough to tap.** The up and down arrows
