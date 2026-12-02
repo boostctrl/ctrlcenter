@@ -190,7 +190,7 @@ function OutageRow({
                   <RenameButton
                     label={`Edit ${noteLabel}`}
                     onClick={beginEdit}
-                    className="shrink-0 self-center text-ink-35 hover:text-ink-80"
+                    className="shrink-0 self-center rounded-md text-ink-35 hover:text-ink-80 pointer-coarse:-my-2.5 pointer-coarse:h-11 pointer-coarse:w-11"
                   />
                 )}
               </>

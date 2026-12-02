@@ -8,6 +8,12 @@ import { OptionCard } from "./OptionCard";
 import { ThemeTile } from "./ThemeTile";
 import type { ThemeDraft } from "./useThemeDraft";
 
+// A saved theme's own buttons (add to the site's themes, set as the site
+// theme, rename, delete): 24 px with a mouse, 44 px on a touch screen, as the
+// admin's group controls are (#626, #630).
+const CORNER_BUTTON =
+  "inline-flex h-6 w-6 items-center justify-center rounded-md bg-background/70 text-ink-50 transition-colors pointer-coarse:h-11 pointer-coarse:w-11";
+
 export default function ThemesTab({
   d,
   packs,
@@ -246,84 +252,89 @@ export default function ThemesTab({
                       touch users couldn't reach them — tapping the card
                       applies the theme). Delete is confirmed: a saved theme
                       is two full modes of work with no undo (#121). */}
-                  {promote && (
+                  {/* A corner cluster with a mouse; a row under the card on a touch
+                      screen, where each button is a 44 px target and four of them
+                      wouldn't fit across a tile (#630). */}
+                  <div className="absolute top-1 right-3 flex gap-1 pointer-coarse:static pointer-coarse:mt-1.5 pointer-coarse:flex-wrap pointer-coarse:justify-end">
+                    {promote && (
+                      <button
+                        type="button"
+                        onClick={() => addToGallery(t)}
+                        disabled={addingToGallery}
+                        aria-label={`Add ${t.name} to the site's themes`}
+                        title="Add to site themes"
+                        className={`${CORNER_BUTTON} hover:text-ink-90 disabled:opacity-40`}
+                      >
+                        <svg
+                          width="11"
+                          height="11"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden
+                        >
+                          <rect x="3" y="3" width="7" height="7" rx="1" />
+                          <rect x="14" y="3" width="7" height="7" rx="1" />
+                          <rect x="3" y="14" width="7" height="7" rx="1" />
+                          <line x1="17.5" y1="14" x2="17.5" y2="21" />
+                          <line x1="14" y1="17.5" x2="21" y2="17.5" />
+                        </svg>
+                      </button>
+                    )}
+                    {promote && (
+                      <button
+                        type="button"
+                        onClick={() => promoteTheme(t)}
+                        disabled={promoting}
+                        aria-label={`Set ${t.name} as the site theme`}
+                        title="Set as site theme"
+                        className={`${CORNER_BUTTON} hover:text-ink-90 disabled:opacity-40`}
+                      >
+                        <svg
+                          width="11"
+                          height="11"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden
+                        >
+                          <circle cx="12" cy="12" r="10" />
+                          <line x1="2" y1="12" x2="22" y2="12" />
+                          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                        </svg>
+                      </button>
+                    )}
+                    <RenameButton
+                      label={`Rename ${t.name}`}
+                      onClick={() => setRenamingId(t.id)}
+                      className={`${CORNER_BUTTON} hover:text-ink-90`}
+                    />
                     <button
                       type="button"
-                      onClick={() => addToGallery(t)}
-                      disabled={addingToGallery}
-                      aria-label={`Add ${t.name} to the site's themes`}
-                      title="Add to site themes"
-                      className="absolute top-1 right-19 rounded-md bg-background/70 px-1 py-1 text-ink-50 transition-colors hover:text-ink-90 disabled:opacity-40"
+                      onClick={async () => {
+                        if (
+                          await confirm({
+                            title: `Delete “${t.name}”?`,
+                            message:
+                              "This saved theme is stored only in this browser and can't be recovered.",
+                            confirmLabel: "Delete",
+                            danger: true,
+                          })
+                        )
+                          deleteNamedTheme(t.id);
+                      }}
+                      aria-label={`Delete ${t.name}`}
+                      className={`${CORNER_BUTTON} text-xs hover:text-status-down`}
                     >
-                      <svg
-                        width="11"
-                        height="11"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden
-                      >
-                        <rect x="3" y="3" width="7" height="7" rx="1" />
-                        <rect x="14" y="3" width="7" height="7" rx="1" />
-                        <rect x="3" y="14" width="7" height="7" rx="1" />
-                        <line x1="17.5" y1="14" x2="17.5" y2="21" />
-                        <line x1="14" y1="17.5" x2="21" y2="17.5" />
-                      </svg>
+                      ✕
                     </button>
-                  )}
-                  {promote && (
-                    <button
-                      type="button"
-                      onClick={() => promoteTheme(t)}
-                      disabled={promoting}
-                      aria-label={`Set ${t.name} as the site theme`}
-                      title="Set as site theme"
-                      className="absolute top-1 right-13 rounded-md bg-background/70 px-1 py-1 text-ink-50 transition-colors hover:text-ink-90 disabled:opacity-40"
-                    >
-                      <svg
-                        width="11"
-                        height="11"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden
-                      >
-                        <circle cx="12" cy="12" r="10" />
-                        <line x1="2" y1="12" x2="22" y2="12" />
-                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                      </svg>
-                    </button>
-                  )}
-                  <RenameButton
-                    label={`Rename ${t.name}`}
-                    onClick={() => setRenamingId(t.id)}
-                    className="absolute top-1 right-7 rounded-md bg-background/70 px-1 py-1 text-ink-50 transition-colors hover:text-ink-90"
-                  />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (
-                        await confirm({
-                          title: `Delete “${t.name}”?`,
-                          message:
-                            "This saved theme is stored only in this browser and can't be recovered.",
-                          confirmLabel: "Delete",
-                          danger: true,
-                        })
-                      )
-                        deleteNamedTheme(t.id);
-                    }}
-                    aria-label={`Delete ${t.name}`}
-                    className="absolute top-1 right-1 rounded-md bg-background/70 px-1 text-xs text-ink-50 transition-colors hover:text-status-down"
-                  >
-                    ✕
-                  </button>
+                  </div>
                 </div>
               );
             })}

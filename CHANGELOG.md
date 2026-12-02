@@ -12,6 +12,16 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A saved theme's buttons and an outage note's pencil are big enough to
+  tap.** On a touch screen, a saved theme's rename and delete buttons (and,
+  for an admin, add to the site's themes and set as the site theme) sit in a
+  row under its tile, 44 px each, where they were crowded into its corner.
+  With a mouse they stay in the corner, clear of the tick on the theme in
+  use. The pencil beside an outage's note on the status page gets a 44 px
+  target too, without making its row taller. (#630)
+
 ## [3.4.1] - 2026-12-01
 
 ### Changed
