@@ -642,8 +642,11 @@ describe("the digest spool (#351)", () => {
     expect(kept.length).toBeGreaterThan(0);
     expect(kept.length).toBeLessThan(64);
     expect(kept).toEqual(Array.from({ length: kept.length }, (_, i) => `sonarr||Download|${i + 1}`));
+    // Said once, by whichever write first went past the cap. The writes are
+    // real file I/O that the fake clock doesn't wait for, so on a busy
+    // machine that write can land when only one group is over (#631).
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0]).toMatch(/^webhook digest spool past 1048576 bytes: \d+ pending groups kept in memory only/);
+    expect(warn.mock.calls[0][0]).toMatch(/^webhook digest spool past 1048576 bytes: \d+ pending groups? kept in memory only/);
     // Every group is still sent when due.
     expect(pendingWebhookDigests()).toHaveLength(64);
     await vi.advanceTimersByTimeAsync(MIN);
