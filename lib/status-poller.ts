@@ -11,7 +11,7 @@ import {
 import { mapLimit } from "./concurrency";
 import { publishChecks } from "./status-latest";
 import { monitoredApps } from "./schema";
-import { processAlerts } from "./alerts";
+import { processAlerts, retryDeliveries } from "./alerts";
 import { maintenanceApps } from "./status-announcements";
 import { log, errorReason } from "./log";
 import type { StatusResult } from "./status";
@@ -44,8 +44,21 @@ export async function tick(): Promise<void> {
   running = true;
   try {
     await round();
+    await retryPending();
   } finally {
     running = false;
+  }
+}
+
+// Try again the alerts and relayed events a channel couldn't take (#565), at
+// the status-check interval: every tick, whether or not a round of checks
+// was due, and with status checks off too, since a relayed event can fail.
+async function retryPending(): Promise<void> {
+  try {
+    const { settings } = await readConfigInternal();
+    await retryDeliveries(settings.alerts, settings.statusInterval ?? 5);
+  } catch (e) {
+    log.warn("alert retry pass failed", { reason: errorReason(e) });
   }
 }
 

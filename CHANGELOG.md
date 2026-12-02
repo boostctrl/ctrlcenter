@@ -12,6 +12,22 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **An alert a channel can't take is tried again.** When a channel can't
+  be reached, say during the very internet outage the alert is about, the
+  alert is kept and tried again at the status-check interval (Admin →
+  Checks, 5 minutes by default) for up to an hour, then dropped with a line
+  in the log. It used to be tried once and lost. A channel's alerts go out
+  in the order they happened, so a down alert is never overtaken by its
+  recovery; when the app is back before its down alert got through, the
+  channel gets one note instead: "Plex was down from 10:02 AM to 10:07 AM".
+  Inbound webhook events and security notices are tried again the same
+  way. A refusal that waiting won't fix, such as a wrong address or a
+  rejected token, isn't, and neither is an Apprise server's answer that
+  some of its services already have the message. What is waiting survives
+  a restart. (#565)
+
 ### Changed
 
 - **The common answers to "counts as up" are one click, and a new app

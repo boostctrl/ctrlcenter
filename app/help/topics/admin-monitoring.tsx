@@ -272,6 +272,24 @@ export function Alerts() {
           always sent.
         </P>
       </Part>
+      <Part title="When a channel can't be reached">
+        <P>
+          An alert a channel can&apos;t take, say while the internet
+          connection is down along with the app it&apos;s about, isn&apos;t
+          lost: it is tried again at the status-check interval (Admin →
+          Checks, 5 minutes by default) for up to an hour, then dropped with
+          a line in the log. A channel&apos;s alerts go out in the order they
+          happened, so a down alert is never overtaken by its recovery, and
+          when the app is back before its down alert got through, the
+          channel gets one note instead: &ldquo;Plex was down from 10:02 AM
+          to 10:07 AM&rdquo;. Inbound webhook events and security notices
+          are tried again the same way. A refusal that waiting won&apos;t
+          fix, such as a wrong address or a rejected token, isn&apos;t tried
+          again, and neither is an Apprise server&apos;s answer that some of
+          its services already have the message. What is waiting survives a
+          restart.
+        </P>
+      </Part>
       <Part title="API widgets">
         <P>
           An <strong>API widget</strong> can alert too: turn on its{" "}

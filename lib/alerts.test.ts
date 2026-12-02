@@ -29,9 +29,13 @@ import {
   evaluateWarnings,
   describeAlert,
   anyChannelReady,
+  retryDeliveries,
+  pendingDeliveries,
+  outageSpan,
   type AppAlertState,
   type AlertEvent,
 } from "./alerts";
+import { log } from "./log";
 import { sendsReports } from "./alert-channels";
 import { pendingHeld, resetWebhookDigest, webhookDigestSpooled } from "./webhook-digest";
 import { alertChannelSchema, alertsSchema, settingsSchema } from "./schema";
@@ -1774,5 +1778,152 @@ describe("Quiet hours (#541)", () => {
     ]);
     await sendToChannel(on, "phone", event, ctx(Date.now()));
     expect(hosts()).toEqual(["phone.test"]);
+  });
+});
+
+// #565: a delivery a channel couldn't take is kept and tried again at the
+// status-check interval for up to an hour, in the order it was meant to go
+// out, and a down alert whose app is back before it got out becomes one note.
+describe("trying failed deliveries again (#565)", () => {
+  const MIN = 60_000;
+  const apps = [
+    { id: "a", name: "Alpha", url: "" },
+    { id: "b", name: "Beta", url: "" },
+  ];
+  const prior = new Map([
+    ["a", 0],
+    ["b", 0],
+  ]);
+  let dir: string;
+  let fetchMock: ReturnType<typeof vi.fn>;
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    delete (globalThis as { __ctrlcenterAlertState?: unknown }).__ctrlcenterAlertState;
+    resetAlertState();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrl-retry-"));
+    vi.stubEnv("CONFIG_PATH", path.join(dir, "config.yaml"));
+    fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    vi.spyOn(log, "info").mockImplementation(() => undefined);
+  });
+  afterEach(async () => {
+    await alertStateSaved();
+    resetAlertState();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const config = (over: Record<string, unknown> = {}) =>
+    alertsSchema.parse({ enabled: true, confirmations: 1, channels: [channel({ id: "hook", url: "https://hook.test", ...over })] });
+  const sent = () => fetchMock.mock.calls.map((c) => JSON.parse(c[1].body).message as string);
+  const answer = (status: number) => fetchMock.mockResolvedValue(new Response(null, { status }));
+  const restart = async () => {
+    await alertStateSaved();
+    resetAlertState();
+  };
+
+  it("keeps an alert its channel couldn't take, through a restart, and sends it when the channel answers", async () => {
+    const cfg = config();
+    await processAlerts([{ id: "a", up: false }], apps, cfg, prior);
+    expect(sent()).toEqual(["🔴 Alpha is down"]);
+    expect(await pendingDeliveries()).toEqual([{ channel: "hook", title: "🔴 Alpha is down", tries: 1 }]);
+    expect(warn.mock.calls[0][1]).toMatchObject({ reason: "HTTP 503", then: "will try again for up to an hour" });
+    await restart();
+    expect(await pendingDeliveries()).toHaveLength(1);
+    // Not before the status-check interval has passed since the last try.
+    await retryDeliveries(cfg, 5, Date.now() + 2 * MIN);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    answer(200);
+    await retryDeliveries(cfg, 5, Date.now() + 5 * MIN);
+    expect(sent()).toEqual(["🔴 Alpha is down", "🔴 Alpha is down"]);
+    expect(await pendingDeliveries()).toEqual([]);
+  });
+
+  it("keeps a channel's alerts in order: what comes next waits behind what it couldn't take", async () => {
+    const cfg = config();
+    await processAlerts([{ id: "a", up: false }], apps, cfg, prior);
+    await processAlerts([{ id: "b", up: false }], apps, cfg, prior);
+    // Beta's alert wasn't tried: it waits behind Alpha's.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await pendingDeliveries()).toEqual([
+      { channel: "hook", title: "🔴 Alpha is down", tries: 1 },
+      { channel: "hook", title: "🔴 Beta is down", tries: 0 },
+    ]);
+    // Still failing: the oldest is tried, and the rest keep waiting.
+    await retryDeliveries(cfg, 5, Date.now() + 5 * MIN);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    answer(200);
+    await retryDeliveries(cfg, 5, Date.now() + 10 * MIN);
+    expect(sent().slice(2)).toEqual(["🔴 Alpha is down", "🔴 Beta is down"]);
+    expect(await pendingDeliveries()).toEqual([]);
+  });
+
+  it("makes a down a channel never got one note when its app is back, whether or not the channel takes recoveries", async () => {
+    const cfg = alertsSchema.parse({
+      enabled: true,
+      confirmations: 1,
+      channels: [channel({ id: "hook", url: "https://hook.test" }), channel({ id: "noUp", url: "https://noup.test", onRecovery: false })],
+    });
+    await processAlerts([{ id: "a", up: false }], apps, cfg, prior, { title: "Home", timeZone: "America/Chicago" });
+    await processAlerts([{ id: "a", up: true }], apps, cfg, prior, { title: "Home", timeZone: "America/Chicago" });
+    // The recovery went to neither: each gets the note in the down's place.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const notes = await pendingDeliveries();
+    expect(notes.map((n) => n.channel)).toEqual(["hook", "noUp"]);
+    for (const n of notes) expect(n.title).toMatch(/^🟢 Alpha was down from \d{1,2}:\d{2} [AP]M to \d{1,2}:\d{2} [AP]M$/);
+    answer(200);
+    await retryDeliveries(cfg, 5, Date.now() + 5 * MIN);
+    expect(sent().slice(2)).toEqual(notes.map((n) => n.title));
+  });
+
+  it("spans midnight with the dates, in the site's zone", () => {
+    const from = Date.UTC(2026, 11, 2, 5, 50);
+    expect(outageSpan(from, from + 5 * MIN, "America/Chicago")).toBe("from 11:50 PM to 11:55 PM");
+    expect(outageSpan(from, from + 20 * MIN, "America/Chicago")).toBe("from Dec 1, 11:50 PM to Dec 2, 12:10 AM");
+  });
+
+  it("doesn't keep what retrying can't fix: a refusal, or an Apprise 424", async () => {
+    answer(404);
+    await processAlerts([{ id: "a", up: false }], apps, config(), prior);
+    expect(await pendingDeliveries()).toEqual([]);
+    expect(warn.mock.calls[0][1]).not.toHaveProperty("then");
+    answer(424);
+    const apprise = alertsSchema.parse({
+      enabled: true,
+      confirmations: 1,
+      channels: [channel({ id: "ap", type: "apprise", url: "https://apprise.test/notify/home" })],
+    });
+    await processAlerts([{ id: "b", up: false }], apps, apprise, prior);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await pendingDeliveries()).toEqual([]);
+  });
+
+  it("gives up an hour after it was first meant to go out, saying so", async () => {
+    const cfg = config();
+    await processAlerts([{ id: "a", up: false }], apps, cfg, prior);
+    await retryDeliveries(cfg, 5, Date.now() + 61 * MIN);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await pendingDeliveries()).toEqual([]);
+    expect(warn.mock.calls.at(-1)?.[0]).toBe("alert dropped after an hour its channel couldn't take it");
+  });
+
+  it("drops a queue whose channel has gone", async () => {
+    await processAlerts([{ id: "a", up: false }], apps, config(), prior);
+    await retryDeliveries(alertsSchema.parse({ enabled: true, channels: [] }), 5, Date.now() + 5 * MIN);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await pendingDeliveries()).toEqual([]);
+  });
+
+  it("keeps a relayed event the same way", async () => {
+    const cfg = config();
+    await sendNotification(cfg, { title: "Sonarr imported The Bear" });
+    expect(await pendingDeliveries()).toEqual([{ channel: "hook", title: "Sonarr imported The Bear", tries: 1 }]);
+    answer(200);
+    await retryDeliveries(cfg, 5, Date.now() + 5 * MIN);
+    expect(await pendingDeliveries()).toEqual([]);
   });
 });
