@@ -50,6 +50,13 @@ here.
   Monitoring section and Admin → Checks show the code each check got last
   ("Up · HTTP 401"), so it's clear which choice an app needs, and switching
   to **Custom** starts from the codes you had. (#569)
+- **A long run of one kind folds on the Overview.** When one failure takes
+  many apps or integrations down with it, the Overview's **Needs attention**
+  lists the first three of each and folds the rest into one row, "5 more
+  apps are down", that names them, links to Checks or Integrations, and
+  opens them in place. The rows still worth reading, such as a security
+  item, no longer end up two screens down. The counts in the sidebar and
+  over the list still count every item. (#603)
 
 ### Fixed
 

@@ -208,3 +208,50 @@ describe("the Overview (#591)", () => {
     for (const v of [null, undefined, [], {}, { attention: [] }, "x"]) expect(isOverview(v)).toBe(false);
   });
 });
+
+// #603: one failure that takes many things with it folds past the first few
+// of each kind, so the rows still worth reading stay near the top.
+describe("the Overview folds a long run of one kind (#603)", () => {
+  const downApps = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ app: app(`a${i + 1}`, `App ${i + 1}`), status: { up: false, status: 502, ms: 20 } }));
+  const failing = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `i${i + 1}`, label: `Service ${i + 1}`, error: "Couldn't connect" }));
+
+  it("keeps the first three of each kind and folds the rest into one row that names them", () => {
+    const o = buildOverview(facts({ apps: downApps(8), integrations: failing(10), checklist: [row("totp", "bad", "Turn on two-factor")] }));
+    expect(o.attention.map((a) => a.id)).toEqual([
+      "app:a1",
+      "app:a2",
+      "app:a3",
+      "apps:more",
+      "integration:i1",
+      "integration:i2",
+      "integration:i3",
+      "integrations:more",
+      "security:totp",
+    ]);
+    const apps = o.attention[3];
+    expect(apps).toMatchObject({
+      level: "bad",
+      title: "5 more apps are down",
+      detail: "App 4, App 5, App 6, App 7 and App 8.",
+      where: "Checks",
+      action: "Open Checks",
+      href: "/admin/checks",
+    });
+    expect(apps.folded!.map((a) => a.id)).toEqual(["app:a4", "app:a5", "app:a6", "app:a7", "app:a8"]);
+    expect(o.attention[7]).toMatchObject({
+      title: "7 more integrations can't be reached",
+      detail: "Service 4, Service 5, Service 6, Service 7 and 3 more.",
+      href: "/admin/integrations",
+    });
+    // The counts still count every item: 8 + 10 + 1.
+    expect(o.badges.overview).toEqual({ text: "19", level: "bad" });
+    expect(o.badges.checks).toEqual({ text: "8 down", level: "bad" });
+  });
+
+  it("doesn't fold one more than it keeps: a fold of one saves nothing", () => {
+    const o = buildOverview(facts({ apps: downApps(4) }));
+    expect(o.attention.map((a) => a.id)).toEqual(["app:a1", "app:a2", "app:a3", "app:a4"]);
+    expect(buildOverview(facts({ apps: downApps(5) })).attention.map((a) => a.title).at(-1)).toBe("2 more apps are down");
+  });
+});

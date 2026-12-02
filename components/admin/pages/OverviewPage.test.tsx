@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
 import { buildOverview, type Overview, type OverviewFacts } from "@/lib/admin-overview";
 import type { SecurityEvent } from "@/lib/security-events";
@@ -168,5 +169,36 @@ describe("OverviewPage", () => {
     const stale = buildOverview({ ...troubled, now: NOW - 60_000 });
     open(buildOverview(facts()), [], stale);
     main().getByText("All clear");
+  });
+});
+
+// #603: a long run of one kind folds, and opens in place.
+describe("OverviewPage: a fold (#603)", () => {
+  it("counts every item, and opens the rows a fold stands for in place", async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 6 }, (_, i) => ({
+      app: { id: `a${i + 1}`, name: `App ${i + 1}`, url: "https://a.example.com" },
+      status: { up: false, status: 502, ms: 20 },
+    }));
+    open(buildOverview(facts({ apps: many })));
+    main().getByText("6 items");
+    expect([...document.querySelectorAll<HTMLElement>("[data-attention]")].map((li) => li.dataset.attention)).toEqual([
+      "app:a1",
+      "app:a2",
+      "app:a3",
+      "apps:more",
+    ]);
+    const fold = item("apps:more");
+    fold.getByText("3 more apps are down");
+    fold.getByText("App 4, App 5 and App 6.");
+    expect(fold.getByRole("link", { name: /^Open Checks/ }).getAttribute("href")).toBe("/admin/checks");
+    const toggle = fold.getByRole("button", { name: "Show them" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const list = fold.getByRole("list", { name: "3 more apps are down" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.dataset.attention)).toEqual(["app:a4", "app:a5", "app:a6"]);
+    await user.click(fold.getByRole("button", { name: "Hide them" }));
+    expect(fold.queryByRole("list")).toBeNull();
   });
 });

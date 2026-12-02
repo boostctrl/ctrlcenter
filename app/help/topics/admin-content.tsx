@@ -16,7 +16,10 @@ export function AdminPortal() {
           be reached, an account that has to set up two-factor and
           hasn&apos;t, and anything red or amber on the security checklist
           are each listed with a link to where it is fixed, and it says{" "}
-          <em>All clear</em> when there is nothing. Under that are the
+          <em>All clear</em> when there is nothing. When one failure takes
+          many apps or integrations down with it, the first three of each
+          are listed and the rest fold into one row, &ldquo;5 more apps are
+          down&rdquo;, that names them and opens them in place. Under that are the
           latest security activity and what is coming up: maintenance
           windows, and certificates near their end.
         </P>

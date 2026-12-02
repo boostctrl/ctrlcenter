@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
-import type { Overview, OverviewLevel, OverviewStat } from "@/lib/admin-overview";
+import type { AttentionItem, Overview, OverviewLevel, OverviewStat } from "@/lib/admin-overview";
 import type { SecurityEvent } from "@/lib/security-events";
 import { useNow } from "@/components/useNow";
 import { useMounted } from "@/components/monitor/kit/time";
@@ -67,6 +68,44 @@ function Panel({ title, aside, children }: { title: string; aside?: React.ReactN
 
 const asideLink = "text-[13px] font-medium text-ink-60 underline-offset-2 hover:text-ink-90 hover:underline";
 
+// One thing that needs attention. A fold (#603) stands for several of one
+// kind, named in its detail, and opens them in place under itself.
+function AttentionRow({ item: a, nested = false }: { item: AttentionItem; nested?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const listId = `attention-${a.id.replace(/[^a-z0-9-]/gi, "-")}`;
+  return (
+    <li data-attention={a.id} className={`border-t border-fg/10 ${nested ? "pl-6" : ""}`}>
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-3 py-3">
+        <Dot level={a.level} />
+        <div className="min-w-0 flex-[1_1_18rem]">
+          <p className="font-semibold text-ink-90">
+            <span className="sr-only">{LEVEL[a.level]}: </span>
+            {a.title}
+          </p>
+          <p className="text-[13px] break-words text-ink-50">{a.detail}</p>
+        </div>
+        <span className="rounded-full border border-fg/10 bg-fg/5 px-2.5 py-0.5 text-xs whitespace-nowrap text-ink-60">{a.where}</span>
+        {a.folded && (
+          <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className={buttonClasses("ghost", "sm")}>
+            {open ? "Hide them" : "Show them"}
+          </button>
+        )}
+        <Link href={a.href} className={buttonClasses("ghost", "sm")}>
+          {a.action}
+          <span className="sr-only">: {a.title}</span>
+        </Link>
+      </div>
+      {a.folded && open && (
+        <ul id={listId} aria-label={a.title} className="flex flex-col">
+          {a.folded.map((f) => (
+            <AttentionRow key={f.id} item={f} nested />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 export default function OverviewPage({ initial, events }: { initial: Overview; events: SecurityEvent[] }) {
   const { overview: shared } = useAdmin();
   // The page's own reading is fresh on arrival; the frame's takes over as it
@@ -76,6 +115,8 @@ export default function OverviewPage({ initial, events }: { initial: Overview; e
   const clock = useNow(5_000);
   const now = Math.max(clock, overview.checkedAt);
   const { attention, upcoming, stats } = overview;
+  // Every item, the folded ones included (#603).
+  const items = attention.reduce((n, a) => n + (a.folded?.length ?? 1), 0);
 
   return (
     <AdminPageFrame
@@ -101,7 +142,7 @@ export default function OverviewPage({ initial, events }: { initial: Overview; e
       <Panel
         title="Needs attention"
         aside={
-          attention.length > 0 && <span className="text-[13px] text-ink-50">{attention.length === 1 ? "1 item" : `${attention.length} items`}</span>
+          items > 0 && <span className="text-[13px] text-ink-50">{items === 1 ? "1 item" : `${items} items`}</span>
         }
       >
         {attention.length === 0 ? (
@@ -127,21 +168,7 @@ export default function OverviewPage({ initial, events }: { initial: Overview; e
         ) : (
           <ul className="flex flex-col">
             {attention.map((a) => (
-              <li key={a.id} data-attention={a.id} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-fg/10 px-3 py-3">
-                <Dot level={a.level} />
-                <div className="min-w-0 flex-[1_1_18rem]">
-                  <p className="font-semibold text-ink-90">
-                    <span className="sr-only">{LEVEL[a.level]}: </span>
-                    {a.title}
-                  </p>
-                  <p className="text-[13px] break-words text-ink-50">{a.detail}</p>
-                </div>
-                <span className="rounded-full border border-fg/10 bg-fg/5 px-2.5 py-0.5 text-xs whitespace-nowrap text-ink-60">{a.where}</span>
-                <Link href={a.href} className={buttonClasses("ghost", "sm")}>
-                  {a.action}
-                  <span className="sr-only">: {a.title}</span>
-                </Link>
-              </li>
+              <AttentionRow key={a.id} item={a} />
             ))}
           </ul>
         )}

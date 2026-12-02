@@ -26,7 +26,61 @@ export type AttentionItem = {
   where: string;
   action: string;
   href: string;
+  // On a fold (#603): the rows it stands for, which the page opens in place.
+  folded?: AttentionItem[];
 };
+
+// Past a few rows of one kind, the rest fold into one (#603): a host that
+// stops takes eight apps and ten integrations with it, and eighteen rows
+// saying the same thing pushed the ones still worth reading two screens
+// down. The first FOLD_KEEP of each kind stay, so a single outage still
+// names the app; the fold names the rest and opens them in place. One more
+// than that isn't folded: a fold of one saves nothing.
+export const FOLD_KEEP = 3;
+const FOLDS: Partial<Record<OverviewArea, { title: (n: number) => string } & Pick<AttentionItem, "where" | "action" | "href">>> = {
+  apps: { title: (n) => `${n} more ${n === 1 ? "app is" : "apps are"} down`, where: "Checks", action: "Open Checks", href: "/admin/checks" },
+  integrations: {
+    title: (n) => `${n} more ${n === 1 ? "integration" : "integrations"} can't be reached`,
+    where: "Integrations",
+    action: "Open Integrations",
+    href: "/admin/integrations",
+  },
+};
+
+// "a, b, c, d and e", or the first four "and 3 more".
+function namesLine(names: string[]): string {
+  if (names.length <= 5) return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `${names.slice(0, 4).join(", ")} and ${names.length - 4} more`;
+}
+
+export function foldAttention(items: AttentionItem[], names: ReadonlyMap<string, string>): AttentionItem[] {
+  const counts = new Map<OverviewArea, number>();
+  for (const a of items) counts.set(a.area, (counts.get(a.area) ?? 0) + 1);
+  const seen = new Map<OverviewArea, number>();
+  const folds = new Map<OverviewArea, AttentionItem>();
+  const out: AttentionItem[] = [];
+  for (const a of items) {
+    const fold = FOLDS[a.area];
+    const total = counts.get(a.area) ?? 0;
+    const n = (seen.get(a.area) ?? 0) + 1;
+    seen.set(a.area, n);
+    if (!fold || total <= FOLD_KEEP + 1 || n <= FOLD_KEEP) {
+      out.push(a);
+      continue;
+    }
+    let row = folds.get(a.area);
+    if (!row) {
+      const { title, ...fix } = fold;
+      row = { id: `${a.area}:more`, level: a.level, area: a.area, title: title(total - FOLD_KEEP), detail: "", ...fix, folded: [] };
+      folds.set(a.area, row);
+      out.push(row);
+    }
+    row.folded!.push(a);
+    if (ORDER[a.level] < ORDER[row.level]) row.level = a.level;
+  }
+  for (const row of folds.values()) row.detail = `${namesLine(row.folded!.map((a) => names.get(a.id) ?? a.title))}.`;
+  return out;
+}
 
 // One of the four tiles across the top: how an area stands, in a line.
 export type OverviewStat = {
@@ -105,11 +159,14 @@ const CHECKLIST_FIX: Record<string, Pick<AttentionItem, "where" | "action" | "hr
 export function buildOverview(f: OverviewFacts): Overview {
   const attention: AttentionItem[] = [];
   const upcoming: UpcomingItem[] = [];
+  // What each app's and integration's row is about, for a fold's wording.
+  const names = new Map<string, string>();
 
   // Apps: a real outage is the worst there is; a warning (a certificate
   // near its end) is on its way, not broken.
   const down = f.checksOn ? f.apps.filter((a) => a.status && isOutage(a.status)) : [];
   for (const { app, status } of down) {
+    names.set(`app:${app.id}`, app.name);
     attention.push({
       id: `app:${app.id}`,
       level: "bad",
@@ -139,6 +196,7 @@ export function buildOverview(f: OverviewFacts): Overview {
   const connected = f.integrations ?? [];
   const failing = connected.filter((i) => i.error);
   for (const i of failing) {
+    names.set(`integration:${i.id}`, i.label);
     attention.push({
       id: `integration:${i.id}`,
       level: "bad",
@@ -304,7 +362,8 @@ export function buildOverview(f: OverviewFacts): Overview {
       level: bad > 0 ? "bad" : "warn",
     };
 
-  return { checkedAt: f.now, stats, attention, upcoming, badges };
+  // The badges above count every item; the page's list folds long runs.
+  return { checkedAt: f.now, stats, attention: foldAttention(attention, names), upcoming, badges };
 }
 
 // Whether an answer from /api/overview has the shape the page reads. A
