@@ -9,6 +9,9 @@ describe("upRule", () => {
   it("says what an HTTP check accepts", () => {
     expect(upRule(app())).toBe("Any response");
     expect(upRule(app({ expectStatus: "200-399" }))).toBe("A 2xx or 3xx response");
+    // #569: the sign-in choice, however the list was typed.
+    expect(upRule(app({ expectStatus: "200-399, 401, 403" }))).toBe("A 2xx or 3xx response, or a sign-in page");
+    expect(upRule(app({ expectStatus: "403,401,200-399" }))).toBe("A 2xx or 3xx response, or a sign-in page");
     expect(upRule(app({ expectStatus: "200, 401" }))).toBe("Response 200, 401");
   });
 

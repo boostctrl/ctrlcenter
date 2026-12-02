@@ -19,6 +19,7 @@ import { Button, Hint, SelectField, TextArea, TextField, ToggleRow, fieldLabelCl
 import { saveSettingsPatch } from "./settingsApi";
 import { ADMIN_HOME } from "@/lib/admin-nav";
 import { NO_ZONES, getBrowserZones, subscribeZonesNever } from "./settings/zones";
+import { UP_OK } from "./apps/appDraft";
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -306,7 +307,9 @@ function AppsStep({ onSave }: StepProps) {
   const urls = parsePastedUrls(text);
   const addOnce = async (key: string, app: Record<string, unknown>) => {
     if (added.current.has(key)) return;
-    await addApp(app);
+    // Starting on a success or a redirect, as an app added in the editor
+    // does (#569).
+    await addApp({ expectStatus: UP_OK, ...app });
     added.current.add(key);
   };
   return (

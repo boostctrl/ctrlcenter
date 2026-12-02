@@ -1,6 +1,7 @@
 import type { AppItem } from "@/lib/schema";
 import { CHECK_TYPES } from "@/lib/status";
 import { withHttpScheme } from "@/lib/urls";
+import { modeFromExpect } from "../apps/appDraft";
 
 // Every app's check as the Checks page lists it (#589): the method, what
 // counts as up, and how often. Plain functions over the stored app, tested
@@ -31,7 +32,15 @@ function tcpPort(app: AppItem): number {
 // What has to hold for the app to count as up, in a few words.
 export function upRule(app: AppItem): string {
   const expect = app.expectStatus.trim();
-  const codes = expect === "" ? "any response" : expect === "200-399" ? "a 2xx or 3xx response" : `response ${expect}`;
+  const mode = modeFromExpect(expect);
+  const codes =
+    mode === "any"
+      ? "any response"
+      : mode === "ok"
+        ? "a 2xx or 3xx response"
+        : mode === "signin"
+          ? "a 2xx or 3xx response, or a sign-in page"
+          : `response ${expect}`;
   switch (app.checkType) {
     case "http":
       return codes.charAt(0).toUpperCase() + codes.slice(1);

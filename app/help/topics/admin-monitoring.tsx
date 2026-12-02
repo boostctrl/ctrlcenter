@@ -14,8 +14,14 @@ export function Checks() {
         </P>
         <ul className={LIST_CLASS}>
           <li>
-            <strong>HTTP.</strong> A request that can require a specific
-            status code or a keyword in the response body.
+            <strong>HTTP.</strong> A request, with what counts as up:{" "}
+            <strong>2xx &amp; 3xx</strong> (a success or a redirect, where a
+            new app starts), <strong>2xx &amp; 3xx + sign-in</strong> (a 401
+            or 403 as well, for an app behind a login or a proxy&apos;s
+            access list), <strong>Any response</strong>, or codes you list.
+            It can also require a keyword in the response body. The
+            app&apos;s Monitoring section and Admin → Checks show the code
+            each check got last.
           </li>
           <li>
             <strong>TCP.</strong> A port accepts a connection.

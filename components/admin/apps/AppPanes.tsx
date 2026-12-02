@@ -14,7 +14,7 @@ import { Hint, SelectField, TextField, ToggleRow, controlClasses, fieldLabelClas
 import IconField from "../IconField";
 import { CopyUrlField, useOrigin } from "../CopyUrlField";
 import { AddressField, GroupField } from "../editor/fields";
-import { isHttps, modeFromExpect, stateWord, watchesCert, type AppDraft } from "./appDraft";
+import { expectForMode, isHttps, stateDetail, stateWord, watchesCert, type AppDraft } from "./appDraft";
 
 // The sections of an app's in-place editor (#585). Each edits the draft it
 // is handed; the editor decides when that is stored.
@@ -134,7 +134,7 @@ function Uptime({ id, status }: { id: string; status: AppStatus | undefined }) {
         <span className="flex items-center gap-2 font-medium text-ink-90">
           <StateDot status={status} />
           {stateWord(status)}
-          {status?.up && status.ms != null && <span className="font-normal text-ink-50">· {status.ms} ms</span>}
+          {stateDetail(status) && <span className="font-normal text-ink-50">· {stateDetail(status)}</span>}
         </span>
         <span className="text-xs text-ink-50">
           {history?.uptime != null ? `${history.uptime.toFixed(history.uptime === 100 ? 0 : 2)}% up over 30 days` : "Last 30 days"}
@@ -270,24 +270,12 @@ export function AppMonitoring({
                   [
                     { value: "any", label: "Any response" },
                     { value: "ok", label: "2xx & 3xx" },
+                    { value: "signin", label: "2xx & 3xx + sign-in" },
                     { value: "custom", label: "Custom" },
                   ] as const
                 }
                 value={d.upMode}
-                onChange={(upMode) =>
-                  set({
-                    ...d,
-                    upMode,
-                    expectStatus:
-                      upMode === "any"
-                        ? ""
-                        : upMode === "ok"
-                          ? "200-399"
-                          : modeFromExpect(d.expectStatus) === "custom"
-                            ? d.expectStatus
-                            : "200-299",
-                  })
-                }
+                onChange={(upMode) => set({ ...d, upMode, expectStatus: expectForMode(upMode, d.expectStatus) })}
               />
               {d.upMode === "custom" && (
                 <input
@@ -300,10 +288,12 @@ export function AppMonitoring({
               )}
               <Hint>
                 {d.upMode === "any"
-                  ? "Any reachable host counts as up — even a 4xx/5xx response."
+                  ? "Any reachable host counts as up, even a 4xx or 5xx, such as a proxy's 502 for an app that has stopped."
                   : d.upMode === "ok"
-                    ? "Up only on a 2xx or 3xx response."
-                    : "Up only when the response code is in these codes/ranges — e.g. mark a 404 as down."}
+                    ? "Up on a success or a redirect (2xx or 3xx)."
+                    : d.upMode === "signin"
+                      ? "Up on a success, a redirect, or a sign-in page (401 or 403): for an app behind a login or a proxy's access list."
+                      : "Up only when the response code is in these codes or ranges, e.g. 200-299, 401."}
               </Hint>
             </div>
           )}

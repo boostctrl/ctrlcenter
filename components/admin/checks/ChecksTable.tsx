@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { AppItem } from "@/lib/schema";
 import { isOutage, type AppStatus } from "@/lib/status";
 import { StateDot } from "@/components/StatusTimeline";
-import { stateWord } from "../apps/appDraft";
+import { stateDetail, stateWord } from "../apps/appDraft";
 import { checkHref, intervalOf, methodLabel, upRule } from "./checksView";
 
 // Every app's check in one table (#589): how it is checked, what counts as
@@ -116,7 +116,7 @@ export default function ChecksTable({
                       <span className="inline-flex items-center gap-2">
                         <StateDot status={status} />
                         {stateWord(status)}
-                        {status?.up && status.ms != null && <span className="hidden text-ink-50 @[46rem]:inline">{status.ms} ms</span>}
+                        {stateDetail(status) && <span className="hidden text-ink-50 @[46rem]:inline">{stateDetail(status)}</span>}
                       </span>
                     )}
                   </td>

@@ -12,7 +12,22 @@ import { audienceSize } from "../editor/fields";
 
 // The "up when" mode, held apart from the value so "Custom" can be chosen
 // even when the value happens to equal a preset.
-export type UpMode = "any" | "ok" | "custom";
+export type UpMode = "any" | "ok" | "signin" | "custom";
+
+// The codes the one-click choices save (#569): a success or a redirect, and
+// the same plus the 401 or 403 an app behind a sign-in page or a proxy's
+// access list answers with.
+export const UP_OK = "200-399";
+export const UP_SIGNIN = "200-399, 401, 403";
+
+// Order and spacing don't change what a list of codes means.
+const codeKey = (v: string): string =>
+  v
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .sort()
+    .join(",");
 
 export type AppDraft = {
   name: string;
@@ -57,8 +72,11 @@ export const BLANK_APP: AppDraft = {
   private: false,
   audience: null,
   some: false,
-  expectStatus: "",
-  upMode: "any",
+  // A new app starts on a success or a redirect (#569): behind a reverse
+  // proxy something always answers, and the proxy's 502 for a stopped app
+  // should read as down. Apps already stored keep what they have.
+  expectStatus: UP_OK,
+  upMode: "ok",
   checkType: "http",
   methodChosen: false,
   port: "",
@@ -72,10 +90,26 @@ export const BLANK_APP: AppDraft = {
 };
 
 export function modeFromExpect(v: string): UpMode {
-  const t = v.trim();
-  if (t === "") return "any";
-  if (t === "200-399") return "ok";
+  const key = codeKey(v);
+  if (key === "") return "any";
+  if (key === codeKey(UP_OK)) return "ok";
+  if (key === codeKey(UP_SIGNIN)) return "signin";
   return "custom";
+}
+
+// The codes a choice saves. Custom starts from what the app had, so
+// switching to it to add one code keeps the rest (#569).
+export function expectForMode(mode: UpMode, current: string): string {
+  switch (mode) {
+    case "any":
+      return "";
+    case "ok":
+      return UP_OK;
+    case "signin":
+      return UP_SIGNIN;
+    case "custom":
+      return current.trim() || UP_OK;
+  }
 }
 
 const num = (v: number | null | undefined) => (v != null ? String(v) : "");
@@ -206,6 +240,16 @@ export function stateWord(status: AppStatus | undefined): string {
   if (!status) return "Waiting for a check";
   if (status.up) return status.warning ? "Warning" : "Up";
   return status.maintenance ? "Maintenance" : "Down";
+}
+
+// What the last check got, beside the word: the HTTP code, up or down, so
+// it's clear which "counts as up" choice an app needs (#569), and the time
+// a check that got through took.
+export function stateDetail(status: AppStatus | undefined): string {
+  if (!status) return "";
+  return [status.status != null ? `HTTP ${status.status}` : null, status.up && status.ms != null ? `${status.ms} ms` : null]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 // The line under each section's name: what it holds as it stands.

@@ -87,7 +87,8 @@ describe("Checks: every app's check (#589)", () => {
     expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["App", "Method", "Up when", "Checked", "Now"]);
     await waitFor(() => expect(row("plex").textContent).toContain("Up"));
     const cells = (id: string) => [...row(id).querySelectorAll("td")].map((c) => c.textContent);
-    expect(cells("plex")).toEqual(["HTTP", "A 2xx or 3xx response", "Every 5 min (site)", "Up41 ms"]);
+    // The code the check got, beside its time (#569).
+    expect(cells("plex")).toEqual(["HTTP", "A 2xx or 3xx response", "Every 5 min (site)", "UpHTTP 200 · 41 ms"]);
     // Its own interval, and a real outage.
     expect(cells("nas")).toEqual(["TCP port", "Port 22 accepts a connection", "Every 1 min", "Down"]);
     expect(cells("db").at(-1)).toContain("Warning");

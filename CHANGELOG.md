@@ -12,6 +12,19 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The common answers to "counts as up" are one click, and a new app
+  starts on 2xx & 3xx.** An HTTP check's **Counts as up when** gains **2xx &
+  3xx + sign-in**, which counts a 401 or 403 as up as well: what an app
+  behind a sign-in page or a proxy's access list answers. A new app, from
+  the editor or the setup wizard, now starts on **2xx & 3xx** rather than
+  Any response, so a reverse proxy's 502 for an app that has stopped shows
+  it down. Apps you already have keep what they're set to. The app's
+  Monitoring section and Admin → Checks show the code each check got last
+  ("Up · HTTP 401"), so it's clear which choice an app needs, and switching
+  to **Custom** starts from the codes you had. (#569)
+
 ### Fixed
 
 - **A saved theme's buttons and an outage note's pencil are big enough to

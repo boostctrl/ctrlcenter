@@ -1,7 +1,19 @@
 import { describe, it, expect } from "vitest";
 import { appItemSchema, type Group } from "@/lib/schema";
 import { visibilitySummary } from "../editor/fields";
-import { BLANK_APP, appPayload, appSummaries, draftOfApp, validateApp, type AppDraft } from "./appDraft";
+import {
+  BLANK_APP,
+  UP_OK,
+  UP_SIGNIN,
+  appPayload,
+  appSummaries,
+  draftOfApp,
+  expectForMode,
+  modeFromExpect,
+  stateDetail,
+  validateApp,
+  type AppDraft,
+} from "./appDraft";
 import { bookmarkPayload, blankBookmark, validateBookmark } from "../bookmarks/bookmarkDraft";
 
 // What an app's editor sends, what it refuses to send, and what its sections
@@ -32,6 +44,45 @@ describe("an app's draft", () => {
       timeout: "",
       methodChosen: true,
     });
+  });
+
+  // #569: the common "counts as up" choices are one click, and a new app
+  // starts on a success or a redirect.
+  it("starts a new app on 2xx & 3xx, and sends it so", () => {
+    expect(BLANK_APP).toMatchObject({ upMode: "ok", expectStatus: "200-399" });
+    expect(appPayload(draft(), false).expectStatus).toBe("200-399");
+  });
+
+  it("knows each choice by its codes, however they were typed", () => {
+    expect(modeFromExpect("")).toBe("any");
+    expect(modeFromExpect("  ")).toBe("any");
+    expect(modeFromExpect("200-399")).toBe("ok");
+    expect(modeFromExpect("200-399, 401, 403")).toBe("signin");
+    expect(modeFromExpect("403,401 , 200-399")).toBe("signin");
+    expect(modeFromExpect("200-399, 401")).toBe("custom");
+    expect(modeFromExpect("200-299")).toBe("custom");
+    // A stored app reads back as its choice.
+    const app = appItemSchema.parse({ id: "a", name: "HA", url: "https://ha.lan", expectStatus: "200-399, 401, 403" });
+    expect(draftOfApp(app, GROUPS)).toMatchObject({ upMode: "signin", expectStatus: "200-399, 401, 403" });
+  });
+
+  it("saves each choice's codes, and starts Custom from the ones the app had", () => {
+    expect(expectForMode("any", "200-399")).toBe("");
+    expect(expectForMode("ok", "")).toBe(UP_OK);
+    expect(expectForMode("signin", "")).toBe(UP_SIGNIN);
+    expect(expectForMode("custom", UP_SIGNIN)).toBe(UP_SIGNIN);
+    expect(expectForMode("custom", " 200-299, 418 ")).toBe("200-299, 418");
+    // Nothing to start from: a success or a redirect.
+    expect(expectForMode("custom", "")).toBe(UP_OK);
+  });
+
+  it("says what the last check got: the code, up or down, and an answer's time", () => {
+    expect(stateDetail(undefined)).toBe("");
+    expect(stateDetail({ up: true, status: 401, ms: 12 })).toBe("HTTP 401 · 12 ms");
+    expect(stateDetail({ up: false, status: 502, ms: 30 })).toBe("HTTP 502");
+    expect(stateDetail({ up: false, status: null, ms: 5000 })).toBe("");
+    // A TCP or DNS check has no code.
+    expect(stateDetail({ up: true, status: null, ms: 3 })).toBe("3 ms");
   });
 
   it("sends a bare host with a scheme, tags as a list, and trims what was typed", () => {
