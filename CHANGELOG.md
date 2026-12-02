@@ -12,6 +12,8 @@ here.
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-01
+
 ### Changed
 
 - **A recovery alert says how long the outage lasted.** "Plex recovered"
@@ -4902,7 +4904,8 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.1...HEAD
+[3.4.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0...v3.4.1
 [3.4.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.1...v3.4.0
 [3.3.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.2.1...v3.3.0
