@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { adminSession, request, useScratchConfig } from "@/lib/testing/routes";
-import { REAUTH_WINDOW_MS } from "@/lib/reauth";
 import { FOUNDING_ACCOUNT_ID } from "@/lib/schema";
-import { readConfigInternal } from "@/lib/config";
+
+// lib/config, and lib/reauth which reads it, capture CONFIG_PATH when they
+// load, so they're imported after useScratchConfig, as the routes are
+// (lib/testing/routes.ts). Imported at the top, they read and rewrote the
+// developer's own config/config.yaml.
+let REAUTH_WINDOW_MS: number;
+let readConfigInternal: typeof import("@/lib/config").readConfigInternal;
 
 // Step-up re-authentication (#366): the confirmation route, and a guarded
 // route (the password change) seen through it — fresh sign-in passes, a
@@ -14,6 +19,8 @@ let ip = 0;
 
 beforeAll(async () => {
   await useScratchConfig();
+  ({ REAUTH_WINDOW_MS } = await import("@/lib/reauth"));
+  ({ readConfigInternal } = await import("@/lib/config"));
   ({ POST: REAUTH } = await import("./route"));
   ({ POST: PASSWORD } = await import("../password/route"));
   ({ GET: EXPORT } = await import("../config/route"));
