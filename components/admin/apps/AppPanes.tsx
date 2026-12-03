@@ -64,6 +64,41 @@ export function AppDetails({ d, set, groups, tags }: PaneProps & { groups: Group
   );
 }
 
+// Wake-on-LAN (#546): with a MAC address, the admin's search offers to wake
+// the machine ("wake nas").
+export function AppWake({ d, set }: PaneProps) {
+  return (
+    <>
+      <div className="grid gap-4 @[520px]:grid-cols-2">
+        <TextField
+          label="MAC address"
+          placeholder="aa:bb:cc:dd:ee:ff"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          hint="The machine's network card, which must have Wake-on-LAN on. Empty for none."
+          value={d.mac}
+          onChange={(e) => set({ ...d, mac: e.target.value })}
+        />
+        <TextField
+          label="Broadcast address"
+          placeholder="255.255.255.255"
+          autoComplete="off"
+          inputMode="decimal"
+          hint="Where the packet goes; empty for the local network's."
+          value={d.wakeAddress}
+          onChange={(e) => set({ ...d, wakeAddress: e.target.value })}
+        />
+      </div>
+      <p className="text-xs leading-relaxed text-ink-55">
+        With a MAC address, an admin&apos;s search offers &ldquo;Wake {d.name.trim() || "this app"}&rdquo;. It sends a magic packet and
+        says so; nothing answers one, so it can&apos;t say the machine woke. From a container, the packet reaches the network only with
+        host networking, or through a relay that forwards it.
+      </p>
+    </>
+  );
+}
+
 // One-line description of what each check method does, shown under the picker.
 function checkTypeHint(t: CheckType): string {
   switch (t) {

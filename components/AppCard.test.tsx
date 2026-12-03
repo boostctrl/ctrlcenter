@@ -29,6 +29,8 @@ const app: AppItem = {
   pushToken: "",
   group: "",
   tags: [],
+  mac: "",
+  wakeAddress: "",
 };
 
 beforeEach(() => {

@@ -156,3 +156,21 @@ describe("a bookmark's draft", () => {
     expect(validateBookmark({ ...b, url: "" })).toBe("It needs a URL.");
   });
 });
+
+describe("Wake-on-LAN in the editor (#546)", () => {
+  const base = { ...BLANK_APP, name: "NAS", url: "https://nas.lan" };
+  it("sends the MAC address and broadcast as typed, and refuses ones that aren't", () => {
+    expect(appPayload({ ...base, mac: " AA-BB-CC-DD-EE-FF ", wakeAddress: "192.168.1.255" }, false)).toMatchObject({
+      mac: "AA-BB-CC-DD-EE-FF",
+      wakeAddress: "192.168.1.255",
+    });
+    expect(validateApp({ ...base, mac: "aa:bb" })).toMatch(/MAC address/);
+    expect(validateApp({ ...base, mac: "AA-BB-CC-DD-EE-FF", wakeAddress: "nas.lan" })).toMatch(/broadcast address/);
+    expect(validateApp({ ...base, mac: "aabbccddeeff" })).toBeNull();
+  });
+
+  it("sums the section up by its MAC address, or Off", () => {
+    expect(appSummaries({ ...base, mac: "AABBCCDDEEFF" }, true, undefined).wake).toBe("aa:bb:cc:dd:ee:ff");
+    expect(appSummaries(base, true, undefined).wake).toBe("Off");
+  });
+});

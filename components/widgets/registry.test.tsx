@@ -41,6 +41,8 @@ const app: AppItem = {
   pushToken: "",
   group: "",
   tags: [],
+  mac: "",
+  wakeAddress: "",
 };
 const bookmark: BookmarkItem = {
   id: "amazon",

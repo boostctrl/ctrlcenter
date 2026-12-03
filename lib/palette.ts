@@ -2,11 +2,12 @@
 // bar's search, built from what the Monitor's integrations hold right now:
 // the Seerr requests waiting, the qBittorrent torrents and the Portainer
 // containers, on each integration with actions turned on (and the site's
-// two-factor, which every action needs, #367), and the admin's outbound
-// buttons. Each runs through its route (/api/monitor/action, with its checks
-// and its step-up for the destructive verbs, or /api/monitor/button).
+// two-factor, which every action needs, #367), the admin's outbound
+// buttons, and a Wake for each app with a MAC address. Each runs through
+// its route (/api/monitor/action, with its checks and its step-up for the
+// destructive verbs, /api/monitor/button or /api/monitor/wake).
 // Admins only: the route that serves these is.
-import type { Integration, WebhookButton } from "./schema";
+import type { AppItem, Integration, WebhookButton } from "./schema";
 import { isServiceConfigured } from "./services/registry";
 import { integrationLabels } from "./services/ids";
 import { resolveIntegration } from "./services/resolve";
@@ -33,6 +34,7 @@ export type PaletteAction = {
 } & (
   | { endpoint: "/api/monitor/action"; request: ActionRequest }
   | { endpoint: "/api/monitor/button"; request: { id: string } }
+  | { endpoint: "/api/monitor/wake"; request: { app: string } }
 );
 
 const ACTING = new Set(["seerr", "qbittorrent", "portainer"]);
@@ -41,6 +43,7 @@ export async function paletteActions(config: {
   integrations: Integration[];
   auth: { totp: { enabled: boolean } };
   settings: { webhooks: { buttons: WebhookButton[] } };
+  apps: Pick<AppItem, "id" | "name" | "mac">[];
 }): Promise<PaletteAction[]> {
   if (!config.auth.totp.enabled) return [];
   // The admin's buttons, each by its name ("Run Goodnight").
@@ -70,7 +73,21 @@ export async function paletteActions(config: {
       }
     })
   );
-  return [...buttons, ...lists.flat()];
+  // Wake-on-LAN (#546): each app with its machine's MAC address.
+  const wakes = config.apps
+    .filter((a) => a.mac)
+    .map(
+      (a): PaletteAction => ({
+        id: `wake:${a.id}`,
+        label: `Wake ${a.name}`,
+        meta: `Wake-on-LAN · ${a.mac}`,
+        words: `wake ${a.name} wake-on-lan wol ${a.mac}`.toLowerCase(),
+        destructive: false,
+        endpoint: "/api/monitor/wake",
+        request: { app: a.id },
+      })
+    );
+  return [...buttons, ...wakes, ...lists.flat()];
 }
 
 async function actionsOf(i: Integration, label: string): Promise<PaletteAction[]> {

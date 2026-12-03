@@ -109,6 +109,7 @@ describe("Apps: editing in place (#585)", () => {
       "Detailsnas.example.com",
       "VisibilityEveryone",
       "MonitoringHTTP · checks are off",
+      "Wake-on-LANOff",
     ]);
     expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("NAS");
     // The keyboard is in the editor, and the address names the app (rule 9).

@@ -8,6 +8,7 @@ import { httpUrl } from "./shared";
 import { parseJsonQuery } from "../json-query";
 import { secretFields } from "./meta";
 import { cleanTags, groupNameInput, tagsInput } from "./groups";
+import { isIpv4, isMac, normalizeMac } from "../mac";
 
 // A JSON query must parse (#294); an empty one is allowed while editing, and
 // fails the check until it's filled in.
@@ -68,6 +69,12 @@ export const appItemSchema = z.object({
   group: z.string().catch("").default(""),
   // Free-text labels an apps widget can filter on (#299).
   tags: z.array(z.unknown()).catch([]).default([]).transform(cleanTags),
+  // Wake-on-LAN (#546): the machine's MAC address ("aa:bb:cc:dd:ee:ff"),
+  // which gives the admin's command palette a Wake for it, and where the
+  // magic packet goes ("" = 255.255.255.255, the local broadcast). Neither
+  // reaches a visitor, and a backup without secrets leaves them out.
+  mac: z.string().catch("").default("").register(secretFields, { redact: "blank" }),
+  wakeAddress: z.string().catch("").default("").register(secretFields, { redact: "blank" }),
 });
 
 export const bookmarkItemSchema = z.object({
@@ -95,6 +102,17 @@ export type BookmarkItem = z.infer<typeof bookmarkItemSchema>;
 // "Create" schemas (POST): required fields are required, everything else is
 // genuinely optional and defaults are fine here since we're building a
 // brand-new full row, not merging into an existing one.
+// Wake-on-LAN's fields as typed (#546): a MAC address however it's written,
+// stored the one way, and an IPv4 broadcast address; either may be empty.
+const macInput = z
+  .string()
+  .transform(normalizeMac)
+  .refine((v) => v === "" || isMac(v), "A MAC address is six pairs of hex digits, like aa:bb:cc:dd:ee:ff");
+const wakeAddressInput = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || isIpv4(v), "A broadcast address is an IPv4 address, like 192.168.1.255");
+
 export const appInputSchema = z.object({
   name: z.string().min(1),
   subtitle: z.string().optional().default(""),
@@ -114,6 +132,8 @@ export const appInputSchema = z.object({
   audience: audienceInputSchema.nullable().optional(),
   groupName: groupNameInput.optional().default(""),
   tags: tagsInput.optional().default([]),
+  mac: macInput.optional().default(""),
+  wakeAddress: wakeAddressInput.optional().default(""),
 });
 
 export const bookmarkInputSchema = z.object({
@@ -147,6 +167,8 @@ export const appUpdateSchema = z.object({
   audience: audienceInputSchema.nullable().optional(),
   groupName: groupNameInput.optional(),
   tags: tagsInput.optional(),
+  mac: macInput.optional(),
+  wakeAddress: wakeAddressInput.optional(),
 });
 
 export const bookmarkUpdateSchema = z.object({

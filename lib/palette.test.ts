@@ -43,10 +43,15 @@ const BUTTONS = [
   { id: "reboot", name: "Reboot the NAS", method: "POST" as const, url: "https://nas.lan/reboot", body: "{}", confirm: true },
   { id: "blank", name: "", method: "GET" as const, url: "https://x.lan", body: "", confirm: false },
 ];
-const config = (allowActions: boolean, totp: boolean, buttons = [] as typeof BUTTONS) => ({
+const APPS = [
+  { id: "nas", name: "NAS", mac: "aa:bb:cc:dd:ee:ff" },
+  { id: "plex", name: "Plex", mac: "" },
+];
+const config = (allowActions: boolean, totp: boolean, buttons = [] as typeof BUTTONS, apps = [] as typeof APPS) => ({
   integrations: integrations(allowActions),
   auth: { totp: { enabled: totp } },
   settings: { webhooks: { buttons } },
+  apps,
 });
 
 beforeEach(() => vi.clearAllMocks());
@@ -85,6 +90,13 @@ describe("paletteActions", () => {
       ["Run Reboot the NAS", "Button · POST", true, "/api/monitor/button", { id: "reboot" }],
     ]);
     expect(await paletteActions(config(false, false, BUTTONS))).toEqual([]);
+  });
+
+  it("offers a Wake for each app with a MAC address (#546)", async () => {
+    const actions = await paletteActions(config(false, true, [], APPS));
+    expect(actions).toEqual([
+      expect.objectContaining({ label: "Wake NAS", meta: "Wake-on-LAN · aa:bb:cc:dd:ee:ff", destructive: false, endpoint: "/api/monitor/wake", request: { app: "nas" } }),
+    ]);
   });
 
   it("leaves out an integration it can't reach, keeping the rest", async () => {

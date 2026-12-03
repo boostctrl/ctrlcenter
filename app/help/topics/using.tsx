@@ -88,16 +88,15 @@ export function Search() {
           </li>
         </ul>
         <P>
-          For an admin the search runs actions too: what the integrations
-          with <strong>Allow actions from the dashboard</strong> on can do
-          right now. Approve
-          or decline a Seerr request, pause, resume or delete a torrent
-          (its files kept), and start, stop or restart a container. Type
-          what to do and to what (&ldquo;restart plex&rdquo;,
-          &ldquo;approve dune&rdquo;) and <Kbd>Enter</Kbd> runs it, through
-          the same checks as the Monitor. Anything that can&apos;t be undone
-          asks first: press it again to confirm, or <Kbd>Esc</Kbd> to take
-          it back.
+          For an admin the search runs actions too. From the integrations
+          with <strong>Allow actions from the dashboard</strong> on: approve
+          or decline a Seerr request, pause, resume or delete a torrent (its
+          files kept), and start, stop or restart a container. Then run one
+          of the outbound buttons, or wake an app&apos;s machine. Type what
+          to do and to what (&ldquo;restart plex&rdquo;, &ldquo;approve
+          dune&rdquo;, &ldquo;wake nas&rdquo;) and <Kbd>Enter</Kbd> runs it.
+          Anything that can&apos;t be undone asks first: press it again to
+          confirm, or <Kbd>Esc</Kbd> to take it back.
         </P>
       </Part>
       <Part title="Bang shortcuts">

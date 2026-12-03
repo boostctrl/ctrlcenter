@@ -23,7 +23,7 @@ import { useAppStatuses } from "./useAppStatuses";
 import { BulkBar, useBulkSelect } from "../bulk";
 import { VisibilityFields, visibilitySummary } from "../editor/fields";
 import type { Target } from "../editor/editorMachine";
-import { AppDetails, AppMonitoring } from "./AppPanes";
+import { AppDetails, AppMonitoring, AppWake } from "./AppPanes";
 import { BLANK_APP, appPayload, appSummaries, draftOfApp, host, stateWord, validateApp, type AppDraft } from "./appDraft";
 
 // The Apps page (#585): the list, and the editor a row opens into, in place.
@@ -321,6 +321,12 @@ export default function AppsManager({
                 onAdvancedOpen={setAdvancedOpen}
               />
             ),
+          },
+          {
+            id: "wake",
+            label: "Wake-on-LAN",
+            summary: appSummaries(draft, statusChecksEnabled, undefined).wake,
+            content: <AppWake d={draft} set={set} />,
           },
         ]}
       />

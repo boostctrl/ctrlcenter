@@ -66,7 +66,10 @@ export function useSiteSearchState(index: SearchIndex, done: () => void) {
       body: JSON.stringify(a.request),
     }).catch(() => null);
     if (res?.ok) {
-      setNotice({ tone: "ok", text: `Done: ${a.label}.` });
+      // A route may say what was done in its own words: a wake packet is
+      // sent, and that's all anyone can say of it.
+      const body = (await res.json().catch(() => null)) as { said?: string } | null;
+      setNotice({ tone: "ok", text: body?.said ?? `Done: ${a.label}.` });
       void readActions();
     } else {
       const body = res ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;

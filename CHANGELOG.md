@@ -135,6 +135,11 @@ here.
   script on another box. The address is kept like an API key; one marked
   **Ask first** waits to be pressed again. Like the integrations' actions,
   buttons are an admin's and need two-factor authentication on. (#546)
+- **Wake-on-LAN.** An app's new Wake-on-LAN section takes its machine's
+  MAC address (and a broadcast address, if not the local network's); the
+  admin's search then offers "Wake" and its name, which sends a magic
+  packet and says it was sent. From a container it needs host networking
+  or a relay to reach the network: Help says how. (#546)
 
 ### Changed
 

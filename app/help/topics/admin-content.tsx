@@ -131,6 +131,21 @@ export function Apps() {
           </li>
         </ul>
       </Part>
+      <Part title="Wake-on-LAN">
+        <P>
+          An app&apos;s <strong>Wake-on-LAN</strong> section takes the MAC
+          address of the machine it runs on, and the broadcast address its
+          packet goes to (empty for the local network&apos;s). With one set,
+          your search offers <em>Wake</em> and the app&apos;s name, which
+          sends the machine a magic packet. Its network card must have
+          Wake-on-LAN on. Nothing answers a magic packet, so CtrlCenter says
+          it sent one and no more. From a container, the packet reaches the
+          network only with host networking (<Code>network_mode: host</Code>),
+          or through a relay that forwards it to the network&apos;s
+          broadcast address. Like the integrations&apos; actions, Wake is an
+          admin&apos;s, and needs two-factor authentication on.
+        </P>
+      </Part>
     </>
   );
 }

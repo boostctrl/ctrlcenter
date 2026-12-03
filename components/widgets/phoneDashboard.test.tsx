@@ -48,6 +48,8 @@ const app = (id: string, name: string): AppItem => ({
   pushToken: "",
   group: "",
   tags: [],
+  mac: "",
+  wakeAddress: "",
 });
 const apps = [app("plex", "Plex"), app("nas", "NAS"), app("wiki", "Wiki")];
 const data = {

@@ -3,6 +3,7 @@ import { CHECK_TYPES, type AppStatus, type CheckType } from "@/lib/status";
 import { groupName } from "@/lib/groups";
 import { parseJsonQuery } from "@/lib/json-query";
 import { withHttpScheme } from "@/lib/urls";
+import { isIpv4, isMac, normalizeMac } from "@/lib/mac";
 import { audienceSize } from "../editor/fields";
 
 // An app as its in-place editor holds it (#585): every field as typed, and
@@ -60,6 +61,10 @@ export type AppDraft = {
   interval: string;
   timeout: string;
   retries: string;
+  // Wake-on-LAN (#546): the machine's MAC address and the broadcast its
+  // packet goes to, "" for none and for the local one.
+  mac: string;
+  wakeAddress: string;
 };
 
 export const BLANK_APP: AppDraft = {
@@ -87,6 +92,8 @@ export const BLANK_APP: AppDraft = {
   interval: "",
   timeout: "",
   retries: "",
+  mac: "",
+  wakeAddress: "",
 };
 
 export function modeFromExpect(v: string): UpMode {
@@ -137,6 +144,8 @@ export function draftOfApp(app: AppItem, groups: Group[]): AppDraft {
     interval: num(app.interval),
     timeout: num(app.timeout),
     retries: num(app.retries),
+    mac: app.mac ?? "",
+    wakeAddress: app.wakeAddress ?? "",
   };
 }
 
@@ -182,6 +191,8 @@ export function appPayload(d: AppDraft, editing: boolean) {
     interval: optional(d.interval),
     timeout: optional(d.timeout),
     retries: optional(d.retries),
+    mac: d.mac.trim(),
+    wakeAddress: d.wakeAddress.trim(),
   };
 }
 
@@ -222,6 +233,8 @@ export function validateApp(d: AppDraft): string | null {
       numberProblem("Retries", d.retries, 0, 5);
     if (problem) return problem;
   }
+  if (d.mac.trim() && !isMac(normalizeMac(d.mac))) return "The MAC address is six pairs of hex digits, like aa:bb:cc:dd:ee:ff.";
+  if (d.wakeAddress.trim() && !isIpv4(d.wakeAddress)) return "The broadcast address is an IPv4 address, like 192.168.1.255.";
   return null;
 }
 
@@ -260,5 +273,6 @@ export function appSummaries(d: AppDraft, checksOn: boolean, status: AppStatus |
     : !checksOn
       ? `${checkLabel(d.checkType)} · checks are off`
       : `${checkLabel(d.checkType)} · ${stateWord(status).toLowerCase()}`;
-  return { details, monitoring };
+  const wake = d.mac.trim() ? normalizeMac(d.mac) : "Off";
+  return { details, monitoring, wake };
 }

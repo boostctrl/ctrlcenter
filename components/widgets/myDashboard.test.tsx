@@ -35,6 +35,8 @@ const app = (id: string, name: string, group: string): AppItem => ({
   pushToken: "",
   group,
   tags: [],
+  mac: "",
+  wakeAddress: "",
 });
 const apps = [app("plex", "Plex", "media"), app("jellyfin", "Jellyfin", "media"), app("wiki", "Wiki", "tools")];
 const data = {
