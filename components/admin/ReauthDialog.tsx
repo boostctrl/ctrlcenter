@@ -29,7 +29,8 @@ export default function ReauthDialog() {
   const pendingRef = useRef<Pending | null>(null);
 
   useEffect(() => {
-    registerReauthPrompt(
+    // Only this dialog goes when it does: another can be on the page.
+    return registerReauthPrompt(
       (totpRequired, mode, options) =>
         new Promise<boolean>((resolve) => {
           const next = { totpRequired, mode, options, resolve };
@@ -45,7 +46,6 @@ export default function ReauthDialog() {
           }
         })
     );
-    return () => registerReauthPrompt(null);
   }, []);
 
   function settle(ok: boolean) {

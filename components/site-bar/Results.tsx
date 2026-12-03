@@ -1,53 +1,110 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Icon from "@/components/Icon";
+import { fetchWithReauth } from "@/components/admin/reauth";
 import { siteSearch, type SearchGroup, type SearchIndex, type SearchResult } from "@/lib/site-search";
+import type { PaletteAction } from "@/lib/palette";
 import { Glyph } from "./glyphs";
 import { CURRENT, GROUP, ITEM, ITEM_ICON } from "./styles";
 
+// What the search says of an action it ran, or is running (#546).
+export type SearchNotice = { tone: "busy" | "ok" | "error"; text: string };
+
+// How long the actions read when the search opens are used before they are
+// read again: they are what the integrations hold, which moves.
+const ACTIONS_FRESH_MS = 30_000;
+
 // The search the site bar (#640) and the phone's bottom bar (#641) share:
 // what is typed, the results in groups, the one highlighted, and going to
-// one.
+// one. An admin's runs actions too (#546): read once typing starts, run on
+// Enter, and a destructive one only on a second Enter.
 export function useSiteSearchState(index: SearchIndex, done: () => void) {
   const router = useRouter();
   const [query, setQueryState] = useState("");
-  const [active, setActive] = useState(0);
-  const groups = useMemo(() => siteSearch(query, index), [query, index]);
+  const [active, setActiveState] = useState(0);
+  const [actions, setActions] = useState<PaletteAction[]>([]);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [notice, setNotice] = useState<SearchNotice | null>(null);
+  const readAt = useRef(0);
+  const groups = useMemo(() => siteSearch(query, index, actions), [query, index, actions]);
   const results = groups.flatMap((g) => g.results);
   const activeResult = results[Math.min(active, results.length - 1)];
 
+  const readActions = useCallback(async () => {
+    readAt.current = Date.now();
+    const res = await fetch("/api/monitor/palette", { cache: "no-store" }).catch(() => null);
+    const body = res?.ok ? ((await res.json().catch(() => null)) as { actions?: PaletteAction[] } | null) : null;
+    if (Array.isArray(body?.actions)) setActions(body.actions);
+  }, []);
+  const wantsActions = Boolean(index.actions) && query.trim() !== "";
+  useEffect(() => {
+    if (wantsActions && Date.now() - readAt.current > ACTIONS_FRESH_MS) void readActions();
+  }, [wantsActions, readActions]);
+
   const setQuery = (q: string) => {
     setQueryState(q);
-    setActive(0);
+    setActiveState(0);
+    setConfirming(null);
+    setNotice(null);
+  };
+  const setActive = (i: number) => {
+    setActiveState(i);
+    setConfirming(null);
   };
 
+  async function run(a: PaletteAction) {
+    setConfirming(null);
+    setNotice({ tone: "busy", text: `${a.label}…` });
+    // The Monitor's own route, with its checks; a destructive verb asks
+    // the admin to confirm it's them if they haven't lately.
+    const res = await fetchWithReauth("/api/monitor/action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(a.request),
+    }).catch(() => null);
+    if (res?.ok) {
+      setNotice({ tone: "ok", text: `Done: ${a.label}.` });
+      void readActions();
+    } else {
+      const body = res ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;
+      setNotice({ tone: "error", text: `${a.label} didn't work${body?.error ? `: ${body.error}` : "."}` });
+    }
+  }
+
   function go(r: SearchResult) {
+    if (r.action) {
+      if (r.action.destructive && confirming !== r.id) setConfirming(r.id);
+      else void run(r.action);
+      return;
+    }
     setQuery("");
     done();
     if (r.newTab) window.open(r.href, "_blank", "noopener,noreferrer");
     else router.push(r.href);
   }
 
-  // Arrows move, Enter goes; Escape clears, and on an empty field leaves.
+  // Arrows move, Enter goes; Escape takes back a confirmation, then clears,
+  // and on an empty field leaves.
   function onKey(e: KeyboardEvent<HTMLInputElement>, leave: () => void) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!results.length) return;
       e.preventDefault();
-      setActive((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
+      setActive((active + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
     } else if (e.key === "Enter") {
       if (activeResult) {
         e.preventDefault();
         go(activeResult);
       }
     } else if (e.key === "Escape") {
-      if (query) setQuery("");
+      if (confirming) setConfirming(null);
+      else if (query) setQuery("");
       else leave();
     }
   }
 
-  return { query, setQuery, groups, results, activeResult, setActive, go, onKey };
+  return { query, setQuery, groups, results, activeResult, setActive, go, onKey, confirming, notice };
 }
 
 export const optionId = (listId: string, r: SearchResult) => `${listId}-${r.id}`;
@@ -61,6 +118,8 @@ export function ResultsList({
   setActive,
   go,
   className,
+  confirming = null,
+  notice = null,
 }: {
   id: string;
   groups: SearchGroup[];
@@ -69,16 +128,23 @@ export function ResultsList({
   setActive: (i: number) => void;
   go: (r: SearchResult) => void;
   className: string;
+  // The destructive action waiting for a second Enter, and what the last
+  // one did (#546).
+  confirming?: string | null;
+  notice?: SearchNotice | null;
 }) {
   return (
-    <div
-      id={id}
-      role="listbox"
-      aria-label="Results"
-      // A result is picked with a press; the field keeps its focus till then.
-      onMouseDown={(e) => e.preventDefault()}
-      className={className}
-    >
+    // A result is picked with a press; the field keeps its focus till then.
+    <div onMouseDown={(e) => e.preventDefault()} className={className}>
+      {/* What an action did (#546), said where the eye is, outside the
+          list, which holds results alone. */}
+      <p
+        role="status"
+        className={notice ? `px-3 pt-2 pb-1 text-sm ${notice.tone === "error" ? "text-status-down" : notice.tone === "ok" ? "text-status-up" : "text-ink-70"}` : "sr-only"}
+      >
+        {notice?.text ?? ""}
+      </p>
+      <div id={id} role="listbox" aria-label="Results">
       {groups.length === 0 ? (
         <p className="px-3 py-4 text-sm text-ink-60">Nothing here matches.</p>
       ) : (
@@ -89,6 +155,7 @@ export function ResultsList({
             </div>
             {g.results.map((r) => {
               const on = r === activeResult;
+              const asking = confirming === r.id;
               return (
                 <div
                   key={r.id}
@@ -103,17 +170,24 @@ export function ResultsList({
                     {r.kind === "app" || r.kind === "bookmark" ? (
                       <Icon icon={r.icon ?? ""} name={r.label} size={20} />
                     ) : (
-                      <Glyph name={r.kind === "board" ? "board" : r.kind === "web" ? "search" : "link"} />
+                      <Glyph name={r.kind === "board" ? "board" : r.kind === "web" ? "search" : r.kind === "action" ? "action" : "link"} />
                     )}
                   </span>
-                  <span className="min-w-0 truncate">{r.label}</span>
-                  {r.meta && <span className="ml-auto shrink-0 pl-3 text-[0.8125rem] text-ink-55">{r.meta}</span>}
+                  <span className="min-w-0 truncate">{asking ? `${r.label}?` : r.label}</span>
+                  {/* "Press": Enter, or a tap on a phone. */}
+                  {asking ? (
+                    <span className="ml-auto shrink-0 pl-3 text-[0.8125rem] font-semibold text-status-warning">Press again to confirm</span>
+                  ) : (
+                    // The details give way before the name does.
+                    r.meta && <span className="ml-auto min-w-0 shrink-[3] truncate pl-3 text-[0.8125rem] text-ink-55">{r.meta}</span>
+                  )}
                 </div>
               );
             })}
           </div>
         ))
       )}
+      </div>
     </div>
   );
 }

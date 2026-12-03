@@ -13,6 +13,7 @@ import { ResultsList, optionId, useSiteSearchState } from "./Results";
 import { CURRENT, DROP, GROUP, ITEM, ITEM_ICON } from "./styles";
 import BottomBar from "./BottomBar";
 import PlaceNote from "./PlaceNote";
+import ReauthDialog from "@/components/admin/ReauthDialog";
 
 // The site bar (#640): along the top of every page on a larger screen, flush
 // with the top edge, in place of the corner button and the page strip. The
@@ -57,7 +58,7 @@ export default function SiteBarClient(props: SiteBarProps) {
   const menuId = useId();
 
   const search = useSiteSearchState(index, () => inputRef.current?.blur());
-  const { query, setQuery, groups, results, activeResult, setActive, go } = search;
+  const { query, setQuery, groups, results, activeResult, setActive, go, confirming, notice } = search;
   const open = focused && query.trim() !== "" && searchField;
   // Customize (#642, #643): your own changes to the board you're on, for
   // anyone, signed in or not.
@@ -216,6 +217,8 @@ export default function SiteBarClient(props: SiteBarProps) {
               activeResult={activeResult}
               setActive={setActive}
               go={go}
+              confirming={confirming}
+              notice={notice}
               className={`${DROP} left-1/2 max-h-[27.5rem] w-[min(37.5rem,calc(100%-3rem))] -translate-x-1/2 overflow-y-auto`}
             />
           )}
@@ -309,6 +312,9 @@ export default function SiteBarClient(props: SiteBarProps) {
         </div>
       </header>
       <BottomBar props={props} />
+      {/* The palette's destructive actions ask the admin to confirm it's
+          them (#546), on any page. */}
+      {index.actions && <ReauthDialog />}
     </>
   );
 }

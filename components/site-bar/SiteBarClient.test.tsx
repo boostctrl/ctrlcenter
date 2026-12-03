@@ -107,6 +107,62 @@ describe("the site bar's search", () => {
   });
 });
 
+describe("the palette's actions (#546)", () => {
+  const request = { integration: "portainer", service: "portainer", action: "restart", endpoint: 1, container: "c".repeat(12) };
+  const ACTIONS = [
+    { id: "r", label: "Restart plex", meta: "Portainer · Up 2 hours", words: "restart plex portainer up 2 hours container", destructive: true, request },
+    { id: "s", label: "Start backup", meta: "Portainer · Exited", words: "start backup portainer exited container", destructive: false, request: { ...request, action: "start" } },
+  ];
+  let posted: unknown[];
+  beforeEach(() => {
+    posted = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/monitor/palette") return Response.json({ actions: ACTIONS });
+        if (url === "/api/monitor/action") {
+          posted.push(JSON.parse(String(init!.body)));
+          return Response.json({ ok: true });
+        }
+        return Response.json({});
+      })
+    );
+  });
+  const admin = { ...base, admin: true, index: { ...base.index, actions: true } };
+
+  it("runs a destructive one on a second Enter, and Escape takes the first back", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...admin} />);
+    await user.type(field(), "restart plex");
+    await screen.findByRole("option", { name: /Restart plex/ });
+    await user.keyboard("{Enter}");
+    screen.getByRole("option", { name: /Restart plex\?.*Press again to confirm/ });
+    expect(posted).toEqual([]);
+    await user.keyboard("{Escape}");
+    screen.getByRole("option", { name: /^Restart plexPortainer/ });
+    expect((field() as HTMLInputElement).value).toBe("restart plex");
+    await user.keyboard("{Enter}{Enter}");
+    expect(posted).toEqual([request]);
+    await screen.findByText("Done: Restart plex.");
+  });
+
+  it("runs one that undoes itself on the first Enter", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...admin} />);
+    await user.type(field(), "start backup");
+    await screen.findByRole("option", { name: /Start backup/ });
+    await user.keyboard("{Enter}");
+    expect(posted).toEqual([{ ...request, action: "start" }]);
+  });
+
+  it("asks a visitor's search for none", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...base} />);
+    await user.type(field(), "restart plex");
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => u === "/api/monitor/palette")).toBe(false);
+  });
+});
+
 describe("the site bar's menu", () => {
   it("holds the boards and pages, and what is yours, and closes on Escape", async () => {
     const user = userEvent.setup();

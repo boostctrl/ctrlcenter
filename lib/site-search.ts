@@ -3,6 +3,7 @@
 // bang, the top match, or a search of the web. Pure, so the bar and its
 // tests share it.
 import { appBangMap, buildSearchUrl, engineLabel, parseBang, resolveBang, type SearchConfig } from "./search";
+import type { PaletteAction } from "./palette";
 
 export type SearchApp = { id: string; name: string; subtitle: string; url: string; icon: string; tags: string[] };
 export type SearchBookmark = { id: string; name: string; url: string; icon: string; group: string };
@@ -14,18 +15,22 @@ export type SearchIndex = {
   boards: SearchPlace[];
   pages: SearchPlace[];
   search: SearchConfig;
+  // An admin's search runs actions too (#546), read when the search opens.
+  actions?: boolean;
 };
 
 // One result. An app, a bookmark, a bang or a web search opens in a new
 // tab; a board or a page in this one.
 export type SearchResult = {
   id: string;
-  kind: "app" | "bookmark" | "board" | "page" | "bang" | "web";
+  kind: "app" | "bookmark" | "board" | "page" | "bang" | "web" | "action";
   label: string;
   meta: string;
   href: string;
   icon?: string;
   newTab: boolean;
+  // An action's (#546): what it runs, and whether it asks first.
+  action?: PaletteAction;
 };
 export type SearchGroup = { name: string; results: SearchResult[] };
 
@@ -35,12 +40,27 @@ const MAX_PER_GROUP = 6;
 
 const has = (q: string, ...fields: string[]) => fields.some((f) => f.toLowerCase().includes(q));
 
+// The verbs an action starts with (lib/palette.ts): a search that starts
+// with one lists the actions first, so "restart plex" restarts it rather
+// than opening Plex.
+const ACTION_VERBS = new Set(["start", "stop", "restart", "pause", "resume", "delete", "approve", "decline"]);
+
 // The groups for a query, in the order they show; the first result of the
 // first group is what Enter opens.
-export function siteSearch(query: string, index: SearchIndex): SearchGroup[] {
+export function siteSearch(query: string, index: SearchIndex, actions: readonly PaletteAction[] = []): SearchGroup[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const groups: SearchGroup[] = [];
+  // Every word of the search in the action's words, in any order.
+  const words = q.split(/\s+/);
+  const acting = actions.filter((a) => words.every((w) => a.words.includes(w))).slice(0, MAX_PER_GROUP);
+  const actionGroup: SearchGroup | null = acting.length
+    ? {
+        name: "Actions",
+        results: acting.map((a) => ({ id: `action:${a.id}`, kind: "action", label: a.label, meta: a.meta, href: "", newTab: false, action: a })),
+      }
+    : null;
+  if (actionGroup && ACTION_VERBS.has(words[0])) groups.push(actionGroup);
 
   // A leading !bang is a command: where it goes, or that it goes nowhere.
   const bang = parseBang(query);
@@ -77,6 +97,7 @@ export function siteSearch(query: string, index: SearchIndex): SearchGroup[] {
     ...index.pages.filter((p) => has(q, p.name)).map((p): SearchResult => ({ id: `page:${p.id}`, kind: "page", label: p.name, meta: "Page", href: p.href, newTab: false })),
   ];
   if (places.length) groups.push({ name: "Go to", results: places });
+  if (actionGroup && !ACTION_VERBS.has(words[0])) groups.push(actionGroup);
 
   const web = buildSearchUrl(index.search, query);
   if (web) {

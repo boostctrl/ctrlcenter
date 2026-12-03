@@ -55,3 +55,32 @@ describe("siteSearch", () => {
     expect(siteSearch("zzz", off)).toEqual([]);
   });
 });
+
+describe("siteSearch's actions (#546)", () => {
+  const action = (id: string, label: string, meta: string, destructive = false) => ({
+    id,
+    label,
+    meta,
+    words: `${label} ${meta} container`.toLowerCase(),
+    destructive,
+    request: { integration: "portainer", service: "portainer" as const, action: "restart" as const, endpoint: 1, container: "a".repeat(12) },
+  });
+  const ACTIONS = [action("r-plex", "Restart plex", "Portainer · Up 2 hours", true), action("s-plex", "Stop plex", "Portainer · Up 2 hours", true), action("s-nas", "Start nas-backup", "Portainer · Exited")];
+  const groups = (q: string) => siteSearch(q, index, ACTIONS).map((g) => [g.name, g.results.map((r) => r.label)]);
+
+  it("lists the actions first for a search that starts with a verb, so Enter runs it", () => {
+    expect(groups("restart plex")[0]).toEqual(["Actions", ["Restart plex"]]);
+    const [first] = siteSearch("restart plex", index, ACTIONS);
+    expect(first.results[0]).toMatchObject({ kind: "action", action: { destructive: true } });
+  });
+
+  it("lists them after the places otherwise, every word found in any order", () => {
+    expect(groups("plex").map(([name]) => name)).toEqual(["Apps", "Actions", "The web"]);
+    expect(groups("plex stop")).toContainEqual(["Actions", ["Stop plex"]]);
+    expect(groups("nas exited")).toContainEqual(["Actions", ["Start nas-backup"]]);
+  });
+
+  it("has none without the actions to search", () => {
+    expect(siteSearch("restart plex", index).map((g) => g.name)).not.toContain("Actions");
+  });
+});

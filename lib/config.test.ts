@@ -1080,6 +1080,7 @@ describe("readConfigInternal stays off public surfaces", () => {
     "app/api/config/route.ts",
     // Admin-only integration snapshot: reads once, then gates on the hash.
     "app/api/monitor/route.ts",
+    "app/api/monitor/palette/route.ts",
     // What needs the admin (#591): admin-only, and read once per poll.
     "app/api/overview/route.ts",
     // Admin-only per-service detail: same read-once-then-gate as the snapshot.

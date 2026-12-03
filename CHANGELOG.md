@@ -122,6 +122,13 @@ here.
   service's own page, so 16 services take half the height they did. The
   calendar's month shows a dot an event in each day, and the day you press
   lists its events under the grid, today's to start. (#645)
+- **Run actions from the search.** For an admin, the search in the site
+  bar and on a phone lists what the integrations with actions on can do
+  right now: approve or decline a Seerr request, pause, resume or delete a
+  torrent, start, stop or restart a container. Type what to do and to what
+  ("restart plex") and Enter runs it, through the same checks as the
+  Monitor; anything that can't be undone asks you to press it again first.
+  (#546)
 
 ### Changed
 

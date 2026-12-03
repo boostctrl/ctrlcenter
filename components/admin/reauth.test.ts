@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchWithReauth, registerReauthPrompt } from "./reauth";
+import { fetchWithReauth, registerReauthPrompt, requestReauth } from "./reauth";
 
 // fetchWithReauth: a 403 asking for a confirmation, and a 401 from a session
 // that ended (#399), both go through the dialog and retry once.
@@ -61,5 +61,20 @@ describe("fetchWithReauth", () => {
   it("returns the response untouched when no dialog is mounted", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ error: "Unauthorized" }, { status: 401 })));
     expect((await fetchWithReauth("/api/settings")).status).toBe(401);
+  });
+});
+
+describe("two dialogs on a page (#546)", () => {
+  it("asks the latest, and the one that goes takes only itself", async () => {
+    registerReauthPrompt(null);
+    const first = vi.fn(async () => true);
+    const second = vi.fn(async () => true);
+    registerReauthPrompt(first);
+    const dropSecond = registerReauthPrompt(second);
+    await requestReauth();
+    expect(second).toHaveBeenCalledTimes(1);
+    dropSecond();
+    await requestReauth();
+    expect(first).toHaveBeenCalledTimes(1);
   });
 });

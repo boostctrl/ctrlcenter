@@ -19,11 +19,21 @@ export type ReauthMode = "confirm" | "signin";
 export type ReauthOptions = { provider?: string; password?: boolean };
 type Prompt = (totpRequired: boolean, mode: ReauthMode, options: ReauthOptions) => Promise<boolean>;
 
-let prompt: Prompt | null = null;
+// The dialogs on the page, the latest on top: a page can hold two (the site
+// bar's for the palette's actions, #546, and the page's own), and the one
+// that goes takes only itself with it. Null clears them all.
+let prompts: Prompt[] = [];
 let pending: Promise<boolean> | null = null;
 
-export function registerReauthPrompt(p: Prompt | null): void {
-  prompt = p;
+export function registerReauthPrompt(p: Prompt | null): () => void {
+  if (!p) {
+    prompts = [];
+    return () => {};
+  }
+  prompts = [...prompts, p];
+  return () => {
+    prompts = prompts.filter((x) => x !== p);
+  };
 }
 
 // Ask the admin to confirm their credentials. Concurrent callers (two
@@ -34,6 +44,7 @@ export function requestReauth(
   mode: ReauthMode = "confirm",
   options: ReauthOptions = {}
 ): Promise<boolean> {
+  const prompt = prompts.at(-1);
   if (!prompt) return Promise.resolve(false);
   if (!pending) {
     pending = prompt(totpRequired, mode, options).finally(() => {

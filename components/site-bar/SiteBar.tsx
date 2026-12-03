@@ -62,6 +62,10 @@ export default async function SiteBar({
         boards: boards.map(({ id, name, href, icon }) => ({ id, name, href, icon })),
         pages: [...pages.map(({ id, name, href }) => ({ id, name, href })), { id: "you", name: account ? "You" : "Settings", href: "/you" }],
         search: { engine: settings.search.engine, customUrl: settings.search.customUrl, bangs: settings.search.bangs },
+        // An admin's search runs the integrations' actions (#546). Which
+        // have them on, the page can't see (the integrations are the
+        // admin's alone): the palette's route answers none at once.
+        actions: isAdmin,
       }}
       searchField={settings.search.field}
       backdrop={settings.siteBar.backdrop}
