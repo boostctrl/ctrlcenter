@@ -53,10 +53,29 @@ const clean = (l: ChannelLog): ChannelLog => ({
   skipped: l.skipped.filter(isEntry).slice(0, SKIPPED_PER_CHANNEL),
 });
 
+// The lines still being written. Some are written without waiting (a
+// channel that skipped an alert, a note in a down alert's place), from code
+// that can't wait; what sends alerts waits for them all before it returns,
+// so none lands after it, in state that has since moved on: in a test, the
+// next test's, which it once wiped (a CI flake of "keeps one line per
+// delivery ... through a restart").
+const writing = new Set<Promise<void>>();
+export async function deliveryRecordsWritten(): Promise<void> {
+  while (writing.size > 0) await Promise.all([...writing]);
+}
+
 // Add a line to a channel's log, newest first, or update the one with the
 // same `ref`. Loads the state first: the whole file is rewritten, so a write
 // before it was read would lose the other books. Never throws.
-export async function recordDelivery(channel: string, entry: DeliveryEntry): Promise<void> {
+export function recordDelivery(channel: string, entry: DeliveryEntry): Promise<void> {
+  const line = record(channel, entry);
+  writing.add(line);
+  const done = () => void writing.delete(line);
+  line.then(done, done);
+  return line;
+}
+
+async function record(channel: string, entry: DeliveryEntry): Promise<void> {
   await loadAlertState();
   const book = readBook("sent", isLog);
   const log = clean(book.get(channel) ?? { recent: [], skipped: [] });

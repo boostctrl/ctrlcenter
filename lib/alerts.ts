@@ -10,7 +10,7 @@ import {
   type AlertSubjectKind,
 } from "./alert-channels";
 import { loadAlertState, readBook, writeBook } from "./alert-state";
-import { recordDelivery } from "./delivery-log";
+import { deliveryRecordsWritten, recordDelivery } from "./delivery-log";
 import { log, hostOf, errorReason } from "./log";
 import { resolveSecret } from "./secrets";
 import { readCappedBytes } from "./fetch-body";
@@ -1169,6 +1169,7 @@ export async function retryDeliveries(config: AlertConfig, intervalMinutes: numb
   } catch (e) {
     log.warn("alert retry failed", { reason: errorReason(e) });
   } finally {
+    await deliveryRecordsWritten();
     retrying = false;
   }
 }
@@ -1387,6 +1388,8 @@ export async function dispatchAlerts(
       return targets.map((ch) => deliverOrHold(ch, name(ch), out, quietKindOf(event.type), site?.timeZone ?? "UTC"));
     })
   );
+  // The lines written without waiting (lib/delivery-log.ts), done too.
+  await deliveryRecordsWritten();
 }
 
 // Called by the poller each tick. `priorStreaks` is each app's run of failed
