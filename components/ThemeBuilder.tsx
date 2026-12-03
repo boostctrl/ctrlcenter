@@ -1,33 +1,39 @@
 "use client";
 
-import { useState } from "react";
-import { ChipGroup } from "./ChipGroup";
-import { useEdgeFade } from "./useEdgeFade";
-import type { ThemePack, VisitorTheming } from "@/lib/theme";
+import { Fragment, useEffect, useId, useState } from "react";
+import { DEFAULT_THEME_NAME, packDesign, packKey, packScene, type ThemePack, type VisitorTheming } from "@/lib/theme";
+import type { CustomTheme } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
-import { TABS, type TabId } from "./theme-builder/constants";
-import { useThemeDraft } from "./theme-builder/useThemeDraft";
-import ThemesTab from "./theme-builder/ThemesTab";
-import ColorsTab from "./theme-builder/ColorsTab";
-import DesignTab from "./theme-builder/DesignTab";
-import TuneTab from "./theme-builder/TuneTab";
-import SceneTab from "./theme-builder/SceneTab";
-import FontTab from "./theme-builder/FontTab";
-import { PreviewCard } from "./theme-builder/PreviewCard";
+import { DESIGN_NAMES } from "./theme-builder/constants";
+import { useThemeDraft, type ThemeDraft } from "./theme-builder/useThemeDraft";
+import { OptionCard } from "./theme-builder/OptionCard";
+import { ThemeTile } from "./theme-builder/ThemeTile";
+import ThemeEditor, { ModeSwitch } from "./theme-builder/ThemeEditor";
+import type { Mode } from "./prefs/themeApply";
 
-// The visitor theme builder: a header (mode switch), a tab strip and a footer
-// (save/reset) around the open tab. The draft and every action live in
-// useThemeDraft; each tab is its own component under ./theme-builder, editing
-// through that draft.
+// Your themes (#639), in the admin's Themes pattern (#587): the site's themes
+// and your own as tiles; pressing one puts it on and opens its editor under
+// its row, with Dark and Light in the editor's header. A site theme is kept
+// as it is: changing one saves a theme of your own. What may be changed
+// follows Admin → Site look → Visitors can change (#335): under "themes
+// only" the tiles are all there is.
+//
+// `promote` is only passed for an admin session: it offers "set as site
+// theme" and "add to site themes" on your own themes, and carries the site
+// default's mode, which promotion keeps.
 
-// `promote` is only passed for an admin session: it enables "set as site
-// theme" on each saved theme and carries the site default's current mode,
-// which promotion must preserve (the settings API replaces the whole theme
-// object). Promotion is a snapshot — later edits to the saved theme don't
-// follow it.
-// `policy` (#335): under "packs" only the site's themes and the mode are
-// offered — no tabs, no saved themes, no codes — and Reset returns to the
-// site default.
+type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string };
+
+// Which theme a mode is wearing: a site theme, one of yours, or your own
+// colors.
+function wornName(d: ThemeDraft, packs: ThemePack[], mode: Mode): string {
+  return (
+    packs.find((p) => d.packActive(p, mode))?.name ??
+    d.customThemes.find((t) => d.savedActive(t))?.name ??
+    "your own look"
+  );
+}
+
 export default function ThemeBuilder({
   packs,
   policy = "all",
@@ -38,212 +44,255 @@ export default function ThemeBuilder({
   promote?: { siteMode: "system" | "light" | "dark" };
 }) {
   const packsOnly = policy === "packs";
-  const draft = useThemeDraft(promote);
-  const {
-    setPreviewMode,
-    resetTheme,
-    confirm,
-    editMode,
-    name,
-    setName,
-    saveFailed,
-    saveTheme,
-    appliedName,
-    modified,
-    revertToApplied,
-  } = draft;
+  const d = useThemeDraft(promote);
+  const { editMode, customThemes } = d;
+  const [open, setOpen] = useState<Open | null>(null);
+  // A site theme saved as one of yours: its editor follows it once the list
+  // holds it.
+  const [justSaved, setJustSaved] = useState<string | null>(null);
+  const editorId = useId();
+  const packsLabel = useId();
+  const savedLabel = useId();
 
-  const [tab, setTab] = useState<TabId>("themes");
+  useEffect(() => {
+    if (!justSaved) return;
+    const t = [...customThemes].reverse().find((x) => x.name === justSaved);
+    if (!t) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the stored list
+    setOpen({ kind: "saved", id: t.id });
+    setJustSaved(null);
+  }, [justSaved, customThemes]);
 
-  // The tablist scrolls horizontally when the tabs overflow a narrow phone; the
-  // shared edge fade signals which side is clipped (#143).
-  const {
-    ref: tablistRef,
-    onScroll: measureTabClip,
-    style: tabMaskStyle,
-  } = useEdgeFade<HTMLDivElement>();
+  const close = () => {
+    setOpen(null);
+    // Back to the mode you chose, after looking at the other one.
+    d.setPreviewMode(null);
+  };
+  const isOpen = (o: Open) =>
+    !!open && (o.kind === "pack" ? open.kind === "pack" && open.key === o.key : open.kind === "saved" && open.id === o.id);
+
+  const line = `Dark: ${wornName(d, packs, "dark")} · Light: ${wornName(d, packs, "light")}.`;
+
+  const editorFor = (o: Open) => {
+    if (packsOnly) return null;
+    if (o.kind === "pack") {
+      const pack = packs.find((p) => packKey(p) === o.key);
+      return pack ? <ThemeEditor id={editorId} d={d} pack={pack} promote={promote} onClose={close} onSaved={setJustSaved} /> : null;
+    }
+    const theme = customThemes.find((t) => t.id === o.id);
+    return theme ? <ThemeEditor id={editorId} d={d} theme={theme} promote={promote} onClose={close} onSaved={setJustSaved} /> : null;
+  };
+
+  // A tile puts its theme on; pressed again with its editor open, it closes
+  // the editor.
+  const press = (o: Open, apply: () => void) => {
+    if (isOpen(o)) {
+      close();
+      return;
+    }
+    apply();
+    setOpen(o);
+  };
+
+  const grid = "grid grid-flow-row-dense grid-cols-2 gap-2 @[28rem]:grid-cols-3 @[40rem]:grid-cols-4 @[56rem]:grid-cols-5";
 
   return (
-    <div className="space-y-4 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <div>
-          <h2 className="font-semibold">{packsOnly ? "Theme" : "Theme builder"}</h2>
-          <p className="text-xs text-ink-50">
-            {packsOnly
-              ? "Pick one of the site's themes for light and for dark. Everything applies live."
-              : "Light and dark are two independent themes — design each with its own style, scene, font & colors. Everything applies live."}
+    <div className="@container flex flex-col gap-5 text-sm">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-[1_1_16rem] space-y-1">
+          <h2 className="text-sm font-semibold text-ink-90">Theme</h2>
+          <p className="text-[0.8125rem] leading-relaxed text-ink-60">
+            {line} {packsOnly ? `Press a theme to use it for your ${editMode} look.` : "Press a theme to use it and edit it under its row."}
           </p>
         </div>
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-ink-50">Editing</span>
-            <ChipGroup
-              label="Editing mode"
-              capitalize
-              options={(["dark", "light"] as const).map((m) => ({
-                value: m,
-                label: (
-                  <>
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden
-                    >
-                      {m === "dark" ? (
-                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                      ) : (
-                        <>
-                          <circle cx="12" cy="12" r="5" />
-                          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
-                        </>
-                      )}
-                    </svg>
-                    {m}
-                  </>
-                ),
-              }))}
-              value={editMode}
-              onChange={setPreviewMode}
-            />
-          </div>
-          <p className="text-[10px] text-ink-40">
-            Previews live — your saved Appearance mode is untouched.
-          </p>
+        {/* With no editor to hold it, the switch for which look a theme
+            goes on sits here. */}
+        {packsOnly && <ModeSwitch d={d} label="Which look" />}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span id={packsLabel} className="text-[10px] font-semibold tracking-[0.15em] text-ink-50 uppercase">
+          The site&apos;s themes
+        </span>
+        {/* A named group around a plain list: the group's role on the list
+            itself would leave its items orphaned. */}
+        <div role="group" aria-labelledby={packsLabel}>
+        <ul className={grid}>
+          {packs.map((p) => {
+            const o: Open = { kind: "pack", key: packKey(p) };
+            return (
+              <Fragment key={o.key}>
+                <li className="list-none">
+                  <OptionCard
+                    onClick={() => press(o, () => d.applyPack(p, editMode))}
+                    selected={d.packActive(p, editMode)}
+                    expanded={packsOnly ? undefined : isOpen(o)}
+                    controls={editorId}
+                    name={p.name}
+                    title={`${p.name} · ${DESIGN_NAMES[packDesign(p, editMode === "dark")]}`}
+                    badge={(p.builtin ?? p.name) === DEFAULT_THEME_NAME ? "Default" : undefined}
+                  >
+                    <ThemeTile design={packDesign(p, editMode === "dark")} scene={packScene(p, editMode === "dark")} colors={p[editMode]} mode={editMode} />
+                  </OptionCard>
+                </li>
+                {isOpen(o) && <li className="col-span-full list-none">{editorFor(o)}</li>}
+              </Fragment>
+            );
+          })}
+        </ul>
         </div>
       </div>
 
-      {/* What the look is based on, once a theme tile has been applied this
-          visit, and a way back once it's been tweaked (#328). */}
-      {appliedName && (
-        <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-50">
-          <span>
-            Based on <span className="text-ink-80">{appliedName}</span>
-            {modified ? " · modified" : ""}
-          </span>
-          {modified && (
-            <button
-              type="button"
-              onClick={revertToApplied}
-              className="rounded-md px-1.5 py-0.5 text-ink-70 underline underline-offset-2 transition-colors hover:text-fg"
-            >
-              Revert to {appliedName}
-            </button>
-          )}
-        </p>
-      )}
+      {!packsOnly && <YourThemes d={d} labelId={savedLabel} grid={grid} isOpen={isOpen} press={press} editorFor={editorFor} />}
 
-      {/* The preview sits beside the tabs on a wide screen and above them on
-          a phone, where the live page is off-screen while editing. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start lg:gap-6">
-      <div className="mb-4 lg:order-last lg:sticky lg:top-4 lg:mb-0">
-        <PreviewCard mode={editMode} />
-      </div>
-      <div className="min-w-0 space-y-4">
-      {!packsOnly && (
-      <div
-        ref={tablistRef}
-        role="tablist"
-        aria-label="Theme builder sections"
-        className="flex gap-1 overflow-x-auto border-b border-fg/10"
-        onScroll={measureTabClip}
-        style={tabMaskStyle}
-      >
-        {TABS.map((t) => {
-          const active = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              id={`tb-tab-${t.id}`}
-              aria-selected={active}
-              aria-controls={`tb-panel-${t.id}`}
-              onClick={() => setTab(t.id)}
-              className={`relative shrink-0 px-3 py-2 text-xs font-medium transition-colors ${
-                active ? "text-fg" : "text-ink-50 hover:text-ink-80"
-              }`}
-            >
-              {t.name}
-              {active && (
-                <span
-                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full"
-                  style={{
-                    backgroundImage:
-                      "linear-gradient(to right, var(--accent-from), var(--accent-to))",
-                  }}
-                  aria-hidden
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
-      )}
-
-      {tab === "themes" && <ThemesTab d={draft} packs={packs} promote={promote} packsOnly={packsOnly} />}
-      {tab === "colors" && <ColorsTab d={draft} />}
-      {tab === "design" && <DesignTab d={draft} />}
-      {tab === "tune" && <TuneTab d={draft} />}
-      {tab === "scene" && <SceneTab d={draft} canUpload={!!promote} />}
-      {tab === "font" && <FontTab d={draft} />}
-      </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 border-t border-fg/10 pt-4">
-        {!packsOnly && (
-        <>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void saveTheme();
-          }}
-          placeholder="Name this look to save it — both modes included"
-          className="accent-focus min-w-0 flex-1 basis-56 rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 text-fg outline-none transition-colors"
-        />
-        <button
-          type="button"
-          onClick={saveTheme}
-          disabled={!name.trim()}
-          className={`${buttonClasses("primary")} shrink-0`}
-        >
-          Save theme
-        </button>
-        </>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-fg/10 pt-4">
+        <p className="text-[0.8125rem] text-ink-60">Back to the look the site gives everyone, in both modes.</p>
         <button
           type="button"
           onClick={async () => {
-            // An unsaved look is unrecoverable — confirm before discarding (#121).
+            // An unsaved look can't be recovered (#121).
             if (
-              await confirm({
-                title: "Reset the theme?",
-                message:
-                  "Returns colors, design, scene, and font to the site default. An unsaved look can't be recovered.",
-                confirmLabel: "Reset",
+              await d.confirm({
+                title: "Use the site's theme?",
+                message: "Returns colors, design, scene and font to the site's, in both modes. A look you haven't saved as a theme can't be recovered.",
+                confirmLabel: "Use the site's theme",
                 danger: true,
               })
-            )
-              resetTheme();
+            ) {
+              d.resetTheme();
+              close();
+            }
           }}
-          title="Return the theme to the app default"
-          className={`${buttonClasses("ghost")} shrink-0`}
+          className={buttonClasses("ghost", "sm")}
         >
-          Reset theme
+          Use the site&apos;s theme
         </button>
-        {saveFailed && (
-          <p role="status" className="w-full text-xs text-status-down">
-            Couldn&apos;t save this theme — your browser is blocking local
-            storage (private mode or full storage).
-          </p>
-        )}
       </div>
+    </div>
+  );
+}
+
+// Your own themes (#639): tiles like the site's, a code pasted in or a file
+// imported to add more, and the whole list exported to carry elsewhere.
+function YourThemes({
+  d,
+  labelId,
+  grid,
+  isOpen,
+  press,
+  editorFor,
+}: {
+  d: ThemeDraft;
+  labelId: string;
+  grid: string;
+  isOpen: (o: Open) => boolean;
+  press: (o: Open, apply: () => void) => void;
+  editorFor: (o: Open) => React.ReactNode;
+}) {
+  // Taken apart first: the draft holds a ref (the file input's), and reading
+  // through it during render reads like reading that ref.
+  const {
+    customThemes,
+    editMode,
+    applyNamedTheme,
+    savedActive,
+    hasDuplicateNames,
+    pasteOpen,
+    setPasteOpen,
+    pasteText,
+    setPasteText,
+    pasteCode,
+    fileInputRef,
+    exportThemes,
+    handleImportFile,
+    codeStatus,
+    importStatus,
+    promoteStatus,
+    galleryStatus,
+  } = d;
+  const statuses = [codeStatus, importStatus, promoteStatus, galleryStatus].filter(Boolean);
+  return (
+    <div className="flex flex-col gap-2">
+      <span id={labelId} className="text-[10px] font-semibold tracking-[0.15em] text-ink-50 uppercase">
+        Your themes
+      </span>
+      {customThemes.length === 0 ? (
+        <p className="text-[0.8125rem] text-ink-60">
+          None yet. Change a theme above and save it as yours, paste a code, or import a file from another browser.
+        </p>
+      ) : (
+        <div role="group" aria-labelledby={labelId}>
+        <ul className={grid}>
+          {customThemes.map((t: CustomTheme) => {
+            const o: Open = { kind: "saved", id: t.id };
+            return (
+              <Fragment key={t.id}>
+                <li className="list-none">
+                  <OptionCard
+                    onClick={() => press(o, () => applyNamedTheme(t.id))}
+                    selected={savedActive(t)}
+                    expanded={isOpen(o)}
+                    name={t.name}
+                    title={`${t.name} · ${DESIGN_NAMES[t.design]}`}
+                  >
+                    <ThemeTile
+                      design={editMode === "dark" ? t.design : t.designLight}
+                      scene={editMode === "dark" ? t.scene : t.sceneLight}
+                      colors={t[editMode]}
+                      mode={editMode}
+                    />
+                  </OptionCard>
+                </li>
+                {isOpen(o) && <li className="col-span-full list-none">{editorFor(o)}</li>}
+              </Fragment>
+            );
+          })}
+        </ul>
+        </div>
+      )}
+      {/* Two of your themes can share a name (an import keeps any that
+          differ); Save overwrites by id, so it's only a nudge (#144). */}
+      {hasDuplicateNames && <p className="text-xs text-ink-55">Some of your themes share a name: rename one so you can tell them apart.</p>}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <button type="button" onClick={() => setPasteOpen(!pasteOpen)} aria-expanded={pasteOpen} className={buttonClasses("ghost", "sm")}>
+          Paste a code
+        </button>
+        <button type="button" onClick={() => fileInputRef.current?.click()} className={buttonClasses("ghost", "sm")}>
+          Import a file
+        </button>
+        {customThemes.length > 0 && (
+          <button type="button" onClick={exportThemes} className={buttonClasses("ghost", "sm")}>
+            Export them all
+          </button>
+        )}
+        <input ref={fileInputRef} type="file" accept="application/json,.json" onChange={handleImportFile} aria-label="Import themes file" className="hidden" />
+      </div>
+      {pasteOpen && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            pasteCode();
+          }}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <input
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            placeholder="Paste a theme code or link"
+            aria-label="Theme code"
+            spellCheck={false}
+            className="accent-focus min-w-0 flex-1 basis-56 rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 font-mono text-xs text-fg outline-none transition-colors"
+          />
+          <button type="submit" disabled={!pasteText.trim()} className={buttonClasses("primary", "sm")}>
+            Apply
+          </button>
+        </form>
+      )}
+      {statuses.map((s) => (
+        <p key={s} role="status" className="text-xs text-ink-60">
+          {s}
+        </p>
+      ))}
     </div>
   );
 }

@@ -1,0 +1,108 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { PrefsProvider, type DefaultTheme } from "@/components/PrefsProvider";
+import { ConfirmProvider } from "@/components/admin/Confirm";
+import { THEME_PACKS } from "@/lib/theme";
+import { THEMES_KEY } from "@/lib/prefs";
+import ThemeBuilder from "../ThemeBuilder";
+
+// Your themes in the admin's Themes pattern (#639): tiles, and the one
+// pressed opens its editor under its row.
+const DEFAULT_THEME: DefaultTheme = { mode: "dark", design: "glass", scene: "aurora", font: "jakarta", accentFrom: "#a5f3fc", accentTo: "#4ade80" };
+const SAVED = {
+  id: "t1",
+  name: "Lagoon",
+  design: "flat",
+  scene: "dots",
+  font: "inter",
+  dark: { background: "#000000", foreground: "#ffffff", accentFrom: "#a78bfa", accentTo: "#22d3ee" },
+  light: { background: "#ffffff", foreground: "#000000", accentFrom: "#a78bfa", accentTo: "#22d3ee" },
+};
+
+beforeEach(() => {
+  window.localStorage.clear();
+  document.documentElement.removeAttribute("style");
+  document.documentElement.className = "";
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;
+});
+
+const mount = (policy: "all" | "packs" = "all") =>
+  render(
+    <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+      <ConfirmProvider>
+        <ThemeBuilder packs={THEME_PACKS} policy={policy} />
+      </ConfirmProvider>
+    </PrefsProvider>
+  );
+const site = () => screen.getByRole("group", { name: "The site's themes" });
+
+describe("ThemeBuilder (#639)", () => {
+  it("puts a theme on and opens its editor under its row; pressed again, it closes", async () => {
+    const user = userEvent.setup();
+    mount();
+    const mariana = within(site()).getByRole("button", { name: /^Mariana/ });
+    expect(mariana.getAttribute("aria-expanded")).toBe("false");
+    await user.click(mariana);
+    expect(mariana.getAttribute("aria-pressed")).toBe("true");
+    expect(mariana.getAttribute("aria-expanded")).toBe("true");
+    const editor = screen.getByRole("region", { name: "Editing Mariana" });
+    expect(mariana.getAttribute("aria-controls")).toBe(editor.id);
+    // In the list, after the tile that opened it.
+    expect(mariana.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    within(editor).getByText("As the site has it");
+    // Every part of the theme is a tab, and Dark and Light sit in its header.
+    expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Colors", "Design", "Tune", "Scene", "Font"]);
+    within(editor).getByRole("group", { name: "Which look" });
+    screen.getByText(/^Dark: Mariana · Light: /);
+    await user.click(mariana);
+    expect(screen.queryByRole("region", { name: "Editing Mariana" })).toBeNull();
+  });
+
+  it("keeps a site theme as it is: a change is saved as a theme of your own, whose editor follows", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(within(site()).getByRole("button", { name: /^Mariana/ }));
+    const editor = screen.getByRole("region", { name: "Editing Mariana" });
+    within(editor).getByText(/A site theme is kept as it is/);
+    const name = within(editor).getByRole("textbox", { name: "Name for your theme" });
+    expect((name as HTMLInputElement).value).toBe("My Mariana");
+    await user.click(within(editor).getByRole("button", { name: "Save as my theme" }));
+    const mine = screen.getByRole("group", { name: "Your themes" });
+    expect(within(mine).getByRole("button", { name: /^My Mariana/ }).getAttribute("aria-expanded")).toBe("true");
+    const own = screen.getByRole("region", { name: "Editing My Mariana" });
+    within(own).getByText("As you saved it");
+    expect(within(own).getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+    expect(JSON.parse(localStorage.getItem(THEMES_KEY)!).map((t: { name: string }) => t.name)).toEqual(["My Mariana"]);
+  });
+
+  it("renames and deletes one of yours from its editor", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(THEMES_KEY, JSON.stringify([SAVED]));
+    mount();
+    await user.click(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: /^Lagoon/ }));
+    let editor = screen.getByRole("region", { name: "Editing Lagoon" });
+    await user.click(within(editor).getByRole("button", { name: "Rename" }));
+    const field = within(editor).getByRole("textbox", { name: "Rename Lagoon" });
+    await user.clear(field);
+    await user.type(field, "Harbor{Enter}");
+    editor = screen.getByRole("region", { name: "Editing Harbor" });
+    await user.click(within(editor).getByRole("button", { name: "Delete" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    expect(JSON.parse(localStorage.getItem(THEMES_KEY)!)).toEqual([]);
+    screen.getByText(/None yet/);
+  });
+
+  it("offers only the site's themes, with no editor, under the themes-only policy", async () => {
+    const user = userEvent.setup();
+    mount("packs");
+    screen.getByRole("group", { name: "Which look" });
+    const mariana = within(site()).getByRole("button", { name: /^Mariana/ });
+    expect(mariana.hasAttribute("aria-expanded")).toBe(false);
+    await user.click(mariana);
+    expect(mariana.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Your themes" })).toBeNull();
+  });
+});

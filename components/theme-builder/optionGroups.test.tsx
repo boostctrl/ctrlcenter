@@ -11,7 +11,7 @@ import ColorsTab from "./ColorsTab";
 import DesignTab from "./DesignTab";
 import FontTab from "./FontTab";
 import SceneTab from "./SceneTab";
-import ThemesTab from "./ThemesTab";
+import ThemeBuilder from "../ThemeBuilder";
 
 // Every grid of option tiles is a named group (#350), so a screen reader
 // hears the heading that names the set before its buttons: the Scene tab's
@@ -107,33 +107,14 @@ describe("the theme builder's option grids are named groups (#350)", () => {
     expect(within(status).getAllByLabelText(/ color$/)).toHaveLength(4);
   });
 
-  // #435: under the packs-only policy there's no tab strip, so the panel's
-  // label pointed at a tab that isn't rendered.
-  it("leaves the themes panel out of the tab pattern when there are no tabs", () => {
-    const { container, unmount } = renderTab((d) => <ThemesTab d={d} packs={THEME_PACKS} packsOnly />);
-    const panel = container.querySelector("#tb-panel-themes")!;
-    expect(panel.getAttribute("role")).toBeNull();
-    expect(panel.hasAttribute("aria-labelledby")).toBe(false);
-    unmount();
-    renderTab((d) => <ThemesTab d={d} packs={THEME_PACKS} />);
-    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("tb-tab-themes");
-  });
-
-  it("names the theme packs by their first sentence and the saved themes by their heading", () => {
-    renderTab((d) => <ThemesTab d={d} packs={THEME_PACKS} />);
-    const packs = screen.getByRole("group", {
-      name: "Curated looks — one tap sets the design, scene & colors of your dark theme.",
-    });
+  it("names the site's themes and yours by their headings (#639)", () => {
+    renderTab(() => <ThemeBuilder packs={THEME_PACKS} />);
+    const packs = screen.getByRole("group", { name: "The site's themes" });
     expect(tiles(packs)).toHaveLength(THEME_PACKS.length);
     expect(within(packs).getByRole("button", { name: /^Mariana/ })).toBeTruthy();
-    // The advice after the first sentence still reads in full on the page.
-    expect(
-      screen.getByText(/Tweak it in the other tabs, then name & save your own below\./)
-    ).toBeTruthy();
     const saved = screen.getByRole("group", { name: "Your themes" });
     expect(tiles(saved)).toHaveLength(1);
     expect(within(saved).getByRole("button", { name: /^Lagoon/ })).toBeTruthy();
-    expect(within(saved).getByRole("button", { name: "Delete Lagoon" })).toBeTruthy();
   });
 
   it("names each scene family row and the wallpaper patterns", () => {

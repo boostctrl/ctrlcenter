@@ -229,13 +229,15 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
 
   // Sharing as text (#329): the current look as a code on the clipboard, a
   // pasted code (or link) adopted into the saved list and applied, and a
-  // /settings#theme=<code> link handled once on arrival. Status lines sit in
+  // /you#theme=<code> link (or the older /settings one) handled once on arrival. Status lines sit in
   // the Your-themes section like the file import's.
   const [codeStatus, setCodeStatus] = useState<string | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
-  async function copyCode() {
-    const theme = captureTheme(name.trim() || "Shared look", newThemeId());
+  // `as` names the copied look (a saved theme's own name); else the name
+  // being typed, or "Shared look".
+  async function copyCode(as?: string) {
+    const theme = captureTheme(as ?? (name.trim() || "Shared look"), newThemeId());
     const code = encodeThemeCode(theme);
     try {
       await navigator.clipboard.writeText(code);
@@ -537,6 +539,8 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
     applyThemeColors,
     applyNamedTheme: applyNamedThemeTracked,
     deleteNamedTheme,
+    saveNamedTheme,
+    renameNamedTheme,
     packActive,
     savedActive,
     paletteActive,

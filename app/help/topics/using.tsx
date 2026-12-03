@@ -203,11 +203,15 @@ export function YourSettings() {
       </Part>
       <Part title="Themes and looks">
         <P>
-          The theme builder, under <A href="/you?section=look">Look</A>, makes the
-          dashboard yours, with a live preview as you go: the page itself,
-          and a miniature beside the controls. The theme, palette, design,
-          scene and font in use are marked, and once you tweak a theme the
-          builder says so and offers to revert.
+          Your themes, under <A href="/you?section=look">Look</A>, make the
+          dashboard yours. The site&apos;s themes and your own are tiles;
+          press one to put it on, and its editor opens under its row, with{" "}
+          <em>Dark</em> and <em>Light</em> in its header and the parts of
+          the theme as tabs: Colors, Design, Tune, Scene and Font. Everything
+          applies live, and the theme in use is marked. A site theme is kept
+          as it is: change it and <em>Save as my theme</em> keeps your
+          version among your own, where <em>Save</em> updates it, and{" "}
+          <em>Undo the changes</em> goes back to the theme as it was.
         </P>
         <ul className={LIST_CLASS}>
           <li>
@@ -247,21 +251,23 @@ export function YourSettings() {
         <P>
           Light and dark can carry wholly independent looks. Like the rest of
           your preferences, everything stays on your device, so each visitor
-          gets their own. A site&apos;s admin may limit this to picking one
-          of the site&apos;s themes, or lock the theme altogether; the
-          Settings page says so when they have. A site that switches its
-          theme by time of day shows a <em>Day &amp; night theme</em>
-          switch in Settings, to follow it or keep the usual theme. To carry a look elsewhere, <em>Copy as code</em>{" "}
-          puts it on the clipboard as a short code; <em>Paste a code</em> in
-          another browser&apos;s builder applies and saves it, and a link of
-          the form <Code>/settings#theme=&lt;code&gt;</Code> offers to do the
-          same on arrival, naming any wallpaper host that isn&apos;t this
-          site&apos;s, and changes nothing until you accept. Export and
-          Import move your whole list as a file. Signed-in admins get two extra controls here: the
-          globe on a saved theme makes that look the site-wide default every
-          visitor starts from, and the grid adds it to the site&apos;s theme
-          gallery for every visitor to pick — both copies, so editing the
-          saved theme later doesn&apos;t change the site.
+          gets their own, and a signed-in account keeps them with it. A
+          site&apos;s admin may limit this to picking one of the site&apos;s
+          themes, or lock the theme altogether; Look says so when they have.
+          A site that switches its theme by time of day shows a{" "}
+          <em>Day and night</em> switch in Look, to follow it or keep the
+          usual theme. To carry a look elsewhere, <em>Copy as code</em> in
+          one of your themes&apos; editors puts it on the clipboard as a short
+          code; <em>Paste a code</em> in another browser applies and saves
+          it, and a link of the form <Code>/you#theme=&lt;code&gt;</Code>{" "}
+          offers to do the same on arrival, naming any wallpaper host that
+          isn&apos;t this site&apos;s, and changes nothing until you accept.{" "}
+          <em>Import a file</em> and <em>Export them all</em> move your whole
+          list as a file. A signed-in admin&apos;s own themes have two more:{" "}
+          <em>Set as site theme</em> makes that look the default every
+          visitor starts from, and <em>Add to site themes</em> puts it in the
+          gallery for every visitor to pick. Both are copies, so editing your
+          theme later doesn&apos;t change the site.
         </P>
       </Part>
     </>

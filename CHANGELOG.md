@@ -70,6 +70,16 @@ here.
   with Save now for a signed-in account. A visitor no longer sees an Admin
   portal button there, and each of your sessions offers Sign out. The old
   /settings and /account addresses lead to it. (#638)
+- **Your themes work like the admin's.** Under You → Look, the site's
+  themes and your own are tiles; pressing one puts it on and opens its
+  editor under its row, with Dark and Light in its header and the parts of
+  the theme (Colors, Design, Tune, Scene, Font) as tabs that wrap on a
+  phone instead of running off it. A site theme is kept as it is: change
+  one and **Save as my theme** keeps your version, and **Undo the changes**
+  goes back. Your own themes carry Save, Copy as code, Rename and Delete in
+  their editor, with Paste a code, Import a file and Export them all under
+  them. Theme links now read `/you#theme=…`; older `/settings` ones still
+  work. (#639)
 - **The common answers to "counts as up" are one click, and a new app
   starts on 2xx & 3xx.** An HTTP check's **Counts as up when** gains **2xx &
   3xx + sign-in**, which counts a 401 or 403 as up as well: what an app

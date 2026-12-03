@@ -22,10 +22,16 @@ export function OptionCard({
   nameStyle,
   children,
   editingField,
+  expanded,
+  controls,
 }: {
   onClick?: () => void;
   name: string;
   selected?: boolean;
+  // A theme tile whose editor opens under its row (#639): whether it's open,
+  // and the editor it opens.
+  expanded?: boolean;
+  controls?: string;
   desc?: string;
   title?: string;
   badge?: string;
@@ -46,6 +52,8 @@ export function OptionCard({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
+      aria-expanded={expanded}
+      aria-controls={expanded ? controls : undefined}
       title={title}
       className={`group relative ${CARD_SHELL} text-left transition-colors ${
         selected ? "border-[color:var(--accent-from)]" : "border-fg/10 hover:border-fg/30"

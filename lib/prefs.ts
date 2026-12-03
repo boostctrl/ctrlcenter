@@ -444,7 +444,7 @@ export function saveThemes(themes: CustomTheme[]): boolean {
 
 // A theme as a short text code (#329): "ctc1." plus the base64url of the
 // theme's JSON without its id, so it can be pasted into another browser or
-// carried in a link (/settings#theme=<code>). Decoding runs the same forgiving
+// carried in a link (/you#theme=<code>). Decoding runs the same forgiving
 // sanitizer as a file import, so a code from a newer version with fields this
 // build doesn't know still lands; the id is minted fresh.
 const CODE_PREFIX = "ctc1.";
@@ -474,7 +474,7 @@ export function encodeThemeCode(theme: CustomTheme): string {
 }
 
 // The theme in a code (whitespace around it is ignored), or null when it
-// isn't one. Accepts the bare code or a full /settings#theme=<code> link.
+// isn't one. Accepts the bare code or a full /you#theme=<code> link.
 export function decodeThemeCode(input: string): CustomTheme | null {
   let text = input.trim();
   const hash = text.indexOf("#theme=");
