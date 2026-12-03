@@ -131,6 +131,46 @@ export function Apps() {
           </li>
         </ul>
       </Part>
+      <Part title="Found on your servers">
+        <P>
+          With a TrueNAS or a Portainer connected under{" "}
+          <strong>Admin → Integrations</strong>, the top of{" "}
+          <strong>Admin → Apps</strong> lists what they run that isn&apos;t an
+          app yet. <strong>Add</strong> adds one as it was found,{" "}
+          <strong>Edit first</strong> opens it in a new app&apos;s editor, and{" "}
+          <strong>Ignore</strong> puts it away for good, until you bring it
+          back from the ignored list. Nothing reaches a board until you add
+          it, and one with the name or the address of an app you have
+          isn&apos;t listed. <strong>Look again</strong> reads the servers
+          afresh; otherwise what they hold is read at most once a minute.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>TrueNAS</strong>: every app, at its web portal on the
+            TrueNAS&apos;s address. One without a portal is offered at the
+            first port it publishes, checked by whether that port answers.
+          </li>
+          <li>
+            <strong>Docker, through Portainer</strong>: each container
+            labelled for a dashboard, in every Docker environment Portainer
+            manages. The labels are <Code>ctrlcenter.name</Code>,{" "}
+            <Code>ctrlcenter.url</Code>, <Code>ctrlcenter.icon</Code>,{" "}
+            <Code>ctrlcenter.group</Code> and{" "}
+            <Code>ctrlcenter.description</Code>; Homepage&apos;s{" "}
+            <Code>homepage.*</Code> labels are read the same way. A container
+            Traefik routes (a router&apos;s <Code>Host</Code> rule) or
+            caddy-docker-proxy serves (its <Code>caddy</Code> label) is
+            found at that address with no labels at all.{" "}
+            <Code>ctrlcenter.enable=false</Code> leaves a container out.
+          </li>
+          <li>
+            A labelled container with no address in its labels is offered at
+            the first port it publishes, on the environment&apos;s{" "}
+            <strong>Public IP</strong> as Portainer has it, else the address
+            Portainer reaches it at.
+          </li>
+        </ul>
+      </Part>
       <Part title="Wake-on-LAN">
         <P>
           An app&apos;s <strong>Wake-on-LAN</strong> section takes the MAC

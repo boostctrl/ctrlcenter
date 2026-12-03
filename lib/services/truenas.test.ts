@@ -18,6 +18,7 @@ import {
   mapTruenasDisks,
   REVOKED_OVER_HTTP,
   KEY_EXPIRED,
+  mapTruenasListings,
 } from "./truenas";
 
 // Over REST: the address has no WebSocket API (nothing listens there; the
@@ -533,5 +534,38 @@ describe("over the WebSocket API (#230)", () => {
       ok: false,
       error: "TrueNAS denies the key's user access to its API",
     });
+  });
+});
+
+describe("mapTruenasListings (#542)", () => {
+  it("keeps each app's portals, published TCP ports, images and catalog entry", () => {
+    expect(
+      mapTruenasListings([
+        {
+          name: "jellyfin",
+          portals: { "Web UI": "http://0.0.0.0:30013/", odd: 5 },
+          metadata: { title: "Jellyfin", name: "jellyfin", icon: "https://media.sys.truenas.net/apps/jellyfin/icons/icon.png" },
+          active_workloads: {
+            used_ports: [
+              { protocol: "tcp", host_ports: [{ host_port: 30013 }, { host_port: 30013 }] },
+              { protocol: "udp", host_ports: [{ host_port: 7359 }] },
+            ],
+            images: ["jellyfin/jellyfin:10.10"],
+            container_details: [{ image: "jellyfin/jellyfin:10.10" }],
+          },
+        },
+        { name: "" },
+      ])
+    ).toEqual([
+      {
+        name: "jellyfin",
+        title: "Jellyfin",
+        catalog: "jellyfin",
+        icon: "https://media.sys.truenas.net/apps/jellyfin/icons/icon.png",
+        portals: [["Web UI", "http://0.0.0.0:30013/"]],
+        ports: [30013],
+        images: ["jellyfin/jellyfin:10.10"],
+      },
+    ]);
   });
 });

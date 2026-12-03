@@ -1,0 +1,247 @@
+import { describe, it, expect } from "vitest";
+import {
+  addressKey,
+  caddyAddress,
+  foundFromContainer,
+  foundFromTruenasApp,
+  guessIcon,
+  iconIndexOf,
+  imageNames,
+  isAdded,
+  labelIcon,
+  mergeFound,
+  portalAddress,
+  prettyName,
+  traefikAddress,
+  type DockerListing,
+  type FoundService,
+  type TruenasListing,
+} from "./discovery";
+
+// Services found on the admin's servers (#542).
+const icons = iconIndexOf({
+  immich: { aliases: [] },
+  "home-assistant": { aliases: ["hass"] },
+  jellyfin: {},
+  vaultwarden: { aliases: ["bitwarden-rs"] },
+  qbittorrent: { aliases: ["qbit"] },
+  sonarr: {},
+});
+
+describe("names and addresses", () => {
+  it("makes a name of an app's or a container's", () => {
+    expect(prettyName("home-assistant")).toBe("Home Assistant");
+    expect(prettyName("ix-paperless_ngx")).toBe("Paperless Ngx");
+  });
+
+  it("puts the machine's address in place of 0.0.0.0 in a portal", () => {
+    expect(portalAddress("http://0.0.0.0:30013/", "nas.lan")).toBe("http://nas.lan:30013");
+    expect(portalAddress("https://photos.example.com/admin", "nas.lan")).toBe("https://photos.example.com/admin");
+    expect(portalAddress("http://0.0.0.0:8080/", "fd00::5")).toBe("http://[fd00::5]:8080");
+    expect(portalAddress("ftp://0.0.0.0:21", "nas.lan")).toBeNull();
+  });
+
+  it("reads Traefik's router: its host, path and scheme", () => {
+    expect(traefikAddress({ "traefik.http.routers.x.rule": "Host(`app.example.com`)" })).toBe("https://app.example.com");
+    expect(
+      traefikAddress({
+        "traefik.http.routers.x.rule": "Host(`app.lan`) && PathPrefix(`/admin`)",
+        "traefik.http.routers.x.entrypoints": "web",
+      })
+    ).toBe("http://app.lan/admin");
+    // The router with TLS beats the one that redirects to it.
+    expect(
+      traefikAddress({
+        "traefik.http.routers.plain.rule": "Host(`a.lan`)",
+        "traefik.http.routers.plain.entrypoints": "web",
+        "traefik.http.routers.secure.rule": "Host(`b.lan`)",
+        "traefik.http.routers.secure.tls": "true",
+      })
+    ).toBe("https://b.lan");
+    expect(traefikAddress({ "traefik.enable": "false", "traefik.http.routers.x.rule": "Host(`a.lan`)" })).toBeNull();
+    expect(traefikAddress({ "traefik.http.routers.x.rule": "HostRegexp(`{sub:.+}.lan`)" })).toBeNull();
+  });
+
+  it("reads Caddy's site address, passing over what isn't one", () => {
+    expect(caddyAddress({ caddy: "radarr.lan", "caddy.reverse_proxy": "{{upstreams 7878}}" })).toBe("https://radarr.lan");
+    expect(caddyAddress({ caddy: "http://radarr.lan, radarr.example.com" })).toBe("http://radarr.lan");
+    expect(caddyAddress({ caddy: "(snippet)", caddy_1: "b.lan" })).toBe("https://b.lan");
+    expect(caddyAddress({ caddy: ":8080" })).toBeNull();
+    expect(caddyAddress({ caddy: "*.example.com" })).toBeNull();
+  });
+
+  it("compares addresses by host, port and path", () => {
+    expect(addressKey("http://NAS:80/")).toBe(addressKey("http://nas"));
+    expect(addressKey("https://nas")).not.toBe(addressKey("http://nas"));
+    expect(addressKey("not a url")).toBeNull();
+  });
+});
+
+describe("icons", () => {
+  it("names an image by its last part, and a part by its app", () => {
+    expect(imageNames("ghcr.io/immich-app/immich-server:release")).toEqual(["immich-server", "immich"]);
+    expect(imageNames("vaultwarden/server@sha256:abc")).toEqual(["server", "vaultwarden"]);
+    expect(imageNames("lscr.io/linuxserver/sonarr:latest")).toEqual(["sonarr"]);
+  });
+
+  it("finds an icon by name or alias, and none without the set", () => {
+    expect(guessIcon(["Home Assistant"], icons)).toBe("home-assistant");
+    expect(guessIcon(["hass"], icons)).toBe("home-assistant");
+    expect(guessIcon(["nothing", "immich"], icons)).toBe("immich");
+    expect(guessIcon(["immich"], null)).toBe("");
+  });
+
+  it("takes a label's icon as CtrlCenter stores one", () => {
+    expect(labelIcon("sonarr.png")).toBe("sonarr");
+    expect(labelIcon("https://example.com/x.png")).toBe("https://example.com/x.png");
+    expect(labelIcon("mdi-home")).toBe("");
+    expect(labelIcon("/icons/mine.png")).toBe("");
+    expect(labelIcon(undefined)).toBe("");
+  });
+});
+
+const place = { integration: "portainer", from: "Portainer", environment: 1, host: "docker.lan" };
+const container = (over: Partial<DockerListing>): DockerListing => ({ name: "c", image: "", labels: {}, ports: [], ...over });
+
+describe("a container found", () => {
+  it("is found by CtrlCenter's labels, which beat Homepage's", () => {
+    const f = foundFromContainer(
+      container({
+        name: "media-plex-1",
+        labels: {
+          "ctrlcenter.name": "Plex",
+          "homepage.name": "Plex (old)",
+          "homepage.href": "https://plex.lan",
+          "homepage.icon": "plex.png",
+          "homepage.group": "Media",
+          "homepage.description": "Movies",
+          "com.docker.compose.project": "media",
+          "com.docker.compose.service": "plex",
+        },
+      }),
+      place,
+      icons
+    );
+    expect(f).toEqual({
+      key: "docker:portainer:1:media/plex",
+      source: "docker",
+      from: "Portainer",
+      name: "Plex",
+      subtitle: "Movies",
+      url: "https://plex.lan",
+      icon: "plex",
+      group: "Media",
+      via: "label",
+      check: { type: "http" },
+    });
+  });
+
+  it("is found by a route, named for its compose service", () => {
+    const f = foundFromContainer(
+      container({
+        name: "media-sonarr-1",
+        image: "lscr.io/linuxserver/sonarr",
+        labels: { "com.docker.compose.service": "sonarr", "traefik.http.routers.s.rule": "Host(`sonarr.lan`)" },
+      }),
+      place,
+      icons
+    );
+    expect(f).toMatchObject({ name: "Sonarr", url: "https://sonarr.lan", via: "traefik", icon: "sonarr" });
+  });
+
+  it("falls back to its published port on the environment's address", () => {
+    const f = foundFromContainer(
+      container({ name: "qbit", labels: { "ctrlcenter.name": "qBittorrent" }, ports: [{ public: 0, private: 6881, type: "udp" }, { public: 8080, private: 8080, type: "tcp" }] }),
+      place,
+      icons
+    );
+    expect(f).toMatchObject({ url: "http://docker.lan:8080", via: "port", icon: "qbittorrent" });
+  });
+
+  it("leaves alone one unlabelled and unrouted, one switched off, and one with no address", () => {
+    expect(foundFromContainer(container({ name: "postgres", ports: [{ public: 5432, private: 5432, type: "tcp" }] }), place, icons)).toBeNull();
+    expect(
+      foundFromContainer(container({ labels: { "ctrlcenter.enable": "false", "traefik.http.routers.x.rule": "Host(`a.lan`)" } }), place, icons)
+    ).toBeNull();
+    expect(foundFromContainer(container({ labels: { "homepage.name": "Thing" } }), place, icons)).toBeNull();
+  });
+});
+
+const truenas = { integration: "nas", from: "TrueNAS", host: "nas.lan" };
+const app = (over: Partial<TruenasListing>): TruenasListing => ({
+  name: "jellyfin",
+  title: "Jellyfin",
+  catalog: "jellyfin",
+  icon: "https://media.sys.truenas.net/apps/jellyfin/icons/icon.png",
+  portals: [],
+  ports: [],
+  images: [],
+  ...over,
+});
+
+describe("a TrueNAS app found", () => {
+  it("is found at its web portal, Web UI first, with the catalog's title", () => {
+    const f = foundFromTruenasApp(app({ portals: [["Admin", "http://0.0.0.0:9000/"], ["Web UI", "http://0.0.0.0:30013/"]] }), truenas, icons);
+    expect(f).toEqual({
+      key: "truenas:nas:jellyfin",
+      source: "truenas",
+      from: "TrueNAS",
+      name: "Jellyfin",
+      subtitle: "",
+      url: "http://nas.lan:30013",
+      icon: "jellyfin",
+      group: "",
+      via: "portal",
+      check: { type: "http" },
+    });
+  });
+
+  it("is named as the admin named it, when that isn't the catalog's name", () => {
+    const f = foundFromTruenasApp(app({ name: "jellyfin-kids", portals: [["Web UI", "http://0.0.0.0:30014/"]] }), truenas, icons);
+    expect(f?.name).toBe("Jellyfin Kids");
+  });
+
+  it("without a portal, is checked at its first published port", () => {
+    const f = foundFromTruenasApp(
+      app({ name: "vaultwarden", title: "Vaultwarden", catalog: "vaultwarden", ports: [30032], images: ["vaultwarden/server:latest"] }),
+      truenas,
+      icons
+    );
+    expect(f).toMatchObject({ url: "http://nas.lan:30032", via: "port", check: { type: "tcp", port: 30032 }, icon: "vaultwarden" });
+  });
+
+  it("takes TrueNAS's own icon when the set has none, and skips an app with no address", () => {
+    expect(foundFromTruenasApp(app({ name: "odd", title: "Odd", catalog: "odd", portals: [["Web UI", "http://0.0.0.0:1/"]] }), truenas, icons)?.icon).toBe(
+      "https://media.sys.truenas.net/apps/jellyfin/icons/icon.png"
+    );
+    expect(foundFromTruenasApp(app({}), truenas, icons)).toBeNull();
+  });
+});
+
+describe("against what's there", () => {
+  const f = (over: Partial<FoundService>): FoundService => ({
+    key: "k",
+    source: "truenas",
+    from: "TrueNAS",
+    name: "Jellyfin",
+    subtitle: "",
+    url: "http://nas.lan:30013",
+    icon: "",
+    group: "",
+    via: "portal",
+    check: { type: "http" },
+    ...over,
+  });
+
+  it("is added when an app has its name or its address", () => {
+    expect(isAdded(f({}), [{ name: "jellyfin ", url: "https://elsewhere" }])).toBe(true);
+    expect(isAdded(f({}), [{ name: "Media", url: "http://NAS.lan:30013/" }])).toBe(true);
+    expect(isAdded(f({}), [{ name: "Plex", url: "http://nas.lan:32400" }])).toBe(false);
+  });
+
+  it("merges the lists, the first to name a service keeping it", () => {
+    const docker = f({ key: "docker:p:1:jellyfin", source: "docker", url: "https://jellyfin.lan", via: "traefik" });
+    const merged = mergeFound([[docker], [f({}), f({ key: "truenas:nas:immich", name: "Immich", url: "http://nas.lan:30041" })]]);
+    expect(merged.map((m) => m.key)).toEqual(["docker:p:1:jellyfin", "truenas:nas:immich"]);
+  });
+});

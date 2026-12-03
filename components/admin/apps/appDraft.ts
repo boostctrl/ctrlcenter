@@ -5,6 +5,7 @@ import { parseJsonQuery } from "@/lib/json-query";
 import { withHttpScheme } from "@/lib/urls";
 import { isIpv4, isMac, normalizeMac } from "@/lib/mac";
 import { audienceSize } from "../editor/fields";
+import type { FoundService } from "@/lib/discovery";
 
 // An app as its in-place editor holds it (#585): every field as typed, and
 // how that becomes what is stored. Plain functions, so what is sent, what
@@ -146,6 +147,23 @@ export function draftOfApp(app: AppItem, groups: Group[]): AppDraft {
     retries: num(app.retries),
     mac: app.mac ?? "",
     wakeAddress: app.wakeAddress ?? "",
+  };
+}
+
+// A service found on the admin's servers (#542), as a new app: its name,
+// address, icon and group, and the check suggested for it.
+export function draftOfFound(f: FoundService): AppDraft {
+  return {
+    ...BLANK_APP,
+    name: f.name,
+    subtitle: f.subtitle,
+    groupName: f.group,
+    url: f.url,
+    icon: f.icon,
+    checkType: f.check.type,
+    // A port's check was chosen for it, and stays whatever the address says.
+    methodChosen: f.check.type === "tcp",
+    port: f.check.type === "tcp" ? String(f.check.port) : "",
   };
 }
 

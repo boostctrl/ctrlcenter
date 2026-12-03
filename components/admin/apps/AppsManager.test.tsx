@@ -447,3 +447,89 @@ describe("Apps: the row menu and the list", () => {
     expect(panel.open).toBe(true);
   });
 });
+
+describe("Apps: found on your servers (#542)", () => {
+  const found = (over: Record<string, unknown>) => ({
+    source: "truenas",
+    from: "TrueNAS",
+    subtitle: "",
+    icon: "",
+    group: "",
+    via: "portal",
+    check: { type: "http" },
+    ...over,
+  });
+  let ignored: string[];
+  beforeEach(() => {
+    ignored = [];
+    const answer = () => ({
+      sources: [{ integration: "truenas", name: "TrueNAS", type: "truenas" }],
+      ignored,
+      found: [
+        found({ key: "truenas:truenas:immich", name: "Immich", url: "http://nas.lan:30041" }),
+        // Already an app, by its name.
+        found({ key: "truenas:truenas:plex", name: "plex", url: "http://nas.lan:32400" }),
+        found({ key: "truenas:truenas:vaultwarden", name: "Vaultwarden", url: "http://nas.lan:30032", via: "port", check: { type: "tcp", port: 30032 } }),
+      ],
+    });
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).startsWith("/api/monitor/discovery")) {
+        if (init?.method === "POST") {
+          const { key, ignored: on } = JSON.parse(String(init.body)) as { key: string; ignored: boolean };
+          ignored = on ? [...ignored, key] : ignored.filter((k) => k !== key);
+          return Response.json({ ignored });
+        }
+        return Response.json(answer());
+      }
+      return base(url, init);
+    });
+  });
+  const inbox = () => screen.getByRole("region", { name: /Found on your servers/ });
+
+  it("lists what isn't an app yet, saying where it was found and how it'll be checked", async () => {
+    mount();
+    const card = await screen.findByRole("region", { name: /Found on your servers/ });
+    const rows = within(card).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("Immichnas.lan:30041 · TrueNAS, by its web portal · HTTP check"),
+      expect.stringContaining("Vaultwardennas.lan:30032 · TrueNAS, by a published port · port 30032 checked"),
+    ]);
+  });
+
+  it("adds one as it was found, and it leaves the inbox for the list", async () => {
+    const user = userEvent.setup();
+    mount();
+    const row = (await within(await screen.findByRole("region", { name: /Found on your servers/ })).findByText("Vaultwarden")).closest("li")!;
+    await user.click(within(row).getByRole("button", { name: "Add" }));
+    expect(sent.at(-1)).toMatchObject({
+      url: "/api/apps",
+      method: "POST",
+      body: { name: "Vaultwarden", url: "http://nas.lan:30032", checkType: "tcp", port: 30032 },
+    });
+    await waitFor(() => expect(within(inbox()).queryByText("Vaultwarden")).toBeNull());
+    expect(rowNames()).toContain("Vaultwarden");
+  });
+
+  it("opens one in a new app's editor to change before adding", async () => {
+    const user = userEvent.setup();
+    mount();
+    const row = (await within(await screen.findByRole("region", { name: /Found on your servers/ })).findByText("Immich")).closest("li")!;
+    await user.click(within(row).getByRole("button", { name: "Edit first" }));
+    const editor = editorOf("New app");
+    expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("Immich");
+    expect(sent.filter((s) => s.method === "POST" && s.url === "/api/apps")).toHaveLength(0);
+  });
+
+  it("ignores one, which is remembered, and brings it back", async () => {
+    const user = userEvent.setup();
+    mount();
+    const row = (await within(await screen.findByRole("region", { name: /Found on your servers/ })).findByText("Immich")).closest("li")!;
+    await user.click(within(row).getByRole("button", { name: "Ignore" }));
+    await waitFor(() => expect(within(inbox()).queryByText("Immich")).toBeNull());
+    expect(ignored).toEqual(["truenas:truenas:immich"]);
+    await user.click(within(inbox()).getByRole("button", { name: "1 ignored" }));
+    await user.click(within(screen.getByRole("list", { name: "Ignored" })).getByRole("button", { name: "Bring back" }));
+    await waitFor(() => expect(within(inbox()).getByText("Immich")).toBeTruthy());
+  });
+});

@@ -30,6 +30,7 @@ import {
 import { METHOD_NOT_FOUND, RpcError, RpcUnavailable, openRpc, type RpcSession } from "./jsonrpc-ws";
 import { isPlainHttp } from "../urls";
 import { log, hostOf } from "../log";
+import type { TruenasListing } from "../discovery";
 
 // `username` is the TrueNAS user the key belongs to: with it, the session
 // signs in as TrueNAS 25.04 and later ask (auth.login_ex); without it, by
@@ -609,5 +610,76 @@ export async function probeTruenas(cfg: TruenasConfig): Promise<ProbeResult> {
             .catch(() => "");
       return `TrueNAS${version}${owner ? `. Set Key's user to ${owner}` : ""}`;
     })
+  );
+}
+
+// --- Discovery (#542): each app's web portals, published ports, images and
+// catalog entry, for the admin's inbox of services found. ---
+
+type RawListing = {
+  name?: unknown;
+  portals?: unknown;
+  metadata?: { title?: unknown; name?: unknown; icon?: unknown } | null;
+  active_workloads?: {
+    used_ports?: { protocol?: unknown; host_ports?: { host_port?: unknown }[] | null }[] | null;
+    images?: unknown;
+    container_details?: { image?: unknown }[] | null;
+  } | null;
+};
+
+const LISTING_FIELDS = ["name", "portals", "metadata", "active_workloads"];
+const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+// Exported for the unit tests.
+export function mapTruenasListings(raw: unknown): TruenasListing[] {
+  const list = Array.isArray(raw) ? (raw as RawListing[]) : [];
+  return list.slice(0, TRUENAS_APP_CAP).flatMap((a): TruenasListing[] => {
+    const name = str(a?.name, 100);
+    if (!name) return [];
+    const portals =
+      a.portals && typeof a.portals === "object" && !Array.isArray(a.portals)
+        ? Object.entries(a.portals as Record<string, unknown>)
+            .filter((e): e is [string, string] => typeof e[1] === "string")
+            .slice(0, 8)
+        : [];
+    const w = a.active_workloads;
+    const ports = (Array.isArray(w?.used_ports) ? w.used_ports : [])
+      .filter((p) => str(p?.protocol).toLowerCase() !== "udp")
+      .flatMap((p) => (Array.isArray(p?.host_ports) ? p.host_ports : []))
+      .map((h) => (typeof h?.host_port === "number" ? h.host_port : Number(h?.host_port)))
+      .filter((n, i, all) => Number.isInteger(n) && n > 0 && n < 65536 && all.indexOf(n) === i);
+    const images = [
+      ...(Array.isArray(w?.images) ? w.images : []),
+      ...(Array.isArray(w?.container_details) ? w.container_details.map((c) => c?.image) : []),
+    ]
+      .map((i) => str(i))
+      .filter((i, n, all) => i && all.indexOf(i) === n)
+      .slice(0, 10);
+    return [
+      {
+        name,
+        title: str(a.metadata?.title, 80),
+        catalog: str(a.metadata?.name, 100),
+        icon: str(a.metadata?.icon, 500),
+        portals,
+        ports,
+        images,
+      },
+    ];
+  });
+}
+
+// The apps as discovery reads them: only the fields it uses, though each
+// app's catalog metadata comes whole.
+export function listTruenasApps(cfg: TruenasConfig): Promise<TruenasListing[]> {
+  return withTruenas(cfg, async (src) =>
+    mapTruenasListings(
+      await src.get<unknown>({
+        method: "app.query",
+        params: [[], { select: LISTING_FIELDS, limit: TRUENAS_APP_CAP }],
+        rest: `/api/v2.0/app?limit=${TRUENAS_APP_CAP}`,
+        maxBytes: TRUENAS_MAX_BYTES,
+      })
+    )
   );
 }

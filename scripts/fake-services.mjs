@@ -365,11 +365,35 @@ const CONTAINERS = [
   ["/postgres", "running", "Up 12 days (healthy)"],
   ["/redis", "restarting", "Restarting (1) 20 seconds ago"],
 ];
+// Labels as a homelab's compose files set them: Homepage's, CtrlCenter's
+// own, and Traefik's and Caddy's routes (#542).
+const CONTAINER_LABELS = {
+  "/traefik": {
+    "com.docker.compose.project": "ingress",
+    "com.docker.compose.service": "traefik",
+    "traefik.http.routers.dashboard.rule": "Host(`traefik.home.lan`)",
+    "traefik.http.routers.dashboard.tls.certresolver": "letsencrypt",
+  },
+  "/ctrlcenter": { "ctrlcenter.enable": "false", "traefik.http.routers.ctrlcenter.rule": "Host(`home.lan`)" },
+  "/plex": { "homepage.name": "Plex", "homepage.href": "https://plex.home.lan", "homepage.icon": "plex.png", "homepage.group": "Media" },
+  "/sonarr": {
+    "com.docker.compose.project": "media",
+    "com.docker.compose.service": "sonarr",
+    "traefik.http.routers.sonarr.rule": "Host(`sonarr.home.lan`)",
+    "traefik.http.routers.sonarr.entrypoints": "websecure",
+  },
+  "/radarr": { "caddy": "radarr.home.lan", "caddy.reverse_proxy": "{{upstreams 7878}}" },
+  "/qbittorrent-behind-the-vpn-with-a-long-container-name": {
+    "ctrlcenter.name": "qBittorrent",
+    "ctrlcenter.group": "Downloads",
+    "ctrlcenter.description": "Behind the VPN",
+  },
+};
 function portainer(path) {
   if (path === "/api/endpoints") {
     return [
-      { Id: 1, Name: "local", Snapshots: [{ RunningContainerCount: 9, StoppedContainerCount: 2, HealthyContainerCount: 3, UnhealthyContainerCount: 1, TotalContainerCount: 12, ImageCount: 31, VolumeCount: 18, StackCount: 5, DockerVersion: "27.3.1", TotalCPU: 16, TotalMemory: 64 * GB }] },
-      { Id: 2, Name: "nas-edge", Snapshots: [{ RunningContainerCount: 4, StoppedContainerCount: 0, HealthyContainerCount: 2, UnhealthyContainerCount: 0, TotalContainerCount: 4, ImageCount: 6, VolumeCount: 4, StackCount: 2, DockerVersion: "26.1.4", TotalCPU: 4, TotalMemory: 8 * GB }] },
+      { Id: 1, Name: "local", Type: 1, URL: "unix:///var/run/docker.sock", PublicURL: "docker.home.lan", Snapshots: [{ RunningContainerCount: 9, StoppedContainerCount: 2, HealthyContainerCount: 3, UnhealthyContainerCount: 1, TotalContainerCount: 12, ImageCount: 31, VolumeCount: 18, StackCount: 5, DockerVersion: "27.3.1", TotalCPU: 16, TotalMemory: 64 * GB }] },
+      { Id: 2, Name: "nas-edge", Type: 2, URL: "tcp://10.0.0.20:9001", Snapshots: [{ RunningContainerCount: 4, StoppedContainerCount: 0, HealthyContainerCount: 2, UnhealthyContainerCount: 0, TotalContainerCount: 4, ImageCount: 6, VolumeCount: 4, StackCount: 2, DockerVersion: "26.1.4", TotalCPU: 4, TotalMemory: 8 * GB }] },
       { Id: 3, Name: "offsite-backup", Snapshots: [] },
     ];
   }
@@ -387,7 +411,17 @@ function portainer(path) {
   const list = /^\/api\/endpoints\/(\d+)\/docker\/containers\/json/.exec(path);
   if (list) {
     const rows = list[1] === "1" ? CONTAINERS : CONTAINERS.slice(0, 4);
-    return rows.map(([name, state, status], i) => ({ Id: `${list[1]}c${String(i).padStart(62, "0")}`, Names: [name], State: state, Status: status }));
+    return rows.map(([name, state, status], i) => ({
+      Id: `${list[1]}c${String(i).padStart(62, "0")}`,
+      Names: [name],
+      State: state,
+      Status: status,
+      Image: `ghcr.io/example${name}:latest`,
+      // What discovery reads (#542): the labels and published ports, on the
+      // first environment only, so each is found once.
+      Labels: list[1] === "1" ? (CONTAINER_LABELS[name] ?? {}) : {},
+      Ports: list[1] === "1" && name.startsWith("/qbittorrent") ? [{ IP: "0.0.0.0", PrivatePort: 8080, PublicPort: 8080, Type: "tcp" }] : [],
+    }));
   }
   if (/\/logs\?/.test(path)) return "logs";
   return undefined;
@@ -416,24 +450,29 @@ function truenas(path) {
     ];
   }
   if (path.startsWith("/api/v2.0/app")) {
-    const app = (name, state, containers, upgrade = false) => ({
+    // `web` is the app's web portal's port, `ports` what else it publishes,
+    // and `title` its catalog entry's: what discovery reads (#542).
+    const app = (name, state, containers, { upgrade = false, web, ports = [], title, catalog = name } = {}) => ({
       name,
       state,
       upgrade_available: upgrade,
+      portals: web ? { "Web UI": `http://0.0.0.0:${web}/` } : {},
+      metadata: { name: catalog, title: title ?? name, icon: `https://media.sys.truenas.net/apps/${catalog}/icons/icon.png` },
       active_workloads: {
         containers: containers.length,
+        used_ports: [...(web ? [web] : []), ...ports].map((p) => ({ container_port: p, protocol: "tcp", host_ports: [{ host_port: p, host_ip: "0.0.0.0" }] })),
         container_details: containers.map((service_name, i) => ({ id: `${name}-${i}`, service_name, image: `ghcr.io/example/${service_name}:latest`, state: state === "RUNNING" ? "running" : "exited" })),
       },
     });
     return [
-      app("immich", "RUNNING", ["server", "machine-learning", "redis", "postgres"], true),
-      app("nextcloud", "RUNNING", ["nextcloud", "cron", "postgres"]),
-      app("home-assistant", "RUNNING", ["home-assistant"]),
-      app("syncthing", "RUNNING", ["syncthing"], true),
-      app("minio", "STOPPED", ["minio"]),
-      app("paperless-ngx-with-a-long-application-name", "DEPLOYING", ["web", "broker"]),
-      app("jellyfin", "RUNNING", ["jellyfin"]),
-      app("vaultwarden", "CRASHED", ["vaultwarden"]),
+      app("immich", "RUNNING", ["server", "machine-learning", "redis", "postgres"], { upgrade: true, web: 30041, title: "Immich" }),
+      app("nextcloud", "RUNNING", ["nextcloud", "cron", "postgres"], { web: 30027, title: "Nextcloud" }),
+      app("home-assistant", "RUNNING", ["home-assistant"], { web: 30103, title: "Home Assistant" }),
+      app("syncthing", "RUNNING", ["syncthing"], { upgrade: true, web: 20910, title: "Syncthing" }),
+      app("minio", "STOPPED", ["minio"], { web: 30001, ports: [30000], title: "MinIO" }),
+      app("paperless-ngx-with-a-long-application-name", "DEPLOYING", ["web", "broker"], { web: 30070, title: "Paperless-ngx", catalog: "paperless-ngx" }),
+      app("jellyfin", "RUNNING", ["jellyfin"], { web: 30013, title: "Jellyfin" }),
+      app("vaultwarden", "CRASHED", ["vaultwarden"], { ports: [30032], title: "Vaultwarden" }),
     ];
   }
   if (path === "/api/v2.0/alert/list") {

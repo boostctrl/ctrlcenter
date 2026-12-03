@@ -150,6 +150,13 @@ here.
   where the browser allows, the page keeps itself current and reloads after
   an upgrade, and against burn-in the layout drifts a little and the screen
   dims at night. Hold any corner for three seconds to leave. (#548)
+- **Apps found on your servers.** With a TrueNAS or a Portainer connected,
+  Admin → Apps lists what they run that isn't an app yet: TrueNAS's apps
+  at their web portals, and Docker containers labelled for a dashboard
+  (`ctrlcenter.*`, or Homepage's `homepage.*` labels) or routed by Traefik
+  or Caddy. Each comes with its name, icon, address and a suggested status
+  check: **Add** it as it is, **Edit first**, or **Ignore** it, which is
+  remembered. Nothing reaches a board until you add it. (#542)
 
 ### Changed
 

@@ -24,7 +24,9 @@ import { BulkBar, useBulkSelect } from "../bulk";
 import { VisibilityFields, visibilitySummary } from "../editor/fields";
 import type { Target } from "../editor/editorMachine";
 import { AppDetails, AppMonitoring, AppWake } from "./AppPanes";
-import { BLANK_APP, appPayload, appSummaries, draftOfApp, host, stateWord, validateApp, type AppDraft } from "./appDraft";
+import { BLANK_APP, appPayload, appSummaries, draftOfApp, draftOfFound, host, stateWord, validateApp, type AppDraft } from "./appDraft";
+import FoundCard from "./FoundCard";
+import type { FoundService } from "@/lib/discovery";
 
 // The Apps page (#585): the list, and the editor a row opens into, in place.
 // An app saves as it is changed; a new one is added at the end of the list,
@@ -130,11 +132,24 @@ export default function AppsManager({
   const openId = target?.kind === "item" ? target.id : null;
   const editing = target !== null;
 
-  function open(next: Target, anchor?: Element | null) {
+  function open(next: Target, anchor?: Element | null, seed?: AppDraft) {
     const d = next.kind === "item" ? apps.find((a) => a.id === next.id) : null;
     setAdvancedOpen(d ? hasCheckOverrides(draftOfApp(d, groups)) : false);
     if (next.kind === "item") setPinned(next.id);
-    editor.requestOpen(next, { anchor });
+    editor.requestOpen(next, { anchor, seed });
+  }
+
+  // A service found on a server (#542), added as it was found.
+  async function addFound(f: FoundService) {
+    try {
+      const saved = await send("/api/apps", "POST", draftOfFound(f));
+      setApps((prev) => [...prev, saved]);
+      setPinned(saved.id);
+      toast(`Added ${saved.name}`);
+    } catch (e) {
+      toast(`Couldn't add ${f.name}: ${e instanceof Error ? e.message : "the server turned it down."}`, "error");
+      throw e;
+    }
   }
 
   async function handleDelete(id: string) {
@@ -334,6 +349,7 @@ export default function AppsManager({
 
   return (
     <div className="flex flex-col gap-4">
+      <FoundCard apps={apps} onAdd={addFound} onEdit={(f, anchor) => open({ kind: "new", at: f.key }, anchor, draftOfFound(f))} />
       {/* Keeps the heading outline h1 → h2 → h3 for screen readers (#274). */}
       <h2 className="sr-only">Your applications</h2>
       <div data-steps-aside className="flex flex-wrap items-center gap-2">

@@ -16,6 +16,8 @@ import {
   PORTAINER_LOG_MAX_BYTES,
   PORTAINER_LOG_READ_MAX_BYTES,
   mapPortainerDetail,
+  environmentHost,
+  mapListedContainers,
 } from "./portainer";
 
 const CFG = { url: "http://portainer.local:9443/", apiKey: "ptr_key" };
@@ -451,5 +453,38 @@ describe("mapPortainerDetail (#529)", () => {
     ]);
     expect(out.totals.total).toBe(3);
     expect(mapPortainerDetail([], null).stacks).toEqual([]);
+  });
+});
+
+describe("discovery's reading (#542)", () => {
+  it("reaches published ports at the environment's public address, else its agent's, else Portainer's", () => {
+    expect(environmentHost({ PublicURL: "docker.lan", URL: "tcp://10.0.0.5:9001" }, CFG.url)).toBe("docker.lan");
+    expect(environmentHost({ PublicURL: "https://pub.lan:9443" }, CFG.url)).toBe("pub.lan");
+    expect(environmentHost({ URL: "tcp://10.0.0.5:9001" }, CFG.url)).toBe("10.0.0.5");
+    expect(environmentHost({ URL: "unix:///var/run/docker.sock" }, CFG.url)).toBe("portainer.local");
+  });
+
+  it("keeps each container's name, image, string labels and ports", () => {
+    expect(
+      mapListedContainers([
+        {
+          Names: ["/plex"],
+          Image: "plexinc/pms-docker",
+          Labels: { "homepage.name": "Plex", odd: 5 },
+          Ports: [{ PrivatePort: 32400, PublicPort: 32400, Type: "tcp" }, { PrivatePort: 1900, Type: "udp" }],
+        },
+        { Names: [] },
+      ])
+    ).toEqual([
+      {
+        name: "plex",
+        image: "plexinc/pms-docker",
+        labels: { "homepage.name": "Plex" },
+        ports: [
+          { public: 32400, private: 32400, type: "tcp" },
+          { public: 0, private: 1900, type: "udp" },
+        ],
+      },
+    ]);
   });
 });

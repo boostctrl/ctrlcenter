@@ -1086,6 +1086,9 @@ describe("readConfigInternal stays off public surfaces", () => {
     "app/api/monitor/button/route.ts",
     // Waking an app's machine (#546): admin-only, read once to find it.
     "app/api/monitor/wake/route.ts",
+    // Services found on the admin's servers (#542): admin-only, read once
+    // for the session and the integrations.
+    "app/api/monitor/discovery/route.ts",
     // What needs the admin (#591): admin-only, and read once per poll.
     "app/api/overview/route.ts",
     // Admin-only per-service detail: same read-once-then-gate as the snapshot.

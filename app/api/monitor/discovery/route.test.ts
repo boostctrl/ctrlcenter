@@ -1,0 +1,105 @@
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import fs from "node:fs/promises";
+import path from "node:path";
+import * as YAML from "js-yaml";
+import { useScratchConfig, request, adminSession, memberSession } from "@/lib/testing/routes";
+import { startFakeServices, fakeIntegrations } from "../../../../scripts/fake-services.mjs";
+import type { FoundService } from "@/lib/discovery";
+
+// The services found on the admin's servers (#542), read from the sample
+// TrueNAS and Portainer through the real clients. The icon set's index is
+// the one thing not fetched.
+vi.mock("@/lib/icon-cache", () => ({
+  getCdnIconMetadata: vi.fn(async () =>
+    JSON.stringify({ immich: {}, syncthing: {}, minio: {}, plex: {}, sonarr: {}, radarr: {}, traefik: {}, qbittorrent: {} })
+  ),
+}));
+
+let GET: typeof import("./route").GET;
+let POST: typeof import("./route").POST;
+let admin: string;
+let sam: string;
+let configPath: string;
+let server: { base: string; close: () => Promise<void> };
+
+type Answer = { found: FoundService[]; sources: { integration: string; error?: string }[]; ignored: string[] };
+const read = async (session?: string, fresh = false) => GET(request(`/api/monitor/discovery${fresh ? "?fresh=1" : ""}`, { session }));
+
+beforeAll(async () => {
+  server = await startFakeServices();
+  configPath = await useScratchConfig();
+  vi.stubEnv("ADMIN_PASSWORD", "pw");
+  const integrations = fakeIntegrations(server.base).filter((i: { type: string }) => i.type === "truenas" || i.type === "portainer");
+  await fs.writeFile(
+    configPath,
+    YAML.dump({ integrations, apps: [{ id: "jellyfin", name: "Jellyfin", url: "https://jellyfin.lan" }] }),
+    "utf8"
+  );
+  ({ GET, POST } = await import("./route"));
+  admin = await adminSession();
+  sam = await memberSession("sam");
+});
+afterAll(() => server.close());
+
+describe("GET /api/monitor/discovery", () => {
+  it("is the admin's alone", async () => {
+    expect((await read()).status).toBe(401);
+    expect((await read(sam)).status).toBe(401);
+  });
+
+  it("lists what TrueNAS and Portainer run, labelled containers first", async () => {
+    const res = await read(admin);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Answer;
+    expect(body.sources.map((s) => [s.integration, s.error])).toEqual([
+      ["portainer", undefined],
+      ["truenas", undefined],
+    ]);
+    const byName = new Map(body.found.map((f) => [f.name, f]));
+    // The containers: labelled, routed by Traefik or Caddy, or switched off.
+    expect(byName.get("Plex")).toMatchObject({ url: "https://plex.home.lan", via: "label", icon: "plex", group: "Media" });
+    expect(byName.get("Sonarr")).toMatchObject({ url: "https://sonarr.home.lan", via: "traefik", icon: "sonarr" });
+    expect(byName.get("Radarr")).toMatchObject({ url: "https://radarr.home.lan", via: "caddy" });
+    expect(byName.get("qBittorrent")).toMatchObject({ url: "http://docker.home.lan:8080", via: "port", subtitle: "Behind the VPN" });
+    expect(body.found.some((f) => f.url.includes("home.lan") && f.name === "Ctrlcenter")).toBe(false);
+    expect(body.found.some((f) => f.name === "Postgres")).toBe(false);
+    // The TrueNAS apps, at their portals on TrueNAS's address, and one at
+    // its port.
+    expect(byName.get("Immich")).toMatchObject({ url: "http://127.0.0.1:30041", via: "portal", icon: "immich", source: "truenas" });
+    expect(byName.get("Vaultwarden")).toMatchObject({ via: "port", check: { type: "tcp", port: 30032 } });
+    expect(byName.get("Paperless Ngx With A Long Application Name")).toBeDefined();
+    // Every app is listed; the Apps page leaves out the ones already added.
+    expect(byName.get("Jellyfin")).toBeDefined();
+    expect(body.ignored).toEqual([]);
+  });
+
+  it("says which source couldn't be read, and still lists the rest", async () => {
+    const config = YAML.load(await fs.readFile(configPath, "utf8")) as { integrations: { type: string; apiKey: string }[] };
+    config.integrations = config.integrations.map((i) => (i.type === "truenas" ? { ...i, apiKey: "wrong" } : i));
+    await fs.writeFile(configPath, YAML.dump(config), "utf8");
+    const body = (await (await read(admin)).json()) as Answer;
+    expect(body.sources.find((s) => s.integration === "truenas")?.error).toMatch(/Invalid API key/);
+    expect(body.found.some((f) => f.source === "docker")).toBe(true);
+    expect(body.found.some((f) => f.source === "truenas")).toBe(false);
+  });
+});
+
+describe("POST /api/monitor/discovery", () => {
+  const ignore = (key: unknown, ignored: unknown, session?: string) =>
+    POST(request("/api/monitor/discovery", { method: "POST", body: { key, ignored }, session }));
+
+  it("is the admin's alone, and checks what it's sent", async () => {
+    expect((await ignore("truenas:truenas:immich", true)).status).toBe(401);
+    expect((await ignore("", true, admin)).status).toBe(400);
+    expect((await ignore("x", "yes", admin)).status).toBe(400);
+  });
+
+  it("remembers an ignored service beside the config, and brings it back", async () => {
+    const res = await ignore("truenas:truenas:immich", true, admin);
+    expect(await res.json()).toEqual({ ignored: ["truenas:truenas:immich"] });
+    const file = JSON.parse(await fs.readFile(path.join(path.dirname(configPath), "discovery.json"), "utf8"));
+    expect(file).toEqual({ version: 1, ignored: ["truenas:truenas:immich"] });
+    expect(((await (await read(admin)).json()) as Answer).ignored).toEqual(["truenas:truenas:immich"]);
+    expect(await (await ignore("truenas:truenas:immich", false, admin)).json()).toEqual({ ignored: [] });
+  });
+});

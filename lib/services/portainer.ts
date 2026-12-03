@@ -20,6 +20,7 @@ import {
 } from "./http";
 import { streamCapped } from "../fetch-body";
 import { log, hostOf, errorReason } from "../log";
+import type { DockerListing } from "../discovery";
 
 export type PortainerConfig = { url: string; apiKey: string };
 
@@ -49,6 +50,13 @@ export const PORTAINER_ENDPOINT_CAP = 8;
 type RawEndpoint = {
   Id?: number;
   Name?: string;
+  // 1 Docker, 2 a Docker agent, 4 an Edge agent on Docker; the rest are
+  // Kubernetes or Azure. Discovery (#542) reads the Docker ones.
+  Type?: number;
+  // Where Portainer reaches it ("tcp://10.0.0.5:9001", "unix:///…"), and
+  // the address its published ports are linked at, when one is set.
+  URL?: string;
+  PublicURL?: string;
   // Docker environments carry a periodic snapshot with the container tallies.
   Snapshots?: RawDockerSnapshot[];
 };
@@ -507,4 +515,86 @@ export async function containerLogs(
     const aborted = e instanceof Error && e.name === "AbortError";
     throw new ServiceError(aborted ? "Timed out" : "Couldn't connect");
   }
+}
+
+// --- Discovery (#542): every Docker environment's containers, with their
+// labels and published ports, for the admin's inbox of services found. The
+// labels stay on the server: discovery hands on only what it makes of them.
+
+export type PortainerEnvironmentListing = {
+  id: number;
+  name: string;
+  // The address the environment's published ports are reached at.
+  host: string;
+  containers: DockerListing[];
+};
+
+type RawListedContainer = {
+  Names?: string[];
+  Image?: string;
+  Labels?: Record<string, unknown> | null;
+  Ports?: { PublicPort?: number; PrivatePort?: number; Type?: string }[] | null;
+};
+
+const DOCKER_TYPES = new Set([1, 2, 4]);
+
+// The environment's host for its published ports: its public address when
+// Portainer has one, else the address Portainer reaches an agent at, else
+// Portainer's own (for the Docker it runs beside, on a socket).
+export function environmentHost(e: Pick<RawEndpoint, "URL" | "PublicURL">, portainerUrl: string): string {
+  const hostname = (v: string): string => {
+    try {
+      return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : `http://${v}`).hostname;
+    } catch {
+      return "";
+    }
+  };
+  const pub = e.PublicURL?.trim();
+  if (pub) return hostname(pub);
+  const url = e.URL?.trim() ?? "";
+  if (/^tcp:\/\//i.test(url)) return hostname(url.replace(/^tcp:/i, "http:"));
+  return hostname(portainerUrl);
+}
+
+// Exported for the unit tests.
+export function mapListedContainers(raw: unknown): DockerListing[] {
+  const list = Array.isArray(raw) ? (raw as RawListedContainer[]) : [];
+  return list.slice(0, PORTAINER_STATE_CAP).flatMap((c): DockerListing[] => {
+    const name = (c?.Names?.[0] ?? "").replace(/^\//, "").trim();
+    if (!name) return [];
+    const labels: Record<string, string> = {};
+    if (c.Labels && typeof c.Labels === "object") {
+      for (const [k, v] of Object.entries(c.Labels)) if (typeof v === "string") labels[k] = v;
+    }
+    const ports = (Array.isArray(c.Ports) ? c.Ports : []).map((p) => ({
+      public: typeof p?.PublicPort === "number" ? p.PublicPort : 0,
+      private: typeof p?.PrivatePort === "number" ? p.PrivatePort : 0,
+      type: typeof p?.Type === "string" ? p.Type : "",
+    }));
+    return [{ name, image: typeof c.Image === "string" ? c.Image : "", labels, ports }];
+  });
+}
+
+// Each Docker environment's containers, best effort: one that doesn't
+// answer is left out rather than failing the rest.
+export async function listPortainerServices(cfg: PortainerConfig): Promise<PortainerEnvironmentListing[]> {
+  const endpoints = await portainerJson<RawEndpoint[]>(cfg, "/api/endpoints");
+  const docker = (Array.isArray(endpoints) ? endpoints : [])
+    .filter((e) => typeof e.Id === "number" && (e.Type === undefined || DOCKER_TYPES.has(e.Type)) && (e.Snapshots?.length ?? 0) > 0)
+    .slice(0, PORTAINER_ENDPOINT_CAP);
+  const read = await Promise.allSettled(
+    docker.map((e) => portainerJson<unknown>(cfg, `/api/endpoints/${e.Id}/docker/containers/json?all=1`))
+  );
+  return docker.flatMap((e, i): PortainerEnvironmentListing[] => {
+    const r = read[i];
+    if (r.status === "rejected") return [];
+    return [
+      {
+        id: e.Id as number,
+        name: e.Name?.trim() || `Environment ${i + 1}`,
+        host: environmentHost(e, cfg.url),
+        containers: mapListedContainers(r.value),
+      },
+    ];
+  });
 }
