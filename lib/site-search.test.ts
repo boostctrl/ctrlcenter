@@ -1,0 +1,57 @@
+import { describe, it, expect } from "vitest";
+import { siteSearch, type SearchIndex } from "./site-search";
+
+// The site bar's search (#640).
+const index: SearchIndex = {
+  apps: [
+    { id: "plex", name: "Plex", subtitle: "Movies and shows", url: "https://plex.example", icon: "", tags: ["media"] },
+    { id: "jelly", name: "Jellyfin", subtitle: "Media server", url: "https://jelly.example", icon: "", tags: [] },
+    { id: "nas", name: "NAS", subtitle: "Files", url: "https://nas.example", icon: "", tags: [] },
+  ],
+  bookmarks: [{ id: "hn", name: "Hacker News", url: "https://news.ycombinator.com", icon: "", group: "Reading" }],
+  boards: [
+    { id: "home", name: "Home", href: "/" },
+    { id: "media", name: "Media", href: "/b/media" },
+  ],
+  pages: [
+    { id: "status", name: "Status", href: "/status" },
+    { id: "you", name: "You", href: "/you" },
+  ],
+  search: { engine: "duckduckgo", customUrl: "", bangs: [{ key: "wiki", url: "https://wiki.example/?q=%s" }] },
+};
+const shape = (q: string) => siteSearch(q, index).map((g) => [g.name, g.results.map((r) => r.label)]);
+
+describe("siteSearch", () => {
+  it("finds nothing for an empty query", () => {
+    expect(siteSearch("  ", index)).toEqual([]);
+  });
+
+  it("groups apps, bookmarks, boards and pages that match, with the web last", () => {
+    expect(shape("media")).toEqual([
+      ["Apps", ["Plex", "Jellyfin"]],
+      ["Go to", ["Media"]],
+      ["The web", ["Search DuckDuckGo for “media”"]],
+    ]);
+    expect(shape("read")).toEqual([
+      ["Bookmarks", ["Hacker News"]],
+      ["The web", ["Search DuckDuckGo for “read”"]],
+    ]);
+    const [apps] = siteSearch("plex", index);
+    expect(apps.results[0]).toMatchObject({ kind: "app", href: "https://plex.example", newTab: true, meta: "Movies and shows" });
+    const go = siteSearch("stat", index).find((g) => g.name === "Go to")!;
+    expect(go.results[0]).toMatchObject({ kind: "page", href: "/status", newTab: false });
+  });
+
+  it("turns a bang into where it goes, your own and an app's included", () => {
+    expect(shape("!yt cats")).toEqual([["Go to", ["Search YouTube for “cats”"]]]);
+    expect(shape("!wiki tides")).toEqual([["Go to", ["Search wiki for “tides”"]]]);
+    expect(siteSearch("!jellyfin", index)[0].results[0]).toMatchObject({ label: "Open Jellyfin", href: "https://jelly.example" });
+    expect(shape("!nope cats")).toEqual([["Go to", ["No bang “!nope”: search DuckDuckGo instead"]]]);
+    expect(siteSearch("!nope cats", index)[0].results[0].href).toBe("https://duckduckgo.com/?q=cats");
+  });
+
+  it("leaves the web out when the engine can't be used", () => {
+    const off = { ...index, search: { engine: "custom" as const, customUrl: "", bangs: [] } };
+    expect(siteSearch("zzz", off)).toEqual([]);
+  });
+});

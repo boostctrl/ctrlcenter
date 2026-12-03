@@ -106,6 +106,8 @@ describe.each(FIXTURES)("upgrading a %s config", (version) => {
     // A row shown in 2.x is shown in 3.0 (feed rows by instance, the rest by type).
     for (const row of rows) {
       if (row.hidden === true || typeof row.id !== "string") continue;
+      // The search bar is the site bar's now, on every page (#640).
+      if (row.id === "search") continue;
       const shown = home.some((r) => !r.hidden && (r.widget === row.id || byId.get(r.widget)?.type === row.id));
       expect(shown, `row ${row.id}`).toBe(true);
     }

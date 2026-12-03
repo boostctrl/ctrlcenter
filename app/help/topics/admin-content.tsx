@@ -305,11 +305,14 @@ export function SearchEngine() {
     <>
       <Part title="Search engine and custom bangs">
         <P>
-          On <strong>Admin → Boards &amp; widgets</strong>, open the{" "}
-          <strong>Search</strong> widget and
-          choose the web-search engine used when a query matches nothing:
-          DuckDuckGo, Google, Bing, Brave, or a custom <Code>%s</Code> URL
-          template.
+          Search is part of the site bar on every page, not a widget a board
+          places. On <strong>Admin → General</strong>, the{" "}
+          <strong>Search</strong> card chooses the web-search engine used
+          when a query matches nothing: DuckDuckGo, Google, Bing, Brave, or
+          a custom <Code>%s</Code> URL template. Its switch hides the field;
+          the bar and its menu stay. How the bar sits on the page, faded
+          into the top edge or as a blurred toolbar, is on{" "}
+          <strong>Admin → Site look</strong>.
         </P>
         <P>
           Add your own <strong>bangs</strong> too: map a <Code>!key</Code> to

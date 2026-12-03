@@ -7,6 +7,7 @@ import PageNav from "@/components/PageNav";
 import FloatingNav from "@/components/FloatingNav";
 import { navPages } from "@/lib/nav";
 import { monitoredApps } from "@/lib/schema";
+import SiteBar from "@/components/site-bar/SiteBar";
 
 export const metadata: Metadata = {
   title: "Status",
@@ -18,7 +19,8 @@ export const dynamic = "force-dynamic";
 export default async function StatusRoute() {
   // readPublicConfig already filtered private apps out of the server-rendered
   // list for guests — same visibility rule as the home page.
-  const { config, viewer } = await readPublicConfig();
+  const pub = await readPublicConfig();
+  const { config, viewer } = pub;
   const { settings } = config;
   // Only the apps that get checks have a row (#296).
   const items = monitoredApps(config.apps).map((a) => ({
@@ -31,7 +33,8 @@ export default async function StatusRoute() {
 
   return (
     <>
-      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 lg:pt-16">
+      <SiteBar site={pub} current="status" here="/status" />
+      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div>
           <PageNav current="status" {...navPages(config, viewer)} />
           <h1 className="mt-3 text-3xl font-bold">Status</h1>

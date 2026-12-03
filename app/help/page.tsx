@@ -8,6 +8,7 @@ import { HELP_GROUPS, helpHref, visibleTopics } from "@/lib/help-topics";
 import { searchHelp, searchTerms } from "./search";
 import { AdminGuideNote, HelpSearch, ISSUES, README } from "./HelpChrome";
 import OldHelpAnchors from "./OldHelpAnchors";
+import SiteBar from "@/components/site-bar/SiteBar";
 
 export const metadata: Metadata = { title: "Help" };
 export const dynamic = "force-dynamic";
@@ -30,7 +31,8 @@ const MARKS: Record<string, string> = {
 };
 
 export default async function HelpPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [{ config: site, viewer }, params] = await Promise.all([readPublicConfig(), searchParams]);
+  const [pub, params] = await Promise.all([readPublicConfig(), searchParams]);
+  const { config: site, viewer } = pub;
   const isAdmin = viewer?.isAdmin === true;
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const hits = query && searchTerms(query).length > 0 ? searchHelp(query, isAdmin) : null;
@@ -39,7 +41,8 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-10 px-6 pt-12 pb-24 sm:px-10 lg:pt-16">
+      <SiteBar site={pub} current="help" here="/help" />
+      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-10 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div className="flex flex-col gap-5">
           <PageNav current="help" {...nav} />
           <div>

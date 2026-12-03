@@ -6,6 +6,8 @@ import { mergeRules, secretFields } from "./meta";
 import { themeSchema, themeInputSchema, themeScheduleSchema } from "./theme";
 import { VISITOR_THEMING_IDS } from "../theme";
 import { searchSchema, searchUpdateSchema } from "./search";
+import { siteBarSchema } from "./site-bar";
+import { patchOf } from "./input";
 import { alertsSchema, alertsUpdateSchema } from "./alerts";
 import { webhooksSchema, webhooksUpdateSchema } from "./webhooks";
 import { weatherSchema, weatherUpdateSchema } from "./widgets";
@@ -46,6 +48,8 @@ export const settingsSchema = z.object({
   // Which time range the /status page opens on (1h / 24h / 30d / 90d).
   statusDefaultRange: z.enum(STATUS_RANGE_KEYS).default("d1"),
   search: searchSchema.default(searchSchema.parse({})),
+  // The bar along the top of every page on a larger screen (#640).
+  siteBar: siteBarSchema.default(siteBarSchema.parse({})),
   weather: weatherSchema.default(weatherSchema.parse({})),
   alerts: alertsSchema.default(alertsSchema.parse({})),
   announcement: announcementSchema.default(announcementSchema.parse({})),
@@ -95,6 +99,7 @@ export const settingsInputSchema = z.object({
   statusInterval: z.number().int().min(1).max(60).optional(),
   statusDefaultRange: z.enum(STATUS_RANGE_KEYS).optional(),
   search: searchUpdateSchema.optional(),
+  siteBar: patchOf(siteBarSchema).optional(),
   weather: weatherUpdateSchema.optional(),
   alerts: alertsUpdateSchema.optional(),
   announcement: announcementUpdateSchema.optional(),

@@ -13,6 +13,7 @@ import { rowsFor } from "@/lib/board-rows";
 import { boardDefaultTheme } from "@/lib/board-theme";
 import { packKey, resolveThemeGallery } from "@/lib/theme";
 import BoardTheme from "@/components/BoardTheme";
+import SiteBar from "@/components/site-bar/SiteBar";
 
 // One board, server-rendered (#298): the home page (`boardId` null, the first
 // board this visitor can open) or /b/<id>. A private board is a 404 for
@@ -30,7 +31,8 @@ export default async function BoardPage({
   // everything derived from the lists (search matches, per-app bangs, group
   // headings) follows from the filtered arrays for free. `isAdmin` also
   // unlocks the layout-editor UI (saves go through the gated API).
-  const { config, isAdmin, viewer } = await readPublicConfig();
+  const pub = await readPublicConfig();
+  const { config, isAdmin, viewer } = pub;
   const { settings, apps, bookmarks } = config;
 
   const pick = pickBoard(config.boards, boardId, viewer);
@@ -76,25 +78,28 @@ export default async function BoardPage({
   const boardTheme = board.theme ? boardDefaultTheme(settings.theme, board, gallery) : null;
 
   return (
-    <main
-      id="main-content"
-      style={
-        {
-          "--top-gap": `${smallScreenTopGap(topGap)}px`,
-          "--top-gap-lg": `${topGap}px`,
-        } as React.CSSProperties
-      }
-      className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-12 px-6 pt-[var(--top-gap)] pb-24 sm:px-10 lg:pt-[var(--top-gap-lg)]"
-    >
-      {!hasGreeting && <h1 className="sr-only">{boardName(board)}</h1>}
-      <BoardTheme theme={boardTheme} />
-      <StatusProvider enabled={statusEnabled}>
-        <EditModeProvider isAdmin={isAdmin} initialEditing={isAdmin && edit}>
+    <StatusProvider enabled={statusEnabled}>
+      <EditModeProvider isAdmin={isAdmin} initialEditing={isAdmin && edit}>
+        {/* Flush with the top edge, above the board's own top gap (#640). */}
+        <SiteBar site={pub} current={`board:${board.id}`} here={board.id === config.boards[0].id ? "/" : `/b/${board.id}`} onBoard />
+        <main
+          id="main-content"
+          style={
+            {
+              "--top-gap": `${smallScreenTopGap(topGap)}px`,
+              "--top-gap-lg": `${topGap}px`,
+            } as React.CSSProperties
+          }
+          className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-12 px-6 pt-[var(--top-gap)] pb-24 sm:px-10 lg:pt-[var(--top-gap-lg)]"
+        >
+          {!hasGreeting && <h1 className="sr-only">{boardName(board)}</h1>}
+          <BoardTheme theme={boardTheme} />
           <Dashboard
             // A fresh editor (state, undo stack) per board.
             key={board.id}
             boardId={board.id}
             isHome={board.id === config.boards[0].id}
+            boardName={boardName(board)}
             widgets={widgets}
             scale={scale}
             gap={gap}
@@ -106,9 +111,9 @@ export default async function BoardPage({
           />
           <BoardKeys boards={nav.boards} />
           {settings.settingsButton && <FloatingNav {...nav} />}
-        </EditModeProvider>
-      </StatusProvider>
-    </main>
+        </main>
+      </EditModeProvider>
+    </StatusProvider>
   );
 }
 

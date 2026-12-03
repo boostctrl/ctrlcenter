@@ -51,7 +51,8 @@ export default function PageNav({
     // still doesn't fit. py/-my keep focus rings clear of the scroll clip.
     <nav
       aria-label="Site pages"
-      className="-my-1 flex items-center gap-x-3 overflow-x-auto py-1 whitespace-nowrap sm:gap-x-4"
+      // On a larger screen the site bar is the navigation (#640).
+      className="-my-1 flex items-center gap-x-3 overflow-x-auto py-1 whitespace-nowrap sm:gap-x-4 md:hidden"
     >
       <BackHome label={boards.length > 1 ? boards[0].name : "Dashboard"} compact />
       <span aria-hidden className="h-3.5 w-px shrink-0 bg-fg/15" />

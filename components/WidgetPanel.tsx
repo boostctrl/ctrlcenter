@@ -27,7 +27,6 @@ import { Hint } from "./admin/ui";
 // Widget types whose settings are site-wide rather than per widget, and where
 // they live.
 const SITE_WIDE: Partial<Record<WidgetInstance["type"], { text: string; href?: string; link?: string }>> = {
-  search: { text: "The search engine and bangs are site-wide settings", link: "Open them in Boards & widgets" },
   weather: { text: "The weather location is a site-wide setting", href: "/admin/general", link: "Open General" },
   headerCard: {
     text: "What the header card shows follows the site-wide weather and status settings; its clock is switched on and off in its own settings",

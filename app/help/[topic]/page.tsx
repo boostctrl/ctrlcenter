@@ -10,6 +10,7 @@ import { helpGroup, helpHref, helpTopic, topicVisible, visibleTopics } from "@/l
 import { TOPIC_BODIES } from "../topics";
 import { partsOf } from "../ui";
 import { AdminGuideNote, HelpSearch, TopicList } from "../HelpChrome";
+import SiteBar from "@/components/site-bar/SiteBar";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function HelpTopicPage({ params }: Params) {
   const topic = helpTopic((await params).topic);
   if (!topic) notFound();
-  const { config: site, viewer } = await readPublicConfig();
+  const pub = await readPublicConfig();
+  const { config: site, viewer } = pub;
   const isAdmin = viewer?.isAdmin === true;
   const nav = navPages(site, viewer);
   const group = helpGroup(topic.group);
@@ -40,7 +42,8 @@ export default async function HelpTopicPage({ params }: Params) {
 
   return (
     <>
-      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 lg:pt-16">
+      <SiteBar site={pub} current="help" here={`/help/${topic.id}`} />
+      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <PageNav current="help" {...nav} />
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12">
           {/* The topics: beside the article on a wide screen, folded above it

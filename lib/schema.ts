@@ -19,6 +19,7 @@
 
 export * from "./schema/theme";
 export * from "./schema/search";
+export * from "./schema/site-bar";
 export * from "./schema/alerts";
 export * from "./schema/webhooks";
 export * from "./schema/widgets";

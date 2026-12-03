@@ -30,7 +30,7 @@ const config = configSchema.parse({
       layout: {
         sections: [
           { widget: "greeting", span: 16 },
-          { widget: "search", span: 24 },
+          { widget: "favorites", span: 24 },
           { widget: "apps", span: 24 },
           { widget: "notes", span: 8 },
         ],
@@ -109,9 +109,9 @@ describe("Boards & widgets: one board at a time (#588)", () => {
       ["Home", "true"],
       ["Media", "false"],
     ]);
-    expect(rows().slice(0, 4)).toEqual(["greeting", "search", "apps", "notes"]);
+    expect(rows().slice(0, 4)).toEqual(["greeting", "favorites", "apps", "notes"]);
     // The picture of the layout holds what is shown, each at its width.
-    expect(blocks()).toEqual(["greeting", "search", "apps", "notes"]);
+    expect(blocks()).toEqual(["greeting", "favorites", "apps", "notes"]);
     expect(document.querySelector<HTMLElement>('[data-block="greeting"]')!.style.gridColumn).toBe("span 16 / span 16");
     // Everything else the site has waits below, off this board.
     const list = screen.getByRole("region", { name: "Widgets" });
@@ -131,7 +131,7 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     expect(screen.getByRole("link", { name: "Arrange on the board" }).getAttribute("href")).toBe("/b/media?edit=1");
     // A widget on another board says so.
     expect(document.querySelector('[data-row="apps"]')!.textContent).toContain("Half width · also on Home");
-    expect(document.querySelector('[data-row="search"]')!.textContent).toContain("On Home");
+    expect(document.querySelector('[data-row="favorites"]')!.textContent).toContain("On Home");
   });
 
   it("starts on the board the address names, or the first that shows a linked widget", () => {
@@ -217,17 +217,6 @@ describe("Boards & widgets: a widget's editor (#588)", () => {
     page.unmount();
   });
 
-  it("keeps the search engine and bangs in the Search widget's editor", async () => {
-    const user = userEvent.setup();
-    mount("search");
-    const editor = editorOf("Edit Search");
-    await user.selectOptions(within(editor).getByRole("combobox", { name: "Search bar engine" }), "google");
-    // The site's setting, saved with the settings.
-    await waitFor(() => expect(to("/api/settings")).toHaveLength(1), { timeout: 2000 });
-    expect(to("/api/settings")[0].body).toMatchObject({ search: { engine: "google" } });
-    expect(to("/api/widgets/search")).toHaveLength(0);
-  });
-
   it("says where a widget with nothing of its own is set up", () => {
     mount("weather");
     const editor = editorOf("Edit Weather");
@@ -240,12 +229,12 @@ describe("Boards & widgets: what a board shows (#588)", () => {
     const user = userEvent.setup();
     mount();
     await user.click(screen.getByRole("switch", { name: "Show Notes on the Home board" }));
-    expect(blocks()).toEqual(["greeting", "search", "apps"]);
+    expect(blocks()).toEqual(["greeting", "favorites", "apps"]);
     await waitFor(() => expect(savedRows("home")).toBeTruthy(), { timeout: 2000 });
     expect(savedRows("home")!.find((r) => r.widget === "notes")?.hidden).toBe(true);
     // One the board never placed joins the end.
     await user.click(screen.getByRole("switch", { name: "Show Clock on the Home board" }));
-    expect(blocks()).toEqual(["greeting", "search", "apps", "clock"]);
+    expect(blocks()).toEqual(["greeting", "favorites", "apps", "clock"]);
     // Only the boards are saved for it: the widget itself didn't change.
     expect(sent.filter((s) => s.url.startsWith("/api/widgets"))).toHaveLength(0);
   });
@@ -268,11 +257,11 @@ describe("Boards & widgets: what a board shows (#588)", () => {
     mount();
     await user.click(screen.getByRole("button", { name: "More for Notes" }));
     await user.click(screen.getByRole("menuitem", { name: "Move to top" }));
-    expect(blocks()).toEqual(["notes", "greeting", "search", "apps"]);
+    expect(blocks()).toEqual(["notes", "greeting", "favorites", "apps"]);
     await user.click(screen.getByRole("button", { name: "More for Notes" }));
     expect((screen.getByRole("menuitem", { name: "Move up" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole("menuitem", { name: "Move to end" }));
-    expect(blocks()).toEqual(["greeting", "search", "apps", "notes"]);
+    expect(blocks()).toEqual(["greeting", "favorites", "apps", "notes"]);
   });
 
   it("adds a widget at the end of the board and opens it", async () => {
@@ -300,7 +289,7 @@ describe("Boards & widgets: what a board shows (#588)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Remove widget" }));
     await waitFor(() => expect(to("/api/widgets/apps", "DELETE")).toHaveLength(1));
     await waitFor(() => expect(rows()).not.toContain("apps"));
-    expect(blocks()).toEqual(["greeting", "search", "notes"]);
+    expect(blocks()).toEqual(["greeting", "favorites", "notes"]);
     // The server took its rows; nothing sends them again.
     expect(to("/api/boards")).toHaveLength(0);
   });

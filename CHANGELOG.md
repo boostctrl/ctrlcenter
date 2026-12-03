@@ -55,9 +55,32 @@ here.
   An account keeps up to 256 KB, room for a hundred or so saved themes.
   Admin → Backup includes them, and removing an account removes them.
   The greeting now uses a signed-in account's name. (#637)
+- **A site bar along the top of every page.** On a larger screen, every
+  page now opens with a bar flush with its top edge, in place of the
+  floating corner button and the strip of page links: a search field in
+  the middle, and one menu on the right behind your initials. The menu has
+  two columns: the boards and the pages (Status, Weather, Calendar, Help)
+  on one side, and on the other You, Customize this dashboard (for an
+  admin), the admin portal and Sign out (a visitor gets Settings and Sign
+  in). Typing in the field lists the apps, bookmarks, boards and pages
+  that match, under it, with a web search last; the arrows and Enter pick
+  one, bangs work as before, and Ctrl K (⌘K) or / opens it from anywhere.
+  The bar fades into the top of the page by default; **Toolbar**, a
+  blurred band of the page's background, is on Admin → Site look. In the
+  layout editor it shows as locked, with where the board's own layout
+  begins. A board other than the first shows its name where the greeting
+  goes. Phones keep the corner button for now. (#640)
 
 ### Changed
 
+- **Search is part of the site bar, not a widget.** The search field
+  lives in the site bar on every page, so the Search widget leaves the
+  layout editor, and its engine and custom bangs move from Boards &
+  widgets to a **Search** card on Admin → General, whose switch hides the
+  field. *On upgrade, a Search widget placed on a board is removed*: its
+  search is in the bar at the top of that page, and everywhere else.
+  Boards no longer filter their apps and bookmarks as you type; the
+  results list under the field instead. (#640)
 - **Your own settings are one page, You.** Settings and Your account were
   two pages that didn't know about each other; now they're one, called
   **You** once you've signed in and **Settings** before, laid out like the

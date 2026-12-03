@@ -1,6 +1,7 @@
 // Config migrations, keyed on the file's `schemaVersion` (#288). migrateConfig
 // runs the ordered MIGRATIONS chain below: the frozen pre-2.0 shape migration
-// (#152) described next, then 3.0's `v2 → v3` (lib/config-migrate-v3.ts).
+// (#152) described next, then 3.0's `v2 → v3` (lib/config-migrate-v3.ts),
+// then 3.5's retirement of the search widget (lib/config-migrate-search.ts).
 //
 // One-time migration of pre-2.0 config shapes (#152). Everything the 1.x line
 // accepted but 2.0 no longer stores lives here, applied structurally to the
@@ -28,6 +29,7 @@
 import { GRID_COLUMNS, MAX_WIDGET_SPACE } from "./layout";
 import { CONFIG_SCHEMA_VERSION } from "./schema/config";
 import { migrateV2toV3 } from "./config-migrate-v3";
+import { retireSearchWidget } from "./config-migrate-search";
 
 // The pre-2.1 single feed card's id in the 2.x list.
 const FEED_DEFAULT_ID = "feed";
@@ -239,6 +241,9 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   // stamped 3, for configs written by 3.0 pre-release builds before boards;
   // it's a no-op on any file that already has them.
   { to: 3, appliesTo: (v) => v <= 3, run: migrateV2toV3 },
+  // 3.5: the search widget retires into the site bar (#640). After the
+  // step above, which still gives a 2.x file one.
+  { to: 3, appliesTo: (v) => v <= 3, run: retireSearchWidget },
 ];
 
 // The schema a raw config claims; unstamped files predate the field (≤ 2.9)

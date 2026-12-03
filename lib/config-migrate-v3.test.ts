@@ -254,7 +254,9 @@ describe("migrateV2toV3: boards (#298)", () => {
     expect(migrateV2toV3(raw)).toEqual({ value: raw, changed: false });
     const config = configReadSchema.parse(raw);
     expect(config.boards.map((b) => b.id)).toEqual(["home"]);
-    expect(resolveLayout(config.boards[0].layout.sections, config.widgets).map((w) => w.id)).toEqual(ALL);
+    // The stock board today, without the search widget, which the frozen
+    // step above still makes and 3.5 retires into the site bar (#640).
+    expect(resolveLayout(config.boards[0].layout.sections, config.widgets).map((w) => w.id)).toEqual(ALL.filter((id) => id !== "search"));
   });
 });
 

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { SIZED_WIDGET_TYPES, type LayoutWidget } from "@/lib/layout";
-import { groupBookmarks } from "@/lib/groups";
 import { newInstance } from "@/lib/schema/instances";
 import type { AppItem, BookmarkItem, Group } from "@/lib/schema";
 import type { HomeData } from "@/lib/widgets/data";
@@ -81,14 +80,8 @@ const data = {
 const ctx = {
   data,
   editing: false,
-  q: "",
-  search: { query: "", setQuery: () => {}, inputRef: () => {}, onKeyDown: () => {} },
-  hasAnyContent: true,
-  hasVisibleContent: true,
   favoriteApps: [app],
-  filteredApps: [app],
-  filteredGroups: groupBookmarks([bookmark], groups),
-  topMatchId: null,
+  boardTitle: null,
 };
 
 // The sized widgets' contract with .widget-sized (globals.css, #353): at an

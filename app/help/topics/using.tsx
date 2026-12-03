@@ -10,22 +10,22 @@ export function GettingAround() {
     <>
       <Part title="The pages and the menu">
         <P>
-          Every page outside the home dashboard opens with the same slim
-          navigation strip: a link back to the dashboard, then the
-          site&apos;s other boards and pages, with the one you&apos;re on
-          highlighted.
+          On a larger screen every page opens with the <strong>site bar</strong>{" "}
+          along its top edge: the search field in the middle, and one menu
+          on the right, behind the button with three lines and your
+          initials. The menu has two columns: on the left the{" "}
+          <strong>Boards</strong> and the <strong>Pages</strong> (status,
+          weather and calendar, when the admin has them on, and Help); on
+          the right what is yours: <strong>You</strong>,{" "}
+          <strong>Customize this dashboard</strong> for an admin, the admin
+          portal, and <strong>Sign out</strong> (a visitor gets Settings and{" "}
+          <strong>Sign in</strong>). The page you are on is marked.{" "}
+          <Kbd>Esc</Kbd> or a click outside it closes it. A board other
+          than the first shows its name where the greeting goes.
         </P>
         <P>
-          The menu button in the corner (three lines) opens the same places
-          from any page, the dashboard included, in up to four groups:{" "}
-          <strong>Boards</strong>, when there is more than one;{" "}
-          <strong>Pages</strong>, the weather, status and calendar pages the
-          admin has turned on; <strong>Help and settings</strong>; and what
-          is yours: <strong>You</strong>, signing in or out, and for
-          an admin the admin portal, Integrations and{" "}
-          <strong>Edit layout</strong>. The page you are on is marked. On a
-          phone the menu spans the screen above the button, two groups to a
-          row. <Kbd>Esc</Kbd> or a click outside it closes it.
+          On a phone, pages open with a slim strip of the site&apos;s boards
+          and pages, and the menu button sits in the corner instead.
         </P>
         <P>
           The status glance in the dashboard&apos;s header card — the pulse
@@ -42,29 +42,36 @@ export function Search() {
     <>
       <Part title="Searching">
         <P>
-          Start typing to filter your apps and bookmarks at once. It matches
-          on name, subtitle, URL, an app&apos;s tags and a bookmark&apos;s group, and opening
-          anything launches it in a new tab.
+          The search field is in the site bar at the top of every page.
+          Start typing and what matches shows under it, in groups: your
+          apps and bookmarks (by name, subtitle, address, an app&apos;s tags
+          and a bookmark&apos;s group), the boards and pages, and a search of
+          the web. An app or a bookmark opens in a new tab; a board or a page
+          in this one.
         </P>
         <ul className="flex flex-col gap-2 text-sm text-ink-70">
           <li className="flex items-baseline gap-3">
-            <Kbd>/</Kbd>
+            <Kbd>Ctrl K</Kbd>
             <span>
-              Jump to the search box from anywhere on the page, as long as
-              you&apos;re not already typing in a field.
+              Open the search from anywhere (<Kbd>⌘ K</Kbd> on a Mac), or{" "}
+              <Kbd>/</Kbd> when you&apos;re not already typing in a field.
             </span>
+          </li>
+          <li className="flex items-baseline gap-3">
+            <Kbd>↑ ↓</Kbd>
+            <span>Move through the results.</span>
           </li>
           <li className="flex items-baseline gap-3">
             <Kbd>Enter</Kbd>
             <span>
-              Open the top match, which is outlined while you type. A{" "}
-              <Code>!bang</Code> takes priority, and if nothing matches it
-              runs a web search instead.
+              Open the highlighted result, the first one to begin with. A{" "}
+              <Code>!bang</Code> takes priority, and when nothing else matches
+              it runs a web search.
             </span>
           </li>
           <li className="flex items-baseline gap-3">
             <Kbd>Esc</Kbd>
-            <span>Clear the box and unfocus it.</span>
+            <span>Clear the field, and press it again to leave it.</span>
           </li>
           <li className="flex items-baseline gap-3">
             <Kbd>P</Kbd>
@@ -78,7 +85,7 @@ export function Search() {
       <Part title="Bang shortcuts">
         <P>
           Begin a query with <Code>!</Code> to jump straight to a site
-          instead of filtering. <Code>!key term</Code> searches that site,
+          instead of searching here. <Code>!key term</Code> searches that site,
           and <Code>!key</Code> on its own opens its home page. An
           unrecognized bang falls back to a web search of your text.
         </P>

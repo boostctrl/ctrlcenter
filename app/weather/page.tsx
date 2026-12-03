@@ -6,12 +6,14 @@ import WeatherDetails from "@/components/WeatherDetails";
 import PageNav from "@/components/PageNav";
 import FloatingNav from "@/components/FloatingNav";
 import { navPages } from "@/lib/nav";
+import SiteBar from "@/components/site-bar/SiteBar";
 
 export const metadata: Metadata = { title: "Weather" };
 export const dynamic = "force-dynamic";
 
 export default async function WeatherPage() {
-  const { config: site, viewer } = await readPublicConfig();
+  const pub = await readPublicConfig();
+  const { config: site, viewer } = pub;
   const { settings } = site;
   const { weather } = settings;
   const initial = weather.enabled
@@ -20,7 +22,8 @@ export default async function WeatherPage() {
 
   return (
     <>
-      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 lg:pt-16">
+      <SiteBar site={pub} current="weather" here="/weather" />
+      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div>
           <PageNav current="weather" {...navPages(site, viewer)} />
           <h1 className="mt-3 text-3xl font-bold">Weather</h1>

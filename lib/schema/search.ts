@@ -1,4 +1,6 @@
-// Search bar settings: engine, custom URL template, and `!key` bangs.
+// Search settings: engine, custom URL template, and `!key` bangs, and
+// whether the site bar shows the search field (#640: search is a fixture of
+// the site bar, not a widget).
 import { z } from "zod";
 import { SEARCH_ENGINE_KEYS, isValidCustomUrl } from "../search";
 import { patchOf } from "./input";
@@ -18,6 +20,8 @@ export const searchSchema = z.object({
   customUrl: z.string().default(""),
   // A bad row (or a non-list) is dropped, not the whole config load (#459).
   bangs: lenientArray(bangSchema).default([]),
+  // Off hides the field; the site bar and its menu stay.
+  field: z.boolean().catch(true).default(true),
 });
 
 // Admin input, derived from the stored schema (lib/schema/input.ts). Bang

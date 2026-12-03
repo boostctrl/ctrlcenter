@@ -4,6 +4,7 @@ import { readPublicConfig } from "@/lib/api-auth";
 import { buttonClasses } from "@/lib/buttons";
 import { navPages } from "@/lib/nav";
 import PageNav from "@/components/PageNav";
+import SiteBar from "@/components/site-bar/SiteBar";
 
 export const metadata: Metadata = { title: "Page not found" };
 
@@ -12,9 +13,12 @@ export const metadata: Metadata = { title: "Page not found" };
 // a mistyped link lands somewhere that looks like this site and leads back,
 // instead of Next's bare default.
 export default async function NotFound() {
-  const { config: site, viewer } = await readPublicConfig();
+  const pub = await readPublicConfig();
+  const { config: site, viewer } = pub;
   return (
-    <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 lg:pt-16">
+    <>
+    <SiteBar site={pub} current={null} here="/" />
+    <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
       <div>
         <PageNav current={null} {...navPages(site, viewer)} />
         <h1 className="mt-3 text-3xl font-bold">Page not found</h1>
@@ -29,5 +33,6 @@ export default async function NotFound() {
         </Link>
       </div>
     </main>
+    </>
   );
 }

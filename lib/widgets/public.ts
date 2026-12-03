@@ -25,7 +25,6 @@ export const PUBLIC_FIELDS = {
   clock: [],
   weather: [],
   status: [],
-  search: [],
   // Rendered on the server (data.nodes); the address and credentials stay there.
   calendar: [],
   notes: ["title", "content"],

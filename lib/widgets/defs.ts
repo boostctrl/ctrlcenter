@@ -89,14 +89,6 @@ export const WIDGET_DEFS = [
         : "Status checks are off, or there are no apps to monitor.",
   },
   {
-    id: "search",
-    label: "Search",
-    blurb: "Search your apps and bookmarks, or the web.",
-    span: 24,
-    hidden: false,
-    empty: "The search bar appears once there are apps or bookmarks to search.",
-  },
-  {
     id: "calendar",
     label: "Calendar",
     blurb: "Upcoming events from an iCal or CalDAV calendar.",

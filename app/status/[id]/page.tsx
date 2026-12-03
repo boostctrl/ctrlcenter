@@ -7,6 +7,7 @@ import PageNav from "@/components/PageNav";
 import FloatingNav from "@/components/FloatingNav";
 import { navPages } from "@/lib/nav";
 import { monitoredApps } from "@/lib/schema";
+import SiteBar from "@/components/site-bar/SiteBar";
 
 // Per-service status detail (#150): a large uptime graph, latency analytics,
 // the windowed percentages for every range, the outage log, and the check's
@@ -31,14 +32,16 @@ export default async function StatusDetailRoute({ params }: Params) {
   // `isAdmin` only unlocks the incident-note editor UI (#176) — presentation-
   // only trust, same as the home-page layout editor; the note API re-checks
   // the session on every write.
-  const { config, isAdmin, viewer } = await readPublicConfig();
+  const pub = await readPublicConfig();
+  const { config, isAdmin, viewer } = pub;
   const { settings } = config;
   const app = monitoredApps(config.apps).find((a) => a.id === id);
   if (!app) notFound();
 
   return (
     <>
-      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 lg:pt-16">
+      <SiteBar site={pub} current="status" here={`/status/${id}`} />
+      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div>
           {/* The strip's emphasized (unlinked) Status entry would strand a
               detail page without a way back up, so here — one level below a

@@ -1,19 +1,27 @@
 "use client";
 
 import { SEARCH_ENGINES, SEARCH_ENGINE_KEYS, type SearchEngine } from "@/lib/search";
-import { AddButton, Hint, ListPanel, RemoveButton, SelectField, TextField, controlClasses, fieldLabelClasses } from "../../ui";
+import { AddButton, Card, Hint, ListPanel, RemoveButton, SelectField, TextField, controlClasses, fieldLabelClasses } from "../../ui";
 import type { SettingsDraft } from "../useSettingsDraft";
 
-// What a Search widget searches with (#285): the engine, and your own bangs.
-// These are the site's, shared by every search bar, and sit in the Search
-// widget's editor on Boards & widgets (#588), which is where an admin looks
-// for them.
+// The Search card on Admin → General (#640): search is a fixture of the
+// site bar on every page, not a widget, so where it goes (the engine) and
+// your own bangs sit with the site. Its switch hides the field; the bar and
+// its menu stay.
 export default function SearchSettings({ d }: { d: SettingsDraft }) {
   const { settings, setSettings, bangs, bangRows, updateBang } = d;
   return (
-    <>
+    <Card
+      title="Search"
+      intro="The field in the site bar, on every page: it finds apps, bookmarks, boards and pages as you type, and searches the web on Enter. Ctrl K or / opens it from anywhere."
+      toggle={{
+        checked: settings.search.field,
+        onChange: (field) => setSettings({ ...settings, search: { ...settings.search, field } }),
+        label: "Search field in the site bar",
+      }}
+    >
         <SelectField
-          label="Search bar engine"
+          label="Search engine"
           value={settings.search.engine}
           onChange={(e) =>
             setSettings({
@@ -42,7 +50,7 @@ export default function SearchSettings({ d }: { d: SettingsDraft }) {
           />
         )}
         <Hint>
-          Pressing Enter in the search bar opens the top match, or searches
+          Pressing Enter in the search field opens the top match, or searches
           here when nothing matches.
         </Hint>
       <div role="group" aria-labelledby="search-bangs" className="flex flex-col gap-2">
@@ -50,7 +58,7 @@ export default function SearchSettings({ d }: { d: SettingsDraft }) {
           Custom bangs
         </span>
         <Hint>
-          Type <span className="text-ink-60">!key term</span> in the search bar to jump to a site (use{" "}
+          Type <span className="text-ink-60">!key term</span> in the search field to jump to a site (use{" "}
           <span className="text-ink-60">%s</span> for the term). Built-ins (<span className="text-ink-60">!yt</span>,{" "}
           <span className="text-ink-60">!gh</span>, <span className="text-ink-60">!w</span>…) plus your app names and
           subtitles work already.
@@ -88,6 +96,6 @@ export default function SearchSettings({ d }: { d: SettingsDraft }) {
           </AddButton>
         </ListPanel>
       </div>
-    </>
+    </Card>
   );
 }

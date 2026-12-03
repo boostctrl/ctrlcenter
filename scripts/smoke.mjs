@@ -1239,7 +1239,7 @@ async function addBoards() {
         visibility: "public",
         // A board icon in the menus (#316).
         icon: "jellyfin",
-        layout: { sections: [{ widget: "search" }, { widget: "bookmarks" }] },
+        layout: { sections: [{ widget: "favorites" }, { widget: "bookmarks" }] },
       },
       { id: "infra", name: "Infra", visibility: "private", layout: { sections: [{ widget: "apps" }] } },
     ],
@@ -1319,7 +1319,7 @@ async function addBoards() {
   if (!widgets.ok()) throw new Error(`adding the board widgets failed: HTTP ${widgets.status()} ${await widgets.text()}`);
   const media = await ctx.request.put(`${base}/api/boards/media/layout`, {
     headers: { Origin: base },
-    data: { sections: [{ widget: "search" }, { widget: "sonarr-tile", span: 8 }, { widget: "health-api", span: 8 }, { widget: "bookmarks" }] },
+    data: { sections: [{ widget: "favorites" }, { widget: "sonarr-tile", span: 8 }, { widget: "health-api", span: 8 }, { widget: "bookmarks" }] },
   });
   if (!media.ok()) throw new Error(`placing the integration tile failed: HTTP ${media.status()}`);
   // Widgets at explicit heights on the private board (#353): a centered one,
@@ -1389,7 +1389,7 @@ async function editorTray(ctx) {
     await page.waitForTimeout(600);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
-    const from = await page.locator('main .grid > [data-widget-id="search"]').boundingBox();
+    const from = await page.locator('main .grid > [data-widget-id="headerCard"]').boundingBox();
     const to = await page.locator('main .grid > [data-widget-id="greeting"]').boundingBox();
     await page.mouse.move(from.x + 40, from.y + from.height / 2);
     await page.mouse.down();
@@ -1995,7 +1995,21 @@ async function signInAs(ctx, username, password, lands) {
       null,
       { timeout: 30_000 }
     );
-    await login.getByLabel("Username").fill(username);
+    // A second, hidden copy of the form has turned up under load (#648):
+    // still a failure, but one that says what it found.
+    const users = login.getByLabel("Username");
+    if ((await users.count()) > 1) {
+      const found = await users.evaluateAll((els) =>
+        els.map((el) => {
+          const hidden = el.closest("[hidden]");
+          const box = el.getBoundingClientRect();
+          const holder = el.closest("main, [id]");
+          return `${hidden ? `hidden in <${hidden.tagName.toLowerCase()} id="${hidden.id}">` : "shown"} ${Math.round(box.width)}x${Math.round(box.height)}, in <${holder?.tagName.toLowerCase()} id="${holder?.id}">, form reads "${(el.form?.textContent ?? "").slice(0, 80)}"`;
+        })
+      );
+      throw new Error(`${found.length} username fields: ${found.join(" | ")}`);
+    }
+    await users.fill(username);
     await login.fill('input[type="password"]', password);
     await login.keyboard.press("Enter");
     await login.waitForURL((u) => lands(u.pathname), { timeout: 30_000 });

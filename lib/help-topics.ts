@@ -45,7 +45,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   // Using CtrlCenter.
   { id: "getting-around", title: "Getting around", line: "The pages, the menu, boards, and the status glance in the header.", group: "using" },
   { id: "search", title: "Search and bang shortcuts", line: "Find an app or a bookmark as you type, or jump out with !gh, !yt and your own.", group: "using" },
-  { id: "favorites", title: "Favorites", line: "Pin the apps you open most to a row at the top. Kept in this browser.", group: "using" },
+  { id: "favorites", title: "Favorites", line: "Pin the apps you open most to a row at the top, in this browser or with your account.", group: "using" },
   { id: "settings", title: "Your settings and themes", line: "Light or dark, your name, time zone, weather place, and a whole theme of your own.", group: "using" },
   { id: "pages", title: "Weather, status and calendar", line: "What each page shows, and how to read an outage on the status page.", group: "using" },
   { id: "your-account", title: "Your account", line: "Your password, two-factor, passkeys, sessions and tokens, once you can sign in.", group: "using" },
@@ -55,7 +55,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   { id: "admin-portal", title: "The admin portal", line: "The Overview, the sidebar, saving, and finding a setting by name.", group: "portal", admin: { label: "Overview", href: "/admin" } },
   { id: "apps", title: "Apps, bookmarks and icons", line: "Adding and editing apps and bookmarks, groups, tags, who sees what, and icons.", group: "content", admin: { label: "Apps", href: "/admin/apps" } },
   { id: "boards", title: "Boards and widgets", line: "Boards, the layout editor, and every card a board can hold.", group: "content", admin: { label: "Boards & widgets", href: "/admin/boards" } },
-  { id: "search-engine", title: "Search engine and custom bangs", line: "Where a search goes, and shortcuts of your own.", group: "content", admin: { label: "Boards & widgets", href: "/admin/boards" } },
+  { id: "search-engine", title: "Search engine and custom bangs", line: "Where a search goes, and shortcuts of your own.", group: "content", admin: { label: "General", href: "/admin/general" } },
   { id: "calendar-feeds", title: "Calendar feeds", line: "An iCal or CalDAV feed for the Upcoming card and the calendar page.", group: "content", admin: { label: "Boards & widgets", href: "/admin/boards" } },
   { id: "checks", title: "Status checks", line: "How each app is checked, what counts as up, and the status page's history.", group: "monitoring", admin: { label: "Checks", href: "/admin/checks" } },
   { id: "integrations", title: "Integrations", line: "Connecting Sonarr, TrueNAS, Portainer and the rest, and what each page shows.", group: "monitoring", admin: { label: "Integrations", href: "/admin/integrations" } },

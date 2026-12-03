@@ -2,17 +2,17 @@
 
 // How each widget renders on the home page (#285): one renderer per widget type,
 // beside the metadata in lib/widgets/defs.ts. A renderer returns the widget's
-// node, or null when it has nothing to show right now (feature off, empty, or
-// hidden during an active search) — Dashboard then leaves it out of the grid
+// node, or null when it has nothing to show right now (feature off, or
+// empty) — Dashboard then leaves it out of the grid
 // and, in the editor, shows its empty reason in the tray. Typed as a Record
 // over every widget type, so a type without a renderer fails to compile. A
 // renderer reads its own instance's content (#297) through `instanceOf`: only
 // the fields a visitor's page carries (lib/widgets/public.ts, #380).
 //
 // The edit-mode contract: hidden widgets are skipped by Dashboard's render
-// loop in view mode, so a renderer only decides content-existence; in edit
-// mode search filtering and the q-gates are suspended so every widget
-// previews its real content.
+// loop in view mode, so a renderer only decides content-existence. Search is
+// the site bar's (#640), not the board's: no widget filters itself as you
+// type any more.
 import {
   cloneElement,
   isValidElement,
@@ -32,7 +32,7 @@ import CountdownWidget, { isValidCountdownDate } from "./CountdownWidget";
 import SystemStatsWidget from "./SystemStatsWidget";
 import WorldClocksWidget from "./WorldClocksWidget";
 import { isValidTimeZone } from "@/lib/datetime";
-import { appMatches, groupBookmarks, type BookmarkGroupView } from "@/lib/groups";
+import { appMatches, groupBookmarks } from "@/lib/groups";
 import type { LayoutWidget, WidgetType } from "@/lib/layout";
 import type { AppItem } from "@/lib/schema";
 import type { HomeData } from "@/lib/widgets/data";
@@ -42,26 +42,14 @@ import ApiWidget from "./ApiWidget";
 import TilesBox from "./TilesBox";
 
 // What a renderer can read: the server-built data, plus Dashboard's live
-// state (edit mode, the search box and what it currently matches).
+// state (edit mode, the favorites).
 export type WidgetRenderContext = {
   data: HomeData;
   editing: boolean;
-  // The active search, trimmed and lowercased; "" when not searching.
-  q: string;
-  search: {
-    query: string;
-    setQuery: (query: string) => void;
-    inputRef: (el: HTMLInputElement | null) => void;
-    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
-  };
-  // Anything configured at all vs. anything the admin left visible to search.
-  hasAnyContent: boolean;
-  hasVisibleContent: boolean;
   favoriteApps: AppItem[];
-  filteredApps: AppItem[];
-  filteredGroups: BookmarkGroupView[];
-  // What Enter opens while searching, highlighted (#274).
-  topMatchId: string | null;
+  // A board other than the first: its name, shown where the greeting goes
+  // (#640); null on the first board.
+  boardTitle: string | null;
 };
 
 type Renderer = (widget: LayoutWidget, ctx: WidgetRenderContext) => ReactNode;
@@ -119,7 +107,12 @@ export const cardsFor = (widget: LayoutWidget): number =>
 const cardGridClass = (widget: LayoutWidget, gap: string): string =>
   `grid ${gap} ${CARD_COLS[cardsFor(widget)] ?? CARD_COLS[1]}`;
 export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
-  greeting: (_, { data }) => <Greeting initialGreeting={data.initialGreeting} />,
+  greeting: (_, { data, boardTitle }) =>
+    boardTitle ? (
+      <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{boardTitle}</h1>
+    ) : (
+      <Greeting initialGreeting={data.initialGreeting} />
+    ),
 
   headerCard: (widget, { data }) => {
     const showClock = instanceOf("headerCard", widget, data)?.showClock ?? true;
@@ -147,36 +140,9 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
       <StatusWidget statusEnabled={data.statusEnabled} apps={data.apps} />
     ) : null,
 
-  search: (_, { editing, hasAnyContent, hasVisibleContent, search }) =>
-    (editing ? hasAnyContent : hasVisibleContent) ? (
-      <div className="relative">
-        <input
-          ref={search.inputRef}
-          type="search"
-          value={search.query}
-          onChange={(e) => search.setQuery(e.target.value)}
-          onKeyDown={search.onKeyDown}
-          placeholder="Search"
-          aria-label="Search applications and bookmarks"
-          aria-keyshortcuts="/"
-          className="accent-focus w-full rounded-2xl border border-fg/10 bg-fg/[0.04] py-3.5 pr-12 pl-5 text-fg placeholder-fg/30 outline-none backdrop-blur-xl transition-colors"
-        />
-        {/* The "/" shortcut, advertised where people look for it; hidden
-            once typing starts, and on touch where there's no keyboard. */}
-        {!search.query && (
-          <kbd
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 rounded-md border border-fg/15 px-1.5 py-0.5 font-mono text-xs text-ink-50 pointer-coarse:hidden"
-          >
-            /
-          </kbd>
-        )}
-      </div>
-    ) : null,
-
-  calendar: (widget, { data, q, editing }) => {
+  calendar: (widget, { data }) => {
     const node = data.nodes[widget.id];
-    return !node || (q && !editing) ? null : withTitle(node, widget.hideLabel);
+    return node ? withTitle(node, widget.hideLabel) : null;
   },
 
   notes: (widget, { data }) => {
@@ -186,9 +152,9 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
     ) : null;
   },
 
-  feed: (widget, { data, q, editing }) => {
+  feed: (widget, { data }) => {
     const node = data.nodes[widget.id];
-    return !node || (q && !editing) ? null : withTitle(node, widget.hideLabel);
+    return node ? withTitle(node, widget.hideLabel) : null;
   },
 
   countdown: (widget, { data }) => {
@@ -238,8 +204,8 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
     ) : null;
   },
 
-  favorites: (widget, { q, editing, favoriteApps }) =>
-    (!q || editing) && favoriteApps.length > 0 ? (
+  favorites: (widget, { favoriteApps }) =>
+    favoriteApps.length > 0 ? (
       <section className="@container">
         {!widget.hideLabel && <SectionTitle>Favorites</SectionTitle>}
         <TilesBox>
@@ -254,10 +220,10 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
 
   // Each apps widget shows the apps its filter takes (#299): a group, a tag,
   // the private apps alone or without them. Its title, else "Applications".
-  apps: (widget, { data, editing, filteredApps, topMatchId }) => {
+  apps: (widget, { data }) => {
     const w = instanceOf("apps", widget, data);
     if (!w) return null;
-    const list = (editing ? data.apps : filteredApps).filter((a) => appMatches(a, w.filter));
+    const list = data.apps.filter((a) => appMatches(a, w.filter));
     if (list.length === 0) return null;
     return (
       <section className="@container">
@@ -265,7 +231,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
         <TilesBox>
           <div className={cardGridClass(widget, "gap-4")}>
             {list.map((app) => (
-              <AppCard key={app.id} app={app} top={app.id === topMatchId} />
+              <AppCard key={app.id} app={app} />
             ))}
           </div>
         </TilesBox>
@@ -274,10 +240,10 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
   },
 
   // A bookmarks widget shows every group, or the one its filter names (#299).
-  bookmarks: (widget, { data, editing, filteredGroups, topMatchId }) => {
+  bookmarks: (widget, { data }) => {
     const w = instanceOf("bookmarks", widget, data);
     if (!w) return null;
-    const all = editing ? groupBookmarks(data.bookmarks, data.groups) : filteredGroups;
+    const all = groupBookmarks(data.bookmarks, data.groups);
     const groups = w.filter.group ? all.filter((g) => g.id === w.filter.group) : all;
     return groups.length > 0 ? (
       <section className="@container">
@@ -285,7 +251,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
         <TilesBox>
           <div className={cardGridClass(widget, "gap-6")}>
             {groups.map((g) => (
-              <BookmarkGroup key={g.id} name={g.name} icon={g.icon} color={g.color} items={g.items} topId={topMatchId} />
+              <BookmarkGroup key={g.id} name={g.name} icon={g.icon} color={g.color} items={g.items} />
             ))}
           </div>
         </TilesBox>

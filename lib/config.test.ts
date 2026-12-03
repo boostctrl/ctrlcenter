@@ -611,7 +611,7 @@ describe("updateSettings partial merge", () => {
           layout: {
             sections: [
               { id: "apps", span: 6, hidden: false },
-              { id: "search", span: 12, hidden: false },
+              { id: "bookmarks", span: 12, hidden: false },
             ],
           },
         },
@@ -620,14 +620,14 @@ describe("updateSettings partial merge", () => {
     );
     const loaded = await config.readConfigInternal();
     expect(rowOf(loaded.boards[0].layout.sections, "apps")?.span).toBe(12);
-    expect(rowOf(loaded.boards[0].layout.sections, "search")?.span).toBe(24);
+    expect(rowOf(loaded.boards[0].layout.sections, "bookmarks")?.span).toBe(24);
 
     // The first read persisted the doubled spans + marker; later reads and
     // writes must not double them a second time.
     await config.updateSettings(settingsInput({ title: "Dash" }));
     const reloaded = await config.readConfigInternal();
     expect(rowOf(reloaded.boards[0].layout.sections, "apps")?.span).toBe(12);
-    expect(rowOf(reloaded.boards[0].layout.sections, "search")?.span).toBe(24);
+    expect(rowOf(reloaded.boards[0].layout.sections, "bookmarks")?.span).toBe(24);
     expect(reloaded.boards[0].layout).not.toHaveProperty("columns");
   });
 

@@ -150,7 +150,6 @@ export const widgetInstanceSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("clock") }),
   z.object({ ...base, type: z.literal("weather") }),
   z.object({ ...base, type: z.literal("status") }),
-  z.object({ ...base, type: z.literal("search") }),
   z.object({ ...base, type: z.literal("calendar"), ...calendarSchema.shape }),
   z.object({ ...base, type: z.literal("notes"), ...notesSchema.shape }),
   z.object({ ...base, type: z.literal("feed"), ...feedSchema.shape }),

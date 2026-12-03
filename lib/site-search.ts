@@ -1,0 +1,89 @@
+// What the site bar's search finds as you type (#640): the apps, bookmarks,
+// boards and pages this person can open, in groups, and what Enter does: a
+// bang, the top match, or a search of the web. Pure, so the bar and its
+// tests share it.
+import { appBangMap, buildSearchUrl, engineLabel, parseBang, resolveBang, type SearchConfig } from "./search";
+
+export type SearchApp = { id: string; name: string; subtitle: string; url: string; icon: string; tags: string[] };
+export type SearchBookmark = { id: string; name: string; url: string; icon: string; group: string };
+export type SearchPlace = { id: string; name: string; href: string; icon?: string };
+
+export type SearchIndex = {
+  apps: SearchApp[];
+  bookmarks: SearchBookmark[];
+  boards: SearchPlace[];
+  pages: SearchPlace[];
+  search: SearchConfig;
+};
+
+// One result. An app, a bookmark, a bang or a web search opens in a new
+// tab; a board or a page in this one.
+export type SearchResult = {
+  id: string;
+  kind: "app" | "bookmark" | "board" | "page" | "bang" | "web";
+  label: string;
+  meta: string;
+  href: string;
+  icon?: string;
+  newTab: boolean;
+};
+export type SearchGroup = { name: string; results: SearchResult[] };
+
+// How many of each kind a search lists, so one list can't push the others
+// out of sight.
+const MAX_PER_GROUP = 6;
+
+const has = (q: string, ...fields: string[]) => fields.some((f) => f.toLowerCase().includes(q));
+
+// The groups for a query, in the order they show; the first result of the
+// first group is what Enter opens.
+export function siteSearch(query: string, index: SearchIndex): SearchGroup[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const groups: SearchGroup[] = [];
+
+  // A leading !bang is a command: where it goes, or that it goes nowhere.
+  const bang = parseBang(query);
+  if (bang) {
+    const hit = resolveBang(query, index.search.bangs ?? [], appBangMap(index.apps));
+    const web = buildSearchUrl(index.search, query.replace(/^\s*!\S*\s*/, ""));
+    groups.push({
+      name: "Go to",
+      results: hit
+        ? [{ id: "bang", kind: "bang", label: hit.term ? `Search ${hit.label} for “${hit.term}”` : `Open ${hit.label}`, meta: `!${bang.key}`, href: hit.url, newTab: true }]
+        : web
+          ? [{ id: "web", kind: "web", label: `No bang “!${bang.key}”: search ${engineLabel(index.search)} instead`, meta: "Web", href: web, newTab: true }]
+          : [],
+    });
+    return groups.filter((g) => g.results.length > 0);
+  }
+
+  const apps = index.apps.filter((a) => has(q, a.name, a.subtitle, a.url, ...a.tags)).slice(0, MAX_PER_GROUP);
+  if (apps.length) {
+    groups.push({
+      name: "Apps",
+      results: apps.map((a) => ({ id: `app:${a.id}`, kind: "app", label: a.name, meta: a.subtitle, href: a.url, icon: a.icon, newTab: true })),
+    });
+  }
+  const bookmarks = index.bookmarks.filter((b) => has(q, b.name, b.group, b.url)).slice(0, MAX_PER_GROUP);
+  if (bookmarks.length) {
+    groups.push({
+      name: "Bookmarks",
+      results: bookmarks.map((b) => ({ id: `bookmark:${b.id}`, kind: "bookmark", label: b.name, meta: b.group, href: b.url, icon: b.icon, newTab: true })),
+    });
+  }
+  const places = [
+    ...index.boards.filter((b) => has(q, b.name)).map((b): SearchResult => ({ id: `board:${b.id}`, kind: "board", label: b.name, meta: "Board", href: b.href, icon: b.icon, newTab: false })),
+    ...index.pages.filter((p) => has(q, p.name)).map((p): SearchResult => ({ id: `page:${p.id}`, kind: "page", label: p.name, meta: "Page", href: p.href, newTab: false })),
+  ];
+  if (places.length) groups.push({ name: "Go to", results: places });
+
+  const web = buildSearchUrl(index.search, query);
+  if (web) {
+    groups.push({
+      name: "The web",
+      results: [{ id: "web", kind: "web", label: `Search ${engineLabel(index.search)} for “${query.trim()}”`, meta: "Enter", href: web, newTab: true }],
+    });
+  }
+  return groups;
+}

@@ -73,7 +73,6 @@ bookmarks:
 widgets:
   - { id: greeting, type: greeting }
   - { id: headerCard, type: headerCard }
-  - { id: search, type: search }
   - { id: favorites, type: favorites }
   - { id: media, type: apps, title: Media, filter: { group: media } }
   - { id: infrastructure, type: apps, title: Infrastructure, filter: { group: infrastructure } }
@@ -101,7 +100,6 @@ boards:
       sections:
         - { widget: greeting, span: 16 }
         - { widget: headerCard, span: 8 }
-        - { widget: search, span: 24 }
         - { widget: favorites, span: 24 }
         - { widget: media, span: 12 }
         - { widget: infrastructure, span: 12 }

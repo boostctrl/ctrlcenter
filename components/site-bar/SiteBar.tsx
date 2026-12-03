@@ -1,0 +1,71 @@
+import type { readPublicConfig } from "@/lib/api-auth";
+import { navPages } from "@/lib/nav";
+import { groupName } from "@/lib/groups";
+import SiteBarClient, { type MenuPlace } from "./SiteBarClient";
+
+type Public = Awaited<ReturnType<typeof readPublicConfig>>;
+
+// Where the page is: a board by its id, or one of the pages.
+export type SiteBarCurrent = `board:${string}` | "status" | "weather" | "calendar" | "help" | "you" | null;
+
+const initials = (name: string) => {
+  const words = name.trim().split(/[\s._-]+/).filter(Boolean);
+  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : (words[0]?.[1] ?? ""))).toUpperCase();
+};
+
+// The site bar (#640), from what the page already read: the apps,
+// bookmarks, boards and pages this viewer can open (readPublicConfig has
+// left out anything they can't), the search settings, and who they are.
+export default function SiteBar({
+  site,
+  current,
+  here,
+  onBoard = false,
+}: {
+  site: Public;
+  current: SiteBarCurrent;
+  // This page's address, for Sign in to come back to.
+  here: string;
+  onBoard?: boolean;
+}) {
+  const { config, viewer, isAdmin } = site;
+  const nav = navPages(config, viewer);
+  const settings = config.settings;
+  const boards: MenuPlace[] = nav.boards.map((b) => ({
+    id: b.id,
+    name: b.name,
+    href: b.href,
+    icon: b.icon || undefined,
+    glyph: "board",
+    current: current === `board:${b.id}`,
+  }));
+  const pages: MenuPlace[] = [
+    nav.status && { id: "status", name: "Status", href: "/status", glyph: "status" as const },
+    nav.weather && { id: "weather", name: "Weather", href: "/weather", glyph: "weather" as const },
+    nav.calendar && { id: "calendar", name: "Calendar", href: "/calendar", glyph: "calendar" as const },
+    { id: "help", name: "Help", href: "/help", glyph: "help" as const },
+  ]
+    .filter((p): p is Exclude<typeof p, false> => Boolean(p))
+    .map((p) => ({ ...p, current: current === p.id }));
+  const account = viewer && !viewer.token ? viewer.account : null;
+  const name = account ? account.name || account.id : "";
+  return (
+    <SiteBarClient
+      index={{
+        apps: config.apps.map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, url: a.url, icon: a.icon, tags: a.tags })),
+        bookmarks: config.bookmarks.map((b) => ({ id: b.id, name: b.name, url: b.url, icon: b.icon, group: groupName(config.groups, b.group) })),
+        boards: boards.map(({ id, name, href, icon }) => ({ id, name, href, icon })),
+        pages: [...pages.map(({ id, name, href }) => ({ id, name, href })), { id: "you", name: account ? "You" : "Settings", href: "/you" }],
+        search: { engine: settings.search.engine, customUrl: settings.search.customUrl, bangs: settings.search.bangs },
+      }}
+      searchField={settings.search.field}
+      backdrop={settings.siteBar.backdrop}
+      boards={boards}
+      pages={pages}
+      you={account ? { name, initials: initials(name) } : null}
+      admin={isAdmin}
+      onBoard={onBoard}
+      here={here}
+    />
+  );
+}

@@ -21,7 +21,6 @@ import { createWidget, deleteWidget, saveWidget } from "../settingsApi";
 import { DragGrip, Hint, Switch, ToggleRow, controlClasses, fieldLabelClasses } from "../ui";
 import { useReorder, dropIndicatorClass } from "../useReorder";
 import { INSTANCE_GROUPS } from "../settings/widgets";
-import SearchSettings from "../settings/widgets/SearchSettings";
 import { applyInstancePatch, type InstancePatch } from "../settings/instancePatch";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
@@ -227,7 +226,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           {
             id: "settings",
             label: "Settings",
-            summary: group ? "What it shows" : w.type === "search" ? "Engine and bangs" : w.type === "headerCard" ? "Clock" : "Nothing to set up",
+            summary: group ? "What it shows" : w.type === "headerCard" ? "Clock" : "Nothing to set up",
             content: group ? (
               <>
                 <Hint>{group.intro}</Hint>
@@ -240,11 +239,6 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                   tags={allTags(items.apps)}
                   integrations={integrationOptions}
                 />
-              </>
-            ) : w.type === "search" ? (
-              <>
-                <Hint>These are the site&apos;s: every search bar, on every board, uses them.</Hint>
-                <SearchSettings d={d} />
               </>
             ) : w.type === "headerCard" ? (
               <>

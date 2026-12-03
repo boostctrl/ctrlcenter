@@ -136,7 +136,8 @@ export default function FloatingNav({ boards, weather, status, calendar, member,
   ].filter((g) => g.items.length > 0);
 
   return (
-    <div ref={ref} className="fixed right-5 bottom-5 z-40 flex flex-col items-end">
+    // On a larger screen the site bar's menu takes its place (#640).
+    <div ref={ref} className="fixed right-5 bottom-5 z-40 flex flex-col items-end md:hidden">
       {open && (
         <nav
           aria-label="Site menu"

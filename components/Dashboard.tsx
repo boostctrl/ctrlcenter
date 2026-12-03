@@ -5,14 +5,6 @@ import { buttonClasses } from "@/lib/buttons";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import {
-  buildSearchUrl,
-  engineLabel,
-  resolveBang,
-  appBangMap,
-  parseBang,
-} from "@/lib/search";
-import { appMatches, groupBookmarks, groupName } from "@/lib/groups";
 import { useFavorites } from "./PrefsProvider";
 import type { AppItem } from "@/lib/schema";
 import {
@@ -43,7 +35,6 @@ import { useLayoutEditor } from "./useLayoutEditor";
 import { UndoGestureContext } from "./useUndoHistory";
 import { emptyReason as widgetEmptyReason, widgetDef } from "@/lib/widgets/defs";
 import type { HomeData } from "@/lib/widgets/data";
-import type { PublicInstanceOf } from "@/lib/widgets/public";
 import { WIDGET_RENDERERS, cardsFor, type WidgetRenderContext } from "./widgets/registry";
 import { cellBleed, cellSizing } from "./widgets/sizing";
 import SizedCell from "./widgets/SizedCell";
@@ -85,6 +76,7 @@ const COL_SPAN: Record<number, string> = {
 export default function Dashboard({
   boardId,
   isHome,
+  boardName = "",
   boards = [],
   packs = [],
   widgets,
@@ -96,6 +88,9 @@ export default function Dashboard({
   // The board shown (#298), and whether it's the first board (Reset's target).
   boardId: string;
   isHome: boolean;
+  // Its name: a board other than the first shows it where the greeting goes
+  // (#640), the site bar no longer saying which board this is.
+  boardName?: string;
   // Every board, for the editor's board menu (#303); empty for visitors.
   boards?: EditorBoard[];
   // The gallery's packs, for pinning a theme on the board there (#337).
@@ -113,11 +108,8 @@ export default function Dashboard({
   // Everything the widgets render, built server-side (lib/widgets/load.tsx).
   data: HomeData;
 }) {
-  const { apps, bookmarks, search, groups, statusEnabled, labels } = data;
-  const [query, setQuery] = useState("");
-  // The search widget renders through the registry and hands its <input>
-  // back here (for the "/" hotkey); the state setter is the callback ref.
-  const [searchInput, setSearchInput] = useState<HTMLInputElement | null>(null);
+  // Search is the site bar's now (#640), not a widget on the board.
+  const { apps, bookmarks, statusEnabled, labels } = data;
   const gridRef = useRef<HTMLDivElement>(null);
   // The tray of widgets not on the live page (edit mode), a drop target too.
   const trayRef = useRef<HTMLDivElement>(null);
@@ -189,105 +181,12 @@ export default function Dashboard({
   useGridLayout(gridRef, layout.gap, gridSignature);
 
 
-  // The apps and bookmarks the visible apps / bookmarks widgets show,
-  // through each one's filter (#299): search only covers what the board
-  // shows.
-  const appsFilters = layout.sections
-    .filter((w) => w.type === "apps" && !w.hidden)
-    .flatMap((w) => {
-      const inst = data.instances[w.id] as PublicInstanceOf<"apps"> | undefined;
-      return inst ? [inst.filter] : [];
-    });
-  const bookmarkFilters = layout.sections
-    .filter((w) => w.type === "bookmarks" && !w.hidden)
-    .flatMap((w) => {
-      const inst = data.instances[w.id] as PublicInstanceOf<"bookmarks"> | undefined;
-      return inst ? [inst.filter] : [];
-    });
-  const filterKey = JSON.stringify([appsFilters, bookmarkFilters]);
-  const shownApps = useMemo(
-    () => apps.filter((a) => appsFilters.some((f) => appMatches(a, f))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [apps, filterKey]
-  );
-  const shownBookmarks = useMemo(
-    () =>
-      bookmarkFilters.some((f) => !f.group)
-        ? bookmarks
-        : bookmarks.filter((b) => bookmarkFilters.some((f) => f.group === b.group)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bookmarks, filterKey]
-  );
   // An instance's label (its title, else the type's) for the editor frame/tray.
   const labelFor = (widget: LayoutWidget): string =>
     labels[widget.id] ?? WIDGET_LABELS[widget.type];
 
 
-  // "/" focuses search; Escape clears and blurs it. Parked while editing so the
-  // hotkey can't fight the editor's controls.
-  useEffect(() => {
-    if (editing) return;
-    function onKeyDown(e: KeyboardEvent) {
-      const target = e.target as HTMLElement | null;
-      const typing =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable);
-      if (e.key === "/" && !typing) {
-        e.preventDefault();
-        searchInput?.focus();
-      } else if (e.key === "Escape" && target === searchInput) {
-        setQuery("");
-        searchInput?.blur();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editing, searchInput]);
-
-  const q = query.trim().toLowerCase();
-
-  // A leading `!bang` puts the search bar in "command" mode: the query targets a
-  // bang destination rather than filtering apps/bookmarks.
-  const appBangs = useMemo(
-    () =>
-      appBangMap(
-        apps.map((a) => ({ name: a.name, subtitle: a.subtitle, url: a.url }))
-      ),
-    [apps]
-  );
-  const parsedBang = useMemo(() => parseBang(query), [query]);
-  const bangHit = useMemo(
-    () => resolveBang(query, search.bangs ?? [], appBangs),
-    [query, search.bangs, appBangs]
-  );
-
-  const filteredApps = useMemo(() => {
-    if (!q) return shownApps;
-    return shownApps.filter((a) =>
-      [a.name, a.subtitle, a.url, ...a.tags].some((f) => f.toLowerCase().includes(q))
-    );
-  }, [shownApps, q]);
-
-  const filteredGroups = useMemo(() => {
-    const matches = !q
-      ? shownBookmarks
-      : shownBookmarks.filter((b) =>
-          [b.name, groupName(groups, b.group), b.url].some((f) => f.toLowerCase().includes(q))
-        );
-    return groupBookmarks(matches, groups);
-  }, [shownBookmarks, q, groups]);
-
-  // What Enter opens while searching (see topResultUrl), highlighted so the
-  // keyboard shortcut isn't a guess (#274). A matching bang takes precedence.
-  const topMatchId =
-    q && !editing && !bangHit
-      ? (filteredApps[0]?.id ?? filteredGroups[0]?.items[0]?.id ?? null)
-      : null;
-
-  // Pinned apps, in pin order, dropping any that no longer exist. Shown only when
-  // not searching — during a search the filtered results take over.
+  // Pinned apps, in pin order, dropping any that no longer exist.
   const favoriteApps = useMemo(() => {
     const byId = new Map(apps.map((a) => [a.id, a]));
     return favorites
@@ -295,53 +194,12 @@ export default function Dashboard({
       .filter((a): a is AppItem => a !== undefined);
   }, [apps, favorites]);
 
-  // Whether there's anything configured at all (drives the empty-state) vs.
-  // anything the admin's left visible to search (drives the search bar/messages).
+  // Whether there's anything configured at all (drives the empty state).
   const hasAnyContent = apps.length > 0 || bookmarks.length > 0;
-  const hasVisibleContent = shownApps.length > 0 || shownBookmarks.length > 0;
-  const hasResults = filteredApps.length > 0 || filteredGroups.length > 0;
-
-  function topResultUrl(): string | null {
-    if (filteredApps.length > 0) return filteredApps[0].url;
-    const firstGroup = filteredGroups[0];
-    return firstGroup?.items[0]?.url ?? null;
-  }
-
-  function webSearch() {
-    const url = buildSearchUrl(search, query);
-    if (url) window.open(url, "_blank", "noopener,noreferrer");
-  }
-
-  // Enter: a recognized bang wins, then the top app/bookmark match, then a web
-  // search of the query.
-  function onSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key !== "Enter" || !q) return;
-    if (bangHit) {
-      window.open(bangHit.url, "_blank", "noopener,noreferrer");
-      return;
-    }
-    const top = topResultUrl();
-    if (top) {
-      window.open(top, "_blank", "noopener,noreferrer");
-    } else {
-      webSearch();
-    }
-  }
 
   // Each widget as a node, or null when it has nothing to show right now —
   // see the renderer registry for the contract.
-  const renderContext: WidgetRenderContext = {
-    data,
-    editing,
-    q,
-    search: { query, setQuery, inputRef: setSearchInput, onKeyDown: onSearchKeyDown },
-    hasAnyContent,
-    hasVisibleContent,
-    favoriteApps,
-    filteredApps,
-    filteredGroups,
-    topMatchId,
-  };
+  const renderContext: WidgetRenderContext = { data, editing, favoriteApps, boardTitle: isHome ? null : boardName || null };
   const blockFor = (widget: LayoutWidget): React.ReactNode =>
     WIDGET_RENDERERS[widget.type](widget, renderContext);
 
@@ -579,6 +437,16 @@ export default function Dashboard({
       {/* The cards' content is inert while editing (#313), the greeting's
           heading with it, so the editor names the page itself. */}
       {editing && <h1 className="sr-only">Editing the layout</h1>}
+      {/* Where the board's own layout begins, under the site bar, which the
+          editor shows as locked (#640). */}
+      {editing && (
+        <div aria-hidden className="pointer-events-none relative -mb-8 hidden md:block">
+          <span className="inline-flex items-center rounded-full border border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-[var(--background)] px-2.5 py-0.5 text-xs text-ink-80">
+            Board layout · {boardName || "this board"}
+          </span>
+          <span className="absolute inset-x-0 top-1/2 -z-[1] border-t border-dashed border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)]" />
+        </div>
+      )}
       {/* Vertical layout (row-gap, per-cell row-span and margins) is driven by
           useGridLayout, not this class — the gap-y here is only a pre-hydration
           fallback. Sparse (non-dense) flow keeps cards in the order they're
@@ -751,38 +619,6 @@ export default function Dashboard({
 
       {cardDrag && draggedCell && (
         <DragGhost drag={cardDrag} label={labelFor(draggedCell.widget)} node={draggedCell.node} />
-      )}
-
-      {!editing && hasVisibleContent && !hasResults && parsedBang && (
-        <p className="text-ink-50">
-          {bangHit ? (
-            <>
-              <span className="text-ink-40">↵</span>{" "}
-              {bangHit.term
-                ? `Search ${bangHit.label} for “${bangHit.term}”`
-                : `Open ${bangHit.label}`}
-            </>
-          ) : (
-            <span className="text-ink-40">
-              No bang “!{parsedBang.key}”. Press Enter to search the web.
-            </span>
-          )}
-        </p>
-      )}
-
-      {!editing && hasVisibleContent && !hasResults && !parsedBang && (
-        <p className="text-ink-40">
-          No matches for “{query}”.{" "}
-          {buildSearchUrl(search, query) && (
-            <button
-              type="button"
-              onClick={webSearch}
-              className="text-ink-60 underline transition-colors hover:text-ink-90"
-            >
-              Search {engineLabel(search)} for “{query}”
-            </button>
-          )}
-        </p>
       )}
 
       {!editing && !hasAnyContent && (
