@@ -83,7 +83,11 @@ describe("useAccountSync", () => {
 describe("the question on a browser with its own choices", () => {
   function Harness() {
     const { choice } = useAccountSync("sam");
-    return choice ? <AccountPrefsChoice choice={choice} /> : <p>answered</p>;
+    return choice ? (
+      <AccountPrefsChoice choice={choice} packs={[]} appNames={{ nas: "NAS", plex: "Plex", wiki: "Wiki" }} />
+    ) : (
+      <p>answered</p>
+    );
   }
 
   it("keeps this browser's, everywhere", async () => {
@@ -91,10 +95,14 @@ describe("the question on a browser with its own choices", () => {
     localStorage.setItem("ctrlcenter:theme", "dark");
     boot({ state: "ask", values: { "ctrlcenter:theme": "light" } });
     render(<Harness />);
-    const dialog = screen.getByRole("dialog", { name: "Which choices should this browser use?" });
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Use my account's" }));
-    expect(dialog).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Keep this browser's, everywhere" }));
+    const dialog = screen.getByRole("dialog", { name: "This browser has its own look" });
+    // Each side summed up; the account's chosen to start with.
+    const account = screen.getByRole("radio", { name: "Your account's" });
+    expect(document.activeElement).toBe(account);
+    expect(dialog.textContent).toContain("The site's theme, light");
+    expect(dialog.textContent).toContain("The site's theme, dark");
+    await user.click(screen.getByRole("radio", { name: "This browser's" }));
+    await user.click(screen.getByRole("button", { name: "Use this browser's everywhere" }));
     expect(sent).toEqual([{ method: "PUT", values: { "ctrlcenter:theme": "dark" } }]);
     expect(localStorage.getItem(ACCOUNT_MARK_KEY)).toBe("sam");
     screen.getByText("answered");
@@ -108,7 +116,9 @@ describe("the question on a browser with its own choices", () => {
     localStorage.setItem("ctrlcenter:favorites", '["nas","plex"]');
     boot({ state: "ask", values: { "ctrlcenter:theme": "light", "ctrlcenter:favorites": '["plex","wiki"]' } });
     render(<Harness />);
-    await user.click(screen.getByRole("button", { name: "Use my account's" }));
+    await user.click(screen.getByRole("checkbox", { name: "Add this browser's favorites to mine (NAS)" }));
+    await user.click(screen.getByRole("checkbox", { name: /^Add this browser's favorites/ }));
+    await user.click(screen.getByRole("button", { name: "Keep my account's" }));
     expect(sent).toEqual([{ method: "PATCH", values: { "ctrlcenter:favorites": '["plex","wiki","nas"]' } }]);
     expect(localStorage.getItem("ctrlcenter:theme")).toBe("light");
     expect(localStorage.getItem("ctrlcenter:favorites")).toBe('["plex","wiki","nas"]');
@@ -122,10 +132,13 @@ describe("the question on a browser with its own choices", () => {
     boot({ state: "ask", values: { "ctrlcenter:theme": "light" } });
     localStorage.setItem("ctrlcenter:theme", "dark");
     render(<Harness />);
-    await user.click(screen.getByRole("button", { name: "Keep this browser's, everywhere" }));
+    // Only the account's side offers to add favorites; this browser has none to add.
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "This browser's" }));
+    await user.click(screen.getByRole("button", { name: "Use this browser's everywhere" }));
     screen.getByRole("alert");
     expect(localStorage.getItem(ACCOUNT_MARK_KEY)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Not now" }));
+    await user.keyboard("{Escape}");
     screen.getByText("answered");
     expect(localStorage.getItem(ACCOUNT_MARK_KEY)).toBeNull();
   });

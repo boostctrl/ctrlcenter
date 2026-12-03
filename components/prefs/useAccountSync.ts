@@ -20,6 +20,8 @@ const SEND_AFTER_MS = 800;
 export type AccountChoice = {
   // The account's stored choices and this browser's differ (#637): which to keep.
   asking: boolean;
+  // What the account keeps, to set beside this browser's.
+  account: AccountPrefs;
   choose: (which: "account" | "browser", addFavorites: boolean) => Promise<string | null>;
   later: () => void;
 };
@@ -136,7 +138,7 @@ export function useAccountSync(accountId: string | null) {
   );
 
   const choice: AccountChoice | null = boot
-    ? { asking: true, choose, later: () => setBoot(null) }
+    ? { asking: true, account: boot.values ?? {}, choose, later: () => setBoot(null) }
     : null;
 
   return { changed, choice, tooLarge, dismissTooLarge: () => setTooLarge(null) };
