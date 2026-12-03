@@ -47,6 +47,7 @@ export default function AppsManager({
   statusChecksEnabled,
   statusInterval,
   widgets = [],
+  integrations = [],
   initialEdit,
   initialSection,
 }: {
@@ -59,6 +60,9 @@ export default function AppsManager({
   statusInterval: number;
   // For the groups' usage counts under Manage groups (#398).
   widgets?: WidgetInstance[];
+  // The integrations set up, so the services found aren't offered one twice
+  // (#543).
+  integrations?: { type: string; url: string }[];
   // The app the address named (?edit=<id>), and the section to open it on
   // (?section=, from the Checks page).
   initialEdit?: string;
@@ -349,7 +353,7 @@ export default function AppsManager({
 
   return (
     <div className="flex flex-col gap-4">
-      <FoundCard apps={apps} onAdd={addFound} onEdit={(f, anchor) => open({ kind: "new", at: f.key }, anchor, draftOfFound(f))} />
+      <FoundCard apps={apps} integrations={integrations} onAdd={addFound} onEdit={(f, anchor) => open({ kind: "new", at: f.key }, anchor, draftOfFound(f))} />
       {/* Keeps the heading outline h1 → h2 → h3 for screen readers (#274). */}
       <h2 className="sr-only">Your applications</h2>
       <div data-steps-aside className="flex flex-wrap items-center gap-2">

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { serviceOfImage } from "./services/ids";
 import {
   addressKey,
   caddyAddress,
@@ -7,6 +8,7 @@ import {
   guessIcon,
   iconIndexOf,
   imageNames,
+  integrationOffers,
   isAdded,
   labelIcon,
   mergeFound,
@@ -132,6 +134,7 @@ describe("a container found", () => {
       icon: "plex",
       group: "Media",
       via: "label",
+      integration: null,
       check: { type: "http" },
     });
   });
@@ -192,6 +195,7 @@ describe("a TrueNAS app found", () => {
       icon: "jellyfin",
       group: "",
       via: "portal",
+      integration: null,
       check: { type: "http" },
     });
   });
@@ -229,6 +233,7 @@ describe("against what's there", () => {
     icon: "",
     group: "",
     via: "portal",
+    integration: null,
     check: { type: "http" },
     ...over,
   });
@@ -243,5 +248,63 @@ describe("against what's there", () => {
     const docker = f({ key: "docker:p:1:jellyfin", source: "docker", url: "https://jellyfin.lan", via: "traefik" });
     const merged = mergeFound([[docker], [f({}), f({ key: "truenas:nas:immich", name: "Immich", url: "http://nas.lan:30041" })]]);
     expect(merged.map((m) => m.key)).toEqual(["docker:p:1:jellyfin", "truenas:nas:immich"]);
+  });
+});
+
+describe("integrations for known images (#543)", () => {
+  it("knows an integration's image from any publisher, and its TrueNAS catalog name", () => {
+    expect(serviceOfImage("lscr.io/linuxserver/sonarr:latest")).toBe("sonarr");
+    expect(serviceOfImage("ghcr.io/hotio/radarr:release@sha256:abc")).toBe("radarr");
+    expect(serviceOfImage("adguard/adguardhome")).toBe("adguard");
+    expect(serviceOfImage("adguard-home")).toBe("adguard");
+    expect(serviceOfImage("fallenbagel/jellyseerr:2")).toBe("seerr");
+    expect(serviceOfImage("portainer/agent")).toBeNull();
+    expect(serviceOfImage("postgres:16")).toBeNull();
+  });
+
+  it("finds an unlabelled container by its image, at the port its page is on", () => {
+    const f = foundFromContainer(
+      container({
+        name: "qbit",
+        image: "lscr.io/linuxserver/qbittorrent",
+        ports: [
+          { public: 6881, private: 6881, type: "tcp" },
+          { public: 18080, private: 8080, type: "tcp" },
+        ],
+      }),
+      place,
+      icons
+    );
+    expect(f).toMatchObject({ name: "Qbit", url: "http://docker.lan:18080", via: "port", integration: "qbittorrent" });
+    // https where the page is.
+    expect(
+      foundFromContainer(container({ name: "portainer", image: "portainer/portainer-ce", ports: [{ public: 9443, private: 9443, type: "tcp" }] }), place, icons)
+        ?.url
+    ).toBe("https://docker.lan:9443");
+    // Gluetun has no page, and a known image with no published port, no address.
+    expect(foundFromContainer(container({ image: "qmcgaw/gluetun", ports: [{ public: 8000, private: 8000, type: "tcp" }] }), place, icons)).toBeNull();
+    expect(foundFromContainer(container({ image: "lscr.io/linuxserver/sonarr" }), place, icons)).toBeNull();
+  });
+
+  it("names a TrueNAS app's integration by its catalog name or its images", () => {
+    expect(foundFromTruenasApp(app({ name: "tv", catalog: "sonarr", title: "Sonarr", portals: [["Web UI", "http://0.0.0.0:30113/"]] }), truenas, icons)?.integration).toBe("sonarr");
+    expect(
+      foundFromTruenasApp(app({ name: "dns", catalog: "dns", title: "DNS", images: ["adguard/adguardhome:latest"], portals: [["Web UI", "http://0.0.0.0:30004/"]] }), truenas, icons)
+        ?.integration
+    ).toBe("adguard");
+  });
+
+  it("offers an integration unless one is set up for the service", () => {
+    const sonarr = { key: "a", url: "https://sonarr.lan", integration: "sonarr" as const };
+    const sonarr4k = { key: "b", url: "https://sonarr4k.lan", integration: "sonarr" as const };
+    const plex = { key: "c", url: "https://plex.lan", integration: null };
+    expect(integrationOffers([sonarr, plex], [])).toEqual(new Set(["a"]));
+    // Set up at its address.
+    expect(integrationOffers([sonarr], [{ type: "sonarr", url: "https://SONARR.lan/" }])).toEqual(new Set());
+    // Set up at another address (its IP): taken to be the same one.
+    expect(integrationOffers([sonarr], [{ type: "sonarr", url: "http://10.0.0.5:8989" }])).toEqual(new Set());
+    // A second Sonarr is more than the one set up.
+    expect(integrationOffers([sonarr, sonarr4k], [{ type: "sonarr", url: "https://sonarr.lan" }])).toEqual(new Set(["b"]));
+    expect(integrationOffers([sonarr], [{ type: "radarr", url: "https://sonarr.lan" }])).toEqual(new Set(["a"]));
   });
 });

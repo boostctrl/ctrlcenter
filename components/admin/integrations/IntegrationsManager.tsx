@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { MonitorSnapshot } from "@/lib/monitor";
 import { SECRET_PLACEHOLDER } from "@/lib/schema";
 import {
@@ -100,7 +100,43 @@ function SecretField({
   );
 }
 
-export default function IntegrationsManager({ initial, initialEdit }: { initial: MonitorSnapshot; initialEdit?: string }) {
+// A service found on a server (#543) whose integration the admin chose to
+// set up: its type, address and name, to start a new one from.
+export type FoundConnection = { type: ServiceId; url: string; name: string };
+
+// Whether a new integration's connection answers, as Test connection asks:
+// the reason it doesn't, or null.
+async function connectionProblem(d: IntegrationDraft): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await fetch("/api/monitor/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        service: d.type,
+        url: d.url,
+        username: d.username,
+        password: d.password,
+        apiKey: d.apiKey,
+        allowInsecureTls: d.allowInsecureTls,
+      }),
+    });
+  } catch {
+    return "the server couldn't be reached.";
+  }
+  const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+  return body?.ok ? null : `the connection check didn't pass${body?.error ? `: ${body.error}` : "."}`;
+}
+
+export default function IntegrationsManager({
+  initial,
+  initialEdit,
+  connect,
+}: {
+  initial: MonitorSnapshot;
+  initialEdit?: string;
+  connect?: FoundConnection;
+}) {
   const { draft: settings, twoFactorEnabled } = useAdmin();
   const { integrations, adoptIntegrations, moveIntegration } = settings;
   const toast = useToast();
@@ -150,6 +186,12 @@ export default function IntegrationsManager({ initial, initialEdit }: { initial:
       void refresh();
     },
     add: async (d) => {
+      // One started from a service found (#543) is kept only once it
+      // answers: its address was guessed, and its key is what's typed.
+      if (checkFirst.current) {
+        const problem = await connectionProblem(d);
+        if (problem) throw new Error(problem);
+      }
       const id = newIntegrationId(
         d.type,
         integrations.map((i) => i.id),
@@ -165,12 +207,27 @@ export default function IntegrationsManager({ initial, initialEdit }: { initial:
   });
   const { target, draft, state } = editor;
   const openId = target?.kind === "item" ? target.id : null;
-  const open = (next: Target, anchor?: Element | null) => editor.requestOpen(next, { anchor });
+  // Whether the new one open came from a service found, and so is checked
+  // before it's added.
+  const checkFirst = useRef(false);
+  const open = (next: Target, anchor?: Element | null) => {
+    checkFirst.current = false;
+    editor.requestOpen(next, { anchor });
+  };
 
   // A link from before the cards opened their own editor named a card by its
-  // title (#settings-card-sonarr-4k): open that integration's editor.
+  // title (#settings-card-sonarr-4k): open that integration's editor. One
+  // from a service found (#543) opens a new one, filled in.
   const requestOpen = editor.requestOpen;
   useEffect(() => {
+    if (connect) {
+      checkFirst.current = true;
+      requestOpen(
+        { kind: "new", at: connect.type },
+        { seed: { ...blankIntegration(connect.type), url: connect.url, name: connect.name } }
+      );
+      return;
+    }
     const hash = window.location.hash.slice(1);
     if (!hash.startsWith("settings-card-") || initialEdit) return;
     const named = integrations.find((i) => settingsCardId(labels[i.id]) === hash);

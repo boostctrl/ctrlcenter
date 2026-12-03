@@ -157,6 +157,13 @@ here.
   or Caddy. Each comes with its name, icon, address and a suggested status
   check: **Add** it as it is, **Edit first**, or **Ignore** it, which is
   remembered. Nothing reaches a board until you add it. (#542)
+- **Connect an integration for a service found.** A service found running
+  Sonarr, Radarr, qBittorrent, AdGuard Home, Tautulli, Seerr, Portainer or
+  UniFi, from any publisher's image, is offered **Connect**, even once it's
+  an app: the integration opens with its address filled in, and is kept
+  once its key is in and its connection check passes. A container running
+  one of those images is found without labels, at the port its page is on.
+  (#543)
 
 ### Changed
 

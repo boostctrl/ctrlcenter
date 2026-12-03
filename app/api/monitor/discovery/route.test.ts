@@ -63,6 +63,12 @@ describe("GET /api/monitor/discovery", () => {
     expect(byName.get("qBittorrent")).toMatchObject({ url: "http://docker.home.lan:8080", via: "port", subtitle: "Behind the VPN" });
     expect(body.found.some((f) => f.url.includes("home.lan") && f.name === "Ctrlcenter")).toBe(false);
     expect(body.found.some((f) => f.name === "Postgres")).toBe(false);
+    // Known images (#543): qBittorrent's page, not its torrent port; Tautulli
+    // by its image alone; Gluetun, which has no page, not at all.
+    expect(byName.get("qBittorrent")).toMatchObject({ integration: "qbittorrent" });
+    expect(byName.get("Tautulli")).toMatchObject({ url: "http://docker.home.lan:8181", via: "port", integration: "tautulli" });
+    expect(byName.get("Sonarr")?.integration).toBe("sonarr");
+    expect(body.found.some((f) => f.name === "Gluetun")).toBe(false);
     // The TrueNAS apps, at their portals on TrueNAS's address, and one at
     // its port.
     expect(byName.get("Immich")).toMatchObject({ url: "http://127.0.0.1:30041", via: "portal", icon: "immich", source: "truenas" });

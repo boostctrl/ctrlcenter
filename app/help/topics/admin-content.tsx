@@ -160,7 +160,9 @@ export function Apps() {
             <Code>homepage.*</Code> labels are read the same way. A container
             Traefik routes (a router&apos;s <Code>Host</Code> rule) or
             caddy-docker-proxy serves (its <Code>caddy</Code> label) is
-            found at that address with no labels at all.{" "}
+            found at that address with no labels at all, and so is one
+            running the image of a service CtrlCenter has an integration
+            for, at the port its page is on.{" "}
             <Code>ctrlcenter.enable=false</Code> leaves a container out.
           </li>
           <li>
@@ -168,6 +170,17 @@ export function Apps() {
             the first port it publishes, on the environment&apos;s{" "}
             <strong>Public IP</strong> as Portainer has it, else the address
             Portainer reaches it at.
+          </li>
+          <li>
+            <strong>Integrations</strong>: a service running Sonarr,
+            Radarr, qBittorrent, AdGuard Home, Tautulli, Seerr (or Overseerr
+            or Jellyseerr), Portainer or UniFi, whoever publishes the image,
+            is offered <strong>Connect</strong>, even once it&apos;s an app.
+            That opens a new integration on{" "}
+            <strong>Admin → Integrations</strong> with its address filled
+            in: add its key or sign-in, and it&apos;s kept once its
+            connection check passes. One already connected isn&apos;t
+            offered again.
           </li>
         </ul>
       </Part>

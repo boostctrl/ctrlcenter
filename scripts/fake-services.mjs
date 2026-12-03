@@ -389,6 +389,32 @@ const CONTAINER_LABELS = {
     "ctrlcenter.description": "Behind the VPN",
   },
 };
+// What they run (#543), so a known image is offered its integration.
+const CONTAINER_IMAGES = {
+  "/traefik": "traefik:v3.3",
+  "/ctrlcenter": "ghcr.io/boostctrl/ctrlcenter:latest",
+  "/plex": "plexinc/pms-docker:latest",
+  "/sonarr": "lscr.io/linuxserver/sonarr:latest",
+  "/radarr": "lscr.io/linuxserver/radarr:latest",
+  "/qbittorrent-behind-the-vpn-with-a-long-container-name": "lscr.io/linuxserver/qbittorrent:latest",
+  "/gluetun": "qmcgaw/gluetun:v3",
+  "/tautulli": "ghcr.io/tautulli/tautulli:latest",
+  "/seerr": "ghcr.io/seerr-team/seerr:latest",
+  "/watchtower": "containrrr/watchtower:latest",
+  "/postgres": "postgres:16",
+  "/redis": "redis:7",
+};
+// Published ports: qBittorrent's page and its torrent port, Gluetun's
+// control server, Tautulli's page and Postgres.
+const CONTAINER_PORTS = {
+  "/qbittorrent-behind-the-vpn-with-a-long-container-name": [
+    { IP: "0.0.0.0", PrivatePort: 6881, PublicPort: 6881, Type: "tcp" },
+    { IP: "0.0.0.0", PrivatePort: 8080, PublicPort: 8080, Type: "tcp" },
+  ],
+  "/gluetun": [{ IP: "0.0.0.0", PrivatePort: 8000, PublicPort: 8000, Type: "tcp" }],
+  "/tautulli": [{ IP: "0.0.0.0", PrivatePort: 8181, PublicPort: 8181, Type: "tcp" }],
+  "/postgres": [{ IP: "0.0.0.0", PrivatePort: 5432, PublicPort: 5432, Type: "tcp" }],
+};
 function portainer(path) {
   if (path === "/api/endpoints") {
     return [
@@ -416,11 +442,11 @@ function portainer(path) {
       Names: [name],
       State: state,
       Status: status,
-      Image: `ghcr.io/example${name}:latest`,
+      Image: CONTAINER_IMAGES[name] ?? `ghcr.io/example${name}:latest`,
       // What discovery reads (#542): the labels and published ports, on the
       // first environment only, so each is found once.
       Labels: list[1] === "1" ? (CONTAINER_LABELS[name] ?? {}) : {},
-      Ports: list[1] === "1" && name.startsWith("/qbittorrent") ? [{ IP: "0.0.0.0", PrivatePort: 8080, PublicPort: 8080, Type: "tcp" }] : [],
+      Ports: list[1] === "1" ? (CONTAINER_PORTS[name] ?? []) : [],
     }));
   }
   if (/\/logs\?/.test(path)) return "logs";

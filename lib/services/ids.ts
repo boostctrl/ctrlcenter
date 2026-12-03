@@ -73,6 +73,15 @@ export type ServiceMeta = {
   tagline: string;
   // Its logo in the icon set (dashboard-icons slug).
   icon: string;
+  // The images it runs from (#543), by the last part of their name, so any
+  // publisher's counts ("lscr.io/linuxserver/sonarr", "ghcr.io/hotio/sonarr"
+  // and "ghcr.io/home-operations/sonarr" are all sonarr), and the name of
+  // its TrueNAS catalog app. A service found running one is offered this
+  // integration, at its address.
+  images: string[];
+  // The ports its web page is on inside the container, first the likeliest:
+  // which of a container's published ports to offer it at.
+  webPorts?: number[];
   // How often the Monitor refreshes it while a page is open (#531): about as
   // often as its numbers move, and no more than it can comfortably answer.
   liveMs: number;
@@ -80,6 +89,14 @@ export type ServiceMeta = {
   // off until it's turned on. Read on the server by lib/integration-alerts.ts.
   alertConditions?: AlertCondition[];
 };
+
+// The integration a container image or a TrueNAS catalog app is (#543):
+// "lscr.io/linuxserver/sonarr:latest" and "sonarr" are Sonarr's.
+export function serviceOfImage(image: string): ServiceId | null {
+  const name = image.trim().toLowerCase().split("@")[0].replace(/:[^/]*$/, "").split("/").pop() ?? "";
+  if (!name) return null;
+  return SERVICE_IDS.find((id) => SERVICE_META[id].images.includes(name)) ?? null;
+}
 
 // The Monitor face's clusters, in order: the infrastructure leads, media
 // follows.
@@ -102,6 +119,8 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     group: "Media",
     tagline: "Downloads",
     icon: "qbittorrent",
+    images: ["qbittorrent", "qbittorrent-nox"],
+    webPorts: [8080],
     liveMs: 3_000,
     alertConditions: [
       {
@@ -123,6 +142,8 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     group: "Media",
     tagline: "TV series",
     icon: "sonarr",
+    images: ["sonarr"],
+    webPorts: [8989],
     liveMs: 30_000,
     alertConditions: [
       {
@@ -143,6 +164,8 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     group: "Media",
     tagline: "Movies",
     icon: "radarr",
+    images: ["radarr"],
+    webPorts: [7878],
     liveMs: 30_000,
     alertConditions: [
       {
@@ -162,6 +185,9 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     group: "Network",
     tagline: "DNS filtering",
     icon: "adguard-home",
+    images: ["adguardhome", "adguard-home"],
+    // Its page, once set up, and the setup page before that.
+    webPorts: [80, 3000],
     liveMs: 10_000,
   },
   tautulli: {
@@ -177,6 +203,8 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     tagline: "Plex activity",
     // None: dashboard-icons dropped Tautulli's (#614), so its letter shows.
     icon: "",
+    images: ["tautulli"],
+    webPorts: [8181],
     liveMs: 5_000,
   },
   seerr: {
@@ -192,6 +220,8 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     group: "Media",
     tagline: "Media requests",
     icon: "seerr",
+    images: ["seerr", "overseerr", "jellyseerr"],
+    webPorts: [5055],
     liveMs: 30_000,
   },
   portainer: {
@@ -207,6 +237,8 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     group: "Storage & Containers",
     tagline: "Containers",
     icon: "portainer",
+    images: ["portainer", "portainer-ce", "portainer-ee"],
+    webPorts: [9443, 9000],
     liveMs: 15_000,
     alertConditions: [
       {
@@ -231,6 +263,8 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     group: "Storage & Containers",
     tagline: "Storage",
     icon: "truenas",
+    // TrueNAS isn't a container.
+    images: [],
     liveMs: 30_000,
     alertConditions: [
       {
@@ -262,6 +296,8 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     group: "Network",
     tagline: "Network",
     icon: "unifi",
+    images: ["unifi", "unifi-controller", "unifi-network-application"],
+    webPorts: [8443],
     liveMs: 10_000,
     alertConditions: [
       {
@@ -286,6 +322,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     group: "Network",
     tagline: "VPN tunnel",
     icon: "gluetun",
+    images: ["gluetun"],
     liveMs: 15_000,
     alertConditions: [
       {

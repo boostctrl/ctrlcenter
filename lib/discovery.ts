@@ -1,3 +1,5 @@
+import { SERVICE_META, serviceOfImage, type ServiceId } from "./services/ids";
+
 // Services found on the admin's servers (#542): the TrueNAS app list, and
 // Docker containers labelled for a dashboard (ctrlcenter.*, or Homepage's
 // homepage.*) or routed by Traefik or Caddy, read through Portainer. Each
@@ -27,6 +29,9 @@ export type FoundService = {
   // The group its labels name, or "".
   group: string;
   via: FoundVia;
+  // The integration its image is (#543), offered when none is set up for
+  // it yet; null for one CtrlCenter has none for.
+  integration: ServiceId | null;
   // The check suggested for it: HTTP on its address, or, for a port no web
   // page was named on, whether the port answers.
   check: { type: "http" } | { type: "tcp"; port: number };
@@ -231,9 +236,24 @@ const label = (labels: Record<string, string>, field: string, ...aliases: string
   return undefined;
 };
 
+// Ports whose page speaks https.
+const HTTPS_PORTS = new Set([443, 8443, 9443]);
+
+// The published port a container's page is likeliest on: the one its
+// integration's page listens on (#543), else the first published over TCP.
+function webPort(ports: DockerListing["ports"], kind: ServiceId | null): DockerListing["ports"][number] | undefined {
+  const tcp = ports.filter((p) => p.public > 0 && p.type === "tcp");
+  for (const port of (kind && SERVICE_META[kind].webPorts) || []) {
+    const hit = tcp.find((p) => p.private === port);
+    if (hit) return hit;
+  }
+  return tcp[0];
+}
+
 // A container found: one labelled for a dashboard, or routed by Traefik or
-// Caddy, which makes it a web app. Unlabelled, unrouted containers
-// (databases, workers) are left alone, and so is one labelled
+// Caddy, which makes it a web app, or running the image of a service
+// CtrlCenter has an integration for, which has a page (#543). Other
+// containers (databases, workers) are left alone, and so is one labelled
 // ctrlcenter.enable=false.
 export function foundFromContainer(c: DockerListing, place: DockerPlace, icons: IconIndex | null): FoundService | null {
   const labels = c.labels;
@@ -241,19 +261,24 @@ export function foundFromContainer(c: DockerListing, place: DockerPlace, icons: 
   const labelled = Boolean(label(labels, "name") || label(labels, "url", "href"));
   const traefik = traefikAddress(labels);
   const caddy = traefik ? null : caddyAddress(labels);
-  if (!labelled && !traefik && !caddy) return null;
+  const kind = serviceOfImage(c.image);
+  const known = kind !== null && !SERVICE_META[kind].noWebUi;
+  if (!labelled && !traefik && !caddy && !known) return null;
 
   const service = labels["com.docker.compose.service"]?.trim() || c.name;
   const labelUrl = label(labels, "url", "href");
   const fromLabel = labelUrl ? httpAddress(labelUrl) : null;
-  const published = c.ports.find((p) => p.public > 0 && p.type === "tcp");
+  const published = webPort(c.ports, kind);
   let url: string;
   let via: FoundVia;
   if (fromLabel) [url, via] = [fromLabel, "label"];
   else if (traefik) [url, via] = [traefik, "traefik"];
   else if (caddy) [url, via] = [caddy, "caddy"];
-  else if (published && place.host) [url, via] = [portAddress(place.host, published.public), "port"];
-  else return null;
+  else if (published && place.host) {
+    url = portAddress(place.host, published.public);
+    if (HTTPS_PORTS.has(published.private)) url = url.replace(/^http:/, "https:");
+    via = "port";
+  } else return null;
 
   const name = clip(label(labels, "name"), NAME_MAX) || prettyName(service);
   const project = labels["com.docker.compose.project"]?.trim();
@@ -268,6 +293,7 @@ export function foundFromContainer(c: DockerListing, place: DockerPlace, icons: 
     icon: labelIcon(label(labels, "icon")) || guessIcon([name, service, ...imageNames(c.image)], icons),
     group: clip(label(labels, "group"), GROUP_MAX),
     via,
+    integration: kind,
     check: { type: "http" },
   };
 }
@@ -310,6 +336,7 @@ export function foundFromTruenasApp(a: TruenasListing, place: TruenasPlace, icon
   const titled = a.title && (squash(a.title) === squash(a.name) || a.name === a.catalog);
   const name = titled ? a.title.slice(0, NAME_MAX) : prettyName(a.name);
   const guessed = guessIcon([a.name, a.catalog, a.title, ...a.images.flatMap(imageNames)], icons);
+  const kind = [a.catalog, ...a.images].map(serviceOfImage).find(Boolean) ?? null;
   return {
     key: `truenas:${place.integration}:${a.name}`,
     source: "truenas",
@@ -320,6 +347,7 @@ export function foundFromTruenasApp(a: TruenasListing, place: TruenasPlace, icon
     icon: guessed || (/^https:\/\//i.test(a.icon) ? a.icon : ""),
     group: "",
     via,
+    integration: kind,
     check,
   };
 }
@@ -347,6 +375,29 @@ export function isAdded(f: Pick<FoundService, "name" | "url">, apps: { name: str
   const address = addressKey(f.url);
   const name = nameKey(f.name);
   return apps.some((a) => nameKey(a.name) === name || (address !== null && addressKey(a.url) === address));
+}
+
+// The services an integration is offered for (#543), by key: each whose
+// image CtrlCenter has an integration for, unless one of that type is set up
+// at its address. One set up at another address (an IP where the service
+// was found by its name) counts against the services of its type found at
+// none, so the one Sonarr found and the one connected are taken to be the
+// same; a second Sonarr found is offered.
+export function integrationOffers(
+  found: Pick<FoundService, "key" | "url" | "integration">[],
+  integrations: { type: string; url: string }[]
+): Set<string> {
+  const origin = (url: string) => addressKey(url)?.replace(/\/.*$/, "") ?? null;
+  const at = (i: { url: string }, f: { url: string }) => origin(i.url) !== null && origin(i.url) === origin(f.url);
+  const offered = new Set<string>();
+  for (const type of new Set(found.map((f) => f.integration).filter((t): t is ServiceId => Boolean(t)))) {
+    const mine = found.filter((f) => f.integration === type);
+    const set = integrations.filter((i) => i.type === type);
+    const unmatched = mine.filter((f) => !set.some((i) => at(i, f)));
+    const elsewhere = set.filter((i) => !mine.some((f) => at(i, f)));
+    if (unmatched.length > elsewhere.length) for (const f of unmatched) offered.add(f.key);
+  }
+  return offered;
 }
 
 // The lists as one, each service once: the first list to name an address

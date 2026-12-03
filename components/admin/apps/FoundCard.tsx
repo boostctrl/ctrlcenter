@@ -1,28 +1,43 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import Icon from "@/components/Icon";
+import { SERVICE_META } from "@/lib/services/ids";
 import { buttonClasses } from "@/lib/buttons";
-import { VIA_WORDS, isAdded, type DiscoverySource, type FoundService } from "@/lib/discovery";
+import { VIA_WORDS, integrationOffers, isAdded, type DiscoverySource, type FoundService } from "@/lib/discovery";
 import { host } from "./appDraft";
 
 // The inbox of services found on the admin's servers (#542), above the Apps
 // list: what TrueNAS and the Docker environments Portainer manages run that
 // isn't an app yet. Each is added as it was found, opened in a new app's
-// editor first, or ignored, which is remembered. Shows only when a TrueNAS or
-// a Portainer is connected.
+// editor first, or ignored, which is remembered. One running the image of a
+// service CtrlCenter has an integration for is offered that integration too
+// (#543), and stays here while it isn't set up, even once it's an app. Shows
+// only when a TrueNAS or a Portainer is connected.
 
 type Answer = { found: FoundService[]; sources: DiscoverySource[]; ignored: string[] };
 
 // How many wait in view before "Show all".
 const SHOWN = 5;
 
+// The integrations editor, opened on a new one for the service found.
+function connectHref(f: FoundService): string {
+  const type = f.integration!;
+  // Named for the service only when that says more than the type does.
+  const named = f.name.trim().toLowerCase() !== SERVICE_META[type].label.toLowerCase();
+  return `/admin/integrations?${new URLSearchParams({ connect: type, url: f.url, ...(named ? { name: f.name } : {}) })}`;
+}
+
 export default function FoundCard({
   apps,
+  integrations,
   onAdd,
   onEdit,
 }: {
   apps: { name: string; url: string }[];
+  // The integrations set up, so one isn't offered twice (#543).
+  integrations: { type: string; url: string }[];
   // Add one as found; rejects with what went wrong.
   onAdd: (f: FoundService) => Promise<void>;
   // Open a new app's editor on it.
@@ -121,7 +136,9 @@ export default function FoundCard({
   if (answer.sources.length === 0) return null;
 
   const ignoredKeys = new Set(answer.ignored);
-  const fresh = answer.found.filter((f) => !isAdded(f, apps));
+  const offers = integrationOffers(answer.found, integrations);
+  // What isn't an app yet, and what is but could be connected.
+  const fresh = answer.found.filter((f) => !isAdded(f, apps) || offers.has(f.key));
   const waiting = fresh.filter((f) => !ignoredKeys.has(f.key));
   const ignored = fresh.filter((f) => ignoredKeys.has(f.key));
   const shown = showAll ? waiting : waiting.slice(0, SHOWN);
@@ -156,28 +173,41 @@ export default function FoundCard({
       {waiting.length === 0 ? (
         <p className="px-2 pb-1 text-sm text-ink-60">
           Nothing new on {where}.{" "}
-          {ignored.length === 0 && "Containers elsewhere are found by their labels: see Help."}
+          {ignored.length === 0 && "Help says how to label a container so it's found."}
         </p>
       ) : (
         <ul className="flex flex-col">
-          {shown.map((f) => (
-            <FoundRow key={f.key} f={f} busy={busy === f.key}>
-              <button type="button" disabled={busy !== null} onClick={() => void add(f)} className={buttonClasses("primary", "sm")}>
-                Add
-              </button>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={(e) => onEdit(f, e.currentTarget.closest("li"))}
-                className={buttonClasses("ghost", "sm")}
-              >
-                Edit first
-              </button>
-              <button type="button" disabled={busy !== null} onClick={() => void ignore(f, true)} className={buttonClasses("ghost", "sm")}>
-                Ignore
-              </button>
-            </FoundRow>
-          ))}
+          {shown.map((f) => {
+            const app = isAdded(f, apps);
+            const connect = offers.has(f.key) && f.integration;
+            return (
+              <FoundRow key={f.key} f={f} busy={busy === f.key} note={app ? "already an app" : undefined}>
+                {!app && (
+                  <>
+                    <button type="button" disabled={busy !== null} onClick={() => void add(f)} className={buttonClasses("primary", "sm")}>
+                      Add
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={(e) => onEdit(f, e.currentTarget.closest("li"))}
+                      className={buttonClasses("ghost", "sm")}
+                    >
+                      Edit first
+                    </button>
+                  </>
+                )}
+                {connect && (
+                  <Link href={connectHref(f)} className={buttonClasses(app ? "primary" : "ghost", "sm")}>
+                    Connect {SERVICE_META[connect].label}
+                  </Link>
+                )}
+                <button type="button" disabled={busy !== null} onClick={() => void ignore(f, true)} className={buttonClasses("ghost", "sm")}>
+                  Ignore
+                </button>
+              </FoundRow>
+            );
+          })}
         </ul>
       )}
       {(waiting.length > SHOWN || ignored.length > 0) && (
@@ -215,7 +245,20 @@ export default function FoundCard({
   );
 }
 
-function FoundRow({ f, busy, quiet = false, children }: { f: FoundService; busy: boolean; quiet?: boolean; children: React.ReactNode }) {
+function FoundRow({
+  f,
+  busy,
+  quiet = false,
+  note,
+  children,
+}: {
+  f: FoundService;
+  busy: boolean;
+  quiet?: boolean;
+  // A word after the details ("already an app").
+  note?: string;
+  children: React.ReactNode;
+}) {
   const check = f.check.type === "tcp" ? `port ${f.check.port} checked` : "HTTP check";
   return (
     <li
@@ -227,11 +270,11 @@ function FoundRow({ f, busy, quiet = false, children }: { f: FoundService; busy:
         <span className="min-w-0">
           <span className="block truncate font-medium">{f.name}</span>
           <span className="block truncate text-xs text-ink-55">
-            {host(f.url)} · {f.from}, by {VIA_WORDS[f.via]} · {check}
+            {host(f.url)} · {f.from}, by {VIA_WORDS[f.via]} · {note ?? check}
           </span>
         </span>
       </span>
-      <span className="ml-auto flex shrink-0 gap-1">{children}</span>
+      <span className="ml-auto flex max-w-full flex-wrap justify-end gap-1">{children}</span>
     </li>
   );
 }

@@ -393,3 +393,52 @@ describe("Integrations: connecting (#586)", () => {
     expect(saves[0].upsert![0].id).toMatch(/^sonarr-[a-z0-9]{6}$/);
   });
 });
+
+describe("Integrations: connecting a service found on a server (#543)", () => {
+  const radarr = { type: "radarr" as const, url: "http://docker.lan:7878", name: "" };
+
+  it("opens a new one filled in, and adds it only once the connection check passes", async () => {
+    const user = userEvent.setup();
+    let answer: { ok: boolean; error?: string } = { ok: false, error: "Invalid API key" };
+    const probes: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/integrations" && init?.method === "PUT") saves.push(JSON.parse(String(init.body)));
+        if (url === "/api/monitor") return Response.json(SNAPSHOT);
+        if (url === "/api/monitor/test") {
+          probes.push(JSON.parse(String(init?.body)));
+          return Response.json(answer);
+        }
+        return Response.json({ ok: true });
+      })
+    );
+    mount(undefined, <IntegrationsPage snapshot={SNAPSHOT} connect={radarr} />);
+    const editor = await screen.findByRole("region", { name: "Connect a service" });
+    expect(within(editor).getByLabelText<HTMLSelectElement>(/^Service/).value).toBe("radarr");
+    expect(within(editor).getByLabelText<HTMLInputElement>("URL").value).toBe("http://docker.lan:7878");
+
+    // Without the key, the check says why, and nothing is saved.
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await within(editor).findByText(/the connection check didn't pass: Invalid API key/);
+    expect(saves).toHaveLength(0);
+
+    await user.type(within(editor).getByLabelText(/^API key/), "rad_123");
+    answer = { ok: true };
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await screen.findByText("Radarr connected");
+    expect(probes.at(-1)).toMatchObject({ service: "radarr", url: "http://docker.lan:7878", apiKey: "rad_123" });
+    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "radarr", type: "radarr", url: "http://docker.lan:7878" })] }]);
+  });
+
+  it("checks nothing first for one started by hand", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    const editor = editorOf("Connect a service");
+    await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan:9443");
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await screen.findByText("Portainer connected");
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/monitor/test")).toBe(false);
+  });
+});

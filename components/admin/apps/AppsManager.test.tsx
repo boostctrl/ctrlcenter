@@ -29,11 +29,21 @@ const plex = app({ id: "plex", name: "Plex" });
 const nas = app({ id: "nas", name: "NAS" });
 const wiki = app({ id: "wiki", name: "Wiki" });
 
+// The integrations set up, for the services found (#543).
+let integrations: { type: string; url: string }[] = [];
 function Harness({ apps, edit, section }: { apps: AppItem[]; edit?: string; section?: string }) {
   const items = useItems(apps, []);
   const groupsState = useGroups([]);
   return (
-    <AppsManager items={items} groupsState={groupsState} statusChecksEnabled={false} statusInterval={5} initialEdit={edit} initialSection={section} />
+    <AppsManager
+      items={items}
+      groupsState={groupsState}
+      statusChecksEnabled={false}
+      statusInterval={5}
+      integrations={integrations}
+      initialEdit={edit}
+      initialSection={section}
+    />
   );
 }
 const mount = (apps: AppItem[] = [plex, nas, wiki], edit?: string, section?: string) =>
@@ -68,6 +78,7 @@ const puts = () => sent.filter((s) => s.method === "PUT");
 
 beforeEach(() => {
   sent = [];
+  integrations = [];
   respond = (url, _method, body) => Response.json(stored(url.split("/").pop() === "apps" ? "new1" : url.split("/").pop()!, body));
   window.history.replaceState(null, "", "/admin/apps");
   vi.stubGlobal(
@@ -456,12 +467,15 @@ describe("Apps: found on your servers (#542)", () => {
     icon: "",
     group: "",
     via: "portal",
+    integration: null,
     check: { type: "http" },
     ...over,
   });
   let ignored: string[];
+  let extra: ReturnType<typeof found>[];
   beforeEach(() => {
     ignored = [];
+    extra = [];
     const answer = () => ({
       sources: [{ integration: "truenas", name: "TrueNAS", type: "truenas" }],
       ignored,
@@ -470,6 +484,7 @@ describe("Apps: found on your servers (#542)", () => {
         // Already an app, by its name.
         found({ key: "truenas:truenas:plex", name: "plex", url: "http://nas.lan:32400" }),
         found({ key: "truenas:truenas:vaultwarden", name: "Vaultwarden", url: "http://nas.lan:30032", via: "port", check: { type: "tcp", port: 30032 } }),
+        ...extra,
       ],
     });
     const base = vi.mocked(fetch).getMockImplementation()!;
@@ -531,5 +546,63 @@ describe("Apps: found on your servers (#542)", () => {
     await user.click(within(inbox()).getByRole("button", { name: "1 ignored" }));
     await user.click(within(screen.getByRole("list", { name: "Ignored" })).getByRole("button", { name: "Bring back" }));
     await waitFor(() => expect(within(inbox()).getByText("Immich")).toBeTruthy());
+  });
+});
+
+describe("Apps: an integration for a service found (#543)", () => {
+  beforeEach(() => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).startsWith("/api/monitor/discovery")) {
+        const row = (key: string, name: string, url: string, integration: string) => ({
+          key,
+          name,
+          url,
+          integration,
+          source: "docker",
+          from: "Portainer",
+          subtitle: "",
+          icon: "",
+          group: "",
+          via: "traefik",
+          check: { type: "http" },
+        });
+        return Response.json({
+          sources: [{ integration: "portainer", name: "Portainer", type: "portainer" }],
+          ignored: [],
+          found: [
+            row("docker:p:1:sonarr", "Sonarr", "https://sonarr.lan", "sonarr"),
+            // Already an app, by its name.
+            row("docker:p:1:radarr", "Plex", "https://radarr.lan", "radarr"),
+          ],
+        });
+      }
+      return base(url, init);
+    });
+  });
+
+  it("offers to connect it, as an app or not, at the address it was found at", async () => {
+    mount();
+    const card = await screen.findByRole("region", { name: /Found on your servers/ });
+    const sonarr = (await within(card).findByText("Sonarr")).closest("li")!;
+    expect(within(sonarr).getByRole("button", { name: "Add" })).toBeTruthy();
+    expect(within(sonarr).getByRole("link", { name: "Connect Sonarr" }).getAttribute("href")).toBe(
+      "/admin/integrations?connect=sonarr&url=https%3A%2F%2Fsonarr.lan"
+    );
+    // One already an app is offered its integration alone.
+    const plex = within(card).getByText("Plex").closest("li")!;
+    expect(plex.textContent).toContain("already an app");
+    expect(within(plex).queryByRole("button", { name: "Add" })).toBeNull();
+    expect(within(plex).getByRole("link", { name: "Connect Radarr" }).getAttribute("href")).toBe(
+      "/admin/integrations?connect=radarr&url=https%3A%2F%2Fradarr.lan&name=Plex"
+    );
+  });
+
+  it("doesn't offer one already set up", async () => {
+    integrations = [{ type: "radarr", url: "http://10.0.0.5:7878" }];
+    mount();
+    const card = await screen.findByRole("region", { name: /Found on your servers/ });
+    await within(card).findByText("Sonarr");
+    expect(within(card).queryByText("Plex")).toBeNull();
   });
 });

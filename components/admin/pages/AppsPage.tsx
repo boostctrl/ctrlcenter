@@ -14,6 +14,7 @@ export default function AppsPage({ edit, section }: { edit?: string; section?: s
         statusChecksEnabled={draft.settings.statusChecks}
         statusInterval={draft.settings.statusInterval}
         widgets={draft.widgets}
+        integrations={draft.integrations}
         initialEdit={edit}
         initialSection={section}
       />
