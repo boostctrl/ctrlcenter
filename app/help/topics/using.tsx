@@ -456,6 +456,21 @@ export function YourAccount() {
           tokens lists every account&apos;s for an admin to revoke.
         </P>
       </Part>
+      <Part title="An assistant, over MCP">
+        <P>
+          With the <strong>MCP endpoint</strong> turned on (an admin does
+          that, on <strong>Admin → API tokens</strong>), an assistant such as
+          Claude can read CtrlCenter through the Model Context Protocol, at{" "}
+          <Code>/api/mcp</Code> over HTTP, with one of your tokens in its{" "}
+          <Code>Authorization: Bearer</Code> header. It sees what your
+          account sees: each app&apos;s status now and since when it&apos;s
+          been down, its uptime, the outages of the last days with the notes
+          written about them, the maintenance windows and the banner; an
+          admin&apos;s token also reads the integrations&apos; numbers and
+          the events their webhooks posted. It reads only. For Claude Code:{" "}
+          <Code>{"claude mcp add --transport http ctrlcenter https://your-host/api/mcp --header \"Authorization: Bearer cct_…\""}</Code>
+        </P>
+      </Part>
     </>
   );
 }

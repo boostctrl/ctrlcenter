@@ -71,6 +71,13 @@ describe("where a token may be used", () => {
     }
   });
 
+  it("speaks MCP by POST with any scope (#547), and only at its own address", () => {
+    expect(tokenAllowed("POST", "/api/mcp", "read")).toBe(true);
+    expect(tokenAllowed("POST", "/api/mcp", "actions")).toBe(true);
+    expect(tokenAllowed("POST", "/api/mcp/x", "read")).toBe(false);
+    expect(tokenAllowed("GET", "/api/mcp", "read")).toBe(false);
+  });
+
   it("acts only with the actions scope, and never reaches settings, accounts, tokens or backups", () => {
     expect(tokenAllowed("POST", "/api/monitor/action", "read")).toBe(false);
     expect(tokenAllowed("POST", "/api/monitor/action", "actions")).toBe(true);

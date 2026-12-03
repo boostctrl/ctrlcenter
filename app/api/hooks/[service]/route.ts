@@ -8,6 +8,7 @@ import { relayDigest } from "@/lib/webhook-relay";
 import { sendNotification, anyChannelReady } from "@/lib/alerts";
 import { rateLimit, pruneRateLimit, clientKey } from "@/lib/rate-limit";
 import { log } from "@/lib/log";
+import { recordWebhookEvent } from "@/lib/webhook-events";
 
 // Inbound webhooks (#204): Sonarr/Radarr/Seerr POST an event here and we
 // relay it out through the configured alert channels. Public by design — this
@@ -106,6 +107,8 @@ export async function POST(
   if (!notification) {
     return NextResponse.json({ ok: true, ignored: true });
   }
+  // Kept for the MCP endpoint's recent events (#547), relayed or not.
+  await recordWebhookEvent(service, notification);
 
   // Delivered independently of the uptime-alert master switch (that gates the
   // poller); this only needs a channel to send through. Accept-but-note when

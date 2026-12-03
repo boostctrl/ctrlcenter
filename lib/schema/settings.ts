@@ -20,6 +20,10 @@ import {
 import { layoutSchema, layoutUpdateSchema } from "./layout";
 import { signInSchema } from "./sign-in";
 
+// The read-only MCP endpoint (#547): off until an admin turns it on. Whether
+// it's on is nobody else's business, so a visitor's copy says off.
+export const mcpSchema = z.object({ enabled: z.boolean().catch(false).default(false) });
+
 export const MAX_SITE_URL = 2000;
 
 export const settingsSchema = z.object({
@@ -50,6 +54,7 @@ export const settingsSchema = z.object({
   search: searchSchema.default(searchSchema.parse({})),
   // The bar along the top of every page on a larger screen (#640).
   siteBar: siteBarSchema.default(siteBarSchema.parse({})),
+  mcp: mcpSchema.default(mcpSchema.parse({})).register(secretFields, { redact: "all" }),
   weather: weatherSchema.default(weatherSchema.parse({})),
   alerts: alertsSchema.default(alertsSchema.parse({})),
   announcement: announcementSchema.default(announcementSchema.parse({})),
@@ -102,6 +107,7 @@ export const settingsInputSchema = z.object({
   statusDefaultRange: z.enum(STATUS_RANGE_KEYS).optional(),
   search: searchUpdateSchema.optional(),
   siteBar: patchOf(siteBarSchema).optional(),
+  mcp: patchOf(mcpSchema).optional(),
   weather: weatherUpdateSchema.optional(),
   alerts: alertsUpdateSchema.optional(),
   announcement: announcementUpdateSchema.optional(),

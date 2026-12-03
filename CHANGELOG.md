@@ -183,6 +183,14 @@ here.
   newer one is out, and any scheduled task that failed. Read-only. A
   Jellyfin found on a server is offered it, and a Homepage Jellyfin widget
   brings it in. (#545)
+- **Ask an assistant what's down.** A read-only MCP endpoint at `/api/mcp`
+  lets an assistant such as Claude read CtrlCenter with a personal API
+  token: each app's status and since when it's been down, its uptime, the
+  outages of the last days with their notes, the maintenance windows and
+  the banner, and, with an admin's token, a summary of each integration
+  and the events their webhooks posted. It sees what the token's account
+  sees and changes nothing. Off until turned on, on Admin → API tokens,
+  which gives its address and how to connect. (#547)
 
 ### Changed
 

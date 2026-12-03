@@ -23,11 +23,15 @@ const ACTIONS: { method: string; path: RegExp }[] = [
   { method: "GET", path: /^\/api\/monitor\/portainer\/logs$/ },
 ];
 
+// The MCP endpoint (#547) takes its JSON-RPC by POST, and reads only.
+const MCP = /^\/api\/mcp$/;
+
 // Whether a token of `scope` may make this request. Without a scope:
 // whether any token could, for the proxy to let it through to the route.
 export function tokenAllowed(method: string, pathname: string, scope?: TokenScope): boolean {
   const m = method.toUpperCase();
   if ((m === "GET" || m === "HEAD") && READ.some((r) => r.test(pathname))) return true;
+  if (m === "POST" && MCP.test(pathname)) return true;
   if (scope === "read") return false;
   return ACTIONS.some((a) => a.method === m && a.path.test(pathname));
 }

@@ -28,7 +28,7 @@ export const MAX_BOOK_ENTRIES = 2000;
 // (lib/integration-alerts.ts); the deliveries a channel couldn't take,
 // waiting to be tried again (#565, lib/alerts.ts); and each channel's
 // recent deliveries (#567, lib/delivery-log.ts).
-export type AlertBook = "warnings" | "thresholds" | "health" | "deliveries" | "sent";
+export type AlertBook = "warnings" | "thresholds" | "health" | "deliveries" | "sent" | "webhooks";
 
 type State = {
   // Each book as plain JSON, as it was read or last written, and its text,
