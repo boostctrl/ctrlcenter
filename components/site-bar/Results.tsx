@@ -28,7 +28,26 @@ export function useSiteSearchState(index: SearchIndex, done: () => void) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [notice, setNotice] = useState<SearchNotice | null>(null);
   const readAt = useRef(0);
-  const groups = useMemo(() => siteSearch(query, index, actions), [query, index, actions]);
+  // "request <title>" (#546): what Seerr finds for the title, held with the
+  // title it was found for, so a list for an older one never shows.
+  const [found, setFound] = useState<{ q: string; actions: PaletteAction[] }>({ q: "", actions: [] });
+  const asking = index.actions ? (/^request\s+(.{2,})$/i.exec(query.trim())?.[1] ?? "") : "";
+  useEffect(() => {
+    if (!asking) return;
+    const controller = new AbortController();
+    // Once typing pauses, so Seerr isn't asked a letter at a time.
+    const timer = setTimeout(async () => {
+      const res = await fetch(`/api/monitor/palette/request?q=${encodeURIComponent(asking)}`, { signal: controller.signal }).catch(() => null);
+      const body = res ? ((await res.json().catch(() => null)) as { actions?: PaletteAction[] } | null) : null;
+      if (!controller.signal.aborted && Array.isArray(body?.actions)) setFound({ q: asking, actions: body.actions });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [asking]);
+  const everything = useMemo(() => (found.q === asking ? [...found.actions, ...actions] : actions), [found, asking, actions]);
+  const groups = useMemo(() => siteSearch(query, index, everything), [query, index, everything]);
   const results = groups.flatMap((g) => g.results);
   const activeResult = results[Math.min(active, results.length - 1)];
 
@@ -70,6 +89,8 @@ export function useSiteSearchState(index: SearchIndex, done: () => void) {
       // sent, and that's all anyone can say of it.
       const body = (await res.json().catch(() => null)) as { said?: string } | null;
       setNotice({ tone: "ok", text: body?.said ?? `Done: ${a.label}.` });
+      // A title asked for is no longer one to ask for.
+      setFound((f) => ({ ...f, actions: f.actions.filter((x) => x.id !== a.id) }));
       void readActions();
     } else {
       const body = res ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;

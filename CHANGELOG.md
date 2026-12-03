@@ -140,6 +140,9 @@ here.
   admin's search then offers "Wake" and its name, which sends a magic
   packet and says it was sent. From a container it needs host networking
   or a relay to reach the network: Help says how. (#546)
+- **Request a movie or a series from the search.** With Seerr's actions on,
+  typing "request" and a title lists what Seerr can still be asked for;
+  Enter asks for it (a series whole), as you. (#546)
 
 ### Changed
 

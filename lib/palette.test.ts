@@ -4,6 +4,7 @@ import { integrationSchema } from "./schema";
 // The command palette's actions (#546), from what the integrations hold.
 vi.mock("./services/seerr", async (original) => ({
   ...(await original<typeof import("./services/seerr")>()),
+  searchSeerr: vi.fn(async () => [{ mediaType: "movie", mediaId: 693134, title: "Dune: Part Two", year: "2024" }]),
   getSeerrDetail: vi.fn(async () => ({
     waiting: [
       { id: 7, title: "Dune", requester: "Sam", type: "movie", status: "pending", at: null },
@@ -30,7 +31,7 @@ vi.mock("./services/portainer", async (original) => ({
   ]),
 }));
 
-const { paletteActions } = await import("./palette");
+const { paletteActions, requestActions } = await import("./palette");
 
 const integrations = (allowActions: boolean) => [
   integrationSchema.parse({ id: "seerr", type: "seerr", url: "http://seerr.local", apiKey: "k", allowActions }),
@@ -105,5 +106,25 @@ describe("paletteActions", () => {
     const labels = (await paletteActions(config(true, true))).map((a) => a.label);
     expect(labels).not.toContain("Approve “Dune”");
     expect(labels).toContain("Restart plex");
+  });
+});
+
+describe("requestActions (#546)", () => {
+  it("lists what Seerr finds as requests, found by the search as typed", async () => {
+    const [found] = await requestActions(config(true, true), "dune part");
+    expect(found).toMatchObject({
+      label: "Request “Dune: Part Two” (2024)",
+      meta: "Seerr · movie",
+      destructive: false,
+      endpoint: "/api/monitor/action",
+      request: { integration: "seerr", service: "seerr", action: "request", mediaType: "movie", mediaId: 693134 },
+    });
+    expect(found.words).toContain("request dune part");
+  });
+
+  it("asks nothing without a Seerr with actions on, two-factor, or two letters", async () => {
+    expect(await requestActions(config(false, true), "dune")).toEqual([]);
+    expect(await requestActions(config(true, false), "dune")).toEqual([]);
+    expect(await requestActions(config(true, true), "d")).toEqual([]);
   });
 });

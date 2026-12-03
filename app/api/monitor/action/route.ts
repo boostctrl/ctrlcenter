@@ -9,7 +9,7 @@ import {
   deleteTorrent,
   TORRENT_HASH_PATTERN,
 } from "@/lib/services/qbittorrent";
-import { approveRequest, declineRequest } from "@/lib/services/seerr";
+import { approveRequest, declineRequest, requestMedia } from "@/lib/services/seerr";
 import {
   startContainer,
   stopContainer,
@@ -51,8 +51,12 @@ const bodySchema = z.discriminatedUnion("service", [
   z.object({
     integration,
     service: z.literal("seerr"),
-    action: z.enum(["approve", "decline"]),
-    id: z.number().int().nonnegative(),
+    // Approve or decline a waiting request by its id; or ask for a title
+    // from the command palette (#546) by its TMDB id.
+    action: z.enum(["approve", "decline", "request"]),
+    id: z.number().int().nonnegative().optional(),
+    mediaType: z.enum(["movie", "tv"]).optional(),
+    mediaId: z.number().int().positive().optional(),
   }),
   z.object({
     integration,
@@ -75,8 +79,9 @@ async function perform(body: ActionBody, c: ResolvedIntegration): Promise<void> 
       return deleteTorrent(c, body.hash, body.deleteFiles ?? false);
     }
     case "seerr": {
-      if (body.action === "approve") return approveRequest(c, body.id);
-      return declineRequest(c, body.id);
+      if (body.action === "request") return requestMedia(c, body.mediaType!, body.mediaId!);
+      if (body.action === "approve") return approveRequest(c, body.id!);
+      return declineRequest(c, body.id!);
     }
     case "portainer": {
       if (body.action === "start")
@@ -94,6 +99,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   }
   const body = parsed.data;
+  // Each Seerr verb carries what it acts on.
+  if (body.service === "seerr" && (body.action === "request" ? !body.mediaType || !body.mediaId : body.id === undefined)) {
+    return NextResponse.json({ error: "Bad request" }, { status: 400 });
+  }
 
   const guard = await requireAction(request, body.integration, body.service);
   if (!guard.ok) {

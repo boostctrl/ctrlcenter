@@ -11,7 +11,7 @@ import type { AppItem, Integration, WebhookButton } from "./schema";
 import { isServiceConfigured } from "./services/registry";
 import { integrationLabels } from "./services/ids";
 import { resolveIntegration } from "./services/resolve";
-import { getSeerrDetail } from "./services/seerr";
+import { getSeerrDetail, searchSeerr } from "./services/seerr";
 import { getQbittorrentDetail } from "./services/qbittorrent";
 import { getPortainerSnapshot, listContainers, PORTAINER_ENDPOINT_CAP } from "./services/portainer";
 import { log, errorReason } from "./log";
@@ -20,6 +20,7 @@ import { log, errorReason } from "./log";
 export type ActionRequest =
   | { integration: string; service: "qbittorrent"; action: "pause" | "resume" | "delete"; hash: string }
   | { integration: string; service: "seerr"; action: "approve" | "decline"; id: number }
+  | { integration: string; service: "seerr"; action: "request"; mediaType: "movie" | "tv"; mediaId: number }
   | { integration: string; service: "portainer"; action: "start" | "stop" | "restart"; endpoint: number; container: string };
 
 // One action as the palette lists it: what it says ("Restart plex"), what
@@ -127,4 +128,28 @@ async function actionsOf(i: Integration, label: string): Promise<PaletteAction[]
     }
   }
   return out;
+}
+
+// "request <title>" (#546): what Seerr finds that can still be asked for,
+// on the first Seerr with actions on, as actions whose words are the search
+// as typed, so each stays listed for it whatever Seerr matched on.
+export async function requestActions(
+  config: { integrations: Integration[]; auth: { totp: { enabled: boolean } } },
+  query: string
+): Promise<PaletteAction[]> {
+  const q = query.trim();
+  if (!config.auth.totp.enabled || q.length < 2) return [];
+  const seerr = config.integrations.find((i) => i.type === "seerr" && i.allowActions && isServiceConfigured(i));
+  if (!seerr) return [];
+  const label = integrationLabels(config.integrations)[seerr.id];
+  const found = await searchSeerr(resolveIntegration(seerr), q);
+  return found.map((f) => ({
+    id: `${seerr.id}:request:${f.mediaType}:${f.mediaId}`,
+    label: `Request “${f.title}”${f.year ? ` (${f.year})` : ""}`,
+    meta: `${label} · ${f.mediaType === "tv" ? "series" : "movie"}`,
+    words: `request ${q} ${f.title}`.toLowerCase(),
+    destructive: false,
+    endpoint: "/api/monitor/action",
+    request: { integration: seerr.id, service: "seerr", action: "request", mediaType: f.mediaType, mediaId: f.mediaId },
+  }));
 }

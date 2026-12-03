@@ -265,6 +265,49 @@ export function declineRequest(cfg: SeerrConfig, id: number): Promise<void> {
   return seerrAction(cfg, `/api/v1/request/${id}/decline`);
 }
 
+// --- Requesting from the command palette (#546) ---
+//
+// "request dune" searches Seerr for what can be requested; picking one asks
+// for it, as the admin, whose request Seerr approves itself. A series is
+// asked for whole.
+export type SeerrFound = { mediaType: "movie" | "tv"; mediaId: number; title: string; year: string };
+type RawFound = {
+  id?: number;
+  mediaType?: string;
+  title?: string;
+  name?: string;
+  releaseDate?: string;
+  firstAirDate?: string;
+  mediaInfo?: { status?: number };
+};
+// Seerr's media statuses: 2 pending, 3 processing, 4 partly and 5 fully
+// available. Partly available can still be asked for (more seasons).
+const ASKED_FOR = new Set([2, 3, 5]);
+export const SEERR_FOUND_CAP = 6;
+
+export async function searchSeerr(cfg: SeerrConfig, query: string): Promise<SeerrFound[]> {
+  const data = await seerrJson<{ results?: RawFound[] }>(cfg, `/api/v1/search?query=${encodeURIComponent(query)}&page=1`);
+  return (data.results ?? [])
+    .filter((r) => (r.mediaType === "movie" || r.mediaType === "tv") && typeof r.id === "number" && !ASKED_FOR.has(r.mediaInfo?.status ?? 0))
+    .slice(0, SEERR_FOUND_CAP)
+    .map((r) => ({
+      mediaType: r.mediaType as "movie" | "tv",
+      mediaId: r.id!,
+      title: (r.title ?? r.name ?? "").trim() || `#${r.id}`,
+      year: (r.releaseDate ?? r.firstAirDate ?? "").slice(0, 4),
+    }));
+}
+
+export async function requestMedia(cfg: SeerrConfig, mediaType: "movie" | "tv", mediaId: number): Promise<void> {
+  const base = serviceBase(cfg.url);
+  const { res } = await serviceRequest(`${base}/api/v1/request`, {
+    method: "POST",
+    headers: { "X-Api-Key": cfg.apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ mediaType, mediaId, ...(mediaType === "tv" ? { seasons: "all" } : {}) }),
+  });
+  throwForStatus(res, KEY_ERRORS);
+}
+
 // Fresh reachability check for the admin's "Test connection" button. The
 // /status endpoint needs the key and names the version, so success proves
 // both the key and that Seerr is on the other end.

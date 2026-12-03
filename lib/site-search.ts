@@ -43,7 +43,7 @@ const has = (q: string, ...fields: string[]) => fields.some((f) => f.toLowerCase
 // The verbs an action starts with (lib/palette.ts): a search that starts
 // with one lists the actions first, so "restart plex" restarts it rather
 // than opening Plex.
-const ACTION_VERBS = new Set(["start", "stop", "restart", "pause", "resume", "delete", "approve", "decline", "run", "wake"]);
+const ACTION_VERBS = new Set(["start", "stop", "restart", "pause", "resume", "delete", "approve", "decline", "run", "wake", "request"]);
 
 // The groups for a query, in the order they show; the first result of the
 // first group is what Enter opens.

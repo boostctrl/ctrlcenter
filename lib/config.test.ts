@@ -1081,6 +1081,7 @@ describe("readConfigInternal stays off public surfaces", () => {
     // Admin-only integration snapshot: reads once, then gates on the hash.
     "app/api/monitor/route.ts",
     "app/api/monitor/palette/route.ts",
+    "app/api/monitor/palette/request/route.ts",
     // The admin's outbound buttons (#546): admin-only, read once to run one.
     "app/api/monitor/button/route.ts",
     // Waking an app's machine (#546): admin-only, read once to find it.

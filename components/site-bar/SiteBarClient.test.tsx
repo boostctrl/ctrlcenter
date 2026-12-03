@@ -120,6 +120,22 @@ describe("the palette's actions (#546)", () => {
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
         if (url === "/api/monitor/palette") return Response.json({ actions: ACTIONS });
+        if (url.startsWith("/api/monitor/palette/request?q=")) {
+          const q = decodeURIComponent(url.split("q=")[1]);
+          return Response.json({
+            actions: [
+              {
+                id: "seerr:request:movie:438631",
+                label: "Request “Dune” (2021)",
+                meta: "Seerr · movie",
+                words: `request ${q} dune`,
+                destructive: false,
+                endpoint: "/api/monitor/action",
+                request: { integration: "seerr", service: "seerr", action: "request", mediaType: "movie", mediaId: 438631 },
+              },
+            ],
+          });
+        }
         if (url === "/api/monitor/action") {
           posted.push(JSON.parse(String(init!.body)));
           return Response.json({ ok: true });
@@ -153,6 +169,17 @@ describe("the palette's actions (#546)", () => {
     await screen.findByRole("option", { name: /Start backup/ });
     await user.keyboard("{Enter}");
     expect(posted).toEqual([{ ...request, action: "start" }]);
+  });
+
+  it("asks Seerr as a request is typed, and requests the title picked", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...admin} />);
+    await user.type(field(), "request dune");
+    await screen.findByRole("option", { name: /Request “Dune” \(2021\)/ });
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u) === "/api/monitor/palette/request?q=dune")).toBe(true);
+    await user.keyboard("{Enter}");
+    expect(posted).toEqual([{ integration: "seerr", service: "seerr", action: "request", mediaType: "movie", mediaId: 438631 }]);
+    await screen.findByText("Done: Request “Dune” (2021).");
   });
 
   it("asks a visitor's search for none", async () => {

@@ -161,3 +161,25 @@ describe("POST /api/monitor/action target ids (#379)", () => {
     expect(sent).toEqual([`hashes=${HASH}`, `hashes=${HASH.toUpperCase()}`, `hashes=${HASH_V2}`]);
   });
 });
+
+describe("POST /api/monitor/action, a Seerr request (#546)", () => {
+  beforeAll(async () => {
+    await fs.writeFile(
+      configPath,
+      YAML.dump({ settings: { integrations: { seerr: { enabled: true, url: "http://seerr.lan", apiKey: "k", allowActions: true } } } }),
+      "utf8"
+    );
+    const { activateTotp } = await import("@/lib/config");
+    await activateTotp(FOUNDING_ACCOUNT_ID, "JBSWY3DPEHPK3PXP", []);
+  });
+
+  it("asks for a title by its TMDB id, and needs one", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response("{}", { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const ok = await act({ integration: "seerr", service: "seerr", action: "request", mediaType: "movie", mediaId: 693134 });
+    expect(ok.status).toBe(200);
+    expect(String(fetchMock.mock.calls[0][0])).toBe("http://seerr.lan/api/v1/request");
+    expect((await act({ integration: "seerr", service: "seerr", action: "request", mediaType: "movie" })).status).toBe(400);
+    expect((await act({ integration: "seerr", service: "seerr", action: "approve" })).status).toBe(400);
+  });
+});

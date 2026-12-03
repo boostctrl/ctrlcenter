@@ -91,10 +91,12 @@ export function Search() {
           For an admin the search runs actions too. From the integrations
           with <strong>Allow actions from the dashboard</strong> on: approve
           or decline a Seerr request, pause, resume or delete a torrent (its
-          files kept), and start, stop or restart a container. Then run one
-          of the outbound buttons, or wake an app&apos;s machine. Type what
-          to do and to what (&ldquo;restart plex&rdquo;, &ldquo;approve
-          dune&rdquo;, &ldquo;wake nas&rdquo;) and <Kbd>Enter</Kbd> runs it.
+          files kept), start, stop or restart a container, and ask Seerr
+          for a movie or a series: <em>request</em> and its title lists
+          what can still be asked for. Then run one of the outbound
+          buttons, or wake an app&apos;s machine. Type what to do and to
+          what (&ldquo;restart plex&rdquo;, &ldquo;request dune&rdquo;,
+          &ldquo;wake nas&rdquo;) and <Kbd>Enter</Kbd> runs it.
           Anything that can&apos;t be undone asks first: press it again to
           confirm, or <Kbd>Esc</Kbd> to take it back.
         </P>

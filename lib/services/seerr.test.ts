@@ -5,7 +5,9 @@ import {
   getSeerrSnapshot,
   probeSeerr,
   mapSeerrRequest,
+  requestMedia,
   requestStatus,
+  searchSeerr,
 } from "./seerr";
 
 const CFG = { url: "http://seerr.local:5055/", apiKey: "key123" };
@@ -225,5 +227,41 @@ describe("getSeerrDetail (#511)", () => {
     const snapshot = await getSeerrSnapshot(CFG);
     expect(snapshot.requests[0]).not.toHaveProperty("href");
     expect(snapshot.requests[0]).not.toHaveProperty("poster");
+  });
+});
+
+describe("requesting from the command palette (#546)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("finds the movies and series that can still be asked for", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      Response.json({
+        results: [
+          { id: 693134, mediaType: "movie", title: "Dune: Part Two", releaseDate: "2024-02-27" },
+          { id: 438631, mediaType: "movie", title: "Dune", releaseDate: "2021-09-15", mediaInfo: { status: 5 } },
+          { id: 90228, mediaType: "tv", name: "Dune: Prophecy", firstAirDate: "2024-11-17", mediaInfo: { status: 4 } },
+          { id: 1, mediaType: "person", name: "Denis Villeneuve" },
+        ],
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await searchSeerr(CFG, "dune part")).toEqual([
+      { mediaType: "movie", mediaId: 693134, title: "Dune: Part Two", year: "2024" },
+      { mediaType: "tv", mediaId: 90228, title: "Dune: Prophecy", year: "2024" },
+    ]);
+    expect(String(fetchMock.mock.calls[0][0])).toBe("http://seerr.local:5055/api/v1/search?query=dune%20part&page=1");
+  });
+
+  it("asks for a movie, and a series whole", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response("{}", { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await requestMedia(CFG, "movie", 693134);
+    await requestMedia(CFG, "tv", 90228);
+    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+    expect(bodies).toEqual([
+      { mediaType: "movie", mediaId: 693134 },
+      { mediaType: "tv", mediaId: 90228, seasons: "all" },
+    ]);
+    expect(String(fetchMock.mock.calls[0][0])).toBe("http://seerr.local:5055/api/v1/request");
   });
 });
