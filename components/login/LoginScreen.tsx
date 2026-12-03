@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { readConfigInternal } from "@/lib/config";
 import { adminPasswordConfigured } from "@/lib/auth";
 import { accountsOf } from "@/lib/accounts";
@@ -20,15 +19,17 @@ export default async function LoginScreen({ fallback }: { fallback: string }) {
   const o = settings.signIn.oidc;
   return (
     <main id="main-content" className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
-      <Suspense>
-        <LoginForm
-          passwordConfigured={adminPasswordConfigured(auth)}
-          singleAccount={accountsOf(auth).length === 1}
-          fallback={fallback}
-          provider={oidcReady(o) ? oidcButtonLabel(o) : null}
-          forwardUser={forwardIdentity(await headers(), settings.signIn.forwardAuth)?.raw ?? null}
-        />
-      </Suspense>
+      {/* No Suspense boundary around the form (#648): the page renders per
+          request, so its search params need none, and a boundary that
+          streamed in after PrefsProvider's first update was rendered again
+          on the client, leaving a hidden second copy of the form behind. */}
+      <LoginForm
+        passwordConfigured={adminPasswordConfigured(auth)}
+        singleAccount={accountsOf(auth).length === 1}
+        fallback={fallback}
+        provider={oidcReady(o) ? oidcButtonLabel(o) : null}
+        forwardUser={forwardIdentity(await headers(), settings.signIn.forwardAuth)?.raw ?? null}
+      />
       <BackHome />
     </main>
   );

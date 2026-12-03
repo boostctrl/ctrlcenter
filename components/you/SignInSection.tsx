@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import ChangePassword from "@/components/admin/ChangePassword";
 import TwoFactor from "@/components/admin/TwoFactor";
@@ -91,9 +90,8 @@ export default function SignInSection({
       </Row>
       {provider && (
         <Row label={`Sign in with ${provider.label}`} hint={`Connect your ${provider.label} account to sign in with it. Only the account connected here can.`} stacked>
-          <Suspense>
-            <ProviderLink label={provider.label} connected={provider.connected} />
-          </Suspense>
+          {/* No Suspense boundary: the page renders per request (#648). */}
+          <ProviderLink label={provider.label} connected={provider.connected} />
         </Row>
       )}
     </>

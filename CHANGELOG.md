@@ -131,6 +131,10 @@ here.
 
 ### Fixed
 
+- **The sign-in page no longer carries a hidden second copy of its
+  form.** Now and then, on a slow load, the page held the form twice, one
+  copy out of sight, where a password manager could fill the wrong one.
+  It is now part of the page from the first byte. (#648)
 - **A saved theme's buttons and an outage note's pencil are big enough to
   tap.** On a touch screen, a saved theme's rename and delete buttons (and,
   for an admin, add to the site's themes and set as the site theme) sit in a
