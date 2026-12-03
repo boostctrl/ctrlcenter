@@ -86,9 +86,7 @@ export function Apps() {
           <li>
             <strong>Groups and tags.</strong> An app can belong to a{" "}
             <strong>group</strong> and carry <strong>tags</strong>; choose{" "}
-            <strong>New group…</strong> to start one. <strong>Select</strong>{" "}
-            lets you tick several apps to move them to a group or tag them
-            at once. On{" "}
+            <strong>New group…</strong> to start one. On{" "}
             <strong>Admin → Boards &amp; widgets</strong>, each
             Applications card&apos;s settings show one group, one tag, or everything, and
             can leave out the private apps or show only them, so a board can
@@ -104,6 +102,14 @@ export function Apps() {
             take the same <strong>Visibility</strong> choice as apps; a group
             whose bookmarks are all hidden from someone disappears for them
             too.
+          </li>
+          <li>
+            <strong>Select</strong>, on both pages, lets you tick several
+            rows (or <strong>Select all</strong> that the filter shows) and
+            change them at once: move them to a group, add a tag (apps),
+            choose <strong>Who sees them</strong>, or delete them. A delete
+            asks once, naming how many, and its <strong>Undo</strong> puts
+            them all back where they were.
           </li>
           <li>
             <strong>Manage groups</strong>, on both pages, lists every

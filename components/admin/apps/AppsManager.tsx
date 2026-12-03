@@ -7,7 +7,7 @@ import Icon from "@/components/Icon";
 import { StateDot } from "@/components/StatusTimeline";
 import { buttonClasses } from "@/lib/buttons";
 import { allTags, groupName } from "@/lib/groups";
-import { Button, DragGrip, PrivateChip, UnmonitoredChip, controlClasses } from "../ui";
+import { DragGrip, PrivateChip, UnmonitoredChip, controlClasses } from "../ui";
 import { useReorder, dropIndicatorClass, reorder } from "../useReorder";
 import { useToast } from "../Toast";
 import { fetchWithReauth } from "../reauth";
@@ -20,6 +20,7 @@ import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { useItemEditor } from "../editor/useItemEditor";
 import { useAppStatuses } from "./useAppStatuses";
+import { BulkBar, useBulkSelect } from "../bulk";
 import { VisibilityFields, visibilitySummary } from "../editor/fields";
 import type { Target } from "../editor/editorMachine";
 import { AppDetails, AppMonitoring } from "./AppPanes";
@@ -31,6 +32,7 @@ import { BLANK_APP, appPayload, appSummaries, draftOfApp, host, stateWord, valid
 // frame's (AdminContext), so they outlast this page.
 
 const NO_GROUP = "\u0000none";
+const APP_NOUNS = { one: "app", many: "apps" };
 
 // Whether an app has per-check overrides, which is when its editor opens
 // with "Advanced check settings" showing (#495).
@@ -211,47 +213,16 @@ export default function AppsManager({
     if (from !== to && to >= 0 && to < apps.length) void persistOrder(reorder(apps, from, to));
   };
 
-  // Select mode (#299): tick apps to move them to a group or tag them.
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const toggleSelected = (id: string) =>
-    setSelected((cur) => {
-      const next = new Set(cur);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  // Ticked apps that still exist (one may have been deleted meanwhile).
-  const selectedIds = apps.filter((a) => selected.has(a.id)).map((a) => a.id);
-
-  async function bulkUpdate(change: { groupName?: string; addTags?: string[] }) {
-    try {
-      const res = await fetch("/api/apps/bulk", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: selectedIds, ...change }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        toast(apiErrorMessage(data, "Couldn't update the apps"), "error");
-        return;
-      }
-      setApps(data.apps);
-      setGroups(data.groups);
-      const n = selectedIds.length;
-      const what = n === 1 ? "1 app" : `${n} apps`;
-      toast(
-        change.groupName !== undefined
-          ? change.groupName.trim()
-            ? `Moved ${what} to ${change.groupName.trim()}`
-            : `Took ${what} out of their groups`
-          : `Tagged ${what}`
-      );
-      setSelected(new Set());
-    } catch {
-      toast("Couldn't update the apps", "error");
-    }
-  }
+  // Select mode (#299, #594): tick apps to move, tag, share or delete them.
+  const bulk = useBulkSelect({
+    kind: "apps",
+    noun: APP_NOUNS,
+    items: apps,
+    setItems: setApps,
+    setGroups,
+    deleteMessage: (n) => `${n === 1 ? "It's" : "They're"} removed from the dashboard, search, and the status page.`,
+  });
+  const { selecting } = bulk;
 
   // The filter: text, and one group. The open app stays in the list whatever
   // the filter says (rule 5).
@@ -387,10 +358,7 @@ export default function AppsManager({
           type="button"
           aria-pressed={selecting}
           disabled={editing || apps.length === 0}
-          onClick={() => {
-            setSelecting((s) => !s);
-            setSelected(new Set());
-          }}
+          onClick={() => bulk.setSelecting(!selecting)}
           className={buttonClasses("ghost", "sm")}
         >
           Select
@@ -453,19 +421,7 @@ export default function AppsManager({
         </div>
       )}
 
-      {selecting && (
-        <BulkBar
-          count={selectedIds.length}
-          groups={groups}
-          tags={allTags(apps)}
-          onMove={(name) => void bulkUpdate({ groupName: name })}
-          onTag={(tag) => void bulkUpdate({ addTags: [tag] })}
-          onDone={() => {
-            setSelecting(false);
-            setSelected(new Set());
-          }}
-        />
-      )}
+      {selecting && <BulkBar kind="apps" noun={APP_NOUNS} bulk={bulk} shown={shown} groups={groups} tags={allTags(apps)} />}
 
       <section aria-label="Apps" data-editor-host className="glass-card @container p-2 [--surface-lift:0px]">
         {apps.length > 0 && (
@@ -508,8 +464,8 @@ export default function AppsManager({
               {selecting && (
                 <input
                   type="checkbox"
-                  checked={selected.has(app.id)}
-                  onChange={() => toggleSelected(app.id)}
+                  checked={bulk.isSelected(app.id)}
+                  onChange={() => bulk.toggle(app.id)}
                   aria-hidden
                   tabIndex={-1}
                   className="h-4 w-4 shrink-0 accent-[var(--accent-from)] pointer-coarse:h-5 pointer-coarse:w-5"
@@ -531,9 +487,9 @@ export default function AppsManager({
                       type="button"
                       data-row-open
                       aria-label={selecting ? `Select ${app.name}` : `Edit ${app.name}`}
-                      aria-pressed={selecting ? selected.has(app.id) : undefined}
+                      aria-pressed={selecting ? bulk.isSelected(app.id) : undefined}
                       onClick={(e) =>
-                        selecting ? toggleSelected(app.id) : open({ kind: "item", id: app.id }, e.currentTarget.closest("[data-row]"))
+                        selecting ? bulk.toggle(app.id) : open({ kind: "item", id: app.id }, e.currentTarget.closest("[data-row]"))
                       }
                       className="row-open min-w-0 truncate text-left font-medium"
                     >
@@ -595,93 +551,6 @@ export default function AppsManager({
         {/* A new app's editor opens at the end, where the app will be. */}
         {target?.kind === "new" && editorNode}
       </section>
-    </div>
-  );
-}
-
-// The bar over the list in Select mode (#299): move the ticked apps to a
-// group (an existing one, or a new name; empty takes them out of their
-// groups), or add a tag to each.
-function BulkBar({
-  count,
-  groups,
-  tags,
-  onMove,
-  onTag,
-  onDone,
-}: {
-  count: number;
-  groups: Group[];
-  tags: string[];
-  onMove: (groupName: string) => void;
-  onTag: (tag: string) => void;
-  onDone: () => void;
-}) {
-  const [group, setGroup] = useState("");
-  const [tag, setTag] = useState("");
-  return (
-    <div
-      role="region"
-      aria-label="Change the selected apps"
-      className="glass-card flex flex-wrap items-end gap-3 px-4 py-3 text-sm [--surface-lift:0px]"
-    >
-      <span className="self-center font-medium text-ink-80">
-        {count === 0 ? "Tick the apps to change" : count === 1 ? "1 app selected" : `${count} apps selected`}
-      </span>
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onMove(group);
-          setGroup("");
-        }}
-      >
-        <input
-          value={group}
-          onChange={(e) => setGroup(e.target.value)}
-          list="bulk-app-groups"
-          placeholder="Group (empty for none)"
-          aria-label="Group to move the selected apps to"
-          className={`${controlClasses} w-48 py-1.5 text-sm`}
-        />
-        <datalist id="bulk-app-groups">
-          {groups.map((g) => (
-            <option key={g.id} value={g.name} />
-          ))}
-        </datalist>
-        <Button type="submit" variant="ghost" size="sm" disabled={count === 0}>
-          Move
-        </Button>
-      </form>
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!tag.trim()) return;
-          onTag(tag);
-          setTag("");
-        }}
-      >
-        <input
-          value={tag}
-          onChange={(e) => setTag(e.target.value)}
-          list="bulk-app-tags"
-          placeholder="Tag"
-          aria-label="Tag to add to the selected apps"
-          className={`${controlClasses} w-32 py-1.5 text-sm`}
-        />
-        <datalist id="bulk-app-tags">
-          {tags.map((t) => (
-            <option key={t} value={t} />
-          ))}
-        </datalist>
-        <Button type="submit" variant="ghost" size="sm" disabled={count === 0 || !tag.trim()}>
-          Add tag
-        </Button>
-      </form>
-      <Button type="button" variant="ghost" size="sm" onClick={onDone} className="ml-auto">
-        Done
-      </Button>
     </div>
   );
 }

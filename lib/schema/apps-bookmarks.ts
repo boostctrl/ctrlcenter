@@ -171,17 +171,43 @@ export const bookmarkRestoreSchema = z.object({
   index: z.number().int().min(0),
 });
 
-// Bulk-assign apps (#299): move the listed apps to a group ("" for none)
-// and/or add tags to each.
+// Several deleted rows put back at once (#594), each at its old index.
+export const appsRestoreSchema = z.object({ items: z.array(appRestoreSchema).min(1).max(500) });
+export const bookmarksRestoreSchema = z.object({ items: z.array(bookmarkRestoreSchema).min(1).max(500) });
+
+// Who sees the listed items, changed for all of them at once (#594): as one
+// item's editor sends it, `private`, and the audience of a private item
+// shared with chosen people (null clears a stored one).
+const bulkVisibility = {
+  private: z.boolean().optional(),
+  audience: audienceInputSchema.nullable().optional(),
+};
+
+// Bulk-assign apps (#299): move the listed apps to a group ("" for none),
+// add tags to each, and/or change who sees them (#594).
 export const appsBulkSchema = z
   .object({
     ids: z.array(z.string()).min(1).max(500),
     groupName: groupNameInput.optional(),
     addTags: tagsInput.optional(),
+    ...bulkVisibility,
   })
-  .refine((v) => v.groupName !== undefined || (v.addTags?.length ?? 0) > 0, {
+  .refine((v) => v.groupName !== undefined || (v.addTags?.length ?? 0) > 0 || v.private !== undefined, {
     message: "Nothing to change",
   });
+
+// The same for bookmarks (#594): a group (a bookmark always has one) and
+// who sees them.
+export const bookmarksBulkSchema = z
+  .object({
+    ids: z.array(z.string()).min(1).max(500),
+    groupName: groupNameInput.min(1).optional(),
+    ...bulkVisibility,
+  })
+  .refine((v) => v.groupName !== undefined || v.private !== undefined, { message: "Nothing to change" });
+
+// Delete the listed items at once (#594).
+export const bulkDeleteSchema = z.object({ ids: z.array(z.string()).min(1).max(500) });
 
 // Reorder (PATCH): an ordered list of existing ids.
 export const reorderSchema = z.object({

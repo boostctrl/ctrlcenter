@@ -23,12 +23,15 @@ import { useItemEditor } from "../editor/useItemEditor";
 import { AddressField, GroupField, VisibilityFields, visibilitySummary } from "../editor/fields";
 import type { Target } from "../editor/editorMachine";
 import { host } from "../apps/appDraft";
+import { BulkBar, useBulkSelect } from "../bulk";
 import { blankBookmark, bookmarkPayload, draftOfBookmark, validateBookmark, type BookmarkDraft } from "./bookmarkDraft";
 
 // The Bookmarks page (#585): bookmarks under their groups, each opening into
 // the same in-place editor Apps uses. A new bookmark's editor opens at the
 // end of the group it was started from (each group ends with its own Add),
 // or at the end of the list.
+
+const BOOKMARK_NOUNS = { one: "bookmark", many: "bookmarks" };
 
 export default function BookmarksManager({
   items,
@@ -47,7 +50,7 @@ export default function BookmarksManager({
   initialEdit?: string;
 }) {
   const { bookmarks, setBookmarks } = items;
-  const { groups, refresh: refreshGroups, save: saveGroups } = groupsState;
+  const { groups, setGroups, refresh: refreshGroups, save: saveGroups } = groupsState;
   // Which group heading is showing its inline rename field, by id.
   const [renamingGroup, setRenamingGroup] = useState<string | null>(null);
   const toast = useToast();
@@ -245,6 +248,17 @@ export default function BookmarksManager({
     setRenamingGroup((cur) => (cur === id ? null : cur));
   }
 
+  // Select mode (#594): tick bookmarks to move, share or delete them.
+  const bulk = useBulkSelect({
+    kind: "bookmarks",
+    noun: BOOKMARK_NOUNS,
+    items: bookmarks,
+    setItems: setBookmarks,
+    setGroups,
+    deleteMessage: (n) => `${n === 1 ? "It's" : "They're"} removed from the dashboard and search.`,
+  });
+  const { selecting } = bulk;
+
   const [query, setQuery] = useState("");
   const filtering = query.trim() !== "";
   const [managingGroups, setManagingGroups] = useState(false);
@@ -368,6 +382,15 @@ export default function BookmarksManager({
         >
           Manage groups
         </button>
+        <button
+          type="button"
+          aria-pressed={selecting}
+          disabled={editing || bookmarks.length === 0}
+          onClick={() => bulk.setSelecting(!selecting)}
+          className={buttonClasses("ghost", "sm")}
+        >
+          Select
+        </button>
         <button type="button" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
           Add bookmark
         </button>
@@ -379,6 +402,10 @@ export default function BookmarksManager({
         </div>
       )}
 
+      {selecting && (
+        <BulkBar kind="bookmarks" noun={BOOKMARK_NOUNS} bulk={bulk} shown={bookmarks.filter(matches)} groups={groups} groupRequired />
+      )}
+
       <section aria-label="Bookmarks" data-editor-host className="glass-card @container flex flex-col gap-1 p-2 [--surface-lift:0px]">
         {/* The columns, named as on Apps: each row's grip, name and who
             sees it, and its menu. */}
@@ -388,6 +415,7 @@ export default function BookmarksManager({
             aria-hidden
             className="flex items-center gap-3 border-b border-fg/10 px-2 pt-1 pb-2 text-[11px] font-semibold tracking-wider text-ink-50 uppercase"
           >
+            {selecting && <span className="w-4 shrink-0 pointer-coarse:w-5" />}
             <span className="w-5 shrink-0" />
             <span className="min-w-0 flex-1">Bookmark</span>
             <span className="hidden w-40 shrink-0 @[40rem]:block">Who sees it</span>
@@ -410,14 +438,14 @@ export default function BookmarksManager({
             <div key={id || "ungrouped"} className="flex flex-col">
               <div
                 data-steps-aside
-                {...(movable && !editing && !filtering ? catHandlers(catIndex) : {})}
+                {...(movable && !editing && !filtering && !selecting ? catHandlers(catIndex) : {})}
                 className={`flex items-center gap-2 px-2 pt-3 pb-1 transition-colors ${
                   movable
                     ? dropIndicatorClass(catIndex, { dragIndex: catDragIndex, overIndex: catOverIndex, dropEdge: catDropEdge })
                     : ""
                 } ${catDragIndex === catIndex && movable ? "opacity-50" : ""}`}
               >
-                {movable && !editing && !filtering && (
+                {movable && !editing && !filtering && !selecting && (
                   <>
                     <MoveButtons index={catIndex} count={orderedGroupIds.length} label={`group ${name}`} onMove={moveGroup} />
                     <DragGrip {...catGrip(catIndex)} />
@@ -451,8 +479,11 @@ export default function BookmarksManager({
                 openId={openId}
                 editorNode={editorNode}
                 flashId={editor.flashId}
-                canReorder={!editing && !filtering && movable}
+                canReorder={!editing && !filtering && !selecting && movable}
                 editing={editing}
+                selecting={selecting}
+                isSelected={bulk.isSelected}
+                onToggle={bulk.toggle}
                 onReorder={commitGroup}
                 onOpen={open}
                 onDelete={handleDelete}
@@ -460,7 +491,8 @@ export default function BookmarksManager({
               {addingHere
                 ? editorNode
                 : movable &&
-                  !filtering && (
+                  !filtering &&
+                  !selecting && (
                     <button
                       type="button"
                       data-steps-aside
@@ -494,6 +526,9 @@ function GroupRows({
   flashId,
   canReorder,
   editing,
+  selecting,
+  isSelected,
+  onToggle,
   onReorder,
   onOpen,
   onDelete,
@@ -507,6 +542,10 @@ function GroupRows({
   flashId: string | null;
   canReorder: boolean;
   editing: boolean;
+  // Select mode (#594): the row's press ticks it instead of opening it.
+  selecting: boolean;
+  isSelected: (id: string) => boolean;
+  onToggle: (id: string) => void;
   onReorder: (groupId: string, next: BookmarkItem[]) => void;
   onOpen: (target: Target, anchor?: Element | null) => void;
   onDelete: (id: string) => void;
@@ -533,6 +572,16 @@ function GroupRows({
               { dragIndex, overIndex, dropEdge }
             )} ${dragIndex === index ? "opacity-50" : ""}`}
           >
+            {selecting && (
+              <input
+                type="checkbox"
+                checked={isSelected(bookmark.id)}
+                onChange={() => onToggle(bookmark.id)}
+                aria-hidden
+                tabIndex={-1}
+                className="h-4 w-4 shrink-0 accent-[var(--accent-from)] pointer-coarse:h-5 pointer-coarse:w-5"
+              />
+            )}
             <span className={`flex w-5 shrink-0 justify-center ${canReorder ? "" : "invisible"}`}>
               <DragGrip {...grip(index)} />
             </span>
@@ -544,8 +593,11 @@ function GroupRows({
                   <button
                     type="button"
                     data-row-open
-                    aria-label={`Edit ${bookmark.name}`}
-                    onClick={(e) => onOpen({ kind: "item", id: bookmark.id }, e.currentTarget.closest("[data-row]"))}
+                    aria-label={selecting ? `Select ${bookmark.name}` : `Edit ${bookmark.name}`}
+                    aria-pressed={selecting ? isSelected(bookmark.id) : undefined}
+                    onClick={(e) =>
+                      selecting ? onToggle(bookmark.id) : onOpen({ kind: "item", id: bookmark.id }, e.currentTarget.closest("[data-row]"))
+                    }
                     className="row-open min-w-0 truncate text-left font-medium"
                   >
                     {bookmark.name}

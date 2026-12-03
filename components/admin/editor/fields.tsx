@@ -109,12 +109,15 @@ export function VisibilityFields({
   idPrefix,
   noun,
   note,
+  legend = `Who sees this ${noun}`,
 }: {
   value: Visibility;
   onChange: (next: Visibility) => void;
   idPrefix: string;
   noun: string;
   note: string;
+  // Several items at once (#594): "Who sees them".
+  legend?: string;
 }) {
   const mode = !value.private ? "everyone" : value.some ? "some" : "admins";
   const options = [
@@ -125,7 +128,7 @@ export function VisibilityFields({
   return (
     <>
       <fieldset className="flex flex-col gap-2">
-        <legend className={`${fieldLabelClasses} mb-2`}>Who sees this {noun}</legend>
+        <legend className={`${fieldLabelClasses} mb-2`}>{legend}</legend>
         {options.map((o) => (
           <label
             key={o.id}

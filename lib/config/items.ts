@@ -124,13 +124,21 @@ export async function reorderApps(ids: string[]): Promise<AppItem[]> {
   });
 }
 
-// Bulk-assign (#299): move the listed apps to a group ("" for none) and/or
-// add tags to each. Unknown ids are skipped.
-export async function bulkUpdateApps(input: {
-  ids: string[];
-  groupName?: string;
-  addTags?: string[];
-}): Promise<{ apps: AppItem[]; groups: Group[] }> {
+// Who sees several items, changed at once (#594), as one item's editor
+// changes it: an item that isn't private has no audience, and null clears
+// a stored one.
+type BulkVisibility = { private?: boolean; audience?: Audience | null };
+function applyVisibility(item: { private: boolean; audience?: Audience }, v: BulkVisibility): void {
+  if (v.private !== undefined) item.private = v.private;
+  if (v.audience === null || v.private === false) delete item.audience;
+  else if (v.audience !== undefined) item.audience = v.audience;
+}
+
+// Bulk-assign (#299): move the listed apps to a group ("" for none), add
+// tags to each, and/or change who sees them (#594). Unknown ids are skipped.
+export async function bulkUpdateApps(
+  input: { ids: string[]; groupName?: string; addTags?: string[] } & BulkVisibility
+): Promise<{ apps: AppItem[]; groups: Group[] }> {
   return mutate((config) => {
     const ids = new Set(input.ids);
     const group = input.groupName === undefined ? undefined : resolveGroupName(config, input.groupName);
@@ -138,8 +146,72 @@ export async function bulkUpdateApps(input: {
       if (!ids.has(app.id)) continue;
       if (group !== undefined) app.group = group;
       if (input.addTags?.length) app.tags = cleanTags([...app.tags, ...input.addTags]);
+      applyVisibility(app, input);
     }
     return { apps: config.apps, groups: config.groups };
+  });
+}
+
+// The same for bookmarks (#594): a group and who sees them.
+export async function bulkUpdateBookmarks(
+  input: { ids: string[]; groupName?: string } & BulkVisibility
+): Promise<{ bookmarks: BookmarkItem[]; groups: Group[] }> {
+  return mutate((config) => {
+    const ids = new Set(input.ids);
+    const group = input.groupName === undefined ? undefined : resolveGroupName(config, input.groupName);
+    for (const b of config.bookmarks) {
+      if (!ids.has(b.id)) continue;
+      if (group !== undefined) b.group = group;
+      applyVisibility(b, input);
+    }
+    return { bookmarks: config.bookmarks, groups: config.groups };
+  });
+}
+
+// Delete several rows at once (#594), answering with each one and the index
+// it had, oldest place first, for an Undo that puts them all back.
+function removeAll<T extends { id: string }>(items: T[], ids: string[]): { kept: T[]; removed: { item: T; index: number }[] } {
+  const drop = new Set(ids);
+  return {
+    kept: items.filter((x) => !drop.has(x.id)),
+    removed: items.flatMap((item, index) => (drop.has(item.id) ? [{ item, index }] : [])),
+  };
+}
+
+export async function deleteApps(ids: string[]): Promise<{ item: AppItem; index: number }[]> {
+  return mutate((config) => {
+    const { kept, removed } = removeAll(config.apps, ids);
+    config.apps = kept;
+    return removed;
+  });
+}
+
+export async function deleteBookmarks(ids: string[]): Promise<{ item: BookmarkItem; index: number }[]> {
+  return mutate((config) => {
+    const { kept, removed } = removeAll(config.bookmarks, ids);
+    config.bookmarks = kept;
+    return removed;
+  });
+}
+
+// Put several deleted rows back, each at its old index (#594). In order of
+// index, so each lands where it was among the others; idempotent like
+// restoreAt.
+function restoreAllAt<T extends { id: string }>(items: T[], entries: { item: T; index: number }[]): T[] {
+  return [...entries].sort((a, b) => a.index - b.index).reduce((list, { item, index }) => restoreAt(list, item, index), items);
+}
+
+export async function restoreApps(entries: { item: AppItem; index: number }[]): Promise<AppItem[]> {
+  return mutate((config) => {
+    config.apps = restoreAllAt(config.apps, entries);
+    return config.apps;
+  });
+}
+
+export async function restoreBookmarks(entries: { item: BookmarkItem; index: number }[]): Promise<BookmarkItem[]> {
+  return mutate((config) => {
+    config.bookmarks = restoreAllAt(config.bookmarks, entries);
+    return config.bookmarks;
   });
 }
 

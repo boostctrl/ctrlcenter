@@ -1,0 +1,341 @@
+"use client";
+
+import { useState, type Dispatch, type SetStateAction } from "react";
+import type { Audience, Group } from "@/lib/schema";
+import { Button, controlClasses } from "./ui";
+import { useToast } from "./Toast";
+import { useConfirm } from "./Confirm";
+import { fetchWithReauth } from "./reauth";
+import { apiErrorMessage } from "./apiError";
+import { VisibilityFields, type Visibility } from "./editor/fields";
+
+// Select mode on Apps (#299) and Bookmarks (#594): tick rows, then move them
+// to a group, tag them (apps), change who sees them, or delete them, each
+// in one request. Select waits for an open editor to close (#585), so
+// nothing here has to reckon with one.
+
+type Row = { id: string; name: string; private: boolean; audience?: Audience };
+
+// What a bulk change sends: the fields of PATCH /api/<kind>/bulk.
+export type BulkChange = { groupName?: string; addTags?: string[]; private?: boolean; audience?: Audience | null };
+
+export type Nouns = { one: string; many: string };
+const count = (n: number, noun: Nouns) => (n === 1 ? `1 ${noun.one}` : `${n} ${noun.many}`);
+
+// The visibility a group of rows shares, to start the picker from; the
+// default (everyone) when they differ.
+function sharedVisibility(rows: Row[]): Visibility {
+  const key = (r: Row) => JSON.stringify([r.private, r.audience ?? null]);
+  const first = rows[0];
+  if (!first || rows.some((r) => key(r) !== key(first))) return { private: false, audience: null, some: false };
+  return { private: first.private, audience: first.audience ?? null, some: Boolean(first.audience) };
+}
+
+export type BulkSelect<T extends Row> = {
+  selecting: boolean;
+  // Into or out of Select mode, with nothing ticked either way.
+  setSelecting: (on: boolean) => void;
+  isSelected: (id: string) => boolean;
+  toggle: (id: string) => void;
+  // Tick every row given (the ones the filter shows), or clear them all.
+  setAll: (shown: T[], on: boolean) => void;
+  // The ticked rows that still exist.
+  rows: T[];
+  change: (c: BulkChange) => Promise<void>;
+  remove: () => Promise<void>;
+};
+
+export function useBulkSelect<T extends Row>({
+  kind,
+  noun,
+  items,
+  setItems,
+  setGroups,
+  deleteMessage,
+}: {
+  kind: "apps" | "bookmarks";
+  noun: Nouns;
+  items: T[];
+  setItems: Dispatch<SetStateAction<T[]>>;
+  setGroups: (groups: Group[]) => void;
+  // The confirmation's second line: what deleting them takes away, for one
+  // or several.
+  deleteMessage: (n: number) => string;
+}): BulkSelect<T> {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Ticked rows that still exist.
+  const rows = items.filter((x) => selected.has(x.id));
+  const ids = rows.map((x) => x.id);
+
+  const toggle = (id: string) =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  async function request(method: "PATCH" | "DELETE", body: object): Promise<unknown> {
+    let res: Response;
+    try {
+      res = await fetchWithReauth(`/api/${kind}/bulk`, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new Error(`Couldn't change the ${noun.many}`);
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(apiErrorMessage(data, `Couldn't change the ${noun.many}`));
+    return data;
+  }
+
+  async function change(c: BulkChange) {
+    const what = count(ids.length, noun);
+    try {
+      const data = (await request("PATCH", { ids, ...c })) as Record<string, unknown> & { groups: Group[] };
+      setItems(data[kind] as T[]);
+      setGroups(data.groups);
+    } catch (e) {
+      toast((e as Error).message, "error");
+      return;
+    }
+    toast(
+      c.groupName !== undefined
+        ? c.groupName.trim()
+          ? `Moved ${what} to ${c.groupName.trim()}`
+          : `Took ${what} out of their groups`
+        : c.addTags
+          ? `Tagged ${what}`
+          : `Changed who sees ${what}`
+    );
+    setSelected(new Set());
+  }
+
+  async function remove() {
+    if (rows.length === 0) return;
+    const names = rows.map((r) => `“${r.name}”`);
+    const ok = await confirm({
+      title: rows.length === 1 ? `Delete ${names[0]}?` : `Delete ${count(rows.length, noun)}?`,
+      message:
+        rows.length === 1
+          ? deleteMessage(1)
+          : `${names.slice(0, 3).join(", ")}${rows.length > 3 ? ` and ${rows.length - 3} more` : ""}. ${deleteMessage(rows.length)}`,
+      confirmLabel: rows.length === 1 ? "Delete" : `Delete ${rows.length}`,
+      danger: true,
+    });
+    if (!ok) return;
+    let removed: { item: T; index: number }[];
+    try {
+      ({ removed } = (await request("DELETE", { ids })) as { removed: { item: T; index: number }[] });
+    } catch (e) {
+      toast((e as Error).message, "error");
+      return;
+    }
+    const gone = new Set(removed.map((r) => r.item.id));
+    setItems((prev) => prev.filter((x) => !gone.has(x.id)));
+    setSelected(new Set());
+    if (removed.length === 0) return;
+    // One Undo puts them all back, each at its old place (#307).
+    toast(
+      removed.length === 1 ? `Deleted “${removed[0].item.name}”` : `Deleted ${count(removed.length, noun)}`,
+      "success",
+      { label: "Undo", onClick: () => void undo(removed) }
+    );
+  }
+
+  async function undo(removed: { item: T; index: number }[]) {
+    try {
+      const res = await fetch(`/api/${kind}/restore`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: removed }),
+      });
+      if (!res.ok) throw new Error();
+      setItems(await res.json());
+      toast(removed.length === 1 ? `Restored “${removed[0].item.name}”` : `Restored ${count(removed.length, noun)}`);
+    } catch {
+      toast("Couldn't undo the delete", "error");
+    }
+  }
+
+  return {
+    selecting,
+    setSelecting: (on) => {
+      setSelecting(on);
+      setSelected(new Set());
+    },
+    isSelected: (id) => selected.has(id),
+    toggle,
+    setAll: (shown, on) => setSelected(on ? new Set(shown.map((x) => x.id)) : new Set()),
+    rows,
+    change,
+    remove,
+  };
+}
+
+// The bar over the list in Select mode: how many are ticked, a tick-all,
+// and the actions. A group is an existing one or a new name (on Apps, empty
+// takes them out of their groups); a tag is added to each (Apps only).
+export function BulkBar<T extends Row>({
+  kind,
+  noun,
+  bulk,
+  shown,
+  groups,
+  tags,
+  groupRequired = false,
+}: {
+  kind: "apps" | "bookmarks";
+  noun: Nouns;
+  bulk: BulkSelect<T>;
+  // The rows the filter shows, for Select all.
+  shown: T[];
+  groups: Group[];
+  // The tags in use, offered when adding one; absent where rows have none.
+  tags?: string[];
+  // Bookmarks always sit in a group.
+  groupRequired?: boolean;
+}) {
+  const [group, setGroup] = useState("");
+  const [tag, setTag] = useState("");
+  const [choosing, setChoosing] = useState(false);
+  const [visibility, setVisibility] = useState<Visibility>({ private: false, audience: null, some: false });
+  const n = bulk.rows.length;
+  const allTicked = shown.length > 0 && shown.every((r) => bulk.isSelected(r.id));
+  const panelId = `bulk-${kind}-visibility`;
+  return (
+    <div
+      role="region"
+      aria-label={`Change the selected ${noun.many}`}
+      className="glass-card flex flex-col gap-3 px-4 py-3 text-sm [--surface-lift:0px]"
+    >
+      <div className="flex flex-wrap items-end gap-3">
+        <span className="self-center font-medium text-ink-80" aria-live="polite">
+          {n === 0 ? `Tick the ${noun.many} to change` : `${count(n, noun)} selected`}
+        </span>
+        <Button
+          type="button"
+          variant="plain"
+          size="sm"
+          disabled={shown.length === 0}
+          onClick={() => bulk.setAll(shown, !allTicked)}
+          className="self-center"
+        >
+          {allTicked ? "Select none" : "Select all"}
+        </Button>
+        <span className="hidden flex-1 sm:block" />
+        <Button type="button" variant="ghost" size="sm" onClick={() => bulk.setSelecting(false)}>
+          Done
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (groupRequired && !group.trim()) return;
+            void bulk.change({ groupName: group });
+            setGroup("");
+          }}
+        >
+          <input
+            value={group}
+            onChange={(e) => setGroup(e.target.value)}
+            list={`bulk-${kind}-groups`}
+            placeholder={groupRequired ? "Group" : "Group (empty for none)"}
+            aria-label={`Group to move the selected ${noun.many} to`}
+            className={`${controlClasses} w-48 py-1.5 text-sm`}
+          />
+          <datalist id={`bulk-${kind}-groups`}>
+            {groups.map((g) => (
+              <option key={g.id} value={g.name} />
+            ))}
+          </datalist>
+          <Button type="submit" variant="ghost" size="sm" disabled={n === 0 || (groupRequired && !group.trim())}>
+            Move
+          </Button>
+        </form>
+        {tags && (
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!tag.trim()) return;
+              void bulk.change({ addTags: [tag] });
+              setTag("");
+            }}
+          >
+            <input
+              value={tag}
+              onChange={(e) => setTag(e.target.value)}
+              list={`bulk-${kind}-tags`}
+              placeholder="Tag"
+              aria-label={`Tag to add to the selected ${noun.many}`}
+              className={`${controlClasses} w-32 py-1.5 text-sm`}
+            />
+            <datalist id={`bulk-${kind}-tags`}>
+              {tags.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+            <Button type="submit" variant="ghost" size="sm" disabled={n === 0 || !tag.trim()}>
+              Add tag
+            </Button>
+          </form>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={n === 0}
+          aria-expanded={choosing}
+          aria-controls={panelId}
+          onClick={() => {
+            if (!choosing) setVisibility(sharedVisibility(bulk.rows));
+            setChoosing((o) => !o);
+          }}
+        >
+          Who sees them
+        </Button>
+        <Button type="button" variant="danger" size="sm" disabled={n === 0} onClick={() => void bulk.remove()}>
+          Delete
+        </Button>
+      </div>
+      {choosing && n > 0 && (
+        <div id={panelId} className="flex max-w-xl flex-col gap-3 border-t border-fg/10 pt-3">
+          <VisibilityFields
+            idPrefix={panelId}
+            noun={noun.one}
+            legend="Who sees them"
+            value={visibility}
+            onChange={setVisibility}
+            note={`Applies to each of the ${count(n, noun)} selected.`}
+          />
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                void bulk.change({
+                  private: visibility.private,
+                  audience: visibility.private && visibility.some ? visibility.audience : null,
+                });
+                setChoosing(false);
+              }}
+            >
+              Apply to {count(n, noun)}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setChoosing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

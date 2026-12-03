@@ -820,6 +820,52 @@ describe("groups (#299)", () => {
     const out = await config.bulkUpdateApps({ ids: [b.id], groupName: "" });
     expect(out.apps[1].group).toBe("");
   });
+
+  it("bulk-changes who sees apps and bookmarks (#594)", async () => {
+    const a = await config.createApp(appInput({ name: "A", url: "https://a.example.com" }));
+    const b = await config.createApp(appInput({ name: "B", url: "https://b.example.com" }));
+    const shared = await config.bulkUpdateApps({ ids: [a.id, b.id], private: true, audience: { groups: ["family"] } });
+    expect(shared.apps.map((x) => [x.private, x.audience])).toEqual([
+      [true, { groups: ["family"] }],
+      [true, { groups: ["family"] }],
+    ]);
+    // Admins only: private, the audience cleared.
+    const adminsOnly = await config.bulkUpdateApps({ ids: [a.id], private: true, audience: null });
+    expect(adminsOnly.apps[0]).toMatchObject({ private: true });
+    expect(adminsOnly.apps[0].audience).toBeUndefined();
+    // Everyone: no longer private, and no audience left behind.
+    const open = await config.bulkUpdateApps({ ids: [b.id], private: false });
+    expect(open.apps[1].private).toBe(false);
+    expect(open.apps[1].audience).toBeUndefined();
+
+    const g = await config.createBookmark(bookmarkInput({ groupName: "Dev", name: "GitHub", url: "https://github.com" }));
+    const out = await config.bulkUpdateBookmarks({ ids: [g.id, "gone"], groupName: "Docs", private: true });
+    expect(out.bookmarks[0]).toMatchObject({ group: "docs", private: true });
+    expect(out.groups.map((x) => x.id)).toContain("docs");
+  });
+
+  it("bulk-deletes rows and an Undo puts each back where it was (#594)", async () => {
+    const made = [];
+    for (const name of ["a", "b", "c", "d", "e"]) {
+      made.push(await config.createApp(appInput({ name, url: `https://${name}.example.com` })));
+    }
+    const removed = await config.deleteApps([made[1].id, made[3].id, "gone"]);
+    expect(removed.map((r) => [r.item.name, r.index])).toEqual([["b", 1], ["d", 3]]);
+    expect((await config.listApps()).map((x) => x.name)).toEqual(["a", "c", "e"]);
+    // In either order, and twice (a double-clicked Undo), the list comes back whole.
+    await config.restoreApps([...removed].reverse());
+    const back = await config.restoreApps(removed);
+    expect(back.map((x) => x.name)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(back[1].id).toBe(made[1].id);
+
+    const bms = [];
+    for (const name of ["x", "y", "z"]) {
+      bms.push(await config.createBookmark(bookmarkInput({ groupName: "Dev", name, url: `https://${name}.example.com` })));
+    }
+    const gone = await config.deleteBookmarks([bms[0].id, bms[2].id]);
+    expect((await config.listBookmarks()).map((x) => x.name)).toEqual(["y"]);
+    expect((await config.restoreBookmarks(gone)).map((x) => x.name)).toEqual(["x", "y", "z"]);
+  });
 });
 
 describe("updateBookmark", () => {

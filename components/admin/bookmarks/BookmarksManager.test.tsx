@@ -149,3 +149,92 @@ describe("Bookmarks: editing in place (#585)", () => {
     expect(sent.at(-1)).toMatchObject({ url: "/api/bookmarks", method: "PATCH", body: { ids: ["ebay", "amz", "bbc"] } });
   });
 });
+
+describe("Bookmarks: Select mode (#594)", () => {
+  // The bulk routes, answering as the server would for START.
+  function stubBulk() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        if (url === "/api/groups") return new Promise<Response>(() => {});
+        if (method === "GET") return Response.json({});
+        const body = init?.body ? JSON.parse(String(init.body)) : {};
+        sent.push({ url, method, body });
+        const ids = (body.ids ?? []) as string[];
+        if (url === "/api/bookmarks/bulk" && method === "PATCH") {
+          const group = body.groupName === undefined ? undefined : groupOf(body.groupName);
+          return Response.json({
+            bookmarks: START.map((b) =>
+              ids.includes(b.id)
+                ? { ...b, ...(group ? { group } : {}), ...(body.private !== undefined ? { private: body.private } : {}) }
+                : b
+            ),
+            groups: GROUPS,
+          });
+        }
+        if (url === "/api/bookmarks/bulk" && method === "DELETE") {
+          return Response.json({ removed: START.flatMap((item, index) => (ids.includes(item.id) ? [{ item, index }] : [])) });
+        }
+        if (url === "/api/bookmarks/restore") return Response.json(START);
+        return Response.json({});
+      })
+    );
+  }
+  const names = () =>
+    [...screen.getByRole("region", { name: "Bookmarks" }).querySelectorAll("h3, [data-row-open]")].map((n) =>
+      n.tagName === "H3" ? `# ${n.textContent}` : n.textContent
+    );
+
+  it("ticks bookmarks instead of opening them, and moves them to a group", async () => {
+    stubBulk();
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    // No adding or reordering while ticking.
+    expect(screen.queryByRole("button", { name: "+ Add to Shopping" })).toBeNull();
+    const ebay = screen.getByRole("button", { name: "Select eBay" });
+    await user.click(ebay);
+    expect(ebay.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("region", { name: /^Edit / })).toBeNull();
+    const bar = screen.getByRole("region", { name: "Change the selected bookmarks" });
+    within(bar).getByText("1 bookmark selected");
+    // A bookmark always has a group, so Move waits for one.
+    expect(within(bar).getByRole("button", { name: "Move" })).toHaveProperty("disabled", true);
+    await user.type(within(bar).getByLabelText("Group to move the selected bookmarks to"), "News");
+    await user.click(within(bar).getByRole("button", { name: "Move" }));
+    expect(sent.at(-1)).toMatchObject({ url: "/api/bookmarks/bulk", method: "PATCH", body: { ids: ["ebay"], groupName: "News" } });
+    await screen.findByText("Moved 1 bookmark to News");
+    expect(names()).toEqual(["# Shopping", "Amazon", "# News", "eBay", "BBC"]);
+    expect(within(bar).queryByRole("textbox", { name: "Tag to add to the selected bookmarks" })).toBeNull();
+  });
+
+  it("changes who sees them, and deletes them with one confirm and one Undo", async () => {
+    stubBulk();
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    const bar = screen.getByRole("region", { name: "Change the selected bookmarks" });
+    await user.click(screen.getByRole("button", { name: "Select Amazon" }));
+    await user.click(screen.getByRole("button", { name: "Select BBC" }));
+    await user.click(within(bar).getByRole("button", { name: "Who sees them" }));
+    within(bar).getByRole("group", { name: "Who sees them" });
+    await user.click(within(bar).getByRole("radio", { name: /^Admins only/ }));
+    await user.click(within(bar).getByRole("button", { name: "Apply to 2 bookmarks" }));
+    expect(sent.at(-1)).toMatchObject({ body: { ids: ["amz", "bbc"], private: true, audience: null } });
+    await screen.findByText("Changed who sees 2 bookmarks");
+
+    await user.click(screen.getByRole("button", { name: "Select Amazon" }));
+    await user.click(within(bar).getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    within(dialog).getByText("Delete “Amazon”?");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(sent.at(-1)).toMatchObject({ url: "/api/bookmarks/bulk", method: "DELETE", body: { ids: ["amz"] } });
+    await screen.findByText("Deleted “Amazon”");
+    expect(names()).toEqual(["# Shopping", "eBay", "# News", "BBC"]);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(sent.at(-1)).toMatchObject({ url: "/api/bookmarks/restore", body: { items: [{ item: { id: "amz" }, index: 0 }] } });
+    await screen.findByText("Restored “Amazon”");
+    expect(names()).toEqual(["# Shopping", "Amazon", "eBay", "# News", "BBC"]);
+  });
+});

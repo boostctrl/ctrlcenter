@@ -37,6 +37,12 @@ here.
   without the container log. The last 20 deliveries and the last 10 skips
   are kept, across restarts; relayed webhook events and security notices
   are listed too. (#567)
+- **Change who sees, or delete, several apps or bookmarks at once.**
+  Select on Admin → Apps now has **Who sees them** and **Delete** beside
+  moving to a group and adding a tag, and Admin → Bookmarks has the same
+  Select mode: move to a group, change who sees them, delete. **Select
+  all** ticks every row the filter shows. A delete asks once, naming how
+  many, and one Undo puts them all back where they were. (#594)
 
 ### Changed
 

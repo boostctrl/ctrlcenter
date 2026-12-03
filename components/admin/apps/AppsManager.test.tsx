@@ -376,6 +376,63 @@ describe("Apps: the row menu and the list", () => {
     screen.getByRole("region", { name: "Edit Plex" });
   });
 
+  // #594: the bar's other two actions, in one request each.
+  it("changes who sees the ticked apps, and deletes them with one confirm and one Undo", async () => {
+    const user = userEvent.setup();
+    const all = [plex, nas, wiki];
+    respond = (url, method, body) => {
+      const ids = (body.ids ?? []) as string[];
+      if (url === "/api/apps/bulk" && method === "PATCH") {
+        return Response.json({ apps: all.map((a) => (ids.includes(a.id) ? { ...a, private: body.private } : a)), groups: [] });
+      }
+      if (url === "/api/apps/bulk" && method === "DELETE") {
+        return Response.json({ removed: all.flatMap((item, index) => (ids.includes(item.id) ? [{ item, index }] : [])) });
+      }
+      if (url === "/api/apps/restore") return Response.json(all);
+      return Response.json({});
+    };
+    mount();
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    const bar = screen.getByRole("region", { name: "Change the selected apps" });
+    expect(within(bar).getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
+    await user.click(screen.getByRole("button", { name: "Select Plex" }));
+    await user.click(screen.getByRole("button", { name: "Select Wiki" }));
+
+    await user.click(within(bar).getByRole("button", { name: "Who sees them" }));
+    await user.click(within(bar).getByRole("radio", { name: /^Admins only/ }));
+    await user.click(within(bar).getByRole("button", { name: "Apply to 2 apps" }));
+    expect(sent.at(-1)).toMatchObject({
+      url: "/api/apps/bulk",
+      method: "PATCH",
+      body: { ids: ["plex", "wiki"], private: true, audience: null },
+    });
+    await screen.findByText("Changed who sees 2 apps");
+    // The ticks clear once it's done.
+    within(bar).getByText("Tick the apps to change");
+
+    await user.click(within(bar).getByRole("button", { name: "Select all" }));
+    within(bar).getByText("3 apps selected");
+    await user.click(within(bar).getByRole("button", { name: "Select none" }));
+    await user.click(screen.getByRole("button", { name: "Select NAS" }));
+    await user.click(screen.getByRole("button", { name: "Select Wiki" }));
+    await user.click(within(bar).getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    within(dialog).getByText("Delete 2 apps?");
+    within(dialog).getByText(/^“NAS”, “Wiki”\. They're removed/);
+    await user.click(within(dialog).getByRole("button", { name: "Delete 2" }));
+    expect(sent.at(-1)).toMatchObject({ url: "/api/apps/bulk", method: "DELETE", body: { ids: ["nas", "wiki"] } });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Select NAS" })).toBeNull());
+    await screen.findByText("Deleted 2 apps");
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(sent.at(-1)).toMatchObject({
+      url: "/api/apps/restore",
+      body: { items: [{ item: { id: "nas" }, index: 1 }, { item: { id: "wiki" }, index: 2 }] },
+    });
+    await screen.findByText("Restored 2 apps");
+    screen.getByRole("button", { name: "Select NAS" });
+  });
+
   // #495: the panel's open state was worked out from the fields on every
   // render, so clearing the last override snapped it shut under the cursor.
   it("keeps Advanced check settings open while its fields are cleared", async () => {
