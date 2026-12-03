@@ -15,6 +15,7 @@
 // PUT /api/integrations). Every name, address and number here is invented.
 import crypto from "node:crypto";
 import http from "node:http";
+import zlib from "node:zlib";
 import { pathToFileURL } from "node:url";
 
 const MIN = 60_000;
@@ -347,6 +348,111 @@ function qbittorrentMaindata() {
       last_external_address_v6: "",
     },
   };
+}
+
+// --- Jellyfin (#545) ---
+
+// Item ids as Jellyfin writes them: 32 hex digits, made from a name here.
+const jid = (name) => crypto.createHash("md5").update(name).digest("hex");
+const TICKS = 10_000_000;
+
+function jellyfin(bare, params, now) {
+  if (bare === "/System/Info") return { ServerName: "media-box", Version: "10.10.3", OperatingSystem: "Linux", Id: jid("server") };
+  if (bare === "/Sessions") {
+    return [
+      {
+        UserName: "maya",
+        Client: "Jellyfin Web",
+        DeviceName: "Firefox",
+        RemoteEndPoint: "192.168.1.42",
+        NowPlayingItem: { Id: jid("ep"), Name: "The Long Night", Type: "Episode", SeriesName: "A Series With A Rather Long Name", ParentIndexNumber: 2, IndexNumber: 7, RunTimeTicks: 52 * 60 * TICKS },
+        PlayState: { PositionTicks: 31 * 60 * TICKS, IsPaused: false, PlayMethod: "Transcode" },
+      },
+      {
+        UserName: "sam",
+        Client: "Jellyfin Android TV",
+        DeviceName: "Living room",
+        RemoteEndPoint: "203.0.113.9",
+        NowPlayingItem: { Id: jid("film"), Name: "Arrival", Type: "Movie", ProductionYear: 2016, RunTimeTicks: 116 * 60 * TICKS },
+        PlayState: { PositionTicks: 12 * 60 * TICKS, IsPaused: true, PlayMethod: "DirectPlay" },
+      },
+      // Signed in, playing nothing.
+      { UserName: "lee", Client: "Jellyfin iOS", DeviceName: "iPhone", RemoteEndPoint: "192.168.1.50" },
+    ];
+  }
+  if (bare === "/Library/VirtualFolders") {
+    return [
+      { Name: "Movies", CollectionType: "movies", ItemId: jid("movies") },
+      { Name: "TV Shows", CollectionType: "tvshows", ItemId: jid("tv") },
+      { Name: "Music", CollectionType: "music", ItemId: jid("music") },
+      { Name: "Family videos from the old camcorder tapes", CollectionType: "homevideos", ItemId: jid("home") },
+    ];
+  }
+  if (bare === "/Items" && params.get("Limit") === "0") {
+    const counts = { [jid("movies")]: 812, [jid("tv")]: 143, [jid("music")]: 1204, [jid("home")]: 96 };
+    return { Items: [], TotalRecordCount: counts[params.get("ParentId")] ?? 0 };
+  }
+  if (bare === "/Items") {
+    const added = [
+      ["Dune: Part Two", "Movie", null, 2 * HOUR],
+      ["Chapter 3", "Episode", "Shogun", 5 * HOUR],
+      ["Chapter 2", "Episode", "Shogun", 5 * HOUR + MIN],
+      ["Perfect Days", "Movie", null, DAY],
+      ["The Holdovers", "Movie", null, 2 * DAY],
+      ["Pilot", "Episode", "A Series With A Rather Long Name", 3 * DAY],
+      ["Past Lives", "Movie", null, 4 * DAY],
+      ["Aftersun", "Movie", null, 6 * DAY],
+    ];
+    return {
+      Items: added.map(([name, type, series, ago], i) => ({
+        Id: jid(`added-${i}`),
+        Name: name,
+        Type: type,
+        ...(series ? { SeriesName: series, SeriesId: jid(series), SeriesPrimaryImageTag: "tag", ParentIndexNumber: 1, IndexNumber: i } : { ImageTags: { Primary: "tag" } }),
+        DateCreated: new Date(now - ago).toISOString(),
+      })),
+      TotalRecordCount: added.length,
+    };
+  }
+  if (bare === "/ScheduledTasks") {
+    return [
+      { Name: "Scan Media Library", IsHidden: false, LastExecutionResult: { Status: "Completed", EndTimeUtc: new Date(now - HOUR).toISOString() } },
+      {
+        Name: "Extract Chapter Images",
+        IsHidden: false,
+        LastExecutionResult: { Status: "Failed", EndTimeUtc: new Date(now - 6 * HOUR).toISOString(), ErrorMessage: "ffmpeg exited with code 1 for /media/tv/Shogun/S01E03.mkv" },
+      },
+    ];
+  }
+  return undefined;
+}
+
+// A poster: a small PNG of one colour, from the item's id, so each looks
+// its own.
+function png(id) {
+  const [w, h] = [52, 78];
+  const [r, g, b] = [parseInt(id.slice(0, 2), 16), parseInt(id.slice(2, 4), 16), parseInt(id.slice(4, 6), 16)];
+  const row = Buffer.alloc(1 + w * 3);
+  for (let x = 0; x < w; x++) row.set([r, g, b], 1 + x * 3);
+  const raw = Buffer.concat(Array.from({ length: h }, () => row));
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(body));
+    return Buffer.concat([len, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", zlib.deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 
 // --- Portainer (/api) ---
@@ -789,6 +895,8 @@ function authorized(service, req, url) {
       return h.authorization === `Bearer ${FAKE_KEY}`;
     case "tautulli":
       return url.searchParams.get("apikey") === FAKE_KEY;
+    case "jellyfin":
+      return h.authorization === `MediaBrowser Token="${FAKE_KEY}"`;
     case "adguard":
       return h.authorization === `Basic ${Buffer.from(`${FAKE_USER}:${FAKE_PASSWORD}`).toString("base64")}`;
     case "qbittorrent":
@@ -814,6 +922,11 @@ function handle(req, res) {
     return send(res, 200, {}, { "set-cookie": "TOKEN=fake-session; Path=/; HttpOnly" });
   }
   if (!authorized(service, req, url)) return send(res, 401, { error: "Unauthorized" });
+  const poster = service === "jellyfin" ? /^\/Items\/([0-9a-f]{32})\/Images\/Primary$/.exec(bare) : null;
+  if (poster) {
+    res.writeHead(200, { "content-type": "image/png" });
+    return res.end(png(poster[1]));
+  }
 
   let body;
   switch (service) {
@@ -828,6 +941,9 @@ function handle(req, res) {
       break;
     case "tautulli":
       body = bare === "/api/v2" ? tautulli(url.searchParams.get("cmd") ?? "", now) : undefined;
+      break;
+    case "jellyfin":
+      body = jellyfin(bare, url.searchParams, now);
       break;
     case "qbittorrent":
       if (bare === "/api/v2/sync/maindata") body = qbittorrentMaindata();
@@ -876,6 +992,7 @@ export function fakeIntegrations(base) {
     row("radarr", "radarr", "", key),
     row("seerr", "seerr", "", key),
     row("tautulli", "tautulli", "", key),
+    row("jellyfin", "jellyfin", "", key),
     row("qbittorrent", "qbittorrent", "", login),
     row("portainer", "portainer", "", key),
     row("truenas", "truenas", "", key),

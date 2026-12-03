@@ -195,7 +195,8 @@ describe("a TrueNAS app found", () => {
       icon: "jellyfin",
       group: "",
       via: "portal",
-      integration: null,
+      // Jellyfin's image, whose integration it is offered (#545).
+      integration: "jellyfin",
       check: { type: "http" },
     });
   });

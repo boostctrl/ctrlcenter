@@ -1089,6 +1089,9 @@ describe("readConfigInternal stays off public surfaces", () => {
     // Services found on the admin's servers (#542): admin-only, read once
     // for the session and the integrations.
     "app/api/monitor/discovery/route.ts",
+    // Jellyfin's artwork (#545): admin-only, read once for the session and
+    // the integration's key.
+    "app/api/monitor/jellyfin/image/route.ts",
     // An import's merge (#544): admin-only, read once for the session and
     // the step-up.
     "app/api/config/import/route.ts",

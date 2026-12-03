@@ -103,7 +103,8 @@ export function Integrations() {
       <Part title="Connecting a service">
         <P>
           Connect qBittorrent, Sonarr, Radarr, AdGuard Home, Tautulli,
-          Seerr, Portainer, TrueNAS, UniFi or Gluetun on the private{" "}
+          Jellyfin, Seerr, Portainer, TrueNAS, UniFi or Gluetun on the
+          private{" "}
           <A href="/admin/integrations">Integrations</A> page (
           <strong>Admin → Integrations</strong>) — as many of each as you
           run, each with its own name — and the same page shows them at a
@@ -123,7 +124,8 @@ export function Integrations() {
           narrows the cards to the ones that need a look.
           Services you haven&apos;t connected wait in one row below the cards.
           Everything updates live while the tab is open: every few
-          seconds for the busiest services (qBittorrent, Tautulli), up to
+          seconds for the busiest services (qBittorrent, Tautulli,
+          Jellyfin), up to
           half a minute for the slower ones (Sonarr, Radarr, TrueNAS).
         </P>
       </Part>
@@ -133,7 +135,10 @@ export function Integrations() {
           numbers, then the detail. That&apos;s what&apos;s coming up and
           what was recently grabbed or imported for Sonarr and Radarr;
           requests waiting for approval for Seerr; who&apos;s streaming
-          for Tautulli; every torrent for qBittorrent; environments and
+          for Tautulli; who&apos;s streaming, the libraries, what was
+          added lately with its artwork, the version (and whether a newer
+          one is out) and any scheduled task that failed for Jellyfin;
+          every torrent for qBittorrent; environments and
           their containers for Portainer; pools, alerts and apps for
           TrueNAS; the query trend and most-blocked domains for AdGuard
           Home; and clients and devices for UniFi. If a service stops

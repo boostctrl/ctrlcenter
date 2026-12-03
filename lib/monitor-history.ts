@@ -59,6 +59,8 @@ export function metricsOf(type: ServiceId, data: unknown): Record<string, number
       return pick({ down: d.downSpeed, up: d.upSpeed });
     case "tautulli":
       return pick({ streams: d.streamCount, transcodes: d.transcodeCount, bandwidth: d.totalBandwidthKbps });
+    case "jellyfin":
+      return pick({ streams: d.streamCount, transcodes: d.transcodeCount });
     case "unifi": {
       const clients = d.clients as Record<string, unknown> | undefined;
       const internet = d.internet as Record<string, unknown> | undefined;

@@ -19,6 +19,7 @@ import {
 import QbittorrentDetail from "./detail/QbittorrentDetail";
 import AdguardDetail from "./detail/AdguardDetail";
 import TautulliDetail from "./detail/TautulliDetail";
+import JellyfinDetail from "./detail/JellyfinDetail";
 import UnifiDetail from "./detail/UnifiDetail";
 import ArrDetail from "./detail/ArrDetail";
 import SeerrDetail from "./detail/SeerrDetail";
@@ -83,6 +84,8 @@ function renderBody(result: DetailResult, refresh: () => void): ReactNode {
       return result.data && <AdguardDetail data={result.data} />;
     case "tautulli":
       return result.data && <TautulliDetail data={result.data} />;
+    case "jellyfin":
+      return result.data && <JellyfinDetail id={result.id} data={result.data} />;
     case "seerr":
       return (
         result.data && <SeerrDetail data={result.data} actionsAllowed={result.actionsAllowed} onActed={refresh} />

@@ -1,0 +1,326 @@
+// Typed client for Jellyfin's API (#545). Server-side only: calls happen
+// inside admin-gated routes via the monitor cache, and the API key (made
+// under Jellyfin → Dashboard → API Keys) never reaches the browser. It goes
+// in the Authorization header as Jellyfin's own clients send it.
+//
+// The tile answers "is anyone watching, and is the server transcoding";
+// the page adds the libraries, what was added lately, the version, and the
+// scheduled tasks that failed. Strictly read-only.
+
+import { ServiceError, serviceBase, serviceFetch, serviceRequest, parseJson, throwForStatus, runProbe, type ProbeResult } from "./http";
+import { globalSingleton } from "../singleton";
+import { log, errorReason } from "../log";
+
+export type JellyfinConfig = { url: string; apiKey: string };
+
+export type JellyfinSession = {
+  user: string;
+  title: string;
+  playback: "direct" | "transcode";
+  paused: boolean;
+  // Completion 0..100.
+  progress: number;
+  // The app and device playing it, and whether it's outside the network.
+  player: string;
+  remote: boolean;
+};
+
+export type JellyfinSnapshot = {
+  version: string;
+  streamCount: number;
+  transcodeCount: number;
+  sessions: JellyfinSession[];
+};
+
+export type JellyfinLibrary = { name: string; kind: string; count: number | null };
+// `image` is the item whose poster shows: an episode shows its series'.
+export type JellyfinRecent = { id: string; title: string; kind: string; at: number | null; image: string | null };
+export type JellyfinTask = { name: string; at: number | null; error: string };
+
+export type JellyfinDetail = JellyfinSnapshot & {
+  serverName: string;
+  // The newest Jellyfin release, when it could be read, and whether this
+  // server is behind it.
+  latest: string | null;
+  updateAvailable: boolean;
+  libraries: JellyfinLibrary[];
+  recent: JellyfinRecent[];
+  failedTasks: JellyfinTask[];
+};
+
+export const JELLYFIN_SESSION_CAP = 6;
+export const JELLYFIN_LIBRARY_CAP = 12;
+export const JELLYFIN_RECENT_CAP = 12;
+
+// --- Raw API shapes (only the fields read) ---
+
+type RawInfo = { ServerName?: unknown; Version?: unknown };
+type RawItem = {
+  Id?: unknown;
+  Name?: unknown;
+  Type?: unknown;
+  SeriesName?: unknown;
+  SeriesId?: unknown;
+  SeriesPrimaryImageTag?: unknown;
+  ParentIndexNumber?: unknown;
+  IndexNumber?: unknown;
+  ProductionYear?: unknown;
+  AlbumArtist?: unknown;
+  RunTimeTicks?: unknown;
+  DateCreated?: unknown;
+  ImageTags?: { Primary?: unknown } | null;
+};
+type RawSession = {
+  UserName?: unknown;
+  Client?: unknown;
+  DeviceName?: unknown;
+  RemoteEndPoint?: unknown;
+  NowPlayingItem?: RawItem | null;
+  PlayState?: { PositionTicks?: unknown; IsPaused?: unknown; PlayMethod?: unknown } | null;
+};
+type RawFolder = { Name?: unknown; CollectionType?: unknown; ItemId?: unknown };
+type RawTask = {
+  Name?: unknown;
+  IsHidden?: unknown;
+  LastExecutionResult?: { Status?: unknown; EndTimeUtc?: unknown; ErrorMessage?: unknown } | null;
+};
+
+const str = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const pad = (n: number) => String(n).padStart(2, "0");
+const ITEM_ID = /^[0-9a-f]{32}$/;
+const itemId = (v: unknown) => {
+  const s = str(v, 64).toLowerCase().replace(/-/g, "");
+  return ITEM_ID.test(s) ? s : null;
+};
+const time = (v: unknown) => {
+  const t = typeof v === "string" ? Date.parse(v) : NaN;
+  return Number.isFinite(t) && t > 0 ? t : null;
+};
+
+// What an item is called in a list: an episode by its series and number, a
+// film by its year, a song by its artist.
+export function itemTitle(i: RawItem): string {
+  const name = str(i.Name) || "(untitled)";
+  const type = str(i.Type);
+  if (type === "Episode") {
+    const s = num(i.ParentIndexNumber);
+    const e = num(i.IndexNumber);
+    const code = s !== null && e !== null ? `S${pad(s)}E${pad(e)}` : "";
+    return [str(i.SeriesName), code, name].filter(Boolean).join(" · ");
+  }
+  if (type === "Movie" && num(i.ProductionYear)) return `${name} (${num(i.ProductionYear)})`;
+  if (type === "Audio" && str(i.AlbumArtist)) return `${str(i.AlbumArtist)} · ${name}`;
+  return name;
+}
+
+// A private or local address: a viewer at home.
+function isLocal(ip: string): boolean {
+  const v = ip.replace(/^::ffff:/, "");
+  return (
+    v === "" ||
+    v === "::1" ||
+    /^(10|127)\./.test(v) ||
+    /^192\.168\./.test(v) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(v) ||
+    /^169\.254\./.test(v) ||
+    /^f[cd][0-9a-f]{2}:/i.test(v) ||
+    /^fe80:/i.test(v)
+  );
+}
+
+// Exported for the unit tests: the sessions playing something.
+export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "streamCount" | "transcodeCount" | "sessions"> {
+  const playing = (Array.isArray(raw) ? (raw as RawSession[]) : []).filter((s) => s && s.NowPlayingItem);
+  const sessions = playing.map((s): JellyfinSession => {
+    const item = s.NowPlayingItem as RawItem;
+    const runtime = num(item.RunTimeTicks);
+    const position = num(s.PlayState?.PositionTicks);
+    return {
+      user: str(s.UserName, 60) || "(unknown)",
+      title: itemTitle(item),
+      playback: str(s.PlayState?.PlayMethod) === "Transcode" ? "transcode" : "direct",
+      paused: s.PlayState?.IsPaused === true,
+      progress: runtime && position !== null ? Math.min(100, Math.max(0, (position / runtime) * 100)) : 0,
+      player: [str(s.Client, 40), str(s.DeviceName, 40)].filter(Boolean).join(" · "),
+      remote: !isLocal(str(s.RemoteEndPoint, 64)),
+    };
+  });
+  return {
+    streamCount: sessions.length,
+    transcodeCount: sessions.filter((s) => s.playback === "transcode").length,
+    sessions: sessions.slice(0, JELLYFIN_SESSION_CAP),
+  };
+}
+
+export function mapJellyfinRecent(raw: unknown): JellyfinRecent[] {
+  const items = Array.isArray((raw as { Items?: unknown })?.Items) ? ((raw as { Items: RawItem[] }).Items) : [];
+  return items.slice(0, JELLYFIN_RECENT_CAP).flatMap((i): JellyfinRecent[] => {
+    const id = itemId(i.Id);
+    if (!id) return [];
+    const series = itemId(i.SeriesId);
+    const image = series && str(i.SeriesPrimaryImageTag) ? series : str(i.ImageTags?.Primary) ? id : null;
+    return [{ id, title: itemTitle(i), kind: str(i.Type, 20), at: time(i.DateCreated), image }];
+  });
+}
+
+export function mapJellyfinTasks(raw: unknown): JellyfinTask[] {
+  return (Array.isArray(raw) ? (raw as RawTask[]) : [])
+    .filter((t) => t && t.IsHidden !== true && ["Failed", "Aborted"].includes(str(t.LastExecutionResult?.Status)))
+    .map((t) => ({
+      name: str(t.Name, 80) || "A task",
+      at: time(t.LastExecutionResult?.EndTimeUtc),
+      error: str(t.LastExecutionResult?.ErrorMessage, 300) || (str(t.LastExecutionResult?.Status) === "Aborted" ? "Aborted" : "Failed"),
+    }))
+    .slice(0, 10);
+}
+
+// --- Reading Jellyfin ---
+
+const KEY_ERRORS = { 401: "Invalid API key", 403: "Invalid API key" };
+const headers = (cfg: JellyfinConfig) => ({ Authorization: `MediaBrowser Token="${cfg.apiKey}"`, Accept: "application/json" });
+
+async function jellyfinJson<T>(cfg: JellyfinConfig, path: string): Promise<T> {
+  const { res, text } = await serviceRequest(`${serviceBase(cfg.url)}${path}`, { headers: headers(cfg) });
+  throwForStatus(res, KEY_ERRORS);
+  return parseJson<T>(text);
+}
+
+export async function getJellyfinSnapshot(cfg: JellyfinConfig): Promise<JellyfinSnapshot> {
+  const [info, sessions] = await Promise.all([
+    jellyfinJson<RawInfo>(cfg, "/System/Info"),
+    jellyfinJson<unknown>(cfg, "/Sessions?activeWithinSeconds=960"),
+  ]);
+  return { version: str(info?.Version, 40), ...mapJellyfinSessions(sessions) };
+}
+
+// The item kinds a library of each type counts.
+const LIBRARY_COUNTS: Record<string, string> = {
+  movies: "Movie",
+  tvshows: "Series",
+  music: "MusicAlbum",
+  books: "Book",
+  musicvideos: "MusicVideo",
+  homevideos: "Video",
+  boxsets: "BoxSet",
+};
+
+async function libraries(cfg: JellyfinConfig): Promise<JellyfinLibrary[]> {
+  const folders = await jellyfinJson<unknown>(cfg, "/Library/VirtualFolders");
+  const list = (Array.isArray(folders) ? (folders as RawFolder[]) : []).slice(0, JELLYFIN_LIBRARY_CAP);
+  return Promise.all(
+    list.map(async (f): Promise<JellyfinLibrary> => {
+      const kind = str(f.CollectionType, 20);
+      const id = itemId(f.ItemId);
+      const types = LIBRARY_COUNTS[kind];
+      const count = id
+        ? await jellyfinJson<{ TotalRecordCount?: unknown }>(
+            cfg,
+            `/Items?ParentId=${id}&Recursive=true&Limit=0${types ? `&IncludeItemTypes=${types}` : ""}`
+          )
+            .then((r) => num(r?.TotalRecordCount))
+            .catch(() => null)
+        : null;
+      return { name: str(f.Name, 60) || "Library", kind, count };
+    })
+  );
+}
+
+// The newest Jellyfin release, read from GitHub at most twice a day (an
+// hour after a failure), for "update available": Jellyfin itself no longer
+// says. Nothing about this install is sent.
+const LATEST_MS = 12 * 3_600_000;
+const latestState = globalSingleton<{ at: number; version: string | null; ok: boolean }>("__ctrlcenterJellyfinLatest", () => ({
+  at: 0,
+  version: null,
+  ok: false,
+}));
+async function latestRelease(): Promise<string | null> {
+  const s = latestState;
+  if (Date.now() - s.at < (s.ok ? LATEST_MS : 3_600_000)) return s.version;
+  s.at = Date.now();
+  try {
+    const res = await serviceFetch("https://api.github.com/repos/jellyfin/jellyfin/releases/latest", {
+      headers: { Accept: "application/vnd.github+json", "User-Agent": "CtrlCenter" },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const tag = str(((await res.json()) as { tag_name?: unknown })?.tag_name, 40).replace(/^v/, "");
+    s.version = /^\d+(\.\d+)*$/.test(tag) ? tag : null;
+    s.ok = s.version !== null;
+  } catch (e) {
+    s.ok = false;
+    log.debug("jellyfin latest release unread", { reason: errorReason(e) });
+  }
+  return s.version;
+}
+
+// Whether `version` is behind `latest`, part by part ("10.10.3" < "10.10.7").
+export function isBehind(version: string, latest: string | null): boolean {
+  if (!latest) return false;
+  const a = version.split(".").map(Number);
+  const b = latest.split(".").map(Number);
+  if (a.some(Number.isNaN) || b.some(Number.isNaN)) return false;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d !== 0) return d < 0;
+  }
+  return false;
+}
+
+export async function getJellyfinDetail(cfg: JellyfinConfig): Promise<JellyfinDetail> {
+  const quiet = <T,>(p: Promise<T>) => p.catch(() => null);
+  const [info, sessions, libs, recent, tasks, latest] = await Promise.all([
+    jellyfinJson<RawInfo>(cfg, "/System/Info"),
+    jellyfinJson<unknown>(cfg, "/Sessions?activeWithinSeconds=960"),
+    quiet(libraries(cfg)),
+    quiet(
+      jellyfinJson<unknown>(
+        cfg,
+        `/Items?SortBy=DateCreated&SortOrder=Descending&Recursive=true&IncludeItemTypes=Movie,Episode&Limit=${JELLYFIN_RECENT_CAP}&Fields=DateCreated&EnableImageTypes=Primary&ImageTypeLimit=1`
+      )
+    ),
+    quiet(jellyfinJson<unknown>(cfg, "/ScheduledTasks?isHidden=false")),
+    latestRelease(),
+  ]);
+  const version = str(info?.Version, 40);
+  return {
+    version,
+    serverName: str(info?.ServerName, 60),
+    latest,
+    updateAvailable: isBehind(version, latest),
+    ...mapJellyfinSessions(sessions),
+    libraries: libs ?? [],
+    recent: mapJellyfinRecent(recent),
+    failedTasks: mapJellyfinTasks(tasks),
+  };
+}
+
+// An item's poster, for the page's artwork (#545): fetched with the key, so
+// the browser never needs it, and only a raster image is passed on.
+export const JELLYFIN_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+export async function jellyfinImage(cfg: JellyfinConfig, item: string): Promise<{ type: string; body: ArrayBuffer }> {
+  if (!ITEM_ID.test(item)) throw new ServiceError("Not an item");
+  const res = await serviceFetch(`${serviceBase(cfg.url)}/Items/${item}/Images/Primary?fillHeight=156&fillWidth=104&quality=85`, {
+    headers: headers(cfg),
+  });
+  throwForStatus(res, KEY_ERRORS);
+  const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (!IMAGE_TYPES.has(type)) throw new ServiceError("Not an image");
+  const declared = Number(res.headers.get("content-length"));
+  if (declared > JELLYFIN_IMAGE_MAX_BYTES) throw new ServiceError("Response too large");
+  const body = await res.arrayBuffer();
+  if (body.byteLength > JELLYFIN_IMAGE_MAX_BYTES) throw new ServiceError("Response too large");
+  return { type, body };
+}
+
+// Fresh reachability check for "Test connection": /System/Info needs the
+// key and names the version.
+export async function probeJellyfin(cfg: JellyfinConfig): Promise<ProbeResult> {
+  return runProbe("jellyfin", async () => {
+    const info = await jellyfinJson<RawInfo>(cfg, "/System/Info");
+    const version = str(info?.Version, 40);
+    const name = str(info?.ServerName, 60);
+    return `Jellyfin${version ? ` ${version}` : ""}${name ? ` on ${name}` : ""}`;
+  });
+}

@@ -147,6 +147,23 @@ export const GLANCES: {
       ].filter(Boolean),
     };
   },
+  jellyfin: (d) => {
+    if (d.streamCount === 0)
+      return { center: "0", caption: "streams", lines: ["Nothing playing", ...(d.version ? [`Jellyfin ${d.version}`] : [])] };
+    const top = d.sessions[0];
+    return {
+      center: String(d.streamCount),
+      caption: "streams",
+      // The share of streams that are transcoding: the CPU-cost read.
+      ring: d.transcodeCount / d.streamCount,
+      alert: d.transcodeCount > 0 && d.transcodeCount === d.streamCount,
+      lines: [
+        top ? line(top.title) : `${plural(d.streamCount, "stream")} active`,
+        line([top?.user, d.transcodeCount > 0 ? plural(d.transcodeCount, "transcode") : null].filter(Boolean).join(" · ")) ||
+          "Direct play",
+      ].filter(Boolean),
+    };
+  },
   adguard: (d) => ({
     center: `${(d.blockedRatio * 100).toFixed(0)}%`,
     caption: "blocked",
@@ -386,6 +403,18 @@ export const PUBLIC_GLANCES: {
     },
   }),
   tautulli: (d) =>
+    d.streamCount === 0
+      ? { center: "0", caption: "streams", lines: ["Nothing playing"] }
+      : {
+          center: String(d.streamCount),
+          caption: "streams",
+          ring: d.transcodeCount / d.streamCount,
+          lines: [
+            `${plural(d.streamCount, "stream")} active`,
+            d.transcodeCount > 0 ? plural(d.transcodeCount, "transcode") : "Direct play",
+          ],
+        },
+  jellyfin: (d) =>
     d.streamCount === 0
       ? { center: "0", caption: "streams", lines: ["Nothing playing"] }
       : {

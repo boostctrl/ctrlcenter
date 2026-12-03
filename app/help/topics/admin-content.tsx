@@ -173,8 +173,9 @@ export function Apps() {
           </li>
           <li>
             <strong>Integrations</strong>: a service running Sonarr,
-            Radarr, qBittorrent, AdGuard Home, Tautulli, Seerr (or Overseerr
-            or Jellyseerr), Portainer or UniFi, whoever publishes the image,
+            Radarr, qBittorrent, AdGuard Home, Tautulli, Jellyfin, Seerr (or
+            Overseerr or Jellyseerr), Portainer or UniFi, whoever publishes
+            the image,
             is offered <strong>Connect</strong>, even once it&apos;s an app.
             That opens a new integration on{" "}
             <strong>Admin → Integrations</strong> with its address filled

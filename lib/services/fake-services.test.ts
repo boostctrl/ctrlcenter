@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { startFakeServices, fakeIntegrations } from "../../scripts/fake-services.mjs";
 import { SERVICES } from "./registry";
 import { resolveIntegration } from "./resolve";
@@ -12,10 +12,19 @@ let server: { base: string; close: () => Promise<void> };
 let integrations: Integration[];
 
 beforeAll(async () => {
+  // Jellyfin's page asks GitHub for its newest release (#545): answered
+  // here, so nothing leaves the machine.
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string | URL | Request, init?: RequestInit) =>
+    String(url).startsWith("https://api.github.com/") ? Promise.resolve(Response.json({ tag_name: "v10.10.3" })) : real(url, init)
+  );
   server = await startFakeServices();
   integrations = fakeIntegrations(server.base).map((i) => integrationSchema.parse(i));
 });
-afterAll(() => server.close());
+afterAll(async () => {
+  vi.unstubAllGlobals();
+  await server.close();
+});
 
 const nonEmpty = (v: unknown) => JSON.stringify(v).length > 20;
 
@@ -24,7 +33,7 @@ describe("the fake services (#507)", () => {
     expect(new Set(integrations.map((i) => i.type))).toEqual(new Set(Object.keys(SERVICES)));
   });
 
-  it.each(["sonarr", "radarr", "seerr", "tautulli", "qbittorrent", "portainer", "truenas", "adguard", "unifi", "gluetun"])(
+  it.each(["sonarr", "radarr", "seerr", "tautulli", "jellyfin", "qbittorrent", "portainer", "truenas", "adguard", "unifi", "gluetun"])(
     "serves %s's snapshot and detail through the real client",
     async (type) => {
       const integration = integrations.find((i) => i.type === type)!;

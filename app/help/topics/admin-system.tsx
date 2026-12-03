@@ -222,8 +222,9 @@ export function Backup() {
             Services become apps in their groups, checked where Homepage
             checked them (<Code>siteMonitor</Code> over HTTP,{" "}
             <Code>ping</Code> by ping); their widgets for Sonarr, Radarr,
-            qBittorrent, AdGuard Home, Tautulli, Overseerr or Jellyseerr,
-            Portainer, TrueNAS, UniFi and Gluetun become integrations, keys
+            qBittorrent, AdGuard Home, Tautulli, Jellyfin, Overseerr or
+            Jellyseerr, Portainer, TrueNAS, UniFi and Gluetun become
+            integrations, keys
             and all. A key written as{" "}
             <Code>{"{{HOMEPAGE_VAR_NAME}}"}</Code> comes in as{" "}
             <Code>{"${HOMEPAGE_VAR_NAME}"}</Code>: give CtrlCenter&apos;s

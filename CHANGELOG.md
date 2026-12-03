@@ -174,6 +174,15 @@ here.
   monitors become checked apps and whose notifications become alert
   channels. Each file is recognised by itself, and its apps keep the
   checks they had. (#544)
+- **Jellyfin.** A new integration, with an API key (Jellyfin → Dashboard →
+  API Keys). Its tile says who's watching and how much the server is
+  transcoding, and the Streams total on the Integrations page counts
+  Jellyfin's streams with Plex's. Its page lists each session (who, what,
+  which app, direct play or transcode), the libraries and how much each
+  holds, what was added lately with its artwork, the version and whether a
+  newer one is out, and any scheduled task that failed. Read-only. A
+  Jellyfin found on a server is offered it, and a Homepage Jellyfin widget
+  brings it in. (#545)
 
 ### Changed
 

@@ -50,6 +50,12 @@ const SNAPSHOTS: Record<ServiceId, unknown> = {
     totalBandwidthKbps: 8000,
     sessions: [{ title: L("title"), user: L("user"), state: "playing", progress: 0.2 }],
   },
+  jellyfin: {
+    version: L("version"),
+    streamCount: 2,
+    transcodeCount: 1,
+    sessions: [{ title: L("title"), user: L("user"), playback: "transcode", paused: false, progress: 20, player: L("player"), remote: false }],
+  },
   seerr: {
     pending: 1,
     processing: 2,

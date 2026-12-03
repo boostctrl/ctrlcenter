@@ -114,9 +114,12 @@ type Vital = { label: string; value: string; sub?: string; tone?: Tone; href: st
 
 // The reading each total's trend line follows over the last hour (#530),
 // summed across the integrations of its type (the fullest pool for TrueNAS).
-const TREND: Partial<Record<MonitorEntry["type"], { key: string; combine: "sum" | "max" }>> = {
+// `as` adds a type's reading to another's line: Jellyfin's streams join
+// Plex's (through Tautulli) in the one Streams total (#545).
+const TREND: Partial<Record<MonitorEntry["type"], { key: string; combine: "sum" | "max"; as?: MonitorEntry["type"] }>> = {
   qbittorrent: { key: "down", combine: "sum" },
   tautulli: { key: "streams", combine: "sum" },
+  jellyfin: { key: "streams", combine: "sum", as: "tautulli" },
   unifi: { key: "clients", combine: "sum" },
   truenas: { key: "used", combine: "max" },
   portainer: { key: "running", combine: "sum" },
@@ -152,8 +155,9 @@ function useTrends(snapshot: MonitorSnapshot): Trends {
         const rule = TREND[hit.type]!;
         const values = hit.history.series[rule.key];
         if (!values) continue;
-        const prev = combined[hit.type];
-        combined[hit.type] = values.map((v, i) => {
+        const line = rule.as ?? hit.type;
+        const prev = combined[line];
+        combined[line] = values.map((v, i) => {
           const p = prev?.[i] ?? null;
           if (v === null) return p;
           if (p === null) return v;
@@ -197,15 +201,17 @@ function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: Trends 
       trend: trends.qbittorrent,
     });
   }
+  // Plex's streams (through Tautulli) and Jellyfin's (#545), as one total.
   const tt = ofType("tautulli");
-  if (tt.length) {
-    const streams = sum(tt.map((e) => e.data!.streamCount));
-    const transcodes = sum(tt.map((e) => e.data!.transcodeCount));
+  const jf = ofType("jellyfin");
+  if (tt.length || jf.length) {
+    const streams = sum(tt.map((e) => e.data!.streamCount)) + sum(jf.map((e) => e.data!.streamCount));
+    const transcodes = sum(tt.map((e) => e.data!.transcodeCount)) + sum(jf.map((e) => e.data!.transcodeCount));
     out.push({
       label: "Streams",
       value: String(streams),
       sub: streams === 0 ? "Nothing playing" : transcodes > 0 ? `${transcodes} transcoding` : "All direct",
-      href: page(tt[0].id),
+      href: page((tt[0] ?? jf[0]).id),
       trend: trends.tautulli,
     });
   }

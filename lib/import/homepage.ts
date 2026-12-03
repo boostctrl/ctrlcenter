@@ -15,6 +15,7 @@ const WIDGETS: Record<string, ServiceId> = {
   qbittorrent: "qbittorrent",
   adguard: "adguard",
   tautulli: "tautulli",
+  jellyfin: "jellyfin",
   overseerr: "seerr",
   jellyseerr: "seerr",
   seerr: "seerr",
