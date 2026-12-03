@@ -82,7 +82,7 @@ export async function resetAccountPassword(id: string, passwordHash: string, pas
 // stays an enabled admin whatever is asked, so nobody can lock every admin
 // out of the portal.
 export type AccountPatch = Partial<
-  Pick<User, "name" | "role" | "groups" | "enabled" | "mustChangePassword" | "requireTwoFactor">
+  Pick<User, "name" | "role" | "groups" | "enabled" | "mustChangePassword" | "requireTwoFactor" | "welcome">
 >;
 export async function updateAccount(id: string, patch: AccountPatch): Promise<User> {
   return mutateAccount(id, (account) => {
@@ -90,6 +90,7 @@ export async function updateAccount(id: string, patch: AccountPatch): Promise<Us
     if (patch.groups !== undefined) account.groups = [...patch.groups];
     if (patch.mustChangePassword !== undefined) account.mustChangePassword = patch.mustChangePassword;
     if (patch.requireTwoFactor !== undefined) account.requireTwoFactor = patch.requireTwoFactor;
+    if (patch.welcome !== undefined) account.welcome = patch.welcome;
     if (account.id !== FOUNDING_ACCOUNT_ID) {
       if (patch.role !== undefined) account.role = patch.role;
       if (patch.enabled !== undefined) account.enabled = patch.enabled;

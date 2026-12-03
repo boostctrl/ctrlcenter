@@ -1,5 +1,6 @@
 "use client";
 
+import { WELCOME_PATH, type SignedIn } from "@/lib/after-sign-in";
 import { useState, type FormEvent } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { TextField } from "@/components/admin/ui";
@@ -41,16 +42,20 @@ export default function InviteForm({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password }),
     }).catch(() => null);
-    const data = (await res?.json().catch(() => null)) as { error?: string; signedIn?: boolean } | null;
+    const data = (await res?.json().catch(() => null)) as ({ error?: string; signedIn?: boolean } & SignedIn) | null;
     if (!res?.ok) {
       setBusy(false);
       setError(data?.error || "Couldn't reach CtrlCenter. Check the connection and try again.");
       return;
     }
-    // Signed in: on to the account page, where a passkey or an
-    // authenticator can be added straight away. A full load, so the page is
-    // rendered for the session that was just made.
-    if (data?.signedIn) window.location.assign(new URL("/you?section=sign-in&welcome=1", window.location.origin).href);
+    // Signed in: a new account on to its welcome (#644), unless a second
+    // factor is required first; else on to the account page, where a
+    // passkey or an authenticator can be added straight away. A full load,
+    // so the page is rendered for the session that was just made.
+    if (data?.signedIn) {
+      const next = data.welcome && !data.mustSetUpTwoFactor ? WELCOME_PATH : "/you?section=sign-in&welcome=1";
+      window.location.assign(new URL(next, window.location.origin).href);
+    }
     else setDone(true);
   }
 

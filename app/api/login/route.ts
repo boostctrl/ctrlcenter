@@ -176,6 +176,8 @@ export async function POST(request: NextRequest) {
     ok: true,
     mustChangePassword: account.mustChangePassword,
     mustSetUpTwoFactor: mustSetUpTwoFactor(account),
+    // A new account's first steps (#644).
+    welcome: account.welcome,
   });
   setSessionCookie(response, request, token);
   return response;

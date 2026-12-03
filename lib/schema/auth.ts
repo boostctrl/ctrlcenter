@@ -73,6 +73,10 @@ export const userSchema = z.object({
   groups: z.array(z.string()).max(64).default([]),
   mustChangePassword: z.boolean().default(false),
   requireTwoFactor: z.boolean().default(false),
+  // A new account's welcome is still to come (#644): its first sign-in
+  // leads to a few steps (a password, a look, favorites, a passkey), and
+  // finishing or skipping them clears it. Accounts from before have none.
+  welcome: z.boolean().default(false),
   createdAt: z.string().default(""),
   lastSignInAt: z.string().default(""),
   // The provider identity it is connected to (#555), or none.

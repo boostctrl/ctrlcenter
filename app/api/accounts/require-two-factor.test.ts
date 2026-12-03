@@ -104,7 +104,7 @@ describe("requiring two-factor of an account (#449)", () => {
         headers: { "x-forwarded-for": "10.9.1.1" },
       })
     );
-    expect(await signedIn.json()).toEqual({ ok: true, mustChangePassword: false, mustSetUpTwoFactor: true });
+    expect(await signedIn.json()).toEqual({ ok: true, mustChangePassword: false, mustSetUpTwoFactor: true, welcome: true });
 
     const { activateTotp, readConfigInternal } = await import("@/lib/config");
     const { findAccount, mustSetUpTwoFactor } = await import("@/lib/accounts");

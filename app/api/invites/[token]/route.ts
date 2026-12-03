@@ -82,7 +82,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const { token: session } = await issueSession(request, { id: account.id, passwordHash: hash });
   await noteSignIn(account.id);
   notifySecurityEvent(await recordSecurityEvent("signin.ok", eventMeta(request, account.id)));
-  const response = NextResponse.json({ ok: true, signedIn: true, mustSetUpTwoFactor: mustSetUpTwoFactor(account) });
+  const response = NextResponse.json({ ok: true, signedIn: true, mustSetUpTwoFactor: mustSetUpTwoFactor(account), welcome: account.welcome });
   setSessionCookie(response, request, session);
   return response;
 }

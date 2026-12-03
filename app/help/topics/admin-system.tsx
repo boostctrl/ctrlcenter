@@ -22,7 +22,11 @@ export function Accounts() {
           makes an <strong>invite link</strong> by default: you pass it on,
           and the person chooses their own password from it. It works once,
           for 72 hours, and is shown once. (You can set a first password to
-          hand over instead.) Press an account and it opens in place:{" "}
+          hand over instead.) A new account&apos;s first sign-in leads it
+          through a few quick steps: its own password, when you set the
+          first one; a look; the apps it uses; and a passkey, where one can
+          work. A second factor you require comes before them. Press an
+          account and it opens in place:{" "}
           <strong>Profile</strong> for its name, role and groups;{" "}
           <strong>Sign-in</strong> to send a reset link, require two-factor,
           turn off a lost authenticator or remove a lost passkey; and{" "}

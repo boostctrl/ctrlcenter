@@ -83,6 +83,8 @@ export async function POST(request: NextRequest) {
     ...rest,
     // The person chooses the password themselves from an invite.
     ...(invite ? { mustChangePassword: false } : {}),
+    // Its first sign-in leads to the welcome (#644).
+    welcome: true,
     passwordHash: hash,
     passwordSalt: salt,
     createdAt: new Date().toISOString(),

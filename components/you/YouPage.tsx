@@ -41,6 +41,9 @@ export type YouAccount = {
   mustChangePassword: boolean;
   // Just arrived from an invite link (#579).
   welcome: boolean;
+  // Its welcome is still to come (#644): a second factor an admin required
+  // came first.
+  welcomePending?: boolean;
   provider: { label: string; connected: { name: string; linkedAt: number } | null } | null;
 };
 
@@ -207,6 +210,7 @@ function You({ account, section: asked, apps, boards = [], groups = [], widgets 
                 mustChangePassword={account.mustChangePassword}
                 envPassword={account.envPassword}
                 welcome={account.welcome}
+                welcomePending={account.welcomePending ?? false}
                 provider={account.provider}
               />
             ),

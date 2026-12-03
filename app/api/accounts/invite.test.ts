@@ -81,6 +81,11 @@ describe("an account made with an invite link (#579)", () => {
     const res = await create({ id: "lee", password: "lee-secret-12345" });
     expect(await json(res)).toMatchObject({ hasPassword: true, invite: null });
   });
+
+  it("is welcomed at its first sign-in, and the password set for it chosen there (#644)", async () => {
+    expect((await stored("lee")).welcome).toBe(true);
+    expect(await json(await signIn("lee", "lee-secret-12345"))).toMatchObject({ ok: true, mustChangePassword: true, welcome: true });
+  });
 });
 
 describe("using a link", () => {
@@ -103,7 +108,8 @@ describe("using a link", () => {
     const { token } = (await json(await link("kim"))) as { token: string };
     const res = await use(token, "kim-own-secret-1");
     expect(res.status).toBe(200);
-    expect(await json(res)).toEqual({ ok: true, signedIn: true, mustSetUpTwoFactor: false });
+    // On to its welcome, a new account's first steps (#644).
+    expect(await json(res)).toEqual({ ok: true, signedIn: true, mustSetUpTwoFactor: false, welcome: true });
     expect(sessionCookie(res)).toContain("homepage_admin_session=");
     expect(await latestAuditEntry()).toMatchObject({ kind: "signin.ok", account: "kim" });
     const kim = await stored("kim");
@@ -129,7 +135,7 @@ describe("using a link", () => {
   it("holds an account that must set up two-factor to its own page", async () => {
     expect((await create({ id: "ned", invite: true, requireTwoFactor: true })).status).toBe(201);
     const { token } = (await json(await link("ned"))) as { token: string };
-    expect(await json(await use(token, "ned-own-secret-1"))).toEqual({ ok: true, signedIn: true, mustSetUpTwoFactor: true });
+    expect(await json(await use(token, "ned-own-secret-1"))).toEqual({ ok: true, signedIn: true, mustSetUpTwoFactor: true, welcome: true });
   });
 
   it("never signs in an account that has a second factor: it signs in the usual way", async () => {

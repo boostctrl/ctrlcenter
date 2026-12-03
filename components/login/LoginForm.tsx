@@ -1,5 +1,6 @@
 "use client";
 
+import { afterSignIn, type SignedIn } from "@/lib/after-sign-in";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication } from "@simplewebauthn/browser";
 import { useSearchParams } from "next/navigation";
@@ -117,11 +118,9 @@ function PasswordForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ response }),
       }).catch(() => null);
-      const data = (await res?.json().catch(() => null)) as { error?: string; mustChangePassword?: boolean } | null;
+      const data = (await res?.json().catch(() => null)) as ({ error?: string } & SignedIn) | null;
       if (!res?.ok) return data?.error || "Couldn't sign in with that passkey.";
-      window.location.assign(
-        data?.mustChangePassword ? "/you?section=sign-in&change=1" : safeNextPath(searchParams.get("next"), window.location.origin, fallback)
-      );
+      window.location.assign(afterSignIn(data, safeNextPath(searchParams.get("next"), window.location.origin, fallback)));
       return null;
     },
     [searchParams, fallback]
@@ -189,12 +188,13 @@ function PasswordForm({
     } catch {
       // Not remembered, then.
     }
-    // A password an admin set or reset is replaced before anything else
-    // (#423), and a second factor an admin requires is set up (#449): the
-    // account page asks for both.
-    const signedIn = await res.json().catch(() => null);
-    if (signedIn?.mustChangePassword || signedIn?.mustSetUpTwoFactor) {
-      window.location.href = signedIn.mustChangePassword ? "/you?section=sign-in&change=1" : "/you";
+    // A second factor an admin requires is set up first (#449), then a
+    // new account's welcome (#644), and a password an admin set or reset
+    // is replaced (#423): lib/after-sign-in.ts.
+    const signedIn = (await res.json().catch(() => null)) as SignedIn | null;
+    const first = afterSignIn(signedIn, "");
+    if (first) {
+      window.location.href = first;
       return;
     }
     // Hard navigation (not router.push): a full document load re-runs the auth

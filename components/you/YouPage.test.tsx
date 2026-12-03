@@ -239,6 +239,12 @@ describe("You: one page for your own settings (#638)", () => {
     expect(favorites.queryByText("Hidden")).toBeNull();
   });
 
+  it("sends a new account on to its welcome once a required second factor is set up (#644)", () => {
+    mount({ welcomePending: true, section: "sign-in" });
+    const signIn = within(panel("Sign-in"));
+    expect(signIn.getByRole("link", { name: "Continue" }).getAttribute("href")).toBe("/welcome");
+  });
+
   it("shows the account's role and groups as set by an admin", () => {
     mount({ groups: ["family", "media"] });
     const profile = within(panel("Profile"));

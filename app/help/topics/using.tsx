@@ -126,6 +126,17 @@ export function Search() {
 export function Favorites() {
   return (
     <>
+      <Part title="Your first sign-in">
+        <P>
+          A new account&apos;s first sign-in opens a short welcome, one
+          step a screen: your own password, when an admin set the first
+          one; a look; the apps you use, pinned; and a passkey, where one
+          can work. Every step after the password can be skipped, or all of
+          them with <strong>Skip the rest</strong>, and everything in it is
+          on the <strong>You</strong> page afterwards. If an admin requires
+          two-factor, you set that up first, and the welcome follows.
+        </P>
+      </Part>
       <Part title="Pinning an app">
         <P>
           Hover an app card and click the star (

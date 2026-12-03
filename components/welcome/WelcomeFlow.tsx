@@ -1,0 +1,318 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
+import { useFavorites, useLookPrefs } from "@/components/PrefsProvider";
+import { ToastProvider } from "@/components/admin/Toast";
+import { ConfirmProvider } from "@/components/admin/Confirm";
+import ReauthDialog from "@/components/admin/ReauthDialog";
+import { TextField } from "@/components/admin/ui";
+import { apiErrorMessage } from "@/components/admin/apiError";
+import { fetchWithReauth } from "@/components/admin/reauth";
+import Passkeys from "@/components/admin/Passkeys";
+import { ChipGroup } from "@/components/ChipGroup";
+import ThemeBuilder from "@/components/ThemeBuilder";
+import Icon from "@/components/Icon";
+import { buttonClasses } from "@/lib/buttons";
+import type { ThemePack, VisitorTheming } from "@/lib/theme";
+import { passkeyObstacle } from "@/lib/passkey-obstacles";
+
+export type WelcomeApp = { id: string; name: string; icon: string };
+type StepId = "password" | "look" | "pins" | "passkey" | "done";
+
+// A new account's first steps (#644), one a screen: its own password when
+// an admin set the first one, a look, the apps it uses, and a passkey
+// where one can work, then the dashboard. Every step after the password
+// can be skipped, and all of it is on the You page afterwards.
+export default function WelcomeFlow(props: {
+  name: string;
+  choosePassword: boolean;
+  apps: WelcomeApp[];
+  theme: { packs: ThemePack[]; policy: VisitorTheming };
+}) {
+  return (
+    <ToastProvider>
+      <ConfirmProvider>
+        <ReauthDialog />
+        <Flow {...props} />
+      </ConfirmProvider>
+    </ToastProvider>
+  );
+}
+
+function Flow({
+  name,
+  choosePassword,
+  apps,
+  theme,
+}: {
+  name: string;
+  choosePassword: boolean;
+  apps: WelcomeApp[];
+  theme: { packs: ThemePack[]; policy: VisitorTheming };
+}) {
+  // Whether a passkey can be made here (#573), as the passkey list judges
+  // it: a secure page, at a domain name, where the server expects it, in a
+  // browser that has them. Known after mount; the step is left out else.
+  const [passkeysHere, setPasskeysHere] = useState(false);
+  useEffect(() => {
+    if (!window.isSecureContext || !browserSupportsWebAuthn()) return;
+    let live = true;
+    void fetch("/api/passkeys")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { host?: string; origin?: string } | null) => {
+        if (!live || !data?.host) return;
+        const obstacle = passkeyObstacle({ secure: true, supported: true, host: data.host, expectedOrigin: data.origin, origin: window.location.origin });
+        setPasskeysHere(obstacle === null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  const steps = [
+    choosePassword && "password",
+    theme.policy !== "none" && "look",
+    apps.length > 0 && "pins",
+    passkeysHere && "passkey",
+    "done",
+  ].filter((s): s is StepId => Boolean(s));
+  const [at, setAt] = useState<StepId>(steps[0]);
+  const [passkeys, setPasskeys] = useState(0);
+  const { favorites } = useFavorites();
+  const index = steps.indexOf(at);
+  const next = () => setAt(steps[Math.min(index + 1, steps.length - 1)]);
+  const counted = steps.length - 1;
+
+  // A new screen is announced by its heading, which takes the focus.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    heading.current?.focus();
+  }, [at]);
+
+  if (at === "done") return <Done name={name} heading={heading} passkeys={passkeys} />;
+
+  const frame = (title: string, blurb: ReactNode, body: ReactNode, footer: ReactNode) => (
+    <section aria-labelledby="welcome-step" className="glass-card flex w-full max-w-2xl flex-col gap-6 p-6 sm:p-8">
+      <div className="flex items-center justify-between gap-3 text-xs text-ink-60">
+        <span>
+          Welcome, {name} · Step {index + 1} of {counted}
+        </span>
+        {/* The password comes first and can't be skipped; the rest can. */}
+        {at !== "password" && (
+          <button type="button" onClick={() => setAt("done")} className="min-h-11 rounded-lg px-1 text-sm font-medium text-ink-70 underline underline-offset-4 hover:text-fg md:min-h-0">
+            Skip the rest
+          </button>
+        )}
+      </div>
+      <ol aria-hidden className="-mt-3 flex gap-1.5">
+        {Array.from({ length: counted }, (_, i) => (
+          <li key={i} className={`h-1 flex-1 rounded-full ${i <= index ? "bg-[var(--accent-from)]" : "bg-fg/10"}`} />
+        ))}
+      </ol>
+      <div className="space-y-2">
+        <h1 id="welcome-step" ref={heading} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none sm:text-3xl">
+          {title}
+        </h1>
+        <p className="text-sm leading-relaxed text-ink-70">{blurb}</p>
+      </div>
+      {body}
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-fg/10 pt-5">{footer}</div>
+    </section>
+  );
+
+  // One way on from each step: what's chosen applies as it's chosen, so
+  // it reads Skip (or Not now) until there is something, then Continue.
+  const onward = (chosen: boolean, skip = "Skip") => (
+    <button type="button" onClick={next} className={buttonClasses(chosen ? "primary" : "ghost", "md")}>
+      {chosen ? "Continue" : skip}
+    </button>
+  );
+
+  if (at === "password") {
+    return frame(
+      "Choose your password",
+      "The one you signed in with was set for you. Choose your own: at least 12 characters, and not one you use elsewhere.",
+      <PasswordForm onDone={next} />,
+      <button type="submit" form="welcome-password" className={buttonClasses("primary", "md")}>
+        Save and continue
+      </button>
+    );
+  }
+  if (at === "look") {
+    return frame(
+      "Pick a look",
+      "Light, dark or your device's, and one of the site's themes, or keep the site's as it is. You can make your own later, on the You page.",
+      <Look theme={theme} />,
+      // The site's look is what's there until one is picked.
+      <button type="button" onClick={next} className={buttonClasses("primary", "md")}>
+        Continue
+      </button>
+    );
+  }
+  if (at === "pins") {
+    return frame(
+      "Pin what you use",
+      "Your favorites come first on every board. Pin the apps you open most; you can reorder them later.",
+      <Pins apps={apps} />,
+      onward(apps.some((a) => favorites.includes(a.id)))
+    );
+  }
+  return frame(
+    "Add a passkey",
+    "Sign in with your fingerprint, face or device PIN instead of typing a password. Your password stays as the way back in.",
+    <Passkeys onCount={setPasskeys} />,
+    onward(passkeys > 0, "Not now")
+  );
+}
+
+// The password an admin set, replaced (POST /api/password, as on the You
+// page), with the one just signed in with to prove it.
+function PasswordForm({ onDone }: { onDone: () => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (next !== confirm) {
+      setError("The two new passwords don't match.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const res = await fetchWithReauth("/api/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current, next }),
+    }).catch(() => null);
+    setSaving(false);
+    if (!res?.ok) {
+      setError(res ? await apiErrorMessage(res, "Couldn't change the password.") : "Couldn't reach CtrlCenter. Check the connection and try again.");
+      return;
+    }
+    setCurrent("");
+    setNext("");
+    setConfirm("");
+    onDone();
+  }
+  return (
+    <form id="welcome-password" onSubmit={submit} className="flex flex-col gap-4" aria-busy={saving}>
+      <TextField label="The password you were given" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+      <TextField label="Your new password" type="password" autoComplete="new-password" required minLength={12} value={next} onChange={(e) => setNext(e.target.value)} />
+      <TextField label="Your new password again" type="password" autoComplete="new-password" required minLength={12} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+      {error && (
+        <p role="alert" className="text-sm text-status-down">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+// The mode, and the site's themes (#335: only those, whatever the site's
+// policy, here; the You page offers the rest).
+function Look({ theme }: { theme: { packs: ThemePack[]; policy: VisitorTheming } }) {
+  const look = useLookPrefs();
+  return (
+    <div className="flex flex-col gap-6">
+      <ChipGroup
+        label="Mode"
+        size="md"
+        fit
+        capitalize
+        options={(["system", "light", "dark"] as const).map((m) => ({ value: m, label: m }))}
+        value={look.theme}
+        onChange={look.setTheme}
+      />
+      {theme.packs.length > 0 && <ThemeBuilder packs={theme.packs} policy="packs" />}
+    </div>
+  );
+}
+
+// Each app a toggle: pressed, it's pinned.
+function Pins({ apps }: { apps: WelcomeApp[] }) {
+  const { favorites, toggleFavorite } = useFavorites();
+  const pinned = apps.filter((a) => favorites.includes(a.id)).length;
+  return (
+    <div className="flex flex-col gap-3">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {apps.map((app) => {
+          const on = favorites.includes(app.id);
+          return (
+            <li key={app.id}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleFavorite(app.id)}
+                className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm font-medium transition-colors ${
+                  on
+                    ? "border-[color-mix(in_srgb,var(--accent-from)_60%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)] text-fg"
+                    : "border-fg/10 bg-fg/[0.03] text-ink-80 hover:bg-fg/[0.06]"
+                }`}
+              >
+                <Icon icon={app.icon} name={app.name} size={28} />
+                <span className="line-clamp-2 min-w-0 flex-1 break-words">{app.name}</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden className={on ? "text-[color:var(--accent-from)]" : "text-ink-40"}>
+                  <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+                </svg>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p aria-live="polite" className="text-sm text-ink-60">
+        {pinned === 0 ? "Nothing pinned yet." : pinned === 1 ? "1 app pinned." : `${pinned} apps pinned.`}
+      </p>
+    </div>
+  );
+}
+
+// The end: the welcome is over (it isn't offered again), and the
+// dashboard is next.
+function Done({ name, heading, passkeys }: { name: string; heading: React.RefObject<HTMLHeadingElement | null>; passkeys: number }) {
+  const { favorites } = useFavorites();
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current) return;
+    sent.current = true;
+    void fetch("/api/account/welcome", { method: "POST" }).catch(() => undefined);
+    heading.current?.focus();
+  }, [heading]);
+  return (
+    <section aria-labelledby="welcome-step" className="glass-card flex w-full max-w-xl flex-col gap-6 p-6 text-center sm:p-10">
+      <span aria-hidden className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent-from)_18%,transparent)] text-[color:var(--accent-from)]">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+      </span>
+      <div className="space-y-2">
+        <h1 id="welcome-step" ref={heading} tabIndex={-1} className="text-3xl font-bold tracking-tight outline-none">
+          You&apos;re set, {name}
+        </h1>
+        <p className="text-sm leading-relaxed text-ink-70">
+          {favorites.length > 0 ? `${favorites.length === 1 ? "1 favorite" : `${favorites.length} favorites`} first on every board. ` : ""}
+          {passkeys > 0 ? "Your passkey signs you in. " : ""}
+          Everything you chose here, and more, is on the You page.
+        </p>
+      </div>
+      <div className="flex flex-wrap justify-center gap-3">
+        {/* Moves within the page, not loads: what was just chosen is in this
+            browser, on its way to the account (#637). */}
+        <Link href="/you" className={buttonClasses("ghost", "md")}>
+          Open You
+        </Link>
+        <Link href="/" className={buttonClasses("primary", "md")}>
+          Go to your dashboard
+        </Link>
+      </div>
+    </section>
+  );
+}

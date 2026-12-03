@@ -24,6 +24,7 @@ export default function SignInSection({
   mustChangePassword,
   envPassword,
   welcome,
+  welcomePending = false,
   provider,
 }: {
   twoFactor: boolean;
@@ -34,12 +35,23 @@ export default function SignInSection({
   mustChangePassword: boolean;
   envPassword: boolean;
   welcome: boolean;
+  welcomePending?: boolean;
   provider: { label: string; connected: { name: string; linkedAt: number } | null } | null;
 }) {
   const second = secondFactorSummary(twoFactor, passkeys, required);
   return (
     <>
-      {welcome && !mustChangePassword && (
+      {/* Held for a second factor first (#449), a new account goes on to
+          its welcome once it has one (#644). */}
+      {welcomePending && (!required || twoFactor) && (
+        <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-up/40 bg-status-up/10 px-4 py-3 text-sm text-ink-90">
+          <p className="min-w-0 flex-1 basis-60">Your account is ready. A few quick choices make the dashboard yours.</p>
+          <Link href="/welcome" className={buttonClasses("primary", "sm")}>
+            Continue
+          </Link>
+        </div>
+      )}
+      {welcome && !mustChangePassword && !welcomePending && (
         <p role="status" className="mb-5 rounded-xl border border-status-up/40 bg-status-up/10 px-4 py-3 text-sm text-ink-90">
           Your password is set, and you&apos;re signed in.
           {second.on ? "" : " Add an authenticator app below, so a password alone can't sign in as you."}

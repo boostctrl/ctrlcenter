@@ -108,6 +108,14 @@ here.
   choose from the site's boards, in your order. It is listed with the
   boards, marked **Only you**, and nobody else can open it; the site's
   widgets on it stay the admin's, so they change as the site's do. (#643)
+- **A welcome at the first sign-in.** A new account's first sign-in opens
+  a short flow, one step a screen: its own password, right there, when an
+  admin set the first one; a look; the apps it uses, pinned; and a passkey,
+  where one can work; then **You're set** and the dashboard. Every step
+  after the password can be skipped, or all of them at once, and all of it
+  is on the You page afterwards. A second factor an admin requires is set
+  up first, and the welcome follows. Accounts from before aren't asked.
+  (#644)
 
 ### Changed
 

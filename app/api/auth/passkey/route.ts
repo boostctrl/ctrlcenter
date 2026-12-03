@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
   const { token } = await issueSession(request, found.account, { via: "passkey", twoFactor: true });
   await noteSignIn(found.account.id);
   notifySecurityEvent(await recordSecurityEvent("signin.ok", eventMeta(request, found.account.id)));
-  const res = NextResponse.json({ ok: true, mustChangePassword: found.account.mustChangePassword });
+  const res = NextResponse.json({ ok: true, mustChangePassword: found.account.mustChangePassword, welcome: found.account.welcome });
   res.cookies.delete({ name: SIGNIN_COOKIE, path: "/api/auth/passkey" });
   setSessionCookie(res, request, token);
   return res;

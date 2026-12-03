@@ -47,6 +47,7 @@ export default async function You({ searchParams }: { searchParams: Promise<Reco
       envPassword: usesEnvPassword(a),
       mustChangePassword: one("change") === "1" || a.mustChangePassword,
       welcome: one("welcome") === "1",
+      welcomePending: a.welcome,
       provider: label ? { label, connected: a.provider ? { name: a.provider.name, linkedAt: a.provider.linkedAt } : null } : null,
     };
   }

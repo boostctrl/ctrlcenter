@@ -2025,7 +2025,7 @@ async function signInAs(ctx, username, password, lands) {
 // account page as a member and as an admin, the page a one-time link opens
 // (live, and gone), and the Accounts & groups editor, each audited in both
 // schemes. Then the invite is used: its password is chosen, the person
-// lands signed in on their account page, and the link works no more. Both
+// lands signed in on their welcome (#644), and the link works no more. Both
 // accounts are removed at the end, so the later phases sign in as before.
 async function accountsPhase(run) {
   const MEMBER = { id: "smoke-member", name: "Smoke Member", password: "smoke-member-password" };
@@ -2071,7 +2071,12 @@ async function accountsPhase(run) {
       await run(a, "/you?section=sign-in", `account-admin-${scheme}`);
       await a.close();
       const m = await browser.newContext(opts);
-      await signInAs(m, MEMBER.id, MEMBER.password, (p) => p === "/");
+      // A new account's first sign-in opens its welcome (#644), still to
+      // come in the second scheme too: nothing here finishes it.
+      await signInAs(m, MEMBER.id, MEMBER.password, (p) => p === "/welcome");
+      await run(m, "/welcome", `welcome-${scheme}`, async (page) => {
+        await page.getByRole("heading", { name: "Pick a look" }).waitFor({ timeout: 10_000 });
+      });
       await run(m, "/you", `account-member-${scheme}`);
       // The old address still leads there, to the section it was about.
       const old = await m.newPage();
@@ -2097,9 +2102,15 @@ async function accountsPhase(run) {
     await page.getByLabel("New password").fill("smoke-invited-password");
     await page.getByLabel("The same again").fill("smoke-invited-password");
     await page.getByRole("button", { name: "Set password", exact: true }).click();
-    await page.waitForURL((u) => u.pathname === "/you", { timeout: 30_000 });
-    await page.getByText(/Your password is set, and you're signed in/).waitFor({ timeout: 10_000 });
-    if (!(await page.getByText("Smoke Invited").first().isVisible())) say("the account page isn't the invited account's");
+    // Signed in, on to the welcome (#644), which ends once skipped.
+    await page.waitForURL((u) => u.pathname === "/welcome", { timeout: 30_000 });
+    await page.getByText(/Welcome, Smoke Invited/).waitFor({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Skip the rest" }).click();
+    await page.getByRole("heading", { name: "You're set, Smoke Invited" }).waitFor({ timeout: 10_000 });
+    await page.getByRole("link", { name: "Go to your dashboard" }).click();
+    await page.waitForURL((u) => u.pathname === "/", { timeout: 30_000 });
+    await page.goto(`${base}/welcome`);
+    if (new URL(page.url()).pathname !== "/") say("the welcome was offered again after it ended");
     await guest.close();
     const listed = (await (await api("get", "/api/accounts")).json()).accounts.find((x) => x.id === "smoke-invited");
     if (!listed?.hasPassword || listed.invite !== null) say("using the link didn't set the password and spend the link");
@@ -2109,7 +2120,7 @@ async function accountsPhase(run) {
     await gone.goto(`${base}/invite/${token}`);
     await gone.getByRole("heading", { name: "This link can't be used" }).waitFor({ timeout: 10_000 });
     await again.close();
-    console.log("ok    an invite link sets a password once, signs the person in on their account page, and then is gone");
+    console.log("ok    an invite link sets a password once, signs the person in to their welcome, and then is gone");
   } catch (e) {
     failures.push(`accounts: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
   } finally {
