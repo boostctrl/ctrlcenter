@@ -339,6 +339,13 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
             Arrange on the board
           </Link>
         )}
+        {/* The board on a wall tablet (#548): its address to open there,
+            and only a public board, since a kiosk shows what a visitor sees. */}
+        {savedBoardIds.has(board.id) && board.visibility === "public" && (
+          <a href={`${href}?kiosk`} target="_blank" rel="noreferrer" className={buttonClasses("ghost", "sm")}>
+            Open as a kiosk
+          </a>
+        )}
         <RowMenu
           text="Add widget"
           label="Add a widget to this board"

@@ -209,7 +209,9 @@ export async function viewerIsAdmin(): Promise<boolean> {
   return isAdminSession((await readConfigInternal()).auth);
 }
 
-export async function readPublicConfig(request?: NextRequest, opts: { held?: boolean } = {}): Promise<{
+// `visitor` reads it as a signed-out visitor would, whoever is signed in:
+// for a kiosk (#548), which shows a board as a visitor sees it.
+export async function readPublicConfig(request?: NextRequest, opts: { held?: boolean; visitor?: boolean } = {}): Promise<{
   config: Omit<Config, "auth">;
   isAdmin: boolean;
   // Who is looking (#423): null for a signed-out visitor. Private apps and
@@ -217,7 +219,7 @@ export async function readPublicConfig(request?: NextRequest, opts: { held?: boo
   viewer: Viewer | null;
 }> {
   const config = await readConfigInternal();
-  const viewer = request ? await viewerOf(request, config.auth) : await viewerFromCookies(config.auth, opts);
+  const viewer = opts.visitor ? null : request ? await viewerOf(request, config.auth) : await viewerFromCookies(config.auth, opts);
   const isAdmin = viewer?.isAdmin === true;
   const safe = stripSecrets(stripAuth(config));
   const apps = visibleTo(safe.apps, viewer);

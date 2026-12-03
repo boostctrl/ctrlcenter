@@ -16,6 +16,7 @@ import { packKey, resolveThemeGallery } from "@/lib/theme";
 import BoardTheme from "@/components/BoardTheme";
 import SiteBar from "@/components/site-bar/SiteBar";
 import { CustomizeProvider } from "@/components/Customize";
+import Kiosk from "@/components/Kiosk";
 
 // One board, server-rendered (#298): the home page (`boardId` null, the first
 // board this visitor can open) or /b/<id>. A private board is a 404 for
@@ -26,17 +27,21 @@ export default async function BoardPage({
   boardId,
   edit,
   mine = false,
+  kiosk = false,
 }: {
   boardId: string | null;
   // ?edit=1, the deep link from Admin → Boards & widgets (admins only).
   edit: boolean;
   mine?: boolean;
+  // ?kiosk (#548): the board on a wall tablet, as a visitor sees it, with
+  // no page chrome.
+  kiosk?: boolean;
 }) {
   // readPublicConfig already dropped private apps/bookmarks for guests, and
   // everything derived from the lists (search matches, per-app bangs, group
   // headings) follows from the filtered arrays for free. `isAdmin` also
   // unlocks the layout-editor UI (saves go through the gated API).
-  const pub = await readPublicConfig();
+  const pub = await readPublicConfig(undefined, { visitor: kiosk });
   const { config, isAdmin, viewer } = pub;
   const { settings, apps, bookmarks } = config;
 
@@ -59,7 +64,7 @@ export default async function BoardPage({
     if (pick.kind === "signIn") redirect("/login");
     if (pick.kind === "nothing") return <NothingShared site={pub} />;
     if (pick.kind === "notFound") notFound();
-    if (pick.kind === "home") redirect(edit && isAdmin ? "/?edit=1" : "/");
+    if (pick.kind === "home") redirect(kiosk ? "/?kiosk" : edit && isAdmin ? "/?edit=1" : "/");
     board = pick.board;
   }
 
@@ -76,7 +81,7 @@ export default async function BoardPage({
   const rows = rowsFor(resolved, config.widgets, apps, isAdmin);
   const widgets = mine ? rows.filter((w) => !w.hidden) : rows;
   const onShow = new Set(widgets.map((w) => w.id));
-  const editable = isAdmin && !mine;
+  const editable = isAdmin && !mine && !kiosk;
   const data = await loadHomeData({
     settings,
     instances: editable ? config.widgets : config.widgets.filter((w) => onShow.has(w.id)),
@@ -102,43 +107,55 @@ export default async function BoardPage({
   const gallery = resolveThemeGallery(config.themes).map((r) => r.pack);
   const boardTheme = board.theme ? boardDefaultTheme(settings.theme, board, gallery) : null;
 
+  const main = (
+    <main
+      id="main-content"
+      style={
+        {
+          "--top-gap": `${smallScreenTopGap(topGap)}px`,
+          "--top-gap-lg": `${topGap}px`,
+        } as React.CSSProperties
+      }
+      className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-12 px-6 pt-[var(--top-gap)] pb-24 sm:px-10 lg:pt-[var(--top-gap-lg)]"
+    >
+      {!hasGreeting && <h1 className="sr-only">{boardName(board)}</h1>}
+      <BoardTheme theme={boardTheme} />
+      <Dashboard
+        // A fresh editor (state, undo stack) per board.
+        key={board.id}
+        boardId={board.id}
+        isHome={!mine && board.id === config.boards[0].id}
+        boardName={boardName(board)}
+        widgets={widgets}
+        scale={scale}
+        gap={gap}
+        topGap={topGap}
+        data={data}
+        // The editor's board menu (#303); only the admin edits.
+        boards={editable ? config.boards.map(({ id, name, visibility, theme }) => ({ id, name, visibility, theme })) : []}
+        packs={editable ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
+      />
+      {/* A kiosk has no keyboard to jump between boards with. */}
+      {!kiosk && <BoardKeys boards={nav.boards} />}
+    </main>
+  );
+
   return (
     <StatusProvider enabled={statusEnabled}>
       <EditModeProvider isAdmin={editable} initialEditing={editable && edit}>
         {/* Your own changes to the board, which only you see (#642): its
             menus turn Customize on too (#643). */}
         <CustomizeProvider>
-          {/* Flush with the top edge, above the board's own top gap (#640). */}
-          <SiteBar site={pub} current={`board:${board.id}`} here={here} onBoard />
-          <main
-            id="main-content"
-            style={
-              {
-                "--top-gap": `${smallScreenTopGap(topGap)}px`,
-                "--top-gap-lg": `${topGap}px`,
-              } as React.CSSProperties
-            }
-            className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-12 px-6 pt-[var(--top-gap)] pb-24 sm:px-10 lg:pt-[var(--top-gap-lg)]"
-          >
-            {!hasGreeting && <h1 className="sr-only">{boardName(board)}</h1>}
-            <BoardTheme theme={boardTheme} />
-            <Dashboard
-              // A fresh editor (state, undo stack) per board.
-              key={board.id}
-              boardId={board.id}
-              isHome={!mine && board.id === config.boards[0].id}
-              boardName={boardName(board)}
-              widgets={widgets}
-              scale={scale}
-              gap={gap}
-              topGap={topGap}
-              data={data}
-              // The editor's board menu (#303); only the admin edits.
-              boards={editable ? config.boards.map(({ id, name, visibility, theme }) => ({ id, name, visibility, theme })) : []}
-              packs={editable ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
-            />
-            <BoardKeys boards={nav.boards} />
-          </main>
+          {kiosk ? (
+            // No site bar or bottom bar, no editing (#548).
+            <Kiosk exit={here}>{main}</Kiosk>
+          ) : (
+            <>
+              {/* Flush with the top edge, above the board's own top gap (#640). */}
+              <SiteBar site={pub} current={`board:${board.id}`} here={here} onBoard />
+              {main}
+            </>
+          )}
         </CustomizeProvider>
       </EditModeProvider>
     </StatusProvider>

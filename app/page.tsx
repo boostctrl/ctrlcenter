@@ -9,5 +9,6 @@ export default async function HomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  return <BoardPage boardId={null} edit={params.edit === "1"} />;
+  // ?kiosk (#548): the board on a wall tablet, chrome-free.
+  return <BoardPage boardId={null} edit={params.edit === "1"} kiosk={"kiosk" in params} />;
 }

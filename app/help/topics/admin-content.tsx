@@ -188,6 +188,24 @@ export function Boards() {
           deleting a board keeps its widgets.
         </P>
       </Part>
+      <Part title="A board as a kiosk">
+        <P>
+          Any public board opens on a wall tablet as a kiosk: add{" "}
+          <Code>?kiosk</Code> to its address (<Code>/?kiosk</Code> for the
+          first board, <Code>/b/kitchen?kiosk</Code> for another), or press{" "}
+          <strong>Open as a kiosk</strong> on Admin → Boards &amp; widgets.
+          It shows the board as a signed-out visitor sees it, with no site
+          bar or bottom bar and no editing. The pointer hides while it
+          rests, the screen is kept awake where the browser allows it,
+          what the server drew (a calendar, a feed) is drawn again every ten
+          minutes, and the page reloads itself after CtrlCenter is upgraded
+          or restarted. Against burn-in, the layout drifts a few pixels now
+          and then, and the screen dims from 22:00 to 07:00. Hold any corner
+          for three seconds to leave. Sign the tablet out: a kiosk shows
+          what a visitor sees, but leaving it lands on the board as whoever
+          is signed in.
+        </P>
+      </Part>
       <Part title="Home-page components">
         <P>
           The dashboard is a grid of widgets you arrange in place. Choose

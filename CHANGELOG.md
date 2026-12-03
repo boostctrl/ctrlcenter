@@ -143,6 +143,13 @@ here.
 - **Request a movie or a series from the search.** With Seerr's actions on,
   typing "request" and a title lists what Seerr can still be asked for;
   Enter asks for it (a series whole), as you. (#546)
+- **A board as a kiosk.** Any public board opens on a wall tablet with
+  `?kiosk` on its address, or **Open as a kiosk** on Admin → Boards &
+  widgets: the board as a visitor sees it, with no site bar or bottom bar
+  and no editing. The pointer hides while it rests, the screen stays awake
+  where the browser allows, the page keeps itself current and reloads after
+  an upgrade, and against burn-in the layout drifts a little and the screen
+  dims at night. Hold any corner for three seconds to leave. (#548)
 
 ### Changed
 

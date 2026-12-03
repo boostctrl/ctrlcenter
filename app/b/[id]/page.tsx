@@ -22,5 +22,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // Every board after the first, at /b/<id> (#298).
 export default async function Board({ params, searchParams }: Props) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  return <BoardPage boardId={id} edit={query.edit === "1"} />;
+  // ?kiosk (#548): the board on a wall tablet, chrome-free.
+  return <BoardPage boardId={id} edit={query.edit === "1"} kiosk={"kiosk" in query} />;
 }

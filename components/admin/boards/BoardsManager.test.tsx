@@ -120,6 +120,8 @@ describe("Boards & widgets: one board at a time (#588)", () => {
     expect((screen.getByRole("switch", { name: "Show Clock on the Home board" }) as HTMLInputElement).checked).toBe(false);
     // The page that opens the board in the layout editor.
     expect(screen.getByRole("link", { name: "Arrange on the board" }).getAttribute("href")).toBe("/?edit=1");
+    // A public board opens on a wall tablet too (#548).
+    expect(screen.getByRole("link", { name: "Open as a kiosk" }).getAttribute("href")).toBe("/?kiosk");
   });
 
   it("shows another board's own arrangement", async () => {
