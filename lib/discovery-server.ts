@@ -59,8 +59,9 @@ export const sourcesOf = (config: Pick<Config, "integrations">) => config.integr
 
 const nameOf = (i: Integration) => i.name.trim() || SERVICE_META[i.type].label;
 
-// The icon set's names, from its metadata, parsed once a refresh.
-async function iconIndex(): Promise<IconIndex | null> {
+// The icon set's names, from its metadata, parsed once a refresh. An
+// import matches its icons by them too (#544).
+export async function iconSetIndex(): Promise<IconIndex | null> {
   const text = await getCdnIconMetadata().catch(() => null);
   if (text === null) return null;
   if (state.icons?.source !== text) {
@@ -105,7 +106,7 @@ async function readSource(i: Integration & { type: SourceType }, icons: IconInde
 }
 
 async function read(sources: (Integration & { type: SourceType })[]): Promise<Discovery> {
-  const icons = await iconIndex();
+  const icons = await iconSetIndex();
   const settled = await Promise.allSettled(sources.map((s) => readSource(s, icons)));
   // Docker's labels first: the admin wrote those.
   const lists: { first: boolean; found: FoundService[] }[] = [];

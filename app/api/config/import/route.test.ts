@@ -1,0 +1,109 @@
+import { describe, it, expect, beforeAll, vi } from "vitest";
+import fs from "node:fs/promises";
+import * as YAML from "js-yaml";
+import { useScratchConfig, request, adminSession, memberSession, staleSession } from "@/lib/testing/routes";
+import type { ImportPreview } from "@/lib/import/types";
+
+// Bringing another dashboard's setup in (#544): read and shown first, then
+// what's picked merged into the config, nothing replaced.
+vi.mock("@/lib/icon-cache", () => ({ getCdnIconMetadata: vi.fn(async () => JSON.stringify({ plex: {}, sonarr: {} })) }));
+
+let preview: typeof import("./preview/route").POST;
+let apply: typeof import("./route").POST;
+let admin: string;
+let sam: string;
+
+const SERVICES = `
+- Media:
+    - Plex:
+        icon: plex.png
+        href: https://plex.home.lan
+        siteMonitor: https://plex.home.lan
+    - Sonarr:
+        href: https://sonarr.home.lan
+        widget:
+          type: sonarr
+          url: http://sonarr:8989
+          key: abc123
+- Tools:
+    - Wiki:
+        href: https://wiki.lan
+`;
+
+const read = async (session?: string) =>
+  preview(request("/api/config/import/preview", { method: "POST", body: { files: [{ name: "services.yaml", text: SERVICES }] }, session }));
+const add = (body: unknown, session?: string) => apply(request("/api/config/import", { method: "POST", body, session }));
+
+beforeAll(async () => {
+  const configPath = await useScratchConfig();
+  vi.stubEnv("ADMIN_PASSWORD", "pw");
+  await fs.writeFile(configPath, YAML.dump({ apps: [{ id: "wiki", name: "Wiki", url: "https://wiki.lan" }] }), "utf8");
+  ({ POST: preview } = await import("./preview/route"));
+  ({ POST: apply } = await import("./route"));
+  admin = await adminSession();
+  sam = await memberSession("sam");
+});
+
+describe("POST /api/config/import/preview", () => {
+  it("is the admin's alone, and refuses an empty or oversized read", async () => {
+    expect((await read()).status).toBe(401);
+    expect((await read(sam)).status).toBe(401);
+    expect((await preview(request("/api/config/import/preview", { method: "POST", body: { files: [] }, session: admin }))).status).toBe(400);
+    const big = { files: [{ name: "big.yaml", text: "x".repeat(2 * 1024 * 1024 + 1) }] };
+    const res = await preview(request("/api/config/import/preview", { method: "POST", body: big, session: admin }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/too big/);
+  });
+
+  it("shows what the files hold, marking what's here already, and saves nothing", async () => {
+    const res = await read(admin);
+    const p = (await res.json()) as ImportPreview;
+    expect(p.files).toEqual([{ name: "services.yaml", as: "Homepage services" }]);
+    expect(p.apps.map((a) => [a.name, a.icon, a.exists ?? false])).toEqual([
+      ["Plex", "plex", false],
+      ["Sonarr", "sonarr", false],
+      ["Wiki", "", true],
+    ]);
+    expect(p.integrations).toEqual([expect.objectContaining({ ref: "integration:0", type: "sonarr", apiKey: "abc123" })]);
+    const { readConfigInternal } = await import("@/lib/config");
+    expect((await readConfigInternal()).apps).toHaveLength(1);
+  });
+});
+
+describe("POST /api/config/import", () => {
+  it("merges the apps picked, in their groups, with their checks", async () => {
+    const p = (await (await read(admin)).json()) as ImportPreview;
+    const res = await add({ apps: p.apps.filter((a) => !a.exists) }, admin);
+    expect(await res.json()).toEqual({ apps: 2, bookmarks: 0, integrations: 0, channels: 0 });
+    const { readConfigInternal } = await import("@/lib/config");
+    const config = await readConfigInternal();
+    expect(config.apps.map((a) => a.name)).toEqual(["Wiki", "Plex", "Sonarr"]);
+    const plex = config.apps.find((a) => a.name === "Plex")!;
+    expect(plex).toMatchObject({ icon: "plex", monitor: true, checkType: "http", expectStatus: "200-399" });
+    expect(config.groups.find((g) => g.id === plex.group)?.name).toBe("Media");
+    expect(config.apps.find((a) => a.name === "Sonarr")?.monitor).toBe(false);
+  });
+
+  it("asks for a recent confirmation before adding an integration, and keeps its key", async () => {
+    const p = (await (await read(admin)).json()) as ImportPreview;
+    await staleSession(admin);
+    const refused = await add({ integrations: p.integrations }, admin);
+    expect(refused.status).toBe(403);
+    const fresh = await adminSession();
+    expect(await (await add({ integrations: p.integrations }, fresh)).json()).toMatchObject({ integrations: 1 });
+    const { readConfigInternal } = await import("@/lib/config");
+    expect((await readConfigInternal()).integrations).toEqual([
+      expect.objectContaining({ id: "sonarr", type: "sonarr", url: "http://sonarr:8989", apiKey: "abc123", enabled: true }),
+    ]);
+    // A second of the type gets an id of its own.
+    await add({ integrations: p.integrations }, fresh);
+    expect((await readConfigInternal()).integrations.map((i) => i.id)).toEqual(["sonarr", expect.stringMatching(/^sonarr-[0-9a-f]{6}$/)]);
+  });
+
+  it("refuses a pick that isn't one, saying which", async () => {
+    const res = await add({ apps: [{ name: "Bad", url: "ftp://x", group: "", check: { monitor: false, checkType: "http" } }] }, admin);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/^The app "Bad" can't be added: url/);
+    expect((await add({ apps: [] })).status).toBe(401);
+  });
+});

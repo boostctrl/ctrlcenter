@@ -1089,6 +1089,9 @@ describe("readConfigInternal stays off public surfaces", () => {
     // Services found on the admin's servers (#542): admin-only, read once
     // for the session and the integrations.
     "app/api/monitor/discovery/route.ts",
+    // An import's merge (#544): admin-only, read once for the session and
+    // the step-up.
+    "app/api/config/import/route.ts",
     // What needs the admin (#591): admin-only, and read once per poll.
     "app/api/overview/route.ts",
     // Admin-only per-service detail: same read-once-then-gate as the snapshot.

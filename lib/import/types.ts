@@ -1,0 +1,82 @@
+// Importing another dashboard's or monitor's setup (#544): what a file
+// becomes, shown before anything is saved. Each source's reader turns its
+// files into these; the admin picks which to keep, and the server merges
+// those into the config. Safe on the client.
+import type { CheckType } from "../status";
+import type { ServiceId } from "../services/ids";
+import type { AlertType, ChannelType } from "../schema/alerts";
+
+// How an imported app is checked.
+export type ImportCheck = {
+  monitor: boolean;
+  checkType: CheckType;
+  port?: number;
+  keyword?: string;
+  jsonQuery?: string;
+  expectStatus?: string;
+  // Minutes between checks, seconds before one gives up, and tries before
+  // it counts as down: only where the source set them.
+  interval?: number;
+  timeout?: number;
+  retries?: number;
+};
+
+// Every item has `ref`, its place in this preview, by which the admin's
+// picks come back, and `exists` when something like it is there already
+// (it starts unpicked). `note` says what changed on the way in.
+type Item = { ref: string; exists?: boolean; note?: string };
+
+export type ImportedApp = Item & {
+  name: string;
+  subtitle: string;
+  url: string;
+  icon: string;
+  group: string;
+  check: ImportCheck;
+};
+
+export type ImportedBookmark = Item & { name: string; url: string; icon: string; group: string };
+
+export type ImportedIntegration = Item & {
+  type: ServiceId;
+  name: string;
+  url: string;
+  username: string;
+  password: string;
+  apiKey: string;
+};
+
+export type ImportedChannel = Item & {
+  type: ChannelType;
+  name: string;
+  format?: AlertType;
+  url?: string;
+  token?: string;
+  chatId?: string;
+  userKey?: string;
+  smtp?: { host: string; port: number; secure: boolean; user: string; pass: string; from: string; to: string };
+};
+
+// Something in a file that isn't brought in, and why.
+export type ImportSkip = { what: string; why: string };
+
+// What a file was read as ("Homepage services"), or why it couldn't be.
+export type ImportFileRead = { name: string; as: string | null; error?: string };
+
+export type ImportItems = {
+  apps: ImportedApp[];
+  bookmarks: ImportedBookmark[];
+  integrations: ImportedIntegration[];
+  channels: ImportedChannel[];
+  skipped: ImportSkip[];
+};
+
+export type ImportPreview = ImportItems & { files: ImportFileRead[] };
+
+// A file to read: its name and its text.
+export type ImportFile = { name: string; text: string };
+
+export const MAX_IMPORT_FILES = 10;
+export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+
+export const emptyItems = (): ImportItems => ({ apps: [], bookmarks: [], integrations: [], channels: [], skipped: [] });

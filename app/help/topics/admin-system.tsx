@@ -1,7 +1,7 @@
 // The admin guide: people and the system. Moved from the one long
 // help page (#277) into its topics; each Part is a section with its own
 // heading and anchor (app/help/ui.tsx).
-import { A, Code, P, Part } from "../ui";
+import { A, Code, LIST_CLASS, P, Part } from "../ui";
 
 export function Accounts() {
   return (
@@ -201,6 +201,39 @@ export function Backup() {
           notes ride along too, with the outages they describe, and each
           account&apos;s own look, favorites and settings, which an import
           puts back for the accounts the instance has.
+        </P>
+      </Part>
+      <Part title="Bringing in another dashboard">
+        <P>
+          <strong>Bring in from another dashboard</strong>, on{" "}
+          <strong>Admin → Backup</strong>, adds another dashboard&apos;s
+          setup to yours: choose its files, or paste one, and{" "}
+          <em>Read</em> shows what each holds, with what isn&apos;t here yet
+          picked. <em>Add</em> brings in what&apos;s picked. Nothing you have
+          is replaced, and something with the name or address of what you
+          have is shown as <em>already here</em>, unpicked. What can&apos;t
+          come in is listed with the reason, and icons are matched to the
+          built-in set by name.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>Homepage</strong>: <Code>services.yaml</Code>,{" "}
+            <Code>bookmarks.yaml</Code> and <Code>widgets.yaml</Code>.
+            Services become apps in their groups, checked where Homepage
+            checked them (<Code>siteMonitor</Code> over HTTP,{" "}
+            <Code>ping</Code> by ping); their widgets for Sonarr, Radarr,
+            qBittorrent, AdGuard Home, Tautulli, Overseerr or Jellyseerr,
+            Portainer, TrueNAS, UniFi and Gluetun become integrations, keys
+            and all. A key written as{" "}
+            <Code>{"{{HOMEPAGE_VAR_NAME}}"}</Code> comes in as{" "}
+            <Code>{"${HOMEPAGE_VAR_NAME}"}</Code>: give CtrlCenter&apos;s
+            container the same variable. Homepage&apos;s information widgets
+            have no counterpart and stay behind.
+          </li>
+        </ul>
+        <P>
+          Adding integrations or alert channels asks you to confirm
+          it&apos;s you if you haven&apos;t lately, as their own pages do.
         </P>
       </Part>
     </>

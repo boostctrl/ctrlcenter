@@ -7,11 +7,13 @@ import { useToast } from "./Toast";
 import { useConfirm } from "./Confirm";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
+import ImportFrom from "./ImportFrom";
 
 // Export and import of the whole configuration, on a page of their own
 // (#584); they were two buttons in the old portal's header, the export
 // behind a dialog. A backup leaves secrets out unless asked (#366), and an
 // import replaces everything, so it shows what the file holds and asks first.
+// Another dashboard's setup is brought in beside what's here (#544).
 export default function Backup() {
   const fileRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
@@ -150,6 +152,11 @@ export default function Backup() {
           />
         </div>
       </Card>
+
+      {/* Its preview lists a whole dashboard: it spans the grid. */}
+      <div className="@5xl:col-span-2">
+        <ImportFrom />
+      </div>
     </>
   );
 }

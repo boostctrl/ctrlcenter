@@ -164,6 +164,13 @@ here.
   once its key is in and its connection check passes. A container running
   one of those images is found without labels, at the port its page is on.
   (#543)
+- **Bring in another dashboard.** Admin → Backup has a **Bring in from
+  another dashboard** card: choose or paste Homepage's `services.yaml`,
+  `bookmarks.yaml` and `widgets.yaml`, see what they hold, and pick what to
+  add. Services become apps in their groups, checked where Homepage checked
+  them; the widgets for services CtrlCenter connects to become
+  integrations, keys and all; bookmarks come in as bookmarks. Nothing you
+  have is replaced, and what's already here starts unpicked. (#544)
 
 ### Changed
 

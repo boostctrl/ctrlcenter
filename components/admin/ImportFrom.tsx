@@ -1,0 +1,285 @@
+"use client";
+
+import { useRef, useState, type ChangeEvent } from "react";
+import Icon from "@/components/Icon";
+import { SERVICE_META } from "@/lib/services/ids";
+import { MAX_IMPORT_FILES, type ImportFile, type ImportPreview } from "@/lib/import/types";
+import { Button, Card, TextArea, subCardClasses } from "./ui";
+import { useToast } from "./Toast";
+import { apiErrorMessage } from "./apiError";
+import { fetchWithReauth } from "./reauth";
+
+// Bringing in another dashboard's setup (#544): its files chosen or pasted,
+// read on the server and shown, and only what the admin keeps is added to
+// what's here. Nothing is replaced.
+
+type Kind = "apps" | "bookmarks" | "integrations" | "channels";
+const KINDS: { kind: Kind; title: string }[] = [
+  { kind: "apps", title: "Apps" },
+  { kind: "bookmarks", title: "Bookmarks" },
+  { kind: "integrations", title: "Integrations" },
+  { kind: "channels", title: "Alert channels" },
+];
+
+const host = (url: string | undefined) => {
+  try {
+    return new URL(url ?? "").host;
+  } catch {
+    return url ?? "";
+  }
+};
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// One line under an item's name: where it goes and what it brings.
+function detail(kind: Kind, item: ImportPreview[Kind][number]): string {
+  if (kind === "apps") {
+    const a = item as ImportPreview["apps"][number];
+    const check = !a.check.monitor ? "not checked" : a.check.checkType === "http" ? "HTTP check" : a.check.checkType === "icmp" ? "ping" : `${a.check.checkType} check`;
+    return [host(a.url), a.group || "no group", check].join(" · ");
+  }
+  if (kind === "bookmarks") {
+    const b = item as ImportPreview["bookmarks"][number];
+    return [host(b.url), b.group].join(" · ");
+  }
+  if (kind === "integrations") {
+    const i = item as ImportPreview["integrations"][number];
+    const signIn = i.apiKey || i.password ? "with its sign-in" : "";
+    return [SERVICE_META[i.type].label, host(i.url), signIn].filter(Boolean).join(" · ");
+  }
+  const c = item as ImportPreview["channels"][number];
+  return [c.type, host(c.url) || c.chatId || c.smtp?.to || ""].filter(Boolean).join(" · ");
+}
+
+const iconOf = (kind: Kind, item: ImportPreview[Kind][number]): string =>
+  kind === "integrations" ? SERVICE_META[(item as ImportPreview["integrations"][number]).type].icon : ((item as { icon?: string }).icon ?? "");
+
+const labelOf = (kind: Kind, item: ImportPreview[Kind][number]): string =>
+  item.name || (kind === "integrations" ? SERVICE_META[(item as ImportPreview["integrations"][number]).type].label : "Unnamed");
+
+export default function ImportFrom() {
+  const toast = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<ImportFile[]>([]);
+  const [pasted, setPasted] = useState("");
+  const [reading, setReading] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  // The refs of the items to add.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+
+  async function choose(e: ChangeEvent<HTMLInputElement>) {
+    const chosen = [...(e.target.files ?? [])];
+    e.target.value = "";
+    const read = await Promise.all(chosen.map(async (f) => ({ name: f.name, text: await f.text() })));
+    setFiles((now) => [...now.filter((f) => !read.some((r) => r.name === f.name)), ...read].slice(0, MAX_IMPORT_FILES));
+  }
+
+  async function read() {
+    const all = [...files, ...(pasted.trim() ? [{ name: "Pasted text", text: pasted }] : [])];
+    if (all.length === 0) return;
+    setReading(true);
+    try {
+      const res = await fetch("/api/config/import/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files: all }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast(apiErrorMessage(body, "Couldn't read those files"), "error");
+        return;
+      }
+      const p = body as ImportPreview;
+      setPreview(p);
+      // What isn't here yet starts picked.
+      setPicked(new Set(KINDS.flatMap(({ kind }) => p[kind].filter((i) => !i.exists).map((i) => i.ref))));
+    } catch {
+      toast("Couldn't read those files", "error");
+    } finally {
+      setReading(false);
+    }
+  }
+
+  function startOver() {
+    setPreview(null);
+    setPicked(new Set());
+    setFiles([]);
+    setPasted("");
+  }
+
+  async function add() {
+    if (!preview) return;
+    const body = Object.fromEntries(KINDS.map(({ kind }) => [kind, preview[kind].filter((i) => picked.has(i.ref))]));
+    setAdding(true);
+    try {
+      const res = await fetchWithReauth("/api/config/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast(apiErrorMessage(data, "Couldn't add them"), "error");
+        return;
+      }
+      const c = data as Record<Kind, number>;
+      const said = [
+        c.apps && plural(c.apps, "app"),
+        c.bookmarks && plural(c.bookmarks, "bookmark"),
+        c.integrations && plural(c.integrations, "integration"),
+        c.channels && plural(c.channels, "alert channel"),
+      ].filter(Boolean);
+      toast(`Added ${said.join(", ")} — reloading…`);
+      // The admin's pages hold the lists they loaded with.
+      setTimeout(() => window.location.reload(), 900);
+    } catch {
+      toast("Couldn't add them", "error");
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  const toggle = (refs: string[], on: boolean) =>
+    setPicked((now) => {
+      const next = new Set(now);
+      for (const r of refs) {
+        if (on) next.add(r);
+        else next.delete(r);
+      }
+      return next;
+    });
+  const count = picked.size;
+
+  return (
+    <Card
+      title="Bring in from another dashboard"
+      intro="Homepage's services.yaml, bookmarks.yaml and widgets.yaml: apps, bookmarks, and the integrations their widgets connect to. You choose what to add before anything is saved, and nothing here is replaced."
+    >
+      {!preview ? (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" type="button" onClick={() => fileRef.current?.click()}>
+              Choose files
+            </Button>
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              accept=".yaml,.yml,.json,.html,.htm,.txt"
+              onChange={choose}
+              aria-label="Files to bring in"
+              className="hidden"
+            />
+            {files.map((f) => (
+              <span key={f.name} className="inline-flex items-center gap-1 rounded-full border border-fg/15 py-0.5 pr-1 pl-2.5 text-xs">
+                {f.name}
+                <button
+                  type="button"
+                  aria-label={`Remove ${f.name}`}
+                  onClick={() => setFiles((now) => now.filter((x) => x.name !== f.name))}
+                  className="grid h-5 w-5 place-items-center rounded-full text-ink-60 hover:bg-fg/10 hover:text-fg"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+          <TextArea
+            label="Or paste a file"
+            mono
+            rows={5}
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+            placeholder={"- Media:\n    - Plex:\n        href: http://plex.lan:32400\n        icon: plex.png"}
+          />
+          <div>
+            <Button type="button" onClick={() => void read()} disabled={reading || (files.length === 0 && !pasted.trim())}>
+              {reading ? "Reading…" : "Read"}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-5">
+          <ul aria-label="Files read" className="flex flex-col gap-1 text-sm">
+            {preview.files.map((f) => (
+              <li key={f.name} className={f.as ? "text-ink-70" : "text-status-down"}>
+                <span className="font-medium">{f.name}</span>: {f.as ?? f.error}
+              </li>
+            ))}
+          </ul>
+          {KINDS.map(({ kind, title }) => {
+            const items = preview[kind];
+            if (items.length === 0) return null;
+            const on = items.filter((i) => picked.has(i.ref)).length;
+            return (
+              // min-w-0: a fieldset otherwise won't shrink below its widest
+              // line, and a long name runs out of the card.
+              <fieldset key={kind} className="flex min-w-0 flex-col gap-1">
+                <legend className="mb-1 flex w-full items-center gap-3">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      className="accent-focus h-4 w-4"
+                      checked={on === items.length}
+                      ref={(el) => {
+                        if (el) el.indeterminate = on > 0 && on < items.length;
+                      }}
+                      onChange={(e) => toggle(items.map((i) => i.ref), e.target.checked)}
+                    />
+                    {title}
+                  </label>
+                  <span className="text-xs text-ink-55">
+                    {on} of {items.length}
+                  </span>
+                </legend>
+                <ul className={`${subCardClasses} flex flex-col p-1`}>
+                  {items.map((item) => (
+                    <li key={item.ref}>
+                      <label className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-fg/[0.04]">
+                        <input
+                          type="checkbox"
+                          className="accent-focus mt-1 h-4 w-4 shrink-0"
+                          checked={picked.has(item.ref)}
+                          onChange={(e) => toggle([item.ref], e.target.checked)}
+                        />
+                        {kind !== "channels" && <Icon icon={iconOf(kind, item)} name={labelOf(kind, item)} size={20} />}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+                            {labelOf(kind, item)}
+                            {item.exists && <span className="text-xs font-normal text-status-warning">already here</span>}
+                          </span>
+                          <span className="block truncate text-xs text-ink-55">{detail(kind, item)}</span>
+                          {item.note && <span className="block text-xs text-ink-70 [overflow-wrap:anywhere]">{item.note}</span>}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+            );
+          })}
+          {preview.skipped.length > 0 && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-ink-70">Not brought in: {preview.skipped.length}</summary>
+              <ul className="mt-2 flex flex-col gap-1">
+                {preview.skipped.map((s, i) => (
+                  <li key={i} className="text-ink-60">
+                    <span className="font-medium text-ink-80">{s.what}</span>: {s.why}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" onClick={() => void add()} disabled={adding || count === 0}>
+              {adding ? "Adding…" : count === 0 ? "Nothing picked" : `Add ${plural(count, "item")}`}
+            </Button>
+            <Button variant="ghost" type="button" onClick={startOver} disabled={adding}>
+              Start over
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
