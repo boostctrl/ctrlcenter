@@ -6,7 +6,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 // enter it at all. `isAdmin` is decided server-side (app/page.tsx via
 // isAdminSession) and only unlocks the editor UI — every save still goes
 // through the session-gated settings API. The default value keeps consumers
-// (FloatingNav renders on every page) working where no provider exists.
+// (the site bar renders on every page) working where no provider exists.
 const EditModeContext = createContext<{
   isAdmin: boolean;
   editing: boolean;

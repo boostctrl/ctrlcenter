@@ -697,6 +697,19 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
+/* On a phone the bottom bar (#641) is fixed along the bottom edge: every
+   page ends above it, so nothing scrolls out of reach under it. A spacer
+   after the page, not the body's padding: html and body are 100% tall, so
+   padding would sit inside a box the page already overflows and add no
+   room to scroll. */
+@media (width < 48rem) {
+  body:has([data-bottom-bar])::after {
+    content: "";
+    display: block;
+    height: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Native <select> dropdown lists are OS-rendered and otherwise inherit the
    control's translucent fill + near-white ink, which reads as light-on-light.
    Give the options the solid theme surface colors so the open list matches the

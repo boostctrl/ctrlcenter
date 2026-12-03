@@ -3,9 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readPublicConfig } from "@/lib/api-auth";
 import StatusDetail from "@/components/StatusDetail";
-import PageNav from "@/components/PageNav";
-import FloatingNav from "@/components/FloatingNav";
-import { navPages } from "@/lib/nav";
 import { monitoredApps } from "@/lib/schema";
 import SiteBar from "@/components/site-bar/SiteBar";
 
@@ -33,7 +30,7 @@ export default async function StatusDetailRoute({ params }: Params) {
   // only trust, same as the home-page layout editor; the note API re-checks
   // the session on every write.
   const pub = await readPublicConfig();
-  const { config, isAdmin, viewer } = pub;
+  const { config, isAdmin } = pub;
   const { settings } = config;
   const app = monitoredApps(config.apps).find((a) => a.id === id);
   if (!app) notFound();
@@ -46,7 +43,6 @@ export default async function StatusDetailRoute({ params }: Params) {
           {/* The strip's emphasized (unlinked) Status entry would strand a
               detail page without a way back up, so here — one level below a
               listed page — it stays a link and nothing is current. */}
-          <PageNav current={null} {...navPages(config, viewer)} />
           <h1 className="mt-3 text-3xl font-bold">{app.name}</h1>
         </div>
 
@@ -85,9 +81,6 @@ export default async function StatusDetailRoute({ params }: Params) {
           </p>
         )}
       </main>
-      {settings.settingsButton && (
-        <FloatingNav {...navPages(config, viewer)} />
-      )}
     </>
   );
 }

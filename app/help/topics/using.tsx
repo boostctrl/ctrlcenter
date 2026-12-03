@@ -24,8 +24,13 @@ export function GettingAround() {
           than the first shows its name where the greeting goes.
         </P>
         <P>
-          On a phone, pages open with a slim strip of the site&apos;s boards
-          and pages, and the menu button sits in the corner instead.
+          On a phone, the <strong>bottom bar</strong> does the same work
+          along the bottom edge: <strong>Home</strong>,{" "}
+          <strong>Boards</strong> (the boards and the pages, in a sheet that
+          rises from it), <strong>Search</strong> (full screen),{" "}
+          <strong>Status</strong> when the admin has it on, and{" "}
+          <strong>You</strong>. The one you&apos;re on is marked, and every
+          page ends above the bar.
         </P>
         <P>
           The status glance in the dashboard&apos;s header card — the pulse
@@ -146,8 +151,8 @@ export function YourSettings() {
       <Part title="Your preferences">
         <P>
           Your own settings are one page: <A href="/you">You</A> once
-          you&apos;ve signed in, <strong>Settings</strong> before (both in the
-          menu in the corner). Its sections run down the side, each saying
+          you&apos;ve signed in, <strong>Settings</strong> before (in the site
+          bar&apos;s menu, and the bottom bar on a phone). Its sections run down the side, each saying
           where it stands, and open beside them; on a phone they&apos;re a
           list, and each opens full screen. Signed in, you have Profile,
           Look, Preferences, Your dashboard, Sign-in, Sessions and API
@@ -321,8 +326,8 @@ export function YourAccount() {
       <Part title="Passkeys">
         <P>
           <strong>Passkeys</strong>, under <strong>You → Sign-in</strong>{" "}
-          (<strong>You</strong> in the corner menu and the admin&apos;s
-          sidebar), sign in with a
+          (<strong>You</strong> in the site bar&apos;s menu, the bottom bar
+          and the admin&apos;s sidebar), sign in with a
           fingerprint, face or device PIN instead of the password and code:
           add one there, then choose <strong>Sign in with a
           passkey</strong> (or the browser&apos;s offer in the username

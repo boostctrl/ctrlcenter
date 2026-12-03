@@ -159,7 +159,8 @@ export function Boards() {
           everyone instead.
         </P>
         <P>
-          With more than one board, the menu in the corner lists them under{" "}
+          With more than one board, the site bar&apos;s menu (the bottom
+          bar&apos;s <strong>Boards</strong> on a phone) lists them under{" "}
           <strong>Boards</strong>, and
           the keyboard switches between them: <Kbd>1</Kbd>–<Kbd>9</Kbd> open
           a board by its place in the list, and <Kbd>[</Kbd> and{" "}

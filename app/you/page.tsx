@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import { readPublicConfig } from "@/lib/api-auth";
-import { navPages } from "@/lib/nav";
 import { resolveThemePacks } from "@/lib/theme";
 import { providerName } from "@/lib/oidc";
 import { usesEnvPassword } from "@/lib/accounts";
-import PageNav from "@/components/PageNav";
-import FloatingNav from "@/components/FloatingNav";
 import YouPage, { type YouAccount } from "@/components/you/YouPage";
 import SiteBar from "@/components/site-bar/SiteBar";
 
@@ -25,7 +22,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function You({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [pub, query] = await Promise.all([readPublicConfig(undefined, { held: true }), searchParams]);
   const { config, isAdmin, viewer } = pub;
-  const nav = navPages(config, viewer);
   const settings = config.settings;
   const one = (k: string) => (typeof query[k] === "string" ? (query[k] as string) : undefined);
 
@@ -54,7 +50,6 @@ export default async function You({ searchParams }: { searchParams: Promise<Reco
     <>
       <SiteBar site={pub} current="you" here="/you" />
       <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-8 px-4 pt-10 pb-24 sm:px-8 md:pt-7">
-        <PageNav current="you" {...nav} />
         <YouPage
           account={account}
           section={one("section")}
@@ -67,7 +62,6 @@ export default async function You({ searchParams }: { searchParams: Promise<Reco
           }}
         />
       </main>
-      {settings.settingsButton && <FloatingNav {...nav} />}
     </>
   );
 }

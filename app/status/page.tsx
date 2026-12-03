@@ -3,9 +3,6 @@ import Link from "next/link";
 import { readPublicConfig } from "@/lib/api-auth";
 import StatusPage from "@/components/StatusPage";
 import StatusAnnouncements from "@/components/StatusAnnouncements";
-import PageNav from "@/components/PageNav";
-import FloatingNav from "@/components/FloatingNav";
-import { navPages } from "@/lib/nav";
 import { monitoredApps } from "@/lib/schema";
 import SiteBar from "@/components/site-bar/SiteBar";
 
@@ -36,7 +33,6 @@ export default async function StatusRoute() {
       <SiteBar site={pub} current="status" here="/status" />
       <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div>
-          <PageNav current="status" {...navPages(config, viewer)} />
           <h1 className="mt-3 text-3xl font-bold">Status</h1>
         </div>
 
@@ -80,9 +76,6 @@ export default async function StatusRoute() {
           .
         </p>
       </main>
-      {settings.settingsButton && (
-        <FloatingNav {...navPages(config, viewer)} />
-      )}
     </>
   );
 }

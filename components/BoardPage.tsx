@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
 import Dashboard from "@/components/Dashboard";
-import FloatingNav from "@/components/FloatingNav";
 import BoardKeys from "@/components/BoardKeys";
 import { StatusProvider } from "@/components/StatusProvider";
 import { EditModeProvider } from "@/components/EditMode";
@@ -37,7 +36,7 @@ export default async function BoardPage({
 
   const pick = pickBoard(config.boards, boardId, viewer);
   if (pick.kind === "signIn") redirect("/login");
-  if (pick.kind === "nothing") return <NothingShared nav={navPages(config, viewer)} />;
+  if (pick.kind === "nothing") return <NothingShared site={pub} />;
   if (pick.kind === "notFound") notFound();
   if (pick.kind === "home") redirect(edit && isAdmin ? "/?edit=1" : "/");
   const { board } = pick;
@@ -110,7 +109,6 @@ export default async function BoardPage({
             packs={isAdmin ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
           />
           <BoardKeys boards={nav.boards} />
-          {settings.settingsButton && <FloatingNav {...nav} />}
         </main>
       </EditModeProvider>
     </StatusProvider>
@@ -118,17 +116,19 @@ export default async function BoardPage({
 }
 
 // A signed-in member who can open no board yet (#423): say so, with the
-// corner menu for the pages they can reach and their Sign out.
-function NothingShared({ nav }: { nav: ReturnType<typeof navPages> }) {
+// site bar for the pages they can reach and their Sign out.
+function NothingShared({ site }: { site: Awaited<ReturnType<typeof readPublicConfig>> }) {
   return (
-    <main id="main-content" className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
-      <div role="status" className="glass-card flex w-full max-w-sm flex-col gap-3 p-8">
-        <h1 className="text-2xl font-bold">Nothing to show yet</h1>
-        <p className="text-sm text-ink-80">
-          No board is shared with your account. Ask an admin to share one with you, or with a group you are in.
-        </p>
-      </div>
-      <FloatingNav {...nav} />
-    </main>
+    <>
+      <SiteBar site={site} current={null} here="/" />
+      <main id="main-content" className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
+        <div role="status" className="glass-card flex w-full max-w-sm flex-col gap-3 p-8">
+          <h1 className="text-2xl font-bold">Nothing to show yet</h1>
+          <p className="text-sm text-ink-80">
+            No board is shared with your account. Ask an admin to share one with you, or with a group you are in.
+          </p>
+        </div>
+      </main>
+    </>
   );
 }

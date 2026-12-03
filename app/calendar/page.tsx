@@ -4,9 +4,7 @@ import { readPublicConfig, viewerFromCookies } from "@/lib/api-auth";
 import { getSiteConfig } from "@/lib/config";
 import { asCalendar, fetchCalendar, fetchCalendarRange } from "@/lib/calendar-fetch";
 import CalendarView from "@/components/CalendarView";
-import PageNav from "@/components/PageNav";
-import FloatingNav from "@/components/FloatingNav";
-import { activeCalendars, navPages } from "@/lib/nav";
+import { activeCalendars } from "@/lib/nav";
 import SiteBar from "@/components/site-bar/SiteBar";
 
 export const metadata: Metadata = { title: "Calendar" };
@@ -28,7 +26,6 @@ const AGENDA_COUNT = 20;
 export default async function CalendarPage() {
   // The full config: each calendar's credentials go into its fetch.
   const [site, viewer, pub] = await Promise.all([getSiteConfig(), viewerFromCookies(), readPublicConfig()]);
-  const { settings } = site;
   const calendars = activeCalendars(site, viewer);
   const enabled = calendars.length > 0;
   const now = new Date().getTime();
@@ -55,7 +52,6 @@ export default async function CalendarPage() {
       <SiteBar site={pub} current="calendar" here="/calendar" />
       <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div>
-          <PageNav current="calendar" {...navPages(site, viewer)} />
           <h1 className="mt-3 text-3xl font-bold">Calendar</h1>
         </div>
 
@@ -85,7 +81,6 @@ export default async function CalendarPage() {
           />
         )}
       </main>
-      {settings.settingsButton && <FloatingNav {...navPages(site, viewer)} />}
     </>
   );
 }

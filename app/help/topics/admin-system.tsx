@@ -8,7 +8,8 @@ export function Accounts() {
     <>
       <Part title="Signing in">
         <P>
-          The corner menu&apos;s <strong>Sign in</strong> opens the form (at{" "}
+          <strong>Sign in</strong>, in the site bar&apos;s menu or on the{" "}
+          <strong>Settings</strong> page, opens the form (at{" "}
           <strong>/login</strong>): the username <strong>admin</strong> and
           the password, or an account&apos;s own name.
         </P>

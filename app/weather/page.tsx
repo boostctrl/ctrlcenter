@@ -3,9 +3,6 @@ import Link from "next/link";
 import { readPublicConfig } from "@/lib/api-auth";
 import { fetchForecast } from "@/lib/weather";
 import WeatherDetails from "@/components/WeatherDetails";
-import PageNav from "@/components/PageNav";
-import FloatingNav from "@/components/FloatingNav";
-import { navPages } from "@/lib/nav";
 import SiteBar from "@/components/site-bar/SiteBar";
 
 export const metadata: Metadata = { title: "Weather" };
@@ -25,7 +22,6 @@ export default async function WeatherPage() {
       <SiteBar site={pub} current="weather" here="/weather" />
       <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div>
-          <PageNav current="weather" {...navPages(site, viewer)} />
           <h1 className="mt-3 text-3xl font-bold">Weather</h1>
         </div>
 
@@ -49,7 +45,6 @@ export default async function WeatherPage() {
           </p>
         )}
       </main>
-      {settings.settingsButton && <FloatingNav {...navPages(site, viewer)} />}
     </>
   );
 }

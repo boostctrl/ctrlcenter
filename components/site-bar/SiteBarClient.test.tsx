@@ -38,6 +38,7 @@ const base: SiteBarProps = {
   admin: false,
   onBoard: true,
   here: "/",
+  current: "board:home",
 };
 
 let opened: string[];

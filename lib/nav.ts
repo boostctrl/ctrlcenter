@@ -73,10 +73,10 @@ export function activeCalendars(source: NavSource, viewer: Viewing | null): Inst
   );
 }
 
-// What the navigation (the floating corner menu and the PageNav subpage
-// strip) offers: the boards this visitor can open, and whether the
-// feature pages are on. Help and Settings always appear, and each surface
-// adds its own fixed links. One helper for both surfaces so they can't drift.
+// What the navigation (the site bar's menu, #640, and the phone's bottom
+// bar, #641) offers: the boards this visitor can open, and whether the
+// feature pages are on. Help and You always appear. One helper for both, so
+// they can't drift.
 export type NavPages = {
   boards: NavBoard[];
   weather: boolean;

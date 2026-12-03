@@ -64,7 +64,9 @@ export const settingsSchema = z.object({
   webhooks: webhooksSchema
     .default(webhooksSchema.parse({}))
     .register(secretFields, { redact: "all" }),
-  // The floating corner menu (Weather, Status, Help, Settings…). Was
+  // The floating corner menu, retired in 3.5: the site bar (#640) and the
+  // phone's bottom bar (#641) are always there. Still read, so a config that
+  // sets it loads; nothing shows or hides by it. Was
   // `components.settingsButton` before 3.0.
   settingsButton: z.boolean().default(true),
   // The UI scale and grid spacing, shared by every board (#298).

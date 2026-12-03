@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { readPublicConfig } from "@/lib/api-auth";
-import PageNav from "@/components/PageNav";
-import FloatingNav from "@/components/FloatingNav";
-import { navPages } from "@/lib/nav";
 import { HELP_GROUPS, helpHref, visibleTopics } from "@/lib/help-topics";
 import { searchHelp, searchTerms } from "./search";
 import { AdminGuideNote, HelpSearch, ISSUES, README } from "./HelpChrome";
@@ -32,19 +29,17 @@ const MARKS: Record<string, string> = {
 
 export default async function HelpPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [pub, params] = await Promise.all([readPublicConfig(), searchParams]);
-  const { config: site, viewer } = pub;
+  const { viewer } = pub;
   const isAdmin = viewer?.isAdmin === true;
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const hits = query && searchTerms(query).length > 0 ? searchHelp(query, isAdmin) : null;
   const topics = visibleTopics(isAdmin);
-  const nav = navPages(site, viewer);
 
   return (
     <>
       <SiteBar site={pub} current="help" here="/help" />
       <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-10 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div className="flex flex-col gap-5">
-          <PageNav current="help" {...nav} />
           <div>
             <h1 className="text-4xl font-bold tracking-tight">Help</h1>
             <p className="mt-2 text-ink-60">How to use CtrlCenter{isAdmin ? ", and how to run it" : ""}.</p>
@@ -176,7 +171,6 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         </footer>
         <OldHelpAnchors />
       </main>
-      {site.settings.settingsButton && <FloatingNav {...nav} />}
     </>
   );
 }

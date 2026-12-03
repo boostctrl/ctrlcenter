@@ -1,10 +1,8 @@
 import Link from "next/link";
 
-// The standard "return to the dashboard" control. It leads the PageNav strip
-// on every page outside the home dashboard (label "Dashboard" there), and
-// stands alone on the admin login screen — an auth gate wants a way out, not
-// a menu — so the affordance — icon, label, hover treatment — is identical
-// everywhere and no page is left without a way home. The arrow is a drawn
+// The standard "return to the dashboard" control, on the sign-in screens:
+// an auth gate wants a way out, not a menu. Everywhere else the site bar
+// (#640) and the phone's bottom bar (#641) lead home. The arrow is a drawn
 // glyph (not the "←" character) so it renders the same under every selectable
 // font.
 export default function BackHome({
@@ -14,8 +12,8 @@ export default function BackHome({
 }: {
   className?: string;
   label?: string;
-  // Icon-only on phones (the label stays for screen readers), so the PageNav
-  // strip fits one line at phone width (#272).
+  // Icon-only on phones (the label stays for screen readers), where room is
+  // short (#272).
   compact?: boolean;
 }) {
   return (

@@ -1,0 +1,203 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
+import { useEditMode } from "@/components/EditMode";
+import { Glyph, type GlyphName } from "./glyphs";
+import { ResultsList, optionId, useSiteSearchState } from "./Results";
+import { CURRENT, GROUP, ITEM, ITEM_ICON } from "./styles";
+import type { MenuPlace, SiteBarProps } from "./SiteBarClient";
+
+// The bottom bar (#641): the site bar's phone form, along the bottom edge
+// in place of the floating corner button and the strip of page links.
+// Home, Boards, Search, Status and You, the one you're on marked, each a
+// 44px target and more. Boards opens a sheet of the boards and pages;
+// Search the same search as the site bar, full screen. Pages end above it
+// (globals.css pads the body), so nothing hides under it.
+
+const TAB =
+  "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors focus-visible:bg-fg/[0.06]";
+
+function Tab({ href, label, glyph, current, avatar }: { href: string; label: string; glyph: GlyphName; current: boolean; avatar?: string }) {
+  return (
+    <Link href={href} aria-current={current ? "page" : undefined} className={`${TAB} ${current ? "text-fg" : "text-ink-60"}`}>
+      {avatar ? (
+        <span
+          aria-hidden
+          className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-from),var(--accent-to))] text-[10px] font-extrabold text-[var(--accent-fg,#0b0712)]"
+        >
+          {avatar}
+        </span>
+      ) : (
+        <Glyph name={glyph} size={22} />
+      )}
+      {label}
+    </Link>
+  );
+}
+
+export default function BottomBar({ props }: { props: SiteBarProps }) {
+  const { index, searchField, boards, pages, you, admin, onBoard, current } = props;
+  const { setEditing } = useEditMode();
+  const [sheet, setSheet] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const boardsButton = useRef<HTMLButtonElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const sheetId = useId();
+  const listId = useId();
+  const search = useSiteSearchState(index, () => setSearching(false));
+
+  const home = boards[0];
+  const status = pages.find((p) => p.id === "status");
+  // Boards is "where you are" on a board other than the first.
+  const onOtherBoard = boards.slice(1).some((b) => b.current);
+
+  // Either overlay closes on Escape, back to the tab that opened it.
+  useEffect(() => {
+    if (!sheet && !searching) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (sheet) {
+        setSheet(false);
+        boardsButton.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheet, searching]);
+
+  useEffect(() => {
+    if (searching) inputRef.current?.focus();
+  }, [searching]);
+
+  const closeSearch = () => {
+    search.setQuery("");
+    setSearching(false);
+    searchButton.current?.focus();
+  };
+
+  const place = (p: MenuPlace) => (
+    <Link key={p.id} href={p.href} aria-current={p.current ? "page" : undefined} className={`${ITEM} ${p.current ? CURRENT : ""}`}>
+      <span className={ITEM_ICON}>
+        <Glyph name={p.glyph} />
+      </span>
+      <span className="min-w-0 truncate">{p.name}</span>
+    </Link>
+  );
+
+  return (
+    <>
+      {sheet && (
+        <div className="fixed inset-0 z-40 md:hidden" onClick={() => setSheet(false)}>
+          <div aria-hidden className="absolute inset-0 bg-black/40" />
+          <div
+            id={sheetId}
+            role="dialog"
+            aria-label="Boards and pages"
+            onClick={(e) => {
+              e.stopPropagation();
+              // A choice closes the sheet.
+              if ((e.target as HTMLElement).closest("a,button")) setSheet(false);
+            }}
+            className="absolute inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] max-h-[70vh] overflow-y-auto rounded-t-2xl border border-b-0 border-fg/15 bg-[var(--background)] p-2 pb-3 shadow-[0_-16px_40px_rgba(0,0,0,0.35)]"
+          >
+            <div className={GROUP}>Boards</div>
+            {boards.map(place)}
+            <div className={GROUP}>Pages</div>
+            {pages.map(place)}
+            {admin && (
+              <>
+                <div className={GROUP}>Admin</div>
+                {onBoard && (
+                  <button type="button" onClick={() => setEditing(true)} className={ITEM}>
+                    <span className={ITEM_ICON}>
+                      <Glyph name="customize" />
+                    </span>
+                    Customize this dashboard
+                  </button>
+                )}
+                <Link href="/admin" className={ITEM}>
+                  <span className={ITEM_ICON}>
+                    <Glyph name="admin" />
+                  </span>
+                  Admin portal
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {searching && (
+        <div role="dialog" aria-modal="true" aria-label="Search" className="fixed inset-0 z-50 flex flex-col bg-[var(--background)] md:hidden">
+          <div className="flex items-center gap-2 border-b border-fg/10 p-3">
+            <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-fg/[0.07] px-3">
+              <Glyph name="search" size={18} />
+              <input
+                ref={inputRef}
+                type="text"
+                role="combobox"
+                aria-label="Search apps, bookmarks, boards and pages"
+                aria-expanded={search.query.trim() !== ""}
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={search.activeResult ? optionId(listId, search.activeResult) : undefined}
+                placeholder="Search or jump to…"
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                value={search.query}
+                onChange={(e) => search.setQuery(e.target.value)}
+                onKeyDown={(e) => search.onKey(e, closeSearch)}
+                className="h-11 min-w-0 flex-1 bg-transparent text-base text-fg placeholder-fg/45 outline-none"
+              />
+            </div>
+            <button type="button" onClick={closeSearch} className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-ink-80 hover:bg-fg/[0.07]">
+              Cancel
+            </button>
+          </div>
+          {search.query.trim() !== "" && (
+            <ResultsList
+              id={listId}
+              groups={search.groups}
+              results={search.results}
+              activeResult={search.activeResult}
+              setActive={search.setActive}
+              go={search.go}
+              className="min-h-0 flex-1 overflow-y-auto p-2"
+            />
+          )}
+        </div>
+      )}
+
+      <nav
+        aria-label="Main"
+        data-bottom-bar
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-fg/10 bg-[color-mix(in_srgb,var(--background)_92%,transparent)] px-2 pt-0.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden"
+      >
+        {home && <Tab href={home.href} label="Home" glyph="home" current={home.current} />}
+        <button
+          ref={boardsButton}
+          type="button"
+          aria-expanded={sheet}
+          aria-controls={sheet ? sheetId : undefined}
+          aria-current={onOtherBoard ? "page" : undefined}
+          onClick={() => setSheet((o) => !o)}
+          className={`${TAB} ${sheet || onOtherBoard ? "text-fg" : "text-ink-60"}`}
+        >
+          <Glyph name="board" size={22} />
+          Boards
+        </button>
+        {searchField && (
+          <button ref={searchButton} type="button" onClick={() => setSearching(true)} className={`${TAB} text-ink-60`}>
+            <Glyph name="search" size={22} />
+            Search
+          </button>
+        )}
+        {status && <Tab href={status.href} label="Status" glyph="status" current={status.current} />}
+        <Tab href="/you" label={you ? "You" : "Settings"} glyph="you" current={current === "you"} avatar={you?.initials} />
+      </nav>
+    </>
+  );
+}

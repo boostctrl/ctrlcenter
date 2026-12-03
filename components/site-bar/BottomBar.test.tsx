@@ -1,0 +1,119 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import SiteBarClient, { type SiteBarProps } from "./SiteBarClient";
+
+// The phone's bottom bar (#641): the site bar's same places, along the
+// bottom edge.
+const push = vi.fn();
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push, refresh: () => {}, replace: () => {} }),
+}));
+vi.mock("@/components/PrefsProvider", async (original) => ({
+  ...(await original<typeof import("@/components/PrefsProvider")>()),
+  useLookPrefs: () => ({ surfaceIsLight: false }),
+}));
+
+const props: SiteBarProps = {
+  index: {
+    apps: [{ id: "plex", name: "Plex", subtitle: "Movies", url: "https://plex.example", icon: "", tags: [] }],
+    bookmarks: [],
+    boards: [
+      { id: "home", name: "Home", href: "/" },
+      { id: "media", name: "Media", href: "/b/media" },
+    ],
+    pages: [{ id: "status", name: "Status", href: "/status" }],
+    search: { engine: "duckduckgo", customUrl: "", bangs: [] },
+  },
+  searchField: true,
+  backdrop: "fade",
+  boards: [
+    { id: "home", name: "Home", href: "/", glyph: "board", current: false },
+    { id: "media", name: "Media", href: "/b/media", glyph: "board", current: true },
+  ],
+  pages: [
+    { id: "status", name: "Status", href: "/status", glyph: "status", current: false },
+    { id: "help", name: "Help", href: "/help", glyph: "help", current: false },
+  ],
+  you: { name: "Kim Lee", initials: "KL" },
+  admin: false,
+  onBoard: true,
+  here: "/b/media",
+  current: "board:media",
+};
+
+let opened: string[];
+beforeEach(() => {
+  opened = [];
+  push.mockReset();
+  vi.stubGlobal("open", (url: string) => {
+    opened.push(url);
+    return null;
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const bar = () => screen.getByRole("navigation", { name: "Main" });
+// The tabs, links and buttons, in order.
+const tabs = () => [...bar().querySelectorAll("a, button")].map((t) => t.textContent);
+
+describe("the bottom bar (#641)", () => {
+  it("holds Home, Boards, Search, Status and You, marking where you are", () => {
+    render(<SiteBarClient {...props} />);
+    expect(tabs()).toEqual(["Home", "Boards", "Search", "Status", "KLYou"]);
+    expect(within(bar()).getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/");
+    // On a board other than the first, Boards is where you are.
+    expect(within(bar()).getByRole("button", { name: "Boards" }).getAttribute("aria-current")).toBe("page");
+    expect(within(bar()).getByRole("link", { name: "Home" }).hasAttribute("aria-current")).toBe(false);
+    expect(within(bar()).getByRole("link", { name: "You" }).getAttribute("href")).toBe("/you");
+  });
+
+  it("opens a sheet of the boards and pages from Boards, which a choice or Escape closes", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...props} />);
+    const boards = within(bar()).getByRole("button", { name: "Boards" });
+    await user.click(boards);
+    expect(boards.getAttribute("aria-expanded")).toBe("true");
+    const sheet = screen.getByRole("dialog", { name: "Boards and pages" });
+    expect(within(sheet).getAllByRole("link").map((l) => l.textContent)).toEqual(["Home", "Media", "Status", "Help"]);
+    expect(within(sheet).getByRole("link", { name: "Media" }).getAttribute("aria-current")).toBe("page");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Boards and pages" })).toBeNull();
+    expect(document.activeElement).toBe(boards);
+  });
+
+  it("offers an admin the layout editor and the portal in the sheet", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...props} admin />);
+    await user.click(within(bar()).getByRole("button", { name: "Boards" }));
+    const sheet = screen.getByRole("dialog", { name: "Boards and pages" });
+    within(sheet).getByRole("button", { name: "Customize this dashboard" });
+    expect(within(sheet).getByRole("link", { name: "Admin portal" }).getAttribute("href")).toBe("/admin");
+  });
+
+  it("searches full screen, and Cancel puts it away", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...props} />);
+    const searchTab = within(bar()).getByRole("button", { name: "Search" });
+    await user.click(searchTab);
+    const dialog = screen.getByRole("dialog", { name: "Search" });
+    const field = within(dialog).getByRole("combobox", { name: /^Search apps/ });
+    expect(document.activeElement).toBe(field);
+    await user.type(field, "plex");
+    expect(within(dialog).getAllByRole("option")[0].textContent).toContain("Plex");
+    await user.keyboard("{Enter}");
+    expect(opened).toEqual(["https://plex.example"]);
+    expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
+
+    await user.click(searchTab);
+    await user.click(within(screen.getByRole("dialog", { name: "Search" })).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
+    expect(document.activeElement).toBe(searchTab);
+  });
+
+  it("gives a visitor Settings, and leaves out what the site has off", () => {
+    render(<SiteBarClient {...props} you={null} searchField={false} pages={[{ id: "help", name: "Help", href: "/help", glyph: "help", current: false }]} />);
+    expect(tabs()).toEqual(["Home", "Boards", "Settings"]);
+  });
+});

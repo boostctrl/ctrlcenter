@@ -76,13 +76,6 @@ export default function GeneralSection({
             className={controlClasses}
           />
         </label>
-        {/* Here since #588: it is the site's, not a widget of any board. */}
-        <ToggleRow
-          label="Floating navigation menu"
-          hint="On a phone, the menu in the corner of every page: boards, pages, help, settings, and signing in. On a larger screen the site bar holds them, always. With it off, reach the admin directly at /admin."
-          checked={settings.settingsButton}
-          onChange={(settingsButton) => setSettings({ ...settings, settingsButton })}
-        />
       </Card>
       )}
 

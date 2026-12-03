@@ -2,9 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readPublicConfig } from "@/lib/api-auth";
-import PageNav from "@/components/PageNav";
-import FloatingNav from "@/components/FloatingNav";
-import { navPages } from "@/lib/nav";
 import { buttonClasses } from "@/lib/buttons";
 import { helpGroup, helpHref, helpTopic, topicVisible, visibleTopics } from "@/lib/help-topics";
 import { TOPIC_BODIES } from "../topics";
@@ -28,9 +25,8 @@ export default async function HelpTopicPage({ params }: Params) {
   const topic = helpTopic((await params).topic);
   if (!topic) notFound();
   const pub = await readPublicConfig();
-  const { config: site, viewer } = pub;
+  const { viewer } = pub;
   const isAdmin = viewer?.isAdmin === true;
-  const nav = navPages(site, viewer);
   const group = helpGroup(topic.group);
   const visible = topicVisible(topic, isAdmin);
   const tree = visible ? TOPIC_BODIES[topic.id]() : null;
@@ -44,7 +40,6 @@ export default async function HelpTopicPage({ params }: Params) {
     <>
       <SiteBar site={pub} current="help" here={`/help/${topic.id}`} />
       <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
-        <PageNav current="help" {...nav} />
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12">
           {/* The topics: beside the article on a wide screen, folded above it
               on a narrow one. */}
@@ -128,7 +123,6 @@ export default async function HelpTopicPage({ params }: Params) {
           )}
         </div>
       </main>
-      {site.settings.settingsButton && <FloatingNav {...nav} />}
     </>
   );
 }

@@ -66,6 +66,7 @@ export default function SiteBar({
       admin={isAdmin}
       onBoard={onBoard}
       here={here}
+      current={current}
     />
   );
 }

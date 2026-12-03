@@ -191,7 +191,7 @@ const SIDE_META: Record<SpaceSide, { arrow: string; name: string }> = {
 };
 
 // The per-card "More" popover: a native <details> for the disclosure basics,
-// plus the app's standard popover manners (see FloatingNav) — close on outside
+// plus the app's standard popover manners (as the site bar's menu has) — close on outside
 // click and Escape. Without them the menu only closes by re-clicking its own
 // summary, so several can pile up and an open one overlaps the card beside it
 // (#100).

@@ -69,7 +69,15 @@ here.
   blurred band of the page's background, is on Admin → Site look. In the
   layout editor it shows as locked, with where the board's own layout
   begins. A board other than the first shows its name where the greeting
-  goes. Phones keep the corner button for now. (#640)
+  goes. (#640)
+- **A bottom bar on phones.** On a phone, the floating corner button and
+  the strip of page links give way to a bar along the bottom edge:
+  **Home**, **Boards** (the boards and pages, and for an admin the layout
+  editor and the portal, in a sheet that rises from it), **Search** (the
+  site bar's search, full screen), **Status** and **You**, with the one
+  you're on marked. Every page ends above it, so nothing hides under it
+  any more. Admin → General's switch for the corner menu is gone with
+  it. (#641, #634)
 
 ### Changed
 
