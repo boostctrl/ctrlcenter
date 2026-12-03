@@ -5,6 +5,9 @@ import { providerName } from "@/lib/oidc";
 import { usesEnvPassword } from "@/lib/accounts";
 import YouPage, { type YouAccount } from "@/components/you/YouPage";
 import SiteBar from "@/components/site-bar/SiteBar";
+import { visibleBoards } from "@/lib/nav";
+import { resolveLayout } from "@/lib/layout";
+import { boardName } from "@/lib/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +49,17 @@ export default async function You({ searchParams }: { searchParams: Promise<Reco
     };
   }
 
+  // An account's boards, for its start board, and the groups of apps on
+  // them, to name what it hid (#643): only what it can open.
+  const boards = account ? visibleBoards(config.boards, viewer) : [];
+  const groups = new Map<string, string>();
+  for (const b of boards) {
+    for (const w of resolveLayout(b.layout.sections, config.widgets)) {
+      const i = config.widgets.find((x) => x.id === w.id);
+      if (i?.type === "apps" && !groups.has(i.id)) groups.set(i.id, i.title.trim() || "Applications");
+    }
+  }
+
   return (
     <>
       <SiteBar site={pub} current="you" here="/you" />
@@ -54,6 +68,8 @@ export default async function You({ searchParams }: { searchParams: Promise<Reco
           account={account}
           section={one("section")}
           apps={config.apps.map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, icon: a.icon }))}
+          boards={boards.map((b) => ({ id: b.id, name: boardName(b) }))}
+          groups={[...groups].map(([id, name]) => ({ id, name }))}
           theme={{
             packs: resolveThemePacks(config.themes),
             // What this visitor may change (#335); an admin, everything.

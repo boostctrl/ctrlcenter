@@ -9,13 +9,15 @@ import { packByRef, type ThemePack } from "./theme";
 import { pickBoard } from "./nav";
 import { themeWithPack } from "./theme-schedule";
 
-// The board a request path shows, if it is a board page: `/` is the first
-// board this visitor can open, `/b/<id>` that board. Anything else (another
-// page, a board they can't open) is null.
+// The board a request path shows, if it is a board page: `/` is this
+// visitor's home board (the first they can open, or their start board,
+// #643), `/b/<id>` that board. Anything else (another page, a board they
+// can't open) is null.
 export function boardForPath<B extends Pick<Board, "id" | "visibility" | "audience">>(
   pathname: string | null | undefined,
   boards: readonly B[],
-  viewer: Viewing | null
+  viewer: Viewing | null,
+  start: string | null = null
 ): B | null {
   if (!pathname) return null;
   let id: string | null;
@@ -29,11 +31,11 @@ export function boardForPath<B extends Pick<Board, "id" | "visibility" | "audien
       return null;
     }
   }
-  const pick = pickBoard(boards, id, viewer);
+  const pick = pickBoard(boards, id, viewer, start);
   if (pick.kind === "board") return pick.board;
   // /b/<home id> redirects to /, so it shows the home board.
   if (pick.kind === "home") {
-    const home = pickBoard(boards, null, viewer);
+    const home = pickBoard(boards, null, viewer, start);
     return home.kind === "board" ? home.board : null;
   }
   return null;

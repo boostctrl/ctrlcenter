@@ -1,5 +1,6 @@
 import type { readPublicConfig } from "@/lib/api-auth";
 import { navPages } from "@/lib/nav";
+import { startBoardOf } from "@/lib/account-prefs";
 import { groupName } from "@/lib/groups";
 import SiteBarClient, { type MenuPlace } from "./SiteBarClient";
 
@@ -16,7 +17,8 @@ const initials = (name: string) => {
 // The site bar (#640), from what the page already read: the apps,
 // bookmarks, boards and pages this viewer can open (readPublicConfig has
 // left out anything they can't), the search settings, and who they are.
-export default function SiteBar({
+// A member's start board (#643) is their Home, at `/`.
+export default async function SiteBar({
   site,
   current,
   here,
@@ -29,7 +31,7 @@ export default function SiteBar({
   onBoard?: boolean;
 }) {
   const { config, viewer, isAdmin } = site;
-  const nav = navPages(config, viewer);
+  const nav = navPages(config, viewer, await startBoardOf(viewer));
   const settings = config.settings;
   const boards: MenuPlace[] = nav.boards.map((b) => ({
     id: b.id,

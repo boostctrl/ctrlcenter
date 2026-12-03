@@ -161,6 +161,16 @@ export function Favorites() {
           again. What you hide goes with your account to every device.
         </P>
       </Part>
+      <Part title="Your start board">
+        <P>
+          Signed in, <strong>You → Your dashboard</strong> sets your{" "}
+          <strong>Start board</strong>: the board the site&apos;s address
+          opens for you, and where Home takes you. The site&apos;s first
+          board stays in the menu, at an address of its own. The same page
+          lists what you hid with Customize, each with{" "}
+          <strong>Show</strong>.
+        </P>
+      </Part>
     </>
   );
 }

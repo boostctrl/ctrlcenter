@@ -83,6 +83,23 @@ describe("the bottom bar (#641)", () => {
     expect(document.activeElement).toBe(boards);
   });
 
+  it("makes a member's start board Home, and the first board one of the others (#643)", () => {
+    render(
+      <SiteBarClient
+        {...props}
+        boards={[
+          { id: "home", name: "Home", href: "/b/home", glyph: "board", current: true },
+          { id: "media", name: "Media", href: "/", glyph: "board", current: false },
+        ]}
+      />
+    );
+    const home = within(bar()).getByRole("link", { name: "Home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.getAttribute("aria-current")).toBeNull();
+    // On the first board, Boards is where they are.
+    expect(within(bar()).getByRole("button", { name: "Boards" }).getAttribute("aria-current")).not.toBeNull();
+  });
+
   it("offers an admin the layout editor and the portal in the sheet", async () => {
     const user = userEvent.setup();
     render(<SiteBarClient {...props} admin />);

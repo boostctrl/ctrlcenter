@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { activeCalendars, navBoards, navPages, pickBoard, visibleBoards } from "./nav";
+import { activeCalendars, homeBoard, navBoards, navPages, pickBoard, visibleBoards } from "./nav";
 import { boardsSchema, newInstance, settingsSchema } from "./schema";
 import { ADMIN_VIEW } from "./visibility";
 
@@ -52,6 +52,26 @@ describe("pickBoard", () => {
     const allPrivate = boardsSchema.parse([{ id: "home", visibility: "private" }]);
     expect(pickBoard(allPrivate, null, null)).toEqual({ kind: "signIn" });
     expect(pickBoard(allPrivate, null, ADMIN_VIEW)).toEqual({ kind: "board", board: allPrivate[0] });
+  });
+});
+
+describe("a start board (#643)", () => {
+  it("opens at / in place of the first, which keeps an address of its own", () => {
+    expect(pickBoard(boards, null, ADMIN_VIEW, "media")).toEqual({ kind: "board", board: boards[2] });
+    expect(pickBoard(boards, "media", ADMIN_VIEW, "media")).toEqual({ kind: "home" });
+    expect(pickBoard(boards, "home", ADMIN_VIEW, "media")).toEqual({ kind: "board", board: boards[0] });
+    expect(navBoards(boards, ADMIN_VIEW, "media").map((b) => [b.id, b.href])).toEqual([
+      ["home", "/b/home"],
+      ["infra", "/b/infra"],
+      ["media", "/"],
+    ]);
+    expect(navPages(site, ADMIN_VIEW, "infra").boards.find((b) => b.href === "/")?.id).toBe("infra");
+  });
+
+  it("falls back to the first board they can open when the start board is gone or closed to them", () => {
+    expect(homeBoard(boards, null, "infra")?.id).toBe("home");
+    expect(homeBoard(boards, ADMIN_VIEW, "gone")?.id).toBe("home");
+    expect(pickBoard(boards, "home", null, "infra")).toEqual({ kind: "home" });
   });
 });
 

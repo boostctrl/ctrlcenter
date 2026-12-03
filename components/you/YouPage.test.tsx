@@ -22,6 +22,12 @@ const APPS = [
   { id: "wiki", name: "Wiki", subtitle: "", icon: "" },
 ];
 
+const BOARDS = [
+  { id: "home", name: "Home" },
+  { id: "media", name: "Media" },
+];
+const GROUPS = [{ id: "tools", name: "Tools" }];
+
 type Options = Partial<YouAccount> & { passkeys?: { id: string; name: string }[]; section?: string; visitor?: boolean };
 let sent: { url: string; method: string; body: unknown }[];
 
@@ -64,8 +70,20 @@ const mount = ({ passkeys = [], section, visitor, ...over }: Options = {}) => {
     ...over,
   };
   return render(
-    <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={THEME}>
-      <YouPage account={visitor ? null : account} section={section} apps={APPS} theme={{ packs: [], policy: "all" }} />
+    <PrefsProvider
+      defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }}
+      weatherEnabled={false}
+      defaultTheme={THEME}
+      account={visitor ? null : { id: account.id, name: account.name }}
+    >
+      <YouPage
+        account={visitor ? null : account}
+        section={section}
+        apps={APPS}
+        boards={visitor ? [] : BOARDS}
+        groups={visitor ? [] : GROUPS}
+        theme={{ packs: [], policy: "all" }}
+      />
     </PrefsProvider>
   );
 };
@@ -162,6 +180,24 @@ describe("You: one page for your own settings (#638)", () => {
     await user.selectOptions(dash.getByRole("combobox", { name: "App to add to your favorites" }), "Wiki");
     await user.click(dash.getByRole("button", { name: "Add" }));
     expect(names()).toEqual(["NAS", "Wiki"]);
+  });
+
+  it("chooses a start board, and shows again what was hidden (#643)", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("ctrlcenter:dashboard", JSON.stringify({ hiddenApps: ["nas"], hiddenGroups: ["tools"] }));
+    mount({ section: "dashboard" });
+    const dash = within(panel("Your dashboard"));
+    await waitFor(() => dash.getByRole("button", { name: "Show NAS" }));
+    expect(tab(/^Your dashboard/).textContent).toBe("Your dashboardNo favorites · 2 hidden");
+    dash.getByRole("button", { name: "Show Tools" });
+    await user.selectOptions(dash.getByRole("combobox", { name: "Start board" }), "Media");
+    expect(JSON.parse(localStorage.getItem("ctrlcenter:dashboard")!).start).toBe("media");
+    await user.click(dash.getByRole("button", { name: "Show NAS" }));
+    expect(dash.queryByRole("button", { name: "Show NAS" })).toBeNull();
+    await user.click(dash.getByRole("button", { name: "Back to the site's layout" }));
+    dash.getByText(/Nothing hidden/);
+    await user.selectOptions(dash.getByRole("combobox", { name: "Start board" }), "Home (the site's first)");
+    expect(localStorage.getItem("ctrlcenter:dashboard")).toBeNull();
   });
 
   it("shows the account's role and groups as set by an admin", () => {

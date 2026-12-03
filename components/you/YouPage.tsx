@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useFavorites, useLocalePrefs, useLookPrefs } from "@/components/PrefsProvider";
+import { useFavorites, useLocalePrefs, useLookPrefs, useMyDashboard } from "@/components/PrefsProvider";
 import { ToastProvider } from "@/components/admin/Toast";
 import { ConfirmProvider } from "@/components/admin/Confirm";
 import ReauthDialog from "@/components/admin/ReauthDialog";
@@ -17,6 +17,7 @@ import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import LookSection from "./LookSection";
 import PreferencesSection from "./PreferencesSection";
 import FavoritesSection, { type YouApp } from "./FavoritesSection";
+import DashboardSection, { type YouBoard, type YouGroup } from "./DashboardSection";
 import SignInSection from "./SignInSection";
 import { Row } from "./Row";
 
@@ -51,6 +52,10 @@ export default function YouPage(props: {
   // The section the address names (?section=).
   section?: string;
   apps: YouApp[];
+  // An account's boards and groups of apps, for its start board and what
+  // it hid (#643).
+  boards?: YouBoard[];
+  groups?: YouGroup[];
   theme: { packs: ThemePack[]; policy: VisitorTheming; promote?: { siteMode: "system" | "light" | "dark" } };
 }) {
   return (
@@ -69,10 +74,11 @@ function initials(name: string): string {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : (words[0]?.[1] ?? ""))).toUpperCase();
 }
 
-function You({ account, section: asked, apps, theme }: Parameters<typeof YouPage>[0]) {
+function You({ account, section: asked, apps, boards = [], groups = [], theme }: Parameters<typeof YouPage>[0]) {
   const look = useLookPrefs();
   const locale = useLocalePrefs();
   const { favorites } = useFavorites();
+  const { hiddenApps, hiddenGroups } = useMyDashboard();
   const [twoFactor, setTwoFactor] = useState(account?.twoFactorEnabled ?? false);
   const [passkeys, setPasskeys] = useState(account?.passkeyCount ?? 0);
   const [sessions, setSessions] = useState<number | null>(null);
@@ -91,6 +97,8 @@ function You({ account, section: asked, apps, theme }: Parameters<typeof YouPage
   // is where to start.
   const mustSignIn = Boolean(account && (account.mustChangePassword || (account.twoFactorRequired && !twoFactor && passkeys === 0)));
   const pinned = favorites.filter((id) => apps.some((a) => a.id === id)).length;
+  const hidden = apps.filter((a) => hiddenApps.has(a.id)).length + groups.filter((g) => hiddenGroups.has(g.id)).length;
+  const pinnedLine = pinned === 0 ? "No favorites" : pinned === 1 ? "1 favorite" : `${pinned} favorites`;
   const where = locale.location.isDefault ? locale.timezone : (locale.location.label ?? locale.timezone);
   const prefsLine = locale.weatherEnabled ? `${where} · ${locale.units === "imperial" ? "°F" : "°C"}` : where;
   const kept = account ? "the same on every device you sign in on" : "in this browser";
@@ -169,13 +177,13 @@ function You({ account, section: asked, apps, theme }: Parameters<typeof YouPage
     {
       id: "dashboard",
       label: account ? "Your dashboard" : "Favorites",
-      summary: pinned === 0 ? "No favorites" : pinned === 1 ? "1 favorite" : `${pinned} favorites`,
+      summary: hidden > 0 ? `${pinnedLine} · ${hidden} hidden` : pinnedLine,
       title: account ? "Your dashboard" : "Favorites",
       blurb: account
         ? "What your dashboard shows you. Only you see these changes."
         : "Apps you pin show first on every board. Saved in this browser.",
       saves: true,
-      body: <FavoritesSection apps={apps} />,
+      body: account ? <DashboardSection apps={apps} boards={boards} groups={groups} /> : <FavoritesSection apps={apps} />,
     },
     ...(account && second
       ? [

@@ -21,7 +21,7 @@ import {
 import type { Settings } from "@/lib/schema";
 import { inlineThemeScript } from "@/lib/theme-paint";
 import { accountPrefsScript } from "@/lib/account-prefs-keys";
-import { readAccountPrefs } from "@/lib/account-prefs";
+import { readAccountPrefs, startBoardOf } from "@/lib/account-prefs";
 import { scheduleState, themeWithPack } from "@/lib/theme-schedule";
 import { boardDefaultTheme, boardForPath } from "@/lib/board-theme";
 import type { ScheduleProps } from "@/components/prefs/useScheduledTheme";
@@ -201,7 +201,8 @@ export default async function RootLayout({
   // BoardTheme clears on the way out — never the site default, since this
   // layout doesn't re-render on a client-side move and the pin then stayed
   // on every page after it (#385).
-  const board = boardForPath(requestHeaders.get("x-pathname"), config.boards, viewer);
+  // `/` is a member's start board when they chose one (#643).
+  const board = boardForPath(requestHeaders.get("x-pathname"), config.boards, viewer, await startBoardOf(viewer));
   const pinned = board?.theme ? boardDefaultTheme(settings.theme, board, gallery) : null;
 
   // Apply the effective theme before first paint — imperatively, so React never

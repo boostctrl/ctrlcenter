@@ -14,6 +14,7 @@ import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 import { USER_ID_PATTERN } from "./schema/auth";
 import { MAX_ACCOUNT_PREFS_BYTES, isAccountPrefKey, type AccountPrefs } from "./account-prefs-keys";
+import { DASHBOARD_KEY, sanitizeDashboard } from "./prefs";
 
 const DIR_NAME = "prefs";
 const FILE_VERSION = 1;
@@ -157,4 +158,19 @@ export async function importAccountPrefs(bundle: Record<string, AccountPrefs>, i
 // For tests: forget what was read.
 export function resetAccountPrefsCache(): void {
   state.cache.clear();
+}
+
+// The board the site's address opens for this person (#643), as their
+// account keeps it: a signed-in account's choice, never a visitor's or an
+// API token's. Whether they can still open it is the caller's to check
+// (pickBoard falls back to the first board they can).
+export async function startBoardOf(viewer: { account: { id: string }; token?: unknown } | null): Promise<string | null> {
+  if (!viewer || viewer.token) return null;
+  const raw = (await readAccountPrefs(viewer.account.id))?.[DASHBOARD_KEY];
+  if (!raw) return null;
+  try {
+    return sanitizeDashboard(JSON.parse(raw)).start ?? null;
+  } catch {
+    return null;
+  }
 }

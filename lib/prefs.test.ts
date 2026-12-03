@@ -385,6 +385,12 @@ describe("sanitizeDashboard (#643)", () => {
     expect(d.hiddenGroups).toEqual(["media"]);
   });
 
+  it("keeps a start board by its id (#643)", () => {
+    expect(sanitizeDashboard({ start: "media" })).toEqual({ hiddenApps: [], hiddenGroups: [], start: "media" });
+    expect(sanitizeDashboard({ start: 7 })).toEqual({ hiddenApps: [], hiddenGroups: [] });
+    expect(sanitizeDashboard({ start: "" })).toEqual({ hiddenApps: [], hiddenGroups: [] });
+  });
+
   it("reads nothing from a non-object", () => {
     expect(sanitizeDashboard(null)).toEqual({ hiddenApps: [], hiddenGroups: [] });
     expect(sanitizeDashboard(["plex"])).toEqual({ hiddenApps: [], hiddenGroups: [] });

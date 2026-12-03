@@ -20,6 +20,14 @@ describe("boardForPath (#337)", () => {
     expect(boardForPath("/b/home", boards, null)?.id).toBe("home");
   });
 
+  it("finds a start board at / and the first at its own address (#643)", () => {
+    expect(boardForPath("/", boards, null, "infra")?.id).toBe("infra");
+    expect(boardForPath("/b/home", boards, null, "infra")?.id).toBe("home");
+    expect(boardForPath("/b/infra", boards, null, "infra")?.id).toBe("infra");
+    // One they can't open is no start board.
+    expect(boardForPath("/", boards, null, "secret")?.id).toBe("home");
+  });
+
   it("is null for any other page or an unknown board", () => {
     for (const p of ["/settings", "/b/", "/b/x/y", "/b/missing", "/weather", "", null, undefined]) {
       expect(boardForPath(p, boards, ADMIN_VIEW)).toBeNull();

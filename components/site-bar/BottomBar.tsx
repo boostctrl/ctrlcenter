@@ -50,10 +50,11 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
   const listId = useId();
   const search = useSiteSearchState(index, () => setSearching(false));
 
-  const home = boards[0];
+  // Home is the board at `/`: the first, or a member's start board (#643).
+  const home = boards.find((b) => b.href === "/") ?? boards[0];
   const status = pages.find((p) => p.id === "status");
-  // Boards is "where you are" on a board other than the first.
-  const onOtherBoard = boards.slice(1).some((b) => b.current);
+  // Boards is "where you are" on any other board.
+  const onOtherBoard = boards.some((b) => b !== home && b.current);
 
   // Either overlay closes on Escape, back to the tab that opened it.
   useEffect(() => {

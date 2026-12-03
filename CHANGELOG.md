@@ -92,14 +92,17 @@ here.
   the line between them hanging from it, and no longer wraps the card at any
   width; only a name too long for the card is cut short. (#642, #633)
 - **Hide what you don't use.** Signed in, **Customize** hides an app, or a
-  whole group of apps, from your own dashboard: each app shows a small −
-  on its corner, and each group a **Hide** beside its title. While you
+  whole group of apps, from your own dashboard: each app shows a small − on
+  its corner, and each group a **Hide** beside its title. While you
   customize, what you hid stays in view, faded, to show again; under the
-  page a line counts what is hidden, and **Back to the site's layout**
-  shows it all. It goes with your account to every device and changes
-  nobody else's dashboard; hiding a pinned app unpins it. Customize is in
-  the menu now too, and beside the Favorites title on a larger screen; the
-  admin's layout editor there is **Edit this dashboard**. (#643)
+  page a line counts what is hidden, and **Back to the site's layout** shows
+  it all. It goes with your account to every device and changes nobody
+  else's dashboard; hiding a pinned app unpins it. Customize is in the menu
+  now too, and beside the Favorites title on a larger screen; the admin's
+  layout editor there is **Edit this dashboard**. **You → Your dashboard**
+  lists what you hid, each to show again, and sets a **Start board**: the
+  board the site's address opens for you, the first keeping an address of
+  its own in the menu. (#643)
 
 ### Changed
 

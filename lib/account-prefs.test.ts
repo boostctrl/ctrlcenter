@@ -12,6 +12,7 @@ import {
   removeAccountPrefs,
   replaceAccountPrefs,
   resetAccountPrefsCache,
+  startBoardOf,
 } from "./account-prefs";
 import { MAX_ACCOUNT_PREFS_BYTES } from "./account-prefs-keys";
 import { THEME_KEY } from "@/components/prefs/useLook";
@@ -26,6 +27,17 @@ beforeEach(async () => {
 });
 
 describe("account preferences", () => {
+  it("reads an account's start board (#643), never a visitor's or a token's", async () => {
+    const sam = { account: { id: "sam" } };
+    expect(await startBoardOf(sam)).toBeNull();
+    await replaceAccountPrefs("sam", { "ctrlcenter:dashboard": JSON.stringify({ hiddenApps: [], hiddenGroups: [], start: "media" }) });
+    expect(await startBoardOf(sam)).toBe("media");
+    expect(await startBoardOf({ ...sam, token: { id: "t" } })).toBeNull();
+    expect(await startBoardOf(null)).toBeNull();
+    await replaceAccountPrefs("sam", { "ctrlcenter:dashboard": "not json" });
+    expect(await startBoardOf(sam)).toBeNull();
+  });
+
   it("names the look's mode key as the look does", () => {
     expect(MODE_KEY).toBe(THEME_KEY);
   });

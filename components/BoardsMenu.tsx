@@ -38,9 +38,9 @@ const MAX_BOARDS = 20;
 const MAX_NAME = 60;
 
 const nameOf = (b: EditorBoard) => b.name.trim() || b.id;
-// The first board is the home page.
-const editorHref = (boards: EditorBoard[], id: string) =>
-  boards[0]?.id === id ? "/?edit=1" : `/b/${encodeURIComponent(id)}?edit=1`;
+// Each board by its own address: the admin's home board (the first, or
+// their start board, #643) sends them on to /?edit=1 from there.
+const editorHref = (id: string) => `/b/${encodeURIComponent(id)}?edit=1`;
 
 export default function BoardsMenu({
   boards,
@@ -125,9 +125,10 @@ export default function BoardsMenu({
     const to = index + by;
     const next = [...boards];
     [next[index], next[to]] = [next[to], next[index]];
-    // Becoming (or leaving) the first board changes this board's address.
+    // Becoming (or leaving) the first board may change this board's
+    // address: its own sends it on to `/` when that's where it is.
     save(next, () =>
-      router.replace(editorHref(next, currentId), { scroll: false }),
+      router.replace(editorHref(currentId), { scroll: false }),
     );
   }
 
@@ -156,7 +157,7 @@ export default function BoardsMenu({
     if (!ok) return;
     save(next, () => {
       setOpen(false);
-      router.push(editorHref(next, next[0].id));
+      router.push(editorHref(next[0].id));
     });
   }
 
@@ -172,7 +173,7 @@ export default function BoardsMenu({
     save(next, () => {
       setNewName("");
       setOpen(false);
-      router.push(editorHref(next, id));
+      router.push(editorHref(id));
     });
   }
 
@@ -222,7 +223,7 @@ export default function BoardsMenu({
                 {boards.map((b, i) => (
                   <li key={b.id}>
                     <Link
-                      href={editorHref(boards, b.id)}
+                      href={editorHref(b.id)}
                       aria-current={b.id === currentId ? "page" : undefined}
                       onClick={() => setOpen(false)}
                       className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-fg/5 ${

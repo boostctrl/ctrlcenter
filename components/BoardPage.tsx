@@ -5,7 +5,8 @@ import { StatusProvider } from "@/components/StatusProvider";
 import { EditModeProvider } from "@/components/EditMode";
 import { resolveLayout, smallScreenTopGap } from "@/lib/layout";
 import { readPublicConfig } from "@/lib/api-auth";
-import { navPages, pickBoard } from "@/lib/nav";
+import { homeBoard, navPages, pickBoard } from "@/lib/nav";
+import { startBoardOf } from "@/lib/account-prefs";
 import { boardName, monitoredApps } from "@/lib/schema";
 import { loadHomeData } from "@/lib/widgets/load";
 import { rowsFor } from "@/lib/board-rows";
@@ -35,7 +36,9 @@ export default async function BoardPage({
   const { config, isAdmin, viewer } = pub;
   const { settings, apps, bookmarks } = config;
 
-  const pick = pickBoard(config.boards, boardId, viewer);
+  // A member's start board (#643) opens at `/` in place of the first.
+  const start = await startBoardOf(viewer);
+  const pick = pickBoard(config.boards, boardId, viewer, start);
   if (pick.kind === "signIn") redirect("/login");
   if (pick.kind === "nothing") return <NothingShared site={pub} />;
   if (pick.kind === "notFound") notFound();
@@ -63,7 +66,8 @@ export default async function BoardPage({
     isAdmin,
     now: new Date(),
   });
-  const nav = navPages(config, viewer);
+  const nav = navPages(config, viewer, start);
+  const here = board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
   // The greeting is the page's heading; a board without one still names
   // itself to screen readers.
   const hasGreeting = widgets.some((w) => w.type === "greeting" && !w.hidden);
@@ -84,7 +88,7 @@ export default async function BoardPage({
             menus turn Customize on too (#643). */}
         <CustomizeProvider>
           {/* Flush with the top edge, above the board's own top gap (#640). */}
-          <SiteBar site={pub} current={`board:${board.id}`} here={board.id === config.boards[0].id ? "/" : `/b/${board.id}`} onBoard />
+          <SiteBar site={pub} current={`board:${board.id}`} here={here} onBoard />
           <main
             id="main-content"
             style={

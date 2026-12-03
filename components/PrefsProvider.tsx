@@ -30,6 +30,7 @@ import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import { useScheduledTheme, type ScheduleProps, type ThemeScheduleValue } from "./prefs/useScheduledTheme";
 import { useAccountSync } from "./prefs/useAccountSync";
 import AccountPrefsChoice, { PrefsTooLarge } from "./prefs/AccountPrefsChoice";
+import { flushAccountPrefs } from "@/lib/account-prefs-client";
 
 // The open board's own theme (#337), set by BoardTheme while it's mounted.
 const BoardThemeContext = createContext<((theme: DefaultTheme | null) => void) | null>(null);
@@ -102,6 +103,10 @@ export type MyDashboardValue = {
   showGroup: (id: string) => void;
   // Back to the site's layout: everything hidden shows again.
   showAll: () => void;
+  // The board the site's address opens for them, or null for the site's
+  // first; the server reads it from the account, so it's sent at once.
+  start: string | null;
+  setStart: (id: string | null) => void;
 };
 
 // The look plus the global reset and, when the site runs a day/night
@@ -294,6 +299,18 @@ export function PrefsProvider({
     () => editDashboard((d) => ({ ...d, hiddenApps: [], hiddenGroups: [] })),
     [editDashboard]
   );
+  // Stored before the send, which reads the browser's copy: `/` is drawn
+  // on the server, from the account's.
+  const setStart = useCallback(
+    (id: string | null) => {
+      const next: DashboardPrefs = { hiddenApps: dashboard.hiddenApps, hiddenGroups: dashboard.hiddenGroups };
+      if (id) next.start = id;
+      saveDashboard(next);
+      setDashboard(next);
+      void flushAccountPrefs();
+    },
+    [dashboard]
+  );
 
   const setTimezone = useCallback(
     (tz: string) => persist({ ...prefs, timezone: tz || undefined }),
@@ -392,8 +409,10 @@ export function PrefsProvider({
       hideGroup,
       showGroup,
       showAll,
+      start: canHide ? (dashboard.start ?? null) : null,
+      setStart,
     }),
-    [canHide, dashboard, hideApp, showApp, hideGroup, showGroup, showAll]
+    [canHide, dashboard, hideApp, showApp, hideGroup, showGroup, showAll, setStart]
   );
 
   // Any change to what's stored may need sending to the account (#637);
