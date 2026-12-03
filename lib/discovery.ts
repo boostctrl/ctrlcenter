@@ -8,10 +8,10 @@ import { SERVICE_META, serviceOfImage, type ServiceId } from "./services/ids";
 // added. Plain functions, safe on the client: the reading is in
 // lib/discovery-server.ts.
 
-export type FoundSource = "truenas" | "docker";
+export type FoundSource = "truenas" | "docker" | "npm";
 
 // How a found service's address was found.
-export type FoundVia = "label" | "traefik" | "caddy" | "portal" | "port";
+export type FoundVia = "label" | "traefik" | "caddy" | "npm" | "portal" | "port";
 
 export type FoundService = {
   // Stays the same between readings, so an ignored one stays ignored:
@@ -24,6 +24,10 @@ export type FoundService = {
   name: string;
   subtitle: string;
   url: string;
+  // Where it answers without the proxy in front of it, when its address is
+  // a proxy's (#653): what an integration for it is pointed at, past the
+  // proxy's own sign-in or access list.
+  direct?: string;
   // A dashboard-icons slug or an address, or "" for none.
   icon: string;
   // The group its labels name, or "".
@@ -34,7 +38,9 @@ export type FoundService = {
   integration: ServiceId | null;
   // The check suggested for it: HTTP on its address, or, for a port no web
   // page was named on, whether the port answers.
-  check: { type: "http" } | { type: "tcp"; port: number };
+  // `signIn`: behind a proxy's access list, where a sign-in page's 401 or
+  // 403 means it's up (#653).
+  check: { type: "http"; signIn?: true } | { type: "tcp"; port: number };
 };
 
 // One server read for services: a TrueNAS or a Portainer, and why it
@@ -42,7 +48,7 @@ export type FoundService = {
 export type DiscoverySource = {
   integration: string;
   name: string;
-  type: "truenas" | "portainer";
+  type: "truenas" | "portainer" | "npm";
   error?: string;
 };
 
@@ -371,10 +377,17 @@ const nameKey = (name: string) => name.trim().toLowerCase();
 
 // Whether an app already stands for the service: the same address, or the
 // same name.
-export function isAdded(f: Pick<FoundService, "name" | "url">, apps: { name: string; url: string }[]): boolean {
-  const address = addressKey(f.url);
+// One found behind a proxy (#653) is added too when an app has the address
+// it answers at past the proxy: one added before the proxy was connected.
+export function isAdded(
+  f: Pick<FoundService, "name" | "url" | "direct">,
+  apps: { name: string; url: string; direct?: string }[]
+): boolean {
+  const keys = (x: { url: string; direct?: string }) =>
+    [x.url, x.direct].flatMap((u) => (u === undefined ? [] : [addressKey(u)])).filter((k): k is string => k !== null);
+  const mine = keys(f);
   const name = nameKey(f.name);
-  return apps.some((a) => nameKey(a.name) === name || (address !== null && addressKey(a.url) === address));
+  return apps.some((a) => nameKey(a.name) === name || keys(a).some((k) => mine.includes(k)));
 }
 
 // The services an integration is offered for (#543), by key: each whose
@@ -384,11 +397,13 @@ export function isAdded(f: Pick<FoundService, "name" | "url">, apps: { name: str
 // none, so the one Sonarr found and the one connected are taken to be the
 // same; a second Sonarr found is offered.
 export function integrationOffers(
-  found: Pick<FoundService, "key" | "url" | "integration">[],
+  found: Pick<FoundService, "key" | "url" | "direct" | "integration">[],
   integrations: { type: string; url: string }[]
 ): Set<string> {
   const origin = (url: string) => addressKey(url)?.replace(/\/.*$/, "") ?? null;
-  const at = (i: { url: string }, f: { url: string }) => origin(i.url) !== null && origin(i.url) === origin(f.url);
+  // At the service's address, or at the one it answers at past a proxy.
+  const at = (i: { url: string }, f: { url: string; direct?: string }) =>
+    origin(i.url) !== null && [f.url, f.direct].some((u) => u !== undefined && origin(u) === origin(i.url));
   const offered = new Set<string>();
   for (const type of new Set(found.map((f) => f.integration).filter((t): t is ServiceId => Boolean(t)))) {
     const mine = found.filter((f) => f.integration === type);
@@ -419,6 +434,67 @@ export const VIA_WORDS: Record<FoundVia, string> = {
   label: "its label",
   traefik: "Traefik",
   caddy: "Caddy",
+  npm: "Nginx Proxy Manager",
   portal: "its web portal",
   port: "a published port",
 };
+
+// --- Behind Nginx Proxy Manager (#653) ---
+
+// A proxy host as discovery reads it: its domains, and where it forwards.
+export type ProxyRoute = {
+  integration: string;
+  from: string;
+  id: number;
+  domains: string[];
+  https: boolean;
+  // Behind an access list of the proxy's own: a sign-in or an address rule.
+  restricted: boolean;
+  forwardScheme: "http" | "https";
+  forwardHost: string;
+  forwardPort: number;
+};
+
+// A route's own address: its first domain that isn't a wildcard.
+export function routeAddress(r: ProxyRoute): string | null {
+  const domain = r.domains.find((d) => !d.includes("*"));
+  return domain ? httpAddress(`${r.https ? "https" : "http"}://${domain}`) : null;
+}
+
+// Where a route forwards, as an address.
+export const routeTarget = (r: ProxyRoute): string | null =>
+  httpAddress(`${r.forwardScheme}://${urlHost(r.forwardHost)}:${r.forwardPort}`);
+
+// A service found at a port or a web portal, offered at the domain the proxy
+// gives it instead; one whose labels or a Traefik or Caddy route named an
+// address keeps that, as the admin wrote it.
+export function behindProxy(f: FoundService, r: ProxyRoute): FoundService {
+  if (f.via !== "port" && f.via !== "portal") return f;
+  const url = routeAddress(r);
+  if (!url) return f;
+  return { ...f, url, direct: f.url, via: "npm", check: r.restricted ? { type: "http", signIn: true } : { type: "http" } };
+}
+
+// A proxy host that forwards to nothing found: a service of its own, named
+// for its domain ("sonarr.home.lan" is Sonarr) or where it forwards.
+export function foundFromRoute(r: ProxyRoute, icons: IconIndex | null): FoundService | null {
+  const url = routeAddress(r);
+  if (!url) return null;
+  const label = new URL(url).hostname.split(".")[0];
+  const target = r.forwardHost.includes(".") || /^[\d:[\]]+$/.test(r.forwardHost) ? "" : r.forwardHost;
+  const direct = routeTarget(r);
+  return {
+    key: `npm:${r.integration}:${r.id}`,
+    source: "npm",
+    from: r.from,
+    name: prettyName(label),
+    subtitle: "",
+    url,
+    ...(direct ? { direct } : {}),
+    icon: guessIcon([label, target].filter(Boolean), icons),
+    group: "",
+    via: "npm",
+    integration: serviceOfImage(label) ?? (target ? serviceOfImage(target) : null),
+    check: r.restricted ? { type: "http", signIn: true } : { type: "http" },
+  };
+}

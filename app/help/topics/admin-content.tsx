@@ -133,7 +133,8 @@ export function Apps() {
       </Part>
       <Part title="Found on your servers">
         <P>
-          With a TrueNAS or a Portainer connected under{" "}
+          With a TrueNAS, a Portainer or an Nginx Proxy Manager connected
+          under{" "}
           <strong>Admin → Integrations</strong>, the top of{" "}
           <strong>Admin → Apps</strong> lists what they run that isn&apos;t an
           app yet. <strong>Add</strong> adds one as it was found,{" "}
@@ -166,6 +167,19 @@ export function Apps() {
             <Code>ctrlcenter.enable=false</Code> leaves a container out.
           </li>
           <li>
+            <strong>Nginx Proxy Manager</strong>: a service found at a port,
+            on TrueNAS or Docker, that one of its proxy hosts forwards to
+            (by the container&apos;s name on a Docker network, or by host
+            or address and port) is offered at that host&apos;s domain, over
+            https when it has a certificate. A proxy host that forwards to
+            nothing found is offered as a service of its own, named for its
+            domain. Behind one of NPM&apos;s access lists, its check counts
+            the sign-in page as up. Turned-off hosts and wildcards are left
+            out, an address from a label or a Traefik or Caddy route stays
+            as written, and an app added at its port before NPM was
+            connected isn&apos;t offered again.
+          </li>
+          <li>
             A labelled container with no address in its labels is offered at
             the first port it publishes, on the environment&apos;s{" "}
             <strong>Public IP</strong> as Portainer has it, else the address
@@ -174,13 +188,15 @@ export function Apps() {
           <li>
             <strong>Integrations</strong>: a service running Sonarr,
             Radarr, qBittorrent, AdGuard Home, Tautulli, Jellyfin, Seerr (or
-            Overseerr or Jellyseerr), Portainer or UniFi, whoever publishes
-            the image,
+            Overseerr or Jellyseerr), Portainer, UniFi or Nginx Proxy
+            Manager, whoever publishes the image,
             is offered <strong>Connect</strong>, even once it&apos;s an app.
             That opens a new integration on{" "}
             <strong>Admin → Integrations</strong> with its address filled
             in: add its key or sign-in, and it&apos;s kept once its
-            connection check passes. One already connected isn&apos;t
+            connection check passes. Behind Nginx Proxy Manager, its address
+            is the one the proxy forwards to, which an API reaches without
+            the proxy&apos;s sign-in. One already connected isn&apos;t
             offered again.
           </li>
         </ul>

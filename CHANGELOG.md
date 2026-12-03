@@ -183,6 +183,16 @@ here.
   newer one is out, and any scheduled task that failed. Read-only. A
   Jellyfin found on a server is offered it, and a Homepage Jellyfin widget
   brings it in. (#545)
+- **Nginx Proxy Manager.** A new integration, signed in as an NPM user
+  (email and password, without two-factor). Its tile says how many proxy
+  hosts it serves and whether a certificate is near its end or past it;
+  its page lists each proxy host (its domains, where it forwards, HTTPS)
+  and each certificate by when it ends. With it connected, the apps found
+  on your servers are offered at the domains NPM gives them, matched by
+  the host and port or container name it forwards to (checked so that an
+  access list's sign-in page counts as up), and a proxy host that forwards
+  to anything else is offered as an app of its own. An integration offered
+  for one of them is pointed past the proxy, at the service itself. (#653)
 - **Ask an assistant what's down.** A read-only MCP endpoint at `/api/mcp`
   lets an assistant such as Claude read CtrlCenter with a personal API
   token: each app's status and since when it's been down, its uptime, the

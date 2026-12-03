@@ -147,6 +147,27 @@ export const GLANCES: {
       ].filter(Boolean),
     };
   },
+  npm: (d, now) => {
+    const days = d.soonest && now !== null ? Math.max(0, Math.floor((d.soonest.expiresAt - now) / DAY)) : null;
+    return {
+      center: String(d.enabled),
+      caption: "proxy hosts",
+      alert: d.expired > 0 || d.offline > 0,
+      lines: [
+        d.expired > 0
+          ? `${plural(d.expired, "certificate")} expired`
+          : d.expiring > 0
+            ? `${plural(d.expiring, "certificate")} expiring`
+            : days !== null
+              ? `Next certificate ends in ${days}d`
+              : d.certificates === 0
+                ? "No certificates"
+                : "Certificates valid",
+        ...(d.offline > 0 ? [`${plural(d.offline, "host")} offline`] : []),
+        ...(d.enabled < d.hosts ? [`${d.hosts - d.enabled} turned off`] : []),
+      ],
+    };
+  },
   jellyfin: (d) => {
     if (d.streamCount === 0)
       return { center: "0", caption: "streams", lines: ["Nothing playing", ...(d.version ? [`Jellyfin ${d.version}`] : [])] };
@@ -414,6 +435,15 @@ export const PUBLIC_GLANCES: {
             d.transcodeCount > 0 ? plural(d.transcodeCount, "transcode") : "Direct play",
           ],
         },
+  npm: (d) => ({
+    center: String(d.enabled),
+    caption: "proxy hosts",
+    alert: d.expired > 0 || d.offline > 0,
+    lines: [
+      d.expired > 0 ? "A certificate expired" : d.expiring > 0 ? `${plural(d.expiring, "certificate")} expiring` : "Certificates valid",
+      ...(d.offline > 0 ? [`${plural(d.offline, "host")} offline`] : []),
+    ],
+  }),
   jellyfin: (d) =>
     d.streamCount === 0
       ? { center: "0", caption: "streams", lines: ["Nothing playing"] }

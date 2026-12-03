@@ -50,6 +50,15 @@ const SNAPSHOTS: Record<ServiceId, unknown> = {
     totalBandwidthKbps: 8000,
     sessions: [{ title: L("title"), user: L("user"), state: "playing", progress: 0.2 }],
   },
+  npm: {
+    hosts: 12,
+    enabled: 11,
+    offline: 1,
+    certificates: 4,
+    expiring: 1,
+    expired: 0,
+    soonest: { name: L("certificate"), expiresAt: NOW + 3 * 86_400_000 },
+  },
   jellyfin: {
     version: L("version"),
     streamCount: 2,

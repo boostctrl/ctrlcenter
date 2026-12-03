@@ -164,6 +164,8 @@ export function draftOfFound(f: FoundService): AppDraft {
     // A port's check was chosen for it, and stays whatever the address says.
     methodChosen: f.check.type === "tcp",
     port: f.check.type === "tcp" ? String(f.check.port) : "",
+    // Behind a proxy's access list, its sign-in page means it's up (#653).
+    ...(f.check.type === "http" && f.check.signIn ? { expectStatus: UP_SIGNIN, upMode: "signin" as const } : {}),
   };
 }
 

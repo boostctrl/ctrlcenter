@@ -21,12 +21,26 @@ type Answer = { found: FoundService[]; sources: DiscoverySource[]; ignored: stri
 // How many wait in view before "Show all".
 const SHOWN = 5;
 
-// The integrations editor, opened on a new one for the service found.
+// A host CtrlCenter can likely reach: an address, or a name with a dot in
+// it, not a container's bare name on some Docker network.
+const reachable = (url: string | undefined): url is string => {
+  try {
+    const host = new URL(url ?? "").hostname;
+    return host.includes(".") || host.includes(":");
+  } catch {
+    return false;
+  }
+};
+
+// The integrations editor, opened on a new one for the service found: at
+// the address it answers at without its proxy (#653), where an API isn't
+// stopped by the proxy's sign-in, else at its own.
 function connectHref(f: FoundService): string {
   const type = f.integration!;
   // Named for the service only when that says more than the type does.
   const named = f.name.trim().toLowerCase() !== SERVICE_META[type].label.toLowerCase();
-  return `/admin/integrations?${new URLSearchParams({ connect: type, url: f.url, ...(named ? { name: f.name } : {}) })}`;
+  const url = reachable(f.direct) ? f.direct : f.url;
+  return `/admin/integrations?${new URLSearchParams({ connect: type, url, ...(named ? { name: f.name } : {}) })}`;
 }
 
 export default function FoundCard({
@@ -259,7 +273,7 @@ function FoundRow({
   note?: string;
   children: React.ReactNode;
 }) {
-  const check = f.check.type === "tcp" ? `port ${f.check.port} checked` : "HTTP check";
+  const check = f.check.type === "tcp" ? `port ${f.check.port} checked` : f.check.signIn ? "HTTP check, its sign-in counting as up" : "HTTP check";
   return (
     <li
       aria-busy={busy || undefined}
@@ -270,7 +284,7 @@ function FoundRow({
         <span className="min-w-0">
           <span className="block truncate font-medium">{f.name}</span>
           <span className="block truncate text-xs text-ink-55">
-            {host(f.url)} · {f.from}, by {VIA_WORDS[f.via]} · {note ?? check}
+            {host(f.url)} · {f.source === "npm" ? `a proxy host on ${f.from}` : `${f.from}, by ${VIA_WORDS[f.via]}`} · {note ?? check}
           </span>
         </span>
       </span>

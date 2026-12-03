@@ -40,7 +40,7 @@ const SETTINGS: Row[] = [
     "Connect a service",
     "integrations",
     null,
-    "add integration sonarr radarr plex qbittorrent portainer truenas adguard unifi seerr tautulli jellyfin gluetun vpn api key",
+    "add integration sonarr radarr plex qbittorrent portainer truenas adguard unifi seerr tautulli jellyfin gluetun vpn nginx proxy manager npm reverse proxy api key",
   ],
   ["Alert channels", "alerts", null, "notifications discord slack ntfy gotify telegram email smtp webhook apprise pushover"],
   ["Quiet hours", "alerts", null, "do not disturb night mute hold back summary schedule channel"],

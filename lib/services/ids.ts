@@ -15,6 +15,7 @@ export const SERVICE_IDS = [
   "sonarr",
   "radarr",
   "adguard",
+  "npm",
   "tautulli",
   "jellyfin",
   "seerr",
@@ -49,6 +50,10 @@ export type ServiceMeta = {
   // An API-key type that also takes the user the key belongs to, beside it
   // (TrueNAS's sign-in, #230): its field's hint.
   keyUserHint?: string;
+  // What a sign-in's name is called, when it isn't a username (Nginx Proxy
+  // Manager signs in by email), and a line under the sign-in.
+  usernameLabel?: string;
+  signInHint?: string;
   // Shown beside an http:// address, when sending the credentials over
   // plain http costs more than their privacy (TrueNAS, #560).
   httpWarning?: string;
@@ -190,6 +195,23 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     // Its page, once set up, and the setup page before that.
     webPorts: [80, 3000],
     liveMs: 10_000,
+  },
+  npm: {
+    label: "Nginx Proxy Manager",
+    credentials: "userPass",
+    intro:
+      "Proxy hosts and their certificates, read-only, on its page; and discovery offers the services it finds at the domains Nginx Proxy Manager gives them.",
+    urlLabel: "URL",
+    placeholder: "http://192.168.1.10:81",
+    usernameLabel: "Email",
+    signInHint:
+      "An NPM user without two-factor authentication. One that can only view proxy hosts and certificates is enough (Users → Permissions in NPM), with Visibility set to All Items, or it sees only the hosts it made.",
+    group: "Network",
+    tagline: "Reverse proxy",
+    icon: "nginx-proxy-manager",
+    images: ["nginx-proxy-manager"],
+    webPorts: [81],
+    liveMs: 60_000,
   },
   tautulli: {
     label: "Tautulli",

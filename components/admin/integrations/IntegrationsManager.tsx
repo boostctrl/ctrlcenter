@@ -408,7 +408,8 @@ export default function IntegrationsManager({
             {meta.credentials === "userPass" ? (
               <div className="grid gap-4 @[520px]:grid-cols-2">
                 <TextField
-                  label="Username"
+                  label={meta.usernameLabel ?? "Username"}
+                  type={meta.usernameLabel === "Email" ? "email" : "text"}
                   autoComplete="off"
                   value={draft.username}
                   onChange={(e) => set({ ...draft, username: e.target.value })}
@@ -419,6 +420,11 @@ export default function IntegrationsManager({
                   stored={stored?.password === SECRET_PLACEHOLDER}
                   onChange={(password) => set({ ...draft, password })}
                 />
+                {meta.signInHint && (
+                  <div className="@[520px]:col-span-2">
+                    <Hint>{meta.signInHint}</Hint>
+                  </div>
+                )}
               </div>
             ) : meta.keyUserHint ? (
               // The key and the user it belongs to (TrueNAS, #230).

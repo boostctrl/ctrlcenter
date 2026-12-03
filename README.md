@@ -166,7 +166,8 @@ Built with Next.js 16, React 19, and Tailwind v4.
   **Export/Import** of the whole config (uploaded icons included).
 
 - **Private Integrations page.** Connect **qBittorrent, Sonarr, Radarr, AdGuard
-  Home, Tautulli, Jellyfin, Seerr, Portainer, TrueNAS, UniFi and Gluetun** — as many of
+  Home, Nginx Proxy Manager, Tautulli, Jellyfin, Seerr, Portainer, TrueNAS, UniFi and
+  Gluetun** — as many of
   each as you run, say a 4K Sonarr beside an HD one — each with a
   test-connection button, and the signed-in-only **/admin/integrations** page
   shows them at a glance: a command deck with a status ring (one arc per

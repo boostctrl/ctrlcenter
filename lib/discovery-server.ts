@@ -7,6 +7,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import type { Config, Integration } from "./schema";
 import { SERVICE_META } from "./services/ids";
 import { isServiceConfigured } from "./services/registry";
@@ -14,15 +16,20 @@ import { resolveIntegration } from "./services/resolve";
 import { ServiceError, serviceBase } from "./services/http";
 import { listTruenasApps } from "./services/truenas";
 import { listPortainerServices } from "./services/portainer";
+import { listNpmProxyHosts } from "./services/npm";
 import { getCdnIconMetadata } from "./icon-cache";
 import { writeFileAtomic } from "./config/files";
 import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 import {
+  behindProxy,
   foundFromContainer,
+  foundFromRoute,
   foundFromTruenasApp,
   iconIndexOf,
   mergeFound,
+  routeAddress,
+  type ProxyRoute,
   type DiscoverySource,
   type FoundService,
   type IconIndex,
@@ -50,7 +57,7 @@ const state = globalSingleton<State>("__ctrlcenterDiscovery", () => ({
   writing: Promise.resolve(),
 }));
 
-const SOURCE_TYPES = ["truenas", "portainer"] as const;
+const SOURCE_TYPES = ["truenas", "portainer", "npm"] as const;
 type SourceType = (typeof SOURCE_TYPES)[number];
 const isSource = (i: Integration): i is Integration & { type: SourceType } =>
   (SOURCE_TYPES as readonly string[]).includes(i.type) && isServiceConfigured(i);
@@ -84,44 +91,155 @@ const hostnameOf = (url: string): string => {
   }
 };
 
-async function readSource(i: Integration & { type: SourceType }, icons: IconIndex | null): Promise<FoundService[]> {
+// A service found, and the "host:port"s it answers at: its own address,
+// and for a container its name (and its compose service's) at the ports
+// it listens on inside, which is how a proxy on its network reaches it.
+export type Found = { f: FoundService; targets: string[]; service?: { name: string; ports: number[] } };
+type Read = { found: Found[]; routes: ProxyRoute[] };
+
+const hostPort = (url: string): string | null => {
+  try {
+    const u = new URL(url);
+    return `${u.hostname.replace(/^\[|\]$/g, "").toLowerCase()}:${u.port || (u.protocol === "https:" ? "443" : "80")}`;
+  } catch {
+    return null;
+  }
+};
+
+async function readSource(i: Integration & { type: SourceType }, icons: IconIndex | null): Promise<Read> {
   const cfg = resolveIntegration(i);
   const from = nameOf(i);
+  if (i.type === "npm") {
+    const hosts = await listNpmProxyHosts({ url: cfg.url, username: cfg.username, password: cfg.password });
+    return { found: [], routes: hosts.map((h) => ({ integration: i.id, from, ...h })) };
+  }
   if (i.type === "truenas") {
-    const host = hostnameOf(cfg.url);
+    const host = hostnameOf(cfg.url).replace(/^\[|\]$/g, "").toLowerCase();
     const apps = await listTruenasApps({ url: cfg.url, apiKey: cfg.apiKey, username: cfg.username });
-    return apps.flatMap((a) => foundFromTruenasApp(a, { integration: i.id, from, host }, icons) ?? []);
+    const found = apps.flatMap((a): Found[] => {
+      const f = foundFromTruenasApp(a, { integration: i.id, from, host }, icons);
+      if (!f) return [];
+      return [{ f, targets: [hostPort(f.url), ...a.ports.map((p) => `${host}:${p}`)].filter((t): t is string => t !== null) }];
+    });
+    return { found, routes: [] };
   }
   const environments = await listPortainerServices({ url: cfg.url, apiKey: cfg.apiKey });
-  return environments.flatMap((e) =>
-    e.containers.flatMap(
-      (c) =>
-        foundFromContainer(
-          c,
-          { integration: i.id, from: environments.length > 1 ? `${from} (${e.name})` : from, environment: e.id, host: e.host },
-          icons
-        ) ?? []
-    )
+  const found = environments.flatMap((e) =>
+    e.containers.flatMap((c): Found[] => {
+      const place = { integration: i.id, from: environments.length > 1 ? `${from} (${e.name})` : from, environment: e.id, host: e.host };
+      const f = foundFromContainer(c, place, icons);
+      if (!f) return [];
+      const tcp = c.ports.filter((p) => p.type === "tcp");
+      const targets = [
+        hostPort(f.url),
+        ...tcp.map((p) => `${c.name.toLowerCase()}:${p.private}`),
+        ...tcp.filter((p) => p.public > 0).map((p) => `${e.host.toLowerCase()}:${p.public}`),
+      ].filter((t): t is string => t !== null);
+      // A compose service's name ("web") reaches it only on its own
+      // network, and many stacks have one: it counts only once it's known
+      // to be the only one of that name (below).
+      const service = c.labels["com.docker.compose.service"]?.trim().toLowerCase();
+      return [{ f, targets, service: service ? { name: service, ports: tcp.map((p) => p.private) } : undefined }];
+    })
   );
+  return { found, routes: [] };
+}
+
+// A name's addresses, for telling that the proxy's 192.168.1.10 is the
+// nas.lan a service was found at. A bare name (a container's, on a Docker
+// network) is compared as it is. Best effort, and quick.
+async function addressesOf(host: string, cache: Map<string, Promise<string[]>>): Promise<string[]> {
+  const h = host.replace(/^\[|\]$/g, "").toLowerCase();
+  if (isIP(h)) return [h];
+  if (!h.includes(".")) return [];
+  let hit = cache.get(h);
+  if (!hit) {
+    hit = Promise.race([
+      lookup(h, { all: true }).then((all) => all.map((a) => a.address.toLowerCase())),
+      new Promise<string[]>((resolve) => setTimeout(() => resolve([]), 1500).unref?.()),
+    ]).catch(() => []);
+    cache.set(h, hit);
+  }
+  return hit;
+}
+
+// "host:port" and the same port at each of the host's addresses.
+async function keysOf(target: string, cache: Map<string, Promise<string[]>>): Promise<string[]> {
+  const at = target.lastIndexOf(":");
+  const [host, port] = [target.slice(0, at), target.slice(at + 1)];
+  return [target, ...(await addressesOf(host, cache)).map((ip) => `${ip}:${port}`)];
+}
+
+// The services found offered at the domains Nginx Proxy Manager gives them
+// (#653), and its proxy hosts that forward to nothing found offered as
+// services of their own.
+export async function throughProxies(found: Found[], routes: ProxyRoute[], icons: IconIndex | null): Promise<{ matched: FoundService[]; own: FoundService[] }> {
+  if (routes.length === 0) return { matched: found.map((x) => x.f), own: [] };
+  // Only a service found at a port or a web portal moves behind a proxy;
+  // the rest keep the address their labels or routes gave them, and need
+  // no looking up.
+  const movable = (x: Found) => x.f.via === "port" || x.f.via === "portal";
+  const services = new Map<string, number>();
+  for (const x of found) if (x.service) services.set(x.service.name, (services.get(x.service.name) ?? 0) + 1);
+  const targetsOf = (x: Found) => [
+    ...x.targets,
+    ...(x.service && services.get(x.service.name) === 1 ? x.service.ports.map((p) => `${x.service!.name}:${p}`) : []),
+  ];
+  // Every name's addresses, looked up together.
+  const cache = new Map<string, Promise<string[]>>();
+  const hosts = new Set<string>([
+    ...routes.map((r) => r.forwardHost),
+    ...found.filter(movable).flatMap((x) => targetsOf(x).map((t) => t.slice(0, t.lastIndexOf(":")))),
+  ]);
+  await Promise.all([...hosts].map((h) => addressesOf(h, cache)));
+  // Each place routes forward to, and the routes to it: one with a usable
+  // address (not a wildcard alone) first, then one with a certificate.
+  const byTarget = new Map<string, ProxyRoute[]>();
+  for (const r of routes) {
+    for (const k of await keysOf(`${r.forwardHost}:${r.forwardPort}`, cache)) byTarget.set(k, [...(byTarget.get(k) ?? []), r]);
+  }
+  const rank = (r: ProxyRoute) => (routeAddress(r) ? 2 : 0) + (r.https ? 1 : 0);
+  const used = new Set<ProxyRoute>();
+  const matched: FoundService[] = [];
+  for (const x of found) {
+    if (!movable(x)) {
+      matched.push(x.f);
+      continue;
+    }
+    const hits = new Set<ProxyRoute>();
+    for (const t of targetsOf(x)) for (const k of await keysOf(t, cache)) for (const r of byTarget.get(k) ?? []) hits.add(r);
+    // Every route to a service found is that service's, not one of its own.
+    for (const r of hits) used.add(r);
+    const best = [...hits].sort((a, b) => rank(b) - rank(a))[0];
+    matched.push(best ? behindProxy(x.f, best) : x.f);
+  }
+  const own = routes.filter((r) => !used.has(r)).flatMap((r) => foundFromRoute(r, icons) ?? []);
+  return { matched, own };
 }
 
 async function read(sources: (Integration & { type: SourceType })[]): Promise<Discovery> {
   const icons = await iconSetIndex();
   const settled = await Promise.allSettled(sources.map((s) => readSource(s, icons)));
   // Docker's labels first: the admin wrote those.
-  const lists: { first: boolean; found: FoundService[] }[] = [];
+  const reads: { first: boolean; read: Read }[] = [];
   const out: DiscoverySource[] = sources.map((s, n) => {
     const r = settled[n];
     const base = { integration: s.id, name: nameOf(s), type: s.type };
     if (r.status === "fulfilled") {
-      lists.push({ first: s.type === "portainer", found: r.value });
+      reads.push({ first: s.type === "portainer", read: r.value });
       return base;
     }
     if (!(r.reason instanceof ServiceError)) log.warn("discovery read failed", { integration: s.id, reason: errorReason(r.reason) });
     return { ...base, error: r.reason instanceof ServiceError ? r.reason.message : "Couldn't read it" };
   });
-  lists.sort((a, b) => Number(b.first) - Number(a.first));
-  return { found: mergeFound(lists.map((l) => l.found)), sources: out };
+  reads.sort((a, b) => Number(b.first) - Number(a.first));
+  const { matched, own } = await throughProxies(
+    reads.flatMap((x) => x.read.found),
+    reads.flatMap((x) => x.read.routes),
+    icons
+  );
+  // A proxy host's own service last: one found on a server says more.
+  return { found: mergeFound([matched, own]), sources: out };
 }
 
 // What the servers hold, read at most once a minute unless `fresh`. The
@@ -129,7 +247,7 @@ async function read(sources: (Integration & { type: SourceType })[]): Promise<Di
 export function discoverServices(config: Pick<Config, "integrations">, opts: { fresh?: boolean } = {}): Promise<Discovery> {
   const sources = sourcesOf(config);
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify(sources.map((s) => [s.id, s.type, s.name, s.url, s.apiKey, s.username])))
+    .update(JSON.stringify(sources.map((s) => [s.id, s.type, s.name, s.url, s.apiKey, s.username, s.password])))
     .digest("hex");
   const r = state.reading;
   if (!opts.fresh && r && r.fingerprint === fingerprint && Date.now() - r.at < FRESH_MS) return r.result;

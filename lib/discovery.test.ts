@@ -7,8 +7,12 @@ import {
   foundFromTruenasApp,
   guessIcon,
   iconIndexOf,
+  behindProxy,
+  foundFromRoute,
   imageNames,
   integrationOffers,
+  routeAddress,
+  type ProxyRoute,
   isAdded,
   labelIcon,
   mergeFound,
@@ -307,5 +311,103 @@ describe("integrations for known images (#543)", () => {
     // A second Sonarr is more than the one set up.
     expect(integrationOffers([sonarr, sonarr4k], [{ type: "sonarr", url: "https://sonarr.lan" }])).toEqual(new Set(["b"]));
     expect(integrationOffers([sonarr], [{ type: "radarr", url: "https://sonarr.lan" }])).toEqual(new Set(["a"]));
+  });
+});
+
+describe("behind Nginx Proxy Manager (#653)", () => {
+  const route = (over: Partial<ProxyRoute>): ProxyRoute => ({
+    integration: "npm",
+    from: "Nginx Proxy Manager",
+    id: 4,
+    domains: ["sonarr.home.lan"],
+    https: true,
+    restricted: false,
+    forwardScheme: "http",
+    forwardHost: "sonarr",
+    forwardPort: 8989,
+    ...over,
+  });
+  const atPort: FoundService = {
+    key: "docker:p:1:media/sonarr",
+    source: "docker",
+    from: "Portainer",
+    name: "Sonarr",
+    subtitle: "",
+    url: "http://docker.lan:8989",
+    icon: "sonarr",
+    group: "",
+    via: "port",
+    integration: "sonarr",
+    check: { type: "http" },
+  };
+
+  it("offers a route at its first domain that isn't a wildcard, over https with a certificate", () => {
+    expect(routeAddress(route({ domains: ["*.home.lan", "a.home.lan"] }))).toBe("https://a.home.lan");
+    expect(routeAddress(route({ https: false }))).toBe("http://sonarr.home.lan");
+    expect(routeAddress(route({ domains: ["*.home.lan"] }))).toBeNull();
+  });
+
+  it("puts a service found at a port behind its domain, keeping the port for an integration", () => {
+    expect(behindProxy(atPort, route({}))).toMatchObject({ url: "https://sonarr.home.lan", direct: "http://docker.lan:8989", via: "npm" });
+    // A label's address is the admin's own.
+    expect(behindProxy({ ...atPort, via: "label", url: "https://mine.lan" }, route({})).url).toBe("https://mine.lan");
+  });
+
+  it("makes a service of a route to nothing found, named for its domain", () => {
+    expect(foundFromRoute(route({ domains: ["requests.home.lan"], forwardHost: "jellyseerr", forwardPort: 5055 }), icons)).toEqual({
+      key: "npm:npm:4",
+      source: "npm",
+      from: "Nginx Proxy Manager",
+      name: "Requests",
+      subtitle: "",
+      url: "https://requests.home.lan",
+      direct: "http://jellyseerr:5055",
+      icon: "",
+      group: "",
+      via: "npm",
+      integration: "seerr",
+      check: { type: "http" },
+    });
+  });
+
+  it("doesn't offer an integration twice for one connected at the address past the proxy", () => {
+    const f = { key: "a", url: "https://sonarr.home.lan", direct: "http://docker.lan:8989", integration: "sonarr" as const };
+    expect(integrationOffers([f], [{ type: "sonarr", url: "http://docker.lan:8989" }])).toEqual(new Set());
+  });
+});
+
+describe("matching proxy routes to services found (#653)", () => {
+  const svc = (name: string, url: string, service?: string): import("./discovery-server").Found => ({
+    f: { key: name, source: "docker", from: "Portainer", name, subtitle: "", url, icon: "", group: "", via: "port", integration: null, check: { type: "http" } },
+    targets: [url.replace(/^https?:\/\//, "")],
+    ...(service ? { service: { name: service, ports: [80] } } : {}),
+  });
+  const route = (id: number, domain: string, host: string, port: number, over: Partial<ProxyRoute> = {}): ProxyRoute => ({
+    integration: "npm", from: "NPM", id, domains: [domain], https: true, restricted: false, forwardScheme: "http", forwardHost: host, forwardPort: port, ...over,
+  });
+
+  it("reads a compose service's name only when it's the only one of that name", async () => {
+    const { throughProxies } = await import("./discovery-server");
+    const two = [svc("Wiki", "http://a.lan:8081", "web"), svc("Blog", "http://a.lan:8082", "web")];
+    const r = await throughProxies(two, [route(1, "wiki.home.lan", "web", 80)], null);
+    expect(r.matched.map((f) => f.url)).toEqual(["http://a.lan:8081", "http://a.lan:8082"]);
+    expect(r.own.map((f) => f.url)).toEqual(["https://wiki.home.lan"]);
+    const one = await throughProxies([svc("Wiki", "http://a.lan:8081", "web")], [route(1, "wiki.home.lan", "web", 80)], null);
+    expect(one.matched[0].url).toBe("https://wiki.home.lan");
+  });
+
+  it("prefers a usable address over a wildcard, and keeps every route to a service its own", async () => {
+    const { throughProxies } = await import("./discovery-server");
+    const r = await throughProxies(
+      [svc("Sonarr", "http://10.0.0.5:8989")],
+      [route(1, "*.apps.lan", "10.0.0.5", 8989), route(2, "sonarr.lan", "10.0.0.5", 8989, { https: false }), route(3, "old.lan", "10.0.0.5", 8989)],
+      null
+    );
+    expect(r.matched[0].url).toBe("https://old.lan");
+    expect(r.own).toEqual([]);
+  });
+
+  it("counts a service as added by the address it answers at past the proxy", () => {
+    expect(isAdded({ name: "Tautulli", url: "https://tautulli.lan", direct: "http://docker.lan:8181" }, [{ name: "Plex Stats", url: "http://docker.lan:8181" }])).toBe(true);
   });
 });

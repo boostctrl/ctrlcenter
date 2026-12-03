@@ -40,6 +40,7 @@ import {
 import { getUnifiSnapshot, probeUnifi, type UnifiSnapshot } from "./unifi";
 import { getGluetunSnapshot, probeGluetun, type GluetunSnapshot } from "./gluetun";
 import { getJellyfinDetail, getJellyfinSnapshot, probeJellyfin, type JellyfinDetail, type JellyfinSnapshot } from "./jellyfin";
+import { getNpmDetail, getNpmSnapshot, probeNpm, type NpmDetail, type NpmSnapshot } from "./npm";
 import type { ProbeResult } from "./http";
 
 import {
@@ -61,6 +62,7 @@ export type ServiceSnapshotMap = {
   sonarr: ArrSnapshot;
   radarr: ArrSnapshot;
   adguard: AdguardSnapshot;
+  npm: NpmSnapshot;
   tautulli: TautulliSnapshot;
   jellyfin: JellyfinSnapshot;
   seerr: SeerrSnapshot;
@@ -85,8 +87,9 @@ export type ProbeFields = {
 // a richer detail read — qBittorrent (uncapped list + session totals),
 // Tautulli (activity + watch history), UniFi and Seerr (the requests waiting
 // for approval, #511).
-export type DetailData = Omit<ServiceSnapshotMap, "qbittorrent" | "tautulli" | "jellyfin" | "unifi" | "seerr" | "sonarr" | "radarr" | "truenas" | "portainer"> & {
+export type DetailData = Omit<ServiceSnapshotMap, "qbittorrent" | "tautulli" | "jellyfin" | "npm" | "unifi" | "seerr" | "sonarr" | "radarr" | "truenas" | "portainer"> & {
   jellyfin: JellyfinDetail;
+  npm: NpmDetail;
   portainer: PortainerDetail;
   truenas: TruenasDetail;
   sonarr: ArrDetail;
@@ -128,6 +131,11 @@ export const SERVICES: {
     snapshot: (cfg) => getAdguardSnapshot(cfg),
     detail: (cfg) => getAdguardSnapshot(cfg),
     probe: ({ url, username, password }) => probeAdguard({ url, username, password }),
+  },
+  npm: {
+    snapshot: (cfg) => getNpmSnapshot(cfg),
+    detail: (cfg) => getNpmDetail(cfg),
+    probe: ({ url, username, password }) => probeNpm({ url, username, password }),
   },
   tautulli: {
     snapshot: (cfg) => getTautulliSnapshot(cfg),

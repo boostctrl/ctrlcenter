@@ -174,3 +174,14 @@ describe("Wake-on-LAN in the editor (#546)", () => {
     expect(appSummaries(base, true, undefined).wake).toBe("Off");
   });
 });
+
+describe("an app from a service found behind a proxy's access list (#653)", () => {
+  it("counts the proxy's sign-in page as up", async () => {
+    const { draftOfFound } = await import("./appDraft");
+    const d = draftOfFound({
+      key: "k", source: "npm", from: "NPM", name: "qBittorrent", subtitle: "", url: "https://qbit.lan", icon: "", group: "", via: "npm", integration: null,
+      check: { type: "http", signIn: true },
+    });
+    expect(d).toMatchObject({ checkType: "http", expectStatus: "200-399, 401, 403", upMode: "signin" });
+  });
+});

@@ -29,7 +29,7 @@ beforeAll(async () => {
   server = await startFakeServices();
   configPath = await useScratchConfig();
   vi.stubEnv("ADMIN_PASSWORD", "pw");
-  const integrations = fakeIntegrations(server.base).filter((i: { type: string }) => i.type === "truenas" || i.type === "portainer");
+  const integrations = fakeIntegrations(server.base).filter((i: { type: string }) => ["truenas", "portainer", "npm"].includes(i.type));
   await fs.writeFile(
     configPath,
     YAML.dump({ integrations, apps: [{ id: "jellyfin", name: "Jellyfin", url: "https://jellyfin.lan" }] }),
@@ -54,24 +54,44 @@ describe("GET /api/monitor/discovery", () => {
     expect(body.sources.map((s) => [s.integration, s.error])).toEqual([
       ["portainer", undefined],
       ["truenas", undefined],
+      ["npm", undefined],
     ]);
     const byName = new Map(body.found.map((f) => [f.name, f]));
     // The containers: labelled, routed by Traefik or Caddy, or switched off.
     expect(byName.get("Plex")).toMatchObject({ url: "https://plex.home.lan", via: "label", icon: "plex", group: "Media" });
     expect(byName.get("Sonarr")).toMatchObject({ url: "https://sonarr.home.lan", via: "traefik", icon: "sonarr" });
     expect(byName.get("Radarr")).toMatchObject({ url: "https://radarr.home.lan", via: "caddy" });
-    expect(byName.get("qBittorrent")).toMatchObject({ url: "http://docker.home.lan:8080", via: "port", subtitle: "Behind the VPN" });
+    // qBittorrent is behind Nginx Proxy Manager (#653), which reaches it by
+    // its container's name: its domain is offered, its port kept for an
+    // integration.
+    // Behind an access list, its sign-in page counts as up.
+    expect(byName.get("qBittorrent")).toMatchObject({
+      url: "https://qbit.home.lan",
+      direct: "http://docker.home.lan:8080",
+      via: "npm",
+      subtitle: "Behind the VPN",
+      check: { type: "http", signIn: true },
+    });
+    // A second proxy host to Tautulli is Tautulli's, not an app of its own.
+    expect(byName.get("Plex Stats")).toBeUndefined();
     expect(body.found.some((f) => f.url.includes("home.lan") && f.name === "Ctrlcenter")).toBe(false);
     expect(body.found.some((f) => f.name === "Postgres")).toBe(false);
     // Known images (#543): qBittorrent's page, not its torrent port; Tautulli
     // by its image alone; Gluetun, which has no page, not at all.
     expect(byName.get("qBittorrent")).toMatchObject({ integration: "qbittorrent" });
-    expect(byName.get("Tautulli")).toMatchObject({ url: "http://docker.home.lan:8181", via: "port", integration: "tautulli" });
+    expect(byName.get("Tautulli")).toMatchObject({ url: "https://tautulli.home.lan", direct: "http://docker.home.lan:8181", via: "npm", integration: "tautulli" });
     expect(byName.get("Sonarr")?.integration).toBe("sonarr");
     expect(body.found.some((f) => f.name === "Gluetun")).toBe(false);
     // The TrueNAS apps, at their portals on TrueNAS's address, and one at
     // its port.
-    expect(byName.get("Immich")).toMatchObject({ url: "http://127.0.0.1:30041", via: "portal", icon: "immich", source: "truenas" });
+    expect(byName.get("Immich")).toMatchObject({ url: "https://photos.home.lan", direct: "http://127.0.0.1:30041", via: "npm", icon: "immich", source: "truenas" });
+    // A label's or a Traefik route's address stays as the admin wrote it.
+    expect(byName.get("Sonarr")?.via).toBe("traefik");
+    // Proxy hosts that forward to nothing found are services of their own;
+    // a turned-off one and a wildcard aren't.
+    expect(byName.get("Requests")).toMatchObject({ source: "npm", url: "https://requests.home.lan", direct: "http://jellyseerr:5055", integration: "seerr" });
+    expect(byName.get("Books")).toMatchObject({ source: "npm", url: "http://books.home.lan" });
+    expect(body.found.some((f) => f.url.includes("old-wiki") || f.url.includes("apps.home.lan"))).toBe(false);
     expect(byName.get("Vaultwarden")).toMatchObject({ via: "port", check: { type: "tcp", port: 30032 } });
     expect(byName.get("Paperless Ngx With A Long Application Name")).toBeDefined();
     // Every app is listed; the Apps page leaves out the ones already added.

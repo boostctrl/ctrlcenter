@@ -455,6 +455,54 @@ function png(id) {
   ]);
 }
 
+// --- Nginx Proxy Manager (#653) ---
+
+const NPM_TOKEN = "fake-npm-token";
+// NPM writes a certificate's end as "2026-12-24 04:17:54", UTC.
+const npmTime = (ms) => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
+
+function npm(bare, now) {
+  if (bare === "/api/nginx/proxy-hosts") {
+    const host = (id, domains, forward_host, forward_port, over = {}) => ({
+      id,
+      domain_names: domains,
+      forward_scheme: "http",
+      forward_host,
+      forward_port,
+      certificate_id: 1,
+      ssl_forced: 1,
+      enabled: 1,
+      access_list_id: 0,
+      meta: { nginx_online: true, nginx_err: null },
+      ...over,
+    });
+    return [
+      // To services discovery finds: a container by its name on the Docker
+      // network, one at its published port, a TrueNAS app at its port.
+      host(1, ["qbit.home.lan"], "qbittorrent-behind-the-vpn-with-a-long-container-name", 8080, { access_list_id: 2 }),
+      host(2, ["tautulli.home.lan"], "docker.home.lan", 8181),
+      // A second way to the same place: it isn't a service of its own.
+      host(9, ["plex-stats.home.lan"], "docker.home.lan", 8181, { certificate_id: 0 }),
+      host(3, ["photos.home.lan", "immich.home.lan"], "127.0.0.1", 30041, { certificate_id: 2 }),
+      // To nothing found: offered as services of their own.
+      host(4, ["requests.home.lan"], "jellyseerr", 5055),
+      host(5, ["books.home.lan"], "10.0.0.31", 13378, { certificate_id: 0, ssl_forced: false, enabled: true }),
+      host(6, ["status-page-for-the-family-and-friends.home.lan"], "10.0.0.32", 3001, { meta: { nginx_online: false, nginx_err: "host not found in upstream" } }),
+      // Turned off, and a wildcard alone: neither is a service.
+      host(7, ["old-wiki.home.lan"], "10.0.0.33", 8080, { enabled: 0 }),
+      host(8, ["*.apps.home.lan"], "10.0.0.34", 80),
+    ];
+  }
+  if (bare === "/api/nginx/certificates") {
+    return [
+      { id: 1, nice_name: "*.home.lan", domain_names: ["*.home.lan", "home.lan"], expires_on: npmTime(now + 62 * DAY), provider: "letsencrypt" },
+      { id: 2, nice_name: "photos.home.lan, immich.home.lan", domain_names: ["photos.home.lan", "immich.home.lan"], expires_on: npmTime(now + 9 * DAY), provider: "letsencrypt" },
+      { id: 3, nice_name: "legacy.example.com", domain_names: ["legacy.example.com"], expires_on: npmTime(now - 2 * DAY), provider: "other" },
+    ];
+  }
+  return undefined;
+}
+
 // --- Portainer (/api) ---
 
 const CONTAINERS = [
@@ -897,6 +945,8 @@ function authorized(service, req, url) {
       return url.searchParams.get("apikey") === FAKE_KEY;
     case "jellyfin":
       return h.authorization === `MediaBrowser Token="${FAKE_KEY}"`;
+    case "npm":
+      return h.authorization === `Bearer ${NPM_TOKEN}`;
     case "adguard":
       return h.authorization === `Basic ${Buffer.from(`${FAKE_USER}:${FAKE_PASSWORD}`).toString("base64")}`;
     case "qbittorrent":
@@ -921,6 +971,28 @@ function handle(req, res) {
   if (service === "unifi" && bare === "/api/auth/login") {
     return send(res, 200, {}, { "set-cookie": "TOKEN=fake-session; Path=/; HttpOnly" });
   }
+  // Nginx Proxy Manager: its version for anyone, and a sign-in by email and
+  // password, which it refuses with a 400.
+  if (service === "npm" && bare === "/api/") {
+    return send(res, 200, { status: "OK", setup: true, version: { major: 2, minor: 12, revision: 3 } });
+  }
+  if (service === "npm" && bare === "/api/tokens" && req.method === "POST") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      let body = {};
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        // An empty or broken body is a wrong sign-in.
+      }
+      if (body.identity !== FAKE_USER || body.secret !== FAKE_PASSWORD) {
+        return send(res, 400, { error: { code: 400, message: "Invalid email or password" } });
+      }
+      send(res, 200, { token: NPM_TOKEN, expires: new Date(Date.now() + DAY).toISOString() });
+    });
+    return;
+  }
   if (!authorized(service, req, url)) return send(res, 401, { error: "Unauthorized" });
   const poster = service === "jellyfin" ? /^\/Items\/([0-9a-f]{32})\/Images\/Primary$/.exec(bare) : null;
   if (poster) {
@@ -944,6 +1016,9 @@ function handle(req, res) {
       break;
     case "jellyfin":
       body = jellyfin(bare, url.searchParams, now);
+      break;
+    case "npm":
+      body = npm(bare, now);
       break;
     case "qbittorrent":
       if (bare === "/api/v2/sync/maindata") body = qbittorrentMaindata();
@@ -997,6 +1072,7 @@ export function fakeIntegrations(base) {
     row("portainer", "portainer", "", key),
     row("truenas", "truenas", "", key),
     row("adguard", "adguard", "", login),
+    row("npm", "npm", "", login),
     row("unifi", "unifi", "", login),
     row("gluetun", "gluetun", "", key),
   ];

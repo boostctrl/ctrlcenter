@@ -102,9 +102,9 @@ export function Integrations() {
     <>
       <Part title="Connecting a service">
         <P>
-          Connect qBittorrent, Sonarr, Radarr, AdGuard Home, Tautulli,
-          Jellyfin, Seerr, Portainer, TrueNAS, UniFi or Gluetun on the
-          private{" "}
+          Connect qBittorrent, Sonarr, Radarr, AdGuard Home, Nginx Proxy
+          Manager, Tautulli, Jellyfin, Seerr, Portainer, TrueNAS, UniFi or
+          Gluetun on the private{" "}
           <A href="/admin/integrations">Integrations</A> page (
           <strong>Admin → Integrations</strong>) — as many of each as you
           run, each with its own name — and the same page shows them at a
@@ -138,7 +138,10 @@ export function Integrations() {
           for Tautulli; who&apos;s streaming, the libraries, what was
           added lately with its artwork, the version (and whether a newer
           one is out) and any scheduled task that failed for Jellyfin;
-          every torrent for qBittorrent; environments and
+          each proxy host and when each certificate ends for Nginx Proxy
+          Manager, which signs in as one of its users (by email and
+          password, without two-factor); every torrent for qBittorrent;
+          environments and
           their containers for Portainer; pools, alerts and apps for
           TrueNAS; the query trend and most-blocked domains for AdGuard
           Home; and clients and devices for UniFi. If a service stops
