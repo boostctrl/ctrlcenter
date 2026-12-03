@@ -22,7 +22,7 @@ export type PageNavCurrent =
   | "status"
   | "calendar"
   | "help"
-  | "settings"
+  | "you"
   | null;
 
 export default function PageNav({
@@ -31,6 +31,7 @@ export default function PageNav({
   weather,
   status,
   calendar,
+  visitor,
 }: NavPages & { current: PageNavCurrent }) {
   const pages = (
     [
@@ -39,7 +40,8 @@ export default function PageNav({
       status ? { key: "status", href: "/status", label: "Status" } : null,
       calendar ? { key: "calendar", href: "/calendar", label: "Calendar" } : null,
       { key: "help", href: "/help", label: "Help" },
-      { key: "settings", href: "/settings", label: "Settings" },
+      // Your own settings (#638): a visitor's Settings, an account's You.
+      { key: "you", href: "/you", label: visitor ? "Settings" : "You" },
     ].filter(Boolean) as { key: string; href: string; label: string; icon?: string }[]
   );
 

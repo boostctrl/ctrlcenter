@@ -1,0 +1,269 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { PrefsProvider, type DefaultTheme } from "@/components/PrefsProvider";
+import type { YouAccount } from "./YouPage";
+
+// Your own settings in one place (#638), with the account page's tests
+// (#423, #449, #578, #581) carried over.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
+}));
+// The theme builder has its own tests.
+vi.mock("@/components/ThemeBuilder", () => ({ default: () => <p>Theme builder</p> }));
+
+const { default: YouPage } = await import("./YouPage");
+
+const THEME: DefaultTheme = { mode: "dark", design: "glass", scene: "aurora", font: "jakarta", accentFrom: "#a5f3fc", accentTo: "#4ade80" };
+const APPS = [
+  { id: "plex", name: "Plex", subtitle: "Movies", icon: "" },
+  { id: "nas", name: "NAS", subtitle: "", icon: "" },
+  { id: "wiki", name: "Wiki", subtitle: "", icon: "" },
+];
+
+type Options = Partial<YouAccount> & { passkeys?: { id: string; name: string }[]; section?: string; visitor?: boolean };
+let sent: { url: string; method: string; body: unknown }[];
+
+beforeEach(() => {
+  localStorage.clear();
+  window.history.replaceState(null, "", "/you");
+  // jsdom has no matchMedia; the look asks it for the device's mode.
+  window.matchMedia = ((query: string) =>
+    ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) as unknown as MediaQueryList) as typeof window.matchMedia;
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const mount = ({ passkeys = [], section, visitor, ...over }: Options = {}) => {
+  sent = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method && init.method !== "GET") sent.push({ url, method: init.method, body: init.body ? JSON.parse(String(init.body)) : null });
+      if (url === "/api/passkeys") {
+        return Response.json({ host: "dash.test", passkeys: passkeys.map((p) => ({ ...p, rpId: "dash.test", createdAt: 1, lastUsedAt: null })) });
+      }
+      if (url.startsWith("/api/sessions")) return Response.json({ sessions: [{ id: "s1", current: true, userAgent: "", createdAt: 1, lastSeenAt: 1 }], idleHours: 24 });
+      if (url.startsWith("/api/tokens")) return Response.json({ tokens: [] });
+      return Response.json({ ok: true });
+    })
+  );
+  const account: YouAccount = {
+    id: "sam",
+    name: "Sam",
+    role: "member",
+    groups: ["family"],
+    isAdmin: false,
+    twoFactorEnabled: false,
+    twoFactorRequired: false,
+    passkeyCount: passkeys.length,
+    envPassword: false,
+    mustChangePassword: false,
+    welcome: false,
+    provider: null,
+    ...over,
+  };
+  return render(
+    <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={THEME}>
+      <YouPage account={visitor ? null : account} section={section} apps={APPS} theme={{ packs: [], policy: "all" }} />
+    </PrefsProvider>
+  );
+};
+const tab = (name: RegExp | string) => screen.getByRole("tab", { name });
+// Every section is in the page; only the open one shows (and a hidden one
+// has no name to find it by).
+const IDS: Record<string, string> = {
+  Profile: "profile",
+  Look: "look",
+  Preferences: "preferences",
+  "Your dashboard": "dashboard",
+  Favorites: "dashboard",
+  "Sign-in": "sign-in",
+  Sessions: "sessions",
+  "API tokens": "tokens",
+};
+const panel = (title: string) => {
+  const el = document.getElementById(`you-panel-${IDS[title]}`) as HTMLElement;
+  expect(el.getAttribute("role")).toBe("tabpanel");
+  return el;
+};
+
+describe("You: one page for your own settings (#638)", () => {
+  it("lists an account's sections down the side, each saying where it stands, and opens one at a time", async () => {
+    const user = userEvent.setup();
+    mount();
+    expect(screen.getAllByRole("tab").map((t) => t.firstChild!.textContent)).toEqual([
+      "Profile",
+      "Look",
+      "Preferences",
+      "Your dashboard",
+      "Sign-in",
+      "Sessions",
+      "API tokens",
+    ]);
+    expect(tab(/^Profile/).textContent).toBe("ProfileSam");
+    expect(tab(/^Sign-in/).textContent).toBe("Sign-inPassword only");
+    await waitFor(() => expect(tab(/^Sessions/).textContent).toBe("Sessions1 signed in"));
+    await waitFor(() => expect(tab(/^API tokens/).textContent).toBe("API tokensNone yet"));
+    expect(tab(/^Profile/).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { name: "Sam", level: 1 })).toBeDefined();
+    screen.getByText("Synced to your account");
+
+    await user.click(tab(/^Preferences/));
+    expect(panel("Preferences").hidden).toBe(false);
+    expect(panel("Profile").hidden).toBe(true);
+    expect(window.location.search).toBe("?section=preferences");
+    // Up and down the list from the keyboard.
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(tab(/^Your dashboard/));
+    expect(panel("Your dashboard").hidden).toBe(false);
+  });
+
+  it("opens on the section the address names", () => {
+    mount({ section: "tokens" });
+    expect(panel("API tokens").hidden).toBe(false);
+  });
+
+  it("shows a visitor Settings: the look, preferences and favorites, kept in this browser, and a way to sign in", () => {
+    mount({ visitor: true });
+    expect(screen.getAllByRole("tab").map((t) => t.firstChild!.textContent)).toEqual(["Look", "Preferences", "Favorites"]);
+    expect(screen.getByRole("heading", { name: "Your settings", level: 1 })).toBeDefined();
+    screen.getByText("Saved in this browser only. Sign in to keep them on every device.");
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=/you");
+    expect(within(panel("Look")).getByText("Saved in this browser")).toBeDefined();
+    expect(within(panel("Look")).queryByRole("button", { name: "Save now" })).toBeNull();
+    // A visitor names their own greeting.
+    within(panel("Preferences")).getByRole("textbox", { name: "Greeting name", hidden: true });
+  });
+
+  it("points a signed-in account's greeting at its profile", async () => {
+    const user = userEvent.setup();
+    mount({ section: "preferences" });
+    const prefs = within(panel("Preferences"));
+    expect(prefs.queryByRole("textbox", { name: "Greeting name" })).toBeNull();
+    prefs.getByText(/Uses your display name/);
+    await user.click(prefs.getByRole("button", { name: "Profile" }));
+    expect(panel("Profile").hidden).toBe(false);
+  });
+
+  it("orders, unpins and adds favorites", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("ctrlcenter:favorites", JSON.stringify(["plex", "nas", "gone"]));
+    mount({ section: "dashboard" });
+    const dash = within(panel("Your dashboard"));
+    const names = () => dash.getAllByRole("listitem").map((li) => li.querySelector(".font-medium")!.textContent);
+    await waitFor(() => expect(names()).toEqual(["Plex", "NAS"]));
+    expect(tab(/^Your dashboard/).textContent).toBe("Your dashboard2 favorites");
+    await user.click(dash.getByRole("button", { name: "Move NAS up" }));
+    expect(names()).toEqual(["NAS", "Plex"]);
+    // A pin for an app that's gone keeps its place, out of sight.
+    expect(JSON.parse(localStorage.getItem("ctrlcenter:favorites")!)).toEqual(["nas", "plex", "gone"]);
+    await user.click(dash.getByRole("button", { name: "Unpin Plex" }));
+    await user.selectOptions(dash.getByRole("combobox", { name: "App to add to your favorites" }), "Wiki");
+    await user.click(dash.getByRole("button", { name: "Add" }));
+    expect(names()).toEqual(["NAS", "Wiki"]);
+  });
+
+  it("shows the account's role and groups as set by an admin", () => {
+    mount({ groups: ["family", "media"] });
+    const profile = within(panel("Profile"));
+    for (const chip of ["Member", "family", "media"]) profile.getByText(chip);
+  });
+});
+
+describe("You: sign-in (#449, #578)", () => {
+  it("opens on Sign-in for an account held for a second factor, and says a passkey would do", () => {
+    mount({ twoFactorRequired: true });
+    expect(panel("Sign-in").hidden).toBe(false);
+    expect(screen.getByText(/An admin requires two-factor authentication for your account\. Set up an authenticator app or add a passkey below/)).toBeDefined();
+    expect(screen.getByRole("button", { name: "Enable" })).toBeDefined();
+  });
+
+  it("offers no way to turn a required second factor off", () => {
+    mount({ twoFactorEnabled: true, twoFactorRequired: true, section: "sign-in" });
+    expect(screen.queryByText(/An admin requires two-factor authentication/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Disable" })).toBeNull();
+    expect(screen.getByText(/required for your account by an admin/)).toBeDefined();
+  });
+
+  it("leaves an account without the requirement as it was", () => {
+    mount({ twoFactorEnabled: true, section: "sign-in" });
+    expect(screen.getByRole("button", { name: "Disable" })).toBeDefined();
+  });
+
+  // #575: the passkey it already has counts; what's missing is a sign-in
+  // made with it.
+  it("tells an account that has a passkey to sign in with it, not to set two-factor up again", async () => {
+    mount({ twoFactorRequired: true, passkeys: [{ id: "p1", name: "Phone" }], section: "sign-in" });
+    expect(screen.queryByText(/Set up an authenticator app or add a passkey below/)).toBeNull();
+    expect(screen.getByText(/your passkey counts\. You signed in with your password alone this time/)).toBeDefined();
+    expect(screen.getByRole("link", { name: "Sign in with your passkey" }).getAttribute("href")).toBe("/login");
+    await waitFor(() => expect(document.querySelector("[data-second-factor]")!.textContent).toBe("Two-factor on: a passkey"));
+  });
+
+  it("holds the password, authenticator app and passkeys, and sums the second factor up", () => {
+    const { unmount } = mount({ section: "sign-in" });
+    const signIn = within(panel("Sign-in"));
+    signIn.getByText("Your password");
+    signIn.getByText("Two-factor authentication");
+    signIn.getByText("Passkeys");
+    expect(document.querySelector("[data-second-factor]")!.textContent).toBe("Two-factor off");
+    unmount();
+    mount({ twoFactorEnabled: true, section: "sign-in" });
+    expect(document.querySelector("[data-second-factor]")!.textContent).toBe("Two-factor on: authenticator app");
+    expect(tab(/^Sign-in/).textContent).toBe("Sign-inTwo-factor on: authenticator app");
+  });
+
+  it("mentions ADMIN_PASSWORD only to the account it stands in for (#576)", () => {
+    const { unmount } = mount();
+    expect(screen.queryByText("ADMIN_PASSWORD")).toBeNull();
+    unmount();
+    mount({ envPassword: true });
+    expect(screen.getByText("ADMIN_PASSWORD")).toBeDefined();
+  });
+
+  it("welcomes someone who just chose a password from an invite, and nudges them to a second factor (#579)", () => {
+    const { unmount } = mount({ welcome: true });
+    expect(screen.getByText(/Your password is set, and you're signed in\. Add an authenticator app below/)).toBeDefined();
+    unmount();
+    mount({ welcome: true, twoFactorEnabled: true });
+    expect(screen.getByText("Your password is set, and you're signed in.")).toBeDefined();
+  });
+
+  it("tells an admin where everyone's sessions are, and every session's button says Sign out", async () => {
+    const { unmount } = mount({ isAdmin: true, role: "admin", section: "sessions" });
+    expect(within(panel("Sessions")).getByText(/Only your own; Admin → Security lists everyone's/)).toBeDefined();
+    unmount();
+    mount({ section: "sessions" });
+    expect(within(panel("Sessions")).queryByText(/Admin → Security/)).toBeNull();
+    await waitFor(() => expect(within(panel("Sessions")).getAllByRole("button", { name: "Sign out" }).length).toBeGreaterThan(0));
+  });
+});
+
+describe("You: the profile (#581)", () => {
+  it("shows the sign-in name as fixed, and saves the display name as it is typed", async () => {
+    const user = userEvent.setup();
+    mount({ name: "Sam" });
+    const profile = within(panel("Profile"));
+    expect(profile.getByText("sam")).toBeDefined();
+    expect(profile.getByText(/It can't be changed/)).toBeDefined();
+    const name = profile.getByRole("textbox", { name: /^Display name/ });
+    await user.clear(name);
+    await user.type(name, "Sam Patel");
+    await waitFor(() => expect(sent.at(-1)).toEqual({ url: "/api/account", method: "PATCH", body: { name: "Sam Patel" } }), { timeout: 2000 });
+    await profile.findByText("Saved");
+  });
+
+  it("saves at once with Save now", async () => {
+    const user = userEvent.setup();
+    mount({ name: "Sam" });
+    const profile = within(panel("Profile"));
+    const saveNow = profile.getByRole("button", { name: "Save now" }) as HTMLButtonElement;
+    expect(saveNow.disabled).toBe(true);
+    await user.type(profile.getByRole("textbox", { name: /^Display name/ }), "!");
+    await user.click(saveNow);
+    await waitFor(() => expect(sent.filter((s) => s.url === "/api/account")).toEqual([{ url: "/api/account", method: "PATCH", body: { name: "Sam!" } }]), {
+      timeout: 300,
+    });
+  });
+});

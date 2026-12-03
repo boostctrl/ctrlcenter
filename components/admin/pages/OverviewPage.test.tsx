@@ -121,7 +121,7 @@ describe("OverviewPage", () => {
     expect(item("account:sam").getByRole("link", { name: /^Open account/ }).getAttribute("href")).toBe("/admin/people?edit=sam&section=sign-in");
     // The checklist's rows: your own second factor on your account page, a
     // sign-in method on its page, the rest on Security.
-    expect(item("security:totp").getByRole("link", { name: /^Set up/ }).getAttribute("href")).toBe("/account");
+    expect(item("security:totp").getByRole("link", { name: /^Set up/ }).getAttribute("href")).toBe("/you?section=sign-in");
     expect(item("security:provider").getByRole("link", { name: /^Open/ }).getAttribute("href")).toBe("/admin/sign-in");
     expect(item("security:secret").getByRole("link", { name: /^Open checklist/ }).getAttribute("href")).toBe("/admin/security");
     // A screen reader hears how bad each is, which the dot only shows.

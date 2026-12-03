@@ -32,7 +32,7 @@ export function AdminPortal() {
           groups, Sign-in methods, API tokens) and <strong>System</strong>{" "}
           (General, Security, Backup). Under them,{" "}
           <em>View dashboard</em> leads back to the home page and the
-          account menu holds <em>Your account</em>, <em>Help</em> and{" "}
+          account menu holds <em>You</em>, <em>Help</em> and{" "}
           <em>Sign out</em>; on a narrow screen all of it sits behind a menu
           button. A page with something to look at carries a count beside
           its name (<em>1 down</em> beside Checks, say), the same ones the

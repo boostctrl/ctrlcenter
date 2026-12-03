@@ -97,15 +97,21 @@ export default function FloatingNav({ boards, weather, status, calendar, member,
         calendar ? link("/calendar", "Calendar", "calendar") : null,
       ]),
     },
-    { id: "help", label: "Help and settings", items: [link("/help", "Help", "help"), link("/settings", "Settings", "settings")] },
+    // A visitor's own settings sit with Help; an account's are You (#638).
+    {
+      id: "help",
+      label: visitor ? "Help and settings" : "Help",
+      items: present([link("/help", "Help", "help"), visitor ? link("/you", "Settings", "settings") : null]),
+    },
     {
       id: "you",
       label: admin ? "Admin" : "You",
       items: present([
-        // Every signed-in account's own page (#423): its password, second
-        // factor, passkeys, sessions and tokens. An admin's too: passkeys
-        // and tokens live nowhere else it could find them (#572).
-        visitor ? null : link("/account", "Your account", "account"),
+        // Every signed-in account's own page (#423, #638): its look,
+        // preferences and dashboard, its password, second factor, passkeys,
+        // sessions and tokens. An admin's too: passkeys and tokens live
+        // nowhere else it could find them (#572).
+        visitor ? null : link("/you", "You", "account"),
         // A visitor's way in (#450), back to this page afterwards.
         visitor ? { ...link(`/login?next=${encodeURIComponent(pathname)}`, "Sign in", "signIn"), key: "/login" } : null,
         // Both admin links live under /admin and are offered to an admin

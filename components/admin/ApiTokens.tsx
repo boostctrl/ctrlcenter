@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Hint, ListPanel, TextField, controlClasses, fieldLabelClasses, subCardClasses } from "./ui";
 import { useToast } from "./Toast";
 import { useConfirm } from "./Confirm";
@@ -31,7 +31,16 @@ const EXPIRY = [
 
 const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 
-export default function ApiTokens({ all = false, canAct = false }: { all?: boolean; canAct?: boolean }) {
+export default function ApiTokens({
+  all = false,
+  canAct = false,
+  onCount,
+}: {
+  all?: boolean;
+  canAct?: boolean;
+  // How many tokens are listed, each time the list loads (#638).
+  onCount?: (n: number) => void;
+}) {
   const [tokens, setTokens] = useState<Token[] | null>(null);
   const [name, setName] = useState("");
   const [scope, setScope] = useState<"read" | "actions">("read");
@@ -42,9 +51,19 @@ export default function ApiTokens({ all = false, canAct = false }: { all?: boole
   const toast = useToast();
   const confirm = useConfirm();
 
+  // Read through a ref, so a caller's inline callback doesn't reload the list.
+  const countRef = useRef(onCount);
+  useEffect(() => {
+    countRef.current = onCount;
+  });
+
   const load = useCallback(async () => {
     const res = await fetch(`/api/tokens${all ? "?all=1" : ""}`).catch(() => null);
-    if (res?.ok) setTokens(((await res.json()) as { tokens: Token[] }).tokens);
+    if (res?.ok) {
+      const list = ((await res.json()) as { tokens: Token[] }).tokens;
+      setTokens(list);
+      countRef.current?.(list.length);
+    }
     setNow(Date.now());
   }, [all]);
   useEffect(() => {

@@ -12,9 +12,9 @@ export default function TokensPage() {
         title="Every account's tokens"
         intro={
           <>
-            Each account makes its own on its{" "}
-            <Link href="/account" className="underline underline-offset-2 hover:text-ink-80">
-              account page
+            Each account makes its own under{" "}
+            <Link href="/you?section=tokens" className="underline underline-offset-2 hover:text-ink-80">
+              You
             </Link>
             ; revoke any here.
           </>

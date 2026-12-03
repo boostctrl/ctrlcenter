@@ -152,7 +152,7 @@ describe("the Overview (#591)", () => {
     );
     expect(o.attention.map((a) => [a.id, a.level, a.where, a.href])).toEqual([
       ["security:https", "bad", "Security", "/admin/security"],
-      ["security:totp", "warn", "Your account", "/account"],
+      ["security:totp", "warn", "You → Sign-in", "/you?section=sign-in"],
     ]);
     expect(o.badges.security).toEqual({ text: "2", level: "bad" });
     expect(o.stats[3]).toMatchObject({ value: "1 to fix", detail: "and 1 worth a look", level: "bad" });

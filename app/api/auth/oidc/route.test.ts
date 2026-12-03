@@ -171,7 +171,7 @@ describe("connecting an account (#555)", () => {
     const away = await start(request("/api/auth/oidc/start?purpose=link", { headers: { cookie } }));
     expect(new URL(away.headers.get("location") ?? "").searchParams.get("prompt")).toBe("login");
     const res = await signInAs({ sub: "u-kim", userinfo: { preferred_username: "kimberly" } }, { purpose: "link", cookie });
-    expect(res.headers.get("location")).toMatch(/\/account\?provider=connected$/);
+    expect(res.headers.get("location")).toMatch(/\/you\?section=sign-in&provider=connected$/);
     expect((await config.readConfigInternal()).auth.users.find((u) => u.id === "kim")?.provider).toMatchObject({
       iss: OP,
       sub: "u-kim",
@@ -186,7 +186,7 @@ describe("connecting an account (#555)", () => {
     const stale = await memberSession("kim");
     await staleSession(stale);
     const res = await start(request("/api/auth/oidc/start?purpose=link", { headers: { cookie: `homepage_admin_session=${stale}` } }));
-    expect(res.headers.get("location")).toMatch(/\/account\?providerError=expired$/);
+    expect(res.headers.get("location")).toMatch(/\/you\?section=sign-in&providerError=expired$/);
     expect((await start(request("/api/auth/oidc/start?purpose=link"))).headers.get("location")).toMatch(/providerError=expired/);
   });
 

@@ -22,23 +22,25 @@ async function menu(pages: Partial<NavPages>): Promise<string[]> {
   return screen.getAllByRole("link").map((l) => l.textContent ?? "");
 }
 
-// Every signed-in account's own page is in the corner menu (#572): an
-// admin's too, where its passkeys and tokens are, which no other link
-// reached.
-describe("FloatingNav: Your account", () => {
+// Every signed-in account's own page is in the corner menu (#572), as You
+// (#638): an admin's too, where its passkeys and tokens are, which no other
+// link reached. A visitor's own settings are Settings, beside Help.
+describe("FloatingNav: You", () => {
   it("is offered to an admin", async () => {
     const links = await menu({ admin: true });
-    expect(links).toContain("Your account");
+    expect(links).toContain("You");
+    expect(links).not.toContain("Settings");
     expect(links).toContain("Admin portal");
   });
 
   it("is offered to a member", async () => {
-    expect(await menu({ member: true })).toContain("Your account");
+    expect(await menu({ member: true })).toContain("You");
   });
 
-  it("isn't offered to a visitor, who gets Sign in", async () => {
+  it("isn't offered to a visitor, who gets Settings and Sign in", async () => {
     const links = await menu({ visitor: true });
-    expect(links).not.toContain("Your account");
+    expect(links).not.toContain("You");
+    expect(links).toContain("Settings");
     expect(links).toContain("Sign in");
   });
 });
@@ -62,7 +64,7 @@ describe("FloatingNav: grouped", () => {
     );
     await userEvent.setup().click(screen.getByRole("button", { name: "Open navigation menu" }));
     const groups = screen.getAllByRole("group").map((g) => g.getAttribute("aria-labelledby") && document.getElementById(g.getAttribute("aria-labelledby")!)?.textContent);
-    expect(groups).toEqual(["Boards", "Pages", "Help and settings", "Admin"]);
+    expect(groups).toEqual(["Boards", "Pages", "Help", "Admin"]);
     const current = screen.getByText("Home").closest("[aria-current]");
     expect(current?.getAttribute("aria-current")).toBe("page");
     expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual([
@@ -70,8 +72,7 @@ describe("FloatingNav: grouped", () => {
       "Weather",
       "Status",
       "Help",
-      "Settings",
-      "Your account",
+      "You",
       "Admin portal",
       "Integrations",
     ]);

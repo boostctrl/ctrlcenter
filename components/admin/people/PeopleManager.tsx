@@ -412,8 +412,8 @@ export default function PeopleManager({ initialEdit, initialSection }: { initial
         onDiscard={editor.discard}
         footerActions={
           own ? (
-            <Link href="/account" className={buttonClasses("ghost", "sm")}>
-              Your account
+            <Link href="/you" className={buttonClasses("ghost", "sm")}>
+              You
             </Link>
           ) : (
             <button type="button" disabled={busy} onClick={() => void setEnabled(a, !a.enabled)} className={buttonClasses("ghost", "sm")}>
@@ -444,9 +444,9 @@ export default function PeopleManager({ initialEdit, initialSection }: { initial
             content: own ? (
               <>
                 <p className="text-sm text-ink-80">
-                  Your own password, authenticator app and passkeys are on{" "}
-                  <Link href="/account" className="underline underline-offset-2 hover:text-fg">
-                    your account page
+                  Your own password, authenticator app and passkeys are under{" "}
+                  <Link href="/you?section=sign-in" className="underline underline-offset-2 hover:text-fg">
+                    You
                   </Link>
                   , like everyone&apos;s.
                 </p>

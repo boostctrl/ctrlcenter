@@ -115,7 +115,7 @@ describe("GET /api/overview", () => {
     expect(o.badges.people).toEqual({ text: "1", level: "warn" });
     // The admin here has no second factor: the checklist says so, and the
     // Overview sends them to their own account page for it.
-    expect(o.attention.find((a) => a.id === "security:totp")).toMatchObject({ where: "Your account", href: "/account" });
+    expect(o.attention.find((a) => a.id === "security:totp")).toMatchObject({ where: "You → Sign-in", href: "/you?section=sign-in" });
     expect(o.badges.overview.text).toBe(String(o.attention.length));
     // Worst first.
     const order = o.attention.map((a) => (a.level === "bad" ? 0 : a.level === "warn" ? 1 : 2));

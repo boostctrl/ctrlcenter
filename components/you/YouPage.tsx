@@ -1,0 +1,384 @@
+"use client";
+
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useFavorites, useLocalePrefs, useLookPrefs } from "@/components/PrefsProvider";
+import { ToastProvider } from "@/components/admin/Toast";
+import { ConfirmProvider } from "@/components/admin/Confirm";
+import ReauthDialog from "@/components/admin/ReauthDialog";
+import Sessions from "@/components/admin/Sessions";
+import ApiTokens from "@/components/admin/ApiTokens";
+import ProfileCard from "@/components/account/ProfileCard";
+import { buttonClasses } from "@/lib/buttons";
+import { signOut } from "@/lib/sign-out";
+import { secondFactorSummary } from "@/lib/sign-in-summary";
+import { flushAccountPrefs, readLocalPrefs } from "@/lib/account-prefs-client";
+import { summarizePrefs } from "@/lib/prefs-summary";
+import type { ThemePack, VisitorTheming } from "@/lib/theme";
+import LookSection from "./LookSection";
+import PreferencesSection from "./PreferencesSection";
+import FavoritesSection, { type YouApp } from "./FavoritesSection";
+import SignInSection from "./SignInSection";
+import { Row } from "./Row";
+
+// Your own settings, in one place (#638), laid out like the admin's editor:
+// the sections down the side, each with a line saying where it stands, and
+// the open one beside them. On a phone the sections are a list, and each
+// opens full screen. Everything personal saves as it is changed: for a
+// signed-in account with the account (#637), for a visitor in this browser.
+
+export type YouAccount = {
+  id: string;
+  name: string;
+  role: "admin" | "member";
+  groups: string[];
+  isAdmin: boolean;
+  twoFactorEnabled: boolean;
+  twoFactorRequired: boolean;
+  passkeyCount: number;
+  // ADMIN_PASSWORD stands in for this account's password (#576).
+  envPassword: boolean;
+  mustChangePassword: boolean;
+  // Just arrived from an invite link (#579).
+  welcome: boolean;
+  provider: { label: string; connected: { name: string; linkedAt: number } | null } | null;
+};
+
+type SectionId = "profile" | "look" | "preferences" | "dashboard" | "sign-in" | "sessions" | "tokens";
+type Section = { id: SectionId; label: string; summary: string; warn?: boolean; title: string; blurb: ReactNode; saves?: boolean; body: ReactNode };
+
+export default function YouPage(props: {
+  account: YouAccount | null;
+  // The section the address names (?section=).
+  section?: string;
+  apps: YouApp[];
+  theme: { packs: ThemePack[]; policy: VisitorTheming; promote?: { siteMode: "system" | "light" | "dark" } };
+}) {
+  return (
+    <ToastProvider>
+      <ConfirmProvider>
+        {/* Making a token or changing a password asks for it again (#538). */}
+        {props.account && <ReauthDialog />}
+        <You {...props} />
+      </ConfirmProvider>
+    </ToastProvider>
+  );
+}
+
+function initials(name: string): string {
+  const words = name.trim().split(/[\s._-]+/).filter(Boolean);
+  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : (words[0]?.[1] ?? ""))).toUpperCase();
+}
+
+function You({ account, section: asked, apps, theme }: Parameters<typeof YouPage>[0]) {
+  const look = useLookPrefs();
+  const locale = useLocalePrefs();
+  const { favorites } = useFavorites();
+  const [twoFactor, setTwoFactor] = useState(account?.twoFactorEnabled ?? false);
+  const [passkeys, setPasskeys] = useState(account?.passkeyCount ?? 0);
+  const [sessions, setSessions] = useState<number | null>(null);
+  const [tokens, setTokens] = useState<number | null>(null);
+
+  // The look summed up from what this browser holds, once it's there.
+  const [lookLine, setLookLine] = useState("");
+  useEffect(() => {
+    const deviceDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read from storage after mount
+    setLookLine(summarizePrefs(readLocalPrefs(), { packs: theme.packs, deviceDark }).look);
+  }, [look, theme.packs]);
+
+  const second = account ? secondFactorSummary(twoFactor, passkeys, account.twoFactorRequired) : null;
+  // Held for a second factor (#449), or a password to change first: Sign-in
+  // is where to start.
+  const mustSignIn = Boolean(account && (account.mustChangePassword || (account.twoFactorRequired && !twoFactor && passkeys === 0)));
+  const pinned = favorites.filter((id) => apps.some((a) => a.id === id)).length;
+  const where = locale.location.isDefault ? locale.timezone : (locale.location.label ?? locale.timezone);
+  const prefsLine = locale.weatherEnabled ? `${where} · ${locale.units === "imperial" ? "°F" : "°C"}` : where;
+  const kept = account ? "the same on every device you sign in on" : "in this browser";
+
+  // The sections there are, in order: an account's seven, a visitor's three.
+  const ids: SectionId[] = account
+    ? ["profile", "look", "preferences", "dashboard", "sign-in", "sessions", "tokens"]
+    : ["look", "preferences", "dashboard"];
+  const valid = (id: string | undefined): id is SectionId => ids.includes(id as SectionId);
+  const [active, setActive] = useState<SectionId>(() => (mustSignIn ? "sign-in" : valid(asked) ? asked : ids[0]));
+  // On a phone: the list, or one section full screen. A link to a section
+  // opens it.
+  const [phoneOpen, setPhoneOpen] = useState(mustSignIn || valid(asked));
+  const tabRefs = useRef(new Map<SectionId, HTMLButtonElement>());
+  const headingRefs = useRef(new Map<SectionId, HTMLHeadingElement>());
+
+  function choose(id: SectionId, focus: "tab" | "heading" | null = "heading") {
+    setActive(id);
+    setPhoneOpen(true);
+    const url = new URL(window.location.href);
+    url.searchParams.set("section", id);
+    window.history.replaceState(window.history.state, "", url);
+    if (focus === "heading" && window.matchMedia?.("(max-width: 767px)").matches) {
+      requestAnimationFrame(() => headingRefs.current.get(id)?.focus());
+    } else if (focus === "tab") {
+      tabRefs.current.get(id)?.focus();
+    }
+  }
+
+  const sections: Section[] = [
+    ...(account
+      ? [
+          {
+            id: "profile" as const,
+            label: "Profile",
+            summary: account.name || account.id,
+            title: "Profile",
+            blurb: "How you appear. Your role and groups are set by an admin.",
+            body: (
+              <>
+                <div className="flex flex-col gap-4 pb-5">
+                  <ProfileCard id={account.id} name={account.name} />
+                </div>
+                <Row label="Role and groups" hint="Set by an admin.">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[account.role === "admin" ? "Admin" : "Member", ...account.groups].map((g) => (
+                      <span key={g} className="rounded-full border border-fg/15 px-2.5 py-1 text-xs text-ink-80">
+                        {g}
+                      </span>
+                    ))}
+                  </div>
+                </Row>
+              </>
+            ),
+          },
+        ]
+      : []),
+    {
+      id: "look",
+      label: "Look",
+      summary: lookLine,
+      title: "Look",
+      blurb: `Mode, theme, motion and density, ${kept}.`,
+      saves: true,
+      body: <LookSection packs={theme.packs} policy={theme.policy} promote={theme.promote} />,
+    },
+    {
+      id: "preferences",
+      label: "Preferences",
+      summary: prefsLine,
+      title: "Preferences",
+      blurb: `Your greeting, time zone, units and weather, ${kept}.`,
+      saves: true,
+      body: <PreferencesSection signedIn={Boolean(account)} onProfile={() => choose("profile")} />,
+    },
+    {
+      id: "dashboard",
+      label: account ? "Your dashboard" : "Favorites",
+      summary: pinned === 0 ? "No favorites" : pinned === 1 ? "1 favorite" : `${pinned} favorites`,
+      title: account ? "Your dashboard" : "Favorites",
+      blurb: account
+        ? "What your dashboard shows you. Only you see these changes."
+        : "Apps you pin show first on every board. Saved in this browser.",
+      saves: true,
+      body: <FavoritesSection apps={apps} />,
+    },
+    ...(account && second
+      ? [
+          {
+            id: "sign-in" as const,
+            label: "Sign-in",
+            summary: second.on ? second.text : "Password only",
+            warn: !second.on,
+            title: "Sign-in",
+            blurb:
+              "How you prove it's you. A password alone can be guessed or phished: an authenticator app makes a password sign-in ask for a code too, and a passkey signs you in without the password at all.",
+            body: (
+              <SignInSection
+                twoFactor={twoFactor}
+                setTwoFactor={setTwoFactor}
+                passkeys={passkeys}
+                setPasskeys={setPasskeys}
+                required={account.twoFactorRequired}
+                mustChangePassword={account.mustChangePassword}
+                envPassword={account.envPassword}
+                welcome={account.welcome}
+                provider={account.provider}
+              />
+            ),
+          },
+          {
+            id: "sessions" as const,
+            label: "Sessions",
+            summary: sessions === null ? "" : `${sessions} signed in`,
+            title: "Sessions",
+            blurb: account.isAdmin
+              ? "Where you're signed in. Only your own; Admin → Security lists everyone's."
+              : "Where you're signed in. End one you don't recognise, or sign out everywhere else.",
+            body: <Sessions idleControl={false} signIn="/login" own onCount={setSessions} />,
+          },
+          {
+            id: "tokens" as const,
+            label: "API tokens",
+            summary: tokens === null ? "" : tokens === 0 ? "None yet" : tokens === 1 ? "1 token" : `${tokens} tokens`,
+            title: "API tokens",
+            blurb:
+              "For a script, Home Assistant or an assistant to read CtrlCenter as you, with “Authorization: Bearer <token>”. A token sees what you see, on the status and Monitor APIs only, and never changes settings or accounts.",
+            body: <ApiTokens canAct={account.isAdmin} onCount={setTokens} />,
+          },
+        ]
+      : []),
+  ];
+
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: sections.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    choose(sections[(to + sections.length) % sections.length].id, "tab");
+  }
+
+  return (
+    <div className="flex flex-col gap-7">
+      <header className={`flex flex-wrap items-center justify-between gap-5 ${phoneOpen ? "max-md:hidden" : ""}`}>
+        {account ? (
+          <div className="flex min-w-0 items-center gap-4">
+            <span
+              aria-hidden
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-from),var(--accent-to))] text-xl font-extrabold text-[var(--accent-fg,#0b0712)]"
+            >
+              {initials(account.name || account.id)}
+            </span>
+            <div className="min-w-0 space-y-1.5">
+              <h1 className="truncate text-3xl font-bold tracking-tight sm:text-4xl">{account.name || account.id}</h1>
+              <div className="flex flex-wrap items-center gap-2.5 text-sm text-ink-60">
+                <span>
+                  <span className="font-mono">{account.id}</span> · {account.role}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-status-up/45 px-2.5 py-0.5 text-xs text-status-up">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.78A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z" />
+                    <path d="M9 14l2 2 4-4" />
+                  </svg>
+                  Synced to your account
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Your settings</h1>
+            <p className="text-sm text-ink-60">Saved in this browser only. Sign in to keep them on every device.</p>
+          </div>
+        )}
+        {account ? (
+          <button type="button" onClick={() => void signOut()} className={buttonClasses("ghost")}>
+            Sign out
+          </button>
+        ) : (
+          <a href="/login?next=/you" className={buttonClasses("primary")}>
+            Sign in
+          </a>
+        )}
+      </header>
+
+      <div className="flex flex-col gap-6 md:flex-row md:items-start">
+        <div
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label={account ? "Your settings" : "Settings"}
+          className={`flex flex-col gap-1 md:w-64 md:shrink-0 lg:w-72 ${phoneOpen ? "max-md:hidden" : ""}`}
+        >
+          {sections.map((s, i) => (
+            <button
+              key={s.id}
+              ref={(el) => {
+                if (el) tabRefs.current.set(s.id, el);
+              }}
+              type="button"
+              role="tab"
+              id={`you-tab-${s.id}`}
+              aria-selected={s.id === active}
+              aria-controls={`you-panel-${s.id}`}
+              tabIndex={s.id === active ? 0 : -1}
+              onClick={() => choose(s.id)}
+              onKeyDown={(e) => onTabKey(e, i)}
+              className={`flex min-h-14 w-full flex-col items-start gap-0.5 rounded-xl border px-3.5 py-3 text-left text-[0.95rem] font-semibold transition-colors ${
+                s.id === active
+                  ? "md:border-[color-mix(in_srgb,var(--accent-from)_40%,transparent)] md:bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)]"
+                  : "border-transparent"
+              } border-transparent hover:bg-fg/5 max-md:border-fg/10 max-md:bg-fg/[0.03]`}
+            >
+              <span>{s.label}</span>
+              <span className="flex min-h-[1.25rem] items-center gap-1.5 text-[0.8125rem] font-normal text-ink-60">
+                {s.warn && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-status-warning" />}
+                {s.summary}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className={`min-w-0 flex-1 ${phoneOpen ? "" : "max-md:hidden"}`}>
+          {sections.map((s) => (
+            <section
+              key={s.id}
+              role="tabpanel"
+              id={`you-panel-${s.id}`}
+              aria-labelledby={`you-title-${s.id}`}
+              hidden={s.id !== active}
+              className="glass-card flex flex-col px-5 pt-6 hover:transform-none sm:px-7 sm:pt-7"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setPhoneOpen(false);
+                  requestAnimationFrame(() => tabRefs.current.get(s.id)?.focus());
+                }}
+                className="-mt-1 mb-3 inline-flex items-center gap-1.5 self-start text-sm text-ink-60 hover:text-ink-90 md:hidden"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M19 12H5M12 19l-7-7 7-7" />
+                </svg>
+                {account ? "You" : "Settings"}
+              </button>
+              <div className="space-y-1.5 pb-5">
+                <h2
+                  id={`you-title-${s.id}`}
+                  tabIndex={-1}
+                  ref={(el) => {
+                    if (el) headingRefs.current.set(s.id, el);
+                  }}
+                  className="text-xl font-bold outline-none"
+                >
+                  {s.title}
+                </h2>
+                <p className="text-sm leading-relaxed text-ink-60">{s.blurb}</p>
+              </div>
+              <div className="pb-6">{s.body}</div>
+              {s.saves && <SaveBar signedIn={Boolean(account)} />}
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Under the sections that save as they change: where they're kept, and for
+// an account a Save now that sends a change still waiting (#637).
+function SaveBar({ signedIn }: { signedIn: boolean }) {
+  const [sent, setSent] = useState(false);
+  return (
+    <div className="-mx-5 flex min-h-14 flex-wrap items-center justify-between gap-3 border-t border-fg/10 px-5 py-3 text-sm sm:-mx-7 sm:px-7">
+      <span className="text-ink-60" role="status">
+        {signedIn ? (sent ? "Saved to your account" : "Saved to your account · follows you to every device") : "Saved in this browser"}
+      </span>
+      {signedIn && (
+        <button
+          type="button"
+          onClick={async () => {
+            await flushAccountPrefs();
+            setSent(true);
+            setTimeout(() => setSent(false), 2500);
+          }}
+          className={buttonClasses("ghost", "sm")}
+        >
+          Save now
+        </button>
+      )}
+    </div>
+  );
+}

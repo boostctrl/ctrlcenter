@@ -50,7 +50,8 @@ export function popupResult(request: NextRequest, result: { ok: boolean; error?:
 // Back to the account page from connecting a provider (#555), saying why it
 // didn't.
 export function failLink(request: NextRequest, error: OidcFailure): NextResponse {
-  const url = new URL("/account", publicOrigin(request));
+  const url = new URL("/you", publicOrigin(request));
+  url.searchParams.set("section", "sign-in");
   url.searchParams.set("providerError", error);
   const res = NextResponse.redirect(url, 303);
   res.cookies.delete({ name: OIDC_FLOW_COOKIE, path: "/api/auth/oidc" });

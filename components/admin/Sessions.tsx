@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Hint, SelectField, subCardClasses } from "./ui";
 import { useToast } from "./Toast";
@@ -77,7 +77,14 @@ export default function Sessions({
   idleControl = true,
   signIn = "/admin/login",
   own = false,
-}: { idleControl?: boolean; signIn?: string; own?: boolean } = {}) {
+  onCount,
+}: {
+  idleControl?: boolean;
+  signIn?: string;
+  own?: boolean;
+  // How many sessions are listed, each time the list loads (#638).
+  onCount?: (n: number) => void;
+} = {}) {
   const scope = own ? "?own=1" : "";
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [idleHours, setIdleHours] = useState<number | null>(null);
@@ -85,6 +92,12 @@ export default function Sessions({
   const [now, setNow] = useState(() => Date.now());
   const toast = useToast();
   const router = useRouter();
+
+  // Read through a ref, so a caller's inline callback doesn't reload the list.
+  const countRef = useRef(onCount);
+  useEffect(() => {
+    countRef.current = onCount;
+  });
 
   const load = useCallback(async () => {
     try {
@@ -96,6 +109,7 @@ export default function Sessions({
       }
       setSessions(data.sessions);
       setIdleHours(data.idleHours);
+      countRef.current?.(data.sessions.length);
       setNow(Date.now());
     } catch {
       toast("Couldn't load sessions", "error");
@@ -244,7 +258,9 @@ export default function Sessions({
                   disabled={busy}
                   onClick={() => void end(s)}
                 >
-                  {s.current ? "Sign out" : "End"}
+                  {/* One's own sessions each say what ending one does (#638);
+                      the admin's list of everyone's ends someone else's. */}
+                  {s.current || own ? "Sign out" : "End"}
                 </Button>
               </li>
             ))}

@@ -179,7 +179,7 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     expect(main.queryByRole("button", { name: /Enable|Disable|Reset password|Change password|Add a passkey/ })).toBeNull();
     const card = main.getByRole("heading", { name: "Your sign-in" }).closest("section") as HTMLElement;
     expect(within(card).getByText("Two-factor off")).toBeDefined();
-    expect(within(card).getByRole("link", { name: "Open your account" }).getAttribute("href")).toBe("/account");
+    expect(within(card).getByRole("link", { name: "Open your sign-in" }).getAttribute("href")).toBe("/you?section=sign-in");
     view.unmount();
     admin({ twoFactorEnabled: true, me: { twoFactor: true, passkeys: 2, twoFactorRequired: false } }).open(<SecurityPage />);
     screen.getByText("Two-factor on: authenticator app, and 2 passkeys");

@@ -58,6 +58,18 @@ here.
 
 ### Changed
 
+- **Your own settings are one page, You.** Settings and Your account were
+  two pages that didn't know about each other; now they're one, called
+  **You** once you've signed in and **Settings** before, laid out like the
+  admin's: its sections down the side, each saying where it stands, and
+  the open one beside them. Signed in, they're Profile, Look, Preferences,
+  Your dashboard, Sign-in, Sessions and API tokens; as a visitor, Look,
+  Preferences and Favorites. On a phone the sections are a list, and each
+  opens full screen. Favorites can be put in order, unpinned or added
+  there, and Look gains a quick density choice. It saves as you change it,
+  with Save now for a signed-in account. A visitor no longer sees an Admin
+  portal button there, and each of your sessions offers Sign out. The old
+  /settings and /account addresses lead to it. (#638)
 - **The common answers to "counts as up" are one click, and a new app
   starts on 2xx & 3xx.** An HTTP check's **Counts as up when** gains **2xx &
   3xx + sign-in**, which counts a 401 or 403 as up as well: what an app

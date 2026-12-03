@@ -5,8 +5,9 @@
 // and sign out). Everything else answers as it would to a visitor, or sends
 // the account back to its page.
 
-// The pages: the account's own, and signing in again.
-const PAGES = ["/account", "/login", "/admin/login"];
+// The pages: the account's own (#638, and the address it moved from), and
+// signing in again.
+const PAGES = ["/you", "/account", "/login", "/admin/login"];
 
 // The APIs the account page uses.
 // A passkey (#537) is a second factor too: an account held for one may add it.
@@ -19,5 +20,5 @@ export function allowedBeforeTwoFactor(pathname: string): boolean {
   return [...PAGES, ...APIS].some((p) => under(pathname, p));
 }
 
-// Where a page request goes instead.
-export const TWO_FACTOR_SETUP_PAGE = "/account";
+// Where a page request goes instead: the account's Sign-in.
+export const TWO_FACTOR_SETUP_PAGE = "/you?section=sign-in";

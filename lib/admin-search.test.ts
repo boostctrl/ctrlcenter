@@ -9,7 +9,7 @@ const labels = (q: string) => searchJump(q).map((t) => t.label);
 describe("jump to a setting (#591)", () => {
   it("finds every page by its name, first", () => {
     for (const p of ADMIN_PAGES) expect(searchJump(p.label)[0], p.label).toMatchObject({ label: p.label, href: p.href, kind: "page" });
-    expect(searchJump("your account")[0]).toMatchObject({ href: "/account" });
+    expect(searchJump("you")[0]).toMatchObject({ href: "/you" });
   });
 
   it("finds a setting by its name, and by the other words for it", () => {
@@ -22,8 +22,8 @@ describe("jump to a setting (#591)", () => {
     expect(searchJump("discord")[0]).toMatchObject({ label: "Alert channels", href: "/admin/alerts" });
     expect(searchJump("restore")[0]).toMatchObject({ label: "Import a configuration", href: "/admin/backup", card: "settings-card-import" });
     // Your own sign-in is on your account page.
-    expect(searchJump("passkey")[0]).toMatchObject({ label: "Passkeys", where: "Your account", href: "/account" });
-    expect(searchJump("2fa").map((t) => t.href)).toContain("/account");
+    expect(searchJump("passkey")[0]).toMatchObject({ label: "Passkeys", where: "You", href: "/you?section=sign-in" });
+    expect(searchJump("2fa").map((t) => t.href)).toContain("/you?section=sign-in");
   });
 
   it("matches the start of a word as it is typed, every word having to be found", () => {
@@ -51,7 +51,7 @@ describe("jump to a setting (#591)", () => {
     const slug = (t: string) => "settings-card-" + t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
     const cards = new Set([...titles].map(slug));
     for (const t of JUMP_TARGETS) {
-      if (t.href !== "/account") expect(adminPageAt(t.href), t.label).not.toBeNull();
+      if (!t.href.startsWith("/you")) expect(adminPageAt(t.href), t.label).not.toBeNull();
       if (t.card) expect(cards.has(t.card), `${t.label}: no card ${t.card}`).toBe(true);
     }
     expect(new Set(JUMP_TARGETS.map((t) => t.id)).size).toBe(JUMP_TARGETS.length);

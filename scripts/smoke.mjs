@@ -189,7 +189,7 @@ async function chromiumPhases(run) {
       colorScheme: scheme,
     });
     // The help center (#277): its front door, a topic, and a search.
-    const pages = ["/", "/b/media", "/status", "/weather", "/calendar", "/help", "/help/search", "/help?q=passkey", "/settings", "/login", "/admin/login"];
+    const pages = ["/", "/b/media", "/status", "/weather", "/calendar", "/help", "/help/search", "/help?q=passkey", "/you", "/login", "/admin/login"];
     for (const p of pages) {
       await run(ctx, p, `${p === "/" ? "home" : p.slice(1).replace(/[^a-z0-9]+/gi, "-")}-${scheme}`);
     }
@@ -2052,13 +2052,21 @@ async function accountsPhase(run) {
         await page.getByRole("tab", { name: /^Groups/ }).click();
         await page.getByRole("region", { name: "Groups" }).waitFor({ timeout: 5_000 });
       });
-      // The account page: an admin's, which is where its own sign-in lives
-      // now, and a member's (#582).
-      await run(a, "/account", `account-admin-${scheme}`);
+      // Your own page (#638): an admin's, which is where its own sign-in
+      // lives, and a member's (#582).
+      await run(a, "/you?section=sign-in", `account-admin-${scheme}`);
       await a.close();
       const m = await browser.newContext(opts);
       await signInAs(m, MEMBER.id, MEMBER.password, (p) => p === "/");
-      await run(m, "/account", `account-member-${scheme}`);
+      await run(m, "/you", `account-member-${scheme}`);
+      // The old address still leads there, to the section it was about.
+      const old = await m.newPage();
+      await old.goto(`${base}/account?change=1`);
+      const landed = new URL(old.url());
+      if (landed.pathname !== "/you" || landed.searchParams.get("section") !== "sign-in" || landed.searchParams.get("change") !== "1") {
+        say(`/account?change=1 led to ${landed.pathname}${landed.search}, not You → Sign-in`);
+      }
+      await old.close();
       await m.close();
       // Where a one-time link leads, signed out: a live one, and one that
       // never was.
@@ -2075,7 +2083,7 @@ async function accountsPhase(run) {
     await page.getByLabel("New password").fill("smoke-invited-password");
     await page.getByLabel("The same again").fill("smoke-invited-password");
     await page.getByRole("button", { name: "Set password", exact: true }).click();
-    await page.waitForURL((u) => u.pathname === "/account", { timeout: 30_000 });
+    await page.waitForURL((u) => u.pathname === "/you", { timeout: 30_000 });
     await page.getByText(/Your password is set, and you're signed in/).waitFor({ timeout: 10_000 });
     if (!(await page.getByText("Smoke Invited").first().isVisible())) say("the account page isn't the invited account's");
     await guest.close();

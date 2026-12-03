@@ -60,7 +60,8 @@ export async function GET(request: NextRequest) {
     notifySecurityEvent(
       await recordSecurityEvent("provider.linked", eventMeta(request, viewer.account.id), identity.username ?? identity.sub)
     );
-    const url = new URL("/account", publicOrigin(request));
+    const url = new URL("/you", publicOrigin(request));
+    url.searchParams.set("section", "sign-in");
     url.searchParams.set("provider", "connected");
     const res = NextResponse.redirect(url, 303);
     res.cookies.delete({ name: OIDC_FLOW_COOKIE, path: "/api/auth/oidc" });

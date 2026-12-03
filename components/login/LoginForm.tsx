@@ -120,7 +120,7 @@ function PasswordForm({
       const data = (await res?.json().catch(() => null)) as { error?: string; mustChangePassword?: boolean } | null;
       if (!res?.ok) return data?.error || "Couldn't sign in with that passkey.";
       window.location.assign(
-        data?.mustChangePassword ? "/account?change=1" : safeNextPath(searchParams.get("next"), window.location.origin, fallback)
+        data?.mustChangePassword ? "/you?section=sign-in&change=1" : safeNextPath(searchParams.get("next"), window.location.origin, fallback)
       );
       return null;
     },
@@ -194,7 +194,7 @@ function PasswordForm({
     // account page asks for both.
     const signedIn = await res.json().catch(() => null);
     if (signedIn?.mustChangePassword || signedIn?.mustSetUpTwoFactor) {
-      window.location.href = signedIn.mustChangePassword ? "/account?change=1" : "/account";
+      window.location.href = signedIn.mustChangePassword ? "/you?section=sign-in&change=1" : "/you";
       return;
     }
     // Hard navigation (not router.push): a full document load re-runs the auth

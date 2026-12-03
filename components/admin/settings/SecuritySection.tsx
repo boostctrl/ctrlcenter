@@ -35,14 +35,14 @@ export default function SecuritySection({ me }: { me: { twoFactor: boolean; pass
     </Card>
   );
   const yours = (
-    <Card title="Your sign-in" intro="Your own password, authenticator app, passkeys and API tokens are on your account page, like everyone's.">
+    <Card title="Your sign-in" intro="Your own password, authenticator app, passkeys and API tokens are under You, like everyone's.">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex min-w-0 items-center gap-2 text-sm">
           <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${second.on ? "bg-status-up" : "bg-status-warning"}`} />
           <span className={second.on ? "text-ink-90" : "text-status-warning"}>{second.text}</span>
         </p>
-        <Link href="/account" className={buttonClasses("ghost", "sm")}>
-          Open your account
+        <Link href="/you?section=sign-in" className={buttonClasses("ghost", "sm")}>
+          Open your sign-in
         </Link>
       </div>
     </Card>

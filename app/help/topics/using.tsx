@@ -21,7 +21,7 @@ export function GettingAround() {
           <strong>Boards</strong>, when there is more than one;{" "}
           <strong>Pages</strong>, the weather, status and calendar pages the
           admin has turned on; <strong>Help and settings</strong>; and what
-          is yours: <strong>Your account</strong>, signing in or out, and for
+          is yours: <strong>You</strong>, signing in or out, and for
           an admin the admin portal, Integrations and{" "}
           <strong>Edit layout</strong>. The page you are on is marked. On a
           phone the menu spans the screen above the button, two groups to a
@@ -138,11 +138,18 @@ export function YourSettings() {
     <>
       <Part title="Your preferences">
         <P>
-          Open <A href="/settings">Settings</A> (in the menu in the corner) to
-          tailor your view. As a visitor, every option is saved in this
-          browser only. Signed in, they&apos;re kept with your account too, so
+          Your own settings are one page: <A href="/you">You</A> once
+          you&apos;ve signed in, <strong>Settings</strong> before (both in the
+          menu in the corner). Its sections run down the side, each saying
+          where it stands, and open beside them; on a phone they&apos;re a
+          list, and each opens full screen. Signed in, you have Profile,
+          Look, Preferences, Your dashboard, Sign-in, Sessions and API
+          tokens; as a visitor, Look, Preferences and Favorites. Everything
+          saves as you change it. As a visitor, it&apos;s saved in this
+          browser only. Signed in, it&apos;s kept with your account too, so
           your look, favorites and settings follow you to every device and
-          are there from the first moment a page appears.
+          are there from the first moment a page appears; <em>Save now</em>{" "}
+          sends a change at once.
         </P>
         <P>
           The first time you sign in on a browser that has choices of its
@@ -155,8 +162,7 @@ export function YourSettings() {
         </P>
         <ul className={LIST_CLASS}>
           <li>
-            <strong>Appearance mode.</strong> Light, dark, or follow your
-            device.
+            <strong>Mode.</strong> Light, dark, or follow your device.
           </li>
           <li>
             <strong>Motion.</strong> <em>Reduced</em> stills the scene
@@ -164,9 +170,18 @@ export function YourSettings() {
             says.
           </li>
           <li>
+            <strong>Density.</strong> Compact, comfortable or spacious: how
+            much room there is around everything, in both modes.
+          </li>
+          <li>
+            <strong>Favorites.</strong> The apps you pinned, in the order
+            they show; move one up or down, unpin it, or add one without
+            going to the dashboard.
+          </li>
+          <li>
             <strong>Greeting name.</strong> The name shown in &ldquo;Good
             evening, …&rdquo;. Signed in, it&apos;s your account&apos;s name,
-            changed on <A href="/account">Your account</A>.
+            changed under <A href="/you?section=profile">Profile</A>.
           </li>
           <li>
             <strong>Time zone.</strong> Used by the clock and the calendar.
@@ -188,7 +203,7 @@ export function YourSettings() {
       </Part>
       <Part title="Themes and looks">
         <P>
-          The theme builder in <A href="/settings">Settings</A> makes the
+          The theme builder, under <A href="/you?section=look">Look</A>, makes the
           dashboard yours, with a live preview as you go: the page itself,
           and a miniature beside the controls. The theme, palette, design,
           scene and font in use are marked, and once you tweak a theme the
@@ -292,9 +307,9 @@ export function YourAccount() {
     <>
       <Part title="Passkeys">
         <P>
-          <strong>Passkeys</strong>, on each account&apos;s page
-          (<strong>Your account</strong> in the corner menu and the
-          admin&apos;s sidebar), sign in with a
+          <strong>Passkeys</strong>, under <strong>You → Sign-in</strong>{" "}
+          (<strong>You</strong> in the corner menu and the admin&apos;s
+          sidebar), sign in with a
           fingerprint, face or device PIN instead of the password and code:
           add one there, then choose <strong>Sign in with a
           passkey</strong> (or the browser&apos;s offer in the username

@@ -180,11 +180,11 @@ const SHOTS = {
   // The visitor's theme builder, its Themes tab and its Scene tab: the
   // builder's own card.
   "theme-builder": async () => {
-    const page = await open(await contextFor("dark", VIEW, false), "/settings");
+    const page = await open(await contextFor("dark", VIEW, false), "/you?section=look");
     await save("theme-builder", await (await builderCard(page)).screenshot());
   },
   "scene-tab": async () => {
-    const page = await open(await contextFor("dark", VIEW, false), "/settings");
+    const page = await open(await contextFor("dark", VIEW, false), "/you?section=look");
     const builder = await builderCard(page);
     await builder.getByRole("tab", { name: "Scene" }).click();
     await settle(page, 1500);

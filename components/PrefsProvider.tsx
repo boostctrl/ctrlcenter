@@ -79,6 +79,9 @@ export type FavoritesValue = {
   // row on the dashboard; client-only.
   favorites: string[];
   toggleFavorite: (id: string) => void;
+  // Put the favorites in this order (#638); ids not pinned are ignored, and
+  // pinned ones left out keep their places at the end.
+  orderFavorites: (ids: string[]) => void;
 };
 
 // The look plus the global reset and, when the site runs a day/night
@@ -223,6 +226,14 @@ export function PrefsProvider({
     });
   }, []);
 
+  const orderFavorites = useCallback((ids: string[]) => {
+    setFavorites((prev) => {
+      const next = [...ids.filter((id) => prev.includes(id)), ...prev.filter((id) => !ids.includes(id))];
+      saveFavorites(next);
+      return next;
+    });
+  }, []);
+
   const setTimezone = useCallback(
     (tz: string) => persist({ ...prefs, timezone: tz || undefined }),
     [prefs, persist]
@@ -303,8 +314,8 @@ export function PrefsProvider({
     [look, reset, themeSchedule]
   );
   const favoritesValue = useMemo<FavoritesValue>(
-    () => ({ favorites, toggleFavorite }),
-    [favorites, toggleFavorite]
+    () => ({ favorites, toggleFavorite, orderFavorites }),
+    [favorites, toggleFavorite, orderFavorites]
   );
 
   // Any change to what's stored may need sending to the account (#637);
