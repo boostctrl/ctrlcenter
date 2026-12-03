@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { removeAccountPrefs } from "@/lib/account-prefs";
 import { viewerOf } from "@/lib/api-auth";
 import { deleteAccount, NotFoundError, readConfigInternal, updateAccount } from "@/lib/config";
 import { findAccount } from "@/lib/accounts";
@@ -75,6 +76,8 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   await revokeAccountTokens(id);
   await revokeInvites(id);
   await revokeInvitesBy(id);
+  // And what it kept of its own (#637).
+  await removeAccountPrefs(id);
   notifySecurityEvent(await recordSecurityEvent("account.deleted", eventMeta(request, viewer.account.id), id));
   return new NextResponse(null, { status: 204 });
 }

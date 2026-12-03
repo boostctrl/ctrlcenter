@@ -20,6 +20,8 @@ import {
 } from "@/lib/theme";
 import type { Settings } from "@/lib/schema";
 import { inlineThemeScript } from "@/lib/theme-paint";
+import { accountPrefsScript } from "@/lib/account-prefs-keys";
+import { readAccountPrefs } from "@/lib/account-prefs";
 import { scheduleState, themeWithPack } from "@/lib/theme-schedule";
 import { boardDefaultTheme, boardForPath } from "@/lib/board-theme";
 import type { ScheduleProps } from "@/components/prefs/useScheduledTheme";
@@ -233,6 +235,16 @@ export default async function RootLayout({
     }
   );
 
+  // A signed-in account's preferences (#637): its copy goes into this
+  // browser's storage before the theme script reads it, so the first paint
+  // is the account's; a visitor's page puts back the visitor's own choices
+  // if an account had been signed in here. A person's stored strings only
+  // ever reach their own page, escaped like the defaults above.
+  const account = viewer && !viewer.token ? { id: viewer.account.id, name: viewer.account.name } : null;
+  const prefsScript = accountPrefsScript(
+    serializeForScript({ id: account?.id ?? null, values: account ? await readAccountPrefs(account.id) : null })
+  );
+
   // suppressHydrationWarning on <html>: the inline theme script below mutates its
   // classes/inline styles (theme-light, design-*, scene-*, font-*, color vars)
   // before hydration from values the server can't know (visitor localStorage), so
@@ -252,6 +264,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="relative min-h-full overflow-x-hidden antialiased">
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: prefsScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* First Tab stop on every page (#274); every page's <main> carries
             id="main-content". Visible only while focused. */}
@@ -269,6 +282,7 @@ export default async function RootLayout({
           visitorTheming={visitorTheming}
           packs={packs}
           schedule={schedule}
+          account={account}
           defaults={{
             timezone: settings.timezone || "UTC",
             latitude: weather.latitude,

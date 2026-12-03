@@ -11,6 +11,8 @@ import {
   writeBundledIcons,
 } from "@/lib/uploads";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
+import { accountsOf } from "@/lib/accounts";
+import { exportAccountPrefs, importAccountPrefs, parseBundledPrefs } from "@/lib/account-prefs";
 
 // Admin-only: gated by the proxy matcher AND re-checked here, so a proxy
 // bypass can't reach the export or the import on its own. GET exports the
@@ -28,6 +30,9 @@ import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 // Outage incident notes (#176) live with the uptime history, not the config,
 // so they ride along the same way, as `outageNotes`: each recorded outage that
 // carries a note (#309). The rest of the history rebuilds on its own.
+//
+// Each account's own preferences (#637) ride along as `accountPrefs`, by
+// account id, and are put back for the accounts the instance has.
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
@@ -48,6 +53,7 @@ export async function GET(request: NextRequest) {
   const uploads = await exportIcons();
   await loadHistory();
   const outageNotes = exportOutageNotes();
+  const accountPrefs = await exportAccountPrefs(accountsOf(config.auth).map((u) => u.id));
   const body = {
     ...(withSecrets ? stripAuth(config) : stripExportSecrets(stripAuth(config))),
     // The accounts (#423): whole with secrets, the roster without; and the
@@ -55,6 +61,7 @@ export async function GET(request: NextRequest) {
     auth: { users: accountsForExport(config.auth, withSecrets), groups: config.auth.groups },
     ...(uploads.length > 0 ? { uploads } : {}),
     ...(outageNotes.length > 0 ? { outageNotes } : {}),
+    ...(Object.keys(accountPrefs).length > 0 ? { accountPrefs } : {}),
   };
   return NextResponse.json(body, {
     headers: {
@@ -119,8 +126,16 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  const prefs = parseBundledPrefs((body as Record<string, unknown>).accountPrefs);
+  if (prefs === null) {
+    return NextResponse.json(
+      { error: "The account preferences bundled in that file are invalid." },
+      { status: 400 }
+    );
+  }
   const config = await replaceConfig(parsed.data);
   await writeBundledIcons(icons);
+  await importAccountPrefs(prefs, accountsOf(config.auth).map((u) => u.id));
   if (notes.data.length > 0) {
     await loadHistory();
     importOutageNotes(notes.data);

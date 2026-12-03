@@ -63,6 +63,7 @@ next-env.d.ts
 # The alerts' state (#559): open warnings, deliveries waiting to be tried
 # again (#565) and each channel's recent deliveries (#567).
 /config/alert-state.json
+/config/prefs/
 
 # browser smoke-test screenshots (npm run smoke)
 /smoke-screenshots/

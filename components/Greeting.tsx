@@ -6,13 +6,15 @@ import { greetingFor, hourIn } from "@/lib/datetime";
 
 // The "Good evening, Name!" heading. Seeded with the server-computed greeting
 // (admin default tz) and updated after mount to the visitor's effective tz. The
-// name is a per-visitor preference, so it appears once prefs hydrate on mount.
+// name is the signed-in account's display name (#637), or else the visitor's
+// own greeting name, which appears once prefs hydrate on mount.
 export default function Greeting({
   initialGreeting,
 }: {
   initialGreeting: string;
 }) {
-  const { timezone, greetingName } = useLocalePrefs();
+  const { timezone, greetingName, accountName } = useLocalePrefs();
+  const name = accountName || greetingName;
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export default function Greeting({
       suppressHydrationWarning
     >
       {greeting}
-      {greetingName ? `, ${greetingName}` : ""}
+      {name ? `, ${name}` : ""}
       <span className="gradient-text">!</span>
     </h1>
   );

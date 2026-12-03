@@ -280,3 +280,30 @@ describe("accounts in a backup (#423)", () => {
     expect(auth.passwordHash).not.toBe("THEIRS");
   });
 });
+
+describe("account preferences in a backup (#637)", () => {
+  it("exports each account's own, and a restore puts them back for the accounts here", async () => {
+    const { addAccount } = await import("@/lib/config");
+    const { userSchema } = await import("@/lib/schema");
+    await addAccount(userSchema.parse({ id: "sam", role: "member", passwordHash: "hash-sam", passwordSalt: "s" }));
+    const prefs = await import("@/lib/account-prefs");
+    await prefs.replaceAccountPrefs("sam", { "ctrlcenter:theme": "dark", "ctrlcenter:favorites": '["plex"]' });
+    // Kept for an account the instance no longer has: left out.
+    await prefs.replaceAccountPrefs("gone", { "ctrlcenter:theme": "light" });
+    const body = await (await route.GET(request("/api/config", { session }))).json();
+    expect(body.accountPrefs).toEqual({ sam: { "ctrlcenter:theme": "dark", "ctrlcenter:favorites": '["plex"]' } });
+
+    await prefs.removeAccountPrefs("sam");
+    const res = await importConfig({ ...body, accountPrefs: { ...body.accountPrefs, stranger: { "ctrlcenter:theme": "light" } } });
+    expect(res.status).toBe(200);
+    expect(await prefs.readAccountPrefs("sam")).toEqual({ "ctrlcenter:theme": "dark", "ctrlcenter:favorites": '["plex"]' });
+    expect(await prefs.readAccountPrefs("stranger")).toBeNull();
+  });
+
+  it("refuses a bundle that isn't one before replacing anything", async () => {
+    const res = await importConfig({ settings: { title: "After" }, accountPrefs: { "../x": {} } });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/account preferences/);
+    expect(await fs.readFile(configPath, "utf8")).toContain("Before");
+  });
+});

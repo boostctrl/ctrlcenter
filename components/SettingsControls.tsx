@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useVisitorPrefs } from "./PrefsProvider";
 import { ChipGroup } from "./ChipGroup";
@@ -25,6 +26,7 @@ export default function SettingsControls() {
     locationError,
     weatherEnabled,
     greetingName,
+    accountName,
     setTimezone,
     setUnits,
     setGreetingName,
@@ -125,6 +127,19 @@ export default function SettingsControls() {
           </div>
         )}
 
+        {accountName ? (
+          // Signed in (#637): the greeting is the account's display name.
+          <div className="space-y-1.5">
+            <p className="text-ink-50">Greeting name</p>
+            <p className="text-xs text-ink-40">
+              Your name, as “Good evening, {accountName}!” Change it under{" "}
+              <Link href="/account" className="underline underline-offset-2 hover:text-ink-70">
+                Your account
+              </Link>
+              .
+            </p>
+          </div>
+        ) : (
         <div className="space-y-1.5">
           <label htmlFor="greeting-name" className="text-ink-50">
             Greeting name
@@ -145,6 +160,7 @@ export default function SettingsControls() {
             Shown as “Good evening, {greetingName || "…"}!”
           </p>
         </div>
+        )}
 
         <div className="space-y-1.5">
           <label htmlFor="tz-input" className="text-ink-50">

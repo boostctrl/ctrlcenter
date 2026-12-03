@@ -124,8 +124,9 @@ export function Favorites() {
           </span>
           ) to pin it, then click again to unpin. Pinned apps collect in a{" "}
           <strong>Favorites</strong> row on the dashboard, in the order you
-          pinned them. Favorites live in this browser only, so no account is
-          needed.
+          pinned them. No account is needed: a visitor&apos;s favorites live in
+          their browser, and a signed-in account&apos;s go with it to every
+          device.
         </P>
       </Part>
     </>
@@ -138,7 +139,19 @@ export function YourSettings() {
       <Part title="Your preferences">
         <P>
           Open <A href="/settings">Settings</A> (in the menu in the corner) to
-          tailor your view. Every option is saved in this browser only.
+          tailor your view. As a visitor, every option is saved in this
+          browser only. Signed in, they&apos;re kept with your account too, so
+          your look, favorites and settings follow you to every device and
+          are there from the first moment a page appears.
+        </P>
+        <P>
+          The first time you sign in on a browser that has choices of its
+          own, and your account has different ones, you&apos;re asked which to
+          keep: your account&apos;s (with this browser&apos;s favorites added,
+          if you like), or this browser&apos;s, everywhere. Signing out puts
+          the browser back the way it was before. An account keeps up to
+          256&nbsp;KB, room for a hundred or so saved themes; past that, a
+          change stays in the browser it was made in, and the page says so.
         </P>
         <ul className={LIST_CLASS}>
           <li>
@@ -152,7 +165,8 @@ export function YourSettings() {
           </li>
           <li>
             <strong>Greeting name.</strong> The name shown in &ldquo;Good
-            evening, …&rdquo;.
+            evening, …&rdquo;. Signed in, it&apos;s your account&apos;s name,
+            changed on <A href="/account">Your account</A>.
           </li>
           <li>
             <strong>Time zone.</strong> Used by the clock and the calendar.

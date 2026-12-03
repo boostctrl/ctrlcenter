@@ -193,7 +193,9 @@ export function Backup() {
           Icons and wallpapers you uploaded are bundled into the export
           and restored on import, so a backup moved to a new instance keeps
           them. Backups made before bundling still import fine. Incident
-          notes ride along too, with the outages they describe.
+          notes ride along too, with the outages they describe, and each
+          account&apos;s own look, favorites and settings, which an import
+          puts back for the accounts the instance has.
         </P>
       </Part>
     </>

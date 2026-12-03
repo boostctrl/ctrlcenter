@@ -3,8 +3,13 @@
 // full page load as a visitor — or, when the session came from a provider
 // set to sign out there too (#504), on to the provider's sign-out page,
 // which brings the browser back here.
+import { flushAccountPrefs } from "./account-prefs-client";
+
 export async function signOut(): Promise<void> {
   let next = "/";
+  // A change still to reach the account (#637) goes first, while the
+  // session that may send it still exists.
+  await flushAccountPrefs();
   try {
     const res = await fetch("/api/logout", { method: "POST" });
     const body = (await res.json().catch(() => null)) as { redirect?: unknown } | null;

@@ -43,6 +43,18 @@ here.
   Select mode: move to a group, change who sees them, delete. **Select
   all** ticks every row the filter shows. A delete asks once, naming how
   many, and one Undo puts them all back where they were. (#594)
+- **Your choices follow you to every device.** Signed in, your look
+  (theme, colors, design, scene, font, wallpaper, density, motion and saved
+  themes), your favorites and your settings (time zone, units, weather
+  place) are kept with your account, not just in one browser, and the page
+  arrives already in them, with no flash of the site's look first. The
+  first time you sign in on a browser that has choices of its own, you're
+  asked which to keep: your account's (adding this browser's favorites, if
+  you like) or this browser's, everywhere. Signing out puts the browser
+  back the way it was. Visitors' choices stay in their browser, as before.
+  An account keeps up to 256 KB, room for a hundred or so saved themes.
+  Admin → Backup includes them, and removing an account removes them.
+  The greeting now uses a signed-in account's name. (#637)
 
 ### Changed
 

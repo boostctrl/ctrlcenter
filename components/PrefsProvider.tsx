@@ -24,6 +24,8 @@ import { useLocationDetect } from "./prefs/useLocationDetect";
 import { useLook, type DefaultTheme, type LookValue } from "./prefs/useLook";
 import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import { useScheduledTheme, type ScheduleProps, type ThemeScheduleValue } from "./prefs/useScheduledTheme";
+import { useAccountSync } from "./prefs/useAccountSync";
+import AccountPrefsChoice, { PrefsTooLarge } from "./prefs/AccountPrefsChoice";
 
 // The open board's own theme (#337), set by BoardTheme while it's mounted.
 const BoardThemeContext = createContext<((theme: DefaultTheme | null) => void) | null>(null);
@@ -56,6 +58,10 @@ export type LocaleValue = {
   locationError: string | null;
   weatherEnabled: boolean;
   greetingName: string;
+  // The signed-in account's display name (#637), which the greeting uses
+  // in place of the greeting name; "" for a visitor or an account without
+  // one.
+  accountName: string;
   setTimezone: (tz: string) => void;
   setUnits: (units: Units) => void;
   setGreetingName: (name: string) => void;
@@ -123,6 +129,7 @@ export function PrefsProvider({
   visitorTheming = "all",
   packs = [],
   schedule = null,
+  account = null,
   children,
 }: {
   defaults: Defaults;
@@ -144,6 +151,9 @@ export function PrefsProvider({
   packs?: ThemePack[];
   // The day/night schedule (#336), when the site runs one.
   schedule?: ScheduleProps | null;
+  // The signed-in account (#637), whose preferences are kept with it: the
+  // page brought its copy, and changes are sent back.
+  account?: { id: string; name: string } | null;
   children: ReactNode;
 }) {
   // Start empty so the first client render matches the server (which only knows
@@ -167,6 +177,8 @@ export function PrefsProvider({
       unscheduled: boardTheme || !schedule ? null : schedule.base,
     }
   );
+
+  const sync = useAccountSync(account?.id ?? null);
 
   const persist = useCallback((next: VisitorPrefs) => {
     setPrefs(next);
@@ -252,6 +264,7 @@ export function PrefsProvider({
       locationError,
       weatherEnabled,
       greetingName: prefs.greetingName ?? "",
+      accountName: account?.name ?? "",
       setTimezone,
       setUnits,
       setGreetingName,
@@ -266,6 +279,7 @@ export function PrefsProvider({
     detecting,
     locationError,
     weatherEnabled,
+    account,
     setTimezone,
     setUnits,
     setGreetingName,
@@ -289,11 +303,20 @@ export function PrefsProvider({
     [favorites, toggleFavorite]
   );
 
+  // Any change to what's stored may need sending to the account (#637);
+  // the sync reads the browser's copy once things settle.
+  const { changed } = sync;
+  useEffect(() => changed(), [prefs, favorites, look, changed]);
+
   return (
     <LocaleContext.Provider value={locale}>
       <BoardThemeContext.Provider value={setBoardTheme}>
       <LookContext.Provider value={lookValue}>
-        <FavoritesContext.Provider value={favoritesValue}>{children}</FavoritesContext.Provider>
+        <FavoritesContext.Provider value={favoritesValue}>
+          {children}
+          {sync.choice && <AccountPrefsChoice choice={sync.choice} />}
+          {sync.tooLarge && <PrefsTooLarge message={sync.tooLarge} onDismiss={sync.dismissTooLarge} />}
+        </FavoritesContext.Provider>
       </LookContext.Provider>
       </BoardThemeContext.Provider>
     </LocaleContext.Provider>

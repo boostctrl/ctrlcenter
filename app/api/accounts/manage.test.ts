@@ -163,8 +163,13 @@ describe("PATCH, DELETE and the admin's resets", () => {
   it("removes an account with a recent confirmation, never the founding admin", async () => {
     expect((await DELETE(request("/api/accounts/admin", { method: "DELETE", session: admin }), params({ id: "admin" }))).status).toBe(400);
     const samSession = await memberSession("sam");
+    const prefs = await import("@/lib/account-prefs");
+    await prefs.replaceAccountPrefs("sam", { "ctrlcenter:theme": "dark" });
     const res = await DELETE(request("/api/accounts/sam", { method: "DELETE", session: admin }), params({ id: "sam" }));
     expect(res.status).toBe(204);
+    // What sam kept of their own goes too (#637).
+    prefs.resetAccountPrefsCache();
+    expect(await prefs.readAccountPrefs("sam")).toBeNull();
     expect((await sessionsGet(request("/api/sessions", { session: samSession }))).status).toBe(401);
     expect((await DELETE(request("/api/accounts/sam", { method: "DELETE", session: admin }), params({ id: "sam" }))).status).toBe(404);
     const { listSecurityEvents } = await import("@/lib/security-events");
