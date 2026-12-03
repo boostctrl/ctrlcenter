@@ -136,7 +136,11 @@ export function Favorites() {
           </span>
           ) to pin it, then click again to unpin. Pinned apps collect in a{" "}
           <strong>Favorites</strong> row on the dashboard, in the order you
-          pinned them. No account is needed: a visitor&apos;s favorites live in
+          pinned them. On a phone, press <strong>Customize</strong> beside
+          Favorites: every app shows its star, big enough to tap, until{" "}
+          <strong>Done</strong>. A phone shows your favorites first, four
+          across as icons; the apps sit two across, and each group of them
+          folds to its count, the first one open. No account is needed: a visitor&apos;s favorites live in
           their browser, and a signed-in account&apos;s go with it to every
           device.
         </P>

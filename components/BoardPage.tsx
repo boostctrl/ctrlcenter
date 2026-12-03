@@ -13,6 +13,7 @@ import { boardDefaultTheme } from "@/lib/board-theme";
 import { packKey, resolveThemeGallery } from "@/lib/theme";
 import BoardTheme from "@/components/BoardTheme";
 import SiteBar from "@/components/site-bar/SiteBar";
+import { CustomizeProvider } from "@/components/Customize";
 
 // One board, server-rendered (#298): the home page (`boardId` null, the first
 // board this visitor can open) or /b/<id>. A private board is a 404 for
@@ -93,21 +94,24 @@ export default async function BoardPage({
         >
           {!hasGreeting && <h1 className="sr-only">{boardName(board)}</h1>}
           <BoardTheme theme={boardTheme} />
-          <Dashboard
-            // A fresh editor (state, undo stack) per board.
-            key={board.id}
-            boardId={board.id}
-            isHome={board.id === config.boards[0].id}
-            boardName={boardName(board)}
-            widgets={widgets}
-            scale={scale}
-            gap={gap}
-            topGap={topGap}
-            data={data}
-            // The editor's board menu (#303); only the admin edits.
-            boards={isAdmin ? config.boards.map(({ id, name, visibility, theme }) => ({ id, name, visibility, theme })) : []}
-            packs={isAdmin ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
-          />
+          {/* Your own changes to the board, which only you see (#642). */}
+          <CustomizeProvider>
+            <Dashboard
+              // A fresh editor (state, undo stack) per board.
+              key={board.id}
+              boardId={board.id}
+              isHome={board.id === config.boards[0].id}
+              boardName={boardName(board)}
+              widgets={widgets}
+              scale={scale}
+              gap={gap}
+              topGap={topGap}
+              data={data}
+              // The editor's board menu (#303); only the admin edits.
+              boards={isAdmin ? config.boards.map(({ id, name, visibility, theme }) => ({ id, name, visibility, theme })) : []}
+              packs={isAdmin ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
+            />
+          </CustomizeProvider>
           <BoardKeys boards={nav.boards} />
         </main>
       </EditModeProvider>

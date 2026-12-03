@@ -82,6 +82,7 @@ const ctx = {
   editing: false,
   favoriteApps: [app],
   boardTitle: null,
+  firstAppsId: null,
 };
 
 // The sized widgets' contract with .widget-sized (globals.css, #353): at an

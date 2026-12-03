@@ -40,6 +40,8 @@ import type { PublicInstanceOf } from "@/lib/widgets/public";
 import Complication from "@/components/monitor/Complication";
 import ApiWidget from "./ApiWidget";
 import TilesBox from "./TilesBox";
+import PhoneFavorites from "./PhoneFavorites";
+import { PhoneFold } from "../Customize";
 
 // What a renderer can read: the server-built data, plus Dashboard's live
 // state (edit mode, the favorites).
@@ -50,6 +52,9 @@ export type WidgetRenderContext = {
   // A board other than the first: its name, shown where the greeting goes
   // (#640); null on the first board.
   boardTitle: string | null;
+  // The first apps widget on show: on a phone it starts unfolded, the
+  // others folded (#642).
+  firstAppsId: string | null;
 };
 
 type Renderer = (widget: LayoutWidget, ctx: WidgetRenderContext) => ReactNode;
@@ -106,6 +111,9 @@ export const cardsFor = (widget: LayoutWidget): number =>
   widget.cards ?? (widget.span >= 18 ? 3 : widget.span >= 10 ? 2 : 1);
 const cardGridClass = (widget: LayoutWidget, gap: string): string =>
   `grid ${gap} ${CARD_COLS[cardsFor(widget)] ?? CARD_COLS[1]}`;
+// Apps on a phone: two across as compact tiles (#642), whatever the widget's
+// width says on a larger screen.
+const appGridClass = (widget: LayoutWidget): string => `${cardGridClass(widget, "gap-4")} max-md:grid-cols-2 max-md:gap-2`;
 export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
   greeting: (_, { data, boardTitle }) =>
     boardTitle ? (
@@ -204,37 +212,62 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
     ) : null;
   },
 
-  favorites: (widget, { favoriteApps }) =>
-    favoriteApps.length > 0 ? (
-      <section className="@container">
-        {!widget.hideLabel && <SectionTitle>Favorites</SectionTitle>}
-        <TilesBox>
-          <div className={cardGridClass(widget, "gap-4")}>
-            {favoriteApps.map((app) => (
-              <AppCard key={app.id} app={app} />
-            ))}
-          </div>
-        </TilesBox>
-      </section>
-    ) : null,
+  // On a larger screen the pinned apps as cards; on a phone four across as
+  // icons, first, with Customize to pin more (#642), even before any are.
+  favorites: (widget, { favoriteApps }) => (
+    <section className="@container" aria-label="Favorites">
+      <PhoneFavorites apps={favoriteApps} showTitle={!widget.hideLabel} />
+      {favoriteApps.length > 0 && (
+        <>
+          {!widget.hideLabel && <SectionTitle className="max-md:hidden">Favorites</SectionTitle>}
+          <TilesBox className="max-md:hidden">
+            <div className={cardGridClass(widget, "gap-4")}>
+              {favoriteApps.map((app) => (
+                <AppCard key={app.id} app={app} />
+              ))}
+            </div>
+          </TilesBox>
+        </>
+      )}
+    </section>
+  ),
 
   // Each apps widget shows the apps its filter takes (#299): a group, a tag,
   // the private apps alone or without them. Its title, else "Applications".
-  apps: (widget, { data }) => {
+  // On a phone an apps widget folds, showing its count, the first one
+  // open (#642); a widget without its label stays open.
+  apps: (widget, { data, editing, firstAppsId }) => {
     const w = instanceOf("apps", widget, data);
     if (!w) return null;
     const list = data.apps.filter((a) => appMatches(a, w.filter));
     if (list.length === 0) return null;
+    const title = w.title.trim() || "Applications";
+    const grid = (box: { id?: string; className?: string } = {}) => (
+      <TilesBox id={box.id} className={box.className}>
+        <div className={appGridClass(widget)}>
+          {list.map((app) => (
+            <AppCard key={app.id} app={app} />
+          ))}
+        </div>
+      </TilesBox>
+    );
     return (
-      <section className="@container">
-        {!widget.hideLabel && <SectionTitle>{w.title.trim() || "Applications"}</SectionTitle>}
-        <TilesBox>
-          <div className={cardGridClass(widget, "gap-4")}>
-            {list.map((app) => (
-              <AppCard key={app.id} app={app} />
-            ))}
-          </div>
-        </TilesBox>
+      <section className="@container" aria-label={widget.hideLabel ? undefined : title}>
+        {widget.hideLabel || editing ? (
+          <>
+            {!widget.hideLabel && <SectionTitle>{title}</SectionTitle>}
+            {grid()}
+          </>
+        ) : (
+          <PhoneFold
+            title={title}
+            count={list.length === 1 ? "1 app" : `${list.length} apps`}
+            initiallyOpen={widget.id === firstAppsId}
+            desktopTitle={<SectionTitle className="max-md:hidden">{title}</SectionTitle>}
+          >
+            {grid}
+          </PhoneFold>
+        )}
       </section>
     );
   },

@@ -3,12 +3,14 @@
 import Icon from "./Icon";
 import { StatusDot } from "./StatusProvider";
 import { useFavorites } from "./PrefsProvider";
+import { useCustomize } from "./Customize";
 import type { AppItem } from "@/lib/schema";
 
 // `top` marks the search's top match — the card Enter opens — with the same
 // ring keyboard focus uses (#274).
 export default function AppCard({ app, top = false }: { app: AppItem; top?: boolean }) {
   const { favorites, toggleFavorite } = useFavorites();
+  const { on: customizing } = useCustomize();
   const favorited = favorites.includes(app.id);
 
   return (
@@ -16,12 +18,15 @@ export default function AppCard({ app, top = false }: { app: AppItem; top?: bool
     // ::after overlay), so the star button can be a real, separately-clickable
     // button without nesting interactive content inside an anchor.
     <div
-      className={`glass-card group relative flex items-center gap-4 px-5 py-4 ${
+      // A compact tile on a phone, two across (#642): the icon, the name and
+      // the status dot.
+      className={`glass-card group relative flex items-center gap-4 px-5 py-4 max-md:min-h-14 max-md:gap-2.5 max-md:px-3 max-md:py-2 ${
         top ? "outline-2 outline-offset-2 outline-[color:var(--scene-from)]" : ""
       }`}
     >
-      <StatusDot id={app.id} />
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-fg/5 ring-1 ring-fg/10">
+      {/* While customizing, the pin takes the status dot's corner (#642). */}
+      {!customizing && <StatusDot id={app.id} />}
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-fg/5 ring-1 ring-fg/10 max-md:h-8 max-md:w-8 max-md:rounded-lg">
         <Icon icon={app.icon} name={app.name} size={26} />
       </div>
       <div className="min-w-0 flex-1">
@@ -42,12 +47,12 @@ export default function AppCard({ app, top = false }: { app: AppItem; top?: bool
               toggleFavorite(app.id);
             }
           }}
-          className="line-clamp-2 break-words font-semibold text-ink-90 outline-none after:absolute after:inset-0 after:rounded-[var(--surface-radius)] group-hover:text-fg focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-[color:var(--scene-from)]"
+          className="line-clamp-2 break-words font-semibold text-ink-90 outline-none max-md:line-clamp-1 max-md:text-sm after:absolute after:inset-0 after:rounded-[var(--surface-radius)] group-hover:text-fg focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-[color:var(--scene-from)]"
         >
           {app.name}
         </a>
         {app.subtitle && (
-          <p className="truncate text-sm text-ink-55">{app.subtitle}</p>
+          <p className="truncate text-sm text-ink-55 max-md:hidden">{app.subtitle}</p>
         )}
       </div>
       <button
@@ -58,10 +63,15 @@ export default function AppCard({ app, top = false }: { app: AppItem; top?: bool
         aria-label={favorited ? `Unpin ${app.name}` : `Pin ${app.name} to favorites`}
         title={favorited ? "Unpin" : "Pin to favorites"}
         style={favorited ? { color: "var(--accent-from)" } : undefined}
-        className={`relative z-10 shrink-0 rounded-md p-1 transition hover:bg-fg/10 ${
-          favorited
-            ? "opacity-100"
-            : "text-ink-35 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink-70"
+        // In Customize (#642) every app shows it, at a touch-sized 44px, so
+        // pinning works on a phone (#633); otherwise it appears on hover or
+        // focus, and a phone's compact tile leaves it out.
+        className={`relative z-10 shrink-0 rounded-md transition hover:bg-fg/10 ${
+          customizing
+            ? `-my-2 -mr-2 inline-flex h-11 w-11 items-center justify-center opacity-100 ${favorited ? "" : "text-ink-60"}`
+            : favorited
+              ? "p-1 opacity-100 max-md:hidden"
+              : "p-1 text-ink-35 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink-70 max-md:hidden"
         }`}
       >
         <svg

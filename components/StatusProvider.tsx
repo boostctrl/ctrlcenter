@@ -103,7 +103,11 @@ export function StatusDot({ id }: { id: string }) {
 // Shares the provider's context, so it renders nothing — and shows no divider —
 // until the first poll resolves (avoiding a flash of "all systems operational").
 const SUMMARY_VARIANTS: Record<"row" | "card", string> = {
-  row: "group flex items-center gap-2 border-t border-fg/10 px-6 py-3 text-sm text-ink-70 transition-colors hover:bg-fg/[0.03] hover:text-fg",
+  // In the header card; where the card is narrow enough to stack its
+  // weather and clock at the right edge (TimeWeather), this follows them
+  // there: the same padding, so the right edges meet, and as a line of
+  // text, so the dot stays with the words when they wrap.
+  row: "group flex items-center gap-2 border-t border-fg/10 px-6 py-3 text-sm text-ink-70 transition-colors hover:bg-fg/[0.03] hover:text-fg @max-[16rem]:block @max-[16rem]:px-4 @max-[16rem]:text-right",
   card: "group glass-card flex w-full items-center gap-2 px-6 py-4 text-sm text-ink-70 transition-colors hover:text-fg sm:w-auto",
 };
 
@@ -136,7 +140,11 @@ export function StatusSummary({
       // see (WCAG 2.5.3).
       className={SUMMARY_VARIANTS[variant]}
     >
-      <span className="relative flex h-2.5 w-2.5" aria-hidden>
+      {/* In the header card's stacked row, a dot inline with the words. */}
+      <span
+        className={`relative flex h-2.5 w-2.5 ${variant === "row" ? "@max-[16rem]:mr-2 @max-[16rem]:inline-flex @max-[16rem]:align-[0.05em]" : ""}`}
+        aria-hidden
+      >
         {allUp && !maintenanceNames.length && (
           <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-status-up/60" />
         )}

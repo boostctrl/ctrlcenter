@@ -5,12 +5,16 @@
 export default function SectionTitle({
   children,
   action,
+  className = "",
 }: {
   children: React.ReactNode;
   action?: React.ReactNode;
+  // On the title itself, not a wrapper: a widget at a set height reaches its
+  // tile box into this title's bottom margin (#353).
+  className?: string;
 }) {
   return (
-    <div className="mb-5 flex items-baseline justify-between gap-4">
+    <div className={`mb-5 flex items-baseline justify-between gap-4 ${className}`}>
       <h2 className="text-sm font-semibold tracking-[0.2em] text-ink-60 uppercase">
         {children}
       </h2>

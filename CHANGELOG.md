@@ -78,6 +78,19 @@ here.
   you're on marked. Every page ends above it, so nothing hides under it
   any more. Admin → General's switch for the corner menu is gone with
   it. (#641, #634)
+- **The dashboard fits a phone.** On a phone, favorites come first, four
+  across as icons; apps sit two across as compact tiles with their status
+  dot; and each group of apps folds to its count, the first one open, so the
+  sample home page is no longer four screens tall. **Customize**, beside
+  Favorites, shows a star big enough to tap on every app, so favorites can
+  be pinned by touch at last. The header card keeps the weather and the
+  clock side by side on a phone, down to a 320px one, their figures a little
+  smaller as the phone narrows, instead of stacking them with an empty half
+  beside; on a narrower screen, where they must stack, they and the status
+  line line up on the right. The weather's place now heads the card in full
+  ("Chicago, Illinois, US"), centered over the weather and the clock with
+  the line between them hanging from it, and no longer wraps the card at any
+  width; only a name too long for the card is cut short. (#642, #633)
 
 ### Changed
 

@@ -16,7 +16,7 @@ import { watchContent } from "./watchContent";
 // #356). Measured in an effect — absent on the server and at auto height,
 // where nothing scrolls — whenever the box or its rows change (#493): a
 // search that narrows the rows leaves the box itself the same size.
-export default function TilesBox({ children }: { children: ReactNode }) {
+export default function TilesBox({ children, id, className = "" }: { children: ReactNode; id?: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState(false);
 
@@ -29,7 +29,7 @@ export default function TilesBox({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div ref={ref} className="widget-tiles" data-overflow={overflow || undefined}>
+    <div ref={ref} id={id} className={`widget-tiles ${className}`} data-overflow={overflow || undefined}>
       {children}
     </div>
   );

@@ -19,6 +19,7 @@ import {
   type WidgetType,
 } from "@/lib/layout";
 import { useEditMode } from "./EditMode";
+import { CustomizeBanner } from "./Customize";
 import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
 import { WidgetFrame, EditToolbar, DragGhost } from "./LayoutEditor";
@@ -199,7 +200,15 @@ export default function Dashboard({
 
   // Each widget as a node, or null when it has nothing to show right now —
   // see the renderer registry for the contract.
-  const renderContext: WidgetRenderContext = { data, editing, favoriteApps, boardTitle: isHome ? null : boardName || null };
+  // On a phone the first apps widget starts unfolded (#642).
+  const firstAppsId = layout.sections.find((w) => w.type === "apps" && !w.hidden)?.id ?? null;
+  const renderContext: WidgetRenderContext = {
+    data,
+    editing,
+    favoriteApps,
+    boardTitle: isHome ? null : boardName || null,
+    firstAppsId,
+  };
   const blockFor = (widget: LayoutWidget): React.ReactNode =>
     WIDGET_RENDERERS[widget.type](widget, renderContext);
 
@@ -437,6 +446,7 @@ export default function Dashboard({
       {/* The cards' content is inert while editing (#313), the greeting's
           heading with it, so the editor names the page itself. */}
       {editing && <h1 className="sr-only">Editing the layout</h1>}
+      {!editing && <CustomizeBanner />}
       {/* Where the board's own layout begins, under the site bar, which the
           editor shows as locked (#640). */}
       {editing && (
