@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useLocalePrefs } from "./PrefsProvider";
-import { buildMonthGrid, bucketByDay, type CalendarEvent } from "@/lib/calendar";
+import { buildMonthGrid, bucketByDay, eventWhen, type CalendarEvent } from "@/lib/calendar";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MAX_CHIPS = 3;
@@ -32,6 +32,16 @@ export default function CalendarMonth({
     [now, timezone, offset]
   );
   const byDay = useMemo(() => bucketByDay(events, timezone), [events, timezone]);
+  // On a phone the cells are too narrow for names (#645): each shows dots,
+  // and the day pressed lists its events under the grid. Today's, to start,
+  // or a month's first day once another month is shown.
+  const [picked, setPicked] = useState<string | null>(null);
+  const cells = grid.weeks.flat();
+  const selected =
+    picked && cells.some((c) => c.iso === picked && c.inMonth)
+      ? picked
+      : (cells.find((c) => c.isToday && c.inMonth) ?? cells.find((c) => c.inMonth))!.iso;
+  const selectedEvents = byDay.get(selected) ?? [];
 
   const navBtn =
     "flex h-8 w-8 items-center justify-center rounded-lg border border-fg/10 bg-fg/[0.04] text-lg text-ink-70 transition-colors hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-30";
@@ -86,19 +96,51 @@ export default function CalendarMonth({
             <span className="sm:hidden">{d[0]}</span>
           </div>
         ))}
-        {grid.weeks.flat().map((cell) => {
+        {cells.map((cell) => {
           const dayEvents = byDay.get(cell.iso) ?? [];
+          const isSelected = cell.iso === selected;
           return (
             <div
               key={cell.iso}
               suppressHydrationWarning
-              className={`flex min-h-[4.5rem] flex-col gap-1 rounded-lg border border-fg/5 p-1.5 sm:min-h-[6rem] ${
+              className={`flex flex-col gap-1 rounded-lg border border-fg/5 max-sm:aspect-square max-sm:border-0 sm:min-h-[6rem] sm:p-1.5 ${
                 cell.inMonth ? "bg-fg/[0.03]" : "bg-transparent"
               }`}
             >
+              {/* A phone's cell: the day and a dot an event, up to three,
+                  pressed to list them below. */}
+              <button
+                type="button"
+                disabled={!cell.inMonth}
+                aria-pressed={isSelected}
+                aria-label={`${dayLabel(cell.iso)}${dayEvents.length ? `, ${dayEvents.length === 1 ? "1 event" : `${dayEvents.length} events`}` : ""}`}
+                onClick={() => setPicked(cell.iso)}
+                className="accent-focus flex h-full w-full flex-col items-center justify-center gap-1 rounded-lg outline-none disabled:cursor-default sm:hidden"
+                suppressHydrationWarning
+              >
+                <span
+                  suppressHydrationWarning
+                  className={`flex h-7 w-7 items-center justify-center rounded-full text-xs ${
+                    cell.isToday
+                      ? "bg-[color:var(--accent-from)] font-semibold text-[color:var(--accent-fg)]"
+                      : isSelected
+                        ? "bg-fg/15 font-semibold text-fg"
+                        : cell.inMonth
+                          ? "text-ink-75"
+                          : "text-ink-40"
+                  } ${isSelected && cell.isToday ? "ring-2 ring-[color:var(--accent-from)] ring-offset-2 ring-offset-[var(--background)]" : ""}`}
+                >
+                  {cell.day}
+                </span>
+                <span className="flex h-1 gap-0.5" aria-hidden>
+                  {dayEvents.slice(0, MAX_CHIPS).map((_, i) => (
+                    <span key={i} className="h-1 w-1 rounded-full bg-[color:var(--accent-from)]" />
+                  ))}
+                </span>
+              </button>
               <span
                 suppressHydrationWarning
-                className={`flex h-6 w-6 items-center justify-center self-start rounded-full text-xs ${
+                className={`hidden h-6 w-6 items-center justify-center self-start rounded-full text-xs sm:flex ${
                   cell.isToday
                     ? "bg-[color:var(--accent-from)] font-semibold text-[color:var(--accent-fg)]"
                     : cell.inMonth
@@ -108,7 +150,7 @@ export default function CalendarMonth({
               >
                 {cell.day}
               </span>
-              <ul className="flex min-w-0 flex-col gap-0.5" suppressHydrationWarning>
+              <ul className="hidden min-w-0 flex-col gap-0.5 sm:flex" suppressHydrationWarning>
                 {dayEvents.slice(0, MAX_CHIPS).map((e, i) => (
                   <li
                     key={i}
@@ -132,8 +174,38 @@ export default function CalendarMonth({
           );
         })}
       </div>
+
+      {/* The pressed day's events, on a phone. */}
+      <section aria-live="polite" className="border-t border-fg/10 pt-4 sm:hidden" suppressHydrationWarning>
+        <h3 className="mb-3 text-sm font-semibold text-ink-90" suppressHydrationWarning>
+          {dayLabel(selected)}
+        </h3>
+        {selectedEvents.length === 0 ? (
+          <p className="text-sm text-ink-55">Nothing on this day.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {selectedEvents.map((e, i) => (
+              <li key={i} className="flex items-baseline gap-3">
+                <span className="w-20 shrink-0 text-xs text-ink-55 tabular-nums" suppressHydrationWarning>
+                  {eventWhen(e, timezone, now).time}
+                </span>
+                <span className="min-w-0">
+                  <span className="block break-words text-sm text-ink-90">{e.summary}</span>
+                  {e.location && <span className="block truncate text-xs text-ink-45">{e.location}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
+}
+
+// A day by its ISO date, written out: "Thursday, December 3". The date is
+// the calendar's own, so it's formatted as UTC, never shifted by a zone.
+function dayLabel(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
 }
 
 // Compact current-month grid for the home widget: day numbers with an accent dot

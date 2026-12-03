@@ -116,6 +116,12 @@ here.
   is on the You page afterwards. A second factor an admin requires is set
   up first, and the welcome follows. Accounts from before aren't asked.
   (#644)
+- **Status and the calendar on a phone.** On a phone the status page lists
+  a row a service, grouped as the dashboard is: its name, its last answer
+  ("up · 401") and its uptime for the range you chose, each opening the
+  service's own page, so 16 services take half the height they did. The
+  calendar's month shows a dot an event in each day, and the day you press
+  lists its events under the grid, today's to start. (#645)
 
 ### Changed
 

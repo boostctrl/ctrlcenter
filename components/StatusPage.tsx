@@ -38,6 +38,8 @@ export type StatusAppMeta = {
   icon: string;
   subtitle: string;
   url: string;
+  // Its group's name, which a phone's list is grouped by (#645).
+  group?: string;
 };
 
 const POLL_MS = 30_000;
@@ -46,10 +48,13 @@ export default function StatusPage({
   apps,
   defaultRange,
   announcements,
+  groups = [],
 }: {
   apps: StatusAppMeta[];
   defaultRange: StatusRangeKey;
   announcements: StatusAnnouncement[];
+  // The site's groups by name, in order, for a phone's list (#645).
+  groups?: string[];
 }) {
   const [statuses, setStatuses] = useState<Map<string, AppStatus>>(new Map());
   const [history, setHistory] = useState<Map<string, AppHistory>>(new Map());
@@ -122,7 +127,8 @@ export default function StatusPage({
       <div className="glass-card flex items-center justify-between gap-4 px-5 py-4">
         <div className="flex items-center gap-3">
           <span
-            className={`h-3 w-3 rounded-full ${
+            // Round however the message wraps on a narrow phone (#645).
+            className={`h-3 w-3 shrink-0 rounded-full ${
               !polled
                 ? "bg-fg/25"
                 : !allUp
@@ -178,7 +184,10 @@ export default function StatusPage({
             />
           </div>
 
-          <div className="space-y-3">
+          {/* A phone's list (#645): a row an app, by group. */}
+          <PhoneList apps={apps} order={groups} statuses={statuses} history={history} range={range} />
+
+          <div className="space-y-3 max-sm:hidden">
             {apps.map((app) => {
               const s = statuses.get(app.id);
               const h = history.get(app.id);
@@ -364,6 +373,98 @@ export default function StatusPage({
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// The last answer, as a phone's row says it (#645, #569): "up · 401", "down
+// · 503", "up" for a check with no HTTP code, "maintenance", or "checking"
+// before the first.
+export function lastAnswer(s: AppStatus | undefined): string {
+  if (!s) return "checking";
+  if (s.maintenance) return "maintenance";
+  const state = s.up ? "up" : "down";
+  return s.status ? `${state} · ${s.status}` : state;
+}
+
+// The status list on a phone (#645): a row an app, with its name, its last
+// answer and its uptime for the chosen range, grouped by the apps' groups
+// as the dashboard is; a tap opens the app's own status page, where the
+// timeline and the rest are. From sm up the cards with their strips show
+// instead.
+function PhoneList({
+  apps,
+  order,
+  statuses,
+  history,
+  range,
+}: {
+  apps: StatusAppMeta[];
+  order: string[];
+  statuses: Map<string, AppStatus>;
+  history: Map<string, AppHistory>;
+  range: StatusRangeKey;
+}) {
+  // The groups in the site's order, then any it doesn't list (the apps in
+  // none); the apps in the site's order within each.
+  const groups: { name: string; apps: StatusAppMeta[] }[] = [];
+  for (const app of apps) {
+    const name = app.group ?? "";
+    const g = groups.find((x) => x.name === name);
+    if (g) g.apps.push(app);
+    else groups.push({ name, apps: [app] });
+  }
+  const rank = (name: string) => {
+    const i = order.indexOf(name);
+    return i < 0 ? order.length : i;
+  };
+  groups.sort((a, b) => rank(a.name) - rank(b.name));
+  return (
+    <div className="flex flex-col gap-5 sm:hidden">
+      {groups.map((g) => (
+        <section key={g.name} aria-label={g.name}>
+          <h2 className="mb-2 px-1 text-xs font-bold tracking-[0.16em] text-ink-70 uppercase">{g.name}</h2>
+          <ul className="glass-card divide-y divide-fg/10 overflow-hidden p-0">
+            {g.apps.map((app) => {
+              const s = statuses.get(app.id);
+              const uptime = history.get(app.id)?.uptime[range as keyof UptimeWindows] ?? null;
+              const tone = !s
+                ? "text-ink-50"
+                : s.maintenance
+                  ? "text-status-info"
+                  : !s.up
+                    ? "text-status-down"
+                    : s.warning
+                      ? "text-status-warning"
+                      : "text-ink-60";
+              return (
+                <li key={app.id}>
+                  <Link
+                    href={`/status/${app.id}`}
+                    className="accent-focus flex min-h-13 items-center gap-3 px-4 py-2 outline-none hover:bg-fg/[0.04]"
+                  >
+                    <StateDot status={s} />
+                    {/* The answer under the name, so the name has the
+                        row's width even on a 320px phone. */}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-ink-90">{app.name}</span>
+                      <span className={`block text-xs tabular-nums ${tone}`} title={s?.warning}>
+                        {lastAnswer(s)}
+                      </span>
+                    </span>
+                    <span className="w-14 shrink-0 text-right text-sm font-semibold tabular-nums text-ink-90">
+                      {uptime == null ? "—" : `${uptime.toFixed(1)}%`}
+                    </span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="-mr-1 shrink-0 text-ink-40">
+                      <path d="M9 18l6-6-6-6" />
+                    </svg>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

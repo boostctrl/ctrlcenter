@@ -4,6 +4,7 @@ import { readPublicConfig } from "@/lib/api-auth";
 import StatusPage from "@/components/StatusPage";
 import StatusAnnouncements from "@/components/StatusAnnouncements";
 import { monitoredApps } from "@/lib/schema";
+import { groupName } from "@/lib/groups";
 import SiteBar from "@/components/site-bar/SiteBar";
 
 export const metadata: Metadata = {
@@ -19,13 +20,15 @@ export default async function StatusRoute() {
   const pub = await readPublicConfig();
   const { config, viewer } = pub;
   const { settings } = config;
-  // Only the apps that get checks have a row (#296).
+  // Only the apps that get checks have a row (#296); a phone lists them by
+  // group (#645).
   const items = monitoredApps(config.apps).map((a) => ({
     id: a.id,
     name: a.name,
     icon: a.icon,
     subtitle: a.subtitle,
     url: a.url,
+    group: groupName(config.groups, a.group),
   }));
 
   return (
@@ -42,6 +45,7 @@ export default async function StatusRoute() {
           <StatusPage
             apps={items}
             defaultRange={settings.statusDefaultRange}
+            groups={config.groups.map((g) => g.name)}
             announcements={settings.statusAnnouncements}
           />
         ) : (

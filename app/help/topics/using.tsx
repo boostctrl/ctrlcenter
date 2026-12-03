@@ -361,11 +361,15 @@ export function Pages() {
             response-time analytics, every range&apos;s uptime at once, the
             outage log — exact start and end times, with any note the admin
             has attached to an incident — and how the check is configured.
+            On a phone it lists a row a service, grouped as the dashboard
+            is, with its last answer (&ldquo;up · 401&rdquo;) and its
+            uptime; a tap opens the detail view.
           </li>
           <li>
             <A href="/calendar">Calendar</A> shows your full upcoming agenda
             in your own time zone. The home &ldquo;Upcoming&rdquo; card links
-            here.
+            here. On a phone the month shows a dot an event in each day, and
+            the day you press lists its events under it.
           </li>
         </ul>
       </Part>
