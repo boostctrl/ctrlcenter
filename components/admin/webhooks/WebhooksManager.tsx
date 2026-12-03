@@ -8,6 +8,7 @@ import { ChipGroup } from "@/components/ChipGroup";
 import { Card, Hint, Switch, TextField, ToggleRow, fieldLabelClasses } from "../ui";
 import { WEBHOOK_LABELS, WebhookUrlRow } from "../settings/WebhookUrlRow";
 import WebhookPreview from "../settings/WebhookPreview";
+import ButtonsCard from "./ButtonsCard";
 import { DIGEST_PRESETS, DIGEST_SCOPE_OPTIONS, digestPresetLabel } from "../settings/constants";
 import type { SettingsDraft } from "../settings/useSettingsDraft";
 
@@ -203,6 +204,8 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
           </Card>
         </>
       )}
+      {/* Outbound (#546), whatever the inbound switch says. */}
+      <ButtonsCard d={d} />
     </>
   );
 }

@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { patchOf } from "./input";
 import { secretFields } from "./meta";
-import { httpUrl } from "./shared";
+import { httpUrl, lenientArray } from "./shared";
 
 // Inbound webhooks (#204): Sonarr/Radarr/Seerr POST an event to us
 // ("download complete", "request needs approval", "health issue") and we relay
@@ -35,6 +35,30 @@ export type WebhookServiceConfig = z.infer<typeof webhookServiceSchema>;
 
 const webhookService = () =>
   webhookServiceSchema.default(webhookServiceSchema.parse({}));
+
+// Outbound buttons (#546): a request the admin defines (a name, a method, an
+// address and a body) and runs from the command palette, to set a Home
+// Assistant scene going or start a script on another box. The address
+// usually carries the receiver's secret (a webhook id, a token), so it's a
+// credential: the admin's form gets a placeholder, and a backup without
+// secrets leaves it out. The body is the admin's to see; a backup without
+// secrets leaves it out too. Checked for http(s) when it runs, not here, so
+// the placeholder can stand in for a stored one.
+export const WEBHOOK_BUTTON_METHODS = ["POST", "GET", "PUT", "PATCH", "DELETE"] as const;
+export type WebhookButtonMethod = (typeof WEBHOOK_BUTTON_METHODS)[number];
+export const MAX_WEBHOOK_BUTTONS = 20;
+export const WEBHOOK_BUTTON_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const webhookButtonSchema = z.object({
+  id: z.string().regex(WEBHOOK_BUTTON_ID),
+  name: z.string().trim().max(60).default(""),
+  method: z.enum(WEBHOOK_BUTTON_METHODS).catch("POST").default("POST"),
+  url: z.string().trim().max(2048).default("").register(secretFields, { redact: "blank", credential: true }),
+  body: z.string().max(4000).default("").register(secretFields, { redact: "blank" }),
+  // A button that can't be undone (a reboot, a shutdown) asks to be pressed
+  // again, and for a recent confirmation that it's the admin.
+  confirm: z.boolean().default(false),
+});
+export type WebhookButton = z.infer<typeof webhookButtonSchema>;
 
 // What a burst may hold together (#359): like events only — a season's
 // episodes, a batch of movies, a run of requests, each its own notification
@@ -72,6 +96,7 @@ export const webhooksSchema = z.object({
   sonarr: webhookService(),
   radarr: webhookService(),
   seerr: webhookService(),
+  buttons: lenientArray(webhookButtonSchema).default([]),
 });
 export type WebhooksConfig = z.infer<typeof webhooksSchema>;
 

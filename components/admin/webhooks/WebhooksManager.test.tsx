@@ -105,3 +105,35 @@ describe("Inbound webhooks (#589)", () => {
     expect(screen.queryByText(/Events have nowhere to go yet/)).toBeNull();
   });
 });
+
+describe("Outbound buttons (#546)", () => {
+  const card = () => screen.getByRole("heading", { name: "Outbound buttons" }).closest("section")!;
+
+  it("adds a button, with its name, method, address and body, saved with the page", async () => {
+    const user = userEvent.setup();
+    mount({ enabled: false });
+    within(card()).getByText("No buttons yet.");
+    await user.click(within(card()).getByRole("button", { name: "Add a button" }));
+    await user.type(within(card()).getByRole("textbox", { name: "Name" }), "Goodnight");
+    await user.click(within(card()).getByRole("button", { name: "PUT" }));
+    await user.type(within(card()).getByLabelText(/^Address/), "https://ha.lan/api/webhook/abc");
+    await user.type(within(card()).getByRole("textbox", { name: /^Body/ }), "on");
+    await user.click(within(card()).getByRole("switch", { name: "Ask first" }));
+    await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Save now" }));
+    await waitFor(() => {
+      const buttons = (saves.at(-1)?.webhooks as unknown as { buttons?: object[] } | undefined)?.buttons;
+      expect(buttons).toEqual([expect.objectContaining({ name: "Goodnight", method: "PUT", url: "https://ha.lan/api/webhook/abc", body: "on", confirm: true })]);
+    });
+  });
+
+  it("shows a stored address as stored, keeps it when emptied, and removes a button", async () => {
+    const user = userEvent.setup();
+    mount({ buttons: [{ id: "night", name: "Night", method: "POST", url: "••••••••", body: "" }] });
+    const address = within(card()).getByLabelText(/^Address/) as HTMLInputElement;
+    expect(address.value).toBe("");
+    expect(address.placeholder).toBe("Stored. Type to replace it");
+    expect(address.type).toBe("password");
+    await user.click(within(card()).getByRole("button", { name: "Remove Night" }));
+    within(card()).getByText("No buttons yet.");
+  });
+});

@@ -110,8 +110,8 @@ describe("the site bar's search", () => {
 describe("the palette's actions (#546)", () => {
   const request = { integration: "portainer", service: "portainer", action: "restart", endpoint: 1, container: "c".repeat(12) };
   const ACTIONS = [
-    { id: "r", label: "Restart plex", meta: "Portainer · Up 2 hours", words: "restart plex portainer up 2 hours container", destructive: true, request },
-    { id: "s", label: "Start backup", meta: "Portainer · Exited", words: "start backup portainer exited container", destructive: false, request: { ...request, action: "start" } },
+    { id: "r", label: "Restart plex", meta: "Portainer · Up 2 hours", words: "restart plex portainer up 2 hours container", destructive: true, endpoint: "/api/monitor/action", request },
+    { id: "s", label: "Start backup", meta: "Portainer · Exited", words: "start backup portainer exited container", destructive: false, endpoint: "/api/monitor/action", request: { ...request, action: "start" } },
   ];
   let posted: unknown[];
   beforeEach(() => {

@@ -129,6 +129,12 @@ here.
   ("restart plex") and Enter runs it, through the same checks as the
   Monitor; anything that can't be undone asks you to press it again first.
   (#546)
+- **Outbound buttons.** Admin → Webhooks has an Outbound buttons card: a
+  request you name (a method, an address and a body) and send from the
+  search by typing "run" and its name, to start a Home Assistant scene or a
+  script on another box. The address is kept like an API key; one marked
+  **Ask first** waits to be pressed again. Like the integrations' actions,
+  buttons are an admin's and need two-factor authentication on. (#546)
 
 ### Changed
 

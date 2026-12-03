@@ -57,9 +57,10 @@ export function useSiteSearchState(index: SearchIndex, done: () => void) {
   async function run(a: PaletteAction) {
     setConfirming(null);
     setNotice({ tone: "busy", text: `${a.label}…` });
-    // The Monitor's own route, with its checks; a destructive verb asks
-    // the admin to confirm it's them if they haven't lately.
-    const res = await fetchWithReauth("/api/monitor/action", {
+    // Its own route (the Monitor's, or the buttons'), with its checks; a
+    // destructive one asks the admin to confirm it's them if they haven't
+    // lately.
+    const res = await fetchWithReauth(a.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(a.request),

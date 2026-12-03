@@ -38,7 +38,16 @@ const integrations = (allowActions: boolean) => [
   integrationSchema.parse({ id: "portainer", type: "portainer", url: "http://portainer.local", apiKey: "k", allowActions }),
   integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://sonarr.local", apiKey: "k", allowActions }),
 ];
-const config = (allowActions: boolean, totp: boolean) => ({ integrations: integrations(allowActions), auth: { totp: { enabled: totp } } });
+const BUTTONS = [
+  { id: "goodnight", name: "Goodnight", method: "POST" as const, url: "https://ha.lan/api/webhook/abc", body: "", confirm: false },
+  { id: "reboot", name: "Reboot the NAS", method: "POST" as const, url: "https://nas.lan/reboot", body: "{}", confirm: true },
+  { id: "blank", name: "", method: "GET" as const, url: "https://x.lan", body: "", confirm: false },
+];
+const config = (allowActions: boolean, totp: boolean, buttons = [] as typeof BUTTONS) => ({
+  integrations: integrations(allowActions),
+  auth: { totp: { enabled: totp } },
+  settings: { webhooks: { buttons } },
+});
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -67,6 +76,15 @@ describe("paletteActions", () => {
   it("offers nothing without the opt-in, or without the site's two-factor", async () => {
     expect(await paletteActions(config(false, true))).toEqual([]);
     expect(await paletteActions(config(true, false))).toEqual([]);
+  });
+
+  it("offers each named button with an address, by its name, sent to the buttons' route (#546)", async () => {
+    const actions = await paletteActions(config(false, true, BUTTONS));
+    expect(actions.map((a) => [a.label, a.meta, a.destructive, a.endpoint, a.request])).toEqual([
+      ["Run Goodnight", "Button · POST", false, "/api/monitor/button", { id: "goodnight" }],
+      ["Run Reboot the NAS", "Button · POST", true, "/api/monitor/button", { id: "reboot" }],
+    ]);
+    expect(await paletteActions(config(false, false, BUTTONS))).toEqual([]);
   });
 
   it("leaves out an integration it can't reach, keeping the rest", async () => {

@@ -2,11 +2,11 @@
 // bar's search, built from what the Monitor's integrations hold right now:
 // the Seerr requests waiting, the qBittorrent torrents and the Portainer
 // containers, on each integration with actions turned on (and the site's
-// two-factor, which every action needs, #367). Each runs through the
-// Monitor's own action route (/api/monitor/action), with its checks and its
-// step-up for the destructive verbs. Admins only: the route that serves
-// these is.
-import type { Integration } from "./schema";
+// two-factor, which every action needs, #367), and the admin's outbound
+// buttons. Each runs through its route (/api/monitor/action, with its checks
+// and its step-up for the destructive verbs, or /api/monitor/button).
+// Admins only: the route that serves these is.
+import type { Integration, WebhookButton } from "./schema";
 import { isServiceConfigured } from "./services/registry";
 import { integrationLabels } from "./services/ids";
 import { resolveIntegration } from "./services/resolve";
@@ -22,24 +22,41 @@ export type ActionRequest =
   | { integration: string; service: "portainer"; action: "start" | "stop" | "restart"; endpoint: number; container: string };
 
 // One action as the palette lists it: what it says ("Restart plex"), what
-// it's on ("Portainer · Up 2 hours"), the words a search finds it by, and
-// whether it asks to be confirmed first.
+// it's on ("Portainer · Up 2 hours"), the words a search finds it by,
+// whether it asks to be confirmed first, and where it's sent, with what.
 export type PaletteAction = {
   id: string;
   label: string;
   meta: string;
   words: string;
   destructive: boolean;
-  request: ActionRequest;
-};
+} & (
+  | { endpoint: "/api/monitor/action"; request: ActionRequest }
+  | { endpoint: "/api/monitor/button"; request: { id: string } }
+);
 
 const ACTING = new Set(["seerr", "qbittorrent", "portainer"]);
 
 export async function paletteActions(config: {
   integrations: Integration[];
   auth: { totp: { enabled: boolean } };
+  settings: { webhooks: { buttons: WebhookButton[] } };
 }): Promise<PaletteAction[]> {
   if (!config.auth.totp.enabled) return [];
+  // The admin's buttons, each by its name ("Run Goodnight").
+  const buttons = config.settings.webhooks.buttons
+    .filter((b) => b.name.trim() && b.url.trim())
+    .map(
+      (b): PaletteAction => ({
+        id: `button:${b.id}`,
+        label: `Run ${b.name}`,
+        meta: `Button · ${b.method}`,
+        words: `run ${b.name} button webhook ${b.method}`.toLowerCase(),
+        destructive: b.confirm,
+        endpoint: "/api/monitor/button",
+        request: { id: b.id },
+      })
+    );
   const labels = integrationLabels(config.integrations);
   const live = config.integrations.filter((i) => i.allowActions && isServiceConfigured(i) && ACTING.has(i.type));
   const lists = await Promise.all(
@@ -53,14 +70,14 @@ export async function paletteActions(config: {
       }
     })
   );
-  return lists.flat();
+  return [...buttons, ...lists.flat()];
 }
 
 async function actionsOf(i: Integration, label: string): Promise<PaletteAction[]> {
   const cfg = resolveIntegration(i);
   const out: PaletteAction[] = [];
-  const add = (a: Omit<PaletteAction, "words">, also: string) =>
-    out.push({ ...a, words: `${a.label} ${a.meta} ${also}`.toLowerCase() });
+  const add = (a: Omit<Extract<PaletteAction, { endpoint: "/api/monitor/action" }>, "words" | "endpoint">, also: string) =>
+    out.push({ ...a, endpoint: "/api/monitor/action", words: `${a.label} ${a.meta} ${also}`.toLowerCase() });
   if (i.type === "seerr") {
     for (const r of (await getSeerrDetail(cfg)).waiting.filter((r) => r.status === "pending")) {
       const base = { integration: i.id, service: "seerr" as const, id: r.id };

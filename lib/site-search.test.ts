@@ -63,6 +63,7 @@ describe("siteSearch's actions (#546)", () => {
     meta,
     words: `${label} ${meta} container`.toLowerCase(),
     destructive,
+    endpoint: "/api/monitor/action" as const,
     request: { integration: "portainer", service: "portainer" as const, action: "restart" as const, endpoint: 1, container: "a".repeat(12) },
   });
   const ACTIONS = [action("r-plex", "Restart plex", "Portainer · Up 2 hours", true), action("s-plex", "Stop plex", "Portainer · Up 2 hours", true), action("s-nas", "Start nas-backup", "Portainer · Exited")];

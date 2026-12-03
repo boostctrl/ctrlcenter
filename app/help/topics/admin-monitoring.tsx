@@ -467,6 +467,22 @@ export function InboundWebhooks() {
           so for them it only fills in when that is blank.
         </P>
       </Part>
+      <Part title="Outbound buttons">
+        <P>
+          The <strong>Outbound buttons</strong> card on the same page holds
+          requests you send from the search: a name, a method, an address
+          and a body (sent as JSON when it is JSON). Type{" "}
+          <em>run</em> and the name (&ldquo;run goodnight&rdquo;) and{" "}
+          <Kbd>Enter</Kbd> sends it, to start a Home Assistant scene or a
+          script on another box. The address is kept like an API key:
+          hidden in the form, and left out of a backup without secrets.
+          Turn on <strong>Ask first</strong> for one that can&apos;t be
+          undone, and it waits to be pressed again, and for you to confirm
+          it&apos;s you if you haven&apos;t lately. Like the
+          integrations&apos; actions, buttons are an admin&apos;s, and need
+          two-factor authentication on.
+        </P>
+      </Part>
       <Part title="Bursts">
         <P>
           A season import arrives as one event per episode. CtrlCenter waits
