@@ -6,8 +6,9 @@ import { EditModeProvider } from "@/components/EditMode";
 import { resolveLayout, smallScreenTopGap } from "@/lib/layout";
 import { readPublicConfig } from "@/lib/api-auth";
 import { homeBoard, navPages, pickBoard } from "@/lib/nav";
-import { startBoardOf } from "@/lib/account-prefs";
-import { boardName, monitoredApps } from "@/lib/schema";
+import { dashboardOf } from "@/lib/account-prefs";
+import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME, myBoardChoices, myBoardSections } from "@/lib/my-board";
+import { boardLayoutSchema, boardName, monitoredApps, type Board } from "@/lib/schema";
 import { loadHomeData } from "@/lib/widgets/load";
 import { rowsFor } from "@/lib/board-rows";
 import { boardDefaultTheme } from "@/lib/board-theme";
@@ -19,14 +20,17 @@ import { CustomizeProvider } from "@/components/Customize";
 // One board, server-rendered (#298): the home page (`boardId` null, the first
 // board this visitor can open) or /b/<id>. A private board is a 404 for
 // anyone but the admin, the same answer as a board that doesn't exist, and
-// a visitor who can open no board at all is sent to sign in.
+// a visitor who can open no board at all is sent to sign in. With `mine`,
+// a member's My board (#643) at /mine, a 404 for anyone without one.
 export default async function BoardPage({
   boardId,
   edit,
+  mine = false,
 }: {
   boardId: string | null;
   // ?edit=1, the deep link from Admin → Boards & widgets (admins only).
   edit: boolean;
+  mine?: boolean;
 }) {
   // readPublicConfig already dropped private apps/bookmarks for guests, and
   // everything derived from the lists (search matches, per-app bangs, group
@@ -36,14 +40,28 @@ export default async function BoardPage({
   const { config, isAdmin, viewer } = pub;
   const { settings, apps, bookmarks } = config;
 
-  // A member's start board (#643) opens at `/` in place of the first.
-  const start = await startBoardOf(viewer);
-  const pick = pickBoard(config.boards, boardId, viewer, start);
-  if (pick.kind === "signIn") redirect("/login");
-  if (pick.kind === "nothing") return <NothingShared site={pub} />;
-  if (pick.kind === "notFound") notFound();
-  if (pick.kind === "home") redirect(edit && isAdmin ? "/?edit=1" : "/");
-  const { board } = pick;
+  // A member's own dashboard (#643): their start board opens at `/` in
+  // place of the first, and My board is theirs alone.
+  const dashboard = await dashboardOf(viewer);
+  const start = dashboard?.start ?? null;
+  let board: Board;
+  if (mine) {
+    if (!dashboard?.mine) notFound();
+    const choices = myBoardChoices(config, viewer, apps, isAdmin);
+    board = {
+      id: MY_BOARD_ID,
+      name: MY_BOARD_NAME,
+      visibility: "private",
+      layout: boardLayoutSchema.parse({ sections: myBoardSections(config.widgets, dashboard.mine, choices) }),
+    };
+  } else {
+    const pick = pickBoard(config.boards, boardId, viewer, start);
+    if (pick.kind === "signIn") redirect("/login");
+    if (pick.kind === "nothing") return <NothingShared site={pub} />;
+    if (pick.kind === "notFound") notFound();
+    if (pick.kind === "home") redirect(edit && isAdmin ? "/?edit=1" : "/");
+    board = pick.board;
+  }
 
   const statusEnabled = settings.statusChecks && monitoredApps(apps).length > 0;
   // Resolved before the widget data loads: a loader can skip work for a widget
@@ -53,12 +71,15 @@ export default async function BoardPage({
   const resolved = resolveLayout(board.layout.sections, config.widgets);
   // The rows with something for this viewer (lib/board-rows.ts): a member
   // gets the "Private Applications" widget when an app is shared with them
-  // (#451), a guest never does.
-  const widgets = rowsFor(resolved, config.widgets, apps, isAdmin);
+  // (#451), a guest never does. My board is never edited, so it has only
+  // its rows on show, even for an admin.
+  const rows = rowsFor(resolved, config.widgets, apps, isAdmin);
+  const widgets = mine ? rows.filter((w) => !w.hidden) : rows;
   const onShow = new Set(widgets.map((w) => w.id));
+  const editable = isAdmin && !mine;
   const data = await loadHomeData({
     settings,
-    instances: isAdmin ? config.widgets : config.widgets.filter((w) => onShow.has(w.id)),
+    instances: editable ? config.widgets : config.widgets.filter((w) => onShow.has(w.id)),
     apps,
     bookmarks,
     groups: config.groups,
@@ -66,8 +87,8 @@ export default async function BoardPage({
     isAdmin,
     now: new Date(),
   });
-  const nav = navPages(config, viewer, start);
-  const here = board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
+  const nav = navPages(config, viewer, start, Boolean(dashboard?.mine));
+  const here = mine ? MY_BOARD_HREF : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
   // The greeting is the page's heading; a board without one still names
   // itself to screen readers.
   const hasGreeting = widgets.some((w) => w.type === "greeting" && !w.hidden);
@@ -83,7 +104,7 @@ export default async function BoardPage({
 
   return (
     <StatusProvider enabled={statusEnabled}>
-      <EditModeProvider isAdmin={isAdmin} initialEditing={isAdmin && edit}>
+      <EditModeProvider isAdmin={editable} initialEditing={editable && edit}>
         {/* Your own changes to the board, which only you see (#642): its
             menus turn Customize on too (#643). */}
         <CustomizeProvider>
@@ -105,7 +126,7 @@ export default async function BoardPage({
               // A fresh editor (state, undo stack) per board.
               key={board.id}
               boardId={board.id}
-              isHome={board.id === config.boards[0].id}
+              isHome={!mine && board.id === config.boards[0].id}
               boardName={boardName(board)}
               widgets={widgets}
               scale={scale}
@@ -113,8 +134,8 @@ export default async function BoardPage({
               topGap={topGap}
               data={data}
               // The editor's board menu (#303); only the admin edits.
-              boards={isAdmin ? config.boards.map(({ id, name, visibility, theme }) => ({ id, name, visibility, theme })) : []}
-              packs={isAdmin ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
+              boards={editable ? config.boards.map(({ id, name, visibility, theme }) => ({ id, name, visibility, theme })) : []}
+              packs={editable ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
             />
             <BoardKeys boards={nav.boards} />
           </main>

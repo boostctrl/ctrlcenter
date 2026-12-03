@@ -1,20 +1,36 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMyDashboard } from "@/components/PrefsProvider";
+import { useConfirm } from "@/components/admin/Confirm";
 import Icon from "@/components/Icon";
 import { buttonClasses } from "@/lib/buttons";
-import FavoritesSection, { type YouApp } from "./FavoritesSection";
+import { MY_BOARD_HREF } from "@/lib/my-board-ids";
+import FavoritesSection, { Glyph, ICON_BUTTON, type YouApp } from "./FavoritesSection";
 import { Row } from "./Row";
 
-// A board this person can open, and a group of apps (an apps widget) on
-// one, by name.
+// A board this person can open, a group of apps (an apps widget) on one,
+// and a widget My board may hold, by name.
 export type YouBoard = { id: string; name: string };
 export type YouGroup = { id: string; name: string };
+export type YouWidget = { id: string; name: string };
 
 // A signed-in member's own dashboard (#643): where the site's address
-// takes them, their favorites, and what they hid with Customize, each to
-// show again. Only they see any of it.
-export default function DashboardSection({ apps, boards, groups }: { apps: YouApp[]; boards: YouBoard[]; groups: YouGroup[] }) {
+// takes them, their favorites, My board, and what they hid with
+// Customize, each to show again. Only they see any of it.
+export default function DashboardSection({
+  apps,
+  boards,
+  groups,
+  widgets,
+}: {
+  apps: YouApp[];
+  boards: YouBoard[];
+  groups: YouGroup[];
+  widgets: YouWidget[];
+}) {
   const { start, setStart, hiddenApps, hiddenGroups, showApp, showGroup, showAll } = useMyDashboard();
   // Only what they can still see; a choice for something gone stays
   // stored, out of the way.
@@ -42,6 +58,7 @@ export default function DashboardSection({ apps, boards, groups }: { apps: YouAp
         </Row>
       )}
       <FavoritesSection apps={apps} />
+      <MyBoardRow widgets={widgets} />
       <Row label="Hidden" hint="Apps and groups you hid from your dashboard with Customize." stacked>
         {hiddenAppList.length + hiddenGroupList.length === 0 ? (
           <p className="text-sm text-ink-60">Nothing hidden. Press Customize on your dashboard to hide an app or a group.</p>
@@ -86,5 +103,124 @@ export default function DashboardSection({ apps, boards, groups }: { apps: YouAp
         )}
       </Row>
     </>
+  );
+}
+
+// My board (#643): made here, then filled with the site's widgets, in
+// order. The menus list it once it's made, so the page loads again then.
+function MyBoardRow({ widgets }: { widgets: YouWidget[] }) {
+  const { mine, setMine } = useMyDashboard();
+  const router = useRouter();
+  const confirm = useConfirm();
+  const [adding, setAdding] = useState("");
+  const byId = new Map(widgets.map((w) => [w.id, w]));
+  // Only the widgets this person can still see; one gone stays stored,
+  // out of the way, as a favorite does.
+  const chosen = (mine ?? []).filter((id) => byId.has(id));
+  const rest = widgets.filter((w) => !mine?.includes(w.id));
+  const keep = (ids: string[]) => setMine([...ids, ...(mine ?? []).filter((id) => !byId.has(id))]);
+  const move = (i: number, by: number) => {
+    const next = [...chosen];
+    const j = i + by;
+    if (j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j], next[i]];
+    void keep(next);
+  };
+  const hint = "A board only you see: your favorites first, then the widgets you choose from the site's boards. It is listed with the boards, marked Only you.";
+
+  if (!mine) {
+    return (
+      <Row label="My board" hint={hint}>
+        <button
+          type="button"
+          onClick={async () => {
+            await setMine([]);
+            router.refresh();
+          }}
+          className={buttonClasses("ghost", "sm")}
+        >
+          Make my board
+        </button>
+      </Row>
+    );
+  }
+  return (
+    <Row label="My board" hint={hint} stacked>
+      <div className="flex flex-col gap-3">
+        {chosen.length === 0 ? (
+          <p className="text-sm text-ink-60">Your favorites, so far. Add a widget below.</p>
+        ) : (
+          <ol className="flex flex-col gap-2" aria-label="On My board, after your favorites">
+            {chosen.map((id, i) => {
+              const w = byId.get(id)!;
+              return (
+                <li key={id} className="flex min-h-15 items-center gap-3 rounded-xl border border-fg/10 bg-fg/[0.03] py-2 pr-2 pl-3">
+                  <span className="min-w-0 flex-1 truncate font-medium">{w.name}</span>
+                  <button type="button" aria-label={`Move ${w.name} up`} disabled={i === 0} onClick={() => move(i, -1)} className={ICON_BUTTON}>
+                    <Glyph d="M12 19V5M5 12l7-7 7 7" />
+                  </button>
+                  <button type="button" aria-label={`Move ${w.name} down`} disabled={i === chosen.length - 1} onClick={() => move(i, 1)} className={ICON_BUTTON}>
+                    <Glyph d="M12 5v14M19 12l-7 7-7-7" />
+                  </button>
+                  <button type="button" aria-label={`Take ${w.name} off My board`} onClick={() => void keep(chosen.filter((x) => x !== id))} className={ICON_BUTTON}>
+                    <Glyph d="M18 6 6 18M6 6l12 12" />
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {rest.length > 0 && (
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!adding) return;
+              void keep([...chosen, adding]);
+              setAdding("");
+            }}
+          >
+            <select
+              aria-label="Widget to add to My board"
+              value={adding}
+              onChange={(e) => setAdding(e.target.value)}
+              className="accent-focus min-w-0 rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 text-sm text-fg outline-none sm:w-60"
+            >
+              <option value="">Choose a widget</option>
+              {rest.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+            <button type="submit" disabled={!adding} className={buttonClasses("ghost", "sm")}>
+              Add
+            </button>
+          </form>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={MY_BOARD_HREF} className={buttonClasses("ghost", "sm")}>
+            Open My board
+          </Link>
+          <button
+            type="button"
+            onClick={async () => {
+              const ok = await confirm({
+                title: "Remove My board?",
+                message: "Its list of widgets goes. The widgets stay on the site's boards, and your favorites stay yours.",
+                confirmLabel: "Remove my board",
+                danger: true,
+              });
+              if (!ok) return;
+              await setMine(null);
+              router.refresh();
+            }}
+            className={buttonClasses("ghost", "sm")}
+          >
+            Remove my board
+          </button>
+        </div>
+      </div>
+    </Row>
   );
 }

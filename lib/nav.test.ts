@@ -68,6 +68,11 @@ describe("a start board (#643)", () => {
     expect(navPages(site, ADMIN_VIEW, "infra").boards.find((b) => b.href === "/")?.id).toBe("infra");
   });
 
+  it("lists My board after the site's boards, marked as theirs alone", () => {
+    expect(navPages(site, ADMIN_VIEW, null, true).boards.at(-1)).toEqual({ id: "@mine", name: "My board", href: "/mine", icon: "", only: true });
+    expect(navPages(site, ADMIN_VIEW).boards.some((b) => b.only)).toBe(false);
+  });
+
   it("falls back to the first board they can open when the start board is gone or closed to them", () => {
     expect(homeBoard(boards, null, "infra")?.id).toBe("home");
     expect(homeBoard(boards, ADMIN_VIEW, "gone")?.id).toBe("home");

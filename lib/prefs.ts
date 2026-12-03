@@ -159,11 +159,12 @@ export function saveFavorites(ids: string[]): void {
 // --- Your dashboard (#643) ---
 // A signed-in member's own changes to the dashboard, which only they see:
 // the apps and the groups of apps (an apps widget, by its id) hidden from
-// it, and the board the site's address opens for them. One JSON object
-// kept with the account (#637), so later choices ride the same key. Ids
-// that no longer exist (or a board they can no longer open) are ignored.
+// it, the board the site's address opens for them, and My board: the
+// site's widgets they put on a board of their own, in order (absent while
+// they have none). One JSON object kept with the account (#637). Ids that
+// no longer exist (or a board they can no longer open) are ignored.
 export const DASHBOARD_KEY = "ctrlcenter:dashboard";
-export type DashboardPrefs = { hiddenApps: string[]; hiddenGroups: string[]; start?: string };
+export type DashboardPrefs = { hiddenApps: string[]; hiddenGroups: string[]; start?: string; mine?: string[] };
 export const EMPTY_DASHBOARD: DashboardPrefs = { hiddenApps: [], hiddenGroups: [] };
 const MAX_DASHBOARD_IDS = 500;
 
@@ -178,6 +179,7 @@ export function sanitizeDashboard(raw: unknown): DashboardPrefs {
   const r = raw as Record<string, unknown>;
   const out: DashboardPrefs = { hiddenApps: idList(r.hiddenApps), hiddenGroups: idList(r.hiddenGroups) };
   if (typeof r.start === "string" && r.start.length > 0 && r.start.length <= 200) out.start = r.start;
+  if (Array.isArray(r.mine)) out.mine = idList(r.mine);
   return out;
 }
 
@@ -194,7 +196,7 @@ export function loadDashboard(): DashboardPrefs {
 export function saveDashboard(d: DashboardPrefs): void {
   if (typeof window === "undefined") return;
   try {
-    if (d.hiddenApps.length === 0 && d.hiddenGroups.length === 0 && !d.start) window.localStorage.removeItem(DASHBOARD_KEY);
+    if (d.hiddenApps.length === 0 && d.hiddenGroups.length === 0 && !d.start && !d.mine) window.localStorage.removeItem(DASHBOARD_KEY);
     else window.localStorage.setItem(DASHBOARD_KEY, JSON.stringify(d));
   } catch {
     // Private mode / quota — the choice just won't persist.

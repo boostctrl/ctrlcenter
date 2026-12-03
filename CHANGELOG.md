@@ -103,6 +103,11 @@ here.
   lists what you hid, each to show again, and sets a **Start board**: the
   board the site's address opens for you, the first keeping an address of
   its own in the menu. (#643)
+- **My board.** Signed in, **You → Your dashboard → Make my board** gives
+  you a board only you see: your favorites first, then the widgets you
+  choose from the site's boards, in your order. It is listed with the
+  boards, marked **Only you**, and nobody else can open it; the site's
+  widgets on it stay the admin's, so they change as the site's do. (#643)
 
 ### Changed
 

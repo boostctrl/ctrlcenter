@@ -17,7 +17,7 @@ import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import LookSection from "./LookSection";
 import PreferencesSection from "./PreferencesSection";
 import FavoritesSection, { type YouApp } from "./FavoritesSection";
-import DashboardSection, { type YouBoard, type YouGroup } from "./DashboardSection";
+import DashboardSection, { type YouBoard, type YouGroup, type YouWidget } from "./DashboardSection";
 import SignInSection from "./SignInSection";
 import { Row } from "./Row";
 
@@ -56,6 +56,8 @@ export default function YouPage(props: {
   // it hid (#643).
   boards?: YouBoard[];
   groups?: YouGroup[];
+  // The widgets My board may hold (#643).
+  widgets?: YouWidget[];
   theme: { packs: ThemePack[]; policy: VisitorTheming; promote?: { siteMode: "system" | "light" | "dark" } };
 }) {
   return (
@@ -74,7 +76,7 @@ function initials(name: string): string {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : (words[0]?.[1] ?? ""))).toUpperCase();
 }
 
-function You({ account, section: asked, apps, boards = [], groups = [], theme }: Parameters<typeof YouPage>[0]) {
+function You({ account, section: asked, apps, boards = [], groups = [], widgets = [], theme }: Parameters<typeof YouPage>[0]) {
   const look = useLookPrefs();
   const locale = useLocalePrefs();
   const { favorites } = useFavorites();
@@ -183,7 +185,7 @@ function You({ account, section: asked, apps, boards = [], groups = [], theme }:
         ? "What your dashboard shows you. Only you see these changes."
         : "Apps you pin show first on every board. Saved in this browser.",
       saves: true,
-      body: account ? <DashboardSection apps={apps} boards={boards} groups={groups} /> : <FavoritesSection apps={apps} />,
+      body: account ? <DashboardSection apps={apps} boards={boards} groups={groups} widgets={widgets} /> : <FavoritesSection apps={apps} />,
     },
     ...(account && second
       ? [

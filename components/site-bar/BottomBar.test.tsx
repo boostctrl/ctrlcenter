@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { EditModeProvider } from "@/components/EditMode";
 import SiteBarClient, { type SiteBarProps } from "./SiteBarClient";
 
 // The phone's bottom bar (#641): the site bar's same places, along the
@@ -83,6 +84,15 @@ describe("the bottom bar (#641)", () => {
     expect(document.activeElement).toBe(boards);
   });
 
+  it("leaves the layout editor off a board that can't be edited, as My board (#643)", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...props} admin />);
+    await user.click(within(bar()).getByRole("button", { name: "Boards" }));
+    const sheet = screen.getByRole("dialog", { name: "Boards and pages" });
+    within(sheet).getByRole("button", { name: "Customize" });
+    expect(within(sheet).queryByRole("button", { name: "Edit this dashboard" })).toBeNull();
+  });
+
   it("makes a member's start board Home, and the first board one of the others (#643)", () => {
     render(
       <SiteBarClient
@@ -102,7 +112,11 @@ describe("the bottom bar (#641)", () => {
 
   it("offers an admin the layout editor and the portal in the sheet", async () => {
     const user = userEvent.setup();
-    render(<SiteBarClient {...props} admin />);
+    render(
+      <EditModeProvider isAdmin>
+        <SiteBarClient {...props} admin />
+      </EditModeProvider>
+    );
     await user.click(within(bar()).getByRole("button", { name: "Boards" }));
     const sheet = screen.getByRole("dialog", { name: "Boards and pages" });
     within(sheet).getByRole("button", { name: "Customize" });

@@ -106,7 +106,11 @@ export type MyDashboardValue = {
   // The board the site's address opens for them, or null for the site's
   // first; the server reads it from the account, so it's sent at once.
   start: string | null;
-  setStart: (id: string | null) => void;
+  setStart: (id: string | null) => Promise<void>;
+  // My board: the site's widgets they put on it, in order, or null while
+  // they have none. Read on the server too, so sent at once.
+  mine: string[] | null;
+  setMine: (ids: string[] | null) => Promise<void>;
 };
 
 // The look plus the global reset and, when the site runs a day/night
@@ -299,17 +303,28 @@ export function PrefsProvider({
     () => editDashboard((d) => ({ ...d, hiddenApps: [], hiddenGroups: [] })),
     [editDashboard]
   );
-  // Stored before the send, which reads the browser's copy: `/` is drawn
-  // on the server, from the account's.
+  // Stored before the send, which reads the browser's copy: `/` and My
+  // board are drawn on the server, from the account's.
+  const storeNow = useCallback((next: DashboardPrefs) => {
+    saveDashboard(next);
+    setDashboard(next);
+    return flushAccountPrefs();
+  }, []);
   const setStart = useCallback(
     (id: string | null) => {
-      const next: DashboardPrefs = { hiddenApps: dashboard.hiddenApps, hiddenGroups: dashboard.hiddenGroups };
-      if (id) next.start = id;
-      saveDashboard(next);
-      setDashboard(next);
-      void flushAccountPrefs();
+      const { start: _drop, ...rest } = dashboard;
+      void _drop;
+      return storeNow(id ? { ...rest, start: id } : rest);
     },
-    [dashboard]
+    [dashboard, storeNow]
+  );
+  const setMine = useCallback(
+    (ids: string[] | null) => {
+      const { mine: _drop, ...rest } = dashboard;
+      void _drop;
+      return storeNow(ids ? { ...rest, mine: ids } : rest);
+    },
+    [dashboard, storeNow]
   );
 
   const setTimezone = useCallback(
@@ -411,8 +426,10 @@ export function PrefsProvider({
       showAll,
       start: canHide ? (dashboard.start ?? null) : null,
       setStart,
+      mine: canHide ? (dashboard.mine ?? null) : null,
+      setMine,
     }),
-    [canHide, dashboard, hideApp, showApp, hideGroup, showGroup, showAll, setStart]
+    [canHide, dashboard, hideApp, showApp, hideGroup, showGroup, showAll, setStart, setMine]
   );
 
   // Any change to what's stored may need sending to the account (#637);

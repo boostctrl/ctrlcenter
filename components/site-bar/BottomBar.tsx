@@ -8,6 +8,7 @@ import { Glyph, type GlyphName } from "./glyphs";
 import { ResultsList, optionId, useSiteSearchState } from "./Results";
 import { CURRENT, GROUP, ITEM, ITEM_ICON } from "./styles";
 import type { MenuPlace, SiteBarProps } from "./SiteBarClient";
+import PlaceNote from "./PlaceNote";
 
 // The bottom bar (#641): the site bar's phone form, along the bottom edge
 // in place of the floating corner button and the strip of page links.
@@ -39,7 +40,7 @@ function Tab({ href, label, glyph, current, avatar }: { href: string; label: str
 
 export default function BottomBar({ props }: { props: SiteBarProps }) {
   const { index, searchField, boards, pages, you, admin, onBoard, current } = props;
-  const { setEditing } = useEditMode();
+  const { setEditing, isAdmin: canEdit } = useEditMode();
   const customize = useCustomize();
   const [sheet, setSheet] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -86,6 +87,7 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
         <Glyph name={p.glyph} />
       </span>
       <span className="min-w-0 truncate">{p.name}</span>
+      {p.note && <PlaceNote note={p.note} />}
     </Link>
   );
 
@@ -120,7 +122,7 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
                   </span>
                   Customize
                 </button>
-                {admin && (
+                {admin && canEdit && (
                   <button type="button" onClick={() => setEditing(true)} className={ITEM}>
                     <span className={ITEM_ICON}>
                       <Glyph name="edit" />

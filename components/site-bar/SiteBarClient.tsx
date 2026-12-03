@@ -12,6 +12,7 @@ import { Glyph, type GlyphName } from "./glyphs";
 import { ResultsList, optionId, useSiteSearchState } from "./Results";
 import { CURRENT, DROP, GROUP, ITEM, ITEM_ICON } from "./styles";
 import BottomBar from "./BottomBar";
+import PlaceNote from "./PlaceNote";
 
 // The site bar (#640): along the top of every page on a larger screen, flush
 // with the top edge, in place of the corner button and the page strip. The
@@ -20,7 +21,9 @@ import BottomBar from "./BottomBar";
 // menu on the right holds the boards and pages, and what is yours. It
 // scrolls with the page. On a phone the bottom bar does its work (#641).
 
-export type MenuPlace = { id: string; name: string; href: string; icon?: string; glyph: GlyphName; current: boolean };
+// `note` marks a place for the menu to say something of (My board's "Only
+// you", #643).
+export type MenuPlace = { id: string; name: string; href: string; icon?: string; glyph: GlyphName; current: boolean; note?: string };
 export type SiteBarProps = {
   index: SearchIndex;
   // The field is a setting; the bar and its menu stay without it.
@@ -42,7 +45,8 @@ export type SiteBarProps = {
 
 export default function SiteBarClient(props: SiteBarProps) {
   const { index, searchField, backdrop, boards, pages, you, admin, onBoard, here } = props;
-  const { editing, setEditing } = useEditMode();
+  // The board's editor is on offer (an admin's, never on My board, #643).
+  const { editing, setEditing, isAdmin: canEdit } = useEditMode();
   const customize = useCustomize();
   const [focused, setFocused] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -251,12 +255,14 @@ export default function SiteBarClient(props: SiteBarProps) {
                         everyone: not Customize, which is yours alone. */}
                     {admin &&
                       (onBoard ? (
-                        <button type="button" onClick={() => setEditing(true)} className={ITEM}>
-                          <span className={ITEM_ICON}>
-                            <Glyph name="edit" />
-                          </span>
-                          Edit this dashboard
-                        </button>
+                        canEdit && (
+                          <button type="button" onClick={() => setEditing(true)} className={ITEM}>
+                            <span className={ITEM_ICON}>
+                              <Glyph name="edit" />
+                            </span>
+                            Edit this dashboard
+                          </button>
+                        )
                       ) : (
                         <Link href="/?edit=1" className={ITEM}>
                           <span className={ITEM_ICON}>
@@ -316,6 +322,7 @@ function MenuLink({ place }: { place: MenuPlace }) {
     >
       <span className={ITEM_ICON}>{place.icon ? <Icon icon={place.icon} name={place.name} size={18} /> : <Glyph name={place.glyph} />}</span>
       <span className="min-w-0 truncate">{place.name}</span>
+      {place.note && <PlaceNote note={place.note} />}
     </Link>
   );
 }

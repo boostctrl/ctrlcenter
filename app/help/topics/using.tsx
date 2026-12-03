@@ -171,6 +171,18 @@ export function Favorites() {
           <strong>Show</strong>.
         </P>
       </Part>
+      <Part title="My board">
+        <P>
+          Signed in, <strong>Make my board</strong> on{" "}
+          <strong>You → Your dashboard</strong> gives you a board only you
+          see, at <code>/mine</code>: your favorites first, then the widgets
+          you add there, from the site&apos;s boards you can open, in your
+          order. It is listed with the boards, marked{" "}
+          <strong>Only you</strong>. The widgets stay the site&apos;s: what
+          the admin changes in one shows on your board too. Customize works
+          on it as on any board.
+        </P>
+      </Part>
     </>
   );
 }

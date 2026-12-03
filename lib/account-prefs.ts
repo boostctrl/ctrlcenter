@@ -14,7 +14,7 @@ import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 import { USER_ID_PATTERN } from "./schema/auth";
 import { MAX_ACCOUNT_PREFS_BYTES, isAccountPrefKey, type AccountPrefs } from "./account-prefs-keys";
-import { DASHBOARD_KEY, sanitizeDashboard } from "./prefs";
+import { DASHBOARD_KEY, sanitizeDashboard, type DashboardPrefs } from "./prefs";
 
 const DIR_NAME = "prefs";
 const FILE_VERSION = 1;
@@ -160,17 +160,23 @@ export function resetAccountPrefsCache(): void {
   state.cache.clear();
 }
 
-// The board the site's address opens for this person (#643), as their
-// account keeps it: a signed-in account's choice, never a visitor's or an
-// API token's. Whether they can still open it is the caller's to check
-// (pickBoard falls back to the first board they can).
-export async function startBoardOf(viewer: { account: { id: string }; token?: unknown } | null): Promise<string | null> {
+// A signed-in account's own dashboard (#643), as the account keeps it:
+// never a visitor's or an API token's, which have none on the server.
+// Whether its boards and widgets are still theirs to open is the
+// caller's to check.
+export async function dashboardOf(viewer: { account: { id: string }; token?: unknown } | null): Promise<DashboardPrefs | null> {
   if (!viewer || viewer.token) return null;
   const raw = (await readAccountPrefs(viewer.account.id))?.[DASHBOARD_KEY];
   if (!raw) return null;
   try {
-    return sanitizeDashboard(JSON.parse(raw)).start ?? null;
+    return sanitizeDashboard(JSON.parse(raw));
   } catch {
     return null;
   }
+}
+
+// The board the site's address opens for this person (#643), if they
+// chose one (pickBoard falls back to the first they can open).
+export async function startBoardOf(viewer: { account: { id: string }; token?: unknown } | null): Promise<string | null> {
+  return (await dashboardOf(viewer))?.start ?? null;
 }

@@ -137,6 +137,13 @@ describe("the site bar's menu", () => {
     expect(within(menu).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=%2Fstatus");
   });
 
+  it("marks My board as only theirs (#643)", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...base} boards={[...base.boards, { id: "@mine", name: "My board", href: "/mine", glyph: "board", current: false, note: "Only you" }]} />);
+    await user.click(screen.getByRole("button", { name: /^Menu/ }));
+    expect(screen.getByRole("link", { name: /^My board, ?Only you$/ }).getAttribute("href")).toBe("/mine");
+  });
+
   it("turns Customize on from the menu, for anyone on a board (#643)", async () => {
     const user = userEvent.setup();
     const Shown = () => <p>{useCustomize().on ? "Customizing" : "Not customizing"}</p>;

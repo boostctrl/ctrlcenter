@@ -1,6 +1,6 @@
 import type { readPublicConfig } from "@/lib/api-auth";
 import { navPages } from "@/lib/nav";
-import { startBoardOf } from "@/lib/account-prefs";
+import { dashboardOf } from "@/lib/account-prefs";
 import { groupName } from "@/lib/groups";
 import SiteBarClient, { type MenuPlace } from "./SiteBarClient";
 
@@ -17,7 +17,8 @@ const initials = (name: string) => {
 // The site bar (#640), from what the page already read: the apps,
 // bookmarks, boards and pages this viewer can open (readPublicConfig has
 // left out anything they can't), the search settings, and who they are.
-// A member's start board (#643) is their Home, at `/`.
+// A member's start board (#643) is their Home, at `/`, and My board is
+// listed after the site's, marked as theirs alone.
 export default async function SiteBar({
   site,
   current,
@@ -31,7 +32,8 @@ export default async function SiteBar({
   onBoard?: boolean;
 }) {
   const { config, viewer, isAdmin } = site;
-  const nav = navPages(config, viewer, await startBoardOf(viewer));
+  const dashboard = await dashboardOf(viewer);
+  const nav = navPages(config, viewer, dashboard?.start ?? null, Boolean(dashboard?.mine));
   const settings = config.settings;
   const boards: MenuPlace[] = nav.boards.map((b) => ({
     id: b.id,
@@ -40,6 +42,7 @@ export default async function SiteBar({
     icon: b.icon || undefined,
     glyph: "board",
     current: current === `board:${b.id}`,
+    ...(b.only ? { note: "Only you" } : {}),
   }));
   const pages: MenuPlace[] = [
     nav.status && { id: "status", name: "Status", href: "/status", glyph: "status" as const },

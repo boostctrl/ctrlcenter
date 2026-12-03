@@ -27,6 +27,11 @@ const BOARDS = [
   { id: "media", name: "Media" },
 ];
 const GROUPS = [{ id: "tools", name: "Tools" }];
+const WIDGETS = [
+  { id: "media", name: "Media" },
+  { id: "notes", name: "This week" },
+  { id: "clocks", name: "World clocks" },
+];
 
 type Options = Partial<YouAccount> & { passkeys?: { id: string; name: string }[]; section?: string; visitor?: boolean };
 let sent: { url: string; method: string; body: unknown }[];
@@ -82,6 +87,7 @@ const mount = ({ passkeys = [], section, visitor, ...over }: Options = {}) => {
         apps={APPS}
         boards={visitor ? [] : BOARDS}
         groups={visitor ? [] : GROUPS}
+        widgets={visitor ? [] : WIDGETS}
         theme={{ packs: [], policy: "all" }}
       />
     </PrefsProvider>
@@ -198,6 +204,39 @@ describe("You: one page for your own settings (#638)", () => {
     dash.getByText(/Nothing hidden/);
     await user.selectOptions(dash.getByRole("combobox", { name: "Start board" }), "Home (the site's first)");
     expect(localStorage.getItem("ctrlcenter:dashboard")).toBeNull();
+  });
+
+  it("makes My board, fills it with the site's widgets in order, and removes it (#643)", async () => {
+    const user = userEvent.setup();
+    mount({ section: "dashboard" });
+    const dash = within(panel("Your dashboard"));
+    const stored = () => JSON.parse(localStorage.getItem("ctrlcenter:dashboard") ?? "{}").mine;
+    await user.click(dash.getByRole("button", { name: "Make my board" }));
+    expect(stored()).toEqual([]);
+    const add = async (name: string) => {
+      await user.selectOptions(dash.getByRole("combobox", { name: "Widget to add to My board" }), name);
+      await user.click(dash.getAllByRole("button", { name: "Add" }).at(-1)!);
+    };
+    await add("World clocks");
+    await add("Media");
+    expect(stored()).toEqual(["clocks", "media"]);
+    await user.click(dash.getByRole("button", { name: "Move Media up" }));
+    expect(stored()).toEqual(["media", "clocks"]);
+    await user.click(dash.getByRole("button", { name: "Take World clocks off My board" }));
+    expect(stored()).toEqual(["media"]);
+    expect(dash.getByRole("link", { name: "Open My board" }).getAttribute("href")).toBe("/mine");
+    await user.click(dash.getByRole("button", { name: "Remove my board" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove my board" }));
+    expect(stored()).toBeUndefined();
+    dash.getByRole("button", { name: "Make my board" });
+  });
+
+  it("offers a visitor no My board, start board or hidden list", () => {
+    mount({ visitor: true, section: "dashboard" });
+    const favorites = within(panel("Favorites"));
+    expect(favorites.queryByRole("button", { name: "Make my board" })).toBeNull();
+    expect(favorites.queryByRole("combobox", { name: "Start board" })).toBeNull();
+    expect(favorites.queryByText("Hidden")).toBeNull();
   });
 
   it("shows the account's role and groups as set by an admin", () => {

@@ -8,10 +8,10 @@ import { Row } from "./Row";
 
 export type YouApp = { id: string; name: string; subtitle: string; icon: string };
 
-const ICON_BUTTON =
+export const ICON_BUTTON =
   "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-fg/10 text-ink-70 transition-colors hover:bg-fg/10 hover:text-fg disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:h-11 pointer-coarse:w-11";
 
-function Glyph({ d }: { d: string }) {
+export function Glyph({ d }: { d: string }) {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={d} />

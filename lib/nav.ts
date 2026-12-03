@@ -2,6 +2,7 @@ import type { Board, InstanceOf, Settings, WidgetInstance } from "./schema";
 import { boardName } from "./schema";
 import { resolveLayout } from "./layout";
 import { isMember, visibleTo, type Viewing } from "./visibility";
+import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME } from "./my-board-ids";
 
 // What navigation is derived from (a SiteConfig, or the public config).
 type NavSource = { settings: Settings; boards: readonly Board[]; widgets: readonly WidgetInstance[] };
@@ -30,8 +31,9 @@ export function homeBoard<B extends Pick<Board, "id" | "visibility" | "audience"
 // A board link as the navigation shows it. The visitor's home board (the
 // first they can open, or the start board they chose) is at `/`, every
 // other at /b/<id>, in the site's order.
-// `icon` is "" for a board without one (#316).
-export type NavBoard = { id: string; name: string; href: string; icon: string };
+// `icon` is "" for a board without one (#316). `only` marks My board
+// (#643), which only its member sees.
+export type NavBoard = { id: string; name: string; href: string; icon: string; only?: boolean };
 export function navBoards(boards: readonly Board[], viewer: Viewing | null, start: string | null = null): NavBoard[] {
   const home = homeBoard(boards, viewer, start);
   return visibleBoards(boards, viewer).map((b) => ({
@@ -106,9 +108,13 @@ export type NavPages = {
   // Monitor, which anyone else would only be bounced from.
   admin: boolean;
 };
-export function navPages(source: NavSource, viewer: Viewing | null, start: string | null = null): NavPages {
+// A member with My board (#643) finds it after the site's boards.
+export function navPages(source: NavSource, viewer: Viewing | null, start: string | null = null, mine = false): NavPages {
   return {
-    boards: navBoards(source.boards, viewer, start),
+    boards: [
+      ...navBoards(source.boards, viewer, start),
+      ...(mine ? [{ id: MY_BOARD_ID, name: MY_BOARD_NAME, href: MY_BOARD_HREF, icon: "", only: true }] : []),
+    ],
     weather: source.settings.weather.enabled,
     status: source.settings.statusChecks,
     calendar: activeCalendars(source, viewer).length > 0,
