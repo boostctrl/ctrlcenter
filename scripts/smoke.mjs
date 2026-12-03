@@ -362,6 +362,7 @@ async function chromiumPhases(run) {
   }
 
   await accountsPhase(run);
+  await phonePhase(run);
   await statusPhase(run);
   await setupPhase(run);
   await upgradePhase(run);
@@ -2126,6 +2127,81 @@ async function accountsPhase(run) {
   } finally {
     // One account again, so the sign-in form asks for the password alone.
     for (const id of ["smoke-member", "smoke-invited"]) await api("delete", `/api/accounts/${id}`).catch(() => {});
+    await admin.close();
+  }
+}
+
+// The user side on a phone (#646): at 390px, with touch, in both schemes,
+// signed out and as a new member, the dashboard, a board, You, Status,
+// Weather, Calendar and Help, with sign-in and an invite signed out and the
+// welcome a member lands on. Each is audited as every page is, and fails
+// if it scrolls sideways. On the dashboard the bottom bar, the sheet its
+// Boards tab opens and Customize's pins must each be a 44px tap target at
+// least. The accounts it adds are removed at the end.
+async function phonePhase(run) {
+  const MEMBER = { id: "smoke-phone", name: "Smoke Phone", password: "smoke-phone-password" };
+  const admin = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await signIn(admin);
+  const api = (method, pathname, data) => admin.request[method](`${base}${pathname}`, { headers: { Origin: base }, ...(data ? { data } : {}) });
+  const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+  // A tap target smaller than 44px each way (WCAG 2.5.5), by its name.
+  const small = (page, selector) =>
+    page.locator(selector).evaluateAll((els) =>
+      els
+        .filter((el) => el.getClientRects().length > 0)
+        .map((el) => ({ name: el.getAttribute("aria-label") || el.textContent.trim(), box: el.getBoundingClientRect() }))
+        .filter(({ box }) => box.width < 43.5 || box.height < 43.5)
+        .map(({ name, box }) => `"${name}" ${Math.round(box.width)}x${Math.round(box.height)}`)
+    );
+  const sideways = async (page, address) => {
+    const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (spill > 0) failures.push(`${address} at 390px: the page scrolls ${spill}px sideways`);
+  };
+  try {
+    const made = await api("post", "/api/accounts", { ...MEMBER, mustChangePassword: false });
+    if (!made.ok()) throw new Error(`adding the member failed: HTTP ${made.status()}`);
+    const invited = await api("post", "/api/accounts", { id: "smoke-phone-invited", name: "Smoke Phone Invited", invite: true });
+    if (!invited.ok()) throw new Error(`adding the invited account failed: HTTP ${invited.status()}`);
+    const token = (await invited.json()).invite?.token;
+    const pages = ["/", "/b/media", "/you", "/status", "/weather", "/calendar", "/help"];
+    for (const scheme of ["light", "dark"]) {
+      for (const who of ["visitor", "member"]) {
+        const ctx = await browser.newContext({ ...PHONE, colorScheme: scheme });
+        // A new member lands on its welcome (#644), still to come each time.
+        if (who === "member") await signInAs(ctx, MEMBER.id, MEMBER.password, (p) => p === "/welcome");
+        const own = who === "visitor" ? ["/login", `/invite/${token}`] : ["/welcome"];
+        for (const address of [...pages, ...own]) {
+          const name = address === "/" ? "home" : address.startsWith("/invite/") ? "invite" : address.slice(1).replace(/[^a-z0-9]+/gi, "-");
+          await run(ctx, address, `phone-${name}-${who}-${scheme}`, (page) => sideways(page, address));
+        }
+        // The bottom bar, then the sheet its Boards tab opens (#641).
+        await run(ctx, "/", `phone-menu-${who}-${scheme}`, async (page) => {
+          const tabs = await small(page, 'nav[aria-label="Main"] a, nav[aria-label="Main"] button');
+          if (tabs.length) failures.push(`the bottom bar at 390px (${who}): tap targets under 44px: ${tabs.join(", ")}`);
+          await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Boards" }).click();
+          const sheet = page.getByRole("dialog", { name: "Boards and pages" });
+          await sheet.waitFor({ timeout: 5_000 });
+          const items = await small(page, '[role="dialog"][aria-label="Boards and pages"] a, [role="dialog"][aria-label="Boards and pages"] button');
+          if (items.length) failures.push(`the Boards sheet at 390px (${who}): tap targets under 44px: ${items.join(", ")}`);
+        });
+        // Customize's pins (#642), on the apps a phone shows.
+        await run(ctx, "/", `phone-customize-${who}-${scheme}`, async (page) => {
+          await page.getByRole("button", { name: "Customize" }).first().click();
+          await page.getByText("Customizing.").waitFor({ timeout: 5_000 });
+          const pins = page.locator('button[aria-label^="Pin "], button[aria-label^="Unpin "]');
+          const shown = await pins.evaluateAll((els) => els.filter((el) => el.getClientRects().length > 0).length);
+          if (shown === 0) failures.push(`Customize at 390px (${who}): no pins on show`);
+          const tiny = await small(page, 'button[aria-label^="Pin "], button[aria-label^="Unpin "]');
+          if (tiny.length) failures.push(`Customize at 390px (${who}): pins under 44px: ${tiny.join(", ")}`);
+        });
+        await ctx.close();
+      }
+    }
+    console.log("ok    the user side at 390px, signed out and as a member: no sideways scroll, and 44px tap targets in the bottom bar, its sheet and the pins");
+  } catch (e) {
+    failures.push(`phone: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    for (const id of [MEMBER.id, "smoke-phone-invited"]) await api("delete", `/api/accounts/${id}`).catch(() => {});
     await admin.close();
   }
 }

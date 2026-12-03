@@ -196,6 +196,7 @@ export default function WeatherDetails({
     ref: hourlyRef,
     onScroll: onHourlyScroll,
     style: hourlyStyle,
+    overflows: hourlyOverflows,
   } = useEdgeFade<HTMLDivElement>();
 
   const forecast = fetched ?? initial;
@@ -316,11 +317,16 @@ export default function WeatherDetails({
           <h2 className="mb-3 text-xs font-semibold tracking-[0.18em] text-ink-50 uppercase">
             Hourly forecast
           </h2>
+          {/* On a phone the hours run past the edge: the strip is then a
+              Tab stop, named, so a keyboard can scroll it too (#646). */}
           <div
             ref={hourlyRef}
             onScroll={onHourlyScroll}
             style={hourlyStyle}
-            className="flex gap-4 overflow-x-auto pb-1"
+            tabIndex={hourlyOverflows ? 0 : undefined}
+            role={hourlyOverflows ? "region" : undefined}
+            aria-label={hourlyOverflows ? "Hourly forecast, the next 24 hours" : undefined}
+            className="accent-focus flex gap-4 overflow-x-auto rounded-md pb-1 outline-none"
           >
             {hourly.map((h) => (
               <div

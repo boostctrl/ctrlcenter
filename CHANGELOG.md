@@ -175,6 +175,9 @@ here.
 
 ### Fixed
 
+- **The hourly forecast scrolls by keyboard on a phone.** Where the hours
+  run past the edge of the screen, the strip is a Tab stop, so the arrow
+  keys scroll it as a finger does. (#646)
 - **The sign-in page no longer carries a hidden second copy of its
   form.** Now and then, on a slow load, the page held the form twice, one
   copy out of sight, where a password manager could fill the wrong one.

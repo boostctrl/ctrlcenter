@@ -75,7 +75,8 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   covers the test files too (#259).
 - `npm run smoke` renders the standalone build's key pages in Chromium in both
   color schemes, audits each with axe-core (WCAG 2.1 AA plus best practices),
-  and signs in
+  checks the user side at a phone's 390px for sideways scroll and 44px tap
+  targets (#646), and signs in
   through the real login form (needs `npx playwright-core install
   chromium` once, or `CHROMIUM_PATH` set to a Chromium binary).
   `npm run smoke:webkit` runs the sized-card keyboard contract (#355) and

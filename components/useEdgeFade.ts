@@ -17,6 +17,8 @@ import {
 // behind it.
 //
 // Attach the returned `ref` and `onScroll` to the scroller and spread `style`.
+// `overflows` says whether anything is clipped, for a scroller with nothing
+// focusable in it to become a Tab stop while it scrolls (#646).
 // Extracted from the theme builder's tablist (#125) so the app's horizontal
 // scrollers share one implementation and fade tweaks happen in one place (#143).
 export function useEdgeFade<T extends HTMLElement>(fade = 24) {
@@ -56,5 +58,5 @@ export function useEdgeFade<T extends HTMLElement>(fade = 24) {
       ? { maskImage: mask, WebkitMaskImage: mask }
       : undefined;
 
-  return { ref, onScroll: measure, style };
+  return { ref, onScroll: measure, style, overflows: clip.start || clip.end };
 }
