@@ -106,4 +106,30 @@ describe("POST /api/config/import", () => {
     expect((await res.json()).error).toMatch(/^The app "Bad" can't be added: url/);
     expect((await add({ apps: [] })).status).toBe(401);
   });
+
+  it("brings an Uptime Kuma backup's checks and channels in, and a browser's bookmarks", async () => {
+    const kuma = JSON.stringify({
+      version: "1.23.16",
+      notificationList: [{ id: 1, name: "Phone", config: JSON.stringify({ type: "telegram", telegramBotToken: "1:a", telegramChatID: "-5" }) }],
+      monitorList: [{ id: 1, name: "Router", type: "ping", hostname: "192.168.1.1", interval: 120, active: 1 }],
+    });
+    const html = '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>Docs</H3><DL><p><DT><A HREF="https://docs.lan/">Docs</A></DL><p></DL>';
+    const res = await preview(
+      request("/api/config/import/preview", {
+        method: "POST",
+        body: { files: [{ name: "kuma.json", text: kuma }, { name: "bookmarks.html", text: html }] },
+        session: admin,
+      })
+    );
+    const p = (await res.json()) as ImportPreview;
+    expect(p.files.map((f) => f.as)).toEqual(["Uptime Kuma backup", "Browser bookmarks"]);
+    const fresh = await adminSession();
+    const added = await add({ apps: p.apps, bookmarks: p.bookmarks, channels: p.channels }, fresh);
+    expect(await added.json()).toEqual({ apps: 1, bookmarks: 1, integrations: 0, channels: 1 });
+    const { readConfigInternal } = await import("@/lib/config");
+    const config = await readConfigInternal();
+    expect(config.apps.find((a) => a.name === "Router")).toMatchObject({ url: "http://192.168.1.1", checkType: "icmp", interval: 2, monitor: true });
+    expect(config.bookmarks).toEqual([expect.objectContaining({ name: "Docs", url: "https://docs.lan" })]);
+    expect(config.settings.alerts.channels).toEqual([expect.objectContaining({ type: "telegram", name: "Phone", token: "1:a", chatId: "-5", onDown: true })]);
+  });
 });

@@ -4,6 +4,9 @@
 // something already there are marked so they start unpicked.
 import * as YAML from "js-yaml";
 import { readHomepage } from "./homepage";
+import { readDashy, readHeimdall, readHomer } from "./dashboards";
+import { readBookmarksHtml } from "./bookmarks-html";
+import { readUptimeKuma } from "./uptime-kuma";
 import { sameAddress, type ReadContext } from "./common";
 import { emptyItems, type ImportFile, type ImportItems, type ImportPreview } from "./types";
 
@@ -11,7 +14,15 @@ import { emptyItems, type ImportFile, type ImportItems, type ImportPreview } fro
 // source's. `raw` is the file's text, for the formats that aren't JSON or
 // YAML.
 type Reader = (doc: unknown, ctx: ReadContext, raw: string) => { as: string; items: ImportItems } | null;
-const READERS: Reader[] = [(doc, ctx) => readHomepage(doc, ctx)];
+// Each recognises its own by a shape the others don't share.
+const READERS: Reader[] = [
+  (doc, ctx) => readUptimeKuma(doc, ctx),
+  (doc, ctx) => readDashy(doc, ctx),
+  (doc, ctx) => readHomer(doc, ctx),
+  (doc, ctx) => readHomepage(doc, ctx),
+  (doc, ctx) => readHeimdall(doc, ctx),
+  (_doc, ctx, raw) => readBookmarksHtml(raw, ctx),
+];
 
 function parse(text: string): unknown {
   const t = text.trim();
@@ -41,6 +52,7 @@ export function readImport(files: ImportFile[], ctx: ReadContext, have: Existing
   const read = files.map((f) => {
     const doc = parse(f.text);
     if (doc === undefined) return { name: f.name, as: null, error: "It isn't JSON, YAML or a bookmark file." };
+    // An HTML file is read from its text alone.
     for (const reader of READERS) {
       const r = reader(doc, ctx, f.text);
       if (!r) continue;

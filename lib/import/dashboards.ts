@@ -1,0 +1,178 @@
+// Dashy, Homer and Heimdall (#544): their items become apps in their
+// sections' groups, their links bookmarks, and Homer's smart cards for a
+// service CtrlCenter connects to integrations.
+import { SERVICE_META, type ServiceId } from "../services/ids";
+import { HTTP_CHECK, UNCHECKED, iconFor, isObject, text, webAddress, type ReadContext } from "./common";
+import { emptyItems, type ImportCheck, type ImportItems } from "./types";
+
+type Read = { as: string; items: ImportItems };
+
+// An icon the way these dashboards name one: Dashy's "hl-plex" (its
+// homelab set) and "sh-plex", a file under Homer's assets
+// ("assets/tools/plex.png"), Font Awesome and Material names (none here:
+// the item's own name is matched instead), or an address.
+function dashboardIcon(raw: unknown, names: string[], ctx: ReadContext): string {
+  const v = text(raw, 500);
+  if (/^https?:\/\//i.test(v)) return v;
+  if (/^(fa[bsrl]?|fas|far|fab)\s+fa-/i.test(v) || /^(favicon|generative)/i.test(v)) return iconFor("", names, ctx.icons);
+  const file = v.split("/").pop() ?? "";
+  return iconFor(file.replace(/^hl-/i, ""), names, ctx.icons);
+}
+
+// --- Dashy (conf.yml) ---
+
+export function readDashy(doc: unknown, ctx: ReadContext): Read | null {
+  if (!isObject(doc) || !Array.isArray(doc.sections)) return null;
+  const out = emptyItems();
+  const appConfig = isObject(doc.appConfig) ? doc.appConfig : {};
+  const checkAll = appConfig.statusCheck === true;
+  for (const section of doc.sections) {
+    if (!isObject(section)) continue;
+    const group = text(section.name, 60);
+    const items = Array.isArray(section.items) ? section.items : [];
+    for (const item of items.flatMap((i) => (isObject(i) && Array.isArray(i.subItems) ? [i, ...i.subItems] : [i]))) {
+      if (!isObject(item)) continue;
+      const name = text(item.title, 80);
+      const url = webAddress(item.url);
+      if (!name) continue;
+      if (!url) {
+        out.skipped.push({ what: name, why: "Its address isn't a web address." });
+        continue;
+      }
+      const checked = item.statusCheck === true || (checkAll && item.statusCheck !== false);
+      const codes = text(item.statusCheckAcceptCodes, 100);
+      const checkUrl = webAddress(item.statusCheckUrl);
+      const check: ImportCheck = checked ? { ...HTTP_CHECK, ...(codes ? { expectStatus: `200-399, ${codes}` } : {}) } : UNCHECKED;
+      out.apps.push({
+        ref: "",
+        name,
+        subtitle: text(item.description, 120),
+        url,
+        icon: dashboardIcon(item.icon, [name], ctx),
+        group,
+        check,
+        ...(checked && checkUrl && checkUrl !== url ? { note: `Dashy checked ${checkUrl}; CtrlCenter checks its address.` } : {}),
+      });
+    }
+    if (Array.isArray(section.widgets) && section.widgets.length > 0) {
+      out.skipped.push({ what: `${group || "A section"}'s widgets`, why: "Dashy's widgets have no counterpart to bring in: add CtrlCenter's own on Admin → Boards & widgets." });
+    }
+  }
+  if (Array.isArray(doc.pages) && doc.pages.length > 0) {
+    out.skipped.push({ what: "Its other pages", why: "Each is a file of its own: bring those in too." });
+  }
+  return { as: "Dashy", items: out };
+}
+
+// --- Homer (config.yml) ---
+
+// Homer's smart cards CtrlCenter has an integration for, and the field its
+// key is in.
+const HOMER_CARDS: Record<string, { type: ServiceId; key?: string }> = {
+  sonarr: { type: "sonarr", key: "apikey" },
+  radarr: { type: "radarr", key: "apikey" },
+  seerr: { type: "seerr", key: "apikey" },
+  tautulli: { type: "tautulli", key: "apikey" },
+  portainer: { type: "portainer", key: "apikey" },
+  truenasscale: { type: "truenas", key: "api_token" },
+  qbittorrent: { type: "qbittorrent" },
+  adguardhome: { type: "adguard" },
+};
+
+export function readHomer(doc: unknown, ctx: ReadContext): Read | null {
+  if (!isObject(doc) || !Array.isArray(doc.services)) return null;
+  const out = emptyItems();
+  for (const group of doc.services) {
+    if (!isObject(group)) continue;
+    const groupName = text(group.name, 60);
+    for (const item of Array.isArray(group.items) ? group.items : []) {
+      if (!isObject(item)) continue;
+      const name = text(item.name, 80);
+      if (!name) continue;
+      const url = webAddress(item.url);
+      const card = text(item.type, 40);
+      if (card) homerCard(name, card, item, out);
+      if (!url) {
+        out.skipped.push({ what: name, why: "Its address isn't a web address." });
+        continue;
+      }
+      // Homer's Ping card asks the address over HTTP; nothing else of Homer's
+      // checks a service.
+      const ping = card.toLowerCase() === "ping";
+      const codes = Array.isArray(item.successCodes)
+        ? item.successCodes.map((c) => text(c, 3)).filter(Boolean).join(", ")
+        : text(item.successCodes, 100);
+      out.apps.push({
+        ref: "",
+        name,
+        subtitle: text(item.subtitle, 120),
+        url,
+        icon: dashboardIcon(item.logo || item.icon, [name], ctx),
+        group: groupName,
+        check: ping ? { ...HTTP_CHECK, ...(codes ? { expectStatus: codes } : {}) } : UNCHECKED,
+      });
+    }
+  }
+  for (const link of Array.isArray(doc.links) ? doc.links : []) {
+    if (!isObject(link)) continue;
+    const name = text(link.name, 80);
+    const url = webAddress(link.url);
+    if (name && url) out.bookmarks.push({ ref: "", name, url, icon: dashboardIcon(link.icon, [name], ctx), group: "Links" });
+  }
+  return { as: "Homer", items: out };
+}
+
+function homerCard(service: string, card: string, item: Record<string, unknown>, out: ImportItems) {
+  const known = HOMER_CARDS[card.toLowerCase()];
+  if (!known) {
+    if (card.toLowerCase() !== "ping") out.skipped.push({ what: `${service}'s ${card} card`, why: "CtrlCenter has no integration for it." });
+    return;
+  }
+  const label = SERVICE_META[known.type].label;
+  const url = webAddress(item.endpoint) ?? webAddress(item.url);
+  if (!url) return;
+  if (out.integrations.some((i) => i.type === known.type && i.url === url)) return;
+  const key = known.key ? text(item[known.key], 500) : "";
+  const byKey = SERVICE_META[known.type].credentials === "apiKey";
+  const note = byKey && !key ? "Add its key." : !byKey ? "Add its sign-in: Homer's card had none." : "";
+  out.integrations.push({
+    ref: "",
+    type: known.type,
+    name: service.toLowerCase() === label.toLowerCase() ? "" : service.slice(0, 60),
+    url,
+    username: "",
+    password: "",
+    apiKey: byKey ? key : "",
+    ...(note ? { note } : {}),
+  });
+}
+
+// --- Heimdall (HeimdallExport.json) ---
+
+// Heimdall's export: a list of its tiles, each with a title, an address, a
+// colour and its tags. It names no icon, so each is matched by its title.
+export function readHeimdall(doc: unknown, ctx: ReadContext): Read | null {
+  if (!Array.isArray(doc) || doc.length === 0) return null;
+  if (!doc.every((i) => isObject(i) && "title" in i && "url" in i && ("colour" in i || "appid" in i))) return null;
+  const out = emptyItems();
+  for (const item of doc as Record<string, unknown>[]) {
+    const name = text(item.title, 80);
+    if (!name) continue;
+    const url = webAddress(item.url);
+    if (!url) {
+      out.skipped.push({ what: name, why: "Its address isn't a web address." });
+      continue;
+    }
+    const tags = Array.isArray(item.tags) ? item.tags.map((t) => text(t, 60)).filter(Boolean) : [];
+    out.apps.push({
+      ref: "",
+      name,
+      subtitle: text(item.description, 120).replace(/<[^>]*>/g, ""),
+      url,
+      icon: iconFor("", [name, text(item.appdescription, 80)], ctx.icons),
+      group: tags[0] ?? "",
+      check: UNCHECKED,
+    });
+  }
+  return { as: "Heimdall", items: out };
+}

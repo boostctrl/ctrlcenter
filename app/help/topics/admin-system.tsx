@@ -230,6 +230,39 @@ export function Backup() {
             container the same variable. Homepage&apos;s information widgets
             have no counterpart and stay behind.
           </li>
+          <li>
+            <strong>Dashy</strong>: <Code>conf.yml</Code>. Each section&apos;s
+            items become apps in a group of its name, checked where Dashy
+            checked them (<Code>statusCheck</Code>), with the codes it
+            accepted. A page of a multi-page Dashy is a file of its own.
+          </li>
+          <li>
+            <strong>Homer</strong>: <Code>config.yml</Code>. Items become
+            apps and the navbar&apos;s links bookmarks; a Ping card is an
+            HTTP check, and a Sonarr, Radarr, Seerr, Tautulli, Portainer,
+            TrueNAS, qBittorrent or AdGuard Home card an integration.
+          </li>
+          <li>
+            <strong>Heimdall</strong>: the <Code>HeimdallExport.json</Code>{" "}
+            its Settings export. Tiles become apps, grouped by their first
+            tag. Heimdall&apos;s export names no icons, so each is matched by
+            its title.
+          </li>
+          <li>
+            <strong>A browser&apos;s bookmarks</strong>: the HTML file
+            Chrome, Firefox, Safari or Edge exports. Each web link comes in
+            under the folder it was in, up to 1,000 at a time.
+          </li>
+          <li>
+            <strong>Uptime Kuma</strong>: the JSON its Settings → Backup
+            exports. HTTP, keyword, JSON query, port, ping and DNS monitors
+            become apps checked the same way, with their interval, timeout
+            and retries, in the group Kuma had them in (or{" "}
+            <em>Uptime Kuma</em>). Telegram, Discord, Slack, ntfy, Gotify,
+            Pushover, email and webhook notifications become alert channels;
+            an ntfy topic&apos;s sign-in rides in its address. A push monitor
+            is added by hand, as its address here is a new one.
+          </li>
         </ul>
         <P>
           Adding integrations or alert channels asks you to confirm

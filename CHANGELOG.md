@@ -165,12 +165,15 @@ here.
   one of those images is found without labels, at the port its page is on.
   (#543)
 - **Bring in another dashboard.** Admin → Backup has a **Bring in from
-  another dashboard** card: choose or paste Homepage's `services.yaml`,
-  `bookmarks.yaml` and `widgets.yaml`, see what they hold, and pick what to
-  add. Services become apps in their groups, checked where Homepage checked
-  them; the widgets for services CtrlCenter connects to become
-  integrations, keys and all; bookmarks come in as bookmarks. Nothing you
-  have is replaced, and what's already here starts unpicked. (#544)
+  another dashboard** card: choose or paste another dashboard's files, see
+  what they hold, and pick what to add. Nothing you have is replaced, and
+  what's already here starts unpicked. It reads Homepage (services,
+  bookmarks and widgets, with its service widgets becoming integrations,
+  keys and all), Dashy, Homer (its cards becoming integrations), Heimdall's
+  export, a browser's exported bookmarks, and an Uptime Kuma backup, whose
+  monitors become checked apps and whose notifications become alert
+  channels. Each file is recognised by itself, and its apps keep the
+  checks they had. (#544)
 
 ### Changed
 

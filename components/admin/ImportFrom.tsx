@@ -3,6 +3,9 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import Icon from "@/components/Icon";
 import { SERVICE_META } from "@/lib/services/ids";
+import { CHANNEL_LABELS } from "@/lib/alert-channels";
+import type { CheckType } from "@/lib/status";
+import type { AlertType } from "@/lib/schema/alerts";
 import { MAX_IMPORT_FILES, type ImportFile, type ImportPreview } from "@/lib/import/types";
 import { Button, Card, TextArea, subCardClasses } from "./ui";
 import { useToast } from "./Toast";
@@ -28,13 +31,30 @@ const host = (url: string | undefined) => {
     return url ?? "";
   }
 };
+// How a row names the check an app comes with, and a webhook's service.
+const CHECK_WORDS: Record<CheckType, string> = {
+  http: "HTTP check",
+  keyword: "keyword check",
+  json: "JSON query",
+  tcp: "port checked",
+  icmp: "ping",
+  dns: "DNS check",
+  push: "push",
+  tls: "certificate check",
+};
+const FORMAT_WORDS: Record<AlertType, string> = { generic: "Webhook", discord: "Discord", slack: "Slack", ntfy: "ntfy" };
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // One line under an item's name: where it goes and what it brings.
 function detail(kind: Kind, item: ImportPreview[Kind][number]): string {
   if (kind === "apps") {
     const a = item as ImportPreview["apps"][number];
-    const check = !a.check.monitor ? "not checked" : a.check.checkType === "http" ? "HTTP check" : a.check.checkType === "icmp" ? "ping" : `${a.check.checkType} check`;
+    const check = !a.check.monitor
+      ? "not checked"
+      : a.check.checkType === "tcp" && a.check.port
+        ? `port ${a.check.port} checked`
+        : CHECK_WORDS[a.check.checkType];
     return [host(a.url), a.group || "no group", check].join(" · ");
   }
   if (kind === "bookmarks") {
@@ -47,7 +67,8 @@ function detail(kind: Kind, item: ImportPreview[Kind][number]): string {
     return [SERVICE_META[i.type].label, host(i.url), signIn].filter(Boolean).join(" · ");
   }
   const c = item as ImportPreview["channels"][number];
-  return [c.type, host(c.url) || c.chatId || c.smtp?.to || ""].filter(Boolean).join(" · ");
+  const label = c.type === "webhook" && c.format && c.format !== "generic" ? FORMAT_WORDS[c.format] : CHANNEL_LABELS[c.type];
+  return [label, (c.url ? host(c.url) : "") || c.smtp?.to || ""].filter(Boolean).join(" · ");
 }
 
 const iconOf = (kind: Kind, item: ImportPreview[Kind][number]): string =>
@@ -153,7 +174,7 @@ export default function ImportFrom() {
   return (
     <Card
       title="Bring in from another dashboard"
-      intro="Homepage's services.yaml, bookmarks.yaml and widgets.yaml: apps, bookmarks, and the integrations their widgets connect to. You choose what to add before anything is saved, and nothing here is replaced."
+      intro="Homepage, Dashy, Homer or Heimdall, a browser's exported bookmarks, or an Uptime Kuma backup: their apps, bookmarks, integrations, checks and alert channels. You choose what to add before anything is saved, and nothing here is replaced."
     >
       {!preview ? (
         <div className="flex flex-col gap-4">
