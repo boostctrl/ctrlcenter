@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditModeProvider } from "@/components/EditMode";
 import SiteBarClient, { type SiteBarProps } from "./SiteBarClient";
+import { CustomizeProvider, useCustomize } from "@/components/Customize";
 
 // The site bar (#640): search in the middle, one menu on the right.
 const push = vi.fn();
@@ -118,8 +119,10 @@ describe("the site bar's menu", () => {
     expect(within(menu).getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
     within(menu).getByText("Kim Lee");
     within(menu).getByRole("button", { name: "Sign out" });
-    // A member can't edit the board.
-    expect(within(menu).queryByRole("button", { name: /Customize/ })).toBeNull();
+    // Their own Customize (#643), not the layout editor: a member can't
+    // edit the board.
+    within(menu).getByRole("button", { name: "Customize" });
+    expect(within(menu).queryByRole("button", { name: "Edit this dashboard" })).toBeNull();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("navigation", { name: "Site menu" })).toBeNull();
     expect(document.activeElement).toBe(button);
@@ -134,7 +137,23 @@ describe("the site bar's menu", () => {
     expect(within(menu).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=%2Fstatus");
   });
 
-  it("lets an admin customize the board, which shows the bar as locked", async () => {
+  it("turns Customize on from the menu, for anyone on a board (#643)", async () => {
+    const user = userEvent.setup();
+    const Shown = () => <p>{useCustomize().on ? "Customizing" : "Not customizing"}</p>;
+    render(
+      <CustomizeProvider>
+        <SiteBarClient {...base} you={null} />
+        <Shown />
+      </CustomizeProvider>
+    );
+    await user.click(screen.getByRole("button", { name: /^Menu/ }));
+    // A visitor's too: pinning needs no account.
+    await user.click(screen.getByRole("button", { name: "Customize" }));
+    screen.getByText("Customizing");
+    expect(screen.queryByRole("button", { name: "Edit this dashboard" })).toBeNull();
+  });
+
+  it("lets an admin edit the board for everyone, which shows the bar as locked", async () => {
     const user = userEvent.setup();
     render(
       <EditModeProvider isAdmin>
@@ -143,7 +162,7 @@ describe("the site bar's menu", () => {
     );
     await user.click(screen.getByRole("button", { name: "Menu, Kim Lee" }));
     within(screen.getByRole("navigation", { name: "Site menu" })).getByRole("link", { name: "Admin portal" });
-    await user.click(screen.getByRole("button", { name: "Customize this dashboard" }));
+    await user.click(screen.getByRole("button", { name: "Edit this dashboard" }));
     screen.getByText("Site bar · always shown");
     expect(screen.getByRole("link", { name: "Search settings" }).getAttribute("href")).toBe("/admin/general#settings-card-search");
   });

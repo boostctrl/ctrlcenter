@@ -5,7 +5,7 @@ import { buttonClasses } from "@/lib/buttons";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useFavorites } from "./PrefsProvider";
+import { useFavorites, useMyDashboard } from "./PrefsProvider";
 import type { AppItem } from "@/lib/schema";
 import {
   DEFAULT_UI_SCALE,
@@ -19,7 +19,7 @@ import {
   type WidgetType,
 } from "@/lib/layout";
 import { useEditMode } from "./EditMode";
-import { CustomizeBanner } from "./Customize";
+import { CustomizeBanner, HiddenLine, useCustomize } from "./Customize";
 import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
 import { WidgetFrame, EditToolbar, DragGhost } from "./LayoutEditor";
@@ -116,6 +116,8 @@ export default function Dashboard({
   const trayRef = useRef<HTMLDivElement>(null);
   const { favorites } = useFavorites();
   const { editing, setEditing } = useEditMode();
+  const { on: customizing } = useCustomize();
+  const { hiddenApps, hiddenGroups } = useMyDashboard();
 
   const {
     layout,
@@ -200,15 +202,24 @@ export default function Dashboard({
 
   // Each widget as a node, or null when it has nothing to show right now —
   // see the renderer registry for the contract.
-  // On a phone the first apps widget starts unfolded (#642).
-  const firstAppsId = layout.sections.find((w) => w.type === "apps" && !w.hidden)?.id ?? null;
+  // On a phone the first apps widget starts unfolded (#642), the first
+  // this member hasn't hidden (#643).
+  const firstAppsId =
+    layout.sections.find((w) => w.type === "apps" && !w.hidden && (customizing || !hiddenGroups.has(w.id)))?.id ?? null;
   const renderContext: WidgetRenderContext = {
     data,
     editing,
     favoriteApps,
     boardTitle: isHome ? null : boardName || null,
     firstAppsId,
+    customizing: customizing && !editing,
+    hiddenApps,
+    hiddenGroups,
   };
+  // What's hidden, for the line under the page (#643): the apps this member
+  // can see, and this board's groups.
+  const hiddenAppCount = apps.filter((a) => hiddenApps.has(a.id)).length;
+  const hiddenGroupCount = layout.sections.filter((w) => w.type === "apps" && hiddenGroups.has(w.id)).length;
   const blockFor = (widget: LayoutWidget): React.ReactNode =>
     WIDGET_RENDERERS[widget.type](widget, renderContext);
 
@@ -534,6 +545,8 @@ export default function Dashboard({
           );
         })}
       </div>
+
+      {!editing && <HiddenLine apps={hiddenAppCount} groups={hiddenGroupCount} />}
 
       {/* Widgets the live page doesn't render, kept discoverable while editing:
           hidden ones can be shown (then placed in the grid above), empty ones

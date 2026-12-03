@@ -88,7 +88,8 @@ describe("the bottom bar (#641)", () => {
     render(<SiteBarClient {...props} admin />);
     await user.click(within(bar()).getByRole("button", { name: "Boards" }));
     const sheet = screen.getByRole("dialog", { name: "Boards and pages" });
-    within(sheet).getByRole("button", { name: "Customize this dashboard" });
+    within(sheet).getByRole("button", { name: "Customize" });
+    within(sheet).getByRole("button", { name: "Edit this dashboard" });
     expect(within(sheet).getByRole("link", { name: "Admin portal" }).getAttribute("href")).toBe("/admin");
   });
 

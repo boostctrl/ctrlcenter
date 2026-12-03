@@ -11,6 +11,7 @@ import FeedWidget from "./FeedWidget";
 vi.mock("../PrefsProvider", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../PrefsProvider")>()),
   useFavorites: () => ({ favorites: [] as string[], toggleFavorite: () => {} }),
+  useMyDashboard: () => ({ canHide: false, hiddenApps: new Set(), hiddenGroups: new Set() }),
   useLookPrefs: () => ({ surfaceIsLight: false }),
   useLocalePrefs: () => ({ timezone: "UTC", name: "" }),
 }));
@@ -83,6 +84,9 @@ const ctx = {
   favoriteApps: [app],
   boardTitle: null,
   firstAppsId: null,
+  customizing: false,
+  hiddenApps: new Set<string>(),
+  hiddenGroups: new Set<string>(),
 };
 
 // The sized widgets' contract with .widget-sized (globals.css, #353): at an

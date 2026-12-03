@@ -8,21 +8,11 @@ import type { AppItem } from "@/lib/schema";
 // with Customize beside the title, which puts a pin on every app (#633).
 // There even before anything is pinned, since that is where pinning starts.
 export default function PhoneFavorites({ apps, showTitle }: { apps: AppItem[]; showTitle: boolean }) {
-  const { on, set } = useCustomize();
   return (
     <div className="md:hidden">
       <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
         {showTitle ? <h2 className="text-xs font-bold tracking-[0.16em] text-ink-70 uppercase">Favorites</h2> : <span />}
-        <button
-          type="button"
-          aria-pressed={on}
-          onClick={() => set(!on)}
-          // Ink with an accent underline: the accent itself is too pale for
-          // text on a light surface.
-          className="min-h-11 rounded-lg px-1 text-sm font-semibold text-ink-90 underline decoration-[var(--accent-from)] decoration-2 underline-offset-4"
-        >
-          Customize
-        </button>
+        <CustomizeToggle />
       </div>
       {apps.length === 0 ? (
         <p className="text-sm text-ink-60">Nothing pinned yet. Press Customize, then the star on an app.</p>
@@ -41,5 +31,23 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: AppItem[]; s
         </ul>
       )}
     </div>
+  );
+}
+
+// Customize, beside the Favorites title: on a phone here, on a larger
+// screen in the title's place for an action (#643).
+export function CustomizeToggle() {
+  const { on, set } = useCustomize();
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => set(!on)}
+      // Ink with an accent underline: the accent itself is too pale for
+      // text on a light surface.
+      className="min-h-11 rounded-lg px-1 text-sm font-semibold tracking-normal text-ink-90 normal-case underline md:min-h-0 decoration-[var(--accent-from)] decoration-2 underline-offset-4"
+    >
+      Customize
+    </button>
   );
 }

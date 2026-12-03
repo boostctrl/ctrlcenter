@@ -40,8 +40,8 @@ import type { PublicInstanceOf } from "@/lib/widgets/public";
 import Complication from "@/components/monitor/Complication";
 import ApiWidget from "./ApiWidget";
 import TilesBox from "./TilesBox";
-import PhoneFavorites from "./PhoneFavorites";
-import { PhoneFold } from "../Customize";
+import PhoneFavorites, { CustomizeToggle } from "./PhoneFavorites";
+import { GroupHide, PhoneFold } from "../Customize";
 
 // What a renderer can read: the server-built data, plus Dashboard's live
 // state (edit mode, the favorites).
@@ -55,6 +55,12 @@ export type WidgetRenderContext = {
   // The first apps widget on show: on a phone it starts unfolded, the
   // others folded (#642).
   firstAppsId: string | null;
+  // Customize is on (#642), and what this member hid from their dashboard
+  // (#643): hidden apps and groups leave it, except while customizing,
+  // which shows them faded to show again.
+  customizing: boolean;
+  hiddenApps: ReadonlySet<string>;
+  hiddenGroups: ReadonlySet<string>;
 };
 
 type Renderer = (widget: LayoutWidget, ctx: WidgetRenderContext) => ReactNode;
@@ -219,7 +225,11 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
       <PhoneFavorites apps={favoriteApps} showTitle={!widget.hideLabel} />
       {favoriteApps.length > 0 && (
         <>
-          {!widget.hideLabel && <SectionTitle className="max-md:hidden">Favorites</SectionTitle>}
+          {!widget.hideLabel && (
+            <SectionTitle className="max-md:hidden" action={<CustomizeToggle />}>
+              Favorites
+            </SectionTitle>
+          )}
           <TilesBox className="max-md:hidden">
             <div className={cardGridClass(widget, "gap-4")}>
               {favoriteApps.map((app) => (
@@ -236,17 +246,23 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
   // the private apps alone or without them. Its title, else "Applications".
   // On a phone an apps widget folds, showing its count, the first one
   // open (#642); a widget without its label stays open.
-  apps: (widget, { data, editing, firstAppsId }) => {
+  apps: (widget, { data, editing, firstAppsId, customizing, hiddenApps, hiddenGroups }) => {
     const w = instanceOf("apps", widget, data);
     if (!w) return null;
-    const list = data.apps.filter((a) => appMatches(a, w.filter));
+    const groupHidden = !editing && hiddenGroups.has(widget.id);
+    if (groupHidden && !customizing) return null;
+    const list = data.apps.filter(
+      (a) => appMatches(a, w.filter) && (editing || customizing || !hiddenApps.has(a.id))
+    );
     if (list.length === 0) return null;
     const title = w.title.trim() || "Applications";
+    // Customize's Hide for the whole group (#643), beside its title.
+    const hide = editing ? null : <GroupHide id={widget.id} name={title} />;
     const grid = (box: { id?: string; className?: string } = {}) => (
-      <TilesBox id={box.id} className={box.className}>
+      <TilesBox id={box.id} className={`${box.className ?? ""} ${groupHidden ? "opacity-50" : ""}`}>
         <div className={appGridClass(widget)}>
           {list.map((app) => (
-            <AppCard key={app.id} app={app} />
+            <AppCard key={app.id} app={app} hideable />
           ))}
         </div>
       </TilesBox>
@@ -256,6 +272,8 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
         {widget.hideLabel || editing ? (
           <>
             {!widget.hideLabel && <SectionTitle>{title}</SectionTitle>}
+            {/* No title to sit beside: the Hide sits over the group alone. */}
+            {widget.hideLabel && customizing && hide && <div className="mb-2 flex justify-end">{hide}</div>}
             {grid()}
           </>
         ) : (
@@ -263,7 +281,12 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
             title={title}
             count={list.length === 1 ? "1 app" : `${list.length} apps`}
             initiallyOpen={widget.id === firstAppsId}
-            desktopTitle={<SectionTitle className="max-md:hidden">{title}</SectionTitle>}
+            action={hide}
+            desktopTitle={
+              <SectionTitle className="max-md:hidden" action={hide}>
+                {title}
+              </SectionTitle>
+            }
           >
             {grid}
           </PhoneFold>

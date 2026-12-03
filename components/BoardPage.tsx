@@ -80,22 +80,23 @@ export default async function BoardPage({
   return (
     <StatusProvider enabled={statusEnabled}>
       <EditModeProvider isAdmin={isAdmin} initialEditing={isAdmin && edit}>
-        {/* Flush with the top edge, above the board's own top gap (#640). */}
-        <SiteBar site={pub} current={`board:${board.id}`} here={board.id === config.boards[0].id ? "/" : `/b/${board.id}`} onBoard />
-        <main
-          id="main-content"
-          style={
-            {
-              "--top-gap": `${smallScreenTopGap(topGap)}px`,
-              "--top-gap-lg": `${topGap}px`,
-            } as React.CSSProperties
-          }
-          className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-12 px-6 pt-[var(--top-gap)] pb-24 sm:px-10 lg:pt-[var(--top-gap-lg)]"
-        >
-          {!hasGreeting && <h1 className="sr-only">{boardName(board)}</h1>}
-          <BoardTheme theme={boardTheme} />
-          {/* Your own changes to the board, which only you see (#642). */}
-          <CustomizeProvider>
+        {/* Your own changes to the board, which only you see (#642): its
+            menus turn Customize on too (#643). */}
+        <CustomizeProvider>
+          {/* Flush with the top edge, above the board's own top gap (#640). */}
+          <SiteBar site={pub} current={`board:${board.id}`} here={board.id === config.boards[0].id ? "/" : `/b/${board.id}`} onBoard />
+          <main
+            id="main-content"
+            style={
+              {
+                "--top-gap": `${smallScreenTopGap(topGap)}px`,
+                "--top-gap-lg": `${topGap}px`,
+              } as React.CSSProperties
+            }
+            className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-12 px-6 pt-[var(--top-gap)] pb-24 sm:px-10 lg:pt-[var(--top-gap-lg)]"
+          >
+            {!hasGreeting && <h1 className="sr-only">{boardName(board)}</h1>}
+            <BoardTheme theme={boardTheme} />
             <Dashboard
               // A fresh editor (state, undo stack) per board.
               key={board.id}
@@ -111,9 +112,9 @@ export default async function BoardPage({
               boards={isAdmin ? config.boards.map(({ id, name, visibility, theme }) => ({ id, name, visibility, theme })) : []}
               packs={isAdmin ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
             />
-          </CustomizeProvider>
-          <BoardKeys boards={nav.boards} />
-        </main>
+            <BoardKeys boards={nav.boards} />
+          </main>
+        </CustomizeProvider>
       </EditModeProvider>
     </StatusProvider>
   );

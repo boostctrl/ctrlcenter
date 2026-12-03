@@ -2,16 +2,20 @@
 
 import Icon from "./Icon";
 import { StatusDot } from "./StatusProvider";
-import { useFavorites } from "./PrefsProvider";
+import { useFavorites, useMyDashboard } from "./PrefsProvider";
 import { useCustomize } from "./Customize";
 import type { AppItem } from "@/lib/schema";
 
 // `top` marks the search's top match — the card Enter opens — with the same
-// ring keyboard focus uses (#274).
-export default function AppCard({ app, top = false }: { app: AppItem; top?: boolean }) {
+// ring keyboard focus uses (#274). `hideable` gives it Customize's hide badge
+// (#643): an apps group's cards; the favorites' have their star for that.
+export default function AppCard({ app, top = false, hideable = false }: { app: AppItem; top?: boolean; hideable?: boolean }) {
   const { favorites, toggleFavorite } = useFavorites();
   const { on: customizing } = useCustomize();
+  const { canHide, hiddenApps, hideApp, showApp } = useMyDashboard();
   const favorited = favorites.includes(app.id);
+  // Only Customize shows a hidden app (#643), faded, to show it again.
+  const hidden = hideable && hiddenApps.has(app.id);
 
   return (
     // The whole card is clickable via a "stretched link" (the name's <a> with an
@@ -22,14 +26,32 @@ export default function AppCard({ app, top = false }: { app: AppItem; top?: bool
       // the status dot.
       className={`glass-card group relative flex items-center gap-4 px-5 py-4 max-md:min-h-14 max-md:gap-2.5 max-md:px-3 max-md:py-2 ${
         top ? "outline-2 outline-offset-2 outline-[color:var(--scene-from)]" : ""
-      }`}
+      } ${hidden ? "border-dashed" : ""}`}
+      data-hidden={hidden || undefined}
     >
+      {/* Customize's corner badge for a member (#643): − hides the app from
+          their dashboard, + on a hidden one shows it again. Small on the
+          corner so a phone's compact tile keeps its name, with a 44px
+          reach around it. */}
+      {customizing && canHide && hideable && (
+        <button
+          type="button"
+          onClick={() => (hidden ? showApp(app.id) : hideApp(app.id))}
+          aria-label={hidden ? `Show ${app.name}` : `Hide ${app.name}`}
+          title={hidden ? "Show on your dashboard" : "Hide from your dashboard"}
+          className="absolute -top-2 -left-2 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-fg/25 bg-[var(--background)] text-ink-80 shadow-sm before:absolute before:-inset-2.5 hover:text-fg"
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden>
+            <path d={hidden ? "M12 5v14M5 12h14" : "M5 12h14"} />
+          </svg>
+        </button>
+      )}
       {/* While customizing, the pin takes the status dot's corner (#642). */}
       {!customizing && <StatusDot id={app.id} />}
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-fg/5 ring-1 ring-fg/10 max-md:h-8 max-md:w-8 max-md:rounded-lg">
+      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-fg/5 ring-1 ring-fg/10 max-md:h-8 max-md:w-8 max-md:rounded-lg ${hidden ? "opacity-40" : ""}`}>
         <Icon icon={app.icon} name={app.name} size={26} />
       </div>
-      <div className="min-w-0 flex-1">
+      <div className={`min-w-0 flex-1 ${hidden ? "opacity-50" : ""}`}>
         {/* Two lines before ellipsizing: the column ladder keeps tiles wide
             enough for most names, and wrapping absorbs the rest, so a name
             like "Password Manager" never shows as "Passw…" (#145). */}
@@ -55,39 +77,41 @@ export default function AppCard({ app, top = false }: { app: AppItem; top?: bool
           <p className="truncate text-sm text-ink-55 max-md:hidden">{app.subtitle}</p>
         )}
       </div>
-      <button
-        type="button"
-        tabIndex={-1}
-        onClick={() => toggleFavorite(app.id)}
-        aria-pressed={favorited}
-        aria-label={favorited ? `Unpin ${app.name}` : `Pin ${app.name} to favorites`}
-        title={favorited ? "Unpin" : "Pin to favorites"}
-        style={favorited ? { color: "var(--accent-from)" } : undefined}
-        // In Customize (#642) every app shows it, at a touch-sized 44px, so
-        // pinning works on a phone (#633); otherwise it appears on hover or
-        // focus, and a phone's compact tile leaves it out.
-        className={`relative z-10 shrink-0 rounded-md transition hover:bg-fg/10 ${
-          customizing
-            ? `-my-2 -mr-2 inline-flex h-11 w-11 items-center justify-center opacity-100 ${favorited ? "" : "text-ink-60"}`
-            : favorited
-              ? "p-1 opacity-100 max-md:hidden"
-              : "p-1 text-ink-35 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink-70 max-md:hidden"
-        }`}
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill={favorited ? "currentColor" : "none"}
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
+      {!hidden && (
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={() => toggleFavorite(app.id)}
+          aria-pressed={favorited}
+          aria-label={favorited ? `Unpin ${app.name}` : `Pin ${app.name} to favorites`}
+          title={favorited ? "Unpin" : "Pin to favorites"}
+          style={favorited ? { color: "var(--accent-from)" } : undefined}
+          // In Customize (#642) every app shows it, at a touch-sized 44px, so
+          // pinning works on a phone (#633); otherwise it appears on hover or
+          // focus, and a phone's compact tile leaves it out.
+          className={`relative z-10 shrink-0 rounded-md transition hover:bg-fg/10 ${
+            customizing
+              ? `-my-2 -mr-2 inline-flex h-11 w-11 items-center justify-center opacity-100 ${favorited ? "" : "text-ink-60"}`
+              : favorited
+                ? "p-1 opacity-100 max-md:hidden"
+                : "p-1 text-ink-35 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink-70 max-md:hidden"
+          }`}
         >
-          <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-        </svg>
-      </button>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill={favorited ? "currentColor" : "none"}
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }

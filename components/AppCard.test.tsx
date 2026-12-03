@@ -9,6 +9,7 @@ let favorites: string[] = [];
 vi.mock("./PrefsProvider", () => ({
   useFavorites: () => ({ favorites, toggleFavorite }),
   useLookPrefs: () => ({ surfaceIsLight: false }),
+  useMyDashboard: () => ({ canHide: false, hiddenApps: new Set(), hiddenGroups: new Set() }),
 }));
 
 const { default: AppCard } = await import("./AppCard");

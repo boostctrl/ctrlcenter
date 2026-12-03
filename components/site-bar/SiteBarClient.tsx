@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import { useEditMode } from "@/components/EditMode";
+import { useCustomize } from "@/components/Customize";
 import { signOut } from "@/lib/sign-out";
 import type { SearchIndex } from "@/lib/site-search";
 import type { SiteBarBackdrop } from "@/lib/schema";
@@ -42,6 +43,7 @@ export type SiteBarProps = {
 export default function SiteBarClient(props: SiteBarProps) {
   const { index, searchField, backdrop, boards, pages, you, admin, onBoard, here } = props;
   const { editing, setEditing } = useEditMode();
+  const customize = useCustomize();
   const [focused, setFocused] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -53,6 +55,16 @@ export default function SiteBarClient(props: SiteBarProps) {
   const search = useSiteSearchState(index, () => inputRef.current?.blur());
   const { query, setQuery, groups, results, activeResult, setActive, go } = search;
   const open = focused && query.trim() !== "" && searchField;
+  // Customize (#642, #643): your own changes to the board you're on, for
+  // anyone, signed in or not.
+  const customizeItem = onBoard && (
+    <button type="button" aria-pressed={customize.on} onClick={() => customize.set(!customize.on)} className={ITEM}>
+      <span className={ITEM_ICON}>
+        <Glyph name="customize" />
+      </span>
+      Customize
+    </button>
+  );
 
   // Ctrl K (⌘K) or / opens the search from anywhere, unless something else
   // is being typed in; not while the layout editor has the keyboard.
@@ -234,20 +246,23 @@ export default function SiteBarClient(props: SiteBarProps) {
                       </span>
                       You
                     </Link>
+                    {customizeItem}
+                    {/* The layout editor, which changes the board for
+                        everyone: not Customize, which is yours alone. */}
                     {admin &&
                       (onBoard ? (
                         <button type="button" onClick={() => setEditing(true)} className={ITEM}>
                           <span className={ITEM_ICON}>
-                            <Glyph name="customize" />
+                            <Glyph name="edit" />
                           </span>
-                          Customize this dashboard
+                          Edit this dashboard
                         </button>
                       ) : (
                         <Link href="/?edit=1" className={ITEM}>
                           <span className={ITEM_ICON}>
-                            <Glyph name="customize" />
+                            <Glyph name="edit" />
                           </span>
-                          Customize the dashboard
+                          Edit the dashboard
                         </Link>
                       ))}
                     {admin && (
@@ -273,6 +288,7 @@ export default function SiteBarClient(props: SiteBarProps) {
                       </span>
                       Settings
                     </Link>
+                    {customizeItem}
                     <Link href={`/login?next=${encodeURIComponent(here)}`} className={ITEM}>
                       <span className={ITEM_ICON}>
                         <Glyph name="signIn" />

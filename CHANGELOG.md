@@ -60,9 +60,9 @@ here.
   floating corner button and the strip of page links: a search field in
   the middle, and one menu on the right behind your initials. The menu has
   two columns: the boards and the pages (Status, Weather, Calendar, Help)
-  on one side, and on the other You, Customize this dashboard (for an
-  admin), the admin portal and Sign out (a visitor gets Settings and Sign
-  in). Typing in the field lists the apps, bookmarks, boards and pages
+  on one side, and on the other You, Customize, Edit this dashboard (for
+  an admin), the admin portal and Sign out (a visitor gets Settings,
+  Customize and Sign in). Typing in the field lists the apps, bookmarks, boards and pages
   that match, under it, with a web search last; the arrows and Enter pick
   one, bangs work as before, and Ctrl K (⌘K) or / opens it from anywhere.
   The bar fades into the top of the page by default; **Toolbar**, a
@@ -91,6 +91,15 @@ here.
   ("Chicago, Illinois, US"), centered over the weather and the clock with
   the line between them hanging from it, and no longer wraps the card at any
   width; only a name too long for the card is cut short. (#642, #633)
+- **Hide what you don't use.** Signed in, **Customize** hides an app, or a
+  whole group of apps, from your own dashboard: each app shows a small −
+  on its corner, and each group a **Hide** beside its title. While you
+  customize, what you hid stays in view, faded, to show again; under the
+  page a line counts what is hidden, and **Back to the site's layout**
+  shows it all. It goes with your account to every device and changes
+  nobody else's dashboard; hiding a pinned app unpins it. Customize is in
+  the menu now too, and beside the Favorites title on a larger screen; the
+  admin's layout editor there is **Edit this dashboard**. (#643)
 
 ### Changed
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  sanitizeDashboard,
   sanitizePrefs,
   sanitizeColors,
   sanitizeModeColors,
@@ -367,5 +368,25 @@ describe("sharedThemeHosts (#413)", () => {
     expect(
       sharedThemeHosts(theme("https://a.example/a.jpg", "http://b.example:8080/b.jpg"), "home.lan")
     ).toEqual(["a.example", "b.example:8080"]);
+  });
+});
+
+describe("sanitizeDashboard (#643)", () => {
+  it("keeps unique string ids, and drops anything else", () => {
+    expect(
+      sanitizeDashboard({ hiddenApps: ["plex", "plex", 3, "", "nas"], hiddenGroups: "tools", extra: true })
+    ).toEqual({ hiddenApps: ["plex", "nas"], hiddenGroups: [] });
+  });
+
+  it("caps a list and an id's length", () => {
+    const many = Array.from({ length: 600 }, (_, i) => `app-${i}`);
+    const d = sanitizeDashboard({ hiddenApps: [...many, "x".repeat(201)], hiddenGroups: ["media"] });
+    expect(d.hiddenApps).toHaveLength(500);
+    expect(d.hiddenGroups).toEqual(["media"]);
+  });
+
+  it("reads nothing from a non-object", () => {
+    expect(sanitizeDashboard(null)).toEqual({ hiddenApps: [], hiddenGroups: [] });
+    expect(sanitizeDashboard(["plex"])).toEqual({ hiddenApps: [], hiddenGroups: [] });
   });
 });

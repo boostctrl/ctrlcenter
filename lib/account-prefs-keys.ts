@@ -8,6 +8,7 @@
 import {
   ACCENT_KEY,
   ACTIVE_THEME_KEY,
+  DASHBOARD_KEY,
   DENSITY_KEY,
   DESIGN_KEY,
   FAVORITES_KEY,
@@ -30,12 +31,13 @@ import {
 export const MODE_KEY = "ctrlcenter:theme";
 
 // Everything personal: the locale (time zone, units, weather place,
-// greeting name), favorites, and the whole look with its saved themes. Not
-// the sign-in form's remembered name or a dismissed announcement, which
-// belong to the browser.
+// greeting name), favorites and the rest of your dashboard (#643), and the
+// whole look with its saved themes. Not the sign-in form's remembered name
+// or a dismissed announcement, which belong to the browser.
 export const ACCOUNT_PREF_KEYS = [
   PREFS_KEY,
   FAVORITES_KEY,
+  DASHBOARD_KEY,
   MODE_KEY,
   ACTIVE_THEME_KEY,
   THEMES_KEY,

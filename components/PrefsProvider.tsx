@@ -16,6 +16,10 @@ import {
   savePrefs,
   loadFavorites,
   saveFavorites,
+  loadDashboard,
+  saveDashboard,
+  EMPTY_DASHBOARD,
+  type DashboardPrefs,
   type Units,
   type VisitorPrefs,
 } from "@/lib/prefs";
@@ -84,6 +88,22 @@ export type FavoritesValue = {
   orderFavorites: (ids: string[]) => void;
 };
 
+// A signed-in member's own dashboard (#643): the apps and the groups of
+// apps (apps widgets, by id) they've hidden from it, which only they see.
+// A visitor can't hide anything: `canHide` is false and the lists empty.
+export type MyDashboardValue = {
+  canHide: boolean;
+  hiddenApps: ReadonlySet<string>;
+  hiddenGroups: ReadonlySet<string>;
+  // Hiding an app unpins it too: a favorite is something you want to see.
+  hideApp: (id: string) => void;
+  showApp: (id: string) => void;
+  hideGroup: (id: string) => void;
+  showGroup: (id: string) => void;
+  // Back to the site's layout: everything hidden shows again.
+  showAll: () => void;
+};
+
 // The look plus the global reset and, when the site runs a day/night
 // schedule (#336), the visitor's switch for it.
 export type LookPrefs = LookValue & {
@@ -96,6 +116,7 @@ export type PrefsValue = LocaleValue & LookPrefs & FavoritesValue;
 const LocaleContext = createContext<LocaleValue | null>(null);
 const LookContext = createContext<LookPrefs | null>(null);
 const FavoritesContext = createContext<FavoritesValue | null>(null);
+const MyDashboardContext = createContext<MyDashboardValue | null>(null);
 
 function useRequired<T>(ctx: Context<T | null>, name: string): T {
   const value = useContext(ctx);
@@ -106,6 +127,7 @@ function useRequired<T>(ctx: Context<T | null>, name: string): T {
 export const useLocalePrefs = (): LocaleValue => useRequired(LocaleContext, "useLocalePrefs");
 export const useLookPrefs = (): LookPrefs => useRequired(LookContext, "useLookPrefs");
 export const useFavorites = (): FavoritesValue => useRequired(FavoritesContext, "useFavorites");
+export const useMyDashboard = (): MyDashboardValue => useRequired(MyDashboardContext, "useMyDashboard");
 
 // Everything at once — subscribes to all three contexts, so prefer the
 // narrow hooks above outside the settings surfaces.
@@ -169,6 +191,8 @@ export function PrefsProvider({
   const [detectedTz, setDetectedTz] = useState<string | undefined>();
   // Pinned app IDs (starts empty to match SSR; hydrated from localStorage on mount).
   const [favorites, setFavorites] = useState<string[]>([]);
+  // What a signed-in member hid from their dashboard (#643), the same way.
+  const [dashboard, setDashboard] = useState<DashboardPrefs>(EMPTY_DASHBOARD);
   // Under a schedule the site default is the current phase's theme, flipped
   // live at each switch; the visitor's own choices still win over it, and
   // their switch (held by the look, #395) puts the site's usual theme in its
@@ -212,6 +236,7 @@ export function PrefsProvider({
     setPrefs(stored);
     setDetectedTz(detectTimezone());
     setFavorites(loadFavorites());
+    setDashboard(loadDashboard());
 
     return detectFromIp(stored);
   }, [detectFromIp]);
@@ -233,6 +258,42 @@ export function PrefsProvider({
       return next;
     });
   }, []);
+
+  const editDashboard = useCallback((change: (d: DashboardPrefs) => DashboardPrefs) => {
+    setDashboard((prev) => {
+      const next = change(prev);
+      saveDashboard(next);
+      return next;
+    });
+  }, []);
+  const hideApp = useCallback(
+    (id: string) => {
+      editDashboard((d) => (d.hiddenApps.includes(id) ? d : { ...d, hiddenApps: [...d.hiddenApps, id] }));
+      setFavorites((prev) => {
+        if (!prev.includes(id)) return prev;
+        const next = prev.filter((x) => x !== id);
+        saveFavorites(next);
+        return next;
+      });
+    },
+    [editDashboard]
+  );
+  const showApp = useCallback(
+    (id: string) => editDashboard((d) => ({ ...d, hiddenApps: d.hiddenApps.filter((x) => x !== id) })),
+    [editDashboard]
+  );
+  const hideGroup = useCallback(
+    (id: string) => editDashboard((d) => (d.hiddenGroups.includes(id) ? d : { ...d, hiddenGroups: [...d.hiddenGroups, id] })),
+    [editDashboard]
+  );
+  const showGroup = useCallback(
+    (id: string) => editDashboard((d) => ({ ...d, hiddenGroups: d.hiddenGroups.filter((x) => x !== id) })),
+    [editDashboard]
+  );
+  const showAll = useCallback(
+    () => editDashboard((d) => ({ ...d, hiddenApps: [], hiddenGroups: [] })),
+    [editDashboard]
+  );
 
   const setTimezone = useCallback(
     (tz: string) => persist({ ...prefs, timezone: tz || undefined }),
@@ -318,16 +379,34 @@ export function PrefsProvider({
     [favorites, toggleFavorite, orderFavorites]
   );
 
+  // Only an account keeps a dashboard of its own; a visitor's browser
+  // still holds whatever it held, unused.
+  const canHide = Boolean(account);
+  const myDashboardValue = useMemo<MyDashboardValue>(
+    () => ({
+      canHide,
+      hiddenApps: new Set(canHide ? dashboard.hiddenApps : []),
+      hiddenGroups: new Set(canHide ? dashboard.hiddenGroups : []),
+      hideApp,
+      showApp,
+      hideGroup,
+      showGroup,
+      showAll,
+    }),
+    [canHide, dashboard, hideApp, showApp, hideGroup, showGroup, showAll]
+  );
+
   // Any change to what's stored may need sending to the account (#637);
   // the sync reads the browser's copy once things settle.
   const { changed } = sync;
-  useEffect(() => changed(), [prefs, favorites, look, changed]);
+  useEffect(() => changed(), [prefs, favorites, dashboard, look, changed]);
 
   return (
     <LocaleContext.Provider value={locale}>
       <BoardThemeContext.Provider value={setBoardTheme}>
       <LookContext.Provider value={lookValue}>
         <FavoritesContext.Provider value={favoritesValue}>
+        <MyDashboardContext.Provider value={myDashboardValue}>
           {children}
           {sync.choice && (
             <AccountPrefsChoice
@@ -344,6 +423,7 @@ export function PrefsProvider({
             />
           )}
           {sync.tooLarge && <PrefsTooLarge message={sync.tooLarge} onDismiss={sync.dismissTooLarge} />}
+        </MyDashboardContext.Provider>
         </FavoritesContext.Provider>
       </LookContext.Provider>
       </BoardThemeContext.Provider>

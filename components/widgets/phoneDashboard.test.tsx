@@ -21,6 +21,7 @@ vi.mock("../PrefsProvider", async (importOriginal) => ({
     };
   },
   useLookPrefs: () => ({ surfaceIsLight: false }),
+  useMyDashboard: () => ({ canHide: false, hiddenApps: new Set(), hiddenGroups: new Set() }),
 }));
 vi.stubGlobal(
   "ResizeObserver",
@@ -64,6 +65,9 @@ const ctx = (over: { favoriteApps?: AppItem[]; editing?: boolean } = {}) => ({
   favoriteApps: [],
   boardTitle: null,
   firstAppsId: "media",
+  customizing: false,
+  hiddenApps: new Set<string>(),
+  hiddenGroups: new Set<string>(),
   ...over,
 });
 const widget = (id: string, type: LayoutWidget["type"]): LayoutWidget => ({ id, type, span: 24, hidden: false });
@@ -85,7 +89,7 @@ describe("the dashboard on a phone (#642)", () => {
     screen.getByText(/Nothing pinned yet/);
     // No pin to find on a phone's compact tile until Customize is on.
     expect(screen.getByRole("button", { name: "Pin Plex to favorites" }).className).toContain("max-md:hidden");
-    await user.click(screen.getByRole("button", { name: "Customize" }));
+    await user.click(screen.getAllByRole("button", { name: "Customize" })[0]);
     screen.getByText("Customizing.");
     const pin = screen.getByRole("button", { name: "Pin Plex to favorites" });
     expect(pin.className).not.toContain("max-md:hidden");
@@ -98,7 +102,7 @@ describe("the dashboard on a phone (#642)", () => {
 
   it("shows the pinned apps four across as icons", () => {
     render(<CustomizeProvider>{WIDGET_RENDERERS.favorites(widget("favorites", "favorites"), ctx({ favoriteApps: [apps[0], apps[2]] }))}</CustomizeProvider>);
-    const phone = screen.getByRole("button", { name: "Customize" }).closest("div.md\\:hidden")!;
+    const phone = screen.getAllByRole("button", { name: "Customize" })[0].closest("div.md\\:hidden")!;
     expect(within(phone as HTMLElement).getAllByRole("link")).toHaveLength(2);
     within(phone as HTMLElement).getByRole("link", { name: "Plex" });
     within(phone as HTMLElement).getByRole("link", { name: "Wiki" });

@@ -17,10 +17,11 @@ export function GettingAround() {
           <strong>Boards</strong> and the <strong>Pages</strong> (status,
           weather and calendar, when the admin has them on, and Help); on
           the right what is yours: <strong>You</strong>,{" "}
-          <strong>Customize this dashboard</strong> for an admin, the admin
-          portal, and <strong>Sign out</strong> (a visitor gets Settings and{" "}
-          <strong>Sign in</strong>). The page you are on is marked.{" "}
-          <Kbd>Esc</Kbd> or a click outside it closes it. A board other
+          <strong>Customize</strong> on a board,{" "}
+          <strong>Edit this dashboard</strong> for an admin, the admin
+          portal, and <strong>Sign out</strong> (a visitor gets Settings,
+          Customize and <strong>Sign in</strong>). The page you are on is
+          marked. <Kbd>Esc</Kbd> or a click outside it closes it. A board other
           than the first shows its name where the greeting goes.
         </P>
         <P>
@@ -142,7 +143,22 @@ export function Favorites() {
           across as icons; the apps sit two across, and each group of them
           folds to its count, the first one open. No account is needed: a visitor&apos;s favorites live in
           their browser, and a signed-in account&apos;s go with it to every
-          device.
+          device. <strong>Customize</strong> is in the menu too, on any
+          screen, and beside the Favorites title on a larger one.
+        </P>
+      </Part>
+      <Part title="Hiding apps and groups">
+        <P>
+          Signed in, you can hide what you don&apos;t use from your own
+          dashboard; nobody else&apos;s changes. Press{" "}
+          <strong>Customize</strong>: each app shows a small{" "}
+          <strong>−</strong> on its corner, and each group of apps a{" "}
+          <strong>Hide</strong> beside its title. While you customize, what
+          you hid stays in view, faded, with a <strong>+</strong> or{" "}
+          <strong>Show</strong> to bring it back; hiding a pinned app unpins
+          it. Under the page a line counts what is hidden, and{" "}
+          <strong>Back to the site&apos;s layout</strong> shows it all
+          again. What you hide goes with your account to every device.
         </P>
       </Part>
     </>

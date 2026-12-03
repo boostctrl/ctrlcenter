@@ -156,6 +156,48 @@ export function saveFavorites(ids: string[]): void {
   }
 }
 
+// --- Your dashboard (#643) ---
+// A signed-in member's own changes to the dashboard, which only they see:
+// the apps and the groups of apps (an apps widget, by its id) hidden from
+// it. One JSON object kept with the account (#637), so later choices ride
+// the same key. Ids that no longer exist are ignored at render time.
+export const DASHBOARD_KEY = "ctrlcenter:dashboard";
+export type DashboardPrefs = { hiddenApps: string[]; hiddenGroups: string[] };
+export const EMPTY_DASHBOARD: DashboardPrefs = { hiddenApps: [], hiddenGroups: [] };
+const MAX_DASHBOARD_IDS = 500;
+
+function idList(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const ids = v.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 200);
+  return [...new Set(ids)].slice(0, MAX_DASHBOARD_IDS);
+}
+
+export function sanitizeDashboard(raw: unknown): DashboardPrefs {
+  if (!raw || typeof raw !== "object") return EMPTY_DASHBOARD;
+  const r = raw as Record<string, unknown>;
+  return { hiddenApps: idList(r.hiddenApps), hiddenGroups: idList(r.hiddenGroups) };
+}
+
+export function loadDashboard(): DashboardPrefs {
+  if (typeof window === "undefined") return EMPTY_DASHBOARD;
+  try {
+    const raw = window.localStorage.getItem(DASHBOARD_KEY);
+    return raw ? sanitizeDashboard(JSON.parse(raw)) : EMPTY_DASHBOARD;
+  } catch {
+    return EMPTY_DASHBOARD;
+  }
+}
+
+export function saveDashboard(d: DashboardPrefs): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (d.hiddenApps.length === 0 && d.hiddenGroups.length === 0) window.localStorage.removeItem(DASHBOARD_KEY);
+    else window.localStorage.setItem(DASHBOARD_KEY, JSON.stringify(d));
+  } catch {
+    // Private mode / quota — the choice just won't persist.
+  }
+}
+
 export function detectTimezone(): string | undefined {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;

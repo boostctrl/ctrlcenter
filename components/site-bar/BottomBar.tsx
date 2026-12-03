@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useEditMode } from "@/components/EditMode";
+import { useCustomize } from "@/components/Customize";
 import { Glyph, type GlyphName } from "./glyphs";
 import { ResultsList, optionId, useSiteSearchState } from "./Results";
 import { CURRENT, GROUP, ITEM, ITEM_ICON } from "./styles";
@@ -39,6 +40,7 @@ function Tab({ href, label, glyph, current, avatar }: { href: string; label: str
 export default function BottomBar({ props }: { props: SiteBarProps }) {
   const { index, searchField, boards, pages, you, admin, onBoard, current } = props;
   const { setEditing } = useEditMode();
+  const customize = useCustomize();
   const [sheet, setSheet] = useState(false);
   const [searching, setSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -106,17 +108,30 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
             {boards.map(place)}
             <div className={GROUP}>Pages</div>
             {pages.map(place)}
+            {/* Customize (#642, #643), yours alone, for anyone on a board;
+                the layout editor, for everyone, the admin's. */}
+            {onBoard && (
+              <>
+                <div className={GROUP}>This dashboard</div>
+                <button type="button" aria-pressed={customize.on} onClick={() => customize.set(!customize.on)} className={ITEM}>
+                  <span className={ITEM_ICON}>
+                    <Glyph name="customize" />
+                  </span>
+                  Customize
+                </button>
+                {admin && (
+                  <button type="button" onClick={() => setEditing(true)} className={ITEM}>
+                    <span className={ITEM_ICON}>
+                      <Glyph name="edit" />
+                    </span>
+                    Edit this dashboard
+                  </button>
+                )}
+              </>
+            )}
             {admin && (
               <>
                 <div className={GROUP}>Admin</div>
-                {onBoard && (
-                  <button type="button" onClick={() => setEditing(true)} className={ITEM}>
-                    <span className={ITEM_ICON}>
-                      <Glyph name="customize" />
-                    </span>
-                    Customize this dashboard
-                  </button>
-                )}
                 <Link href="/admin" className={ITEM}>
                   <span className={ITEM_ICON}>
                     <Glyph name="admin" />
