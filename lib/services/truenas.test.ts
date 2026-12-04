@@ -20,6 +20,8 @@ import {
   REVOKED_OVER_HTTP,
   KEY_EXPIRED,
   mapTruenasListings,
+  mapTruenasAddresses,
+  listTruenasApps,
 } from "./truenas";
 
 // Over REST: the address has no WebSocket API (nothing listens there; the
@@ -550,6 +552,28 @@ describe("over the WebSocket API (#230)", () => {
       error: "TrueNAS denies the key's user access to its API",
     });
   });
+
+  // Discovery's read (#665): the apps and the NAS's own addresses, in one
+  // session, so a proxy forwarding to the NAS by its IP is matched to its
+  // apps whatever name the integration's URL uses.
+  it("reads the apps and the NAS's addresses for discovery, in one session", async () => {
+    const fetchMock = noRest();
+    const { url, calls } = await truenasAt();
+    const { apps, addresses } = await listTruenasApps({ url, apiKey: FAKE_KEY });
+    expect(apps.find((a) => a.name === "vaultwarden")).toMatchObject({ portals: [], ports: [30032] });
+    expect(addresses).toEqual(["192.168.1.10", "10.20.0.5"]);
+    expect(calls.map((c) => c.method).sort()).toEqual(["app.query", "auth.login_with_api_key", "interface.query"]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("still lists the apps when the NAS's network can't be read", async () => {
+    noRest();
+    const { url } = await truenasAt(partial({ "auth.login_with_api_key": true, "app.query": [{ name: "vaultwarden", active_workloads: { used_ports: [{ protocol: "tcp", host_ports: [{ host_port: 30032 }] }] } }] }));
+    expect(await listTruenasApps({ url, apiKey: "k" })).toEqual({
+      apps: [{ name: "vaultwarden", title: "", catalog: "", icon: "", portals: [], ports: [30032], images: [] }],
+      addresses: [],
+    });
+  });
 });
 
 describe("mapTruenasListings (#542)", () => {
@@ -582,5 +606,36 @@ describe("mapTruenasListings (#542)", () => {
         images: ["jellyfin/jellyfin:10.10"],
       },
     ]);
+  });
+});
+
+describe("mapTruenasAddresses (#665)", () => {
+  it("keeps each interface's current and configured addresses, once, but none no other machine reaches", () => {
+    expect(
+      mapTruenasAddresses([
+        {
+          aliases: [{ type: "INET", address: "192.168.1.10", netmask: 24 }],
+          state: {
+            aliases: [
+              { type: "LINK", address: "3c:ec:ef:12:34:56" },
+              { type: "INET", address: "192.168.1.10" },
+              { type: "INET", address: "192.168.1.11" },
+              { type: "INET6", address: "FD00:1::10" },
+              { type: "INET6", address: "fe80::1" },
+              { type: "INET6", address: "::1" },
+              { type: "INET", address: "127.0.0.1" },
+              { type: "INET", address: "169.254.3.4" },
+              { type: "INET", address: "not an address" },
+            ],
+          },
+        },
+        { aliases: [{ type: "INET", address: "10.20.0.5" }], state: null },
+        null,
+        { aliases: "x" },
+      ])
+    ).toEqual(["192.168.1.10", "192.168.1.11", "fd00:1::10", "10.20.0.5"]);
+    expect(mapTruenasAddresses(null)).toEqual([]);
+    const many = Array.from({ length: 50 }, (_, n) => ({ aliases: [{ type: "INET", address: `10.0.${n}.1` }] }));
+    expect(mapTruenasAddresses(many)).toHaveLength(32);
   });
 });

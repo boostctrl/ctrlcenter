@@ -28,6 +28,7 @@ import {
   type ProbeResult,
 } from "./http";
 import { METHOD_NOT_FOUND, RpcError, RpcUnavailable, openRpc, type RpcSession } from "./jsonrpc-ws";
+import { isIP } from "node:net";
 import { isPlainHttp } from "../urls";
 import { log, hostOf } from "../log";
 import type { TruenasListing } from "../discovery";
@@ -670,17 +671,49 @@ export function mapTruenasListings(raw: unknown): TruenasListing[] {
   });
 }
 
-// The apps as discovery reads them: only the fields it uses, though each
-// app's catalog metadata comes whole.
-export function listTruenasApps(cfg: TruenasConfig): Promise<TruenasListing[]> {
-  return withTruenas(cfg, async (src) =>
-    mapTruenasListings(
-      await src.get<unknown>({
+// The NAS's own addresses (#665), from each interface's current addresses
+// and those configured: a proxy that forwards to the NAS by one of them
+// reaches its apps there, whatever name the integration's URL uses. Not
+// loopback or link-local, which no other machine reaches it at.
+type RawAlias = { type?: unknown; address?: unknown };
+type RawInterface = { aliases?: unknown; state?: { aliases?: unknown } | null };
+export const TRUENAS_ADDRESS_CAP = 32;
+
+const reachable = (address: string): boolean => {
+  const v = isIP(address);
+  if (v === 4) return !/^(0|127|169\.254)\./.test(address);
+  if (v === 6) return address !== "::" && address !== "::1" && !/^fe[89ab]/.test(address);
+  return false;
+};
+
+// Exported for the unit tests.
+export function mapTruenasAddresses(raw: unknown): string[] {
+  const out = new Set<string>();
+  for (const i of (Array.isArray(raw) ? (raw as RawInterface[]) : []).slice(0, 64)) {
+    for (const aliases of [i?.state?.aliases, i?.aliases]) {
+      for (const a of Array.isArray(aliases) ? (aliases as RawAlias[]) : []) {
+        const address = str(a?.address, 64).toLowerCase();
+        if ((a?.type === "INET" || a?.type === "INET6") && reachable(address)) out.add(address);
+      }
+    }
+  }
+  return [...out].slice(0, TRUENAS_ADDRESS_CAP);
+}
+
+// The apps as discovery reads them, only the fields it uses (though each
+// app's catalog metadata comes whole), and the NAS's own addresses, best
+// effort: a key that can't read the network settings still lists the apps.
+export function listTruenasApps(cfg: TruenasConfig): Promise<{ apps: TruenasListing[]; addresses: string[] }> {
+  return withTruenas(cfg, async (src) => {
+    const [apps, interfaces] = await Promise.all([
+      src.get<unknown>({
         method: "app.query",
         params: [[], { select: LISTING_FIELDS, limit: TRUENAS_APP_CAP }],
         rest: `/api/v2.0/app?limit=${TRUENAS_APP_CAP}`,
         maxBytes: TRUENAS_MAX_BYTES,
-      })
-    )
-  );
+      }),
+      src.get<unknown>({ method: "interface.query", rest: "/api/v2.0/interface", maxBytes: TRUENAS_MAX_BYTES }).catch(() => null),
+    ]);
+    return { apps: mapTruenasListings(apps), addresses: mapTruenasAddresses(interfaces) };
+  });
 }

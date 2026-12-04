@@ -173,14 +173,16 @@ export function Apps() {
             <strong>Nginx Proxy Manager</strong>: a service found at a port,
             on TrueNAS or Docker, that one of its proxy hosts forwards to
             (by the container&apos;s name on a Docker network, or by host
-            or address and port) is offered at that host&apos;s domain, over
-            https when it has a certificate. A proxy host that forwards to
-            nothing found is offered as a service of its own, named for its
-            domain. Behind one of NPM&apos;s access lists, its check counts
-            the sign-in page as up. Turned-off hosts and wildcards are left
-            out, an address from a label or a Traefik or Caddy route stays
-            as written, and an app added at its port before NPM was
-            connected isn&apos;t offered again.
+            or address and port; for a TrueNAS app, at any address the NAS
+            reports having, whatever name its integration uses) is offered
+            at that host&apos;s domain, over https when it has a
+            certificate. A proxy host that forwards to nothing found is
+            offered as a service of its own, named for its domain. Behind
+            one of NPM&apos;s access lists, its check counts the sign-in
+            page as up. Turned-off hosts and wildcards are left out, an
+            address from a label or a Traefik or Caddy route stays as
+            written, and an app added at its port before NPM was connected
+            isn&apos;t offered again.
           </li>
           <li>
             A labelled container with no address in its labels is offered at

@@ -581,6 +581,9 @@ function npm(bare, now) {
       // A second way to the same place: it isn't a service of its own.
       host(9, ["plex-stats.home.lan"], "docker.home.lan", 8181, { certificate_id: 0 }),
       host(3, ["photos.home.lan", "immich.home.lan"], "127.0.0.1", 30041, { certificate_id: 2 }),
+      // A TrueNAS app with no portal (one installed from YAML), at one of
+      // the NAS's own addresses, which TrueNAS reports (#665).
+      host(10, ["vault.home.lan"], "192.168.1.10", 30032),
       // To nothing found: offered as services of their own.
       host(4, ["requests.home.lan"], "jellyseerr", 5055),
       host(5, ["books.home.lan"], "10.0.0.31", 13378, { certificate_id: 0, ssl_forced: false, enabled: true }),
@@ -773,6 +776,37 @@ function truenas(path) {
       { name: "sdi", model: "Kingston DataTraveler (boot)", size: 64 * GB, type: "SSD" },
     ];
   }
+  // The NAS's network (#665): it answers at 192.168.1.10 and on a storage
+  // network, set by DHCP on the first (so only its current addresses say
+  // so); the IPv6 link-local and the MAC aren't places to reach it at.
+  if (path === "/api/v2.0/interface") {
+    return [
+      {
+        id: "enp3s0",
+        name: "enp3s0",
+        type: "PHYSICAL",
+        ipv4_dhcp: true,
+        aliases: [],
+        state: {
+          name: "enp3s0",
+          link_state: "LINK_STATE_UP",
+          aliases: [
+            { type: "LINK", address: "3c:ec:ef:12:34:56" },
+            { type: "INET", address: "192.168.1.10", netmask: 24, broadcast: "192.168.1.255" },
+            { type: "INET6", address: "fe80::3eec:efff:fe12:3456", netmask: 64 },
+          ],
+        },
+      },
+      {
+        id: "enp4s0",
+        name: "enp4s0",
+        type: "PHYSICAL",
+        ipv4_dhcp: false,
+        aliases: [{ type: "INET", address: "10.20.0.5", netmask: 24 }],
+        state: { name: "enp4s0", link_state: "LINK_STATE_UP", aliases: [{ type: "INET", address: "10.20.0.5", netmask: 24 }] },
+      },
+    ];
+  }
   if (path === "/api/v2.0/system/info") {
     return { version: "TrueNAS-SCALE-25.04.1", hostname: "nas", model: "AMD Ryzen 7 5700G", uptime_seconds: 12 * 86400 + 4 * 3600, cores: 16, physmem: 64 * GB, loadavg: [2.41, 1.98, 1.76] };
   }
@@ -847,6 +881,7 @@ const TRUENAS_METHODS = {
   "app.query": "/api/v2.0/app",
   "alert.list": "/api/v2.0/alert/list",
   "system.info": "/api/v2.0/system/info",
+  "interface.query": "/api/v2.0/interface",
   "disk.query": "/api/v2.0/disk",
   "disk.temperatures": "/api/v2.0/disk/temperatures",
 };

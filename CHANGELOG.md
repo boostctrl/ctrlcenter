@@ -12,6 +12,17 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Discovery ties TrueNAS apps to Nginx Proxy Manager by the NAS's own
+  addresses.** With the TrueNAS integration set up at a name (such as
+  `https://truenas.home.lan`) and a proxy host forwarding to the NAS by its
+  IP, an app with no web portal, like one installed from YAML, was still
+  offered at that name and its port, a duplicate of the app you already had
+  at its domain. CtrlCenter now asks TrueNAS for its addresses, so the app
+  is offered at the proxy host's domain, or left out once it's an app.
+  (#665)
+
 ## [3.5.0-rc.1] - 2026-12-03
 
 ### Added

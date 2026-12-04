@@ -115,11 +115,16 @@ async function readSource(i: Integration & { type: SourceType }, icons: IconInde
   }
   if (i.type === "truenas") {
     const host = hostnameOf(cfg.url).replace(/^\[|\]$/g, "").toLowerCase();
-    const apps = await listTruenasApps({ url: cfg.url, apiKey: cfg.apiKey, username: cfg.username });
+    const { apps, addresses } = await listTruenasApps({ url: cfg.url, apiKey: cfg.apiKey, username: cfg.username });
+    // The NAS by the name its integration's URL uses, and by each address
+    // it has (#665): a proxy may forward to any of them, and the name may
+    // not look up to the one it uses (a name that is itself behind the
+    // proxy, or one CtrlCenter's container can't look up).
+    const nas = [host, ...addresses];
     const found = apps.flatMap((a): Found[] => {
       const f = foundFromTruenasApp(a, { integration: i.id, from, host }, icons);
       if (!f) return [];
-      return [{ f, targets: [hostPort(f.url), ...a.ports.map((p) => `${host}:${p}`)].filter((t): t is string => t !== null) }];
+      return [{ f, targets: [hostPort(f.url), ...a.ports.flatMap((p) => nas.map((h) => `${h}:${p}`))].filter((t): t is string => t !== null) }];
     });
     return { found, routes: [] };
   }

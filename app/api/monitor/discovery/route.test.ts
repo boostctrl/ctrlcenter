@@ -92,7 +92,11 @@ describe("GET /api/monitor/discovery", () => {
     expect(byName.get("Requests")).toMatchObject({ source: "npm", url: "https://requests.home.lan", direct: "http://jellyseerr:5055", integration: "seerr" });
     expect(byName.get("Books")).toMatchObject({ source: "npm", url: "http://books.home.lan" });
     expect(body.found.some((f) => f.url.includes("old-wiki") || f.url.includes("apps.home.lan"))).toBe(false);
-    expect(byName.get("Vaultwarden")).toMatchObject({ via: "port", check: { type: "tcp", port: 30032 } });
+    // Vaultwarden has no portal (an app from YAML): found at a published
+    // port on TrueNAS's address, behind a proxy host that forwards to it at
+    // one of the NAS's own (#665). The proxy host isn't an app of its own.
+    expect(byName.get("Vaultwarden")).toMatchObject({ url: "https://vault.home.lan", direct: "http://127.0.0.1:30032", via: "npm", source: "truenas" });
+    expect(body.found.filter((f) => f.url === "https://vault.home.lan")).toHaveLength(1);
     expect(byName.get("Paperless Ngx With A Long Application Name")).toBeDefined();
     // Every app is listed; the Apps page leaves out the ones already added.
     expect(byName.get("Jellyfin")).toBeDefined();

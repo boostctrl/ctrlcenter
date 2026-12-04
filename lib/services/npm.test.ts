@@ -44,7 +44,7 @@ describe("reading NPM's answers", () => {
 
 describe("against the sample NPM", () => {
   it("reads the tile's summary", async () => {
-    expect(await getNpmSnapshot(cfg)).toMatchObject({ hosts: 9, enabled: 8, offline: 1, certificates: 3, expiring: 1, expired: 1, soonest: { name: "photos.home.lan, immich.home.lan" } });
+    expect(await getNpmSnapshot(cfg)).toMatchObject({ hosts: 10, enabled: 9, offline: 1, certificates: 3, expiring: 1, expired: 1, soonest: { name: "photos.home.lan, immich.home.lan" } });
   });
 
   it("reads the page: hosts turned on first, certificates by their end", async () => {
@@ -56,7 +56,7 @@ describe("against the sample NPM", () => {
 
   it("gives discovery the hosts turned on", async () => {
     const hosts = await listNpmProxyHosts(cfg);
-    expect(hosts.map((h) => h.id)).toEqual([1, 2, 9, 3, 4, 5, 6, 8]);
+    expect(hosts.map((h) => h.id)).toEqual([1, 2, 9, 3, 10, 4, 5, 6, 8]);
   });
 
   it("signs in once, and says a wrong password plainly", async () => {
@@ -89,7 +89,7 @@ describe("against the sample NPM", () => {
       forgetNpmTokens();
       const first = await getNpmSnapshot(cfg);
       await getNpmSnapshot(cfg);
-      expect(first).toMatchObject({ hosts: 9, certificates: 0 });
+      expect(first).toMatchObject({ hosts: 10, certificates: 0 });
       expect(calls.filter((u) => u.endsWith("/api/tokens"))).toHaveLength(1);
     } finally {
       vi.unstubAllGlobals();
@@ -109,6 +109,6 @@ describe("against the sample NPM", () => {
   });
 
   it("says what answered the connection check", async () => {
-    expect(await probeNpm(cfg)).toEqual({ ok: true, detail: "Nginx Proxy Manager 2.12.3, 9 proxy hosts" });
+    expect(await probeNpm(cfg)).toEqual({ ok: true, detail: "Nginx Proxy Manager 2.12.3, 10 proxy hosts" });
   });
 });
