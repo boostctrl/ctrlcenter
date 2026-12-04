@@ -41,6 +41,9 @@ function fileOf(id: string): string {
 }
 
 export class PrefsTooLargeError extends Error {}
+// The file is there but couldn't be read (#654): nothing may be written over
+// it, or what it holds would be lost on every device.
+export class PrefsUnreadableError extends Error {}
 
 // Only the known keys, each a string: what a hand edit or an older or newer
 // version left in the file otherwise is dropped on read.
@@ -53,19 +56,41 @@ export function cleanPrefs(input: unknown): AccountPrefs {
 
 export const prefsSize = (values: AccountPrefs): number => Buffer.byteLength(JSON.stringify(values), "utf8");
 
-export async function readAccountPrefs(id: string): Promise<AccountPrefs | null> {
-  if (state.cache.has(id)) return state.cache.get(id) ?? null;
-  let values: AccountPrefs | null = null;
+// The file as it is: null when there's none, or when what's there isn't
+// JSON (nothing in it can be kept). Any other failure to read it (EACCES,
+// EMFILE) throws, and isn't remembered, so the next read tries again.
+async function readFromDisk(id: string): Promise<AccountPrefs | null> {
+  const file = fileOf(id);
+  let text: string;
   try {
-    const raw = JSON.parse(await fs.readFile(fileOf(id), "utf8")) as { values?: unknown };
-    values = cleanPrefs(raw?.values);
+    text = await fs.readFile(file, "utf8");
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
-      log.warn(`couldn't read the preferences of ${id}: ${errorReason(e)}`);
-    }
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    log.warn(`couldn't read the preferences of ${id}: ${errorReason(e)}`);
+    throw new PrefsUnreadableError(`couldn't read the preferences of ${id}`);
   }
+  try {
+    return cleanPrefs((JSON.parse(text) as { values?: unknown } | null)?.values);
+  } catch {
+    log.warn(`the preferences of ${id} aren't readable JSON; they start afresh`);
+    return null;
+  }
+}
+
+// Inside an account's queue: what's cached, else the file.
+async function load(id: string): Promise<AccountPrefs | null> {
+  if (state.cache.has(id)) return state.cache.get(id) ?? null;
+  const values = await readFromDisk(id);
   state.cache.set(id, values);
   return values;
+}
+
+// A first read waits behind the account's writes in progress, so it can't
+// cache what a write has already replaced (#654). Throws
+// PrefsUnreadableError when the file is there but couldn't be read.
+export async function readAccountPrefs(id: string): Promise<AccountPrefs | null> {
+  if (state.cache.has(id)) return state.cache.get(id) ?? null;
+  return queue(id, () => load(id));
 }
 
 // One account's writes, in order; each sees the one before it.
@@ -96,6 +121,8 @@ async function store(id: string, values: AccountPrefs): Promise<void> {
 // everywhere).
 export function replaceAccountPrefs(id: string, values: AccountPrefs): Promise<AccountPrefs> {
   return queue(id, async () => {
+    // A file that's there but can't be read isn't replaced blind.
+    await load(id);
     const clean = cleanPrefs(values);
     await store(id, clean);
     return clean;
@@ -106,7 +133,7 @@ export function replaceAccountPrefs(id: string, values: AccountPrefs): Promise<A
 // devices changing different things don't undo each other.
 export function patchAccountPrefs(id: string, changes: Record<string, string | null>): Promise<AccountPrefs> {
   return queue(id, async () => {
-    const next: AccountPrefs = { ...((await readAccountPrefs(id)) ?? {}) };
+    const next: AccountPrefs = { ...((await load(id)) ?? {}) };
     for (const [k, v] of Object.entries(changes)) {
       if (!isAccountPrefKey(k)) continue;
       if (typeof v === "string") next[k] = v;
@@ -125,11 +152,30 @@ export function removeAccountPrefs(id: string): Promise<void> {
   });
 }
 
-// For Admin → Backup: every account's preferences, by account id.
+// The preferences kept for accounts that are no longer there: a restore
+// without them, or an edit of the config by hand (#654). A new account with
+// the same id would otherwise inherit the last person's.
+export async function pruneAccountPrefs(ids: string[]): Promise<void> {
+  const known = new Set(ids);
+  let files: string[];
+  try {
+    files = await fs.readdir(prefsDir());
+  } catch {
+    return;
+  }
+  for (const f of files) {
+    const id = f.endsWith(".json") ? f.slice(0, -5) : "";
+    if (USER_ID_PATTERN.test(id) && !known.has(id)) await removeAccountPrefs(id);
+  }
+}
+
+// For Admin → Backup: every account's preferences, by account id. One that
+// can't be read is left out of the backup, with a line in the log, rather
+// than failing it.
 export async function exportAccountPrefs(ids: string[]): Promise<Record<string, AccountPrefs>> {
   const out: Record<string, AccountPrefs> = {};
   for (const id of ids) {
-    const values = await readAccountPrefs(id);
+    const values = await readAccountPrefs(id).catch(() => null);
     if (values && Object.keys(values).length > 0) out[id] = values;
   }
   return out;
@@ -166,7 +212,7 @@ export function resetAccountPrefsCache(): void {
 // caller's to check.
 export async function dashboardOf(viewer: { account: { id: string }; token?: unknown } | null): Promise<DashboardPrefs | null> {
   if (!viewer || viewer.token) return null;
-  const raw = (await readAccountPrefs(viewer.account.id))?.[DASHBOARD_KEY];
+  const raw = (await readAccountPrefs(viewer.account.id).catch(() => null))?.[DASHBOARD_KEY];
   if (!raw) return null;
   try {
     return sanitizeDashboard(JSON.parse(raw));

@@ -64,6 +64,11 @@ export const isAccountPrefKey = (k: string): k is AccountPrefKey => (ACCOUNT_PRE
 // choices from before it signed in, put back when it signs out.
 export const ACCOUNT_MARK_KEY = "ctrlcenter:account";
 export const VISITOR_KEY = "ctrlcenter:visitor";
+// The keys this browser changed that the account hasn't confirmed yet, and
+// whose they are: { id, keys } (#654). The page-load script leaves them as
+// this browser has them, and the page sends them again, so a change made
+// just before a reload, or sent out of order, isn't undone.
+export const PENDING_KEY = "ctrlcenter:prefs-pending";
 
 // The most one account keeps, measured as the stored values' JSON: room for
 // a hundred or so saved themes. Past it, a change stays in the browser it
@@ -83,11 +88,15 @@ export type AccountPrefsBoot = { id: string; values: AccountPrefs | null; state:
 // (serializeForScript). Kept as a function whose source is the script, so
 // it can be tested as code.
 export function mirrorAccountPrefs(
-  data: { id: string | null; values: AccountPrefs | null },
+  data: { id: string | null; values: AccountPrefs | null; unavailable?: boolean },
   keys: readonly string[],
   markKey: string,
-  visitorKey: string
+  visitorKey: string,
+  pendingKey: string
 ): void {
+  // The account's copy couldn't be read (#654): this page neither brings it
+  // nor syncs, and the browser keeps what it has.
+  if (data.unavailable) return;
   let store: Storage;
   try {
     store = window.localStorage;
@@ -131,6 +140,7 @@ export function mirrorAccountPrefs(
         write(parse(store.getItem(visitorKey)));
         store.removeItem(visitorKey);
         store.removeItem(markKey);
+        store.removeItem(pendingKey);
       }
       return;
     }
@@ -141,9 +151,20 @@ export function mirrorAccountPrefs(
         state,
       };
     };
+    // What this account changed here that its copy may not have yet.
+    const pending = parse(store.getItem(pendingKey)) as { id?: unknown; keys?: unknown } | null;
+    const unsent = pending && pending.id === data.id && Array.isArray(pending.keys) ? (pending.keys as string[]) : [];
+    if (pending && pending.id !== data.id) store.removeItem(pendingKey);
     if (mark === data.id) {
-      if (data.values) write(data.values);
-      boot(data.values ? "ok" : "upload");
+      const values = data.values;
+      if (values) {
+        for (const k of keys) {
+          if (unsent.indexOf(k) >= 0) continue;
+          if (typeof values[k as keyof AccountPrefs] === "string") store.setItem(k, values[k as keyof AccountPrefs] as string);
+          else store.removeItem(k);
+        }
+      }
+      boot(values ? "ok" : "upload");
       return;
     }
     // This account's first load in this browser (or after another
@@ -170,5 +191,5 @@ export function mirrorAccountPrefs(
 export function accountPrefsScript(serializedData: string): string {
   return `(${mirrorAccountPrefs.toString()})(${serializedData},${JSON.stringify(ACCOUNT_PREF_KEYS)},${JSON.stringify(
     ACCOUNT_MARK_KEY
-  )},${JSON.stringify(VISITOR_KEY)})`;
+  )},${JSON.stringify(VISITOR_KEY)},${JSON.stringify(PENDING_KEY)})`;
 }

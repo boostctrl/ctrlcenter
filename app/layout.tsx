@@ -242,8 +242,11 @@ export default async function RootLayout({
   // if an account had been signed in here. A person's stored strings only
   // ever reach their own page, escaped like the defaults above.
   const account = viewer && !viewer.token ? { id: viewer.account.id, name: viewer.account.name } : null;
+  // A copy that couldn't be read (#654) isn't taken for none: the page
+  // leaves this browser's alone and doesn't sync.
+  const stored = account ? await readAccountPrefs(account.id).catch(() => undefined) : null;
   const prefsScript = accountPrefsScript(
-    serializeForScript({ id: account?.id ?? null, values: account ? await readAccountPrefs(account.id) : null })
+    serializeForScript({ id: account?.id ?? null, values: stored ?? null, ...(stored === undefined ? { unavailable: true } : {}) })
   );
 
   // suppressHydrationWarning on <html>: the inline theme script below mutates its

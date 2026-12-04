@@ -11,7 +11,7 @@ import ProfileCard from "@/components/account/ProfileCard";
 import { buttonClasses } from "@/lib/buttons";
 import { signOut } from "@/lib/sign-out";
 import { secondFactorSummary } from "@/lib/sign-in-summary";
-import { flushAccountPrefs, readLocalPrefs } from "@/lib/account-prefs-client";
+import { flushAccountPrefs, readLocalPrefs, type FlushResult } from "@/lib/account-prefs-client";
 import { summarizePrefs } from "@/lib/prefs-summary";
 import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import LookSection from "./LookSection";
@@ -247,6 +247,9 @@ function You({ account, section: asked, apps, boards = [], groups = [], widgets 
 
   return (
     <div className="flex flex-col gap-7">
+      {/* With a section open on a phone the header goes, and its h1 with it:
+          the page keeps one for a screen reader. */}
+      {phoneOpen && <h1 className="sr-only md:hidden">{account ? account.name || account.id : "Your settings"}</h1>}
       <header className={`flex flex-wrap items-center justify-between gap-5 ${phoneOpen ? "max-md:hidden" : ""}`}>
         {account ? (
           <div className="flex min-w-0 items-center gap-4">
@@ -373,20 +376,30 @@ function You({ account, section: asked, apps, boards = [], groups = [], widgets 
 
 // Under the sections that save as they change: where they're kept, and for
 // an account a Save now that sends a change still waiting (#637).
+// What Save now did (#654): saved, or why not.
+const SAVE_NOW_SAID: Record<FlushResult, string> = {
+  ok: "Saved to your account",
+  "too-large": "Some of it is more than an account keeps, so it stays in this browser",
+  failed: "Couldn't reach your account; it's kept here and sent when it can be",
+  inactive: "Not syncing with your account on this page: answer its question first",
+};
+
 function SaveBar({ signedIn }: { signedIn: boolean }) {
-  const [sent, setSent] = useState(false);
+  const [said, setSaid] = useState<FlushResult | null>(null);
+  const clear = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(clear.current), []);
   return (
     <div className="-mx-5 flex min-h-14 flex-wrap items-center justify-between gap-3 border-t border-fg/10 px-5 py-3 text-sm sm:-mx-7 sm:px-7">
-      <span className="text-ink-60" role="status">
-        {signedIn ? (sent ? "Saved to your account" : "Saved to your account · follows you to every device") : "Saved in this browser"}
+      <span className={said && said !== "ok" ? "text-status-down" : "text-ink-60"} role="status">
+        {signedIn ? (said ? SAVE_NOW_SAID[said] : "Saved to your account · follows you to every device") : "Saved in this browser"}
       </span>
       {signedIn && (
         <button
           type="button"
           onClick={async () => {
-            await flushAccountPrefs();
-            setSent(true);
-            setTimeout(() => setSent(false), 2500);
+            setSaid(await flushAccountPrefs());
+            clearTimeout(clear.current);
+            clear.current = setTimeout(() => setSaid(null), 4000);
           }}
           className={buttonClasses("ghost", "sm")}
         >

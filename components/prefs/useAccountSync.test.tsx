@@ -3,7 +3,7 @@ import { act, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useAccountSync } from "./useAccountSync";
 import AccountPrefsChoice from "./AccountPrefsChoice";
-import { ACCOUNT_MARK_KEY, type AccountPrefsBoot } from "@/lib/account-prefs-keys";
+import { ACCOUNT_MARK_KEY, PENDING_KEY, type AccountPrefsBoot } from "@/lib/account-prefs-keys";
 import { flushAccountPrefs } from "@/lib/account-prefs-client";
 
 // Sending a signed-in account's preferences back as they change (#637).
@@ -141,5 +141,118 @@ describe("the question on a browser with its own choices", () => {
     await user.keyboard("{Escape}");
     screen.getByText("answered");
     expect(localStorage.getItem(ACCOUNT_MARK_KEY)).toBeNull();
+  });
+});
+
+describe("in step with the account, whatever the page does (#654)", () => {
+  const pending = () => JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null");
+
+  it("marks a change pending at once, and clears it once the account has it", async () => {
+    vi.useFakeTimers();
+    boot({ values: { "ctrlcenter:theme": "dark" } });
+    localStorage.setItem("ctrlcenter:theme", "dark");
+    const { result } = renderHook(() => useAccountSync("sam"));
+    localStorage.setItem("ctrlcenter:theme", "light");
+    act(() => result.current.changed());
+    // Before its send: a reload now keeps it.
+    expect(pending()).toEqual({ id: "sam", keys: ["ctrlcenter:theme"] });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(sent).toEqual([{ method: "PATCH", values: { "ctrlcenter:theme": "light" } }]);
+    expect(pending()).toBeNull();
+  });
+
+  it("sends what an earlier page left unconfirmed", async () => {
+    localStorage.setItem("ctrlcenter:theme", "light");
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: ["ctrlcenter:theme"] }));
+    boot({ values: { "ctrlcenter:theme": "dark" } });
+    renderHook(() => useAccountSync("sam"));
+    await vi.waitFor(() => expect(sent).toEqual([{ method: "PATCH", values: { "ctrlcenter:theme": "light" } }]));
+  });
+
+  it("sends one change at a time, in the order they were made", async () => {
+    const answers: (() => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => {
+        sent.push({ method: init.method!, values: JSON.parse(String(init.body)).values });
+        return new Promise<Response>((resolve) => answers.push(() => resolve(Response.json({ ok: true }))));
+      })
+    );
+    boot({ values: {} });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    localStorage.setItem("ctrlcenter:theme", "dark");
+    let first!: Promise<unknown>;
+    act(() => void (first = flushAccountPrefs()));
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    // A change while the first is still out.
+    localStorage.setItem("ctrlcenter:theme", "light");
+    let second!: Promise<unknown>;
+    act(() => void (second = flushAccountPrefs()));
+    // The second waits for the first's answer.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sent).toHaveLength(1);
+    answers[0]();
+    await first;
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].values).toEqual({ "ctrlcenter:theme": "light" });
+    answers[1]();
+    await second;
+    void result;
+  });
+
+  it("keeps a change too large for the account here, and still sends the rest", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const values = JSON.parse(String(init.body)).values;
+        sent.push({ method: init.method!, values });
+        return "ctrlcenter:themes" in values ? Response.json({ error: "Too big to keep." }, { status: 413 }) : Response.json({ ok: true });
+      })
+    );
+    boot({ values: {} });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    localStorage.setItem("ctrlcenter:themes", "x".repeat(5000));
+    localStorage.setItem("ctrlcenter:theme", "dark");
+    await act(async () => expect(await flushAccountPrefs()).toBe("ok"));
+    expect(sent.at(-1)).toEqual({ method: "PATCH", values: { "ctrlcenter:theme": "dark" } });
+    expect(result.current.tooLarge).toBe("Too big to keep.");
+    // A later change goes without it, and isn't refused for it.
+    localStorage.setItem("ctrlcenter:favorites", '["plex"]');
+    await act(async () => expect(await flushAccountPrefs()).toBe("ok"));
+    expect(sent.at(-1)).toEqual({ method: "PATCH", values: { "ctrlcenter:favorites": '["plex"]' } });
+  });
+
+  it("sends a big change as the page goes without keepalive, which a browser would refuse", async () => {
+    const inits: RequestInit[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        inits.push(init);
+        return Response.json({ ok: true });
+      })
+    );
+    boot({ values: {} });
+    renderHook(() => useAccountSync("sam"));
+    localStorage.setItem("ctrlcenter:theme", "dark");
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(() => expect(inits).toHaveLength(1));
+    expect(inits[0].keepalive).toBe(true);
+    localStorage.setItem("ctrlcenter:themes", "x".repeat(70_000));
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(() => expect(inits).toHaveLength(2));
+    expect(inits[1].keepalive).toBe(false);
+  });
+
+  it("says when a page isn't syncing, so a save that wasn't made isn't called saved", async () => {
+    expect(await flushAccountPrefs()).toBe("inactive");
+  });
+
+  it("asks its question with one object while it stands", () => {
+    localStorage.setItem("ctrlcenter:theme", "dark");
+    boot({ state: "ask", values: { "ctrlcenter:theme": "light" } });
+    const { result, rerender } = renderHook(() => useAccountSync("sam"));
+    const first = result.current.choice;
+    rerender();
+    expect(result.current.choice).toBe(first);
   });
 });

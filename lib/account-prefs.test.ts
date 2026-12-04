@@ -3,6 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {
   PrefsTooLargeError,
+  PrefsUnreadableError,
+  pruneAccountPrefs,
   cleanPrefs,
   exportAccountPrefs,
   importAccountPrefs,
@@ -114,5 +116,52 @@ describe("account preferences", () => {
     expect(parseBundledPrefs(undefined)).toEqual({});
     expect(parseBundledPrefs([])).toBeNull();
     expect(parseBundledPrefs({ "../x": {} })).toBeNull();
+  });
+});
+
+describe("never losing what an account keeps (#654)", () => {
+  const file = (id: string) => path.join(dir(), `${id}.json`);
+
+  it("doesn't take a file it can't read for none, or write over it", async () => {
+    // A directory where the file goes: reading it fails, as EACCES would.
+    await fs.mkdir(file("sam"), { recursive: true });
+    await expect(readAccountPrefs("sam")).rejects.toBeInstanceOf(PrefsUnreadableError);
+    await expect(patchAccountPrefs("sam", { [MODE_KEY]: "dark" })).rejects.toBeInstanceOf(PrefsUnreadableError);
+    await expect(replaceAccountPrefs("sam", { [MODE_KEY]: "dark" })).rejects.toBeInstanceOf(PrefsUnreadableError);
+    // The failure isn't remembered: once it reads, it's read.
+    await fs.rm(file("sam"), { recursive: true });
+    await fs.writeFile(file("sam"), JSON.stringify({ version: 1, values: { [MODE_KEY]: "light" } }));
+    expect(await readAccountPrefs("sam")).toEqual({ [MODE_KEY]: "light" });
+  });
+
+  it("starts afresh over a file that isn't JSON, as nothing in it can be kept", async () => {
+    await fs.mkdir(dir(), { recursive: true });
+    await fs.writeFile(file("sam"), "{ not json");
+    expect(await readAccountPrefs("sam")).toBeNull();
+    expect(await patchAccountPrefs("sam", { [MODE_KEY]: "dark" })).toEqual({ [MODE_KEY]: "dark" });
+  });
+
+  it("reads after a write in progress, never before it", async () => {
+    await replaceAccountPrefs("sam", { [MODE_KEY]: "light" });
+    resetAccountPrefsCache();
+    const writing = patchAccountPrefs("sam", { [MODE_KEY]: "dark" });
+    expect(await readAccountPrefs("sam")).toEqual({ [MODE_KEY]: "dark" });
+    await writing;
+  });
+
+  it("removes what's kept for accounts that are gone", async () => {
+    await replaceAccountPrefs("sam", { [MODE_KEY]: "dark" });
+    await replaceAccountPrefs("lee", { [MODE_KEY]: "light" });
+    await pruneAccountPrefs(["sam"]);
+    expect(await fs.readdir(dir())).toEqual(["sam.json"]);
+    expect(await readAccountPrefs("lee")).toBeNull();
+  });
+
+  it("starts a new account with none, whatever an account of its id left", async () => {
+    await replaceAccountPrefs("newbie", { [MODE_KEY]: "dark" });
+    const { addAccount } = await import("./config");
+    const { userSchema } = await import("./schema/auth");
+    await addAccount(userSchema.parse({ id: "newbie", role: "member", passwordHash: "h", passwordSalt: "s" }));
+    expect(await readAccountPrefs("newbie")).toBeNull();
   });
 });

@@ -2169,7 +2169,9 @@ async function phonePhase(run) {
         const ctx = await browser.newContext({ ...PHONE, colorScheme: scheme });
         // A new member lands on its welcome (#644), still to come each time.
         if (who === "member") await signInAs(ctx, MEMBER.id, MEMBER.password, (p) => p === "/welcome");
-        const own = who === "visitor" ? ["/login", `/invite/${token}`] : ["/welcome"];
+        // A member's You with a section open, which hides the page's header
+        // on a phone (#654).
+        const own = who === "visitor" ? ["/login", `/invite/${token}`] : ["/welcome", "/you?section=dashboard"];
         for (const address of [...pages, ...own]) {
           const name = address === "/" ? "home" : address.startsWith("/invite/") ? "invite" : address.slice(1).replace(/[^a-z0-9]+/gi, "-");
           await run(ctx, address, `phone-${name}-${who}-${scheme}`, (page) => sideways(page, address));

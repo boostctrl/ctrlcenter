@@ -4,6 +4,7 @@ import { FOUNDING_ACCOUNT_ID, MAX_PASSKEYS, totpAuthSchema, userSchema, type Pas
 import { accountsOf } from "../accounts";
 import { accountGroups, removeGroup, renameGroup, withGroups } from "../account-groups";
 import { mutate, NotFoundError } from "./store";
+import { removeAccountPrefs } from "../account-prefs";
 
 // Edit one account inside the write queue. The first write of any account
 // materialises `users` from the legacy fields (a file 3.0 wrote lists none);
@@ -49,6 +50,9 @@ export async function addAccount(user: User): Promise<void> {
       groups: withGroups(config.auth.groups, user.groups),
     };
   });
+  // A new account starts with no preferences, whatever an account of the
+  // same id once left behind (#654).
+  await removeAccountPrefs(user.id);
 }
 
 // The moment an account signed in, for the Users list.

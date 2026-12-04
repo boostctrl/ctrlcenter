@@ -17,6 +17,29 @@ export type YouBoard = { id: string; name: string };
 export type YouGroup = { id: string; name: string };
 export type YouWidget = { id: string; name: string };
 
+// What a change the account must have says when it didn't get there
+// (#654): it stays in this browser, and the server still draws the old.
+const NOT_SAVED = "Couldn't save that to your account. Try again in a moment.";
+
+// A save's outcome, shown under its row until the next one.
+function useSaveNote() {
+  const [note, setNote] = useState("");
+  const track = (saved: Promise<boolean>) =>
+    saved.then((ok) => {
+      setNote(ok ? "" : NOT_SAVED);
+      return ok;
+    });
+  return { note, track };
+}
+
+function SaveNote({ note }: { note: string }) {
+  return note ? (
+    <p role="alert" className="mt-1.5 text-sm text-status-down">
+      {note}
+    </p>
+  ) : null;
+}
+
 // A signed-in member's own dashboard (#643): where the site's address
 // takes them, their favorites, My board, and what they hid with
 // Customize, each to show again. Only they see any of it.
@@ -32,6 +55,7 @@ export default function DashboardSection({
   widgets: YouWidget[];
 }) {
   const { start, setStart, hiddenApps, hiddenGroups, showApp, showGroup, showAll } = useMyDashboard();
+  const startSave = useSaveNote();
   // Only what they can still see; a choice for something gone stays
   // stored, out of the way.
   const hiddenAppList = apps.filter((a) => hiddenApps.has(a.id));
@@ -45,7 +69,7 @@ export default function DashboardSection({
           <select
             aria-label="Start board"
             value={startId}
-            onChange={(e) => setStart(e.target.value || null)}
+            onChange={(e) => void startSave.track(setStart(e.target.value || null))}
             className="accent-focus min-w-0 rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 text-sm text-fg outline-none sm:w-60"
           >
             <option value="">{boards[0].name} (the site&apos;s first)</option>
@@ -55,6 +79,7 @@ export default function DashboardSection({
               </option>
             ))}
           </select>
+          <SaveNote note={startSave.note} />
         </Row>
       )}
       <FavoritesSection apps={apps} />
@@ -113,12 +138,13 @@ function MyBoardRow({ widgets }: { widgets: YouWidget[] }) {
   const router = useRouter();
   const confirm = useConfirm();
   const [adding, setAdding] = useState("");
+  const { note, track } = useSaveNote();
   const byId = new Map(widgets.map((w) => [w.id, w]));
   // Only the widgets this person can still see; one gone stays stored,
   // out of the way, as a favorite does.
   const chosen = (mine ?? []).filter((id) => byId.has(id));
   const rest = widgets.filter((w) => !mine?.includes(w.id));
-  const keep = (ids: string[]) => setMine([...ids, ...(mine ?? []).filter((id) => !byId.has(id))]);
+  const keep = (ids: string[]) => track(setMine([...ids, ...(mine ?? []).filter((id) => !byId.has(id))]));
   const move = (i: number, by: number) => {
     const next = [...chosen];
     const j = i + by;
@@ -134,13 +160,14 @@ function MyBoardRow({ widgets }: { widgets: YouWidget[] }) {
         <button
           type="button"
           onClick={async () => {
-            await setMine([]);
-            router.refresh();
+            // The menus list it once the account has it.
+            if (await track(setMine([]))) router.refresh();
           }}
           className={buttonClasses("ghost", "sm")}
         >
           Make my board
         </button>
+        <SaveNote note={note} />
       </Row>
     );
   }
@@ -212,14 +239,14 @@ function MyBoardRow({ widgets }: { widgets: YouWidget[] }) {
                 danger: true,
               });
               if (!ok) return;
-              await setMine(null);
-              router.refresh();
+              if (await track(setMine(null))) router.refresh();
             }}
             className={buttonClasses("ghost", "sm")}
           >
             Remove my board
           </button>
         </div>
+        <SaveNote note={note} />
       </div>
     </Row>
   );

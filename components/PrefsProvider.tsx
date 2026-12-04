@@ -18,6 +18,7 @@ import {
   saveFavorites,
   loadDashboard,
   saveDashboard,
+  DASHBOARD_KEY,
   EMPTY_DASHBOARD,
   type DashboardPrefs,
   type Units,
@@ -30,7 +31,7 @@ import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import { useScheduledTheme, type ScheduleProps, type ThemeScheduleValue } from "./prefs/useScheduledTheme";
 import { useAccountSync } from "./prefs/useAccountSync";
 import AccountPrefsChoice, { PrefsTooLarge } from "./prefs/AccountPrefsChoice";
-import { flushAccountPrefs } from "@/lib/account-prefs-client";
+import { flushAccountPrefs, readLocalPrefs, sendPrefs } from "@/lib/account-prefs-client";
 
 // The open board's own theme (#337), set by BoardTheme while it's mounted.
 const BoardThemeContext = createContext<((theme: DefaultTheme | null) => void) | null>(null);
@@ -104,13 +105,14 @@ export type MyDashboardValue = {
   // Back to the site's layout: everything hidden shows again.
   showAll: () => void;
   // The board the site's address opens for them, or null for the site's
-  // first; the server reads it from the account, so it's sent at once.
+  // first; the server reads it from the account, so it's sent at once,
+  // resolving to whether the account has it (#654).
   start: string | null;
-  setStart: (id: string | null) => Promise<void>;
+  setStart: (id: string | null) => Promise<boolean>;
   // My board: the site's widgets they put on it, in order, or null while
   // they have none. Read on the server too, so sent at once.
   mine: string[] | null;
-  setMine: (ids: string[] | null) => Promise<void>;
+  setMine: (ids: string[] | null) => Promise<boolean>;
 };
 
 // The look plus the global reset and, when the site runs a day/night
@@ -305,11 +307,21 @@ export function PrefsProvider({
   );
   // Stored before the send, which reads the browser's copy: `/` and My
   // board are drawn on the server, from the account's.
-  const storeNow = useCallback((next: DashboardPrefs) => {
-    saveDashboard(next);
-    setDashboard(next);
-    return flushAccountPrefs();
-  }, []);
+  // A page that isn't syncing (the account's question set aside) still
+  // sends this one key, which the account must have to draw them (#654).
+  const accountId = account?.id ?? null;
+  const storeNow = useCallback(
+    async (next: DashboardPrefs): Promise<boolean> => {
+      saveDashboard(next);
+      setDashboard(next);
+      const flushed = await flushAccountPrefs();
+      if (flushed !== "inactive") return flushed === "ok";
+      if (!accountId) return false;
+      const raw = readLocalPrefs()[DASHBOARD_KEY] ?? null;
+      return (await sendPrefs("PATCH", { [DASHBOARD_KEY]: raw })).result === "ok";
+    },
+    [accountId]
+  );
   const setStart = useCallback(
     (id: string | null) => {
       const { start: _drop, ...rest } = dashboard;

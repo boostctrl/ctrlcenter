@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { accountPrefsScript, ACCOUNT_MARK_KEY, VISITOR_KEY, type AccountPrefs } from "@/lib/account-prefs-keys";
+import { accountPrefsScript, ACCOUNT_MARK_KEY, PENDING_KEY, VISITOR_KEY, type AccountPrefs } from "@/lib/account-prefs-keys";
 import { serializeForScript } from "@/lib/serialize";
 
 // The inline script that brings an account's preferences into the browser
 // before the first paint (#637), run as the page runs it.
-function load(id: string | null, values: AccountPrefs | null = null) {
+function load(id: string | null, values: AccountPrefs | null = null, extra: { unavailable?: boolean } = {}) {
   delete window.__ccAccountPrefs;
-  new Function(accountPrefsScript(serializeForScript({ id, values })))();
+  new Function(accountPrefsScript(serializeForScript({ id, values, ...extra })))();
   return window.__ccAccountPrefs;
 }
 const store = () =>
@@ -86,5 +86,32 @@ describe("bringing an account's preferences in (#637)", () => {
     load("sam", { "ctrlcenter:theme": sly });
     expect(accountPrefsScript(serializeForScript({ id: "sam", values: { "ctrlcenter:theme": sly } }))).not.toContain("</script>");
     expect(localStorage.getItem("ctrlcenter:theme")).toBe(sly);
+  });
+
+  it("keeps what this browser changed and the account hasn't confirmed (#654)", () => {
+    localStorage.setItem(ACCOUNT_MARK_KEY, "sam");
+    localStorage.setItem("ctrlcenter:theme", "light");
+    localStorage.setItem("ctrlcenter:font", '{"dark":"mono"}');
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: ["ctrlcenter:theme"] }));
+    // The page was drawn from the account's older copy.
+    expect(load("sam", { "ctrlcenter:theme": "dark", "ctrlcenter:font": '{"dark":"inter"}' })).toMatchObject({ state: "ok" });
+    expect(localStorage.getItem("ctrlcenter:theme")).toBe("light");
+    expect(localStorage.getItem("ctrlcenter:font")).toBe('{"dark":"inter"}');
+    // Another account's pending changes aren't this one's, and sign-out
+    // takes them with it.
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "lee", keys: ["ctrlcenter:font"] }));
+    load("sam", { "ctrlcenter:theme": "dark" });
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+    expect(localStorage.getItem("ctrlcenter:theme")).toBe("dark");
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: ["ctrlcenter:theme"] }));
+    load(null);
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+  });
+
+  it("leaves the browser alone, and doesn't sync, when the account's copy couldn't be read (#654)", () => {
+    localStorage.setItem(ACCOUNT_MARK_KEY, "sam");
+    localStorage.setItem("ctrlcenter:theme", "light");
+    expect(load("sam", null, { unavailable: true })).toBeUndefined();
+    expect(localStorage.getItem("ctrlcenter:theme")).toBe("light");
   });
 });

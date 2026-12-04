@@ -231,6 +231,22 @@ describe("You: one page for your own settings (#638)", () => {
     dash.getByRole("button", { name: "Make my board" });
   });
 
+  it("sends My board to the account even when the page isn't syncing, and says when it couldn't (#654)", async () => {
+    const user = userEvent.setup();
+    mount({ section: "dashboard" });
+    const dash = within(panel("Your dashboard"));
+    // The page isn't syncing (no account copy came with it): the key goes
+    // on its own.
+    await user.click(dash.getByRole("button", { name: "Make my board" }));
+    expect(sent.at(-1)).toMatchObject({ url: "/api/account/prefs", method: "PATCH", body: { values: { "ctrlcenter:dashboard": expect.stringContaining('"mine":[]') } } });
+    expect(dash.queryByRole("alert")).toBeNull();
+    // The account can't be reached: it says so.
+    vi.mocked(fetch).mockImplementation(async () => Response.json({ error: "down" }, { status: 503 }));
+    await user.selectOptions(dash.getByRole("combobox", { name: "Widget to add to My board" }), "Media");
+    await user.click(dash.getAllByRole("button", { name: "Add" }).at(-1)!);
+    expect(dash.getByRole("alert").textContent).toBe("Couldn't save that to your account. Try again in a moment.");
+  });
+
   it("offers a visitor no My board, start board or hidden list", () => {
     mount({ visitor: true, section: "dashboard" });
     const favorites = within(panel("Favorites"));

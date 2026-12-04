@@ -12,7 +12,7 @@ import {
 } from "@/lib/uploads";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { accountsOf } from "@/lib/accounts";
-import { exportAccountPrefs, importAccountPrefs, parseBundledPrefs } from "@/lib/account-prefs";
+import { exportAccountPrefs, importAccountPrefs, parseBundledPrefs, pruneAccountPrefs } from "@/lib/account-prefs";
 
 // Admin-only: gated by the proxy matcher AND re-checked here, so a proxy
 // bypass can't reach the export or the import on its own. GET exports the
@@ -135,7 +135,10 @@ export async function POST(request: NextRequest) {
   }
   const config = await replaceConfig(parsed.data);
   await writeBundledIcons(icons);
-  await importAccountPrefs(prefs, accountsOf(config.auth).map((u) => u.id));
+  const ids = accountsOf(config.auth).map((u) => u.id);
+  await importAccountPrefs(prefs, ids);
+  // An account the file doesn't have takes its preferences with it (#654).
+  await pruneAccountPrefs(ids);
   if (notes.data.length > 0) {
     await loadHistory();
     importOutageNotes(notes.data);

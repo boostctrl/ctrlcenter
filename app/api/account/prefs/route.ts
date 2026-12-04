@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { viewerOf } from "@/lib/api-auth";
-import { PrefsTooLargeError, patchAccountPrefs, readAccountPrefs, replaceAccountPrefs } from "@/lib/account-prefs";
+import { PrefsTooLargeError, PrefsUnreadableError, patchAccountPrefs, readAccountPrefs, replaceAccountPrefs } from "@/lib/account-prefs";
 import { ACCOUNT_PREF_KEYS, MAX_ACCOUNT_PREFS_BYTES } from "@/lib/account-prefs-keys";
 
 // The signed-in account's own preferences (#637): the look, favorites and
@@ -23,11 +23,20 @@ const patchSchema = z.object({ values: keyed(value.nullable()) });
 const accountOf = (viewer: Awaited<ReturnType<typeof viewerOf>>) => (viewer && !viewer.token ? viewer.account.id : null);
 
 const unauthorized = () => NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+// The file is there but couldn't be read (#654): nothing is written over it,
+// and the browser tries again later.
+const unreadable = () =>
+  NextResponse.json({ error: "Your account's preferences couldn't be read just now; nothing was changed." }, { status: 503 });
 
 export async function GET(request: NextRequest) {
   const id = accountOf(await viewerOf(request));
   if (!id) return unauthorized();
-  return NextResponse.json({ values: (await readAccountPrefs(id)) ?? null }, { headers: { "Cache-Control": "no-store" } });
+  try {
+    return NextResponse.json({ values: (await readAccountPrefs(id)) ?? null }, { headers: { "Cache-Control": "no-store" } });
+  } catch (e) {
+    if (e instanceof PrefsUnreadableError) return unreadable();
+    throw e;
+  }
 }
 
 async function write(request: NextRequest, id: string, replace: boolean) {
@@ -40,6 +49,7 @@ async function write(request: NextRequest, id: string, replace: boolean) {
     return NextResponse.json({ ok: true, size: JSON.stringify(values).length });
   } catch (e) {
     if (e instanceof PrefsTooLargeError) return NextResponse.json({ error: e.message }, { status: 413 });
+    if (e instanceof PrefsUnreadableError) return unreadable();
     throw e;
   }
 }

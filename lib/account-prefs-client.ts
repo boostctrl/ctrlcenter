@@ -5,6 +5,7 @@
 import {
   ACCOUNT_MARK_KEY,
   ACCOUNT_PREF_KEYS,
+  PENDING_KEY,
   type AccountPrefs,
   type AccountPrefsBoot,
 } from "./account-prefs-keys";
@@ -43,6 +44,50 @@ export function writeLocalPrefs(values: AccountPrefs): void {
 export function markAccount(id: string): void {
   try {
     window.localStorage.setItem(ACCOUNT_MARK_KEY, id);
+  } catch {
+    // ignore
+  }
+}
+
+// The keys this browser changed for `id` that the account hasn't confirmed
+// (#654), kept across a reload.
+export function readPending(id: string): string[] {
+  try {
+    const p = JSON.parse(window.localStorage.getItem(PENDING_KEY) ?? "null") as { id?: unknown; keys?: unknown } | null;
+    return p && p.id === id && Array.isArray(p.keys) ? p.keys.filter((k): k is string => typeof k === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePending(id: string, keys: string[]): void {
+  try {
+    if (keys.length === 0) window.localStorage.removeItem(PENDING_KEY);
+    else window.localStorage.setItem(PENDING_KEY, JSON.stringify({ id, keys }));
+  } catch {
+    // ignore
+  }
+}
+
+export function addPending(id: string, keys: string[]): void {
+  if (keys.length === 0) return;
+  writePending(id, [...new Set([...readPending(id), ...keys])]);
+}
+
+// The keys the account now holds as this browser has them: confirmed, unless
+// they changed again while the send was out.
+export function settlePending(id: string, sent: Record<string, string | null>): void {
+  const now = readLocalPrefs();
+  const confirmed = (k: string) => k in sent && (sent[k] ?? undefined) === now[k as keyof AccountPrefs];
+  writePending(
+    id,
+    readPending(id).filter((k) => !confirmed(k))
+  );
+}
+
+export function clearPending(): void {
+  try {
+    window.localStorage.removeItem(PENDING_KEY);
   } catch {
     // ignore
   }
@@ -94,11 +139,18 @@ export async function sendPrefs(
   }
 }
 
-// What sign-out waits on: the sync's pending send, if a page has one.
-let flusher: (() => Promise<void>) | null = null;
-export function registerPrefsFlush(f: (() => Promise<void>) | null): void {
+// What a flush did: sent (or nothing to send), refused as too large, failed,
+// or nothing to flush through, the page not syncing (a visitor, or the
+// account's question unanswered).
+export type FlushResult = SendResult | "inactive";
+
+// What sign-out and Save now wait on: the sync's pending send, if a page
+// has one.
+let flusher: (() => Promise<SendResult>) | null = null;
+export function registerPrefsFlush(f: (() => Promise<SendResult>) | null): void {
   flusher = f;
 }
-export async function flushAccountPrefs(): Promise<void> {
-  await flusher?.().catch(() => undefined);
+export async function flushAccountPrefs(): Promise<FlushResult> {
+  if (!flusher) return "inactive";
+  return flusher().catch((): SendResult => "failed");
 }
