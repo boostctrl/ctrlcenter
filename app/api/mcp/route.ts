@@ -13,6 +13,37 @@ import { log, errorReason } from "@/lib/log";
 const MAX_BYTES = 256 * 1024;
 const NOT_ALLOWED = { status: 405, headers: { Allow: "POST" } };
 
+const originHost = (origin: string): string | null => {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return null;
+  }
+};
+
+// The body as text, or null past MAX_BYTES (#659): refused on its declared
+// length before anything is read, and counted in bytes as it arrives, so
+// an oversized one is never held whole.
+async function readCapped(request: NextRequest): Promise<string | null> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BYTES) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 export async function POST(request: NextRequest) {
   const config = await readConfigInternal();
   if (!config.settings.mcp.enabled) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -24,13 +55,15 @@ export async function POST(request: NextRequest) {
     );
   }
   // A page elsewhere has no business here, whatever it holds (the protocol
-  // asks a server to refuse a foreign Origin, against DNS rebinding).
+  // asks a server to refuse a foreign Origin, against DNS rebinding), and
+  // nor has a sandboxed one, whose Origin is "null" (#659): one that isn't
+  // an address is refused, not a crash.
   const origin = request.headers.get("origin");
-  if (origin && new URL(origin).host !== request.nextUrl.host) {
+  if (origin !== null && originHost(origin) !== request.nextUrl.host) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const text = await request.text();
-  if (text.length > MAX_BYTES) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  const text = await readCapped(request);
+  if (text === null) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
   let message: unknown;
   try {
     message = JSON.parse(text);

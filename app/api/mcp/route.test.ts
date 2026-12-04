@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { NextRequest } from "next/server";
 import fs from "node:fs/promises";
 import * as YAML from "js-yaml";
 import { useScratchConfig, request, adminSession, memberSession } from "@/lib/testing/routes";
@@ -134,6 +135,26 @@ describe("POST /api/mcp", () => {
     expect((await rpc("ping", undefined, { token: samToken, headers: { origin: "https://evil.example" } })).status).toBe(403);
     expect(((await (await rpc("sampling/createMessage", {}, { token: samToken })).json()) as { error: { code: number } }).error.code).toBe(-32601);
     expect((await GET()).status).toBe(405);
+  });
+
+  // #659: a sandboxed page's Origin, and a body past the cap in bytes.
+  it("refuses a null Origin, and a body past its size, counted in bytes", async () => {
+    expect((await rpc("ping", undefined, { token: samToken, headers: { origin: "null" } })).status).toBe(403);
+    const raw = (body: string, headers: Record<string, string> = {}) =>
+      POST(
+        new NextRequest("http://localhost/api/mcp", {
+          method: "POST",
+          headers: { host: new URL(request("/").url).host, authorization: `Bearer ${samToken}`, "content-type": "application/json", ...headers },
+          body,
+        })
+      );
+    // Under 256 KB in characters, over it in bytes.
+    const accented = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", params: { pad: "é".repeat(140 * 1024) } });
+    expect(accented.length).toBeLessThan(256 * 1024);
+    expect((await raw(accented)).status).toBe(413);
+    // Refused on its declared length, before it's read.
+    expect((await raw("{}", { "content-length": String(1024 * 1024) })).status).toBe(413);
+    expect((await raw(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }))).status).toBe(200);
   });
 
   it("isn't there while it's off", async () => {

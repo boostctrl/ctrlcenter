@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { startFakeServices, FAKE_KEY } from "../../scripts/fake-services.mjs";
 import {
+  forgetJellyfinReadings,
   getJellyfinDetail,
   getJellyfinSnapshot,
   isBehind,
@@ -113,6 +114,66 @@ describe("against the sample Jellyfin", () => {
     expect(new Uint8Array(image.body).slice(1, 4)).toEqual(new Uint8Array([0x50, 0x4e, 0x47]));
     await expect(jellyfinImage(cfg, "../x")).rejects.toThrow("Not an item");
     await expect(getJellyfinSnapshot({ ...cfg, apiKey: "wrong" })).rejects.toThrow("Invalid API key");
+  });
+
+  // #659: the page polls every few seconds; what changes slowly isn't read
+  // each time.
+  it("reads what changes slowly once every few minutes, the sessions each time", async () => {
+    forgetJellyfinReadings();
+    const outer = globalThis.fetch;
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (url: string | URL | Request, init?: RequestInit) => {
+      const u = new URL(String(url));
+      if (u.pathname.startsWith("/jellyfin")) asked.push(u.pathname.replace(/^\/jellyfin/, ""));
+      return outer(url, init);
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      await getJellyfinDetail(cfg);
+      expect(asked).toContain("/Library/VirtualFolders");
+      const all = asked.length;
+      asked.length = 0;
+      const again = await getJellyfinDetail(cfg);
+      expect(asked).toEqual(["/Sessions"]);
+      expect(again.libraries).toHaveLength(4);
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      asked.length = 0;
+      await getJellyfinDetail(cfg);
+      expect(asked).toHaveLength(all);
+    } finally {
+      vi.useRealTimers();
+      vi.stubGlobal("fetch", outer);
+    }
+  });
+
+  it("reads a poster no further than its cap, and lets go of one it refuses (#659)", async () => {
+    const outer = globalThis.fetch;
+    const stream = (chunks: number, size: number) => {
+      const s = { pulled: 0, cancelled: false };
+      const body = new ReadableStream<Uint8Array>({
+        pull(c) {
+          if (s.pulled++ < chunks) c.enqueue(new Uint8Array(size));
+          else c.close();
+        },
+        cancel() {
+          s.cancelled = true;
+        },
+      });
+      return { s, body };
+    };
+    try {
+      const big = stream(8, 512 * 1024);
+      vi.stubGlobal("fetch", async () => new Response(big.body, { headers: { "content-type": "image/png" } }));
+      await expect(jellyfinImage(cfg, ID)).rejects.toThrow("Response too large");
+      expect(big.s.cancelled).toBe(true);
+      expect(big.s.pulled).toBeLessThan(8);
+      const refused = stream(1, 10);
+      vi.stubGlobal("fetch", async () => new Response(refused.body, { status: 401 }));
+      await expect(jellyfinImage(cfg, ID)).rejects.toThrow();
+      expect(refused.s.cancelled).toBe(true);
+    } finally {
+      vi.stubGlobal("fetch", outer);
+    }
   });
 
   it("says what answered the connection check", async () => {

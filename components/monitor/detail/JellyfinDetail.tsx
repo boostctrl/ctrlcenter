@@ -90,26 +90,32 @@ export default function JellyfinDetail({ id, data }: { id: string; data: Jellyfi
         </Section>
       )}
 
-      <Section title="Now playing" count={data.sessions.length} flush>
+      <Section title="Now playing" count={data.streamCount} flush>
         {data.sessions.length > 0 ? (
-          <List>
-            {data.sessions.map((s, i) => (
-              <Row
-                key={`${s.user}-${s.title}-${i}`}
-                leading={<GlyphBubble name={s.paused ? "pause" : "play"} tone={s.paused ? "muted" : "up"} />}
-                primary={s.title}
-                title={s.title}
-                secondary={[s.user, s.paused ? "Paused" : "Playing", s.player, s.remote ? "Remote" : ""].filter(Boolean).join(" · ")}
-                trailing={
-                  <>
-                    <Pill tone={s.playback === "transcode" ? "info" : "muted"}>{s.playback === "transcode" ? "Transcode" : "Direct"}</Pill>
-                    <span>{Math.round(s.progress)}%</span>
-                  </>
-                }
-                below={<UsageBar ratio={s.progress / 100} tone={s.paused ? "muted" : undefined} className="h-1" />}
-              />
-            ))}
-          </List>
+          <>
+            <List>
+              {data.sessions.map((s, i) => (
+                <Row
+                  key={`${s.user}-${s.title}-${i}`}
+                  leading={<GlyphBubble name={s.paused ? "pause" : "play"} tone={s.paused ? "muted" : "up"} />}
+                  primary={s.title}
+                  title={s.title}
+                  secondary={[s.user, s.paused ? "Paused" : "Playing", s.player, s.remote ? "Remote" : ""].filter(Boolean).join(" · ")}
+                  trailing={
+                    <>
+                      <Pill tone={s.playback === "transcode" ? "info" : "muted"}>{s.playback === "transcode" ? "Transcode" : "Direct"}</Pill>
+                      <span>{Math.round(s.progress)}%</span>
+                    </>
+                  }
+                  below={<UsageBar ratio={s.progress / 100} tone={s.paused ? "muted" : undefined} className="h-1" />}
+                />
+              ))}
+            </List>
+            {/* The list holds the first few; the count is every stream (#659). */}
+            {data.streamCount > data.sessions.length && (
+              <p className="px-5 py-3 text-sm text-ink-55">{data.streamCount - data.sessions.length} more not listed.</p>
+            )}
+          </>
         ) : (
           <EmptyRow>Nobody is watching right now.</EmptyRow>
         )}

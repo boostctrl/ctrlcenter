@@ -8,8 +8,10 @@
 // scheduled tasks that failed. Strictly read-only.
 
 import { ServiceError, serviceBase, serviceFetch, serviceRequest, parseJson, throwForStatus, runProbe, type ProbeResult } from "./http";
+import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { log, errorReason } from "../log";
+import { readCappedBytes } from "../fetch-body";
 
 export type JellyfinConfig = { url: string; apiKey: string };
 
@@ -267,11 +269,23 @@ export function isBehind(version: string, latest: string | null): boolean {
   return false;
 }
 
-export async function getJellyfinDetail(cfg: JellyfinConfig): Promise<JellyfinDetail> {
+// What the page shows that changes slowly: the server's name and version,
+// the libraries and their counts, what was added lately and the failed
+// tasks, a dozen requests between them. Read once every SLOW_MS a server,
+// not at the page's live rate (#659); the sessions alone are read each
+// time. A reading with a part that failed isn't kept, so it's tried again
+// on the next poll.
+const SLOW_MS = 5 * 60_000;
+type Slow = { info: RawInfo | null; libs: JellyfinLibrary[] | null; recent: unknown; tasks: unknown };
+const slowState = globalSingleton<Map<string, { at: number; value: Promise<Slow> }>>("__ctrlcenterJellyfinSlow", () => new Map());
+
+function slowParts(cfg: JellyfinConfig): Promise<Slow> {
+  const key = createHash("sha256").update(`${serviceBase(cfg.url)}\n${cfg.apiKey}`).digest("hex");
+  const held = slowState.get(key);
+  if (held && Date.now() - held.at < SLOW_MS) return held.value;
   const quiet = <T,>(p: Promise<T>) => p.catch(() => null);
-  const [info, sessions, libs, recent, tasks, latest] = await Promise.all([
+  const value = Promise.all([
     jellyfinJson<RawInfo>(cfg, "/System/Info"),
-    jellyfinJson<unknown>(cfg, "/Sessions?activeWithinSeconds=960"),
     quiet(libraries(cfg)),
     quiet(
       jellyfinJson<unknown>(
@@ -280,18 +294,41 @@ export async function getJellyfinDetail(cfg: JellyfinConfig): Promise<JellyfinDe
       )
     ),
     quiet(jellyfinJson<unknown>(cfg, "/ScheduledTasks?isHidden=false")),
+  ]).then(([info, libs, recent, tasks]) => ({ info, libs, recent, tasks }));
+  const entry = { at: Date.now(), value };
+  slowState.set(key, entry);
+  const drop = () => {
+    if (slowState.get(key) === entry) slowState.delete(key);
+  };
+  value.then((v) => {
+    if (v.libs === null || v.recent === null || v.tasks === null) drop();
+  }, drop);
+  // A stale one goes: a server since removed, or a key since changed.
+  for (const [k, e] of slowState) if (Date.now() - e.at >= SLOW_MS) slowState.delete(k);
+  return value;
+}
+
+// For the tests: forget what's held.
+export function forgetJellyfinReadings(): void {
+  slowState.clear();
+}
+
+export async function getJellyfinDetail(cfg: JellyfinConfig): Promise<JellyfinDetail> {
+  const [slow, sessions, latest] = await Promise.all([
+    slowParts(cfg),
+    jellyfinJson<unknown>(cfg, "/Sessions?activeWithinSeconds=960"),
     latestRelease(),
   ]);
-  const version = str(info?.Version, 40);
+  const version = str(slow.info?.Version, 40);
   return {
     version,
-    serverName: str(info?.ServerName, 60),
+    serverName: str(slow.info?.ServerName, 60),
     latest,
     updateAvailable: isBehind(version, latest),
     ...mapJellyfinSessions(sessions),
-    libraries: libs ?? [],
-    recent: mapJellyfinRecent(recent),
-    failedTasks: mapJellyfinTasks(tasks),
+    libraries: slow.libs ?? [],
+    recent: mapJellyfinRecent(slow.recent),
+    failedTasks: mapJellyfinTasks(slow.tasks),
   };
 }
 
@@ -299,19 +336,27 @@ export async function getJellyfinDetail(cfg: JellyfinConfig): Promise<JellyfinDe
 // the browser never needs it, and only a raster image is passed on.
 export const JELLYFIN_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-export async function jellyfinImage(cfg: JellyfinConfig, item: string): Promise<{ type: string; body: ArrayBuffer }> {
+// Read capped as it arrives, and a body not taken is cancelled (#659),
+// rather than read whole before its size was known, or left open.
+export async function jellyfinImage(cfg: JellyfinConfig, item: string): Promise<{ type: string; body: Uint8Array<ArrayBuffer> }> {
   if (!ITEM_ID.test(item)) throw new ServiceError("Not an item");
   const res = await serviceFetch(`${serviceBase(cfg.url)}/Items/${item}/Images/Primary?fillHeight=156&fillWidth=104&quality=85`, {
     headers: headers(cfg),
   });
-  throwForStatus(res, KEY_ERRORS);
+  const refuse = async (e: unknown): Promise<never> => {
+    await res.body?.cancel().catch(() => undefined);
+    throw e;
+  };
   const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-  if (!IMAGE_TYPES.has(type)) throw new ServiceError("Not an image");
-  const declared = Number(res.headers.get("content-length"));
-  if (declared > JELLYFIN_IMAGE_MAX_BYTES) throw new ServiceError("Response too large");
-  const body = await res.arrayBuffer();
-  if (body.byteLength > JELLYFIN_IMAGE_MAX_BYTES) throw new ServiceError("Response too large");
-  return { type, body };
+  try {
+    throwForStatus(res, KEY_ERRORS);
+    if (!IMAGE_TYPES.has(type)) throw new ServiceError("Not an image");
+  } catch (e) {
+    return refuse(e);
+  }
+  const bytes = await readCappedBytes(res, JELLYFIN_IMAGE_MAX_BYTES);
+  if (bytes === null) return refuse(new ServiceError("Response too large"));
+  return { type, body: new Uint8Array(bytes) };
 }
 
 // Fresh reachability check for "Test connection": /System/Info needs the
