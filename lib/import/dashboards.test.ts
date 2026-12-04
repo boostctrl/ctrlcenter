@@ -120,7 +120,8 @@ describe("Homer (#544)", () => {
       ["Gitea", "", "Media", false],
       ["Downloads", "", "", false],
     ]);
-    expect(p.apps[1].check).toEqual({ monitor: true, checkType: "http", expectStatus: "200, 401" });
+    // Homer's Ping asks from the browser, which follows redirects (#657).
+    expect(p.apps[1].check).toEqual({ monitor: true, checkType: "http", expectStatus: "200, 401, 300-399" });
     expect(p.bookmarks).toEqual([expect.objectContaining({ name: "Github", url: "https://github.com", icon: "github", group: "Links" })]);
     expect(p.integrations).toEqual([
       expect.objectContaining({ type: "sonarr", name: "", url: "https://sonarr.lan", apiKey: "abc" }),

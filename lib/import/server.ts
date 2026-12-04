@@ -7,13 +7,21 @@ import { readConfigInternal } from "../config";
 import type { ImportMerge } from "../config/import";
 import { iconSetIndex } from "../discovery-server";
 import { readImport } from "./read";
-import { MAX_IMPORT_BYTES, MAX_IMPORT_FILES, type ImportPreview } from "./types";
+import {
+  MAX_IMPORT_APPS,
+  MAX_IMPORT_BOOKMARKS,
+  MAX_IMPORT_BYTES,
+  MAX_IMPORT_CHANNELS,
+  MAX_IMPORT_FILES,
+  MAX_IMPORT_INTEGRATIONS,
+  type ImportPreview,
+} from "./types";
 
 export const filesSchema = z.object({
   files: z
     .array(z.object({ name: z.string().max(200), text: z.string() }))
     .min(1)
-    .max(MAX_IMPORT_FILES)
+    .max(MAX_IMPORT_FILES, { message: `${MAX_IMPORT_FILES} files at most, pasted text counting as one.` })
     .refine((files) => files.reduce((n, f) => n + f.text.length, 0) <= MAX_IMPORT_BYTES, {
       message: "Those files are too big to import: 2 MB at most.",
     }),
@@ -22,6 +30,7 @@ export const filesSchema = z.object({
 export async function previewImport(files: z.infer<typeof filesSchema>["files"]): Promise<ImportPreview> {
   const [config, icons] = await Promise.all([readConfigInternal(), iconSetIndex()]);
   return readImport(files, { icons }, {
+    groups: config.groups.map((g) => g.name),
     apps: config.apps,
     bookmarks: config.bookmarks,
     integrations: config.integrations,
@@ -29,12 +38,18 @@ export async function previewImport(files: z.infer<typeof filesSchema>["files"])
   });
 }
 
-// What the admin picked, as the preview gave it.
+// What the admin picked, as the preview gave it: no more of each than the
+// preview lists (#657).
+const picks = (max: number, noun: string) =>
+  z
+    .array(z.record(z.string(), z.unknown()))
+    .max(max, { message: `One import brings in ${max} ${noun} at most.` })
+    .default([]);
 export const picksSchema = z.object({
-  apps: z.array(z.record(z.string(), z.unknown())).max(1000).default([]),
-  bookmarks: z.array(z.record(z.string(), z.unknown())).max(2000).default([]),
-  integrations: z.array(z.record(z.string(), z.unknown())).max(50).default([]),
-  channels: z.array(z.record(z.string(), z.unknown())).max(50).default([]),
+  apps: picks(MAX_IMPORT_APPS, "apps"),
+  bookmarks: picks(MAX_IMPORT_BOOKMARKS, "bookmarks"),
+  integrations: picks(MAX_IMPORT_INTEGRATIONS, "integrations"),
+  channels: picks(MAX_IMPORT_CHANNELS, "alert channels"),
 });
 type Picks = z.infer<typeof picksSchema>;
 

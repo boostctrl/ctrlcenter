@@ -28,6 +28,9 @@ const BACKUP = JSON.stringify({
     { id: 7, name: "Backups", type: "push", active: 1 },
     { id: 8, name: "Database", type: "postgres", active: 1 },
     { id: 9, name: "Down is up", type: "http", url: "https://x.lan", upsideDown: true, active: 1 },
+    { id: 11, name: "No redirects", type: "http", url: "https://nr.lan", accepted_statuscodes: ["200-299"], maxredirects: 0, active: 1 },
+    { id: 12, name: "Healthy", type: "json-query", url: "https://h.lan/health", jsonPath: "healthy", expectedValue: "true", active: 1 },
+    { id: 13, name: "Count", type: "json-query", url: "https://h.lan/count", jsonPath: "data.n", expectedValue: "5", active: 1 },
   ],
 });
 
@@ -44,9 +47,18 @@ describe("Uptime Kuma's backup (#544)", () => {
       url: "https://plex.lan",
       icon: "plex",
       group: "Media",
-      check: { monitor: true, checkType: "http", expectStatus: "200-299, 401", interval: 1, timeout: 48, retries: 2 },
+      // Kuma followed redirects to the page they land on; CtrlCenter's
+      // check doesn't, so a redirect counts as up too (#657).
+      check: { monitor: true, checkType: "http", expectStatus: "200-299, 401, 300-399", interval: 1, timeout: 48, retries: 2 },
     });
+    expect(by.get("Plex")?.note).toBeUndefined();
+    expect(by.get("No redirects")?.check.expectStatus).toBe("200-299");
     expect(by.get("Wiki")).toMatchObject({ group: "Uptime Kuma", check: { checkType: "keyword", keyword: "Welcome", interval: 5 } });
+    expect(by.get("Wiki")?.note).toMatch(/followed redirects/);
+    // An expected true or number is written bare, to match the JSON value
+    // (#657).
+    expect(by.get("Healthy")?.check.jsonQuery).toBe("$.healthy == true");
+    expect(by.get("Count")?.check.jsonQuery).toBe("$.data.n == 5");
     expect(by.get("API")?.check).toMatchObject({ checkType: "json", jsonQuery: '$.status == "ok"' });
     expect(by.get("Odd API")).toMatchObject({ check: { monitor: false, checkType: "http" } });
     expect(by.get("Odd API")?.note).toMatch(/beyond CtrlCenter's.*paused/);

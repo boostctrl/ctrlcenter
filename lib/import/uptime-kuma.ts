@@ -3,7 +3,7 @@
 // Kuma had them in, and its notifications alert channels.
 import { parseJsonQuery } from "../json-query";
 import type { CheckType } from "../status";
-import { iconFor, isObject, text, webAddress, type ReadContext } from "./common";
+import { iconFor, isObject, text, webAddress, withRedirects, type ReadContext } from "./common";
 import { emptyItems, type ImportCheck, type ImportItems, type ImportedChannel } from "./types";
 
 type Read = { as: string; items: ImportItems };
@@ -16,10 +16,13 @@ const hostAddress = (host: string): string | null => webAddress(`http://${host.i
 
 // Kuma's JSON query is JSONata ("status", "data.items[0].ok") and an
 // expected value; CtrlCenter's is a path and a comparison. A plain dotted
-// path carries over; anything cleverer doesn't.
+// path carries over; anything cleverer doesn't. Kuma compares the answer
+// as text, so an expected true, null or number is written bare, to match
+// the JSON value (#657): quoted, "true" never equals a JSON true.
 function jsonQueryOf(path: string, expected: string): string | null {
   if (!/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*|\[\d+\])*$/.test(path)) return null;
-  const query = `${path.startsWith("$") ? path : `$.${path}`} == ${JSON.stringify(expected)}`;
+  const bare = /^(true|false|null|-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?)$/.test(expected);
+  const query = `${path.startsWith("$") ? path : `$.${path}`} == ${bare ? expected : JSON.stringify(expected)}`;
   return "error" in parseJsonQuery(query) ? null : query;
 }
 
@@ -53,8 +56,14 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
     case "json-query": {
       url = webAddress(m.url);
       checkType = type === "keyword" ? "keyword" : "http";
+      // Kuma follows up to 10 redirects unless told none, and judges the
+      // page they land on (#657).
+      const follows = m.maxredirects !== 0;
       const codes = Array.isArray(m.accepted_statuscodes) ? m.accepted_statuscodes.map((c) => text(c, 20)).filter(Boolean) : [];
-      if (codes.length > 0) extra.expectStatus = codes.join(", ");
+      if (codes.length > 0) extra.expectStatus = follows ? withRedirects(codes.join(", ")) : codes.join(", ");
+      if (follows && type !== "http") {
+        notes.push("Uptime Kuma followed redirects; CtrlCenter reads the address itself, so if it redirects, check the address it lands on.");
+      }
       if (type === "keyword") {
         if (m.invertKeyword === true) return skip("It's up when its keyword is missing, and CtrlCenter's keyword check is up when it's there.");
         extra.keyword = text(m.keyword, 500);

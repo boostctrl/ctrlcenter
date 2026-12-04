@@ -67,19 +67,28 @@ export function readHomepage(doc: unknown, ctx: ReadContext): { as: string; item
     for (const [type] of entries) out.skipped.push({ what: `The ${type} widget`, why: widgetWhy(type.toLowerCase()) });
     return { as: "Homepage widgets", items: out };
   }
-  for (const [group, list] of entries) walk(text(group, 60), list as unknown[], out, ctx);
+  const budget = { left: MAX_ENTRIES };
+  for (const [group, list] of entries) walk(text(group, 60), list as unknown[], out, ctx, 0, budget);
   return { as: kind === "services" ? "Homepage services" : "Homepage bookmarks", items: out };
 }
 
+// How deep groups are followed, and how many entries a file is read for in
+// all: a YAML alias can point back at the list it's in, or be repeated
+// into far more entries than the file holds (#657).
+const MAX_DEPTH = 8;
+const MAX_ENTRIES = 5000;
+
 // A group's entries: services, bookmarks, or groups inside it, whose own
 // names are used (CtrlCenter's groups don't nest).
-function walk(group: string, list: unknown[], out: ImportItems, ctx: ReadContext) {
+function walk(group: string, list: unknown[], out: ImportItems, ctx: ReadContext, depth: number, budget: { left: number }) {
+  if (depth > MAX_DEPTH) return;
   for (const item of list) {
+    if (budget.left-- <= 0) return;
     const e = entryOf(item);
     if (!e) continue;
     const [name, v] = [text(e[0], 80), e[1]];
     if (isBookmark(v)) bookmark(name, group, (v as Record<string, unknown>[])[0], out, ctx);
-    else if (Array.isArray(v)) walk(name, v, out, ctx);
+    else if (Array.isArray(v)) walk(name, v, out, ctx, depth + 1, budget);
     else if (isObject(v)) service(name, group, v, out, ctx);
   }
 }
@@ -166,15 +175,18 @@ function integration(service: string, w: Record<string, unknown>, out: ImportIte
   const key = secretValue(w.key);
   const user = secretValue(w.username);
   const pass = secretValue(w.password);
-  if (byKey && !key.value && type === "truenas") {
+  if (byKey && !key.value && !key.file && type === "truenas") {
     out.skipped.push({ what: `${service}'s TrueNAS widget`, why: "It signs in with a username and password; CtrlCenter signs in to TrueNAS with an API key." });
     return;
   }
-  const envs = [key, user, pass].flatMap((s) => (s.env ? [s.env] : []));
+  const used = byKey ? [key] : [user, pass];
+  const envs = used.flatMap((s) => (s.env ? [s.env] : []));
+  const files = used.flatMap((s) => (s.file ? [s.file] : []));
   const notes = [
     ...(envs.length > 0 ? [`Set ${envs.join(" and ")} for CtrlCenter too: it's read the same way.`] : []),
-    ...(byKey && !key.value && !SERVICE_META[type].keyOptional ? ["Add its key."] : []),
-    ...(!byKey && !user.value ? ["Add its sign-in."] : []),
+    ...(files.length > 0 ? [`Homepage read ${files.length === 1 ? "a secret" : "its secrets"} from the file ${files.join(" and ")} names: paste ${files.length === 1 ? "it" : "them"} in here.`] : []),
+    ...(byKey && !key.value && !key.file && !SERVICE_META[type].keyOptional ? ["Add its key."] : []),
+    ...(!byKey && !user.value && !user.file ? ["Add its sign-in."] : []),
     ...(type === "portainer" && w.env !== undefined ? ["Homepage read one environment; CtrlCenter reads them all."] : []),
   ];
   out.integrations.push({

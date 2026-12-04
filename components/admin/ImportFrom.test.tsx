@@ -20,16 +20,19 @@ const PREVIEW: ImportPreview = {
   ],
   channels: [],
   skipped: [{ what: "Grafana", why: "Its address is a Homepage variable." }],
+  integrationRoom: 10,
 };
+let previewed: ImportPreview = PREVIEW;
 
 let sent: { url: string; body: unknown }[];
 beforeEach(() => {
   sent = [];
+  previewed = PREVIEW;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       sent.push({ url, body: JSON.parse(String(init?.body ?? "null")) });
-      if (url === "/api/config/import/preview") return Response.json(PREVIEW);
+      if (url === "/api/config/import/preview") return Response.json(previewed);
       return Response.json({ apps: 1, bookmarks: 0, integrations: 1, channels: 0 });
     })
   );
@@ -74,5 +77,45 @@ describe("Bring in from another dashboard (#544)", () => {
       channels: [],
     });
     await screen.findByText(/Added 1 app, 1 integration/);
+    // Added, and the page about to reload: no second press (#657).
+    expect(screen.getByRole("button", { name: "Added" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Start over" })).toHaveProperty("disabled", true);
+  });
+
+  it("says when more integrations are picked than fit, and holds Add (#657)", async () => {
+    const user = userEvent.setup();
+    previewed = {
+      ...PREVIEW,
+      integrations: [PREVIEW.integrations[0], { ...PREVIEW.integrations[0], ref: "integration:1", url: "http://sonarr2:8989" }],
+      integrationRoom: 1,
+    };
+    render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    await user.type(screen.getByLabelText("Or paste a file"), "x");
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    expect(await screen.findByText("Only 1 more integration fits: CtrlCenter keeps 50. Unpick 1.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add 3 items" })).toHaveProperty("disabled", true);
+    await user.click(within(screen.getByRole("group", { name: /Integrations/ })).getByRole("checkbox", { name: /sonarr2/ }));
+    expect(screen.queryByText(/more integration fits/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Add 2 items" })).toHaveProperty("disabled", false);
+  });
+
+  it("counts pasted text as one of the files it reads (#657)", async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    const files = Array.from({ length: 10 }, (_, i) => new File(["a: 1"], `f${i}.yaml`, { type: "application/yaml" }));
+    await user.upload(screen.getByLabelText("Files to bring in"), files);
+    await screen.findByText("f9.yaml");
+    await user.type(screen.getByLabelText("Or paste a file"), "x");
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    expect(await screen.findByText(/10 files at most, pasted text counting as one/)).toBeTruthy();
+    expect(sent).toEqual([]);
   });
 });

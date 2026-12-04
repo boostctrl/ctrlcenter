@@ -170,6 +170,41 @@ describe("Homepage's files (#544)", () => {
     expect(p.integrations.find((i) => i.type === "sonarr")?.exists).toBe(true);
   });
 
+  // A file reference names a variable holding the file's path, whose
+  // contents Homepage reads: as ${...} CtrlCenter would read the path (#657).
+  it("leaves a secret Homepage read from a file blank, saying to paste it in", () => {
+    const yaml = `
+- Media:
+    - Radarr:
+        href: https://radarr.lan
+        widget:
+          type: radarr
+          url: http://radarr:7878
+          key: "{{HOMEPAGE_FILE_RADARR_KEY}}"
+    - Downloads:
+        href: https://qb.lan
+        widget:
+          type: qbittorrent
+          url: http://qb:8080
+          username: admin
+          password: "{{HOMEPAGE_FILE_QB_PASS}}"
+`;
+    const { integrations } = read([{ name: "services.yaml", text: yaml }]);
+    expect(integrations).toEqual([
+      expect.objectContaining({
+        type: "radarr",
+        apiKey: "",
+        note: "Homepage read a secret from the file HOMEPAGE_FILE_RADARR_KEY names: paste it in here.",
+      }),
+      expect.objectContaining({
+        type: "qbittorrent",
+        username: "admin",
+        password: "",
+        note: "Homepage read a secret from the file HOMEPAGE_FILE_QB_PASS names: paste it in here.",
+      }),
+    ]);
+  });
+
   it("says when a file can't be read at all", () => {
     expect(read([{ name: "x.yaml", text: "a: [unclosed" }]).files[0]).toEqual({
       name: "x.yaml",

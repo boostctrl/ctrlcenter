@@ -7,6 +7,7 @@ import { CHANNEL_LABELS } from "@/lib/alert-channels";
 import type { CheckType } from "@/lib/status";
 import type { AlertType } from "@/lib/schema/alerts";
 import { MAX_IMPORT_FILES, type ImportFile, type ImportPreview } from "@/lib/import/types";
+import { MAX_INTEGRATIONS } from "@/lib/schema/integrations";
 import { Button, Card, TextArea, subCardClasses } from "./ui";
 import { useToast } from "./Toast";
 import { apiErrorMessage } from "./apiError";
@@ -84,6 +85,9 @@ export default function ImportFrom() {
   const [pasted, setPasted] = useState("");
   const [reading, setReading] = useState(false);
   const [adding, setAdding] = useState(false);
+  // Added, the page about to reload: Add stays off, so a second press in
+  // the meantime can't bring everything in twice (#657).
+  const [added, setAdded] = useState(false);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   // The refs of the items to add.
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -98,6 +102,11 @@ export default function ImportFrom() {
   async function read() {
     const all = [...files, ...(pasted.trim() ? [{ name: "Pasted text", text: pasted }] : [])];
     if (all.length === 0) return;
+    // The pasted text counts as a file (#657).
+    if (all.length > MAX_IMPORT_FILES) {
+      toast(`${MAX_IMPORT_FILES} files at most, pasted text counting as one: remove a file first.`, "error");
+      return;
+    }
     setReading(true);
     try {
       const res = await fetch("/api/config/import/preview", {
@@ -150,6 +159,7 @@ export default function ImportFrom() {
         c.integrations && plural(c.integrations, "integration"),
         c.channels && plural(c.channels, "alert channel"),
       ].filter(Boolean);
+      setAdded(true);
       toast(`Added ${said.join(", ")} — reloading…`);
       // The admin's pages hold the lists they loaded with.
       setTimeout(() => window.location.reload(), 900);
@@ -170,6 +180,9 @@ export default function ImportFrom() {
       return next;
     });
   const count = picked.size;
+  // More integrations picked than the config has room for (#657).
+  const integrationsPicked = preview ? preview.integrations.filter((i) => picked.has(i.ref)).length : 0;
+  const integrationsOver = preview ? integrationsPicked - preview.integrationRoom : 0;
 
   return (
     <Card
@@ -291,11 +304,18 @@ export default function ImportFrom() {
               </ul>
             </details>
           )}
+          {integrationsOver > 0 && (
+            <p role="status" className="text-sm text-status-warning">
+              {preview.integrationRoom > 0
+                ? `Only ${plural(preview.integrationRoom, "more integration")} ${preview.integrationRoom === 1 ? "fits" : "fit"}: CtrlCenter keeps ${MAX_INTEGRATIONS}. Unpick ${integrationsOver}.`
+                : `CtrlCenter keeps ${MAX_INTEGRATIONS} integrations, and has them: unpick the integrations to add the rest.`}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={() => void add()} disabled={adding || count === 0}>
-              {adding ? "Adding…" : count === 0 ? "Nothing picked" : `Add ${plural(count, "item")}`}
+            <Button type="button" onClick={() => void add()} disabled={adding || added || count === 0 || integrationsOver > 0}>
+              {adding ? "Adding…" : added ? "Added" : count === 0 ? "Nothing picked" : `Add ${plural(count, "item")}`}
             </Button>
-            <Button variant="ghost" type="button" onClick={startOver} disabled={adding}>
+            <Button variant="ghost" type="button" onClick={startOver} disabled={adding || added}>
               Start over
             </Button>
           </div>

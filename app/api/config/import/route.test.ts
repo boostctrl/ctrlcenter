@@ -132,4 +132,39 @@ describe("POST /api/config/import", () => {
     expect(config.bookmarks).toEqual([expect.objectContaining({ name: "Docs", url: "https://docs.lan" })]);
     expect(config.settings.alerts.channels).toEqual([expect.objectContaining({ type: "telegram", name: "Phone", token: "1:a", chatId: "-5", onDown: true })]);
   });
+
+  // #657: past a limit, the reason, and nothing written.
+  it("says why it refuses more than one import brings in, or more files than it reads", async () => {
+    const many = Array.from({ length: 1001 }, (_, i) => ({ name: `A${i}`, url: `https://a${i}.lan`, group: "", check: { monitor: false, checkType: "http" } }));
+    const res = await add({ apps: many }, admin);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("One import brings in 1000 apps at most.");
+    const files = Array.from({ length: 11 }, (_, i) => ({ name: `f${i}.yaml`, text: "a: 1" }));
+    const read11 = await preview(request("/api/config/import/preview", { method: "POST", body: { files }, session: admin }));
+    expect(read11.status).toBe(400);
+    expect((await read11.json()).error).toBe("10 files at most, pasted text counting as one.");
+  });
+
+  it("refuses more integrations than fit, rather than adding some", async () => {
+    const { readConfigInternal } = await import("@/lib/config");
+    const before = (await readConfigInternal()).integrations.length;
+    const room = 50 - before;
+    const p = (await (await read(admin)).json()) as ImportPreview;
+    expect(p.integrationRoom).toBe(room);
+    const picks = Array.from({ length: room + 1 }, (_, i) => ({ ...p.integrations[0], url: `http://sonarr${i}:8989` }));
+    const res = await add({ integrations: picks }, await adminSession());
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(`Only ${room} more integrations fit: CtrlCenter keeps 50. Unpick 1.`);
+    expect((await readConfigInternal()).integrations).toHaveLength(before);
+  });
+
+  it("refuses groups past the config's, rather than losing them on the next read", async () => {
+    const { readConfigInternal } = await import("@/lib/config");
+    const have = (await readConfigInternal()).groups.length;
+    const bookmarks = Array.from({ length: 101 - have }, (_, i) => ({ name: `B${i}`, url: `https://b${i}.lan`, icon: "", group: `New ${i}` }));
+    const res = await add({ bookmarks }, admin);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/more than the 100 groups/);
+    expect((await readConfigInternal()).groups).toHaveLength(have);
+  });
 });

@@ -2,7 +2,7 @@
 // sections' groups, their links bookmarks, and Homer's smart cards for a
 // service CtrlCenter connects to integrations.
 import { SERVICE_META, type ServiceId } from "../services/ids";
-import { HTTP_CHECK, UNCHECKED, iconFor, isObject, text, webAddress, type ReadContext } from "./common";
+import { HTTP_CHECK, UNCHECKED, iconFor, isObject, text, webAddress, withRedirects, type ReadContext } from "./common";
 import { emptyItems, type ImportCheck, type ImportItems } from "./types";
 
 type Read = { as: string; items: ImportItems };
@@ -109,7 +109,8 @@ export function readHomer(doc: unknown, ctx: ReadContext): Read | null {
         url,
         icon: dashboardIcon(item.logo || item.icon, [name], ctx),
         group: groupName,
-        check: ping ? { ...HTTP_CHECK, ...(codes ? { expectStatus: codes } : {}) } : UNCHECKED,
+        // Homer's Ping asks from the browser, which follows redirects.
+        check: ping ? { ...HTTP_CHECK, ...(codes ? { expectStatus: withRedirects(codes) } : {}) } : UNCHECKED,
       });
     }
   }

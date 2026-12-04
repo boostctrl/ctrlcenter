@@ -1,6 +1,7 @@
 // What the readers share (#544): addresses, icons, the services' own
 // placeholders for secrets, and the items' defaults.
 import { guessIcon, labelIcon, type IconIndex } from "../discovery";
+import { matchesStatus } from "../status";
 import type { ImportCheck } from "./types";
 
 // What a reader is given beside the file: the icon set's names, to match
@@ -38,19 +39,31 @@ export function iconFor(raw: unknown, names: string[], icons: IconIndex | null):
   return guessIcon([named, ...names].filter(Boolean), icons);
 }
 
-// Homepage's placeholders for a secret kept outside its files,
-// {{HOMEPAGE_VAR_NAME}} and {{HOMEPAGE_FILE_NAME}}, as CtrlCenter's own
-// environment reference, ${HOMEPAGE_VAR_NAME}: set the same variable for
-// CtrlCenter and it's read the same way. `env` names it, for the note.
-export function secretValue(v: unknown): { value: string; env?: string } {
+// Homepage's placeholders for a secret kept outside its files.
+// {{HOMEPAGE_VAR_NAME}} becomes CtrlCenter's own environment reference,
+// ${HOMEPAGE_VAR_NAME}: set the same variable for CtrlCenter and it's read
+// the same way. `env` names it, for the note. {{HOMEPAGE_FILE_NAME}} names a
+// variable holding a file's path, whose contents Homepage reads; CtrlCenter
+// would read the path itself, so it comes in blank, and `file` names it for
+// a note to paste the secret in (#657).
+export function secretValue(v: unknown): { value: string; env?: string; file?: string } {
   const s = text(v, 2000);
-  const m = /^\{\{\s*(HOMEPAGE_(?:VAR|FILE)_[A-Za-z0-9_]+)\s*\}\}$/.exec(s);
+  const m = /^\{\{\s*(HOMEPAGE_(VAR|FILE)_[A-Za-z0-9_]+)\s*\}\}$/.exec(s);
+  if (m?.[2] === "FILE") return { value: "", file: m[1] };
   if (m) return { value: `\${${m[1]}}`, env: m[1] };
   return { value: s };
 }
 
 // An address with a placeholder in it can't be stored as one.
 export const hasPlaceholder = (v: unknown) => typeof v === "string" && /\{\{.*\}\}/.test(v);
+
+// Accepted codes from a checker that followed redirects (Uptime Kuma,
+// Homer's Ping card) to the page they land on, as CtrlCenter's check
+// doesn't (#657): a redirect counts as up too, or a site that redirects
+// would come in down.
+export function withRedirects(codes: string): string {
+  return !codes || matchesStatus(302, codes) ? codes : `${codes}, 300-399`;
+}
 
 export const UNCHECKED: ImportCheck = { monitor: false, checkType: "http" };
 export const HTTP_CHECK: ImportCheck = { monitor: true, checkType: "http" };

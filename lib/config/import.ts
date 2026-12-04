@@ -4,6 +4,7 @@
 // replaced. The items come validated as the admin's own forms' would be.
 import { randomUUID } from "node:crypto";
 import {
+  MAX_GROUPS,
   MAX_INTEGRATIONS,
   alertChannelSchema,
   integrationSchema,
@@ -36,8 +37,28 @@ function integrationId(type: string, taken: Set<string>): string {
   return id;
 }
 
+// An import that won't fit, and what to do about it (#657). Nothing is
+// written.
+export class ImportRoomError extends Error {}
+
 export async function mergeImport(picks: ImportMerge): Promise<ImportCounts> {
   return mutate((config) => {
+    // Refused whole rather than cut short: the preview said what fits,
+    // and the admin's picks are what they meant to add.
+    const room = MAX_INTEGRATIONS - config.integrations.length;
+    if (picks.integrations.length > room) {
+      throw new ImportRoomError(
+        room > 0
+          ? `Only ${room} more integration${room === 1 ? "" : "s"} fit: CtrlCenter keeps ${MAX_INTEGRATIONS}. Unpick ${picks.integrations.length - room}.`
+          : `CtrlCenter keeps ${MAX_INTEGRATIONS} integrations, and has them: unpick the integrations.`
+      );
+    }
+    const key = (g: string) => g.trim().toLowerCase();
+    const there = new Set(config.groups.map((g) => key(g.name)));
+    const added = new Set([...picks.apps, ...picks.bookmarks].map((i) => key(i.groupName)).filter((g) => g && !there.has(g)));
+    if (config.groups.length + added.size > MAX_GROUPS) {
+      throw new ImportRoomError(`That would make more than the ${MAX_GROUPS} groups CtrlCenter keeps: read the files again to fit them.`);
+    }
     for (const { groupName, ...rest } of picks.apps) {
       const item = { ...rest, group: resolveGroupName(config, groupName), id: randomUUID(), pushToken: "" } as AppItem;
       config.apps.push(item.checkType === "push" ? { ...item, pushToken: newPushToken() } : item);
@@ -46,9 +67,7 @@ export async function mergeImport(picks: ImportMerge): Promise<ImportCounts> {
       config.bookmarks.push({ ...rest, group: resolveGroupName(config, groupName), id: randomUUID() } as BookmarkItem);
     }
     const taken = new Set(config.integrations.map((i) => i.id));
-    const room = Math.max(0, MAX_INTEGRATIONS - config.integrations.length);
-    const integrations = picks.integrations.slice(0, room);
-    for (const i of integrations) {
+    for (const i of picks.integrations) {
       const id = integrationId(i.type, taken);
       taken.add(id);
       config.integrations.push(integrationSchema.parse({ ...i, id }));
@@ -59,7 +78,7 @@ export async function mergeImport(picks: ImportMerge): Promise<ImportCounts> {
     return {
       apps: picks.apps.length,
       bookmarks: picks.bookmarks.length,
-      integrations: integrations.length,
+      integrations: picks.integrations.length,
       channels: picks.channels.length,
     };
   });

@@ -71,12 +71,22 @@ export type ImportItems = {
   skipped: ImportSkip[];
 };
 
-export type ImportPreview = ImportItems & { files: ImportFileRead[] };
+// `integrationRoom`: how many more integrations the config has room for,
+// so the preview can say when more are picked (#657).
+export type ImportPreview = ImportItems & { files: ImportFileRead[]; integrationRoom: number };
 
 // A file to read: its name and its text.
 export type ImportFile = { name: string; text: string };
 
 export const MAX_IMPORT_FILES = 10;
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+
+// The most one import brings in of each (#657): the preview lists no more,
+// and the server takes no more. Integrations are capped by the config's own
+// MAX_INTEGRATIONS too.
+export const MAX_IMPORT_APPS = 1000;
+export const MAX_IMPORT_BOOKMARKS = 2000;
+export const MAX_IMPORT_INTEGRATIONS = 50;
+export const MAX_IMPORT_CHANNELS = 50;
 
 export const emptyItems = (): ImportItems => ({ apps: [], bookmarks: [], integrations: [], channels: [], skipped: [] });
