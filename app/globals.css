@@ -681,9 +681,13 @@
 
 /* One source of truth for the max content width every page's <main> wrapper
    uses (max-w-8xl): 90rem / 1440px. Extends Tailwind's container scale, which
-   tops out at 7xl (80rem) by default. */
+   tops out at 7xl (80rem) by default.
+   The UI scale is the root font size, so a cap in rem alone would narrow the
+   page as the scale goes down (1008px at 70%), leaving the sides empty (#673).
+   It never drops below 1440px: a smaller scale makes what is on the page
+   smaller across the same width; a larger one still widens the page. */
 @theme {
-  --container-8xl: 90rem;
+  --container-8xl: max(90rem, 1440px);
 }
 
 html,

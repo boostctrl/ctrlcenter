@@ -33,6 +33,11 @@ here.
   at its domain. CtrlCenter now asks TrueNAS for its addresses, so the app
   is offered at the proxy host's domain, or left out once it's an app.
   (#665)
+- **Scaling the UI down keeps the page's full width.** Turning **Scale**
+  down in the layout editor also narrowed every page, to 1152 px at 80%
+  and 1008 px at 70%, leaving the sides empty on a wide screen. The page
+  now keeps its width while everything on it gets smaller. Scaling up
+  still widens the page. (#673)
 
 ## [3.5.0-rc.1] - 2026-12-03
 

@@ -375,7 +375,8 @@ export function Boards() {
             <strong>card gap</strong> between all cards, the{" "}
             <strong>top gap</strong> above the first row, and the{" "}
             <strong>UI scale</strong> that sizes the whole dashboard up or
-            down. These apply to every board.
+            down. Scaled down, the page keeps its full width. These apply to
+            every board.
           </li>
           <li>
             <strong>Undo any misstep.</strong> <strong>Undo</strong> (
