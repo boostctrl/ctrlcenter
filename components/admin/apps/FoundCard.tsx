@@ -101,6 +101,7 @@ export default function FoundCard({
 
   function lookAgain() {
     setLooking(true);
+    setFailed(false);
     void load(true);
   }
 
@@ -179,6 +180,13 @@ export default function FoundCard({
       <p role="status" className="sr-only">
         {said}
       </p>
+      {failed && (
+        // Looking again failed after a good read: the list stays, said to
+        // be the earlier one (#658).
+        <p role="alert" className="px-2 text-sm text-status-down">
+          Couldn&apos;t look again. This is what was found before.
+        </p>
+      )}
       {broken.map((s) => (
         <p key={s.integration} className="px-2 text-sm text-status-down">
           Couldn&apos;t read {s.name}: {s.error}

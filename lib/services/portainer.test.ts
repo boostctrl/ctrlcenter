@@ -17,6 +17,7 @@ import {
   PORTAINER_LOG_READ_MAX_BYTES,
   mapPortainerDetail,
   environmentHost,
+  listPortainerServices,
   mapListedContainers,
 } from "./portainer";
 
@@ -462,6 +463,28 @@ describe("discovery's reading (#542)", () => {
     expect(environmentHost({ PublicURL: "https://pub.lan:9443" }, CFG.url)).toBe("pub.lan");
     expect(environmentHost({ URL: "tcp://10.0.0.5:9001" }, CFG.url)).toBe("10.0.0.5");
     expect(environmentHost({ URL: "unix:///var/run/docker.sock" }, CFG.url)).toBe("portainer.local");
+  });
+
+  // An Edge agent dials in from a machine Portainer has no address for
+  // (#658): its ports aren't Portainer's own host's.
+  it("has no host for an Edge agent's ports without a public address", () => {
+    expect(environmentHost({ Type: 4, URL: "" }, CFG.url)).toBe("");
+    expect(environmentHost({ Type: 4, PublicURL: "edge.lan" }, CFG.url)).toBe("edge.lan");
+    expect(environmentHost({ Type: 1, URL: "unix:///var/run/docker.sock" }, CFG.url)).toBe("portainer.local");
+  });
+
+  it("fails when not one environment's containers can be read, rather than finding nothing (#658)", async () => {
+    const containers = (readable: number[]) =>
+      vi.fn<typeof fetch>(async (input) => {
+        const url = String(input);
+        if (url.endsWith("/api/endpoints")) return Response.json(ENDPOINTS);
+        const id = Number(/\/endpoints\/(\d+)\//.exec(url)?.[1]);
+        return readable.includes(id) ? Response.json([]) : new Response("denied", { status: 403 });
+      });
+    vi.stubGlobal("fetch", containers([]));
+    await expect(listPortainerServices(CFG)).rejects.toThrow();
+    vi.stubGlobal("fetch", containers([2]));
+    expect((await listPortainerServices(CFG)).map((e) => e.id)).toEqual([2]);
   });
 
   it("keeps each container's name, image, string labels and ports", () => {

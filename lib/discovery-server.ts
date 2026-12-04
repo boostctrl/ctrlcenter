@@ -242,13 +242,19 @@ async function read(sources: (Integration & { type: SourceType })[]): Promise<Di
   return { found: mergeFound([matched, own]), sources: out };
 }
 
+// Every setting a reading depends on, the TLS one too (#658), so a fixed
+// setting reads again rather than showing the failure it cached.
+export function readingKey(config: Pick<Config, "integrations">): string {
+  return createHash("sha256")
+    .update(JSON.stringify(sourcesOf(config).map((s) => [s.id, s.type, s.name, s.url, s.apiKey, s.username, s.password, s.allowInsecureTls])))
+    .digest("hex");
+}
+
 // What the servers hold, read at most once a minute unless `fresh`. The
 // reading is keyed on the sources' settings, so a changed key reads again.
 export function discoverServices(config: Pick<Config, "integrations">, opts: { fresh?: boolean } = {}): Promise<Discovery> {
   const sources = sourcesOf(config);
-  const fingerprint = createHash("sha256")
-    .update(JSON.stringify(sources.map((s) => [s.id, s.type, s.name, s.url, s.apiKey, s.username, s.password])))
-    .digest("hex");
+  const fingerprint = readingKey(config);
   const r = state.reading;
   if (!opts.fresh && r && r.fingerprint === fingerprint && Date.now() - r.at < FRESH_MS) return r.result;
   const result = read(sources);
@@ -285,19 +291,23 @@ export async function readIgnored(): Promise<Set<string>> {
 }
 
 // Ignore a service, or take it back. The newest are kept past the cap.
-export async function setIgnored(key: string, ignored: boolean): Promise<string[]> {
-  const set = await readIgnored();
-  if (ignored) {
-    set.delete(key);
-    set.add(key);
-    while (set.size > MAX_IGNORED) set.delete(set.values().next().value as string);
-  } else set.delete(key);
-  const keys = [...set];
-  const text = JSON.stringify({ version: FILE_VERSION, ignored: keys });
-  const write = state.writing.catch(() => undefined).then(() => writeFileAtomic(filePath(), text));
-  state.writing = write;
-  await write;
-  return keys;
+// One at a time, and held only once it's written (#658): a write that
+// fails leaves the list as the file has it, as the page then says.
+export function setIgnored(key: string, ignored: boolean): Promise<string[]> {
+  const change = state.writing.catch(() => undefined).then(async () => {
+    const next = new Set(await readIgnored());
+    if (ignored) {
+      next.delete(key);
+      next.add(key);
+      while (next.size > MAX_IGNORED) next.delete(next.values().next().value as string);
+    } else next.delete(key);
+    const keys = [...next];
+    await writeFileAtomic(filePath(), JSON.stringify({ version: FILE_VERSION, ignored: keys }));
+    state.ignored = next;
+    return keys;
+  });
+  state.writing = change;
+  return change;
 }
 
 // For the tests: forget what's held.

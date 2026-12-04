@@ -540,8 +540,12 @@ const DOCKER_TYPES = new Set([1, 2, 4]);
 
 // The environment's host for its published ports: its public address when
 // Portainer has one, else the address Portainer reaches an agent at, else
-// Portainer's own (for the Docker it runs beside, on a socket).
-export function environmentHost(e: Pick<RawEndpoint, "URL" | "PublicURL">, portainerUrl: string): string {
+// Portainer's own (for the Docker it runs beside, on a socket). An Edge
+// agent's (type 4) dials in from a machine Portainer has no address for, so
+// without a public address it has none (#658): its services are offered
+// only at an address their labels or a proxy give.
+const EDGE_AGENT = 4;
+export function environmentHost(e: Pick<RawEndpoint, "URL" | "PublicURL" | "Type">, portainerUrl: string): string {
   const hostname = (v: string): string => {
     try {
       return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : `http://${v}`).hostname;
@@ -553,6 +557,7 @@ export function environmentHost(e: Pick<RawEndpoint, "URL" | "PublicURL">, porta
   if (pub) return hostname(pub);
   const url = e.URL?.trim() ?? "";
   if (/^tcp:\/\//i.test(url)) return hostname(url.replace(/^tcp:/i, "http:"));
+  if (e.Type === EDGE_AGENT) return "";
   return hostname(portainerUrl);
 }
 
@@ -585,6 +590,10 @@ export async function listPortainerServices(cfg: PortainerConfig): Promise<Porta
   const read = await Promise.allSettled(
     docker.map((e) => portainerJson<unknown>(cfg, `/api/endpoints/${e.Id}/docker/containers/json?all=1`))
   );
+  // Not one environment's containers read (a key without Docker access):
+  // that's the source failing, not a Portainer with nothing on it (#658).
+  const failed = read.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed && read.every((r) => r.status === "rejected")) throw failed.reason;
   return docker.flatMap((e, i): PortainerEnvironmentListing[] => {
     const r = read[i];
     if (r.status === "rejected") return [];

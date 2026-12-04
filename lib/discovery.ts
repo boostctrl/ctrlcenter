@@ -28,6 +28,10 @@ export type FoundService = {
   // a proxy's (#653): what an integration for it is pointed at, past the
   // proxy's own sign-in or access list.
   direct?: string;
+  // The machine it runs on, by the host its integration reaches it at,
+  // when known: two services of one name are one only where they share a
+  // host (#658).
+  machine?: string;
   // A dashboard-icons slug or an address, or "" for none.
   icon: string;
   // The group its labels name, or "".
@@ -296,6 +300,7 @@ export function foundFromContainer(c: DockerListing, place: DockerPlace, icons: 
     name,
     subtitle: clip(label(labels, "description"), SUBTITLE_MAX),
     url,
+    ...(place.host ? { machine: place.host } : {}),
     icon: labelIcon(label(labels, "icon")) || guessIcon([name, service, ...imageNames(c.image)], icons),
     group: clip(label(labels, "group"), GROUP_MAX),
     via,
@@ -350,6 +355,7 @@ export function foundFromTruenasApp(a: TruenasListing, place: TruenasPlace, icon
     name,
     subtitle: "",
     url,
+    ...(place.host ? { machine: place.host } : {}),
     icon: guessed || (/^https:\/\//i.test(a.icon) ? a.icon : ""),
     group: "",
     via,
@@ -375,19 +381,36 @@ export function addressKey(url: string): string | null {
 
 const nameKey = (name: string) => name.trim().toLowerCase();
 
+const hostOfAddress = (url: string): string | null => {
+  try {
+    return new URL(url.trim()).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  } catch {
+    return null;
+  }
+};
+
+type Comparable = { name: string; url: string; direct?: string; machine?: string };
+
 // Whether an app already stands for the service: the same address, or the
-// same name.
+// same name on the same host (#658), so a Jellyfin on a second TrueNAS, or
+// a Plex found on a machine other than the app named Plex, is still
+// offered. The hosts are its address's, the one it answers at past a
+// proxy, and the machine it runs on.
 // One found behind a proxy (#653) is added too when an app has the address
 // it answers at past the proxy: one added before the proxy was connected.
-export function isAdded(
-  f: Pick<FoundService, "name" | "url" | "direct">,
-  apps: { name: string; url: string; direct?: string }[]
-): boolean {
-  const keys = (x: { url: string; direct?: string }) =>
+export function isAdded(f: Comparable, apps: Comparable[]): boolean {
+  const keys = (x: Comparable) =>
     [x.url, x.direct].flatMap((u) => (u === undefined ? [] : [addressKey(u)])).filter((k): k is string => k !== null);
+  const hosts = (x: Comparable) =>
+    [...[x.url, x.direct].flatMap((u) => (u === undefined ? [] : [hostOfAddress(u)])), x.machine?.toLowerCase()].filter(
+      (h): h is string => Boolean(h)
+    );
   const mine = keys(f);
+  const myHosts = hosts(f);
   const name = nameKey(f.name);
-  return apps.some((a) => nameKey(a.name) === name || keys(a).some((k) => mine.includes(k)));
+  return apps.some(
+    (a) => keys(a).some((k) => mine.includes(k)) || (nameKey(a.name) === name && hosts(a).some((h) => myHosts.includes(h)))
+  );
 }
 
 // The services an integration is offered for (#543), by key: each whose
@@ -415,9 +438,9 @@ export function integrationOffers(
   return offered;
 }
 
-// The lists as one, each service once: the first list to name an address
-// or a name keeps it, so a container's labels, which the admin wrote, beat
-// TrueNAS's guess at the same app.
+// The lists as one, each service once: the first list to name an address,
+// or a name on a host, keeps it, so a container's labels, which the admin
+// wrote, beat TrueNAS's guess at the same app on the same machine.
 export function mergeFound(lists: FoundService[][]): FoundService[] {
   const out: FoundService[] = [];
   const keys = new Set<string>();

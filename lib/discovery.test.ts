@@ -135,6 +135,7 @@ describe("a container found", () => {
       name: "Plex",
       subtitle: "Movies",
       url: "https://plex.lan",
+      machine: "docker.lan",
       icon: "plex",
       group: "Media",
       via: "label",
@@ -196,6 +197,7 @@ describe("a TrueNAS app found", () => {
       name: "Jellyfin",
       subtitle: "",
       url: "http://nas.lan:30013",
+      machine: "nas.lan",
       icon: "jellyfin",
       group: "",
       via: "portal",
@@ -243,16 +245,27 @@ describe("against what's there", () => {
     ...over,
   });
 
-  it("is added when an app has its name or its address", () => {
-    expect(isAdded(f({}), [{ name: "jellyfin ", url: "https://elsewhere" }])).toBe(true);
+  it("is added when an app has its address, or its name on its host", () => {
     expect(isAdded(f({}), [{ name: "Media", url: "http://NAS.lan:30013/" }])).toBe(true);
+    expect(isAdded(f({}), [{ name: "jellyfin ", url: "https://nas.lan:8920" }])).toBe(true);
+    expect(isAdded(f({ machine: "nas.lan", url: "https://jf.home.lan" }), [{ name: "Jellyfin", url: "http://nas.lan:8096" }])).toBe(true);
     expect(isAdded(f({}), [{ name: "Plex", url: "http://nas.lan:32400" }])).toBe(false);
+    // The name alone is no match (#658): a Jellyfin elsewhere is another.
+    expect(isAdded(f({}), [{ name: "jellyfin ", url: "https://elsewhere" }])).toBe(false);
   });
 
-  it("merges the lists, the first to name a service keeping it", () => {
-    const docker = f({ key: "docker:p:1:jellyfin", source: "docker", url: "https://jellyfin.lan", via: "traefik" });
-    const merged = mergeFound([[docker], [f({}), f({ key: "truenas:nas:immich", name: "Immich", url: "http://nas.lan:30041" })]]);
-    expect(merged.map((m) => m.key)).toEqual(["docker:p:1:jellyfin", "truenas:nas:immich"]);
+  it("merges the lists, the first to name a service on a machine keeping it", () => {
+    const docker = f({ key: "docker:p:1:jellyfin", source: "docker", url: "https://jellyfin.lan", via: "traefik", machine: "nas.lan" });
+    const merged = mergeFound([
+      [docker],
+      [
+        f({ machine: "nas.lan" }),
+        f({ key: "truenas:nas:immich", name: "Immich", url: "http://nas.lan:30041", machine: "nas.lan" }),
+        // The same name on a second TrueNAS is a second service (#658).
+        f({ key: "truenas:nas2:jellyfin", url: "http://nas2.lan:30013", machine: "nas2.lan" }),
+      ],
+    ]);
+    expect(merged.map((m) => m.key)).toEqual(["docker:p:1:jellyfin", "truenas:nas:immich", "truenas:nas2:jellyfin"]);
   });
 });
 

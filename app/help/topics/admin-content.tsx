@@ -141,9 +141,10 @@ export function Apps() {
           <strong>Edit first</strong> opens it in a new app&apos;s editor, and{" "}
           <strong>Ignore</strong> puts it away for good, until you bring it
           back from the ignored list. Nothing reaches a board until you add
-          it, and one with the name or the address of an app you have
-          isn&apos;t listed. <strong>Look again</strong> reads the servers
-          afresh; otherwise what they hold is read at most once a minute.
+          it, and one at the address of an app you have, or with its name
+          on the same machine, isn&apos;t listed.{" "}
+          <strong>Look again</strong> reads the servers afresh; otherwise
+          what they hold is read at most once a minute.
         </P>
         <ul className={LIST_CLASS}>
           <li>
@@ -163,7 +164,9 @@ export function Apps() {
             caddy-docker-proxy serves (its <Code>caddy</Code> label) is
             found at that address with no labels at all, and so is one
             running the image of a service CtrlCenter has an integration
-            for, at the port its page is on.{" "}
+            for, at the port its page is on. An Edge agent&apos;s
+            containers are offered at a port only when the environment has
+            a public IP set in Portainer.{" "}
             <Code>ctrlcenter.enable=false</Code> leaves a container out.
           </li>
           <li>

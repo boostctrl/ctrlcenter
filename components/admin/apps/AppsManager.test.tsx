@@ -481,8 +481,8 @@ describe("Apps: found on your servers (#542)", () => {
       ignored,
       found: [
         found({ key: "truenas:truenas:immich", name: "Immich", url: "http://nas.lan:30041" }),
-        // Already an app, by its name.
-        found({ key: "truenas:truenas:plex", name: "plex", url: "http://nas.lan:32400" }),
+        // Already an app, by its name on its host (#658).
+        found({ key: "truenas:truenas:plex", name: "plex", url: "http://nas.lan:32400", machine: "plex.example.com" }),
         found({ key: "truenas:truenas:vaultwarden", name: "Vaultwarden", url: "http://nas.lan:30032", via: "port", check: { type: "tcp", port: 30032 } }),
         ...extra,
       ],
@@ -547,6 +547,29 @@ describe("Apps: found on your servers (#542)", () => {
     await user.click(within(screen.getByRole("list", { name: "Ignored" })).getByRole("button", { name: "Bring back" }));
     await waitFor(() => expect(within(inbox()).getByText("Immich")).toBeTruthy());
   });
+
+  // #658: one of an app's name on another machine is another service.
+  it("offers one named as an app is, found on another machine", async () => {
+    extra = [found({ key: "truenas:nas2:plex", name: "Plex", url: "http://nas2.lan:32400", from: "TrueNAS 2", machine: "nas2.lan" })];
+    mount();
+    const card = await screen.findByRole("region", { name: /Found on your servers/ });
+    const row = (await within(card).findByText("nas2.lan:32400", { exact: false })).closest("li")!;
+    expect(within(row).getByRole("button", { name: "Add" })).toBeTruthy();
+  });
+
+  it("says when looking again fails, keeping what was found before (#658)", async () => {
+    const user = userEvent.setup();
+    mount();
+    const card = await screen.findByRole("region", { name: /Found on your servers/ });
+    await within(card).findByText("Immich");
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      String(url) === "/api/monitor/discovery?fresh=1" ? new Response("down", { status: 502 }) : base(url, init)
+    );
+    await user.click(within(card).getByRole("button", { name: "Look again" }));
+    expect(await within(card).findByRole("alert")).toHaveProperty("textContent", "Couldn't look again. This is what was found before.");
+    expect(within(card).getByText("Immich")).toBeTruthy();
+  });
 });
 
 describe("Apps: an integration for a service found (#543)", () => {
@@ -572,8 +595,8 @@ describe("Apps: an integration for a service found (#543)", () => {
           ignored: [],
           found: [
             row("docker:p:1:sonarr", "Sonarr", "https://sonarr.lan", "sonarr"),
-            // Already an app, by its name.
-            row("docker:p:1:radarr", "Plex", "https://radarr.lan", "radarr"),
+            // Already an app, by its name on its host (#658).
+            { ...row("docker:p:1:radarr", "Plex", "https://radarr.lan", "radarr"), machine: "plex.example.com" },
           ],
         });
       }

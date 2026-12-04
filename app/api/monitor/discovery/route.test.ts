@@ -128,4 +128,28 @@ describe("POST /api/monitor/discovery", () => {
     expect(((await (await read(admin)).json()) as Answer).ignored).toEqual(["truenas:truenas:immich"]);
     expect(await (await ignore("truenas:truenas:immich", false, admin)).json()).toEqual({ ignored: [] });
   });
+
+  // #658: an ignore that couldn't be written isn't held either.
+  it("keeps the list as it was when the ignore can't be written", async () => {
+    const file = path.join(path.dirname(configPath), "discovery.json");
+    await fs.rm(file, { force: true });
+    await fs.mkdir(file);
+    try {
+      const res = await ignore("truenas:truenas:immich", true, admin);
+      expect(res.status).toBe(500);
+      expect(((await (await read(admin)).json()) as Answer).ignored).toEqual([]);
+    } finally {
+      await fs.rmdir(file);
+    }
+    expect(await (await ignore("truenas:truenas:immich", true, admin)).json()).toEqual({ ignored: ["truenas:truenas:immich"] });
+  });
+
+  it("reads again once a source's TLS setting changes (#658)", async () => {
+    const { readingKey } = await import("@/lib/discovery-server");
+    const config = YAML.load(await fs.readFile(configPath, "utf8")) as { integrations: Record<string, unknown>[] };
+    const flipped = config.integrations.map((i) => (i.type === "truenas" ? { ...i, allowInsecureTls: true } : i));
+    const { integrationSchema } = await import("@/lib/schema");
+    const parse = (list: Record<string, unknown>[]) => ({ integrations: list.map((i) => integrationSchema.parse(i)) });
+    expect(readingKey(parse(flipped))).not.toBe(readingKey(parse(config.integrations)));
+  });
 });

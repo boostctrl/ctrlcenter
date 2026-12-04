@@ -3,6 +3,7 @@ import { z } from "zod";
 import { viewerOf } from "@/lib/api-auth";
 import { readConfigInternal } from "@/lib/config";
 import { discoverServices, readIgnored, setIgnored } from "@/lib/discovery-server";
+import { errorReason, log } from "@/lib/log";
 
 // The services found on the admin's servers (#542), for the inbox on the
 // Apps page: what each TrueNAS and Portainer lists, as services, and the
@@ -27,5 +28,11 @@ export async function POST(request: NextRequest) {
   if (!viewer?.isAdmin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = ignoreSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Bad request" }, { status: 400 });
-  return NextResponse.json({ ignored: await setIgnored(parsed.data.key, parsed.data.ignored) });
+  try {
+    return NextResponse.json({ ignored: await setIgnored(parsed.data.key, parsed.data.ignored) });
+  } catch (e) {
+    // Not written, so not held either (#658): the list stays as it was.
+    log.warn("couldn't save the ignored services", { reason: errorReason(e) });
+    return NextResponse.json({ error: "Couldn't save it" }, { status: 500 });
+  }
 }

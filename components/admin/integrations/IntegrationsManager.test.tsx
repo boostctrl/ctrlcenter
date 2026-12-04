@@ -431,6 +431,30 @@ describe("Integrations: connecting a service found on a server (#543)", () => {
     expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "radarr", type: "radarr", url: "http://docker.lan:7878" })] }]);
   });
 
+  // #658: the check refusing says nothing of the service.
+  it("says when the check itself couldn't run, rather than blaming the service", async () => {
+    const user = userEvent.setup();
+    let answer: Response = new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/integrations" && init?.method === "PUT") saves.push(JSON.parse(String(init.body)));
+        if (url === "/api/monitor") return Response.json(SNAPSHOT);
+        if (url === "/api/monitor/test") return answer;
+        return Response.json({ ok: true });
+      })
+    );
+    mount(undefined, <IntegrationsPage snapshot={SNAPSHOT} connect={radarr} />);
+    const editor = await screen.findByRole("region", { name: "Connect a service" });
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await within(editor).findByText(/your sign-in has ended: sign in again/);
+    answer = new Response(JSON.stringify({ error: { formErrors: [], fieldErrors: { url: ["Invalid input"] } } }), { status: 400 });
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await within(editor).findByText(/the connection couldn't be checked: Invalid input/);
+    expect(within(editor).queryByText(/object Object/)).toBeNull();
+    expect(saves).toHaveLength(0);
+  });
+
   it("checks nothing first for one started by hand", async () => {
     const user = userEvent.setup();
     mount();

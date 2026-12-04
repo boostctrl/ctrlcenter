@@ -29,6 +29,7 @@ import { sinceLabel } from "@/components/monitor/state";
 import { useAdmin } from "../AdminContext";
 import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
+import { apiErrorMessage } from "../apiError";
 import IntegrationTest from "../IntegrationTest";
 import { createWidget, saveIntegrations, saveWidget } from "../settingsApi";
 import { withShown } from "../boards/boardView";
@@ -124,8 +125,11 @@ async function connectionProblem(d: IntegrationDraft): Promise<string | null> {
   } catch {
     return "the server couldn't be reached.";
   }
-  const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-  return body?.ok ? null : `the connection check didn't pass${body?.error ? `: ${body.error}` : "."}`;
+  const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: unknown } | null;
+  // The check itself refused, which says nothing of the service (#658).
+  if (res.status === 401) return "your sign-in has ended: sign in again, then add it.";
+  if (!res.ok) return `the connection couldn't be checked: ${apiErrorMessage(body, `HTTP ${res.status}`)}`;
+  return body?.ok ? null : `the connection check didn't pass${typeof body?.error === "string" && body.error ? `: ${body.error}` : "."}`;
 }
 
 export default function IntegrationsManager({
