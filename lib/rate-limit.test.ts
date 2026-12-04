@@ -133,12 +133,13 @@ describe("rateLimit", () => {
 describe("clientIp", () => {
   // TRUSTED_PROXY_HOPS is read at module load, so each case imports fresh.
   async function ipFor(
-    env: { hops?: string; entry?: boolean },
+    env: { hops?: string; entry?: boolean; proxies?: string },
     headers: Record<string, string>
   ): Promise<string | null> {
     vi.resetModules();
     vi.stubEnv("TRUSTED_PROXY_HOPS", env.hops ?? "1");
     vi.stubEnv("CTRLCENTER_PEER_HEADER", env.entry ? "1" : "");
+    vi.stubEnv("TRUSTED_PROXIES", env.proxies ?? "");
     const { clientIp } = await import("./rate-limit");
     const { NextRequest } = await import("next/server");
     return clientIp(new NextRequest("http://dash.lan/api/login", { headers }));
@@ -168,6 +169,68 @@ describe("clientIp", () => {
       expect(
         await ipFor({ hops: "2", entry: true }, { "x-ctrlcenter-peer": "10.0.0.2" })
       ).toBeNull();
+    });
+  });
+
+  // Behind Cloudflare, and on the LAN through the same reverse proxy without
+  // it: two paths of different lengths, which no one hop count fits (#675).
+  describe("past TRUSTED_PROXIES", () => {
+    const behind = { hops: "1", entry: true, proxies: "cloudflare" };
+
+    it("finds the visitor behind Cloudflare, and on the LAN, through the same proxy", async () => {
+      expect(
+        await ipFor(behind, { "x-forwarded-for": "198.51.100.7, 172.70.4.5", "x-ctrlcenter-peer": "10.0.0.2" })
+      ).toBe("198.51.100.7");
+      expect(await ipFor(behind, { "x-forwarded-for": "192.168.7.20", "x-ctrlcenter-peer": "10.0.0.2" })).toBe("192.168.7.20");
+      // An IPv6 server of Cloudflare's.
+      expect(
+        await ipFor(behind, { "x-forwarded-for": "2001:db8::7, 2a06:98c0:3600::103", "x-ctrlcenter-peer": "10.0.0.2" })
+      ).toBe("2001:db8::7");
+    });
+
+    it("can't be talked into another address by a client that comes around Cloudflare", async () => {
+      // Straight to the reverse proxy, with a made-up chain in front.
+      expect(
+        await ipFor(behind, { "x-forwarded-for": "1.2.3.4, 172.70.1.1, 203.0.113.50", "x-ctrlcenter-peer": "10.0.0.2" })
+      ).toBe("203.0.113.50");
+      // Through Cloudflare, what the visitor wrote stays left of its address.
+      expect(
+        await ipFor(behind, { "x-forwarded-for": "1.2.3.4, 198.51.100.7, 172.70.4.5", "x-ctrlcenter-peer": "10.0.0.2" })
+      ).toBe("198.51.100.7");
+    });
+
+    it("steps past named addresses and ranges, the peer included, and an IPv6-mapped peer", async () => {
+      const direct = { hops: "0", entry: true, proxies: "10.0.0.0/8, 192.0.2.1" };
+      expect(await ipFor(direct, { "x-forwarded-for": "198.51.100.7", "x-ctrlcenter-peer": "10.0.0.2" })).toBe("198.51.100.7");
+      expect(await ipFor(direct, { "x-forwarded-for": "198.51.100.7", "x-ctrlcenter-peer": "::ffff:10.0.0.2" })).toBe(
+        "198.51.100.7"
+      );
+      expect(
+        await ipFor(direct, { "x-forwarded-for": "198.51.100.7, 192.0.2.1", "x-ctrlcenter-peer": "10.0.0.2" })
+      ).toBe("198.51.100.7");
+      // Not one of them: the peer itself, as before.
+      expect(await ipFor(direct, { "x-forwarded-for": "198.51.100.7", "x-ctrlcenter-peer": "203.0.113.9" })).toBe("203.0.113.9");
+    });
+
+    it("stops at the first entry when every one is trusted", async () => {
+      expect(await ipFor(behind, { "x-forwarded-for": "172.70.4.5", "x-ctrlcenter-peer": "10.0.0.2" })).toBe("172.70.4.5");
+    });
+
+    it("leaves Cloudflare's servers as the client until it is named", async () => {
+      expect(
+        await ipFor({ hops: "1", entry: true }, { "x-forwarded-for": "198.51.100.7, 172.70.4.5", "x-ctrlcenter-peer": "10.0.0.2" })
+      ).toBe("172.70.4.5");
+    });
+
+    it("reads the setting, naming what it can't use", async () => {
+      vi.resetModules();
+      vi.stubEnv("TRUSTED_PROXIES", "Cloudflare, 10.0.0.0/8 cloudfare,300.1.1.1");
+      const { TRUSTED_PROXIES } = await import("./rate-limit");
+      expect(TRUSTED_PROXIES).toEqual({
+        cloudflare: true,
+        ranges: ["10.0.0.0/8", "cloudfare", "300.1.1.1"],
+        bad: ["cloudfare", "300.1.1.1"],
+      });
     });
   });
 
@@ -206,6 +269,17 @@ describe("arrivedForwarded (#383)", () => {
     expect(forwarded(false, { "x-ctrlcenter-forwarded": "1", "x-forwarded-for": "1.2.3.4" })).toBeNull();
     expect(forwarded(false, { "x-ctrlcenter-forwarded": "0" })).toBeNull();
     expect(forwarded(false, {})).toBeNull();
+  });
+});
+
+describe("addressPlace (#675)", () => {
+  it("counts every Cloudflare server as one place, and otherwise as the throttle does", async () => {
+    const { addressPlace } = await import("./rate-limit");
+    expect(addressPlace("172.70.4.5")).toBe("cloudflare");
+    expect(addressPlace("2a06:98c0:3600::103")).toBe("cloudflare");
+    expect(addressPlace("::ffff:162.158.90.12")).toBe("cloudflare");
+    expect(addressPlace("198.51.100.7")).toBe("198.51.100.7");
+    expect(addressPlace("2001:db8:1:2::a")).toBe(addressPlace("2001:db8:1:2::b"));
   });
 });
 

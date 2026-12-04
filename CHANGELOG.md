@@ -70,6 +70,24 @@ here.
   and 1008 px at 70%, leaving the sides empty on a wide screen. The page
   now keeps its width while everything on it gets smaller. Scaling up
   still widens the page. (#673)
+- **Behind Cloudflare, the security alerts stop finding a "new address" in
+  every Cloudflare server.** The app took the Cloudflare server that passed
+  a request on for the visitor, and that changes from request to request. An
+  open session kept sending **Session used from a new address**, and the
+  login throttle counted Cloudflare's servers instead of the people behind
+  them.
+  - **New `TRUSTED_PROXIES` setting.** Set `TRUSTED_PROXIES=cloudflare` and
+    the app steps past Cloudflare's servers to the visitor's own address,
+    while reaching CtrlCenter on your network without Cloudflare keeps
+    working with the same `TRUSTED_PROXY_HOPS`. It takes addresses and
+    ranges too, for any other proxy in front on some paths.
+  - **Fewer alerts before you set it.** The alerts count all of
+    Cloudflare's servers as one place, and say when an address is one of
+    them.
+  - **Checklist.** Security's checklist points out sign-ins that come from
+    Cloudflare.
+
+  (#675)
 
 ## [3.5.0-rc.1] - 2026-12-03
 

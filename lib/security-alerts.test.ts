@@ -33,6 +33,12 @@ describe("securityNotification (#368)", () => {
     }
   });
 
+  it("says when the address is one of Cloudflare's servers, and how to see the visitor's (#675)", () => {
+    const n = securityNotification(ev({ kind: "session.moved", ip: "172.70.4.5", detail: "signed in from 192.168.7.20" }));
+    expect(n?.body).toContain("through Cloudflare (its server 172.70.4.5; set TRUSTED_PROXIES=cloudflare");
+    expect(securityNotification(ev({ newAddress: true }))?.body).not.toContain("Cloudflare");
+  });
+
   it("never includes a secret and copes with an unknown address", () => {
     const n = securityNotification(ev({ newAddress: true, ip: null, userAgent: "" }));
     expect(n?.body).toContain("unknown address");

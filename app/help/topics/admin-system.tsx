@@ -159,6 +159,20 @@ export function Security() {
           on each request and slip past the per-IP login throttle.
         </P>
         <P>
+          <strong>Behind Cloudflare</strong>, the proxy in front is one of
+          Cloudflare&apos;s servers, and which one changes from request to
+          request. Set <Code>TRUSTED_PROXIES=cloudflare</Code> as well, so
+          the app steps past them to the visitor&apos;s own address: the
+          sign-in alerts and the login throttle then follow the visitor, not
+          Cloudflare. <Code>TRUSTED_PROXY_HOPS</Code> still counts only your
+          own proxy, which also covers reaching ctrlcenter on your network
+          without Cloudflare. <Code>TRUSTED_PROXIES</Code> takes addresses and
+          ranges too (<Code>10.0.0.0/8</Code>), for any other proxy that sits
+          in front on some paths and not others. Until it names Cloudflare,
+          the Security checklist points it out, and the alerts count
+          Cloudflare&apos;s servers as one place.
+        </P>
+        <P>
           Installation, environment variables, and the full configuration
           reference live in the{" "}
           <A href="https://github.com/boostctrl/ctrlcenter#readme" external>

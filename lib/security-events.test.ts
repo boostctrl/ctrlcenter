@@ -95,6 +95,18 @@ describe("security events (#368)", () => {
     expect((await recordSecurityEvent("signin.ok", here, undefined, t + 32 * DAY)).newAddress).toBe(true);
   });
 
+  it("counts Cloudflare's servers as one address, and an IPv6 /64 as one (#675)", async () => {
+    const t = Date.now();
+    const cloudflare = (ip: string) => ({ ip, userAgent: "Safari on iOS" });
+    expect((await recordSecurityEvent("signin.ok", cloudflare("172.70.4.5"), undefined, t)).newAddress).toBe(true);
+    // Another of its servers passed the next one on: nothing new about it.
+    expect((await recordSecurityEvent("signin.ok", cloudflare("162.158.90.12"), undefined, t + MIN)).newAddress).toBe(false);
+    expect((await recordSecurityEvent("signin.ok", cloudflare("2a06:98c0:3600::103"), undefined, t + 2 * MIN)).newAddress).toBe(false);
+    // A privacy address rotating inside one /64.
+    expect((await recordSecurityEvent("signin.ok", cloudflare("2001:db8:1:2::a"), undefined, t + 3 * MIN)).newAddress).toBe(true);
+    expect((await recordSecurityEvent("signin.ok", cloudflare("2001:db8:1:2::b"), undefined, t + 4 * MIN)).newAddress).toBe(false);
+  });
+
   it("persists across a restart, with the file private", async () => {
     const t = Date.now();
     await recordSecurityEvent("totp.enabled", here, undefined, t);

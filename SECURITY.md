@@ -52,6 +52,15 @@ is the public entry point. A couple of settings matter for a safe deployment:
   image throttles each client by its real connection address. An IPv6 client
   counts by its /64 block, and wrong two-factor codes are counted across all
   addresses.
+- Behind Cloudflare, also set `TRUSTED_PROXIES=cloudflare`. The app then
+  steps past Cloudflare's servers (its published ranges, bundled with the
+  app) to the visitor's own address, for the login throttle, the audit log
+  and the "new address" alerts. Only a request that came through one of them
+  is read that way: a client that reaches your proxy around Cloudflare is
+  still counted by its own address. If your origin can be reached around
+  Cloudflare, restrict it to Cloudflare's ranges, or use Authenticated Origin
+  Pulls, as Cloudflare advises. Anyone else's Cloudflare traffic, a Worker
+  for instance, also comes from those ranges.
 - Consider turning on **two-factor authentication** (Your account → Sign-in),
   especially if the portal is reachable beyond a network you fully trust.
 - Point an alert channel at somewhere you'll see it and leave its

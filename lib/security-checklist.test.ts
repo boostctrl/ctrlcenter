@@ -10,6 +10,7 @@ const GREEN: SecurityFacts = {
   sessionSecret: "volume",
   sessionsPersisted: true,
   trustedProxyHops: 1,
+  trustedProxies: { cloudflare: false, bad: [] },
   productionEntry: true,
   sessions: [{ ip: "203.0.113.9", https: true, forwarded: true }],
   actionsOn: [],
@@ -130,6 +131,42 @@ describe("securityChecklist (#367)", () => {
         detail: expect.stringContaining("once the portal can be reached only through them"),
       });
       expect(proxy(0, [true]).detail).not.toContain("once the portal");
+    });
+
+    // Behind Cloudflare with only the reverse proxy counted, the app takes
+    // Cloudflare's servers for the visitors (#675).
+    it("is amber when sign-ins come from Cloudflare's servers it doesn't step past", () => {
+      const cloudflare = (facts: Partial<SecurityFacts>) =>
+        row({ sessions: [{ ip: "172.70.4.5", https: true, forwarded: true }], ...facts }, "proxy");
+      expect(cloudflare({})).toMatchObject({
+        level: "warn",
+        detail: expect.stringMatching(/172\.70\.4\.5, one of Cloudflare's servers.*Set TRUSTED_PROXIES=cloudflare\.$/),
+      });
+      // Named, a session from before the setting leaves it green.
+      expect(cloudflare({ trustedProxies: { cloudflare: true, bad: [] } })).toMatchObject({
+        level: "ok",
+        detail: expect.stringContaining("Cloudflare in front"),
+      });
+      // A sign-in that came straight in still outranks it.
+      expect(
+        row(
+          {
+            sessions: [
+              { ip: "172.70.4.5", https: true, forwarded: true },
+              { ip: "203.0.113.9", https: true, forwarded: false },
+            ],
+          },
+          "proxy"
+        ).level
+      ).toBe("bad");
+    });
+
+    it("names what in TRUSTED_PROXIES it can't use", () => {
+      expect(securityChecklist(GREEN).some((r) => r.id === "trusted-proxies")).toBe(false);
+      expect(row({ trustedProxies: { cloudflare: true, bad: ["cloudfare"] } }, "trusted-proxies")).toMatchObject({
+        level: "warn",
+        detail: expect.stringContaining(`"cloudfare", which isn't an address, a range or cloudflare`),
+      });
     });
   });
 

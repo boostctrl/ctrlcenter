@@ -5,6 +5,8 @@
 // Redis or similar. If this were ever scaled horizontally, login throttling
 // would need a shared store instead.
 import type { NextRequest } from "next/server";
+import { CLOUDFLARE_RANGES } from "./cloudflare-ranges";
+import { badRangeEntries, rangeMatcher } from "./ip-ranges";
 
 type Window = { count: number; resetAt: number };
 
@@ -121,6 +123,36 @@ export const TRUSTED_PROXY_HOPS = Math.max(
   Math.trunc(Number(process.env.TRUSTED_PROXY_HOPS ?? "1")) || 0
 );
 
+// Proxies in front of the ones TRUSTED_PROXY_HOPS counts, on some paths but
+// not others (#675): addresses and CIDR ranges, and `cloudflare` for
+// Cloudflare's servers. An install behind Cloudflare is often reached on the
+// LAN through the same reverse proxy without it, so no one count of hops is
+// right for both paths. Counted from the socket peer, the address the hops
+// land on is stepped past while it is one of these, to the one it reported.
+// A client that comes around them can't use that: its own address, which it
+// can't forge, isn't one of them.
+const proxyEntries = (process.env.TRUSTED_PROXIES ?? "").split(/[\s,]+/).filter(Boolean);
+const named = proxyEntries.filter((e) => e.toLowerCase() !== "cloudflare");
+export const TRUSTED_PROXIES = {
+  cloudflare: proxyEntries.some((e) => e.toLowerCase() === "cloudflare"),
+  ranges: named,
+  // What isn't an address, a range or `cloudflare`, for the checklist to name.
+  bad: badRangeEntries(named),
+};
+const trustedProxy = rangeMatcher([...(TRUSTED_PROXIES.cloudflare ? CLOUDFLARE_RANGES : []), ...named]);
+
+// Whether an address is one of Cloudflare's servers.
+export const isCloudflareAddress = rangeMatcher(CLOUDFLARE_RANGES);
+
+// Where a client is, for telling whether a sign-in or a session comes from
+// somewhere new: its address as the throttle counts it (an IPv6 /64 as one),
+// and every Cloudflare server as one place. Until TRUSTED_PROXIES names
+// Cloudflare, the app sees only which of its servers passed a request on,
+// and that changes from one request to the next (#675).
+export function addressPlace(ip: string): string {
+  return isCloudflareAddress(ip) ? "cloudflare" : throttleBucket(ip);
+}
+
 // Set by scripts/server-entry.mjs (the Docker image's entry point), which
 // stamps every request with its TCP peer address under this header — the one
 // address a client can't forge. Only trusted when that entry is running:
@@ -211,7 +243,9 @@ function forwardedFor(request: NextRequest): string[] {
 // socket peer, and the client is TRUSTED_PROXY_HOPS entries back from that
 // peer: 0 = the peer itself (exposed directly), 1 = whatever the one trusted
 // proxy saw, and so on. Each entry right of the client was appended by a
-// trusted hop, so nothing the client sends can move it.
+// trusted hop, so nothing the client sends can move it. Where that entry is
+// one of TRUSTED_PROXIES (Cloudflare, say), the client is the one it
+// reported, and so on left (#675).
 //
 // Without the entry, the last X-Forwarded-For entry stands in for the peer
 // (Next fills the header from the socket only when the client sent none), so
@@ -220,11 +254,21 @@ export function clientIp(request: NextRequest): string | null {
   const peer = request.headers.get(PEER_HEADER)?.trim();
   if (productionEntry() && peer) {
     const chain = [...forwardedFor(request), peer];
-    return chain[chain.length - 1 - TRUSTED_PROXY_HOPS] ?? null;
+    return pastTrusted(chain, chain.length - 1 - TRUSTED_PROXY_HOPS);
   }
   const parts = forwardedFor(request);
   if (parts.length === 0 || TRUSTED_PROXY_HOPS === 0) return null;
-  return parts[parts.length - TRUSTED_PROXY_HOPS] ?? null;
+  return pastTrusted(parts, parts.length - TRUSTED_PROXY_HOPS);
+}
+
+// From the entry the hop count lands on, left past any of TRUSTED_PROXIES
+// (#675), stopping at the first entry; null when the count ran off the
+// chain.
+function pastTrusted(chain: string[], at: number): string | null {
+  if (at < 0) return null;
+  let i = at;
+  while (i > 0 && trustedProxy(chain[i])) i--;
+  return chain[i] ?? null;
 }
 
 // Whether the request came through a proxy — it reached the server with an

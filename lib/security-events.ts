@@ -3,7 +3,7 @@ import path from "path";
 import type { NextRequest } from "next/server";
 import { log, errorReason } from "./log";
 import { globalSingleton } from "./singleton";
-import { clientIp, throttleBucket } from "./rate-limit";
+import { addressPlace, clientIp, throttleBucket } from "./rate-limit";
 import { FOUNDING_ACCOUNT_ID } from "./schema/auth";
 
 // The security audit log (#368): sign-ins and failed bursts, sign-outs,
@@ -267,10 +267,13 @@ export async function recordSecurityEvent(
   if (kind === "signin.ok") {
     // New to this account: another account's sign-in from the same place
     // says nothing about this one's (#423).
+    // The same place counts as the same address: an IPv6 /64, and any of
+    // Cloudflare's servers (#675).
+    const place = meta.ip === null ? null : addressPlace(meta.ip);
     event.newAddress = !store.events.some(
       (e) =>
         e.kind === "signin.ok" &&
-        e.ip === meta.ip &&
+        (e.ip === meta.ip || (place !== null && e.ip !== null && addressPlace(e.ip) === place)) &&
         eventAccount(e) === eventAccount(event) &&
         now - e.at < NEW_ADDRESS_MS
     );

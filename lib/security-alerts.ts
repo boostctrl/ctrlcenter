@@ -1,6 +1,7 @@
 import { sendNotification } from "./alerts";
 import { readConfigInternal } from "./config";
 import { log, errorReason } from "./log";
+import { isCloudflareAddress } from "./rate-limit";
 import type { SecurityEvent } from "./security-events";
 import { globalSingleton } from "./singleton";
 import type { WebhookNotification } from "./webhooks";
@@ -12,7 +13,15 @@ import type { WebhookNotification } from "./webhooks";
 // changed, dashboard actions turned on — the signs of a session or password
 // in the wrong hands, or of the account being reshaped.
 
-const where = (e: SecurityEvent) => (e.ip ? `from ${e.ip}` : "from an unknown address");
+// Where an event came from. Behind Cloudflare, until TRUSTED_PROXIES names
+// it, the address is one of Cloudflare's servers, and the message says so
+// (#675).
+const where = (e: SecurityEvent) =>
+  !e.ip
+    ? "from an unknown address"
+    : isCloudflareAddress(e.ip)
+      ? `through Cloudflare (its server ${e.ip}; set TRUSTED_PROXIES=cloudflare to see the visitor's own address)`
+      : `from ${e.ip}`;
 
 // The detail a `signin.locked` entry carries when it was the shared
 // wrong-code budget that ran out, not one address's password attempts.

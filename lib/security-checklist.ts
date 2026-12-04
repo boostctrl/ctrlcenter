@@ -12,7 +12,7 @@ import type { Config } from "./schema";
 import { integrationLabels } from "./services/ids";
 import { persistedSessionSecret } from "./session-secret";
 import { getIdleHours, listSessions, sessionsPersisted } from "./sessions";
-import { TRUSTED_PROXY_HOPS, productionEntry } from "./rate-limit";
+import { TRUSTED_PROXIES, TRUSTED_PROXY_HOPS, isCloudflareAddress, productionEntry } from "./rate-limit";
 import { NO_PASSWORD_MESSAGE } from "./auth";
 import { credentialStatus, type CredentialStatus } from "./config-crypto";
 import { readConfigOnDisk } from "./config";
@@ -40,6 +40,9 @@ export type SecurityFacts = {
   sessionSecret: "env" | "volume" | "password";
   sessionsPersisted: boolean;
   trustedProxyHops: number;
+  // TRUSTED_PROXIES (#675): whether it names Cloudflare, and what in it
+  // isn't an address or a range.
+  trustedProxies: { cloudflare: boolean; bad: string[] };
   // Whether the server runs from the Docker image's entry
   // (scripts/server-entry.mjs), the only place that can tell a proxied
   // sign-in from a direct one (#383).
@@ -149,7 +152,24 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
     const known = f.sessions.filter((s) => s.forwarded !== null);
     const direct = known.filter((s) => s.forwarded === false);
     const proxied = known.filter((s) => s.forwarded === true);
-    if (known.length === 0) {
+    // A sign-in from one of Cloudflare's servers (#675): the app is behind
+    // Cloudflare and takes its servers for the visitors.
+    const viaCloudflare = f.sessions.filter((s) => isCloudflareAddress(s.ip));
+    if (f.trustedProxyHops >= 1 && direct.length > 0) {
+      rows.push({
+        id: "proxy",
+        level: "bad",
+        title: "Reverse proxy",
+        detail: `TRUSTED_PROXY_HOPS is ${f.trustedProxyHops} but a sign-in arrived with no X-Forwarded-For header, so the app looks directly reachable: a client can forge that header to dodge the login throttle. Set TRUSTED_PROXY_HOPS=0, or put the proxy in front.`,
+      });
+    } else if (viaCloudflare.length > 0 && !f.trustedProxies.cloudflare) {
+      rows.push({
+        id: "proxy",
+        level: "warn",
+        title: "Reverse proxy",
+        detail: `A session signed in from ${viaCloudflare[0].ip}, one of Cloudflare's servers: the app takes them for visitors. Each new one reads as a new address in the security alerts, and the login throttle counts them instead of the people behind them. Set TRUSTED_PROXIES=cloudflare.`,
+      });
+    } else if (known.length === 0) {
       // Not knowing doesn't accuse, but the setting decides whether the
       // login throttle works, so it's worth a look.
       rows.push({
@@ -159,13 +179,6 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
         detail: f.productionEntry
           ? "Can't tell yet whether sign-ins come through a proxy: the open sessions began before the app recorded that. Sign out and back in to check."
           : `Can't tell whether sign-ins come through a proxy: the app sees that only when run from the Docker image. Make sure TRUSTED_PROXY_HOPS (now ${f.trustedProxyHops}) is 0 if the portal is reached directly, or the number of proxies in front.`,
-      });
-    } else if (f.trustedProxyHops >= 1 && direct.length > 0) {
-      rows.push({
-        id: "proxy",
-        level: "bad",
-        title: "Reverse proxy",
-        detail: `TRUSTED_PROXY_HOPS is ${f.trustedProxyHops} but a sign-in arrived with no X-Forwarded-For header, so the app looks directly reachable: a client can forge that header to dodge the login throttle. Set TRUSTED_PROXY_HOPS=0, or put the proxy in front.`,
       });
     } else if (f.trustedProxyHops === 0 && proxied.length > 0) {
       // Raising the setting while the portal is also reached directly would
@@ -184,9 +197,18 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
         detail:
           f.trustedProxyHops === 0
             ? "Reached directly, and the login throttle counts each client by its own address."
-            : `Behind ${f.trustedProxyHops === 1 ? "a reverse proxy" : `${f.trustedProxyHops} proxies`}, and the login throttle counts each client by the address it reports.`,
+            : `Behind ${f.trustedProxyHops === 1 ? "a reverse proxy" : `${f.trustedProxyHops} proxies`}${f.trustedProxies.cloudflare ? " with Cloudflare in front" : ""}, and the login throttle counts each client by the address it reports.`,
       });
     }
+  }
+
+  if (f.trustedProxies.bad.length > 0) {
+    rows.push({
+      id: "trusted-proxies",
+      level: "warn",
+      title: "Trusted proxies",
+      detail: `TRUSTED_PROXIES has ${f.trustedProxies.bad.map((b) => `"${b}"`).join(", ")}, which ${f.trustedProxies.bad.length === 1 ? "isn't" : "aren't"} an address, a range or cloudflare, so ${f.trustedProxies.bad.length === 1 ? "it is" : "they are"} left out.`,
+    });
   }
 
   rows.push(
@@ -409,6 +431,7 @@ export async function collectSecurityFacts(
     sessionSecret,
     sessionsPersisted: await sessionsPersisted(),
     trustedProxyHops: TRUSTED_PROXY_HOPS,
+    trustedProxies: { cloudflare: TRUSTED_PROXIES.cloudflare, bad: TRUSTED_PROXIES.bad },
     productionEntry: productionEntry(),
     sessions:
       opts.sessions === false
