@@ -2,6 +2,7 @@ import type { readPublicConfig } from "@/lib/api-auth";
 import { navPages } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
 import { groupName } from "@/lib/groups";
+import { boardApps } from "@/lib/schema";
 import SiteBarClient, { type MenuPlace } from "./SiteBarClient";
 
 type Public = Awaited<ReturnType<typeof readPublicConfig>>;
@@ -57,7 +58,8 @@ export default async function SiteBar({
   return (
     <SiteBarClient
       index={{
-        apps: config.apps.map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, url: a.url, icon: a.icon, tags: a.tags })),
+        // A check alone (#662) isn't an app to open.
+        apps: boardApps(config.apps).map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, url: a.url, icon: a.icon, tags: a.tags })),
         bookmarks: config.bookmarks.map((b) => ({ id: b.id, name: b.name, url: b.url, icon: b.icon, group: groupName(config.groups, b.group) })),
         boards: boards.map(({ id, name, href, icon }) => ({ id, name, href, icon })),
         pages: [...pages.map(({ id, name, href }) => ({ id, name, href })), { id: "you", name: account ? "You" : "Settings", href: "/you" }],

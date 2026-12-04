@@ -44,6 +44,14 @@ here.
   can now be added, edited first or connected straight from the folded
   ignored list; adding one takes it off that list. A backup now includes
   the ignored list, so a restore doesn't bring them all back. (#663)
+- **An app can be a check alone, on no board.** Turn off **On boards**,
+  under an app's Visibility, for something you only want watched, such as
+  a router's ping or a DNS server. It's still checked, alerted on and
+  listed on the status page and Admin → Checks, but no Applications card,
+  favorite or search shows it. **Select** on the Apps page takes several
+  off boards at once, or puts them back. An Uptime Kuma backup's monitors
+  now come in this way, as the import's preview says, rather than as a
+  tile each on every board. (#662)
 
 ### Changed
 

@@ -6,8 +6,9 @@ import { appsBulkSchema, bulkDeleteSchema } from "@/lib/schema";
 const invalid = (issues: { message: string }[]) =>
   NextResponse.json({ error: issues[0]?.message ?? "Invalid request" }, { status: 400 });
 
-// Admin-only: move several apps to a group, tag them (#299), and/or change
-// who sees them (#594) at once. Answers with the apps and the groups (the
+// Admin-only: move several apps to a group, tag them (#299), change who
+// sees them (#594), and/or put them on boards or take them off (#662) at
+// once. Answers with the apps and the groups (the
 // named group may be new).
 export async function PATCH(request: NextRequest) {
   if (!(await isAdminRequest(request))) {

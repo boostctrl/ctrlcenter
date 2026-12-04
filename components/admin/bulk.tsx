@@ -10,14 +10,15 @@ import { apiErrorMessage } from "./apiError";
 import { VisibilityFields, type Visibility } from "./editor/fields";
 
 // Select mode on Apps (#299) and Bookmarks (#594): tick rows, then move them
-// to a group, tag them (apps), change who sees them, or delete them, each
-// in one request. Select waits for an open editor to close (#585), so
-// nothing here has to reckon with one.
+// to a group, tag them (apps), change who sees them, put them on boards or
+// take them off (apps, #662), or delete them, each in one request. Select
+// waits for an open editor to close (#585), so nothing here has to reckon
+// with one.
 
-type Row = { id: string; name: string; private: boolean; audience?: Audience };
+type Row = { id: string; name: string; private: boolean; audience?: Audience; onBoards?: boolean };
 
 // What a bulk change sends: the fields of PATCH /api/<kind>/bulk.
-export type BulkChange = { groupName?: string; addTags?: string[]; private?: boolean; audience?: Audience | null };
+export type BulkChange = { groupName?: string; addTags?: string[]; private?: boolean; audience?: Audience | null; onBoards?: boolean };
 
 export type Nouns = { one: string; many: string };
 const count = (n: number, noun: Nouns) => (n === 1 ? `1 ${noun.one}` : `${n} ${noun.many}`);
@@ -111,7 +112,11 @@ export function useBulkSelect<T extends Row>({
           : `Took ${what} out of their groups`
         : c.addTags
           ? `Tagged ${what}`
-          : `Changed who sees ${what}`
+          : c.onBoards !== undefined
+            ? c.onBoards
+              ? `Put ${what} on boards`
+              : `Took ${what} off boards`
+            : `Changed who sees ${what}`
     );
     setSelected(new Set());
   }
@@ -189,6 +194,7 @@ export function BulkBar<T extends Row>({
   groups,
   tags,
   groupRequired = false,
+  boards = false,
 }: {
   kind: "apps" | "bookmarks";
   noun: Nouns;
@@ -200,6 +206,8 @@ export function BulkBar<T extends Row>({
   tags?: string[];
   // Bookmarks always sit in a group.
   groupRequired?: boolean;
+  // Apps can be put on boards or taken off them (#662).
+  boards?: boolean;
 }) {
   const [group, setGroup] = useState("");
   const [tag, setTag] = useState("");
@@ -207,6 +215,8 @@ export function BulkBar<T extends Row>({
   const [visibility, setVisibility] = useState<Visibility>({ private: false, audience: null, some: false });
   const n = bulk.rows.length;
   const allTicked = shown.length > 0 && shown.every((r) => bulk.isSelected(r.id));
+  // One button: off boards, unless every one ticked is off already.
+  const allOff = n > 0 && bulk.rows.every((r) => r.onBoards === false);
   const panelId = `bulk-${kind}-visibility`;
   return (
     <div
@@ -302,6 +312,11 @@ export function BulkBar<T extends Row>({
         >
           Who sees them
         </Button>
+        {boards && (
+          <Button type="button" variant="ghost" size="sm" disabled={n === 0} onClick={() => void bulk.change({ onBoards: allOff })}>
+            {allOff ? "Put on boards" : "Take off boards"}
+          </Button>
+        )}
         <Button type="button" variant="danger" size="sm" disabled={n === 0} onClick={() => void bulk.remove()}>
           Delete
         </Button>

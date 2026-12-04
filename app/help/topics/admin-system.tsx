@@ -279,7 +279,9 @@ export function Backup() {
             exports. HTTP, keyword, JSON query, port, ping and DNS monitors
             become apps checked the same way, with their interval, timeout
             and retries, in the group Kuma had them in (or{" "}
-            <em>Uptime Kuma</em>). Telegram, Discord, Slack, ntfy, Gotify,
+            <em>Uptime Kuma</em>). They come in as checks alone, with{" "}
+            <strong>On boards</strong> off, so a router&apos;s ping doesn&apos;t
+            become a tile; turn it on for any you want on a board. Telegram, Discord, Slack, ntfy, Gotify,
             Pushover, email and webhook notifications become alert channels;
             an ntfy topic&apos;s sign-in rides in its address. A push monitor
             is added by hand, as its address here is a new one.

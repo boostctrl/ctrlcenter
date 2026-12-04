@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { allTags, appMatches, findGroupByName, groupBookmarks, groupName, groupUsage, remapWidgetGroups, widgetGroupFilter } from "./groups";
-import { appItemSchema, bookmarkItemSchema, newInstance } from "./schema";
+import { appItemSchema, boardApps, bookmarkItemSchema, newInstance } from "./schema";
 
 // Groups and filters (#299).
 const groups = [
@@ -46,6 +46,17 @@ describe("appMatches", () => {
     expect(appMatches(a, { ...any, private: "hide" })).toBe(false);
     expect(appMatches(a, { ...any, private: "only" })).toBe(true);
     expect(appMatches(app({}), { ...any, private: "only" })).toBe(false);
+  });
+
+  // #662: a check alone is on no card, whatever the filter.
+  it("takes no app that's off boards, and an app from before the setting is on them", () => {
+    expect(app({}).onBoards).toBe(true);
+    const check = app({ group: "media", onBoards: false });
+    expect(appMatches(check, any)).toBe(false);
+    expect(appMatches(check, { ...any, group: "media" })).toBe(false);
+    expect(appItemSchema.parse({ id: "a", name: "A", url: "https://a.com", onBoards: "no" }).onBoards).toBe(true);
+    // The favorites and the search take the same apps.
+    expect(boardApps([app({ id: "tile" }), app({ id: "check", onBoards: false })]).map((a) => a.id)).toEqual(["tile"]);
   });
 });
 

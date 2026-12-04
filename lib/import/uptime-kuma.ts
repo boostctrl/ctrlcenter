@@ -1,6 +1,7 @@
 // Uptime Kuma's backup (#544), the JSON its Settings → Backup exports
 // (version 1): its monitors become apps checked the same way, in the group
-// Kuma had them in, and its notifications alert channels.
+// Kuma had them in, and its notifications alert channels. A monitor is a
+// check, not a tile: each comes in on no board (#662).
 import { parseJsonQuery } from "../json-query";
 import type { CheckType } from "../status";
 import { iconFor, isObject, text, webAddress, withRedirects, type ReadContext } from "./common";
@@ -122,6 +123,7 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
     icon: iconFor("", [name], ctx.icons),
     group: groups.get(m.parent) ?? "Uptime Kuma",
     check,
+    onBoards: false,
     ...(notes.length > 0 ? { note: notes.join(" ") } : {}),
   });
 }

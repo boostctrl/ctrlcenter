@@ -57,6 +57,8 @@ export function groupBookmarks(
 // Whether an apps widget's filter (#299) takes this app. Tags match in any
 // case.
 export function appMatches(app: AppItem, filter: InstanceOf<"apps">["filter"]): boolean {
+  // A check alone (#662) is on no card.
+  if (app.onBoards === false) return false;
   if (filter.group && app.group !== filter.group) return false;
   if (filter.tag) {
     const tag = filter.tag.toLowerCase();

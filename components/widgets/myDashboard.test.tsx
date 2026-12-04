@@ -31,6 +31,7 @@ const app = (id: string, name: string, group: string): AppItem => ({
   keyword: "",
   private: false,
   monitor: true,
+  onBoards: true,
   jsonQuery: "",
   pushToken: "",
   group,

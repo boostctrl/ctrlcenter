@@ -56,7 +56,7 @@ function detail(kind: Kind, item: ImportPreview[Kind][number]): string {
       : a.check.checkType === "tcp" && a.check.port
         ? `port ${a.check.port} checked`
         : CHECK_WORDS[a.check.checkType];
-    return [host(a.url), a.group || "no group", check].join(" · ");
+    return [host(a.url), a.group || "no group", check, a.onBoards === false ? "not on boards" : ""].filter(Boolean).join(" · ");
   }
   if (kind === "bookmarks") {
     const b = item as ImportPreview["bookmarks"][number];
@@ -245,6 +245,8 @@ export default function ImportFrom() {
             const items = preview[kind];
             if (items.length === 0) return null;
             const on = items.filter((i) => picked.has(i.ref)).length;
+            // Monitors come in as checks alone (#662).
+            const offBoards = kind === "apps" ? (items as ImportPreview["apps"]).filter((a) => a.onBoards === false).length : 0;
             return (
               // min-w-0: a fieldset otherwise won't shrink below its widest
               // line, and a long name runs out of the card.
@@ -266,6 +268,17 @@ export default function ImportFrom() {
                     {on} of {items.length}
                   </span>
                 </legend>
+                {offBoards > 0 && (
+                  <p className="mb-1 text-xs text-ink-55">
+                    {offBoards === items.length
+                      ? "These come in as checks"
+                      : offBoards === 1
+                        ? "One of these comes in as a check"
+                        : `${offBoards} of these come in as checks`}
+                    , on no board: checked, alerted on and listed on the status page. An app&apos;s{" "}
+                    <strong>On boards</strong> switch, under Visibility, puts it on the boards.
+                  </p>
+                )}
                 <ul className={`${subCardClasses} flex flex-col p-1`}>
                   {items.map((item) => (
                     <li key={item.ref}>

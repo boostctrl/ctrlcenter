@@ -51,6 +51,10 @@ export const appItemSchema = z.object({
   // Whether this app gets status checks at all (#296). Off = no dot, no
   // status-page row, no alerts; its history is kept for when it's back on.
   monitor: z.boolean().catch(true).default(true),
+  // Whether an Applications card shows it (#662). Off, it's a check alone:
+  // still checked, alerted on and on the status page and Admin → Checks,
+  // but no card, favorite or search shows it as an app to open.
+  onBoards: z.boolean().catch(true).default(true),
   // Per-app check overrides (#292); absent = the global setting. `interval`
   // (minutes) replaces the global status interval, `timeout` (seconds) the
   // 5-second default, and `retries` re-attempts a failed check that many times
@@ -97,6 +101,12 @@ export type AppItem = z.infer<typeof appItemSchema>;
 export function monitoredApps<T extends { monitor?: boolean }>(apps: T[]): T[] {
   return apps.filter((a) => a.monitor !== false);
 }
+
+// The apps a board can show (#662): every list of apps to open (a card,
+// the favorites, the search) goes through this; a check alone is in none.
+export function boardApps<T extends { onBoards?: boolean }>(apps: T[]): T[] {
+  return apps.filter((a) => a.onBoards !== false);
+}
 export type BookmarkItem = z.infer<typeof bookmarkItemSchema>;
 
 // "Create" schemas (POST): required fields are required, everything else is
@@ -125,6 +135,7 @@ export const appInputSchema = z.object({
   jsonQuery: jsonQuery.optional().default(""),
   certWarnDays: z.number().int().min(1).max(365).optional(),
   monitor: z.boolean().optional().default(true),
+  onBoards: z.boolean().optional().default(true),
   interval: z.number().int().min(1).max(60).optional(),
   timeout: z.number().int().min(1).max(60).optional(),
   retries: z.number().int().min(0).max(5).optional(),
@@ -159,6 +170,7 @@ export const appUpdateSchema = z.object({
   jsonQuery: jsonQuery.optional(),
   certWarnDays: z.number().int().min(1).max(365).nullable().optional(),
   monitor: z.boolean().optional(),
+  onBoards: z.boolean().optional(),
   interval: z.number().int().min(1).max(60).nullable().optional(),
   timeout: z.number().int().min(1).max(60).nullable().optional(),
   retries: z.number().int().min(0).max(5).nullable().optional(),
@@ -206,15 +218,17 @@ const bulkVisibility = {
 };
 
 // Bulk-assign apps (#299): move the listed apps to a group ("" for none),
-// add tags to each, and/or change who sees them (#594).
+// add tags to each, change who sees them (#594), and/or put them on boards
+// or take them off (#662).
 export const appsBulkSchema = z
   .object({
     ids: z.array(z.string()).min(1).max(500),
     groupName: groupNameInput.optional(),
     addTags: tagsInput.optional(),
+    onBoards: z.boolean().optional(),
     ...bulkVisibility,
   })
-  .refine((v) => v.groupName !== undefined || (v.addTags?.length ?? 0) > 0 || v.private !== undefined, {
+  .refine((v) => v.groupName !== undefined || (v.addTags?.length ?? 0) > 0 || v.private !== undefined || v.onBoards !== undefined, {
     message: "Nothing to change",
   });
 

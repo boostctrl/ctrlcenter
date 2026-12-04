@@ -45,6 +45,8 @@ export type AppDraft = {
   audience: Audience | null;
   // "Admins and the people you choose" is picked, whether or not anyone is.
   some: boolean;
+  // Whether an Applications card shows it (#662).
+  onBoards: boolean;
   expectStatus: string;
   upMode: UpMode;
   checkType: CheckType;
@@ -78,6 +80,7 @@ export const BLANK_APP: AppDraft = {
   private: false,
   audience: null,
   some: false,
+  onBoards: true,
   // A new app starts on a success or a redirect (#569): behind a reverse
   // proxy something always answers, and the proxy's 502 for a stopped app
   // should read as down. Apps already stored keep what they have.
@@ -133,6 +136,7 @@ export function draftOfApp(app: AppItem, groups: Group[]): AppDraft {
     private: app.private,
     audience: app.audience ?? null,
     some: app.private && audienceSize(app.audience) > 0,
+    onBoards: app.onBoards !== false,
     expectStatus: app.expectStatus ?? "",
     upMode: modeFromExpect(app.expectStatus ?? ""),
     checkType: app.checkType ?? "http",
@@ -201,6 +205,7 @@ export function appPayload(d: AppDraft, editing: boolean) {
     private: d.private,
     // Only a private app has an audience; null clears a stored one.
     audience: d.private && d.some ? d.audience : null,
+    onBoards: d.onBoards,
     monitor: d.monitor,
     checkType: d.checkType,
     expectStatus: d.checkType === "http" ? d.expectStatus.trim() : "",

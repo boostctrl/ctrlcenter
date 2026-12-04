@@ -844,6 +844,24 @@ describe("groups (#299)", () => {
     expect(out.groups.map((x) => x.id)).toContain("docs");
   });
 
+  it("puts apps on boards and takes them off, alone or with another change (#662)", async () => {
+    const a = await config.createApp(appInput({ name: "A", url: "https://a.example.com" }));
+    const b = await config.createApp(appInput({ name: "B", url: "https://b.example.com", onBoards: false }));
+    expect([a.onBoards, b.onBoards]).toEqual([true, false]);
+    const off = await config.bulkUpdateApps({ ids: [a.id, b.id], onBoards: false });
+    expect(off.apps.map((x) => x.onBoards)).toEqual([false, false]);
+    const on = await config.bulkUpdateApps({ ids: [b.id], onBoards: true, groupName: "Infra" });
+    expect(on.apps.map((x) => [x.onBoards, x.group])).toEqual([
+      [false, ""],
+      [true, "infra"],
+    ]);
+    // Left out, it's left as it is.
+    expect((await config.bulkUpdateApps({ ids: [a.id, b.id], addTags: ["x"] })).apps.map((x) => x.onBoards)).toEqual([false, true]);
+    const { appsBulkSchema } = await import("./schema");
+    expect(appsBulkSchema.safeParse({ ids: ["a"], onBoards: false }).success).toBe(true);
+    expect(appsBulkSchema.safeParse({ ids: ["a"] }).success).toBe(false);
+  });
+
   it("bulk-deletes rows and an Undo puts each back where it was (#594)", async () => {
     const made = [];
     for (const name of ["a", "b", "c", "d", "e"]) {

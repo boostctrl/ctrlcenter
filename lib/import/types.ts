@@ -33,6 +33,8 @@ export type ImportedApp = Item & {
   icon: string;
   group: string;
   check: ImportCheck;
+  // False for a check alone, on no board (#662): a monitor's, not a tile.
+  onBoards?: boolean;
 };
 
 export type ImportedBookmark = Item & { name: string; url: string; icon: string; group: string };

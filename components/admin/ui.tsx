@@ -628,6 +628,15 @@ export function UnmonitoredChip() {
   );
 }
 
+// A check alone (#662): on no board, still checked.
+export function OffBoardsChip() {
+  return (
+    <span className={CHIP_CLASS} title="No Applications card shows this app; it's still checked">
+      Not on boards
+    </span>
+  );
+}
+
 // The ⠿ handle that starts a drag-reorder; spread a useReorder `grip(index)`
 // onto it. MoveButtons' mouse-only sibling: hidden below sm, where touch rules
 // and the buttons are the reorder path. One component so the three reorderable

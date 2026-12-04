@@ -6,7 +6,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
-import type { AppItem } from "@/lib/schema";
+import { boardApps, type AppItem } from "@/lib/schema";
 import {
   DEFAULT_UI_SCALE,
   DEFAULT_GRID_GAP,
@@ -190,16 +190,18 @@ export default function Dashboard({
     labels[widget.id] ?? WIDGET_LABELS[widget.type];
 
 
-  // Pinned apps, in pin order, dropping any that no longer exist.
+  // Pinned apps, in pin order, dropping any that no longer exist or are
+  // checks alone, on no board (#662).
   const favoriteApps = useMemo(() => {
-    const byId = new Map(apps.map((a) => [a.id, a]));
+    const byId = new Map(boardApps(apps).map((a) => [a.id, a]));
     return favorites
       .map((id) => byId.get(id))
       .filter((a): a is AppItem => a !== undefined);
   }, [apps, favorites]);
 
-  // Whether there's anything configured at all (drives the empty state).
-  const hasAnyContent = apps.length > 0 || bookmarks.length > 0;
+  // Whether there's anything configured at all (drives the empty state). A
+  // check alone (#662) is nothing to show.
+  const hasAnyContent = boardApps(apps).length > 0 || bookmarks.length > 0;
 
   // Each widget as a node, or null when it has nothing to show right now —
   // see the renderer registry for the contract.

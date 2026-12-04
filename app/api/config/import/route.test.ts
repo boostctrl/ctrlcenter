@@ -79,7 +79,7 @@ describe("POST /api/config/import", () => {
     const config = await readConfigInternal();
     expect(config.apps.map((a) => a.name)).toEqual(["Wiki", "Plex", "Sonarr"]);
     const plex = config.apps.find((a) => a.name === "Plex")!;
-    expect(plex).toMatchObject({ icon: "plex", monitor: true, checkType: "http", expectStatus: "200-399" });
+    expect(plex).toMatchObject({ icon: "plex", monitor: true, onBoards: true, checkType: "http", expectStatus: "200-399" });
     expect(config.groups.find((g) => g.id === plex.group)?.name).toBe("Media");
     expect(config.apps.find((a) => a.name === "Sonarr")?.monitor).toBe(false);
   });
@@ -128,7 +128,8 @@ describe("POST /api/config/import", () => {
     expect(await added.json()).toEqual({ apps: 1, bookmarks: 1, integrations: 0, channels: 1 });
     const { readConfigInternal } = await import("@/lib/config");
     const config = await readConfigInternal();
-    expect(config.apps.find((a) => a.name === "Router")).toMatchObject({ url: "http://192.168.1.1", checkType: "icmp", interval: 2, monitor: true });
+    // A monitor is a check, not a tile (#662).
+    expect(config.apps.find((a) => a.name === "Router")).toMatchObject({ url: "http://192.168.1.1", checkType: "icmp", interval: 2, monitor: true, onBoards: false });
     expect(config.bookmarks).toEqual([expect.objectContaining({ name: "Docs", url: "https://docs.lan" })]);
     expect(config.settings.alerts.channels).toEqual([expect.objectContaining({ type: "telegram", name: "Phone", token: "1:a", chatId: "-5", onDown: true })]);
   });

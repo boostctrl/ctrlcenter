@@ -670,3 +670,55 @@ describe("Apps: an integration for a service found (#543)", () => {
     expect(within(card).queryByText("Plex")).toBeNull();
   });
 });
+
+// #662: an app can be a check alone, on no board.
+describe("Apps: on boards, or a check alone (#662)", () => {
+  it("turns On boards off under Visibility, and the row says so", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit NAS" }));
+    const editor = editorOf("Edit NAS");
+    await user.click(within(editor).getByRole("tab", { name: /^Visibility/ }));
+    const toggle = within(editor).getByRole<HTMLInputElement>("switch", { name: "On boards" });
+    expect(toggle.checked).toBe(true);
+    await user.click(toggle);
+    await user.click(within(editor).getByRole("button", { name: "Save now" }));
+    expect(puts()[0]).toMatchObject({ url: "/api/apps/nas", body: { onBoards: false } });
+    expect(within(editor).getByRole("tab", { name: /^Visibility/ }).textContent).toBe("VisibilityEveryone · not on boards");
+    await user.click(close(editor));
+    within(rowOf("NAS")).getByText("Not on boards");
+    expect(within(rowOf("Plex")).queryByText("Not on boards")).toBeNull();
+  });
+
+  it("takes the ticked apps off boards, or puts them on once all are off", async () => {
+    const user = userEvent.setup();
+    let all = [plex, nas, wiki];
+    respond = (url, method, body) => {
+      const ids = (body.ids ?? []) as string[];
+      if (url === "/api/apps/bulk" && method === "PATCH") {
+        all = all.map((a) => (ids.includes(a.id) ? { ...a, onBoards: body.onBoards as boolean } : a));
+        return Response.json({ apps: all, groups: [] });
+      }
+      return Response.json({});
+    };
+    mount();
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    const bar = screen.getByRole("region", { name: "Change the selected apps" });
+    expect(within(bar).getByRole("button", { name: "Take off boards" })).toHaveProperty("disabled", true);
+    await user.click(screen.getByRole("button", { name: "Select Plex" }));
+    await user.click(screen.getByRole("button", { name: "Select Wiki" }));
+    await user.click(within(bar).getByRole("button", { name: "Take off boards" }));
+    expect(sent.at(-1)).toMatchObject({ url: "/api/apps/bulk", method: "PATCH", body: { ids: ["plex", "wiki"], onBoards: false } });
+    await screen.findByText("Took 2 apps off boards");
+    within(screen.getByRole("button", { name: "Select Plex" }).closest<HTMLElement>("[data-row]")!).getByText("Not on boards");
+    // All ticked are off: the button puts them back.
+    await user.click(screen.getByRole("button", { name: "Select Plex" }));
+    await user.click(within(bar).getByRole("button", { name: "Put on boards" }));
+    expect(sent.at(-1)).toMatchObject({ body: { ids: ["plex"], onBoards: true } });
+    await screen.findByText("Put 1 app on boards");
+    // A mix is taken off.
+    await user.click(screen.getByRole("button", { name: "Select Plex" }));
+    await user.click(screen.getByRole("button", { name: "Select Wiki" }));
+    within(bar).getByRole("button", { name: "Take off boards" });
+  });
+});

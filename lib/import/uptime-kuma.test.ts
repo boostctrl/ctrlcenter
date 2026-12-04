@@ -65,6 +65,8 @@ describe("Uptime Kuma's backup (#544)", () => {
     expect(by.get("SSH")).toMatchObject({ url: "http://10.0.0.5", check: { checkType: "tcp", port: 22 } });
     expect(by.get("Router")).toMatchObject({ url: "http://192.168.1.1", check: { checkType: "icmp" } });
     expect(p.skipped.map((s) => s.what)).toEqual(["Backups", "Database", "Down is up", "Matrix"]);
+    // Each a check, on no board (#662).
+    expect(p.apps.every((a) => a.onBoards === false)).toBe(true);
   });
 
   it("makes its notifications alert channels, keeping where they send", () => {

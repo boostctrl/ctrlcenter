@@ -87,6 +87,11 @@ export function Apps() {
             everyone, admins only, or admins and the members and groups you
             tick. A hidden app is off the dashboard and the status page for
             everyone else — it&apos;s still monitored and alerted on.
+            Turn <strong>On boards</strong> off for an app that is a check
+            alone, such as a router&apos;s ping or a DNS server: it&apos;s
+            still checked, alerted on and listed on the status page and on
+            Checks, but no Applications card, favorite or search shows it,
+            for anyone. Its row says <em>Not on boards</em>.
           </li>
           <li>
             <strong>Groups and tags.</strong> An app can belong to a{" "}
@@ -112,7 +117,8 @@ export function Apps() {
             <strong>Select</strong>, on both pages, lets you tick several
             rows (or <strong>Select all</strong> that the filter shows) and
             change them at once: move them to a group, add a tag (apps),
-            choose <strong>Who sees them</strong>, or delete them. A delete
+            choose <strong>Who sees them</strong>, take apps off boards or
+            put them back on, or delete them. A delete
             asks once, naming how many, and its <strong>Undo</strong> puts
             them all back where they were.
           </li>

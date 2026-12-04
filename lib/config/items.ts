@@ -135,9 +135,10 @@ function applyVisibility(item: { private: boolean; audience?: Audience }, v: Bul
 }
 
 // Bulk-assign (#299): move the listed apps to a group ("" for none), add
-// tags to each, and/or change who sees them (#594). Unknown ids are skipped.
+// tags to each, change who sees them (#594), and/or put them on boards or
+// take them off (#662). Unknown ids are skipped.
 export async function bulkUpdateApps(
-  input: { ids: string[]; groupName?: string; addTags?: string[] } & BulkVisibility
+  input: { ids: string[]; groupName?: string; addTags?: string[]; onBoards?: boolean } & BulkVisibility
 ): Promise<{ apps: AppItem[]; groups: Group[] }> {
   return mutate((config) => {
     const ids = new Set(input.ids);
@@ -146,6 +147,7 @@ export async function bulkUpdateApps(
       if (!ids.has(app.id)) continue;
       if (group !== undefined) app.group = group;
       if (input.addTags?.length) app.tags = cleanTags([...app.tags, ...input.addTags]);
+      if (input.onBoards !== undefined) app.onBoards = input.onBoards;
       applyVisibility(app, input);
     }
     return { apps: config.apps, groups: config.groups };

@@ -7,7 +7,7 @@ import Icon from "@/components/Icon";
 import { StateDot } from "@/components/StatusTimeline";
 import { buttonClasses } from "@/lib/buttons";
 import { allTags, groupName } from "@/lib/groups";
-import { DragGrip, PrivateChip, UnmonitoredChip, controlClasses } from "../ui";
+import { DragGrip, OffBoardsChip, PrivateChip, ToggleRow, UnmonitoredChip, controlClasses } from "../ui";
 import { useReorder, dropIndicatorClass, reorder } from "../useReorder";
 import { useToast } from "../Toast";
 import { fetchWithReauth } from "../reauth";
@@ -321,15 +321,24 @@ export default function AppsManager({
           {
             id: "visibility",
             label: "Visibility",
-            summary: visibilitySummary(draft),
+            summary: draft.onBoards ? visibilitySummary(draft) : `${visibilitySummary(draft)} · not on boards`,
             content: (
-              <VisibilityFields
-                idPrefix="app-audience"
-                noun="app"
-                value={draft}
-                onChange={(v) => set({ ...draft, ...v })}
-                note="A hidden app is still checked and alerted on. It is hidden everywhere, the status page included."
-              />
+              <>
+                <VisibilityFields
+                  idPrefix="app-audience"
+                  noun="app"
+                  value={draft}
+                  onChange={(v) => set({ ...draft, ...v })}
+                  note="A hidden app is still checked and alerted on. It is hidden everywhere, the status page included."
+                />
+                {/* A check alone (#662): a router's ping, a DNS server. */}
+                <ToggleRow
+                  label="On boards"
+                  hint="Off, no Applications card shows it, nor a favorite or the search. It's still checked, alerted on, and listed on the status page and on Checks."
+                  checked={draft.onBoards}
+                  onChange={(onBoards) => set({ ...draft, onBoards })}
+                />
+              </>
             ),
           },
           {
@@ -464,7 +473,7 @@ export default function AppsManager({
         </div>
       )}
 
-      {selecting && <BulkBar kind="apps" noun={APP_NOUNS} bulk={bulk} shown={shown} groups={groups} tags={allTags(apps)} />}
+      {selecting && <BulkBar kind="apps" noun={APP_NOUNS} bulk={bulk} shown={shown} groups={groups} tags={allTags(apps)} boards />}
 
       <section aria-label="Apps" data-editor-host className="glass-card @container p-2 [--surface-lift:0px]">
         {apps.length > 0 && (
@@ -544,6 +553,7 @@ export default function AppsManager({
                       </span>
                     )}
                     {statusChecksEnabled && app.monitor === false && <UnmonitoredChip />}
+                    {app.onBoards === false && <OffBoardsChip />}
                     {editor.flashId === app.id && (
                       <span role="status" className="saved-tag shrink-0 text-xs font-semibold text-status-up">
                         Saved

@@ -65,6 +65,7 @@ const appOf = (a: Record<string, unknown>) => {
     url: a.url,
     icon: a.icon,
     groupName: a.group,
+    onBoards: a.onBoards,
     monitor: check.monitor,
     checkType: check.checkType,
     port: check.port,

@@ -119,3 +119,46 @@ describe("Bring in from another dashboard (#544)", () => {
     expect(sent).toEqual([]);
   });
 });
+
+// #662: Uptime Kuma's monitors come in as checks, on no board, and the
+// preview says so.
+describe("Bring in Uptime Kuma's checks (#662)", () => {
+  it("marks the checks that come in off boards, and says how to put one on", async () => {
+    const check = (ref: string, name: string) => ({
+      ref,
+      name,
+      subtitle: "",
+      url: `http://${name.toLowerCase()}.lan`,
+      icon: "",
+      group: "Uptime Kuma",
+      check: { monitor: true, checkType: "icmp" as const },
+      onBoards: false,
+    });
+    previewed = { ...PREVIEW, files: [{ name: "kuma.json", as: "Uptime Kuma backup" }], apps: [check("app:0", "Router"), check("app:1", "DNS")], integrations: [] };
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    await user.type(screen.getByLabelText("Or paste a file"), "kuma");
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    const apps = await screen.findByRole("group", { name: /Apps/ });
+    expect(within(apps).getByText(/These come in as checks, on no board/)).toBeTruthy();
+    expect(within(apps).getByText("router.lan · Uptime Kuma · ping · not on boards")).toBeTruthy();
+  });
+
+  it("says nothing of boards for apps that are tiles", async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    await user.type(screen.getByLabelText("Or paste a file"), "- Media: x");
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    const apps = await screen.findByRole("group", { name: /Apps/ });
+    expect(within(apps).queryByText(/on no board/)).toBeNull();
+    expect(within(apps).queryByText(/not on boards/)).toBeNull();
+  });
+});
