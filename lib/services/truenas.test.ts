@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { FAKE_KEY, acceptWebSocket, truenasRpc } from "../../scripts/fake-services.mjs";
 import { log } from "../log";
+import { SERVICE_MAX_BYTES } from "./http";
 import {
   getTruenasSnapshot,
   getTruenasDetail,
@@ -491,6 +492,20 @@ describe("over the WebSocket API (#230)", () => {
       const answer = msg.method in methods ? { result: methods[msg.method] } : { error: { code: -32601, message: "Method not found" } };
       ws.send(JSON.stringify({ jsonrpc: "2.0", id: msg.id, ...answer }));
     });
+
+  // The WebSocket API's session takes the budget REST does (#661): an app
+  // list past the default cap, which REST would read, isn't refused.
+  it("reads an app list past the default cap, as REST would", async () => {
+    noRest();
+    const big = APPS.map((a) => ({ ...a, notes: "x".repeat(2_000_000) }));
+    const { url } = await truenasAt(
+      partial({ "auth.login_with_api_key": true, "pool.query": POOLS, "app.query": big, "alert.list": ALERTS })
+    );
+    const snap = await getTruenasSnapshot({ url, apiKey: "k" });
+    expect(JSON.stringify(big).length).toBeGreaterThan(SERVICE_MAX_BYTES);
+    expect(snap.apps).toHaveLength(APPS.length);
+    expect(snap.unread).toBeUndefined();
+  });
 
   it("asks REST for a method this TrueNAS's WebSocket API doesn't have", async () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) =>

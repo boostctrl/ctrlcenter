@@ -526,7 +526,8 @@ export function ListPanel({
 // `flow` is for 2-D flow grids (the layout editor), where "up" is really
 // "earlier in the flow" — on a row of side-by-side cards the same move goes
 // LEFT, so the labels say earlier/later and on lg+ (where rows happen) the
-// pair turns into horizontal ◀ ▶.
+// arrows point left and right, ◂ ▸. The pair sits side by side either way
+// (#626).
 export function MoveButtons({
   index,
   count,

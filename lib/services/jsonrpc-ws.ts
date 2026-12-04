@@ -81,23 +81,29 @@ function errorText(e: NonNullable<Reply["error"]>): string {
 // whatever the global dispatcher is, and uses it only once it reports the
 // limit back. Null when it can't be had (a runtime that names things
 // differently); the handler's own check then stands alone, as it did.
+//
+// Node sets the global dispatcher only once something has touched `fetch`
+// or `WebSocket`, so it's touched first: a process whose first reading is
+// a TrueNAS one would otherwise find none and go without the limit (#661).
+// Only one that was made is kept; a miss is looked for again next time.
 type Limited = { webSocketOptions?: { maxPayloadSize?: number } };
-const limited = new Map<number, object | null>();
-function payloadLimit(maxBytes: number): object | null {
+const limited = new Map<number, object>();
+export function payloadLimit(maxBytes: number): object | null {
   const known = limited.get(maxBytes);
-  if (known !== undefined) return known;
-  let dispatcher: object | null = null;
+  if (known) return known;
+  if (typeof WebSocket !== "function") return null;
   try {
     const global = (globalThis as Record<symbol, unknown>)[Symbol.for("undici.globalDispatcher.1")] as
       | { constructor: new (o: unknown) => Limited }
       | undefined;
     const made = global ? new global.constructor({ webSocket: { maxPayloadSize: maxBytes } }) : null;
-    if (made?.webSocketOptions?.maxPayloadSize === maxBytes) dispatcher = made;
+    if (made?.webSocketOptions?.maxPayloadSize !== maxBytes) return null;
+    limited.set(maxBytes, made);
+    return made;
   } catch {
     // No such class, or it takes other options.
+    return null;
   }
-  limited.set(maxBytes, dispatcher);
-  return dispatcher;
 }
 
 // Open a session at `url` (ws: or wss:). Resolves once the socket is open;
@@ -111,8 +117,12 @@ export function openRpc(
   const maxBytes = o.maxBytes ?? SERVICE_MAX_BYTES;
   return new Promise((resolveOpen, rejectOpen) => {
     let ws: WebSocket;
+    // Whether the client itself stops a message past `maxBytes`, which it
+    // reports as it does a dropped connection.
+    let capped = false;
     try {
       const dispatcher = payloadLimit(maxBytes);
+      capped = dispatcher !== null;
       // The options argument is Node's own; the DOM's types know only protocols.
       ws = dispatcher ? new WebSocket(url, { dispatcher } as unknown as string[]) : new WebSocket(url);
     } catch {
@@ -157,7 +167,8 @@ export function openRpc(
     });
     ws.addEventListener("message", (ev: MessageEvent) => {
       const data = typeof ev.data === "string" ? ev.data : "";
-      if (data.length > maxBytes) return end(new ServiceError("Response too large"));
+      // In bytes, as the cap is, not UTF-16 units (#661).
+      if (Buffer.byteLength(data) > maxBytes) return end(new ServiceError("Response too large"));
       let reply: Reply;
       try {
         reply = JSON.parse(data) as Reply;
@@ -178,8 +189,10 @@ export function openRpc(
     });
     ws.addEventListener("error", (ev: Event) => {
       // The client reports a message past its limit as it does a dropped
-      // connection, with no reason given, so the words cover both.
-      end(opened ? new ServiceError("Connection lost, or the response was too large") : new RpcUnavailable("No WebSocket API at this address", failure(ev)));
+      // connection, with no reason given, so with a limit in force the
+      // words cover both.
+      const lost = capped ? "Connection lost, or the response was too large" : "Connection lost";
+      end(opened ? new ServiceError(lost) : new RpcUnavailable("No WebSocket API at this address", failure(ev)));
     });
     ws.addEventListener("close", () => {
       end(opened ? new ServiceError("Connection closed") : new RpcUnavailable("No WebSocket API at this address"));

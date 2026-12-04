@@ -17,7 +17,7 @@ const GREEN: SecurityFacts = {
   credentials: { source: "file", encrypted: 3, plaintext: 0, unreadable: 0 },
   forwardAuth: { enabled: false, proxies: [] },
   provider: { enabled: false, http: false },
-  adminFallback: { password: true, passkey: false },
+  adminFallback: { password: true, passkey: false, localPasskey: false },
   truenas: { enabled: false, http: [] },
 };
 
@@ -196,36 +196,59 @@ describe("securityChecklist (#367)", () => {
     const provider = { enabled: true, http: false };
     const forwardAuth = { enabled: true, proxies: ["172.18.0.2"] };
     // Neither is on: nothing to say, whatever the accounts have.
-    expect(securityChecklist({ ...GREEN, adminFallback: { password: false, passkey: false } }).some((r) => r.id === "fallback")).toBe(false);
+    expect(securityChecklist({ ...GREEN, adminFallback: { password: false, passkey: false, localPasskey: false } }).some((r) => r.id === "fallback")).toBe(false);
     // A provider that is down leaves the usual address: either way in will do.
-    expect(row({ provider, adminFallback: { password: true, passkey: false } }, "fallback")).toMatchObject({ level: "ok", detail: expect.stringContaining("password") });
-    expect(row({ provider, adminFallback: { password: false, passkey: true } }, "fallback")).toMatchObject({ level: "ok", detail: expect.stringContaining("passkey") });
-    expect(row({ provider, adminFallback: { password: false, passkey: false } }, "fallback")).toMatchObject({
+    expect(row({ provider, adminFallback: { password: true, passkey: false, localPasskey: false } }, "fallback")).toMatchObject({ level: "ok", detail: expect.stringContaining("password") });
+    expect(row({ provider, adminFallback: { password: false, passkey: true, localPasskey: false } }, "fallback")).toMatchObject({ level: "ok", detail: expect.stringContaining("passkey") });
+    expect(row({ provider, adminFallback: { password: false, passkey: false, localPasskey: false } }, "fallback")).toMatchObject({
       level: "warn",
       title: "Signing in without the provider",
       detail: expect.stringContaining("Add a passkey"),
     });
     // A proxy that is down leaves the app's own address, where a passkey
-    // made at the proxy's doesn't work: only a password counts.
-    expect(row({ forwardAuth, adminFallback: { password: true, passkey: false } }, "fallback")).toMatchObject({ level: "ok" });
-    expect(row({ forwardAuth, adminFallback: { password: false, passkey: true } }, "fallback")).toMatchObject({
+    // made at the proxy's doesn't work: a password counts, and a passkey
+    // only if made at localhost.
+    expect(row({ forwardAuth, adminFallback: { password: true, passkey: false, localPasskey: false } }, "fallback")).toMatchObject({ level: "ok" });
+    expect(row({ forwardAuth, adminFallback: { password: false, passkey: true, localPasskey: false } }, "fallback")).toMatchObject({
       level: "warn",
       title: "Signing in without the proxy",
       detail: expect.stringContaining("Set a password"),
     });
-    expect(row({ forwardAuth, provider, adminFallback: { password: false, passkey: true } }, "fallback").level).toBe("warn");
+    expect(row({ forwardAuth, provider, adminFallback: { password: false, passkey: true, localPasskey: false } }, "fallback").level).toBe("warn");
+    // A passkey made at localhost works at the app's own address (#661).
+    expect(row({ forwardAuth, adminFallback: { password: false, passkey: true, localPasskey: true } }, "fallback")).toMatchObject({
+      level: "ok",
+      title: "Signing in without the proxy",
+      detail: expect.stringContaining("localhost"),
+    });
+  });
+
+  // Forward-auth whose headers are never believed signs nobody in, so
+  // there's no proxy to be locked out by (#661): only the provider counts.
+  it("leaves the proxy out of the fallback while its headers aren't believed (#661)", () => {
+    const fallback = { password: false, passkey: true, localPasskey: false };
+    const noProxies = { enabled: true, proxies: [] };
+    const forwardAuth = { enabled: true, proxies: ["172.18.0.2"] };
+    expect(securityChecklist({ ...GREEN, forwardAuth: noProxies, adminFallback: fallback }).some((r) => r.id === "fallback")).toBe(false);
+    expect(securityChecklist({ ...GREEN, forwardAuth, productionEntry: false, adminFallback: fallback }).some((r) => r.id === "fallback")).toBe(false);
+    expect(row({ forwardAuth: noProxies, provider: { enabled: true, http: false }, adminFallback: fallback }, "fallback")).toMatchObject({
+      level: "ok",
+      title: "Signing in without the provider",
+    });
   });
 
   it("counts only enabled admins' own ways in (#570)", () => {
     const user = (o: Record<string, unknown>) => ({ id: "x", role: "admin", ...o });
     const passkey = { id: "cred", publicKey: "key", counter: 0, transports: [], rpId: "dash.example.com", name: "", createdAt: "", lastUsedAt: "" };
     const of = (users: Record<string, unknown>[]) => adminFallback(configSchema.parse({ auth: { users } }).auth);
-    expect(of([user({ id: "ana", provider: null })])).toEqual({ password: false, passkey: false });
+    expect(of([user({ id: "ana", provider: null })])).toEqual({ password: false, passkey: false, localPasskey: false });
     expect(of([user({ id: "ana", passwordHash: "h", passwordSalt: "s" })])).toMatchObject({ password: true });
     // A member's password, or a disabled admin's, lets no admin in.
     expect(of([user({ id: "ana" }), user({ id: "bo", role: "member", passwordHash: "h", passwordSalt: "s" })])).toMatchObject({ password: false });
     expect(of([user({ id: "ana" }), user({ id: "bo", enabled: false, passwordHash: "h", passwordSalt: "s" })])).toMatchObject({ password: false });
-    expect(of([user({ id: "ana", passkeys: [passkey] })]).passkey).toBe(true);
+    expect(of([user({ id: "ana", passkeys: [passkey] })])).toMatchObject({ passkey: true, localPasskey: false });
+    expect(of([user({ id: "ana", passkeys: [{ ...passkey, rpId: "localhost" }] })])).toMatchObject({ passkey: true, localPasskey: true });
+    expect(of([user({ id: "ana", passkeys: [{ ...passkey, rpId: "dash.localhost" }] })]).localPasskey).toBe(true);
     // ADMIN_PASSWORD stands in for the founding account alone.
     vi.stubEnv("ADMIN_PASSWORD", "from-env");
     expect(of([user({ id: "admin" })]).password).toBe(true);

@@ -273,6 +273,19 @@ here.
   in "admin settings", which a visitor can't do and which no longer exists.
   They now say it's off; an admin is also pointed at Admin → Checks or
   Admin → General. (#632)
+- **The TrueNAS reply limit from 3.4.1 now holds from the first reading.**
+  When a TrueNAS reading was the first thing CtrlCenter fetched after
+  starting, the limit that stops a compressed reply from unpacking past
+  4 MB wasn't applied until the next restart. It now always is. A host
+  with many apps also reads in full over TrueNAS's newer API, as it did
+  over the older one, instead of showing no apps. A dropped connection only
+  mentions a reply being too large when a limit could have been the cause.
+  (#661)
+- **The "Signing in without the proxy" check is fairer.** In Admin →
+  Security it no longer warns about a reverse proxy that can't sign anyone
+  in yet (no proxy address set), and it counts an admin's passkey made at
+  localhost, which still works at CtrlCenter's own address while the proxy
+  is down. (#661)
 
 ## [3.4.1] - 2026-12-01
 

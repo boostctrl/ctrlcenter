@@ -61,8 +61,10 @@ export type SecurityFacts = {
   provider: { enabled: boolean; http: boolean };
   // Whether any enabled admin account can sign in with a password, and
   // whether any has a passkey: the ways in that need neither the provider
-  // nor the proxy (#570).
-  adminFallback: { password: boolean; passkey: boolean };
+  // nor the proxy (#570). `localPasskey`: one made at localhost, the one
+  // address of the app's own where a browser allows a passkey without the
+  // proxy's https (#661).
+  adminFallback: { password: boolean; passkey: boolean; localPasskey: boolean };
   // Whether any TrueNAS integration is set up, and the labels of those
   // reached over plain http (#560).
   truenas: { enabled: boolean; http: string[] };
@@ -249,12 +251,16 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
   // can still get in when that is down (#570). A provider that is down
   // leaves the app at its usual address, where a password or a passkey
   // works. A proxy that is down leaves only the app's own address, and a
-  // passkey belongs to the address it was made at, so there only a password
-  // counts.
-  if (f.forwardAuth.enabled || f.provider.enabled) {
-    const { password, passkey } = f.adminFallback;
+  // passkey belongs to the address it was made at, so there a password
+  // counts, and a passkey only if made at localhost: a browser allows none
+  // at a plain-http address, or at an IP. The proxy signs people in only
+  // when its headers are believed (the row above); otherwise it's no way
+  // in to lose (#661).
+  const proxySignsIn = f.forwardAuth.enabled && f.productionEntry && f.forwardAuth.proxies.length > 0;
+  if (proxySignsIn || f.provider.enabled) {
+    const { password, passkey, localPasskey } = f.adminFallback;
     rows.push(
-      f.forwardAuth.enabled && !password
+      proxySignsIn && !password && !localPasskey
         ? {
             id: "fallback",
             level: "warn",
@@ -273,9 +279,11 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
           : {
               id: "fallback",
               level: "ok",
-              title: f.forwardAuth.enabled ? "Signing in without the proxy" : "Signing in without the provider",
-              detail: f.forwardAuth.enabled
-                ? "An admin has a password, so can still sign in at the app's own address while the reverse proxy is down."
+              title: proxySignsIn ? "Signing in without the proxy" : "Signing in without the provider",
+              detail: proxySignsIn
+                ? password
+                  ? "An admin has a password, so can still sign in at the app's own address while the reverse proxy is down."
+                  : "An admin has a passkey made at localhost, so can still sign in there, on the app's own machine, while the reverse proxy is down."
                 : `An admin has a ${password ? "password" : "passkey"}, so can still sign in while the sign-in provider is down.`,
             }
     );
@@ -427,8 +435,10 @@ export async function collectSecurityFacts(
 // founding account while it stands in for its password.
 export function adminFallback(auth: Config["auth"]): SecurityFacts["adminFallback"] {
   const admins = accountsOf(auth).filter((u) => u.role === "admin" && u.enabled);
+  const local = (rpId: string) => rpId === "localhost" || rpId.endsWith(".localhost");
   return {
     password: admins.some((u) => passwordConfigured(u)),
     passkey: admins.some((u) => u.passkeys.length > 0),
+    localPasskey: admins.some((u) => u.passkeys.some((p) => local(p.rpId.toLowerCase()))),
   };
 }

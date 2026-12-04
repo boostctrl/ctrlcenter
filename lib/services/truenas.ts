@@ -98,8 +98,9 @@ export const TRUENAS_ALERT_CAP = 50;
 // catalog metadata), so a host with dozens of apps returns a body far past the
 // default service cap — which would fail the whole fetch as "Response too
 // large" and show no apps at all. The REST read of an older TrueNAS keeps this
-// budget; the WebSocket API's app.query asks for the few fields it shows
-// (APP_FIELDS) and fits the default cap.
+// budget. The WebSocket API's app.query asks for the few fields it shows
+// (APP_FIELDS), but its session takes the same budget, so a roster that
+// REST would read isn't refused over the WebSocket API (#661).
 export const TRUENAS_MAX_BYTES = 24 * 1024 * 1024;
 
 // The fields of an app the snapshot reads: its config and catalog metadata,
@@ -374,7 +375,7 @@ async function withTruenas<T>(
   if (!rpcAllowed(base)) return overRest("its address is plain http", false);
   let rpc: RpcSession;
   try {
-    rpc = await openRpc(truenasRpcUrl(base));
+    rpc = await openRpc(truenasRpcUrl(base), { maxBytes: TRUENAS_MAX_BYTES });
   } catch (e) {
     if (!(e instanceof RpcUnavailable)) throw e;
     return overRest("no WebSocket API answered at its address", true, e.reason);
