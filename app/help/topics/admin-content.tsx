@@ -30,17 +30,19 @@ export function AdminPortal() {
           Announcements, Inbound webhooks), <strong>Appearance</strong>{" "}
           (Themes, Site look), <strong>People</strong> (Accounts &amp;
           groups, Sign-in methods, API tokens) and <strong>System</strong>{" "}
-          (General, Security, Backup). Under them,{" "}
-          <em>View dashboard</em> leads back to the home page and the
-          account menu holds <em>You</em>, <em>Help</em> and{" "}
-          <em>Sign out</em>; on a narrow screen all of it sits behind a menu
-          button. A page with something to look at carries a count beside
-          its name (<em>1 down</em> beside Checks, say), the same ones the
-          Overview lists, so a problem shows from whichever page you are
-          on. At the top, <strong>Jump to a setting</strong> finds a page
-          or a setting by name: press <Kbd>/</Kbd>, type a few letters
-          (<em>time zone</em>, <em>passkey</em>, <em>restore</em>), and
-          Enter takes you there.
+          (General, Security, Backup); on a narrow screen the list sits
+          behind a menu button. A page with something to look at carries a
+          count beside its name (<em>1 down</em> beside Checks, say), the
+          same ones the Overview lists, so a problem shows from whichever
+          page you are on. Above it all is the <strong>site bar</strong>{" "}
+          every page has (the bottom bar on a phone): its menu holds your
+          boards, the other pages, <em>You</em> and <em>Sign out</em>, and
+          its search finds the admin&apos;s pages and settings by name, first
+          in the admin itself: press <Kbd>/</Kbd>, type a few letters
+          (<em>time zone</em>, <em>passkey</em>, <em>restore</em>), and Enter
+          takes you there. It finds them from a board too. With the site
+          bar&apos;s search field turned off, the sidebar keeps its own{" "}
+          <strong>Jump to a setting</strong> field instead.
         </P>
         <P>
           Changes save automatically as you make them, and every

@@ -797,7 +797,8 @@ changelog, issue hygiene — live in [CLAUDE.md](CLAUDE.md).
   `app/admin/(portal)/`, whose layout holds what the pages share
   (`components/admin/AdminContext.tsx`). The Overview's judgement of what
   needs attention is [`lib/admin-overview.ts`](lib/admin-overview.ts), and
-  what "Jump to a setting" finds is [`lib/admin-search.ts`](lib/admin-search.ts).
+  what an admin's search finds of the admin (the site bar's, or "Jump to a
+  setting" with the site bar's field off) is [`lib/admin-search.ts`](lib/admin-search.ts).
 - `app/api/` holds the admin CRUD/reorder routes plus `status`,
   `status/history` (the list, each service's detail with its outage log, and
   the admin's incident notes), and `health`.

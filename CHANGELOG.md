@@ -36,6 +36,18 @@ here.
   joins at the end. Moving a card never changes a name, such as which of two
   Sonarrs is "Sonarr 2". (#671)
 
+### Changed
+
+- **The admin has the site bar too.** Admin pages now open with the same
+  site bar as every other page (the bottom bar on a phone), and its menu
+  button with your boards, the other pages, You and Sign out. Its search
+  finds the admin's pages and settings by name, first while you're in the
+  admin, so **/** then *time zone* and Enter still takes you to that
+  setting; it finds them from a board too. That search takes the place of
+  the sidebar's **Jump to a setting**, which stays only when the site bar's
+  search field is turned off. The sidebar is now just the admin's pages, so
+  it fits a laptop's screen without scrolling. (#669)
+
 ### Fixed
 
 - **Discovery ties TrueNAS apps to Nginx Proxy Manager by the NAS's own

@@ -537,7 +537,7 @@ async function adminNarrow(scheme, run) {
           const out = [];
           const shown = (el) => !!el && getComputedStyle(el).display !== "none";
           if (shown(document.querySelector("aside"))) out.push("the sidebar is showing");
-          if (!shown(document.querySelector("header"))) out.push("the menu bar is missing");
+          if (!shown(document.querySelector("[data-admin-bar]"))) out.push("the menu bar is missing");
           const heading = document.querySelector("main h1")?.getBoundingClientRect();
           if (!heading || heading.top > window.innerHeight / 2) out.push("the page's heading isn't near the top");
           const spill = document.documentElement.scrollWidth - window.innerWidth;
@@ -572,20 +572,27 @@ async function adminNarrow(scheme, run) {
       if (!seen.h1) failures.push(`/admin/apps editor at ${width}px: the page has lost its heading`);
     });
     await run(ctx, "/admin/apps", `admin-menu-${name}-${scheme}`, async (page) => {
-      await page.getByRole("button", { name: "Menu" }).click();
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
       const menu = page.getByRole("navigation", { name: "Admin" });
       await menu.getByRole("link", { name: "Backup" }).waitFor({ timeout: 5_000 });
       const box = await menu.boundingBox();
       if (!box || box.x < 0 || box.x + box.width > width) failures.push(`/admin/apps at ${width}px: the menu runs off the screen`);
     });
-    // "/" opens the menu with the keyboard in its field (#591), and what is
-    // typed there swaps the pages for what it finds.
+    // The site's search finds the admin's pages and settings (#669): "/"
+    // puts the keyboard in the site bar's field on a tablet; on a phone the
+    // bottom bar's Search opens it.
     await run(ctx, "/admin/apps", `admin-jump-${name}-${scheme}`, async (page) => {
       await page.locator("main h1").click();
-      await page.keyboard.press("/");
-      const field = page.getByRole("navigation", { name: "Admin" }).getByRole("combobox", { name: "Jump to a page or setting" });
+      let field;
+      if (width >= 768) {
+        await page.keyboard.press("/");
+        field = page.locator("[data-site-bar]").getByRole("combobox", { name: "Search apps, bookmarks, boards and pages" });
+      } else {
+        await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Search", exact: true }).click();
+        field = page.getByRole("dialog", { name: "Search" }).getByRole("combobox", { name: "Search apps, bookmarks, boards and pages" });
+      }
       await field.waitFor({ timeout: 5_000 });
-      if (!(await field.evaluate((el) => el === document.activeElement))) failures.push(`/admin/apps at ${width}px: "/" didn't put the keyboard in the menu's field`);
+      if (!(await field.evaluate((el) => el === document.activeElement))) failures.push(`/admin/apps at ${width}px: the keyboard isn't in the search field`);
       await page.keyboard.type("pass");
       await page.getByRole("option", { name: /^Passkeys/ }).waitFor({ timeout: 5_000 });
     });
@@ -1083,8 +1090,8 @@ async function statusPhase(run) {
 // The Overview (#591), with the status phase's apps and the integrations
 // added earlier: what is wrong is listed, worst first, with a link to where
 // it is fixed, and what isn't is left out; the sidebar's items carry the same
-// counts; and "Jump to a setting" takes the keyboard on "/", finds a setting
-// by name and lands on its card.
+// counts; and the site bar's search takes the keyboard on "/", finds a
+// setting by name and lands on its card (#591, #669).
 async function overviewPage(ctx, hasWarning) {
   const page = await ctx.newPage();
   const say = (what) => {
@@ -1123,30 +1130,40 @@ async function overviewPage(ctx, hasWarning) {
     await page.keyboard.press("Escape");
     console.log("ok    the Overview lists what is wrong, worst first, with the same counts in the sidebar");
 
-    // Jump to a setting: "/" from anywhere that isn't typing, then a name.
+    // The site bar's search, in place of "Jump to a setting" (#669): "/"
+    // from anywhere that isn't typing, then a setting's name, first among
+    // what it finds.
     await page.goto(base + ADMIN_HOME);
     await page.locator("main h1").click();
     await page.keyboard.press("/");
-    const field = page.locator("aside").getByRole("combobox", { name: "Jump to a page or setting" });
-    if (!(await field.evaluate((el) => el === document.activeElement))) say('"/" didn\'t put the keyboard in "Jump to a setting"');
+    const field = page.locator("[data-site-bar]").getByRole("combobox", { name: "Search apps, bookmarks, boards and pages" });
+    if (!(await field.evaluate((el) => el === document.activeElement))) say('"/" didn\'t put the keyboard in the site bar\'s search');
+    if (await page.locator("aside").getByRole("combobox").count()) say("the sidebar still has a field of its own under the site bar");
     await page.keyboard.type("time zone");
-    const first = page.locator("aside").getByRole("option").first();
-    if ((await first.getAttribute("aria-selected")) !== "true" || !/^Default time zone/.test((await first.textContent()) ?? "")) say("typing a setting's name didn't find it first");
+    const first = page.locator("[data-site-bar]").getByRole("option").first();
+    if ((await first.getAttribute("aria-selected")) !== "true" || !/Default time zone/.test((await first.textContent()) ?? "")) say("typing a setting's name didn't find it first");
     await page.keyboard.press("Enter");
     await page.waitForURL((u) => u.pathname === "/admin/general", { timeout: 10_000 });
     await page.locator("#settings-card-site[data-jump-landed]").waitFor({ timeout: 5_000 });
     if (!(await page.evaluate(() => document.activeElement?.id === "settings-card-site"))) say("the keyboard didn't follow to the card");
     if ((await field.inputValue()) !== "") say("the field kept what was typed after going there");
-    // A page by name, and Escape to clear.
+    // A page by name; Escape clears first.
     await page.keyboard.press("/");
     await page.keyboard.type("zzzz");
-    await page.locator("aside").getByText("No page or setting by that name.").waitFor({ timeout: 5_000 });
     await page.keyboard.press("Escape");
     if ((await field.inputValue()) !== "") say("Escape didn't clear the field");
     await page.keyboard.type("backup");
     await page.keyboard.press("Enter");
     await page.waitForURL((u) => u.pathname === "/admin/backup", { timeout: 10_000 });
-    console.log('ok    "Jump to a setting" finds a setting by name and lands on its card');
+    // From outside the admin, a setting is found too, and its card landed on.
+    await page.goto(base + "/");
+    await field.waitFor({ timeout: 10_000 });
+    await field.click();
+    await page.keyboard.type("time zone");
+    await page.locator("[data-site-bar]").getByRole("option", { name: /Default time zone/ }).click();
+    await page.waitForURL((u) => u.pathname === "/admin/general", { timeout: 10_000 });
+    await page.locator("#settings-card-site[data-jump-landed]").waitFor({ timeout: 5_000 });
+    console.log("ok    the site bar's search finds an admin setting by name and lands on its card, from the admin and from a board");
   } catch (e) {
     failures.push(`overview: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
   } finally {

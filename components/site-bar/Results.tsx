@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useSiteNavigate } from "./navigate";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Icon from "@/components/Icon";
 import { fetchWithReauth } from "@/components/admin/reauth";
@@ -25,6 +26,7 @@ const ACTIONS_FRESH_MS = 30_000;
 // action's outcome (#656).
 export function useSiteSearchState(index: SearchIndex, done: () => void, refocus?: () => void) {
   const router = useRouter();
+  const navigate = useSiteNavigate();
   const [query, setQueryState] = useState("");
   const [active, setActiveState] = useState(0);
   const [actions, setActions] = useState<PaletteAction[]>([]);
@@ -128,7 +130,13 @@ export function useSiteSearchState(index: SearchIndex, done: () => void, refocus
     setQuery("");
     done();
     if (r.newTab) window.open(r.href, "_blank", "noopener,noreferrer");
-    else router.push(r.href);
+    else if (navigate) {
+      if (navigate(r.href, r.card)) router.push(r.href);
+    } else {
+      // From outside the admin, a setting's card rides in the address,
+      // for the admin's frame to land on once it's up.
+      router.push(r.card ? `${r.href}#${r.card}` : r.href);
+    }
   }
 
   // Arrows move, Enter goes; Escape takes back a confirmation, then clears,
@@ -219,7 +227,11 @@ export function ResultsList({
                     {r.kind === "app" || r.kind === "bookmark" ? (
                       <Icon icon={r.icon ?? ""} name={r.label} size={20} />
                     ) : (
-                      <Glyph name={r.kind === "board" ? "board" : r.kind === "web" ? "search" : r.kind === "action" ? "action" : "link"} />
+                      <Glyph
+                        name={
+                          r.kind === "board" ? "board" : r.kind === "web" ? "search" : r.kind === "action" ? "action" : r.kind === "setting" ? "admin" : "link"
+                        }
+                      />
                     )}
                   </span>
                   <span className="min-w-0 truncate">{asking ? `${r.label}?` : r.label}</span>

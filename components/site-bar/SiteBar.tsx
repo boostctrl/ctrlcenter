@@ -7,7 +7,7 @@ import SiteBarClient, { type MenuPlace } from "./SiteBarClient";
 type Public = Awaited<ReturnType<typeof readPublicConfig>>;
 
 // Where the page is: a board by its id, or one of the pages.
-export type SiteBarCurrent = `board:${string}` | "status" | "weather" | "calendar" | "help" | "you" | null;
+export type SiteBarCurrent = `board:${string}` | "status" | "weather" | "calendar" | "help" | "you" | "admin" | null;
 
 const initials = (name: string) => {
   const words = name.trim().split(/[\s._-]+/).filter(Boolean);
@@ -66,6 +66,9 @@ export default async function SiteBar({
         // have them on, the page can't see (the integrations are the
         // admin's alone): the palette's route answers none at once.
         actions: isAdmin,
+        // And finds the admin's pages and settings (#669), first in the
+        // admin itself.
+        ...(isAdmin ? { admin: { first: current === "admin" } } : {}),
       }}
       searchField={settings.search.field}
       backdrop={settings.siteBar.backdrop}

@@ -302,7 +302,11 @@ export default function SiteBarClient(props: SiteBarProps) {
                         </Link>
                       ))}
                     {admin && (
-                      <Link href="/admin" className={ITEM}>
+                      <Link
+                        href="/admin"
+                        aria-current={props.current === "admin" ? "page" : undefined}
+                        className={`${ITEM} ${props.current === "admin" ? CURRENT : ""}`}
+                      >
                         <span className={ITEM_ICON}>
                           <Glyph name="admin" />
                         </span>

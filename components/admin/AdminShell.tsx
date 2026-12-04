@@ -15,6 +15,7 @@ import ReauthDialog from "./ReauthDialog";
 import UpgradeBanner from "./UpgradeBanner";
 import { AdminProvider, useAdmin, type AdminInitial } from "./AdminContext";
 import { NO_ZONES, getBrowserZones, subscribeZonesNever } from "./settings/zones";
+import { SiteNavigateContext, type SiteNavigate } from "../site-bar/navigate";
 
 // The admin's frame (#584): one sidebar listing every page, in place of the
 // site strip, the header buttons, the tabs and the Settings rail that used
@@ -24,10 +25,17 @@ import { NO_ZONES, getBrowserZones, subscribeZonesNever } from "./settings/zones
 //
 // The frame also holds what the pages share (AdminProvider) and the one
 // toast host, confirm dialog and "Confirm it's you" dialog they all use.
+//
+// Above it, the site bar every other page has (#669): its menu takes the
+// sidebar's way back to the dashboard and its account menu, and its search
+// finds the admin's pages and settings, taking the place of "Jump to a
+// setting" (which stays when the site's search field is off).
 export default function AdminShell({
   initial,
   account,
   upgradeNotice = null,
+  siteBar = null,
+  siteSearch = false,
   children,
 }: {
   initial: AdminInitial;
@@ -35,13 +43,17 @@ export default function AdminShell({
   account: { id: string; name: string };
   // What the 2.x → 3.0 upgrade did, until the admin dismisses it (#306).
   upgradeNotice?: UpgradeSummary | null;
+  // The site bar, from the layout.
+  siteBar?: ReactNode;
+  // Whether it shows its search field.
+  siteSearch?: boolean;
   children: ReactNode;
 }) {
   return (
     <ToastProvider>
       <ConfirmProvider>
         <AdminProvider initial={initial}>
-          <Frame account={account} upgradeNotice={upgradeNotice}>
+          <Frame account={account} upgradeNotice={upgradeNotice} siteBar={siteBar} siteSearch={siteSearch}>
             {children}
           </Frame>
         </AdminProvider>
@@ -128,6 +140,7 @@ function NavList({
   current,
   overview,
   roomy = false,
+  field = true,
   inputRef,
   onNavigate,
   onJump,
@@ -135,6 +148,9 @@ function NavList({
   current: AdminPage | null;
   overview: Overview | null;
   roomy?: boolean;
+  // With the site bar's search above, the list has no field of its own
+  // (#669).
+  field?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
   onNavigate?: () => void;
   // A result was chosen: the frame lands on its card once the page is up.
@@ -157,58 +173,60 @@ function NavList({
 
   return (
     <>
-      <label
-        className={`flex items-center gap-2 rounded-lg border border-fg/10 bg-fg/[0.06] px-2.5 text-ink-60 transition-colors focus-within:border-[var(--accent-to)] hover:border-fg/25 ${
-          roomy ? "py-2.5" : "py-1.5"
-        }`}
-      >
-        <Glyph d={SEARCH} className="h-4 w-4" />
-        <input
-          ref={inputRef}
-          type="text"
-          role="combobox"
-          aria-label="Jump to a page or setting"
-          aria-keyshortcuts="/"
-          aria-expanded={searching}
-          aria-controls={searching ? listId : undefined}
-          aria-autocomplete="list"
-          aria-activedescendant={searching && results.length > 0 ? `${listId}-${active}` : undefined}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="Jump to a setting"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setPicked(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-              if (results.length === 0) return;
-              e.preventDefault();
-              setPicked((active + (e.key === "ArrowDown" ? 1 : results.length - 1)) % results.length);
-            } else if (e.key === "Enter") {
-              if (!searching) return;
-              e.preventDefault();
-              // A real click on the link, so the frame's leave guard is asked
-              // as it is for any link.
-              document.getElementById(`${listId}-${active}`)?.click();
-            } else if (e.key === "Escape" && query !== "") {
-              // The first Escape clears what was typed; the menu around the
-              // field closes on the next.
-              e.stopPropagation();
-              e.nativeEvent.stopImmediatePropagation();
-              setQuery("");
+      {field && (
+        <label
+          className={`flex items-center gap-2 rounded-lg border border-fg/10 bg-fg/[0.06] px-2.5 text-ink-60 transition-colors focus-within:border-[var(--accent-to)] hover:border-fg/25 ${
+            roomy ? "py-2.5" : "py-1.5"
+          }`}
+        >
+          <Glyph d={SEARCH} className="h-4 w-4" />
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-label="Jump to a page or setting"
+            aria-keyshortcuts="/"
+            aria-expanded={searching}
+            aria-controls={searching ? listId : undefined}
+            aria-autocomplete="list"
+            aria-activedescendant={searching && results.length > 0 ? `${listId}-${active}` : undefined}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Jump to a setting"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
               setPicked(0);
-            }
-          }}
-          className="min-w-0 flex-1 bg-transparent text-sm text-ink-90 outline-none placeholder:text-ink-50"
-        />
-        {!searching && (
-          <kbd aria-hidden className="rounded-md border border-fg/15 px-1.5 font-mono text-[11px] leading-[18px] text-ink-50 pointer-coarse:hidden">
-            /
-          </kbd>
-        )}
-      </label>
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                if (results.length === 0) return;
+                e.preventDefault();
+                setPicked((active + (e.key === "ArrowDown" ? 1 : results.length - 1)) % results.length);
+              } else if (e.key === "Enter") {
+                if (!searching) return;
+                e.preventDefault();
+                // A real click on the link, so the frame's leave guard is asked
+                // as it is for any link.
+                document.getElementById(`${listId}-${active}`)?.click();
+              } else if (e.key === "Escape" && query !== "") {
+                // The first Escape clears what was typed; the menu around the
+                // field closes on the next.
+                e.stopPropagation();
+                e.nativeEvent.stopImmediatePropagation();
+                setQuery("");
+                setPicked(0);
+              }
+            }}
+            className="min-w-0 flex-1 bg-transparent text-sm text-ink-90 outline-none placeholder:text-ink-50"
+          />
+          {!searching && (
+            <kbd aria-hidden className="rounded-md border border-fg/15 px-1.5 font-mono text-[11px] leading-[18px] text-ink-50 pointer-coarse:hidden">
+              /
+            </kbd>
+          )}
+        </label>
+      )}
 
       {/* The pages scroll between the field and the links under them, which
           stay put however short the window is. */}
@@ -292,12 +310,22 @@ function initialsOf(name: string): string {
 function Frame({
   account,
   upgradeNotice,
+  siteBar,
+  siteSearch,
   children,
 }: {
   account: { id: string; name: string };
   upgradeNotice: UpgradeSummary | null;
+  siteBar: ReactNode;
+  siteSearch: boolean;
   children: ReactNode;
 }) {
+  // Under the site bar, the sidebar is the admin's pages alone; it keeps its
+  // own field only when the site bar has none.
+  const inSite = siteBar !== null && siteBar !== undefined;
+  const field = !(inSite && siteSearch);
+  // A labelled region rather than a second banner (#669).
+  const SlimBar = inSite ? "section" : "header";
   const pathname = usePathname();
   const current = adminPageAt(pathname);
   const { draft, leaveGuardRef, overview, refreshOverview } = useAdmin();
@@ -385,20 +413,40 @@ function Frame({
     };
     attempt();
   }, []);
-  const onJump = useCallback(
-    (target: JumpTarget) => {
-      if (!target.card) return;
-      if (target.href === window.location.pathname) land(target.card);
-      else landing.current = { path: target.href, card: target.card };
+  const jumpTo = useCallback(
+    (href: string, card?: string) => {
+      if (!card) return;
+      if (href === window.location.pathname) land(card);
+      else landing.current = { path: href, card };
     },
     [land]
   );
+  const onJump = useCallback((target: JumpTarget) => jumpTo(target.href, target.card), [jumpTo]);
   useEffect(() => {
     const due = landing.current;
     if (!due || due.path !== pathname) return;
     landing.current = null;
     land(due.card);
   }, [pathname, land]);
+  // A setting the site search found from outside the admin names its card
+  // in the address (#669).
+  useEffect(() => {
+    const card = decodeURIComponent(window.location.hash.slice(1));
+    if (card.startsWith("settings-card-")) land(card);
+  }, [land]);
+  // The site search goes through the frame (#669): the page's leave guard
+  // is asked, as for a link, and a setting's card is landed on.
+  const navigate = useCallback<SiteNavigate>(
+    (href, card) => {
+      const to = new URL(href, window.location.href);
+      const guard = leaveGuardRef.current;
+      const away = to.pathname !== window.location.pathname || to.search !== window.location.search;
+      if (away && guard && !guard(to.pathname + to.search)) return false;
+      jumpTo(to.pathname, card);
+      return true;
+    },
+    [leaveGuardRef, jumpTo]
+  );
 
   // The menu on a narrow screen, and the account menu in the sidebar. Each
   // closes on Escape and on a press outside it; following a link closes it
@@ -424,6 +472,8 @@ function Frame({
   // "/" puts the keyboard in the field, from anywhere that isn't typing: the
   // sidebar's, or on a narrow screen the menu's, opened for it.
   useEffect(() => {
+    // Under the site bar, "/" is its search's.
+    if (!field) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       const at = e.target instanceof HTMLElement ? e.target : null;
@@ -441,7 +491,7 @@ function Frame({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [field]);
   useEffect(() => {
     if (!navOpen || !jumpOnOpen) return;
     menuJumpRef.current?.focus();
@@ -475,110 +525,118 @@ function Frame({
   const zones = useSyncExternalStore(subscribeZonesNever, getBrowserZones, () => NO_ZONES);
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-8xl flex-col min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-6 min-[900px]:px-6 min-[900px]:pt-6">
-      {/* Shared zone suggestions for every `list="settings-tz"` input (the
-          default time zone, the world clocks), here so no one page owns it. */}
-      <datalist id="settings-tz">
-        {zones.map((z) => (
-          <option key={z} value={z} />
-        ))}
-      </datalist>
+    <>
+      {inSite && <SiteNavigateContext.Provider value={navigate}>{siteBar}</SiteNavigateContext.Provider>}
+      <div className="mx-auto flex min-h-screen w-full max-w-8xl flex-col min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-6 min-[900px]:px-6 min-[900px]:pt-6">
+        {/* Shared zone suggestions for every `list="settings-tz"` input (the
+            default time zone, the world clocks), here so no one page owns it. */}
+        <datalist id="settings-tz">
+          {zones.map((z) => (
+            <option key={z} value={z} />
+          ))}
+        </datalist>
 
-      {/* Narrow screens: a bar with the menu button, in the page's own solid
-          colour so nothing shows through it as the page scrolls beneath. */}
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-fg/10 bg-[var(--background)] px-3 py-2 min-[900px]:hidden">
-        <button
-          ref={menuButtonRef}
-          type="button"
-          aria-label={navOpen ? "Close menu" : "Menu"}
-          aria-expanded={navOpen}
-          aria-controls="admin-menu"
-          onClick={() => (navOpen ? closeNav() : setNavOpen(true))}
-          className={buttonClasses("ghost", "icon")}
-        >
-          <Glyph d={navOpen ? "M18 6L6 18 M6 6l12 12" : "M4 6h16 M4 12h16 M4 18h16"} className="h-5 w-5" />
-        </button>
-        <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-90">
-          {title} <span className="font-normal text-ink-50">admin</span>
-        </p>
-        {navOpen && (
-          // The menu itself is solid, over a light dim of the page: a
-          // see-through panel over a dark overlay read as a dark smudge.
-          <nav
-            id="admin-menu"
-            aria-label="Admin"
-            className="absolute top-full left-2 mt-1.5 flex max-h-[calc(100vh-5rem)] w-[min(20rem,calc(100vw-1rem))] flex-col gap-1 overflow-y-auto rounded-2xl border border-fg/10 bg-[var(--background)] p-2 shadow-lg"
+        {/* Narrow screens: a bar with the menu button, in the page's own solid
+            colour so nothing shows through it as the page scrolls beneath. */}
+        <SlimBar data-admin-bar aria-label={inSite ? "Admin pages" : undefined} className="sticky top-0 z-30 flex items-center gap-2 border-b border-fg/10 bg-[var(--background)] px-3 py-2 min-[900px]:hidden">
+          <button
+            ref={menuButtonRef}
+            type="button"
+            aria-label={navOpen ? "Close menu" : "Menu"}
+            aria-expanded={navOpen}
+            aria-controls="admin-menu"
+            onClick={() => (navOpen ? closeNav() : setNavOpen(true))}
+            className={buttonClasses("ghost", "icon")}
           >
-            <NavList current={current} overview={overview} roomy inputRef={menuJumpRef} onNavigate={closeNav} onJump={onJump} />
+            <Glyph d={navOpen ? "M18 6L6 18 M6 6l12 12" : "M4 6h16 M4 12h16 M4 18h16"} className="h-5 w-5" />
+          </button>
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-90">
+            {title} <span className="font-normal text-ink-50">admin</span>
+          </p>
+          {navOpen && (
+            // The menu itself is solid, over a light dim of the page: a
+            // see-through panel over a dark overlay read as a dark smudge.
+            <nav
+              id="admin-menu"
+              aria-label="Admin"
+              className="absolute top-full left-2 mt-1.5 flex max-h-[calc(100vh-5rem)] w-[min(20rem,calc(100vw-1rem))] flex-col gap-1 overflow-y-auto rounded-2xl border border-fg/10 bg-[var(--background)] p-2 shadow-lg"
+            >
+              <NavList current={current} overview={overview} roomy field={field} inputRef={menuJumpRef} onNavigate={closeNav} onJump={onJump} />
+              {/* Under the site bar its menu, or the bottom bar's tabs, have these. */}
+              {!inSite && (
+                <div className="mt-1 flex flex-col gap-px border-t border-fg/10 pt-2">
+                  <Link href="/" onClick={closeNav} className={itemClasses(false, true)}>
+                    <Glyph d={HOME} />
+                    View dashboard
+                  </Link>
+                  <AccountLinks roomy onNavigate={closeNav} />
+                </div>
+              )}
+            </nav>
+          )}
+        </SlimBar>
+        {navOpen && (
+          <button
+            type="button"
+            aria-label="Close menu"
+            tabIndex={-1}
+            onClick={closeNav}
+            className="fixed inset-0 z-20 cursor-default bg-black/10 min-[900px]:hidden"
+          />
+        )}
+
+        {/* Wide screens: the sidebar, which stays put while the page scrolls.
+            It doesn't lift on hover the way a card does. */}
+        <aside className="glass-card sticky top-6 hidden max-h-[calc(100vh-3rem)] w-60 shrink-0 flex-col gap-1 p-2.5 [--surface-lift:0px] min-[900px]:flex">
+          <div className="px-2.5 pt-1.5 pb-1">
+            <p className="truncate text-sm font-semibold text-ink-90">{title}</p>
+            <p className="text-xs text-ink-50">Admin</p>
+          </div>
+          <nav aria-label="Admin" className="flex min-h-0 flex-1 flex-col gap-1">
+            <NavList current={current} overview={overview} field={field} inputRef={jumpRef} onJump={onJump} />
+          </nav>
+          {!inSite && (
             <div className="mt-1 flex flex-col gap-px border-t border-fg/10 pt-2">
-              <Link href="/" onClick={closeNav} className={itemClasses(false, true)}>
+              <Link href="/" className={itemClasses(false, false)}>
                 <Glyph d={HOME} />
                 View dashboard
               </Link>
-              <AccountLinks roomy onNavigate={closeNav} />
-            </div>
-          </nav>
-        )}
-      </header>
-      {navOpen && (
-        <button
-          type="button"
-          aria-label="Close menu"
-          tabIndex={-1}
-          onClick={closeNav}
-          className="fixed inset-0 z-20 cursor-default bg-black/10 min-[900px]:hidden"
-        />
-      )}
-
-      {/* Wide screens: the sidebar, which stays put while the page scrolls.
-          It doesn't lift on hover the way a card does. */}
-      <aside className="glass-card sticky top-6 hidden max-h-[calc(100vh-3rem)] w-60 shrink-0 flex-col gap-1 p-2.5 [--surface-lift:0px] min-[900px]:flex">
-        <div className="px-2.5 pt-1.5 pb-1">
-          <p className="truncate text-sm font-semibold text-ink-90">{title}</p>
-          <p className="text-xs text-ink-50">Admin</p>
-        </div>
-        <nav aria-label="Admin" className="flex min-h-0 flex-1 flex-col gap-1">
-          <NavList current={current} overview={overview} inputRef={jumpRef} onJump={onJump} />
-        </nav>
-        <div className="mt-1 flex flex-col gap-px border-t border-fg/10 pt-2">
-          <Link href="/" className={itemClasses(false, false)}>
-            <Glyph d={HOME} />
-            View dashboard
-          </Link>
-          <div ref={accountRef} className="relative">
-            <button
-              ref={accountButtonRef}
-              type="button"
-              aria-expanded={accountOpen}
-              aria-controls="admin-account-links"
-              onClick={() => setAccountOpen((o) => !o)}
-              className={`${itemClasses(accountOpen, false)} w-full text-left`}
-            >
-              <span
-                aria-hidden
-                className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-fg/10 text-[10px] font-bold text-ink-90"
-              >
-                {initialsOf(who)}
-              </span>
-              <span className="min-w-0 flex-1 truncate">{who}</span>
-              <Glyph d="M6 15l6-6 6 6" className="h-3.5 w-3.5" />
-            </button>
-            {accountOpen && (
-              <div
-                id="admin-account-links"
-                className="absolute right-0 bottom-full left-0 mb-1 flex flex-col gap-px rounded-xl border border-fg/10 bg-[var(--background)] p-1 shadow-lg"
-              >
-                <AccountLinks onNavigate={() => setAccountOpen(false)} />
+              <div ref={accountRef} className="relative">
+                <button
+                  ref={accountButtonRef}
+                  type="button"
+                  aria-expanded={accountOpen}
+                  aria-controls="admin-account-links"
+                  onClick={() => setAccountOpen((o) => !o)}
+                  className={`${itemClasses(accountOpen, false)} w-full text-left`}
+                >
+                  <span
+                    aria-hidden
+                    className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-fg/10 text-[10px] font-bold text-ink-90"
+                  >
+                    {initialsOf(who)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{who}</span>
+                  <Glyph d="M6 15l6-6 6 6" className="h-3.5 w-3.5" />
+                </button>
+                {accountOpen && (
+                  <div
+                    id="admin-account-links"
+                    className="absolute right-0 bottom-full left-0 mb-1 flex flex-col gap-px rounded-xl border border-fg/10 bg-[var(--background)] p-1 shadow-lg"
+                  >
+                    <AccountLinks onNavigate={() => setAccountOpen(false)} />
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        </div>
-      </aside>
+            </div>
+          )}
+        </aside>
 
-      <main id="main-content" className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-5 pb-24 sm:px-6 min-[900px]:px-0 min-[900px]:pt-1">
-        {upgradeNotice && <UpgradeBanner notice={upgradeNotice} />}
-        {children}
-      </main>
-    </div>
+        <main id="main-content" className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-5 pb-24 sm:px-6 min-[900px]:px-0 min-[900px]:pt-1">
+          {upgradeNotice && <UpgradeBanner notice={upgradeNotice} />}
+          {children}
+        </main>
+      </div>
+    </>
   );
 }

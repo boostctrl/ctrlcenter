@@ -9,10 +9,11 @@ import {
   widgetForAdmin,
 } from "@/lib/config";
 import { needsSetup } from "@/lib/setup";
-import { requireAdminViewer } from "@/lib/api-auth";
+import { readPublicConfig, requireAdminViewer } from "@/lib/api-auth";
 import { ADMIN_HOME } from "@/lib/admin-nav";
 import { overviewForRequest } from "@/lib/admin-overview-server";
 import AdminShell from "@/components/admin/AdminShell";
+import SiteBar from "@/components/site-bar/SiteBar";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +28,15 @@ export const dynamic = "force-dynamic";
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const config = await readConfigInternal();
   // The proxy records the address asked for, so signing in returns to it.
-  const viewer = await requireAdminViewer((await headers()).get("x-pathname") ?? ADMIN_HOME, config.auth);
+  const here = (await headers()).get("x-pathname") ?? ADMIN_HOME;
+  const viewer = await requireAdminViewer(here, config.auth);
   // A fresh install starts with the first-run setup (#304).
   if (needsSetup(config)) redirect("/admin/setup");
   // The one-time "upgraded to 3.0" banner (#306), until dismissed.
   const upgradeNotice = await readUpgradeNotice();
   const overview = await overviewForRequest();
+  // The site bar every other page has (#669), with the admin's own search.
+  const site = await readPublicConfig();
 
   return (
     <AdminShell
@@ -54,6 +58,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       }}
       account={{ id: viewer.account.id, name: viewer.account.name }}
       upgradeNotice={upgradeNotice}
+      siteBar={<SiteBar site={site} current="admin" here={here} />}
+      siteSearch={config.settings.search.field}
     >
       {children}
     </AdminShell>

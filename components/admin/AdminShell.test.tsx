@@ -17,6 +17,8 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 const { default: AdminShell } = await import("./AdminShell");
+const { useLeaveGuard } = await import("./AdminContext");
+const { useSiteNavigate } = await import("../site-bar/navigate");
 
 // The admin's frame (#584): one sidebar for every page, the same list behind
 // a menu button on a narrow screen, and the signed-in account's own links.
@@ -252,5 +254,85 @@ describe("AdminShell", () => {
       expect((other as HTMLInputElement).value).toBe("a/b");
       expect(bar().queryByRole("navigation")).toBeNull();
     });
+  });
+});
+
+describe("AdminShell under the site bar (#669)", () => {
+  // Stands in for the site bar: what its search asks of the frame when it
+  // goes somewhere in this tab.
+  let asked: boolean[];
+  function Probe() {
+    const navigate = useSiteNavigate();
+    return (
+      <div data-probe>
+        <button type="button" onClick={() => asked.push(navigate ? navigate("/admin/general", "settings-card-site") : true)}>
+          Go
+        </button>
+      </div>
+    );
+  }
+  // A page with an in-place editor that holds the way out.
+  function Holding() {
+    useLeaveGuard(() => false);
+    return <h1>Page</h1>;
+  }
+  const inSite = (siteSearch: boolean, page = <h1>Page</h1>) => (
+    <AdminShell
+      initial={{
+        apps: [],
+        bookmarks: [],
+        settings: config.settings,
+        widgets: config.widgets,
+        boards: config.boards,
+        groups: [],
+        integrations: [],
+        themes: [],
+        twoFactorEnabled: false,
+      }}
+      account={{ id: "sam", name: "Sam Okafor" }}
+      siteBar={<Probe />}
+      siteSearch={siteSearch}
+    >
+      {page}
+    </AdminShell>
+  );
+  beforeEach(() => {
+    asked = [];
+  });
+
+  it("leaves the sidebar the pages alone: the site bar has the search, the dashboard and the account", async () => {
+    const user = userEvent.setup();
+    render(inSite(true));
+    const nav = sidebar().getByRole("navigation", { name: "Admin" });
+    expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(ADMIN_PAGES.map((p) => p.href));
+    expect(sidebar().queryByRole("combobox")).toBeNull();
+    expect(sidebar().queryByRole("link", { name: "View dashboard" })).toBeNull();
+    expect(sidebar().queryByRole("button", { name: /Sam Okafor/ })).toBeNull();
+    // "/" is the site bar's search's now.
+    await user.keyboard("/");
+    expect(document.activeElement).toBe(document.body);
+    // The narrow screen's menu has the pages alone too.
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    // No second banner under the site bar.
+    expect(screen.queryByRole("banner")).toBeNull();
+    const menu = within(document.querySelector<HTMLElement>("[data-admin-bar]")!).getByRole("navigation", { name: "Admin" });
+    expect(within(menu).queryByRole("combobox")).toBeNull();
+    expect(within(menu).queryByRole("link", { name: "View dashboard" })).toBeNull();
+  });
+
+  it("keeps Jump to a setting when the site bar shows no search field", () => {
+    render(inSite(false));
+    sidebar().getByRole("combobox", { name: "Jump to a page or setting" });
+  });
+
+  it("lets the site search go, unless an open editor holds the way out", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(inSite(true));
+    await user.click(screen.getByRole("button", { name: "Go" }));
+    expect(asked).toEqual([true]);
+    unmount();
+    render(inSite(true, <Holding />));
+    await user.click(screen.getByRole("button", { name: "Go" }));
+    expect(asked).toEqual([true, false]);
   });
 });

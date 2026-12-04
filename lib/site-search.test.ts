@@ -93,3 +93,35 @@ describe("siteSearch's actions (#546)", () => {
     expect(siteSearch("restart plex", index).map((g) => g.name)).not.toContain("Actions");
   });
 });
+
+// An admin's search finds the admin's pages and settings (#669), in place
+// of the sidebar's "Jump to a setting".
+describe("siteSearch for an admin", () => {
+  const names = (q: string, admin?: SearchIndex["admin"]) =>
+    siteSearch(q, { ...index, ...(admin ? { admin } : {}) }).map((g) => g.name);
+
+  it("lists the admin's pages and settings after the places on the site", () => {
+    expect(names("media", { first: false })).toEqual(["Apps", "Go to", "The web"]);
+    expect(names("time zone", { first: false })).toEqual(["Admin", "The web"]);
+    const [admin] = siteSearch("time zone", { ...index, admin: { first: false } });
+    expect(admin.results[0]).toMatchObject({
+      kind: "setting",
+      label: "Default time zone",
+      meta: "General",
+      href: "/admin/general",
+      card: "settings-card-site",
+      newTab: false,
+    });
+  });
+
+  it("lists them first in the admin itself, so Enter goes to the setting", () => {
+    expect(names("backup", { first: true })[0]).toBe("Admin");
+    const [admin] = siteSearch("backup", { ...index, admin: { first: true } });
+    expect(admin.results[0]).toMatchObject({ kind: "setting", label: "Backup", meta: "Admin page", href: "/admin/backup" });
+    expect(admin.results[0].card).toBeUndefined();
+  });
+
+  it("lists none for anyone else", () => {
+    expect(names("time zone")).toEqual(["The web"]);
+  });
+});

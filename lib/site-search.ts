@@ -1,8 +1,11 @@
 // What the site bar's search finds as you type (#640): the apps, bookmarks,
 // boards and pages this person can open, in groups, and what Enter does: a
-// bang, the top match, or a search of the web. Pure, so the bar and its
-// tests share it.
+// bang, the top match, or a search of the web. An admin's finds the admin's
+// pages and settings too (#669), first on the admin's own pages, where it
+// takes the place of the sidebar's "Jump to a setting". Pure, so the bar and
+// its tests share it.
 import { appBangMap, buildSearchUrl, engineLabel, parseBang, resolveBang, type SearchConfig } from "./search";
+import { searchJump } from "./admin-search";
 import type { PaletteAction } from "./palette";
 
 export type SearchApp = { id: string; name: string; subtitle: string; url: string; icon: string; tags: string[] };
@@ -17,16 +20,21 @@ export type SearchIndex = {
   search: SearchConfig;
   // An admin's search runs actions too (#546), read when the search opens.
   actions?: boolean;
+  // An admin's finds the admin's pages and settings (#669); `first` on an
+  // admin page, where they are what is looked for.
+  admin?: { first: boolean };
 };
 
 // One result. An app, a bookmark, a bang or a web search opens in a new
 // tab; a board or a page in this one.
 export type SearchResult = {
   id: string;
-  kind: "app" | "bookmark" | "board" | "page" | "bang" | "web" | "action";
+  kind: "app" | "bookmark" | "board" | "page" | "bang" | "web" | "action" | "setting";
   label: string;
   meta: string;
   href: string;
+  // A setting's card on its admin page, landed on once it's open (#669).
+  card?: string;
   icon?: string;
   newTab: boolean;
   // An action's (#546): what it runs, and whether it asks first.
@@ -83,6 +91,26 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
     return groups.filter((g) => g.results.length > 0);
   }
 
+  // The admin's pages and settings, as "Jump to a setting" finds them.
+  const adminGroup: SearchGroup | null = index.admin
+    ? {
+        name: "Admin",
+        results: searchJump(query, MAX_PER_GROUP).map(
+          (t): SearchResult => ({
+            id: `admin:${t.id}`,
+            kind: "setting",
+            label: t.label,
+            meta: t.kind === "page" ? (t.href === "/you" ? "Your page" : "Admin page") : t.where,
+            href: t.href,
+            ...(t.card ? { card: t.card } : {}),
+            newTab: false,
+          })
+        ),
+      }
+    : null;
+  const admin = adminGroup && adminGroup.results.length > 0 ? adminGroup : null;
+  if (admin && index.admin?.first) groups.push(admin);
+
   const apps = index.apps.filter((a) => has(q, a.name, a.subtitle, a.url, ...a.tags)).slice(0, MAX_PER_GROUP);
   if (apps.length) {
     groups.push({
@@ -102,6 +130,7 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
     ...index.pages.filter((p) => has(q, p.name)).map((p): SearchResult => ({ id: `page:${p.id}`, kind: "page", label: p.name, meta: "Page", href: p.href, newTab: false })),
   ];
   if (places.length) groups.push({ name: "Go to", results: places });
+  if (admin && !index.admin?.first) groups.push(admin);
 
   const web = buildSearchUrl(index.search, query);
   if (web) {

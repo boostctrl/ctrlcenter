@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditModeProvider } from "@/components/EditMode";
 import SiteBarClient, { type SiteBarProps } from "./SiteBarClient";
+import { SiteNavigateContext } from "./navigate";
 import { CustomizeProvider, useCustomize } from "@/components/Customize";
 
 // The site bar (#640): search in the middle, one menu on the right.
@@ -140,6 +141,51 @@ describe("the site bar's search", () => {
     await user.type(field(), "p");
     // The panel the list sits in is what is placed.
     expect(screen.getByRole("listbox", { name: "Results" }).closest(`[class*="${resultsAt}"]`)).not.toBeNull();
+  });
+});
+
+describe("an admin's search (#669)", () => {
+  const adminIndex = { ...base.index, admin: { first: true } };
+
+  it("goes to a setting through the admin's frame, which may hold the way out", async () => {
+    const user = userEvent.setup();
+    const calls: [string, string | undefined][] = [];
+    let allow = false;
+    render(
+      <SiteNavigateContext.Provider
+        value={(href, card) => {
+          calls.push([href, card]);
+          return allow;
+        }}
+      >
+        <SiteBarClient {...base} admin index={adminIndex} current="admin" />
+      </SiteNavigateContext.Provider>
+    );
+    await user.type(field(), "time zone");
+    await user.keyboard("{Enter}");
+    expect(calls).toEqual([["/admin/general", "settings-card-site"]]);
+    // Held: the frame goes itself once it may.
+    expect(push).not.toHaveBeenCalled();
+    allow = true;
+    await user.type(field(), "backup");
+    await user.keyboard("{Enter}");
+    expect(calls[1]).toEqual(["/admin/backup", undefined]);
+    expect(push).toHaveBeenCalledWith("/admin/backup");
+  });
+
+  it("names the setting's card in the address from outside the admin", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...base} admin index={{ ...base.index, admin: { first: false } }} />);
+    await user.type(field(), "time zone");
+    await user.keyboard("{Enter}");
+    expect(push).toHaveBeenCalledWith("/admin/general#settings-card-site");
+  });
+
+  it("marks the Admin portal in the menu while in the admin", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...base} admin index={adminIndex} current="admin" />);
+    await user.click(screen.getByRole("button", { name: "Menu, Kim Lee" }));
+    expect(screen.getByRole("link", { name: "Admin portal" }).getAttribute("aria-current")).toBe("page");
   });
 });
 
