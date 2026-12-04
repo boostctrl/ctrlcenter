@@ -23,7 +23,7 @@ export async function recordWebhookEvent(service: string, n: WebhookNotification
   const body = n.body?.trim().slice(0, 300);
   book.set(`${at}-${seq++}`, { at, service, title: n.title.slice(0, 200), ...(body ? { body } : {}) });
   const newest = [...book].sort(([, a], [, b]) => b.at - a.at).slice(0, MAX_WEBHOOK_EVENTS);
-  writeBook("webhooks", new Map(newest));
+  writeBook("webhooks", new Map(newest), { soon: true });
 }
 
 export async function recentWebhookEvents(limit = 20): Promise<WebhookEvent[]> {

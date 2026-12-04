@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChannelLog, DeliveryEntry } from "@/lib/delivery-log";
+import { RECENT_PER_CHANNEL, SKIPPED_PER_CHANNEL, type ChannelLog, type DeliveryEntry } from "@/lib/delivery-log-shape";
 import { OUTCOMES, deliveryTime } from "./channelView";
 
 // A channel's recent deliveries (#567), as its editor's last section shows
@@ -38,8 +38,8 @@ export default function DeliveryLog({ log, timeZone, loaded }: { log: ChannelLog
   return (
     <div className="flex flex-col gap-5">
       <p className="text-xs text-ink-55">
-        What this channel was sent lately and what became of each, and the alerts it skipped. Kept across restarts: its last 20 deliveries, and
-        its last 10 skips.
+        What this channel was sent lately and what became of each, and the alerts it skipped. Kept across restarts: its last{" "}
+        {RECENT_PER_CHANNEL} deliveries, and its last {SKIPPED_PER_CHANNEL} skips.
       </p>
       <section aria-labelledby="delivery-recent" className="flex flex-col">
         <h3 id="delivery-recent" className="text-xs font-semibold text-ink-70">

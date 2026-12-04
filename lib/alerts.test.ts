@@ -1930,6 +1930,84 @@ describe("trying failed deliveries again (#565)", () => {
     await retryDeliveries(cfg, 5, Date.now() + 5 * MIN);
     expect(await pendingDeliveries()).toEqual([]);
   });
+
+  // What a retry still has to respect (#655).
+  const alpha = { kind: "app" as const, id: "a", name: "Alpha", url: "" };
+  const hhmm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+
+  it("drops a queued alert once alerts are switched off", async () => {
+    await processAlerts([{ id: "a", up: false }], apps, config(), prior);
+    expect(await pendingDeliveries()).toHaveLength(1);
+    answer(200);
+    await retryDeliveries({ ...config(), enabled: false }, 5, Date.now() + 5 * MIN);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await pendingDeliveries()).toEqual([]);
+  });
+
+  it("drops a queued alert the channel no longer takes", async () => {
+    await processAlerts([{ id: "a", up: false }], apps, config(), prior);
+    answer(200);
+    await retryDeliveries(config({ apps: ["b"] }), 5, Date.now() + 5 * MIN);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await pendingDeliveries()).toEqual([]);
+  });
+
+  it("holds a retry for the channel's quiet hours, or drops it when they're set to", async () => {
+    const at = Date.now() + 5 * MIN;
+    const quiet = (drop: boolean) => ({ quiet: { enabled: true, start: hhmm(at - 2 * MIN), end: hhmm(at + 60 * MIN), hold: ["outages"], drop } });
+    // Failed before the window opened; tried again inside it.
+    await processAlerts([{ id: "a", up: false }], apps, config(quiet(false)), prior);
+    expect(await pendingDeliveries()).toHaveLength(1);
+    answer(200);
+    await retryDeliveries(config(quiet(false)), 5, at);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await pendingDeliveries()).toEqual([]);
+    expect(pendingHeld()).toEqual([expect.objectContaining({ channel: "hook" })]);
+
+    answer(503);
+    await processAlerts([{ id: "b", up: false }], apps, config(quiet(true)), prior);
+    answer(200);
+    await retryDeliveries(config(quiet(true)), 5, at);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await pendingDeliveries()).toEqual([]);
+    resetWebhookDigest();
+  });
+
+  it("doesn't send an Apprise message again after a timeout, as Apprise may have passed it on", async () => {
+    fetchMock.mockRejectedValue(Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }));
+    const apprise = alertsSchema.parse({ enabled: true, confirmations: 1, channels: [channel({ id: "ap", type: "apprise", url: "https://apprise.test/notify/home" })] });
+    await processAlerts([{ id: "a", up: false }], apps, apprise, prior);
+    expect(await pendingDeliveries()).toEqual([]);
+    // A webhook that timed out is tried again.
+    await processAlerts([{ id: "b", up: false }], apps, config(), prior);
+    expect(await pendingDeliveries()).toEqual([{ channel: "hook", title: "🔴 Beta is down", tries: 1 }]);
+  });
+
+  it("sends a channel's deliveries one at a time, so a later one can't overtake one that fails", async () => {
+    let release!: (r: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((r) => (release = r)));
+    const cfg = config();
+    const first = dispatchAlerts(cfg, [{ event: { id: "a", type: "down" }, subject: alpha }]);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const second = dispatchAlerts(cfg, [{ event: { id: "b", type: "down" }, subject: { ...alpha, id: "b", name: "Beta" } }]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    release(new Response(null, { status: 503 }));
+    await Promise.all([first, second]);
+    // The second waited, saw the first kept to try again, and queued behind it.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await pendingDeliveries()).map((p) => p.title)).toEqual(["🔴 Alpha is down", "🔴 Beta is down"]);
+  });
+
+  it("makes a widget's down one note when it recovers before the channel got it, as an app's", async () => {
+    const gauge = { kind: "widget" as const, id: "disk", name: "Disk", url: "" };
+    const cfg = config();
+    await dispatchAlerts(cfg, [{ event: { id: "disk", type: "down" }, subject: gauge }]);
+    await dispatchAlerts(cfg, [{ event: { id: "disk", type: "up" }, subject: gauge }]);
+    const pending = await pendingDeliveries();
+    expect(pending).toHaveLength(1);
+    expect(pending[0].title).toMatch(/was down from/);
+  });
 });
 
 // #567: each channel's recent deliveries, kept in alert-state.json: what it
@@ -2034,5 +2112,34 @@ describe("each channel's recent deliveries (#567)", () => {
     expect(await lines("hook")).toHaveLength(20);
     expect(await lines("few", "skipped")).toHaveLength(10);
     expect(await lines("few")).toEqual([]);
+  });
+
+  it("puts a line that changed at the top, so a dropped retry isn't hidden under a later event (#655)", async () => {
+    const { recordDelivery } = await import("./delivery-log");
+    await recordDelivery("hook", { at: 1, what: "Alpha is down", outcome: "retrying", detail: "HTTP 503", ref: "r1" });
+    await recordDelivery("hook", { at: 2, what: "Sonarr: grabbed", outcome: "held", detail: "quiet hours" });
+    await recordDelivery("hook", { at: 3, what: "Alpha is down", outcome: "dropped", detail: "after an hour: HTTP 503", ref: "r1" });
+    expect(await lines("hook")).toEqual(["Alpha is down | dropped | after an hour: HTTP 503", "Sonarr: grabbed | held | quiet hours"]);
+  });
+
+  it("counts a quiet-hours drop as a skip the channel chose, not a delivery that went wrong (#655)", async () => {
+    const now = Date.now();
+    const hhmm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+    const config = alertsSchema.parse({
+      enabled: true,
+      confirmations: 1,
+      channels: [channel({ id: "hook", url: "https://hook.test", quiet: { enabled: true, start: hhmm(now - 60 * MIN), end: hhmm(now + 60 * MIN), hold: ["outages"], drop: true } })],
+    });
+    await processAlerts([{ id: "a", up: false }], apps, config, prior, { title: "Home", timeZone: "UTC" });
+    expect(await lines("hook")).toEqual([]);
+    expect(await lines("hook", "skipped")).toEqual(["🔴 Alpha is down | skipped | quiet hours, set to send nothing"]);
+  });
+
+  it("names the line of a delivery dropped with its channel (#655)", async () => {
+    const config = alertsSchema.parse({ enabled: true, confirmations: 1, channels: [channel({ id: "hook", url: "https://hook.test" })] });
+    fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    await processAlerts([{ id: "a", up: false }], apps, config, prior);
+    await retryDeliveries({ ...config, channels: [{ ...config.channels[0], enabled: false }] }, 5, Date.now() + 5 * MIN);
+    expect(await lines("hook")).toEqual(["🔴 Alpha is down | dropped | its channel was switched off"]);
   });
 });

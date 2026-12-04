@@ -57,7 +57,8 @@ export async function tick(): Promise<void> {
 async function retryPending(): Promise<void> {
   try {
     const { settings } = await readConfigInternal();
-    await retryDeliveries(settings.alerts, settings.statusInterval ?? 5);
+    // In the site's zone, for the channels' quiet hours (#655).
+    await retryDeliveries(settings.alerts, settings.statusInterval ?? 5, Date.now(), settings.timezone || "UTC");
     // A removed channel's recent deliveries (#567) go with it.
     await pruneDeliveryLogs(settings.alerts.channels.map((c) => c.id));
   } catch (e) {

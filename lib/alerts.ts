@@ -158,7 +158,10 @@ export function evaluateWarnings(
 export type AlertApp = { name: string; url: string; kind?: AlertSubjectKind };
 // `unattached` is the same message without its attachment, sent when the
 // server refuses the attachment itself (an Apprise poster, #532).
-export type AlertRequest = { url: string; init: RequestInit; unattached?: AlertRequest };
+// `fanOut`: a server that passes it on to services of its own (Apprise), so
+// one that timed out may still have sent it on, and it isn't sent twice
+// (#655).
+export type AlertRequest = { url: string; init: RequestInit; unattached?: AlertRequest; fanOut?: boolean };
 
 // A downtime in a recovery's words: "4 min", "2 hr 5 min", "3 days 4 hr".
 // Never under a minute, and the title says "about": an outage began
@@ -766,8 +769,8 @@ export function buildReportRequest(
 // message goes again without it.
 export function buildAppriseRequest(url: string, m: AppriseMessage): AlertRequest {
   const { attach, ...message } = m;
-  const bare = jsonReq(url.trim(), { ...message, format: "markdown" });
-  return attach ? { ...jsonReq(url.trim(), { ...message, format: "markdown", attach }), unattached: bare } : bare;
+  const bare: AlertRequest = { ...jsonReq(url.trim(), { ...message, format: "markdown" }), fanOut: true };
+  return attach ? { ...jsonReq(url.trim(), { ...message, format: "markdown", attach }), unattached: bare, fanOut: true } : bare;
 }
 
 // One thing to deliver: an alert about its subject, or a relayed
@@ -845,7 +848,14 @@ async function fire(req: AlertRequest): Promise<Delivery & { status?: number }> 
     return { ok: res.ok, detail: `HTTP ${res.status}`, status: res.status, retry: !res.ok && retryableStatus(res.status) };
   } catch (e) {
     const service = e instanceof ServiceError;
-    return { ok: false, detail: service ? e.message : errorReason(e), retry: !(service && PERMANENT_ERRORS.has(e.message)) };
+    // A server that passes it on may have done so before it stopped
+    // answering: sending it again would send it twice (#655).
+    const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    return {
+      ok: false,
+      detail: service ? e.message : timedOut ? "Timed out" : errorReason(e),
+      retry: !(service && PERMANENT_ERRORS.has(e.message)) && !(timedOut && req.fanOut),
+    };
   }
 }
 
@@ -963,6 +973,9 @@ type Pending = {
   channel: string;
   label: string;
   out: Outgoing;
+  // What kind it is to the channel's quiet hours (#541), so a retry keeps
+  // them (#655); absent on what an older version kept.
+  quiet?: QuietKind;
   // When it was first meant to go out, and last tried (0: not yet).
   firstAt: number;
   lastTry: number;
@@ -1004,10 +1017,18 @@ const titleOf = (out: Outgoing): string => reportOf(out).content.title;
 
 // Keep a delivery to try again; returns its key, which ties it to its line
 // in the channel's log.
-function enqueue(ch: AlertChannel, label: string, out: Outgoing, now: number, reason: string, tried: boolean): string {
+function enqueue(
+  ch: AlertChannel,
+  label: string,
+  out: Outgoing,
+  now: number,
+  reason: string,
+  tried: boolean,
+  quiet?: QuietKind
+): string {
   const book = pendingBook();
   const ref = `${now}-${++pendingSeq}`;
-  book.set(ref, { channel: ch.id, label, out, firstAt: now, lastTry: tried ? now : 0, tries: tried ? 1 : 0, reason });
+  book.set(ref, { channel: ch.id, label, out, firstAt: now, lastTry: tried ? now : 0, tries: tried ? 1 : 0, reason, ...(quiet ? { quiet } : {}) });
   for (const [key, p] of book) {
     if (book.size <= MAX_PENDING) break;
     book.delete(key);
@@ -1030,11 +1051,27 @@ export async function pendingDeliveries(): Promise<{ channel: string; title: str
 // carries the bot token. A failure that may pass is kept and tried again
 // (retryDeliveries); while a channel has any waiting, what comes next for it
 // waits behind them.
-async function deliverLogged(ch: AlertChannel, label: string, out: Outgoing): Promise<void> {
+//
+// One channel's deliveries go one at a time (#655): a second that started
+// while a first was still being sent would see no queue, and overtake it
+// should the first then be kept to try again.
+const sending = new Map<string, Promise<unknown>>();
+function deliverLogged(ch: AlertChannel, label: string, out: Outgoing, quiet?: QuietKind): Promise<void> {
+  const before = sending.get(ch.id) ?? Promise.resolve();
+  const turn = before.then(() => deliverInTurn(ch, label, out, quiet));
+  const held = turn.catch(() => undefined);
+  sending.set(ch.id, held);
+  void held.then(() => {
+    if (sending.get(ch.id) === held) sending.delete(ch.id);
+  });
+  return turn;
+}
+
+async function deliverInTurn(ch: AlertChannel, label: string, out: Outgoing, quiet?: QuietKind): Promise<void> {
   await loadAlertState();
   const what = titleOf(out);
   if (queueOf(ch.id).length > 0) {
-    const ref = enqueue(ch, label, out, Date.now(), "waiting behind earlier ones", false);
+    const ref = enqueue(ch, label, out, Date.now(), "waiting behind earlier ones", false, quiet);
     log.info("alert waiting behind ones its channel hasn't taken yet", { channel: label });
     await recordDelivery(ch.id, { at: Date.now(), what, outcome: "waiting", detail: "behind earlier ones the channel hasn't taken yet", ref });
     return;
@@ -1052,7 +1089,7 @@ async function deliverLogged(ch: AlertChannel, label: string, out: Outgoing): Pr
     ...(result.retry ? { then: "will try again for up to an hour" } : {}),
   });
   if (result.retry) {
-    const ref = enqueue(ch, label, out, at, result.detail, true);
+    const ref = enqueue(ch, label, out, at, result.detail, true, quiet);
     await recordDelivery(ch.id, { at, what, outcome: "retrying", detail: `${result.detail}; trying again for up to an hour`, ref });
   } else {
     await recordDelivery(ch.id, { at, what, outcome: "failed", detail: result.detail });
@@ -1105,7 +1142,7 @@ function mergeRecovery(subject: AlertSubject, at: number, timeZone: string): Set
 // keep their order. A channel removed or switched off meanwhile takes its
 // queue with it. Never throws.
 let retrying = false;
-export async function retryDeliveries(config: AlertConfig, intervalMinutes: number, now = Date.now()): Promise<void> {
+export async function retryDeliveries(config: AlertConfig, intervalMinutes: number, now = Date.now(), timeZone = "UTC"): Promise<void> {
   if (retrying) return;
   retrying = true;
   try {
@@ -1123,13 +1160,53 @@ export async function retryDeliveries(config: AlertConfig, intervalMinutes: numb
         const [head] = queueOf(id);
         if (!head) break;
         const [key, p] = head;
+        const line = (outcome: "sent" | "retrying" | "failed" | "dropped" | "held" | "skipped", detail: string) =>
+          recordDelivery(id, { at: now, what: titleOf(p.out), outcome, detail, ref: key });
         if (!ch) {
           drop(key);
           log.info("alert dropped: its channel is gone or switched off", { channel: p.label });
+          // Its line no longer says it's being tried again (#655).
+          await line("dropped", "its channel was switched off");
           continue;
         }
-        const line = (outcome: "sent" | "retrying" | "failed" | "dropped", detail: string) =>
-          recordDelivery(id, { at: now, what: titleOf(p.out), outcome, detail, ref: key });
+        // What the channel no longer wants isn't sent late (#655): alerts
+        // switched off, an event or a subject it was narrowed away from.
+        const why =
+          p.out.kind === "alert"
+            ? !config.enabled
+              ? "alerts were switched off"
+              : // A note in a down's place is the down the channel wanted.
+                whyNotAlert(ch, "missed" in p.out.event && p.out.event.missed ? "down" : p.out.event.type, p.out.subject)
+            : p.quiet === "security"
+              ? ch.onSecurity
+                ? null
+                : "doesn't send security notices"
+              : ch.onWebhooks || p.quiet === undefined
+                ? null
+                : "doesn't relay webhook events";
+        if (why) {
+          drop(key);
+          log.info("alert dropped: its channel no longer takes it", { channel: p.label, why });
+          await line("dropped", why);
+          continue;
+        }
+        // Nor during the channel's quiet hours: held for its summary, or
+        // dropped, as a new one would be.
+        const kind = p.quiet ?? (p.out.kind === "alert" ? quietKindOf(p.out.event.type) : "webhooks");
+        const due = quietUntil(ch, kind, now, timeZone);
+        if (due !== null) {
+          if (ch.quiet.drop) {
+            drop(key);
+            await line("skipped", "quiet hours, set to send nothing");
+            continue;
+          }
+          if (holdUntil(reportOf(p.out).content, { channel: ch.id, due, send: sendHeld })) {
+            drop(key);
+            const until = normalizeIntlSpaces(formatInZone(new Date(due), timeZone, { hour: "numeric", minute: "2-digit" }));
+            await line("held", `quiet hours, in the summary at ${until}`);
+            continue;
+          }
+        }
         if (now - p.firstAt > RETRY_FOR_MS + RETRY_SLACK_MS) {
           drop(key);
           log.warn("alert dropped after an hour its channel couldn't take it", { channel: p.label, reason: p.reason, tries: p.tries });
@@ -1188,13 +1265,15 @@ const sendHeld = async (c: NotificationContent, channel: string) => (await impor
 // whatever the hour.
 async function deliverOrHold(ch: AlertChannel, label: string, out: Outgoing, kind: QuietKind, timeZone: string): Promise<void> {
   const due = quietUntil(ch, kind, Date.now(), timeZone);
-  if (due === null) return deliverLogged(ch, label, out);
+  if (due === null) return deliverLogged(ch, label, out, kind);
   if (ch.quiet.drop) {
     log.info("quiet hours: event dropped", { channel: label, kind });
-    await recordDelivery(ch.id, { at: Date.now(), what: titleOf(out), outcome: "dropped", detail: "quiet hours, set to send nothing" });
+    // A skip the channel was set to make, not a delivery that went wrong
+    // (#655): its row doesn't warn of it every night.
+    await recordDelivery(ch.id, { at: Date.now(), what: titleOf(out), outcome: "skipped", detail: "quiet hours, set to send nothing" });
     return;
   }
-  if (!holdUntil(reportOf(out).content, { channel: ch.id, due, send: sendHeld })) return deliverLogged(ch, label, out);
+  if (!holdUntil(reportOf(out).content, { channel: ch.id, due, send: sendHeld })) return deliverLogged(ch, label, out, kind);
   log.info("quiet hours: event held", { channel: label, kind, until: new Date(due).toISOString() });
   const until = normalizeIntlSpaces(formatInZone(new Date(due), timeZone, { hour: "numeric", minute: "2-digit" }));
   await recordDelivery(ch.id, { at: Date.now(), what: titleOf(out), outcome: "held", detail: `quiet hours, in the summary at ${until}` });
@@ -1368,8 +1447,8 @@ export async function dispatchAlerts(
     alerts.flatMap(({ event, subject }) => {
       // An app back before a channel got its down alert: that channel gets
       // one note in the down alert's place instead (#565).
-      const merged =
-        event.type === "up" && subject.kind === "app" ? mergeRecovery(subject, at, site?.timeZone ?? "UTC") : new Set<string>();
+      // A widget's or an integration's recovery too, not only an app's (#655).
+      const merged = event.type === "up" ? mergeRecovery(subject, at, site?.timeZone ?? "UTC") : new Set<string>();
       const targets = channels.filter((ch) => wantsAlert(ch, event.type, subject) && !merged.has(ch.id));
       // Each channel that didn't take it says why, in its log (#567).
       const what = alertNotification(event, subject).title;

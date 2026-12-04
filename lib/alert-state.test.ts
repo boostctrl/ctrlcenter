@@ -79,6 +79,27 @@ describe("alert state", () => {
     expect(fs.existsSync(file())).toBe(false);
   });
 
+  it("writes a book that changes often a little later, with the next write or when asked (#655)", async () => {
+    vi.useFakeTimers();
+    try {
+      await loadAlertState();
+      writeBook("sent", new Map([["hook", { lastSent: 1 }]]), { soon: true });
+      writeBook("sent", new Map([["hook", { lastSent: 2 }]]), { soon: true });
+      expect(fs.existsSync(file())).toBe(false);
+      // A write that can't wait takes it along.
+      writeBook("warnings", new Map([["plex", { lastSent: 3 }]]));
+      await alertStateSaved();
+      expect(onDisk().books).toEqual({ sent: { hook: { lastSent: 2 } }, warnings: { plex: { lastSent: 3 } } });
+      // Alone, it's written once the few seconds pass.
+      writeBook("sent", new Map([["hook", { lastSent: 4 }]]), { soon: true });
+      await vi.advanceTimersByTimeAsync(5_000);
+      await alertStateSaved();
+      expect(onDisk().books.sent).toEqual({ hook: { lastSent: 4 } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hands a source only the entries it accepts", async () => {
     fs.writeFileSync(
       file(),

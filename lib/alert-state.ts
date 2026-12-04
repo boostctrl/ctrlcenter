@@ -6,10 +6,13 @@
 // down/up state isn't here: it's rebuilt from the uptime history (#391,
 // seedState in lib/alerts.ts).
 //
-// Small and seldom changed, so the whole file is rewritten when a book
-// changes: atomically and 0600 (writeFileAtomic), one write at a time. A
-// book from a newer version, or one this version no longer keeps, is carried
-// along as it was read.
+// The whole file is rewritten when a book changes: atomically and 0600
+// (writeFileAtomic), one write at a time. A book that changes often and can
+// stand to lose its last few seconds (the channels' delivery logs, the
+// webhook events) is written at most every few seconds (#655), so a busy
+// relay doesn't rewrite the file on every line, on a Pi's or a NAS's flash.
+// A book from a newer version, or one this version no longer keeps, is
+// carried along as it was read.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { writeFileAtomic } from "./config/files";
@@ -106,7 +109,7 @@ export function readBook<T>(name: AlertBook, valid: (v: unknown) => v is T): Map
 // Replace one book, and save the file when that changed it. Never throws and
 // never waits: a file that can't be written is logged once, and the state
 // carries on in memory.
-export function writeBook<T>(name: AlertBook, entries: Map<string, T>): void {
+export function writeBook<T>(name: AlertBook, entries: Map<string, T>, opts: { soon?: boolean } = {}): void {
   const text = JSON.stringify(Object.fromEntries([...entries].slice(0, MAX_BOOK_ENTRIES)));
   if (text === (state.texts.get(name) ?? "{}")) return;
   if (text === "{}") {
@@ -116,11 +119,29 @@ export function writeBook<T>(name: AlertBook, entries: Map<string, T>): void {
     state.books.set(name, JSON.parse(text) as Record<string, unknown>);
     state.texts.set(name, text);
   }
-  persist();
+  if (opts.soon) persistSoon();
+  else persist();
+}
+
+// A change that can wait a little: saved with the next write, or after
+// SOON_MS, whichever comes first.
+const SOON_MS = 5_000;
+let soonTimer: ReturnType<typeof setTimeout> | null = null;
+function persistSoon(): void {
+  if (soonTimer) return;
+  soonTimer = setTimeout(() => {
+    soonTimer = null;
+    persist();
+  }, SOON_MS);
+  soonTimer.unref?.();
 }
 
 // One write at a time, and a change during one queues one more.
 function persist(): void {
+  if (soonTimer) {
+    clearTimeout(soonTimer);
+    soonTimer = null;
+  }
   state.dirty = true;
   if (state.writing) return;
   state.writing = (async () => {
@@ -150,13 +171,17 @@ async function save(): Promise<void> {
   }
 }
 
-// For the tests: the write in flight, if any.
+// For the tests, and a process on its way out: anything waiting written now,
+// and the write in flight, if any.
 export function alertStateSaved(): Promise<void> {
+  if (soonTimer) persist();
   return state.writing ?? Promise.resolve();
 }
 
 // For the tests: start over, as a new process would.
 export function resetAlertState(): void {
+  if (soonTimer) clearTimeout(soonTimer);
+  soonTimer = null;
   state.books.clear();
   state.texts.clear();
   state.loaded = null;

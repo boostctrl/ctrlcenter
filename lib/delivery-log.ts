@@ -8,23 +8,9 @@
 // every other app's alerts.
 import { loadAlertState, readBook, writeBook } from "./alert-state";
 
-export type DeliveryOutcome = "sent" | "retrying" | "failed" | "waiting" | "dropped" | "held" | "skipped";
+import { RECENT_PER_CHANNEL, SKIPPED_PER_CHANNEL, type ChannelLog, type DeliveryEntry, type DeliveryOutcome } from "./delivery-log-shape";
+export * from "./delivery-log-shape";
 
-// One delivery as the channel's log keeps it. `ref` ties it to a delivery
-// waiting to be tried again (#565), so each later try updates its line
-// rather than adding one.
-export type DeliveryEntry = {
-  at: number;
-  what: string;
-  outcome: DeliveryOutcome;
-  detail: string;
-  ref?: string;
-};
-
-export type ChannelLog = { recent: DeliveryEntry[]; skipped: DeliveryEntry[] };
-
-export const RECENT_PER_CHANNEL = 20;
-export const SKIPPED_PER_CHANNEL = 10;
 const TEXT_MAX = 200;
 
 const OUTCOMES = new Set<DeliveryOutcome>(["sent", "retrying", "failed", "waiting", "dropped", "held", "skipped"]);
@@ -83,12 +69,14 @@ async function record(channel: string, entry: DeliveryEntry): Promise<void> {
   if (line.outcome === "skipped") {
     log.skipped = [line, ...log.skipped].slice(0, SKIPPED_PER_CHANNEL);
   } else {
-    const at = line.ref === undefined ? -1 : log.recent.findIndex((e) => e.ref === line.ref);
-    if (at >= 0) log.recent[at] = line;
-    else log.recent = [line, ...log.recent].slice(0, RECENT_PER_CHANNEL);
+    // An updated line moves to the top, as its newest news (#655): the
+    // row's "last delivery" reads the first line, and a retry that was then
+    // dropped mustn't hide below a later held event.
+    const rest = line.ref === undefined ? log.recent : log.recent.filter((e) => e.ref !== line.ref);
+    log.recent = [line, ...rest].slice(0, RECENT_PER_CHANNEL);
   }
   book.set(channel, log);
-  writeBook("sent", book);
+  writeBook("sent", book, { soon: true });
 }
 
 // Every channel's log, for the Alerts page. Only the channels still
