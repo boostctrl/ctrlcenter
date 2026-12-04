@@ -47,6 +47,13 @@ here.
   the sidebar's **Jump to a setting**, which stays only when the site bar's
   search field is turned off. The sidebar is now just the admin's pages, so
   it fits a laptop's screen without scrolling. (#669)
+- **Admin settings pages are one card to a row.** Sign-in methods, Backup
+  and Security no longer set a short card beside a long one. On a wide
+  screen each card says what it is for on the left, with its settings on
+  the right, so the text keeps a readable length and a switch sits near its
+  label. **Site look** is now four cards (Theme, Fonts, Wallpaper, and Day
+  and night, with its switch in the card's header) in place of one long
+  Appearance card with folded sections. (#670)
 
 ### Fixed
 

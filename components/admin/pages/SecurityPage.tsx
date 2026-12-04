@@ -7,7 +7,7 @@ import SecuritySection from "../settings/SecuritySection";
 export default function SecurityPage() {
   const { me } = useAdmin();
   return (
-    <AdminPageFrame page="security">
+    <AdminPageFrame page="security" cards>
       <SecuritySection me={me} />
     </AdminPageFrame>
   );

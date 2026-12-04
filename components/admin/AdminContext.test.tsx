@@ -25,6 +25,9 @@ const { default: GeneralPage } = await import("./pages/GeneralPage");
 const { default: ThemesPage } = await import("./pages/ThemesPage");
 const { default: SecurityPage } = await import("./pages/SecurityPage");
 const { default: IntegrationsPage } = await import("./pages/IntegrationsPage");
+const { default: LookPage } = await import("./pages/LookPage");
+const { default: SignInPage } = await import("./pages/SignInPage");
+const { default: BackupPage } = await import("./pages/BackupPage");
 
 // What the admin's pages share (#584). The frame stays mounted while the
 // page under it changes, as a layout does, so a test moves between pages by
@@ -96,6 +99,9 @@ beforeEach(() => {
       if (url === "/api/2fa/setup") return Response.json({ secret: "JBSWY3DPEHPK3PXP", qr: "data:image/png;base64," });
       if (url === "/api/2fa/activate") return Response.json({ ok: true, recoveryCodes: ["aaaa-bbbb"] });
       if (url === "/api/2fa/disable") return Response.json({ ok: true, actionsDisabled: 1 });
+      if (url === "/api/icons") return Response.json([]);
+      // Sign-in methods' cards, before their settings are read.
+      if (url.startsWith("/api/sign-in")) return new Response(null, { status: 503 });
       return Response.json({ ok: true });
     })
   );
@@ -170,8 +176,8 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     const main = within(screen.getByRole("main"));
     expect(main.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Checklist",
-      "Sessions",
       "Your sign-in",
+      "Sessions",
       "Stored credentials",
       "Recent activity",
     ]);
@@ -183,5 +189,50 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     view.unmount();
     admin({ twoFactorEnabled: true, me: { twoFactor: true, passkeys: 2, twoFactorRequired: false } }).open(<SecurityPage />);
     screen.getByText("Two-factor on: authenticator app, and 2 passkeys");
+  });
+});
+
+describe("a settings page's cards (#670)", () => {
+  const body = (card: HTMLElement) => card.querySelector(".settings-card-body") as HTMLElement;
+
+  it("gives Site look a card for each part, each named by its title", () => {
+    admin().open(<LookPage />);
+    const main = within(screen.getByRole("main"));
+    expect(main.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Theme",
+      "Fonts",
+      "Wallpaper",
+      "Day and night",
+      "Site bar",
+    ]);
+    within(main.getByRole("region", { name: "Theme" })).getByRole("combobox", { name: "Default theme" });
+    within(main.getByRole("region", { name: "Fonts" })).getByRole("combobox", { name: "Heading font" });
+    within(main.getByRole("region", { name: "Wallpaper" })).getByText("Uploaded wallpapers");
+    within(main.getByRole("region", { name: "Site bar" })).getByRole("group", { name: "Search field" });
+  });
+
+  it("keeps a switched-off feature's card to its header, and opens it with the switch there", async () => {
+    const user = userEvent.setup();
+    admin().open(<LookPage />);
+    const card = screen.getByRole("region", { name: "Day and night" });
+    // Nothing under the header: the layout hides the empty body.
+    expect(body(card).childElementCount).toBe(0);
+    await user.click(within(card).getByRole("switch", { name: "Switch the site theme by time of day" }));
+    within(card).getByRole("group", { name: "When the theme switches" });
+    within(card).getByRole("combobox", { name: "Night theme" });
+    expect(body(card).childElementCount).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["Sign-in methods", () => <SignInPage />, ["Sign in with a provider", "Sign in through the reverse proxy"]],
+    ["Backup", () => <BackupPage />, ["Export", "Import"]],
+  ])("stacks %s one card to a row, where two sat side by side", (_, page, titles) => {
+    admin().open(page());
+    // Each card is a child of the page's one column, not a cell of a grid.
+    for (const title of titles) {
+      const card = screen.getByRole("region", { name: title });
+      expect(card.parentElement?.className).toContain("flex-col");
+      expect(card.parentElement?.className).not.toContain("grid");
+    }
   });
 });

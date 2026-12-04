@@ -90,21 +90,16 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
 
       {webhooks.enabled && (
         <>
-          <section aria-labelledby="webhook-services-title" className="glass-card flex flex-col p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
-              <h2 id="webhook-services-title" className="text-[15px] leading-snug font-semibold text-ink-90">
-                Services
-              </h2>
-              <p className="text-xs text-ink-50">
-                {on} of {WEBHOOK_SERVICES.length} on
-              </p>
-            </div>
-            <p className="text-[13px] text-ink-45">Each service has its own address: paste it into that app&apos;s webhook connection.</p>
+          <Card
+            title="Services"
+            intro="Each service has its own address: paste it into that app's webhook connection."
+            meta={`${on} of ${WEBHOOK_SERVICES.length} on`}
+          >
             {WEBHOOK_SERVICES.map((svc) => {
               const w = webhooks[svc];
               const label = WEBHOOK_LABELS[svc];
               return (
-                <div key={svc} data-service={svc} className="mt-4 flex flex-col gap-3 border-t border-fg/10 pt-4">
+                <div key={svc} data-service={svc} className="flex flex-col gap-3 border-fg/10 [&:not(:first-child)]:border-t [&:not(:first-child)]:pt-4">
                   <div className="flex items-center justify-between gap-3">
                     <span className="min-w-0">
                       <span className="block font-medium">{label}</span>
@@ -159,7 +154,7 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
                 </div>
               );
             })}
-          </section>
+          </Card>
 
           {/* What the report carries (#347), on every channel that shows
               one (#534): the email, the Markdown an Apprise, ntfy or Gotify

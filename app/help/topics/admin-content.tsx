@@ -45,6 +45,9 @@ export function AdminPortal() {
           <strong>Jump to a setting</strong> field instead.
         </P>
         <P>
+          A page of settings is a column of cards, one to a row. On a wide
+          screen each card says what it is for on the left, with its
+          settings on the right; narrower, the one sits over the other.
           Changes save automatically as you make them, and every
           page that saves this way has <strong>Save now</strong> beside its
           status (Ctrl/⌘+S does the same) for saving at once. The{" "}
@@ -487,14 +490,14 @@ export function Themes() {
           change</em> in Admin → Site look decides how much of this
           visitors get: the whole builder, the gallery and the light/dark
           mode only, or nothing at all (for kiosks and shared screens);
-          signed-in admins are never limited. <em>Day &amp; night
-          schedule</em> there switches the site between two gallery themes
+          signed-in admins are never limited. Its <em>Day and
+          night</em> card switches the site between two gallery themes
           by time of day: at sunrise and sunset, worked out for the weather
           location with no network, or at fixed times in the site&apos;s
           time zone, each with its own appearance mode if you like. An open
           page switches on time without a reload; visitors&apos; own
-          choices still win, and they can turn the schedule off. <em>Uploaded
-          wallpapers</em> lists every wallpaper uploaded to the site, says
+          choices still win, and they can turn the schedule off. Under its{" "}
+          <em>Wallpaper</em> card, <em>Uploaded wallpapers</em> lists every wallpaper uploaded to the site, says
           which theme uses it, and deletes the ones you no longer need; the
           bundled patterns ship with the app, so they are not listed there.
         </P>

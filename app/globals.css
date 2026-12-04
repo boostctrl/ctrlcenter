@@ -1265,6 +1265,41 @@ select optgroup {
 [data-motion="off"] .saved-tag {
   animation: none;
 }
+
+/* A settings card (Card in components/admin/ui.tsx, #670). The cards stack
+   one to a row, so on a wide page a card is wide: there, what it is for
+   sits on the left and its settings on the right, which keeps the intro to
+   a readable line and a switch near its label without leaving half the
+   card empty. Narrower, the header sits over the settings, ruled off from
+   them. A card that is only its header (a feature switched off) keeps it
+   across the card, its switch at the far end. */
+.settings-card {
+  container-type: inline-size;
+}
+.settings-card-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.settings-card-body:empty {
+  display: none;
+}
+.settings-card-head:has(+ .settings-card-body:not(:empty)) {
+  border-bottom: 1px solid color-mix(in oklab, var(--fg) 10%, transparent);
+  padding-bottom: 1rem;
+}
+@container (min-width: 50rem) {
+  .settings-card-layout:has(> .settings-card-body:not(:empty)) {
+    display: grid;
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+    column-gap: 2.5rem;
+    align-items: start;
+  }
+  .settings-card-head:has(+ .settings-card-body:not(:empty)) {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+}
 /* A count beside a page's name in the admin's sidebar (#591): the status
    colour as a tint with its own colour as the text, which on its own lands
    just under 4.5:1 at this size, so the text leans a step toward the

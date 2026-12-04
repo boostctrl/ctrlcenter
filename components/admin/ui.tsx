@@ -457,45 +457,60 @@ export const subCardClasses = "rounded-xl border border-fg/10 bg-fg/[0.03]";
 // (#settings-card-…), an eyebrow title, optional intro, and — for cards that
 // are a feature with an on/off switch — an enable toggle in the header, so
 // every card shares one shape instead of hand-rolling its own header row.
+//
+// The cards stack one to a row (#670). Where a card is wide, what it is for
+// sits on the left and its settings on the right (.settings-card in
+// globals.css): the intro keeps a readable line, a switch stays near its
+// label, and the card still uses the page's width. Narrower, the header sits
+// over the settings, ruled off from them.
 export function Card({
   title,
   intro,
   toggle,
+  meta,
   children,
 }: {
   title: string;
   intro?: ReactNode;
   // `label` names the switch for screen readers (default "<title> enabled").
   toggle?: { checked: boolean; onChange: (checked: boolean) => void; label?: string };
+  // A short fact under the intro: how many are on, say.
+  meta?: ReactNode;
   children?: ReactNode;
 }) {
   const id = settingsCardId(title);
   return (
-    <section id={id} className="glass-card flex flex-col gap-4 p-5">
-      {/* The header underlines itself only when a body follows — a disabled
-          feature card is just its header, and a rule over nothing looks
-          broken. */}
-      <div className="flex items-start justify-between gap-4 [&:not(:only-child)]:border-b [&:not(:only-child)]:border-fg/10 [&:not(:only-child)]:pb-4">
-        <div>
-          {/* A page's cards sit straight under its heading (#584), on the
-              admin pages and the account page alike, so a card is an h2: an
-              h3 here skipped a level (#582). */}
-          <h2 className="text-[15px] leading-snug font-semibold text-ink-90">
-            {title}
-          </h2>
-          {intro && <p className="mt-1 text-[13px] text-ink-45">{intro}</p>}
+    // Named by its title, as the in-place editors' sections are (#585), so a
+    // screen reader can move from card to card.
+    <section id={id} aria-labelledby={`${id}-title`} className="settings-card glass-card p-5">
+      <div className="settings-card-layout">
+        {/* The header is ruled off only when a body follows — a disabled
+            feature card is just its header, and a rule over nothing looks
+            broken. */}
+        <div className="settings-card-head flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            {/* A page's cards sit straight under its heading (#584), on the
+                admin pages and the account page alike, so a card is an h2: an
+                h3 here skipped a level (#582). */}
+            <h2 id={`${id}-title`} className="text-[15px] leading-snug font-semibold text-ink-90">
+              {title}
+            </h2>
+            {intro && <p className="mt-1 max-w-prose text-[13px] text-ink-45">{intro}</p>}
+            {meta && <p className="mt-1 text-xs text-ink-50">{meta}</p>}
+          </div>
+          {toggle && (
+            <label className="flex shrink-0 cursor-pointer items-center pt-0.5">
+              <Switch
+                checked={toggle.checked}
+                onChange={toggle.onChange}
+                label={toggle.label ?? `${title} enabled`}
+              />
+            </label>
+          )}
         </div>
-        {toggle && (
-          <label className="flex shrink-0 cursor-pointer items-center pt-0.5">
-            <Switch
-              checked={toggle.checked}
-              onChange={toggle.onChange}
-              label={toggle.label ?? `${title} enabled`}
-            />
-          </label>
-        )}
+        {/* Empty (and hidden) when the card is only its header. */}
+        <div className="settings-card-body flex min-w-0 flex-col gap-4">{children}</div>
       </div>
-      {children}
     </section>
   );
 }

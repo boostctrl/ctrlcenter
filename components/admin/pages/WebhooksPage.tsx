@@ -7,7 +7,7 @@ import WebhooksManager from "../webhooks/WebhooksManager";
 export default function WebhooksPage() {
   const { draft } = useAdmin();
   return (
-    <AdminPageFrame page="webhooks" save={draft} cards="one">
+    <AdminPageFrame page="webhooks" save={draft} cards>
       <WebhooksManager d={draft} />
     </AdminPageFrame>
   );

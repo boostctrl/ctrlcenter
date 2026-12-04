@@ -9,7 +9,7 @@ import SearchSettings from "../settings/widgets/SearchSettings";
 export default function GeneralPage() {
   const { draft, themePacks } = useAdmin();
   return (
-    <AdminPageFrame page="general" save={draft} cards="one">
+    <AdminPageFrame page="general" save={draft} cards>
       <GeneralSection d={draft} themePacks={themePacks} only="site" />
       {/* The site's weather location and units: every weather widget and
           header card reads them, so they sit with the site (#588). */}

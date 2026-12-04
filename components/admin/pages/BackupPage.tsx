@@ -5,7 +5,7 @@ import Backup from "../Backup";
 
 export default function BackupPage() {
   return (
-    <AdminPageFrame page="backup" cards="two">
+    <AdminPageFrame page="backup" cards>
       <Backup />
     </AdminPageFrame>
   );

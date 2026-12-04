@@ -10,14 +10,10 @@ import { SaveStatus, type SaveState } from "./useAutosave";
 // One admin page (#584): its heading and what it is for, the autosave state
 // of the settings it edits (when it edits any), and its content.
 //
-// `cards` lays the content out as settings cards. "two" is the grid they
-// always had: one column, two once the cell gives each about 500px (a
-// container query, so the split follows the cell, not the viewport). A grid,
-// not CSS columns (#134/#180): DOM order is reading order, and a card growing
-// never moves its neighbours. "one" is for a page that is a single card: it
-// spans the page, as every other page's cards do, rather than filling half
-// of a two-column grid. A card's own fields go two to a row where it is wide
-// enough.
+// `cards` lays the content out as settings cards, one to a row (#670). Two
+// across left a short card beside a long one, stretched to match it or
+// ending a column early; stacked, each card is as tall as it needs, and a
+// wide one puts what it is for beside its settings (Card in ./ui).
 export default function AdminPageFrame({
   page,
   save,
@@ -30,7 +26,7 @@ export default function AdminPageFrame({
   aside?: ReactNode;
   // The page's autosave: its state, and the manual option beside it (#589).
   save?: { status: SaveState; error: string | null; saveNow?: () => void; canSaveNow?: boolean };
-  cards?: "one" | "two";
+  cards?: boolean;
   children: ReactNode;
 }) {
   const { label, blurb } = adminPage(page);
@@ -77,21 +73,7 @@ export default function AdminPageFrame({
           </div>
         )}
       </div>
-      {cards === "two" ? (
-        <CardGrid>{children}</CardGrid>
-      ) : cards === "one" ? (
-        <div className="flex flex-col gap-4">{children}</div>
-      ) : (
-        children
-      )}
+      {cards ? <div className="flex flex-col gap-4">{children}</div> : children}
     </>
-  );
-}
-
-function CardGrid({ children }: { children: ReactNode }) {
-  return (
-    <div className="@container">
-      <div className="grid grid-cols-1 gap-4 @5xl:grid-cols-2">{children}</div>
-    </div>
   );
 }

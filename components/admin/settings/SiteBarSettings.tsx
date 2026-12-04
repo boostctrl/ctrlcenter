@@ -2,7 +2,7 @@
 
 import { ChipGroup } from "@/components/ChipGroup";
 import { SEARCH_ALIGNS, SITE_BAR_BACKDROPS, type SearchAlign, type SiteBarBackdrop } from "@/lib/schema";
-import { Card, Hint, fieldLabelClasses } from "../ui";
+import { Card, ControlRow } from "../ui";
 import type { SettingsDraft } from "./useSettingsDraft";
 
 const BACKDROPS: Record<SiteBarBackdrop, { label: string; hint: string }> = {
@@ -39,34 +39,24 @@ export default function SiteBarSettings({ d }: { d: SettingsDraft }) {
       title="Site bar"
       intro="Along the top of every page on a larger screen: the search field, and the menu on the right. Its surfaces follow the theme."
     >
-      <div className="flex flex-col gap-1.5">
-        <span id="site-bar-search" className={fieldLabelClasses}>
-          Search field
-        </span>
+      <ControlRow label="Search field" hint={FIELD_PLACES[place].hint}>
         <ChipGroup
           label="Search field"
-          size="md"
-          fit
+          shrink
           options={([...SEARCH_ALIGNS, "off"] as FieldPlace[]).map((p) => ({ value: p, label: FIELD_PLACES[p].label }))}
           value={place}
           onChange={setPlace}
         />
-        <Hint>{FIELD_PLACES[place].hint}</Hint>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span id="site-bar-backdrop" className={fieldLabelClasses}>
-          Backdrop
-        </span>
+      </ControlRow>
+      <ControlRow label="Backdrop" hint={BACKDROPS[backdrop].hint}>
         <ChipGroup
           label="Backdrop"
-          size="md"
-          fit
+          shrink
           options={SITE_BAR_BACKDROPS.map((b) => ({ value: b, label: BACKDROPS[b].label }))}
           value={backdrop}
           onChange={(b) => setSettings({ ...settings, siteBar: { ...settings.siteBar, backdrop: b } })}
         />
-        <Hint>{BACKDROPS[backdrop].hint}</Hint>
-      </div>
+      </ControlRow>
     </Card>
   );
 }

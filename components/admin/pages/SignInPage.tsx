@@ -6,7 +6,7 @@ import ForwardAuth from "../settings/ForwardAuth";
 
 export default function SignInPage() {
   return (
-    <AdminPageFrame page="sign-in" cards="two">
+    <AdminPageFrame page="sign-in" cards>
       <SignInProvider />
       <ForwardAuth />
     </AdminPageFrame>

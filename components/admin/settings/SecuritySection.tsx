@@ -63,22 +63,16 @@ export default function SecuritySection({ me }: { me: { twoFactor: boolean; pass
       <SecurityActivity version={version} />
     </Card>
   );
-  // Two columns of cards at their own heights, once there is room: a short
-  // card beside a long one is no longer stretched to match it. Each column
-  // reads top to bottom, and a card growing moves only what is under it.
+  // One to a row, like every settings page's cards (#670): two columns of
+  // them ended at different heights. The admin's own sign-in follows the
+  // checklist, whose first row is often their second factor.
   return (
-    <div className="@container">
-      <div className="grid grid-cols-1 items-start gap-4 @5xl:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-4">
-          {checklist}
-          {sessions}
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          {yours}
-          {credentials}
-          {activity}
-        </div>
-      </div>
-    </div>
+    <>
+      {checklist}
+      {yours}
+      {sessions}
+      {credentials}
+      {activity}
+    </>
   );
 }

@@ -8,7 +8,7 @@ import SiteBarSettings from "../settings/SiteBarSettings";
 export default function LookPage() {
   const { draft, themePacks } = useAdmin();
   return (
-    <AdminPageFrame page="look" save={draft} cards="one">
+    <AdminPageFrame page="look" save={draft} cards>
       <GeneralSection d={draft} themePacks={themePacks} only="look" />
       <SiteBarSettings d={draft} />
     </AdminPageFrame>

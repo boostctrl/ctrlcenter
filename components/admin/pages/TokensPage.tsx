@@ -11,7 +11,7 @@ export default function TokensPage() {
   // The MCP endpoint's switch (#547) saves with the settings.
   const { draft } = useAdmin();
   return (
-    <AdminPageFrame page="tokens" save={draft} cards="one">
+    <AdminPageFrame page="tokens" save={draft} cards>
       <Card
         title="Every account's tokens"
         intro={
