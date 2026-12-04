@@ -169,7 +169,6 @@ export function useSettingsDraft(
         type,
       }),
     ]);
-  const moveIntegration = (from: number, to: number) => setIntegrations((list) => reorder(list, from, to));
   // Take in a change the Integrations page already stored itself (its editor
   // saves one integration at a time, #586): the list here and the copy the
   // next save is diffed against move together, so it isn't sent again.
@@ -464,7 +463,6 @@ export function useSettingsDraft(
     integrations,
     updateIntegration,
     addIntegration,
-    moveIntegration,
     adoptIntegrations,
     removeIntegration,
     webhooks,

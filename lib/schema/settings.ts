@@ -7,6 +7,7 @@ import { themeSchema, themeInputSchema, themeScheduleSchema } from "./theme";
 import { VISITOR_THEMING_IDS } from "../theme";
 import { searchSchema, searchUpdateSchema } from "./search";
 import { siteBarSchema } from "./site-bar";
+import { MAX_INTEGRATIONS } from "./integrations";
 import { patchOf } from "./input";
 import { alertsSchema, alertsUpdateSchema } from "./alerts";
 import { webhooksSchema, webhooksUpdateSchema } from "./webhooks";
@@ -54,6 +55,13 @@ export const settingsSchema = z.object({
   search: searchSchema.default(searchSchema.parse({})),
   // The bar along the top of every page on a larger screen (#640).
   siteBar: siteBarSchema.default(siteBarSchema.parse({})),
+  // The order of the cards on Admin → Integrations (#671), by integration
+  // id. Empty until the admin moves one, and the cards go by their type's
+  // group as they always had. An id it doesn't name (one connected since)
+  // follows the ones it does; one no longer connected is passed over. Kept
+  // apart from the list itself, whose order numbers two of a kind ("Sonarr",
+  // "Sonarr 2"), so moving a card never renames one.
+  integrationOrder: lenientArray(z.string()).default([]),
   mcp: mcpSchema.default(mcpSchema.parse({})).register(secretFields, { redact: "all" }),
   weather: weatherSchema.default(weatherSchema.parse({})),
   alerts: alertsSchema.default(alertsSchema.parse({})),
@@ -107,6 +115,7 @@ export const settingsInputSchema = z.object({
   statusDefaultRange: z.enum(STATUS_RANGE_KEYS).optional(),
   search: searchUpdateSchema.optional(),
   siteBar: patchOf(siteBarSchema).optional(),
+  integrationOrder: z.array(z.string().min(1).max(64)).max(MAX_INTEGRATIONS).optional(),
   mcp: patchOf(mcpSchema).optional(),
   weather: weatherUpdateSchema.optional(),
   alerts: alertsUpdateSchema.optional(),

@@ -121,7 +121,12 @@ export function Integrations() {
           actions are allowed. Changes there save as you make them, and a
           stored key or password is never shown again: leave the field blank
           to keep it, or type to replace it. <strong>Problems</strong>{" "}
-          narrows the cards to the ones that need a look.
+          narrows the cards to the ones that need a look. The cards start
+          out by kind (network, then storage and containers, then media);
+          drag one by the grip at the bottom left of its card to put it
+          anywhere, or use <strong>Move earlier</strong> and{" "}
+          <strong>Move later</strong> in its settings&apos;{" "}
+          <strong>Dashboard</strong> section.
           Services you haven&apos;t connected wait in one row below the cards.
           Everything updates live while the tab is open: every few
           seconds for the busiest services (qBittorrent, Plex, Tautulli,

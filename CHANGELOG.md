@@ -27,6 +27,14 @@ here.
   before, Left, at the left end of the bar, or Right, next to the menu.
   **Off** hides the field, the same as the switch on General's Search card.
   (#672)
+- **Put the integration cards in your own order.** On Admin →
+  Integrations, drag a card by the grip at the bottom left of it, with a
+  mouse or a long press on a touch screen, or use **Move earlier** and
+  **Move later** in its settings' **Dashboard** section. A card can go
+  anywhere, not only among services of its kind as before. Until you move
+  one, the cards stay grouped by kind, and a service you connect later
+  joins at the end. Moving a card never changes a name, such as which of two
+  Sonarrs is "Sonarr 2". (#671)
 
 ### Fixed
 

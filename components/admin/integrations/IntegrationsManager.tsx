@@ -6,7 +6,6 @@ import type { MonitorSnapshot } from "@/lib/monitor";
 import { SECRET_PLACEHOLDER } from "@/lib/schema";
 import {
   GUARDS_NOTHING,
-  MONITOR_GROUPS,
   SERVICE_IDS,
   SERVICE_META,
   alertAfterMinutes,
@@ -15,11 +14,14 @@ import {
   type ServiceId,
 } from "@/lib/services/ids";
 import { integrationPath } from "@/lib/admin-nav";
+import { moveIntegration, orderIntegrations } from "@/lib/integration-order";
 import { settingsCardId } from "@/lib/nav";
 import { buttonClasses } from "@/lib/buttons";
 import { newThemeId } from "@/lib/prefs";
 import Icon from "@/components/Icon";
 import { usePolling } from "@/components/usePolling";
+import { usePointerReorder } from "@/components/usePointerReorder";
+import { DragGhost } from "@/components/DragGhost";
 import { useNow } from "@/components/useNow";
 import CommandDeck from "@/components/monitor/CommandDeck";
 import Complication from "@/components/monitor/Complication";
@@ -34,6 +36,7 @@ import IntegrationTest from "../IntegrationTest";
 import { createWidget, saveIntegrations, saveWidget } from "../settingsApi";
 import { withShown } from "../boards/boardView";
 import { Hint, NumberRow, SelectField, TextField, ToggleRow, fieldLabelClasses } from "../ui";
+import { reorder } from "../useReorder";
 import InPlaceEditor, { type EditorSection } from "../editor/InPlaceEditor";
 import { useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
@@ -142,7 +145,7 @@ export default function IntegrationsManager({
   connect?: FoundConnection;
 }) {
   const { draft: settings, twoFactorEnabled } = useAdmin();
-  const { integrations, adoptIntegrations, moveIntegration } = settings;
+  const { integrations, adoptIntegrations, storeSettings } = settings;
   const toast = useToast();
   const confirm = useConfirm();
   const labels = integrationLabels(integrations);
@@ -261,11 +264,14 @@ export default function IntegrationsManager({
     toast(`${label} disconnected`);
   }
 
-  // The cards: every integration, by its type's cluster and then in the
-  // order they were added, each with its entry in the snapshot when it has
-  // one yet (one just connected waits for the next read).
+  // The cards: every integration, in the admin's order once they have moved
+  // one, else by its type's group and the order added (#671), each with its
+  // entry in the snapshot when it has one yet (one just connected waits for
+  // the next read).
   const byId = new Map(snapshot.map((e) => [e.id, e]));
-  const ordered = MONITOR_GROUPS.flatMap((g) => integrations.filter((i) => SERVICE_META[i.type].group === g));
+  // A move shows at once, while it is stored.
+  const [moving, setMoving] = useState<string[] | null>(null);
+  const ordered = orderIntegrations(integrations, moving ?? settings.settings.integrationOrder);
   const cards = ordered.map((i) => {
     const entry = byId.get(i.id);
     const content = entry ? tileContent(entry, now, "admin") : null;
@@ -278,8 +284,40 @@ export default function IntegrationsManager({
   const shown = cards.filter((c) => view === "all" || c.problem || c.integration.id === openId || c.integration.id === pinned);
   // The types nobody has connected (#509): one quiet row at the end.
   const unused = SERVICE_IDS.filter((t) => !integrations.some((i) => i.type === t));
-  // The snapshot as the deck reads it: the integrations there are now.
-  const live = snapshot.filter((e) => integrations.some((i) => i.id === e.id));
+  // The snapshot as the deck reads it: the integrations there are now, in
+  // the cards' order.
+  const live = ordered.flatMap((i) => byId.get(i.id) ?? []);
+
+  // Move a card (#671), by dragging it or from its editor: every card's place
+  // is stored, so the order is the admin's from then on.
+  async function move(from: number, to: number) {
+    if (from === to || to < 0 || to >= ordered.length) return;
+    const next = moveIntegration(ordered, from, to);
+    setMoving(next);
+    try {
+      await storeSettings((s) => ({ ...s, integrationOrder: next }));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't move it", "error");
+    } finally {
+      setMoving(null);
+    }
+  }
+
+  // Dragging a card by its grip, on a mouse or a touch screen (a long press
+  // there): with every card on show and no editor open, so where it lands is
+  // plain to see. The editor's Move earlier and Move later do the same from
+  // the keyboard.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const canDrag = view === "all" && !target && ordered.length > 1;
+  const pointer = usePointerReorder({
+    enabled: canDrag,
+    gridRef,
+    cellAttr: "data-card",
+    onMove: (_id, from, to) => void move(from, to),
+  });
+  const drag = pointer.drag;
+  const display = drag && drag.from !== null && drag.to !== null ? reorder(shown, drag.from, drag.to) : shown;
+  const dragged = drag ? cards.find((c) => c.integration.id === drag.id) : undefined;
 
   function configure(id: string, anchor: Element | null) {
     if (openId === id) {
@@ -341,16 +379,8 @@ export default function IntegrationsManager({
     const inbound = settings.settings.webhooks;
     const relayedHealth =
       (draft.type === "sonarr" || draft.type === "radarr") && inbound.enabled && inbound[draft.type].enabled;
-    const among = ordered.filter((i) => SERVICE_META[i.type].group === meta.group);
-    const place = among.findIndex((i) => i.id === draft.id);
-    const swap = (by: number) => {
-      const other = among[place + by];
-      if (!other) return;
-      moveIntegration(
-        integrations.findIndex((i) => i.id === draft.id),
-        integrations.findIndex((i) => i.id === other.id)
-      );
-    };
+    const place = ordered.findIndex((i) => i.id === draft.id);
+    const swap = (by: number) => void move(place, place + by);
 
     const sections: EditorSection[] = [
       {
@@ -608,9 +638,9 @@ export default function IntegrationsManager({
               </>
             )}
           </div>
-          {!isNew && among.length > 1 && (
+          {!isNew && ordered.length > 1 && (
             <div className="flex flex-col gap-1.5 text-sm">
-              <span className={fieldLabelClasses}>Its place among your {meta.group.toLowerCase()} services</span>
+              <span className={fieldLabelClasses}>Its place among your services</span>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => swap(-1)} disabled={place <= 0} className={buttonClasses("ghost", "sm")}>
                   Move earlier
@@ -618,13 +648,13 @@ export default function IntegrationsManager({
                 <button
                   type="button"
                   onClick={() => swap(1)}
-                  disabled={place === among.length - 1}
+                  disabled={place === ordered.length - 1}
                   className={buttonClasses("ghost", "sm")}
                 >
                   Move later
                 </button>
                 <span className="text-xs text-ink-50">
-                  {place + 1} of {among.length}
+                  {place + 1} of {ordered.length}
                 </span>
               </div>
             </div>
@@ -731,11 +761,12 @@ export default function IntegrationsManager({
             Nothing needs attention.
           </p>
         )}
-        <div className="grid grid-flow-row-dense grid-cols-1 gap-3 @[40rem]:grid-cols-2 @[60rem]:grid-cols-3">
-          {shown.map(({ integration: i, entry, content }) => {
+        <div ref={gridRef} className="grid grid-flow-row-dense grid-cols-1 gap-3 @[40rem]:grid-cols-2 @[60rem]:grid-cols-3">
+          {display.map(({ integration: i, entry, content }) => {
             const label = labels[i.id];
             const isOpen = i.id === openId;
             const dim = !content || content.state === "disabled" || content.state === "unconfigured";
+            const index = shown.findIndex((c) => c.integration.id === i.id);
             return (
               <Fragment key={i.id}>
                 <article
@@ -747,14 +778,32 @@ export default function IntegrationsManager({
                   data-steps-aside
                   className={`glass-card flex flex-col [--surface-lift:0px] ${
                     isOpen ? "border-[color-mix(in_srgb,var(--accent-from)_45%,transparent)]" : ""
-                  } ${dim ? "[--surface-bg:transparent] [--surface-border-style:dashed] [--surface-shadow:none]" : ""}`}
+                  } ${dim ? "[--surface-bg:transparent] [--surface-border-style:dashed] [--surface-shadow:none]" : ""} ${
+                    drag?.id === i.id ? "opacity-40" : ""
+                  }`}
                 >
-                  {content ? (
-                    <Complication bare label={label} {...content} />
-                  ) : (
-                    <Complication bare label={label} state="unconfigured" center="…" caption="" lines={["Waiting for its first reading"]} />
-                  )}
+                  <CardFace label={label} content={content} />
                   <div className="flex items-center gap-2 border-t border-fg/10 px-3 py-2">
+                    {canDrag && (
+                      // Not a button: the keyboard moves a card from its
+                      // editor, so the grip is only for a pointer.
+                      <span
+                        aria-hidden
+                        title="Drag to move"
+                        data-grip
+                        onPointerDown={(e) => pointer.begin(e, i.id, index, e.currentTarget.closest<HTMLElement>("[data-card]"))}
+                        className="-ml-1 inline-flex h-7 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-ink-50 transition-colors hover:bg-fg/5 hover:text-fg"
+                      >
+                        <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor">
+                          <circle cx="2.5" cy="3" r="1.4" />
+                          <circle cx="7.5" cy="3" r="1.4" />
+                          <circle cx="2.5" cy="8" r="1.4" />
+                          <circle cx="7.5" cy="8" r="1.4" />
+                          <circle cx="2.5" cy="13" r="1.4" />
+                          <circle cx="7.5" cy="13" r="1.4" />
+                        </svg>
+                      </span>
+                    )}
                     {editor.flashId === i.id && (
                       <span role="status" className="saved-tag text-xs font-semibold text-status-up">
                         Saved
@@ -785,6 +834,17 @@ export default function IntegrationsManager({
           {/* A new service's editor opens at the end, where its card will be. */}
           {target?.kind === "new" && <div className="col-span-full">{editorNode}</div>}
         </div>
+        {drag && dragged && (
+          <DragGhost
+            drag={drag}
+            label={labels[dragged.integration.id]}
+            node={
+              <div className="glass-card flex h-full flex-col [--surface-lift:0px]">
+                <CardFace label={labels[dragged.integration.id]} content={dragged.content} />
+              </div>
+            }
+          />
+        )}
       </section>
 
       {unused.length > 0 && (
@@ -809,5 +869,14 @@ export default function IntegrationsManager({
         </section>
       )}
     </div>
+  );
+}
+
+// What a card shows of its service: its live reading, or a wait for the first.
+function CardFace({ label, content }: { label: string; content: ReturnType<typeof tileContent> | null }) {
+  return content ? (
+    <Complication bare label={label} {...content} />
+  ) : (
+    <Complication bare label={label} state="unconfigured" center="…" caption="" lines={["Waiting for its first reading"]} />
   );
 }

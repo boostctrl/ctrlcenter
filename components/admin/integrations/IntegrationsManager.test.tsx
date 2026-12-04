@@ -59,13 +59,16 @@ function mount(integrations: Integration[] = [sonarr, nas], page: ReactNode = <I
   );
 }
 
-// The list patches PUT to /api/integrations, oldest first.
+// The list patches PUT to /api/integrations, and the settings PUT to
+// /api/settings, oldest first.
 let saves: ListPatch<Integration>[];
+let settingsSaves: unknown[];
 const cards = () => [...document.querySelectorAll<HTMLElement>("[data-card]")].map((c) => c.getAttribute("aria-label"));
 const editorOf = (name: string) => screen.getByRole("region", { name });
 
 beforeEach(() => {
   saves = [];
+  settingsSaves = [];
   window.history.replaceState(null, "", "/admin/integrations");
   vi.stubGlobal(
     "ResizeObserver",
@@ -79,6 +82,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/integrations" && init?.method === "PUT") saves.push(JSON.parse(String(init.body)));
+      if (url === "/api/settings" && init?.method === "PUT") settingsSaves.push(JSON.parse(String(init.body)));
       if (url === "/api/monitor") return Response.json(SNAPSHOT);
       if (String(url).includes("/history")) return Response.json({});
       return Response.json({ ok: true });
@@ -140,6 +144,67 @@ describe("Integrations: the cards (#586)", () => {
     window.history.replaceState(null, "", "/admin/integrations#settings-card-sonarr-4k");
     mount();
     await screen.findByRole("region", { name: "Configure Sonarr 4K" });
+  });
+});
+
+describe("Integrations: the cards' order (#671)", () => {
+  // Two Sonarrs with no names of their own, numbered by the list's order.
+  const first = integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://a.lan:8989", apiKey: SECRET_PLACEHOLDER });
+  const second = integrationSchema.parse({ id: "sonarr-b", type: "sonarr", url: "http://b.lan:8989", apiKey: SECRET_PLACEHOLDER });
+
+  it("moves a card anywhere from its editor, storing every card's place, and renames nothing", async () => {
+    const user = userEvent.setup();
+    mount([first, second, nas]);
+    expect(cards()).toEqual(["NAS", "Sonarr", "Sonarr 2"]);
+    await user.click(screen.getByRole("button", { name: "Configure Sonarr 2" }));
+    const editor = editorOf("Configure Sonarr 2");
+    await user.click(within(editor).getByRole("tab", { name: /^Dashboard/ }));
+    within(editor).getByText("3 of 3");
+    await user.click(within(editor).getByRole("button", { name: "Move earlier" }));
+    await waitFor(() => expect(cards()).toEqual(["NAS", "Sonarr 2", "Sonarr"]));
+    expect(settingsSaves).toEqual([{ integrationOrder: ["nas", "sonarr-b", "sonarr"] }]);
+    // Out of its type's group too.
+    await user.click(within(editor).getByRole("button", { name: "Move earlier" }));
+    await waitFor(() => expect(cards()).toEqual(["Sonarr 2", "NAS", "Sonarr"]));
+    within(editor).getByText("1 of 3");
+    expect((within(editor).getByRole("button", { name: "Move earlier" }) as HTMLButtonElement).disabled).toBe(true);
+    // The integrations themselves weren't saved: their list keeps its order,
+    // and so each its name.
+    expect(saves).toEqual([]);
+  });
+
+  it("offers a grip to drag a card by, only with every card on show and no editor open", async () => {
+    const user = userEvent.setup();
+    mount();
+    const grips = () => document.querySelectorAll("[data-grip]").length;
+    expect(grips()).toBe(2);
+    await user.click(screen.getByRole("button", { name: "Problems 1" }));
+    expect(grips()).toBe(0);
+    await user.click(screen.getByRole("button", { name: "All 2" }));
+    await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+    expect(grips()).toBe(0);
+  });
+
+  it("shows a card connected since the admin's order at the end", () => {
+    render(
+      <AdminShell
+        initial={{
+          apps: [],
+          bookmarks: [],
+          settings: { ...config.settings, integrationOrder: ["sonarr-4k"] },
+          widgets: config.widgets,
+          boards: config.boards,
+          groups: [],
+          integrations: [nas, sonarr],
+          themes: [],
+          twoFactorEnabled: false,
+        }}
+        account={{ id: "admin", name: "Admin" }}
+      >
+        <IntegrationsPage snapshot={SNAPSHOT} />
+      </AdminShell>
+    );
+    expect(cards()).toEqual(["Sonarr 4K", "NAS"]);
   });
 });
 

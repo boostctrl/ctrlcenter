@@ -99,24 +99,29 @@ export function usePointerReorder({
   enabled,
   gridRef,
   trayRef,
+  cellAttr = "data-widget-id",
   onMove,
-  onHide,
-  onPlace,
+  onHide = () => {},
+  onPlace = () => {},
   dragging,
 }: {
   // Edit mode is on.
   enabled: boolean;
   gridRef: React.RefObject<HTMLElement | null>;
-  trayRef: React.RefObject<HTMLElement | null>;
+  // Where a card goes to be hidden; a grid without one only reorders (the
+  // Integrations page's cards, #671).
+  trayRef?: React.RefObject<HTMLElement | null>;
+  // The attribute that marks the grid's cards, holding each one's id.
+  cellAttr?: string;
   // Set while a card is being dragged, from activation to the drop or
   // cancel, so the editor's Escape stands down (useLayoutEditor, #400).
   dragging?: React.RefObject<boolean>;
   // A grid card dropped somewhere else in the grid.
   onMove: (id: string, from: number, to: number) => void;
   // A grid card dropped on the tray.
-  onHide: (id: string) => void;
+  onHide?: (id: string) => void;
   // A tray widget dropped in the grid, at this visible index.
-  onPlace: (id: string, to: number) => void;
+  onPlace?: (id: string, to: number) => void;
 }) {
   const [drag, setDrag] = useState<CardDrag | null>(null);
   const dragRef = useRef<CardDrag | null>(null);
@@ -151,7 +156,7 @@ export function usePointerReorder({
   // Where the drag would land now, from the cards on screen.
   const retarget = useCallback((d: CardDrag): CardDrag => {
     const pointer = { x: d.x, y: d.y };
-    const tray = trayRef.current?.getBoundingClientRect();
+    const tray = trayRef?.current?.getBoundingClientRect();
     const overTray = !!tray && inside(toRect(tray), pointer);
     const grid = gridRef.current;
     if (!grid) return { ...d, overTray };
@@ -160,8 +165,8 @@ export function usePointerReorder({
     if (d.from === null && d.to === null && (overTray || pointer.y > gridRect.bottom + 48)) {
       return { ...d, overTray };
     }
-    const cells = Array.from(grid.querySelectorAll<HTMLElement>(":scope > [data-widget-id]"));
-    const placeholder = cells.find((c) => c.dataset.widgetId === d.id);
+    const cells = Array.from(grid.querySelectorAll<HTMLElement>(`:scope > [${cellAttr}]`));
+    const placeholder = cells.find((c) => c.getAttribute(cellAttr) === d.id);
     const others = cells.filter((c) => c !== placeholder);
     const to = dropIndex({
       pointer,
@@ -174,17 +179,18 @@ export function usePointerReorder({
       sideBySide: window.matchMedia("(min-width: 1024px)").matches,
     });
     return { ...d, overTray, to: overTray && d.from === null ? d.to : to };
-  }, [gridRef, trayRef]);
+  }, [gridRef, trayRef, cellAttr]);
 
   // Start tracking a press on a card (from = its visible index) or a tray
   // chip (from = null). Becomes a drag past the slop, or after a long press
-  // on touch.
+  // on touch. `card`: what is dragged, when the press is on a handle of it
+  // rather than on the card itself.
   const begin = useCallback(
-    (e: React.PointerEvent<HTMLElement>, id: string, from: number | null) => {
+    (e: React.PointerEvent<HTMLElement>, id: string, from: number | null, card?: HTMLElement | null) => {
       if (e.button !== 0 || dragRef.current) return;
       if ((e.target as Element).closest("[data-frame-chrome], button, a, input, select, textarea")) return;
       const touch = e.pointerType === "touch";
-      const el = e.currentTarget;
+      const el = card ?? e.currentTarget;
       const start = { x: e.clientX, y: e.clientY };
       const pointerId = e.pointerId;
       let active = false;
