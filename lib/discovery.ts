@@ -438,6 +438,20 @@ export function integrationOffers(
   return offered;
 }
 
+// The inbox's two lists (#542, #663): what isn't an app yet, or is one
+// that could be connected (#543), split by whether the admin ignored it.
+// The Apps page shows them; the Overview and the sidebar count `waiting`.
+export function inboxOf<F extends Pick<FoundService, "key" | "name" | "url" | "direct" | "machine" | "integration">>(
+  found: F[],
+  apps: Comparable[],
+  integrations: { type: string; url: string }[],
+  ignored: ReadonlySet<string>
+): { offers: Set<string>; waiting: F[]; ignored: F[] } {
+  const offers = integrationOffers(found, integrations);
+  const fresh = found.filter((f) => !isAdded(f, apps) || offers.has(f.key));
+  return { offers, waiting: fresh.filter((f) => !ignored.has(f.key)), ignored: fresh.filter((f) => ignored.has(f.key)) };
+}
+
 // The lists as one, each service once: the first list to name an address,
 // or a name on a host, keeps it, so a container's labels, which the admin
 // wrote, beat TrueNAS's guess at the same app on the same machine.

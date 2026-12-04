@@ -157,3 +157,50 @@ describe("POST /api/monitor/discovery", () => {
     expect(readingKey(parse(flipped))).not.toBe(readingKey(parse(config.integrations)));
   });
 });
+
+// #663: read in the background, and what waits counted for the Overview and
+// the sidebar from the last reading, ignored ones never.
+describe("the background look, and what waits", () => {
+  it("counts what the Apps page lists, from the last reading, leaving out the ignored", async () => {
+    const ds = await import("@/lib/discovery-server");
+    const { readConfigInternal } = await import("@/lib/config");
+    ds.resetDiscoveryState();
+    // Immich is ignored by the tests above; TrueNAS's key is fixed again.
+    const raw = YAML.load(await fs.readFile(configPath, "utf8")) as { integrations: { type: string; apiKey: string }[] };
+    const good = fakeIntegrations(server.base).find((i: { type: string }) => i.type === "truenas");
+    raw.integrations = raw.integrations.map((i) => (i.type === "truenas" ? { ...i, apiKey: good!.apiKey } : i));
+    await fs.writeFile(configPath, YAML.dump(raw), "utf8");
+    const config = await readConfigInternal();
+    // Nothing read yet: no count, and a look is started for the next ask.
+    expect(await ds.waitingInInbox(config)).toBeNull();
+    await vi.waitFor(async () => expect(await ds.waitingInInbox(config)).not.toBeNull(), { timeout: 5000 });
+    const waiting = (await ds.waitingInInbox(config))!;
+    expect(waiting).toEqual(expect.arrayContaining(["Plex", "Sonarr", "Vaultwarden"]));
+    expect(waiting).not.toContain("Immich");
+    // The same as the page's own list would say.
+    const { inboxOf } = await import("@/lib/discovery");
+    const answer = (await (await read(admin)).json()) as Answer;
+    expect(waiting).toEqual(inboxOf(answer.found, config.apps, config.integrations, new Set(answer.ignored)).waiting.map((f) => f.name));
+    // Once ignored, not counted.
+    await POST(request("/api/monitor/discovery", { method: "POST", body: { key: answer.found.find((f) => f.name === "Plex")!.key, ignored: true }, session: admin }));
+    expect(await ds.waitingInInbox(config)).not.toContain("Plex");
+  });
+
+  it("looks on its own, and forgets the reading once nothing is connected to read", async () => {
+    const ds = await import("@/lib/discovery-server");
+    const { readConfigInternal } = await import("@/lib/config");
+    ds.resetDiscoveryState();
+    await ds.lookInBackground();
+    expect(await ds.waitingInInbox(await readConfigInternal())).not.toBeNull();
+    const before = await fs.readFile(configPath, "utf8");
+    try {
+      await fs.writeFile(configPath, YAML.dump({ apps: [] }), "utf8");
+      await ds.lookInBackground();
+      expect(await ds.waitingInInbox(await readConfigInternal())).toBeNull();
+    } finally {
+      await fs.writeFile(configPath, before, "utf8");
+    }
+    // Connected again, the old reading isn't counted: a new one is started.
+    expect(await ds.waitingInInbox(await readConfigInternal())).toBeNull();
+  });
+});

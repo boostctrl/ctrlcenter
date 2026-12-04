@@ -35,6 +35,15 @@ here.
   one, the cards stay grouped by kind, and a service you connect later
   joins at the end. Moving a card never changes a name, such as which of two
   Sonarrs is "Sonarr 2". (#671)
+- **New services on your servers show without opening the Apps page.**
+  With a TrueNAS, a Portainer or an Nginx Proxy Manager connected,
+  CtrlCenter now looks for services every half hour in the background. What
+  it finds that isn't an app yet is named on the Overview's **Needs
+  attention** and counted beside **Apps** in the sidebar, linking to the
+  list on the Apps page. Services you ignored are never counted there, and
+  can now be added, edited first or connected straight from the folded
+  ignored list; adding one takes it off that list. A backup now includes
+  the ignored list, so a restore doesn't bring them all back. (#663)
 
 ### Changed
 

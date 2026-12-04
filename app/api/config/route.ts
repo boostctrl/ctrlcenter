@@ -13,6 +13,7 @@ import {
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { accountsOf } from "@/lib/accounts";
 import { exportAccountPrefs, importAccountPrefs, parseBundledPrefs, pruneAccountPrefs } from "@/lib/account-prefs";
+import { parseBundledIgnored, readIgnored, replaceIgnored } from "@/lib/discovery-server";
 
 // Admin-only: gated by the proxy matcher AND re-checked here, so a proxy
 // bypass can't reach the export or the import on its own. GET exports the
@@ -33,6 +34,10 @@ import { exportAccountPrefs, importAccountPrefs, parseBundledPrefs, pruneAccount
 //
 // Each account's own preferences (#637) ride along as `accountPrefs`, by
 // account id, and are put back for the accounts the instance has.
+//
+// The services found that the admin ignored (#663) ride along as
+// `discoveryIgnored`, and a file that has them replaces the list here, so a
+// restore doesn't bring every one of them back to the Apps page.
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
@@ -54,6 +59,7 @@ export async function GET(request: NextRequest) {
   await loadHistory();
   const outageNotes = exportOutageNotes();
   const accountPrefs = await exportAccountPrefs(accountsOf(config.auth).map((u) => u.id));
+  const discoveryIgnored = [...(await readIgnored())];
   const body = {
     ...(withSecrets ? stripAuth(config) : stripExportSecrets(stripAuth(config))),
     // The accounts (#423): whole with secrets, the roster without; and the
@@ -62,6 +68,7 @@ export async function GET(request: NextRequest) {
     ...(uploads.length > 0 ? { uploads } : {}),
     ...(outageNotes.length > 0 ? { outageNotes } : {}),
     ...(Object.keys(accountPrefs).length > 0 ? { accountPrefs } : {}),
+    ...(discoveryIgnored.length > 0 ? { discoveryIgnored } : {}),
   };
   return NextResponse.json(body, {
     headers: {
@@ -133,12 +140,21 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  const rawIgnored = (body as Record<string, unknown>).discoveryIgnored;
+  const ignored = rawIgnored === undefined ? undefined : parseBundledIgnored(rawIgnored);
+  if (ignored === null) {
+    return NextResponse.json(
+      { error: "The ignored services bundled in that file are invalid." },
+      { status: 400 }
+    );
+  }
   const config = await replaceConfig(parsed.data);
   await writeBundledIcons(icons);
   const ids = accountsOf(config.auth).map((u) => u.id);
   await importAccountPrefs(prefs, ids);
   // An account the file doesn't have takes its preferences with it (#654).
   await pruneAccountPrefs(ids);
+  if (ignored) await replaceIgnored(ignored);
   if (notes.data.length > 0) {
     await loadHistory();
     importOutageNotes(notes.data);

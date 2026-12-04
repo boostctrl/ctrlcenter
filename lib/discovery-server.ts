@@ -1,9 +1,10 @@
 // Reading the admin's servers for services to add (#542): each TrueNAS's app
 // list and each Portainer's Docker environments, made into FoundServices
 // (lib/discovery.ts), and the ones the admin ignored, kept in
-// `discovery.json` beside config.yaml as alert-state.json is. Server-side
-// only: the credentials, and the labels the services are read from, stay
-// here.
+// `discovery.json` beside config.yaml as alert-state.json is. Read in the
+// background too (#663), so the Overview and the sidebar can count what's
+// new without anyone opening the Apps page. Server-side only: the
+// credentials, and the labels the services are read from, stay here.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -19,6 +20,7 @@ import { listPortainerServices } from "./services/portainer";
 import { listNpmProxyHosts } from "./services/npm";
 import { getCdnIconMetadata } from "./icon-cache";
 import { writeFileAtomic } from "./config/files";
+import { readConfigInternal } from "./config";
 import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 import {
@@ -27,6 +29,7 @@ import {
   foundFromRoute,
   foundFromTruenasApp,
   iconIndexOf,
+  inboxOf,
   mergeFound,
   routeAddress,
   type ProxyRoute,
@@ -40,21 +43,30 @@ export type Discovery = { found: FoundService[]; sources: DiscoverySource[] };
 // A reading is kept this long: the Apps page asks on each visit, and the
 // servers' lists change on the scale of days. "Look again" reads afresh.
 const FRESH_MS = 60_000;
+// In the background (#663): often enough that a service added on a Monday
+// morning is counted by lunch, seldom enough that nobody's server notices.
+const BACKGROUND_MS = 30 * 60_000;
+const FIRST_DELAY_MS = 60_000;
 const FILE_NAME = "discovery.json";
 const FILE_VERSION = 1;
 export const MAX_IGNORED = 500;
 
 type State = {
   reading: { fingerprint: string; at: number; result: Promise<Discovery> } | null;
+  // The last reading that came back, kept past FRESH_MS for the counts.
+  last: { fingerprint: string; at: number; discovery: Discovery } | null;
   icons: { source: string; index: IconIndex } | null;
   ignored: Set<string> | null;
   writing: Promise<unknown>;
+  started: boolean;
 };
 const state = globalSingleton<State>("__ctrlcenterDiscovery", () => ({
   reading: null,
+  last: null,
   icons: null,
   ignored: null,
   writing: Promise.resolve(),
+  started: false,
 }));
 
 const SOURCE_TYPES = ["truenas", "portainer", "npm"] as const;
@@ -262,13 +274,59 @@ export function discoverServices(config: Pick<Config, "integrations">, opts: { f
   const fingerprint = readingKey(config);
   const r = state.reading;
   if (!opts.fresh && r && r.fingerprint === fingerprint && Date.now() - r.at < FRESH_MS) return r.result;
+  const at = Date.now();
   const result = read(sources);
-  state.reading = { fingerprint, at: Date.now(), result };
-  // A reading that failed outright isn't kept.
-  result.catch(() => {
-    if (state.reading?.result === result) state.reading = null;
-  });
+  state.reading = { fingerprint, at, result };
+  result.then(
+    (discovery) => {
+      // Unless a later one came back first.
+      if (!state.last || state.last.at <= at) state.last = { fingerprint, at, discovery };
+    },
+    () => {
+      // A reading that failed outright isn't kept.
+      if (state.reading?.result === result) state.reading = null;
+    }
+  );
   return result;
+}
+
+// What waits in the inbox (#663), for the Overview's Needs attention and
+// the sidebar's Apps count: the same services the Apps page lists, by name,
+// ignored ones never. From the last reading, so asking costs nothing. Null
+// with nothing to read from, and while there's no reading of the sources as
+// they're set up now: one is started, and the next ask has it.
+export async function waitingInInbox(config: Pick<Config, "integrations" | "apps">): Promise<string[] | null> {
+  if (sourcesOf(config).length === 0) return null;
+  const last = state.last;
+  if (!last || last.fingerprint !== readingKey(config)) {
+    discoverServices(config).catch(() => undefined);
+    return null;
+  }
+  return inboxOf(last.discovery.found, config.apps, config.integrations, await readIgnored()).waiting.map((f) => f.name);
+}
+
+// One background look: the sources as configured now, through the same
+// cache the Apps page reads, so a look it just took isn't repeated.
+// Exported for the tests.
+export async function lookInBackground(): Promise<void> {
+  try {
+    const config = await readConfigInternal();
+    if (sourcesOf(config).length === 0) {
+      state.last = null;
+      return;
+    }
+    await discoverServices(config);
+  } catch (e) {
+    log.warn(`discovery: ${errorReason(e)}`);
+  }
+}
+
+// Started once from instrumentation-node.ts.
+export function startDiscoveryReader(): void {
+  if (state.started) return;
+  state.started = true;
+  setTimeout(() => void lookInBackground(), FIRST_DELAY_MS).unref?.();
+  setInterval(() => void lookInBackground(), BACKGROUND_MS).unref?.();
 }
 
 // --- What the admin ignored ---
@@ -280,13 +338,15 @@ function filePath(): string {
   return path.join(/* turbopackIgnore: true */ path.dirname(configPath), FILE_NAME);
 }
 
+const isKey = (k: unknown): k is string => typeof k === "string" && k.length > 0 && k.length <= 300;
+
 export async function readIgnored(): Promise<Set<string>> {
   if (state.ignored) return state.ignored;
   let keys: string[] = [];
   try {
     const raw = JSON.parse(await fs.readFile(filePath(), "utf8")) as { version?: unknown; ignored?: unknown };
     if (raw?.version === FILE_VERSION && Array.isArray(raw.ignored)) {
-      keys = raw.ignored.filter((k): k is string => typeof k === "string" && k.length <= 300).slice(0, MAX_IGNORED);
+      keys = raw.ignored.filter(isKey).slice(0, MAX_IGNORED);
     }
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") log.warn(`couldn't read ${FILE_NAME}: ${errorReason(e)}`);
@@ -315,9 +375,27 @@ export function setIgnored(key: string, ignored: boolean): Promise<string[]> {
   return change;
 }
 
+// The list from a backup (#663), in place of this one, so a restore
+// doesn't bring back everything ignored. Null for a list that isn't one.
+export function parseBundledIgnored(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > MAX_IGNORED || !value.every(isKey)) return null;
+  return [...new Set(value)];
+}
+
+export function replaceIgnored(keys: string[]): Promise<string[]> {
+  const change = state.writing.catch(() => undefined).then(async () => {
+    await writeFileAtomic(filePath(), JSON.stringify({ version: FILE_VERSION, ignored: keys }));
+    state.ignored = new Set(keys);
+    return keys;
+  });
+  state.writing = change;
+  return change;
+}
+
 // For the tests: forget what's held.
 export function resetDiscoveryState(): void {
   state.reading = null;
+  state.last = null;
   state.icons = null;
   state.ignored = null;
 }

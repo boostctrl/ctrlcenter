@@ -255,3 +255,41 @@ describe("the Overview folds a long run of one kind (#603)", () => {
     expect(buildOverview(facts({ apps: downApps(5) })).attention.map((a) => a.title).at(-1)).toBe("2 more apps are down");
   });
 });
+
+// #663: services found on the admin's servers that wait in the Apps page's
+// inbox, the ignored ones already left out by the caller.
+describe("the Overview counts services found (#663)", () => {
+  it("says what waits, as news below anything wrong, and beside the sidebar's Apps", () => {
+    const o = buildOverview(facts({ found: ["Sonarr", "Radarr", "Immich"], checklist: [row("totp", "warn", "Turn on two-factor")] }));
+    expect(o.attention.map((a) => a.id)).toEqual(["security:totp", "discovery:new"]);
+    expect(o.attention[1]).toEqual({
+      id: "discovery:new",
+      level: "info",
+      area: "discovery",
+      title: "3 services were found on your servers",
+      detail: "Sonarr, Radarr and Immich are waiting under Found on your servers, on the Apps page.",
+      where: "Apps",
+      action: "Review",
+      href: "/admin/apps#found",
+    });
+    expect(o.badges.apps).toEqual({ text: "3 new", level: "info" });
+    expect(o.badges.overview).toEqual({ text: "2", level: "warn" });
+    const one = buildOverview(facts({ found: ["Sonarr"] }));
+    expect(one.attention[0]).toMatchObject({ title: "Sonarr was found on your servers", detail: "It's waiting under Found on your servers, on the Apps page." });
+    expect(one.badges.overview).toEqual({ text: "1", level: "info" });
+  });
+
+  it("says nothing with nothing waiting, or nothing read", () => {
+    for (const found of [[], null, undefined]) {
+      const o = buildOverview(facts({ found }));
+      expect(o.attention).toEqual([]);
+      expect(o.badges).toEqual({});
+    }
+  });
+
+  it("isn't folded in with the apps that are down", () => {
+    const down = Array.from({ length: 5 }, (_, i) => ({ app: app(`a${i + 1}`), status: { up: false, status: 502, ms: 20 } }));
+    const o = buildOverview(facts({ apps: down, found: ["Sonarr"] }));
+    expect(o.attention.map((a) => a.id)).toEqual(["app:a1", "app:a2", "app:a3", "apps:more", "discovery:new"]);
+  });
+});

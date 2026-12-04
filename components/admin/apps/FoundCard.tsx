@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import { SERVICE_META } from "@/lib/services/ids";
 import { buttonClasses } from "@/lib/buttons";
-import { VIA_WORDS, integrationOffers, isAdded, type DiscoverySource, type FoundService } from "@/lib/discovery";
+import { VIA_WORDS, inboxOf, isAdded, type DiscoverySource, type FoundService } from "@/lib/discovery";
 import { host } from "./appDraft";
 
 // The inbox of services found on the admin's servers (#542), above the Apps
@@ -14,7 +14,9 @@ import { host } from "./appDraft";
 // editor first, or ignored, which is remembered. One running the image of a
 // service CtrlCenter has an integration for is offered that integration too
 // (#543), and stays here while it isn't set up, even once it's an app. Shows
-// only when a TrueNAS or a Portainer is connected.
+// only when a TrueNAS or a Portainer is connected. The ignored ones fold
+// behind a link, and can be added from there as well (#663), which takes
+// them off the list; the Overview and the sidebar count only the rest.
 
 type Answer = { found: FoundService[]; sources: DiscoverySource[]; ignored: string[] };
 
@@ -54,8 +56,8 @@ export default function FoundCard({
   integrations: { type: string; url: string }[];
   // Add one as found; rejects with what went wrong.
   onAdd: (f: FoundService) => Promise<void>;
-  // Open a new app's editor on it.
-  onEdit: (f: FoundService, anchor: Element | null) => void;
+  // Open a new app's editor on it; `added` is called once it's saved.
+  onEdit: (f: FoundService, anchor: Element | null, added?: () => void) => void;
 }) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [looking, setLooking] = useState(true);
@@ -64,6 +66,14 @@ export default function FoundCard({
   const [showIgnored, setShowIgnored] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState("");
+  // The Overview links here (#663); the card shows only once it has an
+  // answer, after the browser looked for the anchor.
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!answer || scrolled.current) return;
+    scrolled.current = true;
+    if (window.location.hash === "#found") document.getElementById("found")?.scrollIntoView({ block: "start" });
+  }, [answer]);
 
   // Starts out looking; "Look again" says so before it asks. What comes
   // back is taken in the promise's callbacks, never in the effect itself.
@@ -105,7 +115,8 @@ export default function FoundCard({
     void load(true);
   }
 
-  async function ignore(f: FoundService, ignored: boolean) {
+  // `quietly`: no word of its own, for one taken off the list by adding it.
+  async function ignore(f: FoundService, ignored: boolean, quietly = false) {
     setBusy(f.key);
     try {
       const res = await fetch("/api/monitor/discovery", {
@@ -116,24 +127,26 @@ export default function FoundCard({
       if (!res.ok) throw new Error();
       const body = (await res.json()) as { ignored: string[] };
       setAnswer((a) => (a ? { ...a, ignored: body.ignored } : a));
-      setSaid(ignored ? `Ignored ${f.name}.` : `${f.name} is back in the list.`);
+      if (!quietly) setSaid(ignored ? `Ignored ${f.name}.` : `${f.name} is back in the list.`);
     } catch {
-      setSaid(`Couldn't ${ignored ? "ignore" : "bring back"} ${f.name}.`);
+      if (!quietly) setSaid(`Couldn't ${ignored ? "ignore" : "bring back"} ${f.name}.`);
     } finally {
       setBusy(null);
     }
   }
 
-  async function add(f: FoundService) {
+  async function add(f: FoundService, wasIgnored: boolean) {
     setBusy(f.key);
     try {
       await onAdd(f);
       setSaid(`Added ${f.name}.`);
     } catch {
       // onAdd said what went wrong.
+      return;
     } finally {
       setBusy(null);
     }
+    if (wasIgnored) await ignore(f, false, true);
   }
 
   // Before the first answer, and with nothing to read from, there's nothing
@@ -150,18 +163,49 @@ export default function FoundCard({
   }
   if (answer.sources.length === 0) return null;
 
-  const ignoredKeys = new Set(answer.ignored);
-  const offers = integrationOffers(answer.found, integrations);
   // What isn't an app yet, and what is but could be connected.
-  const fresh = answer.found.filter((f) => !isAdded(f, apps) || offers.has(f.key));
-  const waiting = fresh.filter((f) => !ignoredKeys.has(f.key));
-  const ignored = fresh.filter((f) => ignoredKeys.has(f.key));
+  const { offers, waiting, ignored } = inboxOf(answer.found, apps, integrations, new Set(answer.ignored));
   const shown = showAll ? waiting : waiting.slice(0, SHOWN);
   const broken = answer.sources.filter((s) => s.error);
   const where = listOf(answer.sources.map((s) => s.name));
 
+  // A row's actions; the ignored list's are quieter, and Bring back ends
+  // them.
+  const actions = (f: FoundService, wasIgnored: boolean) => {
+    const app = isAdded(f, apps);
+    const connect = offers.has(f.key) && f.integration;
+    const lead = wasIgnored ? "ghost" : "primary";
+    return (
+      <>
+        {!app && (
+          <>
+            <button type="button" disabled={busy !== null} onClick={() => void add(f, wasIgnored)} className={buttonClasses(lead, "sm")}>
+              Add
+            </button>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={(e) => onEdit(f, e.currentTarget.closest("li"), wasIgnored ? () => void ignore(f, false, true) : undefined)}
+              className={buttonClasses("ghost", "sm")}
+            >
+              Edit first
+            </button>
+          </>
+        )}
+        {connect && (
+          <Link href={connectHref(f)} className={buttonClasses(app ? lead : "ghost", "sm")}>
+            Connect {SERVICE_META[connect].label}
+          </Link>
+        )}
+        <button type="button" disabled={busy !== null} onClick={() => void ignore(f, !wasIgnored)} className={buttonClasses("ghost", "sm")}>
+          {wasIgnored ? "Bring back" : "Ignore"}
+        </button>
+      </>
+    );
+  };
+
   return (
-    <section aria-labelledby="found-heading" data-steps-aside className="glass-card @container flex flex-col gap-1 p-2 [--surface-lift:0px]">
+    <section id="found" aria-labelledby="found-heading" data-steps-aside className="glass-card @container flex flex-col gap-1 p-2 [--surface-lift:0px]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-1">
         <h2 id="found-heading" className="text-sm font-semibold">
           Found on your servers
@@ -199,37 +243,11 @@ export default function FoundCard({
         </p>
       ) : (
         <ul className="flex flex-col">
-          {shown.map((f) => {
-            const app = isAdded(f, apps);
-            const connect = offers.has(f.key) && f.integration;
-            return (
-              <FoundRow key={f.key} f={f} busy={busy === f.key} note={app ? "already an app" : undefined}>
-                {!app && (
-                  <>
-                    <button type="button" disabled={busy !== null} onClick={() => void add(f)} className={buttonClasses("primary", "sm")}>
-                      Add
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={(e) => onEdit(f, e.currentTarget.closest("li"))}
-                      className={buttonClasses("ghost", "sm")}
-                    >
-                      Edit first
-                    </button>
-                  </>
-                )}
-                {connect && (
-                  <Link href={connectHref(f)} className={buttonClasses(app ? "primary" : "ghost", "sm")}>
-                    Connect {SERVICE_META[connect].label}
-                  </Link>
-                )}
-                <button type="button" disabled={busy !== null} onClick={() => void ignore(f, true)} className={buttonClasses("ghost", "sm")}>
-                  Ignore
-                </button>
-              </FoundRow>
-            );
-          })}
+          {shown.map((f) => (
+            <FoundRow key={f.key} f={f} busy={busy === f.key} note={isAdded(f, apps) ? "already an app" : undefined}>
+              {actions(f, false)}
+            </FoundRow>
+          ))}
         </ul>
       )}
       {(waiting.length > SHOWN || ignored.length > 0) && (
@@ -255,10 +273,8 @@ export default function FoundCard({
       {showIgnored && ignored.length > 0 && (
         <ul id="found-ignored" aria-label="Ignored" className="flex flex-col border-t border-fg/10 pt-1">
           {ignored.map((f) => (
-            <FoundRow key={f.key} f={f} busy={busy === f.key} quiet>
-              <button type="button" disabled={busy !== null} onClick={() => void ignore(f, false)} className={buttonClasses("ghost", "sm")}>
-                Bring back
-              </button>
+            <FoundRow key={f.key} f={f} busy={busy === f.key} quiet note={isAdded(f, apps) ? "already an app" : undefined}>
+              {actions(f, true)}
             </FoundRow>
           ))}
         </ul>

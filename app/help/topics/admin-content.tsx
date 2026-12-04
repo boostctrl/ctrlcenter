@@ -144,12 +144,21 @@ export function Apps() {
           <strong>Admin → Apps</strong> lists what they run that isn&apos;t an
           app yet. <strong>Add</strong> adds one as it was found,{" "}
           <strong>Edit first</strong> opens it in a new app&apos;s editor, and{" "}
-          <strong>Ignore</strong> puts it away for good, until you bring it
-          back from the ignored list. Nothing reaches a board until you add
-          it, and one at the address of an app you have, or with its name
-          on the same machine, isn&apos;t listed.{" "}
-          <strong>Look again</strong> reads the servers afresh; otherwise
-          what they hold is read at most once a minute.
+          <strong>Ignore</strong> puts it away for good. The ignored ones
+          wait, folded, behind the <strong>ignored</strong> link at the
+          bottom. From there each can still be connected, brought back, or
+          added, as it is or edited first, which takes it off the list. Nothing
+          reaches a board until you add it, and one at the address of an
+          app you have, or with its name on the same machine, isn&apos;t
+          listed. <strong>Look again</strong> reads the servers afresh;
+          otherwise what they hold is read at most once a minute.
+        </P>
+        <P>
+          The servers are also read every half hour in the background, so
+          something new shows without anyone opening the page: the
+          Overview&apos;s <strong>Needs attention</strong> names what waits,
+          and the sidebar counts it beside <strong>Apps</strong>. What you
+          ignored is never counted there.
         </P>
         <ul className={LIST_CLASS}>
           <li>

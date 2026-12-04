@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { AppItem, Group, WidgetInstance } from "@/lib/schema";
 import Icon from "@/components/Icon";
 import { StateDot } from "@/components/StatusTimeline";
@@ -26,7 +26,7 @@ import type { Target } from "../editor/editorMachine";
 import { AppDetails, AppMonitoring, AppWake } from "./AppPanes";
 import { BLANK_APP, appPayload, appSummaries, draftOfApp, draftOfFound, host, stateWord, validateApp, type AppDraft } from "./appDraft";
 import FoundCard from "./FoundCard";
-import type { FoundService } from "@/lib/discovery";
+import { isAdded, type FoundService } from "@/lib/discovery";
 
 // The Apps page (#585): the list, and the editor a row opens into, in place.
 // An app saves as it is changed; a new one is added at the end of the list,
@@ -80,6 +80,9 @@ export default function AppsManager({
   // The app last opened or added stays in the list whatever the filter says
   // (rule 5), until the filter is changed.
   const [pinned, setPinned] = useState<string | null>(null);
+  // An ignored service opened in a new app's editor (#663), till it's saved
+  // or another editor opens.
+  const fromFound = useRef<{ f: FoundService; added: () => void } | null>(null);
 
   async function send(url: string, method: "PUT" | "POST", d: AppDraft, keepalive?: boolean): Promise<AppItem> {
     let res: Response;
@@ -122,6 +125,11 @@ export default function AppsManager({
       const saved = await send("/api/apps", "POST", d);
       setApps((prev) => [...prev, saved]);
       setPinned(saved.id);
+      // An ignored service, opened from the ignored list and saved as itself,
+      // is taken off that list (#663).
+      const found = fromFound.current;
+      fromFound.current = null;
+      if (found && isAdded(found.f, [saved])) found.added();
       if (saved.checkType === "push") {
         // Its editor stays open on the app as stored, so the push URL the
         // server just minted is there to copy (#294).
@@ -137,6 +145,7 @@ export default function AppsManager({
   const editing = target !== null;
 
   function open(next: Target, anchor?: Element | null, seed?: AppDraft) {
+    fromFound.current = null;
     const d = next.kind === "item" ? apps.find((a) => a.id === next.id) : null;
     setAdvancedOpen(d ? hasCheckOverrides(draftOfApp(d, groups)) : false);
     if (next.kind === "item") setPinned(next.id);
@@ -353,7 +362,15 @@ export default function AppsManager({
 
   return (
     <div className="flex flex-col gap-4">
-      <FoundCard apps={apps} integrations={integrations} onAdd={addFound} onEdit={(f, anchor) => open({ kind: "new", at: f.key }, anchor, draftOfFound(f))} />
+      <FoundCard
+        apps={apps}
+        integrations={integrations}
+        onAdd={addFound}
+        onEdit={(f, anchor, added) => {
+          open({ kind: "new", at: f.key }, anchor, draftOfFound(f));
+          if (added) fromFound.current = { f, added };
+        }}
+      />
       {/* Keeps the heading outline h1 → h2 → h3 for screen readers (#274). */}
       <h2 className="sr-only">Your applications</h2>
       <div data-steps-aside className="flex flex-wrap items-center gap-2">

@@ -1,12 +1,14 @@
 // The Node side of the startup hook (see instrumentation.ts): start the
 // background uptime poller so /status history accrues independent of page
-// views, the Monitor's sampler so its charts do too (#530), and the API
-// widgets' threshold check (#539), make the config files private, send the
+// views, the Monitor's sampler so its charts do too (#530), the API
+// widgets' threshold check (#539) and the look for services on the admin's
+// servers (#663), make the config files private, send the
 // webhook digests the last process left pending, and log the security
 // checklist's red rows.
 import { startStatusPoller } from "./lib/status-poller";
 import { startMonitorSampler } from "./lib/monitor-sampler";
 import { startWidgetAlerts } from "./lib/widget-alerts";
+import { startDiscoveryReader } from "./lib/discovery-server";
 import { CONFIG_FILE } from "./lib/config/store";
 import { tightenPrivateFiles } from "./lib/config/files";
 import { readConfigInternal } from "./lib/config";
@@ -19,6 +21,7 @@ export async function registerNode() {
   startStatusPoller();
   startMonitorSampler();
   startWidgetAlerts();
+  startDiscoveryReader();
   await tightenConfigFiles();
   await restorePendingDigests();
   await logSecurityWarnings();

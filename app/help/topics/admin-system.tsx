@@ -216,7 +216,10 @@ export function Backup() {
           them. Backups made before bundling still import fine. Incident
           notes ride along too, with the outages they describe, and each
           account&apos;s own look, favorites and settings, which an import
-          puts back for the accounts the instance has.
+          puts back for the accounts the instance has. So do the services
+          you ignored under <strong>Found on your servers</strong>: a
+          backup that has them replaces the list, so a restore doesn&apos;t
+          bring them all back.
         </P>
       </Part>
       <Part title="Bringing in another dashboard">

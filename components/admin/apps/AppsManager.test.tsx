@@ -548,6 +548,47 @@ describe("Apps: found on your servers (#542)", () => {
     await waitFor(() => expect(within(inbox()).getByText("Immich")).toBeTruthy());
   });
 
+  // #663: an ignored service can be acted on from the folded list, and
+  // adding it takes it off that list.
+  it("offers the ignored ones the same actions, and adding one takes it off the list", async () => {
+    const user = userEvent.setup();
+    ignored = ["truenas:truenas:vaultwarden"];
+    mount();
+    const card = await screen.findByRole("region", { name: /Found on your servers/ });
+    await within(card).findByText("Immich");
+    // Folded until asked for.
+    expect(within(card).queryByText("Vaultwarden")).toBeNull();
+    await user.click(within(card).getByRole("button", { name: "1 ignored" }));
+    const row = within(screen.getByRole("list", { name: "Ignored" })).getByText("Vaultwarden").closest("li")!;
+    expect(within(row).getAllByRole("button").map((b) => b.textContent)).toEqual(["Add", "Edit first", "Bring back"]);
+    await user.click(within(row).getByRole("button", { name: "Add" }));
+    expect(sent.find((s) => s.url === "/api/apps")).toMatchObject({ method: "POST", body: { name: "Vaultwarden" } });
+    await waitFor(() => expect(ignored).toEqual([]));
+    expect(rowNames()).toContain("Vaultwarden");
+    expect(within(inbox()).queryByText("Vaultwarden")).toBeNull();
+  });
+
+  it("takes an ignored one off the list once it's edited first and added, not before", async () => {
+    const user = userEvent.setup();
+    ignored = ["truenas:truenas:immich"];
+    mount();
+    const card = await screen.findByRole("region", { name: /Found on your servers/ });
+    await user.click(await within(card).findByRole("button", { name: "1 ignored" }));
+    const row = within(screen.getByRole("list", { name: "Ignored" })).getByText("Immich").closest("li")!;
+    await user.click(within(row).getByRole("button", { name: "Edit first" }));
+    const editor = editorOf("New app");
+    // Closed without adding: still ignored.
+    await user.click(close(editor));
+    expect(ignored).toEqual(["truenas:truenas:immich"]);
+    await user.click(within(screen.getByRole("list", { name: "Ignored" })).getByRole("button", { name: "Edit first" }));
+    const again = editorOf("New app");
+    await user.clear(within(again).getByLabelText("Name"));
+    await user.type(within(again).getByLabelText("Name"), "Photos");
+    await user.click(within(again).getByRole("button", { name: "Add app" }));
+    await screen.findByText("Application added");
+    await waitFor(() => expect(ignored).toEqual([]));
+  });
+
   // #658: one of an app's name on another machine is another service.
   it("offers one named as an app is, found on another machine", async () => {
     extra = [found({ key: "truenas:nas2:plex", name: "Plex", url: "http://nas2.lan:32400", from: "TrueNAS 2", machine: "nas2.lan" })];

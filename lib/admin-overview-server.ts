@@ -1,7 +1,7 @@
 // The facts the Overview is built from (#591), read from what the app
 // already holds: the poller's latest checks, the integrations' snapshot, the
-// security checklist and the accounts. Server only; the judgement is in
-// ./admin-overview.ts.
+// security checklist, the accounts and the last look for services (#663).
+// Server only; the judgement is in ./admin-overview.ts.
 import { cache } from "react";
 import { monitoredApps, type Config } from "./schema";
 import { readConfigInternal } from "./config";
@@ -9,6 +9,7 @@ import { accountsOf } from "./accounts";
 import { currentStatuses } from "./status-current";
 import { getMonitorSnapshot } from "./monitor";
 import { collectSecurityFacts, securityChecklist } from "./security-checklist";
+import { waitingInInbox } from "./discovery-server";
 import { buildOverview, type Overview } from "./admin-overview";
 
 // How long a read waits on the integrations and on a probe of the apps the
@@ -49,6 +50,7 @@ export async function gatherOverview(config: Config, now = Date.now()): Promise<
       passkeys: u.passkeys.length,
     })),
     checklist: securityChecklist(await collectSecurityFacts(config)),
+    found: await waitingInInbox(config).catch(() => null),
     announcements: config.settings.statusAnnouncements,
     timeZone: config.settings.timezone,
   });

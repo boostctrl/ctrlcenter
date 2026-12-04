@@ -13,7 +13,7 @@ import { announcementWindowLabel, visibleAnnouncements } from "./status-announce
 import type { ChecklistRow } from "./security-checklist";
 
 export type OverviewLevel = "bad" | "warn" | "info";
-export type OverviewArea = "apps" | "integrations" | "people" | "security";
+export type OverviewArea = "apps" | "integrations" | "people" | "security" | "discovery";
 
 // One thing to act on, with where it is fixed.
 export type AttentionItem = {
@@ -135,6 +135,9 @@ export type OverviewFacts = {
     passkeys: number;
   }[];
   checklist: ChecklistRow[];
+  // What waits in the Apps page's inbox of services found (#663), by name;
+  // null when nothing is read for it.
+  found?: string[] | null;
   announcements: StatusAnnouncement[];
   // The site's time zone, for the windows' wording.
   timeZone: string;
@@ -243,6 +246,22 @@ export function buildOverview(f: OverviewFacts): Overview {
       title: r.title,
       detail: r.detail,
       ...fix,
+    });
+  }
+  // Services found on the admin's servers that wait in the Apps page's
+  // inbox (#663): news, not a fault, so it sits below everything that is.
+  // The ones ignored there aren't counted.
+  const found = f.found ?? [];
+  if (found.length > 0) {
+    attention.push({
+      id: "discovery:new",
+      level: "info",
+      area: "discovery",
+      title: found.length === 1 ? `${found[0]} was found on your servers` : `${found.length} services were found on your servers`,
+      detail: `${found.length === 1 ? "It's" : `${namesLine(found)} are`} waiting under Found on your servers, on the Apps page.`,
+      where: "Apps",
+      action: "Review",
+      href: "/admin/apps#found",
     });
   }
   attention.sort((a, b) => ORDER[a.level] - ORDER[b.level]);
@@ -355,6 +374,7 @@ export function buildOverview(f: OverviewFacts): Overview {
       text: plural(failing.length, "error"),
       level: "bad",
     };
+  if (found.length > 0) badges.apps = { text: `${found.length} new`, level: "info" };
   if (unprotected.length > 0) badges.people = { text: String(unprotected.length), level: "warn" };
   if (flagged.length > 0)
     badges.security = {

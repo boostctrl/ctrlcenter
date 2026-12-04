@@ -307,3 +307,29 @@ describe("account preferences in a backup (#637)", () => {
     expect(await fs.readFile(configPath, "utf8")).toContain("Before");
   });
 });
+
+describe("the ignored services in a backup (#663)", () => {
+  it("exports the list, and a restore that has one replaces the list here", async () => {
+    const ds = await import("@/lib/discovery-server");
+    await ds.replaceIgnored(["truenas:nas:immich", "docker:p:1:plex"]);
+    const body = await (await route.GET(request("/api/config", { session }))).json();
+    expect(body.discoveryIgnored).toEqual(["truenas:nas:immich", "docker:p:1:plex"]);
+
+    await ds.setIgnored("truenas:nas:sonarr", true);
+    expect((await importConfig(body)).status).toBe(200);
+    expect([...(await ds.readIgnored())]).toEqual(["truenas:nas:immich", "docker:p:1:plex"]);
+    // Written beside the config, not only held.
+    ds.resetDiscoveryState();
+    expect([...(await ds.readIgnored())]).toEqual(["truenas:nas:immich", "docker:p:1:plex"]);
+    // A file without one leaves the list as it is.
+    expect((await importConfig({ settings: { title: "After" } })).status).toBe(200);
+    expect([...(await ds.readIgnored())]).toEqual(["truenas:nas:immich", "docker:p:1:plex"]);
+  });
+
+  it("refuses a list that isn't one before replacing anything", async () => {
+    const res = await importConfig({ settings: { title: "After" }, discoveryIgnored: ["ok", 3] });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/ignored services/);
+    expect(await fs.readFile(configPath, "utf8")).toContain("Before");
+  });
+});
