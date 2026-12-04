@@ -45,6 +45,12 @@ export const oidcSchema = z.object({
   enforcesTwoFactor: z.boolean().catch(false).default(false),
   // Signing out of CtrlCenter also signs out of the provider.
   endProviderSession: z.boolean().catch(false).default(false),
+  // "Confirm it's you" through the provider asks it for a fresh sign-in
+  // (#668). Off: a sign-in the provider still remembers confirms the
+  // session, so a stolen session used from another browser still has to
+  // sign in there, but someone at a browser signed in to both doesn't.
+  // Connecting an account asks for a fresh one either way.
+  freshConfirmation: z.boolean().catch(true).default(true),
 });
 export type OidcConfig = z.infer<typeof oidcSchema>;
 
@@ -116,5 +122,6 @@ export const signInUpdateSchema = z.object({
     createAccounts: z.boolean(),
     enforcesTwoFactor: z.boolean(),
     endProviderSession: z.boolean(),
+    freshConfirmation: z.boolean(),
   }).optional(),
 });

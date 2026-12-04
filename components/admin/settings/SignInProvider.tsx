@@ -151,6 +151,12 @@ export default function SignInProvider() {
           onChange={(enforcesTwoFactor) => set({ enforcesTwoFactor })}
         />
         <ToggleRow
+          label="Confirming it's you asks the provider to sign in again"
+          hint="Off: a sign-in the provider still remembers is enough, so confirming finishes without typing anything there. Someone at a browser signed in to both could then confirm too; a stolen session used from elsewhere still can't. Connecting an account always asks."
+          checked={draft.freshConfirmation}
+          onChange={(freshConfirmation) => set({ freshConfirmation })}
+        />
+        <ToggleRow
           label="Signing out here also signs out of the provider"
           checked={draft.endProviderSession}
           onChange={(endProviderSession) => set({ endProviderSession })}

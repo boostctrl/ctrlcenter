@@ -32,7 +32,18 @@ export type OidcFlow = {
   next: string;
   purpose: OidcPurpose;
   popup: boolean;
+  // Whether the provider was asked for a fresh sign-in, so the way back
+  // checks it was one. A flow started before #668 has none: it asked for
+  // one unless it was a sign-in.
+  fresh?: boolean;
 };
+
+// Whether a flow asks the provider for a fresh sign-in, not one it
+// remembers: connecting an account always does; a confirmation does unless
+// the admin lets a remembered one do (#668); a sign-in never does.
+export function asksFreshSignIn(o: OidcConfig, purpose: OidcPurpose): boolean {
+  return purpose === "link" || (purpose === "reauth" && o.freshConfirmation);
+}
 
 // The client secret: CTRLCENTER_OIDC_CLIENT_SECRET wins over the stored one.
 export function oidcClientSecret(o: OidcConfig): string {
@@ -118,7 +129,7 @@ export async function oidcConfiguration(o: OidcConfig, now = Date.now()): Promis
 
 // Where to send the browser to sign in, and the flow to keep for the way
 // back. A step-up asks the provider for a fresh sign-in, not a remembered
-// one.
+// one, unless the admin allows that for confirmations (#668).
 export async function startOidc(
   o: OidcConfig,
   request: NextRequest,
@@ -128,6 +139,7 @@ export async function startOidc(
   const verifier = client.randomPKCECodeVerifier();
   const state = client.randomState();
   const nonce = client.randomNonce();
+  const fresh = asksFreshSignIn(o, flow.purpose);
   const url = client.buildAuthorizationUrl(config, {
     redirect_uri: oidcRedirectUri(request),
     scope: o.scopes.trim() || OIDC_DEFAULT_SCOPES,
@@ -137,9 +149,9 @@ export async function startOidc(
     nonce,
     // A confirmation, or a connection, asks for a fresh sign-in at the
     // provider, not one it remembers: it is about who is at it now.
-    ...(flow.purpose !== "signin" ? { prompt: "login", max_age: "0" } : {}),
+    ...(fresh ? { prompt: "login", max_age: "0" } : {}),
   });
-  return { url, flow: { ...flow, state, nonce, verifier } };
+  return { url, flow: { ...flow, state, nonce, verifier, fresh } };
 }
 
 // Who signed in: the provider's stable identity for them (the ID token's
@@ -181,8 +193,9 @@ export function identityOf(o: OidcConfig, claims: Record<string, unknown>, amr: 
 
 // The way back: the code exchanged (with the verifier), the ID token
 // checked against the state and nonce kept for this flow, and the
-// provider's UserInfo read for the claims the ID token leaves out. A
-// step-up also needs the provider to have signed the person in just now.
+// provider's UserInfo read for the claims the ID token leaves out. A flow
+// that asked for a fresh sign-in also needs the provider to have signed
+// the person in just now.
 export async function finishOidc(o: OidcConfig, request: NextRequest, flow: OidcFlow): Promise<OidcIdentity> {
   const config = await oidcConfiguration(o);
   // The callback as the browser reached it: the token request repeats the
@@ -194,7 +207,7 @@ export async function finishOidc(o: OidcConfig, request: NextRequest, flow: Oidc
     expectedState: flow.state,
     expectedNonce: flow.nonce,
     idTokenExpected: true,
-    ...(flow.purpose !== "signin" ? { maxAge: 300 } : {}),
+    ...((flow.fresh ?? flow.purpose !== "signin") ? { maxAge: 300 } : {}),
   });
   const idClaims = (tokens.claims() ?? {}) as Record<string, unknown>;
   let userinfo: Record<string, unknown> = {};

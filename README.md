@@ -588,6 +588,13 @@ Nextcloud enforces two-factor for everyone, turn on **The provider requires
 two-factor authentication** instead. The client secret can come from
 `CTRLCENTER_OIDC_CLIENT_SECRET` rather than the config.
 
+**Confirm it's you** through the provider asks it to sign in again every
+time, password and code included. To let a Nextcloud sign-in the browser
+still holds confirm you instead, turn off **Confirming it's you asks the
+provider to sign in again**. A stolen session used from another browser
+still has to sign in at the provider; someone at a browser signed in to
+both no longer does. Connecting an account always asks.
+
 #### Passkeys
 
 Each account can add **passkeys** on its account page (**Your account** in

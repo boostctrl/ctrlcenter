@@ -181,6 +181,19 @@ describe("connecting an account (#555)", () => {
     expect((await session(await signInAs({ sub: "u-kim" })))?.account.id).toBe("kim");
   });
 
+  it("asks for a fresh sign-in even when confirmations take a remembered one (#668)", async () => {
+    await setOidc({ freshConfirmation: false });
+    try {
+      const cookie = `homepage_admin_session=${await memberSession("lee")}`;
+      const away = await start(request("/api/auth/oidc/start?purpose=link", { headers: { cookie } }));
+      const to = new URL(away.headers.get("location") ?? "");
+      expect(to.searchParams.get("prompt")).toBe("login");
+      expect(to.searchParams.get("max_age")).toBe("0");
+    } finally {
+      await setOidc({ freshConfirmation: true });
+    }
+  });
+
   it("won't connect without a fresh confirmation, or without a session", async () => {
     const { staleSession } = await import("@/lib/testing/routes");
     const stale = await memberSession("kim");
@@ -264,6 +277,35 @@ describe("confirming a session at the provider", () => {
   it("needs a session to confirm", async () => {
     const res = await start(request("/api/auth/oidc/start?purpose=reauth"));
     expect(res.headers.get("location")).toMatch(/error=expired/);
+  });
+
+  // An hour-old sign-in, as a provider would report one it remembers.
+  const anHourAgo = () => ({ auth_time: Math.floor(Date.now() / 1000) - 3600 });
+
+  it("turns down a sign-in the provider remembers instead of a fresh one", async () => {
+    const cookie = `homepage_admin_session=${await memberSession("sam")}`;
+    const res = await signInAs({ sub: "u-sam", idClaims: anHourAgo() }, { purpose: "reauth", popup: true, cookie });
+    expect(await res.text()).toContain('"error":"provider"');
+  });
+
+  it("takes a sign-in the provider remembers when the admin allows it, still only from the session's identity (#668)", async () => {
+    await setOidc({ freshConfirmation: false });
+    try {
+      const cookie = `homepage_admin_session=${await memberSession("sam")}`;
+      const away = await start(request("/api/auth/oidc/start?purpose=reauth&popup=1", { headers: { cookie } }));
+      const to = new URL(away.headers.get("location") ?? "");
+      expect(to.searchParams.get("prompt")).toBeNull();
+      expect(to.searchParams.get("max_age")).toBeNull();
+
+      const res = await signInAs({ sub: "u-sam", idClaims: anHourAgo() }, { purpose: "reauth", popup: true, cookie });
+      expect(await res.text()).toContain('"ok":true');
+      expect(await latestAuditEntry()).toMatchObject({ kind: "reauth.ok" });
+
+      const other = await signInAs({ sub: "u-evil", userinfo: { preferred_username: "sam" } }, { purpose: "reauth", popup: true, cookie });
+      expect(await other.text()).toContain('"error":"mismatch"');
+    } finally {
+      await setOidc({ freshConfirmation: true });
+    }
   });
 });
 

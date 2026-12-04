@@ -58,7 +58,7 @@ const SETTINGS: Row[] = [
   ["Add an account", "people", null, "new user member admin invite one-time link"],
   ["Account groups", "people", null, "who sees what sharing audience"],
   ["Require two-factor", "people", null, "2fa enforce second factor of an account"],
-  ["Sign-in provider", "sign-in", "Sign in with a provider", "sign in with oidc oauth sso single sign-on authentik authelia keycloak google"],
+  ["Sign-in provider", "sign-in", "Sign in with a provider", "sign in with oidc oauth sso single sign-on authentik authelia keycloak google nextcloud confirm it's you sign in again remembered"],
   ["Reverse proxy sign-in", "sign-in", "Sign in through the reverse proxy", "sign in through forward auth trusted header remote-user"],
   ["Page title", "general", "Site", "site name"],
   ["Favicon", "general", "Site", "site icon tab icon"],

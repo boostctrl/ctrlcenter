@@ -22,6 +22,7 @@ const OIDC = {
   createAccounts: false,
   enforcesTwoFactor: false,
   endProviderSession: false,
+  freshConfirmation: true,
 };
 
 beforeAll(async () => {

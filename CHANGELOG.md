@@ -12,6 +12,17 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **"Confirm it's you" can accept the sign-in provider's remembered
+  sign-in.** Confirming through a provider such as Nextcloud asks you to
+  sign in there again every time, password and code included. Turn off
+  **Confirming it's you asks the provider to sign in again**, in the
+  provider's card, and a sign-in the provider still remembers confirms you
+  instead, without typing anything. A stolen session used from another
+  browser still has to sign in at the provider. Connecting an account
+  always asks. (#668)
+
 ### Fixed
 
 - **Discovery ties TrueNAS apps to Nginx Proxy Manager by the NAS's own
