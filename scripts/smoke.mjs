@@ -1748,6 +1748,16 @@ async function webkitSizedCells() {
       }
       if (!down.ok || down.state.label !== "House rules" || down.state.pageY !== 0)
         throw new Error(`the arrow keys didn't scroll the card, or scrolled the page: ${JSON.stringify(down.state)}`);
+      // WebKit's keyboard scroll animates on after the key comes up. A Home
+      // pressed while it still runs can be cut short by it and leave the card
+      // part-way, for good (#674), so wait until it holds still for a frame.
+      let last = down.state.scrollTop;
+      const still = await eventually(page, scrolled, (s) => {
+        const same = s.scrollTop === last;
+        last = s.scrollTop;
+        return same;
+      });
+      if (!still.ok) throw new Error(`the card never came to rest after the arrow keys: ${JSON.stringify(still.state)}`);
       await page.keyboard.press("Home");
       const home = await eventually(page, scrolled, (s) => s.scrollTop === 0);
       if (!home.ok || home.state.pageY !== 0) throw new Error(`Home didn't take the card back to its top: ${JSON.stringify(home.state)}`);
