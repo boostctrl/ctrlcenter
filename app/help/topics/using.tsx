@@ -11,7 +11,8 @@ export function GettingAround() {
       <Part title="The pages and the menu">
         <P>
           On a larger screen every page opens with the <strong>site bar</strong>{" "}
-          along its top edge: the search field in the middle, and one menu
+          along its top edge: the search field (in the middle, unless the
+          admin has moved it), and one menu
           on the right, behind the button with three lines and your
           initials. The menu has two columns: on the left the{" "}
           <strong>Boards</strong> and the <strong>Pages</strong> (status,

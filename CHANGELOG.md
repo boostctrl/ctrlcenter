@@ -22,6 +22,11 @@ here.
   instead, without typing anything. A stolen session used from another
   browser still has to sign in at the provider. Connecting an account
   always asks. (#668)
+- **Put the site bar's search field on the left or the right.** Admin →
+  Site look → **Site bar** has a **Search field** choice: Center, as
+  before, Left, at the left end of the bar, or Right, next to the menu.
+  **Off** hides the field, the same as the switch on General's Search card.
+  (#672)
 
 ### Fixed
 

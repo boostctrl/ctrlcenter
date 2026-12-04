@@ -69,6 +69,7 @@ export default async function SiteBar({
       }}
       searchField={settings.search.field}
       backdrop={settings.siteBar.backdrop}
+      searchAlign={settings.siteBar.searchAlign}
       boards={boards}
       pages={pages}
       you={account ? { name, initials: initials(name) } : null}

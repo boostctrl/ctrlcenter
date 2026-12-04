@@ -420,9 +420,11 @@ export function SearchEngine() {
           <strong>Search</strong> card chooses the web-search engine used
           when a query matches nothing: DuckDuckGo, Google, Bing, Brave, or
           a custom <Code>%s</Code> URL template. Its switch hides the field;
-          the bar and its menu stay. How the bar sits on the page, faded
-          into the top edge or as a blurred toolbar, is on{" "}
-          <strong>Admin → Site look</strong>.
+          the bar and its menu stay. On <strong>Admin → Site look</strong>,
+          the <strong>Site bar</strong> card puts the field in the middle of
+          the bar, at its left end or on the right next to the menu, or turns
+          it off, and sets how the bar sits on the page: faded into the top
+          edge or as a blurred toolbar.
         </P>
         <P>
           Add your own <strong>bangs</strong> too: map a <Code>!key</Code> to

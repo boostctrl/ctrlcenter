@@ -51,4 +51,23 @@ describe("the Site bar card (#640)", () => {
     expect(stored().siteBar.backdrop).toBe("toolbar");
     screen.getByText(/tinted and blurred/);
   });
+
+  it("puts the search field left, center or right, or turns it off (#672)", async () => {
+    const { user, stored } = setup(SiteBarSettings);
+    const pressed = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent);
+    expect(stored().siteBar.searchAlign).toBe("center");
+    expect(pressed()).toContain("Center");
+    await user.click(screen.getByRole("button", { name: "Right" }));
+    expect(stored().siteBar.searchAlign).toBe("right");
+    screen.getByText(/next to the menu/);
+    // Off is the search's own switch, and keeps where the field sat.
+    await user.click(screen.getByRole("button", { name: "Off" }));
+    expect(stored().search.field).toBe(false);
+    expect(stored().siteBar.searchAlign).toBe("right");
+    expect(pressed()).toContain("Off");
+    // A place turns it back on there.
+    await user.click(screen.getByRole("button", { name: "Left" }));
+    expect(stored().search.field).toBe(true);
+    expect(stored().siteBar.searchAlign).toBe("left");
+  });
 });

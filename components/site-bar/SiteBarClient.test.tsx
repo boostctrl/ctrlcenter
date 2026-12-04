@@ -121,6 +121,26 @@ describe("the site bar's search", () => {
     expect(screen.queryByRole("search")).toBeNull();
     screen.getByRole("button", { name: "Menu, Kim Lee" });
   });
+
+  // Where the admin puts the field (#672): first in the bar on the left,
+  // next to the menu on the right, with its results dropping from the same
+  // side. jsdom lays nothing out, so this reads the classes that place them.
+  it.each([
+    ["left", true, "left-6", false],
+    ["center", false, "-translate-x-1/2", true],
+    ["right", false, "right-6", false],
+  ] as const)("puts the field %s, and its results under it", async (align, first, resultsAt, menuShares) => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...base} searchAlign={align} />);
+    const search = screen.getByRole("search");
+    expect(search.classList.contains("order-first")).toBe(first);
+    const menuGroup = screen.getByRole("button", { name: "Menu, Kim Lee" }).parentElement!;
+    expect(menuGroup.classList.contains("flex-1")).toBe(menuShares);
+    expect(menuGroup.classList.contains("flex-none")).toBe(!menuShares);
+    await user.type(field(), "p");
+    // The panel the list sits in is what is placed.
+    expect(screen.getByRole("listbox", { name: "Results" }).closest(`[class*="${resultsAt}"]`)).not.toBeNull();
+  });
 });
 
 describe("the palette's actions (#546)", () => {

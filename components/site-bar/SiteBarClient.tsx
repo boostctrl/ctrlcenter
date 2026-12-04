@@ -7,7 +7,7 @@ import { useEditMode } from "@/components/EditMode";
 import { useCustomize } from "@/components/Customize";
 import { signOut } from "@/lib/sign-out";
 import type { SearchIndex } from "@/lib/site-search";
-import type { SiteBarBackdrop } from "@/lib/schema";
+import type { SearchAlign, SiteBarBackdrop } from "@/lib/schema";
 import { Glyph, type GlyphName } from "./glyphs";
 import { ResultsList, optionId, useSiteSearchState } from "./Results";
 import { CURRENT, DROP, GROUP, ITEM, ITEM_ICON } from "./styles";
@@ -17,10 +17,11 @@ import ReauthDialog from "@/components/admin/ReauthDialog";
 
 // The site bar (#640): along the top of every page on a larger screen, flush
 // with the top edge, in place of the corner button and the page strip. The
-// search field in the middle finds apps, bookmarks, boards and pages as you
-// type, with the results under it; Ctrl K or / opens it from anywhere. One
-// menu on the right holds the boards and pages, and what is yours. It
-// scrolls with the page. On a phone the bottom bar does its work (#641).
+// search field, in the middle unless the admin moves it (#672), finds apps,
+// bookmarks, boards and pages as you type, with the results under it; Ctrl K
+// or / opens it from anywhere. One menu on the right holds the boards and
+// pages, and what is yours. It scrolls with the page. On a phone the bottom
+// bar does its work (#641).
 
 // `note` marks a place for the menu to say something of (My board's "Only
 // you", #643).
@@ -29,6 +30,9 @@ export type SiteBarProps = {
   index: SearchIndex;
   // The field is a setting; the bar and its menu stay without it.
   searchField: boolean;
+  // Where the field sits: in the middle, on the left, or on the right next
+  // to the menu (#672).
+  searchAlign?: SearchAlign;
   backdrop: SiteBarBackdrop;
   boards: MenuPlace[];
   pages: MenuPlace[];
@@ -44,8 +48,17 @@ export type SiteBarProps = {
   current: string | null;
 };
 
+// The results drop under the field: centred under it in the middle, from
+// the bar's left edge with it on the left, and to the bar's right edge, as
+// the menu does, with it on the right.
+const RESULTS_AT: Record<SearchAlign, string> = {
+  left: "left-6 sm:left-10",
+  center: "left-1/2 -translate-x-1/2",
+  right: "right-6 sm:right-10",
+};
+
 export default function SiteBarClient(props: SiteBarProps) {
-  const { index, searchField, backdrop, boards, pages, you, admin, onBoard, here } = props;
+  const { index, searchField, searchAlign = "center", backdrop, boards, pages, you, admin, onBoard, here } = props;
   // The board's editor is on offer (an admin's, never on My board, #643).
   const { editing, setEditing, isAdmin: canEdit } = useEditMode();
   const customize = useCustomize();
@@ -135,6 +148,11 @@ export default function SiteBarClient(props: SiteBarProps) {
         }`}
       >
         <div ref={barRef} className="relative mx-auto flex min-h-[3.25rem] max-w-8xl items-center gap-4 px-6 sm:px-10">
+          {/* Three parts: what is on the left, the field, and the menu's group
+              on the right. In the middle the two sides share what is left, so
+              the field sits centred; on the left the field comes first; on the
+              right the menu's group keeps only its own width, so the field
+              sits next to it (#672). */}
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             {editing && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-fg/15 px-2.5 py-0.5 text-xs text-ink-80">
@@ -151,6 +169,8 @@ export default function SiteBarClient(props: SiteBarProps) {
             <div
               role="search"
               className={`flex h-8 min-w-0 flex-[0_1_30rem] items-center gap-2 rounded-[9px] pr-1.5 pl-3 transition-[background,box-shadow] ${
+                searchAlign === "left" ? "order-first" : ""
+              } ${
                 focused ? "bg-fg/[0.09] shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent-from)_45%,transparent)]" : "bg-fg/[0.055] hover:bg-fg/[0.07]"
               }`}
             >
@@ -185,7 +205,7 @@ export default function SiteBarClient(props: SiteBarProps) {
             </div>
           )}
 
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5">
+          <div className={`flex min-w-0 items-center justify-end gap-2.5 ${searchField && searchAlign !== "center" ? "flex-none" : "flex-1"}`}>
             {editing && (
               <Link href="/admin/general#settings-card-search" className="text-[0.8125rem] text-[var(--accent-from)] underline-offset-2 hover:underline">
                 Search settings
@@ -226,7 +246,7 @@ export default function SiteBarClient(props: SiteBarProps) {
               go={go}
               confirming={confirming}
               notice={notice}
-              className={`${DROP} left-1/2 max-h-[27.5rem] w-[min(37.5rem,calc(100%-3rem))] -translate-x-1/2 overflow-y-auto`}
+              className={`${DROP} ${RESULTS_AT[searchAlign]} max-h-[27.5rem] w-[min(37.5rem,calc(100%-3rem))] overflow-y-auto`}
             />
           )}
 

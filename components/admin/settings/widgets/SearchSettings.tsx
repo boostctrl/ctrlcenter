@@ -7,13 +7,14 @@ import type { SettingsDraft } from "../useSettingsDraft";
 // The Search card on Admin → General (#640): search is a fixture of the
 // site bar on every page, not a widget, so where it goes (the engine) and
 // your own bangs sit with the site. Its switch hides the field; the bar and
-// its menu stay.
+// its menu stay. Where the field sits is on Site look's Site bar card, which
+// can turn it off too (#672).
 export default function SearchSettings({ d }: { d: SettingsDraft }) {
   const { settings, setSettings, bangs, bangRows, updateBang } = d;
   return (
     <Card
       title="Search"
-      intro="The field in the site bar, on every page: it finds apps, bookmarks, boards and pages as you type, and searches the web on Enter. Ctrl K or / opens it from anywhere."
+      intro="The field in the site bar, on every page: it finds apps, bookmarks, boards and pages as you type, and searches the web on Enter. Ctrl K or / opens it from anywhere. Where it sits in the bar is on Site look."
       toggle={{
         checked: settings.search.field,
         onChange: (field) => setSettings({ ...settings, search: { ...settings.search, field } }),

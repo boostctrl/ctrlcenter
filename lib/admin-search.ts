@@ -30,7 +30,7 @@ const SETTINGS: Row[] = [
   ["Groups", "apps", null, "sections categories"],
   ["Add a bookmark", "bookmarks", null, "new link"],
   ["Search", "general", "Search", "search field site bar default engine custom bang shortcuts"],
-  ["Site bar", "look", "Site bar", "top bar backdrop fade toolbar navigation menu"],
+  ["Site bar", "look", "Site bar", "top bar backdrop fade toolbar navigation menu search field position align left center right hide off"],
   ["Add a board", "boards", null, "new page"],
   ["Add a widget", "boards", null, "clock calendar feed notes"],
   ["Status checks", "checks", "Status checks", "uptime monitoring on off"],
