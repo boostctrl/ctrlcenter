@@ -111,6 +111,12 @@ export function GroupHide({ id, name }: { id: string; name: string }) {
   );
 }
 
+// How many of a board's groups a member hid that Customize can show again:
+// not one the admin hid for everyone, which isn't theirs to show (#660).
+export function hiddenGroupsOn(sections: readonly { id: string; type: string; hidden: boolean }[], hidden: ReadonlySet<string>): number {
+  return sections.filter((w) => w.type === "apps" && !w.hidden && hidden.has(w.id)).length;
+}
+
 // What's hidden from this member's dashboard (#643), under the page, with
 // the way back to the site's layout. Counts the apps they can see and this
 // board's groups; nothing when none are hidden.

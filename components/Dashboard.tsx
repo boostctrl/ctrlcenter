@@ -19,7 +19,7 @@ import {
   type WidgetType,
 } from "@/lib/layout";
 import { useEditMode } from "./EditMode";
-import { CustomizeBanner, HiddenLine, useCustomize } from "./Customize";
+import { CustomizeBanner, HiddenLine, hiddenGroupsOn, useCustomize } from "./Customize";
 import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
 import { WidgetFrame, EditToolbar, DragGhost } from "./LayoutEditor";
@@ -219,7 +219,7 @@ export default function Dashboard({
   // What's hidden, for the line under the page (#643): the apps this member
   // can see, and this board's groups.
   const hiddenAppCount = apps.filter((a) => hiddenApps.has(a.id)).length;
-  const hiddenGroupCount = layout.sections.filter((w) => w.type === "apps" && hiddenGroups.has(w.id)).length;
+  const hiddenGroupCount = hiddenGroupsOn(layout.sections, hiddenGroups);
   const blockFor = (widget: LayoutWidget): React.ReactNode =>
     WIDGET_RENDERERS[widget.type](widget, renderContext);
 

@@ -128,8 +128,10 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
     headingFontFor(mode) === (p.headingFont ?? defaultHeadingFontFor(mode)) &&
     semanticEqual(statusFor(mode), (mode === "dark" ? p.status : p.statusLight ?? p.status) ?? null) &&
     wallpaperEqual(wallpaperFor(mode), (mode === "dark" ? p.wallpaper : p.wallpaperLight ?? p.wallpaper) ?? null);
-  const savedActive = (t: CustomTheme) =>
-    (["dark", "light"] as const).every(
+  // Both modes, or with `only`, that one: the line that says what each mode
+  // wears names a saved theme for a mode still wearing it (#660).
+  const savedActive = (t: CustomTheme, only?: Mode) =>
+    (only ? [only] : (["dark", "light"] as const)).every(
       (mode) =>
         designFor(mode) === (mode === "dark" ? t.design : t.designLight) &&
         sceneFor(mode) === (mode === "dark" ? t.scene : t.sceneLight) &&
@@ -234,14 +236,19 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
   const [codeStatus, setCodeStatus] = useState<string | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
-  // `as` names the copied look (a saved theme's own name); else the name
-  // being typed, or "Shared look".
-  async function copyCode(as?: string) {
-    const theme = captureTheme(as ?? (name.trim() || "Shared look"), newThemeId());
+  // A saved theme is copied as it's saved, not as the look on screen,
+  // which may be changed and unsaved (#660); else the look on screen, under
+  // the name being typed, or "Shared look".
+  async function copyCode(saved?: CustomTheme) {
+    const theme = saved ?? captureTheme(name.trim() || "Shared look", newThemeId());
     const code = encodeThemeCode(theme);
     try {
       await navigator.clipboard.writeText(code);
-      setCodeStatus("Copied this look as a code — paste it into another browser's theme builder.");
+      setCodeStatus(
+        saved
+          ? `Copied “${saved.name}” as a code — paste it into another browser's theme builder.`
+          : "Copied this look as a code — paste it into another browser's theme builder."
+      );
     } catch {
       // No clipboard (plain HTTP, denied): show the code to copy by hand.
       setPasteText(code);

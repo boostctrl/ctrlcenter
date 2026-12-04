@@ -29,7 +29,7 @@ type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string };
 function wornName(d: ThemeDraft, packs: ThemePack[], mode: Mode): string {
   return (
     packs.find((p) => d.packActive(p, mode))?.name ??
-    d.customThemes.find((t) => d.savedActive(t))?.name ??
+    d.customThemes.find((t) => d.savedActive(t, mode))?.name ??
     "your own look"
   );
 }
@@ -83,10 +83,16 @@ export default function ThemeBuilder({
     return theme ? <ThemeEditor id={editorId} d={d} theme={theme} promote={promote} onClose={close} onSaved={setJustSaved} /> : null;
   };
 
-  // A tile puts its theme on; pressed again with its editor open, it closes
-  // the editor.
-  const press = (o: Open, apply: () => void) => {
-    if (isOpen(o)) {
+  // A tile puts its theme on; pressed again with its editor open, and the
+  // theme on in the mode being edited, it closes the editor. Under "themes
+  // only" there's no editor: a press always puts it on (#660), so one
+  // theme can go on Dark and then on Light.
+  const press = (o: Open, apply: () => void, active: boolean) => {
+    if (packsOnly) {
+      apply();
+      return;
+    }
+    if (isOpen(o) && active) {
       close();
       return;
     }
@@ -124,7 +130,7 @@ export default function ThemeBuilder({
               <Fragment key={o.key}>
                 <li className="list-none">
                   <OptionCard
-                    onClick={() => press(o, () => d.applyPack(p, editMode))}
+                    onClick={() => press(o, () => d.applyPack(p, editMode), d.packActive(p, editMode))}
                     selected={d.packActive(p, editMode)}
                     expanded={packsOnly ? undefined : isOpen(o)}
                     controls={editorId}
@@ -143,7 +149,7 @@ export default function ThemeBuilder({
         </div>
       </div>
 
-      {!packsOnly && <YourThemes d={d} labelId={savedLabel} grid={grid} isOpen={isOpen} press={press} editorFor={editorFor} />}
+      {!packsOnly && <YourThemes d={d} labelId={savedLabel} grid={grid} isOpen={isOpen} press={press} editorFor={editorFor} editorId={editorId} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-fg/10 pt-4">
         <p className="text-[0.8125rem] text-ink-60">Back to the look the site gives everyone, in both modes.</p>
@@ -181,13 +187,15 @@ function YourThemes({
   isOpen,
   press,
   editorFor,
+  editorId,
 }: {
   d: ThemeDraft;
   labelId: string;
   grid: string;
   isOpen: (o: Open) => boolean;
-  press: (o: Open, apply: () => void) => void;
+  press: (o: Open, apply: () => void, active: boolean) => void;
   editorFor: (o: Open) => React.ReactNode;
+  editorId: string;
 }) {
   // Taken apart first: the draft holds a ref (the file input's), and reading
   // through it during render reads like reading that ref.
@@ -229,9 +237,10 @@ function YourThemes({
               <Fragment key={t.id}>
                 <li className="list-none">
                   <OptionCard
-                    onClick={() => press(o, () => applyNamedTheme(t.id))}
+                    onClick={() => press(o, () => applyNamedTheme(t.id), savedActive(t))}
                     selected={savedActive(t)}
                     expanded={isOpen(o)}
+                    controls={editorId}
                     name={t.name}
                     title={`${t.name} · ${DESIGN_NAMES[t.design]}`}
                   >

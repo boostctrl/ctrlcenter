@@ -6,7 +6,7 @@ import type { AppItem } from "@/lib/schema";
 import type { HomeData } from "@/lib/widgets/data";
 import type { LayoutWidget } from "@/lib/layout";
 import { PrefsProvider, useFavorites, useMyDashboard, type DefaultTheme } from "../PrefsProvider";
-import { CustomizeBanner, CustomizeProvider, HiddenLine, useCustomize } from "../Customize";
+import { CustomizeBanner, CustomizeProvider, HiddenLine, hiddenGroupsOn, useCustomize } from "../Customize";
 
 // A member's own dashboard (#643): Customize hides apps and whole groups
 // from it, for them alone, and a line under the page brings them back.
@@ -76,7 +76,7 @@ function Board() {
       ))}
       <HiddenLine
         apps={apps.filter((a) => hiddenApps.has(a.id)).length}
-        groups={WIDGETS.filter((w) => w.type === "apps" && hiddenGroups.has(w.id)).length}
+        groups={hiddenGroupsOn(WIDGETS, hiddenGroups)}
       />
     </>
   );
@@ -149,6 +149,14 @@ describe("hiding from your dashboard (#643)", () => {
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByTestId("tools").childElementCount).toBe(0);
     screen.getByText("1 app and 1 group hidden from your dashboard.");
+  });
+
+  // #660: one the admin hid for everyone isn't the member's to show again.
+  it("counts no group the admin hid for everyone", () => {
+    const hidden = new Set(["media", "tools"]);
+    expect(hiddenGroupsOn([widget("media", "apps"), widget("tools", "apps")], hidden)).toBe(2);
+    expect(hiddenGroupsOn([widget("media", "apps"), { ...widget("tools", "apps"), hidden: true }], hidden)).toBe(1);
+    expect(hiddenGroupsOn([widget("favorites", "favorites")], new Set(["favorites"]))).toBe(0);
   });
 
   it("offers a visitor the pin alone", async () => {

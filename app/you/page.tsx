@@ -54,14 +54,15 @@ export default async function You({ searchParams }: { searchParams: Promise<Reco
 
   // An account's boards, for its start board, the groups of apps on them,
   // to name what it hid, and the widgets My board may hold (#643): only
-  // what it can open.
+  // what it can open. A group the admin hid for everyone isn't one it can
+  // show again, so it isn't named or counted (#660).
   const labels = instanceLabels(config.widgets);
   const boards = account ? visibleBoards(config.boards, viewer) : [];
   const groups = new Map<string, string>();
   for (const b of boards) {
     for (const w of resolveLayout(b.layout.sections, config.widgets)) {
       const i = config.widgets.find((x) => x.id === w.id);
-      if (i?.type === "apps" && !groups.has(i.id)) groups.set(i.id, i.title.trim() || "Applications");
+      if (i?.type === "apps" && !w.hidden && !groups.has(i.id)) groups.set(i.id, i.title.trim() || "Applications");
     }
   }
 

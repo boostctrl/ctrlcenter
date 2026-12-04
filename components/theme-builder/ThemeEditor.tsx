@@ -170,7 +170,7 @@ export default function ThemeEditor({
             type="button"
             onClick={onClose}
             aria-label="Close the editor"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-fg/10 text-ink-70 transition-colors hover:bg-fg/10 hover:text-fg pointer-coarse:h-11 pointer-coarse:w-11"
+            className={`${buttonClasses("ghost", "icon")} shrink-0`}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
               <path d="M18 6 6 18M6 6l12 12" />
@@ -244,7 +244,7 @@ export default function ThemeEditor({
             >
               Save
             </button>
-            <button type="button" onClick={() => void d.copyCode(theme.name)} className={buttonClasses("ghost", "sm")}>
+            <button type="button" onClick={() => void d.copyCode(theme)} className={buttonClasses("ghost", "sm")}>
               Copy as code
             </button>
             <button type="button" onClick={() => setRenaming(true)} className={buttonClasses("ghost", "sm")}>
