@@ -183,6 +183,16 @@ here.
   newer one is out, and any scheduled task that failed. Read-only. A
   Jellyfin found on a server is offered it, and a Homepage Jellyfin widget
   brings it in. (#545)
+- **Plex.** A new integration that talks to Plex Media Server directly,
+  with the server owner's Plex token (in Plex Web, an item's Get Info →
+  View XML shows it at the end of the address). Its tile says who's
+  watching and how much the server is transcoding. Its page lists each
+  session (who, what, which app, direct play or transcode), the libraries
+  and how much each holds, what was added lately with its artwork, the
+  version, and whether Plex has an update waiting. Read-only. The Streams
+  total counts a server once when a Tautulli watches it too. A Plex found
+  on a server is offered it, and a Homepage Plex widget or a Homer Plex
+  card brings it in. (#664)
 - **Nginx Proxy Manager.** A new integration, signed in as an NPM user
   (email and password, without two-factor). Its tile says how many proxy
   hosts it serves and whether a certificate is near its end or past it;

@@ -243,7 +243,7 @@ async function chromiumPhases(run) {
       ...ADMIN_PAGES.map((id) => [`/admin/${id}`, `admin-${id}`]),
       ["/admin/integrations/sonarr-4k", "integration-detail"],
       // Every integration's page with its sample data (#507).
-      ...["sonarr", "radarr", "seerr", "tautulli", "jellyfin", "npm", "qbittorrent", "portainer", "truenas", "adguard", "unifi", "gluetun"].map((id) => [
+      ...["sonarr", "radarr", "seerr", "plex", "tautulli", "jellyfin", "npm", "qbittorrent", "portainer", "truenas", "adguard", "unifi", "gluetun"].map((id) => [
         `/admin/integrations/${id}`,
         `integration-${id}`,
       ]),

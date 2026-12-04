@@ -434,7 +434,7 @@ export default function IntegrationsManager({
               // The key and the user it belongs to (TrueNAS, #230).
               <div className="grid gap-4 @[520px]:grid-cols-2">
                 <SecretField
-                  label="API key"
+                  label={meta.keyLabel ?? "API key"}
                   value={draft.apiKey}
                   stored={stored?.apiKey === SECRET_PLACEHOLDER}
                   hint={meta.keyHint}
@@ -453,7 +453,7 @@ export default function IntegrationsManager({
               </div>
             ) : (
               <SecretField
-                label="API key"
+                label={meta.keyLabel ?? "API key"}
                 value={draft.apiKey}
                 stored={stored?.apiKey === SECRET_PLACEHOLDER}
                 hint={meta.keyHint}

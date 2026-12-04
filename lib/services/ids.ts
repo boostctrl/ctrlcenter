@@ -16,6 +16,7 @@ export const SERVICE_IDS = [
   "radarr",
   "adguard",
   "npm",
+  "plex",
   "tautulli",
   "jellyfin",
   "seerr",
@@ -45,8 +46,10 @@ export type ServiceMeta = {
   intro: string;
   urlLabel: string;
   placeholder: string;
-  // Where to find the API key (API-key types).
+  // Where to find the API key (API-key types), and what it's called when
+  // it isn't an API key (Plex's token, #664).
   keyHint?: string;
+  keyLabel?: string;
   // An API-key type that also takes the user the key belongs to, beside it
   // (TrueNAS's sign-in, #230): its field's hint.
   keyUserHint?: string;
@@ -212,6 +215,23 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     images: ["nginx-proxy-manager"],
     webPorts: [81],
     liveMs: 60_000,
+  },
+  plex: {
+    label: "Plex",
+    credentials: "apiKey",
+    intro:
+      "Who's watching and whether the server is transcoding, then the libraries, what was added lately, the version and whether an update is waiting on its page. Read-only. Connect Plex Media Server itself, at its own address.",
+    urlLabel: "URL",
+    placeholder: "http://192.168.1.10:32400",
+    keyLabel: "Plex token",
+    keyHint:
+      "Signed in to Plex Web as the server's owner, open any item's ⋯ → Get Info → View XML: the address ends in X-Plex-Token=…, which is the token.",
+    group: "Media",
+    tagline: "Media server",
+    icon: "plex",
+    images: ["plex", "pms-docker"],
+    webPorts: [32400],
+    liveMs: 5_000,
   },
   tautulli: {
     label: "Tautulli",

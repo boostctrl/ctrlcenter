@@ -103,8 +103,8 @@ export function Integrations() {
       <Part title="Connecting a service">
         <P>
           Connect qBittorrent, Sonarr, Radarr, AdGuard Home, Nginx Proxy
-          Manager, Tautulli, Jellyfin, Seerr, Portainer, TrueNAS, UniFi or
-          Gluetun on the private{" "}
+          Manager, Plex, Tautulli, Jellyfin, Seerr, Portainer, TrueNAS, UniFi
+          or Gluetun on the private{" "}
           <A href="/admin/integrations">Integrations</A> page (
           <strong>Admin → Integrations</strong>) — as many of each as you
           run, each with its own name — and the same page shows them at a
@@ -124,7 +124,7 @@ export function Integrations() {
           narrows the cards to the ones that need a look.
           Services you haven&apos;t connected wait in one row below the cards.
           Everything updates live while the tab is open: every few
-          seconds for the busiest services (qBittorrent, Tautulli,
+          seconds for the busiest services (qBittorrent, Plex, Tautulli,
           Jellyfin), up to
           half a minute for the slower ones (Sonarr, Radarr, TrueNAS).
         </P>
@@ -134,8 +134,14 @@ export function Integrations() {
           Open a card for that service&apos;s own page: its headline
           numbers, then the detail. That&apos;s what&apos;s coming up and
           what was recently grabbed or imported for Sonarr and Radarr;
-          requests waiting for approval for Seerr; who&apos;s streaming
-          for Tautulli; who&apos;s streaming, the libraries, what was
+          requests waiting for approval for Seerr; who&apos;s streaming,
+          the libraries, what was added lately with its artwork, the
+          version and any update waiting for Plex, which connects with the
+          server owner&apos;s Plex token (in Plex Web, an item&apos;s{" "}
+          <strong>Get Info → View XML</strong> shows it at the end of the
+          address), and whose streams the totals count once when a
+          Tautulli watches the same server; who&apos;s streaming for
+          Tautulli; who&apos;s streaming, the libraries, what was
           added lately with its artwork, the version (and whether a newer
           one is out) and any scheduled task that failed for Jellyfin;
           each proxy host and when each certificate ends for Nginx Proxy

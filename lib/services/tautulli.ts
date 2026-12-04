@@ -15,6 +15,8 @@ import {
   runProbe,
   type ProbeResult,
 } from "./http";
+import { createHash } from "node:crypto";
+import { globalSingleton } from "../singleton";
 
 export type TautulliConfig = { url: string; apiKey: string };
 
@@ -41,6 +43,10 @@ export type TautulliSnapshot = {
   // Total streaming bandwidth in kbps; null when Tautulli doesn't report it.
   totalBandwidthKbps: number | null;
   sessions: TautulliSession[];
+  // The Plex server it watches, by its machine identifier (#664), so a Plex
+  // integration for the same server is counted instead in the Streams
+  // total; "" or absent when unread.
+  server?: string;
 };
 
 export const TAUTULLI_SESSION_CAP = 6;
@@ -224,10 +230,36 @@ async function tautulliCmd<T>(cfg: TautulliConfig, cmd: string): Promise<T> {
   return (response.data ?? {}) as T;
 }
 
+// The Plex server's machine identifier, read once an hour a Tautulli (it
+// changes only with the server), and after a failure again in five minutes.
+// "" when it can't be read: the Streams total then counts this Tautulli as
+// it always did.
+const IDENTITY_MS = 3_600_000;
+const IDENTITY_RETRY_MS = 5 * 60_000;
+const identityState = globalSingleton<Map<string, { at: number; ttl: number; value: Promise<string> }>>(
+  "__ctrlcenterTautulliIdentity",
+  () => new Map()
+);
+function serverOf(cfg: TautulliConfig): Promise<string> {
+  const key = createHash("sha256").update(`${serviceBase(cfg.url)}\n${cfg.apiKey}`).digest("hex");
+  const hit = identityState.get(key);
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.value;
+  const value = tautulliCmd<{ machine_identifier?: unknown }>(cfg, "get_server_identity")
+    .then((d) => (typeof d?.machine_identifier === "string" ? d.machine_identifier.trim().slice(0, 80) : ""))
+    .catch(() => "");
+  const entry = { at: Date.now(), ttl: IDENTITY_MS, value };
+  identityState.set(key, entry);
+  void value.then((id) => {
+    if (!id) entry.ttl = IDENTITY_RETRY_MS;
+  });
+  return value;
+}
+
 export async function getTautulliSnapshot(
   cfg: TautulliConfig
 ): Promise<TautulliSnapshot> {
-  return mapTautulliActivity(await tautulliCmd<RawActivity>(cfg, "get_activity"));
+  const [activity, server] = await Promise.all([tautulliCmd<RawActivity>(cfg, "get_activity"), serverOf(cfg)]);
+  return { ...mapTautulliActivity(activity), ...(server ? { server } : {}) };
 }
 
 // The detail read (#223): live activity plus a page of recent watch history.
@@ -237,7 +269,7 @@ export async function getTautulliDetail(
   cfg: TautulliConfig
 ): Promise<TautulliDetail> {
   const quiet = <T,>(cmd: string) => tautulliCmd<T>(cfg, cmd).catch(() => null);
-  const [activity, history, home, libraries, plays] = await Promise.allSettled([
+  const [activity, history, home, libraries, plays, server] = await Promise.allSettled([
     tautulliCmd<RawActivity>(cfg, "get_activity"),
     tautulliCmd<RawHistory>(
       cfg,
@@ -246,12 +278,15 @@ export async function getTautulliDetail(
     quiet<unknown>(`get_home_stats&time_range=${TAUTULLI_STATS_DAYS}&stats_count=${STAT_ROWS}`),
     quiet<unknown>("get_libraries"),
     quiet<unknown>("get_plays_by_date&time_range=14"),
+    serverOf(cfg),
   ]);
   const settled = (r: PromiseSettledResult<unknown>) => (r.status === "fulfilled" ? r.value : null);
   // If even the activity read failed, the service is down — surface that.
   if (activity.status === "rejected") throw activity.reason;
+  const id = server.status === "fulfilled" ? server.value : "";
   return {
     ...mapTautulliActivity(activity.value, serviceBase(cfg.url)),
+    ...(id ? { server: id } : {}),
     history:
       history.status === "fulfilled" ? mapTautulliHistory(history.value, serviceBase(cfg.url)) : [],
     stats: mapTautulliStats(settled(home), settled(libraries), settled(plays)),

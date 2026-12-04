@@ -1,0 +1,310 @@
+// Typed client for Plex Media Server's own API (#664), read directly rather
+// than through Tautulli. Server-side only: calls happen inside admin-gated
+// routes via the monitor cache, and the token (X-Plex-Token) never reaches
+// the browser. Plex answers JSON when asked for it.
+//
+// The tile answers "is anyone watching, and is the server transcoding";
+// the page adds the libraries, what was added lately, the version and
+// whether Plex has an update waiting. Strictly read-only.
+
+import { ServiceError, serviceBase, serviceFetch, serviceRequest, parseJson, throwForStatus, runProbe, type ProbeResult } from "./http";
+import { createHash } from "node:crypto";
+import { globalSingleton } from "../singleton";
+import { readCappedBytes } from "../fetch-body";
+
+export type PlexConfig = { url: string; apiKey: string };
+
+export type PlexSession = {
+  user: string;
+  title: string;
+  playback: "direct" | "transcode";
+  paused: boolean;
+  // Completion 0..100.
+  progress: number;
+  // The app and device playing it, and whether it's outside the network.
+  player: string;
+  remote: boolean;
+};
+
+export type PlexSnapshot = {
+  version: string;
+  // The server's machine identifier, by which a Tautulli watching the same
+  // server is told apart, so its streams aren't counted twice; "" unread.
+  server: string;
+  streamCount: number;
+  transcodeCount: number;
+  sessions: PlexSession[];
+};
+
+export type PlexLibrary = { name: string; kind: string; count: number | null };
+// `image` is the artwork shown: an episode shows its series' poster, as a
+// path on the server (/library/metadata/…/thumb/…).
+export type PlexRecent = { id: string; title: string; kind: string; at: number | null; image: string | null };
+
+export type PlexDetail = PlexSnapshot & {
+  serverName: string;
+  // The release Plex says is waiting, when it says so.
+  latest: string | null;
+  updateAvailable: boolean;
+  libraries: PlexLibrary[];
+  recent: PlexRecent[];
+};
+
+export const PLEX_SESSION_CAP = 6;
+export const PLEX_LIBRARY_CAP = 12;
+export const PLEX_RECENT_CAP = 12;
+
+// --- Raw API shapes (only the fields read) ---
+
+type Container<T> = { MediaContainer?: T | null };
+type RawRoot = { friendlyName?: unknown; machineIdentifier?: unknown; version?: unknown };
+type RawItem = {
+  ratingKey?: unknown;
+  type?: unknown;
+  title?: unknown;
+  parentTitle?: unknown;
+  grandparentTitle?: unknown;
+  parentIndex?: unknown;
+  index?: unknown;
+  year?: unknown;
+  duration?: unknown;
+  viewOffset?: unknown;
+  addedAt?: unknown;
+  thumb?: unknown;
+  parentThumb?: unknown;
+  grandparentThumb?: unknown;
+};
+type RawSession = RawItem & {
+  User?: { title?: unknown } | null;
+  Player?: { title?: unknown; product?: unknown; state?: unknown; local?: unknown } | null;
+  Session?: { location?: unknown } | null;
+  TranscodeSession?: { videoDecision?: unknown; audioDecision?: unknown } | null;
+};
+type RawSection = { key?: unknown; title?: unknown; type?: unknown };
+
+const str = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v) : "");
+const num = (v: unknown) => {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+};
+const pad = (n: number) => String(n).padStart(2, "0");
+const items = <T,>(v: unknown, field: string): T[] => {
+  const list = (v as Record<string, unknown> | null | undefined)?.[field];
+  return Array.isArray(list) ? (list as T[]) : [];
+};
+// Plex's version without its build hash: "1.41.3.9314-a0bfb8370" is
+// "1.41.3.9314".
+const version = (v: unknown) => str(v, 60).split("-")[0];
+
+// An item's artwork path on the server, and nothing else: no address, no
+// query, so the image route can only ever fetch artwork (#664).
+export const ARTWORK_PATH = /^\/library\/metadata\/\d{1,12}\/(thumb|art)(\/\d{1,15})?$/;
+const artwork = (v: unknown) => {
+  const s = str(v, 200);
+  return ARTWORK_PATH.test(s) ? s : null;
+};
+
+// What an item is called in a list: an episode by its show and number, a
+// season by its show, a film by its year, an album or a song by its artist.
+export function itemTitle(i: RawItem): string {
+  const name = str(i.title) || "(untitled)";
+  const type = str(i.type);
+  if (type === "episode") {
+    const s = num(i.parentIndex);
+    const e = num(i.index);
+    const code = s !== null && e !== null ? `S${pad(s)}E${pad(e)}` : "";
+    return [str(i.grandparentTitle), code, name].filter(Boolean).join(" · ");
+  }
+  if (type === "season") return [str(i.parentTitle), name].filter(Boolean).join(" · ");
+  if (type === "movie" && num(i.year)) return `${name} (${num(i.year)})`;
+  if (type === "album") return [str(i.parentTitle), name].filter(Boolean).join(" · ");
+  if (type === "track") return [str(i.grandparentTitle), name].filter(Boolean).join(" · ");
+  return name;
+}
+
+// Exported for the unit tests: the sessions playing something.
+export function mapPlexSessions(raw: unknown): Pick<PlexSnapshot, "streamCount" | "transcodeCount" | "sessions"> {
+  const playing = items<RawSession>((raw as Container<unknown>)?.MediaContainer, "Metadata").filter((s) => s && typeof s === "object");
+  const sessions = playing.map((s): PlexSession => {
+    const duration = num(s.duration);
+    const offset = num(s.viewOffset);
+    const t = s.TranscodeSession;
+    const transcoding = !!t && (str(t.videoDecision) === "transcode" || str(t.audioDecision) === "transcode");
+    return {
+      user: str(s.User?.title, 60) || "(unknown)",
+      title: itemTitle(s),
+      playback: transcoding ? "transcode" : "direct",
+      paused: str(s.Player?.state) === "paused",
+      progress: duration && offset !== null ? Math.min(100, Math.max(0, (offset / duration) * 100)) : 0,
+      player: [str(s.Player?.product, 40), str(s.Player?.title, 40)].filter(Boolean).join(" · "),
+      remote: str(s.Session?.location) === "wan" || s.Player?.local === false,
+    };
+  });
+  return {
+    streamCount: sessions.length,
+    transcodeCount: sessions.filter((s) => s.playback === "transcode").length,
+    sessions: sessions.slice(0, PLEX_SESSION_CAP),
+  };
+}
+
+export function mapPlexRecent(raw: unknown): PlexRecent[] {
+  return items<RawItem>((raw as Container<unknown>)?.MediaContainer, "Metadata")
+    .slice(0, PLEX_RECENT_CAP)
+    .flatMap((i): PlexRecent[] => {
+      const id = str(i.ratingKey, 20);
+      if (!/^\d+$/.test(id)) return [];
+      const type = str(i.type, 20);
+      const image = type === "episode" ? artwork(i.grandparentThumb) ?? artwork(i.thumb) : artwork(i.thumb) ?? artwork(i.parentThumb);
+      const added = num(i.addedAt);
+      return [{ id, title: itemTitle(i), kind: type, at: added !== null && added > 0 ? added * 1000 : null, image }];
+    });
+}
+
+// --- Reading Plex ---
+
+const KEY_ERRORS = { 401: "Invalid token", 403: "Invalid token" };
+const headers = (cfg: PlexConfig) => ({ "X-Plex-Token": cfg.apiKey, Accept: "application/json" });
+
+async function plexJson<T>(cfg: PlexConfig, path: string): Promise<T> {
+  const { res, text } = await serviceRequest(`${serviceBase(cfg.url)}${path}`, { headers: headers(cfg) });
+  throwForStatus(res, KEY_ERRORS);
+  return parseJson<T>(text);
+}
+
+// What a section counts: films, shows, albums (as Jellyfin's page does),
+// or whatever the section holds.
+const SECTION_TYPES: Record<string, number> = { movie: 1, show: 2, artist: 9 };
+
+async function libraries(cfg: PlexConfig): Promise<PlexLibrary[]> {
+  const raw = await plexJson<Container<unknown>>(cfg, "/library/sections");
+  const list = items<RawSection>(raw?.MediaContainer, "Directory").slice(0, PLEX_LIBRARY_CAP);
+  return Promise.all(
+    list.map(async (s): Promise<PlexLibrary> => {
+      const kind = str(s.type, 20);
+      const key = str(s.key, 12);
+      const type = SECTION_TYPES[kind];
+      const count = /^\d+$/.test(key)
+        ? await plexJson<Container<{ totalSize?: unknown }>>(
+            cfg,
+            `/library/sections/${key}/all?${type ? `type=${type}&` : ""}X-Plex-Container-Start=0&X-Plex-Container-Size=0`
+          )
+            .then((r) => num(r?.MediaContainer?.totalSize))
+            .catch(() => null)
+        : null;
+      return { name: str(s.title, 60) || "Library", kind, count };
+    })
+  );
+}
+
+// What changes slowly: the server's name, version and identifier, and on
+// the page the libraries with their counts, what was added lately and the
+// update waiting. Read once every SLOW_MS a server, not at the page's live
+// rate, as Jellyfin's is (#659); the sessions alone are read each time. A
+// reading with a part that failed isn't kept, so it's tried again on the
+// next poll.
+const SLOW_MS = 5 * 60_000;
+type Held = { at: number; value: Promise<unknown> };
+const slowState = globalSingleton<Map<string, Held>>("__ctrlcenterPlexSlow", () => new Map());
+
+function held<T>(cfg: PlexConfig, part: string, read: () => Promise<T>, failed: (v: T) => boolean = () => false): Promise<T> {
+  const key = createHash("sha256").update(`${part}\n${serviceBase(cfg.url)}\n${cfg.apiKey}`).digest("hex");
+  const hit = slowState.get(key);
+  if (hit && Date.now() - hit.at < SLOW_MS) return hit.value as Promise<T>;
+  const value = read();
+  const entry = { at: Date.now(), value };
+  slowState.set(key, entry);
+  const drop = () => {
+    if (slowState.get(key) === entry) slowState.delete(key);
+  };
+  value.then((v) => {
+    if (failed(v)) drop();
+  }, drop);
+  // A stale one goes: a server since removed, or a token since changed.
+  for (const [k, e] of slowState) if (Date.now() - e.at >= SLOW_MS) slowState.delete(k);
+  return value;
+}
+
+// For the tests: forget what's held.
+export function forgetPlexReadings(): void {
+  slowState.clear();
+}
+
+const root = (cfg: PlexConfig) => held(cfg, "root", () => plexJson<Container<RawRoot>>(cfg, "/").then((r) => r?.MediaContainer ?? {}));
+
+export async function getPlexSnapshot(cfg: PlexConfig): Promise<PlexSnapshot> {
+  const [info, sessions] = await Promise.all([root(cfg), plexJson<unknown>(cfg, "/status/sessions")]);
+  return { version: version(info.version), server: str(info.machineIdentifier, 80), ...mapPlexSessions(sessions) };
+}
+
+type Slow = { libs: PlexLibrary[] | null; recent: unknown; update: Container<{ Release?: unknown }> | null };
+
+export async function getPlexDetail(cfg: PlexConfig): Promise<PlexDetail> {
+  const quiet = <T,>(p: Promise<T>) => p.catch(() => null);
+  const [info, sessions, slow] = await Promise.all([
+    root(cfg),
+    plexJson<unknown>(cfg, "/status/sessions"),
+    held<Slow>(
+      cfg,
+      "detail",
+      () =>
+        Promise.all([
+          quiet(libraries(cfg)),
+          quiet(plexJson<unknown>(cfg, `/library/recentlyAdded?X-Plex-Container-Start=0&X-Plex-Container-Size=${PLEX_RECENT_CAP}`)),
+          // Only a server's owner may ask; a shared user's token leaves it unsaid.
+          quiet(plexJson<Container<{ Release?: unknown }>>(cfg, "/updater/status")),
+        ]).then(([libs, recent, update]) => ({ libs, recent, update })),
+      (v) => v.libs === null || v.recent === null
+    ),
+  ]);
+  const release = items<{ version?: unknown }>(slow.update?.MediaContainer, "Release")[0];
+  const latest = release ? version(release.version) || null : null;
+  return {
+    version: version(info.version),
+    server: str(info.machineIdentifier, 80),
+    serverName: str(info.friendlyName, 60),
+    latest,
+    updateAvailable: latest !== null,
+    ...mapPlexSessions(sessions),
+    libraries: slow.libs ?? [],
+    recent: mapPlexRecent(slow.recent),
+  };
+}
+
+// An item's artwork, for the page (#664): fetched with the token through
+// Plex's own image resizer, so the browser never needs it, by the artwork's
+// path on the server alone, and only a raster image is passed on. Read
+// capped as it arrives, and a body not taken is cancelled, as Jellyfin's.
+export const PLEX_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+export async function plexImage(cfg: PlexConfig, path: string): Promise<{ type: string; body: Uint8Array<ArrayBuffer> }> {
+  if (!ARTWORK_PATH.test(path)) throw new ServiceError("Not artwork");
+  const res = await serviceFetch(
+    `${serviceBase(cfg.url)}/photo/:/transcode?width=104&height=156&minSize=1&upscale=1&url=${encodeURIComponent(path)}`,
+    { headers: { "X-Plex-Token": cfg.apiKey } }
+  );
+  const refuse = async (e: unknown): Promise<never> => {
+    await res.body?.cancel().catch(() => undefined);
+    throw e;
+  };
+  const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  try {
+    throwForStatus(res, KEY_ERRORS);
+    if (!IMAGE_TYPES.has(type)) throw new ServiceError("Not an image");
+  } catch (e) {
+    return refuse(e);
+  }
+  const bytes = await readCappedBytes(res, PLEX_IMAGE_MAX_BYTES);
+  if (bytes === null) return refuse(new ServiceError("Response too large"));
+  return { type, body: new Uint8Array(bytes) };
+}
+
+// Fresh reachability check for "Test connection": the server's root needs
+// the token and names the server and its version.
+export async function probePlex(cfg: PlexConfig): Promise<ProbeResult> {
+  return runProbe("plex", async () => {
+    const info = (await plexJson<Container<RawRoot>>(cfg, "/"))?.MediaContainer ?? {};
+    const v = version(info.version);
+    const name = str(info.friendlyName, 60);
+    return `Plex Media Server${v ? ` ${v}` : ""}${name ? ` on ${name}` : ""}`;
+  });
+}

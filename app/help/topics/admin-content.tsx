@@ -190,7 +190,7 @@ export function Apps() {
           </li>
           <li>
             <strong>Integrations</strong>: a service running Sonarr,
-            Radarr, qBittorrent, AdGuard Home, Tautulli, Jellyfin, Seerr (or
+            Radarr, qBittorrent, AdGuard Home, Plex, Tautulli, Jellyfin, Seerr (or
             Overseerr or Jellyseerr), Portainer, UniFi or Nginx Proxy
             Manager, whoever publishes the image,
             is offered <strong>Connect</strong>, even once it&apos;s an app.

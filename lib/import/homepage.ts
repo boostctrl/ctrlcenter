@@ -16,6 +16,7 @@ const WIDGETS: Record<string, ServiceId> = {
   adguard: "adguard",
   tautulli: "tautulli",
   jellyfin: "jellyfin",
+  plex: "plex",
   npm: "npm",
   overseerr: "seerr",
   jellyseerr: "seerr",

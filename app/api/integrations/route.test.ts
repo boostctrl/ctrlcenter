@@ -25,7 +25,7 @@ describe("PUT /api/integrations", () => {
 
   it("rejects a repeated id, an unknown type or a bad id", async () => {
     expect((await put([sonarr("a"), sonarr("a")])).status).toBe(400);
-    expect((await put([{ ...sonarr("a"), type: "plex" }])).status).toBe(400);
+    expect((await put([{ ...sonarr("a"), type: "emby" }])).status).toBe(400);
     expect((await put([{ ...sonarr("a"), id: "a b" }])).status).toBe(400);
   });
 

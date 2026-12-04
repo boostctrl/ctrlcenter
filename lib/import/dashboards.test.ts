@@ -111,6 +111,21 @@ describe("Dashy (#544)", () => {
 });
 
 describe("Homer (#544)", () => {
+  // Homer's Plex card keeps its token as `token` (#664).
+  it("makes a Plex integration of its Plex card", () => {
+    const p = read("config.yml", `
+services:
+  - name: Media
+    items:
+      - name: Plex
+        url: http://plex.lan:32400
+        type: Plex
+        token: plex-token
+`);
+    expect(p.integrations).toEqual([expect.objectContaining({ type: "plex", url: "http://plex.lan:32400", apiKey: "plex-token" })]);
+    expect(p.skipped).toEqual([]);
+  });
+
   it("makes apps of its items, bookmarks of its links, and integrations of its cards", () => {
     const p = read("config.yml", HOMER);
     expect(p.files[0].as).toBe("Homer");

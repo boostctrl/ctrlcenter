@@ -166,8 +166,8 @@ Built with Next.js 16, React 19, and Tailwind v4.
   **Export/Import** of the whole config (uploaded icons included).
 
 - **Private Integrations page.** Connect **qBittorrent, Sonarr, Radarr, AdGuard
-  Home, Nginx Proxy Manager, Tautulli, Jellyfin, Seerr, Portainer, TrueNAS, UniFi and
-  Gluetun** — as many of
+  Home, Nginx Proxy Manager, Plex, Tautulli, Jellyfin, Seerr, Portainer, TrueNAS,
+  UniFi and Gluetun** — as many of
   each as you run, say a 4K Sonarr beside an HD one — each with a
   test-connection button, and the signed-in-only **/admin/integrations** page
   shows them at a glance: a command deck with a status ring (one arc per
@@ -175,7 +175,8 @@ Built with Next.js 16, React 19, and Tailwind v4.
   explaining it, then a card per service, whose **Configure** opens its
   settings right under it. Each service has its own page as well — what's
   coming up and what was recently imported for Sonarr and Radarr, requests
-  waiting for approval for Seerr, who's streaming for Tautulli, the streams,
+  waiting for approval for Seerr, the streams, libraries, recent additions and
+  the update waiting for Plex, who's streaming for Tautulli, the streams,
   libraries, recent additions and failed tasks for Jellyfin, every torrent
   for qBittorrent, environments and containers for Portainer, pools, alerts
   and apps for TrueNAS, the most-blocked domains for AdGuard Home, and clients

@@ -73,6 +73,7 @@ const HOMER_CARDS: Record<string, { type: ServiceId; key?: string }> = {
   radarr: { type: "radarr", key: "apikey" },
   seerr: { type: "seerr", key: "apikey" },
   tautulli: { type: "tautulli", key: "apikey" },
+  plex: { type: "plex", key: "token" },
   portainer: { type: "portainer", key: "apikey" },
   truenasscale: { type: "truenas", key: "api_token" },
   qbittorrent: { type: "qbittorrent" },

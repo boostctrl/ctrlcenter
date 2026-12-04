@@ -1092,6 +1092,8 @@ describe("readConfigInternal stays off public surfaces", () => {
     // Jellyfin's artwork (#545): admin-only, read once for the session and
     // the integration's key.
     "app/api/monitor/jellyfin/image/route.ts",
+    // Plex's artwork (#664), likewise.
+    "app/api/monitor/plex/image/route.ts",
     // The MCP endpoint (#547): read once for its switch, the token and the
     // tools; it answers a personal API token only.
     "app/api/mcp/route.ts",

@@ -222,8 +222,8 @@ export function Backup() {
             Services become apps in their groups, checked where Homepage
             checked them (<Code>siteMonitor</Code> over HTTP,{" "}
             <Code>ping</Code> by ping); their widgets for Sonarr, Radarr,
-            qBittorrent, AdGuard Home, Tautulli, Jellyfin, Overseerr or
-            Jellyseerr, Portainer, TrueNAS, UniFi and Gluetun become
+            qBittorrent, AdGuard Home, Plex, Tautulli, Jellyfin, Overseerr
+            or Jellyseerr, Portainer, TrueNAS, UniFi and Gluetun become
             integrations, keys
             and all. A key written as{" "}
             <Code>{"{{HOMEPAGE_VAR_NAME}}"}</Code> comes in as{" "}
@@ -240,8 +240,9 @@ export function Backup() {
           <li>
             <strong>Homer</strong>: <Code>config.yml</Code>. Items become
             apps and the navbar&apos;s links bookmarks; a Ping card is an
-            HTTP check, and a Sonarr, Radarr, Seerr, Tautulli, Portainer,
-            TrueNAS, qBittorrent or AdGuard Home card an integration.
+            HTTP check, and a Sonarr, Radarr, Seerr, Plex, Tautulli,
+            Portainer, TrueNAS, qBittorrent or AdGuard Home card an
+            integration.
           </li>
           <li>
             <strong>Heimdall</strong>: the <Code>HeimdallExport.json</Code>{" "}

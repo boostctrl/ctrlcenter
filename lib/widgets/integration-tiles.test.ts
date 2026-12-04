@@ -59,6 +59,13 @@ const SNAPSHOTS: Record<ServiceId, unknown> = {
     expired: 0,
     soonest: { name: L("certificate"), expiresAt: NOW + 3 * 86_400_000 },
   },
+  plex: {
+    version: L("version"),
+    server: L("server"),
+    streamCount: 2,
+    transcodeCount: 1,
+    sessions: [{ title: L("title"), user: L("user"), playback: "transcode", paused: false, progress: 20, player: L("player"), remote: false }],
+  },
   jellyfin: {
     version: L("version"),
     streamCount: 2,

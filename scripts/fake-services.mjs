@@ -287,6 +287,8 @@ function tautulli(cmd, now) {
     });
   }
   if (cmd === "get_tautulli_info") return ok({ tautulli_version: "v2.14.6" });
+  // The sample Plex's, so the Streams total counts that server once (#664).
+  if (cmd === "get_server_identity") return ok({ machine_identifier: PLEX_MACHINE, version: "1.41.3.9314-a0bfb8370" });
   return { response: { result: "error", message: `Unknown command ${cmd}`, data: {} } };
 }
 
@@ -453,6 +455,101 @@ function png(id) {
     chunk("IDAT", zlib.deflateSync(raw)),
     chunk("IEND", Buffer.alloc(0)),
   ]);
+}
+
+// --- Plex (#664) ---
+
+// The server Tautulli watches too, by the identifier both report.
+const PLEX_MACHINE = "5f0c1d2e3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d";
+const plexThumb = (key, at) => `/library/metadata/${key}/thumb/${Math.floor(at / 1000)}`;
+
+function plex(bare, params, now) {
+  const container = (body) => ({ MediaContainer: body });
+  if (bare === "/") return container({ friendlyName: "plex-box", machineIdentifier: PLEX_MACHINE, version: "1.41.3.9314-a0bfb8370", platform: "Linux" });
+  if (bare === "/identity") return container({ machineIdentifier: PLEX_MACHINE, version: "1.41.3.9314-a0bfb8370", claimed: true });
+  if (bare === "/status/sessions") {
+    const MIN_MS = 60_000;
+    return container({
+      size: 3,
+      Metadata: [
+        {
+          type: "episode",
+          title: "Cold Harbor",
+          grandparentTitle: "Severance",
+          parentIndex: 2,
+          index: 10,
+          duration: 62 * MIN_MS,
+          viewOffset: (Math.floor(now / 6_000) % 60) * MIN_MS,
+          User: { title: "Alex" },
+          Player: { title: "Living Room", product: "Plex for Apple TV", state: "playing", local: true },
+          Session: { location: "lan" },
+        },
+        {
+          type: "movie",
+          title: "Dune: Part Two",
+          year: 2024,
+          duration: 166 * MIN_MS,
+          viewOffset: 37 * MIN_MS,
+          User: { title: "Priya" },
+          Player: { title: "Pixel 9", product: "Plex for Android (Mobile)", state: "playing", local: false },
+          Session: { location: "wan" },
+          TranscodeSession: { videoDecision: "transcode", audioDecision: "copy" },
+        },
+        {
+          type: "episode",
+          title: "The Keeper's Daughter",
+          grandparentTitle: "The Long and Winding Chronicles of the Northern Lighthouse Keepers",
+          parentIndex: 1,
+          index: 4,
+          duration: 48 * MIN_MS,
+          viewOffset: 44 * MIN_MS,
+          User: { title: "Jordan Lee" },
+          Player: { title: "Chrome", product: "Plex Web", state: "paused", local: true },
+          Session: { location: "lan" },
+          TranscodeSession: { videoDecision: "copy", audioDecision: "copy" },
+        },
+      ],
+    });
+  }
+  if (bare === "/library/sections") {
+    return container({
+      Directory: [
+        { key: "1", title: "Movies", type: "movie" },
+        { key: "2", title: "TV Shows", type: "show" },
+        { key: "3", title: "Music", type: "artist" },
+        { key: "4", title: "Holiday photos from the long weekend in the mountains", type: "photo" },
+      ],
+    });
+  }
+  const section = /^\/library\/sections\/(\d+)\/all$/.exec(bare);
+  if (section) return container({ size: 0, totalSize: { 1: 1284, 2: 211, 3: 1876, 4: 342 }[section[1]] ?? 0 });
+  if (bare === "/library/recentlyAdded") {
+    const added = [
+      { ratingKey: "1201", type: "movie", title: "Conclave", year: 2024, ago: 3 * HOUR },
+      { ratingKey: "1188", type: "season", title: "Season 2", parentTitle: "Severance", ago: 9 * HOUR, show: "1180" },
+      { ratingKey: "1190", type: "episode", title: "Cold Harbor", grandparentTitle: "Severance", parentIndex: 2, index: 10, ago: 9 * HOUR, show: "1180" },
+      { ratingKey: "1175", type: "movie", title: "Anora", year: 2024, ago: DAY },
+      { ratingKey: "1160", type: "album", title: "Romance", parentTitle: "Fontaines D.C.", ago: 2 * DAY },
+      { ratingKey: "1152", type: "movie", title: "The Brutalist", year: 2024, ago: 3 * DAY },
+      { ratingKey: "1149", type: "movie", title: "Flow", year: 2024, ago: 4 * DAY },
+      { ratingKey: "1140", type: "movie", title: "Nickel Boys", year: 2024, ago: 6 * DAY },
+    ];
+    const size = Number(params.get("X-Plex-Container-Size") ?? added.length);
+    return container({
+      size: Math.min(size, added.length),
+      Metadata: added.slice(0, size).map(({ ago, show, ...item }) => {
+        const at = now - ago;
+        return {
+          ...item,
+          addedAt: Math.floor(at / 1000),
+          thumb: plexThumb(item.ratingKey, at),
+          ...(show ? { parentThumb: plexThumb(show, at), grandparentThumb: plexThumb(show, at) } : {}),
+        };
+      }),
+    });
+  }
+  if (bare === "/updater/status") return container({ canInstall: true, Release: [{ version: "1.41.4.9463-630c9f557", state: "notify" }] });
+  return undefined;
 }
 
 // --- Nginx Proxy Manager (#653) ---
@@ -945,6 +1042,8 @@ function authorized(service, req, url) {
       return url.searchParams.get("apikey") === FAKE_KEY;
     case "jellyfin":
       return h.authorization === `MediaBrowser Token="${FAKE_KEY}"`;
+    case "plex":
+      return h["x-plex-token"] === FAKE_KEY;
     case "npm":
       return h.authorization === `Bearer ${NPM_TOKEN}`;
     case "adguard":
@@ -999,6 +1098,13 @@ function handle(req, res) {
     res.writeHead(200, { "content-type": "image/png" });
     return res.end(png(poster[1]));
   }
+  // Plex's image resizer, for an item's artwork by its path.
+  if (service === "plex" && bare === "/photo/:/transcode") {
+    const art = url.searchParams.get("url") ?? "";
+    if (!/^\/library\/metadata\/\d+\/thumb\/\d+$/.test(art)) return send(res, 404, { error: "Not found" });
+    res.writeHead(200, { "content-type": "image/png" });
+    return res.end(png(jid(art)));
+  }
 
   let body;
   switch (service) {
@@ -1016,6 +1122,9 @@ function handle(req, res) {
       break;
     case "jellyfin":
       body = jellyfin(bare, url.searchParams, now);
+      break;
+    case "plex":
+      body = plex(bare, url.searchParams, now);
       break;
     case "npm":
       body = npm(bare, now);
@@ -1068,6 +1177,7 @@ export function fakeIntegrations(base) {
     row("seerr", "seerr", "", key),
     row("tautulli", "tautulli", "", key),
     row("jellyfin", "jellyfin", "", key),
+    row("plex", "plex", "", key),
     row("qbittorrent", "qbittorrent", "", login),
     row("portainer", "portainer", "", key),
     row("truenas", "truenas", "", key),

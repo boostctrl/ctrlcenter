@@ -14,6 +14,9 @@ const SERVICES = `
           type: plex
           url: http://plex:32400
           key: plexkey
+        widgets:
+          - type: immich
+            url: http://immich:2283
     - Sonarr:
         icon: sh-sonarr
         href: https://sonarr.home.lan
@@ -124,6 +127,8 @@ describe("Homepage's files (#544)", () => {
   it("makes integrations of the widgets CtrlCenter has one for, keeping their keys", () => {
     const { integrations, skipped } = read([{ name: "services.yaml", text: SERVICES }]);
     expect(integrations).toEqual([
+      // Plex's own widget, with its token (#664).
+      expect.objectContaining({ type: "plex", name: "", url: "http://plex:32400", apiKey: "plexkey" }),
       expect.objectContaining({
         type: "sonarr",
         name: "",
@@ -140,7 +145,7 @@ describe("Homepage's files (#544)", () => {
       }),
     ]);
     expect(skipped).toEqual([
-      { what: "Plex's plex widget", why: "CtrlCenter has no integration for it." },
+      { what: "Plex's immich widget", why: "CtrlCenter has no integration for it." },
       { what: "NAS's TrueNAS widget", why: "It signs in with a username and password; CtrlCenter signs in to TrueNAS with an API key." },
       { what: "Grafana", why: "Its address is a Homepage variable, which CtrlCenter can't read in an address." },
     ]);
