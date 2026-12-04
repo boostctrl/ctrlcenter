@@ -32,7 +32,9 @@ export type SearchResult = {
   // An action's (#546): what it runs, and whether it asks first.
   action?: PaletteAction;
 };
-export type SearchGroup = { name: string; results: SearchResult[] };
+// `suggested`: actions the search didn't name, offered; Enter runs one only
+// once it's been chosen (#656).
+export type SearchGroup = { name: string; results: SearchResult[]; suggested?: boolean };
 
 // How many of each kind a search lists, so one list can't push the others
 // out of sight.
@@ -41,8 +43,10 @@ const MAX_PER_GROUP = 6;
 const has = (q: string, ...fields: string[]) => fields.some((f) => f.toLowerCase().includes(q));
 
 // The verbs an action starts with (lib/palette.ts): a search that starts
-// with one lists the actions first, so "restart plex" restarts it rather
-// than opening Plex.
+// with one and names a target lists the actions first, so "restart plex"
+// restarts it rather than opening Plex. The verb alone ("request", "start")
+// doesn't (#656): Enter would run whichever action came first, which the
+// search never named.
 const ACTION_VERBS = new Set(["start", "stop", "restart", "pause", "resume", "delete", "approve", "decline", "run", "wake", "request"]);
 
 // The groups for a query, in the order they show; the first result of the
@@ -60,7 +64,8 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
         results: acting.map((a) => ({ id: `action:${a.id}`, kind: "action", label: a.label, meta: a.meta, href: "", newTab: false, action: a })),
       }
     : null;
-  if (actionGroup && ACTION_VERBS.has(words[0])) groups.push(actionGroup);
+  const actionsFirst = actionGroup !== null && ACTION_VERBS.has(words[0]) && words.length > 1;
+  if (actionsFirst) groups.push(actionGroup);
 
   // A leading !bang is a command: where it goes, or that it goes nowhere.
   const bang = parseBang(query);
@@ -97,7 +102,6 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
     ...index.pages.filter((p) => has(q, p.name)).map((p): SearchResult => ({ id: `page:${p.id}`, kind: "page", label: p.name, meta: "Page", href: p.href, newTab: false })),
   ];
   if (places.length) groups.push({ name: "Go to", results: places });
-  if (actionGroup && !ACTION_VERBS.has(words[0])) groups.push(actionGroup);
 
   const web = buildSearchUrl(index.search, query);
   if (web) {
@@ -106,5 +110,8 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
       results: [{ id: "web", kind: "web", label: `Search ${engineLabel(index.search)} for “${query.trim()}”`, meta: "Enter", href: web, newTab: true }],
     });
   }
+  // Actions the search didn't name by verb and target come last, offered:
+  // one runs only once it's chosen, never as Enter's default (#656).
+  if (actionGroup && !actionsFirst) groups.push({ ...actionGroup, suggested: true });
   return groups;
 }

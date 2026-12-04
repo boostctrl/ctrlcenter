@@ -124,6 +124,15 @@ describe("the bottom bar (#641)", () => {
     expect(within(sheet).getByRole("link", { name: "Admin portal" }).getAttribute("href")).toBe("/admin");
   });
 
+  it("puts the Boards sheet away when Search opens over it (#656)", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...props} />);
+    await user.click(within(bar()).getByRole("button", { name: "Boards" }));
+    screen.getByRole("dialog", { name: "Boards and pages" });
+    await user.click(within(bar()).getByRole("button", { name: "Search" }));
+    expect(screen.queryByRole("dialog", { name: "Boards and pages" })).toBeNull();
+  });
+
   it("searches full screen, and Cancel puts it away", async () => {
     const user = userEvent.setup();
     render(<SiteBarClient {...props} />);

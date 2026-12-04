@@ -100,6 +100,22 @@ describe("the site bar's search", () => {
     expect(document.activeElement).toBe(field());
   });
 
+  it("leaves / and Ctrl K to the browser where the field isn't shown (#656)", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
+    try {
+      render(<SiteBarClient {...base} />);
+      const before = document.activeElement;
+      await user.keyboard("/");
+      expect(document.activeElement).toBe(before);
+      const e = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, cancelable: true });
+      window.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("leaves the field out when the site hides it, keeping the menu", () => {
     render(<SiteBarClient {...base} searchField={false} />);
     expect(screen.queryByRole("search")).toBeNull();
@@ -160,6 +176,41 @@ describe("the palette's actions (#546)", () => {
     await user.keyboard("{Enter}{Enter}");
     expect(posted).toEqual([request]);
     await screen.findByText("Done: Restart plex.");
+  });
+
+  it("runs an action once, however many times Enter is pressed while it runs (#656)", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const real = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (url === "/api/monitor/action") {
+        posted.push(JSON.parse(String(init!.body)));
+        await new Promise<void>((r) => (finish = r));
+        return Response.json({ ok: true });
+      }
+      return real(url, init);
+    });
+    render(<SiteBarClient {...admin} />);
+    await user.type(field(), "start backup");
+    await screen.findByRole("option", { name: /Start backup/ });
+    await user.keyboard("{Enter}{Enter}{Enter}");
+    expect(posted).toHaveLength(1);
+    finish();
+    await screen.findByText("Done: Start backup.");
+  });
+
+  it("runs an action the search only offered once it's chosen, not on Enter as it stands (#656)", async () => {
+    const user = userEvent.setup();
+    // No web search: the offered action is all there is, and stands first.
+    render(<SiteBarClient {...admin} index={{ ...admin.index, search: { engine: "custom", customUrl: "", bangs: [] } }} />);
+    // "backup" names no verb: the action is offered.
+    await user.type(field(), "backup");
+    await screen.findByRole("option", { name: /Start backup/ });
+    await user.keyboard("{Enter}");
+    expect(posted).toEqual([]);
+    // Chosen, it runs.
+    await user.keyboard("{ArrowDown}{ArrowUp}{Enter}");
+    expect(posted).toEqual([{ ...request, action: "start" }]);
   });
 
   it("runs one that undoes itself on the first Enter", async () => {

@@ -23,6 +23,17 @@ describe("runWebhookButton", () => {
     expect((fetchImpl.mock.calls[1] as unknown as [URL, RequestInit])[1].headers).toEqual({ "Content-Type": "text/plain; charset=utf-8" });
   });
 
+  it("reads an address given as an environment reference (#656)", async () => {
+    vi.stubEnv("HA_GOODNIGHT", "https://ha.lan/api/webhook/xyz");
+    try {
+      const fetchImpl = vi.fn(async () => new Response(null, { status: 200 }));
+      expect(await runWebhookButton(button({ url: "${HA_GOODNIGHT}" }), fetchImpl as unknown as typeof fetch)).toEqual({ ok: true, status: 200 });
+      expect(String((fetchImpl.mock.calls[0] as unknown as [URL])[0])).toBe("https://ha.lan/api/webhook/xyz");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("sends a GET, and an empty body, with none", async () => {
     const fetchImpl = vi.fn(async () => new Response("ok"));
     await runWebhookButton(button({ method: "GET", body: "ignored" }), fetchImpl as unknown as typeof fetch);

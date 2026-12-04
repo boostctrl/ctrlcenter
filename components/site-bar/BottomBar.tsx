@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useEditMode } from "@/components/EditMode";
+import { buttonClasses } from "@/lib/buttons";
 import { useCustomize } from "@/components/Customize";
 import { Glyph, type GlyphName } from "./glyphs";
 import { ResultsList, optionId, useSiteSearchState } from "./Results";
@@ -49,7 +50,11 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
   const searchButton = useRef<HTMLButtonElement>(null);
   const sheetId = useId();
   const listId = useId();
-  const search = useSiteSearchState(index, () => setSearching(false));
+  const search = useSiteSearchState(
+    index,
+    () => setSearching(false),
+    () => inputRef.current?.focus()
+  );
 
   // Home is the board at `/`: the first, or a member's start board (#643).
   const home = boards.find((b) => b.href === "/") ?? boards[0];
@@ -168,10 +173,10 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
                 value={search.query}
                 onChange={(e) => search.setQuery(e.target.value)}
                 onKeyDown={(e) => search.onKey(e, closeSearch)}
-                className="h-11 min-w-0 flex-1 bg-transparent text-base text-fg placeholder-fg/45 outline-none"
+                className="h-11 min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-ink-50"
               />
             </div>
-            <button type="button" onClick={closeSearch} className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-ink-80 hover:bg-fg/[0.07]">
+            <button type="button" onClick={closeSearch} className={`${buttonClasses("plain")} min-h-11 shrink-0`}>
               Cancel
             </button>
           </div>
@@ -210,7 +215,16 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
           Boards
         </button>
         {searchField && (
-          <button ref={searchButton} type="button" onClick={() => setSearching(true)} className={`${TAB} text-ink-60`}>
+          <button
+            ref={searchButton}
+            type="button"
+            onClick={() => {
+              // Search takes the screen: the Boards sheet goes (#656).
+              setSheet(false);
+              setSearching(true);
+            }}
+            className={`${TAB} text-ink-60`}
+          >
             <Glyph name="search" size={22} />
             Search
           </button>

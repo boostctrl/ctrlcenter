@@ -76,9 +76,17 @@ describe("siteSearch's actions (#546)", () => {
   });
 
   it("lists them after the places otherwise, every word found in any order", () => {
-    expect(groups("plex").map(([name]) => name)).toEqual(["Apps", "Actions", "The web"]);
+    // Offered after the web: Enter doesn't run one the search didn't name (#656).
+    expect(groups("plex").map(([name]) => name)).toEqual(["Apps", "The web", "Actions"]);
     expect(groups("plex stop")).toContainEqual(["Actions", ["Stop plex"]]);
     expect(groups("nas exited")).toContainEqual(["Actions", ["Start nas-backup"]]);
+  });
+
+  it("doesn't put them first for a verb alone, which names no target (#656)", () => {
+    // "start" alone would otherwise start the first stopped container on Enter.
+    expect(groups("start")[0][0]).not.toBe("Actions");
+    expect(groups("start").at(-1)).toEqual(["Actions", expect.arrayContaining(["Start nas-backup"])]);
+    expect(groups("start nas")[0]).toEqual(["Actions", ["Start nas-backup"]]);
   });
 
   it("has none without the actions to search", () => {

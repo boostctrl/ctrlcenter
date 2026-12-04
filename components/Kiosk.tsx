@@ -17,7 +17,8 @@ const DRIFT_MS = 4 * 60_000;
 // again every ten minutes, and the page reloads itself once the server has
 // been restarted, as an upgrade does. The layout drifts a few pixels every
 // few minutes and the screen dims at night, against burn-in. Holding any
-// corner for three seconds leaves, to `exit`.
+// corner for three seconds leaves, to `exit`: a hold anywhere in a corner,
+// so a tap on what's there still reaches it (#656).
 export default function Kiosk({ exit, children }: { exit: string; children: ReactNode }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -92,45 +93,99 @@ export default function Kiosk({ exit, children }: { exit: string; children: Reac
   }, []);
   const [dx, dy] = driftAt(step);
 
+  // A hold in a corner, wherever on the page it starts: the corners aren't
+  // laid over the board, so a tap on a tile there still opens it (#656).
+  const [held, setHeld] = useState<Place | null>(null);
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; id: number } | null>(null);
+  useEffect(() => {
+    const stop = () => {
+      if (!hold.current) return;
+      clearTimeout(hold.current.timer);
+      hold.current = null;
+      setHeld(null);
+    };
+    const down = (e: PointerEvent) => {
+      const place = cornerAt(e.clientX, e.clientY, window.innerWidth, window.innerHeight);
+      if (!place || hold.current) return;
+      setHeld(place);
+      hold.current = { id: e.pointerId, timer: setTimeout(() => window.location.assign(exit), HOLD_MS) };
+    };
+    const move = (e: PointerEvent) => {
+      if (hold.current?.id === e.pointerId && !cornerAt(e.clientX, e.clientY, window.innerWidth, window.innerHeight)) stop();
+    };
+    const up = (e: PointerEvent) => {
+      if (hold.current?.id === e.pointerId) stop();
+    };
+    window.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      stop();
+      window.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [exit]);
+
   return (
     <>
-      <div style={{ transform: `translate(${dx}px, ${dy}px)`, transition: "transform 60s linear" }}>{children}</div>
+      {/* Moved by its offset, not a transform: a transform would make this
+          the box a fixed overlay inside the board is placed in (#656). */}
+      <div style={{ position: "relative", left: dx, top: dy, transition: "left 60s linear, top 60s linear" }}>{children}</div>
       <div
         aria-hidden
         className="pointer-events-none fixed inset-0 z-40 bg-black transition-opacity duration-[600s]"
         style={{ opacity: night ? 0.45 : 0 }}
       />
-      {(["top-0 left-0", "top-0 right-0", "bottom-0 left-0", "bottom-0 right-0"] as const).map((corner) => (
-        <Corner key={corner} place={corner} exit={exit} />
+      {PLACES.map((corner) => (
+        <Corner key={corner} place={corner} exit={exit} pointerHeld={held === corner} />
       ))}
     </>
   );
 }
 
-// One corner to leave by: held for three seconds, by a finger, a mouse, or
-// Enter or Space, a ring filling as it's held.
-function Corner({ place, exit }: { place: string; exit: string }) {
-  const [holding, setHolding] = useState(false);
+const PLACES = ["top-0 left-0", "top-0 right-0", "bottom-0 left-0", "bottom-0 right-0"] as const;
+type Place = (typeof PLACES)[number];
+// How far in from its edges a corner reaches.
+const CORNER_PX = 80;
+
+// The corner a point is in, or null.
+export function cornerAt(x: number, y: number, width: number, height: number): Place | null {
+  const left = x < CORNER_PX;
+  const right = x > width - CORNER_PX;
+  const top = y < CORNER_PX;
+  const bottom = y > height - CORNER_PX;
+  if (top && left) return "top-0 left-0";
+  if (top && right) return "top-0 right-0";
+  if (bottom && left) return "bottom-0 left-0";
+  if (bottom && right) return "bottom-0 right-0";
+  return null;
+}
+
+// One corner to leave by, a ring filling as it's held: by a finger or a
+// mouse anywhere in it (the page listens, `pointerHeld`), or by Enter or
+// Space on the button, which lets every pointer through.
+function Corner({ place, exit, pointerHeld }: { place: Place; exit: string; pointerHeld: boolean }) {
+  const [keyHeld, setKeyHeld] = useState(false);
+  const holding = keyHeld || pointerHeld;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const start = () => {
     if (timer.current) return;
-    setHolding(true);
+    setKeyHeld(true);
     timer.current = setTimeout(() => window.location.assign(exit), HOLD_MS);
   };
   const stop = () => {
     clearTimeout(timer.current);
     timer.current = undefined;
-    setHolding(false);
+    setKeyHeld(false);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <button
       type="button"
       aria-label="Hold for three seconds to leave the kiosk"
-      onPointerDown={start}
-      onPointerUp={stop}
-      onPointerLeave={stop}
-      onPointerCancel={stop}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -140,7 +195,7 @@ function Corner({ place, exit }: { place: string; exit: string }) {
       onKeyUp={stop}
       onBlur={stop}
       onContextMenu={(e) => e.preventDefault()}
-      className={`fixed z-50 flex h-20 w-20 touch-none items-center justify-center opacity-0 outline-none select-none focus-visible:opacity-100 ${place} ${holding ? "opacity-100" : ""}`}
+      className={`pointer-events-none fixed z-50 flex h-20 w-20 items-center justify-center opacity-0 outline-none select-none focus-visible:opacity-100 ${place} ${holding ? "opacity-100" : ""}`}
     >
       <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden className="-rotate-90">
         <circle cx="22" cy="22" r="18" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="4" />

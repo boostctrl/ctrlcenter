@@ -20,7 +20,10 @@ const ACTIONS_FRESH_MS = 30_000;
 // what is typed, the results in groups, the one highlighted, and going to
 // one. An admin's runs actions too (#546): read once typing starts, run on
 // Enter, and a destructive one only on a second Enter.
-export function useSiteSearchState(index: SearchIndex, done: () => void) {
+// `refocus` brings the field back once an action is done: a "Confirm it's
+// you" dialog takes the focus, which closes the results, and with them the
+// action's outcome (#656).
+export function useSiteSearchState(index: SearchIndex, done: () => void, refocus?: () => void) {
   const router = useRouter();
   const [query, setQueryState] = useState("");
   const [active, setActiveState] = useState(0);
@@ -49,7 +52,13 @@ export function useSiteSearchState(index: SearchIndex, done: () => void) {
   const everything = useMemo(() => (found.q === asking ? [...found.actions, ...actions] : actions), [found, asking, actions]);
   const groups = useMemo(() => siteSearch(query, index, everything), [query, index, everything]);
   const results = groups.flatMap((g) => g.results);
-  const activeResult = results[Math.min(active, results.length - 1)];
+  // The highlighted row, held inside the list as it changes underneath
+  // (#656); the arrows step from this one.
+  const current = Math.max(0, Math.min(active, results.length - 1));
+  const activeResult = results[current];
+  // An action being run: a second Enter or tap meanwhile isn't a second run
+  // (#656).
+  const running = useRef(false);
 
   const readActions = useCallback(async () => {
     readAt.current = Date.now();
@@ -62,18 +71,27 @@ export function useSiteSearchState(index: SearchIndex, done: () => void) {
     if (wantsActions && Date.now() - readAt.current > ACTIONS_FRESH_MS) void readActions();
   }, [wantsActions, readActions]);
 
+  // Whether the highlighted result was chosen (the arrows, the pointer)
+  // rather than being first: an offered action runs on Enter only then.
+  const [chosen, setChosen] = useState(false);
+  const suggested = new Set(groups.filter((g) => g.suggested).flatMap((g) => g.results.map((r) => r.id)));
+
   const setQuery = (q: string) => {
     setQueryState(q);
+    setChosen(false);
     setActiveState(0);
     setConfirming(null);
     setNotice(null);
   };
   const setActive = (i: number) => {
     setActiveState(i);
+    setChosen(true);
     setConfirming(null);
   };
 
   async function run(a: PaletteAction) {
+    if (running.current) return;
+    running.current = true;
     setConfirming(null);
     setNotice({ tone: "busy", text: `${a.label}…` });
     // Its own route (the Monitor's, or the buttons'), with its checks; a
@@ -96,10 +114,13 @@ export function useSiteSearchState(index: SearchIndex, done: () => void) {
       const body = res ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;
       setNotice({ tone: "error", text: `${a.label} didn't work${body?.error ? `: ${body.error}` : "."}` });
     }
+    running.current = false;
+    refocus?.();
   }
 
   function go(r: SearchResult) {
     if (r.action) {
+      if (running.current) return;
       if (r.action.destructive && confirming !== r.id) setConfirming(r.id);
       else void run(r.action);
       return;
@@ -116,10 +137,13 @@ export function useSiteSearchState(index: SearchIndex, done: () => void) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!results.length) return;
       e.preventDefault();
-      setActive((active + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
+      setActive((current + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
     } else if (e.key === "Enter") {
       if (activeResult) {
         e.preventDefault();
+        // An action the search only offered isn't run by Enter as it
+        // stands first: the arrows choose it (#656).
+        if (activeResult.action && suggested.has(activeResult.id) && !chosen) return;
         go(activeResult);
       }
     } else if (e.key === "Escape") {

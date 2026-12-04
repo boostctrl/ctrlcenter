@@ -28,15 +28,42 @@ describe("the kiosk (#548)", () => {
         <p>The board</p>
       </Kiosk>
     );
-    const [corner] = screen.getAllByRole("button", { name: "Hold for three seconds to leave the kiosk" });
-    fireEvent.pointerDown(corner);
+    // Held anywhere in the top-left corner of the page.
+    fireEvent.pointerDown(window, { clientX: 10, clientY: 10, pointerId: 1 });
     act(() => void vi.advanceTimersByTime(2000));
-    fireEvent.pointerUp(corner);
+    fireEvent.pointerUp(window, { clientX: 10, clientY: 10, pointerId: 1 });
     act(() => void vi.advanceTimersByTime(2000));
     expect(assigned).toEqual([]);
-    fireEvent.pointerDown(corner);
+    // Moved out of the corner, it's let go.
+    fireEvent.pointerDown(window, { clientX: 10, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 300, clientY: 300, pointerId: 1 });
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(assigned).toEqual([]);
+    fireEvent.pointerDown(window, { clientX: window.innerWidth - 10, clientY: window.innerHeight - 10, pointerId: 2 });
     act(() => void vi.advanceTimersByTime(3000));
     expect(assigned).toEqual(["/b/media"]);
+  });
+
+  it("lets a tap through to what's in a corner, and drifts without a transform (#656)", () => {
+    const { container } = render(
+      <Kiosk exit="/">
+        <p>board</p>
+      </Kiosk>
+    );
+    for (const corner of screen.getAllByRole("button", { name: "Hold for three seconds to leave the kiosk" })) {
+      expect(corner.className).toContain("pointer-events-none");
+    }
+    // A transform would make the wrapper the box a fixed overlay is placed in.
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper.style.transform).toBe("");
+    expect(wrapper.style.position).toBe("relative");
+  });
+
+  it("knows the corners", async () => {
+    const { cornerAt } = await import("./Kiosk");
+    expect(cornerAt(5, 5, 1000, 800)).toBe("top-0 left-0");
+    expect(cornerAt(995, 795, 1000, 800)).toBe("bottom-0 right-0");
+    expect(cornerAt(500, 5, 1000, 800)).toBeNull();
   });
 
   it("has a corner in each of the four, and leaves by the keyboard too", () => {

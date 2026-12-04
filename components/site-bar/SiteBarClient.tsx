@@ -57,7 +57,11 @@ export default function SiteBarClient(props: SiteBarProps) {
   const listId = useId();
   const menuId = useId();
 
-  const search = useSiteSearchState(index, () => inputRef.current?.blur());
+  const search = useSiteSearchState(
+    index,
+    () => inputRef.current?.blur(),
+    () => inputRef.current?.focus()
+  );
   const { query, setQuery, groups, results, activeResult, setActive, go, confirming, notice } = search;
   const open = focused && query.trim() !== "" && searchField;
   // Customize (#642, #643): your own changes to the board you're on, for
@@ -78,6 +82,9 @@ export default function SiteBarClient(props: SiteBarProps) {
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
       const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+      // Below the bar's breakpoint (md, 48rem) its field isn't shown: the
+      // keys are the browser's then (#656).
+      if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 48rem)").matches) return;
       if ((e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         inputRef.current?.focus();
@@ -172,7 +179,7 @@ export default function SiteBarClient(props: SiteBarProps) {
                 }}
                 onBlur={() => setFocused(false)}
                 onKeyDown={(e) => search.onKey(e, () => inputRef.current?.blur())}
-                className="h-8 min-w-0 flex-1 bg-transparent text-sm text-fg placeholder-fg/45 outline-none"
+                className="h-8 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-ink-50"
               />
               <kbd className="inline-flex h-5 shrink-0 items-center rounded-md border border-fg/15 px-1.5 text-[11px] font-normal text-ink-50">Ctrl K</kbd>
             </div>
