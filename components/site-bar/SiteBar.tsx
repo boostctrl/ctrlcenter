@@ -3,12 +3,13 @@ import { navPages } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
 import { groupName } from "@/lib/groups";
 import { boardApps } from "@/lib/schema";
+import { readMemberNotifications, unreadCount } from "@/lib/member-notifications";
 import SiteBarClient, { type MenuPlace } from "./SiteBarClient";
 
 type Public = Awaited<ReturnType<typeof readPublicConfig>>;
 
 // Where the page is: a board by its id, or one of the pages.
-export type SiteBarCurrent = `board:${string}` | "status" | "weather" | "calendar" | "help" | "account" | "admin" | null;
+export type SiteBarCurrent = `board:${string}` | "status" | "weather" | "calendar" | "help" | "account" | "notifications" | "admin" | null;
 
 const initials = (name: string) => {
   const words = name.trim().split(/[\s._-]+/).filter(Boolean);
@@ -55,6 +56,8 @@ export default async function SiteBar({
     .map((p) => ({ ...p, current: current === p.id }));
   const account = viewer && !viewer.token ? viewer.account : null;
   const name = account ? account.name || account.id : "";
+  // The bell (#635): only while an admin has members' notifications on.
+  const unread = account && settings.alerts.members.enabled ? unreadCount(await readMemberNotifications(account.id)) : null;
   return (
     <SiteBarClient
       index={{
@@ -82,6 +85,7 @@ export default async function SiteBar({
       onBoard={onBoard}
       here={here}
       current={current}
+      unread={unread}
     />
   );
 }

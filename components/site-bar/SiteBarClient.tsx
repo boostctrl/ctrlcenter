@@ -12,6 +12,7 @@ import { Glyph, type GlyphName } from "./glyphs";
 import { ResultsList, optionId, useSiteSearchState } from "./Results";
 import { CURRENT, DROP, GROUP, ITEM, ITEM_ICON } from "./styles";
 import BottomBar from "./BottomBar";
+import { BellBadge, NotificationsItem, unreadWords, useUnread } from "./Bell";
 import PlaceNote from "./PlaceNote";
 import ReauthDialog from "@/components/admin/ReauthDialog";
 
@@ -46,6 +47,9 @@ export type SiteBarProps = {
   here: string;
   // Where the page is: a board by its id, or a page (see SiteBar).
   current: string | null;
+  // How many of their notifications are new (#635), while an admin has
+  // members' notifications on; null when they're off, or for a visitor.
+  unread?: number | null;
 };
 
 // The results drop under the field: centred under it in the middle, from
@@ -59,6 +63,7 @@ const RESULTS_AT: Record<SearchAlign, string> = {
 
 export default function SiteBarClient(props: SiteBarProps) {
   const { index, searchField, searchAlign = "center", backdrop, boards, pages, you, admin, onBoard, here } = props;
+  const unread = useUnread(props.unread ?? null);
   // The board's editor is on offer (an admin's, never on My board, #643).
   const { editing, setEditing, isAdmin: canEdit } = useEditMode();
   const customize = useCustomize();
@@ -244,15 +249,19 @@ export default function SiteBarClient(props: SiteBarProps) {
             >
               {/* Named in words, not by aria-label: a label that leaves out
                   the initials on show reads as a mismatch to voice control. */}
-              <span className="sr-only">{you ? `Menu, ${you.name}` : "Menu"}</span>
+              <span className="sr-only">
+                {you ? `Menu, ${you.name}` : "Menu"}
+                {unread ? `, ${unreadWords(unread)} notifications` : ""}
+              </span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
                 <path d="M4 7h16M4 12h16M4 17h16" />
               </svg>
               <span
                 aria-hidden
-                className="inline-flex h-[1.625rem] w-[1.625rem] items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-from),var(--accent-to))] text-[10px] font-extrabold text-[var(--accent-fg,#0b0712)]"
+                className="relative inline-flex h-[1.625rem] w-[1.625rem] items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-from),var(--accent-to))] text-[10px] font-extrabold text-[var(--accent-fg,#0b0712)]"
               >
                 {you ? you.initials : <Glyph name="account" size={14} />}
+                <BellBadge unread={unread} />
               </span>
             </button>
             </div>
@@ -302,6 +311,7 @@ export default function SiteBarClient(props: SiteBarProps) {
                       </span>
                       My account
                     </Link>
+                    {unread !== null && <NotificationsItem unread={unread} current={props.current === "notifications"} />}
                     {customizeItem}
                     {/* The layout editor, which changes the board for
                         everyone: not Customize, which is yours alone. */}
@@ -364,7 +374,7 @@ export default function SiteBarClient(props: SiteBarProps) {
           )}
         </div>
       </header>
-      <BottomBar props={props} />
+      <BottomBar props={props} unread={unread} />
       {/* The palette's destructive actions ask the admin to confirm it's
           them (#546), on any page. */}
       {index.actions && <ReauthDialog />}

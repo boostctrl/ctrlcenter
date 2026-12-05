@@ -1,0 +1,83 @@
+// What each person is told (#635): an app they follow, and can see, going
+// down or coming back. Warnings stay with the admin's channels. The poller
+// hands over each round's transitions; the pure part below picks who gets
+// what, and notifyMembers adds it to their feeds.
+import { downtimeWords, type AlertEvent } from "./alerts";
+import { accountsOf } from "./accounts";
+import { canSee, type Viewing, type Visible } from "./visibility";
+import { readMemberNotifications, type FeedEntry, type MemberNotifications } from "./member-notifications";
+import { tellMembers, type MemberSite } from "./member-email";
+import { log, errorReason } from "./log";
+import type { AuthConfig } from "./schema/auth";
+
+export type FollowedApp = Visible & { id: string; name: string };
+
+// The accounts that can be told anything: every one that can sign in.
+export function notifiedAccounts(auth: AuthConfig): (Viewing & { id: string })[] {
+  return accountsOf(auth)
+    .filter((u) => u.enabled)
+    .map((u) => ({ id: u.id, account: { id: u.id, groups: u.groups }, isAdmin: u.role === "admin" }));
+}
+
+let seq = 0;
+const entryId = (at: number) => `${at.toString(36)}-${(++seq).toString(36)}`;
+
+// An app's down or recovery, as a feed says it.
+export function appEntry(event: AlertEvent, app: { id: string; name: string }, at: number): FeedEntry | null {
+  if (event.type === "down") return { id: entryId(at), at, kind: "down", title: `${app.name} is down`, app: app.id };
+  if (event.type !== "up") return null;
+  return {
+    id: entryId(at),
+    at,
+    kind: "up",
+    title: `${app.name} is back up`,
+    ...(event.downtime !== undefined ? { detail: `Down for about ${downtimeWords(event.downtime)}` } : {}),
+    app: app.id,
+  };
+}
+
+// Who is told of which transitions: each account that follows the app and
+// can see it now.
+export function appFeeds(
+  events: readonly AlertEvent[],
+  apps: readonly FollowedApp[],
+  accounts: readonly (Viewing & { id: string })[],
+  choices: ReadonlyMap<string, Pick<MemberNotifications, "apps">>,
+  at: number
+): Map<string, FeedEntry[]> {
+  const byId = new Map(apps.map((a) => [a.id, a]));
+  const out = new Map<string, FeedEntry[]>();
+  for (const account of accounts) {
+    const follows = new Set(choices.get(account.id)?.apps ?? []);
+    if (follows.size === 0) continue;
+    const add: FeedEntry[] = [];
+    for (const event of events) {
+      const app = byId.get(event.id);
+      if (!app || !follows.has(app.id) || !canSee(app, account)) continue;
+      const entry = appEntry(event, app, at);
+      if (entry) add.push(entry);
+    }
+    if (add.length > 0) out.set(account.id, add);
+  }
+  return out;
+}
+
+// Tell those who follow the apps of a round's transitions: in their feeds,
+// and by email for whoever has it on. Best-effort: none of it stops the
+// poller.
+export async function notifyMembers(
+  events: readonly AlertEvent[],
+  apps: readonly FollowedApp[],
+  auth: AuthConfig,
+  site: MemberSite,
+  at = Date.now()
+): Promise<void> {
+  if (events.length === 0) return;
+  try {
+    const accounts = notifiedAccounts(auth);
+    const choices = new Map(await Promise.all(accounts.map(async (a) => [a.id, await readMemberNotifications(a.id)] as const)));
+    await tellMembers(appFeeds(events, apps, accounts, choices, at), site, at);
+  } catch (e) {
+    log.warn("members' notifications failed", { reason: errorReason(e) });
+  }
+}

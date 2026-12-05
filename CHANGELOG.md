@@ -42,6 +42,17 @@ here.
   whether it plays as Direct Play, Direct Stream or Transcode, and when it
   isn't playing direct, why: the video, the audio, the subtitles, the
   container or the bandwidth. (#721)
+- **A notification bell for everyone who signs in.** Turn on **Members'
+  notifications** on Admin → Alerts, and each person can follow the apps
+  they can see under My account → Notifications. When one goes down or comes
+  back, a little bell with the count shows on their menu, and Notifications
+  opens a list of what happened, kept for 30 days. They can also be told of
+  maintenance and of the status page's announcements and the banner. It's
+  off until an admin turns it on, needs no alert channel, and warnings stay
+  with the admin. Pick an email channel under **Their email goes through**
+  and they can have the same by email too, once they've confirmed their
+  address with a code and turned it on, with quiet hours of their own in
+  their own time zone. (#635)
 
 ### Changed
 

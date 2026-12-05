@@ -358,6 +358,28 @@ describe("the site bar's menu", () => {
     expect(document.activeElement).toBe(button);
   });
 
+  // #635: the bell, while an admin has members' notifications on.
+  it("rings a little bell on the menu with what's new, and lists Notifications", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SiteBarClient {...base} unread={3} />);
+    const button = screen.getByRole("button", { name: "Menu, Kim Lee, 3 new notifications" });
+    expect(container.querySelectorAll("[data-bell]")).toHaveLength(2);
+    await user.click(button);
+    const menu = screen.getByRole("navigation", { name: "Site menu" });
+    expect(within(menu).getByRole("link", { name: /^Notifications/ }).getAttribute("href")).toBe("/notifications");
+    within(menu).getByText("3 new");
+  });
+
+  it("has no bell while they're off, nor one with nothing new", async () => {
+    const user = userEvent.setup();
+    const { container, rerender } = render(<SiteBarClient {...base} unread={null} />);
+    expect(container.querySelector("[data-bell]")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Menu, Kim Lee" }));
+    expect(within(screen.getByRole("navigation", { name: "Site menu" })).queryByRole("link", { name: /^Notifications/ })).toBeNull();
+    rerender(<SiteBarClient {...base} unread={0} />);
+    expect(container.querySelector("[data-bell]")).toBeNull();
+  });
+
   it("offers a visitor Settings and Sign in, back to this page", async () => {
     const user = userEvent.setup();
     render(<SiteBarClient {...base} you={null} here="/status" />);

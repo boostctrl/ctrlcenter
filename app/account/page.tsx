@@ -9,7 +9,10 @@ import SiteBar from "@/components/site-bar/SiteBar";
 import { openingSection } from "@/lib/account-page";
 import { visibleBoards } from "@/lib/nav";
 import { resolveLayout } from "@/lib/layout";
-import { boardName } from "@/lib/schema";
+import { boardName, monitoredApps } from "@/lib/schema";
+import { readMemberNotifications } from "@/lib/member-notifications";
+import { emailOffered, emailView, memberZone } from "@/lib/member-email";
+import type { NotificationChoices } from "@/components/account/NotificationsSection";
 import { WIDGET_LABELS } from "@/lib/layout";
 import { myBoardChoices } from "@/lib/my-board";
 import { instanceLabels } from "@/lib/widgets/labels";
@@ -71,6 +74,26 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     }
   }
 
+  // What its bell tells it about (#635), while an admin has members'
+  // notifications on: the apps it can see that have a status check.
+  let notifications: NotificationChoices | null = null;
+  if (account && settings.alerts.members.enabled) {
+    const n = await readMemberNotifications(account.id);
+    const apps = monitoredApps(config.apps).map((a) => ({ id: a.id, name: a.name }));
+    const shown = new Set(apps.map((a) => a.id));
+    notifications = {
+      apps,
+      following: n.apps.filter((a) => shown.has(a)),
+      announcements: n.announcements,
+      checks: settings.statusChecks,
+      // Email, the second way (#635), while an admin offers it.
+      emailOffered: await emailOffered(),
+      email: emailView(n.email),
+      quiet: n.quiet,
+      zone: await memberZone(account.id, settings.timezone || "UTC"),
+    };
+  }
+
   return (
     <>
       <SiteBar site={pub} current="account" here="/account" />
@@ -88,6 +111,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
               .map((w) => ({ id: w.id, name: labels[w.id] ?? WIDGET_LABELS[w.type] })),
           }))}
           groups={[...groups].map(([id, name]) => ({ id, name }))}
+          notifications={notifications}
           widgets={account ? myBoardChoices(config, viewer, config.apps, isAdmin).map((w) => ({ id: w.id, name: labels[w.id] ?? w.id })) : []}
           theme={{
             packs: resolveThemePacks(config.themes),

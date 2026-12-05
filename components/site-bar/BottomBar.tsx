@@ -10,6 +10,7 @@ import { ResultsList, optionId, useSiteSearchState } from "./Results";
 import { CURRENT, GROUP, ITEM, ITEM_ICON } from "./styles";
 import type { MenuPlace, SiteBarProps } from "./SiteBarClient";
 import PlaceNote from "./PlaceNote";
+import { BellBadge, NotificationsItem, unreadWords } from "./Bell";
 
 // The bottom bar (#641): the site bar's phone form, along the bottom edge
 // in place of the floating corner button and the strip of page links.
@@ -21,25 +22,42 @@ import PlaceNote from "./PlaceNote";
 const TAB =
   "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors focus-visible:bg-fg/[0.06]";
 
-function Tab({ href, label, glyph, current, avatar }: { href: string; label: string; glyph: GlyphName; current: boolean; avatar?: string }) {
+function Tab({
+  href,
+  label,
+  glyph,
+  current,
+  avatar,
+  unread = null,
+}: {
+  href: string;
+  label: string;
+  glyph: GlyphName;
+  current: boolean;
+  avatar?: string;
+  // The bell's count, on the account tab (#635).
+  unread?: number | null;
+}) {
   return (
     <Link href={href} aria-current={current ? "page" : undefined} className={`${TAB} ${current ? "text-fg" : "text-ink-60"}`}>
       {avatar ? (
         <span
           aria-hidden
-          className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-from),var(--accent-to))] text-[10px] font-extrabold text-[var(--accent-fg,#0b0712)]"
+          className="relative inline-flex h-6 w-6 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-from),var(--accent-to))] text-[10px] font-extrabold text-[var(--accent-fg,#0b0712)]"
         >
           {avatar}
+          <BellBadge unread={unread} />
         </span>
       ) : (
         <Glyph name={glyph} size={22} />
       )}
       {label}
+      {unread ? <span className="sr-only">, {unreadWords(unread)} notifications</span> : null}
     </Link>
   );
 }
 
-export default function BottomBar({ props }: { props: SiteBarProps }) {
+export default function BottomBar({ props, unread = null }: { props: SiteBarProps; unread?: number | null }) {
   const { index, searchField, boards, pages, you, admin, onBoard, current, here } = props;
   const { setEditing, isAdmin: canEdit } = useEditMode();
   const customize = useCustomize();
@@ -116,6 +134,7 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
             {boards.map(place)}
             <div className={GROUP}>Pages</div>
             {pages.map(place)}
+            {unread !== null && <NotificationsItem unread={unread} current={current === "notifications"} />}
             {/* Customize (#642, #643), yours alone, for anyone on a board;
                 the layout editor, for everyone, the admin's. */}
             {onBoard && (
@@ -243,7 +262,7 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
           </button>
         )}
         {status && <Tab href={status.href} label="Status" glyph="status" current={status.current} />}
-        <Tab href="/account" label={you ? "My account" : "Settings"} glyph="account" current={current === "account"} avatar={you?.initials} />
+        <Tab href="/account" label={you ? "My account" : "Settings"} glyph="account" current={current === "account"} avatar={you?.initials} unread={unread} />
       </nav>
     </>
   );

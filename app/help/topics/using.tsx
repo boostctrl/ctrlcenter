@@ -213,6 +213,32 @@ export function Favorites() {
           on it as on any board.
         </P>
       </Part>
+      <Part title="Notifications">
+        <P>
+          When an admin has turned members&apos; notifications on, signing
+          in gives you a bell. Choose what it tells you about under{" "}
+          <strong>My account → Notifications</strong>: the apps you follow,
+          from the ones you can see that have a status check, and whether
+          you want the site&apos;s maintenance and announcements.
+          Maintenance on an app you follow comes either way. When a
+          followed app goes down or comes back, a little bell with the
+          count shows on your menu (on a phone, on the My account tab), and{" "}
+          <strong>Notifications</strong> in the menu opens the list: what
+          happened, when, and for maintenance when it ends, in your own time
+          zone. Opening it marks everything read; <strong>Clear all</strong>{" "}
+          empties it. It keeps 30 days. Warnings, such as a certificate near
+          its end, stay with the admin.
+        </P>
+        <P>
+          When the admin offers it, you can have the same notifications by
+          email too. Enter your address, then the code it&apos;s sent, and
+          turn on <strong>Email me these too</strong>; nothing goes to an
+          address until its code is entered. <strong>Quiet hours</strong>{" "}
+          hold your email back through a daily window, by your own time
+          zone from Preferences, and what waited comes as one email when it
+          ends. The bell still counts as things happen.
+        </P>
+      </Part>
     </>
   );
 }
@@ -227,8 +253,8 @@ export function YourSettings() {
           bar&apos;s menu, and the bottom bar on a phone). Its sections run down the side, each saying
           where it stands, and open beside them; on a phone they&apos;re a
           list, and each opens full screen. Signed in, you have Profile,
-          Look, Preferences, Your dashboard, Sign-in, Sessions and API
-          tokens; as a visitor, Look, Preferences and Favorites. Everything
+          Look, Preferences, Your dashboard, Notifications (while an admin
+          has them on), Sign-in, Sessions and API tokens; as a visitor, Look, Preferences and Favorites. Everything
           saves as you change it. As a visitor, it&apos;s saved in this
           browser only. Signed in, it&apos;s kept with your account too, so
           your look, favorites and settings follow you to every device and

@@ -1,7 +1,8 @@
 "use client";
 
 import { STATUS_RANGES } from "@/lib/status";
-import { Card, ControlRow, NumberRow } from "../ui";
+import { channelNamer } from "@/lib/alert-channels";
+import { Card, ControlRow, NumberRow, SelectField } from "../ui";
 import { ChipGroup } from "@/components/ChipGroup";
 import { INTERVAL_PRESETS } from "./constants";
 import type { SettingsDraft } from "./useSettingsDraft";
@@ -92,6 +93,64 @@ export default function MonitoringSection({ d, only }: { d: SettingsDraft; only:
       </Card>
       )}
 
+      {/* Each person's own bell (#635): apart from the alerts above, so
+          members can be told without the admin's channels. */}
+      {only === "alerts" && (
+        <Card
+          title="Members' notifications"
+          intro="Let everyone who signs in follow the apps they can see, and get a bell that tells them when one goes down or comes back, and of maintenance and announcements. Each chooses on their account page. Off, nobody sees any of it. Needs the status checks, not a channel."
+          toggle={{
+            checked: alerts.members.enabled,
+            onChange: (enabled) => updateAlerts({ members: { ...alerts.members, enabled } }),
+            label: "Members' notifications",
+          }}
+        >
+          {alerts.members.enabled && <MemberEmail d={d} />}
+        </Card>
+      )}
+
     </>
+  );
+}
+
+// Whether members may have their notifications by email too, and through
+// which email channel: its server and From, with each person's own address
+// in place of its To. They confirm the address with a code first, and it
+// stays off until they turn it on. The channel's own switch is about your
+// alerts, so it can be off.
+function MemberEmail({ d }: { d: SettingsDraft }) {
+  const { alerts, updateAlerts } = d;
+  const name = channelNamer(alerts.channels);
+  const emails = alerts.channels.filter((c) => c.type === "email");
+  const picked = emails.find((c) => c.id === alerts.members.emailChannel);
+  const ready = picked && picked.smtp.host.trim() && picked.smtp.from.trim();
+  // A channel since removed still reads as picked, so the choice can be seen
+  // and changed.
+  const gone = alerts.members.emailChannel && !picked;
+  return (
+    <SelectField
+      label="Their email goes through"
+      value={alerts.members.emailChannel}
+      onChange={(e) => updateAlerts({ members: { ...alerts.members, emailChannel: e.target.value } })}
+      hint={
+        !alerts.members.emailChannel
+          ? emails.length
+            ? "No email: their bell alone."
+            : "No email: their bell alone. Add an email channel below to offer it."
+          : gone
+            ? "That channel is gone, so nobody is emailed. Pick another."
+            : ready
+              ? "Each person confirms their address with a code, then turns it on. Their quiet hours are their own."
+              : "That channel needs its server and From before anyone can be emailed."
+      }
+    >
+      <option value="">No email</option>
+      {emails.map((c) => (
+        <option key={c.id} value={c.id}>
+          {name(c)}
+        </option>
+      ))}
+      {gone && <option value={alerts.members.emailChannel}>A removed channel</option>}
+    </SelectField>
   );
 }

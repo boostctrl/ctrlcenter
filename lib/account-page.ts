@@ -5,7 +5,7 @@ export const ACCOUNT_PATH = "/account";
 // The address it had before, an alias now: the one place that names it.
 export const OLD_ACCOUNT_PATH = "/you";
 
-export const ACCOUNT_SECTIONS = ["profile", "look", "preferences", "dashboard", "sign-in", "sessions", "tokens"] as const;
+export const ACCOUNT_SECTIONS = ["profile", "look", "preferences", "dashboard", "notifications", "sign-in", "sessions", "tokens"] as const;
 export type AccountSection = (typeof ACCOUNT_SECTIONS)[number];
 
 const isSection = (v: unknown): v is AccountSection => (ACCOUNT_SECTIONS as readonly unknown[]).includes(v);

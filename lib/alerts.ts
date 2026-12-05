@@ -1142,13 +1142,20 @@ function mergeRecovery(subject: AlertSubject, at: number, timeZone: string): Set
 // keep their order. A channel removed or switched off meanwhile takes its
 // queue with it. Never throws.
 let retrying = false;
-export async function retryDeliveries(config: AlertConfig, intervalMinutes: number, now = Date.now(), timeZone = "UTC"): Promise<void> {
+export async function retryDeliveries(
+  config: AlertConfig,
+  intervalMinutes: number,
+  now = Date.now(),
+  timeZone = "UTC",
+  // Channels that aren't in the list: members' email (#635).
+  extra: readonly AlertChannel[] = []
+): Promise<void> {
   if (retrying) return;
   retrying = true;
   try {
     await loadAlertState();
     const intervalMs = Math.max(1, intervalMinutes) * 60_000;
-    const live = new Map(activeChannels(config).map((ch) => [ch.id, ch]));
+    const live = new Map([...activeChannels(config), ...extra].map((ch) => [ch.id, ch]));
     const drop = (key: string) => {
       const book = pendingBook();
       book.delete(key);
@@ -1193,7 +1200,8 @@ export async function retryDeliveries(config: AlertConfig, intervalMinutes: numb
         // Nor during the channel's quiet hours: held for its summary, or
         // dropped, as a new one would be.
         const kind = p.quiet ?? (p.out.kind === "alert" ? quietKindOf(p.out.event.type) : "webhooks");
-        const due = quietUntil(ch, kind, now, timeZone);
+        const zone = zoneOf(ch, timeZone);
+        const due = quietUntil(ch, kind, now, zone);
         if (due !== null) {
           if (ch.quiet.drop) {
             drop(key);
@@ -1202,7 +1210,7 @@ export async function retryDeliveries(config: AlertConfig, intervalMinutes: numb
           }
           if (holdUntil(reportOf(p.out).content, { channel: ch.id, due, send: sendHeld })) {
             drop(key);
-            const until = normalizeIntlSpaces(formatInZone(new Date(due), timeZone, { hour: "numeric", minute: "2-digit" }));
+            const until = normalizeIntlSpaces(formatInZone(new Date(due), zone, { hour: "numeric", minute: "2-digit" }));
             await line("held", `quiet hours, in the summary at ${until}`);
             continue;
           }
@@ -1263,7 +1271,8 @@ const sendHeld = async (c: NotificationContent, channel: string) => (await impor
 // set to drop them, goes nowhere. An event the store has no room to hold is
 // sent after all. A test or a sample never comes this way: it is sent
 // whatever the hour.
-async function deliverOrHold(ch: AlertChannel, label: string, out: Outgoing, kind: QuietKind, timeZone: string): Promise<void> {
+async function deliverOrHold(ch: AlertChannel, label: string, out: Outgoing, kind: QuietKind, siteZone: string): Promise<void> {
+  const timeZone = zoneOf(ch, siteZone);
   const due = quietUntil(ch, kind, Date.now(), timeZone);
   if (due === null) return deliverLogged(ch, label, out, kind);
   if (ch.quiet.drop) {
@@ -1277,6 +1286,48 @@ async function deliverOrHold(ch: AlertChannel, label: string, out: Outgoing, kin
   log.info("quiet hours: event held", { channel: label, kind, until: new Date(due).toISOString() });
   const until = normalizeIntlSpaces(formatInZone(new Date(due), timeZone, { hour: "numeric", minute: "2-digit" }));
   await recordDelivery(ch.id, { at: Date.now(), what: titleOf(out), outcome: "held", detail: `quiet hours, in the summary at ${until}` });
+}
+
+// A member's own email (#635), as a channel no list shows: the email
+// channel the admin picked, its server and From, to the address they
+// confirmed, holding everything through their own quiet hours, by their own
+// time zone. Its deliveries wait and are tried again as a channel's do.
+export const MEMBER_CHANNEL_PREFIX = "member:";
+export type MemberChannel = AlertChannel & { timeZone?: string };
+const zoneOf = (ch: AlertChannel, siteZone: string): string => (ch as MemberChannel).timeZone || siteZone;
+
+export function memberChannel(
+  mailer: AlertChannel,
+  account: string,
+  address: string,
+  quiet: { enabled: boolean; start: string; end: string },
+  timeZone?: string
+): MemberChannel {
+  return {
+    ...mailer,
+    id: `${MEMBER_CHANNEL_PREFIX}${account}`,
+    name: `${account}'s email`,
+    enabled: true,
+    onWebhooks: true,
+    onSecurity: false,
+    apps: [],
+    smtp: { ...mailer.smtp, to: address },
+    quiet: { enabled: quiet.enabled, start: quiet.start, end: quiet.end, hold: ["outages", "warnings", "webhooks", "security"], drop: false },
+    ...(timeZone ? { timeZone } : {}),
+  };
+}
+
+// One of a member's notifications, by their email: now, or held for their
+// quiet hours, and tried again if their server can't take it.
+export function emailMember(ch: MemberChannel, c: NotificationContent, ctx: NotificationContext): Promise<void> {
+  return deliverOrHold(ch, ch.name, { kind: "notification", content: c, ctx }, "webhooks", ctx.timeZone);
+}
+
+// Once, now, whatever the hour, and never again: the code that confirms a
+// member's address. What became of it, to tell them.
+export async function emailOnce(ch: AlertChannel, c: NotificationContent, ctx: NotificationContext): Promise<ChannelResult> {
+  const { ok, detail } = await deliver(ch, { kind: "notification", content: c, ctx });
+  return { ok, detail };
 }
 
 // Relay one free-form notification (#204) out to every active channel that
@@ -1303,8 +1354,15 @@ export async function sendNotification(
 // Send one channel what it held through its quiet hours (#541), now they are
 // over: to that channel alone, whatever the hour, and nowhere when it has
 // been removed or switched off meanwhile.
-export async function sendToChannel(config: AlertConfig, channelId: string, c: NotificationContent, ctx: NotificationContext): Promise<void> {
-  const ch = activeChannels(config).find((x) => x.id === channelId);
+export async function sendToChannel(
+  config: AlertConfig,
+  channelId: string,
+  c: NotificationContent,
+  ctx: NotificationContext,
+  // A member's email (#635), which isn't in the list.
+  extra: readonly AlertChannel[] = []
+): Promise<void> {
+  const ch = [...activeChannels(config), ...extra].find((x) => x.id === channelId);
   if (!ch) {
     log.info("quiet hours: summary dropped, its channel is gone or off", { channel: channelId });
     return;
@@ -1474,9 +1532,11 @@ export async function dispatchAlerts(
 // Called by the poller each tick. `priorStreaks` is each app's run of failed
 // checks from BEFORE this tick (from history), used once to seed the in-memory
 // state so a restart neither re-alerts an app that was already down nor loses
-// a down still being confirmed (#391). No-op when
-// alerts are off or no channel is active. Each transition (and warning) goes
-// to every channel whose event and app filters take it.
+// a down still being confirmed (#391). Each transition (and warning) goes
+// to every channel whose event and app filters take it, while alerts are on
+// and a channel is active. Returns the apps' downs and recoveries, for the
+// members who follow them (#635): worked out while members' notifications
+// are on too, whatever the channels.
 export async function processAlerts(
   results: { id: string; up: boolean; warning?: string }[],
   apps: { id: string; name: string; url: string }[],
@@ -1486,9 +1546,9 @@ export async function processAlerts(
   // How long each app that just came back had been down, in seconds (#566):
   // from the status history, which keeps an outage's start across a restart.
   downtimes?: Map<string, number>
-): Promise<void> {
-  if (!config.enabled) return;
-  if (activeChannels(config).length === 0) return;
+): Promise<AlertEvent[]> {
+  const channels = config.enabled && activeChannels(config).length > 0;
+  if (!channels && !config.members.enabled) return [];
   g.__ctrlcenterAlertState ??= seedState(priorStreaks, config.confirmations);
   // Recoveries are always computed; each channel decides whether it wants them.
   const { next, events } = evaluateTransitions(g.__ctrlcenterAlertState, results, {
@@ -1500,6 +1560,8 @@ export async function processAlerts(
     const downtime = event.type === "up" ? downtimes?.get(event.id) : undefined;
     if (downtime !== undefined) event.downtime = downtime;
   }
+  const transitions = [...events];
+  if (!channels) return transitions;
   // Warnings keep their own state (#310), saved beside the config (#559) so a
   // restart neither announces an app still warning once more nor restarts
   // its daily reminder. An app no longer monitored takes its warning along.
@@ -1520,4 +1582,5 @@ export async function processAlerts(
     at,
     site
   );
+  return transitions;
 }

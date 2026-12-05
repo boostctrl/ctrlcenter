@@ -975,6 +975,27 @@ describe("processAlerts", () => {
     ["b", 0],
   ]);
 
+  // #635: members are told of the apps they follow without the admin's
+  // channels, so the transitions are worked out for them too.
+  it("works out the downs and recoveries for members' notifications, with alerts off", async () => {
+    const config = alertsSchema.parse({ enabled: false, confirmations: 1, members: { enabled: true } });
+    expect(await processAlerts([{ id: "a", up: false }], apps, config, prior)).toEqual([{ id: "a", type: "down" }]);
+    expect(await processAlerts([{ id: "a", up: true }], apps, config, prior, undefined, new Map([["a", 300]]))).toEqual([
+      { id: "a", type: "up", downtime: 300 },
+    ]);
+    expect(hits()).toEqual([]);
+    // Neither on: nothing to work out.
+    expect(await processAlerts([{ id: "b", up: false }], apps, alertsSchema.parse({ confirmations: 1 }), prior)).toEqual([]);
+  });
+
+  it("hands back the transitions it sent, without the warnings", async () => {
+    const config = alertsSchema.parse({ enabled: true, confirmations: 1, channels: [channel({ id: "all", url: "https://all.test" })] });
+    expect(await processAlerts([{ id: "a", up: false }, { id: "b", up: true, warning: "Certificate expires in 3 days" }], apps, config, prior)).toEqual([
+      { id: "a", type: "down" },
+    ]);
+    expect(hits()).toHaveLength(2);
+  });
+
   it("sends each transition only to the channels whose filters take it", async () => {
     const config = alertsSchema.parse({
       enabled: true,

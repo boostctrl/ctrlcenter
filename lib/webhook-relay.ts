@@ -7,7 +7,8 @@
 // lives apart from lib/webhook-digest.ts, which knows nothing of channels
 // or config.
 import { readConfigInternal } from "./config";
-import { anyChannelReady, sendNotification, sendToChannel } from "./alerts";
+import { MEMBER_CHANNEL_PREFIX, anyChannelReady, sendNotification, sendToChannel } from "./alerts";
+import { memberEmailChannel } from "./member-email";
 import { reportOptions, type WebhookNotification } from "./webhooks";
 import { log } from "./log";
 
@@ -37,10 +38,21 @@ export async function relayDigest(merged: WebhookNotification): Promise<void> {
 // the Facts table switch doesn't empty it.
 export async function relayHeld(summary: WebhookNotification, channelId: string): Promise<void> {
   const { settings } = await readConfigInternal();
-  await sendToChannel(settings.alerts, channelId, summary, {
-    at: Date.now(),
-    timeZone: settings.timezone,
-    siteTitle: settings.title,
-    ...(summary.report ? { options: reportOptions(settings.webhooks) } : {}),
-  });
+  // A member's email (#635) is in no list: found by its account, while
+  // their email is still on, in their own zone.
+  const member = channelId.startsWith(MEMBER_CHANNEL_PREFIX)
+    ? await memberEmailChannel(settings, channelId.slice(MEMBER_CHANNEL_PREFIX.length))
+    : null;
+  await sendToChannel(
+    settings.alerts,
+    channelId,
+    summary,
+    {
+      at: Date.now(),
+      timeZone: member?.timeZone || settings.timezone,
+      siteTitle: settings.title,
+      ...(summary.report ? { options: reportOptions(settings.webhooks) } : {}),
+    },
+    member ? [member] : []
+  );
 }

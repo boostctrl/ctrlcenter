@@ -5,6 +5,7 @@ import { accountsOf } from "../accounts";
 import { accountGroups, removeGroup, renameGroup, withGroups } from "../account-groups";
 import { mutate, NotFoundError } from "./store";
 import { removeAccountPrefs } from "../account-prefs";
+import { removeMemberNotifications } from "../member-notifications";
 
 // Edit one account inside the write queue. The first write of any account
 // materialises `users` from the legacy fields (a file 3.0 wrote lists none);
@@ -53,6 +54,7 @@ export async function addAccount(user: User): Promise<void> {
   // A new account starts with no preferences, whatever an account of the
   // same id once left behind (#654).
   await removeAccountPrefs(user.id);
+  await removeMemberNotifications(user.id);
 }
 
 // The moment an account signed in, for the Users list.

@@ -337,6 +337,36 @@ export function Alerts() {
           restart.
         </P>
       </Part>
+      <Part title="Members' notifications">
+        <P>
+          <strong>Members&apos; notifications</strong> on{" "}
+          <strong>Admin → Alerts</strong> gives everyone who signs in a bell
+          of their own. Each chooses on their account page which apps to
+          follow, from the ones they can see that have a status check, and
+          whether they want maintenance and announcements. They&apos;re told
+          when a followed app goes down and when it comes back, after the
+          same confirmations as your channels, and of maintenance on it;
+          and, if they want them, of maintenance for the whole site and of
+          the status page&apos;s announcements and the banner, each once,
+          when it begins. Warnings stay with your channels. It needs the
+          status checks but no channel, and the Alerts switch can stay off.
+          Off, which it is until you turn it on, nobody sees the bell or the
+          section.
+        </P>
+        <P>
+          Email is a second way, offered once you pick an email channel
+          under <strong>Their email goes through</strong>. It uses that
+          channel&apos;s server and From, with each person&apos;s own address
+          in place of its To, and needs only the server and From set; the
+          channel&apos;s own switch can stay off. Each person enters their
+          address and the code it&apos;s sent (good for 30 minutes and five
+          tries, one a minute and five a day), and it stays off until they
+          turn it on. Their quiet hours are their own, by their own time
+          zone: their email waits and comes as one when the window ends,
+          while the bell counts as it happens. An email that fails is tried
+          again for an hour, as an alert is.
+        </P>
+      </Part>
       <Part title="API widgets">
         <P>
           An <strong>API widget</strong> can alert too: turn on its{" "}

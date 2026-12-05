@@ -1020,11 +1020,46 @@ async function statusPhase(run) {
       { id: "smoke-webhook", type: "webhook", enabled: false, url: `http://127.0.0.1:${closedPort}/` },
       // With quiet hours on, so the editor's third section shows them (#541).
       { id: "smoke-telegram", type: "telegram", name: "Phone", token: "smoke", apps: ["smoke-down"], quiet: { enabled: true } },
+      // Switched off, for members' email to go through (#635).
+      {
+        id: "smoke-mail",
+        type: "email",
+        name: "Mail",
+        enabled: false,
+        smtp: { host: "127.0.0.1", port: closedPort, from: "home@example.com", to: "admin@example.com" },
+      },
     ],
   };
   // Inbound webhooks with a service on, so the card shows its report
   // options and the open email preview (#347) for the audit in both schemes.
   config.settings.webhooks = { enabled: true, sonarr: { enabled: true, token: "smoke" } };
+  // Members' notifications on (#635), and the admin's feed with one of each
+  // kind in it, for the bell, the feed and the account section's audit.
+  config.settings.alerts.members = { enabled: true, emailChannel: "smoke-mail" };
+  const feedDir = path.join(path.dirname(configPath), "notifications");
+  fs.mkdirSync(feedDir, { recursive: true });
+  const feedAt = Date.now();
+  fs.writeFileSync(
+    path.join(feedDir, "admin.json"),
+    JSON.stringify({
+      version: 1,
+      values: {
+        apps: ["smoke-down"],
+        announcements: true,
+        readAt: 0,
+        // A confirmed address with email off, and quiet hours on, so the
+        // section shows all its controls and nothing is sent.
+        email: { on: false, address: "admin@example.com", confirmed: true },
+        quiet: { enabled: true, start: "22:00", end: "07:00" },
+        feed: [
+          { id: "s1", at: feedAt - 60_000, kind: "down", title: "Smoke Down is down", app: "smoke-down" },
+          { id: "s2", at: feedAt - 3_600_000, kind: "up", title: "Smoke Down is back up", detail: "Down for about 12 min", app: "smoke-down" },
+          { id: "s3", at: feedAt - 7_200_000, kind: "maintenance", title: "Maintenance: Smoke maintenance", detail: "Planned work", until: feedAt + 3_600_000 },
+          { id: "s4", at: feedAt - 86_400_000, kind: "announcement", title: "Movie night at 8" },
+        ],
+      },
+    })
+  );
   fs.writeFileSync(configPath, YAML.dump(config));
 
   // Each state as /api/status reports it.
@@ -1071,6 +1106,15 @@ async function statusPhase(run) {
     // Checks, Alerts, Announcements and Inbound webhooks with status checks
     // switched on, and something on each to list (#589).
     for (const id of ["checks", "alerts", "announcements", "webhooks"]) await run(ctx, `/admin/${id}`, `admin-${id}-on-${scheme}`);
+    // The bell's feed and what it follows (#635), the feed before it's read
+    // in the light scheme.
+    await run(ctx, "/account?section=notifications", `account-notifications-${scheme}`, async (page) => {
+      await page.getByRole("switch", { name: "Follow Smoke Down" }).waitFor({ timeout: 5_000 });
+      await page.getByRole("switch", { name: "Email me these too" }).waitFor({ timeout: 5_000 });
+    });
+    await run(ctx, "/notifications", `notifications-${scheme}`, async (page) => {
+      await page.getByText("Smoke Down is down").waitFor({ timeout: 5_000 });
+    });
     // The Overview with an app down, a window running and a certificate
     // near its end to list (#591).
     await run(ctx, ADMIN_HOME, `admin-overview-on-${scheme}`, async (page) => {
@@ -1235,10 +1279,10 @@ async function monitoringPages(ctx) {
     await editor.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor({ timeout: 10_000 });
     const channels = (await settings()).alerts.channels;
     if (channels.find((c) => c.id === "smoke-telegram")?.name !== "Pager") say("the channel's name wasn't stored");
-    if (channels.length !== 2) say("saving one channel changed how many there are");
+    if (channels.length !== 3) say("saving one channel changed how many there are");
     await page.keyboard.press("Escape");
     await editor.waitFor({ state: "detached", timeout: 5_000 });
-    if ((await page.locator("[data-row-open]").evaluateAll((els) => els.map((e) => e.textContent))).join("|") !== "Webhook|Pager")
+    if ((await page.locator("[data-row-open]").evaluateAll((els) => els.map((e) => e.textContent))).join("|") !== "Webhook|Pager|Mail")
       say("the channel list doesn't show the stored names");
 
     // The banner is switched on from its row.

@@ -13,6 +13,7 @@ import {
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { accountsOf } from "@/lib/accounts";
 import { exportAccountPrefs, importAccountPrefs, parseBundledPrefs, pruneAccountPrefs } from "@/lib/account-prefs";
+import { pruneMemberNotifications } from "@/lib/member-notifications";
 import { parseBundledIgnored, readIgnored, replaceIgnored } from "@/lib/discovery-server";
 
 // Admin-only: gated by the proxy matcher AND re-checked here, so a proxy
@@ -154,6 +155,7 @@ export async function POST(request: NextRequest) {
   await importAccountPrefs(prefs, ids);
   // An account the file doesn't have takes its preferences with it (#654).
   await pruneAccountPrefs(ids);
+  await pruneMemberNotifications(ids);
   if (ignored) await replaceIgnored(ignored);
   if (notes.data.length > 0) {
     await loadHistory();

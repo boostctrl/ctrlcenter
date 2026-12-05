@@ -12,6 +12,9 @@ import { mapLimit } from "./concurrency";
 import { publishChecks } from "./status-latest";
 import { monitoredApps } from "./schema";
 import { processAlerts, retryDeliveries } from "./alerts";
+import { notifyMembers } from "./member-alerts";
+import { announceToMembers } from "./member-announcements";
+import { memberEmailChannels } from "./member-email";
 import { pruneDeliveryLogs } from "./delivery-log";
 import { maintenanceApps } from "./status-announcements";
 import { log, errorReason } from "./log";
@@ -45,6 +48,7 @@ export async function tick(): Promise<void> {
   running = true;
   try {
     await round();
+    await announce();
     await retryPending();
   } finally {
     running = false;
@@ -56,13 +60,31 @@ export async function tick(): Promise<void> {
 // was due, and with status checks off too, since a relayed event can fail.
 async function retryPending(): Promise<void> {
   try {
-    const { settings } = await readConfigInternal();
-    // In the site's zone, for the channels' quiet hours (#655).
-    await retryDeliveries(settings.alerts, settings.statusInterval ?? 5, Date.now(), settings.timezone || "UTC");
+    const { settings, auth } = await readConfigInternal();
+    // In the site's zone, for the channels' quiet hours (#655); and members'
+    // email (#635), in theirs.
+    await retryDeliveries(
+      settings.alerts,
+      settings.statusInterval ?? 5,
+      Date.now(),
+      settings.timezone || "UTC",
+      await memberEmailChannels(settings, auth)
+    );
     // A removed channel's recent deliveries (#567) go with it.
     await pruneDeliveryLogs(settings.alerts.channels.map((c) => c.id));
   } catch (e) {
     log.warn("alert retry pass failed", { reason: errorReason(e) });
+  }
+}
+
+// Maintenance and announcements that have begun, for the people who want
+// them (#635): every tick, with status checks off too.
+async function announce(): Promise<void> {
+  try {
+    const { settings, apps, auth } = await readConfigInternal();
+    if (settings.alerts.members.enabled) await announceToMembers(settings, apps, auth);
+  } catch (e) {
+    log.warn("members' announcements pass failed", { reason: errorReason(e) });
   }
 }
 
@@ -71,7 +93,7 @@ async function round(): Promise<void> {
     // Recording into a store that hasn't loaded yet would let the next flush
     // overwrite the persisted history, so every tick waits for the load.
     await loadHistory();
-    const { settings, apps: allApps } = await readConfigInternal();
+    const { settings, apps: allApps, auth } = await readConfigInternal();
     // Only monitored apps are checked (#296); every configured app keeps its
     // history (see pruneHistory below), so switching one back on resumes it.
     const apps = monitoredApps(allApps);
@@ -131,7 +153,7 @@ async function round(): Promise<void> {
     // Held apps skip alerting entirely rather than having their alerts
     // dropped: their alert state stays as it was, so one still down when the
     // window ends alerts then.
-    await processAlerts(
+    const changed = await processAlerts(
       results.filter((r) => !maintenance.has(r.id)),
       apps,
       settings.alerts,
@@ -139,6 +161,8 @@ async function round(): Promise<void> {
       { title: settings.title, timeZone: settings.timezone },
       downtimes
     );
+    // And the people who follow those apps (#635).
+    if (settings.alerts.members.enabled) await notifyMembers(changed, apps, auth, settings, now);
   } catch (e) {
     // Best-effort; try again next tick. But leave a trace — a persistently
     // failing config read or history flush would otherwise silently stop the

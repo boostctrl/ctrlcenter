@@ -89,6 +89,12 @@ Built with Next.js 16, React 19, and Tailwind v4.
   Alerts arrive laid out the same way. A channel can send one line instead,
   a generic webhook keeps its plain JSON, and a burst (a season's episodes,
   a busy minute across apps) goes out as one notification.
+  Turn on **members' notifications** and everyone who signs in gets a
+  **bell** of their own: they follow the apps they can see, and are told
+  when one goes down or comes back, and of maintenance and announcements,
+  in a feed of their own, and by email too if you pick an email channel for
+  it and they confirm their address, with quiet hours of their own. Off
+  until you turn it on.
 
 - **Theming.** A builder with a live preview, built on independent axes you
   combine and save:

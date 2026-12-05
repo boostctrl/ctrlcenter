@@ -113,6 +113,19 @@ export const alertChannelSchema = z.object({
 });
 export type AlertChannel = z.infer<typeof alertChannelSchema>;
 
+// Each person's own notifications (#635): a bell, and a feed of the apps
+// they follow going down and coming back, and of maintenance and
+// announcements. Off until an admin turns them on; until then nobody sees
+// any of it. Apart from the alerts switch, so members can be told without
+// the admin's channels.
+export const memberNotificationsSchema = z.object({
+  enabled: z.boolean().catch(false).default(false),
+  // The email channel their email goes through (its server and From), by
+  // id; blank for none, when nobody is offered email.
+  emailChannel: z.string().max(200).catch("").default(""),
+});
+export type MemberNotificationsConfig = z.infer<typeof memberNotificationsSchema>;
+
 // When status checks are on, the background poller sends to each channel as
 // apps go down, recover or start warning.
 export const alertsSchema = z.object({
@@ -122,6 +135,7 @@ export const alertsSchema = z.object({
   // Any number of channels (#291). The single webhook and email keys 2.x kept
   // beside this list were folded into it by the 3.0 migration (#320).
   channels: lenientArray(alertChannelSchema).default([]),
+  members: memberNotificationsSchema.catch(memberNotificationsSchema.parse({})).default(memberNotificationsSchema.parse({})),
 });
 export type AlertConfig = z.infer<typeof alertsSchema>;
 

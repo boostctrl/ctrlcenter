@@ -20,6 +20,7 @@ import type { AccountSection } from "@/lib/account-page";
 import FavoritesSection, { type AccountApp } from "./FavoritesSection";
 import DashboardSection, { homeCards, type AccountBoard, type AccountGroup, type AccountWidget } from "./DashboardSection";
 import SignInSection from "./SignInSection";
+import NotificationsSection, { type NotificationChoices } from "./NotificationsSection";
 import { Row } from "./Row";
 
 // Your own settings, in one place (#638), laid out like the admin's editor:
@@ -65,6 +66,9 @@ export default function AccountPage(props: {
   groups?: AccountGroup[];
   // The widgets My board may hold (#643).
   widgets?: AccountWidget[];
+  // What its bell tells it about (#635); null while an admin has members'
+  // notifications off.
+  notifications?: NotificationChoices | null;
   theme: { packs: ThemePack[]; policy: VisitorTheming; promote?: { siteMode: "system" | "light" | "dark" } };
 }) {
   return (
@@ -83,7 +87,7 @@ function initials(name: string): string {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : (words[0]?.[1] ?? ""))).toUpperCase();
 }
 
-function Account({ account, section: asked, apps, boards = [], groups = [], widgets = [], theme }: Parameters<typeof AccountPage>[0]) {
+function Account({ account, section: asked, apps, boards = [], groups = [], widgets = [], notifications = null, theme }: Parameters<typeof AccountPage>[0]) {
   const look = useLookPrefs();
   const locale = useLocalePrefs();
   const { favorites } = useFavorites();
@@ -92,6 +96,7 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
   const [passkeys, setPasskeys] = useState(account?.passkeyCount ?? 0);
   const [sessions, setSessions] = useState<number | null>(null);
   const [tokens, setTokens] = useState<number | null>(null);
+  const [following, setFollowing] = useState(notifications?.following.length ?? 0);
 
   // The look summed up from what this browser holds, once it's there.
   const [lookLine, setLookLine] = useState("");
@@ -116,10 +121,21 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
   const kept = account ? "the same on every device you sign in on" : "in this browser";
 
   // The sections there are, in order: an account's seven (six for a member
-  // with no API tokens), a visitor's three.
+  // with no API tokens), and Notifications while they're on; a visitor's
+  // three.
   const hasTokens = Boolean(account && (account.isAdmin || account.tokens > 0));
+  const hasNotifications = Boolean(account && notifications);
   const ids: SectionId[] = account
-    ? ["profile", "look", "preferences", "dashboard", "sign-in", "sessions", ...(hasTokens ? (["tokens"] as const) : [])]
+    ? [
+        "profile",
+        "look",
+        "preferences",
+        "dashboard",
+        ...(hasNotifications ? (["notifications"] as const) : []),
+        "sign-in",
+        "sessions",
+        ...(hasTokens ? (["tokens"] as const) : []),
+      ]
     : ["look", "preferences", "dashboard"];
   const valid = (id: string | undefined): id is SectionId => ids.includes(id as SectionId);
   const [active, setActive] = useState<SectionId>(() => (mustSignIn ? "sign-in" : valid(asked) ? asked : ids[0]));
@@ -199,6 +215,19 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
       saves: true,
       body: account ? <DashboardSection apps={apps} boards={boards} groups={groups} widgets={widgets} /> : <FavoritesSection apps={apps} />,
     },
+    ...(account && notifications
+      ? [
+          {
+            id: "notifications" as const,
+            label: "Notifications",
+            summary: following === 0 ? "No apps followed" : following === 1 ? "1 app followed" : `${following} apps followed`,
+            title: "Notifications",
+            blurb: "What your bell tells you about. Only you see these.",
+            saves: true,
+            body: <NotificationsSection initial={notifications} onCount={setFollowing} />,
+          },
+        ]
+      : []),
     ...(account && second
       ? [
           {

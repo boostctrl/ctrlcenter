@@ -1,0 +1,88 @@
+import { describe, it, expect } from "vitest";
+import { appEntry, appFeeds, notifiedAccounts, type FollowedApp } from "./member-alerts";
+import { authSchema } from "./schema/auth";
+
+// Who is told what (#635): an app they follow and can see, down or back.
+const NOW = Date.UTC(2026, 11, 5, 12);
+const sam = { id: "sam", account: { id: "sam", groups: ["family"] }, isAdmin: false };
+const kai = { id: "kai", account: { id: "kai", groups: [] }, isAdmin: false };
+const boss = { id: "boss", account: { id: "boss", groups: [] }, isAdmin: true };
+const plex: FollowedApp = { id: "plex", name: "Plex", private: false };
+const nas: FollowedApp = { id: "nas", name: "NAS", private: true, audience: { groups: ["family"] } };
+
+describe("appFeeds", () => {
+  const follows = (apps: string[]) => ({ apps });
+
+  it("tells each person of the apps they follow, and nobody else", () => {
+    const feeds = appFeeds(
+      [{ id: "plex", type: "down" }],
+      [plex, nas],
+      [sam, kai],
+      new Map([
+        ["sam", follows(["plex"])],
+        ["kai", follows(["nas"])],
+      ]),
+      NOW
+    );
+    expect([...feeds.keys()]).toEqual(["sam"]);
+    expect(feeds.get("sam")).toEqual([expect.objectContaining({ kind: "down", title: "Plex is down", app: "plex", at: NOW })]);
+  });
+
+  it("only of apps they can see now", () => {
+    const choices = new Map([
+      ["sam", follows(["nas"])],
+      ["kai", follows(["nas"])],
+      ["boss", follows(["nas"])],
+    ]);
+    const feeds = appFeeds([{ id: "nas", type: "down" }], [plex, nas], [sam, kai, boss], choices, NOW);
+    expect([...feeds.keys()].sort()).toEqual(["boss", "sam"]);
+  });
+
+  it("leaves out warnings, and an app no longer there", () => {
+    const feeds = appFeeds(
+      [
+        { id: "plex", type: "warning", detail: "Certificate ends in 3 days" },
+        { id: "plex", type: "cleared" },
+        { id: "gone", type: "down" },
+      ],
+      [plex],
+      [sam],
+      new Map([["sam", follows(["plex", "gone"])]]),
+      NOW
+    );
+    expect(feeds.size).toBe(0);
+  });
+});
+
+describe("appEntry", () => {
+  it("says how long a recovered app was down", () => {
+    expect(appEntry({ id: "plex", type: "up", downtime: 720 }, plex, NOW)).toMatchObject({
+      kind: "up",
+      title: "Plex is back up",
+      detail: "Down for about 12 min",
+    });
+    expect(appEntry({ id: "plex", type: "up" }, plex, NOW)).not.toHaveProperty("detail");
+  });
+
+  it("gives each entry its own id", () => {
+    const a = appEntry({ id: "plex", type: "down" }, plex, NOW);
+    const b = appEntry({ id: "plex", type: "down" }, plex, NOW);
+    expect(a?.id).not.toBe(b?.id);
+  });
+});
+
+describe("notifiedAccounts", () => {
+  it("is every account that can sign in, as a viewer", () => {
+    const auth = authSchema.parse({
+      users: [
+        { id: "admin", role: "admin" },
+        { id: "sam", groups: ["family"] },
+        { id: "off", enabled: false },
+      ],
+    });
+    expect(notifiedAccounts(auth)).toEqual([
+      { id: "admin", account: { id: "admin", groups: [] }, isAdmin: true },
+      { id: "sam", account: { id: "sam", groups: ["family"] }, isAdmin: false },
+    ]);
+  });
+});
