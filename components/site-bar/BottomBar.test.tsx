@@ -84,6 +84,19 @@ describe("the bottom bar (#641)", () => {
     expect(document.activeElement).toBe(boards);
   });
 
+  // #701: signed out on a phone, Sign in was only behind Settings.
+  it("offers Sign in in the sheet while signed out, back to this page, as the larger screens' menu does", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<SiteBarClient {...props} you={null} />);
+    await user.click(within(bar()).getByRole("button", { name: "Boards" }));
+    const sheet = screen.getByRole("dialog", { name: "Boards and pages" });
+    expect(within(sheet).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=%2Fb%2Fmedia");
+    unmount();
+    render(<SiteBarClient {...props} />);
+    await user.click(within(bar()).getByRole("button", { name: "Boards" }));
+    expect(within(screen.getByRole("dialog", { name: "Boards and pages" })).queryByRole("link", { name: "Sign in" })).toBeNull();
+  });
+
   it("leaves the layout editor off a board that can't be edited, as My board (#643)", async () => {
     const user = userEvent.setup();
     render(<SiteBarClient {...props} admin />);

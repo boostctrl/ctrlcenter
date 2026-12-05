@@ -40,7 +40,7 @@ function Tab({ href, label, glyph, current, avatar }: { href: string; label: str
 }
 
 export default function BottomBar({ props }: { props: SiteBarProps }) {
-  const { index, searchField, boards, pages, you, admin, onBoard, current } = props;
+  const { index, searchField, boards, pages, you, admin, onBoard, current, here } = props;
   const { setEditing, isAdmin: canEdit } = useEditMode();
   const customize = useCustomize();
   const [sheet, setSheet] = useState(false);
@@ -145,6 +145,19 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
                     <Glyph name="admin" />
                   </span>
                   Admin portal
+                </Link>
+              </>
+            )}
+            {/* Signed out, Sign in, back to this page, where the larger
+                screens' menu has it (#701). */}
+            {!you && (
+              <>
+                <div className={GROUP}>Account</div>
+                <Link href={`/login?next=${encodeURIComponent(here)}`} className={ITEM}>
+                  <span className={ITEM_ICON}>
+                    <Glyph name="signIn" />
+                  </span>
+                  Sign in
                 </Link>
               </>
             )}

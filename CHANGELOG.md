@@ -44,6 +44,10 @@ here.
   `example.com`, not for the monitor's name. Help → Monitoring and the
   README now describe the DNS check as it works: it asks the DNS server
   at the app's address whether it answers. (#700)
+- **On a phone, signed out, Sign in is in the Boards sheet.** It used to
+  be reachable only through Settings. It's now at the end of the sheet
+  the bottom bar's **Boards** opens, as on the larger screens' menu, and
+  brings you back to the page you were on. (#701)
 - **Saving the setup's alerts step again replaces its webhook.** Going
   back to **Status and alerts** in a resumed setup and saving it again
   added a second channel with the same id as the first. The Alerts page

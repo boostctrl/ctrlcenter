@@ -30,10 +30,11 @@ export function GettingAround() {
           On a phone, the <strong>bottom bar</strong> does the same work
           along the bottom edge: <strong>Home</strong>,{" "}
           <strong>Boards</strong> (the boards and the pages, in a sheet that
-          rises from it), <strong>Search</strong> (full screen),{" "}
+          rises from it, with <strong>Sign in</strong> at its end for a
+          visitor), <strong>Search</strong> (full screen),{" "}
           <strong>Status</strong> when the admin has it on, and{" "}
-          <strong>My account</strong>. The one you&apos;re on is marked, and every
-          page ends above the bar.
+          <strong>My account</strong> (Settings for a visitor). The one
+          you&apos;re on is marked, and every page ends above the bar.
         </P>
         <P>
           The status glance in the dashboard&apos;s header card — the pulse
