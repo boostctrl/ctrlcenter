@@ -5,8 +5,9 @@ import { useMyDashboard } from "./PrefsProvider";
 
 // Customize (#642): your own changes to the dashboard, which only you see.
 // A 44px pin on every app, so favorites can be made by touch (#633), and for
-// a signed-in member a way to hide apps and whole groups (#643). Not the
-// admin's layout editor, which changes the board for everyone.
+// a signed-in member a way to hide apps and whole groups (#643), and any
+// other card on their home board (#716). Not the admin's layout editor,
+// which changes the board for everyone.
 const CustomizeContext = createContext<{ on: boolean; set: (on: boolean) => void }>({ on: false, set: () => {} });
 
 export const useCustomize = () => useContext(CustomizeContext);
@@ -16,8 +17,9 @@ export function CustomizeProvider({ children }: { children: ReactNode }) {
   return <CustomizeContext.Provider value={{ on, set }}>{children}</CustomizeContext.Provider>;
 }
 
-// Says Customize is on, and ends it.
-export function CustomizeBanner() {
+// Says Customize is on, and ends it. `cards`: on the account's home board,
+// where any card can be hidden (#716).
+export function CustomizeBanner({ cards = false }: { cards?: boolean }) {
   const { on, set } = useCustomize();
   const { canHide } = useMyDashboard();
   if (!on) return null;
@@ -29,9 +31,11 @@ export function CustomizeBanner() {
       <span>
         <strong>Customizing.</strong>{" "}
         <span className="text-ink-60">
-          {canHide
-            ? "Pin an app with its star, or hide it, or a whole group, from your dashboard. Only you see this."
-            : "Press the star on an app to pin it. Only you see this."}
+          {!canHide
+            ? "Press the star on an app to pin it. Only you see this."
+            : cards
+              ? "Pin an app with its star, or hide an app, a group or any other card from your dashboard. Only you see this."
+              : "Pin an app with its star, or hide it, or a whole group, from your dashboard. Only you see this."}
         </span>
       </span>
       <button type="button" onClick={() => set(false)} className="btn-accent min-h-10 shrink-0 rounded-[10px] px-4 font-bold">
@@ -117,19 +121,53 @@ export function hiddenGroupsOn(sections: readonly { id: string; type: string; hi
   return sections.filter((w) => w.type === "apps" && !w.hidden && hidden.has(w.id)).length;
 }
 
+// Any card but a group of apps, which hides from beside its title, can be
+// hidden on the account's own home board, the one its / opens (#716): a
+// member changes no other board. Kept with the groups, by the card's id.
+export const cardHideable = (type: string, ownHome: boolean) => ownHome && type !== "apps";
+
+// How many of the home board's other cards a member hid, as above.
+export function hiddenCardsOn(sections: readonly { id: string; type: string; hidden: boolean }[], hidden: ReadonlySet<string>): number {
+  return sections.filter((w) => w.type !== "apps" && !w.hidden && hidden.has(w.id)).length;
+}
+
+// Customize's Hide for one of those cards (#716), over its top corner, as a
+// sibling of the card's content so a sized cell's rules still reach it; on a
+// hidden one, Show. The cell fades what else it holds.
+export function CardHide({ id, name }: { id: string; name: string }) {
+  const { on } = useCustomize();
+  const { canHide, hiddenGroups, hideGroup, showGroup } = useMyDashboard();
+  if (!on || !canHide) return null;
+  const hidden = hiddenGroups.has(id);
+  return (
+    <button
+      type="button"
+      data-card-hide
+      onClick={() => (hidden ? showGroup(id) : hideGroup(id))}
+      aria-label={hidden ? `Show ${name}` : `Hide ${name}`}
+      title={hidden ? "Show on your dashboard" : "Hide from your dashboard"}
+      className="absolute top-2 right-2 z-10 min-h-11 rounded-lg border border-fg/15 bg-[color-mix(in_srgb,var(--background)_85%,transparent)] px-3 text-sm font-semibold text-ink-90 underline decoration-[var(--accent-from)] decoration-2 underline-offset-4 shadow-sm backdrop-blur"
+    >
+      {hidden ? "Show" : "Hide"}
+    </button>
+  );
+}
+
 // What's hidden from this member's dashboard (#643), under the page, with
-// the way back to the site's layout. Counts the apps they can see and this
-// board's groups; nothing when none are hidden.
-export function HiddenLine({ apps, groups }: { apps: number; groups: number }) {
+// the way back to the site's layout. Counts the apps they can see, this
+// board's groups and, on their home board, its other cards (#716); nothing
+// when none are hidden.
+export function HiddenLine({ apps, groups, cards = 0 }: { apps: number; groups: number; cards?: number }) {
   const { canHide, showAll } = useMyDashboard();
-  if (!canHide || apps + groups === 0) return null;
+  if (!canHide || apps + groups + cards === 0) return null;
   const parts = [
     apps > 0 ? `${apps} ${apps === 1 ? "app" : "apps"}` : "",
     groups > 0 ? `${groups} ${groups === 1 ? "group" : "groups"}` : "",
+    cards > 0 ? `${cards} ${cards === 1 ? "card" : "cards"}` : "",
   ].filter(Boolean);
   return (
     <p className="flex flex-wrap items-center justify-center gap-x-3 text-sm text-ink-60">
-      <span>{parts.join(" and ")} hidden from your dashboard.</span>
+      <span>{parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]} hidden from your dashboard.</span>
       <button
         type="button"
         onClick={showAll}

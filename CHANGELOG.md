@@ -30,6 +30,11 @@ here.
   **Visibility**, **Members** is every account that signs in, and no
   signed-out visitor. Boards offer it under **Who can open it**, and
   **Select** can set it on many apps or bookmarks at once. (#720)
+- **Hide any card from your home board.** Signed in, **Customize** on the
+  board your address opens now puts a **Hide** on every card, not only on
+  apps and groups of apps: the clocks, the weather, a list you never read.
+  It's hidden for you alone, and **Show** brings it back, there or under
+  **My account → Your dashboard**. (#716)
 
 ### Changed
 

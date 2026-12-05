@@ -22,9 +22,10 @@ const APPS = [
   { id: "wiki", name: "Wiki", subtitle: "", icon: "" },
 ];
 
+// Each with the cards on it a member may hide on their home board (#716).
 const BOARDS = [
-  { id: "home", name: "Home" },
-  { id: "media", name: "Media" },
+  { id: "home", name: "Home", cards: [{ id: "clocks", name: "World clocks" }] },
+  { id: "media", name: "Media", cards: [{ id: "notes", name: "This week" }] },
 ];
 const GROUPS = [{ id: "tools", name: "Tools" }];
 const WIDGETS = [
@@ -236,6 +237,22 @@ describe("My account: one page for your own settings (#638)", () => {
     dash.getByText(/Nothing hidden/);
     await user.selectOptions(dash.getByRole("combobox", { name: "Start board" }), "Home (the site's first)");
     expect(localStorage.getItem("ctrlcenter:dashboard")).toBeNull();
+  });
+
+  // #716: the cards hidden from the board this account's / opens.
+  it("shows again a card hidden from the home board, whichever board that is", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("ctrlcenter:dashboard", JSON.stringify({ hiddenApps: [], hiddenGroups: ["clocks", "notes"] }));
+    mount({ section: "dashboard" });
+    const dash = within(panel("Your dashboard"));
+    await waitFor(() => dash.getByRole("button", { name: "Show World clocks" }));
+    expect(dash.queryByRole("button", { name: "Show This week" })).toBeNull();
+    expect(tab(/^Your dashboard/).textContent).toBe("Your dashboardNo favorites · 1 hidden");
+    await user.selectOptions(dash.getByRole("combobox", { name: "Start board" }), "Media");
+    dash.getByRole("button", { name: "Show This week" });
+    expect(dash.queryByRole("button", { name: "Show World clocks" })).toBeNull();
+    await user.click(dash.getByRole("button", { name: "Show This week" }));
+    expect(JSON.parse(localStorage.getItem("ctrlcenter:dashboard")!).hiddenGroups).toEqual(["clocks"]);
   });
 
   it("makes My board, fills it with the site's widgets in order, and removes it (#643)", async () => {

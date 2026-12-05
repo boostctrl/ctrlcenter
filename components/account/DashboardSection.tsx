@@ -13,7 +13,15 @@ import { Row } from "./Row";
 
 // A board this person can open, a group of apps (an apps widget) on one,
 // and a widget My board may hold, by name.
-export type AccountBoard = { id: string; name: string };
+// A board it can open, with the cards on it it may hide there when it's
+// the board its / opens (#716): every one but a group of apps.
+export type AccountBoard = { id: string; name: string; cards?: { id: string; name: string }[] };
+
+// The cards on the board this account's / opens: its start board, else the
+// site's first it can open.
+export function homeCards(boards: readonly AccountBoard[], start: string | null): { id: string; name: string }[] {
+  return (boards.find((b) => b.id === start) ?? boards[0])?.cards ?? [];
+}
 export type AccountGroup = { id: string; name: string };
 export type AccountWidget = { id: string; name: string };
 
@@ -60,6 +68,7 @@ export default function DashboardSection({
   // stored, out of the way.
   const hiddenAppList = apps.filter((a) => hiddenApps.has(a.id));
   const hiddenGroupList = groups.filter((g) => hiddenGroups.has(g.id));
+  const hiddenCardList = homeCards(boards, start).filter((c) => hiddenGroups.has(c.id));
   const startId = start && boards.some((b) => b.id === start) ? start : "";
 
   return (
@@ -84,9 +93,9 @@ export default function DashboardSection({
       )}
       <FavoritesSection apps={apps} />
       <MyBoardRow widgets={widgets} />
-      <Row label="Hidden" hint="Apps and groups you hid from your dashboard with Customize." stacked>
-        {hiddenAppList.length + hiddenGroupList.length === 0 ? (
-          <p className="text-sm text-ink-60">Nothing hidden. Press Customize on your dashboard to hide an app or a group.</p>
+      <Row label="Hidden" hint="Apps, groups and cards you hid from your dashboard with Customize." stacked>
+        {hiddenAppList.length + hiddenGroupList.length + hiddenCardList.length === 0 ? (
+          <p className="text-sm text-ink-60">Nothing hidden. Press Customize on your dashboard to hide an app, a group or a card.</p>
         ) : (
           <div className="flex flex-col gap-3">
             <ul className="flex flex-col gap-2" aria-label="Hidden from your dashboard">
@@ -102,6 +111,22 @@ export default function DashboardSection({
                     <span className="block text-xs text-ink-55">A group of apps</span>
                   </span>
                   <button type="button" aria-label={`Show ${g.name}`} onClick={() => showGroup(g.id)} className={buttonClasses("ghost", "sm")}>
+                    Show
+                  </button>
+                </li>
+              ))}
+              {hiddenCardList.map((c) => (
+                <li key={`card:${c.id}`} className="flex min-h-15 items-center gap-3 rounded-xl border border-fg/10 bg-fg/[0.03] py-2 pr-2 pl-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-fg/5 text-ink-60 ring-1 ring-fg/10" aria-hidden>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M4 5h16v14H4zM4 9h16" />
+                    </svg>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{c.name}</span>
+                    <span className="block text-xs text-ink-55">A card on your home board</span>
+                  </span>
+                  <button type="button" aria-label={`Show ${c.name}`} onClick={() => showGroup(c.id)} className={buttonClasses("ghost", "sm")}>
                     Show
                   </button>
                 </li>

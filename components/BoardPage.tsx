@@ -125,6 +125,7 @@ export default async function BoardPage({
         key={board.id}
         boardId={board.id}
         isHome={!mine && board.id === config.boards[0].id}
+        ownHome={here === "/"}
         boardName={boardName(board)}
         widgets={widgets}
         scale={scale}

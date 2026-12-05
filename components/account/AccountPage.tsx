@@ -18,7 +18,7 @@ import LookSection from "./LookSection";
 import PreferencesSection from "./PreferencesSection";
 import type { AccountSection } from "@/lib/account-page";
 import FavoritesSection, { type AccountApp } from "./FavoritesSection";
-import DashboardSection, { type AccountBoard, type AccountGroup, type AccountWidget } from "./DashboardSection";
+import DashboardSection, { homeCards, type AccountBoard, type AccountGroup, type AccountWidget } from "./DashboardSection";
 import SignInSection from "./SignInSection";
 import { Row } from "./Row";
 
@@ -87,7 +87,7 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
   const look = useLookPrefs();
   const locale = useLocalePrefs();
   const { favorites } = useFavorites();
-  const { hiddenApps, hiddenGroups } = useMyDashboard();
+  const { hiddenApps, hiddenGroups, start } = useMyDashboard();
   const [twoFactor, setTwoFactor] = useState(account?.twoFactorEnabled ?? false);
   const [passkeys, setPasskeys] = useState(account?.passkeyCount ?? 0);
   const [sessions, setSessions] = useState<number | null>(null);
@@ -106,7 +106,10 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
   // is where to start.
   const mustSignIn = Boolean(account && (account.mustChangePassword || (account.twoFactorRequired && !twoFactor && passkeys === 0)));
   const pinned = favorites.filter((id) => apps.some((a) => a.id === id)).length;
-  const hidden = apps.filter((a) => hiddenApps.has(a.id)).length + groups.filter((g) => hiddenGroups.has(g.id)).length;
+  const hidden =
+    apps.filter((a) => hiddenApps.has(a.id)).length +
+    groups.filter((g) => hiddenGroups.has(g.id)).length +
+    homeCards(boards, start).filter((c) => hiddenGroups.has(c.id)).length;
   const pinnedLine = pinned === 0 ? "No favorites" : pinned === 1 ? "1 favorite" : `${pinned} favorites`;
   const where = locale.location.isDefault ? locale.timezone : (locale.location.label ?? locale.timezone);
   const prefsLine = locale.weatherEnabled ? `${where} · ${locale.units === "imperial" ? "°F" : "°C"}` : where;

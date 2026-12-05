@@ -10,6 +10,7 @@ import { openingSection } from "@/lib/account-page";
 import { visibleBoards } from "@/lib/nav";
 import { resolveLayout } from "@/lib/layout";
 import { boardName } from "@/lib/schema";
+import { WIDGET_LABELS } from "@/lib/layout";
 import { myBoardChoices } from "@/lib/my-board";
 import { instanceLabels } from "@/lib/widgets/labels";
 
@@ -78,7 +79,14 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           account={account}
           section={openingSection(query)}
           apps={config.apps.map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, icon: a.icon }))}
-          boards={boards.map((b) => ({ id: b.id, name: boardName(b) }))}
+          boards={boards.map((b) => ({
+            id: b.id,
+            name: boardName(b),
+            // What it may hide there when it's the board its / opens (#716).
+            cards: resolveLayout(b.layout.sections, config.widgets)
+              .filter((w) => w.type !== "apps" && !w.hidden)
+              .map((w) => ({ id: w.id, name: labels[w.id] ?? WIDGET_LABELS[w.type] })),
+          }))}
           groups={[...groups].map(([id, name]) => ({ id, name }))}
           widgets={account ? myBoardChoices(config, viewer, config.apps, isAdmin).map((w) => ({ id: w.id, name: labels[w.id] ?? w.id })) : []}
           theme={{

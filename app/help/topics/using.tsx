@@ -174,13 +174,16 @@ export function Favorites() {
           screen, and beside the Favorites title on a larger one.
         </P>
       </Part>
-      <Part title="Hiding apps and groups">
+      <Part title="Hiding apps, groups and cards">
         <P>
           Signed in, you can hide what you don&apos;t use from your own
           dashboard; nobody else&apos;s changes. Press{" "}
           <strong>Customize</strong>: each app shows a small{" "}
           <strong>−</strong> on its corner, and each group of apps a{" "}
-          <strong>Hide</strong> beside its title. While you customize, what
+          <strong>Hide</strong> beside its title. On your home board, the
+          one the site&apos;s address opens for you, every other card has a{" "}
+          <strong>Hide</strong> on its corner too: the clocks, the weather,
+          a list you never read. While you customize, what
           you hid stays in view, faded, with a <strong>+</strong> or{" "}
           <strong>Show</strong> to bring it back; hiding a pinned app unpins
           it. Under the page a line counts what is hidden, and{" "}

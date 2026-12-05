@@ -6,7 +6,16 @@ import type { AppItem } from "@/lib/schema";
 import type { HomeData } from "@/lib/widgets/data";
 import type { LayoutWidget } from "@/lib/layout";
 import { PrefsProvider, useFavorites, useMyDashboard, type DefaultTheme } from "../PrefsProvider";
-import { CustomizeBanner, CustomizeProvider, HiddenLine, hiddenGroupsOn, useCustomize } from "../Customize";
+import {
+  CardHide,
+  CustomizeBanner,
+  CustomizeProvider,
+  HiddenLine,
+  cardHideable,
+  hiddenCardsOn,
+  hiddenGroupsOn,
+  useCustomize,
+} from "../Customize";
 
 // A member's own dashboard (#643): Customize hides apps and whole groups
 // from it, for them alone, and a line under the page brings them back.
@@ -52,7 +61,7 @@ const data = {
 const widget = (id: string, type: LayoutWidget["type"]): LayoutWidget => ({ id, type, span: 24, hidden: false });
 const WIDGETS = [widget("favorites", "favorites"), widget("media", "apps"), widget("tools", "apps")];
 
-// Wired as Dashboard wires it.
+// Wired as Dashboard wires it, on the account's own home board.
 function Board() {
   const { on } = useCustomize();
   const { favorites } = useFavorites();
@@ -69,15 +78,21 @@ function Board() {
   };
   return (
     <>
-      <CustomizeBanner />
-      {WIDGETS.map((w) => (
-        <div key={w.id} data-testid={w.id}>
-          {WIDGET_RENDERERS[w.type](w, ctx)}
-        </div>
-      ))}
+      <CustomizeBanner cards />
+      {WIDGETS.map((w) => {
+        const hideable = cardHideable(w.type, true);
+        if (hideable && hiddenGroups.has(w.id) && !on) return <div key={w.id} data-testid={w.id} />;
+        return (
+          <div key={w.id} data-testid={w.id}>
+            {WIDGET_RENDERERS[w.type](w, ctx)}
+            {hideable && <CardHide id={w.id} name="Favorites" />}
+          </div>
+        );
+      })}
       <HiddenLine
         apps={apps.filter((a) => hiddenApps.has(a.id)).length}
         groups={hiddenGroupsOn(WIDGETS, hiddenGroups)}
+        cards={hiddenCardsOn(WIDGETS, hiddenGroups)}
       />
     </>
   );
@@ -150,6 +165,33 @@ describe("hiding from your dashboard (#643)", () => {
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByTestId("tools").childElementCount).toBe(0);
     screen.getByText("1 app and 1 group hidden from your dashboard.");
+  });
+
+  // #716: any card, on the account's own home board, for them alone.
+  it("hides any other card from the home board, and counts it", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(customize());
+    screen.getByText(/hide an app, a group or any other card/);
+    await user.click(screen.getByRole("button", { name: "Hide Favorites" }));
+    // Still there while customizing, to show again.
+    screen.getByRole("button", { name: "Show Favorites" });
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.getByTestId("favorites").childElementCount).toBe(0);
+    screen.getByText("1 card hidden from your dashboard.");
+    expect(JSON.parse(localStorage.getItem("ctrlcenter:dashboard")!)).toEqual({ hiddenApps: [], hiddenGroups: ["favorites"] });
+    await user.click(screen.getByRole("button", { name: "Back to the site's layout" }));
+    expect(screen.getByTestId("favorites").childElementCount).toBeGreaterThan(0);
+  });
+
+  it("offers Hide on any card but a group of apps, and only on the home board", () => {
+    expect(cardHideable("favorites", true)).toBe(true);
+    expect(cardHideable("apps", true)).toBe(false);
+    expect(cardHideable("favorites", false)).toBe(false);
+    const hidden = new Set(["favorites", "media"]);
+    expect(hiddenCardsOn([widget("favorites", "favorites"), widget("media", "apps")], hidden)).toBe(1);
+    // Not one the admin hid for everyone (#660).
+    expect(hiddenCardsOn([{ ...widget("favorites", "favorites"), hidden: true }], hidden)).toBe(0);
   });
 
   // #660: one the admin hid for everyone isn't the member's to show again.

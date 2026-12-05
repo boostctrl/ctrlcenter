@@ -19,7 +19,7 @@ import {
   type WidgetType,
 } from "@/lib/layout";
 import { useEditMode } from "./EditMode";
-import { CustomizeBanner, HiddenLine, hiddenGroupsOn, useCustomize } from "./Customize";
+import { CardHide, CustomizeBanner, HiddenLine, cardHideable, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
 import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
 import { WidgetFrame, EditToolbar } from "./LayoutEditor";
@@ -78,6 +78,7 @@ const COL_SPAN: Record<number, string> = {
 export default function Dashboard({
   boardId,
   isHome,
+  ownHome = false,
   boardName = "",
   boards = [],
   packs = [],
@@ -90,6 +91,9 @@ export default function Dashboard({
   // The board shown (#298), and whether it's the first board (Reset's target).
   boardId: string;
   isHome: boolean;
+  // The board this account's / opens: its home, where Customize can hide
+  // any card (#716).
+  ownHome?: boolean;
   // Its name: a board other than the first shows it where the greeting goes
   // (#640), the site bar no longer saying which board this is.
   boardName?: string;
@@ -223,8 +227,13 @@ export default function Dashboard({
   // can see, and this board's groups.
   const hiddenAppCount = apps.filter((a) => hiddenApps.has(a.id)).length;
   const hiddenGroupCount = hiddenGroupsOn(layout.sections, hiddenGroups);
+  const hiddenCardCount = ownHome ? hiddenCardsOn(layout.sections, hiddenGroups) : 0;
+  // Any other card this account hid from its home board (#716): gone from
+  // the page, and faded with its Show while customizing. Never in the
+  // admin's layout editor.
+  const cardHidden = (widget: LayoutWidget) => !editing && cardHideable(widget.type, ownHome) && hiddenGroups.has(widget.id);
   const blockFor = (widget: LayoutWidget): React.ReactNode =>
-    WIDGET_RENDERERS[widget.type](widget, renderContext);
+    cardHidden(widget) && !customizing ? null : WIDGET_RENDERERS[widget.type](widget, renderContext);
 
 
   // Why a widget's cell is empty right now — shown in its edit-mode placeholder.
@@ -460,7 +469,7 @@ export default function Dashboard({
       {/* The cards' content is inert while editing (#313), the greeting's
           heading with it, so the editor names the page itself. */}
       {editing && <h1 className="sr-only">Editing the layout</h1>}
-      {!editing && <CustomizeBanner />}
+      {!editing && <CustomizeBanner cards={ownHome} />}
       {/* Where the board's own layout begins, under the site bar, which the
           editor shows as locked (#640). */}
       {editing && (
@@ -495,10 +504,13 @@ export default function Dashboard({
           const content = clip ? <div className="widget-clip">{node}</div> : node;
           if (!editing) {
             const Cell = heightClass === "widget-sized" ? SizedCell : "div";
+            const hideable = customizing && cardHideable(widget.type, ownHome);
             return (
               <Cell
                 key={widget.id}
-                className={`${cellClass} ${heightClass}`}
+                className={`${cellClass} ${heightClass} ${hideable ? "relative" : ""} ${
+                  hideable && cardHidden(widget) ? "[&>:not([data-card-hide])]:opacity-50" : ""
+                }`}
                 style={heightStyle}
                 data-space-top={widget.space?.top || undefined}
                 data-space-right={widget.space?.right || undefined}
@@ -506,6 +518,7 @@ export default function Dashboard({
                 data-space-left={widget.space?.left || undefined}
               >
                 {content}
+                {hideable && <CardHide id={widget.id} name={labelFor(widget)} />}
               </Cell>
             );
           }
@@ -549,7 +562,7 @@ export default function Dashboard({
         })}
       </div>
 
-      {!editing && <HiddenLine apps={hiddenAppCount} groups={hiddenGroupCount} />}
+      {!editing && <HiddenLine apps={hiddenAppCount} groups={hiddenGroupCount} cards={hiddenCardCount} />}
 
       {/* Widgets the live page doesn't render, kept discoverable while editing:
           hidden ones can be shown (then placed in the grid above), empty ones
