@@ -16,6 +16,7 @@ const choices = (over: Partial<NotificationChoices> = {}): NotificationChoices =
   email: NO_EMAIL,
   quiet: QUIET,
   zone: "Europe/London",
+  ownZone: true,
   ...over,
 });
 
@@ -64,7 +65,7 @@ describe("Your notifications' email (#635)", () => {
 
     const on = (await screen.findByRole("switch", { name: "Email me these too" })) as HTMLInputElement;
     expect(on.checked).toBe(true);
-    // Quiet hours come with a confirmed address, in their own zone.
+    // Quiet hours come with a confirmed address.
     expect(screen.getByRole("group", { name: "Quiet hours" }).textContent).toContain("Europe/London");
     await user.click(on);
     expect(sent.at(-1)).toEqual({ emailOn: false });
@@ -97,6 +98,16 @@ describe("Your notifications' email (#635)", () => {
     expect(sent.at(-1)).toEqual({ email: null });
     expect(((await screen.findByLabelText("Email address")) as HTMLInputElement).value).toBe("");
     expect(screen.queryByRole("group", { name: "Quiet hours" })).toBeNull();
+  });
+
+  it("says quiet hours go by the site's zone until they choose their own", () => {
+    serve({});
+    const confirmed = { address: "sam@example.com", confirmed: true, on: true, pending: false };
+    const { unmount } = render(<NotificationsSection initial={choices({ email: confirmed, ownZone: false, zone: "America/Chicago" })} />);
+    expect(screen.getByRole("group", { name: "Quiet hours" }).textContent).toMatch(/the site's time zone, America\/Chicago, until you choose your own/);
+    unmount();
+    render(<NotificationsSection initial={choices({ email: confirmed })} />);
+    expect(screen.getByRole("group", { name: "Quiet hours" }).textContent).toMatch(/your time zone, Europe\/London, from Preferences/);
   });
 
   it("saves quiet hours as they're set", async () => {

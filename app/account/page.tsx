@@ -11,7 +11,7 @@ import { visibleBoards } from "@/lib/nav";
 import { resolveLayout } from "@/lib/layout";
 import { boardName, monitoredApps } from "@/lib/schema";
 import { readMemberNotifications } from "@/lib/member-notifications";
-import { emailOffered, emailView, memberZone } from "@/lib/member-email";
+import { chosenZone, emailOffered, emailView } from "@/lib/member-email";
 import type { NotificationChoices } from "@/components/account/NotificationsSection";
 import { WIDGET_LABELS } from "@/lib/layout";
 import { myBoardChoices } from "@/lib/my-board";
@@ -78,7 +78,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   // notifications on: the apps it can see that have a status check.
   let notifications: NotificationChoices | null = null;
   if (account && settings.alerts.members.enabled) {
-    const n = await readMemberNotifications(account.id);
+    const [n, own] = await Promise.all([readMemberNotifications(account.id), chosenZone(account.id)]);
     const apps = monitoredApps(config.apps).map((a) => ({ id: a.id, name: a.name }));
     const shown = new Set(apps.map((a) => a.id));
     notifications = {
@@ -90,7 +90,9 @@ export default async function Account({ searchParams }: { searchParams: Promise<
       emailOffered: await emailOffered(),
       email: emailView(n.email),
       quiet: n.quiet,
-      zone: await memberZone(account.id, settings.timezone || "UTC"),
+      // Quiet hours go by the zone they chose, else the site's.
+      zone: own ?? (settings.timezone || "UTC"),
+      ownZone: own !== undefined,
     };
   }
 

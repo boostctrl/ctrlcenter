@@ -62,16 +62,22 @@ export async function memberContext(viewer: Viewing): Promise<{ enabled: boolean
   };
 }
 
-// Their own time zone, as their preferences keep it, else the site's: what
-// their quiet hours and their email's times are told in.
-export async function memberZone(account: string, fallback: string): Promise<string> {
+// The time zone they chose, as their preferences keep it. A browser's own
+// zone is only shown, never kept, so it isn't one.
+export async function chosenZone(account: string): Promise<string | undefined> {
   const raw = (await readAccountPrefs(account).catch(() => null))?.[PREFS_KEY];
-  if (!raw) return fallback;
+  if (!raw) return undefined;
   try {
-    return sanitizePrefs(JSON.parse(raw)).timezone ?? fallback;
+    return sanitizePrefs(JSON.parse(raw)).timezone;
   } catch {
-    return fallback;
+    return undefined;
   }
+}
+
+// Theirs, else the site's: what their quiet hours and their email's times
+// are told in.
+async function memberZone(account: string, fallback: string): Promise<string> {
+  return (await chosenZone(account)) ?? fallback;
 }
 
 // An account's email as a channel, while it's on and confirmed.

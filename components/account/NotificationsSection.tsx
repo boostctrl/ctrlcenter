@@ -25,6 +25,7 @@ export type NotificationChoices = {
   quiet: QuietState;
   // The zone quiet hours are told in: theirs, else the site's.
   zone: string;
+  ownZone: boolean;
 };
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -101,7 +102,11 @@ export default function NotificationsSection({ initial, onCount }: { initial: No
         label="Maintenance and announcements"
         hint="The site's maintenance and its announcements. Maintenance on an app you follow always comes."
       >
-        <Switch label="Maintenance and announcements" checked={announcements} onChange={(on) => void announce(on)} />
+        {/* A label the height of a fair tap target on a phone, around a
+            switch that's smaller. */}
+        <label className="inline-flex min-h-11 cursor-pointer items-center">
+          <Switch label="Maintenance and announcements" checked={announcements} onChange={(on) => void announce(on)} />
+        </label>
       </Row>
       {initial.emailOffered && (
         <>
@@ -112,7 +117,7 @@ export default function NotificationsSection({ initial, onCount }: { initial: No
           >
             <EmailControls email={email} onEmail={setEmail} />
           </Row>
-          {email.confirmed && <QuietControls initial={initial.quiet} zone={initial.zone} />}
+          {email.confirmed && <QuietControls initial={initial.quiet} zone={initial.zone} own={initial.ownZone} />}
         </>
       )}
       <Row>
@@ -274,7 +279,7 @@ function EmailControls({ email, onEmail }: { email: EmailState; onEmail: (e: Ema
 
 // Your quiet hours: email waits through a daily window, by your own clock,
 // and what waited comes in one email when it ends. The bell isn't held.
-function QuietControls({ initial, zone }: { initial: QuietState; zone: string }) {
+function QuietControls({ initial, zone, own }: { initial: QuietState; zone: string; own: boolean }) {
   const toast = useToast();
   const [quiet, setQuiet] = useState(initial);
 
@@ -299,8 +304,9 @@ function QuietControls({ initial, zone }: { initial: QuietState; zone: string })
       label="Quiet hours"
       hint={
         <>
-          Email waits through a daily window, by your time zone ({zone}), and what waited comes in one email when it ends. Your bell
-          still counts them. Your time zone is under{" "}
+          Email waits through a daily window, and what waited comes in one email when it ends. Your bell still counts them. It goes
+          by {own ? "your time zone" : "the site's time zone"}, {zone}
+          {own ? ", from " : ", until you choose your own under "}
           <Link href="/account?section=preferences" className={LINK}>
             Preferences
           </Link>
