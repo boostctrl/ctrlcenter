@@ -10,16 +10,18 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams()
 describe("LoginForm", () => {
   beforeEach(() => window.localStorage.clear());
 
-  it("prefills admin only while that is the one account", () => {
+  // #715: the founding account's name is said only while it's the one
+  // account. Once there are members, every one of them saw it (#450).
+  it("prefills admin, and names the founding account, only while that is the one account", () => {
     const one = render(<LoginForm passwordConfigured singleAccount />);
     expect((screen.getByLabelText(/^Username/) as HTMLInputElement).value).toBe("admin");
-    expect(screen.queryByText(/founding account/)).toBeNull();
+    expect(screen.getByText(/founding account/)).toBeTruthy();
     // Nothing to type there, so focus starts in the password field.
     expect(document.activeElement).toBe(screen.getByLabelText(/^Password/));
     one.unmount();
     render(<LoginForm passwordConfigured singleAccount={false} />);
     expect((screen.getByLabelText(/^Username/) as HTMLInputElement).value).toBe("");
-    expect(screen.getByText(/founding account/)).toBeTruthy();
+    expect(screen.queryByText(/founding account/)).toBeNull();
     expect(document.activeElement).toBe(screen.getByLabelText(/^Username/));
   });
 

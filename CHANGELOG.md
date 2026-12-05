@@ -12,6 +12,13 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The sign-in page names the founding account only while it's the only
+  one.** Once an install had members, "The founding account is admin"
+  showed under Username to every one of them. It now shows only while
+  `admin` is the install's one account. (#715)
+
 ## [3.5.1] - 2026-12-05
 
 ### Changed

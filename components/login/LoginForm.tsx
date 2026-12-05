@@ -232,7 +232,9 @@ function PasswordForm({
         <>
           <TextField
             label="Username"
-            hint={singleAccount ? undefined : <>The founding account is <strong>admin</strong>.</>}
+            // Said only while it's the one account (#715): with members,
+            // every one of them would read it.
+            hint={singleAccount ? <>The founding account is <strong>admin</strong>.</> : undefined}
             autoFocus={!singleAccount}
             autoComplete="username webauthn"
             autoCapitalize="off"
