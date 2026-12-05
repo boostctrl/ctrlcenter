@@ -12,6 +12,14 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The old page names are gone.** Three places still sent you to
+  **You**, which is now **My account**: the setup's two-factor step, the
+  Overview's two-factor reminder and the admin's Security page. And the
+  Status widget's settings still pointed to **Admin → Checks**, now
+  **Monitors**. (#682)
+
 ## [3.5.0-rc.3] - 2026-12-04
 
 ### Added

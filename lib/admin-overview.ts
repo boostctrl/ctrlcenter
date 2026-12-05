@@ -154,7 +154,7 @@ const SIGN_IN = {
   href: "/admin/sign-in",
 };
 const CHECKLIST_FIX: Record<string, Pick<AttentionItem, "where" | "action" | "href">> = {
-  totp: { where: "You → Sign-in", action: "Set up", href: "/you?section=sign-in" },
+  totp: { where: "My account → Sign-in", action: "Set up", href: "/you?section=sign-in" },
   provider: SIGN_IN,
   forward: SIGN_IN,
 };
