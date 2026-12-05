@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { readConfigInternal } from "@/lib/config";
+import { readConfigInternal, settingsForAdmin } from "@/lib/config";
 import { requireAdminPage } from "@/lib/api-auth";
 import { resolveThemePacks } from "@/lib/theme";
 import { needsSetup } from "@/lib/setup";
@@ -17,12 +17,14 @@ export default async function SetupPage() {
   if (!needsSetup(config)) redirect("/admin");
   // The same toast and confirm hosts the admin dashboard has (#399): the
   // two-factor card reports through toasts, and the icon picker asks before
-  // deleting an upload.
+  // deleting an upload. The settings with placeholders for credentials, as
+  // every admin page has them (#382): a started setup stays until it's
+  // finished (#681), with the alert webhook its own step stored (#712).
   return (
     <ToastProvider>
       <ConfirmProvider>
         <SetupWizard
-          settings={config.settings}
+          settings={settingsForAdmin(config.settings)}
           packs={resolveThemePacks(config.themes)}
           twoFactorEnabled={config.auth.totp.enabled}
         />

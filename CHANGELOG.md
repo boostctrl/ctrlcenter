@@ -21,6 +21,11 @@ here.
   address, method or body, now asks for a recent confirmation, as an API
   widget's request does. So does turning off a button's **Ask first**.
   Renaming, reordering or removing a button doesn't. (#711)
+- **The setup no longer sends a saved alert webhook's address to the
+  browser.** If the setup was left unfinished after its alerts step, each
+  time it opened it put the webhook's address, which holds the receiving
+  service's secret, in the page. It now gets a placeholder, as the rest of
+  the admin does. (#712)
 
 ## [3.5.0] - 2026-12-05
 
