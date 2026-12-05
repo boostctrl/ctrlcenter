@@ -107,6 +107,11 @@ here.
   Back and Skip. The app editor's tabs wrap onto a second line instead of
   cutting off "Wake-on-LAN" at the edge. And with no apps yet, the home
   page no longer asks you to pin one to Favorites. (#726)
+- **Preferences no longer shows a time zone you didn't choose as if you
+  had.** The browser's own zone was in the Time zone field as if typed,
+  though it's never kept, and anything sent to you goes by the site's until
+  you choose one. The field now holds only a zone you chose, says which is
+  used when you haven't, and offers to keep the browser's. (#727)
 
 ## [3.5.1] - 2026-12-05
 

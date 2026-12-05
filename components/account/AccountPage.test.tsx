@@ -203,6 +203,19 @@ describe("My account: one page for your own settings (#638)", () => {
     expect(panel("Profile").hidden).toBe(false);
   });
 
+  // #727: the browser's zone was shown in the field as if it had been typed.
+  it("keeps only a chosen time zone in the field", async () => {
+    const user = userEvent.setup();
+    mount({ section: "preferences" });
+    const field = within(panel("Preferences")).getByRole("combobox", { name: "Time zone" }) as HTMLInputElement;
+    expect(field.value).toBe("");
+    await waitFor(() => expect(field.placeholder).not.toBe(""));
+    await user.type(field, "Asia/Tokyo");
+    expect(field.value).toBe("Asia/Tokyo");
+    expect(JSON.parse(localStorage.getItem("ctrlcenter:prefs")!).timezone).toBe("Asia/Tokyo");
+    expect(within(panel("Preferences")).queryByRole("button", { name: "Keep this browser's" })).toBeNull();
+  });
+
   it("orders, unpins and adds favorites", async () => {
     const user = userEvent.setup();
     localStorage.setItem("ctrlcenter:favorites", JSON.stringify(["plex", "nas", "gone"]));

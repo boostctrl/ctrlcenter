@@ -58,6 +58,13 @@ type EffectiveLocation = {
 
 export type LocaleValue = {
   timezone: string;
+  // Where it comes from (#727): the zone chosen in Preferences, else this
+  // browser's own (shown, never kept), else the site's. Only a chosen zone
+  // goes with the account, so what's sent to it goes by the site's until
+  // one is.
+  chosenTimezone: string;
+  browserTimezone: string;
+  siteTimezone: string;
   units: Units;
   location: EffectiveLocation;
   detecting: boolean;
@@ -378,6 +385,9 @@ export function PrefsProvider({
         };
     return {
       timezone: prefs.timezone || detectedTz || defaults.timezone,
+      chosenTimezone: prefs.timezone ?? "",
+      browserTimezone: detectedTz ?? "",
+      siteTimezone: defaults.timezone,
       units: prefs.units || defaults.units,
       location,
       detecting,

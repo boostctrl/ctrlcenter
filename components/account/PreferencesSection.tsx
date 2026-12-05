@@ -17,6 +17,9 @@ const FIELD =
 export default function PreferencesSection({ signedIn, onProfile }: { signedIn: boolean; onProfile: () => void }) {
   const {
     timezone,
+    chosenTimezone,
+    browserTimezone,
+    siteTimezone,
     units,
     location,
     detecting,
@@ -76,8 +79,26 @@ export default function PreferencesSection({ signedIn, onProfile }: { signedIn: 
           />
         </Row>
       )}
-      <Row label="Time zone" hint="For the clocks, the greeting and the calendar.">
-        <input aria-label="Time zone" list="you-tz-options" value={timezone} onChange={(e) => setTimezone(e.target.value)} className={FIELD} />
+      {/* Only a zone chosen here is in the field (#727): the browser's own
+          is shown as what's used, not as if it had been typed, since it's
+          never kept, and what's sent to an account goes by the site's
+          until one is chosen. */}
+      <Row label="Time zone" hint={zoneHint({ chosen: chosenTimezone, browser: browserTimezone, site: siteTimezone, signedIn })}>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            aria-label="Time zone"
+            list="you-tz-options"
+            value={chosenTimezone}
+            placeholder={timezone}
+            onChange={(e) => setTimezone(e.target.value)}
+            className={FIELD}
+          />
+          {!chosenTimezone && browserTimezone && (
+            <button type="button" onClick={() => setTimezone(browserTimezone)} className={buttonClasses("ghost", "sm")}>
+              Keep this browser&apos;s
+            </button>
+          )}
+        </div>
         <datalist id="you-tz-options">
           {zones.map((z) => (
             <option key={z} value={z} />
@@ -150,4 +171,15 @@ export default function PreferencesSection({ signedIn, onProfile }: { signedIn: 
       </Row>
     </>
   );
+}
+
+// What the time zone is for, and, with none chosen, which is used instead:
+// this browser's on this screen, and the site's for what's sent.
+export function zoneHint({ chosen, browser, site, signedIn }: { chosen: string; browser: string; site: string; signedIn: boolean }): string {
+  const what = "For the clocks, the greeting and the calendar.";
+  if (chosen) return what;
+  if (!browser || browser === site) return `${what} None chosen, so the site's, ${site}, is used.`;
+  return signedIn
+    ? `${what} None chosen, so this browser's, ${browser}, is used here, and the site's, ${site}, for anything sent to you.`
+    : `${what} None chosen, so this browser's, ${browser}, is used.`;
 }
