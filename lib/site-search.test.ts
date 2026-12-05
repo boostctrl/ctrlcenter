@@ -50,6 +50,16 @@ describe("siteSearch", () => {
     expect(siteSearch("!nope cats", index)[0].results[0].href).toBe("https://duckduckgo.com/?q=cats");
   });
 
+  // #706: the web's row was labelled "Enter" while Enter opened the first
+  // result above it. Enter runs the highlighted row, which the list marks.
+  it("labels no row with a key it may not answer to", () => {
+    for (const q of ["plex", "zzz"]) {
+      const rows = siteSearch(q, index).flatMap((g) => g.results);
+      expect(rows.find((r) => r.kind === "web")?.meta, q).toBeUndefined();
+      expect(rows.some((r) => r.meta === "Enter"), q).toBe(false);
+    }
+  });
+
   it("leaves the web out when the engine can't be used", () => {
     const off = { ...index, search: { engine: "custom" as const, customUrl: "", bangs: [] } };
     expect(siteSearch("zzz", off)).toEqual([]);

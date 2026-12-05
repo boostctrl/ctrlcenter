@@ -78,6 +78,10 @@ here.
   theme such as Bloom for one mode, the overview read "Look: Your own
   colors", while the Look tab said "Dark: Bloom". It now names the theme
   worn in the mode you're seeing, as the Look tab does. (#705)
+- **Search no longer labels the web search "Enter".** The "Search
+  DuckDuckGo for …" row always said **Enter**, even when Enter would open
+  the app highlighted above it. Enter opens the highlighted row, and the
+  web search no longer claims the key. (#706)
 
 ## [3.5.0] - 2026-12-05
 

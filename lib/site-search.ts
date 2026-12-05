@@ -31,7 +31,8 @@ export type SearchResult = {
   id: string;
   kind: "app" | "bookmark" | "board" | "page" | "bang" | "web" | "action" | "setting";
   label: string;
-  meta: string;
+  // A detail beside the name: an app's subtitle, a bang's key.
+  meta?: string;
   href: string;
   // A setting's card on its admin page, landed on once it's open (#669).
   card?: string;
@@ -132,11 +133,13 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
   if (places.length) groups.push({ name: "Go to", results: places });
   if (admin && !index.admin?.first) groups.push(admin);
 
+  // No key named on it (#706): Enter runs the highlighted row, which is the
+  // web's only when nothing above it matched or the arrows chose it.
   const web = buildSearchUrl(index.search, query);
   if (web) {
     groups.push({
       name: "The web",
-      results: [{ id: "web", kind: "web", label: `Search ${engineLabel(index.search)} for “${query.trim()}”`, meta: "Enter", href: web, newTab: true }],
+      results: [{ id: "web", kind: "web", label: `Search ${engineLabel(index.search)} for “${query.trim()}”`, href: web, newTab: true }],
     });
   }
   // Actions the search didn't name by verb and target come last, offered:
