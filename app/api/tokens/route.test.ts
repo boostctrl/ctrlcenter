@@ -38,6 +38,9 @@ beforeAll(async () => {
 });
 
 const make = (body: unknown, session: string) => POST(request("/api/tokens", { method: "POST", body, session }));
+// A member's token, as one made before members stopped making them (#718):
+// it still works, and they still see and revoke it.
+const samsToken = async (name: string) => (await import("@/lib/api-tokens")).createToken("sam", name, "read", 90);
 const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } });
 
 describe("making and revoking tokens", () => {
@@ -55,9 +58,13 @@ describe("making and revoking tokens", () => {
     expect(JSON.stringify(listed)).not.toContain(body.token);
   });
 
-  it("lets a member make a read token, not an acting one", async () => {
+  // #718: API tokens are for whoever runs the install.
+  it("makes a member no token, and lists the ones a member kept as theirs alone", async () => {
     expect((await make({ name: "x", scope: "actions" }, sam)).status).toBe(403);
-    expect((await make({ name: "phone" }, sam)).status).toBe(201);
+    const refused = await make({ name: "phone" }, sam);
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error).toBe("API tokens are for admins");
+    await samsToken("phone");
     const own = (await (await GET(request("/api/tokens", { session: sam }))).json()).tokens;
     expect(own.map((t: { account: string }) => t.account)).toEqual(["sam"]);
     // Only an admin sees every account's.
@@ -69,9 +76,11 @@ describe("making and revoking tokens", () => {
   it("revokes a member's own, and lets an admin revoke anyone's, but not a member someone else's", async () => {
     const mine = (await (await make({ name: "mine" }, admin)).json()).record.id;
     expect((await DELETE(request(`/api/tokens/${mine}`, { method: "DELETE", session: sam }), { params: Promise.resolve({ id: mine }) })).status).toBe(404);
-    const theirs = (await (await make({ name: "theirs" }, sam)).json()).record.id;
+    const theirs = (await samsToken("theirs")).record.id;
     expect((await DELETE(request(`/api/tokens/${theirs}`, { method: "DELETE", session: admin }), { params: Promise.resolve({ id: theirs }) })).status).toBe(204);
     expect(await latestAuditEntry()).toMatchObject({ kind: "token.revoked", detail: "theirs (sam)" });
+    const kept = (await samsToken("kept")).record.id;
+    expect((await DELETE(request(`/api/tokens/${kept}`, { method: "DELETE", session: sam }), { params: Promise.resolve({ id: kept }) })).status).toBe(204);
   });
 
   it("can't make or list tokens with a token", async () => {
@@ -84,7 +93,7 @@ describe("using a token", () => {
   it("reads as its account: an admin's sees every app, a member's what is shared with it", async () => {
     const adminToken = (await (await make({ name: "a" }, admin)).json()).token;
     expect((await apps(request("/api/apps", bearer(adminToken)))).status).toBe(200);
-    const samToken = (await (await make({ name: "s" }, sam)).json()).token;
+    const samToken = (await samsToken("s")).token;
     // The full app list is the admin's; the status APIs see what the
     // account sees, through the same accessor.
     expect((await apps(request("/api/apps", bearer(samToken)))).status).toBe(401);
@@ -107,7 +116,7 @@ describe("using a token", () => {
   });
 
   it("stops working while its account is disabled", async () => {
-    const { token } = await (await make({ name: "y" }, sam)).json();
+    const { token } = await samsToken("y");
     const { readPublicConfig } = await import("@/lib/api-auth");
     await config.updateAccount("sam", { enabled: false });
     expect((await readPublicConfig(request("/api/status", bearer(token)))).viewer).toBeNull();

@@ -37,6 +37,9 @@ export type AccountView = {
   twoFactorEnabled: boolean;
   twoFactorRequired: boolean;
   passkeyCount: number;
+  // How many API tokens it has. Making one is an admin's (#718); a member
+  // sees the section only to keep or revoke the ones made before that.
+  tokens: number;
   // ADMIN_PASSWORD stands in for this account's password (#576).
   envPassword: boolean;
   mustChangePassword: boolean;
@@ -109,9 +112,11 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
   const prefsLine = locale.weatherEnabled ? `${where} · ${locale.units === "imperial" ? "°F" : "°C"}` : where;
   const kept = account ? "the same on every device you sign in on" : "in this browser";
 
-  // The sections there are, in order: an account's seven, a visitor's three.
+  // The sections there are, in order: an account's seven (six for a member
+  // with no API tokens), a visitor's three.
+  const hasTokens = Boolean(account && (account.isAdmin || account.tokens > 0));
   const ids: SectionId[] = account
-    ? ["profile", "look", "preferences", "dashboard", "sign-in", "sessions", "tokens"]
+    ? ["profile", "look", "preferences", "dashboard", "sign-in", "sessions", ...(hasTokens ? (["tokens"] as const) : [])]
     : ["look", "preferences", "dashboard"];
   const valid = (id: string | undefined): id is SectionId => ids.includes(id as SectionId);
   const [active, setActive] = useState<SectionId>(() => (mustSignIn ? "sign-in" : valid(asked) ? asked : ids[0]));
@@ -226,15 +231,20 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
               : "Where you're signed in. End one you don't recognise, or sign out everywhere else.",
             body: <Sessions idleControl={false} signIn="/login" own onCount={setSessions} />,
           },
-          {
-            id: "tokens" as const,
-            label: "API tokens",
-            summary: tokens === null ? "" : tokens === 0 ? "None yet" : tokens === 1 ? "1 token" : `${tokens} tokens`,
-            title: "API tokens",
-            blurb:
-              "For a script, Home Assistant or an assistant to read CtrlCenter as you, with “Authorization: Bearer <token>”. A token sees what you see, on the status and Monitor APIs only, and never changes settings or accounts.",
-            body: <ApiTokens canAct={account.isAdmin} onCount={setTokens} />,
-          },
+          ...(hasTokens
+            ? [
+                {
+                  id: "tokens" as const,
+                  label: "API tokens",
+                  summary: tokens === null ? "" : tokens === 0 ? "None yet" : tokens === 1 ? "1 token" : `${tokens} tokens`,
+                  title: "API tokens",
+                  blurb: account.isAdmin
+                    ? "For a script, Home Assistant or an assistant to read CtrlCenter as you, with “Authorization: Bearer <token>”. A token sees what you see, on the status and Monitor APIs only, and never changes settings or accounts."
+                    : "Tokens you made for a script, Home Assistant or an assistant. Each still reads CtrlCenter as you, on the status and Monitor APIs. Revoke one you no longer use; only an admin can make one.",
+                  body: <ApiTokens canMake={account.isAdmin} onCount={setTokens} />,
+                },
+              ]
+            : []),
         ]
       : []),
   ];

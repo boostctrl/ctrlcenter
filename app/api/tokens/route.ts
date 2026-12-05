@@ -27,18 +27,17 @@ const createSchema = z.object({
 });
 
 // A new token for the asking account. It opens a way in, so it takes a
-// recent confirmation and is recorded. The actions scope is an admin's to
-// give itself: a member's token reads.
+// recent confirmation and is recorded. Tokens are an admin's to make
+// (#718): a member's made before still read, and the member still sees and
+// revokes them.
 export async function POST(request: NextRequest) {
   const config = await readConfigInternal();
   const viewer = await viewerOf(request, config.auth);
   if (!viewer) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!viewer.isAdmin) return NextResponse.json({ error: "API tokens are for admins" }, { status: 403 });
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, { status: 400 });
-  }
-  if (parsed.data.scope === "actions" && !viewer.isAdmin) {
-    return NextResponse.json({ error: "Only an admin's token can take actions" }, { status: 403 });
   }
   const recent = await requireRecentAuth(request, config.auth);
   if (!recent.ok) return recent.response;

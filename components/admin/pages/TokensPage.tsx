@@ -16,11 +16,11 @@ export default function TokensPage() {
         title="Every account's tokens"
         intro={
           <>
-            Each account makes its own under{" "}
+            Admins make their own under{" "}
             <Link href="/account?section=tokens" className="underline underline-offset-2 hover:text-ink-80">
               You
             </Link>
-            ; revoke any here.
+            . A member&apos;s, made before tokens were an admin&apos;s, still work; revoke any here.
           </>
         }
       >

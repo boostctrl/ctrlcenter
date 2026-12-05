@@ -1,5 +1,6 @@
 // The pieces the help landing page and each topic's page share: the search
-// box, the list of topics, and the line that sends a non-admin to the README.
+// box, the list of topics, the line that tells a non-admin where the admin
+// guide is, and the project's own links.
 import Link from "next/link";
 import { HELP_GROUPS, helpHref, visibleTopics } from "@/lib/help-topics";
 
@@ -64,9 +65,10 @@ export function TopicList({ isAdmin, current }: { isAdmin: boolean; current?: st
   );
 }
 
-// What a visitor or a member is told in the admin guide's place; the
-// README too, where no footer names it.
-export function AdminGuideNote({ signedIn, readme = true }: { signedIn: boolean; readme?: boolean }) {
+// What a visitor or a member is told in the admin guide's place. The
+// README is named to a visitor alone, who may be whoever runs the install,
+// not yet signed in; a member isn't (#718).
+export function AdminGuideNote({ signedIn }: { signedIn: boolean }) {
   return (
     <p className="text-sm text-ink-60">
       Running CtrlCenter? The admin guide shows here once you{" "}
@@ -78,7 +80,7 @@ export function AdminGuideNote({ signedIn, readme = true }: { signedIn: boolean;
         </Link>
       )}
       .
-      {readme && (
+      {!signedIn && (
         <>
           {" "}
           Installing, upgrading and every environment variable are in the{" "}
@@ -89,5 +91,29 @@ export function AdminGuideNote({ signedIn, readme = true }: { signedIn: boolean;
         </>
       )}
     </p>
+  );
+}
+
+// The project's README and issues, at the foot of the help center: for
+// whoever runs the install, so an admin's alone (#718).
+export function ProjectLinks({ isAdmin }: { isAdmin: boolean }) {
+  if (!isAdmin) return null;
+  return (
+    <footer className="flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-fg/10 pt-5 text-sm text-ink-60">
+      <p>
+        Installing, upgrading and every environment variable: the{" "}
+        <a href={README} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-85 underline underline-offset-2 hover:text-fg">
+          project README
+        </a>
+        .
+      </p>
+      <p>
+        Something wrong or missing?{" "}
+        <a href={ISSUES} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-85 underline underline-offset-2 hover:text-fg">
+          Open an issue
+        </a>
+        .
+      </p>
+    </footer>
   );
 }

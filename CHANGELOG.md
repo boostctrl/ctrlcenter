@@ -40,6 +40,13 @@ here.
   opens its editor as a second step. With the editor closed,
   **Dark** and **Light** sit at the top, to choose which look a theme
   goes on. (#717)
+- **API tokens, the README and "Open an issue" are for admins.** They're
+  for whoever runs the install, so a member's **My account** no longer has
+  **API tokens**, and Help no longer ends with the project's README and
+  issues for them. A member can't make a token any more; one they made
+  before keeps working, and they can still see and revoke it on their
+  account page. Help still names the README to someone who isn't signed
+  in. (#718)
 
 ## [3.5.1] - 2026-12-05
 

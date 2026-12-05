@@ -3,6 +3,7 @@ import { readPublicConfig } from "@/lib/api-auth";
 import { resolveThemePacks } from "@/lib/theme";
 import { providerName } from "@/lib/oidc";
 import { usesEnvPassword } from "@/lib/accounts";
+import { listTokens } from "@/lib/api-tokens";
 import AccountPage, { type AccountView } from "@/components/account/AccountPage";
 import SiteBar from "@/components/site-bar/SiteBar";
 import { openingSection } from "@/lib/account-page";
@@ -46,6 +47,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
       twoFactorEnabled: a.totp.enabled,
       twoFactorRequired: a.requireTwoFactor,
       passkeyCount: a.passkeys.length,
+      tokens: (await listTokens(a.id)).length,
       envPassword: usesEnvPassword(a),
       mustChangePassword: one("change") === "1" || a.mustChangePassword,
       welcome: one("welcome") === "1",

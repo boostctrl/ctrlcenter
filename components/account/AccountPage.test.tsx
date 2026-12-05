@@ -33,7 +33,13 @@ const WIDGETS = [
   { id: "clocks", name: "World clocks" },
 ];
 
-type Options = Partial<AccountView> & { passkeys?: { id: string; name: string }[]; section?: string; visitor?: boolean };
+type Options = Partial<AccountView> & {
+  passkeys?: { id: string; name: string }[];
+  section?: string;
+  visitor?: boolean;
+  // The tokens /api/tokens lists.
+  tokenList?: { id: string; name: string }[];
+};
 let sent: { url: string; method: string; body: unknown }[];
 
 beforeEach(() => {
@@ -45,7 +51,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const mount = ({ passkeys = [], section, visitor, ...over }: Options = {}) => {
+const mount = ({ passkeys = [], section, visitor, tokenList = [], ...over }: Options = {}) => {
   sent = [];
   vi.stubGlobal(
     "fetch",
@@ -55,7 +61,11 @@ const mount = ({ passkeys = [], section, visitor, ...over }: Options = {}) => {
         return Response.json({ host: "dash.test", passkeys: passkeys.map((p) => ({ ...p, rpId: "dash.test", createdAt: 1, lastUsedAt: null })) });
       }
       if (url.startsWith("/api/sessions")) return Response.json({ sessions: [{ id: "s1", current: true, userAgent: "", createdAt: 1, lastSeenAt: 1 }], idleHours: 24 });
-      if (url.startsWith("/api/tokens")) return Response.json({ tokens: [] });
+      if (url.startsWith("/api/tokens")) {
+        return Response.json({
+          tokens: tokenList.map((t) => ({ ...t, account: "sam", scope: "read", createdAt: 1, expiresAt: null, lastUsedAt: null })),
+        });
+      }
       return Response.json({ ok: true });
     })
   );
@@ -68,6 +78,7 @@ const mount = ({ passkeys = [], section, visitor, ...over }: Options = {}) => {
     twoFactorEnabled: false,
     twoFactorRequired: false,
     passkeyCount: passkeys.length,
+    tokens: tokenList.length,
     envPassword: false,
     mustChangePassword: false,
     welcome: false,
@@ -123,12 +134,10 @@ describe("My account: one page for your own settings (#638)", () => {
       "Your dashboard",
       "Sign-in",
       "Sessions",
-      "API tokens",
     ]);
     expect(tab(/^Profile/).textContent).toBe("ProfileSam");
     expect(tab(/^Sign-in/).textContent).toBe("Sign-inPassword only");
     await waitFor(() => expect(tab(/^Sessions/).textContent).toBe("Sessions1 signed in"));
-    await waitFor(() => expect(tab(/^API tokens/).textContent).toBe("API tokensNone yet"));
     expect(tab(/^Profile/).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("heading", { name: "Sam", level: 1 })).toBeDefined();
     screen.getByText("Synced to your account");
@@ -144,8 +153,31 @@ describe("My account: one page for your own settings (#638)", () => {
   });
 
   it("opens on the section the address names", () => {
-    mount({ section: "tokens" });
+    mount({ section: "sessions" });
+    expect(panel("Sessions").hidden).toBe(false);
+  });
+
+  // #718: API tokens are for whoever runs the install.
+  it("gives an admin API tokens, to make and revoke", async () => {
+    mount({ role: "admin", isAdmin: true, section: "tokens" });
+    await waitFor(() => expect(tab(/^API tokens/).textContent).toBe("API tokensNone yet"));
     expect(panel("API tokens").hidden).toBe(false);
+    within(panel("API tokens")).getByRole("button", { name: "Make token" });
+  });
+
+  it("gives a member no API tokens, and opens the first section for a link to them", () => {
+    mount({ section: "tokens" });
+    expect(screen.queryByRole("tab", { name: /^API tokens/ })).toBeNull();
+    expect(panel("Profile").hidden).toBe(false);
+  });
+
+  it("lets a member see and revoke the tokens they made before, and make no more", async () => {
+    mount({ section: "tokens", tokenList: [{ id: "t1", name: "Home Assistant" }] });
+    await waitFor(() => expect(tab(/^API tokens/).textContent).toBe("API tokens1 token"));
+    const tokens = panel("API tokens");
+    expect(tokens.textContent).toContain("only an admin can make one");
+    await within(tokens).findByRole("button", { name: "Revoke" });
+    expect(within(tokens).queryByRole("button", { name: "Make token" })).toBeNull();
   });
 
   it("shows a visitor Settings: the look, preferences and favorites, kept in this browser, and a way to sign in", () => {

@@ -143,7 +143,8 @@ Built with Next.js 16, React 19, and Tailwind v4.
 - **Personal settings, signed in or not.** **My account** (`/account`) holds
   each account's own look, time zone, weather location and units, favorites
   and what it hides from its dashboard, kept with the account on every device
-  it signs in on, beside its profile, sign-in, sessions and API tokens. A
+  it signs in on, beside its profile, sign-in, sessions and, for an admin,
+  API tokens. A
   visitor gets the same look, preferences and favorites there as
   **Settings**, stored in their own browser, never on the server.
 
@@ -624,7 +625,7 @@ browser sees. The account page says which of these is in the way.
 
 #### API tokens
 
-Each account can make **personal API tokens** on its account page, for a
+An admin can make **personal API tokens** on their account page, for a
 script, Home Assistant or an assistant to read CtrlCenter as that account:
 
 ```bash
@@ -635,12 +636,14 @@ A token sees what its account sees, and only on the status APIs
 (`/api/status`, `/api/status/history`), the Integrations page's data
 (`/api/monitor`, `/api/monitor/<id>`, its `/history`) and the app and
 bookmark lists.
-An admin's token can also be given **Read and act**, which adds the dashboard
+A token can also be given **Read and act**, which adds the dashboard
 actions (`POST /api/monitor/action`) under the same opt-ins as the page. A
 token never reaches settings, accounts, tokens or backups. It is shown once
 when made; only its hash is kept (`api-tokens.json` beside the config). Each
 can expire, and every account's are listed in Admin → API tokens for an admin
-to revoke. A first use from a new address is recorded, and announced on the
+to revoke. Members don't make tokens since 3.6.0; one a member made before
+keeps working, and they can still see and revoke it on their account page.
+A first use from a new address is recorded, and announced on the
 channels with Security on.
 
 #### Signing in through the reverse proxy (forward-auth)

@@ -10,8 +10,10 @@ import { CopyUrlField } from "./CopyUrlField";
 import { relativeTime } from "@/components/StatusTimeline";
 
 // Personal API tokens (#538): on the account page, the account's own, with
-// a way to make one; in Settings → Users, every account's, for an admin to
-// revoke (`all`). A new token is shown once, here, and never again.
+// a way to make one for an admin (a member's, made before tokens were an
+// admin's, only to revoke: #718); on Admin → API tokens, every account's,
+// for an admin to revoke (`all`). A new token is shown once, here, and
+// never again.
 type Token = {
   id: string;
   account: string;
@@ -33,11 +35,11 @@ const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: "
 
 export default function ApiTokens({
   all = false,
-  canAct = false,
+  canMake = false,
   onCount,
 }: {
   all?: boolean;
-  canAct?: boolean;
+  canMake?: boolean;
   // How many tokens are listed, each time the list loads (#638).
   onCount?: (n: number) => void;
 }) {
@@ -144,24 +146,22 @@ export default function ApiTokens({
           ))}
         </ListPanel>
       )}
-      {!all && (
+      {!all && canMake && (
         <form onSubmit={make} className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1 basis-48">
             <TextField label="New token" placeholder="Home Assistant" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          {canAct && (
-            <label className="flex flex-col gap-1">
-              <span className={fieldLabelClasses}>Can</span>
-              <select
-                className={controlClasses}
-                value={scope}
-                onChange={(e) => setScope(e.target.value === "actions" ? "actions" : "read")}
-              >
-                <option value="read">Read</option>
-                <option value="actions">Read and act</option>
-              </select>
-            </label>
-          )}
+          <label className="flex flex-col gap-1">
+            <span className={fieldLabelClasses}>Can</span>
+            <select
+              className={controlClasses}
+              value={scope}
+              onChange={(e) => setScope(e.target.value === "actions" ? "actions" : "read")}
+            >
+              <option value="read">Read</option>
+              <option value="actions">Read and act</option>
+            </select>
+          </label>
           <label className="flex flex-col gap-1">
             <span className={fieldLabelClasses}>Expires</span>
             <select

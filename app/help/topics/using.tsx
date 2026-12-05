@@ -456,14 +456,16 @@ export function YourAccount() {
       </Part>
       <Part title="API tokens">
         <P>
-          <strong>API tokens</strong>, on each account&apos;s page, let a
-          script, Home Assistant or an assistant read CtrlCenter as that
-          account with <Code>Authorization: Bearer &lt;token&gt;</Code>: the
-          status APIs, the Integrations page&apos;s data and the app and
-          bookmark lists, seeing what the account sees. An admin&apos;s token
-          can also take the dashboard actions. A token never changes settings
-          or accounts, is shown once when made, and can expire; Admin → API
-          tokens lists every account&apos;s for an admin to revoke.
+          <strong>API tokens</strong>, on an admin&apos;s account page,
+          let a script, Home Assistant or an assistant read CtrlCenter as
+          that account with <Code>Authorization: Bearer &lt;token&gt;</Code>:
+          the status APIs, the Integrations page&apos;s data and the app and
+          bookmark lists. A token can also take the dashboard actions, if it
+          was made to. It never changes settings or accounts, is shown once
+          when made, and can expire. Only an admin makes them; a member who
+          made one before keeps it working and can revoke it on their own
+          page. Admin → API tokens lists every account&apos;s for an admin
+          to revoke.
         </P>
       </Part>
       <Part title="An assistant, over MCP">
@@ -471,9 +473,9 @@ export function YourAccount() {
           With the <strong>MCP endpoint</strong> turned on (an admin does
           that, on <strong>Admin → API tokens</strong>), an assistant such as
           Claude can read CtrlCenter through the Model Context Protocol, at{" "}
-          <Code>/api/mcp</Code> over HTTP, with one of your tokens in its{" "}
-          <Code>Authorization: Bearer</Code> header. It sees what your
-          account sees: each app&apos;s status now and since when it&apos;s
+          <Code>/api/mcp</Code> over HTTP, with an API token in its{" "}
+          <Code>Authorization: Bearer</Code> header. It sees what the
+          token&apos;s account sees: each app&apos;s status now and since when it&apos;s
           been down, its uptime, the outages of the last days with the notes
           written about them, the maintenance windows and the banner; an
           admin&apos;s token also reads the integrations&apos; numbers and

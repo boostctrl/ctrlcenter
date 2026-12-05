@@ -3,7 +3,7 @@ import Link from "next/link";
 import { readPublicConfig } from "@/lib/api-auth";
 import { HELP_GROUPS, helpHref, visibleTopics } from "@/lib/help-topics";
 import { searchHelp, searchTerms } from "./search";
-import { AdminGuideNote, HelpSearch, ISSUES, README } from "./HelpChrome";
+import { AdminGuideNote, HelpSearch, ProjectLinks } from "./HelpChrome";
 import OldHelpAnchors from "./OldHelpAnchors";
 import SiteBar from "@/components/site-bar/SiteBar";
 
@@ -148,27 +148,12 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
                 </div>
               </section>
             ) : (
-              <AdminGuideNote signedIn={viewer !== null} readme={false} />
+              <AdminGuideNote signedIn={viewer !== null} />
             )}
           </>
         )}
 
-        <footer className="flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-fg/10 pt-5 text-sm text-ink-60">
-          <p>
-            Installing, upgrading and every environment variable: the{" "}
-            <a href={README} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-85 underline underline-offset-2 hover:text-fg">
-              project README
-            </a>
-            .
-          </p>
-          <p>
-            Something wrong or missing?{" "}
-            <a href={ISSUES} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-85 underline underline-offset-2 hover:text-fg">
-              Open an issue
-            </a>
-            .
-          </p>
-        </footer>
+        <ProjectLinks isAdmin={isAdmin} />
         <OldHelpAnchors />
       </main>
     </>

@@ -13,6 +13,7 @@ import { ADMIN_NAV, ADMIN_OVERVIEW } from "@/lib/admin-nav";
 import { TOPIC_BODIES } from "./topics";
 import { partsOf } from "./ui";
 import { searchHelp } from "./search";
+import { AdminGuideNote, ProjectLinks } from "./HelpChrome";
 
 // The help center (#277): a page per topic, the admin guide an admin's
 // alone, and every link into it landing somewhere real.
@@ -91,5 +92,20 @@ describe("searching help", () => {
     const snippet = hit.parts[0].snippet;
     expect(snippet.match.toLowerCase()).toBe("passkey");
     expect((snippet.before + snippet.after).length).toBeGreaterThan(10);
+  });
+});
+
+// #718: the README and the project's issues are for whoever runs the install.
+describe("the project's own links", () => {
+  const links = (el: HTMLElement) => [...el.querySelectorAll("a")].map((a) => a.textContent);
+
+  it("are an admin's at the foot of the help center, and no member's", () => {
+    expect(links(render(<ProjectLinks isAdmin />).container)).toEqual(["project README", "Open an issue"]);
+    expect(render(<ProjectLinks isAdmin={false} />).container.innerHTML).toBe("");
+  });
+
+  it("name the README to a visitor, who may run the install, and not to a member", () => {
+    expect(links(render(<AdminGuideNote signedIn={false} />).container)).toEqual(["sign in as an admin", "project README"]);
+    expect(links(render(<AdminGuideNote signedIn />).container)).toEqual([]);
   });
 });
