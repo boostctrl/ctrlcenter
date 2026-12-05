@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { log, errorReason } from "../log";
 import { readCappedBytes } from "../fetch-body";
+import { jellyfinStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
 
 export type JellyfinConfig = { url: string; apiKey: string };
 
@@ -19,6 +20,9 @@ export type JellyfinSession = {
   user: string;
   title: string;
   playback: "direct" | "transcode";
+  // How it plays, and why it isn't direct play (#721).
+  method?: StreamMethod;
+  reasons?: StreamReason[];
   paused: boolean;
   // Completion 0..100.
   progress: number;
@@ -79,6 +83,7 @@ type RawSession = {
   RemoteEndPoint?: unknown;
   NowPlayingItem?: RawItem | null;
   PlayState?: { PositionTicks?: unknown; IsPaused?: unknown; PlayMethod?: unknown } | null;
+  TranscodingInfo?: { TranscodeReasons?: unknown } | null;
 };
 type RawFolder = { Name?: unknown; CollectionType?: unknown; ItemId?: unknown };
 type RawTask = {
@@ -142,6 +147,7 @@ export function mapJellyfinSessions(raw: unknown): Pick<JellyfinSnapshot, "strea
       user: str(s.UserName, 60) || "(unknown)",
       title: itemTitle(item),
       playback: str(s.PlayState?.PlayMethod) === "Transcode" ? "transcode" : "direct",
+      ...jellyfinStreamMethod(s.PlayState?.PlayMethod, s.TranscodingInfo),
       paused: s.PlayState?.IsPaused === true,
       progress: runtime && position !== null ? Math.min(100, Math.max(0, (position / runtime) * 100)) : 0,
       player: [str(s.Client, 40), str(s.DeviceName, 40)].filter(Boolean).join(" · "),

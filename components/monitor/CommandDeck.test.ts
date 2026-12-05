@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
-import { deckTrouble, shadowedTautullis, vitalsOf } from "./CommandDeck";
+import { deckTrouble, vitalsOf } from "./CommandDeck";
+import { shadowedTautullis } from "@/lib/streams";
+import { STREAMS_PATH } from "@/lib/admin-nav";
 
 // The Integrations page's Streams total (#545, #664): Plex's streams, read
 // directly or through Tautulli, and Jellyfin's, a server counted once.
@@ -21,7 +23,8 @@ describe("the Streams total", () => {
   it("counts a server Plex and a Tautulli both watch once, by Plex", () => {
     const snapshot = [plex("plex", "abc", 3), tautulli("tautulli", "abc", 3), jellyfin("jellyfin", 2)];
     expect(shadowedTautullis(snapshot)).toEqual(new Set(["tautulli"]));
-    expect(streams(snapshot)).toMatchObject({ value: "5", sub: "1 transcoding", href: expect.stringContaining("plex") });
+    // Opening every stream together (#721).
+    expect(streams(snapshot)).toMatchObject({ value: "5", sub: "1 transcoding", href: STREAMS_PATH });
   });
 
   it("counts a Tautulli watching another server, or one that didn't say which", () => {

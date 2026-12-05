@@ -227,7 +227,7 @@ async function chromiumPhases(run) {
       }
       // Every admin page is gated, not just the address the old portal had
       // (#584); signing in then leads back to the page asked for.
-      const gated = [...ADMIN_PAGES.map((id) => `/admin/${id}`), "/admin/integrations/sonarr-4k"];
+      const gated = [...ADMIN_PAGES.map((id) => `/admin/${id}`), "/admin/integrations/sonarr-4k", "/admin/integrations/streams"];
       const open = [];
       for (const p of gated) {
         const res = await fetch(base + p, { redirect: "manual" });
@@ -256,6 +256,8 @@ async function chromiumPhases(run) {
       [ADMIN_HOME, "admin-overview"],
       ...ADMIN_PAGES.map((id) => [`/admin/${id}`, `admin-${id}`]),
       ["/admin/integrations/sonarr-4k", "integration-detail"],
+      // Every stream across Plex, Tautulli and Jellyfin (#721).
+      ["/admin/integrations/streams", "integration-streams"],
       // Every integration's page with its sample data (#507).
       ...["sonarr", "radarr", "seerr", "plex", "tautulli", "jellyfin", "npm", "qbittorrent", "portainer", "truenas", "adguard", "unifi", "gluetun"].map((id) => [
         `/admin/integrations/${id}`,

@@ -163,6 +163,22 @@ export function Integrations() {
           how old it is.
         </P>
       </Part>
+      <Part title="Streams">
+        <P>
+          The deck&apos;s <strong>Streams</strong> number opens one page of
+          everything playing now on Plex, Tautulli and Jellyfin together:
+          what&apos;s on, who&apos;s watching, from which server, on which
+          player and how far in. A server that both Plex and a Tautulli
+          watch counts once. Each stream says how it plays, here and on its
+          service&apos;s own page: <strong>Direct Play</strong> sends the
+          file as it is; <strong>Direct Stream</strong> copies its video and
+          audio into a container the player takes; <strong>Transcode</strong>{" "}
+          has the server convert it, and says why: the video, the audio,
+          the subtitles (burned into the picture), the container, or the
+          bandwidth, when it plays at a lower quality than the file for a
+          slow connection or because the player asked for less.
+        </P>
+      </Part>
       <Part title="Gluetun, the VPN guard">
         <P>
           <strong>Gluetun</strong> is the VPN container qBittorrent is

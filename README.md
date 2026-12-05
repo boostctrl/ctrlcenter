@@ -188,7 +188,10 @@ Built with Next.js 16, React 19, and Tailwind v4.
   for qBittorrent, environments and containers for Portainer, pools, alerts
   and apps for TrueNAS, the most-blocked domains for AdGuard Home, and clients
   and devices for UniFi, with charts of the last hour and day from readings CtrlCenter
-  takes once a minute. **Gluetun** stands guard over the qBittorrent behind
+  takes once a minute. The deck's **Streams** total opens everything playing on
+  Plex, Tautulli and Jellyfin together, each stream marked Direct Play, Direct
+  Stream or Transcode and, when it isn't playing direct, why: video, audio,
+  subtitles, container or bandwidth. **Gluetun** stands guard over the qBittorrent behind
   it: its card and page say whether the VPN tunnel is up and where it comes
   out, and turn red when torrents move while the tunnel is down or from an
   address that isn't the VPN's. Read-only by default;

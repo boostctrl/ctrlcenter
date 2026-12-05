@@ -21,6 +21,7 @@ import {
   type ChartColor,
 } from "../kit";
 import { HistoryCharts } from "../kit/timeline";
+import StreamRow from "./StreamRow";
 
 const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
@@ -143,23 +144,7 @@ export default function TautulliDetail({ data }: { data: TautulliDetailData }) {
           {data.sessions.length > 0 ? (
             <List>
               {data.sessions.map((s, i) => (
-                <Row
-                  key={`${s.user}-${s.title}-${i}`}
-                  leading={<GlyphBubble name={s.state === "paused" ? "pause" : "play"} tone={s.state === "playing" ? "up" : "muted"} />}
-                  href={s.href}
-                  primary={s.title}
-                  title={s.title}
-                  secondary={[s.user, STATE_LABEL[s.state], s.quality, s.player, s.remote ? "Remote" : ""].filter(Boolean).join(" · ")}
-                  trailing={
-                    <>
-                      <Pill tone={s.playback === "transcode" ? "info" : "muted"}>
-                        {s.playback === "transcode" ? "Transcode" : "Direct"}
-                      </Pill>
-                      <span>{Math.round(s.progress)}%</span>
-                    </>
-                  }
-                  below={<UsageBar ratio={s.progress / 100} tone={s.state === "playing" ? undefined : "muted"} className="h-1" />}
-                />
+                <StreamRow key={`${s.user}-${s.title}-${i}`} s={{ ...s, paused: s.state === "paused", state: STATE_LABEL[s.state] }} />
               ))}
             </List>
           ) : (

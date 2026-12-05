@@ -1,0 +1,46 @@
+import { describe, it, expect } from "vitest";
+import { jellyfinStreamMethod, plexStreamMethod, streamHow, tautulliStreamMethod } from "./stream-method";
+
+// #721: how each stream plays, and why it isn't direct play, in one set of
+// words for Plex, Tautulli and Jellyfin.
+describe("how a stream plays", () => {
+  it("reads Plex's transcode session", () => {
+    expect(plexStreamMethod(undefined)).toEqual({ method: "direct-play", reasons: [] });
+    expect(plexStreamMethod({ videoDecision: "copy", audioDecision: "copy" })).toEqual({ method: "direct-stream", reasons: ["container"] });
+    expect(plexStreamMethod({ videoDecision: "transcode", audioDecision: "copy", sourceVideoCodec: "hevc", videoCodec: "h264" })).toEqual({
+      method: "transcode",
+      reasons: ["video"],
+    });
+    // The same codec, transcoded: a lower quality.
+    expect(plexStreamMethod({ videoDecision: "transcode", sourceVideoCodec: "h264", videoCodec: "h264" }).reasons).toEqual(["bandwidth"]);
+    expect(plexStreamMethod({ videoDecision: "copy", audioDecision: "transcode", subtitleDecision: "burn" }).reasons).toEqual(["audio", "subtitles"]);
+  });
+
+  it("reads Tautulli's decisions and quality", () => {
+    expect(tautulliStreamMethod({ transcode_decision: "direct play" })).toEqual({ method: "direct-play", reasons: [] });
+    expect(tautulliStreamMethod({ transcode_decision: "copy", quality_profile: "Original" })).toEqual({ method: "direct-stream", reasons: ["container"] });
+    expect(
+      tautulliStreamMethod({ transcode_decision: "transcode", video_decision: "transcode", audio_decision: "copy", subtitle_decision: "burn", quality_profile: "8 Mbps 1080p" })
+    ).toEqual({ method: "transcode", reasons: ["video", "subtitles", "bandwidth"] });
+  });
+
+  it("reads Jellyfin's play method and its reasons, a list or a string", () => {
+    expect(jellyfinStreamMethod("DirectPlay", null)).toEqual({ method: "direct-play", reasons: [] });
+    expect(jellyfinStreamMethod("DirectStream", { TranscodeReasons: ["ContainerNotSupported"] })).toEqual({ method: "direct-stream", reasons: ["container"] });
+    expect(jellyfinStreamMethod("DirectStream", null).reasons).toEqual(["container"]);
+    expect(
+      jellyfinStreamMethod("Transcode", { TranscodeReasons: ["VideoCodecNotSupported", "AudioCodecNotSupported", "SubtitleCodecNotSupported"] }).reasons
+    ).toEqual(["video", "audio", "subtitles"]);
+    expect(jellyfinStreamMethod("Transcode", { TranscodeReasons: "ContainerBitrateExceedsLimit, VideoRangeTypeNotSupported" }).reasons).toEqual([
+      "video",
+      "bandwidth",
+    ]);
+  });
+
+  it("says it in a few words", () => {
+    expect(streamHow("direct-play", [])).toBe("Direct Play");
+    expect(streamHow("direct-stream", ["container"])).toBe("Direct Stream: container");
+    expect(streamHow("transcode", ["video", "bandwidth"])).toBe("Transcode: video, bandwidth");
+    expect(streamHow("transcode", [])).toBe("Transcode");
+  });
+});

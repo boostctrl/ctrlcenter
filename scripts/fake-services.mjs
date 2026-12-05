@@ -269,7 +269,7 @@ function tautulli(cmd, now) {
       total_bandwidth: Math.round(31200 * drift(2)),
       sessions: [
         { friendly_name: "Alex", full_title: "Severance - Cold Harbor", state: "playing", transcode_decision: "direct play", progress_percent: String(Math.floor(Date.now() / 6_000) % 100), quality_profile: "Original", player: "Living Room", platform: "Apple TV", location: "lan" },
-        { friendly_name: "Priya", full_title: "Dune: Part Two", state: "playing", transcode_decision: "transcode", progress_percent: "22", quality_profile: "8 Mbps 1080p", player: "Pixel 9", platform: "Android", location: "wan" },
+        { friendly_name: "Priya", full_title: "Dune: Part Two", state: "playing", transcode_decision: "transcode", video_decision: "transcode", audio_decision: "copy", subtitle_decision: "", progress_percent: "22", quality_profile: "8 Mbps 1080p", player: "Pixel 9", platform: "Android", location: "wan" },
         { friendly_name: "Jordan Lee", full_title: "The Long and Winding Chronicles of the Northern Lighthouse Keepers - The Keeper's Daughter", state: "paused", transcode_decision: "copy", progress_percent: "91", quality_profile: "Original" },
       ],
     });
@@ -421,6 +421,7 @@ function jellyfin(bare, params, now) {
         RemoteEndPoint: "192.168.1.42",
         NowPlayingItem: { Id: jid("ep"), Name: "The Long Night", Type: "Episode", SeriesName: "A Series With A Rather Long Name", ParentIndexNumber: 2, IndexNumber: 7, RunTimeTicks: 52 * 60 * TICKS },
         PlayState: { PositionTicks: 31 * 60 * TICKS, IsPaused: false, PlayMethod: "Transcode" },
+        TranscodingInfo: { TranscodeReasons: ["AudioCodecNotSupported", "ContainerBitrateExceedsLimit"] },
       },
       {
         UserName: "sam",
@@ -545,7 +546,7 @@ function plex(bare, params, now) {
           User: { title: "Priya" },
           Player: { title: "Pixel 9", product: "Plex for Android (Mobile)", state: "playing", local: false },
           Session: { location: "wan" },
-          TranscodeSession: { videoDecision: "transcode", audioDecision: "copy" },
+          TranscodeSession: { videoDecision: "transcode", audioDecision: "copy", subtitleDecision: "burn", sourceVideoCodec: "hevc", videoCodec: "h264" },
         },
         {
           type: "episode",

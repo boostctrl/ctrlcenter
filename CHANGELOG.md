@@ -35,6 +35,13 @@ here.
   apps and groups of apps: the clocks, the weather, a list you never read.
   It's hidden for you alone, and **Show** brings it back, there or under
   **My account → Your dashboard**. (#716)
+- **One page for every stream.** The Integrations page's Streams number now
+  opens a page of everything playing on Plex, Tautulli and Jellyfin together,
+  where it used to open the first of them and the count could be more than
+  that page showed. Each stream there, and on each service's own page, says
+  whether it plays as Direct Play, Direct Stream or Transcode, and when it
+  isn't playing direct, why: the video, the audio, the subtitles, the
+  container or the bandwidth. (#721)
 
 ### Changed
 

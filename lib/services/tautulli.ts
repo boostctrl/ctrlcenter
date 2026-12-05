@@ -17,6 +17,7 @@ import {
 } from "./http";
 import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
+import { tautulliStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
 
 export type TautulliConfig = { url: string; apiKey: string };
 
@@ -27,6 +28,9 @@ export type TautulliSession = {
   // Direct play and direct stream both count as "direct" — the interesting
   // signal is whether the server is burning CPU on a transcode.
   playback: "direct" | "transcode";
+  // How it plays, and why it isn't direct play (#721).
+  method?: StreamMethod;
+  reasons?: StreamReason[];
   // Completion 0..100.
   progress: number;
   quality: string;
@@ -99,6 +103,9 @@ type RawSession = {
   full_title?: string;
   state?: string;
   transcode_decision?: string;
+  video_decision?: string;
+  audio_decision?: string;
+  subtitle_decision?: string;
   progress_percent?: unknown;
   quality_profile?: string;
   rating_key?: unknown;
@@ -143,6 +150,7 @@ export function mapTautulliActivity(raw: unknown, base?: string): TautulliSnapsh
             ? "buffering"
             : "playing",
       playback: s.transcode_decision === "transcode" ? "transcode" : "direct",
+      ...tautulliStreamMethod(s),
       progress: Math.min(100, Math.max(0, num(s.progress_percent) ?? 0)),
       quality: s.quality_profile?.trim() || "",
       player: [s.player?.trim(), s.platform?.trim()].filter(Boolean).join(" · ").slice(0, 80),

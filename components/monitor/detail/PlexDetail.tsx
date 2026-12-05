@@ -3,9 +3,10 @@
 import { useState } from "react";
 import type { PlexDetail as PlexDetailData } from "@/lib/services/plex";
 import { useNow } from "@/components/useNow";
-import { EmptyRow, GlyphBubble, List, MoreButton, Pill, Poster, Row, Section, Stat, StatGrid, UsageBar, ago, useMounted } from "../kit";
+import { EmptyRow, GlyphBubble, List, MoreButton, Poster, Row, Section, Stat, StatGrid, ago, useMounted } from "../kit";
 import type { GlyphName } from "../kit/glyphs";
 import { HistoryCharts } from "../kit/timeline";
+import StreamRow from "./StreamRow";
 
 // Plex's page (#664), laid out as Jellyfin's (#545): who's watching now,
 // and whether the server is transcoding it; then its libraries, what was
@@ -84,20 +85,7 @@ export default function PlexDetail({ id, data }: { id: string; data: PlexDetailD
           <>
             <List>
               {data.sessions.map((s, i) => (
-                <Row
-                  key={`${s.user}-${s.title}-${i}`}
-                  leading={<GlyphBubble name={s.paused ? "pause" : "play"} tone={s.paused ? "muted" : "up"} />}
-                  primary={s.title}
-                  title={s.title}
-                  secondary={[s.user, s.paused ? "Paused" : "Playing", s.player, s.remote ? "Remote" : ""].filter(Boolean).join(" · ")}
-                  trailing={
-                    <>
-                      <Pill tone={s.playback === "transcode" ? "info" : "muted"}>{s.playback === "transcode" ? "Transcode" : "Direct"}</Pill>
-                      <span>{Math.round(s.progress)}%</span>
-                    </>
-                  }
-                  below={<UsageBar ratio={s.progress / 100} tone={s.paused ? "muted" : undefined} className="h-1" />}
-                />
+                <StreamRow key={`${s.user}-${s.title}-${i}`} s={s} />
               ))}
             </List>
             {/* The list holds the first few; the count is every stream (#659). */}

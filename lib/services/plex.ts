@@ -11,6 +11,7 @@ import { ServiceError, serviceBase, serviceFetch, serviceRequest, parseJson, thr
 import { createHash } from "node:crypto";
 import { globalSingleton } from "../singleton";
 import { readCappedBytes } from "../fetch-body";
+import { plexStreamMethod, type StreamMethod, type StreamReason } from "../stream-method";
 
 export type PlexConfig = { url: string; apiKey: string };
 
@@ -18,6 +19,9 @@ export type PlexSession = {
   user: string;
   title: string;
   playback: "direct" | "transcode";
+  // How it plays, and why it isn't direct play (#721).
+  method?: StreamMethod;
+  reasons?: StreamReason[];
   paused: boolean;
   // Completion 0..100.
   progress: number;
@@ -78,7 +82,13 @@ type RawSession = RawItem & {
   User?: { title?: unknown } | null;
   Player?: { title?: unknown; product?: unknown; state?: unknown; local?: unknown } | null;
   Session?: { location?: unknown } | null;
-  TranscodeSession?: { videoDecision?: unknown; audioDecision?: unknown } | null;
+  TranscodeSession?: {
+    videoDecision?: unknown;
+    audioDecision?: unknown;
+    subtitleDecision?: unknown;
+    sourceVideoCodec?: unknown;
+    videoCodec?: unknown;
+  } | null;
 };
 type RawSection = { key?: unknown; title?: unknown; type?: unknown };
 
@@ -128,12 +138,12 @@ export function mapPlexSessions(raw: unknown): Pick<PlexSnapshot, "streamCount" 
   const sessions = playing.map((s): PlexSession => {
     const duration = num(s.duration);
     const offset = num(s.viewOffset);
-    const t = s.TranscodeSession;
-    const transcoding = !!t && (str(t.videoDecision) === "transcode" || str(t.audioDecision) === "transcode");
+    const how = plexStreamMethod(s.TranscodeSession);
     return {
       user: str(s.User?.title, 60) || "(unknown)",
       title: itemTitle(s),
-      playback: transcoding ? "transcode" : "direct",
+      playback: how.method === "transcode" ? "transcode" : "direct",
+      ...how,
       paused: str(s.Player?.state) === "paused",
       progress: duration && offset !== null ? Math.min(100, Math.max(0, (offset / duration) * 100)) : 0,
       player: [str(s.Player?.product, 40), str(s.Player?.title, 40)].filter(Boolean).join(" · "),

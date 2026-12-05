@@ -214,6 +214,10 @@ export const ADMIN_HOME = ADMIN_OVERVIEW.href;
 // /admin/monitor/<id> address, which redirects here.
 export const INTEGRATIONS_PATH = "/admin/integrations";
 export const integrationPath = (id: string) => `${INTEGRATIONS_PATH}/${encodeURIComponent(id)}`;
+// Every stream across Plex, Tautulli and Jellyfin (#721). An integration
+// can't be given this id from the admin (theirs are a type's name, with a
+// suffix past the first), and this page comes first for one hand-written so.
+export const STREAMS_PATH = `${INTEGRATIONS_PATH}/streams`;
 
 // The old Settings sections, and where each went. Home layout and Widgets
 // are one page now; Monitoring's three cards are three pages, and the

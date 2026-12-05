@@ -53,6 +53,12 @@ describe("Plex's answers, mapped", () => {
       ["Bo", "transcode", false, 0, "", true],
       ["(unknown)", "direct", false, 0, "", true],
     ]);
+    // How each plays, and why (#721).
+    expect(m.sessions.map((s) => [s.method, s.reasons])).toEqual([
+      ["direct-play", []],
+      ["transcode", ["audio"]],
+      ["direct-stream", ["container"]],
+    ]);
     expect(mapPlexSessions(null)).toEqual({ streamCount: 0, transcodeCount: 0, sessions: [] });
   });
 

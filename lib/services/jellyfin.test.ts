@@ -42,7 +42,13 @@ describe("reading Jellyfin's answers", () => {
 
   it("counts the sessions playing something, and which are transcoding", () => {
     const s = mapJellyfinSessions([
-      { UserName: "a", NowPlayingItem: { Name: "X", RunTimeTicks: 100 }, PlayState: { PositionTicks: 25, PlayMethod: "Transcode" }, RemoteEndPoint: "8.8.8.8" },
+      {
+        UserName: "a",
+        NowPlayingItem: { Name: "X", RunTimeTicks: 100 },
+        PlayState: { PositionTicks: 25, PlayMethod: "Transcode" },
+        TranscodingInfo: { TranscodeReasons: ["AudioCodecNotSupported"] },
+        RemoteEndPoint: "8.8.8.8",
+      },
       { UserName: "b", NowPlayingItem: { Name: "Y" }, PlayState: { IsPaused: true, PlayMethod: "DirectStream" }, RemoteEndPoint: "10.0.0.2" },
       { UserName: "c" },
     ]);
@@ -50,6 +56,11 @@ describe("reading Jellyfin's answers", () => {
     expect(s.transcodeCount).toBe(1);
     expect(s.sessions[0]).toMatchObject({ user: "a", playback: "transcode", progress: 25, remote: true, paused: false });
     expect(s.sessions[1]).toMatchObject({ playback: "direct", paused: true, remote: false, progress: 0 });
+    // How each plays, and why (#721).
+    expect(s.sessions.map((x) => [x.method, x.reasons])).toEqual([
+      ["transcode", ["audio"]],
+      ["direct-stream", ["container"]],
+    ]);
   });
 
   it("shows an episode's series poster, and keeps only ids that are Jellyfin's", () => {

@@ -3,9 +3,10 @@
 import { useState } from "react";
 import type { JellyfinDetail as JellyfinDetailData } from "@/lib/services/jellyfin";
 import { useNow } from "@/components/useNow";
-import { EmptyRow, GlyphBubble, List, MoreButton, Notices, Pill, Poster, Row, Section, Stat, StatGrid, UsageBar, ago, useMounted } from "../kit";
+import { EmptyRow, GlyphBubble, List, MoreButton, Notices, Poster, Row, Section, Stat, StatGrid, ago, useMounted } from "../kit";
 import type { GlyphName } from "../kit/glyphs";
 import { HistoryCharts } from "../kit/timeline";
+import StreamRow from "./StreamRow";
 
 // Jellyfin's page (#545), on the page kit (#508): who's watching now, and
 // whether the server is transcoding it; then its libraries, what was added
@@ -95,20 +96,7 @@ export default function JellyfinDetail({ id, data }: { id: string; data: Jellyfi
           <>
             <List>
               {data.sessions.map((s, i) => (
-                <Row
-                  key={`${s.user}-${s.title}-${i}`}
-                  leading={<GlyphBubble name={s.paused ? "pause" : "play"} tone={s.paused ? "muted" : "up"} />}
-                  primary={s.title}
-                  title={s.title}
-                  secondary={[s.user, s.paused ? "Paused" : "Playing", s.player, s.remote ? "Remote" : ""].filter(Boolean).join(" · ")}
-                  trailing={
-                    <>
-                      <Pill tone={s.playback === "transcode" ? "info" : "muted"}>{s.playback === "transcode" ? "Transcode" : "Direct"}</Pill>
-                      <span>{Math.round(s.progress)}%</span>
-                    </>
-                  }
-                  below={<UsageBar ratio={s.progress / 100} tone={s.paused ? "muted" : undefined} className="h-1" />}
-                />
+                <StreamRow key={`${s.user}-${s.title}-${i}`} s={s} />
               ))}
             </List>
             {/* The list holds the first few; the count is every stream (#659). */}

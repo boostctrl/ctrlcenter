@@ -7,7 +7,8 @@ import type { History } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import { formatBytes, formatSpeed } from "@/lib/format";
-import { integrationPath } from "@/lib/admin-nav";
+import { integrationPath, STREAMS_PATH } from "@/lib/admin-nav";
+import { shadowedTautullis } from "@/lib/streams";
 import { guardVerdict } from "@/lib/vpn-guard";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
 import { arrWeek, tileContent } from "./glances";
@@ -130,18 +131,6 @@ const TREND: Partial<Record<MonitorEntry["type"], { key: string; combine: "sum" 
 };
 type Trends = Partial<Record<MonitorEntry["type"], number[]>>;
 
-// The Tautullis whose streams a Plex integration counts already (#664):
-// each watching a server, by its machine identifier, that a Plex
-// integration is connected to. Left out of the Streams total and its line,
-// so a server's streams aren't counted twice.
-export function shadowedTautullis(snapshot: MonitorSnapshot): Set<string> {
-  const servers = new Set(
-    snapshot.flatMap((e) => (e.type === "plex" && e.data !== null && e.data.server ? [e.data.server] : []))
-  );
-  return new Set(
-    snapshot.flatMap((e) => (e.type === "tautulli" && e.data !== null && e.data.server && servers.has(e.data.server) ? [e.id] : []))
-  );
-}
 
 // The last hour of each trend, fetched once a minute for the integrations
 // that answer. Empty until the first fetch, and for a type with fewer than
@@ -237,7 +226,8 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       label: "Streams",
       value: String(streams),
       sub: streams === 0 ? "Nothing playing" : transcodes > 0 ? `${transcodes} transcoding` : "All direct",
-      href: page(media[0].id),
+      // Every one of them together (#721).
+      href: STREAMS_PATH,
       trend: trends.tautulli,
     });
   }
