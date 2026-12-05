@@ -113,6 +113,9 @@ here.
   also reminds you that a copy of the data folder needs `config.key` beside
   `config.yaml`, and an import's confirmation says your accounts stay as
   they are. (#736)
+- Each row of the **Security checklist** links to where it's set or
+  explained: your sign-in, the Sign-in page, the Help's deployment notes,
+  the README's environment variables, or the card on the page. (#737)
 
 ### Fixed
 
