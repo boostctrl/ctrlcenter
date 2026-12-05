@@ -11,6 +11,7 @@ import { guardVerdict } from "@/lib/vpn-guard";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
 import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
+import { troubleLine } from "@/lib/service-errors";
 
 // The Monitor's command deck (#520, after the health bar of #208 and #509):
 // the whole homelab read at once, before the eye reaches any one tile. A
@@ -367,7 +368,8 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
         : "No integrations connected";
 
   // What's wrong, each linking to the page that shows it: the TrueNAS
-  // alerts, then any integration that can't be reached (#509).
+  // alerts, then any integration that can't be reached (#509), or that
+  // answered and refused its key (#704).
   const problems: { tone: "down" | "warn"; message: string; source: string; href: string }[] = [
     ...guards.map(({ entry, verdict }) => ({
       tone: "down" as const,
@@ -389,7 +391,7 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
       .filter((e) => serviceState(e) === "unreachable")
       .map((e) => ({
         tone: "down" as const,
-        message: e.error ? `Can't reach it: ${e.error}` : "Can't reach it",
+        message: troubleLine(e.error),
         source: e.label,
         href: page(e.id),
       })),

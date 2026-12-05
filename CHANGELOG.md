@@ -71,9 +71,9 @@ here.
   `${SEERR_KEY}`. Sonarr 4K's page has **Open Sonarr 4K**, not **Open
   Sonarr**. Turning on actions points you to **My account → Sign-in**
   for two-factor, not "your account page". A service that turns down
-  its key or password reads "refused the sign-in" on the Overview and on
-  its page, not "can't be reached": it answered. Any other error reads
-  "isn't working". (#704)
+  its key or password reads "refused the sign-in" on the Overview, in
+  the Integrations deck's list of problems and on its page, not "can't be
+  reached": it answered. Any other error reads "isn't working". (#704)
 - **My account's Look line names a built-in theme.** After you picked a
   theme such as Bloom for one mode, the overview read "Look: Your own
   colors", while the Look tab said "Dark: Bloom". It now names the theme

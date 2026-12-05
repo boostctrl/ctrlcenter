@@ -32,3 +32,12 @@ export function troubleTitle(label: string, error: string): string {
       ? `${label} refused the sign-in`
       : `${label} isn't working`;
 }
+
+// The same as a line under the service's name, in the Integrations deck's
+// list of what's wrong: "Refused the sign-in: Invalid API key".
+export function troubleLine(error: string | null): string {
+  if (!error) return "Can't reach it";
+  const trouble = serviceTrouble(error);
+  const lead = trouble === "unreachable" ? "Can't reach it" : trouble === "refused" ? "Refused the sign-in" : "Not working";
+  return `${lead}: ${error}`;
+}
