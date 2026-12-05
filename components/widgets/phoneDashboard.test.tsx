@@ -62,10 +62,11 @@ const data = {
     tools: { ...newInstance("apps", "tools"), title: "Tools" },
   },
 } as unknown as HomeData;
-const ctx = (over: { favoriteApps?: AppItem[]; editing?: boolean } = {}) => ({
+const ctx = (over: { favoriteApps?: AppItem[]; editing?: boolean; hasApps?: boolean } = {}) => ({
   data,
   editing: false,
   favoriteApps: [],
+  hasApps: true,
   boardTitle: null,
   firstAppsId: "media",
   customizing: false,
@@ -101,6 +102,11 @@ describe("the dashboard on a phone (#642)", () => {
     expect(screen.getByRole("button", { name: "Unpin Plex" }).getAttribute("aria-pressed")).toBe("true");
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByText("Customizing.")).toBeNull();
+  });
+
+  // #726: with no apps to pin, it doesn't ask for one.
+  it("leaves Favorites out while there are no apps to pin", () => {
+    expect(WIDGET_RENDERERS.favorites(widget("favorites", "favorites"), ctx({ hasApps: false }))).toBeNull();
   });
 
   it("shows the pinned apps four across as icons", () => {

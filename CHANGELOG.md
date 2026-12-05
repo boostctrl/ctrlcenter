@@ -102,6 +102,11 @@ here.
   wore that instead of the theme's own, and Look called light mode "your own
   look". A site that picked its theme before this can pick it again to get
   the light accent back. (#725)
+- **Tidier on a phone for a new install.** Setup's buttons no longer leave
+  the main one alone at the start of a line: it's a full-width button under
+  Back and Skip. The app editor's tabs wrap onto a second line instead of
+  cutting off "Wake-on-LAN" at the edge. And with no apps yet, the home
+  page no longer asks you to pin one to Favorites. (#726)
 
 ## [3.5.1] - 2026-12-05
 

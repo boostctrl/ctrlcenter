@@ -185,17 +185,20 @@ export default function SetupWizard({
             {error}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-3 border-t border-fg/10 pt-4">
+        {/* On a phone Back and Skip share a row, and the step's own action
+            is a row of its own under them (#726); wider, they line up with
+            the action at the end. */}
+        <div className="grid grid-cols-2 gap-2 border-t border-fg/10 pt-4 sm:flex sm:items-center sm:gap-3">
           {step > 0 && (
             <Button variant="ghost" type="button" disabled={saving} onClick={() => setStep(step - 1)}>
               Back
             </Button>
           )}
-          <span className="flex-1" />
-          <Button variant="ghost" type="button" disabled={saving} onClick={next}>
+          <span aria-hidden className="hidden sm:block sm:flex-1" />
+          <Button variant="ghost" type="button" disabled={saving} onClick={next} className={step > 0 ? "" : "col-span-2"}>
             {step === STEPS.length - 1 ? "Skip and finish" : "Skip this step"}
           </Button>
-          <Button type="submit" form="setup-step" disabled={saving}>
+          <Button type="submit" form="setup-step" disabled={saving} className="col-span-2">
             {saving ? "Saving…" : step === STEPS.length - 1 ? "Save and finish" : "Save and continue"}
           </Button>
         </div>

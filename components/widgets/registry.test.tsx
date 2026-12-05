@@ -85,6 +85,7 @@ const ctx = {
   data,
   editing: false,
   favoriteApps: [app],
+  hasApps: true,
   boardTitle: null,
   firstAppsId: null,
   customizing: false,

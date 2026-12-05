@@ -70,6 +70,7 @@ function Board() {
     data,
     editing: false,
     favoriteApps: apps.filter((a) => favorites.includes(a.id)),
+    hasApps: true,
     boardTitle: null,
     firstAppsId: "media",
     customizing: on,

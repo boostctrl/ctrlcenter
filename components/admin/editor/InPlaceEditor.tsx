@@ -151,7 +151,9 @@ export default function InPlaceEditor({
           role="tablist"
           aria-label={`${title} settings`}
           aria-orientation="vertical"
-          className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 pb-1 @[680px]:w-48 @[680px]:flex-col @[680px]:overflow-visible @[680px]:pb-0"
+          // Narrow, the tabs wrap onto a second line rather than scroll out
+          // of sight with nothing to say they're there (#726).
+          className="-mx-1 flex shrink-0 flex-wrap gap-1 px-1 pb-1 @[680px]:w-48 @[680px]:flex-col @[680px]:flex-nowrap @[680px]:pb-0"
         >
           {sections.map((s, i) => {
             const on = s.id === current.id;

@@ -49,6 +49,9 @@ export type WidgetRenderContext = {
   data: HomeData;
   editing: boolean;
   favoriteApps: AppItem[];
+  // Whether there are any apps on the boards to pin: without them, Favorites
+  // has nothing to offer (#726).
+  hasApps: boolean;
   // A board other than the first: its name, shown where the greeting goes
   // (#640); null on the first board.
   boardTitle: string | null;
@@ -220,27 +223,31 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
 
   // On a larger screen the pinned apps as cards; on a phone four across as
   // icons, first, with Customize to pin more (#642), even before any are.
-  favorites: (widget, { favoriteApps }) => (
-    <section className="@container" aria-label="Favorites">
-      <PhoneFavorites apps={favoriteApps} showTitle={!widget.hideLabel} />
-      {favoriteApps.length > 0 && (
-        <>
-          {!widget.hideLabel && (
-            <SectionTitle className="max-md:hidden" action={<CustomizeToggle />}>
-              Favorites
-            </SectionTitle>
-          )}
-          <TilesBox className="max-md:hidden">
-            <div className={cardGridClass(widget, "gap-4")}>
-              {favoriteApps.map((app) => (
-                <AppCard key={app.id} app={app} />
-              ))}
-            </div>
-          </TilesBox>
-        </>
-      )}
-    </section>
-  ),
+  favorites: (widget, { favoriteApps, hasApps }) => {
+    // With no apps on the boards there's nothing to pin yet (#726).
+    if (favoriteApps.length === 0 && !hasApps) return null;
+    return (
+      <section className="@container" aria-label="Favorites">
+        <PhoneFavorites apps={favoriteApps} showTitle={!widget.hideLabel} />
+        {favoriteApps.length > 0 && (
+          <>
+            {!widget.hideLabel && (
+              <SectionTitle className="max-md:hidden" action={<CustomizeToggle />}>
+                Favorites
+              </SectionTitle>
+            )}
+            <TilesBox className="max-md:hidden">
+              <div className={cardGridClass(widget, "gap-4")}>
+                {favoriteApps.map((app) => (
+                  <AppCard key={app.id} app={app} />
+                ))}
+              </div>
+            </TilesBox>
+          </>
+        )}
+      </section>
+    );
+  },
 
   // Each apps widget shows the apps its filter takes (#299): a group, a tag,
   // the private apps alone or without them. Its title, else "Applications".

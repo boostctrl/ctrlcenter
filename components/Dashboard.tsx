@@ -217,6 +217,7 @@ export default function Dashboard({
     data,
     editing,
     favoriteApps,
+    hasApps: boardApps(apps).length > 0,
     boardTitle: isHome ? null : boardName || null,
     firstAppsId,
     customizing: customizing && !editing,
