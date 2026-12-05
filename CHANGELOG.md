@@ -12,161 +12,14 @@ here.
 
 ## [Unreleased]
 
-### Fixed
-
-- **A blocked location lookup is no longer repeated on every page.** When
-  an ad blocker or a busy service stopped the first-visit weather location
-  lookup, your browser asked again on every page you opened. It now waits
-  until your next visit. (#691)
-- **Leaving the setup partway no longer ends it.** Once you'd added your
-  first apps, a reload, a closed tab or a sign-out took you to the Overview
-  and the rest of the setup was gone. It now stays until you finish or skip
-  it, and picks up at the step you'd reached. (#681)
-- **The old page names are gone.** Three places still sent you to
-  **You**, which is now **My account**: the setup's two-factor step, the
-  Overview's two-factor reminder and the admin's Security page. And the
-  Status widget's settings still pointed to **Admin → Checks**, now
-  **Monitors**. (#682)
-
-## [3.5.0-rc.3] - 2026-12-04
-
-### Added
-
-- **Confirm it's you with a passkey.** When a change asks you to confirm
-  it's you and your account has a passkey for the address you're at, the
-  dialog offers **Confirm with a passkey**. It takes the place of the
-  password and the authenticator code. Only your own account's passkeys
-  are asked for, and an account with a passkey but no password is offered
-  the passkey alone. (#676)
-- **Home in one click.** On a larger screen, the site bar's pill now
-  starts with a house that takes you to your home board, from any page,
-  the admin included. Before, home was always two clicks away: open the
-  menu, then pick the board. (#679)
-
-### Changed
-
-- **The You page is now My account.** Your own settings page goes by
-  **My account** in the site bar's menu, the bottom bar on a phone, the
-  admin's sidebar and search, and Help. Its address is still /you, and a
-  visitor who isn't signed in still sees it as **Settings**. (#677)
-- **Admin → Checks is now Monitors.** The page where status checks are
-  switched on and every app's check is listed is called **Monitors** in
-  the sidebar, on the Overview, in search and in Help, so it's no longer
-  a bare "Checks". Its address is still /admin/checks. (#678)
-
-### Fixed
-
-- **Four dialogs were hard to read in light mode.** Confirm it's you, the
-  two-factor setup, Change password and the icon picker showed dark text on
-  a grey card. They now have the same solid card as the other dialogs, and
-  no longer lift under the pointer. (#680)
-
-## [3.5.0-rc.2] - 2026-12-04
-
-### Added
-
-- **"Confirm it's you" can accept the sign-in provider's remembered
-  sign-in.** Confirming through a provider such as Nextcloud asks you to
-  sign in there again every time, password and code included. Turn off
-  **Confirming it's you asks the provider to sign in again**, in the
-  provider's card, and a sign-in the provider still remembers confirms you
-  instead, without typing anything. A stolen session used from another
-  browser still has to sign in at the provider. Connecting an account
-  always asks. (#668)
-- **Put the site bar's search field on the left or the right.** Admin →
-  Site look → **Site bar** has a **Search field** choice: Center, as
-  before, Left, at the left end of the bar, or Right, next to the menu.
-  **Off** hides the field, the same as the switch on General's Search card.
-  (#672)
-- **Put the integration cards in your own order.** On Admin →
-  Integrations, drag a card by the grip at the bottom left of it, with a
-  mouse or a long press on a touch screen, or use **Move earlier** and
-  **Move later** in its settings' **Dashboard** section. A card can go
-  anywhere, not only among services of its kind as before. Until you move
-  one, the cards stay grouped by kind, and a service you connect later
-  joins at the end. Moving a card never changes a name, such as which of two
-  Sonarrs is "Sonarr 2". (#671)
-- **New services on your servers show without opening the Apps page.**
-  With a TrueNAS, a Portainer or an Nginx Proxy Manager connected,
-  CtrlCenter now looks for services every half hour in the background. What
-  it finds that isn't an app yet is named on the Overview's **Needs
-  attention** and counted beside **Apps** in the sidebar, linking to the
-  list on the Apps page. Services you ignored are never counted there, and
-  can now be added, edited first or connected straight from the folded
-  ignored list; adding one takes it off that list. A backup now includes
-  the ignored list, so a restore doesn't bring them all back. (#663)
-- **An app can be a check alone, on no board.** Turn off **On boards**,
-  under an app's Visibility, for something you only want watched, such as
-  a router's ping or a DNS server. It's still checked, alerted on and
-  listed on the status page and Admin → Checks, but no Applications card,
-  favorite or search shows it. **Select** on the Apps page takes several
-  off boards at once, or puts them back. An Uptime Kuma backup's monitors
-  now come in this way, as the import's preview says, rather than as a
-  tile each on every board. (#662)
-
-### Changed
-
-- **The admin has the site bar too.** Admin pages now open with the same
-  site bar as every other page (the bottom bar on a phone), and its menu
-  button with your boards, the other pages, You and Sign out. Its search
-  finds the admin's pages and settings by name, first while you're in the
-  admin, so **/** then *time zone* and Enter still takes you to that
-  setting; it finds them from a board too. That search takes the place of
-  the sidebar's **Jump to a setting**, which stays only when the site bar's
-  search field is turned off. The sidebar is now just the admin's pages, so
-  it fits a laptop's screen without scrolling. (#669)
-- **Admin settings pages are one card to a row.** Sign-in methods, Backup
-  and Security no longer set a short card beside a long one. On a wide
-  screen each card says what it is for on the left, with its settings on
-  the right, so the text keeps a readable length and a switch sits near its
-  label. **Site look** is now four cards (Theme, Fonts, Wallpaper, and Day
-  and night, with its switch in the card's header) in place of one long
-  Appearance card with folded sections. (#670)
-
-### Fixed
-
-- **Discovery ties TrueNAS apps to Nginx Proxy Manager by the NAS's own
-  addresses.** With the TrueNAS integration set up at a name (such as
-  `https://truenas.home.lan`) and a proxy host forwarding to the NAS by its
-  IP, an app with no web portal, like one installed from YAML, was still
-  offered at that name and its port, a duplicate of the app you already had
-  at its domain. CtrlCenter now asks TrueNAS for its addresses, so the app
-  is offered at the proxy host's domain, or left out once it's an app.
-  (#665)
-- **Scaling the UI down keeps the page's full width.** Turning **Scale**
-  down in the layout editor also narrowed every page, to 1152 px at 80%
-  and 1008 px at 70%, leaving the sides empty on a wide screen. The page
-  now keeps its width while everything on it gets smaller. Scaling up
-  still widens the page. (#673)
-- **Behind Cloudflare, the security alerts stop finding a "new address" in
-  every Cloudflare server.** The app took the Cloudflare server that passed
-  a request on for the visitor, and that changes from request to request. An
-  open session kept sending **Session used from a new address**, and the
-  login throttle counted Cloudflare's servers instead of the people behind
-  them.
-  - **New `TRUSTED_PROXIES` setting.** Set `TRUSTED_PROXIES=cloudflare` and
-    the app steps past Cloudflare's servers to the visitor's own address,
-    while reaching CtrlCenter on your network without Cloudflare keeps
-    working with the same `TRUSTED_PROXY_HOPS`. It takes addresses and
-    ranges too, for any other proxy in front on some paths.
-  - **Fewer alerts before you set it.** The alerts count all of
-    Cloudflare's servers as one place, and say when an address is one of
-    them.
-  - **Checklist.** Security's checklist points out sign-ins that come from
-    Cloudflare.
-
-  (#675)
-
-## [3.5.0-rc.1] - 2026-12-03
-
 ### Added
 
 - **An alert a channel can't take is tried again.** When a channel can't
   be reached, say during the very internet outage the alert is about, the
   alert is kept and tried again at the status-check interval (Admin →
-  Checks, 5 minutes by default) for up to an hour, then dropped with a line
-  in the log. It used to be tried once and lost. A channel's alerts go out
-  in the order they happened, so a down alert is never overtaken by its
+  Monitors, 5 minutes by default) for up to an hour, then dropped with a
+  line in the log. It used to be tried once and lost. A channel's alerts go
+  out in the order they happened, so a down alert is never overtaken by its
   recovery; when the app is back before its down alert got through, the
   channel gets one note instead: "Plex was down from 10:02 AM to 10:07 AM".
   Inbound webhook events and security notices are tried again the same
@@ -204,27 +57,30 @@ here.
   The greeting now uses a signed-in account's name. (#637)
 - **A site bar along the top of every page.** On a larger screen, every
   page now opens with a bar flush with its top edge, in place of the
-  floating corner button and the strip of page links: a search field in
-  the middle, and one menu on the right behind your initials. The menu has
+  floating corner button and the strip of page links: a search field, and
+  on the right a pill with a house, which takes you to your home board in
+  one click from any page, and one menu behind your initials. The menu has
   two columns: the boards and the pages (Status, Weather, Calendar, Help)
-  on one side, and on the other You, Customize, Edit this dashboard (for
-  an admin), the admin portal and Sign out (a visitor gets Settings,
-  Customize and Sign in). Typing in the field lists the apps, bookmarks, boards and pages
-  that match, under it, with a web search last; the arrows and Enter pick
-  one, bangs work as before, and Ctrl K (⌘K) or / opens it from anywhere.
-  The bar fades into the top of the page by default; **Toolbar**, a
-  blurred band of the page's background, is on Admin → Site look. In the
-  layout editor it shows as locked, with where the board's own layout
-  begins. A board other than the first shows its name where the greeting
-  goes. (#640)
+  on one side, and on the other My account, Customize, Edit this dashboard
+  (for an admin), the admin portal and Sign out (a visitor gets Settings,
+  Customize and Sign in). Typing in the field lists the apps, bookmarks,
+  boards and pages that match, under it, with a web search last; the
+  arrows and Enter pick one, bangs work as before, and Ctrl K (⌘K) or /
+  opens it from anywhere. The bar fades into the top of the page by
+  default; Admin → Site look → **Site bar** offers **Toolbar** instead, a
+  blurred band of the page's background, and puts the search field in the
+  middle, at the left end of the bar, or on the right next to the menu.
+  In the layout editor the bar shows as locked, with where the board's own
+  layout begins. A board other than the first shows its name where the
+  greeting goes. (#640, #672, #679)
 - **A bottom bar on phones.** On a phone, the floating corner button and
   the strip of page links give way to a bar along the bottom edge:
   **Home**, **Boards** (the boards and pages, and for an admin the layout
   editor and the portal, in a sheet that rises from it), **Search** (the
-  site bar's search, full screen), **Status** and **You**, with the one
-  you're on marked. Every page ends above it, so nothing hides under it
-  any more. Admin → General's switch for the corner menu is gone with
-  it. (#641, #634)
+  site bar's search, full screen), **Status** and **My account**
+  (**Settings** for a visitor), with the one you're on marked. Every page
+  ends above it, so nothing hides under it any more. Admin → General's
+  switch for the corner menu is gone with it. (#641, #634)
 - **The dashboard fits a phone.** On a phone, favorites come first, four
   across as icons; apps sit two across as compact tiles with their status
   dot; and each group of apps folds to its count, the first one open, so the
@@ -246,13 +102,13 @@ here.
   it all. It goes with your account to every device and changes nobody
   else's dashboard; hiding a pinned app unpins it. Customize is in the menu
   now too, and beside the Favorites title on a larger screen; the admin's
-  layout editor there is **Edit this dashboard**. **You → Your dashboard**
-  lists what you hid, each to show again, and sets a **Start board**: the
-  board the site's address opens for you, the first keeping an address of
-  its own in the menu. (#643)
-- **My board.** Signed in, **You → Your dashboard → Make my board** gives
-  you a board only you see: your favorites first, then the widgets you
-  choose from the site's boards, in your order. It is listed with the
+  layout editor there is **Edit this dashboard**. **My account → Your
+  dashboard** lists what you hid, each to show again, and sets a **Start
+  board**: the board the site's address opens for you, the first keeping an
+  address of its own in the menu. (#643)
+- **My board.** Signed in, **My account → Your dashboard → Make my board**
+  gives you a board only you see: your favorites first, then the widgets
+  you choose from the site's boards, in your order. It is listed with the
   boards, marked **Only you**, and nobody else can open it; the site's
   widgets on it stay the admin's, so they change as the site's do. (#643)
 - **A welcome at the first sign-in.** A new account's first sign-in opens
@@ -260,9 +116,9 @@ here.
   admin set the first one; a look; the apps it uses, pinned; and a passkey,
   where one can work; then **You're set** and the dashboard. Every step
   after the password can be skipped, or all of them at once, and all of it
-  is on the You page afterwards. A second factor an admin requires is set
-  up first, and the welcome follows. Accounts from before aren't asked.
-  (#644)
+  is on the My account page afterwards. A second factor an admin requires
+  is set up first, and the welcome follows. Accounts from before aren't
+  asked. (#644)
 - **Status and the calendar on a phone.** On a phone the status page lists
   a row a service, grouped as the dashboard is: its name, its last answer
   ("up · 401") and its uptime for the range you chose, each opening the
@@ -274,8 +130,8 @@ here.
   right now: approve or decline a Seerr request, pause, resume or delete a
   torrent, start, stop or restart a container. Type what to do and to what
   ("restart plex") and Enter runs it, through the same checks as the
-  Monitor; anything that can't be undone asks you to press it again first.
-  (#546)
+  integration's own buttons; anything that can't be undone asks you to
+  press it again first. (#546)
 - **Outbound buttons.** Admin → Webhooks has an Outbound buttons card: a
   request you name (a method, an address and a body) and send from the
   search by typing "run" and its name, to start a Home Assistant scene or a
@@ -298,12 +154,17 @@ here.
   an upgrade, and against burn-in the layout drifts a little and the screen
   dims at night. Hold any corner for three seconds to leave. (#548)
 - **Apps found on your servers.** With a TrueNAS or a Portainer connected,
-  Admin → Apps lists what they run that isn't an app yet: TrueNAS's apps
-  at their web portals, and Docker containers labelled for a dashboard
-  (`ctrlcenter.*`, or Homepage's `homepage.*` labels) or routed by Traefik
-  or Caddy. Each comes with its name, icon, address and a suggested status
-  check: **Add** it as it is, **Edit first**, or **Ignore** it, which is
-  remembered. Nothing reaches a board until you add it. (#542)
+  CtrlCenter looks every half hour for what they run that isn't an app
+  yet: TrueNAS's apps at their web portals, and Docker containers labelled
+  for a dashboard (`ctrlcenter.*`, or Homepage's `homepage.*` labels) or
+  routed by Traefik or Caddy. Admin → Apps lists each with its name, icon,
+  address and a suggested status check: **Add** it as it is, **Edit
+  first**, or **Ignore** it. What's new is named on the Overview's **Needs
+  attention** and counted beside **Apps** in the sidebar. Services you
+  ignored are never counted there; they wait in a folded list on the Apps
+  page, from which they can still be added, edited first or connected, and
+  a backup keeps that list. Nothing reaches a board until you add it.
+  (#542, #663)
 - **Connect an integration for a service found.** A service found running
   Sonarr, Radarr, qBittorrent, AdGuard Home, Tautulli, Seerr, Portainer or
   UniFi, from any publisher's image, is offered **Connect**, even once it's
@@ -318,9 +179,9 @@ here.
   bookmarks and widgets, with its service widgets becoming integrations,
   keys and all), Dashy, Homer (its cards becoming integrations), Heimdall's
   export, a browser's exported bookmarks, and an Uptime Kuma backup, whose
-  monitors become checked apps and whose notifications become alert
-  channels. Each file is recognised by itself, and its apps keep the
-  checks they had. (#544)
+  monitors become apps that are checked but on no board, and whose
+  notifications become alert channels. Each file is recognised by itself,
+  and its apps keep the checks they had. (#544, #662)
 - **Jellyfin.** A new integration, with an API key (Jellyfin → Dashboard →
   API Keys). Its tile says who's watching and how much the server is
   transcoding, and the Streams total on the Integrations page counts
@@ -358,6 +219,34 @@ here.
   and the events their webhooks posted. It sees what the token's account
   sees and changes nothing. Off until turned on, on Admin → API tokens,
   which gives its address and how to connect. (#547)
+- **"Confirm it's you" can accept the sign-in provider's remembered
+  sign-in.** Confirming through a provider such as Nextcloud asks you to
+  sign in there again every time, password and code included. Turn off
+  **Confirming it's you asks the provider to sign in again**, in the
+  provider's card, and a sign-in the provider still remembers confirms you
+  instead, without typing anything. A stolen session used from another
+  browser still has to sign in at the provider. Connecting an account
+  always asks. (#668)
+- **Put the integration cards in your own order.** On Admin →
+  Integrations, drag a card by the grip at the bottom left of it, with a
+  mouse or a long press on a touch screen, or use **Move earlier** and
+  **Move later** in its settings' **Dashboard** section. A card can go
+  anywhere, not only among services of its kind as before. Until you move
+  one, the cards stay grouped by kind, and a service you connect later
+  joins at the end. Moving a card never changes a name, such as which of two
+  Sonarrs is "Sonarr 2". (#671)
+- **An app can be a check alone, on no board.** Turn off **On boards**,
+  under an app's Visibility, for something you only want watched, such as
+  a router's ping or a DNS server. It's still checked, alerted on and
+  listed on the status page and Admin → Monitors, but no Applications
+  card, favorite or search shows it. **Select** on the Apps page takes
+  several off boards at once, or puts them back. (#662)
+- **Confirm it's you with a passkey.** When a change asks you to confirm
+  it's you and your account has a passkey for the address you're at, the
+  dialog offers **Confirm with a passkey**. It takes the place of the
+  password and the authenticator code. Only your own account's passkeys
+  are asked for, and an account with a passkey but no password is offered
+  the passkey alone. (#676)
 
 ### Changed
 
@@ -369,22 +258,23 @@ here.
   search is in the bar at the top of that page, and everywhere else.
   Boards no longer filter their apps and bookmarks as you type; the
   results list under the field instead. (#640)
-- **Your own settings are one page, You.** Settings and Your account were
-  two pages that didn't know about each other; now they're one, called
-  **You** once you've signed in and **Settings** before, laid out like the
-  admin's: its sections down the side, each saying where it stands, and
-  the open one beside them. Signed in, they're Profile, Look, Preferences,
-  Your dashboard, Sign-in, Sessions and API tokens; as a visitor, Look,
-  Preferences and Favorites. On a phone the sections are a list, and each
-  opens full screen. Favorites can be put in order, unpinned or added
-  there, and Look gains a quick density choice. It saves as you change it,
-  with Save now for a signed-in account. A visitor no longer sees an Admin
-  portal button there, and each of your sessions offers Sign out. The old
-  /settings and /account addresses lead to it. (#638)
-- **Your themes work like the admin's.** Under You → Look, the site's
-  themes and your own are tiles; pressing one puts it on and opens its
-  editor under its row, with Dark and Light in its header and the parts of
-  the theme (Colors, Design, Tune, Scene, Font) as tabs that wrap on a
+- **Your own settings are one page, My account.** Settings and Your
+  account were two pages that didn't know about each other; now they're
+  one, called **My account** once you've signed in and **Settings** before,
+  laid out like the admin's: its sections down the side, each saying where
+  it stands, and the open one beside them. Signed in, they're Profile,
+  Look, Preferences, Your dashboard, Sign-in, Sessions and API tokens; as a
+  visitor, Look, Preferences and Favorites. On a phone the sections are a
+  list, and each opens full screen. Favorites can be put in order, unpinned
+  or added there, and Look gains a quick density choice. It saves as you
+  change it, with Save now for a signed-in account. A visitor no longer
+  sees an Admin portal button there, and each of your sessions offers Sign
+  out. It's at /you, and the old /settings and /account addresses lead to
+  it. (#638, #677)
+- **Your themes work like the admin's.** Under My account → Look, the
+  site's themes and your own are tiles; pressing one puts it on and opens
+  its editor under its row, with Dark and Light in its header and the parts
+  of the theme (Colors, Design, Tune, Scene, Font) as tabs that wrap on a
   phone instead of running off it. A site theme is kept as it is: change
   one and **Save as my theme** keeps your version, and **Undo the changes**
   goes back. Your own themes carry Save, Copy as code, Rename and Delete in
@@ -398,16 +288,36 @@ here.
   the editor or the setup wizard, now starts on **2xx & 3xx** rather than
   Any response, so a reverse proxy's 502 for an app that has stopped shows
   it down. Apps you already have keep what they're set to. The app's
-  Monitoring section and Admin → Checks show the code each check got last
-  ("Up · HTTP 401"), so it's clear which choice an app needs, and switching
-  to **Custom** starts from the codes you had. (#569)
+  Monitoring section and Admin → Monitors show the code each check got
+  last ("Up · HTTP 401"), so it's clear which choice an app needs, and
+  switching to **Custom** starts from the codes you had. (#569)
 - **A long run of one kind folds on the Overview.** When one failure takes
   many apps or integrations down with it, the Overview's **Needs attention**
   lists the first three of each and folds the rest into one row, "5 more
-  apps are down", that names them, links to Checks or Integrations, and
+  apps are down", that names them, links to Monitors or Integrations, and
   opens them in place. The rows still worth reading, such as a security
   item, no longer end up two screens down. The counts in the sidebar and
   over the list still count every item. (#603)
+- **The admin has the site bar too.** Admin pages now open with the same
+  site bar as every other page (the bottom bar on a phone), and its menu
+  button with your boards, the other pages, My account and Sign out. Its
+  search finds the admin's pages and settings by name, first while you're
+  in the admin, so **/** then *time zone* and Enter still takes you to that
+  setting; it finds them from a board too. That search takes the place of
+  the sidebar's **Jump to a setting**, which stays only when the site bar's
+  search field is turned off. The sidebar is now just the admin's pages, so
+  it fits a laptop's screen without scrolling. (#669)
+- **Admin settings pages are one card to a row.** Sign-in methods, Backup
+  and Security no longer set a short card beside a long one. On a wide
+  screen each card says what it is for on the left, with its settings on
+  the right, so the text keeps a readable length and a switch sits near its
+  label. **Site look** is now four cards (Theme, Fonts, Wallpaper, and Day
+  and night, with its switch in the card's header) in place of one long
+  Appearance card with folded sections. (#670)
+- **Admin → Checks is now Monitors.** The page where status checks are
+  switched on and every app's check is listed is called **Monitors** in
+  the sidebar, on the Overview, in search and in Help, so it's no longer
+  a bare "Checks". Its address is still /admin/checks. (#678)
 
 ### Fixed
 
@@ -428,7 +338,7 @@ here.
 - **The status and weather pages no longer send visitors to the admin.**
   With status checks or the weather off, they told everyone to turn them on
   in "admin settings", which a visitor can't do and which no longer exists.
-  They now say it's off; an admin is also pointed at Admin → Checks or
+  They now say it's off; an admin is also pointed at Admin → Monitors or
   Admin → General. (#632)
 - **The TrueNAS reply limit from 3.4.1 now holds from the first reading.**
   When a TrueNAS reading was the first thing CtrlCenter fetched after
@@ -443,6 +353,41 @@ here.
   in yet (no proxy address set), and it counts an admin's passkey made at
   localhost, which still works at CtrlCenter's own address while the proxy
   is down. (#661)
+- **Scaling the UI down keeps the page's full width.** Turning **Scale**
+  down in the layout editor also narrowed every page, to 1152 px at 80%
+  and 1008 px at 70%, leaving the sides empty on a wide screen. The page
+  now keeps its width while everything on it gets smaller. Scaling up
+  still widens the page. (#673)
+- **Behind Cloudflare, the security alerts stop finding a "new address" in
+  every Cloudflare server.** The app took the Cloudflare server that passed
+  a request on for the visitor, and that changes from request to request. An
+  open session kept sending **Session used from a new address**, and the
+  login throttle counted Cloudflare's servers instead of the people behind
+  them.
+  - **New `TRUSTED_PROXIES` setting.** Set `TRUSTED_PROXIES=cloudflare` and
+    the app steps past Cloudflare's servers to the visitor's own address,
+    while reaching CtrlCenter on your network without Cloudflare keeps
+    working with the same `TRUSTED_PROXY_HOPS`. It takes addresses and
+    ranges too, for any other proxy in front on some paths.
+  - **Fewer alerts before you set it.** The alerts count all of
+    Cloudflare's servers as one place, and say when an address is one of
+    them.
+  - **Checklist.** Security's checklist points out sign-ins that come from
+    Cloudflare.
+
+  (#675)
+- **Four dialogs were hard to read in light mode.** Confirm it's you, the
+  two-factor setup, Change password and the icon picker showed dark text on
+  a grey card. They now have the same solid card as the other dialogs, and
+  no longer lift under the pointer. (#680)
+- **A blocked location lookup is no longer repeated on every page.** When
+  an ad blocker or a busy service stopped the first-visit weather location
+  lookup, your browser asked again on every page you opened. It now waits
+  until your next visit. (#691)
+- **Leaving the setup partway no longer ends it.** Once you'd added your
+  first apps, a reload, a closed tab or a sign-out took you to the Overview
+  and the rest of the setup was gone. It now stays until you finish or skip
+  it, and picks up at the step you'd reached. (#681)
 
 ## [3.4.1] - 2026-12-01
 
@@ -5336,10 +5281,7 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.0-rc.3...HEAD
-[3.5.0-rc.3]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.0-rc.2...v3.5.0-rc.3
-[3.5.0-rc.2]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.0-rc.1...v3.5.0-rc.2
-[3.5.0-rc.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.1...v3.5.0-rc.1
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.1...HEAD
 [3.4.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0...v3.4.1
 [3.4.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.1...v3.4.0
 [3.3.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.0...v3.3.1
