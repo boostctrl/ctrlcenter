@@ -81,6 +81,10 @@ here.
   not by signed-out visitors. Apps and bookmarks you already have keep
   what they were. On a wall tablet or kiosk that isn't signed in, set a
   new app to **Everyone** for it to show there. (#720)
+- **Setup ends on your new dashboard.** Finishing the guided setup now opens
+  the dashboard it just made, with a short note on where the admin is,
+  rather than the admin's Overview. Skip setup still goes to the Overview.
+  (#687)
 
 ## [3.5.1] - 2026-12-05
 

@@ -20,6 +20,9 @@ import ReauthDialog from "./ReauthDialog";
 import { Button, Hint, SelectField, TextArea, TextField, ToggleRow, fieldLabelClasses } from "./ui";
 import { saveSettingsPatch } from "./settingsApi";
 import { ADMIN_HOME } from "@/lib/admin-nav";
+
+// Where finishing the last step goes.
+const SETUP_DONE = "/?setup=done";
 import { NO_ZONES, getBrowserZones, subscribeZonesNever } from "./settings/zones";
 import { UP_OK } from "./apps/appDraft";
 
@@ -94,9 +97,10 @@ export default function SetupWizard({
     }
   }
 
-  // The setup ends on the Overview (#591): what is left to look at, with the
-  // way to every page beside it.
-  const next = () => (step === STEPS.length - 1 ? finish(ADMIN_HOME) : advance(step + 1));
+  // The setup ends on the dashboard it made (#687), with a word on where the
+  // admin is. Skipping it altogether goes to the Overview (#591): someone
+  // who'd rather set things up by hand.
+  const next = () => (step === STEPS.length - 1 ? finish(SETUP_DONE) : advance(step + 1));
 
   // Record the step reached before showing it, so leaving now comes back
   // here. Going Back records nothing: the furthest step is where it resumes.

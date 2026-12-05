@@ -340,6 +340,10 @@ async function chromiumPhases(run) {
     if (scheme === "light") await themesGallery(ctx);
     if (scheme === "light") await boardsPage(ctx);
     await adminNarrow(scheme, run);
+    // Where setup ends (#687): the dashboard, with its note.
+    await run(ctx, "/?setup=done", `setup-done-${scheme}`, async (page) => {
+      await page.locator("[data-setup-done]").waitFor({ timeout: 5_000 });
+    });
     // The editor with a card selected (#313): its floating toolbar and
     // handles, audited too.
     await run(ctx, "/?edit=1", `editor-selected-${scheme}`, async (page) => {

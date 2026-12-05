@@ -3,8 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
 
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, refresh: vi.fn() }),
 }));
 
 const { default: SetupWizard } = await import("./SetupWizard");
@@ -81,6 +82,21 @@ describe("SetupWizard", () => {
     render(<SetupWizard settings={{ ...settings, setupStep: 2 }} packs={[]} twoFactorEnabled={false} />);
     expect(screen.getByText("Step 3 of 5")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Status and alerts");
+  });
+
+  // #687: the end of setup is the dashboard it made; skipping it all is the
+  // Overview.
+  it("ends on the dashboard, and Skip setup on the Overview", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const { unmount } = render(<SetupWizard settings={{ ...settings, setupStep: 4 }} packs={[]} twoFactorEnabled={false} />);
+    push.mockClear();
+    await user.click(screen.getByRole("button", { name: "Skip and finish" }));
+    expect(push).toHaveBeenLastCalledWith("/?setup=done");
+    unmount();
+    render(<SetupWizard settings={settings} packs={[]} twoFactorEnabled={false} />);
+    await user.click(screen.getByRole("button", { name: "Skip setup" }));
+    expect(push).toHaveBeenLastCalledWith("/admin");
   });
 
   it("stays on the step, with the reason, when the progress can't be saved", async () => {
