@@ -23,12 +23,15 @@ export default function WeatherSettings({ d }: { d: SettingsDraft }) {
       <div className="flex flex-col gap-1.5">
         <span className={fieldLabelClasses}>Default location</span>
         <CitySearch
+          label="Default location"
           onSelect={(latitude, longitude) =>
             setSettings({
               ...settings,
               weather: { ...settings.weather, latitude, longitude },
             })
           }
+          // The site's default time zone, in the General card (#684).
+          zone={{ current: settings.timezone, onUse: (timezone) => setSettings({ ...settings, timezone }) }}
         />
         <Hint>
           Search a city to set the coordinates, or enter them manually.

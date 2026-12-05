@@ -275,7 +275,16 @@ function LocationStep({ settings, onSave }: StepProps) {
       <Hint>Used for the weather and for showing times in your time zone.</Hint>
       <div className="flex flex-col gap-2">
         <span className={fieldLabelClasses}>Where you are</span>
-        <CitySearch onSelect={(latitude, longitude, label) => setPlace({ latitude, longitude, label })} />
+        {/* The city's time zone fills an empty field, and is offered over
+            one that differs (#684). */}
+        <CitySearch
+          label="Where you are"
+          onSelect={(latitude, longitude, label, zone) => {
+            setPlace({ latitude, longitude, label });
+            if (zone && !timezone.trim()) setTimezone(zone);
+          }}
+          zone={{ current: timezone.trim() || detected, onUse: setTimezone }}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="ghost" size="sm" type="button" disabled={locating} onClick={locateMe}>
             {locating ? "Locating…" : "Use my location"}

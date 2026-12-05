@@ -92,6 +92,17 @@ here.
   "Nextclo/ud" across two lines. Names now wrap only between words, a
   little more of each fits, and a name too long for its line ends in
   "…". (#709)
+- **The city search works from the keyboard and with a screen reader.**
+  In the setup, Admin → General's **Weather** and My account, the field
+  is named by its label, the arrow keys move through the cities, Enter
+  picks one and Escape closes the list. How many cities came back is
+  announced, and a search that finds none says so, as does one that
+  can't reach the search. Picking a city no longer opens the list again.
+  (#683)
+- **Picking a city offers its time zone.** In the setup, picking a city
+  fills an empty **Time zone** with the city's. Where a time zone is
+  already set and the city's differs, in the setup, Admin → General and
+  My account, a **Use …** button beside the search sets it. (#684)
 
 ## [3.5.0] - 2026-12-05
 

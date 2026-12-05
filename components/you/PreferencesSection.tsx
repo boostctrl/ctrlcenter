@@ -113,7 +113,11 @@ export default function PreferencesSection({ signedIn, onProfile }: { signedIn: 
               </div>
               {/* The manual path: device location needs HTTPS, and this app is
                   often self-hosted over plain HTTP (#122). */}
-              <CitySearch onSelect={(latitude, longitude, label) => setManualLocation(latitude, longitude, label)} />
+              <CitySearch
+                label="Weather location"
+                onSelect={(latitude, longitude, label) => setManualLocation(latitude, longitude, label)}
+                zone={{ current: timezone, onUse: setTimezone }}
+              />
               {locationError && <p className="text-xs text-status-down">{locationError}</p>}
             </div>
           </Row>

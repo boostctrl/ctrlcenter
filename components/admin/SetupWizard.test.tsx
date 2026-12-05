@@ -92,6 +92,35 @@ describe("SetupWizard", () => {
     expect(screen.getByText("Step 1 of 5")).toBeTruthy();
   });
 
+  // #684: picking Chicago left the time zone empty, and the save stored the
+  // browser's own.
+  it("fills an empty time zone with the picked city's, and saves it", async () => {
+    const user = userEvent.setup();
+    const saved: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.startsWith("https://geocoding-api.open-meteo.com/")) {
+          return Response.json({
+            results: [{ id: 1, name: "Chicago", admin1: "Illinois", country_code: "US", latitude: 41.85, longitude: -87.65, timezone: "America/Chicago" }],
+          });
+        }
+        if (url === "/api/settings" && init?.method === "PUT") {
+          const body = JSON.parse(String(init.body)) as { timezone?: string };
+          if ("timezone" in body) saved.push(body.timezone);
+        }
+        return Response.json({});
+      })
+    );
+    render(<SetupWizard settings={settings} packs={[]} twoFactorEnabled={false} />);
+    await user.type(screen.getByRole("combobox", { name: "Where you are" }), "chicago");
+    await user.click(await screen.findByRole("option", { name: "Chicago, Illinois, US" }));
+    expect((screen.getByLabelText(/^Time zone/) as HTMLInputElement).value).toBe("America/Chicago");
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    await screen.findByText("Step 2 of 5");
+    expect(saved).toEqual(["America/Chicago"]);
+  });
+
   // #713: a setup resumed after its alerts step (#681), and that step saved
   // again, kept the webhook it added before beside the new one, both with
   // its id.

@@ -266,10 +266,12 @@ export function YourSettings() {
           </li>
           <li>
             <strong>Time zone.</strong> Used by the clock and the calendar.
+            A city you search for below, in another time zone than this
+            one, offers its own.
           </li>
           <li>
-            <strong>Weather location and units.</strong> Set a spot or tap{" "}
-            <em>Use my location</em>, and switch between °F and °C (when the
+            <strong>Weather location and units.</strong> Search a city or
+            tap <em>Use my location</em>, and switch between °F and °C (when the
             admin has weather on). On a first visit your browser asks
             ipwho.is for a rough location from its IP address, unless the
             admin has turned that off. If it gets no answer, it asks again
