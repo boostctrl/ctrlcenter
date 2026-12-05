@@ -21,7 +21,8 @@ import TwoFactor from "./TwoFactor";
 import ReauthDialog from "./ReauthDialog";
 import { Button, Hint, SelectField, TextArea, TextField, ToggleRow, fieldLabelClasses } from "./ui";
 import { saveSettingsPatch } from "./settingsApi";
-import { ADMIN_HOME } from "@/lib/admin-nav";
+import { ADMIN_HOME, adminPage } from "@/lib/admin-nav";
+import { settingsCardId } from "@/lib/nav";
 
 // Where finishing the last step goes.
 const SETUP_DONE = "/?setup=done";
@@ -55,7 +56,13 @@ type StepProps = {
   // Save this step and move on; resolves to an error message, or null.
   onSave: (save: () => Promise<void>) => Promise<void>;
   saving: boolean;
+  // Finish here and open the importer (#740): the admin's pages send a
+  // setup that isn't finished back to it.
+  onImport: () => void;
 };
+
+// The importer's card, on the Backup page.
+const IMPORTER = `${adminPage("backup").href}#${settingsCardId("Bring in from another dashboard")}`;
 
 export default function SetupWizard({
   settings,
@@ -134,7 +141,7 @@ export default function SetupWizard({
     }
   }
 
-  const props: StepProps = { settings, onSave, saving };
+  const props: StepProps = { settings, onSave, saving, onImport: () => void finish(IMPORTER) };
 
   return (
     <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-6 px-6 pt-12 pb-24">
@@ -341,7 +348,7 @@ async function addApp(app: Record<string, unknown>) {
   if (!res.ok) throw new Error(`Couldn't add ${String(app.name)}`);
 }
 
-function AppsStep({ onSave }: StepProps) {
+function AppsStep({ onSave, onImport, saving }: StepProps) {
   const [text, setText] = useState("");
   const [examples, setExamples] = useState(false);
   // What this step has already added, so a retry after one add fails picks up
@@ -400,6 +407,17 @@ function AppsStep({ onSave }: StepProps) {
         checked={examples}
         onChange={setExamples}
       />
+      {/* For someone moving from another dashboard (#740), who found no way
+          to the importer from here. */}
+      <div className="flex flex-col items-start gap-2 border-t border-fg/10 pt-4">
+        <p className="text-sm text-ink-60">
+          Moving from Homepage, Dashy, Homer, Heimdall or Uptime Kuma? Bring in their apps, bookmarks, checks and alert
+          channels from their files instead.
+        </p>
+        <Button variant="ghost" type="button" disabled={saving} onClick={onImport}>
+          Finish setup and open the importer
+        </Button>
+      </div>
     </StepForm>
   );
 }

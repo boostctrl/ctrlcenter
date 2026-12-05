@@ -119,6 +119,9 @@ here.
 - After **Bring in from another dashboard** adds what you picked, the card
   says what came in, with links to it, and whether status checks or alerts
   are still off, rather than a message the page's reload took away. (#739)
+- Setup's apps step offers to bring in another dashboard's setup: **Finish
+  setup and open the importer** takes you to it, with Homepage's, Dashy's,
+  Homer's, Heimdall's or Uptime Kuma's files at hand. (#740)
 
 ### Fixed
 

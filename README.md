@@ -265,7 +265,8 @@ at your own risk**, and review the code yourself first.
    (sign in as `admin` with `ADMIN_PASSWORD`). A new install starts with a short guided
    setup — location and time zone, your first apps, status checks and a
    theme — that ends on the dashboard it made. Skip any step; it's all in
-   the admin later.
+   the admin later. Moving from Homepage, Dashy, Homer, Heimdall or Uptime
+   Kuma? The apps step opens the importer, which brings their setup in.
 
 Your data lives in `./config/config.yaml`, bind-mounted into the container and
 created automatically on first run (see [`config/config.example.yaml`](config/config.example.yaml)

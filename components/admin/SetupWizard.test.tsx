@@ -169,6 +169,25 @@ describe("SetupWizard", () => {
     expect(push).toHaveBeenLastCalledWith("/admin");
   });
 
+  // #740: someone moving from another dashboard finds the importer from the
+  // apps step; the admin's pages would send an unfinished setup back here.
+  it("finishes setup and opens the importer from the apps step", async () => {
+    const user = userEvent.setup();
+    const sent: { url: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        sent.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
+        return Response.json({});
+      })
+    );
+    render(<SetupWizard settings={{ ...settings, setupStep: 1 }} packs={[]} twoFactorEnabled={false} />);
+    push.mockClear();
+    await user.click(screen.getByRole("button", { name: "Finish setup and open the importer" }));
+    expect(sent.some((r) => (r.body as { setupComplete?: boolean } | null)?.setupComplete === true)).toBe(true);
+    expect(push).toHaveBeenLastCalledWith("/admin/backup#settings-card-bring-in-from-another-dashboard");
+  });
+
   it("stays on the step, with the reason, when the progress can't be saved", async () => {
     const user = userEvent.setup();
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Disk full" }, { status: 500 })));
