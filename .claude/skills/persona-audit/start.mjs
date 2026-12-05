@@ -181,9 +181,12 @@ if (state === "populated") {
 }
 
 const fixtures = path.join(import.meta.dirname, "fixtures");
+// The site's time zone, for the persona's browser clock (browse.mjs): a
+// fresh install's people are in Chicago, like the populated site.
 const instance = {
   state,
   base,
+  timeZone: state === "populated" ? YAML.load(fs.readFileSync(configPath, "utf8")).settings?.timezone ?? "UTC" : "America/Chicago",
   accounts,
   fixtures: {
     homepageServices: path.join(fixtures, "homepage-services.yaml"),
