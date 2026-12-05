@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   loadIconMetadata,
   resolveIconUrl,
@@ -14,13 +14,15 @@ type IconProps = {
   name: string;
   size?: number;
   className?: string;
+  /** Told when the icon couldn't be loaded and its letter shows instead. */
+  onMissing?: () => void;
 };
 
 // Icon metadata (light/dark variants) is fetched once for the whole page; share
 // it across every Icon so they don't each refetch.
 let sharedMetadata: IconMetadata | null = null;
 
-export default function Icon({ icon, name, size = 28, className = "" }: IconProps) {
+export default function Icon({ icon, name, size = 28, className = "", onMissing }: IconProps) {
   const { surfaceIsLight } = useLookPrefs();
   const [metadata, setMetadata] = useState<IconMetadata | null>(sharedMetadata);
   // Track the URL that failed rather than a boolean, so when the icon changes
@@ -53,12 +55,15 @@ export default function Icon({ icon, name, size = 28, className = "" }: IconProp
   // broken-image glyph sticks. decode() settles the same way whenever it's
   // called — it rejects for an image that failed (or goes on to fail) and
   // resolves for one that rendered — so run it once per URL after mount.
+  const missing = useEffectEvent(() => onMissing?.());
   useEffect(() => {
     const el = imgRef.current;
     if (!el || !url) return;
     let active = true;
     el.decode().catch(() => {
-      if (active) setFailedUrl(url);
+      if (!active) return;
+      setFailedUrl(url);
+      missing();
     });
     return () => {
       active = false;
@@ -86,7 +91,10 @@ export default function Icon({ icon, name, size = 28, className = "" }: IconProp
       width={size}
       height={size}
       className={`object-contain ${className}`}
-      onError={() => setFailedUrl(url)}
+      onError={() => {
+        setFailedUrl(url);
+        onMissing?.();
+      }}
     />
   );
 }

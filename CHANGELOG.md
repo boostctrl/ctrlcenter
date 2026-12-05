@@ -133,6 +133,9 @@ here.
   is **Light or dark**, what your browser shows, and the other is **Theme
   for**, which look a theme you press goes on. The theme editor's switch
   now reads **Editing**. (#730)
+- An app's or bookmark's icon field says when no icon by the name you typed
+  can be found, or an image address doesn't load, rather than quietly
+  showing the app's first letter. (#732)
 
 ## [3.5.1] - 2026-12-05
 
