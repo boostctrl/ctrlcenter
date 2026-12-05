@@ -12,21 +12,6 @@ here.
 
 ## [Unreleased]
 
-### Security
-
-- **Changing an outbound button asks you to confirm it's you.** A
-  button's address can name an environment variable, so on the session
-  alone, pointing a button somewhere new could carry a secret kept in the
-  environment to another address. Adding a button, or changing a button's
-  address, method or body, now asks for a recent confirmation, as an API
-  widget's request does. So does turning off a button's **Ask first**.
-  Renaming, reordering or removing a button doesn't. (#711)
-- **The setup no longer sends a saved alert webhook's address to the
-  browser.** If the setup was left unfinished after its alerts step, each
-  time it opened it put the webhook's address, which holds the receiving
-  service's secret, in the page. It now gets a placeholder, as the rest of
-  the admin does. (#712)
-
 ### Changed
 
 - **My account is at `/account`.** The page moved from `/you`, and every
@@ -115,6 +100,21 @@ here.
 - **The README describes My account.** It said visitors have no accounts
   and set their look at `/settings`. It now describes **My account**, for
   accounts and visitors alike, at its new address. (#708)
+
+### Security
+
+- **Changing an outbound button asks you to confirm it's you.** A
+  button's address can name an environment variable, so on the session
+  alone, pointing a button somewhere new could carry a secret kept in the
+  environment to another address. Adding a button, or changing a button's
+  address, method or body, now asks for a recent confirmation, as an API
+  widget's request does. So does turning off a button's **Ask first**.
+  Renaming, reordering or removing a button doesn't. (#711)
+- **The setup no longer sends a saved alert webhook's address to the
+  browser.** If the setup was left unfinished after its alerts step, each
+  time it opened it put the webhook's address, which holds the receiving
+  service's secret, in the page. It now gets a placeholder, as the rest of
+  the admin does. (#712)
 
 ## [3.5.0] - 2026-12-05
 
