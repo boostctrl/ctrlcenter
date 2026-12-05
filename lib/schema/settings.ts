@@ -87,6 +87,10 @@ export const settingsSchema = z.object({
   // The first-run setup (#304) has been finished or skipped. A fresh install
   // starts without it; an upgraded 2.x install had it set by the migration.
   setupComplete: z.boolean().default(false),
+  // How far the setup got, while it's under way (#681): the step it resumes
+  // at after a reload, and the mark that it was started, so an app it added
+  // doesn't end it. Dropped once the setup is finished or skipped.
+  setupStep: z.number().int().min(0).max(4).optional(),
   // Signing in through a provider (#504). Private wholesale from a visitor;
   // edited through /api/sign-in only, never the settings save, so it is
   // left out of the input below.
@@ -128,5 +132,6 @@ export const settingsInputSchema = z.object({
   settingsButton: z.boolean().optional(),
   layout: layoutUpdateSchema.optional(),
   setupComplete: z.boolean().optional(),
+  setupStep: z.number().int().min(0).max(4).optional(),
 });
 export type SettingsInput = z.infer<typeof settingsInputSchema>;

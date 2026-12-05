@@ -51,4 +51,44 @@ describe("SetupWizard", () => {
       "https://c.example.com",
     ]);
   });
+
+  // #681: leaving partway lost the steps after the apps.
+  it("records each step it moves on to, and resumes at the furthest", async () => {
+    const user = userEvent.setup();
+    const progress: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/settings" && init?.method === "PUT") {
+          const body = JSON.parse(String(init.body)) as { setupStep?: number };
+          if ("setupStep" in body) progress.push(body.setupStep);
+        }
+        return Response.json({});
+      })
+    );
+    const { unmount } = render(<SetupWizard settings={settings} packs={[]} twoFactorEnabled={false} />);
+    await user.click(screen.getByRole("button", { name: "Skip this step" }));
+    await screen.findByText("Step 2 of 5");
+    await user.click(screen.getByRole("button", { name: "Skip this step" }));
+    await screen.findByText("Step 3 of 5");
+    // Back and on again records nothing new.
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "Skip this step" }));
+    await screen.findByText("Step 3 of 5");
+    expect(progress).toEqual([1, 2]);
+    unmount();
+
+    render(<SetupWizard settings={{ ...settings, setupStep: 2 }} packs={[]} twoFactorEnabled={false} />);
+    expect(screen.getByText("Step 3 of 5")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Status and alerts");
+  });
+
+  it("stays on the step, with the reason, when the progress can't be saved", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Disk full" }, { status: 500 })));
+    render(<SetupWizard settings={settings} packs={[]} twoFactorEnabled={false} />);
+    await user.click(screen.getByRole("button", { name: "Skip this step" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Disk full|Couldn't save your progress/);
+    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
+  });
 });

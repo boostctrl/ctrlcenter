@@ -4,8 +4,10 @@
 // admin sign-in on a fresh install — where you are, your first apps, status
 // checks and alerts, two-factor authentication (#367), a theme. Each step saves ordinary config through the
 // usual admin APIs, so everything stays editable in the admin (or
-// config.yaml) afterwards. Finishing or skipping records settings.setupComplete
-// and the setup never shows again.
+// config.yaml) afterwards. Moving on records the step reached
+// (settings.setupStep), so a reload or a sign-out resumes there (#681).
+// Finishing or skipping records settings.setupComplete and the setup never
+// shows again.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
@@ -60,7 +62,7 @@ export default function SetupWizard({
   twoFactorEnabled: boolean;
 }) {
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(Math.min(settings.setupStep ?? 0, STEPS.length - 1));
   // Held here rather than in its step (#384): Back and Next remount the step,
   // which would forget the factor just turned on and offer it again.
   const [twoFactor, setTwoFactor] = useState(twoFactorEnabled);
@@ -68,6 +70,7 @@ export default function SetupWizard({
   const [error, setError] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
+  const reached = useRef(settings.setupStep);
 
   // Each new step's heading takes focus, so a screen reader hears where it is.
   useEffect(() => {
@@ -93,7 +96,24 @@ export default function SetupWizard({
 
   // The setup ends on the Overview (#591): what is left to look at, with the
   // way to every page beside it.
-  const next = () => (step === STEPS.length - 1 ? finish(ADMIN_HOME) : setStep(step + 1));
+  const next = () => (step === STEPS.length - 1 ? finish(ADMIN_HOME) : advance(step + 1));
+
+  // Record the step reached before showing it, so leaving now comes back
+  // here. Going Back records nothing: the furthest step is where it resumes.
+  async function advance(to: number) {
+    setSaving(true);
+    setError(null);
+    try {
+      if (to > (reached.current ?? -1)) {
+        await saveSettingsPatch({ setupStep: to }, { fallback: "Couldn't save your progress" });
+        reached.current = to;
+      }
+      setStep(to);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save your progress");
+    }
+    setSaving(false);
+  }
 
   async function onSave(save: () => Promise<void>) {
     setSaving(true);

@@ -350,6 +350,16 @@ describe("updateSettings generic merge (#287)", () => {
   });
 });
 
+describe("the setup's progress (#681)", () => {
+  it("is kept while the setup is under way, and dropped from the file once it's finished", async () => {
+    await config.updateSettings(settingsInput({ setupStep: 2 }));
+    expect((await config.getSettings()).setupStep).toBe(2);
+    await config.updateSettings(settingsInput({ setupComplete: true }));
+    expect((await config.getSettings()).setupStep).toBeUndefined();
+    expect(await fs.readFile(configPath, "utf8")).not.toContain("setupStep");
+  });
+});
+
 describe("updateSettings partial merge", () => {
   it("updates a top-level field without clobbering the others", async () => {
     await config.updateSettings(settingsInput({

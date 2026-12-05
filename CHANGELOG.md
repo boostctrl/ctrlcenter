@@ -14,6 +14,10 @@ here.
 
 ### Fixed
 
+- **Leaving the setup partway no longer ends it.** Once you'd added your
+  first apps, a reload, a closed tab or a sign-out took you to the Overview
+  and the rest of the setup was gone. It now stays until you finish or skip
+  it, and picks up at the step you'd reached. (#681)
 - **The old page names are gone.** Three places still sent you to
   **You**, which is now **My account**: the setup's two-factor step, the
   Overview's two-factor reminder and the admin's Security page. And the

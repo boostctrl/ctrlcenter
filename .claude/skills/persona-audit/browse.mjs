@@ -5,7 +5,7 @@
 //   const { page, base, look, done } = await persona("installer", "phone");
 //   await page.goto(base + "/admin");
 //   await page.getByLabel("Password").fill("…");
-//   await page.getByRole("button", { name: "Sign in" }).click();
+//   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 //   await look("after-sign-in");
 //   await done();
 //
