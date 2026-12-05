@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import Link from "next/link";
 import Icon from "@/components/Icon";
+import { adminPage } from "@/lib/admin-nav";
 import { SERVICE_META } from "@/lib/services/ids";
 import { CHANNEL_LABELS } from "@/lib/alert-channels";
 import type { CheckType } from "@/lib/status";
@@ -78,8 +80,86 @@ const iconOf = (kind: Kind, item: ImportPreview[Kind][number]): string =>
 const labelOf = (kind: Kind, item: ImportPreview[Kind][number]): string =>
   item.name || (kind === "integrations" ? SERVICE_META[(item as ImportPreview["integrations"][number]).type].label : "Unnamed");
 
-export default function ImportFrom() {
+// What was added, kept over the reload that follows it (#739): a toast
+// went with the page.
+const ADDED_KEY = "ctrlcenter:imported";
+type AddedCounts = Record<Kind, number>;
+
+function readAdded(): AddedCounts | null {
+  try {
+    const raw = sessionStorage.getItem(ADDED_KEY);
+    sessionStorage.removeItem(ADDED_KEY);
+    const v = raw ? (JSON.parse(raw) as Partial<AddedCounts>) : null;
+    if (!v) return null;
+    return { apps: v.apps ?? 0, bookmarks: v.bookmarks ?? 0, integrations: v.integrations ?? 0, channels: v.channels ?? 0 };
+  } catch {
+    return null;
+  }
+}
+
+const addedLine = (c: AddedCounts): string => {
+  const said = [
+    c.apps && plural(c.apps, "app"),
+    c.bookmarks && plural(c.bookmarks, "bookmark"),
+    c.integrations && plural(c.integrations, "integration"),
+    c.channels && plural(c.channels, "alert channel"),
+  ].filter(Boolean) as string[];
+  return said.length < 2 ? said.join("") : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`;
+};
+
+// After the reload: what came in, where it is, and what still keeps it
+// from doing anything (#739): checks and alerts are off on a new install.
+function AddedNote({ counts, checksOn, alertsOn }: { counts: AddedCounts; checksOn: boolean; alertsOn: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  const places = [
+    counts.apps > 0 && adminPage("apps"),
+    counts.bookmarks > 0 && adminPage("bookmarks"),
+    counts.integrations > 0 && adminPage("integrations"),
+    counts.channels > 0 && adminPage("alerts"),
+  ].filter((p): p is ReturnType<typeof adminPage> => !!p);
+  return (
+    <div ref={ref} tabIndex={-1} role="status" className={`${subCardClasses} flex flex-col gap-2 p-4 text-sm outline-none`}>
+      <p className="font-medium text-ink-90">Added {addedLine(counts)}.</p>
+      {places.length > 0 && (
+        <p className="flex flex-wrap gap-x-4 gap-y-1">
+          {places.map((p) => (
+            <Link key={p.id} href={p.href} className="underline underline-offset-2 hover:text-ink-90">
+              Open {p.label}
+            </Link>
+          ))}
+        </p>
+      )}
+      {counts.apps > 0 && !checksOn && (
+        <p className="text-ink-60">
+          Status checks are off, so the apps aren&apos;t checked yet. Turn them on under{" "}
+          <Link href={adminPage("checks").href} className="underline underline-offset-2 hover:text-ink-90">
+            {adminPage("checks").label}
+          </Link>
+          .
+        </p>
+      )}
+      {counts.channels > 0 && !alertsOn && (
+        <p className="text-ink-60">
+          Alerts are off, so the channels don&apos;t send anything yet. Turn them on under{" "}
+          <Link href={adminPage("alerts").href} className="underline underline-offset-2 hover:text-ink-90">
+            {adminPage("alerts").label}
+          </Link>
+          .
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function ImportFrom({ checksOn = true, alertsOn = true }: { checksOn?: boolean; alertsOn?: boolean }) {
   const toast = useToast();
+  const [done, setDone] = useState<AddedCounts | null>(null);
+  useEffect(() => {
+    // Read once, after hydration: sessionStorage isn't there on the server.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDone(readAdded());
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<ImportFile[]>([]);
   const [pasted, setPasted] = useState("");
@@ -152,15 +232,14 @@ export default function ImportFrom() {
         toast(apiErrorMessage(data, "Couldn't add them"), "error");
         return;
       }
-      const c = data as Record<Kind, number>;
-      const said = [
-        c.apps && plural(c.apps, "app"),
-        c.bookmarks && plural(c.bookmarks, "bookmark"),
-        c.integrations && plural(c.integrations, "integration"),
-        c.channels && plural(c.channels, "alert channel"),
-      ].filter(Boolean);
+      const c = data as AddedCounts;
       setAdded(true);
-      toast(`Added ${said.join(", ")} — reloading…`);
+      try {
+        sessionStorage.setItem(ADDED_KEY, JSON.stringify(c));
+      } catch {
+        // No storage: the toast is all there is.
+      }
+      toast(`Added ${addedLine(c)}. Reloading…`);
       // The admin's pages hold the lists they loaded with.
       setTimeout(() => window.location.reload(), 900);
     } catch {
@@ -189,6 +268,7 @@ export default function ImportFrom() {
       title="Bring in from another dashboard"
       intro="Homepage, Dashy, Homer or Heimdall, a browser's exported bookmarks, or an Uptime Kuma backup: their apps, bookmarks, integrations, checks and alert channels. You choose what to add before anything is saved, and nothing here is replaced."
     >
+      {done && !preview && <AddedNote counts={done} checksOn={checksOn} alertsOn={alertsOn} />}
       {!preview ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">

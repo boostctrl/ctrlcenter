@@ -14,7 +14,7 @@ import ImportFrom from "./ImportFrom";
 // behind a dialog. A backup leaves secrets out unless asked (#366), and an
 // import replaces everything, so it shows what the file holds and asks first.
 // Another dashboard's setup is brought in beside what's here (#544).
-export default function Backup() {
+export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?: boolean; alertsOn?: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
   const confirm = useConfirm();
@@ -165,7 +165,7 @@ export default function Backup() {
 
       {/* Its preview lists a whole dashboard: it spans the grid. */}
       <div className="@5xl:col-span-2">
-        <ImportFrom />
+        <ImportFrom checksOn={checksOn} alertsOn={alertsOn} />
       </div>
     </>
   );

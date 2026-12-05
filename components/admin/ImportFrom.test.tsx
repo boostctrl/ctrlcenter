@@ -76,10 +76,44 @@ describe("Bring in from another dashboard (#544)", () => {
       integrations: PREVIEW.integrations,
       channels: [],
     });
-    await screen.findByText(/Added 1 app, 1 integration/);
+    await screen.findByText("Added 1 app and 1 integration. Reloading…");
     // Added, and the page about to reload: no second press (#657).
     expect(screen.getByRole("button", { name: "Added" })).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", { name: "Start over" })).toHaveProperty("disabled", true);
+    // Kept for the page the reload brings (#739).
+    expect(JSON.parse(sessionStorage.getItem("ctrlcenter:imported")!)).toEqual({ apps: 1, bookmarks: 0, integrations: 1, channels: 0 });
+    sessionStorage.clear();
+  });
+
+  // #739: the reload took the toast with it, and nothing said that checks
+  // and alerts were still off.
+  it("says after the reload what came in, where, and what's still off", async () => {
+    sessionStorage.setItem("ctrlcenter:imported", JSON.stringify({ apps: 2, bookmarks: 0, integrations: 1, channels: 1 }));
+    render(
+      <ToastProvider>
+        <ImportFrom checksOn={false} alertsOn={false} />
+      </ToastProvider>
+    );
+    const note = await screen.findByRole("status");
+    expect(note.textContent).toContain("Added 2 apps, 1 integration and 1 alert channel.");
+    expect(within(note).getByRole("link", { name: "Open Apps" }).getAttribute("href")).toBe("/admin/apps");
+    within(note).getByRole("link", { name: "Open Integrations" });
+    expect(note.textContent).toContain("Status checks are off");
+    expect(note.textContent).toContain("Alerts are off");
+    expect(document.activeElement).toBe(note);
+    // Said once: it's gone from storage.
+    expect(sessionStorage.getItem("ctrlcenter:imported")).toBeNull();
+  });
+
+  it("says nothing of checks and alerts that are on", async () => {
+    sessionStorage.setItem("ctrlcenter:imported", JSON.stringify({ apps: 1, bookmarks: 0, integrations: 0, channels: 1 }));
+    render(
+      <ToastProvider>
+        <ImportFrom checksOn alertsOn />
+      </ToastProvider>
+    );
+    const note = await screen.findByRole("status");
+    expect(note.textContent).not.toContain("off");
   });
 
   it("says when more integrations are picked than fit, and holds Add (#657)", async () => {
