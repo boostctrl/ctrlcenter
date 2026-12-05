@@ -52,7 +52,8 @@ here.
   with the admin. Pick an email channel under **Their email goes through**
   and they can have the same by email too, once they've confirmed their
   address with a code and turned it on, with quiet hours of their own in
-  their own time zone. (#635)
+  their own time zone. A backup keeps what each person follows, and their
+  address when it includes secrets. (#635, #724)
 
 ### Changed
 

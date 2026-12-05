@@ -288,6 +288,72 @@ export async function pruneMemberNotifications(ids: readonly string[]): Promise<
   }
 }
 
+// What a backup keeps of an account's notifications (#724): its choices,
+// not its feed, which is history and fills again as things happen, nor a
+// code waiting to be entered. Its email address is personal, so it rides
+// only in a backup with secrets, beside the email channel's server and From
+// it would need; confirmed there, it stays confirmed.
+export type BundledNotifications = {
+  apps: string[];
+  announcements: boolean;
+  quiet: MemberQuiet;
+  email?: { address: string; confirmed: boolean; on: boolean };
+};
+
+function choicesOf(n: MemberNotifications, withEmail: boolean): BundledNotifications {
+  const { address, confirmed, on } = n.email;
+  return {
+    apps: n.apps,
+    announcements: n.announcements,
+    quiet: n.quiet,
+    ...(withEmail && address ? { email: { address, confirmed, on } } : {}),
+  };
+}
+
+const DEFAULT_CHOICES = JSON.stringify(choicesOf(NO_NOTIFICATIONS, true));
+
+// Each account's choices, for the ones that have made any.
+export async function exportMemberNotifications(ids: readonly string[], withEmail: boolean): Promise<Record<string, BundledNotifications>> {
+  const out: Record<string, BundledNotifications> = {};
+  for (const id of ids) {
+    const n = await readMemberNotifications(id).catch(() => null);
+    if (!n) continue;
+    const choices = choicesOf(n, withEmail);
+    if (JSON.stringify(choicesOf(n, true)) !== DEFAULT_CHOICES) out[id] = choices;
+  }
+  return out;
+}
+
+// A backup's choices, cleaned as a file's are; null for a bundle that isn't
+// one.
+export function parseBundledNotifications(input: unknown): Record<string, BundledNotifications> | null {
+  if (input === undefined) return {};
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const out: Record<string, BundledNotifications> = {};
+  for (const [id, values] of Object.entries(input)) {
+    if (!USER_ID_PATTERN.test(id) || !values || typeof values !== "object") return null;
+    const n = cleanNotifications(values);
+    out[id] = choicesOf(n, "email" in values);
+  }
+  return out;
+}
+
+// Put a backup's choices back for the accounts the instance has. Each keeps
+// its own feed; one the backup has no address for keeps its own too.
+export async function importMemberNotifications(bundle: Record<string, BundledNotifications>, ids: readonly string[]): Promise<void> {
+  const known = new Set(ids);
+  for (const [id, b] of Object.entries(bundle)) {
+    if (!known.has(id)) continue;
+    await updateMemberNotifications(id, (cur) => ({
+      ...cur,
+      apps: b.apps,
+      announcements: b.announcements,
+      quiet: b.quiet,
+      ...(b.email ? { email: { ...NO_EMAIL, ...b.email, on: b.email.confirmed && b.email.on } } : {}),
+    }));
+  }
+}
+
 // For the tests: forget what's cached.
 export function resetMemberNotificationsCache(): void {
   state.cache.clear();

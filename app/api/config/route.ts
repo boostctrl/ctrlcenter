@@ -13,7 +13,12 @@ import {
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { accountsOf } from "@/lib/accounts";
 import { exportAccountPrefs, importAccountPrefs, parseBundledPrefs, pruneAccountPrefs } from "@/lib/account-prefs";
-import { pruneMemberNotifications } from "@/lib/member-notifications";
+import {
+  exportMemberNotifications,
+  importMemberNotifications,
+  parseBundledNotifications,
+  pruneMemberNotifications,
+} from "@/lib/member-notifications";
 import { parseBundledIgnored, readIgnored, replaceIgnored } from "@/lib/discovery-server";
 
 // Admin-only: gated by the proxy matcher AND re-checked here, so a proxy
@@ -34,7 +39,9 @@ import { parseBundledIgnored, readIgnored, replaceIgnored } from "@/lib/discover
 // carries a note (#309). The rest of the history rebuilds on its own.
 //
 // Each account's own preferences (#637) ride along as `accountPrefs`, by
-// account id, and are put back for the accounts the instance has.
+// account id, and are put back for the accounts the instance has; and so do
+// its notification choices (#635), as `memberNotifications` (#724), with
+// its email address only when secrets are included.
 //
 // The services found that the admin ignored (#663) ride along as
 // `discoveryIgnored`, and a file that has them replaces the list here, so a
@@ -60,6 +67,10 @@ export async function GET(request: NextRequest) {
   await loadHistory();
   const outageNotes = exportOutageNotes();
   const accountPrefs = await exportAccountPrefs(accountsOf(config.auth).map((u) => u.id));
+  const memberNotifications = await exportMemberNotifications(
+    accountsOf(config.auth).map((u) => u.id),
+    withSecrets
+  );
   const discoveryIgnored = [...(await readIgnored())];
   const body = {
     ...(withSecrets ? stripAuth(config) : stripExportSecrets(stripAuth(config))),
@@ -69,6 +80,7 @@ export async function GET(request: NextRequest) {
     ...(uploads.length > 0 ? { uploads } : {}),
     ...(outageNotes.length > 0 ? { outageNotes } : {}),
     ...(Object.keys(accountPrefs).length > 0 ? { accountPrefs } : {}),
+    ...(Object.keys(memberNotifications).length > 0 ? { memberNotifications } : {}),
     ...(discoveryIgnored.length > 0 ? { discoveryIgnored } : {}),
   };
   return NextResponse.json(body, {
@@ -141,6 +153,13 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  const memberNotifications = parseBundledNotifications((body as Record<string, unknown>).memberNotifications);
+  if (memberNotifications === null) {
+    return NextResponse.json(
+      { error: "The notification choices bundled in that file are invalid." },
+      { status: 400 }
+    );
+  }
   const rawIgnored = (body as Record<string, unknown>).discoveryIgnored;
   const ignored = rawIgnored === undefined ? undefined : parseBundledIgnored(rawIgnored);
   if (ignored === null) {
@@ -156,6 +175,7 @@ export async function POST(request: NextRequest) {
   // An account the file doesn't have takes its preferences with it (#654).
   await pruneAccountPrefs(ids);
   await pruneMemberNotifications(ids);
+  await importMemberNotifications(memberNotifications, ids);
   if (ignored) await replaceIgnored(ignored);
   if (notes.data.length > 0) {
     await loadHistory();

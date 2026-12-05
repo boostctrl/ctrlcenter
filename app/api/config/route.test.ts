@@ -308,6 +308,51 @@ describe("account preferences in a backup (#637)", () => {
   });
 });
 
+describe("members' notification choices in a backup (#724)", () => {
+  it("exports what each follows, its address only with secrets, and a restore puts them back", async () => {
+    const { addAccount } = await import("@/lib/config");
+    const { userSchema } = await import("@/lib/schema");
+    await addAccount(userSchema.parse({ id: "sam", role: "member", passwordHash: "hash-sam", passwordSalt: "s" }));
+    const store = await import("@/lib/member-notifications");
+    const quiet = { enabled: true, start: "23:00", end: "06:30" };
+    await store.updateMemberNotifications("sam", (n) => ({
+      ...n,
+      apps: ["plex"],
+      announcements: false,
+      quiet,
+      email: { on: true, address: "sam@example.com", confirmed: true, code: "a".repeat(64), codeAt: 1, tries: 1 },
+      feed: [{ id: "f", at: Date.now(), kind: "down", title: "Plex is down" }],
+    }));
+
+    const plain = await (await route.GET(request("/api/config", { session }))).json();
+    // The admin, who chose nothing, isn't listed; nor is the feed or a code.
+    expect(plain.memberNotifications).toEqual({ sam: { apps: ["plex"], announcements: false, quiet } });
+    const full = await (await route.GET(request("/api/config?secrets=1", { session }))).json();
+    expect(full.memberNotifications.sam.email).toEqual({ address: "sam@example.com", confirmed: true, on: true });
+
+    // On a new install: sam's choices come back, with no feed of the old one's.
+    await store.removeMemberNotifications("sam");
+    const res = await importConfig({ ...full, memberNotifications: { ...full.memberNotifications, stranger: { apps: ["x"] } } });
+    expect(res.status).toBe(200);
+    const back = await store.readMemberNotifications("sam");
+    expect(back).toMatchObject({ apps: ["plex"], announcements: false, quiet, feed: [] });
+    expect(back.email).toEqual({ on: true, address: "sam@example.com", confirmed: true });
+    expect(await store.readMemberNotifications("stranger")).toMatchObject({ apps: [] });
+
+    // A backup without the address leaves sam's own as it is.
+    await store.updateMemberNotifications("sam", (n) => ({ ...n, email: { on: false, address: "new@example.com", confirmed: true } }));
+    expect((await importConfig(plain)).status).toBe(200);
+    expect((await store.readMemberNotifications("sam")).email.address).toBe("new@example.com");
+  });
+
+  it("refuses a bundle that isn't one before replacing anything", async () => {
+    const res = await importConfig({ settings: { title: "After" }, memberNotifications: { "../x": {} } });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/notification choices/);
+    expect(await fs.readFile(configPath, "utf8")).toContain("Before");
+  });
+});
+
 describe("the ignored services in a backup (#663)", () => {
   it("exports the list, and a restore that has one replaces the list here", async () => {
     const ds = await import("@/lib/discovery-server");
