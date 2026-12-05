@@ -12,6 +12,8 @@ here.
 
 ## [Unreleased]
 
+## [3.5.0-rc.3] - 2026-12-04
+
 ### Added
 
 - **Confirm it's you with a passkey.** When a change asks you to confirm
@@ -5318,7 +5320,8 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.0-rc.2...HEAD
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.0-rc.3...HEAD
+[3.5.0-rc.3]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.0-rc.2...v3.5.0-rc.3
 [3.5.0-rc.2]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.0-rc.1...v3.5.0-rc.2
 [3.5.0-rc.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.1...v3.5.0-rc.1
 [3.4.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0...v3.4.1
