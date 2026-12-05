@@ -91,4 +91,46 @@ describe("SetupWizard", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/Disk full|Couldn't save your progress/);
     expect(screen.getByText("Step 1 of 5")).toBeTruthy();
   });
+
+  // #713: a setup resumed after its alerts step (#681), and that step saved
+  // again, kept the webhook it added before beside the new one, both with
+  // its id.
+  it("replaces the webhook its alerts step added before, keeping the other channels", async () => {
+    const user = userEvent.setup();
+    const { alertChannelSchema, SECRET_PLACEHOLDER } = await import("@/lib/schema");
+    const saved: { id: string; url: string }[][] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/settings" && init?.method === "PUT") {
+          const body = JSON.parse(String(init.body)) as { alerts?: { channels: { id: string; url: string }[] } };
+          if (body.alerts) saved.push(body.alerts.channels.map(({ id, url }) => ({ id, url })));
+        }
+        return Response.json({});
+      })
+    );
+    const resumed = {
+      ...settings,
+      setupStep: 2,
+      statusChecks: true,
+      alerts: {
+        ...settings.alerts,
+        channels: [
+          alertChannelSchema.parse({ id: "phone", type: "gotify", url: SECRET_PLACEHOLDER, token: SECRET_PLACEHOLDER }),
+          alertChannelSchema.parse({ id: "setup-webhook", type: "webhook", url: SECRET_PLACEHOLDER }),
+        ],
+      },
+    };
+    render(<SetupWizard settings={resumed} packs={[]} twoFactorEnabled={false} />);
+    await screen.findByText("Step 3 of 5");
+    await user.type(screen.getByLabelText(/^Webhook URL/), "https://hooks.example/new");
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    await screen.findByText("Step 4 of 5");
+    expect(saved).toEqual([
+      [
+        { id: "phone", url: SECRET_PLACEHOLDER },
+        { id: "setup-webhook", url: "https://hooks.example/new" },
+      ],
+    ]);
+  });
 });

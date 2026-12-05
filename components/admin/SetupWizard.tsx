@@ -365,6 +365,11 @@ function AppsStep({ onSave }: StepProps) {
   );
 }
 
+// The channel the alerts step adds. Saving the step again replaces it, as a
+// setup resumed after the step (#681) can (#713): two channels of one id
+// would share one stored address and one delivery log.
+const SETUP_CHANNEL = "setup-webhook";
+
 function AlertsStep({ settings, onSave }: StepProps) {
   const [statusChecks, setStatusChecks] = useState(settings.statusChecks);
   const [format, setFormat] = useState<AlertType>("generic");
@@ -381,8 +386,8 @@ function AlertsStep({ settings, onSave }: StepProps) {
                     alerts: {
                       enabled: true,
                       channels: [
-                        ...settings.alerts.channels,
-                        alertChannelSchema.parse({ id: "setup-webhook", type: "webhook", format, url: url.trim() }),
+                        ...settings.alerts.channels.filter((c) => c.id !== SETUP_CHANNEL),
+                        alertChannelSchema.parse({ id: SETUP_CHANNEL, type: "webhook", format, url: url.trim() }),
                       ],
                     },
                   }

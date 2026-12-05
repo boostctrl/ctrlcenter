@@ -27,6 +27,14 @@ here.
   service's secret, in the page. It now gets a placeholder, as the rest of
   the admin does. (#712)
 
+### Fixed
+
+- **Saving the setup's alerts step again replaces its webhook.** Going
+  back to **Status and alerts** in a resumed setup and saving it again
+  added a second channel with the same id as the first. The Alerts page
+  then mixed the two up, giving both the first one's address. It now
+  replaces the webhook it added before. (#713)
+
 ## [3.5.0] - 2026-12-05
 
 ### Added
