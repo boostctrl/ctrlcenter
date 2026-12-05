@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { viewerOf } from "./api-auth";
 import { passwordConfigured } from "./accounts";
 import { readConfigInternal } from "./config";
+import { passkeysHere } from "./passkeys";
 import { tokenActionRoute } from "./token-routes";
 import type { AuthConfig } from "./schema/auth";
 
@@ -48,16 +49,22 @@ export async function requireRecentAuth(
   }
   if (now - session.reauthAt > REAUTH_WINDOW_MS) {
     // A session from a provider (#504) can confirm there instead: the
-    // dialog offers it by name, and the password only when the account has
-    // one (an account the provider made has none).
+    // dialog offers it by name. An account with a passkey for this address
+    // can confirm with it (#676). With either on offer, the password is
+    // offered only when the account has one (an account the provider made
+    // has none).
     const o = session.via === "oidc" ? (await readConfigInternal()).settings.signIn.oidc : null;
+    const provider = o?.enabled ? o.label.trim() || "single sign-on" : null;
+    const passkey = passkeysHere(request, viewer.account).length > 0;
     return {
       ok: false,
       response: NextResponse.json(
         {
           error: "Confirm it's you to continue",
           reauthRequired: true,
-          ...(o?.enabled ? { provider: o.label.trim() || "single sign-on", password: passwordConfigured(viewer.account) } : {}),
+          ...(provider ? { provider } : {}),
+          ...(passkey ? { passkey: true } : {}),
+          ...(provider || passkey ? { password: passwordConfigured(viewer.account) } : {}),
         },
         { status: 403 }
       ),

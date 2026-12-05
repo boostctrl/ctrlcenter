@@ -1150,6 +1150,10 @@ describe("readConfigInternal stays off public surfaces", () => {
     "app/api/security/route.ts",
     // Admin-only step-up confirmation (#366): verifies the credentials.
     "app/api/reauth/route.ts",
+    // Confirming with a passkey (#676): the account's own passkeys, from
+    // `auth`; answers with the browser's options, or ok.
+    "app/api/reauth/passkey/options/route.ts",
+    "app/api/reauth/passkey/route.ts",
     // Admin-only integrations save: reads `auth` only to tie the actions
     // opt-in to the second factor (#367). Answers with nothing but ok.
     "app/api/integrations/route.ts",

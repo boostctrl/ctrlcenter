@@ -58,6 +58,20 @@ describe("fetchWithReauth", () => {
     expect(confirm).toHaveBeenCalledWith(false, "confirm", { provider: "Nextcloud", password: false });
   });
 
+  it("passes on that the account can confirm with a passkey (#676)", async () => {
+    const confirm = vi.fn(async () => true);
+    registerReauthPrompt(confirm);
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ reauthRequired: true, passkey: true, password: true }, { status: 403 }))
+        .mockResolvedValueOnce(Response.json({ ok: true }))
+    );
+    expect((await fetchWithReauth("/api/password", { method: "POST" })).status).toBe(200);
+    expect(confirm).toHaveBeenCalledWith(false, "confirm", { passkey: true });
+  });
+
   it("returns the response untouched when no dialog is mounted", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ error: "Unauthorized" }, { status: 401 })));
     expect((await fetchWithReauth("/api/settings")).status).toBe(401);

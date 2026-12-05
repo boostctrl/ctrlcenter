@@ -18,6 +18,8 @@ let list: typeof import("./route").GET;
 let remove: typeof import("./[id]/route").DELETE;
 let signInOptions: typeof import("../auth/passkey/options/route").POST;
 let signIn: typeof import("../auth/passkey/route").POST;
+let confirmOptions: typeof import("../reauth/passkey/options/route").POST;
+let confirm: typeof import("../reauth/passkey/route").POST;
 let config: typeof import("@/lib/config");
 let auth: typeof import("@/lib/auth");
 let sam: string;
@@ -30,6 +32,8 @@ beforeAll(async () => {
   ({ DELETE: remove } = await import("./[id]/route"));
   ({ POST: signInOptions } = await import("../auth/passkey/options/route"));
   ({ POST: signIn } = await import("../auth/passkey/route"));
+  ({ POST: confirmOptions } = await import("../reauth/passkey/options/route"));
+  ({ POST: confirm } = await import("../reauth/passkey/route"));
   config = await import("@/lib/config");
   auth = await import("@/lib/auth");
   sam = await memberSession("sam");
@@ -212,6 +216,80 @@ describe("signing in with a passkey", () => {
     const { sessionNeedsTwoFactor } = await import("@/lib/accounts");
     const live = await auth.verifySession(cookiesOf(res).homepage_admin_session, (await config.readConfigInternal()).auth);
     expect(live && sessionNeedsTwoFactor(live.account, live.session)).toBe(false);
+  });
+});
+
+describe("confirming it's you with a passkey (#676)", () => {
+  let ip = 0;
+  // Each confirmation from its own address: the throttle is module state.
+  const at = (headers: Record<string, string> = {}) => ({ "x-forwarded-for": `10.8.0.${++ip}`, ...headers });
+  async function confirmWith(session: string, id: string, opts?: Response) {
+    const started = opts ?? (await confirmOptions(request("/api/reauth/passkey/options", { method: "POST", session })));
+    return confirm(
+      request("/api/reauth/passkey", {
+        method: "POST",
+        body: { response: { id } },
+        headers: at({ cookie: withCookies(session, { ctrlcenter_passkey_confirm: cookiesOf(started).ctrlcenter_passkey_confirm }) }),
+      })
+    );
+  }
+  const startAdding = (session: string) => options(request("/api/passkeys/options", { method: "POST", session }));
+
+  it("is offered when a change needs confirming and the account has a passkey for this address", async () => {
+    const stale = await memberSession("sam");
+    await staleSession(stale);
+    expect(await (await startAdding(stale)).json()).toMatchObject({ reauthRequired: true, passkey: true, password: true });
+    const lee = await memberSession("lee");
+    await staleSession(lee);
+    const body = await (await startAdding(lee)).json();
+    expect(body.reauthRequired).toBe(true);
+    expect(body).not.toHaveProperty("passkey");
+    expect(body).not.toHaveProperty("password");
+  });
+
+  it("asks the browser for this account's passkeys alone, and its answer lets the change through", async () => {
+    const stale = await memberSession("sam");
+    await staleSession(stale);
+    const opts = await confirmOptions(request("/api/reauth/passkey/options", { method: "POST", session: stale }));
+    const { challenge, allowCredentials } = await opts.clone().json();
+    expect(allowCredentials.map((c: { id: string }) => c.id)).toEqual(["cred-1"]);
+    verifyAuthenticationResponse.mockResolvedValueOnce({ verified: true, authenticationInfo: { newCounter: 11 } });
+    const res = await confirmWith(stale, "cred-1", opts);
+    expect(res.status).toBe(200);
+    expect(verifyAuthenticationResponse).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expectedChallenge: challenge, expectedRPID: HOST, requireUserVerification: true })
+    );
+    expect(await latestAuditEntry()).toMatchObject({ kind: "reauth.ok", account: "sam" });
+    expect((await config.readConfigInternal()).auth.users.find((u) => u.id === "sam")?.passkeys[0]).toMatchObject({ counter: 11 });
+    expect((await startAdding(stale)).status).toBe(200);
+  });
+
+  it("refuses another account's passkey, another session's ceremony, and an answer that doesn't check out", async () => {
+    const stale = await memberSession("sam");
+    await staleSession(stale);
+    // kim's passkey, offered to sam's session: never tried against kim.
+    expect((await confirmWith(stale, "cred-kim")).status).toBe(401);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "reauth.fail", account: "sam" });
+    const other = await memberSession("sam");
+    const theirs = await confirmOptions(request("/api/reauth/passkey/options", { method: "POST", session: other }));
+    verifyAuthenticationResponse.mockResolvedValue({ verified: true, authenticationInfo: { newCounter: 12 } });
+    expect((await confirmWith(stale, "cred-1", theirs)).status).toBe(400);
+    verifyAuthenticationResponse.mockReset();
+    verifyAuthenticationResponse.mockResolvedValueOnce({ verified: false });
+    expect((await confirmWith(stale, "cred-1")).status).toBe(401);
+    expect((await startAdding(stale)).status).toBe(403);
+  });
+
+  it("says so when the account has no passkey for this address", async () => {
+    const lee = await memberSession("lee");
+    const res = await confirmOptions(request("/api/reauth/passkey/options", { method: "POST", session: lee }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/no passkey for this address/);
+    const elsewhere = await confirmOptions(
+      request("/api/reauth/passkey/options", { method: "POST", session: sam, headers: { host: "other.test", origin: "http://other.test" } })
+    );
+    expect(elsewhere.status).toBe(409);
+    expect((await confirmOptions(request("/api/reauth/passkey/options", { method: "POST" }))).status).toBe(401);
   });
 });
 

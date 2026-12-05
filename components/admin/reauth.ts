@@ -14,9 +14,10 @@
 // fresh sign-in after the session ended or idled out (401, #399), which
 // keeps the admin's draft and retries the save once they're back in.
 export type ReauthMode = "confirm" | "signin";
-// A session from a provider (#504): its name, to confirm there, and
-// whether the account has a password to confirm with instead.
-export type ReauthOptions = { provider?: string; password?: boolean };
+// A session from a provider (#504): its name, to confirm there; whether the
+// account has a passkey for this address to confirm with (#676); and, with
+// either on offer, whether it has a password to confirm with instead.
+export type ReauthOptions = { provider?: string; passkey?: boolean; password?: boolean };
 type Prompt = (totpRequired: boolean, mode: ReauthMode, options: ReauthOptions) => Promise<boolean>;
 
 // The dialogs on the page, the latest on top: a page can hold two (the site
@@ -54,7 +55,7 @@ export function requestReauth(
   return pending;
 }
 
-type ReauthBody = { reauthRequired?: boolean; totpRequired?: boolean; provider?: string; password?: boolean };
+type ReauthBody = { reauthRequired?: boolean; totpRequired?: boolean; provider?: string; passkey?: boolean; password?: boolean };
 
 export async function fetchWithReauth(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const res = await fetch(input, init);
@@ -74,6 +75,7 @@ export async function fetchWithReauth(input: RequestInfo | URL, init?: RequestIn
   if (!body?.reauthRequired) return res;
   const ok = await requestReauth(body.totpRequired === true, "confirm", {
     ...(typeof body.provider === "string" ? { provider: body.provider } : {}),
+    ...(body.passkey === true ? { passkey: true } : {}),
     ...(body.password === false ? { password: false } : {}),
   });
   if (!ok) return res;

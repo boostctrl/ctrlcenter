@@ -62,3 +62,67 @@ describe("ReauthDialog with a provider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   });
 });
+
+// With a passkey (#676): offered first when the account has one for this
+// address and the browser can use it; the browser's answer goes to the
+// confirmation route, and the dialog settles.
+const webAuthn = vi.hoisted(() => ({ supported: true, startAuthentication: vi.fn() }));
+vi.mock("@simplewebauthn/browser", () => ({
+  browserSupportsWebAuthn: () => webAuthn.supported,
+  startAuthentication: (o: unknown) => webAuthn.startAuthentication(o),
+}));
+
+describe("ReauthDialog with a passkey", () => {
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+  it("confirms with the passkey and settles", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url === "/api/reauth/passkey/options" ? json(200, { challenge: "c", allowCredentials: [{ id: "cred-1" }] }) : json(200, { ok: true })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    webAuthn.startAuthentication.mockResolvedValueOnce({ id: "cred-1" });
+    render(<ReauthDialog />);
+    let settled: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      settled = requestReauth(false, "confirm", { passkey: true, password: true });
+    });
+    const button = await screen.findByRole("button", { name: "Confirm with a passkey" });
+    expect(screen.getByText(/with a passkey or with your password/)).toBeDefined();
+    expect(screen.getByLabelText("Password")).toBeDefined();
+    fireEvent.click(button);
+    expect(await settled).toBe(true);
+    expect(webAuthn.startAuthentication).toHaveBeenCalledWith({ optionsJSON: { challenge: "c", allowCredentials: [{ id: "cred-1" }] } });
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/reauth/passkey", expect.objectContaining({ body: JSON.stringify({ response: { id: "cred-1" } }) }));
+  });
+
+  it("offers only the passkey to an account with no password, and says why it didn't take", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      url === "/api/reauth/passkey/options" ? json(200, { challenge: "c" }) : json(401, { error: "That passkey isn't one of your account's." })
+    ));
+    webAuthn.startAuthentication.mockResolvedValueOnce({ id: "cred-x" });
+    render(<ReauthDialog />);
+    act(() => {
+      void requestReauth(false, "confirm", { passkey: true, password: false });
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm with a passkey" }));
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    await waitFor(() => expect(screen.getByText("That passkey isn't one of your account's.")).toBeDefined());
+    // Cancelled at the browser's prompt: no error.
+    webAuthn.startAuthentication.mockRejectedValueOnce(Object.assign(new Error("no"), { name: "NotAllowedError" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm with a passkey" }));
+    await waitFor(() => expect(screen.queryByText(/isn't one of your account's/)).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  });
+
+  it("isn't offered where the browser can't use one", async () => {
+    webAuthn.supported = false;
+    render(<ReauthDialog />);
+    act(() => {
+      void requestReauth(false, "confirm", { passkey: true, password: true });
+    });
+    await screen.findByLabelText("Password");
+    expect(screen.queryByRole("button", { name: "Confirm with a passkey" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    webAuthn.supported = true;
+  });
+});

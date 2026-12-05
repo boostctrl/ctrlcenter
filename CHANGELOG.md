@@ -12,6 +12,15 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **Confirm it's you with a passkey.** When a change asks you to confirm
+  it's you and your account has a passkey for the address you're at, the
+  dialog offers **Confirm with a passkey**. It takes the place of the
+  password and the authenticator code. Only your own account's passkeys
+  are asked for, and an account with a passkey but no password is offered
+  the passkey alone. (#676)
+
 ## [3.5.0-rc.2] - 2026-12-04
 
 ### Added

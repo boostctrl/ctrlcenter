@@ -431,7 +431,10 @@ export function YourAccount() {
           address or credentials or turning its actions on, exporting with
           secrets, restoring a backup, and the destructive dashboard
           actions. Signing in counts for ten minutes; after that a{" "}
-          <strong>Confirm it&apos;s you</strong> dialog asks once.
+          <strong>Confirm it&apos;s you</strong> dialog asks once. If your
+          account has a passkey for the address you&apos;re at,{" "}
+          <strong>Confirm with a passkey</strong> does it in one step, in
+          place of the password and the code.
         </P>
       </Part>
       <Part title="Sessions">

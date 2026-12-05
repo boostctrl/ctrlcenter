@@ -23,6 +23,7 @@ import type { Passkey, User } from "./schema/auth";
 export const PASSKEY_CHALLENGE_TTL = 300;
 export const REGISTER_COOKIE = "ctrlcenter_passkey_add";
 export const SIGNIN_COOKIE = "ctrlcenter_passkey";
+export const CONFIRM_COOKIE = "ctrlcenter_passkey_confirm";
 
 // The relying party: the host the browser shows, without a port, and the
 // origin it must have come from, spelled the way a browser reports one (a
@@ -99,6 +100,23 @@ export async function verifyRegistration(
 // so it can show the person which accounts it has.
 export async function authenticationOptions(request: NextRequest) {
   return generateAuthenticationOptions({ rpID: relyingParty(request).rpId, userVerification: "required" });
+}
+
+// The account's passkeys for this request's host: the only ones a browser
+// here can use.
+export function passkeysHere(request: NextRequest, account: Pick<User, "passkeys">): Passkey[] {
+  const { rpId } = relyingParty(request);
+  return account.passkeys.filter((p) => p.rpId === rpId);
+}
+
+// What the browser needs to confirm it's this account (#676): only its own
+// passkeys for this host, so the browser offers no other account's.
+export async function confirmationOptions(request: NextRequest, account: User) {
+  return generateAuthenticationOptions({
+    rpID: relyingParty(request).rpId,
+    userVerification: "required",
+    allowCredentials: passkeysHere(request, account).map((p) => ({ id: p.id, transports: p.transports })),
+  });
 }
 
 // The account and passkey the browser's answer is from, when it holds: the
