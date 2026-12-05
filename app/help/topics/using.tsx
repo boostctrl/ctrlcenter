@@ -289,8 +289,8 @@ export function YourSettings() {
         <P>
           Your themes, under <A href="/account?section=look">Look</A>, make the
           dashboard yours. The site&apos;s themes and your own are tiles;
-          press one to put it on, and its editor opens under its row, with{" "}
-          <em>Dark</em> and <em>Light</em> in its header and the parts of
+          press one to put it on, and <em>Edit</em> opens its editor under
+          its row, with <em>Dark</em> and <em>Light</em> in its header and the parts of
           the theme as tabs: Colors, Design, Tune, Scene and Font. Everything
           applies live, and the theme in use is marked. A site theme is kept
           as it is: change it and <em>Save as my theme</em> keeps your

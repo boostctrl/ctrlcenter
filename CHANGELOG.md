@@ -27,6 +27,13 @@ here.
   one.** Once an install had members, "The founding account is admin"
   showed under Username to every one of them. It now shows only while
   `admin` is the install's one account. (#715)
+- **Pressing a theme puts it on, and Edit opens its editor.** Under **My
+  account → Look**, pressing a theme also opened its editor, which on a
+  phone made the page several screens long when you only wanted to
+  switch. Now a press only puts the theme on, and **Edit** at the top
+  opens its editor as a second step. With the editor closed,
+  **Dark** and **Light** sit at the top, to choose which look a theme
+  goes on. (#717)
 
 ## [3.5.1] - 2026-12-05
 

@@ -8,8 +8,8 @@ import { THEMES_KEY, decodeThemeCode } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
 import ThemeBuilder from "../ThemeBuilder";
 
-// Your themes in the admin's Themes pattern (#639): tiles, and the one
-// pressed opens its editor under its row.
+// Your themes in the admin's Themes pattern (#639): tiles; pressing one puts
+// it on, and Edit opens its editor under its row (#717).
 const DEFAULT_THEME: DefaultTheme = { mode: "dark", design: "glass", scene: "aurora", font: "jakarta", accentFrom: "#a5f3fc", accentTo: "#4ade80" };
 const SAVED = {
   id: "t1",
@@ -39,24 +39,30 @@ const mount = (policy: "all" | "packs" = "all") =>
 const site = () => screen.getByRole("group", { name: "The site's themes" });
 
 describe("ThemeBuilder (#639)", () => {
-  it("puts a theme on and opens its editor under its row; pressed again, it closes", async () => {
+  // #717: pressing a theme also opened its editor, which on a phone made the
+  // page some 3,900px tall for someone who only wanted to switch.
+  it("puts a theme on with a press, and opens its editor under its row with Edit; Edit again closes it", async () => {
     const user = userEvent.setup();
     mount();
     const mariana = within(site()).getByRole("button", { name: /^Mariana/ });
-    expect(mariana.getAttribute("aria-expanded")).toBe("false");
+    expect(mariana.hasAttribute("aria-expanded")).toBe(false);
     await user.click(mariana);
     expect(mariana.getAttribute("aria-pressed")).toBe("true");
-    expect(mariana.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    const edit = screen.getByRole("button", { name: "Edit Mariana" });
+    expect(edit.getAttribute("aria-expanded")).toBe("false");
+    await user.click(edit);
+    expect(edit.getAttribute("aria-expanded")).toBe("true");
     const editor = screen.getByRole("region", { name: "Editing Mariana" });
-    expect(mariana.getAttribute("aria-controls")).toBe(editor.id);
-    // In the list, after the tile that opened it.
+    expect(edit.getAttribute("aria-controls")).toBe(editor.id);
+    // In the list, after the tile it edits.
     expect(mariana.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     within(editor).getByText("As the site has it");
     // Every part of the theme is a tab, and Dark and Light sit in its header.
     expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Colors", "Design", "Tune", "Scene", "Font"]);
     within(editor).getByRole("group", { name: "Which look" });
     screen.getByText(/^Dark: Mariana · Light: /);
-    await user.click(mariana);
+    await user.click(edit);
     expect(screen.queryByRole("region", { name: "Editing Mariana" })).toBeNull();
   });
 
@@ -64,13 +70,15 @@ describe("ThemeBuilder (#639)", () => {
     const user = userEvent.setup();
     mount();
     await user.click(within(site()).getByRole("button", { name: /^Mariana/ }));
+    await user.click(screen.getByRole("button", { name: "Edit Mariana" }));
     const editor = screen.getByRole("region", { name: "Editing Mariana" });
     within(editor).getByText(/A site theme is kept as it is/);
     const name = within(editor).getByRole("textbox", { name: "Name for your theme" });
     expect((name as HTMLInputElement).value).toBe("My Mariana");
     await user.click(within(editor).getByRole("button", { name: "Save as my theme" }));
     const mine = screen.getByRole("group", { name: "Your themes" });
-    expect(within(mine).getByRole("button", { name: /^My Mariana/ }).getAttribute("aria-expanded")).toBe("true");
+    expect(within(mine).getByRole("button", { name: /^My Mariana/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Edit My Mariana" }).getAttribute("aria-expanded")).toBe("true");
     const own = screen.getByRole("region", { name: "Editing My Mariana" });
     within(own).getByText("As you saved it");
     expect(within(own).getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
@@ -82,6 +90,7 @@ describe("ThemeBuilder (#639)", () => {
     localStorage.setItem(THEMES_KEY, JSON.stringify([SAVED]));
     mount();
     await user.click(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: /^Lagoon/ }));
+    await user.click(screen.getByRole("button", { name: "Edit Lagoon" }));
     let editor = screen.getByRole("region", { name: "Editing Lagoon" });
     await user.click(within(editor).getByRole("button", { name: "Rename" }));
     const field = within(editor).getByRole("textbox", { name: "Rename Lagoon" });
@@ -104,6 +113,7 @@ describe("ThemeBuilder (#639)", () => {
     await user.click(mariana);
     expect(mariana.getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit / })).toBeNull();
     expect(screen.queryByRole("group", { name: "Your themes" })).toBeNull();
   });
 });
@@ -123,18 +133,21 @@ describe("ThemeBuilder: what the review found (#660)", () => {
     expect(within(look()).getByRole("button", { name: /light/i }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("puts a site theme on the other look rather than closing its editor", async () => {
+  it("puts a site theme on the other look, keeping its editor open; a press never closes it", async () => {
     const user = userEvent.setup();
     mount();
     const mariana = within(site()).getByRole("button", { name: /^Mariana/ });
     await user.click(mariana);
+    await user.click(screen.getByRole("button", { name: "Edit Mariana" }));
     await user.click(within(look()).getByRole("button", { name: /light/i }));
     await user.click(mariana);
     screen.getByRole("region", { name: "Editing Mariana" });
     screen.getByText(/^Dark: Mariana · Light: Mariana\./);
-    // On in the look being edited, a press closes it.
     await user.click(mariana);
-    expect(screen.queryByRole("region", { name: "Editing Mariana" })).toBeNull();
+    screen.getByRole("region", { name: "Editing Mariana" });
+    // Picking another while it's open moves the editor to it.
+    await user.click(within(site()).getByRole("button", { name: /^Outrun/ }));
+    screen.getByRole("region", { name: "Editing Outrun" });
   });
 
   it("names a theme of yours for the look still wearing it", async () => {
@@ -154,8 +167,9 @@ describe("ThemeBuilder: what the review found (#660)", () => {
     mount();
     const lagoon = within(yours()).getByRole("button", { name: /^Lagoon/ });
     await user.click(lagoon);
+    await user.click(screen.getByRole("button", { name: "Edit Lagoon" }));
     const editor = screen.getByRole("region", { name: "Editing Lagoon" });
-    expect(lagoon.getAttribute("aria-controls")).toBe(editor.id);
+    expect(screen.getByRole("button", { name: "Edit Lagoon" }).getAttribute("aria-controls")).toBe(editor.id);
     expect(within(editor).getByRole("button", { name: "Close the editor" }).className).toContain(buttonClasses("ghost", "icon"));
     await user.click(within(editor).getByRole("tab", { name: "Design" }));
     await user.click(within(editor).getByRole("button", { name: /^Glass/ }));

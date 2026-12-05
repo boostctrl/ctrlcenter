@@ -12,8 +12,8 @@ import ThemeEditor, { ModeSwitch } from "./theme-builder/ThemeEditor";
 import type { Mode } from "./prefs/themeApply";
 
 // Your themes (#639), in the admin's Themes pattern (#587): the site's themes
-// and your own as tiles; pressing one puts it on and opens its editor under
-// its row, with Dark and Light in the editor's header. A site theme is kept
+// and your own as tiles. Pressing one puts it on, and Edit opens its editor
+// under its row (#717), with Dark and Light in the editor's header. A site theme is kept
 // as it is: changing one saves a theme of your own. What may be changed
 // follows Admin → Site look → Visitors can change (#335): under "themes
 // only" the tiles are all there is.
@@ -72,6 +72,22 @@ export default function ThemeBuilder({
     !!open && (o.kind === "pack" ? open.kind === "pack" && open.key === o.key : open.kind === "saved" && open.id === o.id);
 
   const line = `Dark: ${wornName(d, packs, "dark")} · Light: ${wornName(d, packs, "light")}.`;
+  // What Edit is for: the theme whose editor is open, else the tile the
+  // look being edited is wearing; none when it's colors of your own that no
+  // tile holds.
+  const nameOf = (o: Open) =>
+    o.kind === "pack" ? packs.find((p) => packKey(p) === o.key)?.name : customThemes.find((t) => t.id === o.id)?.name;
+  const wornPack = packs.find((p) => d.packActive(p, editMode));
+  const wornSaved = wornPack ? undefined : customThemes.find((t) => d.savedActive(t, editMode));
+  const openName = open ? nameOf(open) : undefined;
+  const worn: { open: Open; name: string } | null =
+    open && openName
+      ? { open, name: openName }
+      : wornPack
+        ? { open: { kind: "pack", key: packKey(wornPack) }, name: wornPack.name }
+        : wornSaved
+          ? { open: { kind: "saved", id: wornSaved.id }, name: wornSaved.name }
+          : null;
 
   const editorFor = (o: Open) => {
     if (packsOnly) return null;
@@ -83,21 +99,14 @@ export default function ThemeBuilder({
     return theme ? <ThemeEditor id={editorId} d={d} theme={theme} promote={promote} onClose={close} onSaved={setJustSaved} /> : null;
   };
 
-  // A tile puts its theme on; pressed again with its editor open, and the
-  // theme on in the mode being edited, it closes the editor. Under "themes
-  // only" there's no editor: a press always puts it on (#660), so one
-  // theme can go on Dark and then on Light.
-  const press = (o: Open, apply: () => void, active: boolean) => {
-    if (packsOnly) {
-      apply();
-      return;
-    }
-    if (isOpen(o) && active) {
-      close();
-      return;
-    }
+  // A tile puts its theme on, and nothing more (#717): pressing a theme
+  // also opened its editor, which on a phone made the page some 3,900px
+  // tall for someone only switching. With an editor already open, it moves
+  // to the theme picked. A press always puts it on (#660), so one theme can
+  // go on Dark and then on Light.
+  const press = (o: Open, apply: () => void) => {
     apply();
-    setOpen(o);
+    if (!packsOnly && open && !isOpen(o)) setOpen(o);
   };
 
   const grid = "grid grid-flow-row-dense grid-cols-2 gap-2 @[28rem]:grid-cols-3 @[40rem]:grid-cols-4 @[56rem]:grid-cols-5";
@@ -108,12 +117,29 @@ export default function ThemeBuilder({
         <div className="min-w-0 flex-[1_1_16rem] space-y-1">
           <h2 className="text-sm font-semibold text-ink-90">Theme</h2>
           <p className="text-[0.8125rem] leading-relaxed text-ink-60">
-            {line} {packsOnly ? `Press a theme to use it for your ${editMode} look.` : "Press a theme to use it and edit it under its row."}
+            {line} {packsOnly ? `Press a theme to use it for your ${editMode} look.` : "Press a theme to use it, and Edit to change it."}
           </p>
         </div>
-        {/* With no editor to hold it, the switch for which look a theme
-            goes on sits here. */}
-        {packsOnly && <ModeSwitch d={d} label="Which look" />}
+        {/* With no editor open to hold it, the switch for which look a
+            theme goes on sits here. */}
+        {(packsOnly || !open) && <ModeSwitch d={d} label="Which look" />}
+        {/* The editor of the theme the look is wearing, as a second step
+            (#717). Opened, it's under the theme's row, brought into view. */}
+        {!packsOnly && worn && (
+          <button
+            type="button"
+            aria-expanded={isOpen(worn.open)}
+            aria-controls={editorId}
+            onClick={() => {
+              if (isOpen(worn.open)) return close();
+              setOpen(worn.open);
+              requestAnimationFrame(() => document.getElementById(editorId)?.scrollIntoView?.({ block: "nearest" }));
+            }}
+            className={`${buttonClasses("ghost", "sm")} shrink-0`}
+          >
+            Edit {worn.name}
+          </button>
+        )}
       </div>
 
       <div className="flex flex-col gap-2">
@@ -130,10 +156,8 @@ export default function ThemeBuilder({
               <Fragment key={o.key}>
                 <li className="list-none">
                   <OptionCard
-                    onClick={() => press(o, () => d.applyPack(p, editMode), d.packActive(p, editMode))}
+                    onClick={() => press(o, () => d.applyPack(p, editMode))}
                     selected={d.packActive(p, editMode)}
-                    expanded={packsOnly ? undefined : isOpen(o)}
-                    controls={editorId}
                     name={p.name}
                     title={`${p.name} · ${DESIGN_NAMES[packDesign(p, editMode === "dark")]}`}
                     badge={(p.builtin ?? p.name) === DEFAULT_THEME_NAME ? "Default" : undefined}
@@ -149,7 +173,7 @@ export default function ThemeBuilder({
         </div>
       </div>
 
-      {!packsOnly && <YourThemes d={d} labelId={savedLabel} grid={grid} isOpen={isOpen} press={press} editorFor={editorFor} editorId={editorId} />}
+      {!packsOnly && <YourThemes d={d} labelId={savedLabel} grid={grid} isOpen={isOpen} press={press} editorFor={editorFor} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-fg/10 pt-4">
         <p className="text-[0.8125rem] text-ink-60">Back to the look the site gives everyone, in both modes.</p>
@@ -187,15 +211,13 @@ function YourThemes({
   isOpen,
   press,
   editorFor,
-  editorId,
 }: {
   d: ThemeDraft;
   labelId: string;
   grid: string;
   isOpen: (o: Open) => boolean;
-  press: (o: Open, apply: () => void, active: boolean) => void;
+  press: (o: Open, apply: () => void) => void;
   editorFor: (o: Open) => React.ReactNode;
-  editorId: string;
 }) {
   // Taken apart first: the draft holds a ref (the file input's), and reading
   // through it during render reads like reading that ref.
@@ -237,10 +259,8 @@ function YourThemes({
               <Fragment key={t.id}>
                 <li className="list-none">
                   <OptionCard
-                    onClick={() => press(o, () => applyNamedTheme(t.id), savedActive(t))}
+                    onClick={() => press(o, () => applyNamedTheme(t.id))}
                     selected={savedActive(t)}
-                    expanded={isOpen(o)}
-                    controls={editorId}
                     name={t.name}
                     title={`${t.name} · ${DESIGN_NAMES[t.design]}`}
                   >
