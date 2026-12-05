@@ -58,6 +58,13 @@ const MOVIES = [
   ["Aftersun", 2022],
 ];
 
+// The *arrs' /history/since (#702): every record from `date` on, as a plain
+// list, newest first.
+function since(path, records) {
+  const from = Date.parse(new URL(path, "http://x").searchParams.get("date") ?? "");
+  return records.filter((r) => !(Date.parse(r.date) < from));
+}
+
 function sonarr(path, now) {
   if (path.startsWith("/api/v3/calendar")) {
     return SERIES.map((title, i) => ({
@@ -70,14 +77,13 @@ function sonarr(path, now) {
   }
   if (path.startsWith("/api/v3/history")) {
     const events = ["downloadFolderImported", "grabbed", "episodeFileRenamed", "grabbed", "downloadFolderImported"];
-    return {
-      records: Array.from({ length: 25 }, (_, i) => ({
-        eventType: events[i % events.length],
-        date: iso(now - (i * 5 + 1) * HOUR),
-        series: { title: SERIES[i % SERIES.length], titleSlug: slug(SERIES[i % SERIES.length]) },
-        episode: { seasonNumber: 1 + (i % 2), episodeNumber: 1 + (i % 9) },
-      })),
-    };
+    const records = Array.from({ length: 25 }, (_, i) => ({
+      eventType: events[i % events.length],
+      date: iso(now - (i * 5 + 1) * HOUR),
+      series: { title: SERIES[i % SERIES.length], titleSlug: slug(SERIES[i % SERIES.length]) },
+      episode: { seasonNumber: 1 + (i % 2), episodeNumber: 1 + (i % 9) },
+    }));
+    return path.startsWith("/api/v3/history/since") ? since(path, records) : { records };
   }
   if (path === "/api/v3/health") {
     return [
@@ -148,13 +154,12 @@ function radarr(path, now) {
   }
   if (path.startsWith("/api/v3/history")) {
     const events = ["grabbed", "downloadFolderImported", "movieFileDeleted"];
-    return {
-      records: Array.from({ length: 25 }, (_, i) => ({
-        eventType: events[i % events.length],
-        date: iso(now - (i * 9 + 2) * HOUR),
-        movie: { title: MOVIES[i % MOVIES.length][0], year: MOVIES[i % MOVIES.length][1] },
-      })),
-    };
+    const records = Array.from({ length: 25 }, (_, i) => ({
+      eventType: events[i % events.length],
+      date: iso(now - (i * 9 + 2) * HOUR),
+      movie: { title: MOVIES[i % MOVIES.length][0], year: MOVIES[i % MOVIES.length][1] },
+    }));
+    return path.startsWith("/api/v3/history/since") ? since(path, records) : { records };
   }
   if (path === "/api/v3/health") {
     return [

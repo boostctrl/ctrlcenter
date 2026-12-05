@@ -43,6 +43,21 @@ describe("ArrDetail", () => {
     ]);
   });
 
+  // #702: the total counted the last seven days by the calendar, its parts
+  // the last 7×24 hours, so a grab just under a week ago counted in one.
+  it("counts this week, and what was grabbed and imported in it, over the same days", () => {
+    const DAY = 24 * HOUR;
+    const week = [
+      ...Array.from({ length: 8 }, (_, i) => ({ event: "imported" as const, at: now - (i + 1) * HOUR })),
+      ...Array.from({ length: 12 }, (_, i) => ({ event: "grabbed" as const, at: now - (i + 1) * HOUR })),
+      // Inside the last 7×24 hours, but before the first of the seven days.
+      { event: "grabbed" as const, at: now - 7 * DAY + 60_000 },
+    ];
+    render(<ArrDetail kind="sonarr" data={{ ...data, week }} />);
+    const tile = screen.getByText("This week", { selector: "span" }).closest("div");
+    expect(tile?.textContent).toBe("This week2012 grabbed · 8 imported");
+  });
+
   it("leads with the errors when there are any", () => {
     render(<ArrDetail kind="sonarr" data={data} />);
     const tile = screen.getByText("Health", { selector: "span" }).closest("div");

@@ -48,6 +48,13 @@ here.
   be reachable only through Settings. It's now at the end of the sheet
   the bottom bar's **Boards** opens, as on the larger screens' menu, and
   brings you back to the page you were on. (#701)
+- **Sonarr's and Radarr's "this week" counts every grab and import.**
+  The card counted only the 14 newest, the rows it keeps for its list, so
+  a busy week read short. The service's page counted its total over the
+  last seven days but its "grabbed · imported" over the last 7×24 hours,
+  so the two could disagree. Every "this week" now counts every grab and
+  import over the same seven days: on the card, on the page and in its
+  strip, and in the Integrations deck's Library. (#702)
 - **Saving the setup's alerts step again replaces its webhook.** Going
   back to **Status and alerts** in a resumed setup and saving it again
   added a second channel with the same id as the first. The Alerts page

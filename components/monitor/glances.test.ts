@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ArrHealthItem } from "@/lib/services/arr";
-import { GLANCES } from "./glances";
+import { GLANCES, arrWeek } from "./glances";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
 
@@ -64,5 +64,22 @@ describe("Gluetun's glance", () => {
     const idle = GLANCES.gluetun({ ...up, guarding: { ...elsewhere, transferring: false } }, NOW);
     expect(idle).toMatchObject({ center: "VPN", caption: "tunnel up", ring: 1, alert: false });
     expect(idle.lines[1]).toBe("qBittorrent: 3 active");
+  });
+});
+
+// #702: the card counted the rows its list keeps, 14 at most.
+describe("Sonarr and Radarr's week", () => {
+  const HOUR = 3_600_000;
+  const recent = Array.from({ length: 14 }, (_, i) => ({ title: `Show ${i}`, subtitle: "", event: "grabbed" as const, at: NOW - (i + 1) * HOUR }));
+  const week = Array.from({ length: 20 }, (_, i) => ({ event: i % 2 ? ("grabbed" as const) : ("imported" as const), at: NOW - (i + 1) * HOUR }));
+
+  it("counts every grab and import of the week, not the list's rows", () => {
+    const d = { upcoming: [], recent, week, health: [] };
+    expect(GLANCES.sonarr(d, NOW).center).toBe("20");
+    expect(arrWeek(d, NOW)).toMatchObject({ thisWeek: 20, grabbed: 10, imported: 10 });
+  });
+
+  it("counts the list's rows when the week couldn't be read", () => {
+    expect(arrWeek({ upcoming: [], recent, health: [] }, NOW).thisWeek).toBe(14);
   });
 });

@@ -25,6 +25,7 @@ const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
 function stubEndpoints(opts: {
   calendar?: unknown;
   history?: unknown;
+  since?: unknown;
   health?: unknown;
   status?: unknown;
   fail?: (url: string) => number | null;
@@ -35,6 +36,9 @@ function stubEndpoints(opts: {
     if (failStatus) return new Response("boom", { status: failStatus });
     if (url.includes("/api/v3/calendar")) {
       return new Response(JSON.stringify(opts.calendar ?? []));
+    }
+    if (url.includes("/api/v3/history/since")) {
+      return new Response(JSON.stringify(opts.since ?? []));
     }
     if (url.includes("/api/v3/history")) {
       return new Response(JSON.stringify(opts.history ?? { records: [] }));
@@ -197,6 +201,31 @@ describe("getArrSnapshot (sonarr)", () => {
   it("throws when every endpoint fails (bad key / unreachable)", async () => {
     stubEndpoints({ fail: () => 401 });
     await expect(getArrSnapshot("sonarr", CFG)).rejects.toThrow("Invalid API key");
+  });
+});
+
+// #702: the card counted "this week" from the rows it keeps for its list
+// (14), so a busy week read short. The week comes from everything the
+// service recorded since eight days ago.
+describe("getArrSnapshot's week (#702)", () => {
+  it("reads every grab and import of the last eight days, apart from the list's rows", async () => {
+    const since = [
+      ...Array.from({ length: 20 }, (_, i) => ({ eventType: i % 2 ? "grabbed" : "downloadFolderImported", date: iso(-(i + 1) * 3_600_000) })),
+      { eventType: "episodeFileRenamed", date: iso(-3_600_000) },
+      { eventType: "grabbed", date: "not a date" },
+    ];
+    const fetchMock = stubEndpoints({ since });
+    const snap = await getArrSnapshot("sonarr", CFG);
+    expect(snap.week).toHaveLength(20);
+    expect(snap.week?.filter((a) => a.event === "imported")).toHaveLength(10);
+    const asked = fetchMock.mock.calls.map(([u]) => String(u)).find((u) => u.includes("/history/since"));
+    const from = Date.parse(new URL(asked!).searchParams.get("date")!);
+    expect(Math.round((Date.now() - from) / 86_400_000)).toBe(8);
+  });
+
+  it("is left out when the service can't say, so the list's rows stand in", async () => {
+    stubEndpoints({ fail: (url) => (url.includes("/history/since") ? 404 : null) });
+    expect((await getArrSnapshot("radarr", CFG)).week).toBeUndefined();
   });
 });
 

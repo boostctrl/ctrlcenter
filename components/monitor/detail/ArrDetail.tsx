@@ -44,7 +44,6 @@ const HEALTH: Record<ArrHealthItem["type"], { tone: Tone; label: string; rank: n
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const WEEK = 7 * 86_400_000;
 // How many recent rows show before "Show all".
 const RECENT_SHOWN = 8;
 
@@ -84,10 +83,9 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   const clockNow = useNow(60_000);
   const now = mounted ? clockNow : null;
 
+  // The total and its grabbed and imported over the same seven days (#702).
   const week = arrWeek(data, now);
-  const lastWeek = now === null ? [] : data.recent.filter((r) => r.at !== null && now - r.at < WEEK);
-  const grabbed = lastWeek.filter((r) => r.event === "grabbed").length;
-  const imported = lastWeek.filter((r) => r.event === "imported").length;
+  const { grabbed, imported } = week;
   const lastImport = data.recent.find((r) => r.event === "imported");
   const next = data.upcoming.find((u) => u.at !== null && (now === null || u.at >= now)) ?? data.upcoming[0];
 
@@ -98,14 +96,10 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   const health = [...data.health].sort((a, b) => HEALTH[a.type].rank - HEALTH[b.type].rank);
   // The last seven days, oldest first, each split into imports and grabs.
   // Empty until mounted: the days are the viewer's.
-  const days = Array.from({ length: 7 }, (_, i) => {
+  const days = week.split.map((values, i) => {
     if (now === null) return { label: "", values: [0, 0] };
     const day = startOfDay(now) - (6 - i) * DAY;
-    const on = data.recent.filter((r) => r.at !== null && startOfDay(r.at) === day);
-    return {
-      label: i === 6 ? "Today" : new Date(day).toLocaleDateString(undefined, { weekday: "short" }),
-      values: [on.filter((r) => r.event === "imported").length, on.filter((r) => r.event === "grabbed").length],
-    };
+    return { label: i === 6 ? "Today" : new Date(day).toLocaleDateString(undefined, { weekday: "short" }), values };
   });
   const stuck = data.queue.filter((q) => q.status === "warning" || q.status === "failed").length;
   // The disk with the least room is the one to watch.

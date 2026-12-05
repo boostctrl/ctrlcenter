@@ -321,23 +321,11 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null): Glance 
   const errors = d.health.filter((h) => h.type === "error").length;
   const warnings = d.health.filter((h) => h.type === "warning").length;
 
-  // Bucket recent grabs/imports into the last seven days (index 0 = six days
-  // ago … index 6 = today). Before the client mounts `now` is null, so every bar
-  // is empty — matching the server render, then filling in once mounted.
-  const days = Array<number>(7).fill(0);
-  let thisWeek = 0;
-  if (now != null) {
-    const today = startOfDay(now);
-    for (const it of d.recent) {
-      if (it.at == null) continue;
-      const back = Math.round((today - startOfDay(it.at)) / DAY);
-      if (back >= 0 && back < 7) {
-        days[6 - back] += 1;
-        thisWeek += 1;
-      }
-    }
-  }
-  const visual: GlanceVisual = { kind: "days", values: days };
+  // The week's grabs and imports by day (index 0 = six days ago … index 6 =
+  // today). Before the client mounts `now` is null, so every bar is empty —
+  // matching the server render, then filling in once mounted.
+  const { thisWeek, values } = arrWeek(d, now);
+  const visual: GlanceVisual = { kind: "days", values };
 
   const latest = d.recent[0];
   if (latest) {
@@ -379,23 +367,35 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null): Glance 
 // board tiles left at "Only me"). lib/widgets/integration-tiles.test.ts holds
 // every type to this with snapshots full of identifying strings.
 
-// Grabs and imports per day over the last week, oldest first, and their sum:
-// the tile's strip and the integration page's (#508). Empty until mounted.
-export const arrWeek = (d: ServiceSnapshotMap["sonarr"], now: number | null): { thisWeek: number; values: number[] } => {
+// The week of grabs and imports, over the viewer's last seven days, oldest
+// first: each day's count, and each day's imports and grabs apart; their
+// sum, and the week's grabs and imports. The tile's strip and the
+// integration page's (#508), and every "this week" there is, counted from
+// the same days (#702): from every grab and import of the week, else from
+// the list's rows. Empty until mounted.
+export type ArrWeek = { thisWeek: number; values: number[]; split: [imported: number, grabbed: number][]; grabbed: number; imported: number };
+export const arrWeek = (d: ServiceSnapshotMap["sonarr"], now: number | null): ArrWeek => {
   const values = Array<number>(7).fill(0);
-  let thisWeek = 0;
+  const split = Array.from({ length: 7 }, (): [number, number] => [0, 0]);
+  let [thisWeek, grabbed, imported] = [0, 0, 0];
   if (now != null) {
     const today = startOfDay(now);
-    for (const it of d.recent) {
+    for (const it of d.week ?? d.recent) {
       if (it.at == null) continue;
       const back = Math.round((today - startOfDay(it.at)) / DAY);
-      if (back >= 0 && back < 7) {
-        values[6 - back] += 1;
-        thisWeek += 1;
+      if (back < 0 || back >= 7) continue;
+      values[6 - back] += 1;
+      thisWeek += 1;
+      if (it.event === "imported") {
+        split[6 - back][0] += 1;
+        imported += 1;
+      } else {
+        split[6 - back][1] += 1;
+        grabbed += 1;
       }
     }
   }
-  return { thisWeek, values };
+  return { thisWeek, values, split, grabbed, imported };
 };
 
 const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null): Glance => {

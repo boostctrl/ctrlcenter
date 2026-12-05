@@ -79,6 +79,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// The requests one Sonarr snapshot makes: its calendar, history, health,
+// and the week's whole history (#702).
+const SONARR_READS = 4;
+
 describe("getMonitorSnapshot", () => {
   it("never fetches for services that are disabled or missing a URL", async () => {
     const fetchMock = vi.fn();
@@ -187,8 +191,9 @@ describe("getMonitorSnapshot", () => {
     expect(at(first, "sonarr").configured).toBe(true);
     expect(upcoming(first)).toHaveLength(5);
     expect(upcoming(second)).toHaveLength(5);
-    // One calendar + one history + one health fetch — the second was cached.
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    // One calendar, history, health and week's history (#702) fetch each —
+    // the second was cached.
+    expect(fetchMock).toHaveBeenCalledTimes(SONARR_READS);
   });
 
   it("serves an expired entry immediately and refreshes behind the response", async () => {
@@ -229,11 +234,11 @@ describe("getMonitorSnapshot", () => {
   it("treats a config edit as a cold cache instead of serving the old target", async () => {
     const fetchMock = stubSonarr(() => 3);
     await getMonitorSnapshot(sonarrOn("http://sonarr-a.local"), true);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(SONARR_READS);
 
     // Same service, new URL, well within the TTL: must refetch, not reuse.
     await getMonitorSnapshot(sonarrOn("http://sonarr-b.local"), true);
-    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(fetchMock).toHaveBeenCalledTimes(2 * SONARR_READS);
     expect(
       fetchMock.mock.calls.some(([input]) =>
         String(input).startsWith("http://sonarr-b.local/")

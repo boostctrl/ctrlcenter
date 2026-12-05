@@ -45,9 +45,17 @@ export type ArrRecentItem = {
 
 export type ArrHealthItem = { type: "notice" | "warning" | "error"; message: string };
 
+// One grab or import, for the "this week" counts (#702).
+export type ArrActivity = { event: "grabbed" | "imported"; at: number };
+
 export type ArrSnapshot = {
   upcoming: ArrUpcomingItem[];
   recent: ArrRecentItem[];
+  // Every grab and import of the last ARR_WEEK_DAYS days, which "this week"
+  // counts (#702): the list above keeps only its newest rows, so a busy
+  // week counted from it read short. Absent when the service couldn't say;
+  // the list's rows stand in.
+  week?: ArrActivity[];
   // The most severe first, and every error among them (up to
   // HEALTH_ERROR_CAP): the health alert reads the errors (#540).
   health: ArrHealthItem[];
@@ -58,6 +66,11 @@ export type ArrSnapshot = {
 };
 
 export const ARR_UPCOMING_CAP = 6;
+// How far back the week's activity is read: the viewer's last seven days,
+// counted from the start of their first, in any time zone.
+export const ARR_WEEK_DAYS = 8;
+// A ceiling on it all the same, against a service that answers with far more.
+const ARR_WEEK_CAP = 5000;
 // The glance headlines recent grab/import activity over the last week, so keep
 // enough recent history for an accurate "this week" count and its bar strip.
 export const ARR_RECENT_CAP = 14;
@@ -210,6 +223,29 @@ const IMPORT_EVENTS = new Set([
   "seriesFolderImported",
 ]);
 
+// A history record's event as the counts and the list read it, or null for
+// one they skip (a rename, a deletion).
+function historyEvent(eventType: unknown): ArrActivity["event"] | null {
+  const et = typeof eventType === "string" ? eventType : "";
+  if (et === "grabbed") return "grabbed";
+  if (IMPORT_EVENTS.has(et) || /imported/i.test(et)) return "imported";
+  return null;
+}
+
+// Exported for the unit tests: the week's grabs and imports from
+// /history/since, a plain list of records (#702).
+export function mapActivity(raw: unknown): ArrActivity[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ArrActivity[] = [];
+  for (const r of raw as { eventType?: unknown; date?: string }[]) {
+    const event = historyEvent(r?.eventType);
+    const at = toMs(typeof r?.date === "string" ? r.date : undefined);
+    if (event && at !== null) out.push({ event, at });
+    if (out.length >= ARR_WEEK_CAP) break;
+  }
+  return out;
+}
+
 export function mapHistory(
   kind: ArrKind,
   raw: unknown,
@@ -220,10 +256,7 @@ export function mapHistory(
   const records = Array.isArray(page.records) ? page.records : [];
   const out: ArrRecentItem[] = [];
   for (const r of records) {
-    const et = typeof r.eventType === "string" ? r.eventType : "";
-    let event: "grabbed" | "imported" | null = null;
-    if (et === "grabbed") event = "grabbed";
-    else if (IMPORT_EVENTS.has(et) || /imported/i.test(et)) event = "imported";
+    const event = historyEvent(r.eventType);
     if (!event) continue;
     const title =
       kind === "sonarr"
@@ -298,10 +331,14 @@ export async function getArrSnapshot(
       ? `/api/v3/history?page=1&pageSize=${historyPageSize}&sortKey=date&sortDirection=descending&includeSeries=true&includeEpisode=true`
       : `/api/v3/history?page=1&pageSize=${historyPageSize}&sortKey=date&sortDirection=descending&includeMovie=true`;
 
-  const [calR, histR, healthR] = await Promise.allSettled([
+  // The week's activity (#702), every record since ARR_WEEK_DAYS ago.
+  const sincePath = `/api/v3/history/since?date=${encodeURIComponent(new Date(now - ARR_WEEK_DAYS * 86_400_000).toISOString())}`;
+
+  const [calR, histR, healthR, weekR] = await Promise.allSettled([
     arrJson<unknown>(kind, cfg, calendarPath),
     arrJson<RawHistoryPage>(kind, cfg, historyPath),
     arrJson<RawHealth[]>(kind, cfg, "/api/v3/health"),
+    arrJson<unknown>(kind, cfg, sincePath),
   ]);
   // If every sub-request failed, the service is down or misconfigured (bad key,
   // unreachable host) — surface that as the card's error. If only some failed
@@ -323,7 +360,13 @@ export async function getArrSnapshot(
   const recent =
     histR.status === "fulfilled" ? mapHistory(kind, histR.value, recentCap, base) : [];
   const health = healthR.status === "fulfilled" ? mapHealth(healthR.value) : [];
-  return { upcoming, recent, health, ...(healthR.status === "rejected" ? { unread: ["health" as const] } : {}) };
+  return {
+    upcoming,
+    recent,
+    ...(weekR.status === "fulfilled" && Array.isArray(weekR.value) ? { week: mapActivity(weekR.value) } : {}),
+    health,
+    ...(healthR.status === "rejected" ? { unread: ["health" as const] } : {}),
+  };
 }
 
 // --- The detail page's extras (#523): what's downloading, what's wanted
