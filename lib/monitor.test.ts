@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getMonitorSnapshot, invalidateService } from "./monitor";
+import { getMonitorSnapshot, invalidateService, withAllowances } from "./monitor";
 import { swrCache } from "./swr-cache";
 import { integrationSchema, type Integration } from "./schema";
 import { SERVICE_IDS, type ServiceId } from "./services/ids";
-import type { MonitorSnapshot } from "./monitor";
+import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { ArrSnapshot } from "./services/arr";
 
 const TTL = 30_000;
@@ -398,5 +398,36 @@ describe("the VPN guard's client", () => {
     await getMonitorSnapshot(pair(), false);
     // The same cached Gluetun snapshot, now with nothing behind it.
     expect(guarding(await getMonitorSnapshot(pair({ guards: false }), false))).toBeUndefined();
+  });
+});
+
+// #723: the devices a UniFi may have offline, set on the integration, joined
+// to its cached snapshot on every read, so a change shows at once.
+describe("UniFi's devices allowed offline", () => {
+  const entry = (id: string): MonitorEntry => ({
+    id,
+    type: "unifi",
+    label: id,
+    configured: true,
+    enabled: true,
+    urlSet: true,
+    actionsAllowed: false,
+    error: null,
+    at: 1,
+    data: {
+      internet: { up: true, isp: null, wanIp: null, latencyMs: null, downRate: null, upRate: null },
+      clients: { total: 0, wireless: 0, wired: 0, guests: 0 },
+      devices: { online: 4, disconnected: 2, pending: 0 },
+      issues: [],
+    },
+  });
+  it("gives each UniFi entry its integration's number, none when it has none", () => {
+    const integrations = [
+      integrationSchema.parse({ id: "home", type: "unifi", url: "https://u.lan", offlineAllowed: 2 }),
+      integrationSchema.parse({ id: "lab", type: "unifi", url: "https://l.lan" }),
+    ];
+    const [home, lab] = withAllowances([entry("home"), entry("lab")], integrations);
+    expect(home.type === "unifi" && home.data?.devices.allowed).toBe(2);
+    expect(lab.type === "unifi" && lab.data?.devices.allowed).toBe(0);
   });
 });

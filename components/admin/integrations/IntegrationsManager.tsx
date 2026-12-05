@@ -13,6 +13,7 @@ import {
   integrationLabels,
   type ServiceId,
 } from "@/lib/services/ids";
+import { MAX_OFFLINE_ALLOWED } from "@/lib/services/unifi-devices";
 import { integrationPath } from "@/lib/admin-nav";
 import { moveIntegration, orderIntegrations } from "@/lib/integration-order";
 import { settingsCardId } from "@/lib/nav";
@@ -602,6 +603,16 @@ export default function IntegrationsManager({
       summary: summaries.dashboard,
       content: (
         <>
+          {meta.offlineAllowed && (
+            <NumberRow
+              label="Devices allowed offline"
+              hint="This many of its devices can be offline before its tile, the Overview and its alert call it trouble. For Wi-Fi cameras and other gear that comes and goes."
+              min={0}
+              max={MAX_OFFLINE_ALLOWED}
+              value={draft.offlineAllowed ?? 0}
+              onChange={(offlineAllowed) => set({ ...draft, offlineAllowed })}
+            />
+          )}
           {meta.actions && (
             <ToggleRow
               label="Allow actions from the dashboard"

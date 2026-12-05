@@ -76,6 +76,9 @@ export type ServiceMeta = {
   actions?: boolean;
   // Offers "allow self-signed certificate" (HTTPS-only controllers).
   insecureTls?: boolean;
+  // Offers a number of its devices that may be offline without it counting
+  // as trouble (#723): Wi-Fi cameras and other gear that comes and goes.
+  offlineAllowed?: boolean;
   // The Monitor face's cluster.
   group: (typeof MONITOR_GROUPS)[number];
   // What the service is, in a few words, under its name on its page (#508).
@@ -356,6 +359,7 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     placeholder: "https://192.168.1.1",
     legacyEnv: "CTRLCENTER_UNIFI_PASS",
     insecureTls: true,
+    offlineAllowed: true,
     group: "Network",
     tagline: "Network",
     icon: "unifi",

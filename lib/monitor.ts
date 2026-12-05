@@ -210,6 +210,18 @@ function withGuards(entries: MonitorEntry[], integrations: Integration[]): Monit
   });
 }
 
+// Give each UniFi entry the devices its integration allows offline (#723),
+// on every read as the guards are, so a change shows at once. Exported for
+// the unit tests.
+export function withAllowances(entries: MonitorEntry[], integrations: Integration[]): MonitorEntry[] {
+  return entries.map((e) => {
+    if (e.type !== "unifi" || !e.data) return e;
+    const allowed = integrations.find((i) => i.id === e.id)?.offlineAllowed ?? 0;
+    // A copy: the cached snapshot is shared with every other reader.
+    return { ...e, data: { ...e.data, devices: { ...e.data.devices, allowed } } };
+  });
+}
+
 export async function getMonitorSnapshot(
   integrations: Integration[],
   actionsEnabled: boolean
@@ -223,5 +235,5 @@ export async function getMonitorSnapshot(
         ({ id: i.id, type: i.type, label: labels[i.id], ...(await statusFor(i, actionsEnabled)) }) as MonitorEntry
     )
   );
-  return withGuards(entries, integrations);
+  return withAllowances(withGuards(entries, integrations), integrations);
 }

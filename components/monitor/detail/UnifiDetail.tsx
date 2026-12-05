@@ -1,6 +1,7 @@
 "use client";
 
 import type { UnifiDetail as UnifiDetailData, UnifiDevice } from "@/lib/services/unifi";
+import { devicesDown } from "@/lib/services/unifi-devices";
 import { formatBytes, formatSpeed } from "@/lib/format";
 import { Donut, EmptyRow, GlyphBubble, List, Notices, Pill, Row, Section, Stat, StatGrid, UsageBar, type ChartColor, type GlyphName } from "../kit";
 import { HistoryCharts } from "../kit/timeline";
@@ -73,7 +74,7 @@ export default function UnifiDetail({ data }: { data: UnifiDetailData }) {
           label="Devices online"
           value={devices.online}
           unit={allDevices ? `of ${allDevices}` : undefined}
-          tone={devices.disconnected ? "down" : undefined}
+          tone={devicesDown(devices) ? "down" : undefined}
           hint={
             [devices.disconnected ? `${devices.disconnected} offline` : null, devices.pending ? `${devices.pending} pending` : null]
               .filter(Boolean)

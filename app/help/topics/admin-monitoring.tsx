@@ -362,7 +362,11 @@ export function Alerts() {
           </li>
           <li>
             <strong>UniFi:</strong> an access point, switch, gateway or
-            other adopted device that was connected goes offline.
+            other adopted device that was connected goes offline. Gear that
+            comes and goes, like Wi-Fi cameras, can be let off: set{" "}
+            <em>Devices allowed offline</em> under its Dashboard settings,
+            and until more than that many are offline its tile, the Overview
+            and this alert say nothing.
           </li>
           <li>
             <strong>qBittorrent:</strong> a download gets no data for

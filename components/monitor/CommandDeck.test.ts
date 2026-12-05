@@ -68,3 +68,25 @@ describe("the deck's problems", () => {
     expect(deckTrouble([qbit([])])).toMatchObject({ degraded: false, attention: false, problems: [] });
   });
 });
+
+// #723: the deck's Network vital, past the devices allowed offline.
+describe("the Network vital", () => {
+  const unifi = (disconnected: number, allowed: number): MonitorEntry => ({
+    id: "unifi",
+    type: "unifi",
+    label: "UniFi",
+    ...status,
+    data: {
+      internet: { up: true, isp: null, wanIp: null, latencyMs: null, downRate: null, upRate: null },
+      clients: { total: 20, wireless: 15, wired: 5, guests: 0 },
+      devices: { online: 10, disconnected, pending: 0, allowed },
+      issues: [],
+    },
+  });
+  const network = (e: MonitorEntry) => vitalsOf([e], 0).find((v) => v.label === "Network");
+
+  it("warns only past the devices allowed offline", () => {
+    expect(network(unifi(2, 0))).toMatchObject({ sub: "2 devices down", tone: "warn" });
+    expect(network(unifi(2, 2))).toMatchObject({ sub: "Internet up", tone: undefined });
+  });
+});

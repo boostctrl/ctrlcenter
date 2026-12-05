@@ -482,6 +482,11 @@ integrations:               # the private Integrations page's connections, any
   # alertOn by type: truenas pool | alert | app; sonarr and radarr health;
   # portainer container; unifi device; qbittorrent stalled | errored;
   # gluetun tunnel | leak
+  - { id: unifi, type: unifi, url: "https://192.168.1.1",
+      username: ctrlcenter, password: "${UNIFI_PASS}",
+      alertOn: [device],
+      offlineAllowed: 2 }            # two devices may be offline (Wi-Fi cameras
+                                     # that come and go) before it's trouble
   - { id: qbittorrent, type: qbittorrent, url: "http://qbittorrent:8080",
       username: admin, password: "${QBIT_PASS}",
       alertOn: [stalled],            # alert when a download gets no data...

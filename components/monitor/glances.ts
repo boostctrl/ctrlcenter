@@ -7,6 +7,7 @@
 // glanceable; the full depth is one click away on /admin/monitor/[id].
 
 import { formatCount } from "./kit/format";
+import { devicesDown } from "@/lib/services/unifi-devices";
 import type { ServiceId } from "@/lib/services/ids";
 import type { ServiceSnapshotMap } from "@/lib/services/registry";
 import type { MonitorEntry } from "@/lib/monitor";
@@ -69,6 +70,14 @@ const line = (s: string): string => (s.length > 34 ? `${s.slice(0, 33)}…` : s)
 
 // Each extractor takes its snapshot slice and `now` (for relative dates and the
 // upcoming strip). Most ignore `now`; only the *arr tiles need it.
+// UniFi's devices: down past the number allowed offline (#723), else online,
+// with the ones allowed offline said beside them.
+function unifiDevicesLine(devices: ServiceSnapshotMap["unifi"]["devices"]): string {
+  if (devicesDown(devices)) return `${plural(devices.disconnected, "device")} down`;
+  const online = `${plural(devices.online, "device")} online`;
+  return devices.disconnected > 0 ? `${online} · ${devices.disconnected} offline` : online;
+}
+
 export const GLANCES: {
   [K in ServiceId]: (data: ServiceSnapshotMap[K], now: number | null) => Glance;
 } = {
@@ -224,16 +233,12 @@ export const GLANCES: {
     const wan = d.internet.up
       ? `${d.internet.isp ?? "Online"}${d.internet.latencyMs != null ? ` · ${d.internet.latencyMs} ms` : ""}`
       : "Internet down";
-    const devices =
-      d.devices.disconnected > 0
-        ? `${plural(d.devices.disconnected, "device")} down`
-        : `${plural(d.devices.online, "device")} online`;
     return {
       center: String(total),
       caption: "clients",
       ring: total > 0 ? wireless / total : undefined,
-      alert: !d.internet.up || d.devices.disconnected > 0,
-      lines: [`${wireless} wifi · ${wired} wired`, line(wan), devices],
+      alert: !d.internet.up || devicesDown(d.devices),
+      lines: [`${wireless} wifi · ${wired} wired`, line(wan), unifiDevicesLine(d.devices)],
     };
   },
   gluetun: (d) => {
@@ -504,14 +509,8 @@ export const PUBLIC_GLANCES: {
       center: String(total),
       caption: "clients",
       ring: total > 0 ? wireless / total : undefined,
-      alert: !d.internet.up || d.devices.disconnected > 0,
-      lines: [
-        `${wireless} wifi · ${wired} wired`,
-        d.internet.up ? "Internet up" : "Internet down",
-        d.devices.disconnected > 0
-          ? `${plural(d.devices.disconnected, "device")} down`
-          : `${plural(d.devices.online, "device")} online`,
-      ],
+      alert: !d.internet.up || devicesDown(d.devices),
+      lines: [`${wireless} wifi · ${wired} wired`, d.internet.up ? "Internet up" : "Internet down", unifiDevicesLine(d.devices)],
     };
   },
   // A visitor sees whether the VPN is up, and nothing of where it comes out.

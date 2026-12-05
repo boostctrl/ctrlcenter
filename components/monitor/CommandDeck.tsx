@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { devicesDown } from "@/lib/services/unifi-devices";
 import Link from "next/link";
 import type { History } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
@@ -256,7 +257,8 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
   const un = ofType("unifi");
   if (un.length) {
     const down = un.some((e) => !e.data!.internet.up);
-    const lost = sum(un.map((e) => e.data!.devices.disconnected));
+    // Past the devices each allows offline (#723).
+    const lost = sum(un.filter((e) => devicesDown(e.data!.devices)).map((e) => e.data!.devices.disconnected));
     out.push({
       label: "Network",
       value: `${sum(un.map((e) => e.data!.clients.total))} clients`,

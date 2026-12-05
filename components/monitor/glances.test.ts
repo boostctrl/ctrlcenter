@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ArrHealthItem } from "@/lib/services/arr";
-import { GLANCES, arrWeek } from "./glances";
+import { GLANCES, PUBLIC_GLANCES, arrWeek } from "./glances";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
 
@@ -81,5 +81,24 @@ describe("Sonarr and Radarr's week", () => {
 
   it("counts the list's rows when the week couldn't be read", () => {
     expect(arrWeek({ upcoming: [], recent, health: [] }, NOW).thisWeek).toBe(14);
+  });
+});
+
+// #723: devices allowed offline, like Wi-Fi cameras that come and go, aren't
+// trouble on the tile.
+describe("UniFi's glance", () => {
+  const unifi = (disconnected: number, allowed?: number) => ({
+    internet: { up: true, isp: "Fiber", wanIp: null, latencyMs: 9, downRate: null, upRate: null },
+    clients: { total: 20, wireless: 15, wired: 5, guests: 0 },
+    devices: { online: 10, disconnected, pending: 0, ...(allowed !== undefined ? { allowed } : {}) },
+    issues: [],
+  });
+
+  it("says devices are down past the number allowed offline, and not before", () => {
+    expect(GLANCES.unifi(unifi(2), NOW)).toMatchObject({ alert: true, lines: ["15 wifi · 5 wired", "Fiber · 9 ms", "2 devices down"] });
+    expect(GLANCES.unifi(unifi(2, 2), NOW)).toMatchObject({ alert: false, lines: ["15 wifi · 5 wired", "Fiber · 9 ms", "10 devices online · 2 offline"] });
+    expect(GLANCES.unifi(unifi(3, 2), NOW).alert).toBe(true);
+    expect(PUBLIC_GLANCES.unifi(unifi(2, 2), NOW).alert).toBe(false);
+    expect(PUBLIC_GLANCES.unifi(unifi(3, 2), NOW).alert).toBe(true);
   });
 });

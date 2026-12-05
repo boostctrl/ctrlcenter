@@ -20,6 +20,12 @@ here.
   Integrations page's problems. A stalled download is no longer counted as
   downloading on the tile, the card and the page: it's counted as stalled.
   (#722)
+- **UniFi can let some devices be offline.** Wi-Fi cameras and other gear
+  that comes and goes turned UniFi's tile red. Set **Devices allowed
+  offline** in the integration's **Dashboard** settings, and until more
+  than that many are offline its tile, the Overview and its device alert
+  say nothing. Within the allowance the tile reads "10 devices online · 2
+  offline". (#723)
 
 ### Changed
 

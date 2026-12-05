@@ -45,6 +45,21 @@ describe("an integration's draft", () => {
     expect("guards" in integrationPayload({ ...nas, guards: "qb" })).toBe(false);
   });
 
+  // #723: Wi-Fi cameras that come and go turned UniFi's ring red.
+  it("keeps the devices UniFi may have offline only for UniFi, and only past none", () => {
+    const unifi = integrationSchema.parse({ id: "unifi", type: "unifi", url: "https://unifi.lan", username: "u", password: "p" });
+    expect(integrationPayload({ ...unifi, offlineAllowed: 3 }).offlineAllowed).toBe(3);
+    expect("offlineAllowed" in integrationPayload({ ...unifi, offlineAllowed: 0 })).toBe(false);
+    expect("offlineAllowed" in integrationPayload({ ...nas, offlineAllowed: 3 })).toBe(false);
+    // Stored leniently: a count that isn't one is none.
+    expect(integrationSchema.parse({ ...unifi, offlineAllowed: -1 }).offlineAllowed).toBeUndefined();
+    expect(integrationSchema.parse({ ...unifi, offlineAllowed: "a few" }).offlineAllowed).toBeUndefined();
+    expect(integrationSchema.parse({ ...unifi, offlineAllowed: 12 }).offlineAllowed).toBe(12);
+    // Its Dashboard section says so.
+    expect(integrationSummaries({ ...unifi, offlineAllowed: 3 }, false, ["Home"]).dashboard).toBe("3 allowed offline · On Home");
+    expect(integrationSummaries(unifi, false, ["Home"]).dashboard).toBe("On Home");
+  });
+
   it("wants an address of a new one, and a real one of any", () => {
     expect(validateIntegration(blankIntegration("sonarr"), true)).toBe("It needs the service's address.");
     // One already stored may have none yet: it shows as not connected.

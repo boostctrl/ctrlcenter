@@ -183,6 +183,29 @@ describe("the other types' conditions", () => {
     expect(read(snap([{ hash: "h2", name: "a" }], 80), ctx())?.gone).toBeNull();
   });
 
+  // #723: within the devices allowed offline, a device going offline isn't
+  // news; past them, every offline one is.
+  it("reads UniFi's devices within the number allowed offline as no news", () => {
+    const snap = (down: string[], allowed: number): UnifiSnapshot => ({
+      internet: { up: true, isp: null, wanIp: null, latencyMs: null, downRate: null, upRate: null },
+      clients: { total: 0, wireless: 0, wired: 0, guests: 0 },
+      devices: { online: 1, disconnected: down.length, pending: 0, allowed },
+      issues: [],
+      deviceStates: [{ id: "ap", name: "Office AP", up: true }, ...down.map((id) => ({ id, name: id, up: false }))],
+    });
+    const read = CONDITION_READERS.unifi!.device;
+    const known = ctx({ integration: { type: "unifi" }, known: () => true });
+    expect(items(read(snap(["cam1", "cam2"], 2), known))).toEqual({
+      ap: { bad: false, text: "Office AP is back online", fact: { label: "Office AP", value: "Online" } },
+      cam1: "hold",
+      cam2: "hold",
+    });
+    expect(items(read(snap(["cam1", "cam2", "cam3"], 2), known))).toMatchObject({
+      cam1: { bad: true, text: "cam1 is offline" },
+      cam3: { bad: true, text: "cam3 is offline" },
+    });
+  });
+
   it("reads UniFi's devices, one never seen connected as no news", () => {
     const snap = (deviceStates?: UnifiSnapshot["deviceStates"]): UnifiSnapshot => ({
       internet: { up: true, isp: null, wanIp: null, latencyMs: null, downRate: null, upRate: null },

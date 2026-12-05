@@ -63,7 +63,10 @@ export type UnifiSnapshot = {
   // like) from the device list UniFi Network's Devices page reads. The health
   // summary's tallies, the fallback when stat/device can't be read, count
   // roles, so a Dream Machine counts as a gateway and again as a switch.
-  devices: { online: number; disconnected: number; pending: number };
+  // `allowed`: how many the integration lets be offline before it counts
+  // as trouble (#723), joined on each read (lib/monitor.ts); none when left
+  // out.
+  devices: { online: number; disconnected: number; pending: number; allowed?: number };
   // Derived health issues, most severe first, capped for the card.
   issues: { level: "warning" | "error"; message: string }[];
   // Each adopted device and whether it is connected, for the alert that

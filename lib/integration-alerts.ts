@@ -17,6 +17,7 @@
 // the first reading without it. The state is kept in alert-state.json, so a
 // restart announces nothing again.
 import { integrationPath } from "@/lib/admin-nav";
+import { devicesDown } from "./services/unifi-devices";
 import type { Config, Integration } from "./schema";
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { ServiceId, ServiceSnapshotMap } from "./services/registry";
@@ -158,12 +159,16 @@ export const CONDITION_READERS: Readers = {
     device: (d, ctx) => {
       if (!d.deviceStates) return null;
       const known = ctx?.known ?? (() => true);
+      // Within the devices allowed offline (#723), one going offline is no
+      // news either way; past them, every offline one is. With none allowed
+      // every one is, whatever the count says.
+      const down = !d.devices.allowed || devicesDown(d.devices);
       const items = new Map<string, ItemReading>();
       for (const dev of d.deviceStates) {
         if (dev.up) items.set(dev.id, { bad: false, text: `${dev.name} is back online`, fact: { label: dev.name, value: "Online" } });
         // Adopted but never seen connected (a spare in a drawer) isn't news.
         else if (known(dev.id))
-          items.set(dev.id, { bad: true, text: `${dev.name} is offline`, fact: { label: dev.name, value: "Offline" } });
+          items.set(dev.id, down ? { bad: true, text: `${dev.name} is offline`, fact: { label: dev.name, value: "Offline" } } : "hold");
       }
       return { items, gone: null };
     },

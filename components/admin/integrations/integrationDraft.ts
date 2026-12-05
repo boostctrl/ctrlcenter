@@ -49,7 +49,7 @@ export function envVariableExample(
 // is kept only while its switch is on and it differs from the type's own.
 export function integrationPayload(d: IntegrationDraft): Integration {
   const alertOn = [...(d.alertOn ?? [])].sort();
-  const { alertOn: _on, alertAfter: _after, guards, ...rest } = d;
+  const { alertOn: _on, alertAfter: _after, guards, offlineAllowed, ...rest } = d;
   void _on;
   void _after;
   const alertAfter = Object.fromEntries(
@@ -67,6 +67,9 @@ export function integrationPayload(d: IntegrationDraft): Integration {
     ...(Object.keys(alertAfter).length > 0 ? { alertAfter } : {}),
     // Only a type that stands guard keeps what it guards.
     ...(SERVICE_META[d.type].guards && guards !== undefined ? { guards } : {}),
+    // Only a type with devices keeps how many may be offline, and none is
+    // the default.
+    ...(SERVICE_META[d.type].offlineAllowed && (offlineAllowed ?? 0) > 0 ? { offlineAllowed } : {}),
   };
 }
 
@@ -153,5 +156,6 @@ export function integrationSummaries(d: IntegrationDraft, twoFactor: boolean, on
   const alerts = on === 0 ? "None" : on === conditions.length ? "All on" : `${on} of ${conditions.length} on`;
   const actions = meta.actions ? (twoFactor && d.allowActions ? "Actions on" : "Read-only") : null;
   const tiles = onBoards.length > 0 ? `On ${onBoards.join(", ")}` : "On no board";
-  return { connection, alerts, dashboard: [actions, tiles].filter(Boolean).join(" · ") };
+  const allowed = meta.offlineAllowed && (d.offlineAllowed ?? 0) > 0 ? `${d.offlineAllowed} allowed offline` : null;
+  return { connection, alerts, dashboard: [actions, allowed, tiles].filter(Boolean).join(" · ") };
 }

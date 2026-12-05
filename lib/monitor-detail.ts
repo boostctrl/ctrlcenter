@@ -92,6 +92,12 @@ export async function getServiceDetail(
         return { ...base, data: { ...data, guarding }, error: null } as DetailResult;
       }
     }
+    // A UniFi's page counts its devices against those it allows offline
+    // (#723).
+    if (integration.type === "unifi") {
+      const d = data as DetailData["unifi"];
+      return { ...base, data: { ...d, devices: { ...d.devices, allowed: integration.offlineAllowed ?? 0 } }, error: null } as DetailResult;
+    }
     return { ...base, data, error: null } as DetailResult;
   } catch (e) {
     const reason = e instanceof ServiceError ? e.message : "Detail failed";
