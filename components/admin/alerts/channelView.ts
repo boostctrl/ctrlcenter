@@ -1,4 +1,4 @@
-import { alertChannelSchema, type AlertChannel } from "@/lib/schema";
+import { alertChannelSchema, type AlertChannel, type QuietHours, type QuietKind } from "@/lib/schema";
 import { CHANNEL_LABELS, missingFields } from "@/lib/alert-channels";
 import { quietWindowLabel } from "@/lib/quiet-hours";
 import { formatInZone, normalizeIntlSpaces } from "@/lib/datetime";
@@ -41,12 +41,34 @@ export function channelProblem(ch: AlertChannel): string | null {
   return missing.length > 0 ? `Needs ${andList(missing)}` : null;
 }
 
-// Its quiet hours (#541), in a few words: the window, and what becomes of
-// what it holds. "Off" while there are none, or none that hold anything.
+// What quiet hours can hold, as a row names them.
+const HELD: { kind: QuietKind; label: string }[] = [
+  { kind: "outages", label: "outages" },
+  { kind: "warnings", label: "warnings" },
+  { kind: "webhooks", label: "inbound webhooks" },
+  { kind: "security", label: "security notices" },
+];
+const hasQuiet = (q: QuietHours): boolean => q.enabled && q.hold.length > 0 && q.start !== q.end;
+// What they hold (#729): by default warnings and webhooks, so outages
+// still come through.
+const heldLine = (q: QuietHours): string =>
+  q.hold.length >= HELD.length ? "everything" : andList(HELD.filter((h) => q.hold.includes(h.kind)).map((h) => h.label));
+
+// Its quiet hours (#541), in a few words: the window, what it holds, and
+// what becomes of that. "Off" while there are none, or none that hold
+// anything.
 export function quietLine(ch: AlertChannel): string {
   const q = ch.quiet;
-  if (!q.enabled || q.hold.length === 0 || q.start === q.end) return "Off";
-  return `${quietWindowLabel(q)}, ${q.drop ? "then nothing" : "then a summary"}`;
+  if (!hasQuiet(q)) return "Off";
+  return `${quietWindowLabel(q)} for ${heldLine(q)}, ${q.drop ? "then nothing" : "then a summary"}`;
+}
+
+// The row's part (#729): "warnings and inbound webhooks wait 11:00 PM–7:00
+// AM", so it doesn't read as if nothing comes through.
+function quietRowLine(q: QuietHours): string {
+  const held = heldLine(q);
+  const verb = q.drop ? (held === "everything" ? "is dropped" : "are dropped") : held === "everything" ? "waits" : "wait";
+  return `${held} ${verb} ${quietWindowLabel(q)}`;
 }
 
 // One line for a channel's row: what stops it, or what it is and hears, and
@@ -57,7 +79,7 @@ export function channelLine(ch: AlertChannel, label: string): { text: string; wa
   if (problem) return { text: problem, warn: true };
   const service = label.startsWith(CHANNEL_LABELS[ch.type]) ? null : CHANNEL_LABELS[ch.type];
   const hears = `${eventsLine(ch)}, ${subjectsLine(ch)}`;
-  const quiet = quietLine(ch) === "Off" ? null : `quiet ${quietWindowLabel(ch.quiet)}`;
+  const quiet = hasQuiet(ch.quiet) ? quietRowLine(ch.quiet) : null;
   return {
     text: [service, ch.enabled ? hears : `Off · ${hears.charAt(0).toLowerCase()}${hears.slice(1)}`, quiet].filter(Boolean).join(" · "),
     warn: false,

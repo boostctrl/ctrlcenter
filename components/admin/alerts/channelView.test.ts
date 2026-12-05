@@ -65,10 +65,21 @@ describe("a channel's row", () => {
 describe("a channel's quiet hours", () => {
   const quiet = (over: Record<string, unknown> = {}) => ch({ quiet: { enabled: true, ...over } });
 
-  it("says the window and what becomes of what it holds", () => {
-    expect(quietLine(quiet())).toBe("11:00 PM–7:00 AM, then a summary");
-    expect(quietLine(quiet({ drop: true }))).toBe("11:00 PM–7:00 AM, then nothing");
-    expect(channelLine(quiet({ name: "Phone" }), "Phone").text).toBe("Webhook · Every kind of event, about everything · quiet 11:00 PM–7:00 AM");
+  it("says the window, what it holds and what becomes of that", () => {
+    expect(quietLine(quiet())).toBe("11:00 PM–7:00 AM for warnings and inbound webhooks, then a summary");
+    expect(quietLine(quiet({ drop: true }))).toBe("11:00 PM–7:00 AM for warnings and inbound webhooks, then nothing");
+    expect(quietLine(quiet({ hold: ["security", "outages"] }))).toBe("11:00 PM–7:00 AM for outages and security notices, then a summary");
+  });
+
+  // #729: the row says what's held, so it doesn't read as if nothing comes
+  // through.
+  it("says on the row what waits", () => {
+    const line = (over: Record<string, unknown> = {}) => channelLine(quiet({ name: "Phone", ...over }), "Phone").text;
+    expect(line()).toBe("Webhook · Every kind of event, about everything · warnings and inbound webhooks wait 11:00 PM–7:00 AM");
+    expect(line({ hold: ["outages"] })).toMatch(/· outages wait 11:00 PM–7:00 AM$/);
+    expect(line({ hold: ["outages", "warnings", "webhooks", "security"] })).toMatch(/· everything waits 11:00 PM–7:00 AM$/);
+    expect(line({ drop: true })).toMatch(/· warnings and inbound webhooks are dropped 11:00 PM–7:00 AM$/);
+    expect(line({ hold: ["outages", "warnings", "webhooks", "security"], drop: true })).toMatch(/· everything is dropped 11:00 PM–7:00 AM$/);
   });
 
   it("says Off while there are none, or none that hold anything", () => {

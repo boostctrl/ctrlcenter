@@ -97,6 +97,9 @@ here.
 - A scheduled or running announcement or maintenance window says when it
   runs in its row on **Admin → Announcements**, so you don't have to open it
   to check. (#728)
+- An alert channel with quiet hours says on its row what waits through them
+  ("warnings and inbound webhooks wait 11:00 PM–7:00 AM"), rather than only
+  "quiet 11:00 PM–7:00 AM", which read as if outages were held too. (#729)
 
 ### Fixed
 
