@@ -21,7 +21,7 @@ export type JumpTarget = {
   kind: "page" | "setting";
 };
 
-const ACCOUNT = "You";
+const ACCOUNT = "My account";
 
 // [label, page, card title, other words]
 type Row = [label: string, page: AdminPageId | "account", card?: string | null, words?: string];
@@ -96,7 +96,8 @@ export const JUMP_TARGETS: JumpTarget[] = [
     label: ACCOUNT,
     where: "Page",
     href: "/you",
-    words: "profile name password two-factor passkeys tokens sessions look theme preferences favorites",
+    // "you": its name until 3.5.0 (#677).
+    words: "you profile name password two-factor passkeys tokens sessions look theme preferences favorites",
     kind: "page",
   },
   ...SETTINGS.map(([label, page, card, words = ""], i): JumpTarget => {

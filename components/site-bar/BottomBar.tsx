@@ -230,7 +230,7 @@ export default function BottomBar({ props }: { props: SiteBarProps }) {
           </button>
         )}
         {status && <Tab href={status.href} label="Status" glyph="status" current={status.current} />}
-        <Tab href="/you" label={you ? "You" : "Settings"} glyph="you" current={current === "you"} avatar={you?.initials} />
+        <Tab href="/you" label={you ? "My account" : "Settings"} glyph="you" current={current === "you"} avatar={you?.initials} />
       </nav>
     </>
   );

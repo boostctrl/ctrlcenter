@@ -413,7 +413,7 @@ export default function PeopleManager({ initialEdit, initialSection }: { initial
         footerActions={
           own ? (
             <Link href="/you" className={buttonClasses("ghost", "sm")}>
-              You
+              My account
             </Link>
           ) : (
             <button type="button" disabled={busy} onClick={() => void setEnabled(a, !a.enabled)} className={buttonClasses("ghost", "sm")}>

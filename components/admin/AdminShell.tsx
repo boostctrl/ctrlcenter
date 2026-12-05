@@ -288,7 +288,7 @@ function AccountLinks({ roomy = false, onNavigate }: { roomy?: boolean; onNaviga
     <>
       <Link href="/you" onClick={onNavigate} className={itemClasses(false, roomy)}>
         <Glyph d={PERSON} />
-        You
+        My account
       </Link>
       <Link href="/help" onClick={onNavigate} className={itemClasses(false, roomy)}>
         <Glyph d={HELP} />

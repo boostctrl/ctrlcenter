@@ -60,14 +60,14 @@ const bar = () => screen.getByRole("navigation", { name: "Main" });
 const tabs = () => [...bar().querySelectorAll("a, button")].map((t) => t.textContent);
 
 describe("the bottom bar (#641)", () => {
-  it("holds Home, Boards, Search, Status and You, marking where you are", () => {
+  it("holds Home, Boards, Search, Status and My account, marking where you are", () => {
     render(<SiteBarClient {...props} />);
-    expect(tabs()).toEqual(["Home", "Boards", "Search", "Status", "KLYou"]);
+    expect(tabs()).toEqual(["Home", "Boards", "Search", "Status", "KLMy account"]);
     expect(within(bar()).getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/");
     // On a board other than the first, Boards is where you are.
     expect(within(bar()).getByRole("button", { name: "Boards" }).getAttribute("aria-current")).toBe("page");
     expect(within(bar()).getByRole("link", { name: "Home" }).hasAttribute("aria-current")).toBe(false);
-    expect(within(bar()).getByRole("link", { name: "You" }).getAttribute("href")).toBe("/you");
+    expect(within(bar()).getByRole("link", { name: "My account" }).getAttribute("href")).toBe("/you");
   });
 
   it("opens a sheet of the boards and pages from Boards, which a choice or Escape closes", async () => {

@@ -9,7 +9,9 @@ const labels = (q: string) => searchJump(q).map((t) => t.label);
 describe("jump to a setting (#591)", () => {
   it("finds every page by its name, first", () => {
     for (const p of ADMIN_PAGES) expect(searchJump(p.label)[0], p.label).toMatchObject({ label: p.label, href: p.href, kind: "page" });
-    expect(searchJump("you")[0]).toMatchObject({ href: "/you" });
+    expect(searchJump("my account")[0]).toMatchObject({ label: "My account", href: "/you" });
+    // Its old name still finds it.
+    expect(searchJump("you").map((r) => r.href)).toContain("/you");
   });
 
   it("finds a setting by its name, and by the other words for it", () => {
@@ -22,7 +24,7 @@ describe("jump to a setting (#591)", () => {
     expect(searchJump("discord")[0]).toMatchObject({ label: "Alert channels", href: "/admin/alerts" });
     expect(searchJump("restore")[0]).toMatchObject({ label: "Import a configuration", href: "/admin/backup", card: "settings-card-import" });
     // Your own sign-in is on your account page.
-    expect(searchJump("passkey")[0]).toMatchObject({ label: "Passkeys", where: "You", href: "/you?section=sign-in" });
+    expect(searchJump("passkey")[0]).toMatchObject({ label: "Passkeys", where: "My account", href: "/you?section=sign-in" });
     expect(searchJump("2fa").map((t) => t.href)).toContain("/you?section=sign-in");
   });
 

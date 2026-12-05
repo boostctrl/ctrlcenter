@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { viewer } = await readPublicConfig(undefined, { held: true });
-  return { title: viewer ? "You" : "Settings" };
+  return { title: viewer ? "My account" : "Settings" };
 }
 
 // Your own settings, in one place (#638): for a signed-in account its

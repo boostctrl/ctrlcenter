@@ -98,11 +98,11 @@ describe("AdminShell", () => {
     const account = sidebar().getByRole("button", { name: /Sam Okafor/ });
     expect(account.getAttribute("aria-expanded")).toBe("false");
     await user.click(account);
-    expect(sidebar().getByRole("link", { name: "You" }).getAttribute("href")).toBe("/you");
+    expect(sidebar().getByRole("link", { name: "My account" }).getAttribute("href")).toBe("/you");
     expect(sidebar().getByRole("link", { name: "Help" }).getAttribute("href")).toBe("/help");
     sidebar().getByRole("button", { name: "Sign out" });
     await user.keyboard("{Escape}");
-    expect(sidebar().queryByRole("link", { name: "You" })).toBeNull();
+    expect(sidebar().queryByRole("link", { name: "My account" })).toBeNull();
     expect(document.activeElement).toBe(account);
   });
 
@@ -119,7 +119,7 @@ describe("AdminShell", () => {
     expect(within(menu).getAllByRole("link").map((a) => a.textContent)).toEqual([
       ...ADMIN_PAGES.map((p) => p.label),
       "View dashboard",
-      "You",
+      "My account",
       "Help",
     ]);
     within(menu).getByRole("button", { name: "Sign out" });

@@ -18,7 +18,7 @@ export function GettingAround() {
           menu has two columns: on the left the{" "}
           <strong>Boards</strong> and the <strong>Pages</strong> (status,
           weather and calendar, when the admin has them on, and Help); on
-          the right what is yours: <strong>You</strong>,{" "}
+          the right what is yours: <strong>My account</strong>,{" "}
           <strong>Customize</strong> on a board,{" "}
           <strong>Edit this dashboard</strong> for an admin, the admin
           portal, and <strong>Sign out</strong> (a visitor gets Settings,
@@ -32,7 +32,7 @@ export function GettingAround() {
           <strong>Boards</strong> (the boards and the pages, in a sheet that
           rises from it), <strong>Search</strong> (full screen),{" "}
           <strong>Status</strong> when the admin has it on, and{" "}
-          <strong>You</strong>. The one you&apos;re on is marked, and every
+          <strong>My account</strong>. The one you&apos;re on is marked, and every
           page ends above the bar.
         </P>
         <P>
@@ -148,7 +148,7 @@ export function Favorites() {
           one; a look; the apps you use, pinned; and a passkey, where one
           can work. Every step after the password can be skipped, or all of
           them with <strong>Skip the rest</strong>, and everything in it is
-          on the <strong>You</strong> page afterwards. If an admin requires
+          on the <strong>My account</strong> page afterwards. If an admin requires
           two-factor, you set that up first, and the welcome follows.
         </P>
       </Part>
@@ -189,7 +189,7 @@ export function Favorites() {
       </Part>
       <Part title="Your start board">
         <P>
-          Signed in, <strong>You → Your dashboard</strong> sets your{" "}
+          Signed in, <strong>My account → Your dashboard</strong> sets your{" "}
           <strong>Start board</strong>: the board the site&apos;s address
           opens for you, and where Home takes you. The site&apos;s first
           board stays in the menu, at an address of its own. The same page
@@ -200,7 +200,7 @@ export function Favorites() {
       <Part title="My board">
         <P>
           Signed in, <strong>Make my board</strong> on{" "}
-          <strong>You → Your dashboard</strong> gives you a board only you
+          <strong>My account → Your dashboard</strong> gives you a board only you
           see, at <code>/mine</code>: your favorites first, then the widgets
           you add there, from the site&apos;s boards you can open, in your
           order. It is listed with the boards, marked{" "}
@@ -218,7 +218,7 @@ export function YourSettings() {
     <>
       <Part title="Your preferences">
         <P>
-          Your own settings are one page: <A href="/you">You</A> once
+          Your own settings are one page: <A href="/you">My account</A> once
           you&apos;ve signed in, <strong>Settings</strong> before (in the site
           bar&apos;s menu, and the bottom bar on a phone). Its sections run down the side, each saying
           where it stands, and open beside them; on a phone they&apos;re a
@@ -397,8 +397,8 @@ export function YourAccount() {
     <>
       <Part title="Passkeys">
         <P>
-          <strong>Passkeys</strong>, under <strong>You → Sign-in</strong>{" "}
-          (<strong>You</strong> in the site bar&apos;s menu, the bottom bar
+          <strong>Passkeys</strong>, under <strong>My account → Sign-in</strong>{" "}
+          (<strong>My account</strong> in the site bar&apos;s menu, the bottom bar
           and the admin&apos;s sidebar), sign in with a
           fingerprint, face or device PIN instead of the password and code:
           add one there, then choose <strong>Sign in with a

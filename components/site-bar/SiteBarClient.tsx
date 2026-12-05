@@ -300,7 +300,7 @@ export default function SiteBarClient(props: SiteBarProps) {
                       <span className={ITEM_ICON}>
                         <Glyph name="you" />
                       </span>
-                      You
+                      My account
                     </Link>
                     {customizeItem}
                     {/* The layout editor, which changes the board for

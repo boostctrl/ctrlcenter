@@ -345,7 +345,7 @@ describe("the site bar's menu", () => {
     await user.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
     const menu = screen.getByRole("navigation", { name: "Site menu" });
-    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["Home", "Media", "Status", "You"]);
+    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["Home", "Media", "Status", "My account"]);
     expect(within(menu).getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
     within(menu).getByText("Kim Lee");
     within(menu).getByRole("button", { name: "Sign out" });

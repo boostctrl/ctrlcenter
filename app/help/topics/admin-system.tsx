@@ -33,7 +33,7 @@ export function Accounts() {
           <strong>Sessions &amp; tokens</strong> to sign it out or revoke a
           token. Every account, admins included, keeps its own display name,
           password, second factor, passkeys, sessions and tokens under{" "}
-          <strong>You</strong> (in the menus).
+          <strong>My account</strong> (in the menus).
         </P>
         <P>
           Under <strong>Groups</strong> on the same page you keep the list of

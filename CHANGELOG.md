@@ -25,6 +25,13 @@ here.
   the admin included. Before, home was always two clicks away: open the
   menu, then pick the board. (#679)
 
+### Changed
+
+- **The You page is now My account.** Your own settings page goes by
+  **My account** in the site bar's menu, the bottom bar on a phone, the
+  admin's sidebar and search, and Help. Its address is still /you, and a
+  visitor who isn't signed in still sees it as **Settings**. (#677)
+
 ### Fixed
 
 - **Four dialogs were hard to read in light mode.** Confirm it's you, the

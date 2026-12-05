@@ -36,7 +36,7 @@ export function AdminPortal() {
           same ones the Overview lists, so a problem shows from whichever
           page you are on. Above it all is the <strong>site bar</strong>{" "}
           every page has (the bottom bar on a phone): its menu holds your
-          boards, the other pages, <em>You</em> and <em>Sign out</em>, and
+          boards, the other pages, <em>My account</em> and <em>Sign out</em>, and
           its search finds the admin&apos;s pages and settings by name, first
           in the admin itself: press <Kbd>/</Kbd>, type a few letters
           (<em>time zone</em>, <em>passkey</em>, <em>restore</em>), and Enter

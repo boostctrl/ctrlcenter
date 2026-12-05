@@ -148,7 +148,7 @@ function Flow({
   if (at === "look") {
     return frame(
       "Pick a look",
-      "Light, dark or your device's, and one of the site's themes, or keep the site's as it is. You can make your own later, on the You page.",
+      "Light, dark or your device's, and one of the site's themes, or keep the site's as it is. You can make your own later, on the My account page.",
       <Look theme={theme} />,
       // The site's look is what's there until one is picked.
       <button type="button" onClick={next} className={buttonClasses("primary", "md")}>
@@ -300,7 +300,7 @@ function Done({ name, heading, passkeys }: { name: string; heading: React.RefObj
         <p className="text-sm leading-relaxed text-ink-70">
           {favorites.length > 0 ? `${favorites.length === 1 ? "1 favorite" : `${favorites.length} favorites`} first on every board. ` : ""}
           {passkeys > 0 ? "Your passkey signs you in. " : ""}
-          Everything you chose here, and more, is on the You page.
+          Everything you chose here, and more, is on the My account page.
         </p>
       </div>
       <div className="flex flex-wrap justify-center gap-3">
