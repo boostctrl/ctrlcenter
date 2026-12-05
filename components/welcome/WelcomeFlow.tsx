@@ -221,17 +221,25 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
 // policy, here; My account offers the rest).
 function Look({ theme }: { theme: { packs: ThemePack[]; policy: VisitorTheming } }) {
   const look = useLookPrefs();
+  // Named on screen, as the theme list's own switch is: two unnamed rows
+  // of Light and Dark read as one control twice (#730).
   return (
     <div className="flex flex-col gap-6">
-      <ChipGroup
-        label="Mode"
-        size="md"
-        fit
-        capitalize
-        options={(["system", "light", "dark"] as const).map((m) => ({ value: m, label: m }))}
-        value={look.theme}
-        onChange={look.setTheme}
-      />
+      <div className="space-y-2">
+        <div className="space-y-1">
+          <h2 className="text-sm font-semibold text-ink-90">Light or dark</h2>
+          <p className="text-[0.8125rem] leading-relaxed text-ink-60">What this browser shows. System follows your device.</p>
+        </div>
+        <ChipGroup
+          label="Light or dark"
+          size="md"
+          fit
+          capitalize
+          options={(["system", "light", "dark"] as const).map((m) => ({ value: m, label: m }))}
+          value={look.theme}
+          onChange={look.setTheme}
+        />
+      </div>
       {theme.packs.length > 0 && <ThemeBuilder packs={theme.packs} policy="packs" />}
     </div>
   );

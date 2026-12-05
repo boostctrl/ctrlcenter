@@ -60,7 +60,9 @@ describe("ThemeBuilder (#639)", () => {
     within(editor).getByText("As the site has it");
     // Every part of the theme is a tab, and Dark and Light sit in its header.
     expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Colors", "Design", "Tune", "Scene", "Font"]);
-    within(editor).getByRole("group", { name: "Which look" });
+    // Named on screen, beside a mode's own Light and Dark (#730).
+    within(editor).getByRole("group", { name: /^Editing: which look/ });
+    within(editor).getByText("Editing");
     screen.getByText(/^Dark: Mariana · Light: /);
     await user.click(edit);
     expect(screen.queryByRole("region", { name: "Editing Mariana" })).toBeNull();
@@ -107,7 +109,8 @@ describe("ThemeBuilder (#639)", () => {
   it("offers only the site's themes, with no editor, under the themes-only policy", async () => {
     const user = userEvent.setup();
     mount("packs");
-    screen.getByRole("group", { name: "Which look" });
+    screen.getByRole("group", { name: /^Theme for: which look/ });
+    screen.getByText("Theme for");
     const mariana = within(site()).getByRole("button", { name: /^Mariana/ });
     expect(mariana.hasAttribute("aria-expanded")).toBe(false);
     await user.click(mariana);
@@ -119,7 +122,7 @@ describe("ThemeBuilder (#639)", () => {
 });
 
 describe("ThemeBuilder: what the review found (#660)", () => {
-  const look = () => screen.getAllByRole("group", { name: "Which look" })[0];
+  const look = () => screen.getAllByRole("group", { name: /^(Theme for|Editing): which look/ })[0];
   const yours = () => screen.getByRole("group", { name: "Your themes" });
 
   it("puts one site theme on both looks under the themes-only policy", async () => {

@@ -122,7 +122,7 @@ export default function ThemeBuilder({
         </div>
         {/* With no editor open to hold it, the switch for which look a
             theme goes on sits here. */}
-        {(packsOnly || !open) && <ModeSwitch d={d} label="Which look" />}
+        {(packsOnly || !open) && <ModeSwitch d={d} label="Theme for" hint="which look a theme goes on, dark or light" />}
         {/* The editor of the theme the look is wearing, as a second step
             (#717). Opened, it's under the theme's row, brought into view. */}
         {!packsOnly && worn && (

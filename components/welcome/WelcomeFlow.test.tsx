@@ -92,6 +92,9 @@ describe("the welcome (#644)", () => {
     mount();
     expect(heading()).toBe("Pick a look");
     screen.getByText("Welcome, Sam · Step 1 of 2");
+    // The mode is named on screen, apart from the themes' own switch (#730).
+    screen.getByRole("heading", { level: 2, name: "Light or dark" });
+    screen.getByRole("group", { name: "Light or dark" });
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(heading()).toBe("Pin what you use");
     // Nothing pinned yet: the way on is Skip.

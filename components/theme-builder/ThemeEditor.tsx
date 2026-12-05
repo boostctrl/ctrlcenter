@@ -36,11 +36,16 @@ const GLYPH = (mode: Mode) =>
   );
 
 // Which look is on screen and being changed: dark or light, previewed live
-// without changing the mode you chose.
-export function ModeSwitch({ d, label }: { d: ThemeDraft; label: string }) {
+// without changing the mode you chose. Its name is on screen (#730): beside
+// a mode's own Light and Dark, an unnamed one read as the same control.
+export function ModeSwitch({ d, label, hint }: { d: ThemeDraft; label: string; hint: string }) {
   return (
-    <ChipGroup
-      label={label}
+    <div className="flex shrink-0 items-center gap-2">
+      <span aria-hidden className="text-xs text-ink-60">
+        {label}
+      </span>
+      <ChipGroup
+      label={`${label}: ${hint}`}
       capitalize
       options={(["dark", "light"] as const).map((m) => ({
         value: m,
@@ -55,7 +60,8 @@ export function ModeSwitch({ d, label }: { d: ThemeDraft; label: string }) {
       }))}
       value={d.editMode}
       onChange={d.setPreviewMode}
-    />
+      />
+    </div>
   );
 }
 
@@ -165,7 +171,7 @@ export default function ThemeEditor({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <ModeSwitch d={d} label="Which look" />
+          <ModeSwitch d={d} label="Editing" hint="which look, dark or light" />
           <button
             type="button"
             onClick={onClose}

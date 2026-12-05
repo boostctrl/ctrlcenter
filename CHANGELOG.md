@@ -126,6 +126,10 @@ here.
 - The deck's Downloads tile says how many torrents are **downloading**, and
   Gluetun's page how many are **downloading or seeding**, where both said
   "active" of different counts. (#733)
+- Welcome's **Pick a look** step names its two rows of Light and Dark: one
+  is **Light or dark**, what your browser shows, and the other is **Theme
+  for**, which look a theme you press goes on. The theme editor's switch
+  now reads **Editing**. (#730)
 
 ## [3.5.1] - 2026-12-05
 
