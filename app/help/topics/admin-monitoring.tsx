@@ -27,7 +27,10 @@ export function Checks() {
             <strong>TCP.</strong> A port accepts a connection.
           </li>
           <li>
-            <strong>DNS.</strong> The host resolves.
+            <strong>DNS.</strong> The DNS server at the app&apos;s address
+            answers when asked for <code>example.com</code>: for a Pi-hole,
+            AdGuard Home or your router. It doesn&apos;t check that the
+            app&apos;s own name resolves.
           </li>
           <li>
             <strong>Ping.</strong> An ICMP echo (the container must be

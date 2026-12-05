@@ -89,3 +89,31 @@ describe("Uptime Kuma's backup (#544)", () => {
     ]);
   });
 });
+
+// #700: a Kuma DNS monitor asks a resolver (dns_resolve_server) for a name
+// (hostname); CtrlCenter's DNS check asks the server at the app's address.
+// So the address is the resolver's, and the note says what's asked of it.
+describe("Uptime Kuma's DNS monitors (#700)", () => {
+  const read = (m: Record<string, unknown>) =>
+    readImport([{ name: "kuma.json", text: JSON.stringify({ version: "1.23.16", monitorList: [{ id: 1, name: "DNS", type: "dns", active: 1, ...m }] }) }], { icons }, nothing);
+
+  it("checks the server Kuma asked, at its port, and notes the name it asked for", () => {
+    const [app] = read({ hostname: "home.lan", dns_resolve_server: "192.168.1.2", port: 53 }).apps;
+    expect(app).toMatchObject({ url: "http://192.168.1.2", check: { checkType: "dns" } });
+    expect(app.check?.port).toBeUndefined();
+    expect(app.note).toMatch(/home\.lan/);
+    const [other] = read({ hostname: "home.lan", dns_resolve_server: "10.0.0.53", port: 5353 }).apps;
+    expect(other).toMatchObject({ url: "http://10.0.0.53", check: { checkType: "dns", port: 5353 } });
+  });
+
+  it("takes the first of several servers, and an IPv6 one bracketed", () => {
+    expect(read({ hostname: "home.lan", dns_resolve_server: "192.168.1.2, 1.1.1.1" }).apps[0].url).toBe("http://192.168.1.2");
+    expect(read({ hostname: "home.lan", dns_resolve_server: "fd00::53" }).apps[0].url).toBe("http://[fd00::53]");
+  });
+
+  it("is skipped, with the reason, when it names no server to ask", () => {
+    const p = read({ hostname: "home.lan" });
+    expect(p.apps).toEqual([]);
+    expect(p.skipped).toEqual([{ what: "DNS", why: expect.stringMatching(/no DNS server/) }]);
+  });
+});

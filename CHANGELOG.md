@@ -36,6 +36,14 @@ here.
   the step until you've saved them. If you turned on two-factor during
   the setup, turn it off and on again under **My account → Sign-in** to
   get recovery codes. (#699)
+- **Uptime Kuma's DNS monitors come in checking the right server.** A
+  Kuma DNS monitor asks a DNS server to resolve a name. The import put
+  the name in the app's address, so the new app treated the name as the
+  server to ask, and showed down. The app's address is now the DNS server
+  Kuma asked, on its port. A note says that CtrlCenter asks it for
+  `example.com`, not for the monitor's name. Help → Monitoring and the
+  README now describe the DNS check as it works: it asks the DNS server
+  at the app's address whether it answers. (#700)
 - **Saving the setup's alerts step again replaces its webhook.** Going
   back to **Status and alerts** in a resumed setup and saving it again
   added a second channel with the same id as the first. The Alerts page

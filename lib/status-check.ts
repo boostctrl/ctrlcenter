@@ -2,7 +2,7 @@ import net from "node:net";
 import tls from "node:tls";
 import dns from "node:dns/promises";
 import { execFile } from "node:child_process";
-import { matchesStatus, type AppStatus } from "./status";
+import { DNS_PROBE_NAME, matchesStatus, type AppStatus } from "./status";
 import { readCapped, timeoutSignal } from "./fetch-body";
 import { evaluateJsonQuery, parseJsonQuery } from "./json-query";
 import { lastPushAt } from "./push";
@@ -333,11 +333,6 @@ function rejectAfter(ms: number): Promise<never> {
     setTimeout(() => reject(new Error("timeout")), ms)
   );
 }
-
-// A stable, guaranteed-registered name to ask the resolver about: any recursive
-// resolver answers it, so the probe measures whether the server is answering
-// queries rather than whether one particular record happens to exist.
-const DNS_PROBE_NAME = "example.com";
 
 // DNS: treats the app URL's host as the DNS server under test and asks it to
 // resolve DNS_PROBE_NAME — the natural "is my Pi-hole answering queries?" check

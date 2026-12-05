@@ -58,10 +58,11 @@ Built with Next.js 16, React 19, and Tailwind v4.
   and announcements (`/status/feed.xml`), and each app a shields-style **SVG
   badge** (`/api/status/badge/<id>.svg`). Each service picks a **check
   method** — HTTP (choose which status codes count as up, so a `404` reads as
-  **down**), **TCP port**, **keyword** in the response body, **DNS** resolution,
-  **ICMP ping**, a **JSON query** on the response, a **push** heartbeat the
-  service sends itself (a backup job, a cron task), or a **TLS certificate**'s
-  expiry — so non-web services can be monitored too. **Alerts** fire when a
+  **down**), **TCP port**, **keyword** in the response body, a **DNS**
+  server answering, **ICMP ping**, a **JSON query** on the response, a
+  **push** heartbeat the service sends itself (a backup job, a cron task),
+  or a **TLS certificate**'s expiry — so non-web services can be monitored
+  too. **Alerts** fire when a
   service goes down, recovers or starts to warn (a certificate near expiry),
   to as many channels as you like: a **webhook**
   (generic JSON, Discord, Slack, or ntfy), **email** over SMTP (works with

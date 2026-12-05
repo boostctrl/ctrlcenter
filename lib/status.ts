@@ -86,6 +86,12 @@ export const CHECK_TYPES = [
   { key: "tls", label: "TLS certificate" },
 ] as const;
 export type CheckType = (typeof CHECK_TYPES)[number]["key"];
+
+// What the DNS check asks the server at the app's address to resolve: a
+// stable, guaranteed-registered name any recursive resolver answers, so it
+// measures whether the server answers rather than whether one record
+// exists. Shared with the import's note (#700).
+export const DNS_PROBE_NAME = "example.com";
 export const CHECK_TYPE_KEYS = CHECK_TYPES.map((c) => c.key) as [
   CheckType,
   ...CheckType[],

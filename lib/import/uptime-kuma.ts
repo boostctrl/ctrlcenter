@@ -3,7 +3,7 @@
 // Kuma had them in, and its notifications alert channels. A monitor is a
 // check, not a tile: each comes in on no board (#662).
 import { parseJsonQuery } from "../json-query";
-import type { CheckType } from "../status";
+import { DNS_PROBE_NAME, type CheckType } from "../status";
 import { iconFor, isObject, text, webAddress, withRedirects, type ReadContext } from "./common";
 import { emptyItems, type ImportCheck, type ImportItems, type ImportedChannel } from "./types";
 
@@ -91,10 +91,23 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
       url = host ? hostAddress(host) : null;
       checkType = "icmp";
       break;
-    case "dns":
-      url = host ? hostAddress(host) : null;
+    case "dns": {
+      // Kuma asks a resolver (the first it lists) for the monitor's name;
+      // CtrlCenter's DNS check asks the server at the app's address whether
+      // it answers (#700). So the address is the resolver's, on Kuma's port.
+      const server = text(m.dns_resolve_server, 255).split(/[\s,]+/).find(Boolean) ?? "";
+      if (!server) return skip("It names no DNS server to ask, and CtrlCenter's DNS check asks the server at the app's address.");
+      url = hostAddress(server);
       checkType = "dns";
+      const port = int(m.port);
+      if (port && port !== 53 && port > 0 && port < 65536) extra.port = port;
+      notes.push(
+        host
+          ? `Uptime Kuma asked this server for ${host}; CtrlCenter asks it for ${DNS_PROBE_NAME}, so it shows whether the server answers, not whether ${host} resolves.`
+          : `CtrlCenter asks this server for ${DNS_PROBE_NAME}, so it shows whether the server answers.`
+      );
       break;
+    }
     case "push":
       return skip("A push check here is an app's: add the app, then choose Push on its Monitoring section for a new address to send to.");
     default:
