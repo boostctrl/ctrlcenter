@@ -97,12 +97,12 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
               label="Transcoding"
               value={transcoding}
               tone={transcoding > 0 ? "info" : undefined}
-              hint={transcoding === 0 ? "Nothing is being converted" : "The server is converting these"}
+              hint={transcoding === 0 ? "Nothing converted" : "Being converted"}
             />
             <Stat
               label="Direct"
               value={total - transcoding}
-              hint="Direct Play or Direct Stream"
+              hint="Not converted"
             />
             <Stat
               label="Servers"

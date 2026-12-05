@@ -41,7 +41,7 @@ export default function StreamRow({ s }: { s: StreamRowData }) {
       href={s.href}
       primary={s.title}
       title={s.title}
-      secondary={[s.source, s.user, s.state ?? (s.paused ? "Paused" : "Playing"), s.quality, s.player, s.remote ? "Remote" : "", why]
+      secondary={[s.source, s.user, s.state ?? (s.paused ? "Paused" : "Playing"), s.quality, s.player, s.remote ? "Remote" : ""]
         .filter(Boolean)
         .join(" · ")}
       trailing={
@@ -50,7 +50,13 @@ export default function StreamRow({ s }: { s: StreamRowData }) {
           <span>{Math.round(s.progress)}%</span>
         </>
       }
-      below={<UsageBar ratio={s.progress / 100} tone={s.paused ? "muted" : undefined} className="h-1" />}
+      below={
+        <>
+          {/* A line of its own, so a phone's narrow row doesn't cut it off. */}
+          {why && <p className="mb-2 text-xs text-ink-60">{why}</p>}
+          <UsageBar ratio={s.progress / 100} tone={s.paused ? "muted" : undefined} className="h-1" />
+        </>
+      }
     />
   );
 }
