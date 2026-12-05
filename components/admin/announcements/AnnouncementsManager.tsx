@@ -7,6 +7,7 @@ import { newThemeId } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
 import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
 import { useNow } from "@/components/useNow";
+import { useLocalePrefs } from "@/components/PrefsProvider";
 import { useAdmin } from "../AdminContext";
 import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
@@ -47,6 +48,9 @@ export default function AnnouncementsManager({ initialEdit }: { initialEdit?: st
   // A ticking clock, so each announcement's state (Active, Scheduled,
   // Expired) stays current without a reload.
   const now = useNow(30_000);
+  // The zone the form's times are in (this browser's), for the rows' too.
+  const { browserTimezone, siteTimezone } = useLocalePrefs();
+  const zone = browserTimezone || siteTimezone;
 
   const withList = (change: (list: StatusAnnouncement[]) => StatusAnnouncement[]) => (s: Settings): Settings => ({
     ...s,
@@ -198,7 +202,7 @@ export default function AnnouncementsManager({ initialEdit }: { initialEdit?: st
         label={isNew ? "New announcement" : `Edit ${name}`}
         icon={<Glyph>{STATUS_ANNOUNCEMENT_KIND_META[a.kind].label.slice(0, 1)}</Glyph>}
         title={isNew ? a.title.trim() || "New announcement" : name}
-        statusLine={isNew ? "On the status page once it is added" : `${STATUS_STATE_LABELS[when]} · ${announcementLine(a)}`}
+        statusLine={isNew ? "On the status page once it is added" : `${STATUS_STATE_LABELS[when]} · ${announcementLine(a, { state: when, timeZone: zone })}`}
         noun="announcement"
         deleteLabel="Remove"
         onDelete={isNew ? undefined : () => void remove(a)}
@@ -339,7 +343,7 @@ export default function AnnouncementsManager({ initialEdit }: { initialEdit?: st
             key={a.id}
             id={a.id}
             name={name}
-            line={announcementLine(a)}
+            line={announcementLine(a, { state: when, timeZone: zone })}
             warn={windowProblem(a) !== null}
             muted={when === "expired"}
             flash={editor.flashId === a.id}

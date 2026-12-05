@@ -94,6 +94,9 @@ here.
   theme's card in its own design over its scene, dark and light, and the
   one you pick as a preview of the dashboard in both modes, rather than
   three colour swatches. (#686)
+- A scheduled or running announcement or maintenance window says when it
+  runs in its row on **Admin → Announcements**, so you don't have to open it
+  to check. (#728)
 
 ### Fixed
 

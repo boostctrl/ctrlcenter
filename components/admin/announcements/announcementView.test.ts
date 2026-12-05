@@ -49,6 +49,19 @@ describe("an announcement's row", () => {
     expect(announcementLine(note({ title: "Outage", kind: "incident" }))).toBe("Incident");
   });
 
+  // #728: a scheduled one's row didn't say when it runs.
+  it("says when it runs, in the form's zone", () => {
+    const window = note({ title: "NAS upgrade", kind: "maintenance", startsAt: "2030-01-01T22:00:00.000Z", endsAt: "2030-01-01T23:00:00.000Z" });
+    expect(announcementLine(window, { state: "scheduled", timeZone: "UTC" })).toMatch(/^Maintenance · Tue, Jan 1, 10:00\s?–\s?11:00\s?PM$/);
+    expect(announcementLine(note({ startsAt: "2030-01-01T22:00:00.000Z", title: "T" }), { state: "scheduled", timeZone: "UTC" })).toMatch(
+      /^Notice · Starts /
+    );
+    expect(announcementLine(note({ endsAt: "2030-01-01T23:00:00.000Z", title: "T" }), { state: "active", timeZone: "UTC" })).toMatch(/^Notice · Until /);
+    // Over, or with times that can't be read: nothing to say about when.
+    expect(announcementLine(note({ endsAt: "2020-01-01T00:00:00.000Z", title: "T" }), { state: "expired", timeZone: "UTC" })).toBe("Notice");
+    expect(announcementLine(note({ endsAt: "next tuesday", title: "T" }), { state: "active", timeZone: "UTC" })).toBe("Notice");
+  });
+
   it("says when it shows", () => {
     expect(scheduleLine(note(), "active")).toBe("Shown until you remove it");
     expect(scheduleLine(note({ startsAt: "2030-01-01T00:00:00.000Z" }), "scheduled")).toBe("Scheduled");
