@@ -12,6 +12,12 @@ export function needsSetup(config: Pick<Config, "settings" | "apps" | "bookmarks
   return config.apps.length === 0 && config.bookmarks.length === 0;
 }
 
+// Where the setup's last step finishes (#687): on the dashboard it just
+// built, with a note pointing to the admin's Overview for what's left.
+// Skipping the whole setup still opens the admin.
+export const SETUP_DONE_PARAM = "setup";
+export const SETUP_DONE_HREF = `/?${SETUP_DONE_PARAM}=done`;
+
 // The apps a port is all but certain to be, by the ports they ship on: the
 // name for an address that is only an IP (#685). A port several apps use
 // (8080, 3000, 5000…) names none.

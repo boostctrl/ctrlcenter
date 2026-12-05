@@ -8,8 +8,9 @@ import { configSchema } from "@/lib/schema";
 vi.mock("@/components/Icon", () => ({
   default: ({ icon }: { icon: string }) => (icon ? <i data-icon={icon} /> : null),
 }));
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => router,
 }));
 
 const { default: SetupWizard } = await import("./SetupWizard");
@@ -106,6 +107,31 @@ describe("SetupWizard", () => {
       { name: "Plex", url: "http://plex.local:32400", icon: "plex" },
       { name: "Wiki", url: "https://wiki.home.lan", icon: undefined },
     ]);
+  });
+
+  // #687: finishing went to the admin's Overview, not the dashboard just
+  // built. Skipping the whole setup still opens the admin.
+  it("finishes on the dashboard, with the note that points to the admin, and skips to the admin", async () => {
+    const user = userEvent.setup();
+    const saved: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/settings" && init?.method === "PUT") saved.push(JSON.parse(String(init.body)));
+        return Response.json({});
+      })
+    );
+    const { unmount } = render(<SetupWizard settings={{ ...settings, setupStep: 4 }} packs={[]} twoFactorEnabled={false} />);
+    router.push.mockClear();
+    await user.click(screen.getByRole("button", { name: "Skip and finish" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/?setup=done"));
+    expect(saved).toContainEqual({ setupComplete: true });
+    unmount();
+
+    render(<SetupWizard settings={{ ...settings, setupStep: 1 }} packs={[]} twoFactorEnabled={false} />);
+    router.push.mockClear();
+    await user.click(screen.getByRole("button", { name: "Skip setup" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/admin"));
   });
 
   // #681: leaving partway lost the steps after the apps.

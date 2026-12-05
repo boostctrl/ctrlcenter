@@ -17,6 +17,7 @@ import BoardTheme from "@/components/BoardTheme";
 import SiteBar from "@/components/site-bar/SiteBar";
 import { CustomizeProvider } from "@/components/Customize";
 import Kiosk from "@/components/Kiosk";
+import SetupDoneNote from "@/components/SetupDoneNote";
 
 // One board, server-rendered (#298): the home page (`boardId` null, the first
 // board this visitor can open) or /b/<id>. A private board is a 404 for
@@ -28,6 +29,7 @@ export default async function BoardPage({
   edit,
   mine = false,
   kiosk = false,
+  setupDone = false,
 }: {
   boardId: string | null;
   // ?edit=1, the deep link from Admin → Boards & widgets (admins only).
@@ -36,6 +38,8 @@ export default async function BoardPage({
   // ?kiosk (#548): the board on a wall tablet, as a visitor sees it, with
   // no page chrome.
   kiosk?: boolean;
+  // ?setup=done, where the setup finishes (#687): a note for the admin.
+  setupDone?: boolean;
 }) {
   // readPublicConfig already dropped private apps/bookmarks for guests, and
   // everything derived from the lists (search matches, per-app bangs, group
@@ -120,6 +124,7 @@ export default async function BoardPage({
     >
       {!hasGreeting && <h1 className="sr-only">{boardName(board)}</h1>}
       <BoardTheme theme={boardTheme} />
+      {setupDone && editable && <SetupDoneNote here={here} />}
       <Dashboard
         // A fresh editor (state, undo stack) per board.
         key={board.id}

@@ -21,6 +21,13 @@ here.
   lines that aren't web addresses are listed as skipped instead of dropped
   unseen. (#685)
 
+### Changed
+
+- **Finishing the setup opens your new dashboard.** It used to open the
+  admin's Overview. A note at the top of the dashboard says how to change
+  it and links to the Overview, where what's left to look at is, until you
+  dismiss it. **Skip setup** still opens the admin. (#687)
+
 ## [3.5.1] - 2026-12-05
 
 ### Changed

@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
 import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
 import { packByRef, packKey, type ThemePack } from "@/lib/theme";
-import { appNameFromUrl, parsePasted } from "@/lib/setup";
+import { SETUP_DONE_HREF, appNameFromUrl, parsePasted } from "@/lib/setup";
 import Icon from "@/components/Icon";
 import CitySearch from "./CitySearch";
 import TwoFactor from "./TwoFactor";
@@ -95,9 +95,9 @@ export default function SetupWizard({
     }
   }
 
-  // The setup ends on the Overview (#591): what is left to look at, with the
-  // way to every page beside it.
-  const next = () => (step === STEPS.length - 1 ? finish(ADMIN_HOME) : advance(step + 1));
+  // The setup ends on the dashboard it built (#687), with a note pointing to
+  // the Overview, where what is left to look at is (#591).
+  const next = () => (step === STEPS.length - 1 ? finish(SETUP_DONE_HREF) : advance(step + 1));
 
   // Record the step reached before showing it, so leaving now comes back
   // here. Going Back records nothing: the furthest step is where it resumes.
