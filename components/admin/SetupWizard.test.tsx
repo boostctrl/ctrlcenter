@@ -87,6 +87,21 @@ describe("SetupWizard", () => {
     ]);
   });
 
+  // #686: a theme is chosen on what it looks like, not its colours alone.
+  it("previews the chosen theme, dark and light", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const { resolveThemeGallery } = await import("@/lib/theme");
+    const packs = resolveThemeGallery([]).map((r) => r.pack);
+    render(<SetupWizard settings={{ ...settings, setupStep: 4 }} packs={packs} twoFactorEnabled={false} />);
+    expect(screen.queryAllByTestId("pack-preview")).toHaveLength(0);
+    expect(screen.getByText(/Pick one to see it/)).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: packs[1].name }));
+    expect(screen.getAllByTestId("pack-preview")).toHaveLength(2);
+    expect(screen.getByLabelText("Preview of the dark theme")).toBeTruthy();
+    expect(screen.getByLabelText("Preview of the light theme")).toBeTruthy();
+  });
+
   // #681: leaving partway lost the steps after the apps.
   it("records each step it moves on to, and resumes at the furthest", async () => {
     const user = userEvent.setup();

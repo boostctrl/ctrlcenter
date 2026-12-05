@@ -90,6 +90,10 @@ here.
   32400 Plex, 8989 Sonarr and so on), each app gets its icon when the icon
   set has one for its name, and the preview names any line it skipped
   because it isn't an address. (#685)
+- **Setup shows what a theme looks like.** Its theme step now shows each
+  theme's card in its own design over its scene, dark and light, and the
+  one you pick as a preview of the dashboard in both modes, rather than
+  three colour swatches. (#686)
 
 ## [3.5.1] - 2026-12-05
 

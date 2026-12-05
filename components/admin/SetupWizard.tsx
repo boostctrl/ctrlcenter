@@ -12,7 +12,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
 import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
-import { packByRef, packKey, type ThemePack } from "@/lib/theme";
+import { packByRef, packDesign, packKey, packScene, type ThemePack } from "@/lib/theme";
+import { ThemeTile } from "@/components/theme-builder/ThemeTile";
+import { PackPreview } from "@/components/theme-builder/PackPreview";
 import { appNameFromUrl, parsePasted } from "@/lib/setup";
 import CitySearch from "./CitySearch";
 import TwoFactor from "./TwoFactor";
@@ -503,6 +505,7 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
     const pack = packByRef(packs, settings.theme.preset);
     return pack ? packKey(pack) : "";
   });
+  const picked = chosen ? packByRef(packs, chosen) : null;
   return (
     <StepForm
       onSubmit={() => {
@@ -551,6 +554,16 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
       }}
     >
       <Hint>The look everyone sees. Visitors can still pick their own in their settings.</Hint>
+      {/* The chosen theme as the dashboard would wear it (#686): its design,
+          scene, colors and fonts, dark and light. */}
+      {picked ? (
+        <div className="grid gap-2 sm:grid-cols-2" data-setup-preview>
+          <PackPreview pack={picked} mode="dark" />
+          <PackPreview pack={picked} mode="light" />
+        </div>
+      ) : (
+        <p className="text-sm text-ink-60">Pick one to see it, dark and light.</p>
+      )}
       <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {packs.map((p) => (
           <button
@@ -563,13 +576,11 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
               chosen === packKey(p) ? "border-[var(--accent-from)] ring-2 ring-[var(--accent-from)]/40" : "border-fg/10 hover:border-fg/30"
             }`}
           >
-            <span aria-hidden className="flex h-10 overflow-hidden rounded-lg">
-              <span className="flex-1" style={{ background: p.dark.background }} />
-              <span
-                className="flex-1"
-                style={{ background: `linear-gradient(135deg, ${p.dark.accentFrom}, ${p.dark.accentTo})` }}
-              />
-              <span className="flex-1" style={{ background: p.light.background }} />
+            {/* Each mode's card in its design over its scene, as the
+                admin's gallery shows them. */}
+            <span aria-hidden className="grid grid-cols-2 gap-1">
+              <ThemeTile design={packDesign(p, true)} scene={packScene(p, true)} colors={p.dark} mode="dark" />
+              <ThemeTile design={packDesign(p, false)} scene={packScene(p, false)} colors={p.light} mode="light" />
             </span>
             <span className="font-medium text-ink-80">{p.name}</span>
           </button>
