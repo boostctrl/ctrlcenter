@@ -31,7 +31,9 @@ describe("jump to a setting (#591)", () => {
   it("matches the start of a word as it is typed, every word having to be found", () => {
     expect(labels("the")[0]).toBe("Themes");
     expect(labels("ann")[0]).toBe("Announcements");
-    expect(labels("check")[0]).toBe("Checks");
+    expect(labels("mon")[0]).toBe("Monitors");
+    // The page's old name (#678) finds its main setting first.
+    expect(labels("check")[0]).toBe("Status checks");
     expect(labels("check interval")).toEqual(["Uptime check interval"]);
     expect(labels("general weather")).toEqual(["Weather"]);
     expect(searchJump("zzz")).toEqual([]);

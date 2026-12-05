@@ -334,7 +334,7 @@ export default function AppsManager({
                 {/* A check alone (#662): a router's ping, a DNS server. */}
                 <ToggleRow
                   label="On boards"
-                  hint="Off, no Applications card shows it, nor a favorite or the search. It's still checked, alerted on, and listed on the status page and on Checks."
+                  hint="Off, no Applications card shows it, nor a favorite or the search. It's still checked, alerted on, and listed on the status page and on Monitors."
                   checked={draft.onBoards}
                   onChange={(onBoards) => set({ ...draft, onBoards })}
                 />
@@ -459,7 +459,7 @@ export default function AppsManager({
               <>
                 Status checks are off.{" "}
                 <Link href="/admin/checks" className="underline underline-offset-2 hover:text-ink-80">
-                  Checks
+                  Monitors
                 </Link>
               </>
             )}

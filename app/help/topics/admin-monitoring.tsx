@@ -20,7 +20,7 @@ export function Checks() {
             or 403 as well, for an app behind a login or a proxy&apos;s
             access list), <strong>Any response</strong>, or codes you list.
             It can also require a keyword in the response body. The
-            app&apos;s Monitoring section and Admin → Checks show the code
+            app&apos;s Monitoring section and Admin → Monitors show the code
             each check got last.
           </li>
           <li>
@@ -62,7 +62,7 @@ export function Checks() {
         </P>
         <P>
           Every app is checked on the interval set in{" "}
-          <strong>Admin → Checks</strong>, which also lists every
+          <strong>Admin → Monitors</strong>, which also lists every
           app&apos;s check in one table: how it is checked, what counts as
           up, how often, and how it is doing now. Press an app there and its
           editor opens on <strong>Monitoring</strong>. Under{" "}
@@ -305,7 +305,7 @@ export function Alerts() {
           An alert a channel can&apos;t take, say while the internet
           connection is down along with the app it&apos;s about, isn&apos;t
           lost: it is tried again at the status-check interval (Admin →
-          Checks, 5 minutes by default) for up to an hour, then dropped with
+          Monitors, 5 minutes by default) for up to an hour, then dropped with
           a line in the log. A channel&apos;s alerts go out in the order they
           happened, so a down alert is never overtaken by its recovery, and
           when the app is back before its down alert got through, the

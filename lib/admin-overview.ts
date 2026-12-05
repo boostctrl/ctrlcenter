@@ -38,7 +38,7 @@ export type AttentionItem = {
 // than that isn't folded: a fold of one saves nothing.
 export const FOLD_KEEP = 3;
 const FOLDS: Partial<Record<OverviewArea, { title: (n: number) => string } & Pick<AttentionItem, "where" | "action" | "href">>> = {
-  apps: { title: (n) => `${n} more ${n === 1 ? "app is" : "apps are"} down`, where: "Checks", action: "Open Checks", href: "/admin/checks" },
+  apps: { title: (n) => `${n} more ${n === 1 ? "app is" : "apps are"} down`, where: "Monitors", action: "Open Monitors", href: "/admin/checks" },
   integrations: {
     title: (n) => `${n} more ${n === 1 ? "integration" : "integrations"} can't be reached`,
     where: "Integrations",
@@ -176,7 +176,7 @@ export function buildOverview(f: OverviewFacts): Overview {
       area: "apps",
       title: `${app.name} is down`,
       detail: status?.status ? `Its last check got HTTP ${status.status}.` : "Its last check got no answer.",
-      where: "Checks",
+      where: "Monitors",
       action: "Open its check",
       href: edit("apps", app.id, "monitoring"),
     });

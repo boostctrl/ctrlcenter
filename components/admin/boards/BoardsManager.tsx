@@ -260,7 +260,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                 )}
                 {w.type === "status" && (
                   <Link href="/admin/checks" className="underline underline-offset-2 hover:text-fg">
-                    Checks
+                    Monitors
                   </Link>
                 )}
               </p>

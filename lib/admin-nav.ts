@@ -79,7 +79,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     pages: [
       {
         id: "checks",
-        label: "Checks",
+        label: "Monitors",
         href: "/admin/checks",
         blurb: "Uptime checks on your apps.",
         icon: "M22 12h-4l-3 9L9 3l-3 9H2",

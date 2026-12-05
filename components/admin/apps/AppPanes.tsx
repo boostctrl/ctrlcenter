@@ -223,7 +223,7 @@ export function AppMonitoring({
             <p className="rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 text-xs text-ink-70">
               Status checks are off, so these settings won&apos;t run yet. Turn them on under{" "}
               <Link href="/admin/checks" className="underline underline-offset-2 hover:text-fg">
-                Checks
+                Monitors
               </Link>
               .
             </p>

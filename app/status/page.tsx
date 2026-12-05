@@ -63,7 +63,7 @@ export default async function StatusRoute() {
                   {" "}
                   Turn them on in{" "}
                   <Link href="/admin/checks" className="underline hover:text-ink-80">
-                    Admin → Checks
+                    Admin → Monitors
                   </Link>
                   .
                 </>

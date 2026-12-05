@@ -60,7 +60,7 @@ describe("the Overview (#591)", () => {
         level: "bad",
         title: "NAS is down",
         detail: "Its last check got HTTP 502.",
-        where: "Checks",
+        where: "Monitors",
         href: "/admin/apps?edit=nas&section=monitoring",
       }),
     ]);
@@ -234,8 +234,8 @@ describe("the Overview folds a long run of one kind (#603)", () => {
       level: "bad",
       title: "5 more apps are down",
       detail: "App 4, App 5, App 6, App 7 and App 8.",
-      where: "Checks",
-      action: "Open Checks",
+      where: "Monitors",
+      action: "Open Monitors",
       href: "/admin/checks",
     });
     expect(apps.folded!.map((a) => a.id)).toEqual(["app:a4", "app:a5", "app:a6", "app:a7", "app:a8"]);

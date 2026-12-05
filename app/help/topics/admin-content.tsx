@@ -26,13 +26,13 @@ export function AdminPortal() {
         <P>
           Beside it, a sidebar has a page per subject, in five groups:{" "}
           <strong>Content</strong> (Apps, Bookmarks, Boards &amp; widgets),{" "}
-          <strong>Monitoring</strong> (Checks, Integrations, Alerts,
+          <strong>Monitoring</strong> (Monitors, Integrations, Alerts,
           Announcements, Inbound webhooks), <strong>Appearance</strong>{" "}
           (Themes, Site look), <strong>People</strong> (Accounts &amp;
           groups, Sign-in methods, API tokens) and <strong>System</strong>{" "}
           (General, Security, Backup); on a narrow screen the list sits
           behind a menu button. A page with something to look at carries a
-          count beside its name (<em>1 down</em> beside Checks, say), the
+          count beside its name (<em>1 down</em> beside Monitors, say), the
           same ones the Overview lists, so a problem shows from whichever
           page you are on. Above it all is the <strong>site bar</strong>{" "}
           every page has (the bottom bar on a phone): its menu holds your
@@ -90,7 +90,7 @@ export function Apps() {
             Turn <strong>On boards</strong> off for an app that is a check
             alone, such as a router&apos;s ping or a DNS server: it&apos;s
             still checked, alerted on and listed on the status page and on
-            Checks, but no Applications card, favorite or search shows it,
+            Monitors, but no Applications card, favorite or search shows it,
             for anyone. Its row says <em>Not on boards</em>.
           </li>
           <li>

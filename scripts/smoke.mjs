@@ -1112,7 +1112,7 @@ async function overviewPage(ctx, hasWarning) {
 
     // The same counts beside the sidebar's items.
     const badge = async (id) => (await page.locator(`aside [data-nav-badge="${id}"]`).textContent().catch(() => null))?.trim();
-    if ((await badge("checks")) !== "1 down") say(`Checks is marked "${await badge("checks")}", not "1 down"`);
+    if ((await badge("checks")) !== "1 down") say(`Monitors is marked "${await badge("checks")}", not "1 down"`);
     if ((await badge("integrations")) !== "1 error") say(`Integrations is marked "${await badge("integrations")}", not "1 error"`);
     if (!/^\d+ to look at$/.test((await badge("overview")) ?? "")) say("the Overview's own item carries no count");
     if (parseInt((await badge("overview")) ?? "0", 10) !== ids.length) say("the Overview's count isn't the number of things it lists");
@@ -1185,7 +1185,7 @@ async function monitoringPages(ctx) {
     await page.goto(`${base}/admin/checks`);
     const apps = await (await ctx.request.get(`${base}/api/apps`)).json();
     const rows = await page.locator("[data-check]").evaluateAll((els) => els.map((e) => e.getAttribute("data-check")));
-    if (rows.join("|") !== apps.map((a) => a.id).join("|")) say("the Checks table doesn't list every app, in order");
+    if (rows.join("|") !== apps.map((a) => a.id).join("|")) say("the Monitors table doesn't list every app, in order");
     // Each state as the status phase set it up (an up app's time follows its word).
     const now = (id, word) => page.locator(`[data-check="${id}"] td`).last().filter({ hasText: word }).waitFor({ timeout: 15_000 });
     await now("smoke-down", /^Down$/);

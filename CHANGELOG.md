@@ -31,6 +31,10 @@ here.
   **My account** in the site bar's menu, the bottom bar on a phone, the
   admin's sidebar and search, and Help. Its address is still /you, and a
   visitor who isn't signed in still sees it as **Settings**. (#677)
+- **Admin → Checks is now Monitors.** The page where status checks are
+  switched on and every app's check is listed is called **Monitors** in
+  the sidebar, on the Overview, in search and in Help, so it's no longer
+  a bare "Checks". Its address is still /admin/checks. (#678)
 
 ### Fixed
 

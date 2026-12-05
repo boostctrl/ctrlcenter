@@ -152,7 +152,7 @@ describe("AdminShell", () => {
       render(frame(troubled));
       const badge = (name: RegExp) => sidebar().getByRole("link", { name }).querySelector("[data-nav-badge]")?.textContent;
       expect(badge(/^Overview/)).toBe("3 to look at");
-      expect(badge(/^Checks/)).toBe("1 down");
+      expect(badge(/^Monitors/)).toBe("1 down");
       expect(badge(/^Integrations/)).toBe("1 error");
       expect(badge(/^Security/)).toBe("1 to look at");
       expect(sidebar().getByRole("link", { name: "Apps" }).querySelector("[data-nav-badge]")).toBeNull();
@@ -168,7 +168,7 @@ describe("AdminShell", () => {
       view.unmount();
 
       render(frame());
-      await waitFor(() => expect(sidebar().getByRole("link", { name: /^Checks/ }).textContent).toContain("1 down"));
+      await waitFor(() => expect(sidebar().getByRole("link", { name: /^Monitors/ }).textContent).toContain("1 down"));
     });
 
     it("keeps the last reading when an answer isn't one", async () => {
@@ -177,7 +177,7 @@ describe("AdminShell", () => {
       // A move between pages re-reads; the sign-in answer changes nothing.
       pathname = "/admin/themes";
       await act(async () => {});
-      expect(sidebar().getByRole("link", { name: /^Checks/ }).textContent).toContain("1 down");
+      expect(sidebar().getByRole("link", { name: /^Monitors/ }).textContent).toContain("1 down");
     });
   });
 

@@ -191,7 +191,7 @@ describe("OverviewPage: a fold (#603)", () => {
     const fold = item("apps:more");
     fold.getByText("3 more apps are down");
     fold.getByText("App 4, App 5 and App 6.");
-    expect(fold.getByRole("link", { name: /^Open Checks/ }).getAttribute("href")).toBe("/admin/checks");
+    expect(fold.getByRole("link", { name: /^Open Monitors/ }).getAttribute("href")).toBe("/admin/checks");
     const toggle = fold.getByRole("button", { name: "Show them" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     await user.click(toggle);
