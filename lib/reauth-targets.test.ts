@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { newInstance, type WidgetInstance } from "./schema";
-import { alertChannelsChangeTarget, alertChannelsRedirect, widgetsChangeTarget } from "./reauth-targets";
+import { newInstance, type WebhookButton, type WidgetInstance } from "./schema";
+import { alertChannelsChangeTarget, alertChannelsRedirect, webhookButtonsChangeTarget, widgetsChangeTarget } from "./reauth-targets";
 
 // Which saves re-point where a secret is sent, and so need a recent
 // confirmation (#378).
@@ -90,3 +90,27 @@ describe("alertChannelsRedirect", () => {
   });
 });
 
+
+// An outbound button's request (#711): its address can name an env-held
+// secret (#656), and its "ask first" keeps a reboot behind a confirmation.
+describe("webhookButtonsChangeTarget", () => {
+  const reboot: WebhookButton = { id: "reboot", name: "Reboot", method: "POST", url: "https://ha.lan/api/webhook/abc", body: "", confirm: true };
+  const scene: WebhookButton = { id: "scene", name: "Movie night", method: "POST", url: "${HA_SCENE}", body: '{"on":true}', confirm: false };
+  const renamed = (b: WebhookButton, name: string): WebhookButton => ({ ...b, name });
+
+  it("passes a rename, a reorder, a removal, and asking first where it didn't", () => {
+    expect(webhookButtonsChangeTarget([renamed(scene, "Film"), renamed(reboot, "Restart")], [reboot, scene])).toBe(false);
+    expect(webhookButtonsChangeTarget([], [reboot, scene])).toBe(false);
+    expect(webhookButtonsChangeTarget([{ ...scene, confirm: true }], [scene])).toBe(false);
+    // A new one without an address yet sends nothing anywhere.
+    expect(webhookButtonsChangeTarget([{ ...scene, id: "new", url: "" }], [])).toBe(false);
+  });
+
+  it("flags a new address, method or body, a new button with an address, and one that stops asking first", () => {
+    expect(webhookButtonsChangeTarget([{ ...reboot, url: "https://attacker.example/?k=${CTRLCENTER_SONARR_KEY}" }], [reboot])).toBe(true);
+    expect(webhookButtonsChangeTarget([{ ...reboot, method: "DELETE" }], [reboot])).toBe(true);
+    expect(webhookButtonsChangeTarget([{ ...scene, body: '{"on":false}' }], [scene])).toBe(true);
+    expect(webhookButtonsChangeTarget([reboot, { ...scene, id: "leak" }], [reboot])).toBe(true);
+    expect(webhookButtonsChangeTarget([{ ...reboot, confirm: false }], [reboot])).toBe(true);
+  });
+});

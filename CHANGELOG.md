@@ -12,6 +12,16 @@ here.
 
 ## [Unreleased]
 
+### Security
+
+- **Changing an outbound button asks you to confirm it's you.** A
+  button's address can name an environment variable, so on the session
+  alone, pointing a button somewhere new could carry a secret kept in the
+  environment to another address. Adding a button, or changing a button's
+  address, method or body, now asks for a recent confirmation, as an API
+  widget's request does. So does turning off a button's **Ask first**.
+  Renaming, reordering or removing a button doesn't. (#711)
+
 ## [3.5.0] - 2026-12-05
 
 ### Added

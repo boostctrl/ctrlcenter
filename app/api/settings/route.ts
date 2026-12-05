@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { restoreSettingsPatch, settingsForAdmin } from "@/lib/config";
-import { alertChannelsDropSecurity } from "@/lib/reauth-targets";
 import { isAdminRequest } from "@/lib/api-auth";
 import { getSettings, readConfigInternal, updateSettings } from "@/lib/config";
 import { settingsInputSchema } from "@/lib/schema";
 import { requireRecentAuth } from "@/lib/reauth";
-import { alertChannelsChangeTarget, alertChannelsRedirect } from "@/lib/reauth-targets";
+import {
+  alertChannelsChangeTarget,
+  alertChannelsDropSecurity,
+  alertChannelsRedirect,
+  webhookButtonsChangeTarget,
+} from "@/lib/reauth-targets";
 
 export async function GET(request: NextRequest) {
   if (!(await isAdminRequest(request))) {
@@ -32,13 +36,16 @@ export async function PUT(request: NextRequest) {
   // which the password (CTRLCENTER_SMTP_PASS, when set) signs in to; (#382)
   // when it would silence the Security notifications; and (#621) when it
   // sends a saved channel's stored token somewhere new, or its messages to
-  // someone new.
+  // someone new; and (#711) when it changes an outbound button's request,
+  // whose address can name an env-held secret, or stops one asking first.
   const channels = patch.alerts?.channels;
+  const buttons = patch.webhooks?.buttons;
   if (
-    channels &&
-    (alertChannelsChangeTarget(channels, stored.alerts.channels) ||
-      alertChannelsDropSecurity(channels, stored.alerts.channels) ||
-      alertChannelsRedirect(channels, stored.alerts.channels))
+    (channels &&
+      (alertChannelsChangeTarget(channels, stored.alerts.channels) ||
+        alertChannelsDropSecurity(channels, stored.alerts.channels) ||
+        alertChannelsRedirect(channels, stored.alerts.channels))) ||
+    (buttons && webhookButtonsChangeTarget(buttons, stored.webhooks.buttons))
   ) {
     const recent = await requireRecentAuth(request, auth);
     if (!recent.ok) return recent.response;

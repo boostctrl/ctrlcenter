@@ -1,4 +1,4 @@
-import type { AlertChannel, InstanceOf, WidgetInstance } from "./schema";
+import type { AlertChannel, InstanceOf, WebhookButton, WidgetInstance } from "./schema";
 
 // Which saves change where a secret is sent, and so need a recent
 // confirmation (#378) — the same rule /api/integrations applies to an
@@ -94,5 +94,22 @@ export function alertChannelsDropSecurity(next: ChannelSecurity[], stored: Chann
     if (!was.enabled || !was.onSecurity) return false;
     const now = next.find((c) => c.id === was.id);
     return !now || !now.enabled || !now.onSecurity;
+  });
+}
+
+// Whether a button list changes where an outbound button (#546) sends its
+// request, or what it sends: its address can name `${ENV}` variables
+// (#656), so a session that could point one elsewhere and run it would
+// collect them there (#711). A new button counts once it has an address; a
+// saved one when its address, method or body changes, or when it stops
+// asking first, which is what keeps a reboot behind a confirmation.
+// Renaming, reordering or removing one never does.
+type ButtonTarget = Pick<WebhookButton, "id" | "url" | "method" | "body" | "confirm">;
+export function webhookButtonsChangeTarget(next: ButtonTarget[], stored: ButtonTarget[]): boolean {
+  const request = (b: ButtonTarget) => JSON.stringify([b.url.trim(), b.method, b.body]);
+  return next.some((b) => {
+    const was = stored.find((o) => o.id === b.id);
+    if (!was) return b.url.trim() !== "";
+    return request(b) !== request(was) || (was.confirm && !b.confirm);
   });
 }
