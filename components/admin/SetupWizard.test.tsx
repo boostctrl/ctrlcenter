@@ -102,6 +102,27 @@ describe("SetupWizard", () => {
     expect(screen.getByLabelText("Preview of the light theme")).toBeTruthy();
   });
 
+  // #725: what's previewed is what's stored, the light accent too.
+  it("stores the picked theme's light accent", async () => {
+    const user = userEvent.setup();
+    const saved: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/settings" && init?.method === "PUT") saved.push(JSON.parse(String(init.body)));
+        return Response.json({});
+      })
+    );
+    const { resolveThemeGallery } = await import("@/lib/theme");
+    const packs = resolveThemeGallery([]).map((r) => r.pack);
+    const observatory = packs.find((p) => p.name === "Observatory")!;
+    render(<SetupWizard settings={{ ...settings, setupStep: 4 }} packs={packs} twoFactorEnabled={false} />);
+    await user.click(screen.getByRole("radio", { name: "Observatory" }));
+    await user.click(screen.getByRole("button", { name: "Save and finish" }));
+    const theme = saved.find((b) => b.theme)?.theme as Record<string, unknown>;
+    expect(theme).toMatchObject({ accentFrom: observatory.dark.accentFrom, accentFromLight: observatory.light.accentFrom, accentToLight: observatory.light.accentTo });
+  });
+
   // #681: leaving partway lost the steps after the apps.
   it("records each step it moves on to, and resumes at the furthest", async () => {
     const user = userEvent.setup();

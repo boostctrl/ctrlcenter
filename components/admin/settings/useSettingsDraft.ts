@@ -9,7 +9,7 @@ import {
   newBoardId,
   integrationSchema,
 } from "@/lib/schema";
-import { packByRef, packDesign, packKey, packScene, type ThemePack } from "@/lib/theme";
+import { packByRef, packDesign, packKey, packLightAccents, packScene, type ThemePack } from "@/lib/theme";
 import { newThemeId } from "@/lib/prefs";
 import { instanceLabels } from "@/lib/widgets/labels";
 import { useConfirm } from "../Confirm";
@@ -308,9 +308,8 @@ export function useSettingsDraft(
   // Apply a theme pack as the site default: record it as the preset and copy its
   // concrete design/scene/colors into the theme fields the layout actually reads.
   // This seeds BOTH modes from the one pack (dark parts + the pack's own light
-  // surfaces) and clears any separate light-mode override, so light follows dark
-  // unless the admin diverges it below. The light accent pair (only ever set by
-  // promoting a saved theme, #142) is cleared for the same reason.
+  // surfaces and light accent, #725) and clears any separate light-mode
+  // override, so light follows dark unless the admin diverges it below.
   // Packs are picked and recorded by their gallery key (#446), so renaming
   // one keeps it selected.
   function applyDefaultTheme(ref: string) {
@@ -322,8 +321,7 @@ export function useSettingsDraft(
       scene: pack.scene,
       accentFrom: pack.dark.accentFrom,
       accentTo: pack.dark.accentTo,
-      accentFromLight: undefined,
-      accentToLight: undefined,
+      ...packLightAccents(pack),
       background: pack.dark.background,
       foreground: pack.dark.foreground,
       presetLight: undefined,
@@ -405,8 +403,8 @@ export function useSettingsDraft(
         presetLight: undefined,
         designLight: darkPack?.designLight,
         sceneLight: darkPack?.sceneLight,
-        accentFromLight: undefined,
-        accentToLight: undefined,
+        // The dark theme's own light accent (#725), else light follows dark.
+        ...(darkPack ? packLightAccents(darkPack) : { accentFromLight: undefined, accentToLight: undefined }),
         backgroundLight: darkPack?.light.background,
         foregroundLight: darkPack?.light.foreground,
         tuneLight: undefined,
@@ -428,8 +426,9 @@ export function useSettingsDraft(
       presetLight: packKey(pack),
       designLight: packDesign(pack, false),
       sceneLight: packScene(pack, false),
-      accentFromLight: undefined,
-      accentToLight: undefined,
+      // The light theme's own accent (#725), not the dark one's.
+      accentFromLight: pack.light.accentFrom,
+      accentToLight: pack.light.accentTo,
       backgroundLight: pack.light.background,
       foregroundLight: pack.light.foreground,
       tuneLight: pack.tune,

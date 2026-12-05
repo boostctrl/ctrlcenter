@@ -102,3 +102,31 @@ describe("site default theme by pack key (#446)", () => {
     expect(selected("Light mode look")).toBe("Night");
   });
 });
+
+// #725: picking a theme for the site kept only its dark accent, so light
+// mode wore it, unlike the same theme put on by the schedule.
+describe("a site theme's light accent (#725)", () => {
+  const observatory = THEME_PACKS.find((p) => p.name === "Observatory")!;
+  const tide = THEME_PACKS.find((p) => p.name === "Tide")!;
+  const draft = (theme: Partial<Settings["theme"]> = {}) => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const base = settingsSchema.parse({});
+    return renderHook(() => useSettingsDraft({ ...base, theme: { ...base.theme, ...theme } }, [], [], [], THEME_PACKS));
+  };
+
+  it("keeps the theme's own light accent", () => {
+    const { result } = draft();
+    act(() => result.current.applyDefaultTheme(observatory.name));
+    const t = result.current.settings.theme;
+    expect([t.accentFrom, t.accentTo]).toEqual([observatory.dark.accentFrom, observatory.dark.accentTo]);
+    expect([t.accentFromLight, t.accentToLight]).toEqual([observatory.light.accentFrom, observatory.light.accentTo]);
+  });
+
+  it("gives a separate light theme its own accent, and the dark theme's back when light follows dark again", () => {
+    const { result } = draft({ preset: observatory.name });
+    act(() => result.current.applyLightDefault(tide.name));
+    expect(result.current.settings.theme.accentFromLight).toBe(tide.light.accentFrom);
+    act(() => result.current.applyLightDefault(""));
+    expect(result.current.settings.theme.accentFromLight).toBe(observatory.light.accentFrom);
+  });
+});

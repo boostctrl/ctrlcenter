@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
 import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
-import { packByRef, packDesign, packKey, packScene, type ThemePack } from "@/lib/theme";
+import { packByRef, packDesign, packKey, packLightAccents, packScene, type ThemePack } from "@/lib/theme";
 import { ThemeTile } from "@/components/theme-builder/ThemeTile";
 import { PackPreview } from "@/components/theme-builder/PackPreview";
 import { appNameFromUrl, parsePasted } from "@/lib/setup";
@@ -522,8 +522,7 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
                 scene: pack.scene,
                 accentFrom: pack.dark.accentFrom,
                 accentTo: pack.dark.accentTo,
-                accentFromLight: undefined,
-                accentToLight: undefined,
+                ...packLightAccents(pack),
                 background: pack.dark.background,
                 foreground: pack.dark.foreground,
                 presetLight: undefined,

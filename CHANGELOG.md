@@ -95,6 +95,14 @@ here.
   one you pick as a preview of the dashboard in both modes, rather than
   three colour swatches. (#686)
 
+### Fixed
+
+- **A theme picked for the site keeps its light accent.** Picking a theme in
+  setup or under Admin → Site look stored only its dark accent, so light mode
+  wore that instead of the theme's own, and Look called light mode "your own
+  look". A site that picked its theme before this can pick it again to get
+  the light accent back. (#725)
+
 ## [3.5.1] - 2026-12-05
 
 ### Changed

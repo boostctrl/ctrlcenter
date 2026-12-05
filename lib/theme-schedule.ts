@@ -5,7 +5,7 @@
 // same answer.
 import { sunTimes } from "./solar";
 import type { ThemePack } from "./theme";
-import { packDesign, packKey, packScene } from "./theme";
+import { packDesign, packKey, packLightAccents, packScene } from "./theme";
 
 export type ThemeSchedule = {
   enabled: boolean;
@@ -191,8 +191,7 @@ export function themeWithPack<
     sceneLight: sameLight(pack.scene, packScene(pack, false)),
     accentFrom: pack.dark.accentFrom,
     accentTo: pack.dark.accentTo,
-    accentFromLight: sameLight(pack.dark.accentFrom, pack.light.accentFrom),
-    accentToLight: sameLight(pack.dark.accentTo, pack.light.accentTo),
+    ...packLightAccents(pack),
     background: pack.dark.background,
     foreground: pack.dark.foreground,
     backgroundLight: pack.light.background,

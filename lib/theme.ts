@@ -586,6 +586,15 @@ export function packDesign(pack: ThemePack, dark: boolean): DesignId {
 export function packScene(pack: ThemePack, dark: boolean): SceneId {
   return dark ? pack.scene : pack.sceneLight ?? pack.scene;
 }
+// The light accent a site theme stores for a pack (#725): the pack's own,
+// where it differs from the dark one; else none, and light follows dark.
+// Setup, Site look and the theme schedule apply a pack by this one rule.
+export function packLightAccents(pack: ThemePack): { accentFromLight?: string; accentToLight?: string } {
+  return {
+    accentFromLight: pack.light.accentFrom === pack.dark.accentFrom ? undefined : pack.light.accentFrom,
+    accentToLight: pack.light.accentTo === pack.dark.accentTo ? undefined : pack.light.accentTo,
+  };
+}
 
 // The built-in theme that mirrors the app's stock appearance (first in the list,
 // badged in the builder).
