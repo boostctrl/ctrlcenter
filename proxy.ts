@@ -54,6 +54,8 @@ const ADMIN_PREFIXES = [
   "/api/reauth",
   // What needs the admin, for the Overview page and the sidebar (#591).
   "/api/overview",
+  // What setup asks of the server (#685).
+  "/api/setup",
 ];
 
 function needsAuth(pathname: string): boolean {

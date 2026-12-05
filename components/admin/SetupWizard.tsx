@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
 import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
 import { packByRef, packKey, type ThemePack } from "@/lib/theme";
-import { appNameFromUrl, parsePastedUrls } from "@/lib/setup";
+import { appNameFromUrl, parsePasted } from "@/lib/setup";
 import CitySearch from "./CitySearch";
 import TwoFactor from "./TwoFactor";
 import ReauthDialog from "./ReauthDialog";
@@ -342,7 +342,8 @@ function AppsStep({ onSave }: StepProps) {
   // What this step has already added, so a retry after one add fails picks up
   // where it stopped instead of adding the earlier apps a second time (#464).
   const added = useRef(new Set<string>());
-  const urls = parsePastedUrls(text);
+  const { urls, skipped } = parsePasted(text);
+  const names = urls.map(appNameFromUrl);
   const addOnce = async (key: string, app: Record<string, unknown>) => {
     if (added.current.has(key)) return;
     // Starting on a success or a redirect, as an app added in the editor
@@ -354,7 +355,8 @@ function AppsStep({ onSave }: StepProps) {
     <StepForm
       onSubmit={() =>
         onSave(async () => {
-          for (const url of urls) await addOnce(`url:${url}`, { name: appNameFromUrl(url), url });
+          const icons = await iconsFor(names);
+          for (const [i, url] of urls.entries()) await addOnce(`url:${url}`, { name: names[i], url, ...(icons[i] ? { icon: icons[i] } : {}) });
           if (examples)
             for (const app of EXAMPLE_APPS) await addOnce(`example:${app.name}`, { ...app, monitor: false });
         })
@@ -366,13 +368,27 @@ function AppsStep({ onSave }: StepProps) {
         placeholder={"http://jellyfin.lan:8096\nhttps://nextcloud.example.com"}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        hint="One per line. Each becomes an app named after its address — rename it and pick an icon later."
+        hint="One per line. Each becomes an app named after its address, or its port when that's well known, with its icon when the name has one. Rename any of them later."
       />
-      {urls.length > 0 && (
-        <p className="text-sm text-ink-70" aria-live="polite">
-          {urls.length === 1 ? "1 app" : `${urls.length} apps`}: {urls.map(appNameFromUrl).join(", ")}
-        </p>
-      )}
+      <div aria-live="polite" className="flex flex-col gap-1 empty:hidden">
+        {urls.length > 0 && (
+          <p className="text-sm text-ink-70">
+            {urls.length === 1 ? "1 app" : `${urls.length} apps`}: {names.join(", ")}
+          </p>
+        )}
+        {skipped.length > 0 && (
+          <p className="text-sm text-ink-60">
+            {skipped.length === 1 ? "Skipped, not an address: " : `Skipped ${skipped.length}, not addresses: `}
+            {skipped.slice(0, 3).map((t, i) => (
+              <span key={i}>
+                {i > 0 && ", "}
+                <q className="break-all">{t.length > 60 ? `${t.slice(0, 60)}…` : t}</q>
+              </span>
+            ))}
+            {skipped.length > 3 && ` and ${skipped.length - 3} more`}
+          </p>
+        )}
+      </div>
       <ToggleRow
         label="Also add a few examples"
         hint="Nextcloud, Jellyfin, PhotoPrism and friends, at placeholder addresses to change later."
@@ -381,6 +397,19 @@ function AppsStep({ onSave }: StepProps) {
       />
     </StepForm>
   );
+}
+
+// An icon for each pasted app, by its name (#685), as the icon set has
+// them; none when the server can't say, which is no reason to stop.
+async function iconsFor(names: string[]): Promise<string[]> {
+  if (names.length === 0) return [];
+  const res = await fetch("/api/setup/icons", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ names }),
+  }).catch(() => null);
+  const body = (await res?.json().catch(() => null)) as { icons?: unknown } | null;
+  return res?.ok && Array.isArray(body?.icons) ? body.icons.map((i) => (typeof i === "string" ? i : "")) : [];
 }
 
 // The channel the alerts step adds. Saving the step again replaces it, as a

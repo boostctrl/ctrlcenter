@@ -53,6 +53,40 @@ describe("SetupWizard", () => {
     ]);
   });
 
+  // #685: pasted apps are named by a well-known port, get their icons, and
+  // the lines that aren't addresses are named.
+  it("names pasted apps by port, gives them icons, and says what it skipped", async () => {
+    const user = userEvent.setup();
+    const posted: { name: string; url: string; icon?: string }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/setup/icons") {
+          const { names } = JSON.parse(String(init?.body)) as { names: string[] };
+          return Response.json({ icons: names.map((n) => (n === "Jellyfin" ? "jellyfin" : n === "Nextcloud" ? "nextcloud" : "")) });
+        }
+        if (url === "/api/apps" && init?.method === "POST") {
+          const app = JSON.parse(String(init.body)) as { name: string; url: string; icon?: string };
+          posted.push({ name: app.name, url: app.url, ...(app.icon ? { icon: app.icon } : {}) });
+          return Response.json({ id: String(posted.length), ...app });
+        }
+        return Response.json({});
+      })
+    );
+    render(<SetupWizard settings={settings} packs={[]} twoFactorEnabled={false} />);
+    await user.click(screen.getByRole("button", { name: "Skip this step" }));
+    await user.type(screen.getByLabelText(/^Paste your apps' addresses/), "http://192.168.1.20:8096\nhttps://nextcloud.home.lan\nnot a url\n10.0.0.9:8080");
+    expect(screen.getByText(/^3 apps:/).textContent).toBe("3 apps: Jellyfin, Nextcloud, 10.0.0.9");
+    expect(screen.getByText(/Skipped, not an address/).textContent).toBe("Skipped, not an address: not a url");
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    await screen.findByText("Step 3 of 5");
+    expect(posted).toEqual([
+      { name: "Jellyfin", url: "http://192.168.1.20:8096", icon: "jellyfin" },
+      { name: "Nextcloud", url: "https://nextcloud.home.lan", icon: "nextcloud" },
+      { name: "10.0.0.9", url: "http://10.0.0.9:8080" },
+    ]);
+  });
+
   // #681: leaving partway lost the steps after the apps.
   it("records each step it moves on to, and resumes at the furthest", async () => {
     const user = userEvent.setup();

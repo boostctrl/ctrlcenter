@@ -85,6 +85,11 @@ here.
   the dashboard it just made, with a short note on where the admin is,
   rather than the admin's Overview. Skip setup still goes to the Overview.
   (#687)
+- **Setup's pasted apps come out tidier.** An app pasted as only an IP
+  address is named by its port when that's well known (8096 is Jellyfin,
+  32400 Plex, 8989 Sonarr and so on), each app gets its icon when the icon
+  set has one for its name, and the preview names any line it skipped
+  because it isn't an address. (#685)
 
 ## [3.5.1] - 2026-12-05
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { appNameFromUrl, needsSetup, parsePastedUrls } from "./setup";
+import { appNameFromUrl, appOfPort, needsSetup, parsePasted } from "./setup";
 import { configSchema } from "./schema";
 import { migrateV2toV3 } from "./config-migrate-v3";
 
@@ -32,16 +32,31 @@ describe("needsSetup", () => {
 });
 
 describe("pasted apps", () => {
-  it("finds the URLs, adds a missing scheme, skips the rest", () => {
-    expect(parsePastedUrls("jellyfin.lan:8096\nhttps://nas.lan/ , ftp://x\nnot a url!\nhttps://nas.lan")).toEqual([
-      "http://jellyfin.lan:8096",
-      "https://nas.lan",
-    ]);
+  it("finds the URLs, adds a missing scheme, and says what it skipped", () => {
+    expect(parsePasted("jellyfin.lan:8096\nhttps://nas.lan/ , ftp://x\nnot a url!\nhttps://nas.lan\n\n")).toEqual({
+      urls: ["http://jellyfin.lan:8096", "https://nas.lan"],
+      // A repeat isn't skipped, only left out.
+      skipped: ["ftp://x", "not a url!"],
+    });
   });
 
   it("names an app after its host", () => {
     expect(appNameFromUrl("http://jellyfin.lan:8096")).toBe("Jellyfin");
     expect(appNameFromUrl("https://photos.example.com")).toBe("Photos");
+    expect(appNameFromUrl("http://192.168.1.10")).toBe("192.168.1.10");
+  });
+
+  // #685: an address that's only an IP is named by a well-known port.
+  it("names an IP's app by its port when that's well known", () => {
+    expect(appNameFromUrl("http://192.168.1.20:8096")).toBe("Jellyfin");
+    expect(appNameFromUrl("http://10.0.0.5:32400")).toBe("Plex");
+    expect(appNameFromUrl("https://192.168.1.2:9443")).toBe("Portainer");
+    expect(appNameFromUrl("http://localhost:8123")).toBe("Home Assistant");
+    // Too common to say, or not known: the address it is.
     expect(appNameFromUrl("http://192.168.1.10:8080")).toBe("192.168.1.10");
+    expect(appNameFromUrl("http://192.168.1.10:12345")).toBe("192.168.1.10");
+    // A host names itself, whatever its port.
+    expect(appNameFromUrl("http://media.lan:8096")).toBe("Media");
+    expect(appOfPort(3000)).toBeNull();
   });
 });
