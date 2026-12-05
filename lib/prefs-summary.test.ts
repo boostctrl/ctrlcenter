@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { STYLESHEET_BACKGROUND, favoriteNames, summarizePrefs } from "./prefs-summary";
-import { BASE_THEMES, type ThemePack } from "./theme";
+import { BASE_THEMES, THEME_PACKS, type ThemePack } from "./theme";
 
 // Each side of the question, summed up (#637).
 const sum = (values: Record<string, string>, deviceDark = true, packs: ThemePack[] = []) =>
@@ -28,6 +28,33 @@ describe("summarizePrefs", () => {
     expect(sum({ "ctrlcenter:theme": "system", "ctrlcenter:activeTheme": JSON.stringify(own) }).look).toBe("Your own colors, following the device");
     const saved = [{ id: "t1", name: "Harbor", ...own, design: "glass", scene: "aurora", font: "inter", designLight: "glass", sceneLight: "aurora", fontLight: "inter" }];
     expect(sum({ "ctrlcenter:activeTheme": JSON.stringify(own), "ctrlcenter:themes": JSON.stringify(saved) }).look).toBe("Harbor");
+  });
+
+  // #705: a built-in theme worn in one mode read "Your own colors": both
+  // modes' colours were matched at once, and against no built-in theme.
+  it("names a built-in theme worn in the mode it shows, as the Look tab does", () => {
+    const bloom = THEME_PACKS.find((p) => p.name === "Bloom")!;
+    const stock = THEME_PACKS[0];
+    const worn = {
+      "ctrlcenter:theme": "dark",
+      "ctrlcenter:activeTheme": JSON.stringify({ dark: bloom.dark, light: stock.light }),
+      "ctrlcenter:design": JSON.stringify({ dark: bloom.design, light: null }),
+      "ctrlcenter:scene": JSON.stringify({ dark: bloom.scene, light: null }),
+    };
+    expect(sum(worn, true, THEME_PACKS).look).toBe("Bloom, dark");
+    expect(sum({ ...worn, "ctrlcenter:theme": "light" }, true, THEME_PACKS).look).toBe(`${stock.name}, light`);
+    // Its colours under another scene are no longer Bloom.
+    const changed = { ...worn, "ctrlcenter:scene": JSON.stringify({ dark: "aurora", light: null }) };
+    expect(sum(changed, true, THEME_PACKS).look).toBe("Your own colors, dark");
+  });
+
+  it("names a saved theme by the mode it shows", () => {
+    const mono = BASE_THEMES[0];
+    const harbor = { dark: { ...mono.dark, background: "#101820" }, light: { ...mono.light, background: "#f0f4f8" } };
+    const saved = [{ id: "t1", name: "Harbor", ...harbor, design: "glass", scene: "aurora", font: "inter", designLight: "glass", sceneLight: "aurora", fontLight: "inter" }];
+    const values = { "ctrlcenter:theme": "dark", "ctrlcenter:activeTheme": JSON.stringify({ dark: harbor.dark, light: mono.light }), "ctrlcenter:themes": JSON.stringify(saved) };
+    expect(sum(values).look).toBe("Harbor, dark");
+    expect(sum({ ...values, "ctrlcenter:theme": "light" }).look).toBe(`${mono.name}, light`);
   });
 
   it("names a site theme chosen under the themes-only policy", () => {

@@ -4,16 +4,18 @@
 import {
   ACTIVE_THEME_KEY,
   DENSITY_KEY,
+  DESIGN_KEY,
   FAVORITES_KEY,
   PACK_KEY,
   PREFS_KEY,
+  SCENE_KEY,
   THEMES_KEY,
   sanitizeCustomTheme,
   sanitizeModeColors,
   sanitizePrefs,
 } from "./prefs";
-import { BASE_THEMES, DENSITIES, colorSetsEqual, packByRef, type ModeColors, type ThemePack } from "./theme";
-import { MODE_KEY, type AccountPrefs } from "./account-prefs-keys";
+import { BASE_THEMES, DENSITIES, colorSetsEqual, packByRef, packDesign, packScene, type ColorSet, type ThemePack } from "./theme";
+import { MODE_KEY, type AccountPrefKey, type AccountPrefs } from "./account-prefs-keys";
 
 // A look's background (absent: the stylesheet's) and accent in one mode.
 export type Swatch = { background?: string; accent: string };
@@ -38,7 +40,6 @@ const json = (s: string | undefined): unknown => {
   }
 };
 
-const sameColors = (a: ModeColors, b: ModeColors) => colorSetsEqual(a.dark, b.dark) && colorSetsEqual(a.light, b.light);
 
 export function summarizePrefs(
   values: AccountPrefs,
@@ -48,22 +49,34 @@ export function summarizePrefs(
   const dark = mode === "light" ? false : mode === "dark" ? true : opts.deviceDark;
   const m = dark ? "dark" : "light";
 
+  // A per-mode choice ({ dark, light }), in the mode shown.
+  const inMode = (key: AccountPrefKey) => (json(values[key]) as Record<string, unknown> | null)?.[m] ?? null;
+
   const colors = sanitizeModeColors(json(values[ACTIVE_THEME_KEY]));
-  const packRef = (json(values[PACK_KEY]) as Record<string, unknown> | null)?.[m];
+  const packRef = inMode(PACK_KEY);
   const pack = typeof packRef === "string" ? packByRef(opts.packs, packRef) : undefined;
   const saved = Array.isArray(json(values[THEMES_KEY]))
     ? (json(values[THEMES_KEY]) as unknown[]).flatMap((t) => sanitizeCustomTheme(t) ?? [])
     : [];
+  // The look in the mode it shows, named as the Look tab names it (#705):
+  // a theme each mode wears on its own, by its colours there and, when this
+  // mode has one chosen, its surface and scene.
+  const design = inMode(DESIGN_KEY);
+  const scene = inMode(SCENE_KEY);
+  const wears = (c: ColorSet, d: string, s: string) =>
+    !!colors && colorSetsEqual(colors[m], c) && (design === null || design === d) && (scene === null || scene === s);
   const name = pack
     ? pack.name
     : colors
-      ? (saved.find((t) => sameColors(t, colors)) ?? BASE_THEMES.find((t) => sameColors(t, colors)))?.name ?? "Your own colors"
+      ? (opts.packs.find((p) => wears(p[m], packDesign(p, dark), packScene(p, dark))) ??
+          saved.find((t) => wears(t[m], dark ? t.design : t.designLight, dark ? t.scene : t.sceneLight)) ??
+          BASE_THEMES.find((t) => colorSetsEqual(colors[m], t[m])))?.name ?? "Your own colors"
       : "The site's theme";
   const modeWord = mode === "light" || mode === "dark" ? mode : mode === "system" ? "following the device" : null;
   const shown = pack ?? colors;
 
   const prefs = sanitizePrefs(json(values[PREFS_KEY]));
-  const densityId = (json(values[DENSITY_KEY]) as Record<string, unknown> | null)?.[m];
+  const densityId = inMode(DENSITY_KEY);
   const setup = [
     DENSITIES.find((d) => d.id === densityId)?.name,
     prefs.units === "imperial" ? "°F" : prefs.units === "metric" ? "°C" : undefined,

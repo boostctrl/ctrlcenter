@@ -74,6 +74,10 @@ here.
   its key or password reads "refused the sign-in" on the Overview and on
   its page, not "can't be reached": it answered. Any other error reads
   "isn't working". (#704)
+- **My account's Look line names a built-in theme.** After you picked a
+  theme such as Bloom for one mode, the overview read "Look: Your own
+  colors", while the Look tab said "Dark: Bloom". It now names the theme
+  worn in the mode you're seeing, as the Look tab does. (#705)
 
 ## [3.5.0] - 2026-12-05
 
