@@ -1,0 +1,107 @@
+{
+  "version": "1.23.16",
+  "notificationList": [
+    {
+      "id": 1,
+      "name": "Phone",
+      "active": 1,
+      "config": "{\"type\": \"ntfy\", \"ntfyserverurl\": \"https://ntfy.home.lan/\", \"ntfytopic\": \"homelab\"}"
+    },
+    {
+      "id": 2,
+      "name": "Household Discord",
+      "active": 1,
+      "config": "{\"type\": \"discord\", \"discordWebhookUrl\": \"https://discord.com/api/webhooks/1/placeholder\"}"
+    }
+  ],
+  "monitorList": [
+    {
+      "id": 100,
+      "name": "Media",
+      "type": "group"
+    },
+    {
+      "id": 101,
+      "name": "Infrastructure",
+      "type": "group"
+    },
+    {
+      "id": 1,
+      "name": "Plex",
+      "type": "http",
+      "url": "http://192.168.1.20:32400/web",
+      "interval": 60,
+      "maxretries": 2,
+      "accepted_statuscodes": [
+        "200-299",
+        "401"
+      ],
+      "parent": 100,
+      "active": 1
+    },
+    {
+      "id": 2,
+      "name": "Jellyfin",
+      "type": "keyword",
+      "url": "http://192.168.1.20:8096",
+      "keyword": "Jellyfin",
+      "interval": 60,
+      "parent": 100,
+      "active": 1
+    },
+    {
+      "id": 3,
+      "name": "NAS ping",
+      "type": "ping",
+      "hostname": "192.168.1.5",
+      "interval": 60,
+      "parent": 101,
+      "active": 1
+    },
+    {
+      "id": 4,
+      "name": "DNS",
+      "type": "dns",
+      "hostname": "home.lan",
+      "dns_resolve_server": "192.168.1.2",
+      "interval": 120,
+      "parent": 101,
+      "active": 1
+    },
+    {
+      "id": 5,
+      "name": "Proxmox port",
+      "type": "port",
+      "hostname": "192.168.1.10",
+      "port": 8006,
+      "interval": 60,
+      "parent": 101,
+      "active": 1
+    },
+    {
+      "id": 6,
+      "name": "Nightly backup",
+      "type": "push",
+      "pushToken": "abc123",
+      "interval": 86400,
+      "active": 1
+    },
+    {
+      "id": 7,
+      "name": "Cloud certificate",
+      "type": "http",
+      "url": "https://cloud.home.lan",
+      "expiryNotification": true,
+      "interval": 300,
+      "active": 1
+    },
+    {
+      "id": 8,
+      "name": "Old box (paused)",
+      "type": "http",
+      "url": "http://192.168.1.99",
+      "interval": 60,
+      "active": 0
+    }
+  ]
+}
