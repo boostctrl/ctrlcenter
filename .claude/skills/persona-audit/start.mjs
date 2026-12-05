@@ -39,13 +39,38 @@ if (!fs.existsSync(path.join(STANDALONE, "server.js"))) {
   console.error("No standalone build: run `npm run build` first.");
   process.exit(2);
 }
-// Assemble the standalone output as the Dockerfile ships it.
-for (const [from, to] of [
-  [path.join(ROOT, ".next", "static"), path.join(STANDALONE, ".next", "static")],
-  [path.join(ROOT, "public"), path.join(STANDALONE, "public")],
-]) {
-  fs.rmSync(to, { recursive: true, force: true });
-  fs.cpSync(from, to, { recursive: true });
+// Assemble the standalone output as the Dockerfile ships it, once per build.
+// An audit starts several instances at once from the same build: one copies
+// while the rest wait, then find it done (a copy each raced, and deleted
+// files from under each other).
+const buildId = fs.readFileSync(path.join(ROOT, ".next", "BUILD_ID"), "utf8").trim();
+const assembled = path.join(STANDALONE, ".persona-assembled");
+const lock = path.join(STANDALONE, ".persona-assembling");
+const isAssembled = () => fs.existsSync(assembled) && fs.readFileSync(assembled, "utf8") === buildId;
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+for (let waited = 0; !isAssembled(); waited += 200) {
+  try {
+    fs.mkdirSync(lock);
+  } catch {
+    // Another start is copying; a lock older than a minute was left by a crash.
+    if (waited > 60_000) fs.rmSync(lock, { recursive: true, force: true });
+    sleep(200);
+    continue;
+  }
+  try {
+    if (!isAssembled()) {
+      for (const [from, to] of [
+        [path.join(ROOT, ".next", "static"), path.join(STANDALONE, ".next", "static")],
+        [path.join(ROOT, "public"), path.join(STANDALONE, "public")],
+      ]) {
+        fs.rmSync(to, { recursive: true, force: true });
+        fs.cpSync(from, to, { recursive: true });
+      }
+      fs.writeFileSync(assembled, buildId);
+    }
+  } finally {
+    fs.rmSync(lock, { recursive: true, force: true });
+  }
 }
 
 const ADMIN = { username: "admin", password: "persona-admin-password" };
