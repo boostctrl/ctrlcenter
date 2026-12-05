@@ -312,11 +312,13 @@ function choicesOf(n: MemberNotifications, withEmail: boolean): BundledNotificat
 
 const DEFAULT_CHOICES = JSON.stringify(choicesOf(NO_NOTIFICATIONS, true));
 
-// Each account's choices, for the ones that have made any.
+// Each account's choices, for the ones that have made any. Read as they
+// stand without being kept: a backup isn't a reason to hold every account's
+// in memory.
 export async function exportMemberNotifications(ids: readonly string[], withEmail: boolean): Promise<Record<string, BundledNotifications>> {
   const out: Record<string, BundledNotifications> = {};
   for (const id of ids) {
-    const n = await readMemberNotifications(id).catch(() => null);
+    const n = await (state.cache.get(id) ? readMemberNotifications(id) : readFromDisk(id)).catch(() => null);
     if (!n) continue;
     const choices = choicesOf(n, withEmail);
     if (JSON.stringify(choicesOf(n, true)) !== DEFAULT_CHOICES) out[id] = choices;

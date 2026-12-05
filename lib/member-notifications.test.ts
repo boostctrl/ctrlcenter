@@ -8,6 +8,7 @@ import {
   NO_QUIET,
   addToFeeds,
   cleanNotifications,
+  exportMemberNotifications,
   pruneMemberNotifications,
   readMemberNotifications,
   removeMemberNotifications,
@@ -50,6 +51,15 @@ describe("a person's notifications", () => {
     expect(n.feed.map((e) => e.id)).toEqual(["a"]);
     const stat = await fs.stat(path.join(dir(), "sam.json"));
     expect(stat.mode & 0o777).toBe(0o600);
+  });
+
+  // #724: a backup reads them as they stand without holding them, so a
+  // file that changes afterwards is still read afresh.
+  it("are read for a backup without being held", async () => {
+    expect(await exportMemberNotifications(["sam"], true)).toEqual({});
+    await fs.mkdir(dir(), { recursive: true });
+    await fs.writeFile(path.join(dir(), "sam.json"), JSON.stringify({ version: 1, values: { apps: ["plex"] } }));
+    expect((await readMemberNotifications("sam")).apps).toEqual(["plex"]);
   });
 
   it("count what came after they last opened the feed", () => {
