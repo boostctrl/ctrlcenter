@@ -285,7 +285,12 @@ export default function QbittorrentDetail({
           label="Torrents"
           value={c.total}
           tone={c.errored > 0 ? "down" : undefined}
-          hint={[`${c.downloading} downloading`, `${c.seeding} seeding`, c.errored ? `${c.errored} errored` : null]
+          hint={[
+            `${c.downloading} downloading`,
+            c.stalled ? `${c.stalled} stalled` : null,
+            `${c.seeding} seeding`,
+            c.errored ? `${c.errored} errored` : null,
+          ]
             .filter(Boolean)
             .join(" · ")}
         />

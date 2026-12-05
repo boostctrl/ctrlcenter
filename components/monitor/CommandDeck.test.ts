@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
-import { shadowedTautullis, vitalsOf } from "./CommandDeck";
+import { deckTrouble, shadowedTautullis, vitalsOf } from "./CommandDeck";
 
 // The Integrations page's Streams total (#545, #664): Plex's streams, read
 // directly or through Tautulli, and Jellyfin's, a server counted once.
@@ -32,5 +32,39 @@ describe("the Streams total", () => {
 
   it("isn't there with nothing to count", () => {
     expect(streams([])).toBeUndefined();
+  });
+});
+
+// #722: an errored torrent never reached the deck's Problems.
+describe("the deck's problems", () => {
+  const qbit = (errored: { hash: string; name: string }[]): MonitorEntry => ({
+    id: "qbittorrent",
+    type: "qbittorrent",
+    label: "Downloads",
+    ...status,
+    data: {
+      downSpeed: 0,
+      upSpeed: 0,
+      counts: { total: 4, downloading: 1, seeding: 1, paused: 0, errored: errored.length, stalled: 0 },
+      torrents: [],
+      stalled: [],
+      errored,
+      external: null,
+    },
+  });
+
+  it("lists a client's errored torrents, as a warning", () => {
+    const one = deckTrouble([qbit([{ hash: "h1", name: "Debian 13" }])]);
+    expect(one.degraded).toBe(true);
+    expect(one.attention).toBe(false);
+    expect(one.problems).toEqual([
+      { tone: "warn", message: "A torrent errored: Debian 13", source: "Downloads", href: expect.stringContaining("qbittorrent") },
+    ]);
+    const three = deckTrouble([qbit(["a", "b", "c"].map((n, i) => ({ hash: `h${i}`, name: n })))]);
+    expect(three.problems[0].message).toBe("3 torrents errored: a, b and 1 more");
+  });
+
+  it("has nothing to say about a client with none", () => {
+    expect(deckTrouble([qbit([])])).toMatchObject({ degraded: false, attention: false, problems: [] });
   });
 });

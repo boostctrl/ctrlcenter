@@ -188,7 +188,9 @@ export function guardedClient(entry: MonitorEntry | undefined): GuardedClient | 
     id: entry.id,
     label: entry.label,
     transferring: d.downSpeed > 0 || d.upSpeed > 0,
-    active: d.counts.downloading + d.counts.seeding,
+    // A stalled download still talks to trackers and peers, so it's as
+    // active as one moving data, for the guard (#722).
+    active: d.counts.downloading + d.counts.stalled + d.counts.seeding,
     address: d.external ?? null,
   };
 }

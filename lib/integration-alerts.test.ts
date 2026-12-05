@@ -147,6 +147,7 @@ describe("the other types' conditions", () => {
       counts: { total: 9, downloading: count, seeding: 0, paused: 0, errored: 0, stalled: count },
       torrents: [],
       stalled,
+      errored: [],
       external: null,
     });
     const read = CONDITION_READERS.qbittorrent!.stalled;
@@ -161,6 +162,25 @@ describe("the other types' conditions", () => {
     // More stalled than the snapshot names: one dropping off the list may
     // only have been crowded out, so it says nothing.
     expect(read(snap([{ hash: "h1", name: "a" }], 80), ctx())?.gone).toBeNull();
+  });
+
+  // #722: an errored torrent never raised an alert.
+  it("reads qBittorrent's errored torrents, at once", () => {
+    const snap = (errored: QbittorrentSnapshot["errored"], count = errored.length): QbittorrentSnapshot => ({
+      downSpeed: 0,
+      upSpeed: 0,
+      counts: { total: 9, downloading: 0, seeding: 0, paused: 0, errored: count, stalled: 0 },
+      torrents: [],
+      stalled: [],
+      errored,
+      external: null,
+    });
+    const read = CONDITION_READERS.qbittorrent!.errored;
+    const r = read(snap([{ hash: "h2", name: "Debian 13" }]), ctx());
+    expect(items(r)).toEqual({ h2: { bad: true, text: "download errored: Debian 13" } });
+    expect(r?.gone?.("download errored: Debian 13")).toBe("no longer errored: Debian 13");
+    expect(r?.holdMs ?? 0).toBe(0);
+    expect(read(snap([{ hash: "h2", name: "a" }], 80), ctx())?.gone).toBeNull();
   });
 
   it("reads UniFi's devices, one never seen connected as no news", () => {
@@ -792,6 +812,7 @@ describe("checkIntegrationAlerts, the other types", () => {
         counts: { total: 5, downloading: stalled.length, seeding: 0, paused: 0, errored: 0, stalled: stalled.length },
         torrents: [],
         stalled: stalled.map((name) => ({ hash: `h-${name}`, name })),
+        errored: [],
         external: null,
       });
 

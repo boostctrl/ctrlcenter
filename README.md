@@ -71,7 +71,7 @@ Built with Next.js 16, React 19, and Tailwind v4.
   number crosses its warn or critical threshold, and so can your
   **integrations**: a TrueNAS pool that isn't healthy, a Sonarr or Radarr
   health check failing, a Portainer container stopping, a UniFi device going
-  offline, a qBittorrent download stalled, a Gluetun VPN tunnel down or
+  offline, a qBittorrent download stalled or errored, a Gluetun VPN tunnel down or
   qBittorrent reaching the internet around it.
   Each channel picks its
   events and what it hears about, and can keep **quiet hours**: a nightly
@@ -480,7 +480,8 @@ integrations:               # the private Integrations page's connections, any
       alertOn: [pool, alert, app] }  # alert when a pool isn't healthy, TrueNAS
                                      # raises an alert, or an app stops
   # alertOn by type: truenas pool | alert | app; sonarr and radarr health;
-  # portainer container; unifi device; qbittorrent stalled; gluetun tunnel | leak
+  # portainer container; unifi device; qbittorrent stalled | errored;
+  # gluetun tunnel | leak
   - { id: qbittorrent, type: qbittorrent, url: "http://qbittorrent:8080",
       username: admin, password: "${QBIT_PASS}",
       alertOn: [stalled],            # alert when a download gets no data...

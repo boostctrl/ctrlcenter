@@ -12,6 +12,15 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **qBittorrent tells you about errored torrents.** A torrent in error, or
+  whose files are missing, now has an alert of its own: turn on **A torrent
+  errors** in the integration's **Alerts**. It's also listed under the
+  Integrations page's problems. A stalled download is no longer counted as
+  downloading on the tile, the card and the page: it's counted as stalled.
+  (#722)
+
 ### Changed
 
 - **The sign-in page names the founding account only while it's the only

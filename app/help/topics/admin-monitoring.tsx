@@ -367,7 +367,9 @@ export function Alerts() {
           <li>
             <strong>qBittorrent:</strong> a download gets no data for
             longer than the time you set there (half an hour to begin
-            with).
+            with), or a torrent errors or loses its files. The
+            Integrations page lists errored torrents under its problems
+            too.
           </li>
           <li>
             <strong>Gluetun:</strong> the VPN tunnel goes down, or the

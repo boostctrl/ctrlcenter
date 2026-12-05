@@ -336,41 +336,42 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
   return out;
 }
 
-export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapshot; now: number | null }) {
-  const entries = snapshot.map((e) => ({
-    label: e.label,
-    state: serviceState(e),
-    alert: tileContent(e, now, "admin").alert === true,
-  }));
-  const n = (s: ServiceState) => entries.filter((x) => x.state === s).length;
-  const live = n("live");
-  const stale = n("stale");
-  const offline = n("unreachable");
-  const disabled = n("disabled");
-  const connected = live + stale + offline;
+type Problem = { tone: "down" | "warn"; message: string; source: string; href: string };
 
+// The names an errored-torrent problem gives, past which it counts.
+const ERRORED_NAMED = 2;
+
+// What the deck says is wrong, each linking to the page that shows it: a
+// VPN guard tripped, the TrueNAS alerts, any integration that can't be
+// reached (#509) or that answered and refused its key (#704), and a
+// client's errored torrents (#722). `attention` is the deck's red: an
+// integration offline, a guard tripped or a critical alert. `degraded` is
+// its amber: an integration answering with old data, or torrents in error.
+// Exported for the unit tests.
+export function deckTrouble(snapshot: MonitorSnapshot): {
+  alerts: { level: string; message: string }[];
+  guards: { entry: MonitorEntry; verdict: ReturnType<typeof guardVerdict> }[];
+  attention: boolean;
+  degraded: boolean;
+  problems: Problem[];
+} {
+  const offline = snapshot.filter((e) => serviceState(e) === "unreachable");
+  const stale = snapshot.filter((e) => serviceState(e) === "stale").length;
   const alerts = snapshot.flatMap((e) => (e.type === "truenas" ? (e.data?.alerts ?? []) : []));
   // A VPN that is down, or torrents moving outside it (#205). One that
   // can't be reached is counted with the offline ones.
   const guards = snapshot.flatMap((e) => {
     if (e.type !== "gluetun" || !e.data || serviceState(e) === "unreachable") return [];
     const v = guardVerdict(e.data);
-    return v.level === "bad" ? [{ entry: e, verdict: v }] : [];
+    return v.level === "bad" ? [{ entry: e as MonitorEntry, verdict: v }] : [];
   });
-  const attention = offline > 0 || guards.length > 0 || alerts.some((a) => a.level === "critical");
-  const tone: Tone = attention ? "down" : stale > 0 ? "warn" : connected > 0 ? "up" : "muted";
-  const verdict = attention
-    ? "Attention needed"
-    : stale > 0
-      ? "Running degraded"
-      : connected > 0
-        ? "All systems normal"
-        : "No integrations connected";
-
-  // What's wrong, each linking to the page that shows it: the TrueNAS
-  // alerts, then any integration that can't be reached (#509), or that
-  // answered and refused its key (#704).
-  const problems: { tone: "down" | "warn"; message: string; source: string; href: string }[] = [
+  const errored = snapshot.flatMap((e) =>
+    e.type === "qbittorrent" && e.data && e.data.counts.errored > 0 && serviceState(e) !== "unreachable"
+      ? [{ entry: e as MonitorEntry, count: e.data.counts.errored, names: e.data.errored.map((t) => t.name) }]
+      : []
+  );
+  const attention = offline.length > 0 || guards.length > 0 || alerts.some((a) => a.level === "critical");
+  const problems: Problem[] = [
     ...guards.map(({ entry, verdict }) => ({
       tone: "down" as const,
       message: `${verdict.headline}. ${verdict.detail}`,
@@ -387,16 +388,50 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
           }))
         : []
     ),
-    ...snapshot
-      .filter((e) => serviceState(e) === "unreachable")
-      .map((e) => ({
-        tone: "down" as const,
-        message: troubleLine(e.error),
-        source: e.label,
-        href: page(e.id),
-      })),
+    ...offline.map((e) => ({
+      tone: "down" as const,
+      message: troubleLine(e.error),
+      source: e.label,
+      href: page(e.id),
+    })),
+    ...errored.map(({ entry, count, names }) => {
+      const shown = names.slice(0, ERRORED_NAMED);
+      const rest = count - shown.length;
+      const list = rest > 0 ? `${shown.join(", ")} and ${rest} more` : shown.join(" and ");
+      return {
+        tone: "warn" as const,
+        message: count === 1 ? `A torrent errored: ${list}` : `${count} torrents errored: ${list}`,
+        source: entry.label,
+        href: page(entry.id),
+      };
+    }),
   ];
-  const showProblems = (attention || stale > 0) && problems.length > 0;
+  return { alerts, guards, attention, degraded: stale > 0 || errored.length > 0, problems };
+}
+
+export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapshot; now: number | null }) {
+  const entries = snapshot.map((e) => ({
+    label: e.label,
+    state: serviceState(e),
+    alert: tileContent(e, now, "admin").alert === true,
+  }));
+  const n = (s: ServiceState) => entries.filter((x) => x.state === s).length;
+  const live = n("live");
+  const stale = n("stale");
+  const offline = n("unreachable");
+  const disabled = n("disabled");
+  const connected = live + stale + offline;
+
+  const { alerts, guards, attention, degraded, problems } = deckTrouble(snapshot);
+  const tone: Tone = attention ? "down" : degraded ? "warn" : connected > 0 ? "up" : "muted";
+  const verdict = attention
+    ? "Attention needed"
+    : degraded
+      ? "Running degraded"
+      : connected > 0
+        ? "All systems normal"
+        : "No integrations connected";
+  const showProblems = (attention || degraded) && problems.length > 0;
   const PROBLEM_CAP = 5;
   const summary = attention
     ? [

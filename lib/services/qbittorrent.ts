@@ -78,7 +78,8 @@ export type QbittorrentSnapshot = {
     seeding: number;
     paused: number;
     errored: number;
-    // Of the downloading: those getting no data (qBittorrent's stalledDL).
+    // Downloads getting no data (qBittorrent's stalledDL), counted apart
+    // from the downloading, which are moving data (#722).
     stalled: number;
   };
   // The most interesting torrents — actively transferring first, then
@@ -87,13 +88,16 @@ export type QbittorrentSnapshot = {
   // The stalled downloads by name, past the card's short list, for the
   // alert that watches them (#540). Capped at STALLED_LIST_CAP.
   stalled: { hash: string; name: string }[];
+  // The torrents in error, missing files included, for the alert and the
+  // Integrations deck's problems (#722). Capped at STALLED_LIST_CAP too.
+  errored: { hash: string; name: string }[];
   // The address the internet sees it at, as it last detected it (5.1 and
   // later report this; null before that or until it has detected one). The
   // VPN guard compares it with the tunnel's (#205).
   external: { v4: string | null; v6: string | null } | null;
 };
 
-// How many stalled downloads the snapshot names.
+// How many stalled downloads, and errored torrents, the snapshot names.
 export const STALLED_LIST_CAP = 50;
 
 // How many torrents the snapshot carries. The card is a glanceable summary,
@@ -475,6 +479,7 @@ function summarize(state: QbitSyncState): {
   counts: QbittorrentSnapshot["counts"];
   sorted: QbittorrentTorrent[];
   stalled: QbittorrentSnapshot["stalled"];
+  errored: QbittorrentSnapshot["errored"];
   external: QbittorrentSnapshot["external"];
 } {
   // Entries, not values: the map key IS the torrent's info-hash, which the
@@ -506,10 +511,13 @@ function summarize(state: QbitSyncState): {
   // A stalled download is qBittorrent's own stalledDL and nothing else: the
   // "stalled" bucket also takes a state this version doesn't know, which
   // mustn't raise an alert.
-  const stalled = rows
-    .filter(([, t]) => t.state === "stalledDL")
-    .map(([hash, t]) => ({ hash, name: typeof t.name === "string" ? t.name : "(unnamed)" }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const named = (keep: (state: unknown) => boolean) =>
+    rows
+      .filter(([, t]) => keep(t.state))
+      .map(([hash, t]) => ({ hash, name: typeof t.name === "string" ? t.name : "(unnamed)" }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  const stalled = named((state) => state === "stalledDL");
+  const errored = named((state) => state === "error" || state === "missingFiles");
 
   const counts = {
     total: torrents.length,
@@ -520,14 +528,13 @@ function summarize(state: QbitSyncState): {
     stalled: stalled.length,
   };
   for (const t of torrents) {
-    // "downloading" is the active download phase only — actually downloading,
-    // or stalled (wants data, no peers right now). Queued and checking are
-    // deliberately NOT counted here: a queue-capped client sitting at 0 B/s
-    // must not read as "N downloading" when nothing is moving (they still
-    // count toward `total`). error is its own bucket so they don't fall into
-    // it either.
-    if (t.state === "downloading" || t.state === "stalled")
-      counts.downloading += 1;
+    // "downloading" is a download moving data only. A stalled one (wants
+    // data, no peers right now) is counted as stalled instead (#722), and
+    // queued and checking are deliberately NOT counted here: a queue-capped
+    // client sitting at 0 B/s must not read as "N downloading" when nothing
+    // is moving (they still count toward `total`). error is its own bucket
+    // so they don't fall into it either.
+    if (t.state === "downloading") counts.downloading += 1;
     else if (t.state === "seeding") counts.seeding += 1;
     else if (t.state === "paused") counts.paused += 1;
     else if (t.state === "error") counts.errored += 1;
@@ -546,6 +553,7 @@ function summarize(state: QbitSyncState): {
     counts,
     sorted,
     stalled: stalled.slice(0, STALLED_LIST_CAP),
+    errored: errored.slice(0, STALLED_LIST_CAP),
     external: externalAddress(state.serverState),
   };
 }
@@ -564,8 +572,8 @@ export async function getQbittorrentSnapshot(
 ): Promise<QbittorrentSnapshot> {
   const base = serviceBase(cfg.url);
   const state = await syncMaindata(base, cfg);
-  const { downSpeed, upSpeed, counts, sorted, stalled, external } = summarize(state);
-  return { downSpeed, upSpeed, counts, torrents: sorted.slice(0, TORRENT_LIST_CAP), stalled, external };
+  const { downSpeed, upSpeed, counts, sorted, stalled, errored, external } = summarize(state);
+  return { downSpeed, upSpeed, counts, torrents: sorted.slice(0, TORRENT_LIST_CAP), stalled, errored, external };
 }
 
 // The detail view (#208): the same overview with a much larger torrent list and

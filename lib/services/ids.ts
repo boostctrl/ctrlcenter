@@ -138,6 +138,11 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
         hint: "It gets no data for longer than the time below. Cleared when it moves again, finishes, or is paused or removed.",
         after: { label: "Stalled for (minutes)", minutes: 30, min: 5, max: 1440 },
       },
+      {
+        id: "errored",
+        label: "A torrent errors",
+        hint: "qBittorrent marks it errored, or its files are missing. Cleared when it's rechecked, resumed or removed.",
+      },
     ],
   },
   sonarr: {

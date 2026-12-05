@@ -89,6 +89,7 @@ const arrHealth: Reader<ServiceSnapshotMap["sonarr"]> = (d) =>
       };
 
 const STALLED = "download stalled: ";
+const ERRORED = "download errored: ";
 
 // The containers of the environments a Portainer snapshot lists, as the
 // loader below read them; null for an environment it couldn't read.
@@ -106,6 +107,15 @@ export const CONDITION_READERS: Readers = {
           ? null
           : (warned) => `no longer stalled: ${warned.startsWith(STALLED) ? warned.slice(STALLED.length) : warned}`,
       holdMs: (ctx ? alertAfterMinutes(ctx.integration, "stalled") : 0) * 60_000,
+    }),
+    // A torrent in error, missing files included (#722): said at once, as
+    // nothing clears it but someone acting on it.
+    errored: (d) => ({
+      items: new Map(d.errored.map((t): [string, ItemReading] => [t.hash, { bad: true, text: ERRORED + t.name }])),
+      gone:
+        d.counts.errored > d.errored.length
+          ? null
+          : (warned) => `no longer errored: ${warned.startsWith(ERRORED) ? warned.slice(ERRORED.length) : warned}`,
     }),
   },
   sonarr: { health: arrHealth },

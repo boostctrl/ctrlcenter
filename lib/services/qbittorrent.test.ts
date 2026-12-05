@@ -195,13 +195,16 @@ describe("getQbittorrentSnapshot", () => {
 
     expect(snap.counts).toEqual({
       total: 10,
-      downloading: 2, // downloading + stalledDL
+      // Moving data only: a stalled download isn't counted as downloading
+      // (#722).
+      downloading: 1,
       seeding: 1,
       paused: 6, // pausedDL ×5 + stoppedUP
       errored: 1,
-      stalled: 1, // the stalledDL, also among the downloading
+      stalled: 1, // the stalledDL
     });
     expect(snap.stalled).toEqual([{ hash: "h1", name: "stalled-dl" }]);
+    expect(snap.errored).toEqual([{ hash: "h3", name: "broken" }]);
     expect(snap.torrents).toHaveLength(TORRENT_LIST_CAP);
     // Actively transferring first, fastest first.
     expect(snap.torrents[0].name).toBe("active-dl");
@@ -229,6 +232,18 @@ describe("getQbittorrentSnapshot", () => {
     expect(snap.stalled.map((t) => t.name)).toEqual(Array.from({ length: 12 }, (_, i) => `stuck ${String(i + 1).padStart(2, "0")}`));
     expect(snap.stalled[0]).toEqual({ hash: "h0", name: "stuck 01" });
     expect(snap.torrents).toHaveLength(TORRENT_LIST_CAP);
+  });
+
+  // #722: the errored-torrent alert and the Integrations deck read these.
+  it("names every errored torrent, missing files included", async () => {
+    const raw = (name: string, state: string) => ({ name, state, progress: 0.2, dlspeed: 0, upspeed: 0, size: 10 });
+    stubQbit({ torrents: [raw("lost", "missingFiles"), raw("bad", "error"), raw("fine", "downloading")] });
+    const snap = await getQbittorrentSnapshot(CFG);
+    expect(snap.counts.errored).toBe(2);
+    expect(snap.errored).toEqual([
+      { hash: "h1", name: "bad" },
+      { hash: "h0", name: "lost" },
+    ]);
   });
 
   // #205: the VPN guard compares this with the tunnel's address.
@@ -271,9 +286,11 @@ describe("getQbittorrentSnapshot", () => {
     });
     const snap = await getQbittorrentSnapshot(CFG);
     expect(snap.counts.total).toBe(4);
-    // Only downloading + stalledDL — a queue-capped client at 0 B/s must not
-    // read as "2 downloading" when nothing is moving.
-    expect(snap.counts.downloading).toBe(2);
+    // Only the one moving data — a queue-capped client at 0 B/s must not
+    // read as "2 downloading" when nothing is moving, and the stalled one is
+    // counted as stalled (#722).
+    expect(snap.counts.downloading).toBe(1);
+    expect(snap.counts.stalled).toBe(1);
   });
 
   it("accepts a torrent list larger than the default body cap", async () => {

@@ -73,7 +73,7 @@ export const GLANCES: {
   [K in ServiceId]: (data: ServiceSnapshotMap[K], now: number | null) => Glance;
 } = {
   qbittorrent: (d) => {
-    const { total, downloading, seeding, paused, errored } = d.counts;
+    const { total, downloading, seeding, paused, errored, stalled } = d.counts;
     if (total === 0)
       return { center: "0", caption: "torrents", lines: ["No torrents"] };
     const speeds = `↓ ${formatSpeed(d.downSpeed)}  ↑ ${formatSpeed(d.upSpeed)}`;
@@ -88,7 +88,9 @@ export const GLANCES: {
       );
     } else {
       lines.push(`${seeding} seeding · ${paused} paused`);
-      if (errored > 0) lines.push(`${errored} errored`);
+      // Stalled downloads aren't downloading (#722), but are still waiting.
+      const waiting = [stalled > 0 ? `${stalled} stalled` : null, errored > 0 ? `${errored} errored` : null].filter(Boolean);
+      if (waiting.length) lines.push(waiting.join(" · "));
     }
     return {
       center: String(downloading > 0 ? downloading : total),
