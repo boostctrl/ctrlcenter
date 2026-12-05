@@ -231,7 +231,7 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
 
   // Sharing as text (#329): the current look as a code on the clipboard, a
   // pasted code (or link) adopted into the saved list and applied, and a
-  // /you#theme=<code> link (or the older /settings one) handled once on arrival. Status lines sit in
+  // /account#theme=<code> link (or an older /you or /settings one) handled once on arrival. Status lines sit in
   // the Your-themes section like the file import's.
   const [codeStatus, setCodeStatus] = useState<string | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);

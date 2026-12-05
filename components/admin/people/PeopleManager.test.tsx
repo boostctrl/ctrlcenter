@@ -262,7 +262,7 @@ describe("Accounts: an account's editor (#590)", () => {
     mount("admin");
     const editor = await screen.findByRole("region", { name: "Edit Jordan" });
     expect(within(editor).queryByRole("button", { name: /Remove account|Disable/ })).toBeNull();
-    expect(within(editor).getByRole("link", { name: "My account" }).getAttribute("href")).toBe("/you");
+    expect(within(editor).getByRole("link", { name: "My account" }).getAttribute("href")).toBe("/account");
     expect((within(editor).getByRole("combobox", { name: /^Role/ }) as HTMLSelectElement).disabled).toBe(true);
   });
 });

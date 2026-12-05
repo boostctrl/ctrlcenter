@@ -24,7 +24,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
   const { id } = await params;
   if (id === viewer.account.id) {
-    return NextResponse.json({ error: "Change your own password on your account page" }, { status: 400 });
+    return NextResponse.json({ error: "Change your own password under My account → Sign-in" }, { status: 400 });
   }
   const account = findAccount(config.auth, id);
   if (!account) return NextResponse.json({ error: "No such account" }, { status: 404 });

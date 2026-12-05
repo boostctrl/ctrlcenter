@@ -101,7 +101,7 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
             id: `admin:${t.id}`,
             kind: "setting",
             label: t.label,
-            meta: t.kind === "page" ? (t.href === "/you" ? "Your page" : "Admin page") : t.where,
+            meta: t.kind === "page" ? (t.href === "/account" ? "Your page" : "Admin page") : t.where,
             href: t.href,
             ...(t.card ? { card: t.card } : {}),
             newTab: false,

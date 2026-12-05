@@ -19,7 +19,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   }
   const { id } = await params;
   if (id === viewer.account.id) {
-    return NextResponse.json({ error: "Turn your own second factor off on your account page" }, { status: 400 });
+    return NextResponse.json({ error: "Turn your own second factor off under My account → Sign-in" }, { status: 400 });
   }
   const account = findAccount(config.auth, id);
   if (!account) return NextResponse.json({ error: "No such account" }, { status: 404 });

@@ -67,7 +67,7 @@ describe("DELETE /api/accounts/[id]/passkeys/[passkeyId] (#577)", () => {
     expect((await remove("sam", "cred-admin")).status).toBe(404);
     const own = await remove("admin", "cred-admin");
     expect(own.status).toBe(400);
-    expect(await json(own)).toEqual({ error: "Remove your own passkeys on your account page" });
+    expect(await json(own)).toEqual({ error: "Remove your own passkeys under My account → Sign-in" });
     expect(await keysOf("admin")).toEqual(["cred-admin"]);
   });
 });

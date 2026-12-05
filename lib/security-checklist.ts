@@ -108,7 +108,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
           id: "totp",
           level: "bad",
           title: "Two-factor authentication",
-          detail: "Off: anyone with the password can sign in. Turn it on from your account page before exposing the portal.",
+          detail: "Off: anyone with the password can sign in. Turn it on under My account → Sign-in before exposing the portal.",
         }
   );
 
@@ -296,7 +296,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
               level: "warn",
               title: "Signing in without the provider",
               detail:
-                "No admin account has a password or a passkey, so nobody can administer the portal while the sign-in provider is down. Add a passkey from your account page, or set a password for an admin in Admin → Accounts & groups.",
+                "No admin account has a password or a passkey, so nobody can administer the portal while the sign-in provider is down. Add a passkey under My account → Sign-in, or set a password for an admin in Admin → Accounts & groups.",
             }
           : {
               id: "fallback",

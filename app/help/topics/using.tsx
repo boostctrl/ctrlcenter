@@ -219,7 +219,7 @@ export function YourSettings() {
     <>
       <Part title="Your preferences">
         <P>
-          Your own settings are one page: <A href="/you">My account</A> once
+          Your own settings are one page: <A href="/account">My account</A> once
           you&apos;ve signed in, <strong>Settings</strong> before (in the site
           bar&apos;s menu, and the bottom bar on a phone). Its sections run down the side, each saying
           where it stands, and open beside them; on a phone they&apos;re a
@@ -262,7 +262,7 @@ export function YourSettings() {
           <li>
             <strong>Greeting name.</strong> The name shown in &ldquo;Good
             evening, …&rdquo;. Signed in, it&apos;s your account&apos;s name,
-            changed under <A href="/you?section=profile">Profile</A>.
+            changed under <A href="/account?section=profile">Profile</A>.
           </li>
           <li>
             <strong>Time zone.</strong> Used by the clock and the calendar.
@@ -287,7 +287,7 @@ export function YourSettings() {
       </Part>
       <Part title="Themes and looks">
         <P>
-          Your themes, under <A href="/you?section=look">Look</A>, make the
+          Your themes, under <A href="/account?section=look">Look</A>, make the
           dashboard yours. The site&apos;s themes and your own are tiles;
           press one to put it on, and its editor opens under its row, with{" "}
           <em>Dark</em> and <em>Light</em> in its header and the parts of
@@ -343,7 +343,7 @@ export function YourSettings() {
           usual theme. To carry a look elsewhere, <em>Copy as code</em> in
           one of your themes&apos; editors puts it on the clipboard as a short
           code; <em>Paste a code</em> in another browser applies and saves
-          it, and a link of the form <Code>/you#theme=&lt;code&gt;</Code>{" "}
+          it, and a link of the form <Code>/account#theme=&lt;code&gt;</Code>{" "}
           offers to do the same on arrival, naming any wallpaper host that
           isn&apos;t this site&apos;s, and changes nothing until you accept.{" "}
           <em>Import a file</em> and <em>Export them all</em> move your whole
@@ -444,7 +444,8 @@ export function YourAccount() {
       </Part>
       <Part title="Sessions">
         <P>
-          <strong>Sessions</strong>, on your account page, lists the
+          <strong>Sessions</strong>, under{" "}
+          <A href="/account?section=sessions">My account</A>, lists the
           browsers you are signed in on and lets you end any of them, or
           sign out everywhere else after using a shared device.{" "}
           <strong>Admin → Security</strong> lists everyone&apos;s.

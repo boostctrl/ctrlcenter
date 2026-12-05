@@ -140,9 +140,12 @@ Built with Next.js 16, React 19, and Tailwind v4.
   site-wide **announcement banner** for notices or maintenance windows, with a
   tone and an optional visitor dismiss.
 
-- **Per-visitor personalization, no accounts.** Each visitor sets a greeting name,
-  timezone, weather location/units, and their whole theme from **/settings** — all
-  stored in their own browser, never on the server.
+- **Personal settings, signed in or not.** **My account** (`/account`) holds
+  each account's own look, time zone, weather location and units, favorites
+  and what it hides from its dashboard, kept with the account on every device
+  it signs in on, beside its profile, sign-in, sessions and API tokens. A
+  visitor gets the same look, preferences and favorites there as
+  **Settings**, stored in their own browser, never on the server.
 
 - **A drag-and-drop home page.** Every widget lives on a 24-column grid. Signed-in
   admins get an **Edit layout** mode on the home page: reorder by dragging, resize
@@ -310,7 +313,7 @@ settings:
   timezone: America/Chicago # IANA timezone, used for the date + greeting
   siteUrl: https://home.example.com  # where you open it; what an alert about a
                             # widget links to (blank: no link)
-  theme:                    # site-wide default (visitors can override in /settings)
+  theme:                    # site-wide default (each person can override it in My account)
     mode: system            # system | light | dark
     design: glass           # glass aero flat soft minimal bold cyber clay frost outline paper gradient aura emboss carve stripe sketch console
     scene: aurora           # aurora abyss nebula grid starfield waves rays traces dots horizon orbit peaks rain fireflies blueprint prisms petals comets topography snow embers bokeh beams bubbles glyphs none
@@ -526,7 +529,7 @@ on: the person opens it and chooses their own password. It works once, for 72
 hours. (A first password to hand over is still there for those who prefer
 it, and **Send reset link** does the same for a forgotten password.) Every
 account, admins included, has its own display name, password, optional
-two-factor, passkeys and sessions, kept at `/account`; an admin can remove a
+two-factor, passkeys and sessions, on **My account** (`/account`); an admin can remove a
 lost passkey or turn off a lost authenticator from the account's row. The
 accounts live under `auth.users` in `config.yaml`, written by the app; a
 link that hasn't been used yet is kept, as a hash, in `invites.json` beside

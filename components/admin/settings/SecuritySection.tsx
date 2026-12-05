@@ -41,7 +41,7 @@ export default function SecuritySection({ me }: { me: { twoFactor: boolean; pass
           <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${second.on ? "bg-status-up" : "bg-status-warning"}`} />
           <span className={second.on ? "text-ink-90" : "text-status-warning"}>{second.text}</span>
         </p>
-        <Link href="/you?section=sign-in" className={buttonClasses("ghost", "sm")}>
+        <Link href="/account?section=sign-in" className={buttonClasses("ghost", "sm")}>
           Open your sign-in
         </Link>
       </div>

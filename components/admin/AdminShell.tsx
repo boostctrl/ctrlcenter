@@ -286,7 +286,7 @@ const LEAVE = "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9";
 function AccountLinks({ roomy = false, onNavigate }: { roomy?: boolean; onNavigate?: () => void }) {
   return (
     <>
-      <Link href="/you" onClick={onNavigate} className={itemClasses(false, roomy)}>
+      <Link href="/account" onClick={onNavigate} className={itemClasses(false, roomy)}>
         <Glyph d={PERSON} />
         My account
       </Link>

@@ -27,6 +27,15 @@ here.
   service's secret, in the page. It now gets a placeholder, as the rest of
   the admin does. (#712)
 
+### Changed
+
+- **My account is at `/account`.** The page moved from `/you`, and every
+  link to it leads there now, as do the sign-in steps that end on it.
+  Bookmarks and older links to `/you` and `/settings` still work, and
+  keep the section they named. The welcome's last button reads **Open My
+  account**, and messages that said "your account page" now say where on
+  **My account** to go. (#698)
+
 ### Fixed
 
 - **Turning on two-factor in the setup shows the recovery codes.** Since
@@ -103,6 +112,9 @@ here.
   fills an empty **Time zone** with the city's. Where a time zone is
   already set and the city's differs, in the setup, Admin → General and
   My account, a **Use …** button beside the search sets it. (#684)
+- **The README describes My account.** It said visitors have no accounts
+  and set their look at `/settings`. It now describes **My account**, for
+  accounts and visitors alike, at its new address. (#708)
 
 ## [3.5.0] - 2026-12-05
 

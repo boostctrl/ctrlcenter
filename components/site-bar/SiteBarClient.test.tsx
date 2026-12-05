@@ -363,7 +363,7 @@ describe("the site bar's menu", () => {
     render(<SiteBarClient {...base} you={null} here="/status" />);
     await user.click(screen.getByRole("button", { name: "Menu" }));
     const menu = screen.getByRole("navigation", { name: "Site menu" });
-    expect(within(menu).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/you");
+    expect(within(menu).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/account");
     expect(within(menu).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=%2Fstatus");
   });
 

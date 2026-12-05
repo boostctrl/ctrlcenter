@@ -29,7 +29,7 @@ export default function McpCard({ d }: { d: SettingsDraft }) {
           <CopyUrlField label="Its address" ariaLabel="The MCP endpoint's address" url={url} />
           <Hint>
             Make a token under{" "}
-            <Link href="/you?section=tokens" className="underline underline-offset-2 hover:text-ink-80">
+            <Link href="/account?section=tokens" className="underline underline-offset-2 hover:text-ink-80">
               You
             </Link>{" "}
             (read access is all it needs), then add the server to your assistant over HTTP, with the token in an{" "}

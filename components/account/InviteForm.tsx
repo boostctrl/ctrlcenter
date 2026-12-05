@@ -53,7 +53,7 @@ export default function InviteForm({
     // passkey or an authenticator can be added straight away. A full load,
     // so the page is rendered for the session that was just made.
     if (data?.signedIn) {
-      const next = data.welcome && !data.mustSetUpTwoFactor ? WELCOME_PATH : "/you?section=sign-in&welcome=1";
+      const next = data.welcome && !data.mustSetUpTwoFactor ? WELCOME_PATH : "/account?section=sign-in&welcome=1";
       window.location.assign(new URL(next, window.location.origin).href);
     }
     else setDone(true);
@@ -64,7 +64,7 @@ export default function InviteForm({
       <div role="status" className="glass-card flex w-full max-w-sm flex-col gap-3 p-8">
         <h1 className="text-2xl font-bold">Password set</h1>
         <p className="text-sm text-ink-80">Sign in with your new password{secondFactor ? " and your second factor" : ""}.</p>
-        <a href="/login?next=/you" className={`${buttonClasses("primary")} text-center`}>
+        <a href="/login?next=/account" className={`${buttonClasses("primary")} text-center`}>
           Sign in
         </a>
       </div>

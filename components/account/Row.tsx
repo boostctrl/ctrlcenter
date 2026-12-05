@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 
-// One setting on the You page (#638): its name and a line on what it does
+// One setting on My account (#638): its name and a line on what it does
 // beside the control, or above it (`stacked`) for one that needs the width.
 // Rows are ruled off from each other, as in the mockup. Without a label it
 // only rules off a control that names itself.

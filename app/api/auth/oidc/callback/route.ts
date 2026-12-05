@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
     notifySecurityEvent(
       await recordSecurityEvent("provider.linked", eventMeta(request, viewer.account.id), identity.username ?? identity.sub)
     );
-    const url = new URL("/you", publicOrigin(request));
+    const url = new URL("/account", publicOrigin(request));
     url.searchParams.set("section", "sign-in");
     url.searchParams.set("provider", "connected");
     const res = NextResponse.redirect(url, 303);

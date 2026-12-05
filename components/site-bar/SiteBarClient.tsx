@@ -252,7 +252,7 @@ export default function SiteBarClient(props: SiteBarProps) {
                 aria-hidden
                 className="inline-flex h-[1.625rem] w-[1.625rem] items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-from),var(--accent-to))] text-[10px] font-extrabold text-[var(--accent-fg,#0b0712)]"
               >
-                {you ? you.initials : <Glyph name="you" size={14} />}
+                {you ? you.initials : <Glyph name="account" size={14} />}
               </span>
             </button>
             </div>
@@ -296,9 +296,9 @@ export default function SiteBarClient(props: SiteBarProps) {
                 <div className={`${GROUP} truncate normal-case tracking-normal`}>{you ? you.name : "Not signed in"}</div>
                 {you ? (
                   <>
-                    <Link href="/you" className={ITEM}>
+                    <Link href="/account" className={ITEM}>
                       <span className={ITEM_ICON}>
-                        <Glyph name="you" />
+                        <Glyph name="account" />
                       </span>
                       My account
                     </Link>
@@ -344,7 +344,7 @@ export default function SiteBarClient(props: SiteBarProps) {
                   </>
                 ) : (
                   <>
-                    <Link href="/you" className={ITEM}>
+                    <Link href="/account" className={ITEM}>
                       <span className={ITEM_ICON}>
                         <Glyph name="settings" />
                       </span>

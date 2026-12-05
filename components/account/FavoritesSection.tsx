@@ -6,7 +6,7 @@ import Icon from "@/components/Icon";
 import { buttonClasses } from "@/lib/buttons";
 import { Row } from "./Row";
 
-export type YouApp = { id: string; name: string; subtitle: string; icon: string };
+export type AccountApp = { id: string; name: string; subtitle: string; icon: string };
 
 export const ICON_BUTTON =
   "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-fg/10 text-ink-70 transition-colors hover:bg-fg/10 hover:text-fg disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:h-11 pointer-coarse:w-11";
@@ -21,7 +21,7 @@ export function Glyph({ d }: { d: string }) {
 
 // Your favorites (#638): the apps you pinned, shown first on every board,
 // in this order. Pin one from its card on the dashboard, or add it here.
-export default function FavoritesSection({ apps }: { apps: YouApp[] }) {
+export default function FavoritesSection({ apps }: { apps: AccountApp[] }) {
   const { favorites, toggleFavorite, orderFavorites } = useFavorites();
   const [adding, setAdding] = useState("");
   const byId = new Map(apps.map((a) => [a.id, a]));

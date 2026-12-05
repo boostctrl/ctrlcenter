@@ -7,7 +7,7 @@ export type GlyphName =
   | "weather"
   | "calendar"
   | "help"
-  | "you"
+  | "account"
   | "customize"
   | "edit"
   | "action"
@@ -24,7 +24,7 @@ const GLYPHS: Record<GlyphName, string> = {
   weather: "M17.5 19a4.5 4.5 0 1 0-1.4-8.78A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z",
   calendar: "M3 5h18v16H3zM16 3v4M8 3v4M3 10h18",
   help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
-  you: "M20 21a8 8 0 0 0-16 0M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  account: "M20 21a8 8 0 0 0-16 0M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   customize: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
   edit: "M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z",
   action: "M13 2 3 14h9l-1 8 10-12h-9z",

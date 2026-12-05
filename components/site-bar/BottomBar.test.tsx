@@ -67,7 +67,7 @@ describe("the bottom bar (#641)", () => {
     // On a board other than the first, Boards is where you are.
     expect(within(bar()).getByRole("button", { name: "Boards" }).getAttribute("aria-current")).toBe("page");
     expect(within(bar()).getByRole("link", { name: "Home" }).hasAttribute("aria-current")).toBe(false);
-    expect(within(bar()).getByRole("link", { name: "My account" }).getAttribute("href")).toBe("/you");
+    expect(within(bar()).getByRole("link", { name: "My account" }).getAttribute("href")).toBe("/account");
   });
 
   it("opens a sheet of the boards and pages from Boards, which a choice or Escape closes", async () => {

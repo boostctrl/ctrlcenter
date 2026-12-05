@@ -8,14 +8,14 @@ import { useConfirm } from "@/components/admin/Confirm";
 import Icon from "@/components/Icon";
 import { buttonClasses } from "@/lib/buttons";
 import { MY_BOARD_HREF } from "@/lib/my-board-ids";
-import FavoritesSection, { Glyph, ICON_BUTTON, type YouApp } from "./FavoritesSection";
+import FavoritesSection, { Glyph, ICON_BUTTON, type AccountApp } from "./FavoritesSection";
 import { Row } from "./Row";
 
 // A board this person can open, a group of apps (an apps widget) on one,
 // and a widget My board may hold, by name.
-export type YouBoard = { id: string; name: string };
-export type YouGroup = { id: string; name: string };
-export type YouWidget = { id: string; name: string };
+export type AccountBoard = { id: string; name: string };
+export type AccountGroup = { id: string; name: string };
+export type AccountWidget = { id: string; name: string };
 
 // What a change the account must have says when it didn't get there
 // (#654): it stays in this browser, and the server still draws the old.
@@ -49,10 +49,10 @@ export default function DashboardSection({
   groups,
   widgets,
 }: {
-  apps: YouApp[];
-  boards: YouBoard[];
-  groups: YouGroup[];
-  widgets: YouWidget[];
+  apps: AccountApp[];
+  boards: AccountBoard[];
+  groups: AccountGroup[];
+  widgets: AccountWidget[];
 }) {
   const { start, setStart, hiddenApps, hiddenGroups, showApp, showGroup, showAll } = useMyDashboard();
   const startSave = useSaveNote();
@@ -133,7 +133,7 @@ export default function DashboardSection({
 
 // My board (#643): made here, then filled with the site's widgets, in
 // order. The menus list it once it's made, so the page loads again then.
-function MyBoardRow({ widgets }: { widgets: YouWidget[] }) {
+function MyBoardRow({ widgets }: { widgets: AccountWidget[] }) {
   const { mine, setMine } = useMyDashboard();
   const router = useRouter();
   const confirm = useConfirm();

@@ -169,7 +169,10 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     expect(actionsSwitch().disabled).toBe(true);
     expect(actionsSwitch().checked).toBe(false);
     // #704: it named "your account page"; the page is My account.
-    screen.getByText(/Needs two-factor authentication: turn it on under My account → Sign-in first/);
+    // #698: and the page is a link.
+    const link = screen.getByRole("link", { name: "My account → Sign-in" });
+    expect(link.getAttribute("href")).toBe("/account?section=sign-in");
+    expect(link.parentElement!.textContent).toMatch(/^Needs two-factor authentication: turn it on under My account → Sign-in first\./);
   });
 
   it("keeps Security to what is about the site, with a pointer to your own sign-in", () => {
@@ -186,7 +189,7 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     expect(main.queryByRole("button", { name: /Enable|Disable|Reset password|Change password|Add a passkey/ })).toBeNull();
     const card = main.getByRole("heading", { name: "Your sign-in" }).closest("section") as HTMLElement;
     expect(within(card).getByText("Two-factor off")).toBeDefined();
-    expect(within(card).getByRole("link", { name: "Open your sign-in" }).getAttribute("href")).toBe("/you?section=sign-in");
+    expect(within(card).getByRole("link", { name: "Open your sign-in" }).getAttribute("href")).toBe("/account?section=sign-in");
     view.unmount();
     admin({ twoFactorEnabled: true, me: { twoFactor: true, passkeys: 2, twoFactorRequired: false } }).open(<SecurityPage />);
     screen.getByText("Two-factor on: authenticator app, and 2 passkeys");

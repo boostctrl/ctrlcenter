@@ -1,90 +1,9 @@
-import type { Metadata } from "next";
-import { readPublicConfig } from "@/lib/api-auth";
-import { resolveThemePacks } from "@/lib/theme";
-import { providerName } from "@/lib/oidc";
-import { usesEnvPassword } from "@/lib/accounts";
-import YouPage, { type YouAccount } from "@/components/you/YouPage";
-import SiteBar from "@/components/site-bar/SiteBar";
-import { visibleBoards } from "@/lib/nav";
-import { resolveLayout } from "@/lib/layout";
-import { boardName } from "@/lib/schema";
-import { myBoardChoices } from "@/lib/my-board";
-import { instanceLabels } from "@/lib/widgets/labels";
+import { redirect } from "next/navigation";
+import { accountHref } from "@/lib/account-page";
 
-export const dynamic = "force-dynamic";
-
-export async function generateMetadata(): Promise<Metadata> {
-  const { viewer } = await readPublicConfig(undefined, { held: true });
-  return { title: viewer ? "My account" : "Settings" };
-}
-
-// Your own settings, in one place (#638): for a signed-in account its
-// profile, look, preferences, dashboard, sign-in, sessions and tokens, kept
-// with the account (#637); for a visitor, as Settings, the look,
-// preferences and favorites this browser keeps. /settings and /account lead
-// here. It is the one page an account held for two-factor setup may open
-// (#449), and opens on Sign-in for it.
-export default async function You({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [pub, query] = await Promise.all([readPublicConfig(undefined, { held: true }), searchParams]);
-  const { config, isAdmin, viewer } = pub;
-  const settings = config.settings;
-  const one = (k: string) => (typeof query[k] === "string" ? (query[k] as string) : undefined);
-
-  let account: YouAccount | null = null;
-  if (viewer && !viewer.token) {
-    const a = viewer.account;
-    // The sign-in provider, when it's on, and this account's connection (#555).
-    const label = await providerName();
-    account = {
-      id: a.id,
-      name: a.name,
-      role: a.role,
-      groups: a.groups,
-      isAdmin: viewer.isAdmin,
-      twoFactorEnabled: a.totp.enabled,
-      twoFactorRequired: a.requireTwoFactor,
-      passkeyCount: a.passkeys.length,
-      envPassword: usesEnvPassword(a),
-      mustChangePassword: one("change") === "1" || a.mustChangePassword,
-      welcome: one("welcome") === "1",
-      welcomePending: a.welcome,
-      provider: label ? { label, connected: a.provider ? { name: a.provider.name, linkedAt: a.provider.linkedAt } : null } : null,
-    };
-  }
-
-  // An account's boards, for its start board, the groups of apps on them,
-  // to name what it hid, and the widgets My board may hold (#643): only
-  // what it can open. A group the admin hid for everyone isn't one it can
-  // show again, so it isn't named or counted (#660).
-  const labels = instanceLabels(config.widgets);
-  const boards = account ? visibleBoards(config.boards, viewer) : [];
-  const groups = new Map<string, string>();
-  for (const b of boards) {
-    for (const w of resolveLayout(b.layout.sections, config.widgets)) {
-      const i = config.widgets.find((x) => x.id === w.id);
-      if (i?.type === "apps" && !w.hidden && !groups.has(i.id)) groups.set(i.id, i.title.trim() || "Applications");
-    }
-  }
-
-  return (
-    <>
-      <SiteBar site={pub} current="you" here="/you" />
-      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-8 px-4 pt-10 pb-24 sm:px-8 md:pt-7">
-        <YouPage
-          account={account}
-          section={one("section")}
-          apps={config.apps.map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, icon: a.icon }))}
-          boards={boards.map((b) => ({ id: b.id, name: boardName(b) }))}
-          groups={[...groups].map(([id, name]) => ({ id, name }))}
-          widgets={account ? myBoardChoices(config, viewer, config.apps, isAdmin).map((w) => ({ id: w.id, name: labels[w.id] ?? w.id })) : []}
-          theme={{
-            packs: resolveThemePacks(config.themes),
-            // What this visitor may change (#335); an admin, everything.
-            policy: isAdmin ? "all" : settings.visitorTheming,
-            promote: isAdmin ? { siteMode: settings.theme.mode } : undefined,
-          }}
-        />
-      </main>
-    </>
-  );
+// My account was here from 3.5.0 (#638) until it moved to /account (#698).
+// A bookmark, or a link in an older email, still leads there, to the same
+// section.
+export default async function OldAccountAddress({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  redirect(accountHref(await searchParams));
 }

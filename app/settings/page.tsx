@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { youHref } from "@/lib/you";
+import { accountHref } from "@/lib/account-page";
 
-// Your own settings moved to /you (#638); this address still leads there,
-// to the look it used to open on.
+// Your own settings moved to My account (#638, #698); this address still
+// leads there, to the look it used to open on.
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  redirect(youHref(await searchParams, "look"));
+  redirect(accountHref(await searchParams, "look"));
 }

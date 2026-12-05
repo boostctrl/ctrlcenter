@@ -17,7 +17,7 @@ export default function TokensPage() {
         intro={
           <>
             Each account makes its own under{" "}
-            <Link href="/you?section=tokens" className="underline underline-offset-2 hover:text-ink-80">
+            <Link href="/account?section=tokens" className="underline underline-offset-2 hover:text-ink-80">
               You
             </Link>
             ; revoke any here.

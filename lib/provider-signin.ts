@@ -150,7 +150,7 @@ export async function completeProviderSignIn(
   notifySecurityEvent(await recordSecurityEvent("signin.ok", eventMeta(request, account.id)));
   const res = popup
     ? popupResult(request, { ok: true })
-    : NextResponse.redirect(new URL(sessionNeedsTwoFactor(account, { twoFactor }) ? "/you?section=sign-in" : next, publicOrigin(request)), 303);
+    : NextResponse.redirect(new URL(sessionNeedsTwoFactor(account, { twoFactor }) ? "/account?section=sign-in" : next, publicOrigin(request)), 303);
   res.cookies.delete({ name: OIDC_FLOW_COOKIE, path: "/api/auth/oidc" });
   setSessionCookie(res, request, token);
   return res;

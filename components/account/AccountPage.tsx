@@ -16,8 +16,9 @@ import { summarizePrefs } from "@/lib/prefs-summary";
 import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import LookSection from "./LookSection";
 import PreferencesSection from "./PreferencesSection";
-import FavoritesSection, { type YouApp } from "./FavoritesSection";
-import DashboardSection, { type YouBoard, type YouGroup, type YouWidget } from "./DashboardSection";
+import type { AccountSection } from "@/lib/account-page";
+import FavoritesSection, { type AccountApp } from "./FavoritesSection";
+import DashboardSection, { type AccountBoard, type AccountGroup, type AccountWidget } from "./DashboardSection";
 import SignInSection from "./SignInSection";
 import { Row } from "./Row";
 
@@ -27,7 +28,7 @@ import { Row } from "./Row";
 // opens full screen. Everything personal saves as it is changed: for a
 // signed-in account with the account (#637), for a visitor in this browser.
 
-export type YouAccount = {
+export type AccountView = {
   id: string;
   name: string;
   role: "admin" | "member";
@@ -47,20 +48,20 @@ export type YouAccount = {
   provider: { label: string; connected: { name: string; linkedAt: number } | null } | null;
 };
 
-type SectionId = "profile" | "look" | "preferences" | "dashboard" | "sign-in" | "sessions" | "tokens";
+type SectionId = AccountSection;
 type Section = { id: SectionId; label: string; summary: string; warn?: boolean; title: string; blurb: ReactNode; saves?: boolean; body: ReactNode };
 
-export default function YouPage(props: {
-  account: YouAccount | null;
+export default function AccountPage(props: {
+  account: AccountView | null;
   // The section the address names (?section=).
   section?: string;
-  apps: YouApp[];
+  apps: AccountApp[];
   // An account's boards and groups of apps, for its start board and what
   // it hid (#643).
-  boards?: YouBoard[];
-  groups?: YouGroup[];
+  boards?: AccountBoard[];
+  groups?: AccountGroup[];
   // The widgets My board may hold (#643).
-  widgets?: YouWidget[];
+  widgets?: AccountWidget[];
   theme: { packs: ThemePack[]; policy: VisitorTheming; promote?: { siteMode: "system" | "light" | "dark" } };
 }) {
   return (
@@ -68,7 +69,7 @@ export default function YouPage(props: {
       <ConfirmProvider>
         {/* Making a token or changing a password asks for it again (#538). */}
         {props.account && <ReauthDialog />}
-        <You {...props} />
+        <Account {...props} />
       </ConfirmProvider>
     </ToastProvider>
   );
@@ -79,7 +80,7 @@ function initials(name: string): string {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : (words[0]?.[1] ?? ""))).toUpperCase();
 }
 
-function You({ account, section: asked, apps, boards = [], groups = [], widgets = [], theme }: Parameters<typeof YouPage>[0]) {
+function Account({ account, section: asked, apps, boards = [], groups = [], widgets = [], theme }: Parameters<typeof AccountPage>[0]) {
   const look = useLookPrefs();
   const locale = useLocalePrefs();
   const { favorites } = useFavorites();
@@ -286,7 +287,7 @@ function You({ account, section: asked, apps, boards = [], groups = [], widgets 
             Sign out
           </button>
         ) : (
-          <a href="/login?next=/you" className={buttonClasses("primary")}>
+          <a href="/login?next=/account" className={buttonClasses("primary")}>
             Sign in
           </a>
         )}

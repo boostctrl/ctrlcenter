@@ -21,7 +21,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   }
   const { id, passkeyId } = await params;
   if (id === viewer.account.id) {
-    return NextResponse.json({ error: "Remove your own passkeys on your account page" }, { status: 400 });
+    return NextResponse.json({ error: "Remove your own passkeys under My account → Sign-in" }, { status: 400 });
   }
   const account = findAccount(config.auth, id);
   if (!account) return NextResponse.json({ error: "No such account" }, { status: 404 });

@@ -8,8 +8,8 @@ export const WELCOME_PATH = "/welcome";
 export type SignedIn = { welcome?: boolean; mustChangePassword?: boolean; mustSetUpTwoFactor?: boolean };
 
 export function afterSignIn(signedIn: SignedIn | null | undefined, next: string): string {
-  if (signedIn?.mustSetUpTwoFactor) return signedIn.mustChangePassword ? "/you?section=sign-in&change=1" : "/you";
+  if (signedIn?.mustSetUpTwoFactor) return signedIn.mustChangePassword ? "/account?section=sign-in&change=1" : "/account";
   if (signedIn?.welcome) return WELCOME_PATH;
-  if (signedIn?.mustChangePassword) return "/you?section=sign-in&change=1";
+  if (signedIn?.mustChangePassword) return "/account?section=sign-in&change=1";
   return next;
 }

@@ -48,8 +48,8 @@ describe("requiring two-factor of an account (#449)", () => {
     // in again, still open.
     const page = await proxy(request("/b/home", { session: rae }));
     expect(page.status).toBe(307);
-    expect(new URL(page.headers.get("location")!).pathname).toBe("/you");
-    expect((await proxy(request("/you", { session: rae }))).status).toBe(200);
+    expect(new URL(page.headers.get("location")!).pathname).toBe("/account");
+    expect((await proxy(request("/account", { session: rae }))).status).toBe(200);
     expect((await proxy(request("/account", { session: rae }))).status).toBe(200);
     expect((await proxy(request("/login", { session: rae }))).status).toBe(200);
     // An admin API refuses it; the ones its page calls let it through.

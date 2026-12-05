@@ -608,7 +608,15 @@ export default function IntegrationsManager({
               hint={
                 twoFactorEnabled
                   ? "Off by default: its page stays read-only. When on, admins can act on this service from its page. Every action is logged."
-                  : "Needs two-factor authentication: turn it on under My account → Sign-in first. Until then its page stays read-only."
+                  : (
+                      <>
+                        Needs two-factor authentication: turn it on under{" "}
+                        <Link href="/account?section=sign-in" className="underline underline-offset-2 hover:text-fg">
+                          My account → Sign-in
+                        </Link>{" "}
+                        first. Until then its page stays read-only.
+                      </>
+                    )
               }
               checked={twoFactorEnabled && draft.allowActions}
               disabled={!twoFactorEnabled}

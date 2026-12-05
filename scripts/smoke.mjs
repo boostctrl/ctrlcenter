@@ -203,7 +203,7 @@ async function chromiumPhases(run) {
       colorScheme: scheme,
     });
     // The help center (#277): its front door, a topic, and a search.
-    const pages = ["/", "/b/media", "/status", "/weather", "/calendar", "/help", "/help/search", "/help?q=passkey", "/you", "/login", "/admin/login"];
+    const pages = ["/", "/b/media", "/status", "/weather", "/calendar", "/help", "/help/search", "/help?q=passkey", "/account", "/login", "/admin/login"];
     for (const p of pages) {
       await run(ctx, p, `${p === "/" ? "home" : p.slice(1).replace(/[^a-z0-9]+/gi, "-")}-${scheme}`);
     }
@@ -2110,7 +2110,7 @@ async function accountsPhase(run) {
       });
       // Your own page (#638): an admin's, which is where its own sign-in
       // lives, and a member's (#582).
-      await run(a, "/you?section=sign-in", `account-admin-${scheme}`);
+      await run(a, "/account?section=sign-in", `account-admin-${scheme}`);
       await a.close();
       const m = await browser.newContext(opts);
       // A new account's first sign-in opens its welcome (#644), still to
@@ -2119,13 +2119,17 @@ async function accountsPhase(run) {
       await run(m, "/welcome", `welcome-${scheme}`, async (page) => {
         await page.getByRole("heading", { name: "Pick a look" }).waitFor({ timeout: 10_000 });
       });
-      await run(m, "/you", `account-member-${scheme}`);
-      // The old address still leads there, to the section it was about.
+      await run(m, "/account", `account-member-${scheme}`);
+      // The old addresses still lead there (#698): /you to the section it
+      // named, or to Sign-in for a link about signing in; /settings to the
+      // look.
       const old = await m.newPage();
-      await old.goto(`${base}/account?change=1`);
-      const landed = new URL(old.url());
-      if (landed.pathname !== "/you" || landed.searchParams.get("section") !== "sign-in" || landed.searchParams.get("change") !== "1") {
-        say(`/account?change=1 led to ${landed.pathname}${landed.search}, not You → Sign-in`);
+      for (const [from, section] of [["you?change=1", "sign-in"], ["you?section=tokens", "tokens"], ["settings", "look"]]) {
+        await old.goto(`${base}/${from}`);
+        const landed = new URL(old.url());
+        if (landed.pathname !== "/account" || landed.searchParams.get("section") !== section || (from.includes("change") && landed.searchParams.get("change") !== "1")) {
+          say(`/${from} led to ${landed.pathname}${landed.search}, not My account's ${section}`);
+        }
       }
       await old.close();
       await m.close();
@@ -2204,7 +2208,7 @@ async function phonePhase(run) {
     const invited = await api("post", "/api/accounts", { id: "smoke-phone-invited", name: "Smoke Phone Invited", invite: true });
     if (!invited.ok()) throw new Error(`adding the invited account failed: HTTP ${invited.status()}`);
     const token = (await invited.json()).invite?.token;
-    const pages = ["/", "/b/media", "/you", "/status", "/weather", "/calendar", "/help"];
+    const pages = ["/", "/b/media", "/account", "/status", "/weather", "/calendar", "/help"];
     for (const scheme of ["light", "dark"]) {
       for (const who of ["visitor", "member"]) {
         const ctx = await browser.newContext({ ...PHONE, colorScheme: scheme });
@@ -2212,7 +2216,7 @@ async function phonePhase(run) {
         if (who === "member") await signInAs(ctx, MEMBER.id, MEMBER.password, (p) => p === "/welcome");
         // A member's You with a section open, which hides the page's header
         // on a phone (#654).
-        const own = who === "visitor" ? ["/login", `/invite/${token}`] : ["/welcome", "/you?section=dashboard"];
+        const own = who === "visitor" ? ["/login", `/invite/${token}`] : ["/welcome", "/account?section=dashboard"];
         for (const address of [...pages, ...own]) {
           const name = address === "/" ? "home" : address.startsWith("/invite/") ? "invite" : address.slice(1).replace(/[^a-z0-9]+/gi, "-");
           await run(ctx, address, `phone-${name}-${who}-${scheme}`, (page) => sideways(page, address));

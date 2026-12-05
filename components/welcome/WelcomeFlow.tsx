@@ -24,7 +24,7 @@ type StepId = "password" | "look" | "pins" | "passkey" | "done";
 // A new account's first steps (#644), one a screen: its own password when
 // an admin set the first one, a look, the apps it uses, and a passkey
 // where one can work, then the dashboard. Every step after the password
-// can be skipped, and all of it is on the You page afterwards.
+// can be skipped, and all of it is on My account afterwards.
 export default function WelcomeFlow(props: {
   name: string;
   choosePassword: boolean;
@@ -218,7 +218,7 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
 }
 
 // The mode, and the site's themes (#335: only those, whatever the site's
-// policy, here; the You page offers the rest).
+// policy, here; My account offers the rest).
 function Look({ theme }: { theme: { packs: ThemePack[]; policy: VisitorTheming } }) {
   const look = useLookPrefs();
   return (
@@ -309,8 +309,8 @@ function Done({ name, heading, passkeys }: { name: string; heading: React.RefObj
       <div className="flex flex-wrap justify-center gap-3">
         {/* Moves within the page, not loads: what was just chosen is in this
             browser, on its way to the account (#637). */}
-        <Link href="/you" className={buttonClasses("ghost", "md")}>
-          Open You
+        <Link href="/account" className={buttonClasses("ghost", "md")}>
+          Open My account
         </Link>
         <Link href="/" className={buttonClasses("primary", "md")}>
           Go to your dashboard

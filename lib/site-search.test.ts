@@ -15,7 +15,7 @@ const index: SearchIndex = {
   ],
   pages: [
     { id: "status", name: "Status", href: "/status" },
-    { id: "you", name: "You", href: "/you" },
+    { id: "account", name: "My account", href: "/account" },
   ],
   search: { engine: "duckduckgo", customUrl: "", bangs: [{ key: "wiki", url: "https://wiki.example/?q=%s" }] },
 };

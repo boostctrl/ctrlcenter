@@ -84,7 +84,8 @@ export function Accounts() {
           sign-out address when you set one; otherwise the headers
           don&apos;t sign anyone back in until they choose{" "}
           <strong>Continue as &hellip;</strong> on the sign-in page.
-          Change your password on your account page. Until the founding
+          Change your password under{" "}
+          <A href="/account?section=sign-in">My account → Sign-in</A>. Until the founding
           admin has set one there, its sign-in falls back to the{" "}
           <Code>ADMIN_PASSWORD</Code> environment
           variable. Changing a password signs out that account&apos;s other

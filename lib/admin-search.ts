@@ -94,13 +94,13 @@ export const JUMP_TARGETS: JumpTarget[] = [
     id: "page:account",
     label: ACCOUNT,
     where: "Page",
-    href: "/you",
+    href: "/account",
     // "you": its name until 3.5.0 (#677).
     words: "you profile name password two-factor passkeys tokens sessions look theme preferences favorites",
     kind: "page",
   },
   ...SETTINGS.map(([label, page, card, words = ""], i): JumpTarget => {
-    const on = page === "account" ? { label: ACCOUNT, href: "/you?section=sign-in" } : adminPage(page);
+    const on = page === "account" ? { label: ACCOUNT, href: "/account?section=sign-in" } : adminPage(page);
     return {
       id: `setting:${i}`,
       label,

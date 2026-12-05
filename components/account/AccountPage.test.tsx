@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PrefsProvider, type DefaultTheme } from "@/components/PrefsProvider";
-import type { YouAccount } from "./YouPage";
+import type { AccountView } from "./AccountPage";
 
 // Your own settings in one place (#638), with the account page's tests
 // (#423, #449, #578, #581) carried over.
@@ -13,7 +13,7 @@ vi.mock("next/navigation", async (original) => ({
 // The theme builder has its own tests.
 vi.mock("@/components/ThemeBuilder", () => ({ default: () => <p>Theme builder</p> }));
 
-const { default: YouPage } = await import("./YouPage");
+const { default: AccountPage } = await import("./AccountPage");
 
 const THEME: DefaultTheme = { mode: "dark", design: "glass", scene: "aurora", font: "jakarta", accentFrom: "#a5f3fc", accentTo: "#4ade80" };
 const APPS = [
@@ -33,12 +33,12 @@ const WIDGETS = [
   { id: "clocks", name: "World clocks" },
 ];
 
-type Options = Partial<YouAccount> & { passkeys?: { id: string; name: string }[]; section?: string; visitor?: boolean };
+type Options = Partial<AccountView> & { passkeys?: { id: string; name: string }[]; section?: string; visitor?: boolean };
 let sent: { url: string; method: string; body: unknown }[];
 
 beforeEach(() => {
   localStorage.clear();
-  window.history.replaceState(null, "", "/you");
+  window.history.replaceState(null, "", "/account");
   // jsdom has no matchMedia; the look asks it for the device's mode.
   window.matchMedia = ((query: string) =>
     ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) as unknown as MediaQueryList) as typeof window.matchMedia;
@@ -59,7 +59,7 @@ const mount = ({ passkeys = [], section, visitor, ...over }: Options = {}) => {
       return Response.json({ ok: true });
     })
   );
-  const account: YouAccount = {
+  const account: AccountView = {
     id: "sam",
     name: "Sam",
     role: "member",
@@ -81,7 +81,7 @@ const mount = ({ passkeys = [], section, visitor, ...over }: Options = {}) => {
       defaultTheme={THEME}
       account={visitor ? null : { id: account.id, name: account.name }}
     >
-      <YouPage
+      <AccountPage
         account={visitor ? null : account}
         section={section}
         apps={APPS}
@@ -112,7 +112,7 @@ const panel = (title: string) => {
   return el;
 };
 
-describe("You: one page for your own settings (#638)", () => {
+describe("My account: one page for your own settings (#638)", () => {
   it("lists an account's sections down the side, each saying where it stands, and opens one at a time", async () => {
     const user = userEvent.setup();
     mount();
@@ -153,7 +153,7 @@ describe("You: one page for your own settings (#638)", () => {
     expect(screen.getAllByRole("tab").map((t) => t.firstChild!.textContent)).toEqual(["Look", "Preferences", "Favorites"]);
     expect(screen.getByRole("heading", { name: "Your settings", level: 1 })).toBeDefined();
     screen.getByText("Saved in this browser only. Sign in to keep them on every device.");
-    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=/you");
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=/account");
     expect(within(panel("Look")).getByText("Saved in this browser")).toBeDefined();
     expect(within(panel("Look")).queryByRole("button", { name: "Save now" })).toBeNull();
     // A visitor names their own greeting.
@@ -268,7 +268,7 @@ describe("You: one page for your own settings (#638)", () => {
   });
 });
 
-describe("You: sign-in (#449, #578)", () => {
+describe("My account: sign-in (#449, #578)", () => {
   it("opens on Sign-in for an account held for a second factor, and says a passkey would do", () => {
     mount({ twoFactorRequired: true });
     expect(panel("Sign-in").hidden).toBe(false);
@@ -337,7 +337,7 @@ describe("You: sign-in (#449, #578)", () => {
   });
 });
 
-describe("You: the profile (#581)", () => {
+describe("My account: the profile (#581)", () => {
   it("shows the sign-in name as fixed, and saves the display name as it is typed", async () => {
     const user = userEvent.setup();
     mount({ name: "Sam" });

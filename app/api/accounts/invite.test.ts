@@ -160,7 +160,7 @@ describe("a reset link", () => {
     expect((await link("nobody")).status).toBe(404);
     const own = await link("admin");
     expect(own.status).toBe(400);
-    expect(await json(own)).toEqual({ error: "Change your own password on your account page" });
+    expect(await json(own)).toEqual({ error: "Change your own password under My account → Sign-in" });
     const res = await link("sam");
     expect(res.status).toBe(201);
     expect(await json(res)).toMatchObject({ purpose: "reset" });

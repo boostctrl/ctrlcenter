@@ -19,7 +19,7 @@ export function oidcFailureMessage(error: string | null | undefined, name?: stri
     case "mismatch":
       return "That was a different account from the one signed in here.";
     case "not-linked":
-      return "No account here is connected to that provider account yet. Sign in with your password, then connect it on your account page.";
+      return "No account here is connected to that provider account yet. Sign in with your password, then connect it under My account → Sign-in.";
     case "taken":
       return name
         ? `There's already an account named ${name} here. Sign in to it with its password and connect your provider account from its page.`
