@@ -144,6 +144,8 @@ here.
 - An app's or bookmark's icon field says when no icon by the name you typed
   can be found, or an image address doesn't load, rather than quietly
   showing the app's first letter. (#732)
+- The layout editor's toolbar stays on one row at 1280px once a change is
+  saved, rather than putting **Done** on a row of its own. (#738)
 
 ## [3.5.1] - 2026-12-05
 

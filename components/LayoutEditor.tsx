@@ -933,7 +933,10 @@ export function EditToolbar({
       {/* Where the selected card's controls dock on small screens (#313). */}
       <div id={SELECTION_SLOT_ID} className="empty:hidden lg:hidden" />
       <div className="flex items-center gap-2 lg:contents">
-        <span className="text-sm font-medium whitespace-nowrap text-ink-80">Editing layout</span>
+        {/* Left out of the pill below 2xl (#738): at 1280px it pushed Done
+            onto a row of its own once "Saved" showed. The toolbar's own
+            name says it. */}
+        <span className="text-sm font-medium whitespace-nowrap text-ink-80 lg:max-2xl:hidden">Editing layout</span>
         <span className="lg:order-5">
           <SaveStatus status={status} error={error} />
         </span>
