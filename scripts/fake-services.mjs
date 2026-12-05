@@ -48,15 +48,38 @@ const SERIES = [
   "Blue Eye Samurai",
   "Silo",
 ];
+// Title, year and TMDB id: Radarr names a movie's page by its TMDB id, so
+// history, the calendar and the missing list link to it (#692).
 const MOVIES = [
-  ["Dune: Part Two", 2024],
-  ["Past Lives", 2023],
-  ["The Zone of Interest", 2023],
-  ["Perfect Days", 2023],
-  ["A Very Long Title About an Expedition Across the Frozen Continent", 2025],
-  ["Arrival", 2016],
-  ["Aftersun", 2022],
+  ["Dune: Part Two", 2024, 693134],
+  ["Past Lives", 2023, 666277],
+  ["The Zone of Interest", 2023, 467244],
+  ["Perfect Days", 2023, 976893],
+  ["A Very Long Title About an Expedition Across the Frozen Continent", 2025, 900001],
+  ["Arrival", 2016, 329865],
+  ["Aftersun", 2022, 965150],
 ];
+
+// The libraries, read whole by the *arr pages' donut and counted again by
+// Wanted → Missing, so the two agree (#692): Sonarr's missing are monitored,
+// aired episodes without a file; Radarr's, monitored movies out but not
+// downloaded.
+const SONARR_SERIES = Array.from({ length: 84 }, (_, i) => ({
+  statistics: {
+    episodeFileCount: 20 + ((i * 7) % 60),
+    episodeCount: 22 + ((i * 7) % 60) + (i % 5 === 0 ? 4 : 0),
+    totalEpisodeCount: 30 + ((i * 7) % 60) + (i % 3) * 6,
+    sizeOnDisk: (40 + (i % 9) * 22) * GB,
+  },
+}));
+const SONARR_MISSING = SONARR_SERIES.reduce((n, { statistics: s }) => n + Math.max(0, s.episodeCount - s.episodeFileCount), 0);
+const RADARR_MOVIES = Array.from({ length: 412 }, (_, i) => ({
+  hasFile: i % 9 !== 0 && i % 14 !== 0,
+  monitored: i % 14 !== 0,
+  isAvailable: i % 27 !== 0,
+  sizeOnDisk: i % 9 !== 0 && i % 14 !== 0 ? (6 + (i % 11) * 4) * GB : 0,
+}));
+const RADARR_MISSING = RADARR_MOVIES.filter((m) => !m.hasFile && m.monitored && m.isAvailable).length;
 
 // The *arrs' /history/since (#702): every record from `date` on, as a plain
 // list, newest first.
@@ -113,7 +136,7 @@ function sonarr(path, now) {
   }
   if (path.startsWith("/api/v3/wanted/missing")) {
     return {
-      totalRecords: 23,
+      totalRecords: SONARR_MISSING,
       records: SERIES.slice(0, 6).map((title, i) => ({
         airDateUtc: iso(now - (i * 3 + 1) * 24 * HOUR),
         seasonNumber: 1 + (i % 3),
@@ -128,25 +151,17 @@ function sonarr(path, now) {
       { path: "/downloads", freeSpace: 410 * GB, totalSpace: 1.8 * TB },
     ];
   }
-  if (path === "/api/v3/series") {
-    return Array.from({ length: 84 }, (_, i) => ({
-      statistics: {
-        episodeFileCount: 20 + ((i * 7) % 60),
-        episodeCount: 22 + ((i * 7) % 60) + (i % 5 === 0 ? 4 : 0),
-        totalEpisodeCount: 30 + ((i * 7) % 60) + (i % 3) * 6,
-        sizeOnDisk: (40 + (i % 9) * 22) * GB,
-      },
-    }));
-  }
+  if (path === "/api/v3/series") return SONARR_SERIES;
   if (path === "/api/v3/system/status") return { appName: "Sonarr", version: "4.0.10.2544" };
   return undefined;
 }
 
 function radarr(path, now) {
   if (path.startsWith("/api/v3/calendar")) {
-    return MOVIES.map(([title, year], i) => ({
+    return MOVIES.map(([title, year, tmdbId], i) => ({
       title,
       year,
+      tmdbId,
       inCinemas: iso(now - 90 * DAY + i * DAY),
       digitalRelease: iso(now + (i * 2 + 1) * DAY),
       physicalRelease: iso(now + (i * 3 + 20) * DAY),
@@ -157,7 +172,7 @@ function radarr(path, now) {
     const records = Array.from({ length: 25 }, (_, i) => ({
       eventType: events[i % events.length],
       date: iso(now - (i * 9 + 2) * HOUR),
-      movie: { title: MOVIES[i % MOVIES.length][0], year: MOVIES[i % MOVIES.length][1] },
+      movie: { title: MOVIES[i % MOVIES.length][0], year: MOVIES[i % MOVIES.length][1], tmdbId: MOVIES[i % MOVIES.length][2] },
     }));
     return path.startsWith("/api/v3/history/since") ? since(path, records) : { records };
   }
@@ -178,21 +193,14 @@ function radarr(path, now) {
   }
   if (path.startsWith("/api/v3/wanted/missing")) {
     return {
-      totalRecords: 4,
-      records: MOVIES.slice(3, 7).map(([title, year], i) => ({ title, year, tmdbId: 1000 + i, digitalRelease: iso(now - (i * 20 + 9) * 24 * HOUR) })),
+      totalRecords: RADARR_MISSING,
+      records: MOVIES.slice(3, 7).map(([title, year, tmdbId], i) => ({ title, year, tmdbId, digitalRelease: iso(now - (i * 20 + 9) * 24 * HOUR) })),
     };
   }
   if (path === "/api/v3/diskspace") {
     return [{ path: "/movies", freeSpace: 12.5 * TB, totalSpace: 43.6 * TB }];
   }
-  if (path === "/api/v3/movie") {
-    return Array.from({ length: 412 }, (_, i) => ({
-      hasFile: i % 9 !== 0 && i % 14 !== 0,
-      monitored: i % 14 !== 0,
-      isAvailable: i % 27 !== 0,
-      sizeOnDisk: i % 9 !== 0 && i % 14 !== 0 ? (6 + (i % 11) * 4) * GB : 0,
-    }));
-  }
+  if (path === "/api/v3/movie") return RADARR_MOVIES;
   if (path === "/api/v3/system/status") return { appName: "Radarr", version: "5.14.0.9383" };
   return undefined;
 }
@@ -200,36 +208,46 @@ function radarr(path, now) {
 // --- Seerr (/api/v1) ---
 
 const REQUESTERS = ["Alex", "Sam", "Jordan Lee", "Priya", "Morgan"];
-function seerr(path, now) {
-  if (path === "/api/v1/request/count") return { pending: 3, approved: 6, processing: 2, available: 41, total: 52 };
+// Request status 1 pending, 2 approved, 3 declined; media 2 pending, 3
+// processing, 4 partly available, 5 available. Ids from 100.
+const SEERR_REQUESTS = [
+  [1, 2, "movie"],
+  [1, 2, "tv"],
+  [1, 2, "movie"],
+  [2, 3, "tv"],
+  [2, 3, "movie"],
+  [2, 5, "movie"],
+  [2, 5, "tv"],
+  [2, 4, "tv"],
+  [2, 5, "movie"],
+  [3, 2, "movie"],
+];
+// The requests as they stand: an approved one's media is processing.
+function seerrRequests(actions) {
+  return SEERR_REQUESTS.map(([status, mediaStatus, type], i) => {
+    const now = actions.requests.get(100 + i) ?? status;
+    return { id: 100 + i, status: now, mediaStatus: now === 2 && status === 1 ? 3 : mediaStatus, type, i };
+  });
+}
+function seerr(path, now, actions = actionState()) {
+  const requests = seerrRequests(actions);
+  if (path === "/api/v1/request/count") {
+    const n = (status) => requests.filter((r) => r.status === status).length;
+    return { pending: n(1), approved: n(2), processing: 2, available: 41, total: 52 };
+  }
   if (path.startsWith("/api/v1/request?")) {
     const filter = new URL(path, "http://x").searchParams.get("filter");
-    // status 1 pending, 2 approved, 3 declined; media 2 pending, 3
-    // processing, 4 partly available, 5 available.
-    const rows = [
-      [1, 2, "movie"],
-      [1, 2, "tv"],
-      [1, 2, "movie"],
-      [2, 3, "tv"],
-      [2, 3, "movie"],
-      [2, 5, "movie"],
-      [2, 5, "tv"],
-      [2, 4, "tv"],
-      [2, 5, "movie"],
-      [3, 2, "movie"],
-    ];
     return {
-      results: rows
-        .map((row, i) => [row, i])
-        .filter(([[status]]) => filter !== "pending" || status === 1)
-        .map(([[status, mediaStatus, type], i]) => ({
-        id: 100 + i,
-        status,
-        type,
-        createdAt: iso(now - (i * 7 + 1) * HOUR),
-        media: { tmdbId: 5000 + i, mediaType: type, status: mediaStatus },
-        requestedBy: { displayName: REQUESTERS[i % REQUESTERS.length] },
-      })),
+      results: requests
+        .filter((r) => filter !== "pending" || r.status === 1)
+        .map(({ id, status, mediaStatus, type, i }) => ({
+          id,
+          status,
+          type,
+          createdAt: iso(now - (i * 7 + 1) * HOUR),
+          media: { tmdbId: 5000 + i, mediaType: type, status: mediaStatus },
+          requestedBy: { displayName: REQUESTERS[i % REQUESTERS.length] },
+        })),
     };
   }
   const detail = /^\/api\/v1\/(movie|tv)\/(\d+)$/.exec(path);
@@ -313,26 +331,55 @@ const TORRENTS = [
   ["Blue.Eye.Samurai.S01.1080p.NF.WEB-DL", "stalledUP", 1, 0],
   ["ubuntu-24.04.2-desktop-amd64.iso", "uploading", 1, 0],
 ];
-function qbittorrentMaindata() {
+// A torrent's info-hash, 40 hex as qBittorrent keys it, which the app's
+// actions insist on (#379, #692).
+const torrentHash = (name) => crypto.createHash("sha1").update(name).digest("hex");
+
+// What the integrations' actions changed (#692), one per server, so two
+// servers in one process (a test's, the smoke run's) never share it: a
+// torrent stopped, started or removed, a Seerr request approved or declined.
+function actionState() {
+  return { torrents: new Map(), removed: new Set(), requests: new Map() };
+}
+
+// qBittorrent 5's stop, start and delete, each for the torrents named by
+// `hashes` ("a|b"); one it doesn't hold is passed over, as qBittorrent does.
+function torrentAction(state, action, hashes) {
+  for (const hash of hashes.split("|")) {
+    const t = TORRENTS.find(([name]) => torrentHash(name) === hash);
+    if (!t || state.removed.has(hash)) continue;
+    const done = t[2] === 1;
+    if (action === "delete") state.removed.add(hash);
+    else state.torrents.set(hash, action === "stop" ? (done ? "stoppedUP" : "stoppedDL") : done ? "uploading" : "downloading");
+  }
+}
+
+function qbittorrentMaindata(actions = actionState()) {
+  const held = TORRENTS.map((t, i) => [t, i]).filter(([[name]]) => !actions.removed.has(torrentHash(name)));
   const torrents = Object.fromEntries(
-    TORRENTS.map(([name, state, progress, dlspeed], i) => [
-      `hash${String(i).padStart(36, "0")}`,
-      {
-        name,
-        state,
-        progress,
-        ratio: progress === 1 ? 0.4 + i * 0.37 : 0.02 * i,
-        dlspeed: Math.round(dlspeed * drift(i)),
-        upspeed: state === "uploading" ? Math.round((350_000 + i * 90_000) * drift(i + 1)) : 0,
-        size: (2 + i * 3.5) * GB,
-        eta: dlspeed > 0 ? Math.round(((1 - progress) * (2 + i * 3.5) * GB) / dlspeed) : 8640000,
-        category: ["movies", "tv", "linux", "tv", ""][i % 5],
-        tracker: `https://tracker-${i % 3}.example/announce?passkey=secret${i}`,
-        num_seeds: (i * 7) % 40,
-        num_leechs: (i * 3) % 11,
-        added_on: Math.round(Date.now() / 1000) - (i + 1) * 5400,
-      },
-    ])
+    held.map(([[name, sample, progress, sampleSpeed], i]) => {
+      const state = actions.torrents.get(torrentHash(name)) ?? sample;
+      // Stopped, it moves nothing; started again, it moves.
+      const dlspeed = state.startsWith("stopped") ? 0 : sampleSpeed || (state === "downloading" ? 2.2e6 : 0);
+      return [
+        torrentHash(name),
+        {
+          name,
+          state,
+          progress,
+          ratio: progress === 1 ? 0.4 + i * 0.37 : 0.02 * i,
+          dlspeed: Math.round(dlspeed * drift(i)),
+          upspeed: state === "uploading" ? Math.round((350_000 + i * 90_000) * drift(i + 1)) : 0,
+          size: (2 + i * 3.5) * GB,
+          eta: dlspeed > 0 ? Math.round(((1 - progress) * (2 + i * 3.5) * GB) / dlspeed) : 8640000,
+          category: ["movies", "tv", "linux", "tv", ""][i % 5],
+          tracker: `https://tracker-${i % 3}.example/announce?passkey=secret${i}`,
+          num_seeds: (i * 7) % 40,
+          num_leechs: (i * 3) % 11,
+          added_on: Math.round(Date.now() / 1000) - (i + 1) * 5400,
+        },
+      ];
+    })
   );
   return {
     rid: 1,
@@ -1096,7 +1143,16 @@ function authorized(service, req, url) {
   }
 }
 
-function handle(req, res) {
+// A form-encoded POST's fields, as qBittorrent's actions send them.
+function readForm(req) {
+  return new Promise((resolve) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => resolve(new URLSearchParams(raw)));
+  });
+}
+
+function handle(req, res, actions) {
   const url = new URL(req.url ?? "/", "http://fake.local");
   const [, service, ...rest] = url.pathname.split("/");
   const path = `/${rest.join("/")}${url.search}`;
@@ -1146,6 +1202,25 @@ function handle(req, res) {
     return res.end(png(jid(art)));
   }
 
+  // The integrations' actions (#692): qBittorrent 5's stop, start and
+  // delete, and Seerr's approve and decline.
+  const torrentVerb = service === "qbittorrent" && req.method === "POST" ? /^\/api\/v2\/torrents\/(stop|start|delete)$/.exec(bare) : null;
+  if (torrentVerb) {
+    readForm(req).then((form) => {
+      torrentAction(actions, torrentVerb[1], form.get("hashes") ?? "");
+      send(res, 200, "");
+    });
+    return;
+  }
+  const decision = service === "seerr" && req.method === "POST" ? /^\/api\/v1\/request\/(\d+)\/(approve|decline)$/.exec(bare) : null;
+  if (decision) {
+    const id = Number(decision[1]);
+    if (!SEERR_REQUESTS[id - 100]) return send(res, 404, { message: "Request not found." });
+    actions.requests.set(id, decision[2] === "approve" ? 2 : 3);
+    const r = seerrRequests(actions).find((x) => x.id === id);
+    return send(res, 200, { id, status: r.status, type: r.type, media: { tmdbId: 5000 + r.i, status: r.mediaStatus } });
+  }
+
   let body;
   switch (service) {
     case "sonarr":
@@ -1155,7 +1230,7 @@ function handle(req, res) {
       body = radarr(path, now);
       break;
     case "seerr":
-      body = seerr(path, now);
+      body = seerr(path, now, actions);
       break;
     case "tautulli":
       body = bare === "/api/v2" ? tautulli(url.searchParams.get("cmd") ?? "", now) : undefined;
@@ -1170,7 +1245,7 @@ function handle(req, res) {
       body = npm(bare, now);
       break;
     case "qbittorrent":
-      if (bare === "/api/v2/sync/maindata") body = qbittorrentMaindata();
+      if (bare === "/api/v2/sync/maindata") body = qbittorrentMaindata(actions);
       else if (bare === "/api/v2/app/version") body = "v5.0.4";
       break;
     case "portainer":
@@ -1231,7 +1306,8 @@ export function fakeIntegrations(base) {
 // Start the server on `port` (0 for any free one). Resolves to its base URL
 // and a close function.
 export function startFakeServices(port = 0, host = "127.0.0.1") {
-  const server = http.createServer(handle);
+  const actions = actionState();
+  const server = http.createServer((req, res) => handle(req, res, actions));
   // TrueNAS's JSON-RPC API (#230); anything else asking to upgrade is refused.
   server.on("upgrade", (req, socket) => {
     if (new URL(req.url ?? "/", "http://fake.local").pathname === "/truenas/api/current") return truenasRpc(req, socket);
