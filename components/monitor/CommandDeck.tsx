@@ -206,7 +206,9 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     out.push({
       label: "Downloads",
       value: `↓ ${formatSpeed(sum(qb.map((e) => e.data!.downSpeed)))}`,
-      sub: `↑ ${formatSpeed(sum(qb.map((e) => e.data!.upSpeed)))} · ${downloading} active`,
+      // "downloading", not "active", which Gluetun's page says of seeding
+      // and stalled torrents too (#733).
+      sub: `↑ ${formatSpeed(sum(qb.map((e) => e.data!.upSpeed)))} · ${downloading} downloading`,
       href: page(qb[0].id),
       trend: trends.qbittorrent,
     });

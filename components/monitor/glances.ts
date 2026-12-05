@@ -261,7 +261,7 @@ export const GLANCES: {
                   ? `⚠ ${client.label} is moving data`
                   : v.exposed
                     ? `⚠ ${client.label} isn't behind it`
-                    : `${client.label}: ${client.transferring ? "moving data" : client.active > 0 ? `${client.active} active` : "idle"}`
+                    : `${client.label}: ${client.transferring ? "moving data" : client.active > 0 ? `${plural(client.active, "torrent")} running` : "idle"}`
               ),
             ]
           : []),

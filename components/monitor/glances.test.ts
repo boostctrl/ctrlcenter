@@ -63,7 +63,7 @@ describe("Gluetun's glance", () => {
     expect(exposed.lines[1]).toBe("⚠ qBittorrent isn't behind it");
     const idle = GLANCES.gluetun({ ...up, guarding: { ...elsewhere, transferring: false } }, NOW);
     expect(idle).toMatchObject({ center: "VPN", caption: "tunnel up", ring: 1, alert: false });
-    expect(idle.lines[1]).toBe("qBittorrent: 3 active");
+    expect(idle.lines[1]).toBe("qBittorrent: 3 torrents running");
   });
 });
 

@@ -118,6 +118,9 @@ here.
   though it's never kept, and anything sent to you goes by the site's until
   you choose one. The field now holds only a zone you chose, says which is
   used when you haven't, and offers to keep the browser's. (#727)
+- The deck's Downloads tile says how many torrents are **downloading**, and
+  Gluetun's page how many are **downloading or seeding**, where both said
+  "active" of different counts. (#733)
 
 ## [3.5.1] - 2026-12-05
 
