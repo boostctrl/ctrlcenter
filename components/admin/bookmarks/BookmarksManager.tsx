@@ -20,7 +20,8 @@ import IconField from "../IconField";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { useItemEditor } from "../editor/useItemEditor";
-import { AddressField, GroupField, VisibilityFields, visibilitySummary } from "../editor/fields";
+import { AddressField, GroupField, VisibilityFields } from "../editor/fields";
+import { visibilityOf, visibilitySummary } from "../editor/visibility";
 import type { Target } from "../editor/editorMachine";
 import { host } from "../apps/appDraft";
 import { BulkBar, useBulkSelect } from "../bulk";
@@ -613,7 +614,7 @@ function GroupRows({
             </div>
             <span className="w-auto shrink-0 truncate text-xs text-ink-70 @[40rem]:w-40">
               <span className={bookmark.private ? "" : "hidden @[40rem]:inline"}>
-                {visibilitySummary({ private: bookmark.private, audience: bookmark.audience ?? null, some: true })}
+                {visibilitySummary(visibilityOf(bookmark))}
               </span>
             </span>
             <RowMenu

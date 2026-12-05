@@ -147,6 +147,28 @@ describe("Apps: editing in place (#585)", () => {
     expect(rowNames()).toEqual(["Plex", "NAS", "Wiki"]);
   });
 
+  // #720: every signed-in account, and no signed-out visitor.
+  it("offers Members among who sees it, and says a signed-out kiosk won't show it", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit NAS" }));
+    const editor = editorOf("Edit NAS");
+    await user.click(within(editor).getByRole("tab", { name: /^Visibility/ }));
+    const radios = within(editor).getAllByRole("radio");
+    expect(radios.map((r) => r.closest("label")!.firstElementChild!.nextElementSibling!.firstChild!.textContent)).toEqual([
+      "Everyone",
+      "Members",
+      "Admins and the people you choose",
+      "Admins only",
+    ]);
+    const members = within(editor).getByRole("radio", { name: /^Members/ });
+    expect(members.closest("label")!.textContent).toContain("a wall tablet or kiosk that isn't signed in won't show it");
+    await user.click(members);
+    expect(within(editor).getByRole("tab", { name: /^Visibility/ }).textContent).toBe("VisibilityMembers");
+    await user.click(within(editor).getByRole("button", { name: "Save now" }));
+    expect(puts().at(-1)).toMatchObject({ url: "/api/apps/nas", body: { private: true, audience: { members: true } } });
+  });
+
   it("saves at once on Save now, and on Ctrl+S", async () => {
     const user = userEvent.setup();
     mount();

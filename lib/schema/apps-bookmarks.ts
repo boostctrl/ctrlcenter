@@ -1,7 +1,7 @@
 // Apps and bookmarks: stored rows, create/update inputs, and reorder. Both
 // belong to groups (#299, lib/schema/groups.ts) by id; forms name a group by
 // its name (groupName), and the server resolves or creates it.
-import { audienceInputSchema, audienceSchema } from "./audience";
+import { MEMBERS, audienceInputSchema, audienceSchema, type Audience } from "./audience";
 import { z } from "zod";
 import { CHECK_TYPE_KEYS } from "../status";
 import { httpUrl } from "./shared";
@@ -123,38 +123,51 @@ const wakeAddressInput = z
   .trim()
   .refine((v) => v === "" || isIpv4(v), "A broadcast address is an IPv4 address, like 192.168.1.255");
 
-export const appInputSchema = z.object({
-  name: z.string().min(1),
-  subtitle: z.string().optional().default(""),
-  url: httpUrl,
-  icon: z.string().optional().default(""),
-  expectStatus: z.string().optional().default(""),
-  checkType: z.enum(CHECK_TYPE_KEYS).optional().default("http"),
-  port: z.number().int().min(1).max(65535).optional(),
-  keyword: z.string().optional().default(""),
-  jsonQuery: jsonQuery.optional().default(""),
-  certWarnDays: z.number().int().min(1).max(365).optional(),
-  monitor: z.boolean().optional().default(true),
-  onBoards: z.boolean().optional().default(true),
-  interval: z.number().int().min(1).max(60).optional(),
-  timeout: z.number().int().min(1).max(60).optional(),
-  retries: z.number().int().min(0).max(5).optional(),
-  private: z.boolean().optional().default(false),
-  audience: audienceInputSchema.nullable().optional(),
-  groupName: groupNameInput.optional().default(""),
-  tags: tagsInput.optional().default([]),
-  mac: macInput.optional().default(""),
-  wakeAddress: wakeAddressInput.optional().default(""),
-});
+// A new app or bookmark that doesn't say who sees it is the members' (#720):
+// every signed-in account and no signed-out visitor, so nothing new is public
+// by accident, whether the editor, the setup, discovery, an import or a
+// script made it. The stored flag still defaults to false, so every item
+// already in a config keeps what it was.
+function membersByDefault<T extends { private?: boolean; audience?: Audience | null }>(v: T): T & { private: boolean } {
+  return v.private === undefined ? { ...v, private: true, audience: v.audience ?? MEMBERS } : { ...v, private: v.private };
+}
 
-export const bookmarkInputSchema = z.object({
-  groupName: groupNameInput.min(1),
-  name: z.string().min(1),
-  url: httpUrl,
-  icon: z.string().optional().default(""),
-  private: z.boolean().optional().default(false),
-  audience: audienceInputSchema.nullable().optional(),
-});
+export const appInputSchema = z
+  .object({
+    name: z.string().min(1),
+    subtitle: z.string().optional().default(""),
+    url: httpUrl,
+    icon: z.string().optional().default(""),
+    expectStatus: z.string().optional().default(""),
+    checkType: z.enum(CHECK_TYPE_KEYS).optional().default("http"),
+    port: z.number().int().min(1).max(65535).optional(),
+    keyword: z.string().optional().default(""),
+    jsonQuery: jsonQuery.optional().default(""),
+    certWarnDays: z.number().int().min(1).max(365).optional(),
+    monitor: z.boolean().optional().default(true),
+    onBoards: z.boolean().optional().default(true),
+    interval: z.number().int().min(1).max(60).optional(),
+    timeout: z.number().int().min(1).max(60).optional(),
+    retries: z.number().int().min(0).max(5).optional(),
+    private: z.boolean().optional(),
+    audience: audienceInputSchema.nullable().optional(),
+    groupName: groupNameInput.optional().default(""),
+    tags: tagsInput.optional().default([]),
+    mac: macInput.optional().default(""),
+    wakeAddress: wakeAddressInput.optional().default(""),
+  })
+  .transform(membersByDefault);
+
+export const bookmarkInputSchema = z
+  .object({
+    groupName: groupNameInput.min(1),
+    name: z.string().min(1),
+    url: httpUrl,
+    icon: z.string().optional().default(""),
+    private: z.boolean().optional(),
+    audience: audienceInputSchema.nullable().optional(),
+  })
+  .transform(membersByDefault);
 
 export const appUpdateSchema = z.object({
   name: z.string().min(1).optional(),

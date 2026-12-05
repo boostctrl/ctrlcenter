@@ -1,7 +1,7 @@
 import type { Audience, BookmarkItem, Group } from "@/lib/schema";
 import { groupName } from "@/lib/groups";
 import { withHttpScheme } from "@/lib/urls";
-import { audienceSize } from "../editor/fields";
+import { NEW_ITEM_VISIBILITY, storedAudience, visibilityOf } from "../editor/visibility";
 import { webAddressProblem } from "../apps/appDraft";
 
 // A bookmark as its in-place editor holds it (#585), and how that becomes
@@ -24,9 +24,8 @@ export const blankBookmark = (group = ""): BookmarkDraft => ({
   groupName: group,
   url: "",
   icon: "",
-  private: false,
-  audience: null,
-  some: false,
+  // Every signed-in account, to start (#720).
+  ...NEW_ITEM_VISIBILITY,
 });
 
 export function draftOfBookmark(b: BookmarkItem, groups: Group[]): BookmarkDraft {
@@ -35,9 +34,7 @@ export function draftOfBookmark(b: BookmarkItem, groups: Group[]): BookmarkDraft
     groupName: b.group ? groupName(groups, b.group) : "",
     url: b.url,
     icon: b.icon,
-    private: b.private,
-    audience: b.audience ?? null,
-    some: b.private && audienceSize(b.audience) > 0,
+    ...visibilityOf(b),
   };
 }
 
@@ -49,7 +46,7 @@ export function bookmarkPayload(d: BookmarkDraft) {
     icon: d.icon.trim(),
     private: d.private,
     // Only a private bookmark has an audience; null clears a stored one.
-    audience: d.private && d.some ? d.audience : null,
+    audience: storedAudience(d),
   };
 }
 

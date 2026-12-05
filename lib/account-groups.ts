@@ -8,7 +8,7 @@ import { accountsOf } from "./accounts";
 import type { Config } from "./schema";
 
 type Shared = Pick<Config, "auth" | "boards" | "apps" | "bookmarks">;
-type Audienced = { audience?: { users?: string[]; groups?: string[] } };
+type Audienced = { audience?: { users?: string[]; groups?: string[]; members?: boolean } };
 
 const sorted = (names: Iterable<string>) => [...new Set(names)].sort();
 
@@ -58,7 +58,7 @@ export function groupUsage(c: Shared): GroupUsage[] {
       const a = item.audience;
       if (!a?.groups?.includes(id)) continue;
       usage[kind]++;
-      if (a.groups.length === 1 && !a.users?.length) usage.only++;
+      if (a.groups.length === 1 && !a.users?.length && !a.members) usage.only++;
     }
     return usage;
   });
@@ -81,8 +81,12 @@ function rewrite(c: Shared, from: string, to: string | null): void {
     const a = item.audience;
     if (!a?.groups?.includes(from)) continue;
     const groups = sorted(swap(a.groups));
-    const next = { ...(a.users?.length ? { users: a.users } : {}), ...(groups.length ? { groups } : {}) };
-    if (next.users || next.groups) item.audience = next;
+    const next = {
+      ...(a.members ? { members: true } : {}),
+      ...(a.users?.length ? { users: a.users } : {}),
+      ...(groups.length ? { groups } : {}),
+    };
+    if (next.members || next.users || next.groups) item.audience = next;
     else delete item.audience;
   }
 }

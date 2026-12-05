@@ -343,5 +343,17 @@ describe("Boards & widgets: the boards (#588)", () => {
       },
       { timeout: 2000 }
     );
+    // Every signed-in account (#720): private, for members, with no one to tick.
+    const who = within(settings).getByRole("combobox", { name: "Who can open it" });
+    expect([...(who as HTMLSelectElement).options].map((o) => o.text)).toEqual(["Everyone", "Members", "Private"]);
+    await user.selectOptions(who, "members");
+    expect(within(settings).queryByRole("group", { name: "Also visible to" })).toBeNull();
+    await waitFor(
+      () => {
+        const patch = to("/api/boards").at(-1)?.body as { upsert?: { id: string; visibility: string; audience?: unknown }[] };
+        expect(patch?.upsert?.find((b) => b.id === "infra")).toMatchObject({ visibility: "private", audience: { members: true } });
+      },
+      { timeout: 2000 }
+    );
   });
 });

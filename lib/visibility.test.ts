@@ -43,6 +43,18 @@ describe("who can see what (#423)", () => {
     expect(visibleTo(boards, ADMIN_VIEW).map((b) => b.id)).toEqual(["home", "family", "ops"]);
   });
 
+  // #720: every signed-in account, and no signed-out visitor.
+  it("shows an item for members to every signed-in account, and to no visitor", () => {
+    const members = { private: true, audience: { members: true } };
+    expect(canSee(members, sam)).toBe(true);
+    expect(canSee(members, kim)).toBe(true);
+    expect(canSee(members, ADMIN_VIEW)).toBe(true);
+    expect(canSee(members, null)).toBe(false);
+    expect(canSee({ visibility: "private" as const, audience: { members: true } }, kim)).toBe(true);
+    // Only while private: a public item is everyone's whatever it names.
+    expect(canSee({ private: false, audience: { members: true } }, null)).toBe(true);
+  });
+
   it("calls a signed-in non-admin a member", () => {
     expect(isMember(null)).toBe(false);
     expect(isMember(sam)).toBe(true);

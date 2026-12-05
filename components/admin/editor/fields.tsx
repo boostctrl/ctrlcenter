@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { Audience, Group } from "@/lib/schema";
+import type { Group } from "@/lib/schema";
 import AudiencePicker from "../AudiencePicker";
+import { visibilityLevel, withLevel, type Visibility } from "./visibility";
 import { Hint, TextField, controlClasses, fieldLabelClasses } from "../ui";
 
 // Fields the in-place editors share (#585).
@@ -90,19 +91,8 @@ export function GroupField({
   );
 }
 
-export type Visibility = { private: boolean; audience: Audience | null; some: boolean };
-
-export const audienceSize = (a: Audience | null | undefined) => (a?.users?.length ?? 0) + (a?.groups?.length ?? 0);
-
-// "Everyone", "Admins only" or "Admins and 3 more": who sees an item.
-export function visibilitySummary(v: Visibility): string {
-  if (!v.private) return "Everyone";
-  const n = v.some ? audienceSize(v.audience) : 0;
-  return n === 0 ? "Admins only" : `Admins and ${n} more`;
-}
-
-// Who sees an item (#423): everyone, admins alone, or admins and the
-// accounts and groups ticked.
+// Who sees an item (#423): everyone, every signed-in account (#720), admins
+// and the accounts and groups ticked, or admins alone.
 export function VisibilityFields({
   value,
   onChange,
@@ -119,11 +109,16 @@ export function VisibilityFields({
   // Several items at once (#594): "Who sees them".
   legend?: string;
 }) {
-  const mode = !value.private ? "everyone" : value.some ? "some" : "admins";
+  const mode = visibilityLevel(value);
   const options = [
     { id: "everyone", label: "Everyone", hint: "Signed-out visitors included." },
+    {
+      id: "members",
+      label: "Members",
+      hint: "Everyone signed in, and no signed-out visitor: a wall tablet or kiosk that isn't signed in won't show it.",
+    },
+    { id: "some", label: "Admins and the people you choose", hint: "The accounts and groups you tick below." },
     { id: "admins", label: "Admins only", hint: "Hidden from visitors and members." },
-    { id: "some", label: "Admins and the people you choose", hint: "Members and groups you tick below." },
   ] as const;
   return (
     <>
@@ -141,13 +136,7 @@ export function VisibilityFields({
               name={`${idPrefix}-visibility`}
               className="accent-focus mt-0.5"
               checked={mode === o.id}
-              onChange={() =>
-                onChange(
-                  o.id === "everyone"
-                    ? { ...value, private: false }
-                    : { ...value, private: true, some: o.id === "some" }
-                )
-              }
+              onChange={() => onChange(withLevel(value, o.id))}
             />
             <span className="flex flex-col">
               <span className="font-medium text-ink-90">{o.label}</span>

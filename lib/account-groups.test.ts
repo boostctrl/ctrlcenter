@@ -87,6 +87,15 @@ describe("removeGroup", () => {
     expect(accountGroups(c)).toEqual(["guests", "ops", "staff"]);
   });
 
+  // #720: members covers every account, whatever group goes.
+  it("keeps an audience for members when a group it also names goes", () => {
+    const c = fixture();
+    (c.apps[2] as { audience?: unknown }).audience = { members: true, groups: ["staff"] };
+    removeGroup(c, "staff");
+    expect(c.apps[2].audience).toEqual({ members: true });
+    expect(groupUsage(fixture()).find((g) => g.id === "staff")?.only).toBe(1);
+  });
+
   it("keeps the accounts an audience names when its last group goes", () => {
     const c = fixture();
     removeGroup(c, "ops");

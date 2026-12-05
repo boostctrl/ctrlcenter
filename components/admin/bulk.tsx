@@ -7,7 +7,8 @@ import { useToast } from "./Toast";
 import { useConfirm } from "./Confirm";
 import { fetchWithReauth } from "./reauth";
 import { apiErrorMessage } from "./apiError";
-import { VisibilityFields, type Visibility } from "./editor/fields";
+import { VisibilityFields } from "./editor/fields";
+import { NEW_ITEM_VISIBILITY, storedAudience, visibilityOf, type Visibility } from "./editor/visibility";
 
 // Select mode on Apps (#299) and Bookmarks (#594): tick rows, then move them
 // to a group, tag them (apps), change who sees them, put them on boards or
@@ -23,13 +24,13 @@ export type BulkChange = { groupName?: string; addTags?: string[]; private?: boo
 export type Nouns = { one: string; many: string };
 const count = (n: number, noun: Nouns) => (n === 1 ? `1 ${noun.one}` : `${n} ${noun.many}`);
 
-// The visibility a group of rows shares, to start the picker from; the
-// default (everyone) when they differ.
+// The visibility a group of rows shares, to start the picker from; a new
+// item's (members, #720) when they differ.
 function sharedVisibility(rows: Row[]): Visibility {
   const key = (r: Row) => JSON.stringify([r.private, r.audience ?? null]);
   const first = rows[0];
-  if (!first || rows.some((r) => key(r) !== key(first))) return { private: false, audience: null, some: false };
-  return { private: first.private, audience: first.audience ?? null, some: Boolean(first.audience) };
+  if (!first || rows.some((r) => key(r) !== key(first))) return NEW_ITEM_VISIBILITY;
+  return visibilityOf(first);
 }
 
 export type BulkSelect<T extends Row> = {
@@ -212,7 +213,7 @@ export function BulkBar<T extends Row>({
   const [group, setGroup] = useState("");
   const [tag, setTag] = useState("");
   const [choosing, setChoosing] = useState(false);
-  const [visibility, setVisibility] = useState<Visibility>({ private: false, audience: null, some: false });
+  const [visibility, setVisibility] = useState<Visibility>(NEW_ITEM_VISIBILITY);
   const n = bulk.rows.length;
   const allTicked = shown.length > 0 && shown.every((r) => bulk.isSelected(r.id));
   // One button: off boards, unless every one ticked is off already.
@@ -338,7 +339,7 @@ export function BulkBar<T extends Row>({
               onClick={() => {
                 void bulk.change({
                   private: visibility.private,
-                  audience: visibility.private && visibility.some ? visibility.audience : null,
+                  audience: storedAudience(visibility),
                 });
                 setChoosing(false);
               }}

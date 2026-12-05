@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { MAX_BOARDS, MAX_BOARD_NAME, MAX_FEED_CARDS, boardName, newBoardId, type WidgetInstance } from "@/lib/schema";
+import { MAX_BOARDS, MAX_BOARD_NAME, MAX_FEED_CARDS, MEMBERS, boardName, newBoardId, type WidgetInstance } from "@/lib/schema";
 import { defaultSpanFor, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { instanceLabels } from "@/lib/widgets/labels";
@@ -409,12 +409,24 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
             </label>
             <label className="flex min-w-0 flex-col gap-1.5 text-sm">
               <span className={fieldLabelClasses}>Who can open it</span>
+              {/* Members (#720): every signed-in account, stored as a
+                  private board for members. */}
               <select
-                value={board.visibility}
-                onChange={(e) => updateBoard(board.id, { visibility: e.target.value === "private" ? "private" : "public" })}
+                value={board.visibility === "public" ? "public" : board.audience?.members ? "members" : "private"}
+                onChange={(e) =>
+                  updateBoard(
+                    board.id,
+                    e.target.value === "members"
+                      ? { visibility: "private", audience: MEMBERS }
+                      : e.target.value === "private"
+                        ? { visibility: "private", ...(board.audience?.members ? { audience: null } : {}) }
+                        : { visibility: "public" }
+                  )
+                }
                 className={controlClasses}
               >
                 <option value="public">Everyone</option>
+                <option value="members">Members</option>
                 <option value="private">Private</option>
               </select>
             </label>
@@ -440,7 +452,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
               </select>
             </label>
           </div>
-          {board.visibility === "private" && (
+          {board.visibility === "private" && !board.audience?.members && (
             <AudiencePicker idPrefix={`board-${board.id}-audience`} value={board.audience} onChange={(audience) => updateBoard(board.id, { audience })} />
           )}
           <div className="flex flex-wrap items-center gap-2">

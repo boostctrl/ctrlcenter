@@ -47,7 +47,7 @@ export default function AppsSettings({ w, onChange, groups, tags }: InstanceEdit
           onChange={(e) =>
             setFilter({ private: e.target.value === "hide" ? "hide" : e.target.value === "only" ? "only" : "any" })
           }
-          hint="Only you see private apps, signed in."
+          hint="Private apps are the ones signed-out visitors don't see."
         >
           <option value="any">Included</option>
           <option value="hide">Left out</option>

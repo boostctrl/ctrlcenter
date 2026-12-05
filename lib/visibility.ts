@@ -13,9 +13,11 @@ export function isPrivate(item: Visible): boolean {
   return "visibility" in item ? item.visibility === "private" : item.private;
 }
 
-// Whether the viewer is named by the audience, by account or by group.
+// Whether the viewer is in the audience: every account when it is for
+// members (#720), or named by account or by group.
 export function inAudience(audience: Audience | undefined, viewer: Viewing): boolean {
   if (!audience) return false;
+  if (audience.members) return true;
   if (audience.users?.includes(viewer.account.id)) return true;
   return audience.groups?.some((g) => viewer.account.groups.includes(g)) ?? false;
 }

@@ -4,7 +4,7 @@ import { groupName } from "@/lib/groups";
 import { parseJsonQuery } from "@/lib/json-query";
 import { withHttpScheme } from "@/lib/urls";
 import { isIpv4, isMac, normalizeMac } from "@/lib/mac";
-import { audienceSize } from "../editor/fields";
+import { NEW_ITEM_VISIBILITY, storedAudience, visibilityOf } from "../editor/visibility";
 import type { FoundService } from "@/lib/discovery";
 
 // An app as its in-place editor holds it (#585): every field as typed, and
@@ -77,9 +77,8 @@ export const BLANK_APP: AppDraft = {
   tags: "",
   url: "",
   icon: "",
-  private: false,
-  audience: null,
-  some: false,
+  // Every signed-in account, to start (#720).
+  ...NEW_ITEM_VISIBILITY,
   onBoards: true,
   // A new app starts on a success or a redirect (#569): behind a reverse
   // proxy something always answers, and the proxy's 502 for a stopped app
@@ -133,9 +132,7 @@ export function draftOfApp(app: AppItem, groups: Group[]): AppDraft {
     tags: app.tags.join(", "),
     url: app.url,
     icon: app.icon,
-    private: app.private,
-    audience: app.audience ?? null,
-    some: app.private && audienceSize(app.audience) > 0,
+    ...visibilityOf(app),
     onBoards: app.onBoards !== false,
     expectStatus: app.expectStatus ?? "",
     upMode: modeFromExpect(app.expectStatus ?? ""),
@@ -204,7 +201,7 @@ export function appPayload(d: AppDraft, editing: boolean) {
     icon: d.icon.trim(),
     private: d.private,
     // Only a private app has an audience; null clears a stored one.
-    audience: d.private && d.some ? d.audience : null,
+    audience: storedAudience(d),
     onBoards: d.onBoards,
     monitor: d.monitor,
     checkType: d.checkType,

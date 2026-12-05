@@ -21,7 +21,8 @@ import RowMenu from "../editor/RowMenu";
 import { useItemEditor } from "../editor/useItemEditor";
 import { useAppStatuses } from "./useAppStatuses";
 import { BulkBar, useBulkSelect } from "../bulk";
-import { VisibilityFields, visibilitySummary } from "../editor/fields";
+import { VisibilityFields } from "../editor/fields";
+import { visibilityOf, visibilitySummary } from "../editor/visibility";
 import type { Target } from "../editor/editorMachine";
 import { AppDetails, AppMonitoring, AppWake } from "./AppPanes";
 import { BLANK_APP, appPayload, appSummaries, draftOfApp, draftOfFound, host, stateWord, validateApp, type AppDraft } from "./appDraft";
@@ -572,7 +573,7 @@ export default function AppsManager({
                 </span>
               )}
               <span className="hidden w-36 shrink-0 truncate text-xs text-ink-70 @[46rem]:block">
-                {visibilitySummary({ private: app.private, audience: app.audience ?? null, some: true })}
+                {visibilitySummary(visibilityOf(app))}
               </span>
               {statusChecksEnabled && (
                 <span className="flex w-6 shrink-0 items-center gap-2 text-xs text-ink-70 @[30rem]:w-28">

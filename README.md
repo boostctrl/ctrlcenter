@@ -33,11 +33,13 @@ Built with Next.js 16, React 19, and Tailwind v4.
     or tag, a Bookmarks widget one group or all of them.
   - **Drag-to-reorder** apps, bookmarks and groups from the admin UI
     (keyboard- and touch-friendly, not just mouse drag).
-  - **Private items** — set an app's or a bookmark's **Visibility** to admins
-    only and it disappears for signed-out visitors (from the dashboard, search,
-    and the status page alike) while staying monitored and alerted on. A private
-    board, app or bookmark can be shared with named accounts and groups (its
-    `audience`), so a member who signs in sees it too.
+  - **Private items** — set an app's or a bookmark's **Visibility** to
+    Members, or to admins only, and it disappears for signed-out visitors (from
+    the dashboard, search, and the status page alike) while staying monitored
+    and alerted on. Members is every account that signs in, and it's where a
+    new app or bookmark starts, so nothing new is public by accident. A private
+    board, app or bookmark can instead be shared with named accounts and groups
+    (its `audience`), so a member who signs in sees it too.
   - **Accounts** — Admin → Accounts & groups adds admins (who run the
     portal) and members (who sign in to see what is shared with them), by a
     one-time invite link they choose their own password from; each has its
@@ -439,8 +441,8 @@ boards:                     # the dashboards; the first is the home page, the
     name: Infra
     visibility: private
     audience:               # optional: who else may open a private board
-      users: [sam]          #   (an app or bookmark takes the same key)
-      groups: [family]
+      users: [sam]          #   (an app or bookmark takes the same key);
+      groups: [family]      #   members: true is every signed-in account
     icon: proxmox           # optional, beside its name in the menus: a slug,
                             # an image URL or an uploaded icon, like an app's
     theme: Lab              # optional: a gallery theme pinned on this board
@@ -517,6 +519,10 @@ apps:
                              # (blank = any reachable host is up)
     # port: 5432             # tcp: port to connect to (else the URL's port, or 443/80)
     # keyword: "Welcome"     # keyword: text that must appear in the response body
+    private: true            # signed-out visitors don't see it (left out: false)
+    audience: { members: true }  # ...and every signed-in account does. A new
+                                 # app added in the admin, found, set up or
+                                 # imported starts like this
 
 bookmarks:
   - id: <uuid>

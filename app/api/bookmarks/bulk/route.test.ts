@@ -32,12 +32,13 @@ async function seed() {
   const { appInputSchema, bookmarkInputSchema } = await import("@/lib/schema");
   const apps = [];
   for (const name of ["a", "b", "c"]) {
-    apps.push(await config.createApp(appInputSchema.parse({ name, url: `https://${name}.example.com` })));
+    // Everyone's, to start from: a new one is the members' (#720).
+    apps.push(await config.createApp(appInputSchema.parse({ name, url: `https://${name}.example.com`, private: false })));
   }
   const bookmarks = [];
   for (const name of ["x", "y", "z"]) {
     bookmarks.push(
-      await config.createBookmark(bookmarkInputSchema.parse({ groupName: "Dev", name, url: `https://${name}.example.com` }))
+      await config.createBookmark(bookmarkInputSchema.parse({ groupName: "Dev", name, url: `https://${name}.example.com`, private: false }))
     );
   }
   return { apps, bookmarks };

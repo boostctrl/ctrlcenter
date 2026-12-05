@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { appItemSchema, type Group } from "@/lib/schema";
-import { visibilitySummary } from "../editor/fields";
+import { visibilitySummary } from "../editor/visibility";
 import {
   BLANK_APP,
   UP_OK,
@@ -104,6 +104,12 @@ describe("an app's draft", () => {
     expect(appPayload(draft({ interval: "15" }), true).interval).toBe(15);
   });
 
+  // #720: nothing new is public by accident.
+  it("starts a new app at members", () => {
+    expect(appPayload({ ...BLANK_APP, name: "Plex", url: "plex.lan" }, true)).toMatchObject({ private: true, audience: { members: true } });
+    expect(visibilitySummary(BLANK_APP)).toBe("Members");
+  });
+
   it("sends an audience only for an app shared with chosen people", () => {
     const audience = { users: ["sam"] };
     expect(appPayload(draft({ private: true, some: true, audience }), true).audience).toEqual(audience);
@@ -150,7 +156,8 @@ describe("a bookmark's draft", () => {
   it("needs a name, a group and a web address", () => {
     const b = { ...blankBookmark("News"), name: "BBC", url: "bbc.co.uk" };
     expect(validateBookmark(b)).toBeNull();
-    expect(bookmarkPayload(b)).toMatchObject({ name: "BBC", groupName: "News", url: "http://bbc.co.uk", audience: null });
+    // A new one is the members' (#720).
+    expect(bookmarkPayload(b)).toMatchObject({ name: "BBC", groupName: "News", url: "http://bbc.co.uk", private: true, audience: { members: true } });
     expect(validateBookmark({ ...b, groupName: "" })).toBe("It needs a group.");
     expect(validateBookmark({ ...b, name: "" })).toBe("It needs a name.");
     expect(validateBookmark({ ...b, url: "" })).toBe("It needs a URL.");

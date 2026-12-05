@@ -327,8 +327,26 @@ describe("appInputSchema", () => {
       subtitle: "",
       icon: "",
       expectStatus: "",
-      private: false,
     });
+  });
+
+  // #720: a new app is the members' unless the request says otherwise, so
+  // nothing new is public by accident; a stored one keeps what it was.
+  it("makes a new app the members' when it doesn't say who sees it", () => {
+    const app = { name: "Plex", url: "https://plex.example.com" };
+    expect(appInputSchema.parse(app)).toMatchObject({ private: true, audience: { members: true } });
+    expect(appInputSchema.parse({ ...app, private: false })).toMatchObject({ private: false });
+    expect(appInputSchema.parse({ ...app, private: false }).audience).toBeUndefined();
+    expect(appInputSchema.parse({ ...app, private: true, audience: null })).toMatchObject({ private: true, audience: null });
+    expect(bookmarkInputSchema.parse({ groupName: "Links", ...app })).toMatchObject({ private: true, audience: { members: true } });
+    expect(appItemSchema.parse({ id: "a", ...app })).toMatchObject({ private: false });
+    expect(appItemSchema.parse({ id: "a", ...app }).audience).toBeUndefined();
+  });
+
+  it("reads a stored audience for members, and anything else there as none", () => {
+    const stored = (members: unknown) => appItemSchema.parse({ id: "a", name: "A", url: "https://a.com", private: true, audience: { members } }).audience;
+    expect(stored(true)).toEqual({ members: true });
+    expect(stored("yes")).toEqual({});
   });
 
   it("catches a malformed private flag to false when reading config", () => {

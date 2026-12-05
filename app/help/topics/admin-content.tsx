@@ -84,9 +84,14 @@ export function Apps() {
           <li>
             <strong>Apps</strong> carry a name, optional subtitle, URL, and
             icon. Under <strong>Visibility</strong>, choose who sees one:
-            everyone, admins only, or admins and the members and groups you
-            tick. A hidden app is off the dashboard and the status page for
-            everyone else — it&apos;s still monitored and alerted on.
+            everyone, signed-out visitors included; <strong>Members</strong>,
+            every account that signs in; admins and the members and groups
+            you tick; or admins only. A new app starts at Members, whether
+            you add it, find it, paste it in at setup or import it, so
+            nothing new is public by accident: set it to Everyone for a wall
+            tablet or kiosk that isn&apos;t signed in. A hidden app is off
+            the dashboard and the status page for everyone else — it&apos;s
+            still monitored and alerted on.
             Turn <strong>On boards</strong> off for an app that is a check
             alone, such as a router&apos;s ping or a DNS server: it&apos;s
             still checked, alerted on and listed on the status page and on
@@ -99,9 +104,10 @@ export function Apps() {
             <strong>New group…</strong> to start one. On{" "}
             <strong>Admin → Boards &amp; widgets</strong>, each
             Applications card&apos;s settings show one group, one tag, or everything, and
-            can leave out the private apps or show only them, so a board can
-            have separate Media and Infra cards, or a{" "}
-            <strong>Private Applications</strong> card only you see.
+            can leave out the private apps (the ones signed-out visitors
+            don&apos;t see) or show only them, so a board can have separate
+            Media and Infra cards, or a{" "}
+            <strong>Private Applications</strong> card visitors never see.
           </li>
           <li>
             <strong>Bookmarks</strong> are listed under their groups, and
@@ -111,7 +117,7 @@ export function Apps() {
             two. A Bookmarks card shows every group or just one. Bookmarks
             take the same <strong>Visibility</strong> choice as apps; a group
             whose bookmarks are all hidden from someone disappears for them
-            too.
+            too. A new bookmark starts at Members, as an app does.
           </li>
           <li>
             <strong>Select</strong>, on both pages, lets you tick several
@@ -262,7 +268,8 @@ export function Boards() {
           <strong>Arrange on the board</strong> opens one in the layout editor.
         </P>
         <P>
-          Set a board to <strong>Private</strong> and it&apos;s for admins, and for the members and groups you tick under it:
+          Set a board to <strong>Members</strong> and it&apos;s for every account that signs in; set it to{" "}
+          <strong>Private</strong> and it&apos;s for admins, and for the members and groups you tick under it. Either way,
           visitors who aren&apos;t signed in get a &ldquo;not found&rdquo;
           page, and it never shows up in their menu. If the first board is
           private, signed-out visitors land on the first board open to

@@ -26,6 +26,10 @@ here.
   than that many are offline its tile, its page, the Overview and its
   device alert say nothing. Within the allowance the tile reads "10 devices online · 2
   offline". (#723)
+- **A Members level for who sees an app, a bookmark or a board.** Under
+  **Visibility**, **Members** is every account that signs in, and no
+  signed-out visitor. Boards offer it under **Who can open it**, and
+  **Select** can set it on many apps or bookmarks at once. (#720)
 
 ### Changed
 
@@ -47,6 +51,12 @@ here.
   before keeps working, and they can still see and revoke it on their
   account page. Help still names the README to someone who isn't signed
   in. (#718)
+- **New apps and bookmarks start at Members, not Everyone.** So that
+  nothing new is public by accident, an app or bookmark you add, find,
+  paste in at setup or import is seen by the accounts that sign in, and
+  not by signed-out visitors. Apps and bookmarks you already have keep
+  what they were. On a wall tablet or kiosk that isn't signed in, set a
+  new app to **Everyone** for it to show there. (#720)
 
 ## [3.5.1] - 2026-12-05
 

@@ -1,8 +1,9 @@
-// Who else may see a private board, app or bookmark (#423): the accounts
-// and the groups named. An admin sees everything; a signed-out visitor never
-// sees a private item; a member sees it when their account or one of their
-// groups is named here. Absent, or empty, means admins only, which is what
-// every private item from before accounts means.
+// Who else may see a private board, app or bookmark (#423): every signed-in
+// account (`members`, #720), or the accounts and the groups named. An admin
+// sees everything; a signed-out visitor never sees a private item; a member
+// sees it when it is for members, or their account or one of their groups is
+// named here. Absent, or empty, means admins only, which is what every
+// private item from before accounts means.
 import { z } from "zod";
 import { USER_ID_PATTERN } from "./auth";
 
@@ -14,6 +15,7 @@ const slugList = z.array(z.string().regex(USER_ID_PATTERN, "Not a sign-in or gro
 export const audienceInputSchema = z.object({
   users: slugList.optional(),
   groups: slugList.optional(),
+  members: z.boolean().optional(),
 });
 export type Audience = z.infer<typeof audienceInputSchema>;
 
@@ -29,9 +31,14 @@ const storedList = z
 export const audienceSchema = z.object({
   users: storedList.optional(),
   groups: storedList.optional(),
+  members: z.boolean().optional().catch(undefined),
 });
 
 // Whether an audience names anyone at all.
 export function audienceEmpty(audience: Audience | undefined): boolean {
-  return !audience || (!audience.users?.length && !audience.groups?.length);
+  return !audience || (!audience.members && !audience.users?.length && !audience.groups?.length);
 }
+
+// Every signed-in account, and no signed-out visitor (#720): what a new app
+// or bookmark is for when nothing says.
+export const MEMBERS: Audience = { members: true };
