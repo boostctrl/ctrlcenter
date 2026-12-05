@@ -26,6 +26,7 @@ import os from "node:os";
 import path from "node:path";
 import { launchBrowser, checkPage, axeScript } from "./page-check.mjs";
 import { startFakeServices, fakeIntegrations } from "./fake-services.mjs";
+import { startWeatherStub, stubThirdParty } from "./third-party-stubs.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -108,6 +109,11 @@ const port = await new Promise((resolve) => {
 });
 const base = `http://127.0.0.1:${port}`;
 
+// The server's weather comes from a local stand-in for Open-Meteo, and every
+// browser context answers the pages' third-party calls itself (#690): the run
+// never waits on, or is rate-limited by, a service outside the machine.
+const weatherStub = await startWeatherStub();
+
 const logPath = path.join(dataDir, "server.log");
 const log = fs.openSync(logPath, "w");
 const server = spawn(process.execPath, [path.join(STANDALONE, "server-entry.mjs")], {
@@ -118,6 +124,7 @@ const server = spawn(process.execPath, [path.join(STANDALONE, "server-entry.mjs"
     HOSTNAME: "127.0.0.1",
     CONFIG_PATH: configPath,
     ADMIN_PASSWORD: PASSWORD,
+    CTRLCENTER_WEATHER_API: weatherStub.base,
   },
   stdio: ["ignore", log, log],
 });
@@ -146,6 +153,12 @@ try {
   }
 
   browser = await launchBrowser(BROWSER);
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const context = await newContext(options);
+    await stubThirdParty(context);
+    return context;
+  };
   if (BROWSER === "webkit") console.log(`ok    WebKit ${browser.version()}`);
   const run = async (context, pathname, shot, before) => {
     const result = await checkPage(context, base + pathname, {
@@ -176,6 +189,7 @@ try {
   server.kill();
   tlsServer?.close();
   await fakeServices?.close();
+  await weatherStub.close();
 }
 
 // The Chromium run: the public pages signed out, every built-in look, the
