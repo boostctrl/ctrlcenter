@@ -44,3 +44,25 @@ describe("WebhookUrlRow reveal", () => {
     ).toMatch(/\/api\/hooks\/sonarr\?token=tok-abc$/);
   });
 });
+
+// #703: the hint gave Seerr the Arrs' menu, Connect, and a method to set,
+// where Seerr takes a webhook under Notifications, always POSTs, and sends
+// the JSON payload it starts with.
+describe("WebhookUrlRow's paste-into hint", () => {
+  function hint(service: "sonarr" | "radarr" | "seerr", label: string) {
+    const { container, unmount } = render(
+      <ToastProvider>
+        <WebhookUrlRow service={service} label={label} token="tok" onRegenerate={() => {}} />
+      </ToastProvider>
+    );
+    const text = container.querySelector("p")!.textContent;
+    unmount();
+    return text;
+  }
+
+  it("names each service's own menu", () => {
+    expect(hint("sonarr", "Sonarr")).toBe("Paste into Sonarr → Settings → Connect → Webhook (method POST).");
+    expect(hint("radarr", "Radarr")).toBe("Paste into Radarr → Settings → Connect → Webhook (method POST).");
+    expect(hint("seerr", "Seerr")).toBe("Paste into Seerr → Settings → Notifications → Webhook, keeping its default JSON payload.");
+  });
+});

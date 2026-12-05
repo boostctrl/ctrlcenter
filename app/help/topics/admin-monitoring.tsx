@@ -477,9 +477,12 @@ export function InboundWebhooks() {
       <Part title="Setting one up">
         <P>
           Turn on <strong>Admin → Inbound webhooks</strong>, enable a
-          service, and copy its URL. In that app&apos;s{" "}
-          <strong>Connect → Webhook</strong> settings paste the URL, set the
-          method to <strong>POST</strong>, and pick which events to send. Each
+          service, and copy its URL. In Sonarr and Radarr, add a webhook
+          under <strong>Settings → Connect</strong>, paste the URL, set the
+          method to <strong>POST</strong>, and pick which events to send. In
+          Seerr it&apos;s <strong>Settings → Notifications → Webhook</strong>:
+          paste the URL, leave the JSON payload as it starts, tick the
+          notification types to send, and turn on the agent. Each
           service has its own token in the URL — <strong>Regenerate</strong>{" "}
           rotates it if one leaks — and events need an alert channel that
           sends inbound webhooks to land anywhere. A service&apos;s{" "}

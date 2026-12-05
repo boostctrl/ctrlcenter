@@ -60,6 +60,11 @@ here.
   added a second channel with the same id as the first. The Alerts page
   then mixed the two up, giving both the first one's address. It now
   replaces the webhook it added before. (#713)
+- **Seerr's webhook instructions name Seerr's own menu.** Admin → Inbound
+  webhooks and Help told you to paste Seerr's address into **Settings →
+  Connect → Webhook** and set the method to POST, which is where Sonarr
+  and Radarr take it. Seerr's is **Settings → Notifications → Webhook**,
+  with no method to choose: keep its default JSON payload. (#703)
 
 ## [3.5.0] - 2026-12-05
 

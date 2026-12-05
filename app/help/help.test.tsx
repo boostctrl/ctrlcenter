@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { render } from "@testing-library/react";
 import {
   ADMIN_PAGE_HELP,
   HELP_GROUPS,
@@ -60,6 +61,17 @@ describe("the help center's topics", () => {
     for (const t of HELP_TOPICS.filter((t) => t.admin)) {
       expect(hrefs.has(t.admin!.href), t.id).toBe(true);
     }
+  });
+});
+
+// #703: Help gave every service the Arrs' Connect menu and a method to set.
+describe("the inbound webhooks topic", () => {
+  it("sends Seerr to its Notifications menu, and the Arrs to Connect", () => {
+    const { container } = render(<>{TOPIC_BODIES["inbound-webhooks"]()}</>);
+    const setup = container.querySelector("section#setting-one-up")!.textContent!;
+    expect(setup).toMatch(/Sonarr and Radarr[^.]*Settings → Connect[^.]*POST/);
+    expect(setup).toMatch(/Seerr[^.]*Settings → Notifications → Webhook/);
+    expect(setup).not.toMatch(/Seerr[^.]*Connect → Webhook/);
   });
 });
 

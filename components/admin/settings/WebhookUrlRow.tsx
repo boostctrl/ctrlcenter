@@ -17,6 +17,15 @@ export const WEBHOOK_LABELS: Record<WebhookService, string> = {
   seerr: "Seerr",
 };
 
+// Where each service takes a webhook in its own app (#703): the Arrs under
+// Connect, with a method to set; Seerr under Notifications, which always
+// POSTs and sends the JSON payload it starts with, the one the relay reads.
+export const WEBHOOK_WHERE: Record<WebhookService, string> = {
+  sonarr: "Settings → Connect → Webhook (method POST)",
+  radarr: "Settings → Connect → Webhook (method POST)",
+  seerr: "Settings → Notifications → Webhook, keeping its default JSON payload",
+};
+
 // The read-only inbound-webhook URL for one service, with copy + regenerate.
 // The settings the form holds carry a placeholder for the token (#382); the
 // URL is completed on demand with a reveal that asks for the password.
@@ -65,7 +74,7 @@ export function WebhookUrlRow({
           {hidden
             ? "The token is hidden; reveal it (asks for your password) or regenerate it, then paste into "
             : "Paste into "}
-          {label} → Settings → Connect → Webhook (method POST).
+          {label} → {WEBHOOK_WHERE[service]}.
         </p>
         <div className="flex shrink-0 gap-1">
           {hidden && (
