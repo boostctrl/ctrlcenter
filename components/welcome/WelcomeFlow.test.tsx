@@ -121,6 +121,19 @@ describe("the welcome (#644)", () => {
     expect(heading()).toBe("Pin what you use");
   });
 
+  // #709: on a phone's two columns the names broke mid-word ("Prowlar/r").
+  // jsdom lays nothing out, so this holds the rule the grid's names follow:
+  // two lines at most, broken only between words, an ellipsis on a line
+  // that runs over.
+  it("wraps a pin's name between words only, with an ellipsis where it runs over", () => {
+    mount({ policy: "none" });
+    const name = screen.getByRole("button", { name: APPS[0].name }).querySelector("span:not([aria-hidden])")!;
+    expect(name.textContent).toBe(APPS[0].name);
+    const classes = name.className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(["line-clamp-2", "text-ellipsis"]));
+    expect(classes.filter((c) => /break-(words|all)/.test(c))).toEqual([]);
+  });
+
   it("offers a passkey where one can be made, or Not now", async () => {
     const user = userEvent.setup();
     webAuthn = true;

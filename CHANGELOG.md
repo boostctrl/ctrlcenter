@@ -87,6 +87,11 @@ here.
   to keep the dashboard quick to move through. While you customize, Tab
   now stops on each star. On the dashboard, **P** still pins the focused
   app. (#707)
+- **The welcome's app names no longer break mid-word on a phone.** The
+  **Pin what you use** grid split names such as "Prowlar/r" and
+  "Nextclo/ud" across two lines. Names now wrap only between words, a
+  little more of each fits, and a name too long for its line ends in
+  "…". (#709)
 
 ## [3.5.0] - 2026-12-05
 

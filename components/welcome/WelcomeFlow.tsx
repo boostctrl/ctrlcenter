@@ -252,14 +252,17 @@ function Pins({ apps }: { apps: WelcomeApp[] }) {
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggleFavorite(app.id)}
-                className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm font-medium transition-colors ${
+                className={`flex min-h-14 w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-sm font-medium transition-colors sm:gap-3 sm:px-3 ${
                   on
                     ? "border-[color-mix(in_srgb,var(--accent-from)_60%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)] text-fg"
                     : "border-fg/10 bg-fg/[0.03] text-ink-80 hover:bg-fg/[0.06]"
                 }`}
               >
                 <Icon icon={app.icon} name={app.name} size={28} />
-                <span className="line-clamp-2 min-w-0 flex-1 break-words">{app.name}</span>
+                {/* Broken between words only, and a word too long for its
+                    line ends in an ellipsis: on a phone's two columns a name
+                    broken mid-word read as two (#709). */}
+                <span className="line-clamp-2 min-w-0 flex-1 text-ellipsis">{app.name}</span>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden className={on ? "text-[color:var(--accent-from)]" : "text-ink-40"}>
                   <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
                 </svg>
