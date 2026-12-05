@@ -108,6 +108,11 @@ here.
 - Turning on two-factor on the phone that has your authenticator app no
   longer means typing the key: **Open in an authenticator app** adds it from
   a link, and **Copy the key** copies it without its spaces. (#731)
+- **Admin → Backup** says when an export is done and lists everything a
+  backup holds, accounts, announcements and incident notes among them. It
+  also reminds you that a copy of the data folder needs `config.key` beside
+  `config.yaml`, and an import's confirmation says your accounts stay as
+  they are. (#736)
 
 ### Fixed
 

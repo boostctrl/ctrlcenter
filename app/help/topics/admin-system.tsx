@@ -205,7 +205,8 @@ export function Backup() {
           calendar addresses and their credentials, email credentials and
           webhook tokens are blanked, and restoring that file onto this
           instance keeps the ones stored here. Tick <em>Include secrets</em>{" "}
-          for a complete copy, which asks for your password first. Either
+          for a complete copy, which may ask you to confirm it&apos;s you
+          first. Either
           way, an API widget&apos;s address and request body are included as
           written, so keep a token there in a header or a{" "}
           <Code>{"${NAME}"}</Code> reference. The admin password is never

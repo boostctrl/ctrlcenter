@@ -34,6 +34,8 @@ export default function Backup() {
         return;
       }
       downloadJson("ctrlcenter-config.json", await res.json());
+      // Said, since a download can land with no sign of it (#736).
+      toast(exportSecrets ? "Exported, with secrets, as ctrlcenter-config.json" : "Exported as ctrlcenter-config.json");
       setExportSecrets(false);
     } catch {
       toast("Export failed", "error");
@@ -72,8 +74,9 @@ export default function Backup() {
       message:
         `This file has ${plural(appCount, "app")} and ` +
         `${plural(bookmarkCount, "bookmark")}${titleClause}. Importing it ` +
-        "replaces your entire configuration — apps, bookmarks, settings, " +
-        "layout, and themes. Your current configuration is first saved beside " +
+        "replaces your entire configuration: apps, bookmarks, boards, " +
+        "settings, announcements and themes. The accounts here stay as they are, and any it has that " +
+        "aren't here are added. Your current configuration is first saved beside " +
         "the config file as config.yaml.bak, so you can restore it." +
         notesClause,
       confirmLabel: "Replace configuration",
@@ -103,7 +106,7 @@ export default function Backup() {
     <>
       <Card
         title="Export"
-        intro="Apps, bookmarks, settings, layout, themes and uploaded icons, as one JSON file."
+        intro="Apps, bookmarks, boards, settings, announcements, themes, accounts and their preferences, incident notes, and uploaded icons and wallpapers, as one JSON file."
       >
         <form onSubmit={handleExport} className="flex flex-col gap-4">
           <Hint>
@@ -122,7 +125,8 @@ export default function Backup() {
               Include secrets
               <span className="block text-xs text-ink-45">
                 Integration passwords and keys, calendar addresses and credentials, email credentials, webhook
-                tokens. Asks you to confirm your password. Store the file as you would any secret.
+                tokens, and the accounts&apos; sign-in details. You may be asked to confirm it&apos;s you first. Store
+                the file as you would any secret.
               </span>
             </span>
           </label>
@@ -131,6 +135,12 @@ export default function Backup() {
               {exporting ? "Exporting…" : "Export"}
             </Button>
           </div>
+          {/* A copy of the data folder is the other kind of backup, and
+              it needs the key beside it (#736). */}
+          <p className="text-xs text-ink-60">
+            Backing up the data folder instead? Keep <code>config.key</code> with <code>config.yaml</code>, unless{" "}
+            <code>CONFIG_KEY</code> is set: the stored credentials can&apos;t be read without it.
+          </p>
         </form>
       </Card>
 
