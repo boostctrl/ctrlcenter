@@ -37,6 +37,9 @@ describe("jump to a setting (#591)", () => {
     expect(labels("check interval")).toEqual(["Uptime check interval"]);
     expect(labels("general weather")).toEqual(["Weather"]);
     expect(searchJump("zzz")).toEqual([]);
+    // The corner menu and its switch were retired with the site bar (#641, #694).
+    expect(searchJump("floating")).toEqual([]);
+    expect(labels("corner menu")).toEqual([]);
     expect(searchJump("   ")).toEqual([]);
     expect(searchJump("a").length).toBeLessThanOrEqual(8);
   });

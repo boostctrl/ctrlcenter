@@ -66,7 +66,6 @@ const SETTINGS: Row[] = [
   ["Favicon", "general", "Site", "site icon tab icon"],
   ["Site address", "general", "Site", "url domain link in alerts"],
   ["Default time zone", "general", "Site", "timezone clock"],
-  ["Floating navigation menu", "general", "Site", "corner menu settings button"],
   ["Weather", "general", "Weather", "location city units celsius fahrenheit forecast"],
   ["Security checklist", "security", "Checklist", "hardening https session secret"],
   ["Sessions", "security", "Sessions", "signed in devices sign out everywhere idle timeout"],
