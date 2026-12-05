@@ -36,7 +36,9 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
 - One command cuts a release: `scripts/release.sh X.Y.Z`. It finalizes the
   changelog, bumps `package.json` **and** `package-lock.json`, commits
   `Release X.Y.Z`, fast-forwards `main`, tags `vX.Y.Z` on that commit, and
-  pushes. Run it with `--dry-run` first to see the plan.
+  pushes. Run it with `--dry-run` first to see the plan. It skips its local
+  quality gate when CI already passed on the `develop` commit being released
+  (`--gate` runs it anyway); the tag's workflow re-runs the gate regardless.
 - **The `v*` tag push _is_ the release.** CI re-runs the quality gate, builds
   the multi-arch image to GHCR, and publishes the GitHub release with notes
   extracted from the matching `CHANGELOG.md` section. Never run

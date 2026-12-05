@@ -11,7 +11,8 @@ around it.
 ## Before
 
 1. Everything intended for the release is committed and pushed to `develop`,
-   and CI is green (`gh run list --branch develop --limit 1`).
+   and CI is green (`gh run list --branch develop --limit 1`). Wait for it:
+   a green CI run on that commit is what lets the script skip its local gate.
 2. `CHANGELOG.md` has a complete `## [Unreleased]` section: every user-visible
    change since the last release, written for end users, with issue refs.
    Cross-check against `git log v<last>..develop --oneline` — anything
@@ -27,9 +28,18 @@ scripts/release.sh X.Y.Z --dry-run   # review the plan and the notes it will shi
 scripts/release.sh X.Y.Z             # the real thing
 ```
 
-The script validates preconditions, runs the quality gate, finalizes the
-changelog, bumps `package.json` + `package-lock.json` together, commits
-`Release X.Y.Z`, fast-forwards `main`, tags that exact commit, and pushes.
+The script validates preconditions, runs the quality gate if it must,
+finalizes the changelog, bumps `package.json` + `package-lock.json` together,
+commits `Release X.Y.Z`, fast-forwards `main`, tags that exact commit, and
+pushes.
+
+The local gate takes about 12 minutes, smoke most of it, so the script skips
+it when CI already passed on the `develop` commit being released (#689): the
+release commit changes only the changelog and versions, and the Release
+workflow runs the full gate again before publishing. The dry run's
+**Quality gate** line says which will happen. Pass `--gate` to run it locally
+anyway. When it does run, start the script in the background: it outlasts a
+10-minute command limit.
 
 ## After — hands off
 
