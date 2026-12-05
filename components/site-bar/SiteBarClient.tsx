@@ -69,6 +69,9 @@ export default function SiteBarClient(props: SiteBarProps) {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const menuId = useId();
+  // Home (#679): the board at `/` (a member's start board, #643), else the
+  // first, one click from the pill as the bottom bar's Home tab is (#641).
+  const home = boards.find((b) => b.href === "/") ?? boards[0];
 
   const search = useSiteSearchState(
     index,
@@ -211,15 +214,33 @@ export default function SiteBarClient(props: SiteBarProps) {
                 Search settings
               </Link>
             )}
+            {/* The pill: Home, then the menu, in one outline (#679). */}
+            <div data-pill className="inline-flex h-[2.125rem] shrink-0 items-stretch rounded-full border border-fg/15 bg-fg/[0.04]">
+            {home && (
+              <>
+                <Link
+                  href={home.href}
+                  aria-current={home.current ? "page" : undefined}
+                  title="Home"
+                  className={`inline-flex items-center rounded-l-full pr-2 pl-2.5 transition-colors hover:bg-fg/[0.09] hover:text-fg ${
+                    home.current ? "text-fg" : "text-ink-80"
+                  }`}
+                >
+                  <span className="sr-only">Home</span>
+                  <Glyph name="home" size={16} />
+                </Link>
+                <span aria-hidden className="my-2 w-px bg-fg/15" />
+              </>
+            )}
             <button
               ref={menuButtonRef}
               type="button"
               aria-expanded={menuOpen}
               aria-controls={menuId}
               onClick={() => setMenuOpen((o) => !o)}
-              className={`inline-flex h-[2.125rem] shrink-0 items-center gap-2 rounded-full border border-fg/15 pr-1 pl-2.5 text-ink-80 transition-colors hover:bg-fg/[0.09] hover:text-fg ${
-                menuOpen ? "bg-fg/[0.09] text-fg" : "bg-fg/[0.04]"
-              }`}
+              className={`inline-flex items-center gap-2 pr-1 text-ink-80 transition-colors hover:bg-fg/[0.09] hover:text-fg ${
+                home ? "rounded-r-full pl-2" : "rounded-full pl-2.5"
+              } ${menuOpen ? "bg-fg/[0.09] text-fg" : ""}`}
             >
               {/* Named in words, not by aria-label: a label that leaves out
                   the initials on show reads as a mismatch to voice control. */}
@@ -234,6 +255,7 @@ export default function SiteBarClient(props: SiteBarProps) {
                 {you ? you.initials : <Glyph name="you" size={14} />}
               </span>
             </button>
+            </div>
           </div>
 
           {open && (

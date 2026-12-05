@@ -20,6 +20,10 @@ here.
   password and the authenticator code. Only your own account's passkeys
   are asked for, and an account with a passkey but no password is offered
   the passkey alone. (#676)
+- **Home in one click.** On a larger screen, the site bar's pill now
+  starts with a house that takes you to your home board, from any page,
+  the admin included. Before, home was always two clicks away: open the
+  menu, then pick the board. (#679)
 
 ### Fixed
 

@@ -135,7 +135,7 @@ describe("the site bar's search", () => {
     render(<SiteBarClient {...base} searchAlign={align} />);
     const search = screen.getByRole("search");
     expect(search.classList.contains("order-first")).toBe(first);
-    const menuGroup = screen.getByRole("button", { name: "Menu, Kim Lee" }).parentElement!;
+    const menuGroup = screen.getByRole("button", { name: "Menu, Kim Lee" }).closest("[data-pill]")!.parentElement!;
     expect(menuGroup.classList.contains("flex-1")).toBe(menuShares);
     expect(menuGroup.classList.contains("flex-none")).toBe(!menuShares);
     await user.type(field(), "p");
@@ -304,6 +304,36 @@ describe("the palette's actions (#546)", () => {
     render(<SiteBarClient {...base} />);
     await user.type(field(), "restart plex");
     expect(vi.mocked(fetch).mock.calls.some(([u]) => u === "/api/monitor/palette")).toBe(false);
+  });
+});
+
+describe("the pill's home link (#679)", () => {
+  it("goes home in one click, marked when you're there", () => {
+    const { unmount } = render(<SiteBarClient {...base} />);
+    const pill = screen.getByRole("button", { name: "Menu, Kim Lee" }).closest("[data-pill]") as HTMLElement;
+    const home = within(pill).getByRole("link", { name: "Home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.getAttribute("aria-current")).toBe("page");
+    unmount();
+    const elsewhere = base.boards.map((b) => ({ ...b, current: b.id === "media" }));
+    render(<SiteBarClient {...base} boards={elsewhere} />);
+    expect(within(screen.getByRole("button", { name: "Menu, Kim Lee" }).closest("[data-pill]") as HTMLElement).getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBeNull();
+  });
+
+  it("leads to a member's start board, or to the first board when none is at /", () => {
+    const boards = [
+      { id: "media", name: "Media", href: "/b/media", glyph: "board" as const, current: false },
+      { id: "lab", name: "Lab", href: "/b/lab", glyph: "board" as const, current: false },
+    ];
+    render(<SiteBarClient {...base} boards={boards} />);
+    const pill = screen.getByRole("button", { name: "Menu, Kim Lee" }).closest("[data-pill]") as HTMLElement;
+    expect(within(pill).getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/b/media");
+  });
+
+  it("isn't there when no board is open to the viewer", () => {
+    render(<SiteBarClient {...base} boards={[]} />);
+    const pill = screen.getByRole("button", { name: "Menu, Kim Lee" }).closest("[data-pill]") as HTMLElement;
+    expect(within(pill).queryByRole("link")).toBeNull();
   });
 });
 

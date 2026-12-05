@@ -12,9 +12,10 @@ export function GettingAround() {
         <P>
           On a larger screen every page opens with the <strong>site bar</strong>{" "}
           along its top edge: the search field (in the middle, unless the
-          admin has moved it), and one menu
-          on the right, behind the button with three lines and your
-          initials. The menu has two columns: on the left the{" "}
+          admin has moved it), and a pill on the right. The house at its
+          left end takes you home, to your start board, in one click; the
+          button with three lines and your initials opens the menu. The
+          menu has two columns: on the left the{" "}
           <strong>Boards</strong> and the <strong>Pages</strong> (status,
           weather and calendar, when the admin has them on, and Help); on
           the right what is yours: <strong>You</strong>,{" "}
