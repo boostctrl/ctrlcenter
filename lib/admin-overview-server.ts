@@ -10,6 +10,7 @@ import { currentStatuses } from "./status-current";
 import { getMonitorSnapshot } from "./monitor";
 import { collectSecurityFacts, securityChecklist } from "./security-checklist";
 import { waitingInInbox } from "./discovery-server";
+import { openOutageStarts } from "./status-history";
 import { buildOverview, type Overview } from "./admin-overview";
 
 // How long a read waits on the integrations and on a probe of the apps the
@@ -36,10 +37,12 @@ export async function gatherOverview(config: Config, now = Date.now()): Promise<
   ]);
   clearTimeout(timer);
   const results = (await statuses)?.results;
+  // When each open outage began, from the poller's history (#742).
+  const starts = checksOn ? openOutageStarts(monitored.map((a) => a.id)) : new Map<string, number>();
   return buildOverview({
     now,
     checksOn,
-    apps: monitored.map((app) => ({ app, status: results?.get(app.id) ?? null })),
+    apps: monitored.map((app) => ({ app, status: results?.get(app.id) ?? null, downSince: starts.get(app.id) ?? null })),
     integrations: snapshot ? snapshot.filter((e) => e.enabled && e.configured).map((e) => ({ id: e.id, label: e.label, error: e.error })) : null,
     accounts: accountsOf(config.auth).map((u) => ({
       id: u.id,

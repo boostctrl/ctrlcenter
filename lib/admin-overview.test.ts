@@ -60,13 +60,25 @@ describe("the Overview (#591)", () => {
         level: "bad",
         title: "NAS is down",
         detail: "Its last check got HTTP 502.",
-        where: "Monitors",
+        // #742: it opens Apps, and says so, with the outage log beside it.
+        where: "Apps",
         href: "/admin/apps?edit=nas&section=monitoring",
+        more: { label: "Its outages", href: "/status/nas" },
       }),
     ]);
     expect(o.badges.checks).toEqual({ text: "1 down", level: "bad" });
     expect(o.badges.overview).toEqual({ text: "1", level: "bad" });
     expect(o.stats[0]).toMatchObject({ value: "1 of 2 up", detail: "NAS is down", level: "bad" });
+  });
+
+  // #742: how long it has been down, when the history knows.
+  it("says how long an app has been down", () => {
+    const o = buildOverview(
+      facts({ apps: [{ app: app("nas", "NAS"), status: { up: false, status: null, ms: 0 }, downSince: NOW - 95 * 60_000 }] })
+    );
+    expect(o.attention[0].detail).toBe("Down for 1 hr 35 min. Its last check got no answer.");
+    const fresh = buildOverview(facts({ apps: [{ app: app("nas", "NAS"), status: { up: false, status: 503, ms: 0 }, downSince: NOW - 20_000 }] }));
+    expect(fresh.attention[0].detail).toBe("Down for 1 min. Its last check got HTTP 503.");
   });
 
   it("leaves out an app that is down for maintenance, one never checked, and every app while checks are off", () => {

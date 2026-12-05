@@ -90,6 +90,12 @@ function AttentionRow({ item: a, nested = false }: { item: AttentionItem; nested
             {open ? "Hide them" : "Show them"}
           </button>
         )}
+        {a.more && (
+          <Link href={a.more.href} className={buttonClasses("ghost", "sm")}>
+            {a.more.label}
+            <span className="sr-only">: {a.title}</span>
+          </Link>
+        )}
         <Link href={a.href} className={buttonClasses("ghost", "sm")}>
           {a.action}
           <span className="sr-only">: {a.title}</span>

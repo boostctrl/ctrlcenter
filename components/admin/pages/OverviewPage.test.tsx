@@ -114,6 +114,9 @@ describe("OverviewPage", () => {
     item("app:nas").getByText("NAS is down");
     item("app:nas").getByText("Its last check got HTTP 503.");
     expect(item("app:nas").getByRole("link", { name: "Open its check: NAS is down" }).getAttribute("href")).toBe("/admin/apps?edit=nas&section=monitoring");
+    // And its outage history (#742).
+    expect(item("app:nas").getByRole("link", { name: "Its outages: NAS is down" }).getAttribute("href")).toBe("/status/nas");
+    item("app:nas").getByText("Apps");
     // An integration in error: its settings.
     item("integration:qb").getByText("Timed out");
     expect(item("integration:qb").getByRole("link", { name: /^Configure/ }).getAttribute("href")).toBe("/admin/integrations?edit=qb");

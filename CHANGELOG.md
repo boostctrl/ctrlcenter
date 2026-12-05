@@ -122,6 +122,9 @@ here.
 - Setup's apps step offers to bring in another dashboard's setup: **Finish
   setup and open the importer** takes you to it, with Homepage's, Dashy's,
   Homer's, Heimdall's or Uptime Kuma's files at hand. (#740)
+- On the **Overview**, an app that is down says how long it has been down,
+  links to its outages on its status page, and is tagged **Apps**, where
+  **Open its check** takes you. (#742)
 
 ### Fixed
 

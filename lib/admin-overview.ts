@@ -27,6 +27,8 @@ export type AttentionItem = {
   where: string;
   action: string;
   href: string;
+  // A second place to look (#742): a down app's outage history.
+  more?: { label: string; href: string };
   // On a fold (#603): the rows it stands for, which the page opens in place.
   folded?: AttentionItem[];
 };
@@ -123,6 +125,8 @@ export type OverviewFacts = {
   apps: {
     app: Pick<AppItem, "id" | "name" | "url">;
     status: AppStatus | null;
+    // When its open outage began, when the history has it (#742).
+    downSince?: number | null;
   }[];
   // The integrations that are switched on; null while their first reading
   // is still out (see admin-overview-server.ts).
@@ -160,6 +164,17 @@ const CHECKLIST_FIX: Record<string, Pick<AttentionItem, "where" | "action" | "hr
   forward: SIGN_IN,
 };
 
+// How long an outage has lasted, in a few words.
+function downFor(ms: number): string {
+  const mins = Math.max(1, Math.round(ms / 60_000));
+  if (mins < 60) return `${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return mins % 60 ? `${hrs} hr ${mins % 60} min` : `${hrs} hr`;
+  const days = Math.floor(hrs / 24);
+  const d = `${days} day${days === 1 ? "" : "s"}`;
+  return hrs % 24 ? `${d} ${hrs % 24} hr` : d;
+}
+
 export function buildOverview(f: OverviewFacts): Overview {
   const attention: AttentionItem[] = [];
   const upcoming: UpcomingItem[] = [];
@@ -168,18 +183,22 @@ export function buildOverview(f: OverviewFacts): Overview {
 
   // Apps: a real outage is the worst there is; a warning (a certificate
   // near its end) is on its way, not broken.
+  // Each says how long, and leads to its check on the Apps page, which it
+  // names (#742: it said Monitors), and to its outage history.
   const down = f.checksOn ? f.apps.filter((a) => a.status && isOutage(a.status)) : [];
-  for (const { app, status } of down) {
+  for (const { app, status, downSince } of down) {
     names.set(`app:${app.id}`, app.name);
+    const lasted = typeof downSince === "number" && downSince <= f.now ? `Down for ${downFor(f.now - downSince)}. ` : "";
     attention.push({
       id: `app:${app.id}`,
       level: "bad",
       area: "apps",
       title: `${app.name} is down`,
-      detail: status?.status ? `Its last check got HTTP ${status.status}.` : "Its last check got no answer.",
-      where: "Monitors",
+      detail: `${lasted}${status?.status ? `Its last check got HTTP ${status.status}.` : "Its last check got no answer."}`,
+      where: "Apps",
       action: "Open its check",
       href: edit("apps", app.id, "monitoring"),
+      more: { label: "Its outages", href: `/status/${encodeURIComponent(app.id)}` },
     });
   }
   if (f.checksOn) {
