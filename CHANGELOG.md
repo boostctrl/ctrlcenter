@@ -21,6 +21,13 @@ here.
   are asked for, and an account with a passkey but no password is offered
   the passkey alone. (#676)
 
+### Fixed
+
+- **Four dialogs were hard to read in light mode.** Confirm it's you, the
+  two-factor setup, Change password and the icon picker showed dark text on
+  a grey card. They now have the same solid card as the other dialogs, and
+  no longer lift under the pointer. (#680)
+
 ## [3.5.0-rc.2] - 2026-12-04
 
 ### Added

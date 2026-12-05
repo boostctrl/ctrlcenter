@@ -181,11 +181,15 @@ export default function ReauthDialog() {
       aria-modal="true"
       aria-labelledby="reauth-title"
     >
+      {/* An opaque base under the glass card, as the confirmation's (#269):
+          the glass alone takes its colour from the scrim, which left
+          light-mode text unreadable (#680). */}
+      <div className="w-full max-w-md rounded-[var(--surface-radius)] bg-background">
       <form
         ref={trapRef}
         onSubmit={submit}
         onMouseDown={(e) => e.stopPropagation()}
-        className="glass-card flex w-full max-w-md flex-col gap-4 p-6 text-left"
+        className="glass-card flex flex-col gap-4 p-6 text-left hover:transform-none"
       >
         <h3 id="reauth-title" className="font-semibold">
           {signin ? "Your session ended" : "Confirm it's you"}
@@ -243,6 +247,7 @@ export default function ReauthDialog() {
           </Button>
         </div>
       </form>
+      </div>
     </div>
   );
 }

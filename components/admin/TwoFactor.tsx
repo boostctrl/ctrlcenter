@@ -186,10 +186,14 @@ export default function TwoFactor({
           aria-modal="true"
           aria-label="Two-factor authentication"
         >
+          {/* An opaque base under the glass card, as the confirmation's (#269):
+              the glass alone takes its colour from the scrim, which left
+              light-mode text unreadable (#680). */}
+          <div className="w-full max-w-md rounded-[var(--surface-radius)] bg-background">
           <div
             ref={trapRef}
             onMouseDown={(e) => e.stopPropagation()}
-            className="glass-card flex w-full max-w-md flex-col gap-4 p-6 text-left"
+            className="glass-card flex flex-col gap-4 p-6 text-left hover:transform-none"
           >
             {step === "enroll" && (
               <form onSubmit={activate} className="flex flex-col gap-4">
@@ -293,6 +297,7 @@ export default function TwoFactor({
                 </div>
               </form>
             )}
+          </div>
           </div>
         </div>,
         document.body

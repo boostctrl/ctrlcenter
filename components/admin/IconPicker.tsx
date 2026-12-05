@@ -132,9 +132,13 @@ export default function IconPicker({
       aria-modal="true"
       aria-label="Choose an icon"
     >
+      {/* An opaque base under the glass card, as the confirmation's (#269):
+          the glass alone takes its colour from the scrim, which left
+          light-mode text unreadable (#680). */}
+      <div className="w-full max-w-2xl rounded-[var(--surface-radius)] bg-background">
       <div
         ref={trapRef}
-        className="glass-card flex max-h-[70vh] w-full max-w-2xl flex-col gap-4 p-5"
+        className="glass-card flex max-h-[70vh] flex-col gap-4 p-5 hover:transform-none"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-4">
@@ -290,6 +294,7 @@ export default function IconPicker({
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

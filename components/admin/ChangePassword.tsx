@@ -107,11 +107,15 @@ export default function ChangePassword({ envPassword = false }: { envPassword?: 
           aria-modal="true"
           aria-label="Change password"
         >
+          {/* An opaque base under the glass card, as the confirmation's (#269):
+              the glass alone takes its colour from the scrim, which left
+              light-mode text unreadable (#680). */}
+          <div className="w-full max-w-md rounded-[var(--surface-radius)] bg-background">
           <form
             ref={trapRef}
             onSubmit={handleSubmit}
             onMouseDown={(e) => e.stopPropagation()}
-            className="glass-card flex w-full max-w-md flex-col gap-4 p-6 text-left"
+            className="glass-card flex flex-col gap-4 p-6 text-left hover:transform-none"
           >
             <h3 className="font-semibold">{envPassword ? "Set a password" : "Change password"}</h3>
             <TextField
@@ -148,6 +152,7 @@ export default function ChangePassword({ envPassword = false }: { envPassword?: 
               </Button>
             </div>
           </form>
+          </div>
         </div>,
         document.body
       )}
