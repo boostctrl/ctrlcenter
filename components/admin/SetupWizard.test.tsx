@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
+import { resolveThemePacks } from "@/lib/theme";
 
 // The pasted apps' icons (#685), as the slug each is given: the real one
 // decodes its image after mount, which jsdom can't.
@@ -132,6 +133,23 @@ describe("SetupWizard", () => {
     router.push.mockClear();
     await user.click(screen.getByRole("button", { name: "Skip setup" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/admin"));
+  });
+
+  // #686: the theme step showed three colour swatches a theme, so the
+  // design and scene that set one apart weren't seen until after setup.
+  it("shows each theme's design and scene, and the chosen one as the dashboard will look", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const packs = resolveThemePacks(undefined);
+    render(<SetupWizard settings={{ ...settings, setupStep: 4 }} packs={packs} twoFactorEnabled={false} />);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.length).toBe(packs.length);
+    // Each a dark and a light tile, in the theme's own design over its scene.
+    for (const r of radios) expect(r.querySelectorAll(".glass-card").length).toBe(2);
+    const [, second] = packs;
+    await user.click(screen.getByRole("radio", { name: second.name }));
+    const preview = screen.getByRole("figure", { name: `${second.name}, dark and light` });
+    expect(preview.querySelectorAll("[data-testid=pack-preview]").length).toBe(2);
   });
 
   // #681: leaving partway lost the steps after the apps.

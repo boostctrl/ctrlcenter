@@ -12,7 +12,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
 import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
-import { packByRef, packKey, type ThemePack } from "@/lib/theme";
+import { packByRef, packDesign, packKey, packScene, type ThemePack } from "@/lib/theme";
+import { PackPreview } from "@/components/theme-builder/PackPreview";
+import { ThemeTile } from "@/components/theme-builder/ThemeTile";
 import { SETUP_DONE_HREF, appNameFromUrl, parsePasted } from "@/lib/setup";
 import Icon from "@/components/Icon";
 import CitySearch from "./CitySearch";
@@ -524,6 +526,7 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
     const pack = packByRef(packs, settings.theme.preset);
     return pack ? packKey(pack) : "";
   });
+  const preview = packByRef(packs, chosen);
   return (
     <StepForm
       onSubmit={() => {
@@ -571,7 +574,9 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
         );
       }}
     >
-      <Hint>The look everyone sees. Visitors can still pick their own in their settings.</Hint>
+      <Hint>The look everyone sees. Visitors can still pick their own on My account.</Hint>
+      {/* Each theme's design over its scene, dark and light, as the admin's
+          gallery shows them (#686): a theme is more than its colours. */}
       <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {packs.map((p) => (
           <button
@@ -584,18 +589,27 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
               chosen === packKey(p) ? "border-[var(--accent-from)] ring-2 ring-[var(--accent-from)]/40" : "border-fg/10 hover:border-fg/30"
             }`}
           >
-            <span aria-hidden className="flex h-10 overflow-hidden rounded-lg">
-              <span className="flex-1" style={{ background: p.dark.background }} />
-              <span
-                className="flex-1"
-                style={{ background: `linear-gradient(135deg, ${p.dark.accentFrom}, ${p.dark.accentTo})` }}
-              />
-              <span className="flex-1" style={{ background: p.light.background }} />
+            <span className="grid grid-cols-2 gap-1">
+              <ThemeTile design={packDesign(p, true)} scene={packScene(p, true)} colors={p.dark} mode="dark" />
+              <ThemeTile design={packDesign(p, false)} scene={packScene(p, false)} colors={p.light} mode="light" />
             </span>
             <span className="font-medium text-ink-80">{p.name}</span>
           </button>
         ))}
       </div>
+      {preview && (
+        // The chosen theme as the dashboard will look in it, as the admin's
+        // Site look page previews one.
+        <figure aria-label={`${preview.name}, dark and light`} className="flex flex-col gap-2">
+          <figcaption className="text-sm text-ink-70">
+            <span className="font-medium text-ink-80">{preview.name}</span>, as your dashboard will look in it:
+          </figcaption>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <PackPreview pack={preview} mode="dark" />
+            <PackPreview pack={preview} mode="light" />
+          </div>
+        </figure>
+      )}
     </StepForm>
   );
 }

@@ -20,6 +20,11 @@ here.
   well-known port (8096 is Jellyfin, 32400 is Plex) instead of the IP, and
   lines that aren't web addresses are listed as skipped instead of dropped
   unseen. (#685)
+- **The setup's theme step shows what each theme looks like.** Each
+  theme is shown in its own card design over its scene, dark and light, as
+  the admin's theme gallery shows them, instead of three colour swatches,
+  and the one you pick is previewed as your dashboard will look in it.
+  (#686)
 
 ### Changed
 
