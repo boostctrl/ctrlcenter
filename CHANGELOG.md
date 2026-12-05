@@ -82,6 +82,11 @@ here.
   DuckDuckGo for …" row always said **Enter**, even when Enter would open
   the app highlighted above it. Enter opens the highlighted row, and the
   web search no longer claims the key. (#706)
+- **In Customize, the keyboard reaches each app's star.** Customize says
+  to pin an app with its star, but the star was left out of the Tab order
+  to keep the dashboard quick to move through. While you customize, Tab
+  now stops on each star. On the dashboard, **P** still pins the focused
+  app. (#707)
 
 ## [3.5.0] - 2026-12-05
 

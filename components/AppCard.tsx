@@ -57,7 +57,8 @@ export default function AppCard({ app, top = false, hideable = false }: { app: A
             like "Password Manager" never shows as "Passw…" (#145). */}
         {/* Focus rings the whole card (via the stretched ::after), not just
             the name. P pins or unpins the focused card: the pin button is out
-            of the Tab order so each card costs one stop, not two (#274). */}
+            of the Tab order so each card costs one stop, not two (#274),
+            except in Customize (#707). */}
         <a
           href={app.url}
           target="_blank"
@@ -80,7 +81,10 @@ export default function AppCard({ app, top = false, hideable = false }: { app: A
       {!hidden && (
         <button
           type="button"
-          tabIndex={-1}
+          // Out of the Tab order on the dashboard, where P pins the focused
+          // card (#274); in Customize, where pinning is the point, a stop of
+          // its own (#707).
+          tabIndex={customizing ? 0 : -1}
           onClick={() => toggleFavorite(app.id)}
           aria-pressed={favorited}
           aria-label={favorited ? `Unpin ${app.name}` : `Pin ${app.name} to favorites`}

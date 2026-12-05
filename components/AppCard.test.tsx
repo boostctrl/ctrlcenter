@@ -12,6 +12,9 @@ vi.mock("./PrefsProvider", () => ({
   useMyDashboard: () => ({ canHide: false, hiddenApps: new Set(), hiddenGroups: new Set() }),
 }));
 
+let customizing = false;
+vi.mock("./Customize", () => ({ useCustomize: () => ({ on: customizing, set: () => {} }) }));
+
 const { default: AppCard } = await import("./AppCard");
 
 const app: AppItem = {
@@ -37,6 +40,7 @@ const app: AppItem = {
 beforeEach(() => {
   toggleFavorite.mockClear();
   favorites = [];
+  customizing = false;
 });
 
 describe("AppCard", () => {
@@ -46,6 +50,14 @@ describe("AppCard", () => {
     expect(link.getAttribute("tabindex")).toBeNull();
     const pin = screen.getByRole("button", { name: "Pin Plex to favorites" });
     expect(pin.getAttribute("tabindex")).toBe("-1");
+  });
+
+  // #707: Customize says to pin an app with its star, which a keyboard
+  // couldn't reach.
+  it("puts the pin in the Tab order while customizing, where pinning is the point", () => {
+    customizing = true;
+    render(<AppCard app={app} />);
+    expect(screen.getByRole("button", { name: "Pin Plex to favorites" }).tabIndex).toBe(0);
   });
 
   it("pins with P on the focused card, ignoring modified keys", () => {
