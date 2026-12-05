@@ -14,6 +14,10 @@ here.
 
 ### Fixed
 
+- **A blocked location lookup is no longer repeated on every page.** When
+  an ad blocker or a busy service stopped the first-visit weather location
+  lookup, your browser asked again on every page you opened. It now waits
+  until your next visit. (#691)
 - **Leaving the setup partway no longer ends it.** Once you'd added your
   first apps, a reload, a closed tab or a sign-out took you to the Overview
   and the rest of the setup was gone. It now stays until you finish or skip

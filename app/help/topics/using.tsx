@@ -271,7 +271,8 @@ export function YourSettings() {
             <em>Use my location</em>, and switch between °F and °C (when the
             admin has weather on). On a first visit your browser asks
             ipwho.is for a rough location from its IP address, unless the
-            admin has turned that off; <em>Use my location</em> asks
+            admin has turned that off. If it gets no answer, it asks again
+            on your next visit, not on every page. <em>Use my location</em> asks
             bigdatacloud.net for the place name. Setting a location yourself
             stops both.
           </li>
