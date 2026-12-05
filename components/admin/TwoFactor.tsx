@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { TextField, Button } from "./ui";
+import { buttonClasses } from "@/lib/buttons";
 import { useToast } from "./Toast";
 import { useFocusTrap } from "./useFocusTrap";
 import { apiErrorMessage } from "./apiError";
@@ -13,7 +14,7 @@ import { fetchWithReauth } from "./reauth";
 // reveals one-time recovery codes; disable by confirming a current code.
 // Existing password-only setups see only the "Enable" affordance.
 
-type SetupData = { secret: string; qr: string };
+type SetupData = { secret: string; qr: string; uri: string };
 // "enroll" collects the confirmation code against a fresh secret; "recovery"
 // shows the one-time codes after activation; "disable" confirms a code to turn
 // 2FA off.
@@ -44,6 +45,7 @@ export default function TwoFactor({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const toast = useToast();
   const open = step !== null;
   const trapRef = useFocusTrap<HTMLDivElement>(open);
@@ -66,6 +68,19 @@ export default function TwoFactor({
     setCode("");
     setError(null);
     setBusy(false);
+    setCopied(false);
+  }
+
+  // The key, without the spaces it's shown with, for an app on this device.
+  async function copyKey() {
+    if (!setup) return;
+    try {
+      await navigator.clipboard.writeText(setup.secret);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard blocked: the key stays selectable to copy by hand.
+    }
   }
 
   async function startEnroll() {
@@ -83,7 +98,7 @@ export default function TwoFactor({
         if (res.status === 409) onChange(true);
         return;
       }
-      setSetup({ secret: data.secret, qr: data.qr });
+      setSetup({ secret: data.secret, qr: data.qr, uri: data.otpauthUri });
     } catch {
       toast("Couldn't start setup", "error");
       close();
@@ -203,8 +218,9 @@ export default function TwoFactor({
               <form onSubmit={activate} className="flex flex-col gap-4">
                 <h3 className="font-semibold">Set up two-factor authentication</h3>
                 <p className="text-sm text-ink-60">
-                  Scan this QR code with your authenticator app, or enter the
-                  secret manually, then type the 6-digit code it shows.
+                  Scan this QR code with your authenticator app. With the app
+                  on this device, open it from the link or copy the key into
+                  it instead. Then type the 6-digit code it shows.
                 </p>
                 {setup ? (
                   <>
@@ -219,9 +235,22 @@ export default function TwoFactor({
                         className="rounded-lg bg-white p-2"
                       />
                     </div>
-                    <p className="text-center text-xs tracking-wider text-ink-50 select-all">
-                      {formatSecret(setup.secret)}
-                    </p>
+                    {/* For a phone that can't scan its own screen (#731):
+                        the otpauth:// link opens the authenticator app, and
+                        the key can be copied whole. */}
+                    <div className="flex flex-col items-center gap-2">
+                      <a href={setup.uri} className={buttonClasses("ghost", "md")}>
+                        Open in an authenticator app
+                      </a>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <span id="two-factor-key" className="text-xs tracking-wider text-ink-60 select-all">
+                          {formatSecret(setup.secret)}
+                        </span>
+                        <Button type="button" variant="ghost" onClick={copyKey} aria-describedby="two-factor-key">
+                          {copied ? "Copied" : "Copy the key"}
+                        </Button>
+                      </div>
+                    </div>
                     <TextField
                       label="6-digit code"
                       autoFocus

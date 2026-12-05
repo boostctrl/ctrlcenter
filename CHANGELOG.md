@@ -105,6 +105,9 @@ here.
   who sees an app, "homepage", "kuma" and "import" to bringing things in
   from another dashboard, and "internet", "safe to expose" and "coming up"
   to where those are. (#734)
+- Turning on two-factor on the phone that has your authenticator app no
+  longer means typing the key: **Open in an authenticator app** adds it from
+  a link, and **Copy the key** copies it without its spaces. (#731)
 
 ### Fixed
 
