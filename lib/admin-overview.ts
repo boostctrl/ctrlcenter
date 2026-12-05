@@ -9,6 +9,7 @@
 // ./admin-overview-server.ts, kept apart so the pages can import this one.
 import type { AppItem, StatusAnnouncement } from "./schema";
 import { isOutage, type AppStatus } from "./status";
+import { troubleTitle } from "./service-errors";
 import { announcementWindowLabel, visibleAnnouncements } from "./status-announcements";
 import type { ChecklistRow } from "./security-checklist";
 
@@ -40,7 +41,7 @@ export const FOLD_KEEP = 3;
 const FOLDS: Partial<Record<OverviewArea, { title: (n: number) => string } & Pick<AttentionItem, "where" | "action" | "href">>> = {
   apps: { title: (n) => `${n} more ${n === 1 ? "app is" : "apps are"} down`, where: "Monitors", action: "Open Monitors", href: "/admin/checks" },
   integrations: {
-    title: (n) => `${n} more ${n === 1 ? "integration" : "integrations"} can't be reached`,
+    title: (n) => `${n} more ${n === 1 ? "integration isn't" : "integrations aren't"} working`,
     where: "Integrations",
     action: "Open Integrations",
     href: "/admin/integrations",
@@ -204,7 +205,7 @@ export function buildOverview(f: OverviewFacts): Overview {
       id: `integration:${i.id}`,
       level: "bad",
       area: "integrations",
-      title: `${i.label} can't be reached`,
+      title: troubleTitle(i.label, i.error ?? ""),
       detail: i.error ?? "",
       where: "Integrations",
       action: "Configure",
@@ -330,7 +331,7 @@ export function buildOverview(f: OverviewFacts): Overview {
           : failing.length === 1
             ? `${failing[0].label}: ${failing[0].error}`
             : failing.length > 1
-              ? `${failing.length} can't be reached`
+              ? `${failing.length} aren't working`
               : "Every service is answering.",
       level: !f.integrations || connected.length === 0 ? "off" : failing.length > 0 ? "bad" : "ok",
       href: "/admin/integrations",

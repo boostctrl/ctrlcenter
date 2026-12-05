@@ -11,6 +11,7 @@
 // ServiceErrors worded for the admin, with no URL in them.
 
 import { SERVICE_MAX_BYTES, SERVICE_TIMEOUT_MS, ServiceError } from "./http";
+import { CONNECTION_CLOSED, CONNECTION_LOST, SESSION_CLOSED, TIMED_OUT } from "../service-errors";
 
 // JSON-RPC's own error codes, and the one a server uses for a method it
 // doesn't have.
@@ -148,7 +149,7 @@ export function openRpc(
         // Already closing.
       }
     };
-    const deadline = setTimeout(() => end(new ServiceError("Timed out")), timeoutMs);
+    const deadline = setTimeout(() => end(new ServiceError(TIMED_OUT)), timeoutMs);
     deadline.unref?.();
 
     ws.addEventListener("open", () => {
@@ -162,7 +163,7 @@ export function openRpc(
             ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
           });
         },
-        close: () => end(new ServiceError("Session closed")),
+        close: () => end(new ServiceError(SESSION_CLOSED)),
       });
     });
     ws.addEventListener("message", (ev: MessageEvent) => {
@@ -191,11 +192,11 @@ export function openRpc(
       // The client reports a message past its limit as it does a dropped
       // connection, with no reason given, so with a limit in force the
       // words cover both.
-      const lost = capped ? "Connection lost, or the response was too large" : "Connection lost";
+      const lost = capped ? `${CONNECTION_LOST}, or the response was too large` : CONNECTION_LOST;
       end(opened ? new ServiceError(lost) : new RpcUnavailable("No WebSocket API at this address", failure(ev)));
     });
     ws.addEventListener("close", () => {
-      end(opened ? new ServiceError("Connection closed") : new RpcUnavailable("No WebSocket API at this address"));
+      end(opened ? new ServiceError(CONNECTION_CLOSED) : new RpcUnavailable("No WebSocket API at this address"));
     });
   });
 }

@@ -54,6 +54,19 @@ describe("MonitorDetail", () => {
     expect(crumbs.querySelector('a[href="/admin/integrations"]')?.textContent).toBe("Integrations");
   });
 
+  // #704: the button named the type, "Open Sonarr", on Sonarr 4K's page.
+  it("names the integration on its Open button", () => {
+    render(<MonitorDetail initial={sonarr()} />);
+    expect(screen.getByRole("link", { name: /^Open Sonarr 4K\s*in a new tab$/ }).getAttribute("href")).toBe("http://sonarr.lan:8989");
+  });
+
+  // #704: a refused key read "Can't reach", though the service answered.
+  it("says the service refused the sign-in, when it did", () => {
+    render(<MonitorDetail initial={sonarr({ data: null, error: "Invalid API key" })} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Sonarr 4K refused the sign-in" })).toBeDefined();
+    expect(screen.queryByText(/Check that Sonarr 4K is running/)).toBeNull();
+  });
+
   it("fills the page with the offline state when the service can't be reached", () => {
     render(<MonitorDetail initial={sonarr({ data: null, error: "Couldn't connect" })} />);
     expect(screen.getByRole("heading", { level: 2, name: "Can’t reach Sonarr 4K" })).toBeDefined();

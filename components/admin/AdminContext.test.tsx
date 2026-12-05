@@ -168,7 +168,8 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     await configure(user, "qBittorrent", /^Dashboard/);
     expect(actionsSwitch().disabled).toBe(true);
     expect(actionsSwitch().checked).toBe(false);
-    screen.getByText(/Needs two-factor authentication: turn it on from your account page first/);
+    // #704: it named "your account page"; the page is My account.
+    screen.getByText(/Needs two-factor authentication: turn it on under My account → Sign-in first/);
   });
 
   it("keeps Security to what is about the site, with a pointer to your own sign-in", () => {

@@ -4,6 +4,7 @@ import {
   asStored,
   blankIntegration,
   boardsShowing,
+  envVariableExample,
   tileBoards,
   tilesOf,
   integrationPayload,
@@ -113,5 +114,23 @@ describe("an integration's draft", () => {
     // Actions only count once two-factor is on.
     expect(integrationSummaries(qb, true, []).dashboard).toBe("Actions on · On no board");
     expect(integrationSummaries(qb, false, []).dashboard).toBe("Read-only · On no board");
+  });
+});
+
+// #704: every key hint gave ${SONARR_4K_KEY} as its example, naming the
+// other Sonarr's variable on plain Sonarr's and on Seerr's.
+describe("the example variable a credential's hint gives", () => {
+  it("is named for the integration, led by its type when the name leaves the type out", () => {
+    expect(envVariableExample("Sonarr 4K", "sonarr", "apiKey")).toBe("SONARR_4K_KEY");
+    expect(envVariableExample("Sonarr", "sonarr", "apiKey")).toBe("SONARR_KEY");
+    expect(envVariableExample("Seerr", "seerr", "apiKey")).toBe("SEERR_KEY");
+    expect(envVariableExample("qBittorrent", "qbittorrent", "userPass")).toBe("QBITTORRENT_PASSWORD");
+    expect(envVariableExample("Living-room Plex", "plex", "apiKey")).toBe("LIVING_ROOM_PLEX_KEY");
+    expect(envVariableExample("Café NAS", "truenas", "apiKey")).toBe("TRUENAS_CAFE_NAS_KEY");
+    expect(envVariableExample("📺", "jellyfin", "apiKey")).toBe("JELLYFIN_KEY");
+  });
+
+  it("never names one of the app's own, which a field can't read", () => {
+    expect(envVariableExample("Admin", "adguard", "userPass")).toBe("ADGUARD_ADMIN_PASSWORD");
   });
 });

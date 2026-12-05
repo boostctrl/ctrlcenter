@@ -24,6 +24,26 @@ export const blankIntegration = (type: ServiceId): IntegrationDraft => ({
 // A field that names an environment variable instead of holding the value.
 export const isEnvReference = (v: string) => /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(v.trim());
 
+// The variable a credential's hint gives as its example (#704), named for
+// the integration: "Sonarr 4K" → SONARR_4K_KEY. A name that leaves out the
+// type is led by it, which also keeps it off the app's own variables a
+// field can't read (ADMIN_PASSWORD, SESSION_SECRET).
+export function envVariableExample(
+  label: string,
+  type: ServiceId,
+  credentials: "apiKey" | "userPass"
+): string {
+  const words = label
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean);
+  const own = type.toUpperCase();
+  const name = words.includes(own) ? words : [own, ...words];
+  return `${name.join("_")}_${credentials === "apiKey" ? "KEY" : "PASSWORD"}`;
+}
+
 // What is stored of a draft: names and addresses trimmed, the alert
 // conditions in one order, absent when there are none. A condition's time
 // is kept only while its switch is on and it differs from the type's own.

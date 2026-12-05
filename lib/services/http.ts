@@ -8,6 +8,7 @@
 import https from "node:https";
 import { readCapped, timeoutSignal } from "../fetch-body";
 import { log, hostOf, errorReason } from "../log";
+import { COULDNT_CONNECT, TIMED_OUT } from "../service-errors";
 
 export const SERVICE_TIMEOUT_MS = 6000;
 // Default cap on a service response body — enough for the small status/queue
@@ -124,7 +125,7 @@ export async function serviceRequest(
       reason: errorReason(e),
     });
     const aborted = e instanceof Error && e.name === "AbortError";
-    throw new ServiceError(aborted ? "Timed out" : "Couldn't connect");
+    throw new ServiceError(aborted ? TIMED_OUT : COULDNT_CONNECT);
   }
 }
 
@@ -174,7 +175,7 @@ export async function insecureHttpsRequest(
           host: hostOf(url),
           reason: errorReason(e),
         });
-        reject(new ServiceError("Couldn't connect"));
+        reject(new ServiceError(COULDNT_CONNECT));
       });
     const req = https.request(
       target,
@@ -217,7 +218,7 @@ export async function insecureHttpsRequest(
     // a body that dribbled a byte at a time reset it forever, and the swr
     // cache's in-flight entry never cleared (#402).
     const deadline = setTimeout(() => {
-      settle(() => reject(new ServiceError("Timed out")));
+      settle(() => reject(new ServiceError(TIMED_OUT)));
       req.destroy();
     }, timeoutMs);
     deadline.unref?.();

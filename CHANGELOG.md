@@ -65,6 +65,15 @@ here.
   Connect → Webhook** and set the method to POST, which is where Sonarr
   and Radarr take it. Seerr's is **Settings → Notifications → Webhook**,
   with no method to choose: keep its default JSON payload. (#703)
+- **Four wrong or stale words in Integrations.** An integration's key or
+  password hint gave `${SONARR_4K_KEY}` as its example on every service.
+  It now names a variable for the one you're editing, such as
+  `${SEERR_KEY}`. Sonarr 4K's page has **Open Sonarr 4K**, not **Open
+  Sonarr**. Turning on actions points you to **My account → Sign-in**
+  for two-factor, not "your account page". A service that turns down
+  its key or password reads "refused the sign-in" on the Overview and on
+  its page, not "can't be reached": it answered. Any other error reads
+  "isn't working". (#704)
 
 ## [3.5.0] - 2026-12-05
 

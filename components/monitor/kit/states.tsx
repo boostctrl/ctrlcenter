@@ -5,8 +5,10 @@ import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
 import { Glyph } from "./glyphs";
 import { STATE_DOT, type ServiceState } from "../state";
+import { serviceTrouble } from "@/lib/service-errors";
 
-// Can't be reached, and nothing to show from before.
+// Can't be reached, and nothing to show from before. A service that answered
+// and turned the key or password down says so (#704): it is reachable.
 export function OfflineState({
   label,
   error,
@@ -16,18 +18,26 @@ export function OfflineState({
   error: string | null;
   settingsHref: string;
 }) {
+  const trouble = error ? serviceTrouble(error) : "unreachable";
   return (
     <section className="glass-card flex flex-col items-center gap-5 px-6 py-16 text-center [--surface-lift:0px]">
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-status-down/12 text-status-down">
         <Glyph name="offline" className="h-7 w-7" />
       </span>
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-lg font-semibold text-ink-90">Can’t reach {label}</h2>
+        <h2 className="text-lg font-semibold text-ink-90">
+          {trouble === "unreachable"
+            ? `Can’t reach ${label}`
+            : trouble === "refused"
+              ? `${label} refused the sign-in`
+              : `${label} isn’t working`}
+        </h2>
         {error && <p className="font-mono text-xs text-ink-55">{error}</p>}
       </div>
       <p className="max-w-md text-sm text-ink-55">
-        This page tries again every 30 seconds. Check that {label} is running, and that its address and
-        credentials in Settings are right.
+        {trouble === "refused"
+          ? `This page tries again every 30 seconds. ${label} answered, and turned down the key or password: check it in Settings.`
+          : `This page tries again every 30 seconds. Check that ${label} is running, and that its address and credentials in Settings are right.`}
       </p>
       <Link href={settingsHref} className={buttonClasses("ghost", "sm")}>
         Check the settings

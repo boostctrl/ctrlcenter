@@ -43,6 +43,7 @@ import type { Target } from "../editor/editorMachine";
 import {
   asStored,
   blankIntegration,
+  envVariableExample,
   boardsShowing,
   hostOf,
   integrationPayload,
@@ -529,7 +530,8 @@ export default function IntegrationsManager({
             <Hint>
               A {meta.credentials === "apiKey" ? "key" : "password"} is stored encrypted and never shown again; leave the
               field blank to keep the one saved. Any field can name an environment variable instead: write{" "}
-              <code>{"${SONARR_4K_KEY}"}</code> and set that variable for the container.
+              <code>{`\${${envVariableExample(label, draft.type, meta.credentials)}}`}</code> and set that variable for the
+              container.
               {legacy && <> The {legacy} variable, if set, wins over this field.</>}
             </Hint>
           </>
@@ -606,7 +608,7 @@ export default function IntegrationsManager({
               hint={
                 twoFactorEnabled
                   ? "Off by default: its page stays read-only. When on, admins can act on this service from its page. Every action is logged."
-                  : "Needs two-factor authentication: turn it on from your account page first. Until then its page stays read-only."
+                  : "Needs two-factor authentication: turn it on under My account → Sign-in first. Until then its page stays read-only."
               }
               checked={twoFactorEnabled && draft.allowActions}
               disabled={!twoFactorEnabled}

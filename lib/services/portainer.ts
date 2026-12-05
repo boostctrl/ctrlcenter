@@ -20,6 +20,7 @@ import {
 } from "./http";
 import { streamCapped } from "../fetch-body";
 import { log, hostOf, errorReason } from "../log";
+import { COULDNT_CONNECT, TIMED_OUT } from "../service-errors";
 import type { DockerListing } from "../discovery";
 
 export type PortainerConfig = { url: string; apiKey: string };
@@ -513,7 +514,7 @@ export async function containerLogs(
       reason: errorReason(e),
     });
     const aborted = e instanceof Error && e.name === "AbortError";
-    throw new ServiceError(aborted ? "Timed out" : "Couldn't connect");
+    throw new ServiceError(aborted ? TIMED_OUT : COULDNT_CONNECT);
   }
 }
 

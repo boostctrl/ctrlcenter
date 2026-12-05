@@ -94,7 +94,7 @@ describe("the Overview (#591)", () => {
       facts({
         integrations: [
           { id: "sonarr", label: "Sonarr", error: null },
-          { id: "qb", label: "qBittorrent", error: "Connection refused" },
+          { id: "qb", label: "qBittorrent", error: "Couldn't connect" },
         ],
       })
     );
@@ -103,13 +103,27 @@ describe("the Overview (#591)", () => {
         id: "integration:qb",
         level: "bad",
         title: "qBittorrent can't be reached",
-        detail: "Connection refused",
+        detail: "Couldn't connect",
         where: "Integrations",
         href: "/admin/integrations?edit=qb",
       }),
     ]);
     expect(o.badges.integrations).toEqual({ text: "1 error", level: "bad" });
     expect(o.stats[1]).toMatchObject({ value: "1 of 2 healthy", level: "bad" });
+  });
+
+  // #704: a refused key read "can't be reached", though the service answered.
+  it("says a service refused the sign-in, or isn't working, rather than that it can't be reached", () => {
+    const o = buildOverview(
+      facts({
+        integrations: [
+          { id: "sonarr", label: "Sonarr", error: "Invalid API key" },
+          { id: "seerr", label: "Seerr", error: "HTTP 500" },
+        ],
+      })
+    );
+    expect(o.attention.map((a) => a.title)).toEqual(["Sonarr refused the sign-in", "Seerr isn't working"]);
+    expect(o.stats[1]).toMatchObject({ detail: "2 aren't working" });
   });
 
   it("says it is still checking while the integrations' first reading is out", () => {
@@ -240,7 +254,7 @@ describe("the Overview folds a long run of one kind (#603)", () => {
     });
     expect(apps.folded!.map((a) => a.id)).toEqual(["app:a4", "app:a5", "app:a6", "app:a7", "app:a8"]);
     expect(o.attention[7]).toMatchObject({
-      title: "7 more integrations can't be reached",
+      title: "7 more integrations aren't working",
       detail: "Service 4, Service 5, Service 6, Service 7 and 3 more.",
       href: "/admin/integrations",
     });

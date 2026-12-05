@@ -199,7 +199,7 @@ export default function MonitorDetail({ initial }: { initial: DetailResult }) {
                 rel="noopener noreferrer"
                 className={buttonClasses("ghost", "sm")}
               >
-                Open {meta.label}
+                Open {result.label}
                 <span className="sr-only"> in a new tab</span>
               </a>
             )}
