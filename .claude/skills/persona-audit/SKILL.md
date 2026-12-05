@@ -11,8 +11,12 @@ where they got stuck. The quality gate proves the code does what it says;
 this finds where what it says isn't what a person needs. The first run, a
 cold install on 2026-12-05, found #681 to #687.
 
-The plan and its review live in #692. **Until that review (after 3.6.0
-ships), findings are drafts for the maintainer to approve. Never file them.**
+The plan and its review live in #692.
+
+- **Audits start after 3.5.0 ships** (decided 2026-12-05: that release is
+  already large). Don't run one on a 3.5.0 release candidate.
+- **Until the review after 3.6.0 ships, findings are drafts for the
+  maintainer to approve. Never file them.**
 
 ## The personas
 
@@ -28,8 +32,9 @@ what done looks like, a time budget, and what to watch.
 | `admin.md` | The household's admin | `populated` | desktop |
 | `media-stack.md` | Heavy Plex, Jellyfin and *arr user | `populated` | desktop, then phone |
 
-On a release candidate, run all six. Otherwise run the personas whose path
-the recent changes cross: say which you picked and why.
+The first audit runs all six on whatever follows 3.5.0. After that, run all
+six on each release candidate, and otherwise the personas whose path the
+recent changes cross: say which you picked and why.
 
 ## Steps
 
@@ -119,6 +124,13 @@ or comment on GitHub issues. It holds:
    duplicate search and its result, and the screenshot paths.
 3. **Dropped**: what the personas reported that didn't survive
    verification, one line each with why. This is how the personas improve.
+
+Order the drafts by how badly they hit people (blocked first), and group
+them by theme (setup, phone, keyboard, …). A long list, as the first full
+audit is expected to give, also gets one tracker draft in the style of
+#636: the themes, each finding a line under its theme, so the maintainer
+can plan a release around it rather than triage a flood of separate
+issues.
 
 When the maintainer approves drafts, file those as CLAUDE.md asks, each
 with the `persona-audit` label as well (create it the first time), so the
