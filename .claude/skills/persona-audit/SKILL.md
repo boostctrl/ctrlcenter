@@ -1,0 +1,145 @@
+---
+name: persona-audit
+description: Use CtrlCenter the way a particular kind of person would and report where they got stuck. Use when asked for a persona audit, a user-side walkthrough, or to "try it as a new user / member / admin", and on each release candidate. Agents play six personas against a real build, a second pass verifies every finding against the code and the issue history, and the output is issue drafts for the maintainer, never filed issues.
+---
+
+# Persona audit
+
+Agents use the production build as specific people would, from what those
+people know (the README and the in-app Help, not the source), and report
+where they got stuck. The quality gate proves the code does what it says;
+this finds where what it says isn't what a person needs. The first run, a
+cold install on 2026-12-05, found #681 to #687.
+
+The plan and its review live in #692.
+
+- **Audits start after 3.5.0 ships** (decided 2026-12-05: that release is
+  already large). Don't run one on a 3.5.0 release candidate.
+- **Until the review after 3.6.0 ships, findings are drafts for the
+  maintainer to approve. Never file them.**
+
+## The personas
+
+Each card in `personas/` gives who they are, what they know, their goal,
+what done looks like, a time budget, and what to watch.
+
+| Card | Person | Instance | Device |
+| --- | --- | --- | --- |
+| `installer.md` | First-time installer | `fresh` | desktop, then phone |
+| `phone-member.md` | A member on a phone | `populated` | phone |
+| `migrator.md` | Moving from Homepage and Uptime Kuma | `fresh` | desktop |
+| `keyboard.md` | Keyboard only | `populated` | laptop |
+| `admin.md` | The household's admin | `populated` | desktop |
+| `media-stack.md` | Heavy Plex, Jellyfin and *arr user | `populated` | desktop, then phone |
+
+The first audit runs all six on whatever follows 3.5.0. After that, run all
+six on each release candidate, and otherwise the personas whose path the
+recent changes cross: say which you picked and why.
+
+## Steps
+
+1. **Build** the code under audit: `npm run build`.
+
+2. **Start the instances** each persona needs, as background tasks, one
+   directory per run in the scratchpad:
+
+   ```bash
+   RUN="$SCRATCH/persona-audit/$(date +%Y-%m-%d)"
+   node .claude/skills/persona-audit/start.mjs fresh "$RUN/fresh"
+   node .claude/skills/persona-audit/start.mjs populated "$RUN/populated"
+   ```
+
+   Each writes `instance.json` (address, accounts, fixture files) once it's
+   healthy. `fresh` is a new install, waiting at the setup. `populated` is a
+   home lab in use: the README screenshots' configuration, every
+   integration answering from the sample services (two Sonarrs among them),
+   an app that is always down, and a member account. Personas on `fresh`
+   change it for each other: give each its own `fresh` instance.
+
+3. **Run each persona as its own subagent**, in parallel, with the prompt
+   below. Each needs `CHROMIUM_PATH` if Playwright's Chromium isn't
+   installed (in cloud sessions, `/opt/pw-browsers/chromium`).
+
+4. **Verify** every finding yourself, or with one subagent that has the
+   source (see Verification). Only verified findings become drafts.
+
+5. **Write the drafts** (see Drafts) and send the file to the maintainer.
+
+6. **Stop the instances** (`kill <pid>`, printed by each start).
+
+## The persona prompt
+
+Give each subagent its card in full, and this:
+
+> You are the person on this card, using CtrlCenter at `<base>` (details in
+> `<instance.json>`). Stay in character: you know only what the card says,
+> the README (`README.md`), and what the app itself shows you, its Help
+> pages included. **Don't read any other file in the repository.**
+>
+> Drive the app by writing short Playwright scripts, one step each, with
+> `.claude/skills/persona-audit/browse.mjs` (its header shows how). Use
+> `PERSONA_INSTANCE=<instance.json>` and your card's persona name and
+> device. Find things the way a person does: by the words and roles on the
+> screen (`getByRole`, `getByLabel`, `getByText`), never CSS selectors,
+> test ids or URLs you weren't shown. If you can't reach something that
+> way, that's a finding, not a reason to dig. After each step, `look`, and
+> open the screenshot when the layout matters.
+>
+> Work toward each goal in order, within the budget. Give up on a step a
+> person would give up on, and move on.
+>
+> Don't fix anything, don't file anything. Report, for each goal: done or
+> abandoned, roughly how long it took and how many actions. Then each
+> finding: what you tried, what happened, what you expected, the
+> screenshot, and how bad it was for you: **blocked** (couldn't do it),
+> **slowed** (got there the long way), **confused** (unsure it worked), or
+> **cosmetic**.
+
+## Verification
+
+A persona sees symptoms and can be wrong. For each finding, with the source:
+
+- **Reproduce it** in the same instance. A persona's own scripting mistake
+  isn't a finding; a control that only a selector could reach is.
+- **Find the cause**: the file and line, or the config default behind it.
+- **Check it was meant**: search the changelog and the issue that built the
+  feature. Behaviour an issue chose on purpose is a question for the
+  maintainer, not a bug: draft it as such (as #681 was checked against #304).
+- **Search issues**, open and closed. A match open: add to the draft that
+  it confirms that issue. A match closed: draft reopening it.
+- **Merge** findings two personas hit, and keep both personas in the draft:
+  which people it reaches is part of how much it matters.
+
+## Drafts
+
+Write `$RUN/drafts.md` and send it to the maintainer. Do not create, edit
+or comment on GitHub issues. It holds:
+
+1. **The run**: date, the commit audited, the personas run, and a table of
+   persona by goal (done or abandoned, time, actions).
+2. **One draft per verified finding**, ready to file as written: title,
+   label (`bug`, `enhancement`, …, as CLAUDE.md asks), a proposed
+   milestone, a body (what happens, what's expected, the cause with
+   `file:line`, which personas hit it and how badly), the
+   duplicate search and its result, and the screenshot paths.
+3. **Dropped**: what the personas reported that didn't survive
+   verification, one line each with why. This is how the personas improve.
+
+Order the drafts by how badly they hit people (blocked first), and group
+them by theme (setup, phone, keyboard, …). A long list, as the first full
+audit is expected to give, also gets one tracker draft in the style of
+#636: the themes, each finding a line under its theme, so the maintainer
+can plan a release around it rather than triage a flood of separate
+issues.
+
+When the maintainer approves drafts, file those as CLAUDE.md asks, each
+with the `persona-audit` label as well (create it the first time), so the
+review in #692 can count what this finds.
+
+## Housekeeping
+
+- A finding about a persona card, the harness or `browse.mjs` (a step it
+  can't express, a starting state that's missing) is fixed here, in this
+  skill, not drafted.
+- When the app changes what a persona's goals rely on (a page renamed, a
+  feature added), update the card in the same change.

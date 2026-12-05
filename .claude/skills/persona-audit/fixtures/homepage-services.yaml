@@ -1,0 +1,55 @@
+# A Homepage (gethomepage.dev) services.yaml, as someone moving to
+# CtrlCenter would bring it: groups, icons, descriptions, a few widgets and
+# a ping. Every address is invented.
+- Media:
+    - Plex:
+        icon: plex.png
+        href: http://192.168.1.20:32400/web
+        description: Movies and shows
+        widget:
+          type: plex
+          url: http://192.168.1.20:32400
+          key: plex-token-placeholder
+    - Jellyfin:
+        icon: jellyfin.png
+        href: http://192.168.1.20:8096
+        description: The family's library
+        ping: 192.168.1.20
+    - Sonarr:
+        icon: sonarr.png
+        href: http://192.168.1.21:8989
+        widget:
+          type: sonarr
+          url: http://192.168.1.21:8989
+          key: sonarr-key-placeholder
+    - Radarr:
+        icon: radarr.png
+        href: http://192.168.1.21:7878
+        widget:
+          type: radarr
+          url: http://192.168.1.21:7878
+          key: radarr-key-placeholder
+    - qBittorrent:
+        icon: qbittorrent.png
+        href: http://192.168.1.21:8080
+- Infrastructure:
+    - Proxmox:
+        icon: proxmox.png
+        href: https://192.168.1.10:8006
+        description: Hypervisor
+    - TrueNAS:
+        icon: truenas.png
+        href: https://nas.home.lan
+    - AdGuard Home:
+        icon: adguard-home.png
+        href: http://192.168.1.2
+    - Home Assistant:
+        icon: home-assistant.png
+        href: http://homeassistant.local:8123
+- Documents:
+    - Nextcloud:
+        icon: nextcloud.png
+        href: https://cloud.home.lan
+    - Paperless:
+        icon: paperless-ngx.png
+        href: http://192.168.1.30:8000

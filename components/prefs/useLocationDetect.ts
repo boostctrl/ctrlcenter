@@ -8,6 +8,30 @@ import type { VisitorLocation, VisitorPrefs } from "@/lib/prefs";
 // search and "back to the site default". Writes through PrefsProvider's
 // `persist`, so the location lives in the same stored prefs object as the
 // rest of the visitor's choices.
+// A lookup that failed (blocked by an ad blocker, rate-limited, down) is not
+// tried again until the next visit (#691): without this, every page load of
+// the visit asked again. Kept in the tab's session storage, not the prefs: the
+// network that failed is this browser's, and an account's prefs follow it to
+// other devices. Only a failure is kept, so a lookup cut short by leaving the
+// page is tried again on the next one.
+const IP_LOOKUP_FAILED_KEY = "ctrlcenter:ip-location-failed";
+
+function ipLookupFailedThisVisit(): boolean {
+  try {
+    return window.sessionStorage.getItem(IP_LOOKUP_FAILED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberIpLookupFailed(): void {
+  try {
+    window.sessionStorage.setItem(IP_LOOKUP_FAILED_KEY, "1");
+  } catch {
+    // Storage blocked: the lookup is tried again next page, as before.
+  }
+}
+
 export function useLocationDetect({
   prefs,
   persist,
@@ -31,15 +55,19 @@ export function useLocationDetect({
     (stored: VisitorPrefs): (() => void) | undefined => {
       // Location only matters for weather; skip the IP lookup entirely when the
       // weather widget is off, when the admin turned the lookup off (#404), or
-      // once the visitor has set/reset their location.
+      // once the visitor has set/reset their location, or after it failed
+      // earlier this visit (#691).
       if (!weatherEnabled || !ipLocation || stored.location || stored.dismissedAuto) return;
+      if (ipLookupFailedThisVisit()) return;
       let active = true;
       setDetecting(true);
       fetch("https://ipwho.is/?fields=success,latitude,longitude,city,country_code")
         .then((r) => r.json())
         .then((d) => {
+          const found = d?.success && typeof d.latitude === "number";
+          if (!found) rememberIpLookupFailed();
           if (!active) return;
-          if (d?.success && typeof d.latitude === "number") {
+          if (found) {
             const label = d.city
               ? `${d.city}${d.country_code ? `, ${d.country_code}` : ""}`
               : undefined;
@@ -52,7 +80,7 @@ export function useLocationDetect({
             persist({ ...stored, location });
           }
         })
-        .catch(() => {})
+        .catch(() => rememberIpLookupFailed())
         .finally(() => active && setDetecting(false));
       return () => {
         active = false;

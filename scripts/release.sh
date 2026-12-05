@@ -9,26 +9,33 @@
 # exact commit, and pushes develop + main + the tag. The tag push triggers the
 # Release workflow (re-test, multi-arch image, GitHub release).
 #
+# The quality gate runs locally only when it has to (#689): if CI already
+# passed on the develop commit being released, that run stands in for it.
+# The release commit changes only the changelog and the version, and the
+# Release workflow runs the whole gate again before it publishes anything.
+#
 #   --dry-run   validate everything and print the plan; change nothing
 #   --no-push   do everything locally but stop before pushing
+#   --gate      run the local quality gate even when CI already passed
 set -euo pipefail
 
 REPO_URL="https://github.com/boostctrl/ctrlcenter"
 
 die() { echo "✋ $*" >&2; exit 1; }
 
-version="" dry_run=0 no_push=0
+version="" dry_run=0 no_push=0 force_gate=0
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry_run=1 ;;
     --no-push) no_push=1 ;;
-    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --gate) force_gate=1 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) die "Unknown flag: $arg" ;;
     *) [ -z "$version" ] || die "Unexpected argument: $arg"; version="$arg" ;;
   esac
 done
 
-[ -n "$version" ] || die "Usage: scripts/release.sh X.Y.Z [--dry-run] [--no-push]"
+[ -n "$version" ] || die "Usage: scripts/release.sh X.Y.Z [--dry-run] [--no-push] [--gate]"
 echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
   || die "'$version' is not a semver version (expected X.Y.Z, no leading v)."
 tag="v$version"
@@ -67,10 +74,32 @@ prev=$(sed -n 's#^\[Unreleased\]: .*/compare/v\(.*\)\.\.\.HEAD$#\1#p' CHANGELOG.
 
 today=$(date +%Y-%m-%d)
 
+# --- Has CI already passed on this commit? -----------------------------------
+# develop is in sync with origin (checked above), so the push of HEAD started
+# a CI run. Its latest attempt decides; anything but a finished, green run
+# (still running, failed, no gh, no network) means the gate runs here.
+sha=$(git rev-parse HEAD)
+ci_state="unknown (gh not installed)"
+if command -v gh >/dev/null 2>&1; then
+  ci_state=$(gh api "repos/${REPO_URL#https://github.com/}/actions/runs?head_sha=$sha&branch=develop&event=push&per_page=20" \
+    --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")][0] | if . == null then "not found" else "\(.status) \(.conclusion // "") \(.html_url)" end' \
+    2>/dev/null) || ci_state="unknown (couldn't ask GitHub)"
+fi
+run_gate=1
+if [ "$force_gate" = 1 ]; then
+  gate_plan="run locally (--gate)"
+elif [[ $ci_state == "completed success "* ]]; then
+  run_gate=0
+  gate_plan="skipped: CI passed on ${sha:0:7} (${ci_state#completed success })"
+else
+  gate_plan="run locally: CI on ${sha:0:7} is ${ci_state:-not found}"
+fi
+
 echo "Release plan:"
 echo "  $current -> $version (tag $tag, previous release v$prev)"
 echo "  CHANGELOG [Unreleased] -> [$version] - $today:"
 echo "$unreleased" | sed 's/^/  | /'
+echo "  Quality gate: $gate_plan"
 echo "  Then: commit 'Release $version' on develop, ff main, tag, push."
 
 if [ "$dry_run" = 1 ]; then
@@ -79,14 +108,19 @@ if [ "$dry_run" = 1 ]; then
 fi
 
 # --- Quality gate (same as CI) ----------------------------------------------
-# The full gate from CLAUDE.md. The smoke run needs a Chromium for
-# playwright-core: `npx playwright-core install chromium`, or CHROMIUM_PATH.
+# The full gate from CLAUDE.md, unless CI already ran it on this commit (see
+# above). The smoke run needs a Chromium for playwright-core:
+# `npx playwright-core install chromium`, or CHROMIUM_PATH.
 
-npm run lint
-npm run typecheck
-npm test
-npm run build
-npm run smoke
+if [ "$run_gate" = 1 ]; then
+  npm run lint
+  npm run typecheck
+  npm test
+  npm run build
+  npm run smoke
+else
+  echo "Quality gate: $gate_plan"
+fi
 
 # --- Finalize the changelog and bump versions -------------------------------
 

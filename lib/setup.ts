@@ -1,11 +1,15 @@
-// The first-run setup (#304): shown to the admin on a fresh install — nothing
-// added yet and the setup never finished or skipped. Once either happens
-// (settings.setupComplete), it never shows again; config.yaml can always be
-// edited directly instead.
+// The first-run setup (#304): shown to the admin on a fresh install until it
+// is finished or skipped (settings.setupComplete); then it never shows again,
+// and config.yaml can always be edited directly instead. Once started
+// (settings.setupStep) it stays until then, though its own steps add apps
+// (#681); before that, a config that already has apps or bookmarks was
+// written by hand and needs no setup.
 import type { Config } from "./schema";
 
 export function needsSetup(config: Pick<Config, "settings" | "apps" | "bookmarks">): boolean {
-  return !config.settings.setupComplete && config.apps.length === 0 && config.bookmarks.length === 0;
+  if (config.settings.setupComplete) return false;
+  if (config.settings.setupStep !== undefined) return true;
+  return config.apps.length === 0 && config.bookmarks.length === 0;
 }
 
 // Name an app from its address: the host's first label, capitalized

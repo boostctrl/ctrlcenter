@@ -33,7 +33,7 @@ const SITE_WIDE: Partial<Record<WidgetInstance["type"], { text: string; href?: s
     link: "Open it in Boards & widgets",
   },
   clock: { text: "The clock follows each visitor's own time zone and format" },
-  status: { text: "Status checks are set up per app, with the switches in Admin → Checks", href: "/admin/checks", link: "Open Checks" },
+  status: { text: "Status checks are set up per app, with the switches in Admin → Monitors", href: "/admin/checks", link: "Open Monitors" },
 };
 // A widget's own editor on Admin → Boards & widgets (#588).
 const widgetSettings = (id: string) => `/admin/boards?edit=${encodeURIComponent(id)}`;

@@ -55,6 +55,8 @@ export async function updateSettings(
 ): Promise<Settings> {
   return mutate((config) => {
     config.settings = mergeSettings(config.settings, partial);
+    // The setup's progress means nothing once it's over (#681).
+    if (config.settings.setupComplete) delete config.settings.setupStep;
     return config.settings;
   });
 }

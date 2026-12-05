@@ -12,6 +12,22 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A blocked location lookup is no longer repeated on every page.** When
+  an ad blocker or a busy service stopped the first-visit weather location
+  lookup, your browser asked again on every page you opened. It now waits
+  until your next visit. (#691)
+- **Leaving the setup partway no longer ends it.** Once you'd added your
+  first apps, a reload, a closed tab or a sign-out took you to the Overview
+  and the rest of the setup was gone. It now stays until you finish or skip
+  it, and picks up at the step you'd reached. (#681)
+- **The old page names are gone.** Three places still sent you to
+  **You**, which is now **My account**: the setup's two-factor step, the
+  Overview's two-factor reminder and the admin's Security page. And the
+  Status widget's settings still pointed to **Admin → Checks**, now
+  **Monitors**. (#682)
+
 ## [3.5.0-rc.3] - 2026-12-04
 
 ### Added
