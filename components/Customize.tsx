@@ -134,22 +134,31 @@ export function hiddenCardsOn(sections: readonly { id: string; type: string; hid
 // Customize's Hide for one of those cards (#716), over its top corner, as a
 // sibling of the card's content so a sized cell's rules still reach it; on a
 // hidden one, Show. The cell fades what else it holds.
+// A strip over the card while customizing: its name, and Hide or Show. Its
+// own row, never over the card, so it covers none of what the card shows
+// nor a control of its own (a group's Hide, Favorites' link).
 export function CardHide({ id, name }: { id: string; name: string }) {
   const { on } = useCustomize();
   const { canHide, hiddenGroups, hideGroup, showGroup } = useMyDashboard();
   if (!on || !canHide) return null;
   const hidden = hiddenGroups.has(id);
   return (
-    <button
-      type="button"
-      data-card-hide
-      onClick={() => (hidden ? showGroup(id) : hideGroup(id))}
-      aria-label={hidden ? `Show ${name}` : `Hide ${name}`}
-      title={hidden ? "Show on your dashboard" : "Hide from your dashboard"}
-      className="absolute top-2 right-2 z-10 min-h-11 rounded-lg border border-fg/15 bg-[color-mix(in_srgb,var(--background)_85%,transparent)] px-3 text-sm font-semibold text-ink-90 underline decoration-[var(--accent-from)] decoration-2 underline-offset-4 shadow-sm backdrop-blur"
-    >
-      {hidden ? "Show" : "Hide"}
-    </button>
+    <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-dashed border-fg/20 py-0.5 pr-0.5 pl-3">
+      <span className="min-w-0 truncate text-sm text-ink-70">
+        {name}
+        {hidden && <span className="text-ink-55"> · hidden</span>}
+      </span>
+      <button
+        type="button"
+        data-card-hide
+        onClick={() => (hidden ? showGroup(id) : hideGroup(id))}
+        aria-label={hidden ? `Show ${name}` : `Hide ${name}`}
+        title={hidden ? "Show on your dashboard" : "Hide from your dashboard"}
+        className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-ink-90 underline decoration-[var(--accent-from)] decoration-2 underline-offset-4 hover:bg-fg/[0.06] md:min-h-9"
+      >
+        {hidden ? "Show" : "Hide"}
+      </button>
+    </div>
   );
 }
 

@@ -504,21 +504,28 @@ export default function Dashboard({
           const content = clip ? <div className="widget-clip">{node}</div> : node;
           if (!editing) {
             const Cell = heightClass === "widget-sized" ? SizedCell : "div";
-            const hideable = customizing && cardHideable(widget.type, ownHome);
+            const space = {
+              "data-space-top": widget.space?.top || undefined,
+              "data-space-right": widget.space?.right || undefined,
+              "data-space-bottom": widget.space?.bottom || undefined,
+              "data-space-left": widget.space?.left || undefined,
+            };
+            // Customizing a home board (#716): the card under a strip with
+            // its Hide or Show, the pair one cell of the grid; faded while
+            // hidden, as a hidden app is.
+            if (customizing && cardHideable(widget.type, ownHome)) {
+              return (
+                <div key={widget.id} className={`${cellClass} flex flex-col gap-2`} {...space}>
+                  <CardHide id={widget.id} name={labelFor(widget)} />
+                  <Cell className={`${heightClass} ${cardHidden(widget) ? "opacity-50" : ""}`} style={heightStyle}>
+                    {content}
+                  </Cell>
+                </div>
+              );
+            }
             return (
-              <Cell
-                key={widget.id}
-                className={`${cellClass} ${heightClass} ${hideable ? "relative" : ""} ${
-                  hideable && cardHidden(widget) ? "[&>:not([data-card-hide])]:opacity-50" : ""
-                }`}
-                style={heightStyle}
-                data-space-top={widget.space?.top || undefined}
-                data-space-right={widget.space?.right || undefined}
-                data-space-bottom={widget.space?.bottom || undefined}
-                data-space-left={widget.space?.left || undefined}
-              >
+              <Cell key={widget.id} className={`${cellClass} ${heightClass}`} style={heightStyle} {...space}>
                 {content}
-                {hideable && <CardHide id={widget.id} name={labelFor(widget)} />}
               </Cell>
             );
           }
