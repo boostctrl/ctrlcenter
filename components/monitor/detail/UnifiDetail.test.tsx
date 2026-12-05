@@ -27,4 +27,15 @@ describe("UnifiDetail", () => {
     expect(row("Driveway").textContent).toBe("DrivewayProtectOnline");
     expect(row("Porch").textContent).toBe("PorchProtectOffline");
   });
+
+  // #723: the offline devices it allows aren't an issue on its page either.
+  it("lists disconnected devices as an issue only past the number allowed offline", () => {
+    const issues = [{ level: "error" as const, message: "1 device disconnected", kind: "disconnected" as const }];
+    const { unmount } = render(<UnifiDetail data={{ ...data, issues }} />);
+    expect(screen.getByText("1 device disconnected")).toBeDefined();
+    unmount();
+    render(<UnifiDetail data={{ ...data, issues, devices: { ...data.devices, allowed: 1 } }} />);
+    expect(screen.queryByText("1 device disconnected")).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Issues/ })).toBeNull();
+  });
 });

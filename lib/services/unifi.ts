@@ -67,8 +67,10 @@ export type UnifiSnapshot = {
   // as trouble (#723), joined on each read (lib/monitor.ts); none when left
   // out.
   devices: { online: number; disconnected: number; pending: number; allowed?: number };
-  // Derived health issues, most severe first, capped for the card.
-  issues: { level: "warning" | "error"; message: string }[];
+  // Derived health issues, most severe first, capped for the card. The one
+  // that counts disconnected devices says so, for its page to leave out
+  // while they're within the number allowed offline (#723).
+  issues: { level: "warning" | "error"; message: string; kind?: "disconnected" }[];
   // Each adopted device and whether it is connected, for the alert that
   // watches them (#540): `id` is its MAC address where it has one, so a
   // renamed device stays the same one. Absent when the device list couldn't
@@ -399,6 +401,7 @@ export function mapUnifiHealth(
       message: `${devices.disconnected} device${
         devices.disconnected === 1 ? "" : "s"
       } disconnected`,
+      kind: "disconnected",
     });
   }
   if (devices.pending > 0) {

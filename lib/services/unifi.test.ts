@@ -145,7 +145,7 @@ describe("getUnifiSnapshot", () => {
     expect(snap.clients).toEqual({ total: 25, wireless: 17, wired: 8, guests: 0 });
     // Counted from stat/device: the Garage AP is offline.
     expect(snap.devices).toEqual({ online: 3, disconnected: 1, pending: 0 });
-    expect(snap.issues).toEqual([{ level: "error", message: "1 device disconnected" }]);
+    expect(snap.issues).toEqual([{ level: "error", message: "1 device disconnected", kind: "disconnected" }]);
 
     // Logged in once, then fetched health with the returned cookie.
     const loginCall = fetchMock.mock.calls.find(([u]) =>
@@ -238,7 +238,7 @@ describe("getUnifiSnapshot", () => {
     });
     const snap = await getUnifiSnapshot(CFG);
     expect(snap.devices).toEqual({ online: 8, disconnected: 2, pending: 0 });
-    expect(snap.issues).toEqual([{ level: "error", message: "2 devices disconnected" }]);
+    expect(snap.issues).toEqual([{ level: "error", message: "2 devices disconnected", kind: "disconnected" }]);
   });
 
   it("takes the network gear from the v2 device list when stat/device fails", async () => {
@@ -354,7 +354,7 @@ describe("mapUnifiHealth", () => {
     expect(snap.devices).toEqual({ online: 6, disconnected: 1, pending: 2 });
     // Errors sort ahead of warnings.
     expect(snap.issues[0]).toEqual({ level: "error", message: "WAN down" });
-    expect(snap.issues).toContainEqual({ level: "error", message: "1 device disconnected" });
+    expect(snap.issues).toContainEqual({ level: "error", message: "1 device disconnected", kind: "disconnected" });
     expect(snap.issues).toContainEqual({ level: "warning", message: "Internet degraded" });
     expect(snap.issues).toContainEqual({ level: "warning", message: "2 devices pending adoption" });
   });

@@ -44,6 +44,9 @@ export default function UnifiDetail({ data }: { data: UnifiDetailData }) {
   const tally = new Map<string, number>();
   for (const d of data.deviceList) tally.set(d.kind || "Other", (tally.get(d.kind || "Other") ?? 0) + 1);
   const kinds = [...tally.entries()].sort((a, b) => b[1] - a[1]);
+  // Disconnected devices within the number allowed offline aren't an issue
+  // (#723).
+  const issues = data.issues.filter((i) => i.kind !== "disconnected" || devicesDown(devices));
   return (
     <div className="flex flex-col gap-6">
       <StatGrid>
@@ -105,10 +108,10 @@ export default function UnifiDetail({ data }: { data: UnifiDetailData }) {
         ]}
       />
 
-      {data.issues.length > 0 && (
-        <Section title="Issues" count={data.issues.length} flush>
+      {issues.length > 0 && (
+        <Section title="Issues" count={issues.length} flush>
           <Notices
-            items={data.issues.map((i) => ({
+            items={issues.map((i) => ({
               tone: i.level === "error" ? "down" : "warn",
               label: i.level === "error" ? "Error" : "Warning",
               message: i.message,
