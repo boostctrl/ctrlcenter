@@ -12,6 +12,8 @@ here.
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-05
+
 ### Added
 
 - **An alert a channel can't take is tried again.** When a channel can't
@@ -5281,7 +5283,8 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.1...HEAD
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.1...v3.5.0
 [3.4.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0...v3.4.1
 [3.4.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.1...v3.4.0
 [3.3.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.3.0...v3.3.1
