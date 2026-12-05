@@ -29,6 +29,13 @@ here.
 
 ### Fixed
 
+- **Turning on two-factor in the setup shows the recovery codes.** Since
+  3.0.0, pressing **Activate** in the setup's **Protect the portal** step
+  turned two-factor on and jumped straight to the next step, so the
+  recovery codes were never shown. The setup now shows them, and stays on
+  the step until you've saved them. If you turned on two-factor during
+  the setup, turn it off and on again under **My account → Sign-in** to
+  get recovery codes. (#699)
 - **Saving the setup's alerts step again replaces its webhook.** Going
   back to **Status and alerts** in a resumed setup and saving it again
   added a second channel with the same id as the first. The Alerts page

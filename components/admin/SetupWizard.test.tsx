@@ -133,4 +133,36 @@ describe("SetupWizard", () => {
       ],
     ]);
   });
+
+  // #699: the two-factor dialog is portaled, but React passed its submit up
+  // to the step's own form, which moved on and unmounted the dialog before
+  // the recovery codes showed.
+  it("shows the recovery codes after Activate, and stays on the step until they're saved", async () => {
+    const user = userEvent.setup();
+    const progress: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/2fa/setup") return Response.json({ secret: "JBSWY3DPEHPK3PXP", qr: "data:image/png;base64,AA==" });
+        if (url === "/api/2fa/activate") return Response.json({ recoveryCodes: ["aaaa-bbbb", "cccc-dddd"] });
+        if (url === "/api/settings" && init?.method === "PUT") {
+          const body = JSON.parse(String(init.body)) as { setupStep?: number };
+          if ("setupStep" in body) progress.push(body.setupStep);
+        }
+        return Response.json({});
+      })
+    );
+    render(<SetupWizard settings={{ ...settings, setupStep: 3 }} packs={[]} twoFactorEnabled={false} />);
+    await screen.findByText("Step 4 of 5");
+    await user.click(screen.getByRole("button", { name: "Enable" }));
+    await user.type(await screen.findByLabelText(/6-digit code/), "123456");
+    await user.click(screen.getByRole("button", { name: "Activate" }));
+    expect(await screen.findByText("Save your recovery codes")).toBeTruthy();
+    expect(screen.getByText("aaaa-bbbb")).toBeTruthy();
+    expect(screen.getByText("Step 4 of 5")).toBeTruthy();
+    expect(progress).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "I've saved my recovery codes" }));
+    expect(screen.queryByText("Save your recovery codes")).toBeNull();
+    expect(screen.getByText("Step 4 of 5")).toBeTruthy();
+  });
 });

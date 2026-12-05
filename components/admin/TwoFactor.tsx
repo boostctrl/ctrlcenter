@@ -92,8 +92,11 @@ export default function TwoFactor({
     }
   }
 
+  // The dialog's forms are its own: React would pass their submit up to a
+  // form the card sits in, though the dialog is portaled out of it (#699).
   async function activate(e: FormEvent) {
     e.preventDefault();
+    e.stopPropagation();
     setBusy(true);
     setError(null);
     try {
@@ -120,6 +123,7 @@ export default function TwoFactor({
 
   async function disable(e: FormEvent) {
     e.preventDefault();
+    e.stopPropagation();
     setBusy(true);
     setError(null);
     try {

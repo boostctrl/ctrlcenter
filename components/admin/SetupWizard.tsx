@@ -200,6 +200,10 @@ export default function SetupWizard({
 
 // Each step is a form with id "setup-step"; the footer's primary button
 // submits it.
+// A step's form. Only its own submit saves the step: a dialog inside it is
+// portaled to <body> but React passes the dialog's submit up through the
+// step all the same, and the two-factor dialog's Activate once moved the
+// setup on before its recovery codes showed (#699).
 function StepForm({ onSubmit, children }: { onSubmit: () => void; children: React.ReactNode }) {
   return (
     <form
@@ -207,6 +211,7 @@ function StepForm({ onSubmit, children }: { onSubmit: () => void; children: Reac
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
+        if (e.target !== e.currentTarget) return;
         onSubmit();
       }}
     >
