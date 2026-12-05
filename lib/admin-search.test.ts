@@ -44,6 +44,19 @@ describe("jump to a setting (#591)", () => {
     expect(searchJump("a").length).toBeLessThanOrEqual(8);
   });
 
+  // #734: the everyday words an admin looked for and found nothing by.
+  it("finds things by the everyday words for them", () => {
+    expect(searchJump("incident note")[0]).toMatchObject({ label: "Incident notes", where: "Status page", href: "/status" });
+    expect(searchJump("outage").map((t) => t.href)).toContain("/status");
+    expect(labels("hide apps")[0]).toBe("Who sees an app");
+    expect(labels("visibility")[0]).toBe("Who sees an app");
+    expect(labels("internet")[0]).toBe("Internet connection");
+    expect(labels("safe to expose")[0]).toBe("Security checklist");
+    expect(searchJump("coming up")[0]).toMatchObject({ label: "Coming up", href: "/admin" });
+    for (const q of ["homepage", "kuma", "import"]) expect(labels(q), q).toContain("Bring in from another dashboard");
+    expect(searchJump("homepage")[0]).toMatchObject({ href: "/admin/backup", card: "settings-card-bring-in-from-another-dashboard" });
+  });
+
   it("leads only to pages that exist, and to cards that are on them", () => {
     const sources = new Map<string, string>();
     const read = (dir: string) => {
@@ -58,7 +71,7 @@ describe("jump to a setting (#591)", () => {
     const slug = (t: string) => "settings-card-" + t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
     const cards = new Set([...titles].map(slug));
     for (const t of JUMP_TARGETS) {
-      if (!t.href.startsWith("/account")) expect(adminPageAt(t.href), t.label).not.toBeNull();
+      if (!t.href.startsWith("/account") && t.href !== "/status") expect(adminPageAt(t.href), t.label).not.toBeNull();
       if (t.card) expect(cards.has(t.card), `${t.label}: no card ${t.card}`).toBe(true);
     }
     expect(new Set(JUMP_TARGETS.map((t) => t.id)).size).toBe(JUMP_TARGETS.length);

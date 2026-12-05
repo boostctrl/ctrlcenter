@@ -22,11 +22,14 @@ export type JumpTarget = {
 };
 
 const ACCOUNT = "My account";
+const STATUS = "Status page";
 
-// [label, page, card title, other words]
-type Row = [label: string, page: AdminPageId | "account", card?: string | null, words?: string];
+// [label, page, card title, other words]. The other words include the
+// everyday ones an admin looked for and found nothing by (#734).
+type Row = [label: string, page: AdminPageId | "account" | "status", card?: string | null, words?: string];
 const SETTINGS: Row[] = [
   ["Add an app", "apps", null, "new service tile"],
+  ["Who sees an app", "apps", null, "visibility hide hidden private show members everyone audience groups who sees them"],
   ["Groups", "apps", null, "sections categories"],
   ["Add a bookmark", "bookmarks", null, "new link"],
   ["Search", "general", "Search", "search field site bar default engine custom bang shortcuts"],
@@ -43,11 +46,14 @@ const SETTINGS: Row[] = [
     "add integration sonarr radarr plex qbittorrent portainer truenas adguard unifi seerr tautulli jellyfin gluetun vpn nginx proxy manager npm reverse proxy api key",
   ],
   ["Order of the services", "integrations", null, "reorder move drag integration cards arrange sort"],
+  ["Internet connection", "integrations", null, "wan isp gateway online offline unifi router"],
   ["Alert channels", "alerts", null, "notifications discord slack ntfy gotify telegram email smtp webhook apprise pushover"],
   ["Quiet hours", "alerts", null, "do not disturb night mute hold back summary schedule channel"],
   ["Confirmations before down", "alerts", "Alerts", "retries flapping failures threshold"],
   ["Site-wide banner", "announcements", null, "notice message top of page"],
   ["Maintenance windows", "announcements", null, "scheduled downtime mute alerts status page incident"],
+  ["Coming up", "overview", null, "upcoming scheduled next maintenance certificates expiring soon"],
+  ["Incident notes", "status", null, "outage outages note explain what happened downtime incident history"],
   ["Report", "webhooks", "Report", "inbound webhook events email apprise chat push poster facts synopsis subject prefix"],
   ["Add a theme", "themes", null, "import colours scene backdrop wallpaper"],
   ["Default theme", "look", "Theme", "site look colours"],
@@ -67,12 +73,13 @@ const SETTINGS: Row[] = [
   ["Site address", "general", "Site", "url domain link in alerts"],
   ["Default time zone", "general", "Site", "timezone clock"],
   ["Weather", "general", "Weather", "location city units celsius fahrenheit forecast"],
-  ["Security checklist", "security", "Checklist", "hardening https session secret"],
+  ["Security checklist", "security", "Checklist", "hardening https session secret safe to expose exposed internet facing public reverse proxy"],
   ["Sessions", "security", "Sessions", "signed in devices sign out everywhere idle timeout"],
   ["Stored credentials", "security", "Stored credentials", "encryption key secrets rotate"],
   ["Recent activity", "security", "Recent activity", "security log audit sign-ins"],
   ["Export the configuration", "backup", "Export", "download backup json secrets"],
   ["Import a configuration", "backup", "Import", "restore upload"],
+  ["Bring in from another dashboard", "backup", "Bring in from another dashboard", "import migrate move from homepage dashy homer heimdall uptime kuma browser bookmarks"],
   ["Your password", "account", null, "change password"],
   ["Two-factor authentication", "account", null, "2fa totp authenticator app codes"],
   ["Passkeys", "account", null, "webauthn fingerprint face security key"],
@@ -99,8 +106,18 @@ export const JUMP_TARGETS: JumpTarget[] = [
     words: "you profile name password two-factor passkeys tokens sessions look theme preferences favorites",
     kind: "page",
   },
+  // Not an admin page, but where outages and their notes are (#734).
+  {
+    id: "page:status",
+    label: STATUS,
+    where: "Page",
+    href: "/status",
+    words: "uptime history outages incidents what visitors see",
+    kind: "page",
+  },
   ...SETTINGS.map(([label, page, card, words = ""], i): JumpTarget => {
-    const on = page === "account" ? { label: ACCOUNT, href: "/account?section=sign-in" } : adminPage(page);
+    const on =
+      page === "account" ? { label: ACCOUNT, href: "/account?section=sign-in" } : page === "status" ? { label: STATUS, href: "/status" } : adminPage(page);
     return {
       id: `setting:${i}`,
       label,

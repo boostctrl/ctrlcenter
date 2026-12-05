@@ -100,6 +100,11 @@ here.
 - An alert channel with quiet hours says on its row what waits through them
   ("warnings and inbound webhooks wait 11:00 PM–7:00 AM"), rather than only
   "quiet 11:00 PM–7:00 AM", which read as if outages were held too. (#729)
+- **Jump to a setting** finds more by everyday words: "outage" and
+  "incident note" lead to the status page, "hide apps" and "visibility" to
+  who sees an app, "homepage", "kuma" and "import" to bringing things in
+  from another dashboard, and "internet", "safe to expose" and "coming up"
+  to where those are. (#734)
 
 ### Fixed
 
