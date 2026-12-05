@@ -1,8 +1,13 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
 
+// The pasted apps' icons (#685), as the slug each is given: the real one
+// decodes its image after mount, which jsdom can't.
+vi.mock("@/components/Icon", () => ({
+  default: ({ icon }: { icon: string }) => (icon ? <i data-icon={icon} /> : null),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
@@ -49,6 +54,57 @@ describe("SetupWizard", () => {
       "https://b.example.com",
       "https://c.example.com",
       "https://c.example.com",
+    ]);
+  });
+
+  // #685: pasted apps started with letters for icons, an address that was
+  // only an IP was named by it, and a line that wasn't an address went
+  // unmentioned.
+  it("names pasted apps by their well-known ports, starts them with the set's icons, and says what it skipped", async () => {
+    const user = userEvent.setup();
+    const posted: Record<string, unknown>[] = [];
+    const asked: string[][] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.startsWith("/api/apps/icons?")) {
+          const names = new URLSearchParams(url.split("?")[1]).getAll("name");
+          asked.push(names);
+          const set: Record<string, string> = { Jellyfin: "jellyfin", Nextcloud: "nextcloud", Plex: "plex" };
+          return Response.json({ icons: Object.fromEntries(names.filter((n) => set[n]).map((n) => [n, set[n]])) });
+        }
+        if (url === "/api/apps" && init?.method === "POST") {
+          const app = JSON.parse(String(init.body)) as Record<string, unknown>;
+          posted.push(app);
+          return Response.json({ id: String(posted.length), ...app });
+        }
+        return Response.json({});
+      })
+    );
+    render(<SetupWizard settings={settings} packs={[]} twoFactorEnabled={false} />);
+    await user.click(screen.getByRole("button", { name: "Skip this step" }));
+    await user.type(
+      screen.getByLabelText(/^Paste your apps' addresses/),
+      "http://192.168.1.20:8096\nhttps://nextcloud.home.lan\nplex.local:32400\nnot a url\nhttps://wiki.home.lan"
+    );
+    const preview = await screen.findByRole("list", { name: "Apps to add" });
+    // Each with its icon once the set has answered; Wiki keeps its letter.
+    await waitFor(() => expect(preview.querySelectorAll("i").length).toBe(3));
+    expect([...preview.querySelectorAll("li")].map((li) => [li.textContent, li.querySelector("i")?.dataset.icon])).toEqual([
+      ["Jellyfin", "jellyfin"],
+      ["Nextcloud", "nextcloud"],
+      ["Plex", "plex"],
+      ["Wiki", undefined],
+    ]);
+    expect(screen.getByText(/^4 apps/)).toBeTruthy();
+    expect(screen.getByText("Skipped what isn't a web address: “not a url”.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    await screen.findByText("Step 3 of 5");
+    expect(posted.map(({ name, url, icon }) => ({ name, url, icon }))).toEqual([
+      { name: "Jellyfin", url: "http://192.168.1.20:8096", icon: "jellyfin" },
+      { name: "Nextcloud", url: "https://nextcloud.home.lan", icon: "nextcloud" },
+      { name: "Plex", url: "http://plex.local:32400", icon: "plex" },
+      { name: "Wiki", url: "https://wiki.home.lan", icon: undefined },
     ]);
   });
 

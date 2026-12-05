@@ -12,6 +12,15 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **The setup's pasted apps start with their icons.** Each address pasted
+  into the setup's apps step becomes an app with its icon from the icon set,
+  shown as you paste. An address that's only an IP is named by its
+  well-known port (8096 is Jellyfin, 32400 is Plex) instead of the IP, and
+  lines that aren't web addresses are listed as skipped instead of dropped
+  unseen. (#685)
+
 ## [3.5.1] - 2026-12-05
 
 ### Changed

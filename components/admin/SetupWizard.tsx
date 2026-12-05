@@ -13,7 +13,8 @@ import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
 import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
 import { packByRef, packKey, type ThemePack } from "@/lib/theme";
-import { appNameFromUrl, parsePastedUrls } from "@/lib/setup";
+import { appNameFromUrl, parsePasted } from "@/lib/setup";
+import Icon from "@/components/Icon";
 import CitySearch from "./CitySearch";
 import TwoFactor from "./TwoFactor";
 import ReauthDialog from "./ReauthDialog";
@@ -332,13 +333,48 @@ async function addApp(app: Record<string, unknown>) {
   if (!res.ok) throw new Error(`Couldn't add ${String(app.name)}`);
 }
 
+// The icon set's icon for each name ("" for none), asked of the server
+// (#685); null when it couldn't answer, and the apps keep their letters.
+async function iconsFor(names: string[]): Promise<Record<string, string> | null> {
+  if (names.length === 0) return {};
+  try {
+    const res = await fetch(`/api/apps/icons?${new URLSearchParams(names.map((n) => ["name", n]))}`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { icons?: unknown };
+    const found = data.icons && typeof data.icons === "object" ? (data.icons as Record<string, unknown>) : {};
+    return Object.fromEntries(names.map((n) => [n, typeof found[n] === "string" ? found[n] : ""]));
+  } catch {
+    return null;
+  }
+}
+
+// What a skipped line is shown as: its start, if it's long.
+const quoted = (line: string) => `“${line.length > 40 ? `${line.slice(0, 39)}…` : line}”`;
+
 function AppsStep({ onSave }: StepProps) {
   const [text, setText] = useState("");
   const [examples, setExamples] = useState(false);
+  // The icon for each name asked about so far (#685).
+  const [icons, setIcons] = useState<Record<string, string>>({});
   // What this step has already added, so a retry after one add fails picks up
   // where it stopped instead of adding the earlier apps a second time (#464).
   const added = useRef(new Set<string>());
-  const urls = parsePastedUrls(text);
+  const { urls, skipped } = parsePasted(text);
+  const names = urls.map(appNameFromUrl);
+  // The names not asked about yet, asked once the typing stops.
+  const unasked = [...new Set(names.filter((n) => !(n in icons)))].join("\n");
+  useEffect(() => {
+    if (!unasked) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const found = await iconsFor(unasked.split("\n"));
+      if (live && found) setIcons((had) => ({ ...had, ...found }));
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [unasked]);
   const addOnce = async (key: string, app: Record<string, unknown>) => {
     if (added.current.has(key)) return;
     // Starting on a success or a redirect, as an app added in the editor
@@ -350,7 +386,12 @@ function AppsStep({ onSave }: StepProps) {
     <StepForm
       onSubmit={() =>
         onSave(async () => {
-          for (const url of urls) await addOnce(`url:${url}`, { name: appNameFromUrl(url), url });
+          // Saved before the preview asked: ask now.
+          const found = { ...icons, ...(await iconsFor(unasked ? unasked.split("\n") : [])) };
+          for (const url of urls) {
+            const name = appNameFromUrl(url);
+            await addOnce(`url:${url}`, { name, url, ...(found[name] ? { icon: found[name] } : {}) });
+          }
           if (examples)
             for (const app of EXAMPLE_APPS) await addOnce(`example:${app.name}`, { ...app, monitor: false });
         })
@@ -362,12 +403,25 @@ function AppsStep({ onSave }: StepProps) {
         placeholder={"http://jellyfin.lan:8096\nhttps://nextcloud.example.com"}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        hint="One per line. Each becomes an app named after its address — rename it and pick an icon later."
+        hint="One per line. Each becomes an app named after its address, with its icon when the icon set has one. Rename it or change the icon later."
       />
-      {urls.length > 0 && (
-        <p className="text-sm text-ink-70" aria-live="polite">
-          {urls.length === 1 ? "1 app" : `${urls.length} apps`}: {urls.map(appNameFromUrl).join(", ")}
-        </p>
+      {(urls.length > 0 || skipped.length > 0) && (
+        <div className="flex flex-col gap-2 text-sm text-ink-70" aria-live="polite">
+          {urls.length > 0 && (
+            <>
+              <p>{urls.length === 1 ? "1 app" : `${urls.length} apps`}:</p>
+              <ul aria-label="Apps to add" className="flex flex-wrap gap-2">
+                {urls.map((url, i) => (
+                  <li key={url} className="flex items-center gap-2 rounded-lg border border-fg/10 bg-fg/5 py-1 pr-2.5 pl-1.5">
+                    <Icon icon={icons[names[i]] ?? ""} name={names[i]} size={20} />
+                    <span className="text-ink-80">{names[i]}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {skipped.length > 0 && <p className="text-ink-60">Skipped what isn&apos;t a web address: {skipped.map(quoted).join(", ")}.</p>}
+        </div>
       )}
       <ToggleRow
         label="Also add a few examples"
