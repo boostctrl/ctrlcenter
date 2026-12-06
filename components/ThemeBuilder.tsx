@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { DEFAULT_THEME_NAME, packDesign, packKey, packScene, type ThemePack, type VisitorTheming } from "@/lib/theme";
 import type { CustomTheme } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
@@ -23,6 +23,21 @@ import type { Mode } from "./prefs/themeApply";
 // default's mode, which promotion keeps.
 
 type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string };
+
+// A tile's preview, in the mode a theme goes on (#745). Before the look has
+// hydrated React doesn't know that mode, but the inline theme script has
+// marked <html> with .theme-light for the page it painted: both modes'
+// previews are drawn and CSS shows that one, where a light preview showed
+// on a dark device until the page had loaded.
+function ForMode({ hydrated, mode, render }: { hydrated: boolean; mode: Mode; render: (mode: Mode) => ReactNode }) {
+  if (hydrated) return render(mode);
+  return (
+    <>
+      <span className="contents [.theme-light_&]:hidden">{render("dark")}</span>
+      <span className="hidden [.theme-light_&]:contents">{render("light")}</span>
+    </>
+  );
+}
 
 // Which theme a mode is wearing: a site theme, one of yours, or your own
 // colors.
@@ -157,12 +172,17 @@ export default function ThemeBuilder({
                 <li className="list-none">
                   <OptionCard
                     onClick={() => press(o, () => d.applyPack(p, editMode))}
-                    selected={d.packActive(p, editMode)}
+                    // What's worn is known once the stored look has loaded.
+                    selected={d.hydrated && d.packActive(p, editMode)}
                     name={p.name}
                     title={`${p.name} · ${DESIGN_NAMES[packDesign(p, editMode === "dark")]}`}
                     badge={(p.builtin ?? p.name) === DEFAULT_THEME_NAME ? "Default" : undefined}
                   >
-                    <ThemeTile design={packDesign(p, editMode === "dark")} scene={packScene(p, editMode === "dark")} colors={p[editMode]} mode={editMode} />
+                    <ForMode
+                      hydrated={d.hydrated}
+                      mode={editMode}
+                      render={(m) => <ThemeTile design={packDesign(p, m === "dark")} scene={packScene(p, m === "dark")} colors={p[m]} mode={m} />}
+                    />
                   </OptionCard>
                 </li>
                 {isOpen(o) && <li className="col-span-full list-none">{editorFor(o)}</li>}

@@ -216,6 +216,9 @@ here.
   Where your zone isn't the site's, a time carries its name: "9:00 PM
   Berlin". That covers the Overview, Announcements, the alert channels'
   deliveries, the status page and your notifications. (#747)
+- While My account → Look or Welcome's look step is still loading, the
+  **Theme for** switch no longer shows **Light** pressed on a dark screen,
+  and the theme previews show the look on screen. (#745)
 
 ## [3.5.1] - 2026-12-05
 

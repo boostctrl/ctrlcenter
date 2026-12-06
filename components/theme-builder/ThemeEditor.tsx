@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChipGroup } from "../ChipGroup";
 import { RenameField } from "../InlineRename";
 import { buttonClasses } from "@/lib/buttons";
@@ -38,6 +38,9 @@ const GLYPH = (mode: Mode) =>
 // Which look is on screen and being changed: dark or light, previewed live
 // without changing the mode you chose. Its name is on screen (#730): beside
 // a mode's own Light and Dark, an unnamed one read as the same control.
+// Which look, dark or light. Until the look has hydrated neither is
+// pressed (#745): the mode on screen isn't known to React yet, and Light
+// showed pressed on a dark device until the page had loaded.
 export function ModeSwitch({ d, label, hint }: { d: ThemeDraft; label: string; hint: string }) {
   return (
     <div className="flex shrink-0 items-center gap-2">
@@ -47,7 +50,7 @@ export function ModeSwitch({ d, label, hint }: { d: ThemeDraft; label: string; h
       <ChipGroup
       label={`${label}: ${hint}`}
       capitalize
-      options={(["dark", "light"] as const).map((m) => ({
+      options={(["dark", "light"] as const).map((m): { value: Mode | ""; label: ReactNode } => ({
         value: m,
         label: (
           <>
@@ -58,8 +61,10 @@ export function ModeSwitch({ d, label, hint }: { d: ThemeDraft; label: string; h
           </>
         ),
       }))}
-      value={d.editMode}
-      onChange={d.setPreviewMode}
+      value={d.hydrated ? d.editMode : ""}
+      onChange={(m) => {
+        if (m) d.setPreviewMode(m);
+      }}
       />
     </div>
   );

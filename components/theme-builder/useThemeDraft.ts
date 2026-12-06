@@ -521,6 +521,10 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
   }
 
   return {
+    // Whether the stored look has loaded (#745): until then, the mode on
+    // screen is known only to the inline theme script, so what's chosen
+    // for, and what's worn, aren't claimed.
+    hydrated,
     designFor,
     setDesign,
     sceneFor,

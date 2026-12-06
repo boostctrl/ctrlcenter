@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
 import { PrefsProvider, type DefaultTheme } from "@/components/PrefsProvider";
 import { ConfirmProvider } from "@/components/admin/Confirm";
@@ -180,5 +181,47 @@ describe("ThemeBuilder: what the review found (#660)", () => {
     await user.click(within(editor).getByRole("button", { name: "Copy as code" }));
     const copied = decodeThemeCode(await navigator.clipboard.readText());
     expect(copied).toMatchObject({ name: "Lagoon", design: "flat" });
+  });
+});
+
+// #745: before the look has hydrated, React doesn't know the mode on screen
+// (only the inline theme script does), so the page as first served claims
+// neither: no Theme for chip pressed, no theme ticked, and both previews
+// drawn for CSS to show the page's (.theme-light).
+describe("ThemeBuilder before the look has loaded (#745)", () => {
+  const served = () => {
+    const html = renderToString(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+        <ConfirmProvider>
+          <ThemeBuilder packs={THEME_PACKS} policy="all" />
+        </ConfirmProvider>
+      </PrefsProvider>
+    );
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return doc.body;
+  };
+
+  it("presses neither look and ticks no theme", () => {
+    const body = served();
+    const chips = [...body.querySelectorAll('[role="group"][aria-label^="Theme for"] button')];
+    expect(chips.map((c) => [c.textContent, c.getAttribute("aria-pressed")])).toEqual([
+      ["dark", "false"],
+      ["light", "false"],
+    ]);
+    expect(body.querySelector('[aria-pressed="true"]')).toBeNull();
+  });
+
+  it("draws each site theme's preview in both modes, for the page's scheme to pick", () => {
+    const body = served();
+    const card = body.querySelector('[role="group"][aria-labelledby] li');
+    expect(card?.querySelector('span[class*="[.theme-light_&]:hidden"]')).toBeTruthy();
+    expect(card?.querySelector('span[class*="[.theme-light_&]:contents"]')).toBeTruthy();
+  });
+
+  it("draws one preview, in the mode on screen, once it has", () => {
+    mount();
+    const card = within(site()).getAllByRole("listitem")[0];
+    expect(card.querySelector('span[class*="[.theme-light_&]"]')).toBeNull();
+    expect(within(screen.getByRole("group", { name: /^Theme for/ })).getByRole("button", { name: "dark" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
