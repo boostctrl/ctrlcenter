@@ -13,7 +13,8 @@ import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import { Hint, SelectField, Switch, TextArea, TextField, ToggleRow, controlClasses, fieldLabelClasses } from "../ui";
 import { STATUS_STATE_LABELS, TONE_LABELS } from "../settings/constants";
-import { isoToLocalInput, localInputToIso } from "../settings/datetime";
+import { isoToZoneInput, zoneInputToIso } from "../settings/datetime";
+import { zoneName } from "@/lib/datetime";
 import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { useItemEditor } from "../editor/useItemEditor";
@@ -48,9 +49,10 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
   // A ticking clock, so each announcement's state (Active, Scheduled,
   // Expired) stays current without a reload.
   const now = useNow(30_000);
-  // The zone the form's times are in (this browser's), for the rows' too.
-  const { browserTimezone, siteTimezone } = useLocalePrefs();
-  const zone = browserTimezone || siteTimezone;
+  // The zone the form's times are in, and the rows': the admin's own, as
+  // chosen in Preferences, else this browser's (#747). Where it isn't the
+  // site's, the rows name it.
+  const { timezone: zone, zoneTag: tag } = useLocalePrefs();
 
   const withList = (change: (list: StatusAnnouncement[]) => StatusAnnouncement[]) => (s: Settings): Settings => ({
     ...s,
@@ -209,7 +211,7 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
         label={isNew ? "New announcement" : `Edit ${name}`}
         icon={<Glyph>{STATUS_ANNOUNCEMENT_KIND_META[a.kind].label.slice(0, 1)}</Glyph>}
         title={isNew ? a.title.trim() || "New announcement" : name}
-        statusLine={isNew ? "On the status page once it is added" : `${STATUS_STATE_LABELS[when]} · ${announcementLine(a, { state: when, timeZone: zone })}`}
+        statusLine={isNew ? "On the status page once it is added" : `${STATUS_STATE_LABELS[when]} · ${announcementLine(a, { state: when, timeZone: zone, tag })}`}
         noun="announcement"
         deleteLabel="Remove"
         onDelete={isNew ? undefined : () => void remove(a)}
@@ -266,8 +268,8 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
                     <span className={fieldLabelClasses}>Starts (optional)</span>
                     <input
                       type="datetime-local"
-                      value={isoToLocalInput(a.startsAt)}
-                      onChange={(e) => set({ startsAt: localInputToIso(e.target.value) })}
+                      value={isoToZoneInput(a.startsAt, zone)}
+                      onChange={(e) => set({ startsAt: zoneInputToIso(e.target.value, zone) })}
                       className={controlClasses}
                     />
                   </label>
@@ -275,8 +277,8 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
                     <span className={fieldLabelClasses}>Ends (optional)</span>
                     <input
                       type="datetime-local"
-                      value={isoToLocalInput(a.endsAt)}
-                      onChange={(e) => set({ endsAt: localInputToIso(e.target.value) })}
+                      value={isoToZoneInput(a.endsAt, zone)}
+                      onChange={(e) => set({ endsAt: zoneInputToIso(e.target.value, zone) })}
                       className={controlClasses}
                     />
                   </label>
@@ -291,7 +293,7 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
                 )}
                 <Hint>
                   With a start in the future it shows as scheduled; once its end passes it stops showing. Leave both empty to show it until you remove
-                  it. Times use this browser&apos;s time zone; visitors see them in their own.
+                  it. Times are in {zoneName(zone)} time; visitors see them in their own.
                 </Hint>
               </>
             ),
@@ -350,7 +352,7 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
             key={a.id}
             id={a.id}
             name={name}
-            line={announcementLine(a, { state: when, timeZone: zone })}
+            line={announcementLine(a, { state: when, timeZone: zone, tag })}
             warn={windowProblem(a) !== null}
             muted={when === "expired"}
             flash={editor.flashId === a.id}

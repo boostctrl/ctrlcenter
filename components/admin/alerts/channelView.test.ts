@@ -104,11 +104,13 @@ describe("a channel's last delivery", () => {
   const at = Date.parse("2026-12-02T16:07:00Z");
   const one = (outcome: string, detail = "HTTP 204") => ({ recent: [{ at, what: "🔴 Plex is down", outcome, detail }], skipped: [] }) as never;
 
-  it("says when it was sent, in the site's zone, and nothing before anything was", () => {
+  it("says when it was sent, in the admin's zone, and nothing before anything was", () => {
     expect(lastDelivery(undefined, "UTC")).toBeNull();
     expect(lastDelivery({ recent: [], skipped: [] }, "UTC")).toBeNull();
     expect(lastDelivery(one("sent"), "America/Chicago")).toEqual({ text: "Last sent Dec 2, 10:07 AM", warn: false });
     expect(deliveryTime({ at }, "UTC")).toBe("Dec 2, 4:07 PM");
+    // Named where the admin's zone isn't the site's (#747).
+    expect(lastDelivery(one("sent"), "Europe/Berlin", "Berlin")).toEqual({ text: "Last sent Dec 2, 5:07 PM Berlin", warn: false });
   });
 
   it("warns, saying why, when it is being tried again, waiting, failed or dropped", () => {

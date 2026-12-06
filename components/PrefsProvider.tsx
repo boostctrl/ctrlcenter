@@ -24,6 +24,7 @@ import {
   type Units,
   type VisitorPrefs,
 } from "@/lib/prefs";
+import { zoneTag } from "@/lib/datetime";
 import type { Mode, Theme } from "./prefs/themeApply";
 import { useLocationDetect } from "./prefs/useLocationDetect";
 import { useLook, type DefaultTheme, type LookValue } from "./prefs/useLook";
@@ -65,6 +66,9 @@ export type LocaleValue = {
   chosenTimezone: string;
   browserTimezone: string;
   siteTimezone: string;
+  // The name put beside a time shown in `timezone` where that isn't the
+  // site's ("Berlin"), else "" (#747): see withZone in lib/datetime.
+  zoneTag: string;
   units: Units;
   location: EffectiveLocation;
   detecting: boolean;
@@ -383,8 +387,10 @@ export function PrefsProvider({
           longitude: defaults.longitude,
           isDefault: true,
         };
+    const timezone = prefs.timezone || detectedTz || defaults.timezone;
     return {
-      timezone: prefs.timezone || detectedTz || defaults.timezone,
+      timezone,
+      zoneTag: zoneTag(timezone, defaults.timezone),
       chosenTimezone: prefs.timezone ?? "",
       browserTimezone: detectedTz ?? "",
       siteTimezone: defaults.timezone,

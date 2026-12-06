@@ -56,10 +56,12 @@ const fmtDuration = (ms: number) => downDuration(0, ms);
 function LatencyChart({
   points,
   timeZone,
+  zoneTag,
   range,
 }: {
   points: { at: string; ms: number | null }[];
   timeZone: string;
+  zoneTag: string;
   range: StatusRangeKey;
 }) {
   const withMs = points.filter(
@@ -82,8 +84,8 @@ function LatencyChart({
           key={`${p.at}-${i}`}
           title={
             p.ms == null
-              ? `${formatBarLabel(p.at, timeZone, bucketMs)}: no samples`
-              : `${formatBarLabel(p.at, timeZone, bucketMs)}: avg ${p.ms}ms`
+              ? `${formatBarLabel(p.at, timeZone, bucketMs, zoneTag)}: no samples`
+              : `${formatBarLabel(p.at, timeZone, bucketMs, zoneTag)}: avg ${p.ms}ms`
           }
           className={`min-w-0 flex-1 rounded-t-sm ${
             p.ms == null
@@ -105,12 +107,16 @@ function OutageRow({
   outage,
   now,
   timeZone,
+  zoneTag,
   isAdmin,
   onSaveNote,
 }: {
   outage: OutageEntry;
   now: number;
   timeZone: string;
+  // The zone's name, once after the outage's times, where the visitor's
+  // zone isn't the site's (#747).
+  zoneTag: string;
   isAdmin: boolean;
   onSaveNote: (startMs: number, note: string) => Promise<boolean>;
 }) {
@@ -122,7 +128,7 @@ function OutageRow({
   // approximate entries and the ongoing one have no stable identity yet, so
   // they get no affordance (a live incident is what announcements are for).
   const editable = isAdmin && outage.recorded === true;
-  const noteLabel = `incident note for the outage of ${instantLabel(outage.startMs, timeZone)}`;
+  const noteLabel = `incident note for the outage of ${instantLabel(outage.startMs, timeZone, zoneTag)}`;
 
   const beginEdit = () => {
     setFailed(false);
@@ -149,12 +155,12 @@ function OutageRow({
     <li className="space-y-1 py-2.5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="text-sm text-ink-80">
-          {instantLabel(outage.startMs, timeZone)}
+          {instantLabel(outage.startMs, timeZone, ongoing ? zoneTag : "")}
           {" – "}
           {ongoing ? (
             <span className="text-status-down">ongoing</span>
           ) : (
-            instantLabel(outage.endMs!, timeZone)
+            instantLabel(outage.endMs!, timeZone, zoneTag)
           )}
           {/* Hour-granular entries derived from old buckets say so instead of
               implying to-the-minute knowledge the data doesn't have. */}
@@ -233,7 +239,8 @@ export default function StatusDetail({
   const [live, setLive] = useState<AppStatus | undefined>(undefined);
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
   const [range, setRange] = useState<StatusRangeKey>(defaultRange);
-  const { timezone } = useLocalePrefs();
+  // Times in the visitor's zone, named where it isn't the site's (#747).
+  const { timezone, zoneTag } = useLocalePrefs();
 
   const load = useCallback(async (signal: AbortSignal) => {
     try {
@@ -340,7 +347,7 @@ export default function StatusDetail({
           <p
             title={
               outageStart != null
-                ? `down since ${instantLabel(outageStart, timezone)}`
+                ? `down since ${instantLabel(outageStart, timezone, zoneTag)}`
                 : undefined
             }
             className={`text-sm ${
@@ -385,7 +392,7 @@ export default function StatusDetail({
               </p>
               {since != null && (
                 <p className="text-xs text-ink-45">
-                  since {formatSince(since, timezone, r.key)}
+                  since {formatSince(since, timezone, r.key, zoneTag)}
                 </p>
               )}
             </div>
@@ -403,7 +410,7 @@ export default function StatusDetail({
             </span>
             {coverageSince != null && (
               <span className="ml-2 text-xs text-ink-45">
-                since {formatSince(coverageSince, timezone, range)}
+                since {formatSince(coverageSince, timezone, range, zoneTag)}
               </span>
             )}
           </p>
@@ -419,6 +426,7 @@ export default function StatusDetail({
           <StatusTimeline
             points={series}
             timeZone={timezone}
+            zoneTag={zoneTag}
             range={range}
             uptimePct={uptime}
             detail
@@ -438,7 +446,7 @@ export default function StatusDetail({
             </span>
           )}
         </p>
-        <LatencyChart points={series} timeZone={timezone} range={range} />
+        <LatencyChart points={series} timeZone={timezone} zoneTag={zoneTag} range={range} />
       </div>
 
       {/* Outage log, newest first. The ConfirmProvider hosts the note
@@ -454,6 +462,7 @@ export default function StatusDetail({
                   outage={o}
                   now={now}
                   timeZone={timezone}
+                  zoneTag={zoneTag}
                   isAdmin={isAdmin}
                   onSaveNote={saveNote}
                 />

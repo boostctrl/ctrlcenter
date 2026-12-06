@@ -63,8 +63,9 @@ export default function StatusPage({
   const [loading, setLoading] = useState(false);
   const [range, setRange] = useState<StatusRangeKey>(defaultRange);
   // Render timeline times in the visitor's effective time zone, like the rest of
-  // the app (the header clock, greeting), rather than UTC.
-  const { timezone } = useLocalePrefs();
+  // the app (the header clock, greeting), rather than UTC, and name it where
+  // it isn't the site's (#747).
+  const { timezone, zoneTag } = useLocalePrefs();
 
   const load = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
@@ -254,7 +255,7 @@ export default function StatusPage({
                       tooltips are exactly the mouse-only channel #116 retired. */}
                   {coverageSince != null && (
                     <p className="text-xs text-ink-45">
-                      since {formatSince(coverageSince, timezone, range)}
+                      since {formatSince(coverageSince, timezone, range, zoneTag)}
                     </p>
                   )}
                   {s?.maintenance && (
@@ -268,7 +269,7 @@ export default function StatusPage({
                       // duration yet, so it's just "Down".
                       title={
                         outageStart != null
-                          ? `down since ${instantLabel(outageStart, timezone)}`
+                          ? `down since ${instantLabel(outageStart, timezone, zoneTag)}`
                           : undefined
                       }
                       className="text-xs text-status-down"
@@ -289,6 +290,7 @@ export default function StatusPage({
                 <StatusTimeline
                   points={series}
                   timeZone={timezone}
+                  zoneTag={zoneTag}
                   range={range}
                   uptimePct={uptime}
                 />

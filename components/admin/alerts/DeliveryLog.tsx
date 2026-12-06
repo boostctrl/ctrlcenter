@@ -14,7 +14,7 @@ const TONE: Record<(typeof OUTCOMES)[keyof typeof OUTCOMES]["tone"], string> = {
   plain: "text-ink-60",
 };
 
-function Line({ entry, timeZone }: { entry: DeliveryEntry; timeZone: string }) {
+function Line({ entry, timeZone, zoneTag }: { entry: DeliveryEntry; timeZone: string; zoneTag: string }) {
   const outcome = OUTCOMES[entry.outcome];
   return (
     <li className="flex flex-col gap-0.5 py-2">
@@ -25,13 +25,25 @@ function Line({ entry, timeZone }: { entry: DeliveryEntry; timeZone: string }) {
         <span className={`shrink-0 text-xs font-semibold ${TONE[outcome.tone]}`}>{outcome.label}</span>
       </span>
       <span className="text-xs text-ink-55">
-        {deliveryTime(entry, timeZone)} · {entry.detail}
+        {deliveryTime(entry, timeZone, zoneTag)} · {entry.detail}
       </span>
     </li>
   );
 }
 
-export default function DeliveryLog({ log, timeZone, loaded }: { log: ChannelLog | undefined; timeZone: string; loaded: boolean }) {
+// Times in the admin's own zone, named by `zoneTag` where that isn't the
+// site's (#747).
+export default function DeliveryLog({
+  log,
+  timeZone,
+  zoneTag = "",
+  loaded,
+}: {
+  log: ChannelLog | undefined;
+  timeZone: string;
+  zoneTag?: string;
+  loaded: boolean;
+}) {
   if (!loaded) return <p className="text-sm text-ink-60">Reading this channel&apos;s deliveries…</p>;
   const recent = log?.recent ?? [];
   const skipped = log?.skipped ?? [];
@@ -50,7 +62,7 @@ export default function DeliveryLog({ log, timeZone, loaded }: { log: ChannelLog
         ) : (
           <ol className="divide-y divide-fg/10">
             {recent.map((e, i) => (
-              <Line key={`${e.at}-${i}`} entry={e} timeZone={timeZone} />
+              <Line key={`${e.at}-${i}`} entry={e} timeZone={timeZone} zoneTag={zoneTag} />
             ))}
           </ol>
         )}
@@ -64,7 +76,7 @@ export default function DeliveryLog({ log, timeZone, loaded }: { log: ChannelLog
         ) : (
           <ol className="divide-y divide-fg/10">
             {skipped.map((e, i) => (
-              <Line key={`${e.at}-${i}`} entry={e} timeZone={timeZone} />
+              <Line key={`${e.at}-${i}`} entry={e} timeZone={timeZone} zoneTag={zoneTag} />
             ))}
           </ol>
         )}

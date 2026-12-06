@@ -208,6 +208,14 @@ here.
   toolbar fits on one row: its UI scale, card gap and top gap open from
   **Size and spacing**, where **Revert**, **Reset** and **Done** used to
   drop onto a second row. (#746)
+- **Times in your own time zone, named where it isn't the site's.** The
+  Overview showed an announcement's times in the site's zone, Announcements
+  in this browser's, and the status page in yours, none of them saying which.
+  Now each is in your own zone: the one chosen in Preferences, else your
+  browser's. Announcements' form takes its times in it and says which it is.
+  Where your zone isn't the site's, a time carries its name: "9:00 PM
+  Berlin". That covers the Overview, Announcements, the alert channels'
+  deliveries, the status page and your notifications. (#747)
 
 ## [3.5.1] - 2026-12-05
 

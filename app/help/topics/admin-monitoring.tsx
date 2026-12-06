@@ -692,9 +692,12 @@ export function Announcements() {
           tints the card), a title, and a message in the same inline markdown
           subset. An optional start and end schedule it: an entry with a
           future start shows as <em>scheduled</em> until its window opens,
-          then drops off on its own once the end passes. Times display in
-          each visitor&apos;s own time zone, and the section appears even when
-          status checks are off.
+          then drops off on its own once the end passes. You enter its
+          times in your own time zone, the one in Preferences or else your
+          browser&apos;s, and the form says which. They display in each
+          visitor&apos;s own, named after the time where that isn&apos;t the
+          site&apos;s, and the section appears even when status checks are
+          off.
         </P>
         <P>
           A <strong>maintenance</strong> entry can also name the apps it

@@ -129,6 +129,14 @@ describe("formatBarLabel", () => {
     );
   });
 
+  // #747: where the visitor's zone isn't the site's.
+  it("names the zone after a clock time, and not after a date", () => {
+    expect(formatBarLabel("2026-06-25T14:30", "Europe/Berlin", undefined, "Berlin")).toBe("Jun 25, 4:30 PM Berlin");
+    expect(formatBarLabel("2026-06-25T14:30", "Europe/Berlin", 48 * 60_000, "Berlin")).toBe("Jun 25, 4:30 – 5:18 PM Berlin");
+    expect(formatBarLabel("2026-06-25T14", "Europe/Berlin", undefined, "Berlin")).toBe("Jun 25, 4 PM Berlin");
+    expect(formatBarLabel("2026-06-25", "Europe/Berlin", undefined, "Berlin")).toBe("Jun 25");
+  });
+
   it("labels a sub-day bucket's range when given its span", () => {
     // 48-minute bucket (the 24h view): the shared date and AM/PM collapse.
     expect(
@@ -259,6 +267,11 @@ describe("formatSince", () => {
   it("falls back to UTC when the time zone is invalid", () => {
     expect(formatSince(ms, "Not/AZone", "h1")).toBe("10:04 PM");
     expect(formatSince(ms, "Not/AZone", "d90")).toBe("Jul 4");
+  });
+
+  it("names the zone after the 1h range's clock time (#747)", () => {
+    expect(formatSince(ms, "Europe/Berlin", "h1", "Berlin")).toBe("12:04 AM Berlin");
+    expect(formatSince(ms, "Europe/Berlin", "d30", "Berlin")).toBe("Jul 5");
   });
 });
 

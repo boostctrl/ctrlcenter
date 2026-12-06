@@ -116,7 +116,7 @@ function validZone(tz: string): boolean {
 
 // The wall-clock fields (year, month, day, hour, minute, second) of an instant
 // in a zone, as numbers.
-function wallFields(ms: number, tz: string): Record<string, number> {
+export function wallFields(ms: number, tz: string): Record<string, number> {
   const o: Record<string, number> = {};
   for (const p of zoneFormat("wall", tz).formatToParts(new Date(ms)))
     if (p.type !== "literal") o[p.type] = Number(p.value);
@@ -138,7 +138,7 @@ function zoneOffset(utcMs: number, tz: string): number {
 // from before it, so 02:30 on a spring-forward night is 03:30 (RFC 5545
 // §3.3.5). Two settling passes from one guess instead ended on whichever
 // offset they reached second, so the answer depended on the zone (#503).
-function zonedToUtc(
+export function zonedToUtc(
   y: number,
   mo: number,
   d: number,

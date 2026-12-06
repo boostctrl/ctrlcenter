@@ -114,6 +114,9 @@ export type UpcomingItem = {
   // When, in the site's time zone ("Sat, Jul 11, 8:00 – 10:00 AM"), or a
   // word for an item with no window ("Showing now").
   when: string;
+  // An announcement's window, for the page to word in the admin's own zone
+  // and name it where that isn't the site's (#747).
+  window?: { startsAt: string; endsAt: string; state: "active" | "scheduled" };
 };
 
 // A count beside a sidebar item, keyed by the page's id.
@@ -331,6 +334,7 @@ export function buildOverview(f: OverviewFacts): Overview {
       what: a.title.trim() || kind,
       detail: holds ? `${kind}: holds alerts for ${plural(a.apps.length, "app")} while it runs.` : `${kind} on the status page.`,
       when: announcementWindowLabel(a, state, f.timeZone) || (state === "active" ? "Showing now" : "Scheduled"),
+      window: { startsAt: a.startsAt, endsAt: a.endsAt, state },
     });
   }
 

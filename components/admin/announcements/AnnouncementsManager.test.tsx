@@ -3,10 +3,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
 
+// The admin's zone; one test moves them to Berlin, away from the site.
+const UTC = { timezone: "UTC", browserTimezone: "UTC", siteTimezone: "UTC", zoneTag: "" };
+const locale = vi.hoisted(() => ({ value: {} as Record<string, string> }));
 vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
   useLookPrefs: () => ({ surfaceIsLight: false }),
-  useLocalePrefs: () => ({ timezone: "UTC", browserTimezone: "UTC", siteTimezone: "UTC" }),
+  useLocalePrefs: () => locale.value,
 }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -53,6 +56,7 @@ const rows = () => [...document.querySelectorAll<HTMLElement>("[data-row]")].map
 const editorOf = (name: string) => screen.getByRole("region", { name });
 
 beforeEach(() => {
+  locale.value = UTC;
   saves = [];
   window.history.replaceState(null, "", "/admin/announcements");
   vi.stubGlobal(
@@ -109,6 +113,38 @@ describe("Announcements: broken windows (#391)", () => {
     await user.click(screen.getByRole("button", { name: "Edit Tonight" }));
     await user.click(screen.getByRole("tab", { name: /^Schedule/ }));
     expect(screen.queryByText(/ends before it starts|can't be read/)).toBeNull();
+  });
+});
+
+// Times in the admin's own zone, chosen in Preferences or this browser's,
+// and named where it isn't the site's (#747).
+describe("Announcements: the admin's own zone (#747)", () => {
+  it("shows and takes its times in the admin's zone, and names it", async () => {
+    locale.value = { timezone: "Europe/Berlin", browserTimezone: "America/New_York", siteTimezone: "America/Chicago", zoneTag: "Berlin" };
+    const user = userEvent.setup();
+    // 8:00–10:00 PM UTC on January 15, 2030: 9:00–11:00 PM in Berlin.
+    renderAnnouncements([
+      { id: "m", title: "NAS", kind: "maintenance", apps: ["nas"], startsAt: "2030-01-15T20:00:00.000Z", endsAt: "2030-01-15T22:00:00.000Z" },
+    ]);
+    expect(document.querySelector('[data-row="m"]')!.textContent).toContain("Maintenance · Tue, Jan 15, 9:00 – 11:00 PM Berlin ·");
+    await user.click(screen.getByRole("button", { name: "Edit NAS" }));
+    const editor = editorOf("Edit NAS");
+    await user.click(within(editor).getByRole("tab", { name: /^Schedule/ }));
+    const starts = within(editor).getByLabelText("Starts (optional)") as HTMLInputElement;
+    expect(starts.value).toBe("2030-01-15T21:00");
+    within(editor).getByText(/Times are in Berlin time; visitors see them in their own\./);
+    // 10:30 PM in Berlin is 9:30 PM UTC, whatever this browser's zone.
+    await user.clear(starts);
+    await user.type(starts, "2030-01-15T22:30");
+    await waitFor(() =>
+      expect(saves.at(-1)).toMatchObject({ statusAnnouncements: [expect.objectContaining({ startsAt: "2030-01-15T21:30:00.000Z" })] })
+    );
+  });
+
+  it("leaves the zone unnamed in the rows where it's the site's", () => {
+    locale.value = { timezone: "America/Chicago", browserTimezone: "America/Chicago", siteTimezone: "America/Chicago", zoneTag: "" };
+    renderAnnouncements([{ id: "m", title: "NAS", kind: "info", startsAt: "2030-01-15T20:00:00.000Z" }]);
+    expect(document.querySelector('[data-row="m"]')!.textContent).toContain("Notice · Starts Tue, Jan 15, 2:00 PMScheduled");
   });
 });
 

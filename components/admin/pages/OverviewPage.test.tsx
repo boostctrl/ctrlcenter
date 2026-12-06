@@ -5,9 +5,12 @@ import { configSchema } from "@/lib/schema";
 import { buildOverview, type Overview, type OverviewFacts } from "@/lib/admin-overview";
 import type { SecurityEvent } from "@/lib/security-events";
 
+// The admin's own zone; one test moves them to Berlin, away from the site.
+const locale = vi.hoisted(() => ({ value: { timezone: "UTC", zoneTag: "" } }));
 vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
   useLookPrefs: () => ({ surfaceIsLight: false }),
+  useLocalePrefs: () => locale.value,
 }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -73,11 +76,28 @@ const item = (id: string) => {
 };
 
 beforeEach(() => {
+  locale.value = { timezone: "UTC", zoneTag: "" };
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("OverviewPage", () => {
+  // #747: the site's zone is UTC here; an admin in Berlin reads Berlin's
+  // times, named.
+  it("words what's coming up in the admin's own zone, and names it", () => {
+    const windowed = facts({
+      announcements: [
+        { id: "a", kind: "maintenance", title: "NAS firmware", body: "", startsAt: "2026-07-11T08:00:00Z", endsAt: "2026-07-11T10:00:00Z", apps: [] },
+      ],
+    });
+    const { unmount } = open(buildOverview(windowed));
+    expect(main().getByText("NAS firmware").closest("li")?.textContent).toContain("Sat, Jul 11, 8:00 – 10:00 AM");
+    unmount();
+    locale.value = { timezone: "Europe/Berlin", zoneTag: "Berlin" };
+    open(buildOverview(windowed));
+    expect(main().getByText("NAS firmware").closest("li")?.textContent).toContain("Sat, Jul 11, 10:00 AM – 12:00 PM Berlin");
+  });
+
   it("says all is clear when nothing needs attention", () => {
     open(buildOverview(facts()));
     main().getByRole("heading", { level: 1, name: "Overview" });

@@ -146,7 +146,7 @@ function PushUrl({ token }: { token: string }) {
 const SPLIT_DNS_URL = "https://github.com/boostctrl/ctrlcenter#status-checks-and-split-horizon-dns";
 
 function Uptime({ id, status, checkType }: { id: string; status: AppStatus | undefined; checkType: CheckType }) {
-  const { timezone } = useLocalePrefs();
+  const { timezone, zoneTag } = useLocalePrefs();
   const [history, setHistory] = useState<{ points: BarPoint[]; uptime: number | null } | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -192,7 +192,7 @@ function Uptime({ id, status, checkType }: { id: string; status: AppStatus | und
         </p>
       )}
       {history && history.points.length > 0 ? (
-        <StatusTimeline points={history.points} timeZone={timezone} range="d30" uptimePct={history.uptime} />
+        <StatusTimeline points={history.points} timeZone={timezone} zoneTag={zoneTag} range="d30" uptimePct={history.uptime} />
       ) : (
         <p className="text-xs text-ink-40">{history ? "No recorded history yet." : "Loading its history…"}</p>
       )}

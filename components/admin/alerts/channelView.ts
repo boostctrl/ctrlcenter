@@ -1,7 +1,7 @@
 import { alertChannelSchema, type AlertChannel, type QuietHours, type QuietKind } from "@/lib/schema";
 import { CHANNEL_LABELS, missingFields } from "@/lib/alert-channels";
 import { quietWindowLabel } from "@/lib/quiet-hours";
-import { formatInZone, normalizeIntlSpaces } from "@/lib/datetime";
+import { formatInZone, normalizeIntlSpaces, withZone } from "@/lib/datetime";
 import type { ChannelLog, DeliveryEntry, DeliveryOutcome } from "@/lib/delivery-log";
 
 // An alert channel as the Alerts page lists it (#589). Plain functions over
@@ -114,17 +114,18 @@ export const OUTCOMES: Record<DeliveryOutcome, { label: string; tone: "up" | "wa
   skipped: { label: "Skipped", tone: "plain" },
 };
 
-// When a delivery was, in the site's zone: "Dec 2, 10:07 AM".
-export const deliveryTime = (e: Pick<DeliveryEntry, "at">, timeZone: string): string =>
-  normalizeIntlSpaces(formatInZone(new Date(e.at), timeZone, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
+// When a delivery was, in the admin's own zone: "Dec 2, 10:07 AM", named
+// where it isn't the site's (`tag`, #747): "Dec 2, 5:07 PM Berlin".
+export const deliveryTime = (e: Pick<DeliveryEntry, "at">, timeZone: string, tag = ""): string =>
+  withZone(normalizeIntlSpaces(formatInZone(new Date(e.at), timeZone, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })), tag);
 
 // The latest delivery in a few words, for the channel's row and its editor:
 // "Last sent Dec 2, 10:07 AM", or, when it went wrong, why. Null before the
 // channel has been sent anything.
-export function lastDelivery(log: ChannelLog | undefined, timeZone: string): { text: string; warn: boolean } | null {
+export function lastDelivery(log: ChannelLog | undefined, timeZone: string, tag = ""): { text: string; warn: boolean } | null {
   const last = log?.recent[0];
   if (!last) return null;
-  const when = deliveryTime(last, timeZone);
+  const when = deliveryTime(last, timeZone, tag);
   switch (last.outcome) {
     case "sent":
       return { text: `Last sent ${when}`, warn: false };

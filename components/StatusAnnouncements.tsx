@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { parseInline } from "@/lib/markdown";
+import { withZone } from "@/lib/datetime";
 import { useLocalePrefs } from "./PrefsProvider";
 import { useNow } from "./useNow";
 import InlineMarkdown from "./InlineMarkdown";
@@ -25,7 +26,8 @@ export default function StatusAnnouncements({
 }: {
   announcements: StatusAnnouncement[];
 }) {
-  const { timezone } = useLocalePrefs();
+  // Named where it isn't the site's (#747).
+  const { timezone, zoneTag } = useLocalePrefs();
   const now = useNow(30_000);
 
   const visible = useMemo(
@@ -47,11 +49,7 @@ export default function StatusAnnouncements({
         {visible.map(({ announcement, state }) => {
           const { label, tone } = STATUS_ANNOUNCEMENT_KIND_META[announcement.kind];
           const { bg, color } = ANNOUNCEMENT_TONE_STYLES[tone];
-          const windowLabel = announcementWindowLabel(
-            announcement,
-            state,
-            timezone
-          );
+          const windowLabel = withZone(announcementWindowLabel(announcement, state, timezone), zoneTag);
           return (
             <li
               key={announcement.id}

@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import type { AlertChannel, Settings } from "@/lib/schema";
 import type { ChannelLog } from "@/lib/delivery-log";
 import { usePolling } from "@/components/usePolling";
+import { useLocalePrefs } from "@/components/PrefsProvider";
 import { CHANNEL_LABELS, alertingWidgets, channelNamer, widgetAlertName } from "@/lib/alert-channels";
 import { alertConditionsOn, integrationLabels } from "@/lib/services/ids";
 import { newThemeId } from "@/lib/prefs";
@@ -62,7 +63,9 @@ export default function AlertsManager({ initialEdit, initialAdd }: { initialEdit
   const toast = useToast();
   const confirm = useConfirm();
   const logs = useDeliveryLogs();
-  const timeZone = d.settings.timezone;
+  // When each delivery was, in the admin's own zone, named where it isn't
+  // the site's (#747). Quiet hours keep the site's clock, as they say.
+  const { timezone: timeZone, zoneTag } = useLocalePrefs();
 
   // The API widgets (#539) and integrations (#540) that send alerts, for a
   // channel's filter.
@@ -192,8 +195,8 @@ export default function AlertsManager({ initialEdit, initialAdd }: { initialEdit
                 {
                   id: "deliveries",
                   label: "Recent deliveries",
-                  summary: lastDelivery(logs?.[ch.id], timeZone)?.text ?? (logs ? "Nothing sent yet" : "Reading…"),
-                  content: <DeliveryLog log={logs?.[ch.id]} timeZone={timeZone} loaded={logs !== null} />,
+                  summary: lastDelivery(logs?.[ch.id], timeZone, zoneTag)?.text ?? (logs ? "Nothing sent yet" : "Reading…"),
+                  content: <DeliveryLog log={logs?.[ch.id]} timeZone={timeZone} zoneTag={zoneTag} loaded={logs !== null} />,
                 },
               ]),
         ]}
@@ -228,7 +231,7 @@ export default function AlertsManager({ initialEdit, initialAdd }: { initialEdit
         if (ch.id === openId) return <div key={ch.id}>{editorNode}</div>;
         const name = nameOf(ch);
         const line = channelLine(ch, name);
-        const delivered = lastDelivery(logs?.[ch.id], timeZone);
+        const delivered = lastDelivery(logs?.[ch.id], timeZone, zoneTag);
         const last = index === channels.length - 1;
         return (
           <div

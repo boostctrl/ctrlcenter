@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isCalendarDate, isValidTimeZone, hourIn, shortDate, timeString } from "./datetime";
+import { isCalendarDate, isValidTimeZone, hourIn, shortDate, timeString, withZone, zoneName, zoneTag } from "./datetime";
 
 describe("isValidTimeZone", () => {
   it("accepts real IANA zones", () => {
@@ -45,5 +45,37 @@ describe("isCalendarDate (#390)", () => {
     for (const d of ["2026-13-01", "2026-00-10", "2026-12-32", "2026-02-29", "1900-02-29", "2026-04-31", "2026-1-01", "20261001", "", "soon"]) {
       expect(isCalendarDate(d)).toBe(false);
     }
+  });
+});
+
+describe("a time's zone, named where it isn't the site's (#747)", () => {
+  it("names a zone by its city, else UTC or its offset", () => {
+    expect(zoneName("Europe/Berlin")).toBe("Berlin");
+    expect(zoneName("America/Argentina/Buenos_Aires")).toBe("Buenos Aires");
+    expect(zoneName("Asia/Kolkata")).toBe("Kolkata");
+    expect(zoneName("EST5EDT")).toBe("New York");
+    expect(zoneName("UTC")).toBe("UTC");
+    expect(zoneName("Etc/UTC")).toBe("UTC");
+    // Etc/GMT+5 is five hours behind.
+    expect(zoneName("Etc/GMT+5")).toBe("GMT-5");
+    expect(zoneName("Not/AZone")).toBe("UTC");
+  });
+
+  it("names the viewer's zone only where it isn't the site's", () => {
+    expect(zoneTag("Europe/Berlin", "America/Chicago")).toBe("Berlin");
+    expect(zoneTag("America/Chicago", "America/Chicago")).toBe("");
+    // Two spellings of one zone are the same zone.
+    expect(zoneTag("US/Central", "America/Chicago")).toBe("");
+    expect(zoneTag("Etc/UTC", "UTC")).toBe("");
+    // Nothing to name: no zone, or one that can't be read.
+    expect(zoneTag("", "America/Chicago")).toBe("");
+    expect(zoneTag("Not/AZone", "America/Chicago")).toBe("");
+  });
+
+  it("puts the name after the time", () => {
+    expect(withZone("9:00 PM", "Berlin")).toBe("9:00 PM Berlin");
+    expect(withZone("9:00 PM", "")).toBe("9:00 PM");
+    expect(withZone("9:00 PM", undefined)).toBe("9:00 PM");
+    expect(withZone("", "Berlin")).toBe("");
   });
 });

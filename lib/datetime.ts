@@ -108,3 +108,55 @@ export function formatRangeInZone(
     }).formatRange(start, end)
   );
 }
+
+// Times on an admin's or a visitor's screens are in their own zone: the one
+// chosen in Preferences, else the browser's (#747). Where that isn't the
+// site's, a short name goes beside each time ("9:00 PM Berlin"), so a time
+// read on one page and in an alert or on another account's screen can be
+// told apart. Most people, in the site's own zone, never see one.
+
+// Intl's id for a zone, so two spellings of one compare equal ("US/Central"
+// is "America/Chicago").
+function canonicalZone(timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone }).resolvedOptions().timeZone;
+  } catch {
+    return timeZone;
+  }
+}
+
+// The city in a zone's id ("Europe/Berlin" → "Berlin",
+// "America/Argentina/Buenos_Aires" → "Buenos Aires"), or "" for one with
+// none ("UTC", "Etc/GMT+5").
+function zoneCity(id: string): string {
+  const slash = id.lastIndexOf("/");
+  return slash < 0 || id.startsWith("Etc/") ? "" : id.slice(slash + 1).replace(/_/g, " ");
+}
+
+// A zone's short name: its city, as given or as Intl spells it ("EST5EDT"
+// is New York's), else "UTC" or its offset ("GMT-5"; Etc/GMT+5's sign runs
+// the other way, which the offset reads right).
+export function zoneName(timeZone: string): string {
+  if (!isValidTimeZone(timeZone)) return "UTC";
+  const canonical = canonicalZone(timeZone);
+  const city = zoneCity(timeZone) || zoneCity(canonical);
+  if (city) return city;
+  if (canonical === "UTC") return "UTC";
+  const offset = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "shortOffset" })
+    .formatToParts(new Date())
+    .find((p) => p.type === "timeZoneName")?.value;
+  return offset ?? canonical;
+}
+
+// The name to put beside a time shown in `viewer`'s zone: "" where that's
+// the site's own, or can't be read.
+export function zoneTag(viewer: string, site: string): string {
+  if (!viewer || !isValidTimeZone(viewer)) return "";
+  if (!site || !isValidTimeZone(site) || canonicalZone(viewer) === canonicalZone(site)) return "";
+  return zoneName(viewer);
+}
+
+// A time with its zone's name after it, when it has one.
+export function withZone(time: string, tag: string | undefined): string {
+  return time && tag ? `${time} ${tag}` : time;
+}

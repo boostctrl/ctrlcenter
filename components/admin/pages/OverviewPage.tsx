@@ -6,6 +6,9 @@ import { buttonClasses } from "@/lib/buttons";
 import type { AttentionItem, Overview, OverviewLevel, OverviewStat } from "@/lib/admin-overview";
 import type { SecurityEvent } from "@/lib/security-events";
 import { useNow } from "@/components/useNow";
+import { useLocalePrefs } from "@/components/PrefsProvider";
+import { withZone } from "@/lib/datetime";
+import { announcementWindowLabel } from "@/lib/status-announcements";
 import { useMounted } from "@/components/monitor/kit/time";
 import { sinceLabel } from "@/components/monitor/state";
 import { LiveDot } from "@/components/monitor/kit/states";
@@ -121,6 +124,11 @@ export default function OverviewPage({ initial, events }: { initial: Overview; e
   const clock = useNow(5_000);
   const now = Math.max(clock, overview.checkedAt);
   const { attention, upcoming, stats } = overview;
+  // A window's times in the admin's own zone, named where it isn't the
+  // site's (#747); the server's words are the site's.
+  const { timezone, zoneTag } = useLocalePrefs();
+  const whenOf = (u: (typeof upcoming)[number]) =>
+    (u.window && withZone(announcementWindowLabel(u.window, u.window.state, timezone), zoneTag)) || u.when;
   // Every item, the folded ones included (#603).
   const items = attention.reduce((n, a) => n + (a.folded?.length ?? 1), 0);
 
@@ -234,7 +242,7 @@ export default function OverviewPage({ initial, events }: { initial: Overview; e
                     <p className="text-sm font-medium break-words text-ink-90">{u.what}</p>
                     <p className="text-[13px] break-words text-ink-50">{u.detail}</p>
                   </div>
-                  <span className="rounded-full border border-fg/10 bg-fg/5 px-2.5 py-0.5 text-xs text-ink-60">{u.when}</span>
+                  <span className="rounded-full border border-fg/10 bg-fg/5 px-2.5 py-0.5 text-xs text-ink-60">{whenOf(u)}</span>
                 </li>
               ))}
             </ul>

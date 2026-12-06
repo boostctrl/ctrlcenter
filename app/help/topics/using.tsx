@@ -294,9 +294,11 @@ export function YourSettings() {
             changed under <A href="/account?section=profile">Profile</A>.
           </li>
           <li>
-            <strong>Time zone.</strong> Used by the clock and the calendar.
-            A city you search for below, in another time zone than this
-            one, offers its own.
+            <strong>Time zone.</strong> Used by the clock and the calendar,
+            and for the times on the status page and, for an admin, the
+            admin pages. Where it isn&apos;t the site&apos;s, those times
+            name it: &ldquo;9:00 PM Berlin&rdquo;. A city you search for
+            below, in another time zone than this one, offers its own.
           </li>
           <li>
             <strong>Weather location and units.</strong> Search a city or

@@ -221,13 +221,22 @@ describe("the Overview (#591)", () => {
     expect(o.attention).toEqual([]);
     expect(o.upcoming).toEqual([
       { id: "warning:nas", level: "warn", what: "NAS", detail: "Certificate expires in 9 days", when: "Soon" },
-      { id: "announcement:b", level: "info", what: "Notice", detail: "Notice on the status page.", when: "Showing now" },
+      {
+        id: "announcement:b",
+        level: "info",
+        what: "Notice",
+        detail: "Notice on the status page.",
+        when: "Showing now",
+        window: { startsAt: "", endsAt: "", state: "active" },
+      },
       {
         id: "announcement:a",
         level: "info",
         what: "NAS firmware",
         detail: "Maintenance: holds alerts for 1 app while it runs.",
         when: expect.stringMatching(/Jul 11.*8:00.*10:00/),
+        // For the page to word in the admin's own zone (#747).
+        window: { startsAt: "2026-07-11T08:00:00Z", endsAt: "2026-07-11T10:00:00Z", state: "scheduled" },
       },
     ]);
   });

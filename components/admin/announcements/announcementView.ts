@@ -1,5 +1,6 @@
 import type { AnnouncementConfig, StatusAnnouncement } from "@/lib/schema";
 import { STATUS_ANNOUNCEMENT_KIND_META, announcementWindowLabel, windowProblem, type AnnouncementState } from "@/lib/status-announcements";
+import { withZone } from "@/lib/datetime";
 
 // The Announcements page's one list (#589): the site banner, then each
 // status-page announcement and maintenance window. Plain functions over what
@@ -40,11 +41,14 @@ const appsCount = (a: StatusAnnouncement): string | null =>
 
 // One line for an announcement's row: what kind it is, when it runs (#728),
 // what it covers, and the start of what it says (when the title isn't
-// already that). The times are in the zone the form takes them in.
-export function announcementLine(a: StatusAnnouncement, window?: { state: AnnouncementState; timeZone: string }): string {
+// already that). The times are in the zone the form takes them in, named
+// by `tag` where that isn't the site's (#747).
+export function announcementLine(a: StatusAnnouncement, window?: { state: AnnouncementState; timeZone: string; tag?: string }): string {
   const body = a.title.trim() ? excerpt(a.body, 70) : "";
   const when =
-    window && window.state !== "expired" && windowProblem(a) === null ? announcementWindowLabel(a, window.state, window.timeZone) : "";
+    window && window.state !== "expired" && windowProblem(a) === null
+      ? withZone(announcementWindowLabel(a, window.state, window.timeZone), window.tag)
+      : "";
   return [STATUS_ANNOUNCEMENT_KIND_META[a.kind].label, when, appsCount(a), body].filter(Boolean).join(" · ");
 }
 

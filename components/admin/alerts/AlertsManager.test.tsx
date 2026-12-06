@@ -6,6 +6,7 @@ import { configSchema, type AlertChannel } from "@/lib/schema";
 vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
   useLookPrefs: () => ({ surfaceIsLight: false }),
+  useLocalePrefs: () => ({ timezone: "UTC", zoneTag: "" }),
 }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),

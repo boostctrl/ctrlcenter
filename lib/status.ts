@@ -2,7 +2,7 @@
 // pings each app URL and returns a StatusResponse; the dashboard dots, the
 // dashboard health pill, and the /status page all consume it.
 
-import { formatInZone, formatRangeInZone } from "./datetime";
+import { formatInZone, formatRangeInZone, withZone } from "./datetime";
 
 // One app's reachability: `up` is false only on a network error or timeout (a
 // reachable host that answers 401/403/5xx still counts as up). `status` is the
@@ -222,10 +222,14 @@ export type BarPoint = { at: string; uptime: number | null; ms: number | null; m
 // 7, 5:54 – 6:42 PM") instead of implying an instant. A daily bar of several
 // days (the 90d row strip's are three) shows the dates it covers, last day
 // inclusive ("Oct 10 – 12"); a single day stays a single date.
+//
+// `tag` names the zone after a label with a clock time in it, where the
+// visitor's zone isn't the site's (#747); a date alone goes without.
 export function formatBarLabel(
   at: string,
   timeZone: string,
-  spanMs?: number
+  spanMs?: number,
+  tag = ""
 ): string {
   // Single poll: `YYYY-MM-DDThh:mm` → local date + time.
   if (at.length >= 16) {
@@ -235,20 +239,21 @@ export function formatBarLabel(
     const start = new Date(`${at}:00Z`);
     // With a bucket width, show the range it covers instead of an instant.
     if (spanMs && spanMs > 0) {
-      return formatRangeInZone(
-        start,
-        new Date(start.getTime() + spanMs),
-        timeZone,
-        opts
+      return withZone(
+        formatRangeInZone(start, new Date(start.getTime() + spanMs), timeZone, opts),
+        tag
       );
     }
-    return formatInZone(start, timeZone, opts);
+    return withZone(formatInZone(start, timeZone, opts), tag);
   }
   // Hourly bucket: `YYYY-MM-DDThh` → local date + hour.
   if (at.includes("T")) {
-    return formatInZone(new Date(`${at}:00:00Z`), timeZone, {
-      month: "short", day: "numeric", hour: "numeric", hour12: true,
-    });
+    return withZone(
+      formatInZone(new Date(`${at}:00:00Z`), timeZone, {
+        month: "short", day: "numeric", hour: "numeric", hour12: true,
+      }),
+      tag
+    );
   }
   // Daily bucket: a calendar date — prettify it without shifting the zone.
   const day = new Date(`${at}T00:00:00Z`);
@@ -284,7 +289,8 @@ export function timelineSummary(
   points: BarPoint[],
   timeZone: string,
   range: StatusRangeKey,
-  windowPct?: number | null
+  windowPct?: number | null,
+  tag = ""
 ): string {
   const rangeLabel = STATUS_RANGES.find((r) => r.key === range)?.label ?? "";
   const withData = points.filter(
@@ -300,7 +306,7 @@ export function timelineSummary(
   // TIMELINE_BARS long but the detail page's large graph is DETAIL_BARS, and
   // the worst-bucket callout must span what its bar really covers.
   const bucketMs = STATUS_RANGE_MS[range] / points.length;
-  const worstLabel = formatBarLabel(worst.at, timeZone, bucketMs);
+  const worstLabel = formatBarLabel(worst.at, timeZone, bucketMs, tag);
   return `${rangeLabel} uptime timeline: ${pct.toFixed(1)}% up, worst ${worstLabel} at ${worst.uptime.toFixed(1)}% up`;
 }
 
@@ -311,24 +317,17 @@ export function timelineSummary(
 // whole window is an hour, wants a clock time — "5:04 PM". Formatted in the
 // visitor's zone like formatBarLabel, falling back to UTC when the zone is
 // invalid.
+// `tag` names the zone after the 1h range's clock time (#747), as
+// formatBarLabel's does.
 export function formatSince(
   sinceMs: number,
   timeZone: string,
-  range: StatusRangeKey
+  range: StatusRangeKey,
+  tag = ""
 ): string {
-  const opts: Intl.DateTimeFormatOptions =
-    range === "h1"
-      ? { hour: "numeric", minute: "2-digit", hour12: true }
-      : { month: "short", day: "numeric" };
-  try {
-    return new Intl.DateTimeFormat("en-US", { timeZone, ...opts }).format(
-      new Date(sinceMs)
-    );
-  } catch {
-    return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...opts }).format(
-      new Date(sinceMs)
-    );
-  }
+  if (range === "h1")
+    return withZone(formatInZone(new Date(sinceMs), timeZone, { hour: "numeric", minute: "2-digit", hour12: true }), tag);
+  return formatInZone(new Date(sinceMs), timeZone, { month: "short", day: "numeric" });
 }
 
 export type AppHistory = {

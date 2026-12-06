@@ -9,6 +9,7 @@ import {
   type AppStatus,
   type BarPoint,
 } from "@/lib/status";
+import { formatInZone, withZone } from "@/lib/datetime";
 
 // Shared display primitives for the status pages: the uptime heartbeat strip,
 // the live-state dot, and the small time/format helpers the /status rows and
@@ -63,21 +64,14 @@ export function downDuration(from: number, now: number): string {
 }
 
 // Absolute instant as date + clock time ("Jul 4, 5:04 PM") in the visitor's
-// zone — outage starts/ends on both status pages. Same zone-with-UTC-fallback
-// pattern as formatSince in lib/status.ts.
-export function instantLabel(from: number, timeZone: string): string {
-  const opts: Intl.DateTimeFormatOptions = {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  };
-  try {
-    return new Intl.DateTimeFormat("en-US", { timeZone, ...opts }).format(new Date(from));
-  } catch {
-    return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...opts }).format(new Date(from));
-  }
+// zone — outage starts/ends on both status pages — with the zone named
+// after it where that isn't the site's (`tag`, #747). An unreadable zone
+// reads as UTC, as formatSince's does in lib/status.ts.
+export function instantLabel(from: number, timeZone: string, tag = ""): string {
+  return withZone(
+    formatInZone(new Date(from), timeZone, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true }),
+    tag
+  );
 }
 
 // A maintenance bar (#293) is neutral: the downtime was planned.
@@ -130,12 +124,16 @@ export function StateDot({ status }: { status: AppStatus | undefined }) {
 export const StatusTimeline = memo(function StatusTimeline({
   points,
   timeZone,
+  zoneTag = "",
   range,
   uptimePct,
   detail = false,
 }: {
   points: BarPoint[];
   timeZone: string;
+  // The zone's name for a label with a clock time, where the visitor's
+  // zone isn't the site's (#747).
+  zoneTag?: string;
   // The range the strip is showing. Sets each bucket's width so a sub-day
   // bucket's tooltip labels the interval it spans, not a single instant.
   range: StatusRangeKey;
@@ -163,10 +161,10 @@ export const StatusTimeline = memo(function StatusTimeline({
   // and screen-reader users all get exactly what a hover reveals.
   const bucketLabel = (p: BarPoint) =>
     p.maint
-      ? `${formatBarLabel(p.at, timeZone, bucketMs)}: maintenance`
+      ? `${formatBarLabel(p.at, timeZone, bucketMs, zoneTag)}: maintenance`
       : p.uptime == null
-        ? `${formatBarLabel(p.at, timeZone, bucketMs)}: no data`
-        : `${formatBarLabel(p.at, timeZone, bucketMs)}: ${p.uptime.toFixed(1)}% up${
+        ? `${formatBarLabel(p.at, timeZone, bucketMs, zoneTag)}: no data`
+        : `${formatBarLabel(p.at, timeZone, bucketMs, zoneTag)}: ${p.uptime.toFixed(1)}% up${
           // Append the bar's average latency when it recorded any up
           // check; omitted for bars with no latency sample.
           p.ms == null ? "" : ` · avg ${p.ms}ms`
@@ -197,7 +195,7 @@ export const StatusTimeline = memo(function StatusTimeline({
           arrow-key traversal below, not from dozens of focusable bars. */}
       <div
         role="img"
-        aria-label={timelineSummary(points, timeZone, range, uptimePct)}
+        aria-label={timelineSummary(points, timeZone, range, uptimePct, zoneTag)}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onBlur={() => setActive(null)}
