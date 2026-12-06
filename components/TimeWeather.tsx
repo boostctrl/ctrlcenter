@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useLocalePrefs } from "./PrefsProvider";
 import { useLiveWeather } from "./useLiveWeather";
 import { shortDate, timeString } from "@/lib/datetime";
-import { unitSymbol, weatherCodeToIcon, type CurrentWeather } from "@/lib/weather";
+import { placeLine, placeName, unitSymbol, weatherCodeToIcon, type CurrentWeather } from "@/lib/weather";
 
 // Header widget: live date + clock in the visitor's effective time zone, plus
 // the weather when enabled (server-rendered default, re-fetched client-side
@@ -39,8 +39,9 @@ export default function TimeWeather({
   const time = now ? timeString(now, timezone) : " ";
   const date = now ? shortDate(now, timezone) : initialDate;
   const showWeather = weatherEnabled && weather;
-  // The weather's place, whole, as it was picked ("Chicago, Illinois, US").
-  const place = showWeather ? (location.label?.trim() ?? "") : "";
+  // The weather's place, whole, as it was picked ("Chicago, Illinois, US"),
+  // the site's or the visitor's; a guess from the IP address says so (#741).
+  const place = showWeather ? placeName(location) : "";
   // With only one of the two blocks present (weather or clock toggled off, or
   // the weather still loading), the two-ended row layout would leave the lone
   // block hugging the left edge with dead space beside it (#105) — center it
@@ -55,7 +56,7 @@ export default function TimeWeather({
       {place && (
         <p
           className="flex max-w-full min-w-0 items-center gap-1 text-xs leading-4 tracking-wide text-ink-50 @min-[16rem]:col-span-full @min-[16rem]:justify-self-center"
-          title={location.label}
+          title={placeLine(location)}
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="flex-none" aria-hidden>
             <path d="M12 21.5s7-6 7-11.5a7 7 0 1 0-14 0c0 5.5 7 11.5 7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />

@@ -7,6 +7,7 @@ import CitySearch from "@/components/admin/CitySearch";
 import { useConfirm } from "@/components/admin/Confirm";
 import { supportedTimezones } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
+import { placeLine } from "@/lib/weather";
 import { Row } from "./Row";
 
 const FIELD =
@@ -44,8 +45,13 @@ export default function PreferencesSection({ signedIn, onProfile }: { signedIn: 
     setZones(supportedTimezones());
   }, []);
 
-  const place =
-    location.label ?? (location.isDefault ? "The site's" : `${location.latitude.toFixed(2)}, ${location.longitude.toFixed(2)}`);
+  // The site's place, named when it has a name (#741); the visitor's own,
+  // a guess from their connection said to be one; else its coordinates.
+  const place = location.isDefault
+    ? location.label
+      ? `The site's: ${location.label}`
+      : "The site's"
+    : placeLine(location) || `${location.latitude.toFixed(2)}, ${location.longitude.toFixed(2)}`;
 
   return (
     <>

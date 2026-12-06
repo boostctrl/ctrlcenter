@@ -174,6 +174,14 @@ here.
   README's section on split-horizon DNS. An alert channel whose test or
   delivery failed now says why, and for which address, where it said only
   "fetch failed". (#666)
+- **The weather says where it's for.** The city you pick in setup or under
+  Admin → General → Weather is kept with its coordinates, and the weather
+  card, the weather page and the ambient view name it; before, only a place
+  a visitor set themselves had a name. A place guessed from a visitor's IP
+  address says so: "Near Arlington, US", and on the weather page "from your
+  connection". A location set by typing its coordinates names no place, as
+  before, and one kept from an earlier version has no name until you pick
+  its city again. (#741)
 
 ### Fixed
 

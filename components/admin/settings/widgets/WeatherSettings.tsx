@@ -24,17 +24,21 @@ export default function WeatherSettings({ d }: { d: SettingsDraft }) {
         <span className={fieldLabelClasses}>Default location</span>
         <CitySearch
           label="Default location"
-          onSelect={(latitude, longitude) =>
+          // The city's name goes with it, so the weather says where it's
+          // for (#741).
+          onSelect={(latitude, longitude, place) =>
             setSettings({
               ...settings,
-              weather: { ...settings.weather, latitude, longitude },
+              weather: { ...settings.weather, latitude, longitude, place },
             })
           }
           // The site's default time zone, in the General card (#684).
           zone={{ current: settings.timezone, onUse: (timezone) => setSettings({ ...settings, timezone }) }}
         />
         <Hint>
-          Search a city to set the coordinates, or enter them manually.
+          {settings.weather.place
+            ? `Now ${settings.weather.place}, shown with the weather. Search another city, or enter coordinates.`
+            : "Search a city to set the coordinates, or enter them manually."}
         </Hint>
       </div>
 
@@ -47,8 +51,9 @@ export default function WeatherSettings({ d }: { d: SettingsDraft }) {
           min={-90}
           max={90}
           value={settings.weather.latitude}
+          // A coordinate typed by hand is no longer the city's (#741).
           onChange={(latitude) =>
-            setSettings({ ...settings, weather: { ...settings.weather, latitude } })
+            setSettings({ ...settings, weather: { ...settings.weather, latitude, place: "" } })
           }
         />
         <NumberField
@@ -58,7 +63,7 @@ export default function WeatherSettings({ d }: { d: SettingsDraft }) {
           max={180}
           value={settings.weather.longitude}
           onChange={(longitude) =>
-            setSettings({ ...settings, weather: { ...settings.weather, longitude } })
+            setSettings({ ...settings, weather: { ...settings.weather, longitude, place: "" } })
           }
         />
       </div>

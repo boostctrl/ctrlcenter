@@ -53,8 +53,11 @@ export { THEME_KEY } from "./prefs/useLook";
 type EffectiveLocation = {
   latitude: number;
   longitude: number;
+  // The place's name: the visitor's own, or the site's (#741).
   label?: string;
   isDefault: boolean;
+  // A rough place from the visitor's IP address, not one they chose (#741).
+  guessed?: boolean;
 };
 
 export type LocaleValue = {
@@ -171,6 +174,8 @@ type Defaults = {
   timezone: string;
   latitude: number;
   longitude: number;
+  // The site location's name, when it has one (#741).
+  place?: string;
   units: Units;
 };
 
@@ -388,10 +393,12 @@ export function PrefsProvider({
           longitude: prefs.location.longitude,
           label: prefs.location.label,
           isDefault: false,
+          guessed: prefs.location.source === "ip",
         }
       : {
           latitude: defaults.latitude,
           longitude: defaults.longitude,
+          label: defaults.place || undefined,
           isDefault: true,
         };
     const timezone = prefs.timezone || detectedTz || defaults.timezone;

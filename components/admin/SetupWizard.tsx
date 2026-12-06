@@ -241,7 +241,9 @@ function LocationStep({ settings, onSave }: StepProps) {
   // differ from it), used unless one is typed or was already chosen.
   const detected = useSyncExternalStore(subscribeZonesNever, browserZone, () => "");
   const [timezone, setTimezone] = useState(settings.timezone !== "UTC" ? settings.timezone : "");
-  const [place, setPlace] = useState<{ latitude: number; longitude: number; label: string } | null>(null);
+  // `name` is the city's, kept with the location (#741); the device's
+  // position has none.
+  const [place, setPlace] = useState<{ latitude: number; longitude: number; label: string; name: string } | null>(null);
   const [units, setUnits] = useState(settings.weather.units);
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState<string | null>(null);
@@ -260,6 +262,7 @@ function LocationStep({ settings, onSave }: StepProps) {
           latitude: Math.round(pos.coords.latitude * 1e4) / 1e4,
           longitude: Math.round(pos.coords.longitude * 1e4) / 1e4,
           label: "Your current location",
+          name: "",
         });
         setLocating(false);
       },
@@ -280,7 +283,7 @@ function LocationStep({ settings, onSave }: StepProps) {
               timezone: timezone.trim() || detected || "UTC",
               weather: {
                 units,
-                ...(place ? { enabled: true, latitude: place.latitude, longitude: place.longitude } : {}),
+                ...(place ? { enabled: true, latitude: place.latitude, longitude: place.longitude, place: place.name } : {}),
               },
             },
             { fallback: "Couldn't save the location" }
@@ -296,7 +299,7 @@ function LocationStep({ settings, onSave }: StepProps) {
         <CitySearch
           label="Where you are"
           onSelect={(latitude, longitude, label, zone) => {
-            setPlace({ latitude, longitude, label });
+            setPlace({ latitude, longitude, label, name: label });
             if (zone && !timezone.trim()) setTimezone(zone);
           }}
           zone={{ current: timezone.trim() || detected, onUse: setTimezone }}

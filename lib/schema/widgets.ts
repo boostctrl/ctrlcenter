@@ -11,6 +11,10 @@ export const weatherSchema = z.object({
   enabled: z.boolean().default(true),
   latitude: z.number().default(38.9072),
   longitude: z.number().default(-77.0369),
+  // The place's name, as picked in setup's or General's city search (#741),
+  // shown with the weather so it says where it is for. Empty for one set by
+  // coordinates, or kept from before 3.6: the weather then names no place.
+  place: z.string().trim().max(80).default(""),
   units: z.enum(["imperial", "metric"]).default("imperial"),
   // Whether a visitor's browser asks ipwho.is for a rough location from its
   // IP address on a first visit (#404). On by default, as it always was;

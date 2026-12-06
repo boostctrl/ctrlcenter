@@ -292,6 +292,7 @@ export default async function RootLayout({
             timezone: settings.timezone || "UTC",
             latitude: weather.latitude,
             longitude: weather.longitude,
+            place: weather.place,
             units: weather.units,
           }}
         >

@@ -8,8 +8,7 @@ import {
   unitSymbol,
   fetchWeather,
   fetchForecast,
-  locationMinuteOfDay,
-} from "./weather";
+  locationMinuteOfDay, placeLine, placeName } from "./weather";
 
 describe("windDirectionLabel", () => {
   it("maps cardinal degrees to compass points", () => {
@@ -182,5 +181,17 @@ describe("locationMinuteOfDay", () => {
       })
     );
     expect((await fetchForecast(0, 0, "metric"))?.utcOffsetSeconds).toBe(-14400);
+  });
+});
+
+// #741: the weather says where it's for, and when that's a guess.
+describe("placeName and placeLine", () => {
+  it("name a place as picked, a guess as near, and nothing without a name", () => {
+    expect(placeName({ label: "Chicago, Illinois, US" })).toBe("Chicago, Illinois, US");
+    expect(placeLine({ label: "Chicago, Illinois, US" })).toBe("Chicago, Illinois, US");
+    expect(placeName({ label: "Arlington, US", guessed: true })).toBe("Near Arlington, US");
+    expect(placeLine({ label: "Arlington, US", guessed: true })).toBe("Near Arlington, US, from your connection");
+    expect(placeName({})).toBe("");
+    expect(placeLine({ label: "  ", guessed: true })).toBe("");
   });
 });

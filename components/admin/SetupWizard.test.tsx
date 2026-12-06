@@ -202,6 +202,7 @@ describe("SetupWizard", () => {
   it("fills an empty time zone with the picked city's, and saves it", async () => {
     const user = userEvent.setup();
     const saved: unknown[] = [];
+    const places: unknown[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -211,8 +212,9 @@ describe("SetupWizard", () => {
           });
         }
         if (url === "/api/settings" && init?.method === "PUT") {
-          const body = JSON.parse(String(init.body)) as { timezone?: string };
+          const body = JSON.parse(String(init.body)) as { timezone?: string; weather?: { place?: string } };
           if ("timezone" in body) saved.push(body.timezone);
+          if (body.weather) places.push(body.weather.place);
         }
         return Response.json({});
       })
@@ -224,6 +226,8 @@ describe("SetupWizard", () => {
     await user.click(screen.getByRole("button", { name: "Save and continue" }));
     await screen.findByText("Step 2 of 5");
     expect(saved).toEqual(["America/Chicago"]);
+    // The city's name goes with its coordinates (#741).
+    expect(places).toEqual(["Chicago, Illinois, US"]);
   });
 
   // #713: a setup resumed after its alerts step (#681), and that step saved

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { settingsSchema, type Settings } from "@/lib/schema";
@@ -51,5 +51,29 @@ describe("Weather coordinates keep what is typed (#397)", () => {
     expect(stored().longitude).toBe(180);
     expect(lon.value).toBe("180");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+// #741: the city picked was dropped once saved, so the weather couldn't say
+// where it was for.
+describe("Weather's place (#741)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the picked city's name, and drops it for a coordinate typed by hand", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ results: [{ id: 1, name: "Chicago", admin1: "Illinois", country_code: "US", latitude: 41.85, longitude: -87.65 }] })
+      )
+    );
+    const { user, stored } = setup();
+    await user.type(screen.getByRole("combobox", { name: "Default location" }), "chicago");
+    await user.click(await screen.findByRole("option", { name: "Chicago, Illinois, US" }));
+    expect(stored()).toMatchObject({ latitude: 41.85, longitude: -87.65, place: "Chicago, Illinois, US" });
+    expect(screen.getByText(/^Now Chicago, Illinois, US, shown with the weather\./)).toBeTruthy();
+    const lat = field("Latitude");
+    await user.clear(lat);
+    await user.type(lat, "40");
+    expect(stored()).toMatchObject({ latitude: 40, place: "" });
   });
 });

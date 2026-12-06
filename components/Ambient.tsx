@@ -16,7 +16,7 @@ import {
 } from "@/lib/ambient";
 import { formatInZone, isValidTimeZone } from "@/lib/datetime";
 import { isOutage, statusMessage } from "@/lib/status";
-import { unitSymbol, weatherCodeLabel, weatherCodeToIcon } from "@/lib/weather";
+import { placeName, unitSymbol, weatherCodeLabel, weatherCodeToIcon } from "@/lib/weather";
 import { boardApps, type AppItem } from "@/lib/schema";
 
 // A kiosk's ambient view (#649): the board on a wall tablet, read from across
@@ -226,7 +226,7 @@ export default function Ambient({ data, apps }: { data: AmbientData; apps: AppIt
 function Weather({ data }: { data: AmbientData }) {
   const { weather, location, units } = useLiveWeather(data.initialWeather, data.weather);
   if (!weather) return null;
-  const place = location.label?.trim() ?? "";
+  const place = placeName(location);
   // A code it has no words for says nothing.
   const sky = weatherCodeLabel(weather.code).replace("—", "");
   return (

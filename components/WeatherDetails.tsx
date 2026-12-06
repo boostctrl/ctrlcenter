@@ -6,6 +6,7 @@ import { useEdgeFade } from "./useEdgeFade";
 import { usePolling } from "./usePolling";
 import WeatherEffects, { effectFor } from "./WeatherEffects";
 import {
+  placeLine,
   fetchForecast,
   unitSymbol,
   windUnitLabel,
@@ -245,9 +246,9 @@ export default function WeatherDetails({
                 {Math.round(current.feelsLike)}
                 {sym}
               </p>
-              {location.label && (
-                <p className="text-sm text-ink-45">{location.label}</p>
-              )}
+              {/* Where it's for (#741): the site's place or the visitor's,
+                  a guess from their connection said to be one. */}
+              {placeLine(location) && <p className="text-sm text-ink-45">{placeLine(location)}</p>}
             </div>
           </div>
         </div>

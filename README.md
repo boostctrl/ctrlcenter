@@ -372,6 +372,7 @@ settings:
     enabled: true
     latitude: 38.9072
     longitude: -77.0369
+    place: "Washington, District of Columbia, US"  # shown with the weather; set by the city search, empty for none
     units: imperial         # imperial | metric
     ipLocation: true        # first visit: the browser asks ipwho.is for a rough location from its IP
   alerts:                   # notify when a service goes down / recovers, an API

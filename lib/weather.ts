@@ -320,3 +320,18 @@ export function weatherCodeToIcon(code: number, isDay = true): string {
   if ([95, 96, 99].includes(code)) return "⛈️";
   return "🌡️";
 }
+
+// Where the weather is for, in a few words (#741): the place's name, "Near
+// Arlington, US" when it's a guess from the visitor's IP address, or ""
+// for a place with no name (one set by coordinates).
+export function placeName(location: { label?: string; guessed?: boolean }): string {
+  const label = location.label?.trim() ?? "";
+  return label && location.guessed ? `Near ${label}` : label;
+}
+
+// The same, said in full where there's room: a guess says where it came
+// from, "Near Arlington, US, from your connection".
+export function placeLine(location: { label?: string; guessed?: boolean }): string {
+  const name = placeName(location);
+  return name && location.guessed ? `${name}, from your connection` : name;
+}
