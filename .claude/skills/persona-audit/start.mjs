@@ -48,12 +48,19 @@ const assembled = path.join(STANDALONE, ".persona-assembled");
 const lock = path.join(STANDALONE, ".persona-assembling");
 const isAssembled = () => fs.existsSync(assembled) && fs.readFileSync(assembled, "utf8") === buildId;
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-for (let waited = 0; !isAssembled(); waited += 200) {
+const lockAge = () => {
+  try {
+    return Date.now() - fs.statSync(lock).mtimeMs;
+  } catch {
+    return 0;
+  }
+};
+while (!isAssembled()) {
   try {
     fs.mkdirSync(lock);
   } catch {
-    // Another start is copying; a lock older than a minute was left by a crash.
-    if (waited > 60_000) fs.rmSync(lock, { recursive: true, force: true });
+    // Another start is copying; a lock a minute old was left by a crash.
+    if (lockAge() > 60_000) fs.rmSync(lock, { recursive: true, force: true });
     sleep(200);
     continue;
   }

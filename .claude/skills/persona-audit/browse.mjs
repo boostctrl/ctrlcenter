@@ -67,8 +67,8 @@ export async function persona(name, device = "desktop", { colorScheme = "light" 
   await context.addInitScript(() => {
     const seen = (window.__personaMessages = []);
     const note = (el) => {
-      const text = el?.textContent?.trim();
-      if (text && seen[seen.length - 1] !== text) seen.push(text.slice(0, 200));
+      const text = el?.textContent?.trim().slice(0, 200);
+      if (text && seen[seen.length - 1] !== text) seen.push(text);
     };
     const live = '[role="status"], [role="alert"], [aria-live]:not([aria-live="off"])';
     new MutationObserver((records) => {
@@ -78,7 +78,7 @@ export async function persona(name, device = "desktop", { colorScheme = "light" 
         if (region) note(region);
         for (const n of r.addedNodes) if (n.nodeType === 1 && n.matches(live)) note(n);
       }
-    }).observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+    }).observe(document, { subtree: true, childList: true, characterData: true });
   });
   const page = await context.newPage();
   const events = [];
@@ -107,12 +107,8 @@ export async function persona(name, device = "desktop", { colorScheme = "light" 
     await page.screenshot({ path: screen });
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const tree = await page.locator("body").ariaSnapshot();
-    const focus = await page.evaluate(() => {
-      const el = document.activeElement;
-      if (!el || el === document.body) return "nothing (the page itself)";
-      const name = el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 60) ?? "";
-      return `${el.getAttribute("role") ?? el.tagName.toLowerCase()} "${name}"`;
-    });
+    const focused = page.locator("*:focus");
+    const focus = (await focused.count()) ? (await focused.first().ariaSnapshot()).replace(/^- /, "").split("\n")[0] : "nothing (the page itself)";
     const messages = await page.evaluate(() => (window.__personaMessages ?? []).splice(0));
     console.log(`--- ${label} · ${page.url()} · ${device}`);
     console.log(tree);
