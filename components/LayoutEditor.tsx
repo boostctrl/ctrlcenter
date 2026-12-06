@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -837,7 +838,9 @@ function ToolbarStepper({
       className="flex items-center overflow-hidden rounded-full border border-fg/10"
       title={title}
     >
-      <span className="pl-2.5 text-[10px] font-medium tracking-wide text-ink-60 uppercase">
+      {/* flex-1: stacked in the Size and spacing popover (#746), the
+          steppers line up at the right; inline it has no room to take. */}
+      <span className="flex-1 pl-2.5 text-[10px] font-medium tracking-wide text-ink-60 uppercase">
         {label}
       </span>
       <button
@@ -865,6 +868,63 @@ function ToolbarStepper({
   );
 }
 
+// The toolbar's three page steppers (UI scale, card gap, top gap). On a
+// phone they sit in the scrolling row and from xl up they flow into the pill,
+// as they always did. Between lg and xl the pill can't hold them beside
+// everything else without pushing Done onto a row of its own (#746), so a
+// Size and spacing button opens them above it, with the app's popover
+// manners: an outside press or Escape closes it. One set of steppers serves
+// every width; only CSS tells them apart.
+function PageSteppers({ buttonClass, children }: { buttonClass: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="contents lg:max-xl:relative lg:max-xl:block lg:max-xl:shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+        className={`${buttonClass} hidden whitespace-nowrap lg:max-xl:inline-block`}
+      >
+        Size and spacing
+      </button>
+      <div
+        id={id}
+        // Marks it open for the editor's Escape, which leaves this one to it.
+        data-editor-sizes={open ? "" : undefined}
+        className={`flex shrink-0 items-center gap-2 xl:contents ${
+          open
+            ? "lg:max-xl:absolute lg:max-xl:bottom-[calc(100%+1.25rem)] lg:max-xl:left-0 lg:max-xl:w-56 lg:max-xl:flex-col lg:max-xl:items-stretch lg:max-xl:rounded-2xl lg:max-xl:border lg:max-xl:border-fg/10 lg:max-xl:bg-[var(--background)] lg:max-xl:p-3 lg:max-xl:shadow-lg"
+            : "lg:max-xl:hidden"
+        }`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 // The edit toolbar: the page-level steppers (UI scale, card gap, top gap),
 // autosave state, undo and redo, revert to how the layout looked when edit mode was
 // entered, reset to the stock arrangement, and done.
@@ -878,6 +938,8 @@ function ToolbarStepper({
 // (order 0) and `lg:order-*` puts status, Undo, Revert, Reset and Done after.
 // `lg:w-max`: centered with left-1/2, a fixed box's shrink-to-fit width is
 // capped at the right half of the screen, which wrapped the pill in two.
+// Between lg and xl the three steppers don't fit the pill beside everything
+// else (#746): they open from a Size and spacing button instead.
 // z-[45]: above the floating gear (z-40), which otherwise sat on the phone
 // bar's second row, and below dialogs (z-50).
 export function EditToolbar({
@@ -978,7 +1040,7 @@ export function EditToolbar({
         <span className="shrink-0 text-xs text-ink-60 lg:hidden">
           Widths apply on large screens
         </span>
-        <div className="flex shrink-0 items-center gap-2 lg:contents">
+        <PageSteppers buttonClass={ghostBtn}>
           <ToolbarStepper
             label="Scale"
             title="UI scale — resizes every element, site-wide"
@@ -1012,7 +1074,7 @@ export function EditToolbar({
             canDec={topGap > MIN_TOP_GAP}
             canInc={topGap < MAX_TOP_GAP}
           />
-        </div>
+        </PageSteppers>
         <button
           type="button"
           onClick={onRevert}

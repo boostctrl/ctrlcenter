@@ -64,6 +64,18 @@ describe("useLayoutEditor", () => {
     expect(setEditing).toHaveBeenCalledWith(false);
   });
 
+  it("leaves Escape to the toolbar's open Size and spacing (#746)", () => {
+    const { setEditing } = setup();
+    const open = document.createElement("div");
+    open.setAttribute("data-editor-sizes", "");
+    document.body.append(open);
+    escape();
+    expect(setEditing).not.toHaveBeenCalled();
+    open.remove();
+    escape();
+    expect(setEditing).toHaveBeenCalledWith(false);
+  });
+
   it("ignores Escape while a resize drag or a held stepper is in progress (#400)", () => {
     const { result, setEditing } = setup();
     act(() => result.current.gesture.begin());

@@ -364,10 +364,10 @@ export function useLayoutEditor({
         if (dragging.current) return;
         // A layered surface closes first, on its own Escape: a card's More
         // menu, the widget settings panel, the add-widget palette, the boards
-        // menu (#303).
+        // menu (#303), the toolbar's Size and spacing (#746).
         if (
           document.querySelector(
-            "details[data-editor-more][open], [data-widget-panel], [data-widget-palette], [data-boards-menu]"
+            "details[data-editor-more][open], [data-widget-panel], [data-widget-palette], [data-boards-menu], [data-editor-sizes]"
           )
         )
           return;

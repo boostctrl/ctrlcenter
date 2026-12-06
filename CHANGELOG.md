@@ -204,6 +204,10 @@ here.
   showing the app's first letter. (#732)
 - The layout editor's toolbar stays on one row at 1280px once a change is
   saved, rather than putting **Done** on a row of its own. (#738)
+- At 1024–1279px wide, such as a tablet held sideways, the layout editor's
+  toolbar fits on one row: its UI scale, card gap and top gap open from
+  **Size and spacing**, where **Revert**, **Reset** and **Done** used to
+  drop onto a second row. (#746)
 
 ## [3.5.1] - 2026-12-05
 

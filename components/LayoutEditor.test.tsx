@@ -60,6 +60,31 @@ describe("EditToolbar", () => {
     expect(onScale.mock.calls.every(([v]) => v > 100)).toBe(true);
   });
 
+  it("opens the page steppers from Size and spacing, and closes them again (#746)", async () => {
+    const user = userEvent.setup();
+    setup();
+    // One set of steppers serves every width; only the button is extra.
+    expect(screen.getAllByRole("button", { name: "Larger UI" })).toHaveLength(1);
+    const button = screen.getByRole("button", { name: "Size and spacing" });
+    const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
+    expect(panel?.contains(screen.getByRole("button", { name: "Larger UI" }))).toBe(true);
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(panel?.className).toMatch(/lg:max-xl:hidden/);
+    await user.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(panel?.className).toMatch(/lg:max-xl:absolute/);
+    // Using a stepper keeps it open; Escape closes it and returns focus.
+    await user.click(screen.getByRole("button", { name: "Larger UI" }));
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    await user.keyboard("{Escape}");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
+    // A press anywhere else closes it too.
+    await user.click(button);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("resets only after the confirm dialog is accepted", async () => {
     const user = userEvent.setup();
     const { props } = setup();
