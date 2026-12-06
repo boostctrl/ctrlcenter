@@ -22,7 +22,8 @@ import type { Mode } from "./prefs/themeApply";
 // theme" and "add to site themes" on your own themes, and carries the site
 // default's mode, which promotion keeps.
 
-type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string };
+// `own` is the look on screen when no theme holds it (#760).
+type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string } | { kind: "own" };
 
 // A tile's preview, in the mode a theme goes on (#745). Before the look has
 // hydrated React doesn't know that mode, but the inline theme script has
@@ -39,13 +40,13 @@ function ForMode({ hydrated, mode, render }: { hydrated: boolean; mode: Mode; re
   );
 }
 
-// Which theme a mode is wearing: a site theme, one of yours, or your own
-// colors.
+// Which theme a mode is wearing: a site theme, one of yours, your own
+// colors, or the site's look where it's none of its themes.
 function wornName(d: ThemeDraft, packs: ThemePack[], mode: Mode): string {
   return (
     packs.find((p) => d.packActive(p, mode))?.name ??
     d.customThemes.find((t) => d.savedActive(t, mode))?.name ??
-    "your own look"
+    (d.chosenFor(mode) ? "your own look" : "the site's look")
   );
 }
 
@@ -84,16 +85,28 @@ export default function ThemeBuilder({
     d.setPreviewMode(null);
   };
   const isOpen = (o: Open) =>
-    !!open && (o.kind === "pack" ? open.kind === "pack" && open.key === o.key : open.kind === "saved" && open.id === o.id);
+    !!open &&
+    (o.kind === "pack"
+      ? open.kind === "pack" && open.key === o.key
+      : o.kind === "saved"
+        ? open.kind === "saved" && open.id === o.id
+        : open.kind === "own");
 
   const line = `Dark: ${wornName(d, packs, "dark")} · Light: ${wornName(d, packs, "light")}.`;
   // What Edit is for: the theme whose editor is open, else the tile the
-  // look being edited is wearing; none when it's colors of your own that no
-  // tile holds.
+  // look being edited is wearing, else, colors of your own that no tile
+  // holds, that look itself (#760), to save as a theme.
   const nameOf = (o: Open) =>
-    o.kind === "pack" ? packs.find((p) => packKey(p) === o.key)?.name : customThemes.find((t) => t.id === o.id)?.name;
+    o.kind === "pack"
+      ? packs.find((p) => packKey(p) === o.key)?.name
+      : o.kind === "saved"
+        ? customThemes.find((t) => t.id === o.id)?.name
+        : "your own look";
   const wornPack = packs.find((p) => d.packActive(p, editMode));
   const wornSaved = wornPack ? undefined : customThemes.find((t) => d.savedActive(t, editMode));
+  // A look of your own that no theme holds: once replaced it can't be
+  // recovered (#121). The site's look, chosen by no one here, always can.
+  const ownLook = d.hydrated && d.chosenFor(editMode) && !wornPack && !wornSaved;
   const openName = open ? nameOf(open) : undefined;
   const worn: { open: Open; name: string } | null =
     open && openName
@@ -102,10 +115,13 @@ export default function ThemeBuilder({
         ? { open: { kind: "pack", key: packKey(wornPack) }, name: wornPack.name }
         : wornSaved
           ? { open: { kind: "saved", id: wornSaved.id }, name: wornSaved.name }
-          : null;
+          : ownLook
+            ? { open: { kind: "own" }, name: "your own look" }
+            : null;
 
   const editorFor = (o: Open) => {
     if (packsOnly) return null;
+    if (o.kind === "own") return <ThemeEditor id={editorId} d={d} promote={promote} onClose={close} onSaved={setJustSaved} />;
     if (o.kind === "pack") {
       const pack = packs.find((p) => packKey(p) === o.key);
       return pack ? <ThemeEditor id={editorId} d={d} pack={pack} promote={promote} onClose={close} onSaved={setJustSaved} /> : null;
@@ -118,8 +134,21 @@ export default function ThemeBuilder({
   // also opened its editor, which on a phone made the page some 3,900px
   // tall for someone only switching. With an editor already open, it moves
   // to the theme picked. A press always puts it on (#660), so one theme can
-  // go on Dark and then on Light.
-  const press = (o: Open, apply: () => void) => {
+  // go on Dark and then on Light. Over a look no theme holds, it asks
+  // first (#760), as Use the site's theme does.
+  const press = async (o: Open, apply: () => void) => {
+    if (
+      ownLook &&
+      !(await d.confirm({
+        title: `Use ${nameOf(o) ?? "this theme"}?`,
+        message: `Your ${editMode} look is colors of your own, not saved as a theme, and can't be recovered once replaced.${
+          packsOnly ? "" : " To keep it, close this, then Edit your own look and Save as my theme."
+        }`,
+        confirmLabel: `Use ${nameOf(o) ?? "this theme"}`,
+        danger: true,
+      }))
+    )
+      return;
     apply();
     if (!packsOnly && open && !isOpen(o)) setOpen(o);
   };
@@ -148,7 +177,13 @@ export default function ThemeBuilder({
             onClick={() => {
               if (isOpen(worn.open)) return close();
               setOpen(worn.open);
-              requestAnimationFrame(() => document.getElementById(editorId)?.scrollIntoView?.({ block: "nearest" }));
+              // Into view, and focus with it (#765): left on this button,
+              // it was above the screen, and Tab went through the gallery.
+              requestAnimationFrame(() => {
+                const editor = document.getElementById(editorId);
+                editor?.scrollIntoView?.({ block: "nearest" });
+                editor?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+              });
             }}
             className={`${buttonClasses("ghost", "sm")} shrink-0`}
           >
@@ -156,6 +191,9 @@ export default function ThemeBuilder({
           </button>
         )}
       </div>
+
+      {/* Your own look's editor, above the themes, as no tile holds it. */}
+      {open?.kind === "own" && editorFor(open)}
 
       <div className="flex flex-col gap-2">
         <span id={packsLabel} className="text-[10px] font-semibold tracking-[0.15em] text-ink-50 uppercase">

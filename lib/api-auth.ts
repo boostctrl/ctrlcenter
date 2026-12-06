@@ -11,6 +11,7 @@ import { notifySecurityEvent } from "./security-alerts";
 import type { SessionRecord } from "./sessions";
 import { allowedBeforeTwoFactor } from "./two-factor-gate";
 import { visibleTo } from "./visibility";
+import { boardApps } from "./schema/apps-bookmarks";
 import { watchSessionAddress } from "./session-watch";
 import { readConfigInternal, stripAuth, stripSecrets } from "./config";
 import type { AuthConfig, Config } from "./schema";
@@ -217,6 +218,9 @@ export async function readPublicConfig(request?: NextRequest, opts: { held?: boo
   // Who is looking (#423): null for a signed-out visitor. Private apps and
   // bookmarks are kept for an admin and for the member they name.
   viewer: Viewer | null;
+  // How many apps (those on boards) and bookmarks were left out for this
+  // viewer (#758): an empty board says "sign in", not "nothing here".
+  hidden: number;
 }> {
   const config = await readConfigInternal();
   const viewer = opts.visitor ? null : request ? await viewerOf(request, config.auth) : await viewerFromCookies(config.auth, opts);
@@ -236,5 +240,6 @@ export async function readPublicConfig(request?: NextRequest, opts: { held?: boo
     },
     isAdmin,
     viewer,
+    hidden: boardApps(safe.apps).length - boardApps(apps).length + safe.bookmarks.length - bookmarks.length,
   };
 }

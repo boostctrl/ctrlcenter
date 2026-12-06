@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { readConfigInternal, settingsForAdmin } from "@/lib/config";
 import { requireAdminPage } from "@/lib/api-auth";
@@ -8,6 +9,9 @@ import { ToastProvider } from "@/components/admin/Toast";
 import { ConfirmProvider } from "@/components/admin/Confirm";
 
 export const dynamic = "force-dynamic";
+
+// Its own tab title (#770), not the dashboard's.
+export const metadata: Metadata = { title: "Set up CtrlCenter" };
 
 // The first-run setup (#304). Only while it's due: once finished or skipped
 // (or once anything has been added), this goes to the admin page instead.

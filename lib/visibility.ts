@@ -44,3 +44,15 @@ export function visibleTo<T extends Visible>(items: readonly T[], viewer: Viewin
 export function isMember(viewer: Viewing | null): boolean {
   return viewer !== null && !viewer.isAdmin;
 }
+
+// What an empty board says (#758): `add`, nothing yet and a link to add
+// some, for an admin, or a visitor when nothing exists (who may be the
+// admin); `signIn` for a visitor kept from apps or bookmarks that exist;
+// `members`, the same on a kiosk, which shows a visitor's view whoever
+// signs in; `plain` for a member, who can't add any.
+export type EmptyNote = "add" | "signIn" | "members" | "plain";
+
+export function emptyNote(viewer: Viewing | null, hidden: number, kiosk = false): EmptyNote {
+  if (!viewer) return hidden > 0 ? (kiosk ? "members" : "signIn") : "add";
+  return viewer.isAdmin ? "add" : "plain";
+}

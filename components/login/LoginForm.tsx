@@ -68,24 +68,36 @@ function PasswordForm({
   // Back from the provider without a session: why (#504).
   const providerError = searchParams.get("error") ? oidcFailureMessage(searchParams.get("error"), searchParams.get("name")) : null;
   const [username, setUsername] = useState(singleAccount ? DEFAULT_NAME : "");
+  const [password, setPassword] = useState("");
   // Focus starts in the password field when the name is known (prefilled
   // or remembered), else in the username field.
+  const nameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   // Read after mount, not in the initial state: the server renders the
   // default, and a remembered name would otherwise mismatch at hydration.
   useEffect(() => {
+    // What was typed (or autofilled) before the page came alive (#763):
+    // hydration leaves it in the fields, and the next render would put
+    // back the empty state over it. It wins over a remembered name.
+    const typedName = nameRef.current?.value ?? "";
+    const typedPassword = passwordRef.current?.value ?? "";
+    if (typedPassword) setPassword(typedPassword);
+    if (typedName && typedName !== (singleAccount ? DEFAULT_NAME : "")) {
+      setUsername(typedName);
+      return;
+    }
     try {
       const remembered = window.localStorage.getItem(NAME_KEY);
       if (remembered) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of browser storage after mount
         setUsername(remembered);
         passwordRef.current?.focus();
       }
     } catch {
       // Private mode / blocked storage — the default stands.
     }
+    // Once, at mount: what the server rendered is all the fields started with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   // The password checked out and the server is asking for the second factor
   // (#198): swap the form to the code step, keeping the password to resend.
@@ -231,6 +243,7 @@ function PasswordForm({
       {!needCode ? (
         <>
           <TextField
+            ref={nameRef}
             label="Username"
             // Said only while it's the one account (#715): with members,
             // every one of them would read it.
@@ -261,6 +274,9 @@ function PasswordForm({
             code.
           </p>
           <TextField
+            // Its own key (#764): unkeyed, it would take over the password
+            // field's input in place, and autoFocus only works on a new one.
+            key="code"
             label="Authentication code"
             autoFocus
             required

@@ -27,7 +27,10 @@ import {
 // Services found on the admin's servers (#542).
 const icons = iconIndexOf({
   immich: { aliases: [] },
-  "home-assistant": { aliases: ["hass"] },
+  "home-assistant": { aliases: ["ha", "Smart Home"] },
+  aliyun: { aliases: ["cloud", "Alibaba Cloud"] },
+  tos: { aliases: ["NAS", "TerraMaster"] },
+  surfshark: { aliases: ["surfshark-vpn"] },
   jellyfin: {},
   vaultwarden: { aliases: ["bitwarden-rs"] },
   qbittorrent: { aliases: ["qbit"] },
@@ -92,9 +95,20 @@ describe("icons", () => {
 
   it("finds an icon by name or alias, and none without the set", () => {
     expect(guessIcon(["Home Assistant"], icons)).toBe("home-assistant");
-    expect(guessIcon(["hass"], icons)).toBe("home-assistant");
+    expect(guessIcon(["ha"], icons)).toBe("home-assistant");
+    expect(guessIcon(["Surfshark VPN"], icons)).toBe("surfshark");
     expect(guessIcon(["nothing", "immich"], icons)).toBe("immich");
     expect(guessIcon(["immich"], null)).toBe("");
+  });
+
+  // #759: cloud.home.lan, named Cloud, got Alibaba Cloud's logo by its
+  // alias "cloud"; a NAS got TerraMaster's.
+  it("doesn't take another brand's icon for a word that describes it", () => {
+    expect(guessIcon(["Cloud"], icons)).toBe("");
+    expect(guessIcon(["NAS"], icons)).toBe("");
+    expect(guessIcon(["Smart Home"], icons)).toBe("");
+    // Its own name still finds it.
+    expect(guessIcon(["aliyun"], icons)).toBe("aliyun");
   });
 
   it("takes a label's icon as CtrlCenter stores one", () => {

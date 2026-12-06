@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
 import { PrefsProvider, type DefaultTheme } from "@/components/PrefsProvider";
@@ -8,6 +8,7 @@ import { THEME_PACKS } from "@/lib/theme";
 import { THEMES_KEY, decodeThemeCode } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
 import ThemeBuilder from "../ThemeBuilder";
+import { SCENE_ROWS } from "./sceneFamilies";
 
 // Your themes in the admin's Themes pattern (#639): tiles; pressing one puts
 // it on, and Edit opens its editor under its row (#717).
@@ -119,6 +120,70 @@ describe("ThemeBuilder (#639)", () => {
     expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Edit / })).toBeNull();
     expect(screen.queryByRole("group", { name: "Your themes" })).toBeNull();
+  });
+});
+
+// A look no theme holds (#760): Mariana with another scene.
+async function makeOwnLook(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(within(site()).getByRole("button", { name: /^Mariana/ }));
+  await user.click(screen.getByRole("button", { name: "Edit Mariana" }));
+  const editor = screen.getByRole("region", { name: "Editing Mariana" });
+  await user.click(within(editor).getByRole("tab", { name: "Scene" }));
+  const row = within(editor).getByRole("group", { name: SCENE_ROWS[0].name });
+  await user.click(within(row).getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "false")!);
+  await user.click(within(editor).getByRole("button", { name: "Close the editor" }));
+}
+
+describe("ThemeBuilder: your own look (#760)", () => {
+  it("offers Edit for a look no theme holds, and saves it as a theme", async () => {
+    const user = userEvent.setup();
+    mount();
+    await makeOwnLook(user);
+    screen.getByText(/^Dark: your own look/);
+    await user.click(screen.getByRole("button", { name: "Edit your own look" }));
+    const editor = screen.getByRole("region", { name: "Editing your own look" });
+    within(editor).getByText("Not saved as a theme yet");
+    expect((within(editor).getByRole("textbox", { name: "Name for your theme" }) as HTMLInputElement).value).toBe("My look");
+    await user.click(within(editor).getByRole("button", { name: "Save as my theme" }));
+    const mine = screen.getByRole("group", { name: "Your themes" });
+    expect(within(mine).getByRole("button", { name: /^My look/ }).getAttribute("aria-pressed")).toBe("true");
+    screen.getByRole("region", { name: "Editing My look" });
+  });
+
+  it("asks before a press replaces it, and keeps it when you don't", async () => {
+    const user = userEvent.setup();
+    mount();
+    await makeOwnLook(user);
+    const mariana = within(site()).getByRole("button", { name: /^Mariana/ });
+    await user.click(mariana);
+    const ask = await screen.findByRole("alertdialog");
+    within(ask).getByText(/can't be recovered once replaced/);
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(mariana.getAttribute("aria-pressed")).toBe("false");
+    screen.getByText(/^Dark: your own look/);
+    await user.click(mariana);
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Use Mariana" }));
+    expect(mariana.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("doesn't ask when the look is a theme's", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(within(site()).getByRole("button", { name: /^Mariana/ }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+});
+
+// #765: Edit scrolled its editor into view and left focus on the button,
+// by then above the screen.
+describe("ThemeBuilder: Edit moves focus into the editor (#765)", () => {
+  it("focuses the editor's tab", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(within(site()).getByRole("button", { name: /^Mariana/ }));
+    await user.click(screen.getByRole("button", { name: "Edit Mariana" }));
+    const editor = screen.getByRole("region", { name: "Editing Mariana" });
+    await waitFor(() => expect(document.activeElement).toBe(within(editor).getByRole("tab", { name: "Colors" })));
   });
 });
 

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { hydrateRoot } from "react-dom/client";
 import LoginForm from "./LoginForm";
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
@@ -30,6 +32,47 @@ describe("LoginForm", () => {
     render(<LoginForm passwordConfigured singleAccount={false} />);
     await waitFor(() => expect((screen.getByLabelText(/^Username/) as HTMLInputElement).value).toBe("sam"));
     expect(document.activeElement).toBe(screen.getByLabelText(/^Password/));
+  });
+
+  // #763: a name typed on a slow first load, before the page came alive,
+  // was put back to empty by the next render.
+  it("keeps what was typed before the page came alive", async () => {
+    window.localStorage.setItem("ctrlcenter:signin-name", "someone-else");
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(<LoginForm passwordConfigured singleAccount={false} />);
+    document.body.appendChild(container);
+    const name = container.querySelector<HTMLInputElement>('input[autocomplete^="username"]')!;
+    const password = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+    name.value = "sam";
+    password.value = "pw";
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      await act(async () => {
+        root = hydrateRoot(container, <LoginForm passwordConfigured singleAccount={false} />);
+      });
+      // Another render, as the first keystroke after hydration makes.
+      fireEvent.change(password, { target: { value: "pw2" } });
+      expect(name.value).toBe("sam");
+      expect(password.value).toBe("pw2");
+    } finally {
+      act(() => root?.unmount());
+      container.remove();
+    }
+  });
+
+  // #764: the code field took over the password's input, so its autoFocus
+  // never ran and focus was left on the page.
+  it("focuses the code field once the password is accepted", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ totpRequired: true }), { status: 401 })));
+    try {
+      render(<LoginForm passwordConfigured singleAccount />);
+      fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "pw" } });
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      const code = await screen.findByLabelText("Authentication code");
+      expect(document.activeElement).toBe(code);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("says so and lets the form be sent again when the server can't be reached (#462)", async () => {

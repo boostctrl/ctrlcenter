@@ -7,10 +7,13 @@ import { patchOf } from "./input";
 import { lenientArray } from "./shared";
 import { isCalendarDate } from "../datetime";
 
+// Where the weather is for until someone picks a place.
+export const DEFAULT_WEATHER_PLACE = { latitude: 38.9072, longitude: -77.0369, name: "Washington, District of Columbia, US" };
+
 export const weatherSchema = z.object({
   enabled: z.boolean().default(true),
-  latitude: z.number().default(38.9072),
-  longitude: z.number().default(-77.0369),
+  latitude: z.number().default(DEFAULT_WEATHER_PLACE.latitude),
+  longitude: z.number().default(DEFAULT_WEATHER_PLACE.longitude),
   // The place's name, as picked in setup's or General's city search (#741),
   // shown with the weather so it says where it is for. Empty for one set by
   // coordinates, or kept from before 3.6: the weather then names no place.
@@ -21,6 +24,14 @@ export const weatherSchema = z.object({
   // off, visitors start at the default location until they set their own.
   ipLocation: z.boolean().default(true),
 });
+
+// The name the weather goes by: the one picked, or the default's while the
+// coordinates are still the default's (#762), so a new install's weather
+// says where it's for. Other coordinates without a name stay unnamed.
+export function weatherPlace(w: { latitude: number; longitude: number; place?: string }): string {
+  if (w.place) return w.place;
+  return w.latitude === DEFAULT_WEATHER_PLACE.latitude && w.longitude === DEFAULT_WEATHER_PLACE.longitude ? DEFAULT_WEATHER_PLACE.name : "";
+}
 
 // Agenda widget fed by a published iCal (.ics) URL. Stored leniently; the URL is
 // validated on the admin path. No `enabled` flag since 3.0 (#297): the widget

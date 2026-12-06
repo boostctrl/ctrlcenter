@@ -3,6 +3,7 @@
 import { Card, Hint, NumberField, SelectField, ToggleRow, fieldLabelClasses } from "../../ui";
 import CitySearch from "../../CitySearch";
 import type { SettingsDraft } from "../useSettingsDraft";
+import { weatherPlace } from "@/lib/schema/widgets";
 
 // The Weather card on Admin → General (#285; there since #588): the site's
 // location and units, which every weather widget and header card reads.
@@ -36,8 +37,8 @@ export default function WeatherSettings({ d }: { d: SettingsDraft }) {
           zone={{ current: settings.timezone, onUse: (timezone) => setSettings({ ...settings, timezone }) }}
         />
         <Hint>
-          {settings.weather.place
-            ? `Now ${settings.weather.place}, shown with the weather. Search another city, or enter coordinates.`
+          {weatherPlace(settings.weather)
+            ? `Now ${weatherPlace(settings.weather)}, shown with the weather. Search another city, or enter coordinates.`
             : "Search a city to set the coordinates, or enter them manually."}
         </Hint>
       </div>

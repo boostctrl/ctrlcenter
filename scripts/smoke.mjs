@@ -348,6 +348,23 @@ async function chromiumPhases(run) {
     await run(ctx, "/?setup=done", `setup-done-${scheme}`, async (page) => {
       await page.locator("[data-setup-done]").waitFor({ timeout: 5_000 });
     });
+    // It stays until Got it (#761): back on the home page it's still there,
+    // and once dismissed it's gone, here and for the pages after this.
+    {
+      const page = await ctx.newPage();
+      await page.goto(base + "/");
+      const note = page.locator("[data-setup-done]");
+      if (!(await note.waitFor({ timeout: 5_000 }).then(() => true, () => false)))
+        failures.push(`/ (${scheme}): the setup note went before its Got it`);
+      else {
+        await note.getByRole("button", { name: "Got it" }).click();
+        await page.reload();
+        await page.waitForLoadState("load");
+        await page.waitForTimeout(500);
+        if (await note.count()) failures.push(`/ (${scheme}): the setup note came back after its Got it`);
+      }
+      await page.close();
+    }
     // The editor with a card selected (#313): its floating toolbar and
     // handles, audited too.
     await run(ctx, "/?edit=1", `editor-selected-${scheme}`, async (page) => {

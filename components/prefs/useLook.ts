@@ -55,7 +55,7 @@ import {
   type AccentOverrides,
   type ModePair,
 } from "@/lib/prefs";
-import { packByRef, packDesign, packKey, packScene } from "@/lib/theme";
+import { colorSetsEqual, packByRef, packDesign, packKey, packScene } from "@/lib/theme";
 import type {
   ColorSet,
   Density,
@@ -183,6 +183,10 @@ export type LookValue = {
   // mount, so a consumer that writes the saved list from a link (#329) can
   // wait for it rather than clobber it with the empty SSR state.
   hydrated: boolean;
+  // Whether this visitor chose any part of a mode's look; false is the
+  // site's look as it is. A look of your own that no theme holds is lost
+  // when a theme goes on over it, so the builder asks first (#760).
+  chosenFor: (mode: Mode) => boolean;
   // Whether the effective background reads as light (for theme-aware icons).
   surfaceIsLight: boolean;
   customThemes: CustomTheme[];
@@ -1115,6 +1119,17 @@ export function useLook(
       reduceMotion,
       motion: reduceMotion ? "off" : (resolveSceneFx(displayDark)?.motion ?? "normal"),
       hydrated,
+      // Colors are stored as a pair, the other mode seeded from the site's
+      // when one is set, so a mode's colors count only where they differ.
+      chosenFor: (mode: Mode) => {
+        const dark = mode === "dark";
+        const colors = variantFor(activeLook, dark);
+        return (
+          (colors !== null && !colorSetsEqual(colors, seedColorSet(dark))) ||
+          overrideFor(accentOverride, dark) !== null ||
+          [designs, scenes, fonts, tunes, sceneFxs, headings, densities, statuses, wallpapers].some((pair) => pair[mode] !== null)
+        );
+      },
       surfaceIsLight,
       customThemes,
       activeLook,
@@ -1169,6 +1184,15 @@ export function useLook(
     resolveWallpaper,
     policy,
     hydrated,
+    designs,
+    scenes,
+    fonts,
+    tunes,
+    sceneFxs,
+    headings,
+    densities,
+    statuses,
+    wallpapers,
     seedColorSet,
     systemDark,
     customThemes,

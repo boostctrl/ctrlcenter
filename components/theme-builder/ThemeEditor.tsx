@@ -88,11 +88,14 @@ export default function ThemeEditor({
   // A site theme saved as one of yours, by the name it was saved under.
   onSaved: (name: string) => void;
 }) {
+  // Neither: the look on screen, colors of your own that no theme holds
+  // (#760), to be saved as a theme.
+  const own = !pack && !theme;
   const [tab, setTab] = useState<EditTab>("colors");
-  const [saveName, setSaveName] = useState(() => (pack ? `My ${pack.name}`.slice(0, 40) : ""));
+  const [saveName, setSaveName] = useState(() => (pack ? `My ${pack.name}`.slice(0, 40) : own ? "My look" : ""));
   const [renaming, setRenaming] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const name = theme?.name ?? pack?.name ?? "";
+  const name = theme?.name ?? pack?.name ?? "your own look";
   // Whether the look on screen is still the theme as it is.
   const same = theme ? d.savedActive(theme) : pack ? d.packActive(pack, d.editMode) : true;
 
@@ -167,7 +170,7 @@ export default function ThemeEditor({
             <h3 className="truncate text-base font-bold">Editing {name}</h3>
           )}
           <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-60" role="status">
-            {same ? (theme ? "As you saved it" : "As the site has it") : theme ? "Changed, not saved yet" : "Changed"}
+            {own ? "Not saved as a theme yet" : same ? (theme ? "As you saved it" : "As the site has it") : theme ? "Changed, not saved yet" : "Changed"}
             {!same && (
               <button type="button" onClick={revert} className="underline underline-offset-2 hover:text-ink-90">
                 Undo the changes
@@ -229,9 +232,13 @@ export default function ThemeEditor({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-fg/10 pt-4">
-        {pack ? (
+        {pack || own ? (
           <>
-            <p className="w-full text-xs text-ink-60">A site theme is kept as it is: your changes become a theme of your own, both modes.</p>
+            <p className="w-full text-xs text-ink-60">
+              {pack
+                ? "A site theme is kept as it is: your changes become a theme of your own, both modes."
+                : "Save it to keep it: a theme of your own, both modes, to put back on whenever you like."}
+            </p>
             <input
               value={saveName}
               onChange={(e) => setSaveName(e.target.value.slice(0, 40))}

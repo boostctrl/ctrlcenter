@@ -19,6 +19,7 @@ import {
   type VisitorTheming,
 } from "@/lib/theme";
 import type { Settings } from "@/lib/schema";
+import { weatherPlace } from "@/lib/schema/widgets";
 import { inlineThemeScript } from "@/lib/theme-paint";
 import { accountPrefsScript } from "@/lib/account-prefs-keys";
 import { readAccountPrefs, startBoardOf } from "@/lib/account-prefs";
@@ -292,7 +293,7 @@ export default async function RootLayout({
             timezone: settings.timezone || "UTC",
             latitude: weather.latitude,
             longitude: weather.longitude,
-            place: weather.place,
+            place: weatherPlace(weather),
             units: weather.units,
           }}
         >

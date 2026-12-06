@@ -167,6 +167,21 @@ export type IconIndex = Map<string, string>;
 
 const squash = (v: string): string => v.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+// Whether an alias is another form of the icon's own name: the name with
+// more ("surfshark-vpn", "cachyos" for cachyos-linux), or its initials ("pbs"
+// for proxmox-backup-server). Most of the set's aliases describe what the
+// thing is instead ("cloud" for Alibaba Cloud, "NAS" for TerraMaster's TOS,
+// "wiki", "calendar", "monitor"), and those named an app called Cloud, from
+// cloud.home.lan, after another brand (#759): a letter tile is better.
+export function namesItself(slug: string, alias: string): boolean {
+  const a = squash(alias);
+  const words = slug.split("-").filter(Boolean);
+  const first = squash(words[0] ?? "");
+  if (a.startsWith(squash(slug))) return true;
+  if (first.length >= 3 && a.startsWith(first)) return true;
+  return words.length >= 2 && a === words.map((w) => w[0]).join("");
+}
+
 export function iconIndexOf(metadata: unknown): IconIndex {
   const index: IconIndex = new Map();
   if (!metadata || typeof metadata !== "object") return index;
@@ -175,7 +190,8 @@ export function iconIndexOf(metadata: unknown): IconIndex {
   for (const [slug, entry] of entries) {
     const aliases = (entry as { aliases?: unknown } | null)?.aliases;
     if (!Array.isArray(aliases)) continue;
-    for (const a of aliases) if (typeof a === "string" && !index.has(squash(a))) index.set(squash(a), slug);
+    for (const a of aliases)
+      if (typeof a === "string" && namesItself(slug, a) && !index.has(squash(a))) index.set(squash(a), slug);
   }
   return index;
 }

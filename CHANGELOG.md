@@ -26,6 +26,35 @@ here.
   seeding**: stalled ones were counted but not named. (#733)
 - Help no longer says every outage offers **Add note**: only one that has
   ended does. For one still going on, post an incident announcement.
+- **Signed out, a new install's home page asks you to sign in.** Setup's
+  apps are for members, so a visitor saw "Nothing here yet. Add your first
+  app or bookmark." Now it says to sign in to see the dashboard's apps,
+  with a link. A member with nothing to see is no longer offered to add
+  apps. (#758)
+- **Setup no longer gives a pasted app another brand's logo.** An app at
+  `cloud.home.lan` got Alibaba Cloud's, a NAS TerraMaster's, a wiki
+  Wiki.js's: the icon set lists such everyday words for its own icons. They
+  now get a letter tile, here and in discovery and the importers. (#759)
+- **Your own look can be edited and saved.** A look that no theme holds now
+  has **Edit your own look**, with **Save as my theme**. Pressing a theme
+  over it asks first, as **Use the site's theme** does, since it can't be
+  recovered. (#760)
+- **Setup's closing note says where your apps are.** It sent you to **Edit
+  this dashboard**, which arranges the cards but can't rename an app or
+  change its icon: it now links **Apps** in the admin for that, and on a
+  phone says the editor is under **Boards**. It also stays on the home
+  page until you press **Got it**. (#761)
+- A new install's weather names its place, **Washington, District of
+  Columbia, US**, until you choose another, where it said only "54°".
+  (#762)
+- **A username typed while the sign-in page loads is kept.** On a slow
+  first load it was wiped as the page came alive. (#763)
+- After your password, the **Authentication code** field has the cursor,
+  ready to type in. (#764)
+- **Edit** on a theme takes you into its editor: focus stayed on the button,
+  scrolled out of sight. (#765)
+- The sign-in and setup pages have their own titles in the browser's tab
+  and history, where both said the dashboard's. (#770)
 ## [3.6.0-rc.1] - 2026-12-06
 
 ### Added

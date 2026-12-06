@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ADMIN_VIEW, canSee, inAudience, isMember, isPrivate, visibleTo, type Viewing } from "./visibility";
+import { ADMIN_VIEW, canSee, emptyNote, inAudience, isMember, isPrivate, visibleTo, type Viewing } from "./visibility";
 
 const sam: Viewing = { account: { id: "sam", groups: ["family"] }, isAdmin: false };
 const kim: Viewing = { account: { id: "kim", groups: [] }, isAdmin: false };
@@ -59,5 +59,15 @@ describe("who can see what (#423)", () => {
     expect(isMember(null)).toBe(false);
     expect(isMember(sam)).toBe(true);
     expect(isMember(ADMIN_VIEW)).toBe(false);
+  });
+
+  // #758: a new install's apps are for members (#720), and a signed-out
+  // visitor was told "Nothing here yet. Add your first app or bookmark."
+  it("asks a visitor kept from what exists to sign in, and offers adding only to an admin", () => {
+    expect(emptyNote(null, 5)).toBe("signIn");
+    expect(emptyNote(null, 5, true)).toBe("members");
+    expect(emptyNote(null, 0)).toBe("add");
+    expect(emptyNote(ADMIN_VIEW, 0)).toBe("add");
+    expect(emptyNote(sam, 3)).toBe("plain");
   });
 });

@@ -83,6 +83,7 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
     resolvedMode,
     setPreviewMode,
     hydrated,
+    chosenFor,
     visitorTheming,
   } = useLookPrefs();
   const confirm = useConfirm();
@@ -525,6 +526,7 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
     // screen is known only to the inline theme script, so what's chosen
     // for, and what's worn, aren't claimed.
     hydrated,
+    chosenFor,
     designFor,
     setDesign,
     sceneFor,

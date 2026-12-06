@@ -40,6 +40,7 @@ import type { HomeData } from "@/lib/widgets/data";
 import { WIDGET_RENDERERS, cardsFor, type WidgetRenderContext } from "./widgets/registry";
 import { cellBleed, cellSizing } from "./widgets/sizing";
 import SizedCell from "./widgets/SizedCell";
+import type { EmptyNote } from "@/lib/visibility";
 
 
 
@@ -87,6 +88,8 @@ export default function Dashboard({
   gap = DEFAULT_GRID_GAP,
   topGap = DEFAULT_TOP_GAP,
   data,
+  empty = "add",
+  here = "/",
 }: {
   // The board shown (#298), and whether it's the first board (Reset's target).
   boardId: string;
@@ -113,6 +116,11 @@ export default function Dashboard({
   topGap?: number;
   // Everything the widgets render, built server-side (lib/widgets/load.tsx).
   data: HomeData;
+  // What to say when there's nothing to show (#758), lib/visibility's
+  // emptyNote.
+  empty?: EmptyNote;
+  // This board's address, where Sign in comes back to.
+  here?: string;
 }) {
   // Search is the site bar's now (#640), not a widget on the board.
   const { apps, bookmarks, statusEnabled, labels } = data;
@@ -670,11 +678,26 @@ export default function Dashboard({
 
       {!editing && !hasAnyContent && (
         <p className="text-ink-40">
-          Nothing here yet.{" "}
-          <Link href="/admin" className="underline hover:text-ink-70">
-            Add your first app or bookmark
-          </Link>
-          .
+          {empty === "signIn" ? (
+            <>
+              <Link href={`/login?next=${encodeURIComponent(here)}`} className="underline hover:text-ink-70">
+                Sign in
+              </Link>{" "}
+              to see this dashboard&apos;s apps.
+            </>
+          ) : empty === "members" ? (
+            "This dashboard's apps are shown only to people who sign in."
+          ) : empty === "plain" ? (
+            "Nothing here yet."
+          ) : (
+            <>
+              Nothing here yet.{" "}
+              <Link href="/admin" className="underline hover:text-ink-70">
+                Add your first app or bookmark
+              </Link>
+              .
+            </>
+          )}
         </p>
       )}
 

@@ -5,6 +5,7 @@ import { StatusProvider } from "@/components/StatusProvider";
 import { EditModeProvider } from "@/components/EditMode";
 import { resolveLayout, smallScreenTopGap } from "@/lib/layout";
 import { readPublicConfig } from "@/lib/api-auth";
+import { emptyNote } from "@/lib/visibility";
 import { homeBoard, navPages, pickBoard } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
 import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME, myBoardChoices, myBoardSections } from "@/lib/my-board";
@@ -145,11 +146,16 @@ export default async function BoardPage({
       className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-12 px-6 pt-[var(--top-gap)] pb-24 sm:px-10 lg:pt-[var(--top-gap-lg)]"
     >
       {!hasGreeting && <h1 className="sr-only">{boardName(board)}</h1>}
-      {setupDone && isAdmin && !kiosk && <SetupDone />}
+      {/* On the admin's home page until its Got it (#761). */}
+      {isAdmin && !kiosk && here === "/" && <SetupDone fromSetup={setupDone} />}
       <BoardTheme theme={boardTheme} />
       <Dashboard
         // A fresh editor (state, undo stack) per board.
         key={board.id}
+        // What an empty board says (#758): a visitor kept from apps that
+        // exist is asked to sign in; only an admin can add any.
+        empty={emptyNote(viewer, pub.hidden, kiosk)}
+        here={here}
         boardId={board.id}
         isHome={!mine && board.id === config.boards[0].id}
         ownHome={here === "/"}
