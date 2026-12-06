@@ -49,12 +49,17 @@ recent changes cross: say which you picked and why.
    node .claude/skills/persona-audit/start.mjs populated "$RUN/populated"
    ```
 
-   Each writes `instance.json` (address, accounts, fixture files) once it's
-   healthy. `fresh` is a new install, waiting at the setup. `populated` is a
-   home lab in use: the README screenshots' configuration, every
-   integration answering from the sample services (two Sonarrs among them),
-   an app that is always down, and a member account. Personas on `fresh`
-   change it for each other: give each its own `fresh` instance.
+   Each writes `instance.json` (address, accounts, fixture files, the site's
+   time zone) once it's healthy. `fresh` is a new install, waiting at the
+   setup. `populated` is a home lab in use: the README screenshots'
+   configuration, every integration answering from the sample services
+   (two Sonarrs among them), an app that is always down, and a member
+   account.
+
+   **One instance per persona run**, all started at once (they share the
+   build safely): a persona changes what the next one would find (a key
+   rotated, a theme saved, a setup finished). The installer's phone run
+   needs a `fresh` of its own, since the desktop run finishes the setup.
 
 3. **Run each persona as its own subagent**, in parallel, with the prompt
    below. Each needs `CHROMIUM_PATH` if Playwright's Chromium isn't
@@ -93,7 +98,11 @@ Give each subagent its card in full, and this:
 > finding: what you tried, what happened, what you expected, the
 > screenshot, and how bad it was for you: **blocked** (couldn't do it),
 > **slowed** (got there the long way), **confused** (unsure it worked), or
-> **cosmetic**.
+> **cosmetic**. List anything about the harness itself separately. Return
+> the report as your final answer; don't write it to a file.
+
+Subagents can't write report files, so save each returned report to
+`$RUN/<persona>/report.md` yourself before verifying.
 
 ## Verification
 
@@ -135,6 +144,18 @@ issues.
 When the maintainer approves drafts, file those as CLAUDE.md asks, each
 with the `persona-audit` label as well (create it the first time), so the
 review in #692 can count what this finds.
+
+## What the first run taught (2026-12-05)
+
+- Six personas, about 15 minutes each in parallel, gave about 80 raw
+  findings. Verifying them is the long part: split it, as the first run
+  did, into the bugs that might need a patch release (yourself, with a
+  reproduction in the browser) and the rest (one subagent with the source,
+  given every finding as an ID'd list).
+- Common false findings: a tap target measured by its drawn size when an
+  invisible ring makes it 44px; text "lost" because a script typed before
+  the page had loaded; anything the sample services don't implement
+  (actions, key rotation, outbound alerts).
 
 ## Housekeeping
 

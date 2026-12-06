@@ -14,6 +14,22 @@
 // the way a person meets it: its accessibility tree (what a screen reader
 // reads; the names to click by) and a screenshot to open with the Read tool.
 //
+// `look` also prints what has keyboard focus, the messages that flashed up
+// since the last look (toasts, alerts, live regions), files downloaded and
+// tabs opened; it saves the whole page and, separately, the screen as the
+// person sees it (fixed bars sit over the middle of a whole-page picture).
+//
+// Things a script trips on that aren't findings:
+// - A switch's real checkbox is visually hidden under its drawn track:
+//   `getByRole("switch", …).check({ force: true })`, or click its label.
+// - "Sign in" also matches "Sign in with a passkey": pass `exact: true`.
+// - Each script is a fresh page load. Do what must happen on one page (fill
+//   a form, then save it) in one script.
+// - The browser's clock is the instance's site time zone (instance.json
+//   `timeZone`), as for a person living there.
+// - The city search knows Chicago, Berlin and London (a stub); any other
+//   city finds nothing, as an unknown one does live.
+//
 // Environment: PERSONA_INSTANCE, the instance.json that start.mjs wrote;
 // PERSONA_OUT, where each persona's session and pictures go (default: beside
 // instance.json); CHROMIUM_PATH, a Chromium if Playwright's isn't installed.
@@ -33,7 +49,7 @@ export async function persona(name, device = "desktop", { colorScheme = "light" 
   const instanceFile = process.env.PERSONA_INSTANCE;
   if (!instanceFile) throw new Error("Set PERSONA_INSTANCE to the instance.json start.mjs wrote.");
   const instance = JSON.parse(fs.readFileSync(instanceFile, "utf8"));
-  const dir = path.join(process.env.PERSONA_OUT ?? path.dirname(instanceFile), "personas", name);
+  const dir = path.resolve(process.env.PERSONA_OUT ?? path.dirname(instanceFile), "personas", name);
   fs.mkdirSync(dir, { recursive: true });
   const stateFile = path.join(dir, `session-${device}.json`);
   if (!VIEWPORTS[device]) throw new Error(`device is one of ${Object.keys(VIEWPORTS).join(", ")}`);
@@ -42,10 +58,36 @@ export async function persona(name, device = "desktop", { colorScheme = "light" 
   const context = await browser.newContext({
     ...VIEWPORTS[device],
     colorScheme,
+    timezoneId: instance.timeZone ?? "America/Chicago",
+    acceptDownloads: true,
     ...(fs.existsSync(stateFile) ? { storageState: stateFile } : {}),
   });
   await stubThirdParty(context);
+  // What flashes up and goes (a toast, a "Saved"), kept until the next look.
+  await context.addInitScript(() => {
+    const seen = (window.__personaMessages = []);
+    const note = (el) => {
+      const text = el?.textContent?.trim().slice(0, 200);
+      if (text && seen[seen.length - 1] !== text) seen.push(text);
+    };
+    const live = '[role="status"], [role="alert"], [aria-live]:not([aria-live="off"])';
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const el = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+        const region = el?.closest?.(live) ?? (el?.matches?.(live) ? el : null);
+        if (region) note(region);
+        for (const n of r.addedNodes) if (n.nodeType === 1 && n.matches(live)) note(n);
+      }
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
   const page = await context.newPage();
+  const events = [];
+  page.on("download", async (d) => {
+    const file = path.join(dir, d.suggestedFilename());
+    await d.saveAs(file).catch(() => {});
+    events.push(`downloaded ${d.suggestedFilename()} → ${file}`);
+  });
+  context.on("page", (p) => p !== page && events.push(`opened a new tab: ${p.url() || "(loading)"}`));
 
   // What went wrong underneath, reported by `done`: a person wouldn't see
   // these, but they explain what the person did see.
@@ -58,15 +100,24 @@ export async function persona(name, device = "desktop", { colorScheme = "light" 
   const look = async (label) => {
     await page.waitForLoadState("load");
     await page.waitForTimeout(600);
-    const file = path.join(dir, `${String(++shots).padStart(2, "0")}-${device}-${label}.png`);
+    const stem = path.join(dir, `${String(++shots).padStart(2, "0")}-${device}-${label}`);
+    const file = `${stem}.png`;
+    const screen = `${stem}-screen.png`;
     await page.screenshot({ path: file, fullPage: true });
+    await page.screenshot({ path: screen });
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const tree = await page.locator("body").ariaSnapshot();
+    const focused = page.locator("*:focus");
+    const focus = (await focused.count()) ? (await focused.first().ariaSnapshot()).replace(/^- /, "").split("\n")[0] : "nothing (the page itself)";
+    const messages = await page.evaluate(() => (window.__personaMessages ?? []).splice(0));
     console.log(`--- ${label} · ${page.url()} · ${device}`);
     console.log(tree);
+    console.log(`focus: ${focus}`);
+    if (messages.length) console.log(`messages since the last look:\n  ${messages.join("\n  ")}`);
+    for (const e of events.splice(0)) console.log(e);
     if (sideways > 0) console.log(`(the page scrolls sideways by ${sideways}px)`);
-    console.log(`screenshot: ${file}`);
-    return { tree, screenshot: file };
+    console.log(`screenshot: ${file} (whole page), ${screen} (the screen)`);
+    return { tree, focus, messages, screenshot: file, screen };
   };
 
   const done = async () => {
