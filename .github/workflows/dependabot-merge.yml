@@ -1,0 +1,53 @@
+name: Dependabot merge
+
+# Dependabot's weekly minor-and-patch group merges itself into develop once
+# CI has passed on it (#812): vetting those bumps is CI's job, and they sat
+# waiting for a click. Single bumps (majors among them), the base image and
+# the Actions group still wait for a person. GitHub runs this from main's
+# copy of the file, so a change here takes effect at the next release.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write # merge
+  pull-requests: write # merge
+  actions: write # start CI on develop afterwards
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/npm_and_yarn/')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: dependabot-merge
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          # The group's pull request, opened by Dependabot from this
+          # repository, at the very commit CI passed on.
+          pr=$(gh pr list --state open --base develop --head "$HEAD_BRANCH" \
+            --json number,author,title,headRefOid,isCrossRepository \
+            --jq '.[] | select(.author.login == "app/dependabot" and (.isCrossRepository | not)
+              and .headRefOid == env.HEAD_SHA
+              and (.title | test("^Bump the minor-and-patch group "))) | .number')
+          if [ -z "$pr" ]; then
+            echo "Not Dependabot's minor-and-patch group at the commit CI passed on: leaving it for a person."
+            exit 0
+          fi
+          # Refused if Dependabot pushed again since CI ran: that push runs
+          # CI, and this, again.
+          gh pr merge "$pr" --merge --match-head-commit "$HEAD_SHA"
+          # A merge made with this workflow's token starts no workflow, so CI
+          # on develop is started here: scripts/release.sh looks for a green
+          # run on the commit it releases.
+          gh workflow run ci.yml --ref develop
+          echo "Merged #$pr and started CI on develop."

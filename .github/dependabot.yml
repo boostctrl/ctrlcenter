@@ -10,7 +10,9 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
-      # Routine bumps in one PR; majors arrive one at a time.
+      # Routine bumps in one PR, merged once CI passes on it
+      # (dependabot-merge.yml, #812); majors arrive one at a time and wait
+      # for a person.
       minor-and-patch:
         update-types: [minor, patch]
     ignore:

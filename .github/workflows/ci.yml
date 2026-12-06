@@ -5,6 +5,9 @@ on:
     branches: [develop, main]
   pull_request:
     branches: [develop, main]
+  # Started by dependabot-merge.yml after it merges (#812): its merge, made
+  # with the workflow's own token, doesn't start CI as a push would.
+  workflow_dispatch:
 
 jobs:
   verify:
@@ -55,9 +58,10 @@ jobs:
   # CLAUDE.md's commit rules (#809): a changelog line with each change to the
   # app, and one closing keyword per issue. The commit-msg hook checks them
   # first; this checks what arrives, an outside pull request's included.
-  # Not on main, which only fast-forwards to commits checked on develop.
+  # Not on main, which only fast-forwards to commits checked on develop, nor
+  # when started by hand: what's on develop was checked as it arrived.
   commit-rules:
-    if: github.ref != 'refs/heads/main'
+    if: github.ref != 'refs/heads/main' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
