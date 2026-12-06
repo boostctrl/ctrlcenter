@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        This issue will be public. If it's easy to exploit against a typical install, report it privately instead: [Security → Report a vulnerability](https://github.com/boostctrl/ctrlcenter/security/advisories/new). [SECURITY.md](https://github.com/boostctrl/ctrlcenter/blob/main/SECURITY.md) has the policy.
+        This issue will be public. If it's easy to exploit against a typical install, report it privately instead: [Security → Report a vulnerability](https://github.com/boostctrl/ctrlcenter/security/advisories/new). [SECURITY.md](https://github.com/boostctrl/ctrlcenter/security/policy) has the policy.
   - type: textarea
     id: impact
     attributes:

@@ -3,8 +3,8 @@ name: Dependabot merge
 # Dependabot's weekly minor-and-patch group merges itself into develop once
 # CI has passed on it (#812): vetting those bumps is CI's job, and they sat
 # waiting for a click. Single bumps (majors among them), the base image and
-# the Actions group still wait for a person. GitHub runs this from main's
-# copy of the file, so a change here takes effect at the next release.
+# the Actions group still wait for a person. GitHub runs this from the
+# default branch's copy (develop), so a change here takes effect as it lands.
 on:
   workflow_run:
     workflows: [CI]
