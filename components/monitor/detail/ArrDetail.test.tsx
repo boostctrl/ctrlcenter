@@ -1,7 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ArrDetail as ArrDetailData } from "@/lib/services/arr";
-import ArrDetail from "./ArrDetail";
+
+// The viewer's zone (#752): this runtime's own, unnamed, unless a test sets
+// another.
+const zone = vi.hoisted(() => {
+  const local = { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, zoneTag: "" };
+  return { local, value: local };
+});
+vi.mock("@/components/PrefsProvider", () => ({ useViewerZone: () => zone.value }));
+
+const { default: ArrDetail } = await import("./ArrDetail");
 
 // Sonarr's and Radarr's page (#510) on the page kit (#508).
 const HOUR = 3_600_000;
@@ -64,6 +73,29 @@ describe("ArrDetail", () => {
       const tile = screen.getByText("This week", { selector: "span" }).closest("div");
       expect(tile?.textContent).toBe("This week2012 grabbed · 8 imported");
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // #752: the next airing's day and time were the browser's, whatever zone
+  // the viewer chose in Preferences.
+  it("says when the next airing is in the viewer's zone, named where it isn't the site's", () => {
+    // Friday 3 PM in Chicago is Saturday 5 AM in Tokyo; the airing is
+    // Saturday 1 AM in Chicago, Saturday 3 PM in Tokyo.
+    vi.useFakeTimers({ now: Date.parse("2026-07-10T20:00:00Z"), toFake: ["Date"] });
+    const airing = { ...data, upcoming: [{ title: "Severance", subtitle: "S02E07", at: Date.parse("2026-07-11T06:00:00Z") }] };
+    const coming = () => within(screen.getByRole("region", { name: "Coming up" })).getByRole("listitem").textContent;
+    try {
+      zone.value = { timezone: "America/Chicago", zoneTag: "" };
+      const { unmount } = render(<ArrDetail kind="sonarr" data={airing} />);
+      expect(coming()).toBe("Jul11SeveranceS02E07Tomorrow · 1:00 AM");
+      unmount();
+      zone.value = { timezone: "Asia/Tokyo", zoneTag: "Tokyo" };
+      render(<ArrDetail kind="sonarr" data={airing} />);
+      expect(coming()).toBe("Jul11SeveranceS02E07Today · 3:00 PM Tokyo");
+      expect(screen.getByText("Next up", { selector: "span" }).closest("div")?.textContent).toMatch(/^Next upToday/);
+    } finally {
+      zone.value = zone.local;
       vi.useRealTimers();
     }
   });

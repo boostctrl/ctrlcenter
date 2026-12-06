@@ -160,3 +160,37 @@ export function zoneTag(viewer: string, site: string): string {
 export function withZone(time: string, tag: string | undefined): string {
   return time && tag ? `${time} ${tag}` : time;
 }
+
+// The calendar day an instant falls on in a zone, as that day's UTC
+// midnight: two differ by whole days, whatever the zone's daylight saving
+// does between them (#752). One formatter per zone, as a week of rows reads
+// it dozens of times.
+const DAY_MS = 86_400_000;
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+function dayIn(ms: number, timeZone: string): number {
+  const zone = safeZone(timeZone);
+  let f = dayFormats.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" });
+    dayFormats.set(zone, f);
+  }
+  const parts = f.formatToParts(new Date(ms));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return Date.UTC(get("year"), get("month") - 1, get("day"));
+}
+
+// This runtime's own zone: the browser's, or the server's.
+export function localZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
+// Whole calendar days from `now` to `at` in a zone: 0 the same day, 1 the
+// next, -1 the one before.
+export function daysBetween(now: number, at: number, timeZone: string): number {
+  return Math.round((dayIn(at, timeZone) - dayIn(now, timeZone)) / DAY_MS);
+}
+
+// The weekday `back` days before `now`'s day in a zone: "Mon".
+export function weekdayBefore(now: number, back: number, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }).format(new Date(dayIn(now, timeZone) - back * DAY_MS));
+}

@@ -229,6 +229,12 @@ here.
 - The admin Overview lists the same problems, and counts a service with
   one as not healthy, rather than "14 of 14 healthy" while Integrations
   showed red. (#743)
+- The integration pages follow your time zone too, like the rest of the
+  admin: Sonarr's next airing and Radarr's next release,
+  the dates beside what's coming up, the days of the week's activity, and
+  the times on every page's charts. Where your zone isn't the site's, the
+  times name it ("Today · 9:00 PM Berlin"). An API token's dates and the
+  date a sign-in was linked under My account follow it as well. (#752)
 
 ## [3.5.1] - 2026-12-05
 

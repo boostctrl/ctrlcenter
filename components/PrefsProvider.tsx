@@ -24,7 +24,7 @@ import {
   type Units,
   type VisitorPrefs,
 } from "@/lib/prefs";
-import { zoneTag } from "@/lib/datetime";
+import { localZone, zoneTag } from "@/lib/datetime";
 import type { Mode, Theme } from "./prefs/themeApply";
 import { useLocationDetect } from "./prefs/useLocationDetect";
 import { useLook, type DefaultTheme, type LookValue } from "./prefs/useLook";
@@ -147,6 +147,13 @@ function useRequired<T>(ctx: Context<T | null>, name: string): T {
 }
 
 export const useLocalePrefs = (): LocaleValue => useRequired(LocaleContext, "useLocalePrefs");
+// The viewer's zone and the name put beside a time in it (#752), for the
+// integration pages' kit, which also renders on its own in tests: there,
+// outside the provider, it is this runtime's zone, unnamed.
+export function useViewerZone(): { timezone: string; zoneTag: string } {
+  const locale = useContext(LocaleContext);
+  return locale ? { timezone: locale.timezone, zoneTag: locale.zoneTag } : { timezone: localZone(), zoneTag: "" };
+}
 export const useLookPrefs = (): LookPrefs => useRequired(LookContext, "useLookPrefs");
 export const useFavorites = (): FavoritesValue => useRequired(FavoritesContext, "useFavorites");
 export const useMyDashboard = (): MyDashboardValue => useRequired(MyDashboardContext, "useMyDashboard");

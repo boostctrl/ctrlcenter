@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isCalendarDate, isValidTimeZone, hourIn, shortDate, timeString, withZone, zoneName, zoneTag } from "./datetime";
+import { daysBetween, isCalendarDate, isValidTimeZone, hourIn, shortDate, timeString, weekdayBefore, withZone, zoneName, zoneTag } from "./datetime";
 
 describe("isValidTimeZone", () => {
   it("accepts real IANA zones", () => {
@@ -79,5 +79,42 @@ describe("a time's zone, named where it isn't the site's (#747)", () => {
     expect(withZone("9:00 PM", "")).toBe("9:00 PM");
     expect(withZone("9:00 PM", undefined)).toBe("9:00 PM");
     expect(withZone("", "Berlin")).toBe("");
+  });
+});
+
+// #752: the integration pages' days were the browser's.
+describe("daysBetween", () => {
+  const at = (iso: string) => Date.parse(iso);
+  it("counts calendar days in the zone given, not the runtime's", () => {
+    // Friday 3 PM in Chicago is Saturday 5 AM in Tokyo; the other instant is
+    // Friday 11 PM in Chicago, Saturday 1 PM in Tokyo.
+    const now = at("2026-07-10T20:00:00Z");
+    expect(daysBetween(now, at("2026-07-11T04:00:00Z"), "America/Chicago")).toBe(0);
+    expect(daysBetween(now, at("2026-07-11T06:00:00Z"), "America/Chicago")).toBe(1);
+    expect(daysBetween(now, at("2026-07-11T06:00:00Z"), "Asia/Tokyo")).toBe(0);
+    expect(daysBetween(now, at("2026-07-09T20:00:00Z"), "Asia/Tokyo")).toBe(-1);
+  });
+
+  it("stays whole across a daylight-saving change", () => {
+    // Chicago springs forward on March 8, 2026: that day has 23 hours, so
+    // 24 hours before 12:30 AM on the 9th is 11:30 PM on the 7th.
+    expect(daysBetween(at("2026-03-09T05:30:00Z"), at("2026-03-08T05:30:00Z"), "America/Chicago")).toBe(-2);
+    expect(daysBetween(at("2026-03-09T05:30:00Z"), at("2026-03-08T12:00:00Z"), "America/Chicago")).toBe(-1);
+    expect(daysBetween(at("2026-03-07T12:00:00Z"), at("2026-03-09T12:00:00Z"), "America/Chicago")).toBe(2);
+  });
+
+  it("reads an unknown zone as UTC", () => {
+    expect(daysBetween(at("2026-07-10T23:00:00Z"), at("2026-07-11T01:00:00Z"), "Not/AZone")).toBe(1);
+  });
+});
+
+describe("weekdayBefore", () => {
+  it("names the day so many before the zone's today", () => {
+    // Saturday in Tokyo, still Friday in Chicago.
+    const now = Date.parse("2026-07-10T20:00:00Z");
+    expect(weekdayBefore(now, 1, "Asia/Tokyo")).toBe("Fri");
+    expect(weekdayBefore(now, 1, "America/Chicago")).toBe("Thu");
+    // A day after Chicago's 23-hour one is still a day after.
+    expect(weekdayBefore(Date.parse("2026-03-09T05:30:00Z"), 1, "America/Chicago")).toBe("Sun");
   });
 });

@@ -14,6 +14,7 @@ import { serviceState, STATE_DOT, type ServiceState } from "./state";
 import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
 import { integrationTrouble, TROUBLE_ORDER, type TroubleKind } from "./trouble";
+import { useViewerZone } from "@/components/PrefsProvider";
 
 // The Monitor's command deck (#520, after the health bar of #208 and #509):
 // the whole homelab read at once, before the eye reaches any one tile. A
@@ -195,7 +196,8 @@ function useTrends(snapshot: MonitorSnapshot): Trends {
 // The totals across every integration of a type (#300), for the types that
 // have answered; each links to the first of its type.
 // Exported for the unit tests.
-export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: Trends = {}): Vital[] {
+// `timeZone` sets the days of an *arr's week: the viewer's (#752).
+export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: Trends = {}, timeZone?: string): Vital[] {
   const ofType = <K extends MonitorEntry["type"]>(type: K) =>
     snapshot.filter((e): e is Extract<MonitorEntry, { type: K }> => e.type === type && e.data !== null);
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -324,7 +326,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     out.push({
       label: "Library",
       // Empty until mounted: the week is counted in the viewer's zone.
-      value: now === null ? "–" : String(sum(arrs.map((e) => arrWeek(e.data!, now).thisWeek))),
+      value: now === null ? "–" : String(sum(arrs.map((e) => arrWeek(e.data!, now, timeZone).thisWeek))),
       sub: "grabbed or imported this week",
       href: page(arrs[0].id),
     });
@@ -417,7 +419,8 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
       ? "Add one below to get started."
       : `${connected} of ${snapshot.length} integrations connected`;
   const trends = useTrends(snapshot);
-  const vitals = vitalsOf(snapshot, now, trends);
+  const { timezone } = useViewerZone();
+  const vitals = vitalsOf(snapshot, now, trends, timezone);
   const legend: [ServiceState, number][] = [
     ["live", live],
     ["stale", stale],

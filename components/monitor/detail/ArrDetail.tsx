@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { ArrDetail as ArrDetailData, ArrHealthItem, ArrQueueItem } from "@/lib/services/arr";
 import { formatBytes } from "@/lib/format";
 import { useNow } from "@/components/useNow";
+import { useViewerZone } from "@/components/PrefsProvider";
+import { weekdayBefore } from "@/lib/datetime";
 import { arrWeek } from "../glances";
 import {
   BarChart,
@@ -50,11 +52,6 @@ const RECENT_SHOWN = 8;
 // The library donut's parts, in order: what's there, what's missing, then
 // the rest, quieter.
 const LIBRARY_COLORS: ChartColor[] = [3, 2, 1, "muted"];
-const DAY = 86_400_000;
-const startOfDay = (ms: number) => {
-  const d = new Date(ms);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-};
 
 // A queue row's state, in the page's tones.
 const QUEUE: Record<string, { tone: Tone; label: string }> = {
@@ -82,9 +79,12 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   const [allRecent, setAllRecent] = useState(false);
   const clockNow = useNow(60_000);
   const now = mounted ? clockNow : null;
+  // Days and times are the viewer's, named where that isn't the site's
+  // zone (#752).
+  const { timezone, zoneTag } = useViewerZone();
 
   // The total and its grabbed and imported over the same seven days (#702).
-  const week = arrWeek(data, now);
+  const week = arrWeek(data, now, timezone);
   const { grabbed, imported } = week;
   const lastImport = data.recent.find((r) => r.event === "imported");
   const next = data.upcoming.find((u) => u.at !== null && (now === null || u.at >= now)) ?? data.upcoming[0];
@@ -98,8 +98,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   // Empty until mounted: the days are the viewer's.
   const days = week.split.map((values, i) => {
     if (now === null) return { label: "", values: [0, 0] };
-    const day = startOfDay(now) - (6 - i) * DAY;
-    return { label: i === 6 ? "Today" : new Date(day).toLocaleDateString(undefined, { weekday: "short" }), values };
+    return { label: i === 6 ? "Today" : weekdayBefore(now, 6 - i, timezone), values };
   });
   const stuck = data.queue.filter((q) => q.status === "warning" || q.status === "failed").length;
   // The disk with the least room is the one to watch.
@@ -108,14 +107,16 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
 
   // Sonarr's calendar carries air times; Radarr's release dates are days.
   const when = (at: number | null) =>
-    at === null || now === null ? "" : kind === "sonarr" ? `${dayName(at, now)} · ${clock(at)}` : dayName(at, now);
+    at === null || now === null ? "" : kind === "sonarr"
+        ? `${dayName(at, now, timezone)} · ${clock(at, timezone, zoneTag)}`
+        : dayName(at, now, timezone);
 
   return (
     <div className="flex flex-col gap-6">
       <StatGrid six>
         <Stat
           label="Next up"
-          value={next?.at != null && now !== null ? dayName(next.at, now) : "—"}
+          value={next?.at != null && now !== null ? dayName(next.at, now, timezone) : "—"}
           hint={next ? [next.title, next.subtitle].filter(Boolean).join(" · ") : "Nothing in the next two weeks"}
         />
         <Stat

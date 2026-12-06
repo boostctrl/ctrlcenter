@@ -3,6 +3,8 @@
 // is composed from these, so the nine read as one family: the same type
 // scale, spacing, surfaces and status colors, in every design and scheme.
 import { useId, useState, type ReactNode } from "react";
+import { formatInZone } from "@/lib/datetime";
+import { useViewerZone } from "@/components/PrefsProvider";
 import { Glyph, type GlyphName } from "./glyphs";
 import { TONE_DOT, TONE_SOFT, TONE_TEXT, type Tone } from "./tone";
 
@@ -228,15 +230,17 @@ export function Poster({ src, title }: { src?: string; title: string }) {
 }
 
 // A row's leading date: the month over the day of the month. Empty until
-// mounted, so the viewer's zone decides the day.
+// mounted, so the viewer's zone decides the day: the one chosen in
+// Preferences, else the browser's (#752).
 export function DateBadge({ at }: { at: number | null }) {
+  const { timezone } = useViewerZone();
   const d = at === null ? null : new Date(at);
   return (
     <span className="flex h-9 w-9 flex-col items-center justify-center rounded-xl bg-fg/[0.06] leading-none">
       <span className="text-[9px] font-semibold tracking-wide text-ink-50 uppercase">
-        {d ? d.toLocaleDateString(undefined, { month: "short" }) : ""}
+        {d ? formatInZone(d, timezone, { month: "short" }) : ""}
       </span>
-      <span className="mt-0.5 text-sm font-semibold tabular-nums text-ink-85">{d ? d.getDate() : ""}</span>
+      <span className="mt-0.5 text-sm font-semibold tabular-nums text-ink-85">{d ? formatInZone(d, timezone, { day: "numeric" }) : ""}</span>
     </span>
   );
 }

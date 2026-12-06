@@ -8,6 +8,8 @@ import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
 import { CopyUrlField } from "./CopyUrlField";
 import { relativeTime } from "@/components/StatusTimeline";
+import { useViewerZone } from "@/components/PrefsProvider";
+import { formatInZone } from "@/lib/datetime";
 
 // Personal API tokens (#538): on the account page, the account's own, with
 // a way to make one for an admin (a member's, made before tokens were an
@@ -31,7 +33,8 @@ const EXPIRY = [
   { days: null, label: "Never" },
 ] as const;
 
-const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+// A token's dates, in the viewer's zone (#752): "Dec 6, 2026".
+const day = (ms: number, timeZone: string) => formatInZone(new Date(ms), timeZone, { year: "numeric", month: "short", day: "numeric" });
 
 export default function ApiTokens({
   all = false,
@@ -50,6 +53,7 @@ export default function ApiTokens({
   const [made, setMade] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const { timezone } = useViewerZone();
   const toast = useToast();
   const confirm = useConfirm();
 
@@ -134,9 +138,9 @@ export default function ApiTokens({
                   <span className="text-xs text-ink-60">{t.scope === "actions" ? "Read and act" : "Read"}</span>
                 </p>
                 <p className="text-xs text-ink-45">
-                  {`Made ${day(t.createdAt)} · `}
+                  {`Made ${day(t.createdAt, timezone)} · `}
                   {t.lastUsedAt ? `Last used ${relativeTime(t.lastUsedAt, now)}` : "Never used"}
-                  {` · ${t.expiresAt ? (t.expiresAt <= now ? "Expired" : `Expires ${day(t.expiresAt)}`) : "Doesn't expire"}`}
+                  {` · ${t.expiresAt ? (t.expiresAt <= now ? "Expired" : `Expires ${day(t.expiresAt, timezone)}`) : "Doesn't expire"}`}
                 </p>
               </div>
               <Button type="button" size="sm" variant="danger" onClick={() => void revoke(t)}>

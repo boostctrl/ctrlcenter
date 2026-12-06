@@ -22,7 +22,7 @@ export const shownToGuests = (w: InstanceOf<"integration">): boolean => w.visibi
 export async function integrationTiles(
   widgets: InstanceOf<"integration">[],
   integrations: Integration[],
-  { isAdmin, now }: { isAdmin: boolean; now: number }
+  { isAdmin, now, timeZone }: { isAdmin: boolean; now: number; timeZone?: string }
 ): Promise<Record<string, IntegrationTile>> {
   const visible = widgets.filter((w) => isAdmin || shownToGuests(w));
   const wanted = new Set(visible.map((w) => w.integration));
@@ -39,7 +39,7 @@ export async function integrationTiles(
     const entry = entries.find((e) => e.id === w.integration);
     if (!entry) continue;
     out[w.id] = {
-      ...tileContent(entry, now, w.visibility === "public" ? "public" : "admin"),
+      ...tileContent(entry, now, w.visibility === "public" ? "public" : "admin", timeZone),
       label: labels[entry.id],
       ...(isAdmin ? { href: integrationPath(entry.id) } : {}),
     };

@@ -24,6 +24,7 @@ import { usePolling } from "@/components/usePolling";
 import { usePointerReorder } from "@/components/usePointerReorder";
 import { DragGhost } from "@/components/DragGhost";
 import { useNow } from "@/components/useNow";
+import { useViewerZone } from "@/components/PrefsProvider";
 import CommandDeck from "@/components/monitor/CommandDeck";
 import Complication from "@/components/monitor/Complication";
 import { tileContent } from "@/components/monitor/glances";
@@ -162,6 +163,8 @@ export default function IntegrationsManager({
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const clock = useNow(5_000);
   const now = updatedAt === null ? null : Math.max(clock, updatedAt);
+  // An *arr's week is the viewer's last seven days (#752).
+  const { timezone } = useViewerZone();
   const load = useCallback(async (signal: AbortSignal) => {
     try {
       const res = await fetch("/api/monitor", { signal });
@@ -281,7 +284,7 @@ export default function IntegrationsManager({
   const ordered = orderIntegrations(integrations, moving ?? settings.settings.integrationOrder);
   const cards = ordered.map((i) => {
     const entry = byId.get(i.id);
-    const content = entry ? tileContent(entry, now, "admin") : null;
+    const content = entry ? tileContent(entry, now, "admin", timezone) : null;
     return { integration: i, entry, content, problem: !!content && (content.state === "unreachable" || content.state === "stale" || content.alert === true) };
   });
   const problems = cards.filter((c) => c.problem).length;
@@ -371,7 +374,7 @@ export default function IntegrationsManager({
     const meta = SERVICE_META[draft.type];
     const label = isNew ? draft.name.trim() || meta.label : (labels[draft.id] ?? meta.label);
     const entry = openId ? byId.get(openId) : undefined;
-    const content = entry ? tileContent(entry, now, "admin") : null;
+    const content = entry ? tileContent(entry, now, "admin", timezone) : null;
     const onBoards = isNew ? [] : boardsShowing(draft.id, settings.widgets, settings.boards);
     const summaries = integrationSummaries(draft, twoFactorEnabled, onBoards);
     // The pre-3.0 variable still applies to the integration with the type's

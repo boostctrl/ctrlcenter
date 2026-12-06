@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { daysBetween, formatInZone, normalizeIntlSpaces, withZone } from "@/lib/datetime";
 
 // Labels that depend on the viewer's clock and time zone render only after
 // mount (the server has neither), so they can't mismatch on hydration.
@@ -13,16 +14,10 @@ export function useMounted(): boolean {
   );
 }
 
-const DAY = 86_400_000;
-const startOfDay = (ms: number): number => {
-  const d = new Date(ms);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-};
-
-// Whole calendar days from `now` to `at` in the viewer's zone: 0 today, 1
-// tomorrow, -1 yesterday.
-export function daysFrom(at: number, now: number): number {
-  return Math.round((startOfDay(at) - startOfDay(now)) / DAY);
+// Whole calendar days from `now` to `at` in the viewer's zone (#752): 0
+// today, 1 tomorrow, -1 yesterday.
+export function daysFrom(at: number, now: number, timeZone: string): number {
+  return daysBetween(now, at, timeZone);
 }
 
 // "5m ago", "3h ago", "2d ago".
@@ -37,18 +32,20 @@ export function ago(at: number, now: number): string {
   return days < 14 ? `${days}d ago` : `${Math.round(days / 7)}w ago`;
 }
 
-// "Today", "Tomorrow", a weekday within the week, else "Nov 21".
-export function dayName(at: number, now: number): string {
-  const days = daysFrom(at, now);
+// "Today", "Tomorrow", a weekday within the week, else "Nov 21", by the
+// viewer's zone (#752).
+export function dayName(at: number, now: number, timeZone: string): string {
+  const days = daysFrom(at, now, timeZone);
   if (days === 0) return "Today";
   if (days === 1) return "Tomorrow";
   if (days === -1) return "Yesterday";
   const d = new Date(at);
-  if (days > 1 && days < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (days > 1 && days < 7) return formatInZone(d, timeZone, { weekday: "long" });
+  return formatInZone(d, timeZone, { month: "short", day: "numeric" });
 }
 
-// "9:00 PM", in the viewer's own clock style.
-export function clock(at: number): string {
-  return new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+// "9:00 PM" in the viewer's zone, with its name where it isn't the site's
+// ("9:00 PM Berlin", #752): `tag` is useLocalePrefs().zoneTag.
+export function clock(at: number, timeZone: string, tag = ""): string {
+  return withZone(normalizeIntlSpaces(formatInZone(new Date(at), timeZone, { hour: "numeric", minute: "2-digit", hour12: true })), tag);
 }

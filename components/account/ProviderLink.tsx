@@ -8,6 +8,8 @@ import { useConfirm } from "@/components/admin/Confirm";
 import { apiErrorMessage } from "@/components/admin/apiError";
 import { fetchWithReauth } from "@/components/admin/reauth";
 import { oidcFailureMessage } from "@/lib/oidc-messages";
+import { formatInZone } from "@/lib/datetime";
+import { useViewerZone } from "@/components/PrefsProvider";
 
 // Connecting an account to the sign-in provider (#555), on its own page: a
 // provider sign-in reaches only the account connected to that provider
@@ -21,6 +23,8 @@ export default function ProviderLink({
   connected: { name: string; linkedAt: number } | null;
 }) {
   const params = useSearchParams();
+  // The date it was linked, in the viewer's zone (#752).
+  const { timezone } = useViewerZone();
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
@@ -77,7 +81,7 @@ export default function ProviderLink({
               as <strong className="text-ink-90">{connected.name}</strong>
             </>
           ) : null}
-          , since {new Date(connected.linkedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}.
+          , since {formatInZone(new Date(connected.linkedAt), timezone, { year: "numeric", month: "short", day: "numeric" })}.
         </p>
       ) : (
         <p className="text-sm text-ink-70">

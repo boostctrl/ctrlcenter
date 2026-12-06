@@ -82,6 +82,26 @@ describe("Sonarr and Radarr's week", () => {
   it("counts the list's rows when the week couldn't be read", () => {
     expect(arrWeek({ upcoming: [], recent, health: [] }, NOW).thisWeek).toBe(14);
   });
+
+  // #752: the days were the browser's, whatever zone the viewer chose.
+  it("puts each grab on its day in the zone given", () => {
+    // Friday 3 PM in Chicago, already Saturday 5 AM in Tokyo. The import
+    // came at 9 AM Friday in Chicago, 11 PM Friday in Tokyo.
+    const now = Date.parse("2026-07-10T20:00:00Z");
+    const d = {
+      upcoming: [],
+      recent: [],
+      health: [],
+      week: [
+        { event: "imported" as const, at: Date.parse("2026-07-10T14:00:00Z") },
+        { event: "grabbed" as const, at: Date.parse("2026-07-10T19:00:00Z") },
+      ],
+    };
+    expect(arrWeek(d, now, "America/Chicago").values.slice(-2)).toEqual([0, 2]);
+    expect(arrWeek(d, now, "Asia/Tokyo").values.slice(-2)).toEqual([1, 1]);
+    // A board tile, built on the server, takes the site's zone the same way.
+    expect(GLANCES.sonarr(d, now, "Asia/Tokyo").visual).toEqual({ kind: "days", values: [0, 0, 0, 0, 0, 1, 1] });
+  });
 });
 
 // #723: devices allowed offline, like Wi-Fi cameras that come and go, aren't

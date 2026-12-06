@@ -172,7 +172,8 @@ const TOOLS: Tool[] = [
       const snapshot = await getMonitorSnapshot(ctx.config.integrations, ctx.config.auth.totp.enabled);
       return {
         integrations: snapshot.map((e) => {
-          const c = tileContent(e, ctx.now, "admin");
+          // An *arr's week by the site's days (#752).
+          const c = tileContent(e, ctx.now, "admin", ctx.config.settings.timezone || "UTC");
           return {
             name: e.label,
             type: e.type,

@@ -14,6 +14,7 @@ import type { MonitorEntry } from "@/lib/monitor";
 import { serviceState, type ServiceState } from "@/lib/monitor-state";
 import { formatBytes, formatEta, formatSpeed } from "@/lib/format";
 import { guardVerdict } from "@/lib/vpn-guard";
+import { daysBetween, localZone } from "@/lib/datetime";
 
 // A service's tile visual — chosen so it always means something:
 //   spark    — a line sparkline over a per-unit series (AdGuard query volume)
@@ -56,12 +57,6 @@ const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 // Every stream transcoding: the CPU-cost red of a media server's tile.
 const allTranscoding = (streams: number) => (streams === 1 ? "Its one stream is transcoding" : `All ${streams} streams are transcoding`);
-
-// Local midnight for a timestamp — the day-bucket boundary for the upcoming strip.
-const startOfDay = (ms: number): number => {
-  const d = new Date(ms);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-};
 
 const DAY = 86_400_000;
 
@@ -119,7 +114,7 @@ function arrTrouble(d: ServiceSnapshotMap["sonarr"]): string | undefined {
 }
 
 export const GLANCES: {
-  [K in ServiceId]: (data: ServiceSnapshotMap[K], now: number | null) => Glance;
+  [K in ServiceId]: (data: ServiceSnapshotMap[K], now: number | null, timeZone?: string) => Glance;
 } = {
   qbittorrent: (d) => {
     const { total, downloading, seeding, paused, errored, stalled } = d.counts;
@@ -148,8 +143,8 @@ export const GLANCES: {
       lines,
     };
   },
-  sonarr: (d, now) => arrGlance(d, now),
-  radarr: (d, now) => arrGlance(d, now),
+  sonarr: (d, now, tz) => arrGlance(d, now, tz),
+  radarr: (d, now, tz) => arrGlance(d, now, tz),
   seerr: (d) => {
     // With auto-approve, "pending" is usually zero — the useful read is what's
     // being downloaded now and what was most recently requested.
@@ -385,7 +380,7 @@ function dockerGlance(d: ServiceSnapshotMap["docker"]): Glance {
 // use when you don't grab everything it lists). The headline is this week's
 // activity count, the lines are the latest grab, and the strip is the daily
 // cadence over the last seven days.
-function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null): Glance {
+function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone?: string): Glance {
   // Only a health *error* alarms; a warning (a stale branch, an unmapped root
   // folder) is routine and shouldn't read as a failure. Each is counted as
   // what it is, and a notice as neither (#491).
@@ -395,7 +390,7 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null): Glance 
   // The week's grabs and imports by day (index 0 = six days ago … index 6 =
   // today). Before the client mounts `now` is null, so every bar is empty —
   // matching the server render, then filling in once mounted.
-  const { thisWeek, values } = arrWeek(d, now);
+  const { thisWeek, values } = arrWeek(d, now, timeZone);
   const visual: GlanceVisual = { kind: "days", values };
 
   const latest = d.recent[0];
@@ -445,17 +440,18 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null): Glance 
 // sum, and the week's grabs and imports. The tile's strip and the
 // integration page's (#508), and every "this week" there is, counted from
 // the same days (#702): from every grab and import of the week, else from
-// the list's rows. Empty until mounted.
+// the list's rows. Empty until mounted. The days are `timeZone`'s: the
+// viewer's on their screens, the site's on a board tile built on the
+// server (#752); without one, this runtime's.
 export type ArrWeek = { thisWeek: number; values: number[]; split: [imported: number, grabbed: number][]; grabbed: number; imported: number };
-export const arrWeek = (d: ServiceSnapshotMap["sonarr"], now: number | null): ArrWeek => {
+export const arrWeek = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone: string = localZone()): ArrWeek => {
   const values = Array<number>(7).fill(0);
   const split = Array.from({ length: 7 }, (): [number, number] => [0, 0]);
   let [thisWeek, grabbed, imported] = [0, 0, 0];
   if (now != null) {
-    const today = startOfDay(now);
     for (const it of d.week ?? d.recent) {
       if (it.at == null) continue;
-      const back = Math.round((today - startOfDay(it.at)) / DAY);
+      const back = daysBetween(it.at, now, timeZone);
       if (back < 0 || back >= 7) continue;
       values[6 - back] += 1;
       thisWeek += 1;
@@ -471,8 +467,8 @@ export const arrWeek = (d: ServiceSnapshotMap["sonarr"], now: number | null): Ar
   return { thisWeek, values, split, grabbed, imported };
 };
 
-const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null): Glance => {
-  const { thisWeek, values } = arrWeek(d, now);
+const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone?: string): Glance => {
+  const { thisWeek, values } = arrWeek(d, now, timeZone);
   return {
     center: String(thisWeek),
     caption: "this week",
@@ -486,7 +482,7 @@ const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null): Glance 
 };
 
 export const PUBLIC_GLANCES: {
-  [K in ServiceId]: (data: ServiceSnapshotMap[K], now: number | null) => Glance;
+  [K in ServiceId]: (data: ServiceSnapshotMap[K], now: number | null, timeZone?: string) => Glance;
 } = {
   qbittorrent: (d) => {
     const { total, downloading, seeding, paused } = d.counts;
@@ -626,7 +622,7 @@ export type TileContent = Glance & { state: ServiceState };
 // One integration's tile for an audience: "admin" gets the Monitor's glance
 // (and an error message when it can't connect), "public" the type's public
 // view and nothing that came from the service itself when it fails.
-export function tileContent(entry: MonitorEntry, now: number | null, audience: "admin" | "public"): TileContent {
+export function tileContent(entry: MonitorEntry, now: number | null, audience: "admin" | "public", timeZone?: string): TileContent {
   const state = serviceState(entry);
   if (state === "disabled") return { state, center: "Off", caption: "", lines: ["Turned off"] };
   if (state === "unconfigured") return { state, center: "+", caption: "set up", lines: ["Not connected"] };
@@ -640,8 +636,9 @@ export function tileContent(entry: MonitorEntry, now: number | null, audience: "
     };
   const table = (audience === "admin" ? GLANCES : PUBLIC_GLANCES)[entry.type] as (
     data: unknown,
-    now: number | null
+    now: number | null,
+    timeZone?: string
   ) => Glance;
-  return { state, ...table(entry.data, now) };
+  return { state, ...table(entry.data, now, timeZone) };
 }
 

@@ -174,6 +174,8 @@ const LOADERS: Loader[] = [
       integrationTiles: await integrationTiles(widgets, integrations, {
         isAdmin: ctx.isAdmin,
         now: ctx.now.getTime(),
+        // Built on the server, so an *arr's week is the site's (#752).
+        timeZone: ctx.settings.timezone || "UTC",
       }),
     };
   },
