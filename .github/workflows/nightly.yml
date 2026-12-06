@@ -1,0 +1,65 @@
+name: Nightly
+
+# A nightly image of develop, for trying changes before the week's release:
+# ghcr.io/boostctrl/ctrlcenter:nightly, and :nightly-YYYYMMDD to go back a
+# day. Built only when develop has moved since the last one and CI passed on
+# that commit; it never touches latest or a version's tags. Run it by hand
+# from the Actions tab for a build now.
+on:
+  schedule:
+    - cron: "0 8 * * *" # 08:00 UTC: 2 a.m. in the US's Central time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  actions: read
+
+concurrency:
+  group: nightly
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # CI on this exact commit, as scripts/release.sh asks: a push's run,
+          # or the one started after Dependabot's group merges itself (#812).
+          ci=$(gh api "repos/$GH_REPO/actions/runs?head_sha=$SHA&branch=develop&per_page=20" \
+            --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and (.event == "push" or .event == "workflow_dispatch"))][0] | if . == null then "not found" else "\(.status) \(.conclusion // "")" end')
+          if [ "$ci" != "completed success" ]; then
+            echo "CI on ${SHA:0:7} is ${ci}: no nightly from it."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The commit the current nightly was built from, from its label.
+          built=$(skopeo inspect --creds "$ACTOR:$TOKEN" "docker://ghcr.io/boostctrl/ctrlcenter:nightly" \
+            --format '{{ index .Labels "org.opencontainers.image.revision" }}' 2>/dev/null || true)
+          if [ "$built" = "$SHA" ]; then
+            echo "The nightly is already ${SHA:0:7}."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Building ${SHA:0:7} (the nightly was ${built:-not built yet})."
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  image:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    uses: ./.github/workflows/image.yml
+    with:
+      tags: |
+        type=raw,value=nightly
+        type=raw,value=nightly-{{date 'YYYYMMDD'}}
+      flavor: latest=false

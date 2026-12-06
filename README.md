@@ -278,6 +278,12 @@ manual `chown`. `config.yaml` and its backups hold your password hash and
 service keys, so they're readable by that user alone (mode `600`): use `sudo`
 to read or copy them on the host.
 
+**Image tags.** `latest` is the newest release, out each week; `3.6.0` or
+`3.6` pins one. `nightly` is built from the `develop` branch each night it
+changes, for trying what's coming before its release: it can break, and a
+config it moves to a newer version won't open in an older release, so copy
+`config/` first and don't run it where you depend on it.
+
 ## Upgrading to 3.0
 
 3.0 changes how `config.yaml` is organized. There's nothing to do by hand:

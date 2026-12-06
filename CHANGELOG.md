@@ -12,6 +12,14 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **A nightly image.** `ghcr.io/boostctrl/ctrlcenter:nightly` is built from
+  the development branch each night it changes, to try what's coming before
+  its release. It can break, and a config it moves to a newer version won't
+  open in an older release: copy `config/` first, and keep `latest` where you
+  depend on it. Releases now come out weekly.
+
 ### Fixed
 
 - **The Overview's Integrations numbers add up.** It could read "9 of 15
