@@ -55,6 +55,39 @@ here.
   scrolled out of sight. (#765)
 - The sign-in and setup pages have their own titles in the browser's tab
   and history, where both said the dashboard's. (#770)
+- **A new push check waits for its first ping.** One nothing had pinged yet
+  read Up at "100% · 0 ms", or Down, depending on how long the server had
+  been running. It now says **Waiting for the first ping**, counts no
+  uptime and sends no alert until a ping comes or its interval passes
+  without one. Push checks no longer show a response time, since a ping
+  has none. (#766)
+- **The status page doesn't say all is well during an incident.** While an
+  incident announcement is active, its headline and the status pill take
+  the incident's title (or "Incidents in progress", for more than one), in
+  amber, rather than "All systems operational". (#767)
+- **Recent activity says which integration's key changed,** "Integration
+  address or credentials changed: Sonarr", and now also records a change
+  to an alert channel's address or credentials, naming the channel. (#768)
+- An uptime timeline's **worst stretch** no longer starts before an app's
+  first check or ends later than now. (#769)
+- **An app's status page says when its outage began,** "Down since 12:26
+  PM, for 3m", in the header rather than in a tooltip a phone can't show.
+  On a phone, **Updated** sits under the state instead of squeezing it into
+  a narrow column. "Updated 4m ago" no longer sits beside "for 3m": both
+  now count whole minutes. (#771)
+- **Names fit better on a phone.** Two-across app tiles give a name two
+  lines, where "AdGuard Home" read "AdGuard…". On Integrations, the ring is
+  smaller and sits beside the verdict, so the numbers start on the first
+  screen, and the tiles, torrent names and stream rows wrap to a second
+  line instead of cutting off the quality, the device or **Remote**.
+  Customize's **Done** is a full-size tap target. (#772)
+- A person's **API tokens**, under **Sessions & tokens** in People, say
+  when they expire, "expires in 2d", where every one said "expires just
+  now".
+- **The site menu closes when you Tab out of it,** where it stayed open
+  over whatever had focus. (#773)
+- **The search field shows the same focus ring as every other control,**
+  where it had a faint edge that was hard to see on a light theme. (#774)
 ## [3.6.0-rc.1] - 2026-12-06
 
 ### Added

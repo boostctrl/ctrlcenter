@@ -115,11 +115,16 @@ async function round(): Promise<void> {
     if (due.length === 0) return;
     // Claim the slots before the awaits, so a slow round can't be re-entered.
     for (const a of due) lastChecked.set(a.id, now);
-    const results: StatusResult[] = await mapLimit(
+    const checked: StatusResult[] = await mapLimit(
       due,
       CHECK_CONCURRENCY,
       async (app) => ({ id: app.id, ...(await checkApp(app, { intervalMinutes: globalMinutes })) })
     );
+    // A push app waiting for its first ping (#766) has no reading yet: none
+    // is recorded, published or alerted on, and it's checked again next
+    // tick, so its first ping shows within a minute.
+    const results = checked.filter((r) => !r.pending);
+    for (const r of checked) if (r.pending) lastChecked.delete(r.id);
     // Capture the prior per-app state before recording this tick, so alert
     // seeding on first run reflects the previous readings, not the current one.
     const prior = priorDownStreaks(

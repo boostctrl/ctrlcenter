@@ -586,8 +586,8 @@ export default function AppsManager({
                   ) : (
                     <>
                       <StateDot status={status} />
-                      <span className="hidden truncate @[30rem]:inline">{stateWord(status)}</span>
-                      <span className="sr-only @[30rem]:hidden">{stateWord(status)}</span>
+                      <span className="hidden truncate @[30rem]:inline">{stateWord(status, app.checkType)}</span>
+                      <span className="sr-only @[30rem]:hidden">{stateWord(status, app.checkType)}</span>
                     </>
                   )}
                 </span>

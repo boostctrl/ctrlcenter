@@ -6,7 +6,8 @@ import { DNS_PROBE_NAME, gatewayWarning, matchesStatus, passingOnGateway, type A
 import { readCapped, timeoutSignal } from "./fetch-body";
 import { failureReason } from "./check-failure";
 import { evaluateJsonQuery, parseJsonQuery } from "./json-query";
-import { lastPushAt } from "./push";
+import { firstCheckedAt, lastPushAt, pingedSinceStart } from "./push";
+import { hasHistory } from "./status-history";
 import type { AppItem } from "./schema";
 
 // A check's time budget when the app doesn't set its own `timeout` (#292).
@@ -169,11 +170,25 @@ function certificateExpiry(app: CheckInput): Promise<{ expiresAt: number | null;
 
 // Push (#294): up while the last ping to the app's secret URL is within its
 // interval plus a minute of slack — set the interval to how often the job
-// runs. There's no request to time, so `ms` is 0.
+// runs. There's no request to time, so nothing is (`untimed`).
+//
+// A new push app, which nothing has pinged and which has no history, waits
+// for its first ping (#766): pending for its first interval, then down. It
+// read Up, at 0 ms, when the server had started within the interval, and
+// Down at once when it hadn't. After a restart, an app with history keeps
+// the grace from the start of the process, so a restart marks none down.
 function checkPush(app: CheckInput, ctx: CheckContext): AppStatus {
-  const sinceMs = Date.now() - lastPushAt(app.id ?? "");
+  const id = app.id ?? "";
+  const now = Date.now();
   const graceMs = ((app.interval ?? ctx.intervalMinutes ?? 5) + 1) * 60_000;
-  return { up: sinceMs <= graceMs, status: null, ms: 0 };
+  if (!pingedSinceStart(id) && !hasHistory(id)) {
+    const waitedMs = now - firstCheckedAt(id, now);
+    return waitedMs <= graceMs
+      ? { up: false, status: null, ms: 0, untimed: true, pending: true }
+      : { up: false, status: null, ms: 0, untimed: true };
+  }
+  const sinceMs = now - lastPushAt(id);
+  return { up: sinceMs <= graceMs, status: null, ms: 0, untimed: true };
 }
 
 function checkOnce(app: CheckInput): Promise<AppStatus> {

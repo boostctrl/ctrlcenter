@@ -84,7 +84,8 @@ export async function currentStatuses(
             }),
           ]);
     clearTimeout(timer);
-    for (const r of probe?.results ?? []) byId.set(r.id, r);
+    // A push app waiting for its first ping (#766) has no reading to give.
+    for (const r of probe?.results ?? []) if (!r.pending) byId.set(r.id, r);
     if (probe) probedAt = probe.at;
   }
 

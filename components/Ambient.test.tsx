@@ -15,8 +15,8 @@ vi.mock("./PrefsProvider", () => ({
   }),
   useFavorites: () => ({ favorites: prefs.favorites }),
 }));
-const statuses = vi.hoisted(() => ({ map: new Map<string, AppStatus>() }));
-vi.mock("./StatusProvider", () => ({ useStatuses: () => statuses.map }));
+const statuses = vi.hoisted(() => ({ map: new Map<string, AppStatus>(), incidents: [] as string[] }));
+vi.mock("./StatusProvider", () => ({ useStatuses: () => statuses.map, useActiveIncidents: () => statuses.incidents }));
 vi.mock("./usePolling", () => ({ usePolling: () => {} }));
 vi.mock("./Icon", () => ({ default: () => null }));
 
@@ -79,6 +79,18 @@ describe("Ambient", () => {
     render(<Ambient data={data()} apps={APPS} />);
     expect(screen.getByText("Multiple services down")).toBeTruthy();
     expect(screen.getByText("Plex and Old NAS")).toBeTruthy();
+  });
+
+  // #767: an incident in force is the ring's headline while nothing is down.
+  it("names an incident in force when nothing shown is down", () => {
+    statuses.map = new Map([["plex", { up: true, status: 200, ms: 5 }]]);
+    statuses.incidents = ["Old NAS is offline"];
+    try {
+      render(<Ambient data={data()} apps={APPS} />);
+      expect(screen.getByText("Old NAS is offline")).toBeTruthy();
+    } finally {
+      statuses.incidents = [];
+    }
   });
 
   it("shows nothing for status before the first answer", () => {

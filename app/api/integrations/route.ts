@@ -73,7 +73,9 @@ export async function PUT(request: NextRequest) {
   if (turnedOn.length > 0) {
     notifySecurityEvent(await recordSecurityEvent("actions.enabled", meta, turnedOn.join(", ")));
   } else if (targetChanged) {
-    await recordSecurityEvent("integration.changed", meta);
+    // Which ones (#768): "changed" alone left a leak to guess at.
+    const changed = integrations.filter((i) => changesTarget([i], stored)).map((i) => labels[i.id]);
+    await recordSecurityEvent("integration.changed", meta, changed.join(", "));
   }
   return NextResponse.json({ ok: true });
 }

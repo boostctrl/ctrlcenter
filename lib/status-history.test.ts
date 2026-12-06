@@ -506,6 +506,16 @@ describe("recordResults latency accumulation", () => {
     // Uptime still counts the down check: 2 up of 3.
     expect(h.uptime.d1).toBeCloseTo((2 / 3) * 100, 6);
   });
+
+  // #766: a push app's status page read "100.0% · avg 0 ms".
+  it("counts an untimed up check as up, with no latency", () => {
+    const id = "rec-push";
+    recordResults([{ id, up: true, status: null, ms: 0, untimed: true }], Date.now());
+    const h = getHistory([id]).apps[0];
+    expect(h.uptime.d1).toBe(100);
+    expect(h.latency.d1).toBeNull();
+    expect(h.latency.h1).toBeNull();
+  });
 });
 
 describe("recordResults maintenance (#293)", () => {

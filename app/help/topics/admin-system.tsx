@@ -118,9 +118,10 @@ export function Security() {
         <P>
           <strong>Recent activity</strong>, in Admin → Security, lists
           sign-ins and failed attempts, sign-outs, sessions ended, password
-          and two-factor changes, confirmations, exports with secrets,
-          credential edits and dashboard actions, each with where it came
-          from. Alert channels with <em>Security</em> on are told about a
+          and two-factor changes, confirmations, exports with secrets, a
+          new address or credentials for an integration or an alert
+          channel, naming which, and dashboard actions, each with where it
+          came from. Alert channels with <em>Security</em> on are told about a
           sign-in from a new address, a lockout, the second factor or
           password changing, and actions turned on.
         </P>

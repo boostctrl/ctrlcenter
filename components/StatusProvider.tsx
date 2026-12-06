@@ -9,9 +9,22 @@ import {
   type ReactNode,
 } from "react";
 import { isOutage, statusMessage, type AppStatus, type StatusResponse } from "@/lib/status";
+import { activeIncidents } from "@/lib/status-announcements";
+import type { StatusAnnouncement } from "@/lib/schema";
+import { useNow } from "./useNow";
 import { usePolling } from "./usePolling";
 
 const StatusContext = createContext<Map<string, AppStatus> | null>(null);
+// The site's incident announcements (#767), for the summaries to name one
+// in force.
+const IncidentsContext = createContext<readonly StatusAnnouncement[]>([]);
+
+// The titles of the incident announcements in force now.
+export function useActiveIncidents(): string[] {
+  const incidents = useContext(IncidentsContext);
+  const now = useNow(60_000);
+  return activeIncidents(incidents, now);
+}
 
 const POLL_MS = 60_000;
 
@@ -21,9 +34,11 @@ const POLL_MS = 60_000;
 // there are no apps to monitor.
 export function StatusProvider({
   enabled = true,
+  incidents = [],
   children,
 }: {
   enabled?: boolean;
+  incidents?: readonly StatusAnnouncement[];
   children: ReactNode;
 }) {
   const [statuses, setStatuses] = useState<Map<string, AppStatus>>(new Map());
@@ -41,7 +56,9 @@ export function StatusProvider({
   usePolling(load, POLL_MS, { enabled });
 
   return (
-    <StatusContext.Provider value={statuses}>{children}</StatusContext.Provider>
+    <StatusContext.Provider value={statuses}>
+      <IncidentsContext.Provider value={incidents}>{children}</IncidentsContext.Provider>
+    </StatusContext.Provider>
   );
 }
 
@@ -61,7 +78,7 @@ export function StatusDot({ id }: { id: string }) {
   const title = status.up
     ? status.warning
       ? `Online · ${status.warning}`
-      : `Online${status.status ? ` · HTTP ${status.status}` : ""} · ${status.ms}ms`
+      : `Online${status.status ? ` · HTTP ${status.status}` : ""}${status.untimed ? "" : ` · ${status.ms}ms`}`
     : status.maintenance
       ? "Under maintenance"
       : `Offline${status.status ? ` · HTTP ${status.status}` : status.reason ? ` · ${status.reason}` : ""}`;
@@ -125,6 +142,7 @@ export function StatusSummary({
   variant?: "row" | "card";
 }) {
   const statuses = useContext(StatusContext);
+  const incidents = useActiveIncidents();
   if (!statuses || statuses.size === 0) return null;
   const monitored = apps.filter((a) => statuses.has(a.id));
   if (monitored.length === 0) return null;
@@ -135,7 +153,9 @@ export function StatusSummary({
     .filter((a) => statuses.get(a.id)!.maintenance)
     .map((a) => a.name);
   const allUp = downNames.length === 0;
-  const message = statusMessage(downNames, monitored.length, maintenanceNames);
+  const message = statusMessage(downNames, monitored.length, maintenanceNames, incidents);
+  // An incident in force is no "all clear" (#767): amber, and no pulse.
+  const incident = allUp && incidents.length > 0;
 
   return (
     <Link
@@ -151,12 +171,12 @@ export function StatusSummary({
         className={`relative flex h-2.5 w-2.5 ${variant === "row" ? "@max-[16rem]:mr-2 @max-[16rem]:inline-flex @max-[16rem]:align-[0.05em]" : ""}`}
         aria-hidden
       >
-        {allUp && !maintenanceNames.length && (
+        {allUp && !incident && !maintenanceNames.length && (
           <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-status-up/60" />
         )}
         <span
           className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
-            !allUp ? "bg-status-down" : maintenanceNames.length ? "bg-status-info" : "bg-status-up"
+            !allUp ? "bg-status-down" : incident ? "bg-status-warning" : maintenanceNames.length ? "bg-status-info" : "bg-status-up"
           }`}
         />
       </span>

@@ -70,7 +70,7 @@ export default function AppCard({ app, top = false, hideable = false }: { app: A
               toggleFavorite(app.id);
             }
           }}
-          className="line-clamp-2 break-words font-semibold text-ink-90 outline-none max-md:line-clamp-1 max-md:text-sm after:absolute after:inset-0 after:rounded-[var(--surface-radius)] group-hover:text-fg focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-[color:var(--scene-from)]"
+          className="line-clamp-2 break-words font-semibold text-ink-90 outline-none max-md:text-sm after:absolute after:inset-0 after:rounded-[var(--surface-radius)] group-hover:text-fg focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-[color:var(--scene-from)]"
         >
           {app.name}
         </a>

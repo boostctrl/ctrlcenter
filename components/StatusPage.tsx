@@ -31,6 +31,7 @@ import {
   type LatencyWindows,
 } from "@/lib/status";
 import type { StatusAnnouncement } from "@/lib/schema";
+import { activeIncidents } from "@/lib/status-announcements";
 import { reasonInSentence } from "@/lib/check-failure";
 
 export type StatusAppMeta = {
@@ -115,6 +116,8 @@ export default function StatusPage({
     })
     .map((a) => a.name);
   const maintenanceNames = apps.filter((a) => statuses.get(a.id)?.maintenance).map((a) => a.name);
+  // An incident in force is the headline while nothing shown is down (#767).
+  const incidents = activeIncidents(announcements, now);
   const polled = checkedAt !== null && total > 0;
   const fmtPct = (u: number | null) => (u == null ? "—" : `${u.toFixed(1)}%`);
   const rangeLabel = STATUS_RANGES.find((r) => r.key === range)!.label;
@@ -135,7 +138,9 @@ export default function StatusPage({
                 ? "bg-fg/25"
                 : !allUp
                   ? "bg-status-down"
-                  : maintenanceNames.length
+                  : incidents.length
+                    ? "bg-status-warning"
+                    : maintenanceNames.length
                     ? "bg-status-info"
                     : "bg-status-up"
             }`}
@@ -143,7 +148,7 @@ export default function StatusPage({
           />
           <div>
             <p className="font-semibold text-ink-90">
-              {statusMessage(downNames, total, maintenanceNames)}
+              {statusMessage(downNames, total, maintenanceNames, incidents)}
             </p>
             {checkedAt !== null && (
               <p className="text-xs text-ink-40">
@@ -293,6 +298,7 @@ export default function StatusPage({
                   zoneTag={zoneTag}
                   range={range}
                   uptimePct={uptime}
+                  since={h?.since ?? null}
                 />
               );
               return (

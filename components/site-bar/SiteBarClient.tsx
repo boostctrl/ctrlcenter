@@ -119,7 +119,9 @@ export default function SiteBarClient(props: SiteBarProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [searchField, editing]);
 
-  // The menu closes on Escape (back to its button) and a press outside it.
+  // The menu closes on Escape (back to its button), a press outside it, and
+  // focus moving out of it: Tab past its last entry would otherwise land on
+  // something the panel covers (#773).
   useEffect(() => {
     if (!menuOpen) return;
     function onKey(e: KeyboardEvent) {
@@ -131,11 +133,16 @@ export default function SiteBarClient(props: SiteBarProps) {
     function onDown(e: PointerEvent) {
       if (!barRef.current?.contains(e.target as Node)) setMenuOpen(false);
     }
+    function onFocus(e: FocusEvent) {
+      if (!barRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    }
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
+    window.addEventListener("focusin", onFocus);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("focusin", onFocus);
     };
   }, [menuOpen]);
 
@@ -176,10 +183,12 @@ export default function SiteBarClient(props: SiteBarProps) {
           {searchField && (
             <div
               role="search"
-              className={`flex h-8 min-w-0 flex-[0_1_30rem] items-center gap-2 rounded-[9px] pr-1.5 pl-3 transition-[background,box-shadow] ${
+              // Focused, the field wears the ring every control does (#274),
+              // round the whole field rather than the bare input (#774).
+              className={`flex h-8 min-w-0 flex-[0_1_30rem] items-center gap-2 rounded-[9px] pr-1.5 pl-3 transition-[background] ${
                 searchAlign === "left" ? "order-first" : ""
               } ${
-                focused ? "bg-fg/[0.09] shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent-from)_45%,transparent)]" : "bg-fg/[0.055] hover:bg-fg/[0.07]"
+                focused ? "bg-fg/[0.09] outline-2 outline-offset-2 outline-[color:var(--scene-from)]" : "bg-fg/[0.055] hover:bg-fg/[0.07]"
               }`}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-ink-50" aria-hidden>

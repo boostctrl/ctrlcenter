@@ -130,7 +130,9 @@ export function Row({
       <div className="flex items-center gap-3">
         {leading && <span className="shrink-0">{leading}</span>}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm text-ink-85" title={title}>
+          {/* A phone's row wraps a long name to a second line and its line
+              under in full, rather than cutting them (#772). */}
+          <p className="text-sm text-ink-85 max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] sm:truncate" title={title}>
             {href ? (
               <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">
                 {primary}
@@ -139,7 +141,9 @@ export function Row({
               primary
             )}
           </p>
-          {secondary && <p className="mt-0.5 truncate text-xs text-ink-50">{secondary}</p>}
+          {secondary && (
+            <p className="mt-0.5 text-xs text-ink-50 max-sm:[overflow-wrap:anywhere] sm:truncate">{secondary}</p>
+          )}
         </div>
         {trailing && (
           <div className="flex shrink-0 flex-col items-end gap-1 text-right text-xs tabular-nums text-ink-55">

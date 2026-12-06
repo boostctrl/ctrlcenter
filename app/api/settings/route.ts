@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { restoreSettingsPatch, settingsForAdmin } from "@/lib/config";
-import { isAdminRequest } from "@/lib/api-auth";
+import { isAdminRequest, viewerOf } from "@/lib/api-auth";
 import { getSettings, readConfigInternal, updateSettings } from "@/lib/config";
 import { settingsInputSchema } from "@/lib/schema";
 import { requireRecentAuth } from "@/lib/reauth";
+import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
+import { channelNamer } from "@/lib/alert-channels";
 import {
   alertChannelsChangeTarget,
+  alertChannelsCredentialsChanged,
   alertChannelsDropSecurity,
   alertChannelsRedirect,
   webhookButtonsChangeTarget,
@@ -51,5 +54,13 @@ export async function PUT(request: NextRequest) {
     if (!recent.ok) return recent.response;
   }
   const settings = await updateSettings(patch);
+  // The audit log (#768): an alert channel's address or credentials, like
+  // an integration's, named.
+  const changed = channels ? alertChannelsCredentialsChanged(channels, stored.alerts.channels) : [];
+  if (changed.length > 0) {
+    const viewer = await viewerOf(request, auth);
+    const name = channelNamer(settings.alerts.channels);
+    await recordSecurityEvent("channel.changed", eventMeta(request, viewer?.account.id), changed.map(name).join(", "));
+  }
   return NextResponse.json(settingsForAdmin(settings));
 }

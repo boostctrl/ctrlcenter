@@ -84,6 +84,28 @@ export function alertChannelsRedirect(next: ChannelRoute[], stored: ChannelRoute
   });
 }
 
+// The channels whose address or credentials a save changes (#768), for
+// Recent activity to name: a saved one whose type, address, token, chat,
+// user key or mail server, account or recipient changes, and a new one
+// with an address. Renaming one, or its switches, is no credential edit.
+type ChannelCredentials = Pick<AlertChannel, "id" | "type" | "name"> & {
+  url?: string;
+  token?: string;
+  chatId?: string;
+  userKey?: string;
+  smtp?: { host?: string; port?: number; user?: string; pass?: string; to?: string };
+};
+export function alertChannelsCredentialsChanged<T extends ChannelCredentials>(next: T[], stored: ChannelCredentials[]): T[] {
+  const t = (v: string | undefined) => (v ?? "").trim();
+  const where = (c: ChannelCredentials) =>
+    JSON.stringify([c.type, t(c.url), t(c.token), t(c.chatId), t(c.userKey), t(c.smtp?.host), c.smtp?.port ?? null, t(c.smtp?.user), t(c.smtp?.pass), t(c.smtp?.to)]);
+  return next.filter((c) => {
+    const was = stored.find((o) => o.id === c.id);
+    if (!was) return [c.url, c.token, c.userKey, c.smtp?.host].some((v) => t(v) !== "");
+    return where(c) !== where(was);
+  });
+}
+
 // Whether a channel list silences the Security notifications (#382): a
 // stored channel that carried them, enabled, is gone, switched off, or has
 // its Security switch turned off. A stolen session could otherwise quiet the

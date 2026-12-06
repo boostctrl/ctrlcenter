@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditModeProvider } from "@/components/EditMode";
 import SiteBarClient, { type SiteBarProps } from "./SiteBarClient";
@@ -356,6 +356,25 @@ describe("the site bar's menu", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("navigation", { name: "Site menu" })).toBeNull();
     expect(document.activeElement).toBe(button);
+  });
+
+  // #773: Tab past Sign out lands on the page, under the panel.
+  it("closes when focus moves out of it", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <SiteBarClient {...base} />
+        <a href="/weather">Weather</a>
+      </>
+    );
+    await user.click(screen.getByRole("button", { name: "Menu, Kim Lee" }));
+    const menu = screen.getByRole("navigation", { name: "Site menu" });
+    // Moving within the menu keeps it open.
+    act(() => within(menu).getByRole("link", { name: "Media" }).focus());
+    expect(screen.queryByRole("navigation", { name: "Site menu" })).not.toBeNull();
+    act(() => within(menu).getByRole("button", { name: "Sign out" }).focus());
+    act(() => screen.getByRole("link", { name: "Weather" }).focus());
+    expect(screen.queryByRole("navigation", { name: "Site menu" })).toBeNull();
   });
 
   // #635: the bell, while an admin has members' notifications on.

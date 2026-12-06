@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  activeIncidents,
   announcementState,
   maintenanceApps,
   visibleAnnouncements,
@@ -230,6 +231,20 @@ describe("announcementWindowLabel", () => {
         "UTC"
       )
     ).toBe("Starts Mon, Jul 20, 1:00 PM");
+  });
+});
+
+// #767: the status page said "All systems operational" above an incident.
+describe("activeIncidents", () => {
+  it("names the incidents in force, and no other kind or time", () => {
+    const list = [
+      entry({ id: "1", kind: "incident", title: "Old NAS is offline" }),
+      entry({ id: "2", kind: "incident", title: "Was over", endsAt: "2026-07-11T11:00:00Z" }),
+      entry({ id: "3", kind: "incident", title: "Not yet", startsAt: "2026-07-11T13:00:00Z" }),
+      entry({ id: "4", kind: "maintenance", title: "Patching" }),
+      entry({ id: "5", kind: "info", title: "New app" }),
+    ];
+    expect(activeIncidents(list, NOW)).toEqual(["Old NAS is offline"]);
   });
 });
 

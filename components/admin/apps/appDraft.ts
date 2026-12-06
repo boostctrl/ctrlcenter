@@ -270,9 +270,10 @@ export const host = (url: string): string => {
 
 export const checkLabel = (t: CheckType) => CHECK_TYPES.find((c) => c.key === t)?.label ?? t;
 
-// A row's and the editor's one-word read of a live status.
-export function stateWord(status: AppStatus | undefined): string {
-  if (!status) return "Waiting for a check";
+// A row's and the editor's one-word read of a live status. A push app has
+// none until its first ping (#766).
+export function stateWord(status: AppStatus | undefined, checkType?: string): string {
+  if (!status) return checkType === "push" ? "Waiting for the first ping" : "Waiting for a check";
   if (status.up) return status.warning ? "Warning" : "Up";
   return status.maintenance ? "Maintenance" : "Down";
 }
@@ -283,7 +284,8 @@ export function stateWord(status: AppStatus | undefined): string {
 export function stateDetail(status: AppStatus | undefined): string {
   if (!status) return "";
   const got = status.status != null ? `HTTP ${status.status}` : !status.up ? (status.reason ?? null) : null;
-  return [got, status.up && status.ms != null ? `${status.ms} ms` : null]
+  // A push check times nothing (#766): no "0 ms".
+  return [got, status.up && status.ms != null && !status.untimed ? `${status.ms} ms` : null]
     .filter(Boolean)
     .join(" · ");
 }

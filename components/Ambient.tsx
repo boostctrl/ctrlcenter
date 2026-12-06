@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Icon from "./Icon";
 import { useFavorites, useLocalePrefs } from "./PrefsProvider";
-import { useStatuses } from "./StatusProvider";
+import { useActiveIncidents, useStatuses } from "./StatusProvider";
 import { useLiveWeather } from "./useLiveWeather";
 import {
   AMBIENT_FAVORITES,
@@ -266,13 +266,14 @@ const ARC_CLASS = {
 // up" before it knows.
 function StatusRing({ apps }: { apps: AppItem[] }) {
   const statuses = useStatuses();
+  const incidents = useActiveIncidents();
   if (!statuses || statuses.size === 0) return null;
   const monitored = apps.filter((a) => statuses.has(a.id));
   if (monitored.length === 0) return null;
   const counts = ringCounts(monitored.map((a) => statuses.get(a.id)!));
   const down = monitored.filter((a) => isOutage(statuses.get(a.id)!)).map((a) => a.name);
   const maintenance = monitored.filter((a) => statuses.get(a.id)!.maintenance).map((a) => a.name);
-  const message = statusMessage(down, monitored.length, maintenance);
+  const message = statusMessage(down, monitored.length, maintenance, incidents);
   return (
     <div className="flex flex-col items-center gap-[1.5vmin]">
       <div className="relative size-[clamp(6.5rem,19vmin,10rem)]">

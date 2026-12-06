@@ -450,10 +450,35 @@ describe("checkApp · push (#294)", () => {
     expect((await checkApp(push(10), { intervalMinutes: 5 })).up).toBe(true);
   });
 
-  it("gives a fresh process one grace window before the first ping", async () => {
+  it("gives a fresh process one grace window before the first ping, for an app with history", async () => {
     const { resetPushState } = await import("./push");
+    const { recordResults } = await import("./status-history");
+    recordResults([{ id: "job", up: true, status: null, ms: 0, untimed: true }], Date.now() - 60 * 60_000);
     resetPushState(Date.now());
-    expect((await checkApp(push(), { intervalMinutes: 5 })).up).toBe(true);
+    expect(await checkApp(push(), { intervalMinutes: 5 })).toMatchObject({ up: true, untimed: true });
+  });
+
+  // #766: a push app just added read Up at 0 ms when the server had started
+  // within its interval, and Down at once when it hadn't.
+  it("waits for a new app's first ping, then counts it down a whole interval on", async () => {
+    const { recordPush, resetPushState } = await import("./push");
+    resetPushState(Date.now() - 24 * 60 * 60_000);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const fresh = { ...push(), id: "new-job" };
+      expect(await checkApp(fresh, { intervalMinutes: 5 })).toMatchObject({ up: false, pending: true, untimed: true });
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      expect((await checkApp(fresh, { intervalMinutes: 5 })).pending).toBe(true);
+      vi.setSystemTime(Date.now() + 2 * 60_000);
+      const late = await checkApp(fresh, { intervalMinutes: 5 });
+      expect(late).toMatchObject({ up: false });
+      expect(late.pending).toBeUndefined();
+      // Its first ping, and it's up.
+      recordPush("new-job", Date.now());
+      expect(await checkApp(fresh, { intervalMinutes: 5 })).toMatchObject({ up: true });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -86,6 +86,15 @@ describe("statusMessage", () => {
   it("reports nothing to check yet", () => {
     expect(statusMessage([], 0)).toBe("Checking services…");
   });
+  // #767: "All systems operational" above an incident the admin posted.
+  it("takes an incident in force as the headline while nothing shown is down", () => {
+    expect(statusMessage([], 3, [], ["Old NAS is offline"])).toBe("Old NAS is offline");
+    expect(statusMessage([], 3, ["Plex"], ["Old NAS is offline"])).toBe("Old NAS is offline");
+    expect(statusMessage([], 3, [], ["One", "Two"])).toBe("Incidents in progress");
+    expect(statusMessage([], 3, [], [""])).toBe("Incident in progress");
+    // What's down, seen, still leads.
+    expect(statusMessage(["Plex"], 3, [], ["Old NAS is offline"])).toBe("Plex is down");
+  });
   it("reports all up", () => {
     expect(statusMessage([], 4)).toBe("All systems operational");
   });
@@ -203,6 +212,21 @@ describe("timelineSummary", () => {
     triples[29].uptime = 0;
     expect(timelineSummary(triples, "America/Chicago", "d90")).toBe(
       "90d uptime timeline: 96.7% up, worst Oct 10 – 12 at 0.0% up"
+    );
+  });
+
+  // #769: the worst window began before the first check, and on the 30d
+  // strip ended in the future.
+  it("keeps the worst window between the first check and now", () => {
+    const points = [bar("2026-07-07T17:06", 100), bar("2026-07-07T17:54", 0)];
+    const from = Date.UTC(2026, 6, 7, 18, 26);
+    const to = Date.UTC(2026, 6, 7, 18, 40);
+    expect(timelineSummary(points, "UTC", "d1", null, "", { from, to })).toBe(
+      "24h uptime timeline: 50.0% up, worst Jul 7, 6:26 – 6:40 PM at 0.0% up"
+    );
+    // Bounds outside the bar leave it whole.
+    expect(timelineSummary(points, "UTC", "d1", null, "", { from: Date.UTC(2026, 6, 1), to: Date.UTC(2026, 6, 9) })).toBe(
+      "24h uptime timeline: 50.0% up, worst Jul 7, 5:54 PM – Jul 8, 5:54 AM at 0.0% up"
     );
   });
 

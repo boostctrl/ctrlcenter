@@ -38,7 +38,7 @@ export function CustomizeBanner({ cards = false }: { cards?: boolean }) {
               : "Pin an app with its star, or hide it, or a whole group, from your dashboard. Only you see this."}
         </span>
       </span>
-      <button type="button" onClick={() => set(false)} className="btn-accent min-h-10 shrink-0 rounded-[10px] px-4 font-bold">
+      <button type="button" onClick={() => set(false)} className="btn-accent min-h-11 shrink-0 rounded-[10px] px-4 font-bold">
         Done
       </button>
     </div>

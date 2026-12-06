@@ -46,6 +46,15 @@ describe("PUT /api/integrations", () => {
     expect(await latestAuditEntry()).toMatchObject({ kind: "integration.changed", account: "ada" });
   });
 
+  // #768: "Integration address or credentials changed" didn't say which.
+  it("names the integrations whose address or credentials changed", async () => {
+    const [a, b] = [sonarr("named-a"), sonarr("named-b")];
+    expect((await put([a, b])).status).toBe(200);
+    expect((await put([a, { ...b, apiKey: "a-new-key" }])).status).toBe(200);
+    // By the label the admin sees: the second Sonarr.
+    expect(await latestAuditEntry()).toMatchObject({ kind: "integration.changed", detail: "Sonarr 2" });
+  });
+
   it("stores the actions opt-in off while two-factor authentication is off (#367)", async () => {
     const qb = integrationSchema.parse({ id: "qb", type: "qbittorrent", url: "http://q", username: "u", password: "p", allowActions: true });
     expect((await put([qb])).status).toBe(200);

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
-import { useScratchConfig, request, adminSession, staleSession } from "@/lib/testing/routes";
+import { useScratchConfig, request, adminSession, staleSession, latestAuditEntry } from "@/lib/testing/routes";
 
 // Settings read/update (#289): auth, validation, and a partial update that
 // leaves the rest of the settings alone.
@@ -17,6 +17,19 @@ const put = (body: unknown, auth = true) =>
   route.PUT(request("/api/settings", { method: "PUT", body, session: auth ? session : undefined }));
 
 describe("/api/settings", () => {
+  // #768: changing a channel's address logged nothing.
+  it("logs an alert channel's new address, by name, and not a rename", async () => {
+    const { alertChannelSchema } = await import("@/lib/schema");
+    const phone = alertChannelSchema.parse({ id: "phone-768", type: "webhook", name: "Phone", url: "https://ntfy.example/a" });
+    expect((await put({ alerts: { channels: [phone] } })).status).toBe(200);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Phone" });
+    expect((await put({ alerts: { channels: [{ ...phone, url: "https://ntfy.example/b" }] } })).status).toBe(200);
+    expect(await latestAuditEntry()).toMatchObject({ kind: "channel.changed", detail: "Phone" });
+    const before = await latestAuditEntry();
+    expect((await put({ alerts: { channels: [{ ...phone, url: "https://ntfy.example/b", name: "My phone" }] } })).status).toBe(200);
+    expect(await latestAuditEntry()).toEqual(before);
+  });
+
   it("requires a session to read or write", async () => {
     expect((await route.GET(request("/api/settings"))).status).toBe(401);
     expect((await put({ title: "x" }, false)).status).toBe(401);

@@ -121,7 +121,7 @@ export default function ChecksTable({
                     ) : (
                       <span className="inline-flex items-center gap-2">
                         <StateDot status={status} />
-                        {stateWord(status)}
+                        {stateWord(status, app.checkType)}
                         {stateDetail(status) && <span className="hidden text-ink-50 @[46rem]:inline">{stateDetail(status)}</span>}
                       </span>
                     )}

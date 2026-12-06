@@ -76,6 +76,9 @@ export default async function BoardPage({
   }
 
   const statusEnabled = settings.statusChecks && monitoredApps(apps).length > 0;
+  // The incident announcements, for the status summaries to name one in
+  // force (#767).
+  const incidents = settings.statusAnnouncements.filter((a) => a.kind === "incident");
   // Resolved before the widget data loads: a loader can skip work for a widget
   // that's hidden (system stats on a guest render). A guest gets only what's
   // on show: the hidden rows, and the instances behind them (a notes card
@@ -111,7 +114,7 @@ export default async function BoardPage({
     const ambient = await loadAmbient({ settings, widgets, instances: config.widgets, statusEnabled, now });
     return (
       // Polled only for the ring: a board without status asks for none.
-      <StatusProvider enabled={ambient.status}>
+      <StatusProvider enabled={ambient.status} incidents={incidents}>
         <Kiosk exit={here}>
           <main id="main-content">
             <h1 className="sr-only">{boardName(board)}</h1>
@@ -175,7 +178,7 @@ export default async function BoardPage({
   );
 
   return (
-    <StatusProvider enabled={statusEnabled}>
+    <StatusProvider enabled={statusEnabled} incidents={incidents}>
       <EditModeProvider isAdmin={editable} initialEditing={editable && edit}>
         {/* Your own changes to the board, which only you see (#642): its
             menus turn Customize on too (#643). */}

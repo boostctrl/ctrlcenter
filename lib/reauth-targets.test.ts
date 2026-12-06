@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { newInstance, type WebhookButton, type WidgetInstance } from "./schema";
-import { alertChannelsChangeTarget, alertChannelsRedirect, webhookButtonsChangeTarget, widgetsChangeTarget } from "./reauth-targets";
+import { alertChannelsChangeTarget, alertChannelsCredentialsChanged, alertChannelsRedirect, webhookButtonsChangeTarget, widgetsChangeTarget } from "./reauth-targets";
 
 // Which saves re-point where a secret is sent, and so need a recent
 // confirmation (#378).
@@ -66,6 +66,20 @@ describe("alertChannelsChangeTarget", () => {
 
 // A saved channel's stored token sent somewhere new, or its messages to
 // someone new (#621).
+// #768: what Recent activity names as a channel's credential edit.
+describe("alertChannelsCredentialsChanged", () => {
+  const gotify = { id: "go", type: "gotify" as const, name: "Phone", url: "https://gotify.lan", token: "app-token", chatId: "", userKey: "" };
+  const mail = { id: "em", type: "email" as const, name: "", smtp: { host: "smtp.lan", port: 587, user: "me", pass: "pw", to: "me@lan" } };
+  it("names a saved channel whose address, token or mail server changed, and a new one with an address", () => {
+    expect(alertChannelsCredentialsChanged([gotify, mail], [gotify, mail])).toEqual([]);
+    expect(alertChannelsCredentialsChanged([{ ...gotify, name: "Phone 2" }], [gotify])).toEqual([]);
+    expect(alertChannelsCredentialsChanged([{ ...gotify, token: "new" }], [gotify]).map((c) => c.id)).toEqual(["go"]);
+    expect(alertChannelsCredentialsChanged([{ ...mail, smtp: { ...mail.smtp, to: "you@lan" } }], [mail]).map((c) => c.id)).toEqual(["em"]);
+    expect(alertChannelsCredentialsChanged([gotify, { ...gotify, id: "go2" }], [gotify]).map((c) => c.id)).toEqual(["go2"]);
+    expect(alertChannelsCredentialsChanged([{ ...gotify, id: "blank", url: "", token: "" }], [])).toEqual([]);
+  });
+});
+
 describe("alertChannelsRedirect", () => {
   const telegram = { id: "tg", type: "telegram" as const, url: "", token: "bot-token", chatId: "1234", userKey: "" };
   const gotify = { id: "go", type: "gotify" as const, url: "https://gotify.lan", token: "app-token", chatId: "", userKey: "" };

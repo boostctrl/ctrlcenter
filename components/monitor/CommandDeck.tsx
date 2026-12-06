@@ -64,7 +64,7 @@ function StatusCore({
     <div
       role="img"
       aria-label={n > 0 ? `${online} of ${n} services answering` : "No services connected"}
-      className="relative mx-auto h-44 w-44 shrink-0 lg:h-48 lg:w-48"
+      className="relative mx-auto h-28 w-28 shrink-0 sm:h-44 sm:w-44 lg:h-48 lg:w-48"
     >
       <span aria-hidden className={`absolute inset-6 rounded-full opacity-25 blur-2xl ${glow}`} />
       <svg aria-hidden viewBox="0 0 120 120" className="absolute inset-0 h-full w-full">
@@ -102,9 +102,9 @@ function StatusCore({
         </g>
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <span className="text-4xl font-bold tracking-tight tabular-nums text-ink-90">
+        <span className="text-3xl font-bold tracking-tight tabular-nums text-ink-90 sm:text-4xl">
           {online}
-          {n > 0 && <span className="text-lg font-semibold text-ink-45">/{n}</span>}
+          {n > 0 && <span className="text-base font-semibold text-ink-45 sm:text-lg">/{n}</span>}
         </span>
         <span className="mt-1.5 text-[10px] font-semibold tracking-[0.18em] text-ink-50 uppercase">
           {n > 0 ? "online" : "connected"}
@@ -430,10 +430,12 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
 
   return (
     <section aria-label="System health" className="glass-card flex flex-col overflow-hidden [--surface-lift:0px]">
-      <div className="grid gap-x-10 gap-y-6 p-6 lg:grid-cols-[12rem_minmax(0,1fr)] lg:items-center lg:p-8">
+      {/* On a phone a smaller ring sits beside the verdict, so the numbers
+          start on the first screen (#772). */}
+      <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-5 gap-y-5 p-5 sm:grid-cols-1 sm:items-stretch sm:gap-x-10 sm:gap-y-6 sm:p-6 lg:grid-cols-[12rem_minmax(0,1fr)] lg:items-center lg:p-8">
         <StatusCore entries={entries} online={live + stale} tone={tone} />
 
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="contents sm:flex sm:min-w-0 sm:flex-col sm:gap-6">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
               <p className="text-[10px] font-semibold tracking-[0.18em] text-ink-50 uppercase">System status</p>
@@ -458,7 +460,7 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
           </div>
 
           {vitals.length > 0 && (
-            <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+            <ul className="col-span-2 grid grid-cols-2 gap-2.5 sm:col-span-1 sm:grid-cols-3 xl:grid-cols-4">
               {vitals.map((v) => (
                 <li key={v.label} className="min-w-0">
                   <Link
@@ -468,11 +470,16 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
                     <span className="block truncate text-[10px] font-semibold tracking-[0.14em] text-ink-50 uppercase">
                       {v.label}
                     </span>
-                    <span className="mt-0.5 block truncate text-lg font-semibold tracking-tight tabular-nums text-ink-90">
+                    {/* Two lines on a phone's narrow tiles, not one cut short (#772). */}
+                    <span className="mt-0.5 block text-lg font-semibold tracking-tight tabular-nums text-ink-90 max-sm:line-clamp-2 sm:truncate">
                       {v.value}
                     </span>
                     {v.sub && (
-                      <span className={`block truncate text-xs ${v.tone ? TONE_TEXT[v.tone] : "text-ink-50"}`}>{v.sub}</span>
+                      <span
+                        className={`block text-xs max-sm:line-clamp-2 sm:truncate ${v.tone ? TONE_TEXT[v.tone] : "text-ink-50"}`}
+                      >
+                        {v.sub}
+                      </span>
                     )}
                     {/* The last hour, when there's a line to draw (#530). */}
                     {v.trend && <Sparkline data={v.trend} points={60} area className="mt-1.5 h-5 w-full" />}

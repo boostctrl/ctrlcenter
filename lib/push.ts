@@ -10,7 +10,10 @@ const state = globalSingleton("__ctrlcenterPush", () => ({
   // every push app gets one full grace window rather than reading as down.
   startedAt: Date.now(),
   last: new Map<string, number>(),
+  // When this process first checked each push app (#766).
+  seen: new Map<string, number>(),
 }));
+state.seen ??= new Map(); // tolerate a state created by an older build
 
 export function recordPush(appId: string, at = Date.now()): void {
   state.last.set(appId, at);
@@ -19,6 +22,20 @@ export function recordPush(appId: string, at = Date.now()): void {
 // The last ping for an app, or the process start when none arrived since.
 export function lastPushAt(appId: string): number {
   return state.last.get(appId) ?? state.startedAt;
+}
+
+// Whether a ping has come for an app since this process started.
+export function pingedSinceStart(appId: string): boolean {
+  return state.last.has(appId);
+}
+
+// When this process first checked an app: for one added while it runs,
+// about when it was added (#766).
+export function firstCheckedAt(appId: string, now = Date.now()): number {
+  const at = state.seen.get(appId);
+  if (at !== undefined) return at;
+  state.seen.set(appId, now);
+  return now;
 }
 
 // A fresh push token: 144 random bits, URL-safe.
@@ -30,4 +47,5 @@ export function newPushToken(): string {
 export function resetPushState(startedAt = Date.now()): void {
   state.startedAt = startedAt;
   state.last.clear();
+  state.seen.clear();
 }

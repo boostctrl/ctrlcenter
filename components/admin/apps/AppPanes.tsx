@@ -147,7 +147,7 @@ const SPLIT_DNS_URL = "https://github.com/boostctrl/ctrlcenter#status-checks-and
 
 function Uptime({ id, status, checkType }: { id: string; status: AppStatus | undefined; checkType: CheckType }) {
   const { timezone, zoneTag } = useLocalePrefs();
-  const [history, setHistory] = useState<{ points: BarPoint[]; uptime: number | null } | null>(null);
+  const [history, setHistory] = useState<{ points: BarPoint[]; uptime: number | null; since: number | null } | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {
       try {
@@ -159,7 +159,11 @@ function Uptime({ id, status, checkType }: { id: string; status: AppStatus | und
         const body = await res.json();
         if (signal.aborted) return;
         const points = body?.app?.series?.d30;
-        setHistory({ points: Array.isArray(points) ? points : [], uptime: body?.app?.uptime?.d30 ?? null });
+        setHistory({
+          points: Array.isArray(points) ? points : [],
+          uptime: body?.app?.uptime?.d30 ?? null,
+          since: typeof body?.app?.since === "number" ? body.app.since : null,
+        });
       } catch {
         // The state line still reads; the strip waits for the next try.
       }
@@ -192,7 +196,7 @@ function Uptime({ id, status, checkType }: { id: string; status: AppStatus | und
         </p>
       )}
       {history && history.points.length > 0 ? (
-        <StatusTimeline points={history.points} timeZone={timezone} zoneTag={zoneTag} range="d30" uptimePct={history.uptime} />
+        <StatusTimeline points={history.points} timeZone={timezone} zoneTag={zoneTag} range="d30" uptimePct={history.uptime} since={history.since} />
       ) : (
         <p className="text-xs text-ink-40">{history ? "No recorded history yet." : "Loading its history…"}</p>
       )}

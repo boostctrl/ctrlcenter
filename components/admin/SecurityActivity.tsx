@@ -28,6 +28,7 @@ const LABEL: Record<SecurityEventKind, string> = {
   "secret.revealed": "Revealed a stored secret",
   "export.secrets": "Exported with secrets",
   "integration.changed": "Integration address or credentials changed",
+  "channel.changed": "Alert channel address or credentials changed",
   "actions.enabled": "Dashboard actions turned on",
   action: "Dashboard action",
   "account.created": "Account added",

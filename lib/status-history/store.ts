@@ -478,6 +478,12 @@ export function priorDownStreaks(
   return out;
 }
 
+// Whether an app has any history: a reading or an hour's tally. One without
+// is new, and a push app's first wait is shown as such (#766).
+export function hasHistory(id: string): boolean {
+  return (state.store.get(id)?.size ?? 0) > 0 || (state.recent.get(id)?.length ?? 0) > 0;
+}
+
 // When each of these apps' open outage began, for those that have one. The
 // poller reads it BEFORE recordResults, which closes the outage of an app
 // that is back, to tell the recovery alert how long it lasted (#566).
@@ -523,9 +529,12 @@ export function recordResults(
       // flapping app look uniformly slow. msCount is bumped alongside msSum so
       // the average divides by the samples that actually contributed (never by
       // `up`, which on pre-upgrade hours counts checks with no ms recorded).
-      b.msCount++;
-      b.msSum += r.ms;
-      if (r.ms > b.msMax) b.msMax = r.ms;
+      // A push check times nothing (#766), so it adds none.
+      if (!r.untimed) {
+        b.msCount++;
+        b.msSum += r.ms;
+        if (r.ms > b.msMax) b.msMax = r.ms;
+      }
     } else if (maint) {
       b.maint++;
     } else {
@@ -539,7 +548,7 @@ export function recordResults(
     // readings only, matching the bucket accumulators; a down reading keeps ms
     // undefined so the read path never averages its time-to-failure.
     const reading: Reading = { t: at, up: r.up };
-    if (r.up) reading.ms = r.ms;
+    if (r.up && !r.untimed) reading.ms = r.ms;
     if (maint) reading.maint = true;
     const list = state.recent.get(r.id) ?? [];
     list.push(reading);

@@ -301,8 +301,11 @@ export default function StatusDetail({
   const outageStart =
     live && isOutage(live) && detail?.downSince != null ? detail.downSince : null;
   const dur = outageStart != null ? downDuration(outageStart, now) : null;
+  // A push app nothing has pinged yet has no reading (#766).
   const liveDetail = !live
-    ? "Checking…"
+    ? check.type === "push"
+      ? "Waiting for the first ping"
+      : "Checking…"
     : live.maintenance
       ? "Under maintenance"
       : live.up
@@ -311,10 +314,12 @@ export default function StatusDetail({
         : check.type === "push"
           ? "Pinging on schedule"
           : `${live.status ? `HTTP ${live.status}` : "Reachable"} · ${live.ms}ms`
-      : dur
+      : // When it went down, in words (#771): a tooltip a phone can't open
+        // held it.
+        dur && outageStart != null
         ? live.status
-          ? `Down for ${dur} · HTTP ${live.status}`
-          : `Unreachable for ${dur}${live.reason ? ` · ${live.reason}` : ""}`
+          ? `Down since ${instantLabel(outageStart, timezone, zoneTag)}, for ${dur} · HTTP ${live.status}`
+          : `Unreachable since ${instantLabel(outageStart, timezone, zoneTag)}, for ${dur}${live.reason ? ` · ${live.reason}` : ""}`
         : live.status
           ? `Down · HTTP ${live.status}`
           : `Unreachable${live.reason ? ` · ${live.reason}` : ""}`;
@@ -345,11 +350,6 @@ export default function StatusDetail({
             {app.subtitle ? `${app.subtitle} · ${host(app.url)}` : host(app.url)}
           </p>
           <p
-            title={
-              outageStart != null
-                ? `down since ${instantLabel(outageStart, timezone, zoneTag)}`
-                : undefined
-            }
             className={`text-sm ${
               live?.maintenance
                 ? "text-status-info"
@@ -362,9 +362,14 @@ export default function StatusDetail({
           >
             {liveDetail}
           </p>
+          {/* Under the state on a phone, which it squeezed into a narrow
+              column beside it (#771). */}
+          {checkedAt !== null && (
+            <p className="mt-0.5 text-xs text-ink-40 sm:hidden">Updated {relativeTime(checkedAt, now)}</p>
+          )}
         </div>
         {checkedAt !== null && (
-          <p className="shrink-0 text-xs text-ink-40">
+          <p className="shrink-0 text-xs text-ink-40 max-sm:hidden">
             Updated {relativeTime(checkedAt, now)}
           </p>
         )}
@@ -429,6 +434,7 @@ export default function StatusDetail({
             zoneTag={zoneTag}
             range={range}
             uptimePct={uptime}
+            since={detail?.since ?? null}
             detail
           />
         ) : (

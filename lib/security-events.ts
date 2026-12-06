@@ -34,6 +34,8 @@ export const SECURITY_EVENT_KINDS = [
   "secret.revealed",
   "export.secrets",
   "integration.changed",
+  // An alert channel's address or credentials (#768).
+  "channel.changed",
   "actions.enabled",
   "action",
   // Accounts (#423): made, edited, removed by an admin, and a password

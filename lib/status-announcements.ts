@@ -185,3 +185,12 @@ export function maintenanceApps(list: StatusAnnouncement[], now: number): Set<st
   }
   return out;
 }
+
+// The titles of the incident announcements in force now (#767): the status
+// headline takes them while nothing shown is down.
+export function activeIncidents(
+  list: readonly Pick<StatusAnnouncement, "kind" | "title" | "startsAt" | "endsAt">[],
+  now: number
+): string[] {
+  return list.filter((a) => a.kind === "incident" && announcementState(a, now) === "active").map((a) => a.title.trim());
+}

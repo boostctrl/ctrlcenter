@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
-import { relativeTime } from "@/components/StatusTimeline";
+import { relativeTime, timeUntil } from "@/components/StatusTimeline";
 import { apiErrorMessage } from "../apiError";
 import { forgetAccounts } from "../AudiencePicker";
 import { useConfirm } from "../Confirm";
@@ -578,7 +578,7 @@ export default function PeopleManager({
                         title={t.name}
                         line={[
                           t.scope === "actions" ? "Read and act" : "Read",
-                          t.expiresAt === null ? "doesn't expire" : t.expiresAt <= now ? "expired" : `expires ${relativeTime(t.expiresAt, now)}`,
+                          t.expiresAt === null ? "doesn't expire" : t.expiresAt <= now ? "expired" : `expires ${timeUntil(t.expiresAt, now)}`,
                           t.lastUsedAt ? `last used ${relativeTime(t.lastUsedAt, now)}` : "never used",
                         ].join(" · ")}
                       >

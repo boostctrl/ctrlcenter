@@ -22,6 +22,13 @@ export type AppStatus = {
   // refused", "Timed out after 5s". Only ever from the fixed list in
   // check-failure.ts, so it is safe on a public page and in an alert.
   reason?: string;
+  // Nothing was timed (#766): a push check makes no request, so its `ms` is
+  // no latency, and is kept out of the latency figures.
+  untimed?: boolean;
+  // Neither up nor down yet (#766): a push app nothing has pinged, within
+  // its first interval. Not recorded, published or alerted on, so pages
+  // show it as waiting for its first check.
+  pending?: boolean;
 };
 
 // A real outage: down and not under maintenance.
@@ -225,11 +232,17 @@ export type BarPoint = { at: string; uptime: number | null; ms: number | null; m
 //
 // `tag` names the zone after a label with a clock time in it, where the
 // visitor's zone isn't the site's (#747); a date alone goes without.
+//
+// `within` narrows a sub-day range to the instants there's data for (#769):
+// from the first check, up to now. A bar before the first check in its hour
+// takes the hour's ratio, so the worst bar could name a window that began
+// before anything was checked, or that ends in the future.
 export function formatBarLabel(
   at: string,
   timeZone: string,
   spanMs?: number,
-  tag = ""
+  tag = "",
+  within?: { from?: number | null; to?: number }
 ): string {
   // Single poll: `YYYY-MM-DDThh:mm` → local date + time.
   if (at.length >= 16) {
@@ -239,10 +252,11 @@ export function formatBarLabel(
     const start = new Date(`${at}:00Z`);
     // With a bucket width, show the range it covers instead of an instant.
     if (spanMs && spanMs > 0) {
-      return withZone(
-        formatRangeInZone(start, new Date(start.getTime() + spanMs), timeZone, opts),
-        tag
-      );
+      let from = start.getTime();
+      let to = from + spanMs;
+      if (within?.from != null && within.from > from && within.from < to) from = within.from;
+      if (within?.to != null && within.to < to && within.to > from) to = within.to;
+      return withZone(formatRangeInZone(new Date(from), new Date(to), timeZone, opts), tag);
     }
     return withZone(formatInZone(start, timeZone, opts), tag);
   }
@@ -290,7 +304,9 @@ export function timelineSummary(
   timeZone: string,
   range: StatusRangeKey,
   windowPct?: number | null,
-  tag = ""
+  tag = "",
+  // The first check and now (#769), to keep the worst window within them.
+  within?: { from?: number | null; to?: number }
 ): string {
   const rangeLabel = STATUS_RANGES.find((r) => r.key === range)?.label ?? "";
   const withData = points.filter(
@@ -306,7 +322,7 @@ export function timelineSummary(
   // TIMELINE_BARS long but the detail page's large graph is DETAIL_BARS, and
   // the worst-bucket callout must span what its bar really covers.
   const bucketMs = STATUS_RANGE_MS[range] / points.length;
-  const worstLabel = formatBarLabel(worst.at, timeZone, bucketMs, tag);
+  const worstLabel = formatBarLabel(worst.at, timeZone, bucketMs, tag, within);
   return `${rangeLabel} uptime timeline: ${pct.toFixed(1)}% up, worst ${worstLabel} at ${worst.uptime.toFixed(1)}% up`;
 }
 
@@ -394,14 +410,19 @@ export type AppDetail = AppHistory & { outages: OutageEntry[] };
 export type StatusDetailResponse = { generatedAt: number; app: AppDetail };
 
 // The summary line for the status banner / dashboard pill. Names the single down
-// service; collapses to "Multiple services down" beyond one.
+// service; collapses to "Multiple services down" beyond one. An incident
+// announcement in force (#767) is the headline while nothing shown is
+// down: it told of an outage under "All systems operational".
 export function statusMessage(
   downNames: string[],
   total: number,
-  maintenanceNames: string[] = []
+  maintenanceNames: string[] = [],
+  incidents: string[] = []
 ): string {
   if (total === 0) return "Checking services…";
   if (downNames.length === 0) {
+    if (incidents.length === 1) return incidents[0] || "Incident in progress";
+    if (incidents.length > 1) return "Incidents in progress";
     if (maintenanceNames.length === 1) return `${maintenanceNames[0]} is under maintenance`;
     if (maintenanceNames.length > 1) return "Maintenance in progress";
     return "All systems operational";

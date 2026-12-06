@@ -10,6 +10,7 @@ import {
   type BarPoint,
 } from "@/lib/status";
 import { formatInZone, withZone } from "@/lib/datetime";
+import { useNow } from "./useNow";
 
 // Shared display primitives for the status pages: the uptime heartbeat strip,
 // the live-state dot, and the small time/format helpers the /status rows and
@@ -40,15 +41,27 @@ export function host(url: string): string {
   }
 }
 
+// Whole units, counted down as downDuration counts, so "Updated 3m ago"
+// never reads as longer than an outage "for 3m" that began before it (#771).
+function span(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86_400) return `${Math.floor(s / 3600)}h`;
+  return `${Math.floor(s / 86_400)}d`;
+}
+
+// How long ago: "3m ago". A server's time a little ahead of this clock
+// reads as "just now".
 export function relativeTime(from: number, now: number): string {
-  const s = Math.max(0, Math.round((now - from) / 1000));
-  if (s < 5) return "just now";
-  if (s < 60) return `${s}s ago`;
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m}m ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.round(h / 24)}d ago`;
+  const ms = Math.max(0, now - from);
+  return ms < 5000 ? "just now" : `${span(ms)} ago`;
+}
+
+// How long until a time still to come, as a token's expiry: "in 2d".
+export function timeUntil(to: number, now: number): string {
+  const ms = Math.max(0, to - now);
+  return ms < 5000 ? "now" : `in ${span(ms)}`;
 }
 
 // How long an outage has run, compact by scale so it fits a tight detail line:
@@ -127,6 +140,7 @@ export const StatusTimeline = memo(function StatusTimeline({
   zoneTag = "",
   range,
   uptimePct,
+  since = null,
   detail = false,
 }: {
   points: BarPoint[];
@@ -141,6 +155,9 @@ export const StatusTimeline = memo(function StatusTimeline({
   // screen reader hears the same figure the page shows (the bucket-mean
   // fallback can drift a few tenths from it).
   uptimePct: number | null;
+  // When the app's history begins, so the spoken worst window starts no
+  // earlier, nor ends after now (#769).
+  since?: number | null;
   // The detail page's large-graph variant: a taller strip, and hairline gaps
   // below sm so its 90 bars still fit a phone's width.
   detail?: boolean;
@@ -150,6 +167,8 @@ export const StatusTimeline = memo(function StatusTimeline({
   // arrows move this index, its bar shows a focus ring, and its detail is
   // announced/shown below. Cleared on Escape or blur.
   const [active, setActive] = useState<number | null>(null);
+  // Where the spoken worst window must end (#769).
+  const now = useNow(60_000);
   if (points.length === 0) return null;
   // Each bar covers this slice of the range's window. Passed to formatBarLabel
   // so a sub-day bucket reads as a range ("Jul 7, 5:54 – 6:42 PM") and a bar
@@ -195,7 +214,7 @@ export const StatusTimeline = memo(function StatusTimeline({
           arrow-key traversal below, not from dozens of focusable bars. */}
       <div
         role="img"
-        aria-label={timelineSummary(points, timeZone, range, uptimePct, zoneTag)}
+        aria-label={timelineSummary(points, timeZone, range, uptimePct, zoneTag, { from: since, to: now })}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onBlur={() => setActive(null)}
