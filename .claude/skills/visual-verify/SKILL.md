@@ -9,10 +9,27 @@ Render the standalone production build in headless Chromium and screenshot the
 affected pages. The dev server is not a substitute: standalone asset serving is
 the thing that breaks, and it only exists in the production build.
 
-`npm run smoke` (part of the quality gate, run in CI) already does steps 1–4
+**Start with `npm run look`** (#808). After `npm run build`, it does steps
+1–4 and 6 in one command, against the persona audit's populated instance
+(sample services answering every integration, a member, an app that's
+always down):
+
+```bash
+npm run look -- /admin/integrations /status --as member --phone --dark
+```
+
+Pages default to `/`; `--as` is `admin` (the default), `member` or
+`visitor`; without `--phone`/`--desktop` or `--light`/`--dark` it takes both.
+`--fresh` serves a new install waiting at setup, and `--instance <file>`
+reuses one started by the persona audit's `start.mjs`. It writes
+`look/<page>-<device>-<scheme>.png` (on a phone also `-screen.png`, the first
+screen as it shows), fails as the steps below do, and says where a page
+redirected. Then look at the pictures (step 5).
+
+`npm run smoke` (part of the quality gate, run in CI) also does steps 1–4
 for the main pages and writes screenshots to `smoke-screenshots/`. Use the
-manual steps below for pages it doesn't cover, other viewports, or a seeded
-config — and either way, look at the screenshots (step 5).
+manual steps below for a configuration of your own, or a viewport `look`
+doesn't offer — and either way, look at the screenshots (step 5).
 
 ## Steps
 

@@ -84,10 +84,12 @@ async function motionDone(page, timeoutMs = 3000) {
 }
 
 // Check one page. `context` is a Playwright BrowserContext (so callers control
-// cookies and color scheme); `screenshot` is an optional output path; `axe`
-// adds the accessibility audit; `before(page)` puts the page in a state worth
-// checking (opens a menu, selects a card) after it has loaded.
-export async function checkPage(context, url, { screenshot, axe = false, before } = {}) {
+// cookies and color scheme); `screenshot` is an optional output path for the
+// whole page, `screen` one for the first screen as it shows (a fixed bar sits
+// over the middle of a whole-page picture); `axe` adds the accessibility
+// audit; `before(page)` puts the page in a state worth checking (opens a
+// menu, selects a card) after it has loaded.
+export async function checkPage(context, url, { screenshot, screen, axe = false, before } = {}) {
   const origin = new URL(url).origin;
   const ours = (u) => u.startsWith(origin);
   const failures = [];
@@ -146,6 +148,7 @@ export async function checkPage(context, url, { screenshot, axe = false, before 
     }
   }
   if (screenshot) await page.screenshot({ path: screenshot, fullPage: true });
+  if (screen) await page.screenshot({ path: screen });
   const finalUrl = page.url();
   await page.close();
   return { failures, warnings, finalUrl };

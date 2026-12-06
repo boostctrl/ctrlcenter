@@ -97,9 +97,11 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   install webkit` once, or `WEBKIT_PATH`).
 - Claude Code lints each script it edits (`.claude/settings.json`), so an
   ESLint error comes back at the edit rather than at `npm run lint`.
-- For visual changes, also look at the pages you changed: copy `.next/static`
-  into the standalone output and drive it with Playwright Chromium. HTML-only
-  smoke tests pass even when the CSS is missing — actually render the page.
+- For visual changes, also look at the pages you changed:
+  `npm run look -- /admin/apps /status` serves the build with sample data and
+  screenshots each page at a phone's and a desktop's width, light and dark,
+  as the admin (or `--as member`, `--as visitor`) into `look/` (#808). Open
+  the pictures: HTML-only smoke tests pass even when the CSS is missing.
 
 ## UI conventions
 

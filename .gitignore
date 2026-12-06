@@ -68,5 +68,8 @@ next-env.d.ts
 # browser smoke-test screenshots (npm run smoke)
 /smoke-screenshots/
 
+# pictures from npm run look (#808)
+/look/
+
 # Claude Code agent worktrees
 /.claude/worktrees/

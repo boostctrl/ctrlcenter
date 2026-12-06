@@ -839,6 +839,12 @@ serves invented sample data on port 4010 the way each service's API would, and
 prints the integrations to add. The smoke run uses the same data for its
 Integrations screenshots.
 
+To see pages of the build as people meet them, `npm run look -- /admin/apps
+/status` (after `npm run build`) serves it with the same sample data and
+screenshots each page into `look/`, at a phone's and a desktop's width, in
+light and dark, signed in as the admin (`--as member` or `--as visitor` for
+the others).
+
 `npm run screenshots` (after `npm run build`) retakes the screenshots above
 into `docs/screenshots/`, or only those named (`npm run screenshots --
 dashboard status`). It serves the build with the sample configuration in
