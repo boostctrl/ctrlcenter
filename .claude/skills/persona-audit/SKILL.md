@@ -118,6 +118,12 @@ A persona sees symptoms and can be wrong. For each finding, with the source:
   it confirms that issue. A match closed: draft reopening it.
 - **Merge** findings two personas hit, and keep both personas in the draft:
   which people it reaches is part of how much it matters.
+- **Know the harness's own differences.** The instances run `server.js`
+  directly, not the Docker image, so the Security checklist's proxy row
+  reads "Can't tell … only when run from the Docker image" where a Docker
+  install sees it red. The sample services answer with fixed data (a
+  constant transfer speed, a fixed Seerr count): numbers that disagree
+  only because of that aren't findings.
 
 ## Drafts
 

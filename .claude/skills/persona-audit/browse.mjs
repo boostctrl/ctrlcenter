@@ -25,6 +25,10 @@
 // - "Sign in" also matches "Sign in with a passkey": pass `exact: true`.
 // - Each script is a fresh page load. Do what must happen on one page (fill
 //   a form, then save it) in one script.
+// - An editor's region is named for what it edits ("Edit Plex"), so typing a
+//   new name renames it: find the region before typing, and keep it.
+// - A label matches inside longer ones: "URL" also finds "Icon (slug or
+//   image URL)". Pass `exact: true`.
 // - The browser's clock is the instance's site time zone (instance.json
 //   `timeZone`), as for a person living there.
 // - The city search knows Chicago, Berlin and London (a stub); any other
