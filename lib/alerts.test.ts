@@ -2187,4 +2187,19 @@ describe("each channel's recent deliveries (#567)", () => {
     await retryDeliveries({ ...config, channels: [{ ...config.channels[0], enabled: false }] }, 5, Date.now() + 5 * MIN);
     expect(await lines("hook")).toEqual(["🔴 Alpha is down | dropped | its channel was switched off"]);
   });
+
+  // #753: so one that gets through after a fix says the channel works
+  // again, on its row and on the Overview.
+  it("logs a test and a sample as deliveries", async () => {
+    const config = alertsSchema.parse({ channels: [channel({ id: "hook", url: "https://hook.test" })] });
+    fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+    await sendTestAlert(config, "hook");
+    expect(await lines("hook")).toEqual(["Test alert | failed | HTTP 401"]);
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await sendTestAlert(config);
+    await sendSampleNotification(settingsSchema.parse({ alerts: config }), "sonarr-import", "hook");
+    const [sample, test] = await lines("hook");
+    expect(test).toBe("Test alert | sent | HTTP 204");
+    expect(sample).toMatch(/^Sample: .+ \| sent \| HTTP 204$/);
+  });
 });

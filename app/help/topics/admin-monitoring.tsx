@@ -349,9 +349,18 @@ export function Alerts() {
           section says why: what it was sent lately and what became of each
           (sent, being tried again, held for quiet hours, dropped), and the
           alerts it skipped and the reason, such as switched off, not one of
-          the events it sends, or narrowed to other apps. Its row in the
-          list says how its last delivery went. The last 20 deliveries and
-          the last 10 skips are kept, across restarts.
+          the events it sends, or narrowed to other apps. A test or a
+          sample is listed too. Its row in the list says how its last
+          delivery went. The last 20 deliveries and the last 10 skips are
+          kept, across restarts.
+        </P>
+        <P>
+          A channel whose latest alert failed, or is being tried again, is
+          listed on the Overview under <strong>Needs attention</strong>, and
+          Alerts carries a count in the sidebar, until a delivery gets
+          through: once it&apos;s fixed, <strong>Send test</strong> clears
+          it. So is a channel that&apos;s switched on but missing what it
+          needs to send, such as a chat ID.
         </P>
       </Part>
       <Part title="Quiet hours">

@@ -13,10 +13,12 @@ import { reasonInSentence } from "./check-failure";
 import { troubleTitle } from "./service-errors";
 import { announcementWindowLabel, visibleAnnouncements } from "./status-announcements";
 import type { ChecklistRow } from "./security-checklist";
+import { GAVE_UP, TOO_MANY, type DeliveryEntry } from "./delivery-log-shape";
 
 export type OverviewLevel = "bad" | "warn" | "info";
-// `checks`: an app whose check passes on a proxy's error (#667).
-export type OverviewArea = "apps" | "checks" | "integrations" | "people" | "security" | "discovery";
+// `checks`: an app whose check passes on a proxy's error (#667); `alerts`:
+// a channel whose alerts aren't getting through (#753).
+export type OverviewArea = "apps" | "checks" | "integrations" | "alerts" | "people" | "security" | "discovery";
 
 // One thing to act on, with where it is fixed.
 export type AttentionItem = {
@@ -177,6 +179,10 @@ export type OverviewFacts = {
     passkeys: number;
   }[];
   checklist: ChecklistRow[];
+  // The alert channels switched on, while alerts are (#753): what each
+  // still needs before it can send, and its latest deliveries, newest
+  // first. Left out when nothing is sent.
+  channels?: { id: string; name: string; missing: string[]; recent: DeliveryEntry[] }[];
   // What waits in the Apps page's inbox of services found (#663), by name;
   // null when nothing is read for it.
   found?: string[] | null;
@@ -210,6 +216,36 @@ function downFor(ms: number): string {
   const days = Math.floor(hrs / 24);
   const d = `${days} day${days === 1 ? "" : "s"}`;
   return hrs % 24 ? `${d} ${hrs % 24} hr` : d;
+}
+
+// How a channel's deliveries stand (#753), from its log, newest first: by
+// its latest try. Held and skipped lines aren't tries, and nor is a line
+// dropped because the channel no longer wanted it (switched off, narrowed).
+// A line waiting behind one being tried again reads as that one; waiting
+// lines happen only while the channel has a queue, so one with none to
+// read is still a channel that isn't taking alerts.
+export function deliveryTrouble(recent: readonly DeliveryEntry[]): { level: "bad" | "warn"; entry: DeliveryEntry } | null {
+  let waiting: DeliveryEntry | null = null;
+  for (const e of recent) {
+    if (e.outcome === "failed" || (e.outcome === "dropped" && (e.detail.startsWith(GAVE_UP) || e.detail === TOO_MANY)))
+      return { level: "bad", entry: e };
+    if (e.outcome === "retrying") return { level: "warn", entry: e };
+    if (e.outcome === "waiting") waiting ??= e;
+    if (e.outcome === "sent") break;
+  }
+  return waiting ? { level: "warn", entry: waiting } : null;
+}
+
+// What became of a failing channel's latest try, as a sentence or two.
+function troubleDetail(e: DeliveryEntry, now: number): string {
+  // A test that failed a moment ago didn't fail "1 min ago".
+  const ago = now - e.at < 60_000 ? "just now" : `${downFor(now - e.at)} ago`;
+  const fix = "Fix the channel, then send it a test.";
+  if (e.outcome === "failed") return `The last one failed ${ago}: ${sentence(e.detail)} ${fix}`;
+  if (e.outcome === "dropped" && e.detail === TOO_MANY) return `Alerts were dropped ${ago}: too many were waiting to be tried again. ${fix}`;
+  if (e.outcome === "dropped") return `The last one was given up on ${ago}, after an hour of tries: ${sentence(e.detail.slice(GAVE_UP.length))} ${fix}`;
+  if (e.outcome === "retrying") return `The last try failed ${ago}: ${sentence(e.detail.split(";")[0])} It's tried again for up to an hour.`;
+  return `An alert has waited ${downFor(Math.max(0, now - e.at))}: ${sentence(e.detail)}`;
 }
 
 export function buildOverview(f: OverviewFacts): Overview {
@@ -309,6 +345,33 @@ export function buildOverview(f: OverviewFacts): Overview {
     });
   }
   const unhealthy = failing.length + troubled.filter((i) => i.level === "bad").length;
+
+  // Alert channels whose alerts aren't getting through (#753): one that
+  // can't send for want of a field, or whose latest try failed. Without
+  // this the Overview could say All clear while no alert would reach
+  // anyone. Each opens in its editor, where it is fixed and tested.
+  const channelsOut: AttentionItem[] = [];
+  for (const ch of f.channels ?? []) {
+    const trouble = ch.missing.length === 0 ? deliveryTrouble(ch.recent) : null;
+    if (ch.missing.length === 0 && !trouble) continue;
+    channelsOut.push({
+      id: `alert:${ch.id}`,
+      level: trouble?.level ?? "bad",
+      area: "alerts",
+      title:
+        ch.missing.length > 0
+          ? `Alerts to ${ch.name} can't be sent`
+          : trouble!.level === "bad"
+            ? `Alerts to ${ch.name} aren't getting through`
+            : `Alerts to ${ch.name} are being tried again`,
+      detail:
+        ch.missing.length > 0 ? `It needs ${namesLine(ch.missing)} before it can send anything.` : troubleDetail(trouble!.entry, f.now),
+      where: "Alerts",
+      action: "Open channel",
+      href: edit("alerts", ch.id),
+    });
+  }
+  attention.push(...channelsOut);
 
   // Accounts an admin requires a second factor of, that have none: until
   // they do, they reach only their own page. A passkey counts (#575).
@@ -483,6 +546,8 @@ export function buildOverview(f: OverviewFacts): Overview {
   else if (troubled.length > 0)
     badges.integrations =
       unhealthy > 0 ? { text: plural(unhealthy, "problem"), level: "bad" } : { text: plural(troubled.length, "problem"), level: "warn" };
+  const channelsWorst = worst(channelsOut.map((a) => a.level));
+  if (channelsWorst) badges.alerts = { text: String(channelsOut.length), level: channelsWorst };
   if (found.length > 0) badges.apps = { text: `${found.length} new`, level: "info" };
   if (unprotected.length > 0) badges.people = { text: String(unprotected.length), level: "warn" };
   if (flagged.length > 0)

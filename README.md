@@ -167,7 +167,8 @@ Built with Next.js 16, React 19, and Tailwind v4.
 - **Admin portal.** A password-gated UI to manage apps, bookmarks, and settings
   without touching YAML, one sidebar with a page per subject. It opens on an
   **Overview** of what needs you, worst first (an app down, an integration
-  that can't be reached, a security checklist row), each with a link to where
+  that can't be reached, alerts that aren't getting through, a security
+  checklist row), each with a link to where
   it is fixed; the sidebar carries the same counts on every page, and **Jump
   to a setting** (press `/`) finds a page or a setting by name. Every list is
   edited in place — apps, bookmarks, boards and widgets, integrations, themes,

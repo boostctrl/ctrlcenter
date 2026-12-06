@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { buildOverview, isOverview, type OverviewFacts } from "./admin-overview";
+import { buildOverview, deliveryTrouble, isOverview, type OverviewFacts } from "./admin-overview";
+import type { DeliveryEntry } from "./delivery-log-shape";
 import type { ChecklistRow } from "./security-checklist";
 
 const NOW = Date.parse("2026-07-10T12:00:00Z");
@@ -437,5 +438,110 @@ describe("the Overview counts services found (#663)", () => {
     const down = Array.from({ length: 5 }, (_, i) => ({ app: app(`a${i + 1}`), status: { up: false, status: 502, ms: 20 } }));
     const o = buildOverview(facts({ apps: down, found: ["Sonarr"] }));
     expect(o.attention.map((a) => a.id)).toEqual(["app:a1", "app:a2", "app:a3", "apps:more", "discovery:new"]);
+  });
+});
+
+// #753: an alert channel whose alerts aren't getting through, read from its
+// delivery log as the Alerts page keeps it.
+describe("the Overview names an alert channel that isn't getting through (#753)", () => {
+  const MIN = 60_000;
+  const line = (outcome: DeliveryEntry["outcome"], detail: string, ago = 5): DeliveryEntry => ({
+    at: NOW - ago * MIN,
+    what: "🔴 Plex is down",
+    outcome,
+    detail,
+  });
+  const phone = (recent: DeliveryEntry[], missing: string[] = []) => ({ id: "phone", name: "Phone", missing, recent });
+
+  it("lists one whose latest delivery failed, linking to its editor, and counts it beside Alerts", () => {
+    const o = buildOverview(facts({ channels: [phone([line("failed", "HTTP 401", 125), line("sent", "HTTP 204", 600)])] }));
+    expect(o.attention).toEqual([
+      {
+        id: "alert:phone",
+        level: "bad",
+        area: "alerts",
+        title: "Alerts to Phone aren't getting through",
+        detail: "The last one failed 2 hr 5 min ago: HTTP 401. Fix the channel, then send it a test.",
+        where: "Alerts",
+        action: "Open channel",
+        href: "/admin/alerts?edit=phone",
+      },
+    ]);
+    expect(o.badges.alerts).toEqual({ text: "1", level: "bad" });
+    expect(o.badges.overview).toEqual({ text: "1", level: "bad" });
+  });
+
+  it("lists one given up on after an hour, or dropped for too many waiting", () => {
+    const gaveUp = buildOverview(facts({ channels: [phone([line("dropped", "after an hour: HTTP 500")])] }));
+    expect(gaveUp.attention[0]).toMatchObject({
+      level: "bad",
+      detail: "The last one was given up on 5 min ago, after an hour of tries: HTTP 500. Fix the channel, then send it a test.",
+    });
+    const tooMany = buildOverview(facts({ channels: [phone([line("dropped", "too many waiting to be tried again")])] }));
+    expect(tooMany.attention[0].detail).toBe("Alerts were dropped 5 min ago: too many were waiting to be tried again. Fix the channel, then send it a test.");
+    // A test that failed a moment ago.
+    const test = buildOverview(facts({ channels: [phone([{ ...line("failed", "HTTP 404"), at: NOW - 20_000, what: "Test alert" }])] }));
+    expect(test.attention[0].detail).toBe("The last one failed just now: HTTP 404. Fix the channel, then send it a test.");
+    expect(tooMany.attention[0]).toMatchObject({ level: "bad", title: "Alerts to Phone aren't getting through" });
+  });
+
+  it("says one is being tried again, as worth a look, even with a later one waiting behind it", () => {
+    const retrying = [line("retrying", "HTTP 503 on try 2; trying again", 3)];
+    for (const recent of [retrying, [line("waiting", "behind earlier ones the channel hasn't taken yet", 1), ...retrying]]) {
+      const o = buildOverview(facts({ channels: [phone(recent)] }));
+      expect(o.attention).toEqual([
+        expect.objectContaining({
+          level: "warn",
+          title: "Alerts to Phone are being tried again",
+          detail: "The last try failed 3 min ago: HTTP 503 on try 2. It's tried again for up to an hour.",
+        }),
+      ]);
+      expect(o.badges.alerts).toEqual({ text: "1", level: "warn" });
+    }
+  });
+
+  it("reads past held lines, and drops the channel no longer wanted, to the latest try", () => {
+    const held = line("held", "quiet hours, in the summary at 7:00 AM", 1);
+    expect(deliveryTrouble([held, line("failed", "HTTP 404", 30)])).toMatchObject({ level: "bad", entry: { detail: "HTTP 404" } });
+    expect(deliveryTrouble([held, line("sent", "HTTP 204", 30), line("failed", "HTTP 404", 60)])).toBeNull();
+    expect(deliveryTrouble([line("dropped", "alerts were switched off"), line("sent", "HTTP 204", 30)])).toBeNull();
+    // A note waiting in a down's place, with no try beneath it to read.
+    expect(deliveryTrouble([line("waiting", "one note in place of its down alert", 2), line("sent", "HTTP 204", 30)])).toMatchObject({
+      level: "warn",
+    });
+    expect(deliveryTrouble([])).toBeNull();
+  });
+
+  it("clears once a later delivery, or a test, gets through", () => {
+    const o = buildOverview(facts({ channels: [phone([{ ...line("sent", "HTTP 204", 1), what: "Test alert" }, line("failed", "HTTP 401", 60)])] }));
+    expect(o.attention).toEqual([]);
+    expect(o.badges).toEqual({});
+  });
+
+  it("lists one that can't send for want of a field, whatever its log says", () => {
+    const o = buildOverview(facts({ channels: [phone([line("sent", "HTTP 204")], ["a chat ID"])] }));
+    expect(o.attention).toEqual([
+      expect.objectContaining({
+        id: "alert:phone",
+        level: "bad",
+        title: "Alerts to Phone can't be sent",
+        detail: "It needs a chat ID before it can send anything.",
+      }),
+    ]);
+  });
+
+  it("puts them with the other red rows, worst first", () => {
+    const o = buildOverview(
+      facts({
+        channels: [phone([line("retrying", "HTTP 503; trying again for up to an hour")]), { ...phone([line("failed", "HTTP 404")]), id: "mail", name: "Mail" }],
+        checklist: [row("https", "warn", "Not on HTTPS")],
+      })
+    );
+    expect(o.attention.map((a) => [a.id, a.level])).toEqual([
+      ["alert:mail", "bad"],
+      ["alert:phone", "warn"],
+      ["security:https", "warn"],
+    ]);
+    expect(o.badges.alerts).toEqual({ text: "2", level: "bad" });
   });
 });

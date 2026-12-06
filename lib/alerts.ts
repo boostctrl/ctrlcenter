@@ -10,7 +10,7 @@ import {
   type AlertSubjectKind,
 } from "./alert-channels";
 import { loadAlertState, readBook, writeBook } from "./alert-state";
-import { deliveryRecordsWritten, recordDelivery } from "./delivery-log";
+import { GAVE_UP, TOO_MANY, deliveryRecordsWritten, recordDelivery } from "./delivery-log";
 import { log, hostOf, errorReason } from "./log";
 import { failureReason, reasonInSentence } from "./check-failure";
 import { resolveSecret } from "./secrets";
@@ -1041,7 +1041,7 @@ function enqueue(
     if (book.size <= MAX_PENDING) break;
     book.delete(key);
     log.warn("alert dropped: too many waiting to be tried again", { channel: p.label });
-    void recordDelivery(p.channel, { at: now, what: titleOf(p.out), outcome: "dropped", detail: "too many waiting to be tried again", ref: key });
+    void recordDelivery(p.channel, { at: now, what: titleOf(p.out), outcome: "dropped", detail: TOO_MANY, ref: key });
   }
   writeBook("deliveries", book);
   return ref;
@@ -1226,7 +1226,7 @@ export async function retryDeliveries(
         if (now - p.firstAt > RETRY_FOR_MS + RETRY_SLACK_MS) {
           drop(key);
           log.warn("alert dropped after an hour its channel couldn't take it", { channel: p.label, reason: p.reason, tries: p.tries });
-          await line("dropped", `after an hour: ${p.reason}`);
+          await line("dropped", `${GAVE_UP}${p.reason}`);
           continue;
         }
         if (p.lastTry > 0 && now - p.lastTry < intervalMs - RETRY_SLACK_MS) break;
@@ -1250,7 +1250,7 @@ export async function retryDeliveries(
             reason: result.detail,
             tries,
           });
-          await line(result.retry ? "dropped" : "failed", result.retry ? `after an hour: ${result.detail}` : result.detail);
+          await line(result.retry ? "dropped" : "failed", result.retry ? `${GAVE_UP}${result.detail}` : result.detail);
           continue;
         }
         book.set(key, { ...p, lastTry: now, tries, reason: result.detail });
@@ -1447,13 +1447,18 @@ export async function sendTestAlert(
     site,
   };
   const name = channelNamer(config.channels);
-  const results = await Promise.all(channels.map(async (ch) => testResult(ch.id, name(ch), await deliver(ch, out))));
+  const results = await Promise.all(channels.map(async (ch) => tried(ch, name(ch), "Test alert", await deliver(ch, out))));
   return { results };
 }
 
 // A test's or a sample's outcome, as the form shows it: never kept to try
-// again, so whether it could be is no business of the form's.
-const testResult = (id: string, label: string, { ok, detail }: Delivery): TestResult => ({ id, label, ok, detail });
+// again, so whether it could be is no business of the form's. It goes in
+// the channel's log too (#753), so one that gets through after a fix says
+// the channel works again, there and on the Overview.
+async function tried(ch: AlertChannel, label: string, what: string, { ok, detail }: Delivery): Promise<TestResult> {
+  await recordDelivery(ch.id, { at: Date.now(), what, outcome: ok ? "sent" : "failed", detail });
+  return { id: ch.id, label, ok, detail };
+}
 
 // Send a sample inbound-webhook event (#347, lib/notification-samples.ts)
 // through the real delivery path, so the admin can see the report options
@@ -1488,7 +1493,7 @@ export async function sendSampleNotification(
     },
   };
   const name = channelNamer(alerts.channels);
-  const results = await Promise.all(channels.map(async (ch) => testResult(ch.id, name(ch), await deliver(ch, out))));
+  const results = await Promise.all(channels.map(async (ch) => tried(ch, name(ch), `Sample: ${titleOf(out)}`, await deliver(ch, out))));
   return { results };
 }
 

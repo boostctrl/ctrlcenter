@@ -16,5 +16,11 @@ export type DeliveryEntry = {
 
 export type ChannelLog = { recent: DeliveryEntry[]; skipped: DeliveryEntry[] };
 
+// A dropped delivery's detail when the channel couldn't take it, as against
+// one it no longer wanted (switched off, narrowed, quiet hours): the
+// Overview tells a failing channel by these (#753).
+export const GAVE_UP = "after an hour: ";
+export const TOO_MANY = "too many waiting to be tried again";
+
 export const RECENT_PER_CHANNEL = 20;
 export const SKIPPED_PER_CHANNEL = 10;

@@ -15,8 +15,10 @@ export function AdminPortal() {
           worst first. An app that is down, an integration that can&apos;t
           be reached or that reports a problem of its own (an expired
           certificate, an unhealthy container, a pool nearly full: what
-          turns its tile red on Integrations), an account that has to set
-          up two-factor and hasn&apos;t, and anything red or amber on the
+          turns its tile red on Integrations), an alert channel that
+          can&apos;t send or whose last alert didn&apos;t get through, an
+          account that has to set up two-factor and hasn&apos;t, and
+          anything red or amber on the
           security checklist are each listed with a link to where it is fixed, and it says{" "}
           <em>All clear</em> when there is nothing. When one failure takes
           many apps or integrations down with it, the first three of each

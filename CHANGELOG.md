@@ -77,6 +77,13 @@ here.
   no weather. **As laid out** keeps the board's own layout, as before. Both
   hide the pointer, keep the screen on, reload after an upgrade, drift
   against burn-in and dim at night. (#649)
+- The admin Overview says when your alerts aren't getting through: an alert
+  channel whose last alert failed or is being tried again, or one that's
+  switched on but missing something it needs, such as a chat ID. Each is
+  listed under **Needs attention** with the reason and a link to the
+  channel, and Alerts carries a count in the sidebar. A channel's **Send
+  test** now shows in its **Recent deliveries**, so once you've fixed it,
+  a test that gets through clears the warning. (#753)
 
 ### Changed
 
