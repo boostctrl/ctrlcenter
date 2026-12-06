@@ -1,5 +1,8 @@
 # CtrlCenter 3.0 roadmap
 
+> This plan has shipped. Where CtrlCenter goes next is in
+> [DIRECTION.md](DIRECTION.md).
+
 _Analysis of `develop` @ `7b30a69` (v2.10.1), 2026-10-09. Built from three
 audits: the codebase (architecture, complexity, flexibility), the rendered app
 (desktop and mobile, light and dark, axe-core, keyboard, first run), and the

@@ -1,0 +1,110 @@
+# Where CtrlCenter is going
+
+_Agreed with the maintainer on 2026-12-06. Every milestone and feature
+answers to this; change it here when the direction changes. It picks up from
+[ROADMAP_3.0.md](ROADMAP_3.0.md), whose plan has shipped._
+
+## What it is
+
+One container that is a home lab's front door: the operator's console for
+what runs in the lab (what's up, what's down, what needs them, what the
+services themselves report), and the home dashboard the rest of the house
+opens. One YAML file, or the admin, sets it all up.
+
+## Who it's for
+
+1. **The operator, first.** Someone who runs a home lab (Docker, a NAS, a
+   media stack, a reverse proxy, the *arrs) and wants one place that says
+   what needs them, without running a monitoring stack. Technical, but not
+   necessarily a developer. Every service they run is a reason to add an
+   integration.
+2. **The household, through the home dashboard.** A few people who open it,
+   mostly without signing in, to reach their apps and see whether something
+   is broken. The home dashboard has to be excellent for them, on a phone
+   above all. What a member sees once signed in matters less.
+3. **Someone moving from another dashboard** (Homepage, Homarr, Dashy,
+   Homer, Heimdall, Flame, Uptime Kuma), who should get their setup across
+   in minutes.
+
+## Speed
+
+Speed is the advantage. CtrlCenter is younger than Homepage and Homarr, and
+it catches up by shipping large releases every week, at the pace of the
+last weeks: 210 issues closed between 3.3.0 (November 16) and 3.6.0-rc.1
+(December 6), 199 of them in the last eight days. Work waits for the
+week's release rather than going out in pieces; only a fix that matters
+ships on its own.
+
+The first gap a comparison finds is integrations: Homepage covers hundreds
+of services and Homarr over 50, while CtrlCenter connects to 14. Closing it
+through integration definitions (#755), one engine running a data file per
+service, is the plan's centre.
+
+## Quiet, for now
+
+CtrlCenter runs without attention until it's more mature: no announcements,
+listings or promotion. Outside contributors are welcome (CONTRIBUTING.md)
+but not sought.
+
+## What to protect
+
+- **A start page and a status page in one container**: history, outages
+  with notes, announcements, alerts worth trusting.
+- **Config as a file and as a UI**, both first-class: comments survive an
+  admin save, and the file can live in git.
+- **Depth where people live**: the *arrs, the media servers, the NAS get
+  full integrations with pages and actions, not just a number.
+- **Theming depth**, which no other dashboard comes close to.
+- **Security for a household**: named accounts, two-factor and passkeys,
+  sign-in through an OpenID provider or a proxy, safe defaults.
+- **Accessibility, checked on every change**: WCAG AA in light and dark,
+  keyboard, and a phone's width.
+- **Plain words**: the app, the Help and the release notes are written for
+  the person using it, not for a developer.
+
+## What it won't be
+
+- **A database app.** `config.yaml` stays the source of truth; status
+  history in SQLite is the one exception (#278).
+- **A container or server manager.** It shows state and offers a few safe
+  actions; Portainer, Proxmox and the NAS's own UI do the administering.
+- **A monitoring stack.** Checks and alerts sized for a home lab, not
+  metrics, dashboards of graphs or long-term storage.
+- **A cloud service.** No account with us and no telemetry. An install and
+  its visitors reach only what its features need (the weather and its
+  location lookup, the icon index, the services it's connected to, alert
+  channels), each listed in SECURITY.md and allowed by name in the
+  content-security policy.
+- **Multi-tenant.** One household or site per install.
+
+## The next weeks
+
+Releases go out on Sundays. Each milestone is a full week's work, listed in
+the order it's taken on: what isn't done by Sunday moves to the next week
+rather than holding the release, and a week that runs ahead pulls work from
+the next.
+
+| Week of | Release | What's in it |
+| --- | --- | --- |
+| Dec 7 | 3.6.0 early in the week; 3.7.0, with a candidate on Thursday | **Integrations as data, and everything the audits found.** The engine (#755) and its first batch (Pi-hole, Beszel, Immich, Lidarr, Readarr, Prowlarr, Transmission, Deluge, Uptime Kuma, Glances, Scrutiny, Speedtest Tracker) with Audiobookshelf. Every open persona-audit finding (#806, and the six on Backlog). Moving in: Flame (#756) and Homepage's Docker hosts (#750). The version in the app (#815), and the open bugs (#748, #749, #754). |
+| Dec 14 | 3.8.0 | **The long tail, and the home dashboard.** Home Assistant and Proxmox as full integrations (#651); another 15–20 services on the engine, from what home labs run most; a Prometheus `/metrics` reader (Traefik, Caddy, node-exporter); the home dashboard as the household meets it, signed out on a phone. |
+| Dec 21 | 3.9.0 | **What else the others have**: from a fresh comparison with Homepage, Homarr, Dashy and Glance, the gaps beyond integrations, the largest first. |
+| Dec 28 | 3.10.0 | The rest of that comparison, and the next batch of services. |
+
+## How we'll know it's working
+
+- Integrations: 14 today, 30 or more after 3.7.0, 50 or more after 3.8.0.
+- Each persona audit finds fewer things, and none that block a person.
+- Weekly releases rarely need a patch for something they broke.
+
+## Decided
+
+On 2026-12-06 the maintainer settled what the first draft asked:
+
+- **The household**: a few people, mostly signed out. The home dashboard is
+  what matters for them; the rest matters less.
+- **Visibility**: stay quiet until the project is more mature.
+- **Integrations**: the maintainer's own lab is largely covered; Prowlarr
+  and Audiobookshelf aren't yet, with more after them. The audience is home
+  lab users at large, so more integrations are always welcome.
+- **Pace**: larger releases. Speed is how CtrlCenter catches up.

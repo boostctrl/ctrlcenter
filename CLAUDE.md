@@ -7,10 +7,12 @@ work flows from idea to release.
 
 ## Who decides
 
-The maintainer sets CtrlCenter's direction and passes on what can't be seen
-from the repository: what people ask for elsewhere, what their own install
-shows. The primary developer (Claude Code) does the rest, within these
-limits, agreed on 2026-12-06:
+The maintainer sets CtrlCenter's direction
+([docs/DIRECTION.md](docs/DIRECTION.md): who it's for, the pace, what it
+won't be, the next weeks) and passes on what can't be seen from the
+repository: what people ask for elsewhere, what their own install shows.
+The primary developer (Claude Code) does the rest, within these limits,
+agreed on 2026-12-06:
 
 - **Decides alone:** bugs, triage, labels and milestones, refactors, dev
   tooling, dependency updates, persona audits, and patch releases for fixes.
