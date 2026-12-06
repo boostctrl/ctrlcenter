@@ -53,7 +53,9 @@ describe("a time's zone, named where it isn't the site's (#747)", () => {
     expect(zoneName("Europe/Berlin")).toBe("Berlin");
     expect(zoneName("America/Argentina/Buenos_Aires")).toBe("Buenos Aires");
     expect(zoneName("Asia/Kolkata")).toBe("Kolkata");
-    expect(zoneName("EST5EDT")).toBe("New York");
+    // A zone with no city in its id takes Intl's, where its ICU has one,
+    // else its offset: ICU versions differ on this one.
+    expect(["New York", "GMT-5"]).toContain(zoneName("EST5EDT"));
     expect(zoneName("UTC")).toBe("UTC");
     expect(zoneName("Etc/UTC")).toBe("UTC");
     // Etc/GMT+5 is five hours behind.

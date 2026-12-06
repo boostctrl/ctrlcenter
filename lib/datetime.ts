@@ -133,9 +133,9 @@ function zoneCity(id: string): string {
   return slash < 0 || id.startsWith("Etc/") ? "" : id.slice(slash + 1).replace(/_/g, " ");
 }
 
-// A zone's short name: its city, as given or as Intl spells it ("EST5EDT"
-// is New York's), else "UTC" or its offset ("GMT-5"; Etc/GMT+5's sign runs
-// the other way, which the offset reads right).
+// A zone's short name: its city, as given or as Intl spells it (some ICU
+// versions read "EST5EDT" as New York), else "UTC" or its offset ("GMT-5";
+// Etc/GMT+5's sign runs the other way, which the offset reads right).
 export function zoneName(timeZone: string): string {
   if (!isValidTimeZone(timeZone)) return "UTC";
   const canonical = canonicalZone(timeZone);
