@@ -84,6 +84,27 @@ describe("POST /api/config/import", () => {
     expect(config.apps.find((a) => a.name === "Sonarr")?.monitor).toBe(false);
   });
 
+  // #710: a keyword or DNS check came in as "Any response".
+  it("starts every imported check on a success or a redirect, as a hand-made one does", async () => {
+    const res = await add(
+      {
+        apps: [
+          { name: "Wiki page", url: "https://wiki.lan", group: "", check: { monitor: true, checkType: "keyword", keyword: "Main Page" } },
+          { name: "NAS name", url: "https://nas.lan", group: "", check: { monitor: true, checkType: "dns" } },
+          { name: "Kuma codes", url: "https://kuma.lan", group: "", check: { monitor: true, checkType: "keyword", keyword: "ok", expectStatus: "200-299" } },
+        ],
+      },
+      admin
+    );
+    expect(res.status).toBe(200);
+    const { readConfigInternal } = await import("@/lib/config");
+    const { apps } = await readConfigInternal();
+    expect(apps.find((a) => a.name === "Wiki page")?.expectStatus).toBe("200-399");
+    expect(apps.find((a) => a.name === "NAS name")?.expectStatus).toBe("200-399");
+    // What the source said wins.
+    expect(apps.find((a) => a.name === "Kuma codes")?.expectStatus).toBe("200-299");
+  });
+
   it("asks for a recent confirmation before adding an integration, and keeps its key", async () => {
     const p = (await (await read(admin)).json()) as ImportPreview;
     await staleSession(admin);

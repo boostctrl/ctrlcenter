@@ -53,8 +53,9 @@ export const picksSchema = z.object({
 });
 type Picks = z.infer<typeof picksSchema>;
 
-// A new app checked over HTTP starts on a success or a redirect, as one
-// added by hand does.
+// A new app starts on a success or a redirect, as one added by hand does,
+// whatever its check: a keyword or DNS check came in as "Any response"
+// (#710), and a keyword check then passed on an error page holding its word.
 const UP_OK = "200-399";
 
 const appOf = (a: Record<string, unknown>) => {
@@ -71,7 +72,7 @@ const appOf = (a: Record<string, unknown>) => {
     port: check.port,
     keyword: check.keyword,
     jsonQuery: check.jsonQuery,
-    expectStatus: check.expectStatus ?? (check.checkType === "http" ? UP_OK : ""),
+    expectStatus: check.expectStatus ?? UP_OK,
     interval: check.interval,
     timeout: check.timeout,
     retries: check.retries,

@@ -84,6 +84,9 @@ here.
 - A person's **API tokens**, under **Sessions & tokens** in People, say
   when they expire, "expires in 2d", where every one said "expires just
   now".
+- **An imported keyword check counts only a working page as up,** a 2xx or
+  3xx answer, as one you add by hand does. It passed on any answer, even an
+  error page that happened to hold its word. (#710)
 - **The site menu closes when you Tab out of it,** where it stayed open
   over whatever had focus. (#773)
 - **The search field shows the same focus ring as every other control,**
