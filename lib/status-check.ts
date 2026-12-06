@@ -4,6 +4,7 @@ import dns from "node:dns/promises";
 import { execFile } from "node:child_process";
 import { DNS_PROBE_NAME, gatewayWarning, matchesStatus, passingOnGateway, type AppStatus } from "./status";
 import { readCapped, timeoutSignal } from "./fetch-body";
+import { failureReason } from "./check-failure";
 import { evaluateJsonQuery, parseJsonQuery } from "./json-query";
 import { lastPushAt } from "./push";
 import type { AppItem } from "./schema";
@@ -38,6 +39,14 @@ export type CheckContext = {
 // The app's time budget for one attempt.
 const timeoutOf = (app: CheckInput): number =>
   app.timeout ? app.timeout * 1000 : DEFAULT_TIMEOUT_MS;
+
+// Why an attempt got no answer (#666), from the fixed list in
+// check-failure.ts; nothing when the error is none of those.
+function reasonOf(e: unknown, app: CheckInput): { reason?: string } {
+  const reason = failureReason(e, timeoutOf(app));
+  return reason ? { reason } : {};
+}
+const timedOut = (app: CheckInput): { reason: string } => ({ reason: `Timed out after ${Math.round(timeoutOf(app) / 1000)}s` });
 
 // What a check depends on, as a string: equal signatures mean a stored result
 // still describes the app as configured now (#278).
@@ -104,13 +113,13 @@ const DEFAULT_CERT_WARN_DAYS = 14;
 const DAY_MS = 86_400_000;
 
 async function checkTls(app: CheckInput): Promise<AppStatus> {
-  const { expiresAt, ms } = await certificateExpiry(app);
+  const { expiresAt, ms, reason } = await certificateExpiry(app);
   if (expiresAt === null || expiresAt <= Date.now()) {
     return {
       up: false,
       status: null,
       ms,
-      ...(expiresAt !== null ? { warning: "Certificate expired" } : {}),
+      ...(expiresAt !== null ? { warning: "Certificate expired", reason: "Certificate expired" } : reason ? { reason } : {}),
     };
   }
   const warning = expiryWarning(expiresAt, app.certWarnDays ?? DEFAULT_CERT_WARN_DAYS);
@@ -128,9 +137,9 @@ function expiryWarning(expiresAt: number, warnDays: number): string | null {
 }
 
 // The peer certificate's expiry (epoch ms), or null when the handshake or the
-// certificate couldn't be read. Port: the explicit `port`, else the URL's,
-// else 443.
-function certificateExpiry(app: CheckInput): Promise<{ expiresAt: number | null; ms: number }> {
+// certificate couldn't be read, with why (#666). Port: the explicit `port`,
+// else the URL's, else 443.
+function certificateExpiry(app: CheckInput): Promise<{ expiresAt: number | null; ms: number; reason?: string }> {
   const start = Date.now();
   const { host, urlPort } = hostFromUrl(app.url);
   const port = app.port ?? urlPort ?? 443;
@@ -143,9 +152,9 @@ function certificateExpiry(app: CheckInput): Promise<{ expiresAt: number | null;
       servername: net.isIP(host) ? undefined : host,
       rejectUnauthorized: false,
     });
-    const done = (expiresAt: number | null) => {
+    const done = (expiresAt: number | null, why: { reason?: string } = {}) => {
       socket.destroy();
-      resolve({ expiresAt, ms: Date.now() - start });
+      resolve({ expiresAt, ms: Date.now() - start, ...why });
     };
     socket.setTimeout(timeoutOf(app));
     socket.once("secureConnect", () => {
@@ -153,8 +162,8 @@ function certificateExpiry(app: CheckInput): Promise<{ expiresAt: number | null;
       const at = validTo ? Date.parse(validTo) : NaN;
       done(Number.isFinite(at) ? at : null);
     });
-    socket.once("timeout", () => done(null));
-    socket.once("error", () => done(null));
+    socket.once("timeout", () => done(null, timedOut(app)));
+    socket.once("error", (e) => done(null, reasonOf(e, app)));
   });
 }
 
@@ -232,7 +241,7 @@ async function checkHttp(app: CheckInput, keyword: string): Promise<AppStatus> {
       // without retrying; otherwise it's a dropped/reset connection (some
       // servers hang up on HEAD) and the shared timer still has room for a GET.
       if (signal.aborted) {
-        return { up: false, status: null, ms: Date.now() - start };
+        return { up: false, status: null, ms: Date.now() - start, ...timedOut(app) };
       }
       needGet = true;
     }
@@ -251,8 +260,8 @@ async function checkHttp(app: CheckInput, keyword: string): Promise<AppStatus> {
       status: res!.status,
       ms: Date.now() - start,
     };
-  } catch {
-    return { up: false, status: null, ms: Date.now() - start };
+  } catch (e) {
+    return { up: false, status: null, ms: Date.now() - start, ...reasonOf(e, app) };
   }
 }
 
@@ -283,8 +292,8 @@ async function checkJson(app: CheckInput): Promise<AppStatus> {
       !("error" in query) &&
       evaluateJsonQuery(query, data);
     return { up, status: res.status, ms: Date.now() - start };
-  } catch {
-    return { up: false, status: null, ms: Date.now() - start };
+  } catch (e) {
+    return { up: false, status: null, ms: Date.now() - start, ...reasonOf(e, app) };
   }
 }
 
@@ -321,21 +330,21 @@ function checkTcp(app: CheckInput): Promise<AppStatus> {
   return new Promise((resolve) => {
     if (!host) return resolve({ up: false, status: null, ms: 0 });
     const socket = new net.Socket();
-    const done = (up: boolean) => {
+    const done = (up: boolean, why: { reason?: string } = {}) => {
       socket.destroy();
-      resolve({ up, status: null, ms: Date.now() - start });
+      resolve({ up, status: null, ms: Date.now() - start, ...why });
     };
     socket.setTimeout(timeoutOf(app));
     socket.once("connect", () => done(true));
-    socket.once("timeout", () => done(false));
-    socket.once("error", () => done(false));
+    socket.once("timeout", () => done(false, timedOut(app)));
+    socket.once("error", (e) => done(false, reasonOf(e, app)));
     socket.connect(port, host);
   });
 }
 
 function rejectAfter(ms: number): Promise<never> {
   return new Promise((_, reject) =>
-    setTimeout(() => reject(new Error("timeout")), ms)
+    setTimeout(() => reject(Object.assign(new Error("timeout"), { name: "TimeoutError" })), ms)
   );
 }
 
@@ -358,8 +367,8 @@ async function checkDns(app: CheckInput): Promise<AppStatus> {
       const looked = await Promise.race([dns.lookup(host), rejectAfter(timeoutOf(app))]);
       address = looked.address;
     }
-  } catch {
-    return { up: false, status: null, ms: Date.now() - start };
+  } catch (e) {
+    return { up: false, status: null, ms: Date.now() - start, ...reasonOf(e, app) };
   }
 
   // DNS listens on 53; the URL's own port is the web UI (e.g. :8080 on Pi-hole),
@@ -389,7 +398,7 @@ async function checkDns(app: CheckInput): Promise<AppStatus> {
     const code = (err as NodeJS.ErrnoException).code;
     const answered =
       code === "ENOTFOUND" || code === "ENODATA" || code === "EREFUSED";
-    return { up: answered, status: null, ms: Date.now() - start };
+    return { up: answered, status: null, ms: Date.now() - start, ...(answered ? {} : reasonOf(err, app)) };
   }
 }
 

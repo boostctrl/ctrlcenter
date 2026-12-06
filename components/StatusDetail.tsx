@@ -161,6 +161,8 @@ function OutageRow({
           {!outage.exact && (
             <span className="text-xs text-ink-40"> · approximate</span>
           )}
+          {/* Why its check failed (#666), from a fixed list of reasons. */}
+          {outage.reason && <span className="text-ink-55"> · {outage.reason}</span>}
         </span>
         <span
           className={`text-sm tabular-nums ${
@@ -305,10 +307,10 @@ export default function StatusDetail({
       : dur
         ? live.status
           ? `Down for ${dur} · HTTP ${live.status}`
-          : `Unreachable for ${dur}`
+          : `Unreachable for ${dur}${live.reason ? ` · ${live.reason}` : ""}`
         : live.status
           ? `Down · HTTP ${live.status}`
-          : "Unreachable";
+          : `Unreachable${live.reason ? ` · ${live.reason}` : ""}`;
   const rangeLabel = STATUS_RANGES.find((r) => r.key === range)!.label;
   const checkTypeLabel =
     CHECK_TYPES.find((c) => c.key === check.type)?.label ?? check.type;

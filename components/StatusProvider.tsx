@@ -58,7 +58,7 @@ export function StatusDot({ id }: { id: string }) {
       : `Online${status.status ? ` · HTTP ${status.status}` : ""} · ${status.ms}ms`
     : status.maintenance
       ? "Under maintenance"
-      : `Offline${status.status ? ` · HTTP ${status.status}` : ""}`;
+      : `Offline${status.status ? ` · HTTP ${status.status}` : status.reason ? ` · ${status.reason}` : ""}`;
   // Up with a warning (a certificate near expiry, #294) shows amber; down for
   // maintenance (#293) a sky ring.
   const warn = status.up && Boolean(status.warning);

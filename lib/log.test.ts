@@ -27,6 +27,14 @@ describe("log", () => {
     expect(errorReason("boom")).toBe("boom");
   });
 
+  // #666: fetch's own "fetch failed" is replaced by the reason it wraps.
+  it("says what fetch failed on", () => {
+    const failed = (code: string) => Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error(code), { code }) });
+    expect(errorReason(failed("ECONNREFUSED"))).toBe("Connection refused");
+    expect(errorReason(failed("CERT_HAS_EXPIRED"))).toBe("Certificate expired");
+    expect(errorReason(failed("SOMETHING_NEW"))).toBe("fetch failed");
+  });
+
   it("doesn't repeat the URL fetch couldn't parse, key and all (#402)", async () => {
     // undici quotes the whole input in its message. Parsing fails before any
     // network, so the real fetch is safe to call here.

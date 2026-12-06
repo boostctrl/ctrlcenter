@@ -1250,11 +1250,12 @@ async function monitoringPages(ctx) {
     const apps = await (await ctx.request.get(`${base}/api/apps`)).json();
     const rows = await page.locator("[data-check]").evaluateAll((els) => els.map((e) => e.getAttribute("data-check")));
     if (rows.join("|") !== apps.map((a) => a.id).join("|")) say("the Monitors table doesn't list every app, in order");
-    // Each state as the status phase set it up (an up app's time follows its word).
+    // Each state as the status phase set it up: an up app's time follows its
+    // word, and a check on a closed port says why it got no answer (#666).
     const now = (id, word) => page.locator(`[data-check="${id}"] td`).last().filter({ hasText: word }).waitFor({ timeout: 15_000 });
-    await now("smoke-down", /^Down$/);
+    await now("smoke-down", /^Down\s*Connection refused$/);
     await now("smoke-up", /^Up/);
-    await now("smoke-maint", /^Maintenance$/);
+    await now("smoke-maint", /^Maintenance\s*Connection refused$/);
 
     // Save now sends a change at once, without waiting out the pause.
     const before = (await settings()).statusDefaultRange;

@@ -31,6 +31,7 @@ import {
   type LatencyWindows,
 } from "@/lib/status";
 import type { StatusAnnouncement } from "@/lib/schema";
+import { reasonInSentence } from "@/lib/check-failure";
 
 export type StatusAppMeta = {
   id: string;
@@ -273,6 +274,8 @@ export default function StatusPage({
                       className="text-xs text-status-down"
                     >
                       {dur ? `Down for ${dur}` : "Down"}
+                      {/* Why its check got no answer (#666). */}
+                      {s.reason && ` · ${s.reason}`}
                     </p>
                   )}
                   {s?.up && s.warning && (
@@ -384,7 +387,8 @@ export function lastAnswer(s: AppStatus | undefined): string {
   if (!s) return "checking";
   if (s.maintenance) return "maintenance";
   const state = s.up ? "up" : "down";
-  return s.status ? `${state} · ${s.status}` : state;
+  // A check that got no answer says why, when it knows (#666).
+  return s.status ? `${state} · ${s.status}` : !s.up && s.reason ? `${state} · ${reasonInSentence(s.reason)}` : state;
 }
 
 // The status list on a phone (#645): a row an app, with its name, its last

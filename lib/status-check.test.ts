@@ -523,3 +523,50 @@ describe("checkApp · TLS certificate (#294)", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 });
+
+// #666: a check that gets no answer says why, in words from the fixed list.
+describe("checkApp · why it got no answer (#666)", () => {
+  const failed = (code: string) =>
+    Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error(`${code} 10.0.0.9`), { code }) });
+
+  it("names an HTTP check's failure from fetch's cause", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(failed("ENOTFOUND"));
+    expect(await checkApp({ ...base, url: "https://plex.lan", checkType: "http" })).toMatchObject({
+      up: false,
+      status: null,
+      reason: "Name not found",
+    });
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(failed("DEPTH_ZERO_SELF_SIGNED_CERT"));
+    expect((await checkApp({ ...base, url: "https://nas.lan", checkType: "json", jsonQuery: "$.ok" })).reason).toBe(
+      "Certificate not trusted"
+    );
+  });
+
+  it("says how long a timed-out check waited", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new DOMException("This operation was aborted", "AbortError"));
+    expect((await checkApp({ ...base, url: "https://x.example", checkType: "http", timeout: 3 })).reason).toBe("Timed out after 3s");
+  });
+
+  it("names a refused port", async () => {
+    const server = net.createServer();
+    await new Promise<void>((res) => server.listen(0, "127.0.0.1", res));
+    const port = (server.address() as net.AddressInfo).port;
+    await new Promise<void>((res) => server.close(() => res()));
+    expect(await checkApp({ ...base, url: "http://127.0.0.1", checkType: "tcp", port })).toMatchObject({
+      up: false,
+      reason: "Connection refused",
+    });
+  });
+
+  it("names a DNS server that didn't answer", async () => {
+    mockResolver(vi.fn().mockRejectedValue(dnsError("ETIMEOUT")));
+    expect((await checkApp({ ...base, url: "http://1.2.3.4", checkType: "dns" })).reason).toBe("DNS server didn't answer");
+  });
+
+  it("gives none for a check that got an answer, or an error it doesn't know", async () => {
+    mockFetch(503);
+    expect((await checkApp({ ...base, url: "https://x.example", checkType: "http", expectStatus: "200-399" })).reason).toBeUndefined();
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("something internal at /srv/app"));
+    expect((await checkApp({ ...base, url: "https://x.example", checkType: "http" })).reason).toBeUndefined();
+  });
+});

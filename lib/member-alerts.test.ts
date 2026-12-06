@@ -69,6 +69,14 @@ describe("appEntry", () => {
     const b = appEntry({ id: "plex", type: "down" }, plex, NOW);
     expect(a?.id).not.toBe(b?.id);
   });
+
+  // #666: a member is told why too, in words from the fixed list.
+  it("says why a down app's check got no answer", () => {
+    expect(appEntry({ id: "plex", type: "down", reason: "Connection refused" }, plex, NOW)).toMatchObject({
+      title: "Plex is down",
+      detail: "Connection refused",
+    });
+  });
 });
 
 describe("notifiedAccounts", () => {

@@ -52,6 +52,9 @@ type HistoryState = {
   // recovery (see recordResults), so it answers "how long has it been down?"
   // rather than "when was the last down poll?".
   downSince: Map<string, number>;
+  // Why each open outage's check failed (#666): the first reason one of its
+  // failed checks gave, kept with the outage when it ends.
+  downReason: Map<string, string>;
   // Completed outages per app (#175), oldest first: the exact {start, end}
   // pairs the poller persisted at each recovery. See RecordedOutage.
   outages: Map<string, RecordedOutage[]>;
@@ -99,6 +102,7 @@ const state = globalSingleton<HistoryState>("__ctrlcenterStatusHistory", () => (
   store: new Map(),
   recent: new Map(),
   downSince: new Map(),
+  downReason: new Map(),
   outages: new Map(),
   missingSince: new Map(),
   loaded: false,
@@ -109,6 +113,7 @@ const state = globalSingleton<HistoryState>("__ctrlcenterStatusHistory", () => (
 state.recent ??= new Map(); // tolerate a state created by an older build
 state.downSince ??= new Map(); // ditto — added after the recent ring
 state.outages ??= new Map(); // ditto — added with the recorded outages (#175)
+state.downReason ??= new Map(); // ditto — added with the failure reasons (#666)
 state.missingSince ??= new Map(); // ditto — added with the prune grace (#307)
 state.dirty ??= emptyDirty(); // ditto — added with the database (#278)
 state.warnedAt ??= new Map(); // ditto — added with the warning throttle (#401)
@@ -298,6 +303,7 @@ function mergeRows(rows: HistoryRows): void {
     if (list.some((x) => x.start === o.start)) continue;
     const rec: RecordedOutage = { start: o.start, end: o.end };
     if (o.note) rec.note = o.note;
+    if (o.reason) rec.reason = o.reason;
     list.push(rec);
     state.outages.set(o.app, list);
   }
@@ -306,8 +312,11 @@ function mergeRows(rows: HistoryRows): void {
     const mine = state.downSince.get(d.app);
     if (!first) {
       state.downSince.set(d.app, d.since);
+      if (d.reason) state.downReason.set(d.app, d.reason);
     } else if (mine !== undefined && !first.up && !first.maint && first.t === mine) {
       state.downSince.set(d.app, Math.min(mine, d.since));
+      // The file's outage began first, so its reason is the first one.
+      if (d.reason) state.downReason.set(d.app, d.reason);
       state.dirty.downSince.add(d.app);
     } else {
       // Memory's first reading closes the file's outage: up, or down with an
@@ -316,8 +325,10 @@ function mergeRows(rows: HistoryRows): void {
       // own mark, if any, stands (#474).
       const list = state.outages.get(d.app) ?? [];
       const tail = !first.up && !first.maint ? list.find((o) => o.start === first.t) : undefined;
-      if (tail) tail.start = Math.min(tail.start, d.since);
-      else list.push({ start: d.since, end: first.t });
+      if (tail) {
+        tail.start = Math.min(tail.start, d.since);
+        if (d.reason) tail.reason = d.reason;
+      } else list.push({ start: d.since, end: first.t, ...(d.reason ? { reason: d.reason } : {}) });
       state.outages.set(d.app, list);
       state.dirty.downSince.add(d.app);
       state.dirty.outages.add(d.app);
@@ -551,11 +562,15 @@ export function recordResults(
     // from hourly tallies after the ring ages the readings out. If the server
     // was off when the app recovered, `at` is the first poll that saw it up
     // again — the closest observed bound, same as the mark's own semantics.
+    // Why a check that got no answer failed (#666), from the fixed list in
+    // check-failure.ts. One that got an HTTP code has none.
+    const why = r.up ? undefined : r.reason;
     if (r.up) {
       const since = state.downSince.get(r.id);
       if (since !== undefined) {
         const list = state.outages.get(r.id) ?? [];
-        list.push({ start: since, end: at });
+        const reason = state.downReason.get(r.id);
+        list.push({ start: since, end: at, ...(reason ? { reason } : {}) });
         state.outages.set(
           r.id,
           list
@@ -563,11 +578,18 @@ export function recordResults(
             .slice(-MAX_OUTAGES)
         );
         state.downSince.delete(r.id);
+        state.downReason.delete(r.id);
         state.dirty.downSince.add(r.id);
         state.dirty.outages.add(r.id);
       }
     } else if (!maint && !state.downSince.has(r.id)) {
       state.downSince.set(r.id, at);
+      if (why) state.downReason.set(r.id, why);
+      state.dirty.downSince.add(r.id);
+    } else if (!maint && why && !state.downReason.has(r.id)) {
+      // An outage whose first failed check gave no reason takes the first
+      // one that does.
+      state.downReason.set(r.id, why);
       state.dirty.downSince.add(r.id);
     }
   }
@@ -587,7 +609,7 @@ export function pruneHistory(keepIds: readonly string[], now = Date.now()): numb
   for (const id of state.missingSince.keys()) {
     if (keep.has(id)) state.missingSince.delete(id); // restored in time
   }
-  const maps = [state.store, state.recent, state.downSince, state.outages];
+  const maps = [state.store, state.recent, state.downSince, state.downReason, state.outages];
   const gone = new Set<string>();
   for (const map of maps) {
     for (const id of map.keys()) {
@@ -668,10 +690,10 @@ function changesFrom(d: Dirty, now: number): HistoryChanges {
     dropApps: [...d.dropped],
     buckets,
     readings: d.readings,
-    downSince: [...d.downSince].map((app) => ({
-      app,
-      since: state.downSince.get(app) ?? null,
-    })),
+    downSince: [...d.downSince].map((app) => {
+      const reason = state.downReason.get(app);
+      return { app, since: state.downSince.get(app) ?? null, ...(reason ? { reason } : {}) };
+    }),
     outages: [...d.outages].map((app) => ({
       app,
       list: (state.outages.get(app) ?? []).map((o) => ({ app, ...o })),
@@ -787,6 +809,11 @@ export function appData(id: string): { buckets: Bucket[]; readings: Reading[] } 
 // Start of an app's current outage, or null when it was up at the last poll.
 export function currentOutageStart(id: string): number | null {
   return state.downSince.get(id) ?? null;
+}
+
+// Why an app's current outage's check failed (#666), when one said.
+export function currentOutageReason(id: string): string | null {
+  return state.downReason.get(id) ?? null;
 }
 
 // An app's recorded (completed) outages, oldest first.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import type { Group } from "@/lib/schema";
 import { CHECK_TYPES, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
+import { DNS_REASONS } from "@/lib/check-failure";
 import { ChipGroup } from "@/components/ChipGroup";
 import { StateDot, StatusTimeline } from "@/components/StatusTimeline";
 import { useLocalePrefs } from "@/components/PrefsProvider";
@@ -141,7 +142,10 @@ function PushUrl({ token }: { token: string }) {
 
 // How the app stands now and how it has held up: the live state, and the
 // last 30 days as the status page draws them.
-function Uptime({ id, status }: { id: string; status: AppStatus | undefined }) {
+// Where the README explains a name the server can't resolve (#666).
+const SPLIT_DNS_URL = "https://github.com/boostctrl/ctrlcenter#status-checks-and-split-horizon-dns";
+
+function Uptime({ id, status, checkType }: { id: string; status: AppStatus | undefined; checkType: CheckType }) {
   const { timezone } = useLocalePrefs();
   const [history, setHistory] = useState<{ points: BarPoint[]; uptime: number | null } | null>(null);
   const load = useCallback(
@@ -175,6 +179,18 @@ function Uptime({ id, status }: { id: string; status: AppStatus | undefined }) {
           {history?.uptime != null ? `${history.uptime.toFixed(history.uptime === 100 ? 0 : 2)}% up over 30 days` : "Last 30 days"}
         </span>
       </div>
+      {/* A name CtrlCenter's server can't resolve, though a browser may
+          (#666). A DNS check's own failure is about the server it tests. */}
+      {status && !status.up && status.reason && DNS_REASONS.has(status.reason) && checkType !== "dns" && (
+        <p className="text-xs text-ink-60">
+          CtrlCenter&apos;s server couldn&apos;t look up this address, even if your browser can: the two may ask different DNS
+          servers.{" "}
+          <a href={SPLIT_DNS_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-fg">
+            Status checks and split-horizon DNS
+          </a>{" "}
+          explains the fix.
+        </p>
+      )}
       {history && history.points.length > 0 ? (
         <StatusTimeline points={history.points} timeZone={timezone} range="d30" uptimePct={history.uptime} />
       ) : (
@@ -228,7 +244,7 @@ export function AppMonitoring({
               .
             </p>
           ) : (
-            id && <Uptime id={id} status={status} />
+            id && <Uptime id={id} status={status} checkType={d.checkType} />
           )}
           <SelectField
             label="Check method"

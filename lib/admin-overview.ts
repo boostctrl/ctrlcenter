@@ -9,6 +9,7 @@
 // ./admin-overview-server.ts, kept apart so the pages can import this one.
 import type { AppItem, StatusAnnouncement } from "./schema";
 import { isOutage, passingOnGateway, type AppStatus } from "./status";
+import { reasonInSentence } from "./check-failure";
 import { troubleTitle } from "./service-errors";
 import { announcementWindowLabel, visibleAnnouncements } from "./status-announcements";
 import type { ChecklistRow } from "./security-checklist";
@@ -203,7 +204,13 @@ export function buildOverview(f: OverviewFacts): Overview {
       level: "bad",
       area: "apps",
       title: `${app.name} is down`,
-      detail: `${lasted}${status?.status ? `Its last check got HTTP ${status.status}.` : "Its last check got no answer."}`,
+      detail: `${lasted}${
+        status?.status
+          ? `Its last check got HTTP ${status.status}.`
+          : status?.reason
+            ? `Its last check got no answer: ${reasonInSentence(status.reason)}.`
+            : "Its last check got no answer."
+      }`,
       where: "Apps",
       action: "Open its check",
       href: edit("apps", app.id, "monitoring"),

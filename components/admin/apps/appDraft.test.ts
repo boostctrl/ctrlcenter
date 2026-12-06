@@ -81,6 +81,8 @@ describe("an app's draft", () => {
     expect(stateDetail({ up: true, status: 401, ms: 12 })).toBe("HTTP 401 · 12 ms");
     expect(stateDetail({ up: false, status: 502, ms: 30 })).toBe("HTTP 502");
     expect(stateDetail({ up: false, status: null, ms: 5000 })).toBe("");
+    // #666: or why it got no answer.
+    expect(stateDetail({ up: false, status: null, ms: 5000, reason: "Name not found" })).toBe("Name not found");
     // A TCP or DNS check has no code.
     expect(stateDetail({ up: true, status: null, ms: 3 })).toBe("3 ms");
   });

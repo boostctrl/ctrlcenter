@@ -18,6 +18,10 @@ export type AppStatus = {
   // Down, but inside a maintenance window for this app (#293): shown as "Under
   // maintenance" in a neutral colour, not as an outage.
   maintenance?: boolean;
+  // Down with no answer, and why (#666): "Name not found", "Connection
+  // refused", "Timed out after 5s". Only ever from the fixed list in
+  // check-failure.ts, so it is safe on a public page and in an alert.
+  reason?: string;
 };
 
 // A real outage: down and not under maintenance.
@@ -380,6 +384,8 @@ export type OutageEntry = {
   // The admin's incident note for a recorded outage ("planned maintenance",
   // "ISP fault", …), shown to every visitor who can see the app.
   note?: string;
+  // Why its check got no answer (#666), from its first failed check that said.
+  reason?: string;
 };
 
 // The /api/status/history/[id] payload (#150): the same fields as the row's

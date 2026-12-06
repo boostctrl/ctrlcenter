@@ -9,6 +9,7 @@
 // space-separated key=value pairs. NOTE: never pass secrets or full third-party
 // URLs (which can embed tokens, e.g. a private .ics address) — log the host
 // instead (see `hostOf`).
+import { failureReason } from "./check-failure";
 
 type Level = "debug" | "info" | "warn" | "error";
 
@@ -65,10 +66,13 @@ export function hostOf(url: string): string {
 // A short reason string for a failed fetch/parse, distinguishing a timeout
 // (AbortError) from other network/parse errors. fetch's own message for a URL
 // it couldn't parse quotes the whole URL, a key in its query included, so that
-// one is reduced to what Node's URL parser says (#402).
+// one is reduced to what Node's URL parser says (#402). Its bare "fetch
+// failed" says nothing: the reason it wraps (a name not found, a refused
+// connection, an untrusted certificate) is said instead (#666).
 export function errorReason(e: unknown): string {
   if (!(e instanceof Error)) return String(e);
   if (e.name === "AbortError") return "timeout";
   if (e.message.startsWith("Failed to parse URL")) return "Invalid URL";
+  if (e.message === "fetch failed") return failureReason(e) ?? e.message;
   return e.message;
 }

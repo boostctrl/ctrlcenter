@@ -1,7 +1,7 @@
 // The uptime history's read side (#290 split): the /api/status/history
 // payloads, aggregated from the store at request time.
 import { TIMELINE_BARS, DETAIL_BARS } from "../status";
-import type { StatusHistory, AppHistory, AppDetail } from "../status";
+import type { StatusHistory, AppHistory, AppDetail, OutageEntry } from "../status";
 import {
   DAY_MS,
   MIN_MS,
@@ -20,7 +20,7 @@ import {
   oldestSampleMs,
   extractOutages,
 } from "./aggregate";
-import { appData, currentOutageStart, recordedOutages } from "./store";
+import { appData, currentOutageReason, currentOutageStart, recordedOutages } from "./store";
 
 // The 30d and 90d strips' bar edges: the visitor's calendar days (#401), the
 // last bar being today so far. They depend only on the request, so a payload
@@ -123,13 +123,14 @@ export function getAppDetail(
       DETAIL_BARS,
       dayEdgesFor(now, timeZone, DETAIL_BARS)
     ),
-    outages: extractOutages(
-      recordedOutages(id),
-      buckets,
-      readings,
-      currentOutageStart(id),
-      now,
-      intervalMinutes
+    outages: withOpenReason(
+      extractOutages(recordedOutages(id), buckets, readings, currentOutageStart(id), now, intervalMinutes),
+      currentOutageReason(id)
     ),
   };
+}
+
+// The open outage says why its check is failing too (#666).
+function withOpenReason(entries: OutageEntry[], reason: string | null): OutageEntry[] {
+  return reason ? entries.map((e) => (e.endMs === null ? { ...e, reason } : e)) : entries;
 }

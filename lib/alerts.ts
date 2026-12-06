@@ -12,6 +12,7 @@ import {
 import { loadAlertState, readBook, writeBook } from "./alert-state";
 import { deliveryRecordsWritten, recordDelivery } from "./delivery-log";
 import { log, hostOf, errorReason } from "./log";
+import { failureReason, reasonInSentence } from "./check-failure";
 import { resolveSecret } from "./secrets";
 import { readCappedBytes } from "./fetch-body";
 import { REDIRECTED_AWAY, ServiceError, serviceFetch } from "./services/http";
@@ -67,6 +68,10 @@ export type AlertEvent = {
   id: string;
   type: AlertEventType;
   detail?: string;
+  // Why an app's check got no answer (#666), on its down alert: a reason
+  // from the fixed list in check-failure.ts. Its own field, not `detail`, so
+  // the alert keeps its "is down" title and subject.
+  reason?: string;
   downtime?: number;
   missed?: string;
   facts?: ReportFact[];
@@ -85,7 +90,7 @@ export type AppAlertState = { confirmed: "up" | "down" | null; downStreak: numbe
 // (`confirmed: null`) never fires a recovery — only a real down→up does.
 export function evaluateTransitions(
   prev: Map<string, AppAlertState>,
-  results: { id: string; up: boolean }[],
+  results: { id: string; up: boolean; reason?: string }[],
   opts: { confirmations: number; notifyOnRecovery: boolean }
 ): { next: Map<string, AppAlertState>; events: AlertEvent[] } {
   const confirmations = Math.max(1, Math.floor(opts.confirmations));
@@ -104,7 +109,7 @@ export function evaluateTransitions(
     } else {
       downStreak += 1;
       if (confirmed !== "down" && downStreak >= confirmations) {
-        events.push({ id: r.id, type: "down" });
+        events.push({ id: r.id, type: "down", ...(r.reason ? { reason: r.reason } : {}) });
         confirmed = "down";
       }
     }
@@ -189,7 +194,7 @@ export function describeAlert(
   switch (event.type) {
     case "down":
       return {
-        title: detailed || `${app.name} is down`,
+        title: detailed || (event.reason ? `${app.name} is down: ${reasonInSentence(event.reason)}` : `${app.name} is down`),
         emoji: "🔴",
         status: "down",
         // Something other than an app isn't a service that went down: a
@@ -851,9 +856,12 @@ async function fire(req: AlertRequest): Promise<Delivery & { status?: number }> 
     // A server that passes it on may have done so before it stopped
     // answering: sending it again would send it twice (#655).
     const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    // fetch's bare "fetch failed" becomes the reason it wraps, with the host
+    // it was for (#666): "ntfy.lan: name not found".
+    const why = errorReason(e);
     return {
       ok: false,
-      detail: service ? e.message : timedOut ? "Timed out" : errorReason(e),
+      detail: service ? e.message : timedOut ? "Timed out" : failureReason(e) ? `${hostOf(req.url)}: ${reasonInSentence(why)}` : why,
       retry: !(service && PERMANENT_ERRORS.has(e.message)) && !(timedOut && req.fanOut),
     };
   }
@@ -1538,7 +1546,7 @@ export async function dispatchAlerts(
 // members who follow them (#635): worked out while members' notifications
 // are on too, whatever the channels.
 export async function processAlerts(
-  results: { id: string; up: boolean; warning?: string }[],
+  results: { id: string; up: boolean; reason?: string; warning?: string }[],
   apps: { id: string; name: string; url: string }[],
   config: AlertConfig,
   priorStreaks: Map<string, number>,

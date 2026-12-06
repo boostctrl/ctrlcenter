@@ -87,6 +87,7 @@ const g = globalThis as unknown as {
     store: Map<string, unknown>;
     recent: Map<string, unknown>;
     downSince: Map<string, unknown>;
+    downReason?: Map<string, string>;
     outages: Map<string, unknown>;
     missingSince: Map<string, number>;
     dirty: {
@@ -113,6 +114,7 @@ function resetHistoryState() {
     s.store = new Map();
     s.recent = new Map();
     s.downSince = new Map();
+    s.downReason = new Map();
     s.outages = new Map();
     s.missingSince = new Map();
     s.dirty = {
@@ -1646,5 +1648,76 @@ describe("getAppDetail", () => {
       exact: true,
     });
     expect(detail.downSince).toBeNull();
+  });
+});
+
+// #666: why an outage's check got no answer, from its first failed check that
+// said, kept with the open outage and then with its record.
+describe("an outage's reason (#666)", () => {
+  beforeEach(async () => {
+    await freshHistoryDir();
+  });
+  const down = (reason?: string) => ({ id: "nas", up: false, status: null, ms: 5000, ...(reason ? { reason } : {}) });
+  const reload = async () => {
+    resetHistoryState();
+    await loadHistory();
+  };
+
+  it("keeps the first reason with the open outage, then with its record", () => {
+    const t0 = Date.now() - 30 * MIN;
+    recordResults([down()], t0);
+    recordResults([down("Name not found")], t0 + 5 * MIN);
+    recordResults([down("Connection refused")], t0 + 10 * MIN);
+    expect(getAppDetail("nas", "UTC", 5).outages[0]).toMatchObject({ endMs: null, reason: "Name not found" });
+    recordResults([{ id: "nas", up: true, status: 200, ms: 100 }], t0 + 15 * MIN);
+    expect(getAppDetail("nas", "UTC", 5).outages).toEqual([
+      { startMs: t0, endMs: t0 + 15 * MIN, downMs: 15 * MIN, exact: true, recorded: true, reason: "Name not found" },
+    ]);
+  });
+
+  it("gives an outage whose checks got an HTTP code no reason", () => {
+    const t0 = Date.now() - 30 * MIN;
+    recordResults([{ id: "web", up: false, status: 503, ms: 40 }], t0);
+    recordResults([{ id: "web", up: true, status: 200, ms: 40 }], t0 + 5 * MIN);
+    expect(getAppDetail("web", "UTC", 5).outages[0].reason).toBeUndefined();
+  });
+
+  it("keeps it across a restart, open and recorded", async () => {
+    const t0 = Date.now() - 30 * MIN;
+    recordResults([down("Certificate not trusted")], t0);
+    await flush();
+    await reload();
+    expect(getAppDetail("nas", "UTC", 5).outages[0]).toMatchObject({ endMs: null, reason: "Certificate not trusted" });
+    recordResults([{ id: "nas", up: true, status: 200, ms: 100 }], t0 + 5 * MIN);
+    await flush();
+    await reload();
+    expect(getAppDetail("nas", "UTC", 5).outages[0]).toMatchObject({ endMs: t0 + 5 * MIN, reason: "Certificate not trusted" });
+  });
+
+  it("adds the column to a database from an older build, whose outages have none", async () => {
+    const { DatabaseSync } = await import("node:sqlite");
+    const dir = path.dirname(process.env.CONFIG_PATH!);
+    const old = new DatabaseSync(path.join(dir, "status-history.db"));
+    old.exec(`
+      CREATE TABLE buckets (app TEXT NOT NULL, hour INTEGER NOT NULL, up INTEGER NOT NULL,
+        down INTEGER NOT NULL, ms_count INTEGER NOT NULL, ms_sum INTEGER NOT NULL,
+        ms_max INTEGER NOT NULL, maint INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (app, hour)) WITHOUT ROWID;
+      CREATE TABLE readings (app TEXT NOT NULL, t INTEGER NOT NULL, up INTEGER NOT NULL, ms INTEGER, maint INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE down_since (app TEXT PRIMARY KEY, since INTEGER NOT NULL);
+      CREATE TABLE outages (app TEXT NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL, note TEXT);
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      INSERT INTO meta VALUES ('legacyImport', 'none');
+      PRAGMA user_version = 1;
+    `);
+    const t0 = Date.now() - 2 * HOUR;
+    old.prepare("INSERT INTO outages VALUES (?, ?, ?, NULL)").run("nas", t0, t0 + 10 * MIN);
+    old.close();
+    await loadHistory();
+    expect(getAppDetail("nas", "UTC", 5).outages[0]).toMatchObject({ startMs: t0, recorded: true });
+    expect(getAppDetail("nas", "UTC", 5).outages[0].reason).toBeUndefined();
+    recordResults([down("Timed out after 5s")], Date.now());
+    await flush();
+    await reload();
+    expect(getAppDetail("nas", "UTC", 5).outages.find((o) => o.endMs === null)?.reason).toBe("Timed out after 5s");
   });
 });

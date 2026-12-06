@@ -278,11 +278,12 @@ export function stateWord(status: AppStatus | undefined): string {
 }
 
 // What the last check got, beside the word: the HTTP code, up or down, so
-// it's clear which "counts as up" choice an app needs (#569), and the time
-// a check that got through took.
+// it's clear which "counts as up" choice an app needs (#569), or why it got
+// no answer (#666), and the time a check that got through took.
 export function stateDetail(status: AppStatus | undefined): string {
   if (!status) return "";
-  return [status.status != null ? `HTTP ${status.status}` : null, status.up && status.ms != null ? `${status.ms} ms` : null]
+  const got = status.status != null ? `HTTP ${status.status}` : !status.up ? (status.reason ?? null) : null;
+  return [got, status.up && status.ms != null ? `${status.ms} ms` : null]
     .filter(Boolean)
     .join(" · ");
 }

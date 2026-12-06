@@ -133,6 +133,16 @@ here.
   The Overview lists it under what needs attention, Admin → Monitors
   marks it beside its rule, and the app's check says to choose **2xx &
   3xx** to count it as down. (#667)
+- **A check that gets no answer says why.** "Unreachable" used to cover a
+  name CtrlCenter's server can't look up, a refused connection, a timeout
+  and an untrusted certificate alike, and each has a different fix. The
+  status page, the outage log, the down alert, Admin → Monitors and the
+  app's check now name it: "Name not found", "DNS server didn't answer",
+  "Connection refused", "Timed out after 5s", "Certificate not trusted",
+  "Port not allowed for HTTP" and a few more. When the name is what failed, the app's check points to the
+  README's section on split-horizon DNS. An alert channel whose test or
+  delivery failed now says why, and for which address, where it said only
+  "fetch failed". (#666)
 
 ### Fixed
 

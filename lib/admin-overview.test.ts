@@ -79,6 +79,9 @@ describe("the Overview (#591)", () => {
     expect(o.attention[0].detail).toBe("Down for 1 hr 35 min. Its last check got no answer.");
     const fresh = buildOverview(facts({ apps: [{ app: app("nas", "NAS"), status: { up: false, status: 503, ms: 0 }, downSince: NOW - 20_000 }] }));
     expect(fresh.attention[0].detail).toBe("Down for 1 min. Its last check got HTTP 503.");
+    // #666: and why it got no answer, when the check knows.
+    const named = buildOverview(facts({ apps: [{ app: app("nas", "NAS"), status: { up: false, status: null, ms: 0, reason: "Name not found" } }] }));
+    expect(named.attention[0].detail).toBe("Its last check got no answer: name not found.");
   });
 
   it("leaves out an app that is down for maintenance, one never checked, and every app while checks are off", () => {

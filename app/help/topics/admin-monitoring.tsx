@@ -98,6 +98,19 @@ export function Checks() {
           shows how, and how to see what a name resolves to inside the
           container.
         </P>
+        <P>
+          A check that gets no answer says why, on the status page, in the
+          outage log, in its alert and under Admin → Monitors.{" "}
+          <strong>Name not found</strong> or{" "}
+          <strong>DNS server didn&apos;t answer</strong> is the case above.{" "}
+          <strong>Connection refused</strong> means nothing listens on that
+          port, and <strong>Timed out</strong> that the app didn&apos;t
+          answer in time. <strong>Certificate not trusted</strong> means a
+          self-signed or private certificate: check it over HTTP, or with a
+          TLS or TCP check, which don&apos;t judge trust.{" "}
+          <strong>Port not allowed for HTTP</strong> is one of the ports web
+          requests refuse, such as a camera&apos;s 554: use a TCP check.
+        </P>
       </Part>
     </>
   );

@@ -52,6 +52,9 @@ describe("lastAnswer", () => {
     expect(lastAnswer({ up: true, status: null, ms: 1 })).toBe("up");
     expect(lastAnswer({ up: false, status: null, ms: 1, maintenance: true })).toBe("maintenance");
     expect(lastAnswer(undefined)).toBe("checking");
+    // #666: why a check got no answer, inside the line.
+    expect(lastAnswer({ up: false, status: null, ms: 1, reason: "Connection refused" })).toBe("down · connection refused");
+    expect(lastAnswer({ up: false, status: null, ms: 1, reason: "TLS handshake failed" })).toBe("down · TLS handshake failed");
   });
 });
 

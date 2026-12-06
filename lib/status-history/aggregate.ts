@@ -163,7 +163,8 @@ export type Reading = { t: number; up: boolean; ms?: number; maint?: boolean };
 // of degrading to hour-bucket bounds when the recent ring ages it out. The
 // start instant doubles as the outage's stable identity (with the app id) —
 // which is what the admin's incident `note` (#176) anchors to.
-export type RecordedOutage = { start: number; end: number; note?: string };
+// `reason`: why its check failed (#666), from the first failed check that said.
+export type RecordedOutage = { start: number; end: number; note?: string; reason?: string };
 
 // Resample raw readings into `bars` equal time buckets over [startMs, endMs),
 // oldest → newest, for the 1h view. A reading is a step, not a point: between
@@ -481,6 +482,7 @@ export function extractOutages(
       recorded: true,
     };
     if (o.note != null) entry.note = o.note;
+    if (o.reason) entry.reason = o.reason;
     entries.push(entry);
   }
 

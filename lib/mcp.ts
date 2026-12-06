@@ -101,6 +101,7 @@ const TOOLS: Tool[] = [
             url: a.url,
             state,
             ...(s?.warning ? { warning: s.warning } : {}),
+            ...(s && !s.up && s.reason ? { reason: s.reason } : {}),
             ...(s ? { httpStatus: s.status, responseMs: s.ms } : {}),
             downSince: s && !s.up ? iso(h?.downSince) : null,
             // The poller's check, else the probe made for it just now.

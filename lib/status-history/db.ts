@@ -25,12 +25,13 @@ export type BucketRow = {
   maint?: number;
 };
 export type ReadingRow = { app: string; t: number; up: boolean; ms?: number; maint?: boolean };
-export type OutageRow = { app: string; start: number; end: number; note?: string };
+// `reason`: why its check failed (#666), from the first failed check.
+export type OutageRow = { app: string; start: number; end: number; note?: string; reason?: string };
 
 export type HistoryRows = {
   buckets: BucketRow[];
   readings: ReadingRow[];
-  downSince: { app: string; since: number }[];
+  downSince: { app: string; since: number; reason?: string }[];
   outages: OutageRow[];
 };
 
@@ -43,7 +44,7 @@ export type HistoryChanges = {
   // Readings recorded since the last flush (append-only).
   readings: ReadingRow[];
   // Current-outage marks: a number sets it, null clears it.
-  downSince: { app: string; since: number | null }[];
+  downSince: { app: string; since: number | null; reason?: string }[];
   // Each listed app's full outage list replaces what's stored (outages change
   // only on recovery or a note edit, and are capped, so this stays small).
   outages: { app: string; list: OutageRow[] }[];
@@ -102,6 +103,7 @@ export function openHistoryDb(file: string): DatabaseSync {
       `);
     }
     addMaintColumns(db);
+    addReasonColumns(db);
     // A write SQLite refuses on a read-only handle. BEGIN IMMEDIATE alone
     // passes on one in WAL mode; the statement is what's checked. Closing
     // after a failure rolls the transaction back.
@@ -190,6 +192,20 @@ function addMaintColumns(db: DatabaseSync): void {
   }
 }
 
+// Why an outage's check failed (#666): a column on the open mark and on the
+// recorded outages, added in place. A file opened read-only keeps the shape it
+// has, so reads ask for the column only where it is (hasColumn).
+function addReasonColumns(db: DatabaseSync): void {
+  for (const table of ["down_since", "outages"]) {
+    if (!hasColumn(db, table, "reason")) db.exec(`ALTER TABLE ${table} ADD COLUMN reason TEXT`);
+  }
+}
+
+function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  return cols.some((c) => c.name === column);
+}
+
 export function readHistoryRows(
   db: DatabaseSync,
   cutoffs: { minReadingT: number; minOutageEnd: number }
@@ -215,24 +231,30 @@ export function readHistoryRows(
     if (r.maint) row.maint = true;
     return row;
   });
-  const downSince = db.prepare("SELECT app, since FROM down_since").all() as {
-    app: string;
-    since: number;
-  }[];
+  const reasonOf = (table: string) => (hasColumn(db, table, "reason") ? "reason" : "NULL AS reason");
+  const downSince = (
+    db.prepare(`SELECT app, since, ${reasonOf("down_since")} FROM down_since`).all() as {
+      app: string;
+      since: number;
+      reason: string | null;
+    }[]
+  ).map((d) => (d.reason ? { app: d.app, since: d.since, reason: d.reason } : { app: d.app, since: d.since }));
   const outages = (
     db
       .prepare(
-        "SELECT app, start, end, note FROM outages WHERE end >= ? ORDER BY app, start"
+        `SELECT app, start, end, note, ${reasonOf("outages")} FROM outages WHERE end >= ? ORDER BY app, start`
       )
       .all(cutoffs.minOutageEnd) as {
       app: string;
       start: number;
       end: number;
       note: string | null;
+      reason: string | null;
     }[]
   ).map((o) => {
     const row: OutageRow = { app: o.app, start: o.start, end: o.end };
     if (o.note) row.note = o.note;
+    if (o.reason) row.reason = o.reason;
     return row;
   });
   return { buckets, readings, downSince, outages };
@@ -267,20 +289,20 @@ export function writeHistoryChanges(db: DatabaseSync, c: HistoryChanges): void {
     for (const r of c.readings)
       reading.run(r.app, r.t, r.up ? 1 : 0, r.ms ?? null, r.maint ? 1 : 0);
     const setDown = db.prepare(
-      "INSERT INTO down_since (app, since) VALUES (?, ?) ON CONFLICT (app) DO UPDATE SET since = excluded.since"
+      "INSERT INTO down_since (app, since, reason) VALUES (?, ?, ?) ON CONFLICT (app) DO UPDATE SET since = excluded.since, reason = excluded.reason"
     );
     const clearDown = db.prepare("DELETE FROM down_since WHERE app = ?");
     for (const d of c.downSince) {
       if (d.since === null) clearDown.run(d.app);
-      else setDown.run(d.app, d.since);
+      else setDown.run(d.app, d.since, d.reason ?? null);
     }
     const clearOutages = db.prepare("DELETE FROM outages WHERE app = ?");
     const outage = db.prepare(
-      "INSERT INTO outages (app, start, end, note) VALUES (?, ?, ?, ?)"
+      "INSERT INTO outages (app, start, end, note, reason) VALUES (?, ?, ?, ?, ?)"
     );
     for (const { app, list } of c.outages) {
       clearOutages.run(app);
-      for (const o of list) outage.run(app, o.start, o.end, o.note ?? null);
+      for (const o of list) outage.run(app, o.start, o.end, o.note ?? null, o.reason ?? null);
     }
     db.prepare("DELETE FROM buckets WHERE hour < ?").run(c.minHour);
     db.prepare("DELETE FROM readings WHERE t < ?").run(c.minReadingT);

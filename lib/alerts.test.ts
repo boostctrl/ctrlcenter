@@ -56,6 +56,14 @@ const opts = (confirmations = 1, notifyOnRecovery = true) => ({
 });
 
 describe("evaluateTransitions", () => {
+  // #666: a check that got no answer says why on its down alert.
+  it("carries the check's reason on the down alert", () => {
+    const state = new Map<string, AppAlertState>([["a", { confirmed: "up", downStreak: 0 }]]);
+    expect(evaluateTransitions(state, [{ id: "a", up: false, reason: "Name not found" }], opts()).events).toEqual([
+      { id: "a", type: "down", reason: "Name not found" },
+    ]);
+  });
+
   it("does not fire while an app stays up", () => {
     const { events, next } = evaluateTransitions(
       new Map(),
@@ -193,6 +201,13 @@ describe("describeAlert", () => {
       status: "warning",
     });
     expect(describeAlert({ id: "a", type: "cleared" }, app).title).toBe("Plex: warning cleared");
+  });
+
+  // #666: why its check got no answer, inside the sentence.
+  it("says why a down app's check got no answer", () => {
+    expect(describeAlert({ id: "a", type: "down", reason: "Name not found" }, app).title).toBe("Plex is down: name not found");
+    expect(describeAlert({ id: "a", type: "down", reason: "TLS handshake failed" }, app).title).toBe("Plex is down: TLS handshake failed");
+    expect(describeAlert({ id: "a", type: "down", reason: "DNS server didn't answer" }, app).title).toBe("Plex is down: DNS server didn't answer");
   });
 
   // #566: a recovery says how long the outage lasted, as an estimate.
@@ -929,6 +944,15 @@ describe("sendSampleNotification", () => {
       { id: "hook", label: "Webhook", ok: false, detail: "connect ECONNREFUSED" },
       { id: "mail", label: "Email (SMTP)", ok: false, detail: "SMTP auth failed" },
     ]);
+  });
+
+  // #666: fetch's bare "fetch failed" said nothing; the reason it wraps does,
+  // with the host it was for.
+  it("says why fetch failed, and for which host", async () => {
+    const cause = Object.assign(new Error("getaddrinfo ENOTFOUND hooks.example.com"), { code: "ENOTFOUND" });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(Object.assign(new TypeError("fetch failed"), { cause })));
+    const { results } = await sendSampleNotification(settings({ alerts: { channels: [channel({ id: "hook" })] } }), "sonarr-health");
+    expect(results).toEqual([{ id: "hook", label: "Webhook", ok: false, detail: expect.stringMatching(/^[\w.-]+: name not found$/) }]);
   });
 });
 

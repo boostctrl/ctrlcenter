@@ -24,7 +24,8 @@ const entryId = (at: number) => `${at.toString(36)}-${(++seq).toString(36)}`;
 
 // An app's down or recovery, as a feed says it.
 export function appEntry(event: AlertEvent, app: { id: string; name: string }, at: number): FeedEntry | null {
-  if (event.type === "down") return { id: entryId(at), at, kind: "down", title: `${app.name} is down`, app: app.id };
+  if (event.type === "down")
+    return { id: entryId(at), at, kind: "down", title: `${app.name} is down`, ...(event.reason ? { detail: event.reason } : {}), app: app.id };
   if (event.type !== "up") return null;
   return {
     id: entryId(at),
