@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ArrDetail as ArrDetailData } from "@/lib/services/arr";
 import ArrDetail from "./ArrDetail";
@@ -47,15 +47,25 @@ describe("ArrDetail", () => {
   // the last 7×24 hours, so a grab just under a week ago counted in one.
   it("counts this week, and what was grabbed and imported in it, over the same days", () => {
     const DAY = 24 * HOUR;
-    const week = [
-      ...Array.from({ length: 8 }, (_, i) => ({ event: "imported" as const, at: now - (i + 1) * HOUR })),
-      ...Array.from({ length: 12 }, (_, i) => ({ event: "grabbed" as const, at: now - (i + 1) * HOUR })),
-      // Inside the last 7×24 hours, but before the first of the seven days.
-      { event: "grabbed" as const, at: now - 7 * DAY + 60_000 },
-    ];
-    render(<ArrDetail kind="sonarr" data={{ ...data, week }} />);
-    const tile = screen.getByText("This week", { selector: "span" }).closest("div");
-    expect(tile?.textContent).toBe("This week2012 grabbed · 8 imported");
+    // At noon: in the last minute before midnight, a minute inside the last
+    // 7×24 hours is on the first of the seven days.
+    const noon = new Date(now);
+    noon.setHours(12, 0, 0, 0);
+    const at = noon.getTime();
+    vi.useFakeTimers({ now: at, toFake: ["Date"] });
+    try {
+      const week = [
+        ...Array.from({ length: 8 }, (_, i) => ({ event: "imported" as const, at: at - (i + 1) * HOUR })),
+        ...Array.from({ length: 12 }, (_, i) => ({ event: "grabbed" as const, at: at - (i + 1) * HOUR })),
+        // Inside the last 7×24 hours, but before the first of the seven days.
+        { event: "grabbed" as const, at: at - 7 * DAY + 60_000 },
+      ];
+      render(<ArrDetail kind="sonarr" data={{ ...data, week }} />);
+      const tile = screen.getByText("This week", { selector: "span" }).closest("div");
+      expect(tile?.textContent).toBe("This week2012 grabbed · 8 imported");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("leads with the errors when there are any", () => {
