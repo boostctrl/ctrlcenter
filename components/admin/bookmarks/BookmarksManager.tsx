@@ -39,6 +39,7 @@ export default function BookmarksManager({
   groupsState,
   widgets = [],
   initialEdit,
+  initialAdd,
 }: {
   // The shared bookmark list (#317).
   items: ItemsState;
@@ -49,6 +50,8 @@ export default function BookmarksManager({
   widgets?: WidgetInstance[];
   // The bookmark the address named (?edit=<id>).
   initialEdit?: string;
+  // ?add= (#735): the editor of a new one opens.
+  initialAdd?: string;
 }) {
   const { bookmarks, setBookmarks } = items;
   const { groups, setGroups, refresh: refreshGroups, save: saveGroups } = groupsState;
@@ -90,6 +93,7 @@ export default function BookmarksManager({
   const editor = useItemEditor<BookmarkDraft>({
     basePath: "/admin/bookmarks",
     initialEdit,
+    initialAdd: initialAdd ? {} : undefined,
     draftOf: (target) => {
       if (target.kind === "new") {
         setOpenedIn(target.at ?? null);

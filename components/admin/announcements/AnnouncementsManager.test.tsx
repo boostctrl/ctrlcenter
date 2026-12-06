@@ -22,7 +22,7 @@ const { default: AnnouncementsPage } = await import("../pages/AnnouncementsPage"
 const HOUR = 3_600_000;
 const iso = (ms: number) => new Date(ms).toISOString();
 
-function renderAnnouncements(entries: object[] = [], settings: object = {}, edit?: string) {
+function renderAnnouncements(entries: object[] = [], settings: object = {}, edit?: string, add?: string) {
   const config = configSchema.parse({
     apps: [{ id: "nas", name: "NAS", url: "http://nas" }],
     settings: { statusAnnouncements: entries, ...settings },
@@ -42,7 +42,7 @@ function renderAnnouncements(entries: object[] = [], settings: object = {}, edit
       }}
       account={{ id: "admin", name: "Admin" }}
     >
-      <AnnouncementsPage edit={edit} />
+      <AnnouncementsPage edit={edit} add={add} />
     </AdminShell>
   );
 }
@@ -170,6 +170,15 @@ describe("Announcements: one list (#589)", () => {
     expect(list[1]).toMatchObject({ kind: "maintenance", apps: ["nas"] });
     await waitFor(() => expect(screen.queryByRole("region", { name: "New announcement" })).toBeNull());
     expect(rows()).toEqual(["banner", "a", list[1].id]);
+  });
+
+  // Jump to a setting's "Add a maintenance window" (#735).
+  it("opens a new maintenance window when the address asks for one", () => {
+    window.history.replaceState(null, "", "/admin/announcements?add=maintenance");
+    renderAnnouncements([], {}, undefined, "maintenance");
+    const editor = editorOf("New announcement");
+    expect(within(editor).getByRole("button", { name: "Maintenance" }).getAttribute("aria-pressed")).toBe("true");
+    expect(window.location.search).toBe("");
   });
 
   it("removes an announcement from its menu, after asking", async () => {

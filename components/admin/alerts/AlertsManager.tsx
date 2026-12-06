@@ -55,7 +55,7 @@ const withChannels = (change: (list: Channels) => Channels) => (s: Settings): Se
   alerts: { ...s.alerts, channels: change(s.alerts.channels) },
 });
 
-export default function AlertsManager({ initialEdit }: { initialEdit?: string }) {
+export default function AlertsManager({ initialEdit, initialAdd }: { initialEdit?: string; initialAdd?: string }) {
   const { draft: d, monitored } = useAdmin();
   const { alerts, storeSettings, alertTypeLabel, alertUrlPlaceholder } = d;
   const channels = alerts.channels;
@@ -73,6 +73,8 @@ export default function AlertsManager({ initialEdit }: { initialEdit?: string })
   const editor = useItemEditor<AlertChannel>({
     basePath: "/admin/alerts",
     initialEdit,
+    // ?add= (#735): a new channel's editor opens.
+    initialAdd: initialAdd ? {} : undefined,
     draftOf: (target) => (target.kind === "new" ? blankChannel(newThemeId()) : (channels.find((c) => c.id === target.id) ?? null)),
     stored: (c) => c,
     validate: (c, target) => (target.kind === "new" ? newChannelProblem(c) : null),

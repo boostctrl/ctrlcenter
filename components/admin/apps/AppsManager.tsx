@@ -51,6 +51,7 @@ export default function AppsManager({
   integrations = [],
   initialEdit,
   initialSection,
+  initialAdd,
 }: {
   // The shared app list (#317) and group list (#299).
   items: ItemsState;
@@ -68,6 +69,8 @@ export default function AppsManager({
   // (?section=, from the Checks page).
   initialEdit?: string;
   initialSection?: string;
+  // ?add= (#735): the editor of a new one opens.
+  initialAdd?: string;
 }) {
   const { apps, setApps } = items;
   const { groups, setGroups, refresh: refreshGroups } = groupsState;
@@ -111,6 +114,7 @@ export default function AppsManager({
     basePath: "/admin/apps",
     initialEdit,
     initialSection,
+    initialAdd: initialAdd ? {} : undefined,
     draftOf: (target) => {
       if (target.kind === "new") return BLANK_APP;
       const app = apps.find((a) => a.id === target.id);

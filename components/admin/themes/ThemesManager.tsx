@@ -66,7 +66,7 @@ const COLOR_FIELDS: { key: keyof ColorSet; label: string }[] = [
 
 const badge = "shrink-0 rounded bg-fg/15 px-1 text-[9px] font-medium tracking-wide text-ink-70 uppercase";
 
-export default function ThemesManager({ initialEdit }: { initialEdit?: string }) {
+export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit?: string; initialAdd?: string }) {
   const { themes, themePacks, draft: site } = useAdmin();
   const { entries, commit } = themes;
   const confirm = useConfirm();
@@ -85,6 +85,8 @@ export default function ThemesManager({ initialEdit }: { initialEdit?: string })
   const editor = useItemEditor<ThemeDraft>({
     basePath: "/admin/themes",
     initialEdit,
+    // ?add= (#735): a new theme's editor opens.
+    initialAdd: initialAdd ? {} : undefined,
     draftOf: (target) => {
       if (target.kind === "new") return newThemeDraft(gallery);
       const r = gallery.find((x) => x.key === target.id);

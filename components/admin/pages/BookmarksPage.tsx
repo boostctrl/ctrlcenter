@@ -4,11 +4,11 @@ import { useAdmin } from "../AdminContext";
 import AdminPageFrame from "../AdminPageFrame";
 import BookmarksManager from "../bookmarks/BookmarksManager";
 
-export default function BookmarksPage({ edit }: { edit?: string }) {
+export default function BookmarksPage({ edit, add }: { edit?: string; add?: string }) {
   const { items, groupsState, draft } = useAdmin();
   return (
     <AdminPageFrame page="bookmarks">
-      <BookmarksManager items={items} groupsState={groupsState} widgets={draft.widgets} initialEdit={edit} />
+      <BookmarksManager items={items} groupsState={groupsState} widgets={draft.widgets} initialEdit={edit} initialAdd={add} />
     </AdminPageFrame>
   );
 }

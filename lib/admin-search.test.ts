@@ -21,7 +21,7 @@ describe("jump to a setting (#591)", () => {
     expect(searchJump("oidc")[0]).toMatchObject({ label: "Sign-in provider", href: "/admin/sign-in", card: "settings-card-sign-in-with-a-provider" });
     // Of two that hold the word, the plainer name comes first.
     expect(labels("time").slice(0, 2)).toEqual(["Default time zone", "Theme by time of day"]);
-    expect(searchJump("discord")[0]).toMatchObject({ label: "Alert channels", href: "/admin/alerts" });
+    expect(searchJump("discord")[0]).toMatchObject({ label: "Alert channels", href: "/admin/alerts?add=1" });
     expect(searchJump("restore")[0]).toMatchObject({ label: "Import a configuration", href: "/admin/backup", card: "settings-card-import" });
     // Your own sign-in is on your account page.
     expect(searchJump("passkey")[0]).toMatchObject({ label: "Passkeys", where: "My account", href: "/account?section=sign-in" });
@@ -57,6 +57,18 @@ describe("jump to a setting (#591)", () => {
     expect(searchJump("homepage")[0]).toMatchObject({ href: "/admin/backup", card: "settings-card-bring-in-from-another-dashboard" });
   });
 
+  // #735: something to add opens its form, not the list it is added to.
+  it("opens the form for something to add", () => {
+    expect(searchJump("add an app")[0]).toMatchObject({ label: "Add an app", href: "/admin/apps?add=1" });
+    expect(searchJump("add a bookmark")[0]).toMatchObject({ href: "/admin/bookmarks?add=1" });
+    expect(searchJump("add an account")[0]).toMatchObject({ href: "/admin/people?add=1" });
+    expect(searchJump("connect a service")[0]).toMatchObject({ href: "/admin/integrations?add=1" });
+    expect(searchJump("add a theme")[0]).toMatchObject({ href: "/admin/themes?add=1" });
+    expect(searchJump("maintenance windows")[0]).toMatchObject({ href: "/admin/announcements?add=maintenance" });
+    // A page is still the page.
+    expect(searchJump("apps")[0]).toMatchObject({ label: "Apps", href: "/admin/apps" });
+  });
+
   it("leads only to pages that exist, and to cards that are on them", () => {
     const sources = new Map<string, string>();
     const read = (dir: string) => {
@@ -71,7 +83,7 @@ describe("jump to a setting (#591)", () => {
     const slug = (t: string) => "settings-card-" + t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
     const cards = new Set([...titles].map(slug));
     for (const t of JUMP_TARGETS) {
-      if (!t.href.startsWith("/account") && t.href !== "/status") expect(adminPageAt(t.href), t.label).not.toBeNull();
+      if (!t.href.startsWith("/account") && t.href !== "/status") expect(adminPageAt(t.href.split("?")[0]), t.label).not.toBeNull();
       if (t.card) expect(cards.has(t.card), `${t.label}: no card ${t.card}`).toBe(true);
     }
     expect(new Set(JUMP_TARGETS.map((t) => t.id)).size).toBe(JUMP_TARGETS.length);

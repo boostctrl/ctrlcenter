@@ -24,14 +24,16 @@ export type JumpTarget = {
 const ACCOUNT = "My account";
 const STATUS = "Status page";
 
-// [label, page, card title, other words]. The other words include the
-// everyday ones an admin looked for and found nothing by (#734).
-type Row = [label: string, page: AdminPageId | "account" | "status", card?: string | null, words?: string];
+// [label, page, card title, other words, address]. The other words include
+// the everyday ones an admin looked for and found nothing by (#734). The
+// address, for something to add, opens its form rather than the list (#735).
+type Row = [label: string, page: AdminPageId | "account" | "status", card?: string | null, words?: string, query?: string];
+const ADD = "add=1";
 const SETTINGS: Row[] = [
-  ["Add an app", "apps", null, "new service tile"],
+  ["Add an app", "apps", null, "new service tile", ADD],
   ["Who sees an app", "apps", null, "visibility hide hidden private show members everyone audience groups who sees them"],
   ["Groups", "apps", null, "sections categories"],
-  ["Add a bookmark", "bookmarks", null, "new link"],
+  ["Add a bookmark", "bookmarks", null, "new link", ADD],
   ["Search", "general", "Search", "search field site bar default engine custom bang shortcuts"],
   ["Site bar", "look", "Site bar", "top bar backdrop fade toolbar navigation menu search field position align left center right hide off"],
   ["Add a board", "boards", null, "new page"],
@@ -45,18 +47,19 @@ const SETTINGS: Row[] = [
     "integrations",
     null,
     "add integration sonarr radarr plex qbittorrent portainer docker socket proxy containers truenas adguard unifi seerr tautulli jellyfin gluetun vpn nginx proxy manager npm reverse proxy api key",
+    ADD,
   ],
   ["Order of the services", "integrations", null, "reorder move drag integration cards arrange sort"],
   ["Internet connection", "integrations", null, "wan isp gateway online offline unifi router"],
-  ["Alert channels", "alerts", null, "notifications discord slack ntfy gotify telegram email smtp webhook apprise pushover"],
+  ["Alert channels", "alerts", null, "notifications discord slack ntfy gotify telegram email smtp webhook apprise pushover", ADD],
   ["Quiet hours", "alerts", null, "do not disturb night mute hold back summary schedule channel"],
   ["Confirmations before down", "alerts", "Alerts", "retries flapping failures threshold"],
   ["Site-wide banner", "announcements", null, "notice message top of page"],
-  ["Maintenance windows", "announcements", null, "scheduled downtime mute alerts status page incident"],
+  ["Maintenance windows", "announcements", null, "scheduled downtime mute alerts status page incident", "add=maintenance"],
   ["Coming up", "overview", null, "upcoming scheduled next maintenance certificates expiring soon"],
   ["Incident notes", "status", null, "outage outages note explain what happened downtime incident history"],
   ["Report", "webhooks", "Report", "inbound webhook events email apprise chat push poster facts synopsis subject prefix"],
-  ["Add a theme", "themes", null, "import colours scene backdrop wallpaper"],
+  ["Add a theme", "themes", null, "import colours scene backdrop wallpaper", ADD],
   ["Default theme", "look", "Theme", "site look colours"],
   ["Default mode", "look", "Theme", "light dark system"],
   ["Fonts", "look", "Fonts", "default font heading typeface"],
@@ -64,7 +67,7 @@ const SETTINGS: Row[] = [
   ["Theme by time of day", "look", "Day and night", "switch day night schedule sunrise sunset"],
   ["Density", "look", "Theme", "compact comfortable spacing"],
   ["What visitors can change", "look", "Theme", "lock theme picker"],
-  ["Add an account", "people", null, "new user member admin invite one-time link"],
+  ["Add an account", "people", null, "new user member admin invite one-time link", ADD],
   ["Account groups", "people", null, "who sees what sharing audience"],
   ["Require two-factor", "people", null, "2fa enforce second factor of an account"],
   ["Sign-in provider", "sign-in", "Sign in with a provider", "sign in with oidc oauth sso single sign-on authentik authelia keycloak google nextcloud confirm it's you sign in again remembered"],
@@ -116,14 +119,14 @@ export const JUMP_TARGETS: JumpTarget[] = [
     words: "uptime history outages incidents what visitors see",
     kind: "page",
   },
-  ...SETTINGS.map(([label, page, card, words = ""], i): JumpTarget => {
+  ...SETTINGS.map(([label, page, card, words = "", query], i): JumpTarget => {
     const on =
       page === "account" ? { label: ACCOUNT, href: "/account?section=sign-in" } : page === "status" ? { label: STATUS, href: "/status" } : adminPage(page);
     return {
       id: `setting:${i}`,
       label,
       where: on.label,
-      href: on.href,
+      href: query ? `${on.href}?${query}` : on.href,
       ...(card ? { card: settingsCardId(card) } : {}),
       words,
       kind: "setting",

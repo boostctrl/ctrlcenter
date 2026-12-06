@@ -8,8 +8,16 @@ export const metadata: Metadata = { title: adminTitle("people") };
 // ?edit=<id> names the account whose editor is open (#590), and ?section=
 // the section it opens on (the Overview links to Sign-in, #591), read here
 // as on the Apps page.
+// ?add= opens a new one's editor (#735), as Jump to a setting's Add
+// results do.
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage(adminPage("people").href);
-  const { edit, section } = await searchParams;
-  return <PeoplePage edit={typeof edit === "string" ? edit : undefined} section={typeof section === "string" ? section : undefined} />;
+  const { edit, section, add } = await searchParams;
+  return (
+    <PeoplePage
+      edit={typeof edit === "string" ? edit : undefined}
+      section={typeof section === "string" ? section : undefined}
+      add={typeof add === "string" ? add : undefined}
+    />
+  );
 }

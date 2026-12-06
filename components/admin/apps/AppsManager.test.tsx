@@ -31,7 +31,7 @@ const wiki = app({ id: "wiki", name: "Wiki" });
 
 // The integrations set up, for the services found (#543).
 let integrations: { type: string; url: string }[] = [];
-function Harness({ apps, edit, section }: { apps: AppItem[]; edit?: string; section?: string }) {
+function Harness({ apps, edit, section, add }: { apps: AppItem[]; edit?: string; section?: string; add?: string }) {
   const items = useItems(apps, []);
   const groupsState = useGroups([]);
   return (
@@ -43,17 +43,18 @@ function Harness({ apps, edit, section }: { apps: AppItem[]; edit?: string; sect
       integrations={integrations}
       initialEdit={edit}
       initialSection={section}
+      initialAdd={add}
     />
   );
 }
-const mount = (apps: AppItem[] = [plex, nas, wiki], edit?: string, section?: string) =>
-  render(
-    <ToastProvider>
-      <ConfirmProvider>
-        <Harness apps={apps} edit={edit} section={section} />
-      </ConfirmProvider>
-    </ToastProvider>
-  );
+const tree = (apps: AppItem[], edit?: string, section?: string, add?: string) => (
+  <ToastProvider>
+    <ConfirmProvider>
+      <Harness apps={apps} edit={edit} section={section} add={add} />
+    </ConfirmProvider>
+  </ToastProvider>
+);
+const mount = (apps: AppItem[] = [plex, nas, wiki], edit?: string, section?: string, add?: string) => render(tree(apps, edit, section, add));
 
 // What was sent, oldest first, and how the next save answers.
 let sent: { url: string; method: string; body: Record<string, unknown> }[];
@@ -298,6 +299,30 @@ describe("Apps: editing in place (#585)", () => {
 });
 
 describe("Apps: adding (#585)", () => {
+  // Jump to a setting's "Add an app" (#735).
+  it("opens a new app's editor when the address asks, and tidies the address", () => {
+    window.history.replaceState(null, "", "/admin/apps?add=1");
+    const before = window.history.length;
+    mount([plex, nas, wiki], undefined, undefined, "1");
+    expect(editorOf("New app")).toBeTruthy();
+    expect(window.location.search).toBe("");
+    expect(window.history.length).toBe(before);
+  });
+
+  it("opens it when a link on the page asks, too", () => {
+    const view = mount();
+    expect(screen.queryByRole("region", { name: "New app" })).toBeNull();
+    view.rerender(tree([plex, nas, wiki], undefined, undefined, "1"));
+    expect(editorOf("New app")).toBeTruthy();
+  });
+
+  it("opens the app the address names, when it names one as well", () => {
+    window.history.replaceState(null, "", "/admin/apps?edit=nas&add=1");
+    mount([plex, nas, wiki], "nas", undefined, "1");
+    expect(editorOf("Edit NAS")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "New app" })).toBeNull();
+  });
+
   it("opens a new app's editor at the end of the list, and the app stays there once added", async () => {
     const user = userEvent.setup();
     mount();

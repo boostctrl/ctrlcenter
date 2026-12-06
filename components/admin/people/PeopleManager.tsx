@@ -55,7 +55,16 @@ type FreshLink = { account: string; label: string; token: string; purpose: "invi
 const json = (body: unknown) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const draftFor = (a: Account): NewAccount => ({ ...BLANK_ACCOUNT, ...draftOfAccount(a), id: a.id });
 
-export default function PeopleManager({ initialEdit, initialSection }: { initialEdit?: string; initialSection?: string }) {
+export default function PeopleManager({
+  initialEdit,
+  initialSection,
+  initialAdd,
+}: {
+  initialEdit?: string;
+  initialSection?: string;
+  // ?add= (#735): the editor of a new one opens.
+  initialAdd?: string;
+}) {
   const toast = useToast();
   const confirm = useConfirm();
   const origin = useOrigin();
@@ -97,6 +106,7 @@ export default function PeopleManager({ initialEdit, initialSection }: { initial
     basePath: "/admin/people",
     initialEdit,
     initialSection,
+    initialAdd: initialAdd ? {} : undefined,
     draftOf: (target) => {
       if (target.kind === "new") return BLANK_ACCOUNT;
       const found = accounts.find((a) => a.id === target.id);

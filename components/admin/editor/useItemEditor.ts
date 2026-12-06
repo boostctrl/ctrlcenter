@@ -32,6 +32,9 @@ export type ItemEditorOptions<D> = {
   initialEdit?: string;
   // The section that item opens on, when the address names one.
   initialSection?: string;
+  // The address asks for a new item (?add=, #735): its editor opens, from
+  // this seed when there is one, unless the address names an item too.
+  initialAdd?: { seed?: D };
   // An existing item's draft (null once the item is gone), or a new one's.
   draftOf: (target: Target) => D | null;
   // What would be stored of a draft: drafts that store alike are alike.
@@ -346,6 +349,17 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     return () => window.removeEventListener("popstate", fromAddress);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A new item, when the address asks for one: on load, and when a link on
+  // this page asks (a Jump to a setting result, #735). Opening it tidies
+  // the address back to the list's, so Back doesn't open it again.
+  const wantsAdd = Boolean(options.initialAdd);
+  useEffect(() => {
+    if (!wantsAdd || opts.current.initialEdit || stateRef.current.open?.kind === "new") return;
+    const from = opts.current.initialAdd?.seed;
+    seed.current = from === undefined ? null : { seed: from };
+    dispatch({ type: "leave", leave: { to: "open", target: { kind: "new" } } });
+  }, [wantsAdd, dispatch]);
 
   // The page going away. A draft that can be stored is stored on the way
   // out; one that can't makes the browser ask.

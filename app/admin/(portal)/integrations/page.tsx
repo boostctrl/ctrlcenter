@@ -18,15 +18,18 @@ export const metadata: Metadata = { title: adminTitle("integrations") };
 // ?edit=<id> names the integration whose editor is open (#586), read here as
 // on the Apps page. ?connect=<type>&url=…&name=… starts a new one from a
 // service found on a server (#543).
+// ?add= opens a new one's editor (#735), as Jump to a setting's Add
+// results do.
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage(INTEGRATIONS_PATH);
   const site = await getSiteConfig();
   const snapshot = await getMonitorSnapshot(site.integrations, site.twoFactorEnabled);
-  const { edit, connect, url, name } = await searchParams;
+  const { edit, add, connect, url, name } = await searchParams;
   return (
     <IntegrationsPage
       snapshot={snapshot}
       edit={typeof edit === "string" ? edit : undefined}
+      add={typeof add === "string" ? add : undefined}
       connect={foundConnection(connect, url, name)}
     />
   );

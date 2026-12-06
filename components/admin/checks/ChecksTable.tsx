@@ -45,7 +45,8 @@ export default function ChecksTable({
       {apps.length === 0 ? (
         <p className="text-sm text-ink-70">
           No apps yet. Add one on{" "}
-          <Link href="/admin/apps" className="underline underline-offset-2 hover:text-fg">
+          {/* Straight to the new app's form (#735). */}
+          <Link href="/admin/apps?add=1" className="underline underline-offset-2 hover:text-fg">
             Apps
           </Link>
           , and its check appears here.

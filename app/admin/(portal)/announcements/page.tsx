@@ -7,8 +7,10 @@ export const metadata: Metadata = { title: adminTitle("announcements") };
 
 // ?edit=<id> names the item whose editor is open (#589), read here as on the
 // Apps page.
+// ?add= opens a new one's editor (#735), as Jump to a setting's Add
+// results do; ?add=maintenance, a maintenance window's.
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdminPage(adminPage("announcements").href);
-  const { edit } = await searchParams;
-  return <AnnouncementsPage edit={typeof edit === "string" ? edit : undefined} />;
+  const { edit, add } = await searchParams;
+  return <AnnouncementsPage edit={typeof edit === "string" ? edit : undefined} add={typeof add === "string" ? add : undefined} />;
 }

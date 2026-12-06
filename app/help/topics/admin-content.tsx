@@ -40,7 +40,9 @@ export function AdminPortal() {
           its search finds the admin&apos;s pages and settings by name, first
           in the admin itself: press <Kbd>/</Kbd>, type a few letters
           (<em>time zone</em>, <em>passkey</em>, <em>restore</em>), and Enter
-          takes you there. It finds them from a board too. With the site
+          takes you there. Something to add (<em>add an app</em>,{" "}
+          <em>maintenance windows</em>) opens its form. It finds them from a
+          board too. With the site
           bar&apos;s search field turned off, the sidebar keeps its own{" "}
           <strong>Jump to a setting</strong> field instead.
         </P>

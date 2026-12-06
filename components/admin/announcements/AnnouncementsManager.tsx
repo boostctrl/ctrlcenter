@@ -40,7 +40,7 @@ import {
 
 const MARKDOWN = "Supports inline **bold**, *italic*, `code` and [links](https://…) (http/https only). Raw HTML is shown as plain text, never rendered.";
 
-export default function AnnouncementsManager({ initialEdit }: { initialEdit?: string }) {
+export default function AnnouncementsManager({ initialEdit, initialAdd }: { initialEdit?: string; initialAdd?: string }) {
   const { draft: d, monitored } = useAdmin();
   const { announcement, statusAnnouncements, storeSettings } = d;
   const toast = useToast();
@@ -60,6 +60,13 @@ export default function AnnouncementsManager({ initialEdit }: { initialEdit?: st
   const editor = useItemEditor<AnnouncementDraft>({
     basePath: "/admin/announcements",
     initialEdit,
+    // ?add= (#735): a new announcement's editor opens; ?add=maintenance, a
+    // maintenance window's.
+    initialAdd: initialAdd
+      ? initialAdd === "maintenance"
+        ? { seed: { kind: "status", value: { ...blankAnnouncement(newThemeId()), kind: "maintenance" } } }
+        : {}
+      : undefined,
     draftOf: (target) => {
       if (target.kind === "new") return { kind: "status", value: blankAnnouncement(newThemeId()) };
       if (target.id === BANNER_ID) return { kind: "banner", value: announcement };

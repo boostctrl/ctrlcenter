@@ -140,10 +140,13 @@ async function connectionProblem(d: IntegrationDraft): Promise<string | null> {
 export default function IntegrationsManager({
   initial,
   initialEdit,
+  initialAdd,
   connect,
 }: {
   initial: MonitorSnapshot;
   initialEdit?: string;
+  // ?add= (#735): the editor of a new one opens.
+  initialAdd?: string;
   connect?: FoundConnection;
 }) {
   const { draft: settings, twoFactorEnabled } = useAdmin();
@@ -182,6 +185,8 @@ export default function IntegrationsManager({
   const editor = useItemEditor<IntegrationDraft>({
     basePath: "/admin/integrations",
     initialEdit,
+    // A service found (?connect=) opens its own new one, filled in.
+    initialAdd: initialAdd && !connect ? {} : undefined,
     draftOf: (target) => {
       if (target.kind === "new") return blankIntegration((target.at as ServiceId | undefined) ?? "sonarr");
       return integrations.find((i) => i.id === target.id) ?? null;

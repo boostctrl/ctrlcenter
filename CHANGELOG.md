@@ -80,6 +80,14 @@ here.
 
 ### Changed
 
+- **Search's "Add" results open the form.** In the search of the site bar
+  and the admin, **Add an app**, **Add a bookmark**, **Add an account**,
+  **Connect a service**, **Add a theme** and **Alert channels** used to open
+  their page, and you then had to find the Add button, which on Apps is
+  below the whole list. They now open the new item's form.
+  **Maintenance windows** opens a new announcement set to Maintenance. The
+  "No apps yet" link on the Checks page opens the new app's form too.
+  (#735)
 - **The sign-in page names the founding account only while it's the only
   one.** Once an install had members, "The founding account is admin"
   showed under Username to every one of them. It now shows only while
