@@ -1,9 +1,9 @@
 // Where a personal API token (#538) may be used: a short list of routes by
 // method and path, and nothing else — not settings, accounts, groups,
 // tokens, sessions, or a backup's export or import. Read-only routes for
-// every token; the dashboard actions (and the Portainer views that sit
-// behind the same opt-in) only for a token with the actions scope. Pure, so
-// the proxy and the routes share it.
+// every token; the dashboard actions (and the container lists and logs that
+// sit behind the same opt-in, Portainer's and Docker's) only for a token
+// with the actions scope. Pure, so the proxy and the routes share it.
 import type { TokenScope } from "./api-tokens";
 
 const READ: RegExp[] = [
@@ -21,6 +21,8 @@ const ACTIONS: { method: string; path: RegExp }[] = [
   { method: "POST", path: /^\/api\/monitor\/action$/ },
   { method: "GET", path: /^\/api\/monitor\/portainer\/containers$/ },
   { method: "GET", path: /^\/api\/monitor\/portainer\/logs$/ },
+  // A Docker host's container logs (#650), by the integration's id.
+  { method: "GET", path: /^\/api\/monitor\/[^/]+\/logs$/ },
 ];
 
 // The MCP endpoint (#547) takes its JSON-RPC by POST, and reads only.

@@ -37,6 +37,7 @@ import {
   probeTruenas,
   type TruenasSnapshot,
 } from "./truenas";
+import { getDockerDetail, getDockerSnapshot, probeDocker, type DockerDetail, type DockerSnapshot } from "./docker";
 import { getUnifiSnapshot, probeUnifi, type UnifiSnapshot } from "./unifi";
 import { getGluetunSnapshot, probeGluetun, type GluetunSnapshot } from "./gluetun";
 import { getJellyfinDetail, getJellyfinSnapshot, probeJellyfin, type JellyfinDetail, type JellyfinSnapshot } from "./jellyfin";
@@ -69,6 +70,7 @@ export type ServiceSnapshotMap = {
   jellyfin: JellyfinSnapshot;
   seerr: SeerrSnapshot;
   portainer: PortainerSnapshot;
+  docker: DockerSnapshot;
   truenas: TruenasSnapshot;
   unifi: UnifiSnapshot;
   gluetun: GluetunSnapshot;
@@ -89,11 +91,12 @@ export type ProbeFields = {
 // a richer detail read — qBittorrent (uncapped list + session totals),
 // Tautulli (activity + watch history), UniFi and Seerr (the requests waiting
 // for approval, #511).
-export type DetailData = Omit<ServiceSnapshotMap, "qbittorrent" | "tautulli" | "jellyfin" | "plex" | "npm" | "unifi" | "seerr" | "sonarr" | "radarr" | "truenas" | "portainer"> & {
+export type DetailData = Omit<ServiceSnapshotMap, "qbittorrent" | "tautulli" | "jellyfin" | "plex" | "npm" | "unifi" | "seerr" | "sonarr" | "radarr" | "truenas" | "portainer" | "docker"> & {
   jellyfin: JellyfinDetail;
   plex: PlexDetail;
   npm: NpmDetail;
   portainer: PortainerDetail;
+  docker: DockerDetail;
   truenas: TruenasDetail;
   sonarr: ArrDetail;
   radarr: ArrDetail;
@@ -165,6 +168,11 @@ export const SERVICES: {
     detail: (cfg) => getPortainerDetail(cfg),
     probe: ({ url, apiKey }) => probePortainer({ url, apiKey }),
   },
+  docker: {
+    snapshot: (cfg) => getDockerSnapshot(cfg),
+    detail: (cfg) => getDockerDetail(cfg),
+    probe: ({ url }) => probeDocker({ url }),
+  },
   truenas: {
     snapshot: (cfg) => getTruenasSnapshot(cfg),
     detail: (cfg) => getTruenasDetail(cfg),
@@ -194,11 +202,13 @@ export function isServiceConfigured(cfg: {
 
 // Cache fingerprint of the config that produced a snapshot: every field
 // except the ones that don't change the target — `enabled`, `allowActions`,
-// the display name, the alert switches and what it guards — so an edited URL or credential invalidates the cached data immediately (it
-// may belong to a different target) while toggling a service off and on, or
-// turning actions on and off, doesn't discard still-valid data. Keys are sorted
-// so property order can't fake a config change.
-const NON_TARGET_FIELDS = new Set(["enabled", "allowActions", "name", "alertOn", "alertAfter", "guards"]);
+// the display name, the alert switches, what it guards and where its host's
+// ports are reached (Docker, #650) — so an edited URL or credential
+// invalidates the cached data immediately (it may belong to a different
+// target) while toggling a service off and on, or turning actions on and
+// off, doesn't discard still-valid data. Keys are sorted so property order
+// can't fake a config change.
+const NON_TARGET_FIELDS = new Set(["enabled", "allowActions", "name", "alertOn", "alertAfter", "guards", "portsHost"]);
 export function serviceFingerprint(cfg: object): string {
   return JSON.stringify(
     Object.entries(cfg)

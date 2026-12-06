@@ -11,6 +11,7 @@ import type { QbittorrentSnapshot } from "./services/qbittorrent";
 import type { UnifiSnapshot } from "./services/unifi";
 import type { GluetunSnapshot, GuardedClient } from "./services/gluetun";
 import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
+import type { DockerContainer, DockerSnapshot } from "./services/docker";
 import { alertStateSaved, resetAlertState } from "./alert-state";
 import {
   CONDITION_READERS,
@@ -821,6 +822,44 @@ describe("checkIntegrationAlerts, the other types", () => {
       // The warning is still on the books for when the list is back.
       serve({ 1: [ok("web")] });
       await checkIntegrationAlerts(ptr, [snap(5, [endpoint(1, "local", 1, 0)])]);
+      expect(await sent()).toEqual(["cleared: container web is running normally again"]);
+    });
+  });
+
+  describe("Docker (#650)", () => {
+    const host = config([{ id: "box", type: "docker", url: "http://socket-proxy:2375", alertOn: ["container"] }]);
+    const c = (name: string, health: DockerContainer["health"], exitCode?: number): DockerContainer => ({
+      id: name.padEnd(64, "0").replace(/[^0-9a-f]/g, "0"),
+      name,
+      image: "",
+      project: "",
+      state: health === "ok" || health === "unhealthy" ? "running" : "exited",
+      status: "",
+      health,
+      ...(exitCode === undefined ? {} : { exitCode }),
+    });
+    const snap = (at: number, containers: DockerContainer[], total = containers.length): MonitorEntry =>
+      entry<DockerSnapshot>("box", "docker", at, { totals: { running: 0, stopped: 0, unhealthy: 0, total }, containers });
+
+    it("reads its containers from the snapshot, which is the list itself", async () => {
+      await checkIntegrationAlerts(host, [snap(1, [c("immich_server", "ok"), c("zigbee2mqtt", "ok"), c("certbot", "other", 0)])]);
+      await checkIntegrationAlerts(host, [snap(2, [c("immich_server", "stopped", 137), c("zigbee2mqtt", "unhealthy"), c("certbot", "other", 0)])]);
+      expect(await sent()).toEqual([]);
+      await checkIntegrationAlerts(host, [snap(3, [c("immich_server", "stopped", 137), c("zigbee2mqtt", "unhealthy"), c("certbot", "other", 0)])]);
+      expect(await sent()).toEqual(["warning: container immich_server stopped (exit code 137); container zigbee2mqtt is unhealthy"]);
+      // Nothing is asked of the proxy beyond the snapshot.
+      expect(listContainerStates).not.toHaveBeenCalled();
+      await checkIntegrationAlerts(host, [snap(4, [c("immich_server", "ok"), c("zigbee2mqtt", "ok"), c("certbot", "other", 0)])]);
+      expect(await sent()).toEqual(["cleared: container immich_server is running normally again; container zigbee2mqtt is running normally again"]);
+    });
+
+    it("doesn't take one crowded off a capped list for gone", async () => {
+      await checkIntegrationAlerts(host, [snap(1, [c("web", "unhealthy")])]);
+      await checkIntegrationAlerts(host, [snap(2, [c("web", "unhealthy")])]);
+      expect(await sent()).toEqual(["warning: container web is unhealthy"]);
+      // More containers than the list holds, web not among them: still warned.
+      await checkIntegrationAlerts(host, [snap(3, [c("api", "ok")], 600)]);
+      await checkIntegrationAlerts(host, [snap(4, [c("web", "ok")])]);
       expect(await sent()).toEqual(["cleared: container web is running normally again"]);
     });
   });

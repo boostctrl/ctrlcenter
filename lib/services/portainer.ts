@@ -310,9 +310,24 @@ export type ContainerState = {
 // A big host's whole list, bounded all the same.
 export const PORTAINER_STATE_CAP = 1000;
 
-// Exported for the unit tests. Docker's list carries a failing health check
-// and an exit code only in the status line: "Up 2 hours (unhealthy)",
-// "Exited (137) 4 minutes ago".
+// How a container is doing, from its state and status line in Docker's
+// list, which carries a failing health check and an exit code only in the
+// status line: "Up 2 hours (unhealthy)", "Exited (137) 4 minutes ago".
+// Shared with the Docker integration (#650), which reads the same list.
+export function containerHealth(state: string, status: string): Omit<ContainerState, "name"> {
+  if (state === "running") return { health: /\(unhealthy\)/i.test(status) ? "unhealthy" : "ok" };
+  if (state === "dead") return { health: "stopped" };
+  if (state === "exited") {
+    const code = /^Exited \((-?\d+)\)/.exec(status)?.[1];
+    // With no code to go by, a stopped container is taken at its word.
+    if (code === undefined) return { health: "stopped" };
+    const exitCode = Number(code);
+    return { health: exitCode === 0 ? "other" : "stopped", exitCode };
+  }
+  return { health: "other" };
+}
+
+// Exported for the unit tests.
 export function mapContainerStates(raw: unknown): ContainerState[] {
   const list = Array.isArray(raw) ? (raw as RawContainer[]) : [];
   return list.slice(0, PORTAINER_STATE_CAP).flatMap((c): ContainerState[] => {
@@ -321,16 +336,7 @@ export function mapContainerStates(raw: unknown): ContainerState[] {
     if (!name) return [];
     const state = typeof c.State === "string" ? c.State : "";
     const status = typeof c.Status === "string" ? c.Status : "";
-    if (state === "running") return [{ name, health: /\(unhealthy\)/i.test(status) ? "unhealthy" : "ok" }];
-    if (state === "dead") return [{ name, health: "stopped" }];
-    if (state === "exited") {
-      const code = /^Exited \((-?\d+)\)/.exec(status)?.[1];
-      // With no code to go by, a stopped container is taken at its word.
-      if (code === undefined) return [{ name, health: "stopped" }];
-      const exitCode = Number(code);
-      return [{ name, health: exitCode === 0 ? "other" : "stopped", exitCode }];
-    }
-    return [{ name, health: "other" }];
+    return [{ name, ...containerHealth(state, status) }];
   });
 }
 
@@ -487,13 +493,30 @@ export async function containerLogs(
   containerId: string
 ): Promise<string> {
   const base = serviceBase(cfg.url);
+  return readLogTail(
+    `${base}/api/endpoints/${endpointId}/docker`,
+    containerId,
+    { "X-API-Key": cfg.apiKey },
+    KEY_ERRORS,
+    "portainer"
+  );
+}
+
+// The tail itself, from a Docker Engine API at `engine` (Portainer's proxy
+// to one environment, or a socket proxy, #650), with the headers and the
+// status messages its caller's service needs.
+export async function readLogTail(
+  engine: string,
+  containerId: string,
+  headers: Record<string, string>,
+  messages: Readonly<Record<number, string>>,
+  service: string
+): Promise<string> {
   const id = encodeURIComponent(containerId);
-  const url =
-    `${base}/api/endpoints/${endpointId}/docker/containers/${id}` +
-    `/logs?stdout=1&stderr=1&timestamps=0&tail=${PORTAINER_LOG_TAIL}`;
+  const url = `${engine}/containers/${id}/logs?stdout=1&stderr=1&timestamps=0&tail=${PORTAINER_LOG_TAIL}`;
   try {
-    const res = await serviceFetch(url, { headers: { "X-API-Key": cfg.apiKey } });
-    throwForStatus(res, KEY_ERRORS);
+    const res = await serviceFetch(url, { headers });
+    throwForStatus(res, messages);
     // Demux the body as it streams, keeping the last PORTAINER_LOG_MAX_BYTES
     // of text (#427). Under #402 the whole body was read first, under the
     // service body cap, so a tail past 4 MB was refused outright where it
@@ -509,8 +532,8 @@ export async function containerLogs(
     return tail.text();
   } catch (e) {
     if (e instanceof ServiceError) throw e;
-    log.warn("portainer logs fetch error", {
-      host: hostOf(base),
+    log.warn(`${service} logs fetch error`, {
+      host: hostOf(engine),
       reason: errorReason(e),
     });
     const aborted = e instanceof Error && e.name === "AbortError";

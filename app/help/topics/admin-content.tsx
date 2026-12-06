@@ -150,7 +150,7 @@ export function Apps() {
       </Part>
       <Part title="Found on your servers">
         <P>
-          With a TrueNAS, a Portainer or an Nginx Proxy Manager connected
+          With a TrueNAS, a Portainer, a Docker host or an Nginx Proxy Manager connected
           under{" "}
           <strong>Admin → Integrations</strong>, the top of{" "}
           <strong>Admin → Apps</strong> lists what they run that isn&apos;t an
@@ -196,6 +196,11 @@ export function Apps() {
             <Code>ctrlcenter.enable=false</Code> leaves a container out.
           </li>
           <li>
+            <strong>Docker, through a socket proxy</strong>: the same, for
+            the containers on a host Portainer doesn&apos;t manage, read
+            through its <strong>Docker</strong> integration.
+          </li>
+          <li>
             <strong>Nginx Proxy Manager</strong>: a service found at a port,
             on TrueNAS or Docker, that one of its proxy hosts forwards to
             (by the container&apos;s name on a Docker network, or by host
@@ -214,7 +219,10 @@ export function Apps() {
             A labelled container with no address in its labels is offered at
             the first port it publishes, on the environment&apos;s{" "}
             <strong>Public IP</strong> as Portainer has it, else the address
-            Portainer reaches it at.
+            Portainer reaches it at. On a Docker host, it&apos;s the
+            integration&apos;s <strong>Address of its published ports</strong>,
+            else the proxy&apos;s own address when that isn&apos;t a
+            container&apos;s name.
           </li>
           <li>
             <strong>Integrations</strong>: a service running Sonarr,

@@ -54,6 +54,20 @@ here.
   address with a code and turned it on, with quiet hours of their own in
   their own time zone. A backup keeps what each person follows, and their
   address when it includes secrets. (#635, #724)
+- **Docker hosts without Portainer.** A new **Docker** integration reads a
+  host's containers through a Docker socket proxy, such as LinuxServer's
+  socket-proxy with `CONTAINERS=1`, for stacks run with plain
+  `docker compose`, Dockge or Komodo. Its page lists the containers, with any
+  failing its health check first, and the command deck counts them in the
+  Containers total beside Portainer's. Its alert can say when a container
+  stops with an error or turns unhealthy. The Apps page offers the services
+  the host runs, found by the same labels and Traefik and Caddy routes as
+  Portainer's, at the address you give for its published ports. With actions
+  on, you can start, stop and restart containers and read their logs, which
+  needs `ALLOW_START`, `ALLOW_STOP` and `ALLOW_RESTARTS` on the proxy. If
+  the proxy refuses an action, the page says which of these to set. It never
+  needs `POST=1`. The README's "A Docker host without Portainer" shows how to
+  set up the proxy. (#650)
 
 ### Changed
 

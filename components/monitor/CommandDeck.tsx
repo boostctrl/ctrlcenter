@@ -127,6 +127,7 @@ const TREND: Partial<Record<MonitorEntry["type"], { key: string; combine: "sum" 
   unifi: { key: "clients", combine: "sum" },
   truenas: { key: "used", combine: "max" },
   portainer: { key: "running", combine: "sum" },
+  docker: { key: "running", combine: "sum", as: "portainer" },
   seerr: { key: "pending", combine: "sum" },
 };
 type Trends = Partial<Record<MonitorEntry["type"], number[]>>;
@@ -292,7 +293,8 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       trend: trends.truenas,
     });
   }
-  const pt = ofType("portainer");
+  // Portainer's environments and Docker's hosts (#650), counted together.
+  const pt = [...ofType("portainer"), ...ofType("docker")];
   if (pt.length) {
     const running = sum(pt.map((e) => e.data!.totals.running));
     const total = sum(pt.map((e) => e.data!.totals.total));

@@ -314,7 +314,21 @@ export const GLANCES: {
       ],
     };
   },
+  docker: dockerGlance,
 };
+
+// A Docker host's containers (#650): running against the total, the same
+// on the Monitor and on a public tile, as the counts are all it shows.
+function dockerGlance(d: ServiceSnapshotMap["docker"]): Glance {
+  const { running, stopped, unhealthy, total } = d.totals;
+  return {
+    center: String(running),
+    caption: "running",
+    ring: total > 0 ? running / total : undefined,
+    alert: unhealthy > 0,
+    lines: [stopped > 0 ? `${stopped} stopped` : `${total} total`, ...(unhealthy > 0 ? [`${unhealthy} unhealthy`] : [])],
+  };
+}
 
 // Sonarr and Radarr share a glance oriented around what actually landed: recent
 // grabs/imports over the last week (a "calendar" of upcoming releases isn't much
@@ -550,6 +564,7 @@ export const PUBLIC_GLANCES: {
       lines: [stopped > 0 ? `${stopped} stopped` : `${total} total`, ...(unhealthy > 0 ? [`${unhealthy} unhealthy`] : [])],
     };
   },
+  docker: dockerGlance,
 };
 
 // A tile's whole content: its state and glance, ready to render. Built on

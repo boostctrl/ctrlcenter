@@ -1,5 +1,6 @@
 // Reading the admin's servers for services to add (#542): each TrueNAS's app
-// list and each Portainer's Docker environments, made into FoundServices
+// list, each Portainer's Docker environments and each Docker host read
+// through a socket proxy (#650), made into FoundServices
 // (lib/discovery.ts), and the ones the admin ignored, kept in
 // `discovery.json` beside config.yaml as alert-state.json is. Read in the
 // background too (#663), so the Overview and the sidebar can count what's
@@ -17,6 +18,8 @@ import { resolveIntegration } from "./services/resolve";
 import { ServiceError, serviceBase } from "./services/http";
 import { listTruenasApps } from "./services/truenas";
 import { listPortainerServices } from "./services/portainer";
+import { dockerPortsHost, listDockerServices } from "./services/docker";
+import { expandEnvRefs } from "./secrets";
 import { listNpmProxyHosts } from "./services/npm";
 import { getCdnIconMetadata } from "./icon-cache";
 import { writeFileAtomic } from "./config/files";
@@ -34,6 +37,8 @@ import {
   routeAddress,
   type ProxyRoute,
   type DiscoverySource,
+  type DockerListing,
+  type DockerPlace,
   type FoundService,
   type IconIndex,
 } from "./discovery";
@@ -69,7 +74,7 @@ const state = globalSingleton<State>("__ctrlcenterDiscovery", () => ({
   started: false,
 }));
 
-const SOURCE_TYPES = ["truenas", "portainer", "npm"] as const;
+const SOURCE_TYPES = ["truenas", "portainer", "docker", "npm"] as const;
 type SourceType = (typeof SOURCE_TYPES)[number];
 const isSource = (i: Integration): i is Integration & { type: SourceType } =>
   (SOURCE_TYPES as readonly string[]).includes(i.type) && isServiceConfigured(i);
@@ -140,26 +145,37 @@ async function readSource(i: Integration & { type: SourceType }, icons: IconInde
     });
     return { found, routes: [] };
   }
+  if (i.type === "docker") {
+    // One host, its published ports at the address the admin names (#650).
+    const host = dockerPortsHost(i.portsHost === undefined ? undefined : expandEnvRefs(i.portsHost), cfg.url);
+    const containers = await listDockerServices({ url: cfg.url });
+    return { found: foundOnDocker(containers, { integration: i.id, from, environment: 0, host }, icons), routes: [] };
+  }
   const environments = await listPortainerServices({ url: cfg.url, apiKey: cfg.apiKey });
   const found = environments.flatMap((e) =>
-    e.containers.flatMap((c): Found[] => {
-      const place = { integration: i.id, from: environments.length > 1 ? `${from} (${e.name})` : from, environment: e.id, host: e.host };
-      const f = foundFromContainer(c, place, icons);
-      if (!f) return [];
-      const tcp = c.ports.filter((p) => p.type === "tcp");
-      const targets = [
-        hostPort(f.url),
-        ...tcp.map((p) => `${c.name.toLowerCase()}:${p.private}`),
-        ...tcp.filter((p) => p.public > 0).map((p) => `${e.host.toLowerCase()}:${p.public}`),
-      ].filter((t): t is string => t !== null);
-      // A compose service's name ("web") reaches it only on its own
-      // network, and many stacks have one: it counts only once it's known
-      // to be the only one of that name (below).
-      const service = c.labels["com.docker.compose.service"]?.trim().toLowerCase();
-      return [{ f, targets, service: service ? { name: service, ports: tcp.map((p) => p.private) } : undefined }];
-    })
+    foundOnDocker(e.containers, { integration: i.id, from: environments.length > 1 ? `${from} (${e.name})` : from, environment: e.id, host: e.host }, icons)
   );
   return { found, routes: [] };
+}
+
+// The services among one Docker host's containers, a Portainer
+// environment's or a socket proxy's, and the "host:port"s each answers at.
+function foundOnDocker(containers: DockerListing[], place: DockerPlace, icons: IconIndex | null): Found[] {
+  return containers.flatMap((c): Found[] => {
+    const f = foundFromContainer(c, place, icons);
+    if (!f) return [];
+    const tcp = c.ports.filter((p) => p.type === "tcp");
+    const targets = [
+      hostPort(f.url),
+      ...tcp.map((p) => `${c.name.toLowerCase()}:${p.private}`),
+      ...(place.host ? tcp.filter((p) => p.public > 0).map((p) => `${place.host.toLowerCase()}:${p.public}`) : []),
+    ].filter((t): t is string => t !== null);
+    // A compose service's name ("web") reaches it only on its own
+    // network, and many stacks have one: it counts only once it's known
+    // to be the only one of that name (below).
+    const service = c.labels["com.docker.compose.service"]?.trim().toLowerCase();
+    return [{ f, targets, service: service ? { name: service, ports: tcp.map((p) => p.private) } : undefined }];
+  });
 }
 
 // A name's addresses, for telling that the proxy's 192.168.1.10 is the
@@ -243,7 +259,7 @@ async function read(sources: (Integration & { type: SourceType })[]): Promise<Di
     const r = settled[n];
     const base = { integration: s.id, name: nameOf(s), type: s.type };
     if (r.status === "fulfilled") {
-      reads.push({ first: s.type === "portainer", read: r.value });
+      reads.push({ first: s.type === "portainer" || s.type === "docker", read: r.value });
       return base;
     }
     if (!(r.reason instanceof ServiceError)) log.warn("discovery read failed", { integration: s.id, reason: errorReason(r.reason) });
@@ -263,7 +279,7 @@ async function read(sources: (Integration & { type: SourceType })[]): Promise<Di
 // setting reads again rather than showing the failure it cached.
 export function readingKey(config: Pick<Config, "integrations">): string {
   return createHash("sha256")
-    .update(JSON.stringify(sourcesOf(config).map((s) => [s.id, s.type, s.name, s.url, s.apiKey, s.username, s.password, s.allowInsecureTls])))
+    .update(JSON.stringify(sourcesOf(config).map((s) => [s.id, s.type, s.name, s.url, s.apiKey, s.username, s.password, s.allowInsecureTls, s.portsHost ?? ""])))
     .digest("hex");
 }
 

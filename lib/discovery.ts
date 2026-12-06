@@ -52,7 +52,7 @@ export type FoundService = {
 export type DiscoverySource = {
   integration: string;
   name: string;
-  type: "truenas" | "portainer" | "npm";
+  type: "truenas" | "portainer" | "docker" | "npm";
   error?: string;
 };
 

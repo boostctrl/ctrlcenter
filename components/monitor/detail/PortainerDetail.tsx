@@ -16,7 +16,7 @@ const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 // on (#203), an environment opens to its containers, which can be started,
 // stopped or restarted (stop and restart confirmed) and their logs read.
 
-function containerTone(state: string): Tone {
+export function containerTone(state: string): Tone {
   if (state === "running") return "up";
   if (state === "exited" || state === "dead" || state === "created") return "muted";
   return "warn"; // restarting, paused, removing, …
@@ -24,7 +24,8 @@ function containerTone(state: string): Tone {
 
 // Read-only, scrollable, capped log tail, in the kit's dialog (portaled to
 // the body: a card is a glass surface, which would otherwise trap it).
-function LogModal({
+// Docker's page (#650) shows its logs in it too.
+export function LogModal({
   name,
   logs,
   loading,

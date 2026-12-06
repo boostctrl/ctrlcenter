@@ -1,8 +1,8 @@
 // The command palette's actions (#546): what an admin can run from the site
 // bar's search, built from what the Monitor's integrations hold right now:
-// the Seerr requests waiting, the qBittorrent torrents and the Portainer
-// containers, on each integration with actions turned on (and the site's
-// two-factor, which every action needs, #367), the admin's outbound
+// the Seerr requests waiting, the qBittorrent torrents and the Portainer and
+// Docker containers, on each integration with actions turned on (and the
+// site's two-factor, which every action needs, #367), the admin's outbound
 // buttons, and a Wake for each app with a MAC address. Each runs through
 // its route (/api/monitor/action, with its checks and its step-up for the
 // destructive verbs, /api/monitor/button or /api/monitor/wake).
@@ -14,6 +14,7 @@ import { resolveIntegration } from "./services/resolve";
 import { getSeerrDetail, searchSeerr } from "./services/seerr";
 import { getQbittorrentDetail } from "./services/qbittorrent";
 import { getPortainerSnapshot, listContainers, PORTAINER_ENDPOINT_CAP } from "./services/portainer";
+import { getDockerSnapshot } from "./services/docker";
 import { log, errorReason } from "./log";
 
 // What /api/monitor/action takes.
@@ -21,7 +22,8 @@ export type ActionRequest =
   | { integration: string; service: "qbittorrent"; action: "pause" | "resume" | "delete"; hash: string }
   | { integration: string; service: "seerr"; action: "approve" | "decline"; id: number }
   | { integration: string; service: "seerr"; action: "request"; mediaType: "movie" | "tv"; mediaId: number }
-  | { integration: string; service: "portainer"; action: "start" | "stop" | "restart"; endpoint: number; container: string };
+  | { integration: string; service: "portainer"; action: "start" | "stop" | "restart"; endpoint: number; container: string }
+  | { integration: string; service: "docker"; action: "start" | "stop" | "restart"; container: string };
 
 // One action as the palette lists it: what it says ("Restart plex"), what
 // it's on ("Portainer · Up 2 hours"), the words a search finds it by,
@@ -38,7 +40,7 @@ export type PaletteAction = {
   | { endpoint: "/api/monitor/wake"; request: { app: string } }
 );
 
-const ACTING = new Set(["seerr", "qbittorrent", "portainer"]);
+const ACTING = new Set(["seerr", "qbittorrent", "portainer", "docker"]);
 
 export async function paletteActions(config: {
   integrations: Integration[];
@@ -124,6 +126,18 @@ async function actionsOf(i: Integration, label: string): Promise<PaletteAction[]
         } else if (c.state === "exited" || c.state === "created") {
           add({ id: `${i.id}:start:${c.id}`, label: `Start ${c.name}`, meta, destructive: false, request: { ...base, action: "start" } }, "container");
         }
+      }
+    }
+  } else if (i.type === "docker") {
+    for (const c of (await getDockerSnapshot(cfg)).containers) {
+      if (!c.id) continue;
+      const base = { integration: i.id, service: "docker" as const, container: c.id };
+      const meta = `${label} · ${c.status || c.state}`;
+      if (c.state === "running") {
+        add({ id: `${i.id}:restart:${c.id}`, label: `Restart ${c.name}`, meta, destructive: true, request: { ...base, action: "restart" } }, "container");
+        add({ id: `${i.id}:stop:${c.id}`, label: `Stop ${c.name}`, meta, destructive: true, request: { ...base, action: "stop" } }, "container");
+      } else if (c.state === "exited" || c.state === "created") {
+        add({ id: `${i.id}:start:${c.id}`, label: `Start ${c.name}`, meta, destructive: false, request: { ...base, action: "start" } }, "container");
       }
     }
   }

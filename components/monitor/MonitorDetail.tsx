@@ -26,6 +26,7 @@ import UnifiDetail from "./detail/UnifiDetail";
 import ArrDetail from "./detail/ArrDetail";
 import SeerrDetail from "./detail/SeerrDetail";
 import PortainerDetail from "./detail/PortainerDetail";
+import DockerDetail from "./detail/DockerDetail";
 import TruenasDetail from "./detail/TruenasDetail";
 import GluetunDetail from "./detail/GluetunDetail";
 
@@ -100,6 +101,8 @@ function renderBody(result: DetailResult, refresh: () => void): ReactNode {
       return (
         result.data && <PortainerDetail data={result.data} actionsAllowed={result.actionsAllowed} onActed={refresh} />
       );
+    case "docker":
+      return result.data && <DockerDetail data={result.data} actionsAllowed={result.actionsAllowed} onActed={refresh} />;
     case "truenas":
       return result.data && <TruenasDetail data={result.data} />;
     case "unifi":

@@ -45,6 +45,13 @@ describe("an integration's draft", () => {
     expect("guards" in integrationPayload({ ...nas, guards: "qb" })).toBe(false);
   });
 
+  it("keeps where a Docker host's ports are reached only for Docker, and only when named (#650)", () => {
+    const docker = integrationSchema.parse({ id: "box", type: "docker", url: "http://socket-proxy:2375" });
+    expect(integrationPayload({ ...docker, portsHost: " 192.168.1.10 " }).portsHost).toBe("192.168.1.10");
+    expect("portsHost" in integrationPayload({ ...docker, portsHost: "  " })).toBe(false);
+    expect("portsHost" in integrationPayload({ ...nas, portsHost: "192.168.1.10" })).toBe(false);
+  });
+
   // #723: Wi-Fi cameras that come and go turned UniFi's ring red.
   it("keeps the devices UniFi may have offline only for UniFi, and only past none", () => {
     const unifi = integrationSchema.parse({ id: "unifi", type: "unifi", url: "https://unifi.lan", username: "u", password: "p" });

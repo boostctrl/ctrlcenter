@@ -183,3 +183,37 @@ describe("POST /api/monitor/action, a Seerr request (#546)", () => {
     expect((await act({ integration: "seerr", service: "seerr", action: "approve" })).status).toBe(400);
   });
 });
+
+describe("POST /api/monitor/action, a Docker host (#650)", () => {
+  beforeAll(async () => {
+    await fs.writeFile(
+      configPath,
+      YAML.dump({ integrations: [{ id: "compose", type: "docker", url: "http://socket-proxy:2375", allowActions: true }] }),
+      "utf8"
+    );
+    const { activateTotp } = await import("@/lib/config");
+    await activateTotp(FOUNDING_ACCOUNT_ID, "JBSWY3DPEHPK3PXP", []);
+  });
+  const restart = { integration: "compose", service: "docker", action: "restart", container: CONTAINER };
+
+  it("acts through the socket proxy, on a real container id only", async () => {
+    const fetchMock = stubServices();
+    expect((await act(restart)).status).toBe(200);
+    expect((await act({ ...restart, container: "../../containers/create?" })).status).toBe(400);
+    expect(fetchMock.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`)).toEqual([
+      `POST http://socket-proxy:2375/containers/${CONTAINER}/restart`,
+    ]);
+  });
+
+  it("names the proxy's setting when it refuses", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<h1>403 Forbidden</h1>", { status: 403 })));
+    const res = await act({ ...restart, action: "stop" });
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toBe("The socket proxy doesn't allow stopping containers: set ALLOW_STOP=1 on it");
+  });
+
+  it("reaches only a Docker integration", async () => {
+    stubServices();
+    expect((await act({ ...restart, service: "portainer", endpoint: 1 })).status).toBe(409);
+  });
+});

@@ -33,7 +33,7 @@ describe("the fake services (#507)", () => {
     expect(new Set(integrations.map((i) => i.type))).toEqual(new Set(Object.keys(SERVICES)));
   });
 
-  it.each(["sonarr", "radarr", "seerr", "tautulli", "jellyfin", "npm", "qbittorrent", "portainer", "truenas", "adguard", "unifi", "gluetun"])(
+  it.each(["sonarr", "radarr", "seerr", "tautulli", "jellyfin", "npm", "qbittorrent", "portainer", "docker", "truenas", "adguard", "unifi", "gluetun"])(
     "serves %s's snapshot and detail through the real client",
     async (type) => {
       const integration = integrations.find((i) => i.type === type)!;

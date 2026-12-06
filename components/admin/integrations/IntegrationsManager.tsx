@@ -462,6 +462,24 @@ export default function IntegrationsManager({
                   </div>
                 )}
               </div>
+            ) : meta.credentials === "none" ? (
+              // Nothing to sign in with (a Docker socket proxy, #650): what
+              // the proxy needs set, and where the host's ports are reached.
+              <>
+                {meta.signInHint && <Hint>{meta.signInHint}</Hint>}
+                {meta.portsHostHint && (
+                  <TextField
+                    label="Address of its published ports"
+                    placeholder="192.168.1.10"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    hint={meta.portsHostHint}
+                    value={draft.portsHost ?? ""}
+                    onChange={(e) => set({ ...draft, portsHost: e.target.value })}
+                  />
+                )}
+              </>
             ) : meta.keyUserHint ? (
               // The key and the user it belongs to (TrueNAS, #230).
               <div className="grid gap-4 @[520px]:grid-cols-2">
@@ -528,13 +546,15 @@ export default function IntegrationsManager({
               apiKey={draft.apiKey}
               allowInsecureTls={draft.allowInsecureTls}
             />
-            <Hint>
-              A {meta.credentials === "apiKey" ? "key" : "password"} is stored encrypted and never shown again; leave the
-              field blank to keep the one saved. Any field can name an environment variable instead: write{" "}
-              <code>{`\${${envVariableExample(label, draft.type, meta.credentials)}}`}</code> and set that variable for the
-              container.
-              {legacy && <> The {legacy} variable, if set, wins over this field.</>}
-            </Hint>
+            {meta.credentials !== "none" && (
+              <Hint>
+                A {meta.credentials === "apiKey" ? "key" : "password"} is stored encrypted and never shown again; leave the
+                field blank to keep the one saved. Any field can name an environment variable instead: write{" "}
+                <code>{`\${${envVariableExample(label, draft.type, meta.credentials)}}`}</code> and set that variable for the
+                container.
+                {legacy && <> The {legacy} variable, if set, wins over this field.</>}
+              </Hint>
+            )}
           </>
         ),
       },

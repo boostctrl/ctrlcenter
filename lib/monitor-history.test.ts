@@ -35,6 +35,12 @@ describe("metricsOf", () => {
       used: 0.9,
       apps: 1,
     });
+    // A Docker host's containers chart as Portainer's do (#650).
+    expect(metricsOf("docker", { totals: { running: 9, stopped: 2, unhealthy: 1, total: 12 }, containers: [] })).toEqual({
+      running: 9,
+      stopped: 2,
+      unhealthy: 1,
+    });
     expect(metricsOf("sonarr", { upcoming: [] })).toBeNull();
     expect(metricsOf("qbittorrent", null)).toBeNull();
     expect(metricsOf("seerr", { pending: "3" })).toBeNull();

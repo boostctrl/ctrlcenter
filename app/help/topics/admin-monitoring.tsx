@@ -122,8 +122,8 @@ export function Integrations() {
       <Part title="Connecting a service">
         <P>
           Connect qBittorrent, Sonarr, Radarr, AdGuard Home, Nginx Proxy
-          Manager, Plex, Tautulli, Jellyfin, Seerr, Portainer, TrueNAS, UniFi
-          or Gluetun on the private{" "}
+          Manager, Plex, Tautulli, Jellyfin, Seerr, Portainer, Docker,
+          TrueNAS, UniFi or Gluetun on the private{" "}
           <A href="/admin/integrations">Integrations</A> page (
           <strong>Admin → Integrations</strong>) — as many of each as you
           run, each with its own name — and the same page shows them at a
@@ -172,7 +172,8 @@ export function Integrations() {
           Manager, which signs in as one of its users (by email and
           password, without two-factor); every torrent for qBittorrent;
           environments and
-          their containers for Portainer; pools, alerts and apps for
+          their containers for Portainer; the containers on a Docker host,
+          one failing its health check first, for Docker; pools, alerts and apps for
           TrueNAS; the query trend and most-blocked domains for AdGuard
           Home; and clients and devices for UniFi. If a service stops
           answering, its page keeps showing the last data it had and says
@@ -264,11 +265,44 @@ export function Integrations() {
           shown in the admin.
         </P>
       </Part>
+      <Part title="A Docker host without Portainer">
+        <P>
+          A host whose stacks run with plain <Code>docker compose</Code>,
+          Dockge or Komodo is read through a Docker socket proxy, such as{" "}
+          <Code>lscr.io/linuxserver/socket-proxy</Code>, on that host. Give
+          the proxy <Code>CONTAINERS=1</Code>, and connect{" "}
+          <strong>Docker</strong> at its address (
+          <Code>http://192.168.1.10:2375</Code>). It asks for no key: whoever
+          reaches the proxy can do what it allows, so publish its port only
+          where CtrlCenter can reach it, or put the two on one Docker
+          network and use the proxy&apos;s name. Its page then lists the
+          containers, its alert can say when one stops or turns unhealthy,
+          and the Apps page offers the services they run.
+        </P>
+        <P>
+          Starting, stopping and restarting take{" "}
+          <Code>ALLOW_START=1</Code>, <Code>ALLOW_STOP=1</Code> and{" "}
+          <Code>ALLOW_RESTARTS=1</Code> on the proxy as well; LinuxServer&apos;s
+          honours them with <Code>POST=0</Code>. When the proxy refuses one,
+          the page says which of them to set. Never set{" "}
+          <Code>POST=1</Code>: with <Code>CONTAINERS=1</Code> it lets
+          anything that reaches the proxy create a container, and so run as
+          root on the host.
+        </P>
+        <P>
+          A service found at a published port is offered at the address
+          under <strong>Address of its published ports</strong>, such as
+          the host&apos;s own IP. Left blank, it&apos;s the proxy&apos;s
+          address, unless that&apos;s a container&apos;s name; then only the
+          services a label or a Traefik or Caddy route gives an address
+          are offered.
+        </P>
+      </Part>
       <Part title="Actions from the page">
         <P>
           Connections are read-only by default. For{" "}
-          <strong>qBittorrent</strong>, <strong>Seerr</strong>, and{" "}
-          <strong>Portainer</strong> you can turn on{" "}
+          <strong>qBittorrent</strong>, <strong>Seerr</strong>,{" "}
+          <strong>Portainer</strong> and <strong>Docker</strong> you can turn on{" "}
           <strong>Allow actions from the dashboard</strong> per integration
           to control them from the page — pause, resume, or delete torrents;
           approve or deny requests; start, stop, or restart containers and
@@ -421,6 +455,10 @@ export function Alerts() {
             nightly backup container doesn&apos;t alert every night.
             Portainer counts its containers every few minutes, so this can
             follow a little behind.
+          </li>
+          <li>
+            <strong>Docker:</strong> the same, for the containers on a host
+            read through a socket proxy, within a minute.
           </li>
           <li>
             <strong>UniFi:</strong> an access point, switch, gateway or

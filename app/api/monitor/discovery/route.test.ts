@@ -204,3 +204,31 @@ describe("the background look, and what waits", () => {
     expect(await ds.waitingInInbox(await readConfigInternal())).toBeNull();
   });
 });
+
+describe("GET /api/monitor/discovery, a Docker host (#650)", () => {
+  const withDocker = async (over: Record<string, unknown>) => {
+    const docker = { ...fakeIntegrations(server.base).find((i: { type: string }) => i.type === "docker"), ...over };
+    await fs.writeFile(configPath, YAML.dump({ integrations: [docker] }), "utf8");
+    const ds = await import("@/lib/discovery-server");
+    ds.resetDiscoveryState();
+    return (await (await read(admin)).json()) as Answer;
+  };
+
+  it("lists its containers by the same rules, its published ports at the address named", async () => {
+    const body = await withDocker({});
+    expect(body.sources.map((s) => [s.integration, s.error])).toEqual([["docker", undefined]]);
+    const byName = new Map(body.found.map((f) => [f.name, f]));
+    expect(byName.get("Home Assistant")).toMatchObject({ url: "http://compose.home.lan:8123", via: "port", source: "docker", from: "Compose box", group: "Home" });
+    expect(byName.get("Pihole")).toMatchObject({ url: expect.stringMatching(/^https?:\/\/pihole\.home\.lan$/), via: "traefik" });
+    // Neither labelled, nor routed, nor an image with an integration.
+    expect(byName.get("Dockge")).toBeUndefined();
+    expect(byName.get("Socket Proxy")).toBeUndefined();
+  });
+
+  it("with no address named, and a proxy a browser can't use, offers only what labels and routes give", async () => {
+    const body = await withDocker({ portsHost: undefined });
+    const names = body.found.map((f) => f.name);
+    expect(names).toContain("Pihole");
+    expect(names).not.toContain("Home Assistant");
+  });
+});

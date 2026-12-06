@@ -9,12 +9,13 @@ import { VIA_WORDS, inboxOf, isAdded, type DiscoverySource, type FoundService } 
 import { host } from "./appDraft";
 
 // The inbox of services found on the admin's servers (#542), above the Apps
-// list: what TrueNAS and the Docker environments Portainer manages run that
-// isn't an app yet. Each is added as it was found, opened in a new app's
-// editor first, or ignored, which is remembered. One running the image of a
-// service CtrlCenter has an integration for is offered that integration too
-// (#543), and stays here while it isn't set up, even once it's an app. Shows
-// only when a TrueNAS or a Portainer is connected. The ignored ones fold
+// list: what TrueNAS, the Docker environments Portainer manages and the
+// Docker hosts read through a socket proxy (#650) run that isn't an app
+// yet. Each is added as it was found, opened in a new app's editor first,
+// or ignored, which is remembered. One running the image of a service
+// CtrlCenter has an integration for is offered that integration too (#543),
+// and stays here while it isn't set up, even once it's an app. Shows only
+// when one of those, or an Nginx Proxy Manager, is connected. The ignored ones fold
 // behind a link, and can be added from there as well (#663), which takes
 // them off the list; the Overview and the sidebar count only the rest.
 

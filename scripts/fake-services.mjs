@@ -339,7 +339,7 @@ const torrentHash = (name) => crypto.createHash("sha1").update(name).digest("hex
 // servers in one process (a test's, the smoke run's) never share it: a
 // torrent stopped, started or removed, a Seerr request approved or declined.
 function actionState() {
-  return { torrents: new Map(), removed: new Set(), requests: new Map() };
+  return { torrents: new Map(), removed: new Set(), requests: new Map(), docker: new Set() };
 }
 
 // qBittorrent 5's stop, start and delete, each for the torrents named by
@@ -758,6 +758,62 @@ function portainer(path) {
   }
   if (/\/logs\?/.test(path)) return "logs";
   return undefined;
+}
+
+// --- A Docker host, through a socket proxy (#650) ---
+//
+// A compose box Portainer doesn't manage, behind a proxy set up as the help
+// says: CONTAINERS=1, ALLOW_START=1 and ALLOW_RESTARTS=1, and no
+// ALLOW_STOP, so a stop is refused as the real proxy refuses it (403), and
+// the page's error names the setting. No credentials, as a proxy has none.
+
+// Name, state, status, image, compose project, published ports, labels.
+const DOCKER_HOST = [
+  ["/immich_server", "running", "Up 6 days (healthy)", "ghcr.io/immich-app/immich-server:release", "immich", [[2283, 2283]], {}],
+  ["/immich_machine_learning", "running", "Up 6 days (healthy)", "ghcr.io/immich-app/immich-machine-learning:release", "immich", [], {}],
+  ["/immich_postgres", "running", "Up 6 days (healthy)", "ghcr.io/immich-app/postgres:14-vectorchord0.4.3", "immich", [], {}],
+  ["/immich_redis", "running", "Up 6 days (healthy)", "docker.io/valkey/valkey:8-bookworm", "immich", [], {}],
+  ["/homeassistant", "running", "Up 2 days", "ghcr.io/home-assistant/home-assistant:stable", "home", [[8123, 8123]], { "homepage.name": "Home Assistant", "homepage.group": "Home" }],
+  ["/mosquitto", "running", "Up 2 days", "eclipse-mosquitto:2", "home", [[1883, 1883]], {}],
+  ["/zigbee2mqtt", "running", "Up 40 minutes (unhealthy)", "koenkk/zigbee2mqtt:latest", "home", [], {}],
+  ["/pihole", "running", "Up 9 days (healthy)", "pihole/pihole:latest", "dns", [[53, 53]], { "traefik.http.routers.pihole.rule": "Host(`pihole.home.lan`)" }],
+  ["/dockge", "running", "Up 9 days", "louislam/dockge:1", "dockge", [[5001, 5001]], {}],
+  ["/uptime-kuma", "exited", "Exited (1) 3 hours ago", "louislam/uptime-kuma:1", "monitoring", [[3001, 3001]], {}],
+  ["/socket-proxy", "running", "Up 9 days", "lscr.io/linuxserver/socket-proxy:latest", "dockge", [], {}],
+  ["/certbot-renew", "exited", "Exited (0) 11 hours ago", "certbot/certbot:latest", "", [], {}],
+];
+const dockerId = (name) => crypto.createHash("sha256").update(`docker${name}`).digest("hex");
+
+// The proxy's answer to `method path`, with what the host holds after the
+// actions so far: a container started or restarted is up.
+function dockerProxy(method, path, actions) {
+  const forbidden = { status: 403, body: "<html><body><h1>403 Forbidden</h1>\nRequest forbidden by administrative rules.\n</body></html>\n" };
+  if (method === "GET" && path === "/version") return { status: 200, body: { Version: "28.1.1", ApiVersion: "1.49", Os: "linux", Arch: "amd64" } };
+  if (method === "GET" && path === "/_ping") return { status: 200, body: "OK" };
+  if (method === "GET" && /^\/containers\/json(\?|$)/.test(path)) {
+    return {
+      status: 200,
+      body: DOCKER_HOST.map(([name, state, status, image, project, ports, labels]) => {
+        const up = actions.docker.has(dockerId(name));
+        return {
+          Id: dockerId(name),
+          Names: [name],
+          Image: image,
+          State: up ? "running" : state,
+          Status: up ? "Up Less than a second" : status,
+          Labels: { ...(project ? { "com.docker.compose.project": project, "com.docker.compose.service": name.slice(1).replace(/^immich_/, "") } : {}), ...labels },
+          Ports: ports.map(([pub, priv]) => ({ IP: "0.0.0.0", PrivatePort: priv, PublicPort: pub, Type: "tcp" })),
+        };
+      }),
+    };
+  }
+  const one = /^\/containers\/([0-9a-f]{64})\/(start|stop|restart|logs)(\?|$)/.exec(path);
+  if (!one) return forbidden;
+  if (!DOCKER_HOST.some(([name]) => dockerId(name) === one[1])) return { status: 404, body: { message: `No such container: ${one[1]}` } };
+  if (one[2] === "logs" && method === "GET") return { status: 200, body: "[info] Listening on :8080\n[warn] Coordinator not answering, retrying in 30s\n" };
+  if (method !== "POST" || one[2] === "stop") return forbidden;
+  actions.docker.add(one[1]);
+  return { status: 204, body: "" };
 }
 
 // --- TrueNAS (/api/v2.0) ---
@@ -1189,6 +1245,15 @@ function handle(req, res, actions) {
     });
     return;
   }
+  // The socket proxy asks no one for anything (#650).
+  if (service === "docker") {
+    const { status, body } = dockerProxy(req.method ?? "GET", path, actions);
+    if (status === 204) {
+      res.writeHead(204);
+      return res.end();
+    }
+    return send(res, status, body);
+  }
   if (!authorized(service, req, url)) return send(res, 401, { error: "Unauthorized" });
   const poster = service === "jellyfin" ? /^\/Items\/([0-9a-f]{32})\/Images\/Primary$/.exec(bare) : null;
   if (poster) {
@@ -1296,6 +1361,7 @@ export function fakeIntegrations(base) {
     row("plex", "plex", "", key),
     row("qbittorrent", "qbittorrent", "", login),
     row("portainer", "portainer", "", key),
+    row("docker", "docker", "Compose box", { portsHost: "compose.home.lan" }),
     row("truenas", "truenas", "", key),
     row("adguard", "adguard", "", login),
     row("npm", "npm", "", login),

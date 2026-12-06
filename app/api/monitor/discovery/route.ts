@@ -6,7 +6,7 @@ import { discoverServices, readIgnored, setIgnored } from "@/lib/discovery-serve
 import { errorReason, log } from "@/lib/log";
 
 // The services found on the admin's servers (#542), for the inbox on the
-// Apps page: what each TrueNAS and Portainer lists, as services, and the
+// Apps page: what each TrueNAS, Portainer and Docker host lists, as services, and the
 // ones ignored. Read-only towards the servers, and the admin's alone, as the
 // Monitor is: what runs where is nobody else's business. Adding one goes
 // through the apps' own route.

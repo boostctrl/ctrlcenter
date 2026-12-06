@@ -21,6 +21,7 @@ export const SERVICE_IDS = [
   "jellyfin",
   "seerr",
   "portainer",
+  "docker",
   "truenas",
   "unifi",
   "gluetun",
@@ -40,8 +41,9 @@ export type AlertCondition = {
 
 export type ServiceMeta = {
   label: string;
-  // Which credentials it signs in with: a WebUI login, or an API key.
-  credentials: "userPass" | "apiKey";
+  // Which credentials it signs in with: a WebUI login, an API key, or none
+  // (a Docker socket proxy, #650, lets in whoever reaches it).
+  credentials: "userPass" | "apiKey" | "none";
   // The admin form's copy.
   intro: string;
   urlLabel: string;
@@ -76,6 +78,10 @@ export type ServiceMeta = {
   actions?: boolean;
   // Offers "allow self-signed certificate" (HTTPS-only controllers).
   insecureTls?: boolean;
+  // Takes the address its host's published ports are reached at, for
+  // discovery (the integration's `portsHost`): its field's hint. Docker
+  // (#650), whose proxy has no address of the host to give.
+  portsHostHint?: string;
   // Offers a number of its devices that may be offline without it counting
   // as trouble (#723): Wi-Fi cameras and other gear that comes and goes.
   offlineAllowed?: boolean;
@@ -311,6 +317,33 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
         id: "container",
         label: "A container stops or turns unhealthy",
         hint: "One that was running stops with an error, or one fails its health check. Cleared when it's running and healthy again. One that finishes or is stopped cleanly says nothing. Portainer counts its containers every few minutes, so this can follow a little behind.",
+      },
+    ],
+  },
+  docker: {
+    label: "Docker",
+    credentials: "none",
+    intro:
+      "A Docker host's containers, through a socket proxy: what's running, stopped or unhealthy on its page, and discovery offers the services they run. Turn on actions to start, stop and restart containers and read their logs. For a host Portainer doesn't manage.",
+    urlLabel: "Socket proxy URL",
+    placeholder: "http://192.168.1.10:2375",
+    signInHint:
+      "A socket proxy such as linuxserver/socket-proxy with CONTAINERS=1. For actions, also ALLOW_START=1, ALLOW_STOP=1 and ALLOW_RESTARTS=1. Never POST=1: it lets anything that reaches the proxy create a container, and so run as root on the host.",
+    portsHostHint:
+      "Where a browser reaches this host's published ports, such as 192.168.1.10, for the services discovery finds there. Left blank, the proxy's own address, unless that's a container's name.",
+    noWebUi: true,
+    actions: true,
+    group: "Storage & Containers",
+    tagline: "Containers",
+    icon: "docker",
+    // Docker isn't a container.
+    images: [],
+    liveMs: 15_000,
+    alertConditions: [
+      {
+        id: "container",
+        label: "A container stops or turns unhealthy",
+        hint: "One that was running stops with an error, or one fails its health check. Cleared when it's running and healthy again. One that finishes or is stopped cleanly says nothing.",
       },
     ],
   },

@@ -74,7 +74,8 @@ export function metricsOf(type: ServiceId, data: unknown): Record<string, number
         up: internet?.upRate,
       });
     }
-    case "portainer": {
+    case "portainer":
+    case "docker": {
       const t = d.totals as Record<string, unknown> | undefined;
       return pick({ running: t?.running, stopped: t?.stopped, unhealthy: t?.unhealthy });
     }

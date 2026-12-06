@@ -26,6 +26,11 @@ export type MonitorActionBody =
       action: "start" | "stop" | "restart";
       endpoint: number;
       container: string;
+    }
+  | {
+      service: "docker";
+      action: "start" | "stop" | "restart";
+      container: string;
     };
 
 export type ActionResult = { ok: boolean; error?: string };
@@ -88,6 +93,20 @@ export async function fetchContainerLogs(
       logs?: string;
       error?: string;
     };
+    if (!res.ok) return { error: data.error ?? `HTTP ${res.status}` };
+    return { logs: data.logs ?? "" };
+  } catch {
+    return { error: "Network error" };
+  }
+}
+
+// A container's log tail on a Docker host (#650), through its socket proxy.
+export async function fetchDockerLogs(integration: string, container: string): Promise<{ logs?: string; error?: string }> {
+  try {
+    const res = await fetch(
+      `/api/monitor/${encodeURIComponent(integration)}/logs?container=${encodeURIComponent(container)}`
+    );
+    const data = (await res.json().catch(() => ({}))) as { logs?: string; error?: string };
     if (!res.ok) return { error: data.error ?? `HTTP ${res.status}` };
     return { logs: data.logs ?? "" };
   } catch {

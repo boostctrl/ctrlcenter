@@ -31,7 +31,7 @@ export const isEnvReference = (v: string) => /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.te
 export function envVariableExample(
   label: string,
   type: ServiceId,
-  credentials: "apiKey" | "userPass"
+  credentials: "apiKey" | "userPass" | "none"
 ): string {
   const words = label
     .normalize("NFKD")
@@ -49,7 +49,7 @@ export function envVariableExample(
 // is kept only while its switch is on and it differs from the type's own.
 export function integrationPayload(d: IntegrationDraft): Integration {
   const alertOn = [...(d.alertOn ?? [])].sort();
-  const { alertOn: _on, alertAfter: _after, guards, offlineAllowed, ...rest } = d;
+  const { alertOn: _on, alertAfter: _after, guards, offlineAllowed, portsHost, ...rest } = d;
   void _on;
   void _after;
   const alertAfter = Object.fromEntries(
@@ -70,6 +70,8 @@ export function integrationPayload(d: IntegrationDraft): Integration {
     // Only a type with devices keeps how many may be offline, and none is
     // the default.
     ...(SERVICE_META[d.type].offlineAllowed && (offlineAllowed ?? 0) > 0 ? { offlineAllowed } : {}),
+    // Only Docker keeps where its host's ports are reached, when it's named.
+    ...(SERVICE_META[d.type].portsHostHint && portsHost?.trim() ? { portsHost: portsHost.trim() } : {}),
   };
 }
 

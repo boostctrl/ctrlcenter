@@ -354,6 +354,20 @@ describe("Integrations: configuring (#586)", () => {
     await waitFor(() => expect(saves.at(-1)?.upsert?.[0].username).toBe("truenas_admin"), { timeout: 2000 });
   });
 
+  it("asks a Docker host for no credentials, only where its ports are reached (#650)", async () => {
+    const user = userEvent.setup();
+    const docker = integrationSchema.parse({ id: "box", type: "docker", name: "Compose box", url: "http://socket-proxy:2375" });
+    mount([sonarr, nas, docker]);
+    await user.click(screen.getByRole("button", { name: "Configure Compose box" }));
+    const editor = editorOf("Configure Compose box");
+    expect(within(editor).queryByLabelText(/API key|Password/)).toBeNull();
+    expect(within(editor).queryByText(/stored encrypted/)).toBeNull();
+    // What the proxy needs, and never POST=1.
+    expect(within(editor).getByText(/CONTAINERS=1/).textContent).toMatch(/Never POST=1/);
+    await user.type(within(editor).getByRole("textbox", { name: /^Address of its published ports/ }), "192.168.1.10");
+    await waitFor(() => expect(saves.at(-1)?.upsert?.[0].portsHost).toBe("192.168.1.10"), { timeout: 2000 });
+  });
+
   it("asks no user of a type whose key is all it signs in with", async () => {
     const user = userEvent.setup();
     mount();

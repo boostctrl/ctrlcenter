@@ -83,6 +83,10 @@ describe("where a token may be used", () => {
     expect(tokenAllowed("POST", "/api/monitor/action", "actions")).toBe(true);
     expect(tokenAllowed("GET", "/api/monitor/portainer/logs", "read")).toBe(false);
     expect(tokenAllowed("GET", "/api/monitor/portainer/logs", "actions")).toBe(true);
+    // A Docker host's logs (#650), by its integration's id.
+    expect(tokenAllowed("GET", "/api/monitor/compose/logs", "read")).toBe(false);
+    expect(tokenAllowed("GET", "/api/monitor/compose/logs", "actions")).toBe(true);
+    expect(tokenActionRoute("GET", "/api/monitor/compose/logs")).toBe(true);
     for (const [m, p] of [
       ["GET", "/api/settings"], ["PUT", "/api/settings"], ["GET", "/api/accounts"], ["GET", "/api/tokens"],
       ["POST", "/api/tokens"], ["GET", "/api/config"], ["POST", "/api/config"], ["POST", "/api/monitor/test"],

@@ -16,6 +16,7 @@ import {
   restartContainer,
   CONTAINER_ID_PATTERN,
 } from "@/lib/services/portainer";
+import { restartDockerContainer, startDockerContainer, stopDockerContainer } from "@/lib/services/docker";
 import { ServiceError } from "@/lib/services/http";
 import { log, hostOf, errorReason } from "@/lib/log";
 import { requireRecentAuth } from "@/lib/reauth";
@@ -23,7 +24,7 @@ import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 
 const DESTRUCTIVE = new Set(["delete", "decline", "stop", "restart"]);
 
-// The write-action data plane for the Monitor page (#201/#202/#203): one POST
+// The write-action data plane for the Monitor page (#201/#202/#203, #650): one POST
 // dispatcher for every state-changing integration action. Admin-only twice over
 // like the read routes (proxy prefix + the session re-check inside
 // requireAction), plus the two write-only gates — the integration must be
@@ -65,6 +66,12 @@ const bodySchema = z.discriminatedUnion("service", [
     endpoint: z.number().int().positive(),
     container: z.string().regex(CONTAINER_ID_PATTERN),
   }),
+  z.object({
+    integration,
+    service: z.literal("docker"),
+    action: z.enum(["start", "stop", "restart"]),
+    container: z.string().regex(CONTAINER_ID_PATTERN),
+  }),
 ]);
 
 type ActionBody = z.infer<typeof bodySchema>;
@@ -89,6 +96,11 @@ async function perform(body: ActionBody, c: ResolvedIntegration): Promise<void> 
       if (body.action === "stop")
         return stopContainer(c, body.endpoint, body.container);
       return restartContainer(c, body.endpoint, body.container);
+    }
+    case "docker": {
+      if (body.action === "start") return startDockerContainer(c, body.container);
+      if (body.action === "stop") return stopDockerContainer(c, body.container);
+      return restartDockerContainer(c, body.container);
     }
   }
 }

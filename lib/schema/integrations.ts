@@ -10,8 +10,9 @@
 // resolved server-side at use time (lib/services/resolve.ts) and never sent to
 // the browser.
 //
-// One shape serves every type: a WebUI login (username/password) or an API
-// key; each type reads the fields its SERVICE_META.credentials names.
+// One shape serves every type: a WebUI login (username/password), an API
+// key, or neither (Docker's socket proxy); each type reads the fields its
+// SERVICE_META.credentials names.
 import { z } from "zod";
 import { MAX_OFFLINE_ALLOWED } from "../services/unifi-devices";
 import { SERVICE_IDS } from "../services/ids";
@@ -57,6 +58,10 @@ export const integrationSchema = z.object({
   // as trouble, for gear that comes and goes (Wi-Fi cameras that aren't
   // fixed). Left out, none.
   offlineAllowed: z.number().int().min(0).max(MAX_OFFLINE_ALLOWED).optional().catch(undefined),
+  // Docker (#650): the address a browser reaches the host's published
+  // ports at, for the services discovery finds there ("192.168.1.10").
+  // Left out, the socket proxy's own address, when a browser can use it.
+  portsHost: z.string().max(253).optional().catch(undefined),
 });
 export type Integration = z.infer<typeof integrationSchema>;
 

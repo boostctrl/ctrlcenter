@@ -72,7 +72,7 @@ Built with Next.js 16, React 19, and Tailwind v4.
   or an **Apprise** API server. An **API widget** can alert too, when its
   number crosses its warn or critical threshold, and so can your
   **integrations**: a TrueNAS pool that isn't healthy, a Sonarr or Radarr
-  health check failing, a Portainer container stopping, a UniFi device going
+  health check failing, a Portainer or Docker container stopping, a UniFi device going
   offline, a qBittorrent download stalled or errored, a Gluetun VPN tunnel down or
   qBittorrent reaching the internet around it.
   Each channel picks its
@@ -179,8 +179,8 @@ Built with Next.js 16, React 19, and Tailwind v4.
   **Export/Import** of the whole config (uploaded icons included).
 
 - **Private Integrations page.** Connect **qBittorrent, Sonarr, Radarr, AdGuard
-  Home, Nginx Proxy Manager, Plex, Tautulli, Jellyfin, Seerr, Portainer, TrueNAS,
-  UniFi and Gluetun** — as many of
+  Home, Nginx Proxy Manager, Plex, Tautulli, Jellyfin, Seerr, Portainer, Docker,
+  TrueNAS, UniFi and Gluetun** — as many of
   each as you run, say a 4K Sonarr beside an HD one — each with a
   test-connection button, and the signed-in-only **/admin/integrations** page
   shows them at a glance: a command deck with a status ring (one arc per
@@ -191,7 +191,8 @@ Built with Next.js 16, React 19, and Tailwind v4.
   waiting for approval for Seerr, the streams, libraries, recent additions and
   the update waiting for Plex, who's streaming for Tautulli, the streams,
   libraries, recent additions and failed tasks for Jellyfin, every torrent
-  for qBittorrent, environments and containers for Portainer, pools, alerts
+  for qBittorrent, environments and containers for Portainer, the containers on
+  a host read through a Docker socket proxy for Docker, pools, alerts
   and apps for TrueNAS, the most-blocked domains for AdGuard Home, and clients
   and devices for UniFi, with charts of the last hour and day from readings CtrlCenter
   takes once a minute. The deck's **Streams** total opens everything playing on
@@ -201,7 +202,7 @@ Built with Next.js 16, React 19, and Tailwind v4.
   it: its card and page say whether the VPN tunnel is up and where it comes
   out, and turn red when torrents move while the tunnel is down or from an
   address that isn't the VPN's. Read-only by default;
-  for **qBittorrent, Seerr, and Portainer** you can opt in per integration
+  for **qBittorrent, Seerr, Portainer and Docker** you can opt in per integration
   ("Allow actions from the dashboard") to act from the page — pause/resume/delete
   torrents, approve/deny requests, and start/stop/restart containers with a
   read-only log tail. Actions stay **off until you turn them on**, need
@@ -488,13 +489,15 @@ integrations:               # the private Integrations page's connections, any
       apiKey: "${SONARR_4K_KEY}" }   # ${NAME}: read from the environment
   - { id: portainer, type: portainer, url: "https://portainer:9443",
       apiKey: "${PORTAINER_TOKEN}", allowActions: true }
+  - { id: compose-box, type: docker, url: "http://socket-proxy:2375",  # no key: see
+      portsHost: 192.168.1.20 }    # "A Docker host without Portainer" below
   - { id: truenas, type: truenas, url: "https://truenas.lan",  # https: TrueNAS 25.04
       apiKey: "${TRUENAS_KEY}",    # and later revoke a key sent over plain http
       username: truenas_admin,     # the key's user: how TrueNAS signs a key in
       alertOn: [pool, alert, app] }  # alert when a pool isn't healthy, TrueNAS
                                      # raises an alert, or an app stops
   # alertOn by type: truenas pool | alert | app; sonarr and radarr health;
-  # portainer container; unifi device; qbittorrent stalled | errored;
+  # portainer and docker container; unifi device; qbittorrent stalled | errored;
   # gluetun tunnel | leak
   - { id: unifi, type: unifi, url: "https://192.168.1.1",
       username: ctrlcenter, password: "${UNIFI_PASS}",
@@ -717,6 +720,45 @@ To see which address a name gets inside the container:
 ```bash
 docker exec ctrlcenter node -e "require('dns').lookup('app.example.com',{all:true},(e,a)=>console.log(e||a))"
 ```
+
+### A Docker host without Portainer
+
+A host whose stacks run with plain `docker compose`, Dockge or Komodo can
+still be on the Integrations page, and its services found for the Apps page,
+through a Docker socket proxy on that host. CtrlCenter reads the containers
+through it and needs nothing else:
+
+```yaml
+services:
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:latest
+    environment:
+      - CONTAINERS=1       # read the containers: all the Docker integration needs
+      # - ALLOW_START=1    # and, for actions from its page, these three
+      # - ALLOW_STOP=1
+      # - ALLOW_RESTARTS=1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    ports:
+      - "2375:2375"        # only where CtrlCenter can reach it
+    restart: unless-stopped
+```
+
+Then connect **Docker** in Admin → Integrations at `http://<host>:2375`, or by
+the proxy's name when CtrlCenter shares a Docker network with it. The proxy
+has no key: whoever reaches it can do what it allows, so don't publish its
+port beyond the machines that need it. Never set `POST=1`: with
+`CONTAINERS=1` it allows creating a container, and so a privileged one, root
+on the host, for anyone who reaches the proxy. LinuxServer's proxy honours
+`ALLOW_START`, `ALLOW_STOP` and `ALLOW_RESTARTS` with `POST=0`; when it
+refuses an action, the integration's page says which of them to set.
+
+A container found at a published port is offered at the integration's
+**Address of its published ports** (`portsHost`), such as the host's IP; left
+blank, the proxy's own address, unless that's a container's name.
 
 ### Icons
 

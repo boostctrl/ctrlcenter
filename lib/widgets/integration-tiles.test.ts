@@ -83,6 +83,12 @@ const SNAPSHOTS: Record<ServiceId, unknown> = {
     endpoints: [{ id: 1, name: L("endpoint"), running: 3, stopped: 1, unhealthy: 0, total: 4 }],
     totals: { running: 3, stopped: 1, unhealthy: 0, total: 4 },
   },
+  docker: {
+    totals: { running: 2, stopped: 1, unhealthy: 1, total: 3 },
+    containers: [
+      { id: "a".repeat(64), name: L("container"), image: L("image"), project: L("project"), state: "running", status: L("status"), health: "unhealthy" },
+    ],
+  },
   truenas: {
     pools: [{ name: L("pool"), status: "ONLINE", healthy: true, usedRatio: 0.5, free: 1e12 }],
     apps: [{ name: L("app"), running: true, upgradeAvailable: false, containers: 2 }],

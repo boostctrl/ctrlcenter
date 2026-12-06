@@ -9,7 +9,8 @@
 // Read from the Monitor's background sampler (lib/monitor-sampler.ts), so
 // alerts add no requests: each minute's snapshot, as the Monitor shows it.
 // (Portainer's snapshot holds counts and no names, so its condition reads an
-// environment's containers when that environment's counts change.) Only a
+// environment's containers when that environment's counts change. Docker's,
+// #650, is the container list itself.) Only a
 // new, good snapshot is a reading. An integration that can't be reached
 // alerts nothing (its app's uptime check covers that) and leaves its state
 // as it was, and so does a list a snapshot couldn't read. A problem takes as
@@ -96,6 +97,21 @@ const ERRORED = "download errored: ";
 // loader below read them; null for an environment it couldn't read.
 export type PortainerContainers = Map<number, ContainerState[] | null>;
 
+// One container's reading, by `key`, named `what` in what the alert says:
+// running and well, failing its health check, stopped with an error, or
+// between the two. One that was never seen running is how it was left, not
+// news.
+function readContainer(items: Map<string, ItemReading>, key: string, what: string, c: ContainerState, known: (item: string) => boolean): void {
+  const where = `container ${what}`;
+  const fact = (value: string) => ({ label: what, value });
+  if (c.health === "ok") items.set(key, { bad: false, text: `${where} is running normally again`, fact: fact("Running") });
+  else if (c.health === "unhealthy") items.set(key, { bad: true, text: `${where} is unhealthy`, fact: fact("Unhealthy") });
+  else if (c.health === "stopped") {
+    const how = c.exitCode === undefined ? "" : ` (exit code ${c.exitCode})`;
+    if (known(key)) items.set(key, { bad: true, text: `${where} stopped${how}`, fact: fact(`Stopped${how}`) });
+  } else items.set(key, "hold");
+}
+
 export const CONDITION_READERS: Readers = {
   qbittorrent: {
     stalled: (d, ctx) => ({
@@ -135,24 +151,24 @@ export const CONDITION_READERS: Readers = {
           unread.add(`${e.id}/`);
           continue;
         }
-        for (const c of containers) {
-          const key = `${e.id}/${c.name}`;
-          const where = `container ${c.name}${several ? ` on ${e.name}` : ""}`;
-          const fact = (value: string) => ({ label: `${c.name}${several ? ` on ${e.name}` : ""}`, value });
-          if (c.health === "ok") items.set(key, { bad: false, text: `${where} is running normally again`, fact: fact("Running") });
-          else if (c.health === "unhealthy") items.set(key, { bad: true, text: `${where} is unhealthy`, fact: fact("Unhealthy") });
-          // One that was never seen running is how it was left, not news.
-          else if (c.health === "stopped") {
-            const how = c.exitCode === undefined ? "" : ` (exit code ${c.exitCode})`;
-            if (known(key)) items.set(key, { bad: true, text: `${where} stopped${how}`, fact: fact(`Stopped${how}`) });
-          } else items.set(key, "hold");
-        }
+        for (const c of containers) readContainer(items, `${e.id}/${c.name}`, `${c.name}${several ? ` on ${e.name}` : ""}`, c, known);
       }
       return {
         items,
         gone: null,
         unread: (item) => unread.has(item.slice(0, item.indexOf("/") + 1)),
       };
+    },
+  },
+  // A Docker host (#650): its snapshot is the list itself, read each time.
+  docker: {
+    container: (d, ctx) => {
+      const known = ctx?.known ?? (() => true);
+      const items = new Map<string, ItemReading>();
+      for (const c of d.containers) readContainer(items, c.name, c.name, c, known);
+      // Past the list's cap, one not on it may only have been crowded out.
+      const unread = d.totals.total > d.containers.length;
+      return { items, gone: null, ...(unread ? { unread: () => true } : {}) };
     },
   },
   unifi: {
