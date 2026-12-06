@@ -26,6 +26,14 @@ export const BOARD_VISIBILITIES = ["public", "private"] as const;
 export const boardVisibilitySchema = z.enum(BOARD_VISIBILITIES);
 export type BoardVisibility = z.infer<typeof boardVisibilitySchema>;
 
+// How a board looks opened as a kiosk (#649): as laid out, its own
+// arrangement with no page chrome (#548), or ambient, a fixed arrangement
+// built from its parts and read from across a room (components/Ambient).
+// Stored only when ambient; absent is as laid out.
+export const KIOSK_VIEWS = ["layout", "ambient"] as const;
+export const kioskViewSchema = z.enum(KIOSK_VIEWS);
+export type KioskView = z.infer<typeof kioskViewSchema>;
+
 // Stored visibility fails closed (#388): a value it doesn't know keeps the
 // board but hides it, so a typo in hand-edited YAML can't publish a private
 // board. Case is ignored, and `admin` (the word widget visibility uses) means
@@ -49,6 +57,9 @@ export const boardSchema = z.object({
   // (#395; a name, for a pin saved before keys were stored); absent = the
   // site theme. Resolved by lib/board-theme.ts.
   theme: z.string().trim().min(1).max(40).optional().catch(undefined),
+  // How it opens as a kiosk (#649); absent, or a word it doesn't know, is
+  // as laid out.
+  kiosk: kioskViewSchema.optional().catch(undefined),
   layout: boardLayoutSchema.default(boardLayoutSchema.parse({})),
 });
 export type Board = z.infer<typeof boardSchema>;
@@ -94,7 +105,7 @@ export const newBoardId = (name: string, taken: readonly string[]): string =>
 // without `layout` keeps its stored rows (a new one starts empty), so this
 // form can't overwrite an arrangement the editor saved meanwhile. `icon`
 // works the same way: left out, the stored one stays; "" clears it. So does
-// `theme` (#337).
+// `theme` (#337), and `kiosk` (#649), where "layout" clears it.
 export const boardsUpdateSchema = z
   .array(
     z.object({
@@ -105,6 +116,7 @@ export const boardsUpdateSchema = z
       audience: audienceInputSchema.nullable().optional(),
       icon: z.string().trim().max(MAX_ICON_LENGTH).optional(),
       theme: z.string().trim().max(40).optional(),
+      kiosk: kioskViewSchema.optional(),
       layout: z.object({ sections: z.array(layoutRowInputSchema).max(MAX_BOARD_ROWS) }).optional(),
     })
   )

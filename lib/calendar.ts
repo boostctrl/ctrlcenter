@@ -600,6 +600,12 @@ export function eventDayKey(event: CalendarEvent, tz: string): string {
   return ymd(event.start, event.allDay ? "UTC" : validZone(tz) ? tz : "UTC");
 }
 
+// The ISO day an instant falls on in the viewer's zone (an unknown zone reads
+// as UTC).
+export function dayKeyAt(ms: number, tz: string): string {
+  return ymd(ms, validZone(tz) ? tz : "UTC");
+}
+
 // Group events by their ISO day for the viewer's zone; each day's list is sorted
 // by start. Multi-day events are placed on their start day only.
 export function bucketByDay(

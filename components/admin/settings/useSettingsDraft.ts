@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Audience, AlertType, Board, BoardVisibility, Integration, Settings, SettingsInput, WidgetInstance } from "@/lib/schema";
+import type { Audience, AlertType, Board, BoardVisibility, Integration, KioskView, Settings, SettingsInput, WidgetInstance } from "@/lib/schema";
 import {
   type WebhookService,
   feedUrls,
@@ -96,6 +96,7 @@ export function useSettingsDraft(
       // likewise, null for none.
       icon: b.icon ?? "",
       theme: b.theme ?? "",
+      kiosk: b.kiosk ?? "layout",
       audience: b.audience ?? null,
       ...(withLayout ? { layout: { sections: b.layout.sections } } : {}),
     });
@@ -247,7 +248,7 @@ export function useSettingsDraft(
   // An icon of "" clears it (#316).
   const updateBoard = (
     id: string,
-    patch: { name?: string; visibility?: BoardVisibility; icon?: string; theme?: string; audience?: Audience | null }
+    patch: { name?: string; visibility?: BoardVisibility; icon?: string; theme?: string; kiosk?: KioskView; audience?: Audience | null }
   ) =>
     setBoards((bs) =>
       bs.map((b) => {
@@ -257,6 +258,7 @@ export function useSettingsDraft(
         if (audience === null) delete next.audience;
         if (!next.icon) delete next.icon;
         if (!next.theme) delete next.theme;
+        if (next.kiosk !== "ambient") delete next.kiosk;
         return next;
       })
     );

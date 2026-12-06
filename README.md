@@ -436,6 +436,10 @@ boards:                     # the dashboards; the first is the home page, the
     name: Home
     visibility: public      # public | private (admins, plus the audience
                             # below); anything else counts as private
+    kiosk: ambient          # optional: opened as a kiosk (/?kiosk), a large
+                            # clock, the weather, a status ring, this week,
+                            # what's coming up and its favorites, from the
+                            # widgets it shows; left out, as laid out
     layout:
       sections:             # order = position; widgets flow row by row
         - { widget: greeting, span: 16 }    # `widget` names an instance below

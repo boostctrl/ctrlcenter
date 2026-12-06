@@ -203,7 +203,7 @@ async function chromiumPhases(run) {
       colorScheme: scheme,
     });
     // The help center (#277): its front door, a topic, and a search.
-    const pages = ["/", "/b/media", "/status", "/weather", "/calendar", "/help", "/help/search", "/help?q=passkey", "/account", "/login", "/admin/login"];
+    const pages = ["/", "/b/media", "/b/hall?kiosk", "/status", "/weather", "/calendar", "/help", "/help/search", "/help?q=passkey", "/account", "/login", "/admin/login"];
     for (const p of pages) {
       await run(ctx, p, `${p === "/" ? "home" : p.slice(1).replace(/[^a-z0-9]+/gi, "-")}-${scheme}`);
     }
@@ -218,6 +218,10 @@ async function chromiumPhases(run) {
       if (!media.includes("App health")) failures.push("/b/media: the public API widget is missing");
       else if (media.includes("/api/health")) failures.push("/b/media: an API widget URL reached a signed-out page");
       else console.log("ok    /b/media shows the public API widget and not its URL");
+      // A board set to ambient opens as its ambient view on a kiosk (#649).
+      const hall = await (await fetch(`${base}/b/hall?kiosk`)).text();
+      if (!hall.includes("Coming up") || !hall.includes("Certificate renewal")) failures.push("/b/hall?kiosk: the ambient view's coming up is missing");
+      else console.log("ok    /b/hall?kiosk opens as its ambient view");
       const res = await fetch(`${base}/b/infra`);
       if (res.status !== 404) failures.push(`/b/infra: signed-out visitor got HTTP ${res.status}, not 404`);
       else console.log("ok    /b/infra is a 404 signed out");
@@ -1325,6 +1329,9 @@ async function addBoards() {
         layout: { sections: [{ widget: "favorites" }, { widget: "bookmarks" }] },
       },
       { id: "infra", name: "Infra", visibility: "private", layout: { sections: [{ widget: "apps" }] } },
+      // A board set to open as an ambient kiosk (#649), last, so the
+      // others keep their places.
+      { id: "hall", name: "Hallway", visibility: "public", kiosk: "ambient" },
     ],
   });
   if (!res.ok()) throw new Error(`adding boards failed: HTTP ${res.status()}`);
@@ -1397,6 +1404,13 @@ async function addBoards() {
       // And a short one, set taller than its content: the card has to fill
       // the height, not sit at its content's height with a gap below.
       { id: "parking", type: "notes", title: "Parking", content: "- Bay 3 is ours." },
+      // The ambient kiosk's coming up (#649): a date three days out.
+      {
+        id: "hall-dates",
+        type: "countdown",
+        title: "Dates",
+        items: [{ label: "Certificate renewal", date: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) }],
+      },
     ],
   });
   if (!widgets.ok()) throw new Error(`adding the board widgets failed: HTTP ${widgets.status()} ${await widgets.text()}`);
@@ -1405,6 +1419,11 @@ async function addBoards() {
     data: { sections: [{ widget: "favorites" }, { widget: "sonarr-tile", span: 8 }, { widget: "health-api", span: 8 }, { widget: "bookmarks" }] },
   });
   if (!media.ok()) throw new Error(`placing the integration tile failed: HTTP ${media.status()}`);
+  const hall = await ctx.request.put(`${base}/api/boards/hall/layout`, {
+    headers: { Origin: base },
+    data: { sections: [{ widget: "headerCard", span: 8 }, { widget: "hall-dates", span: 8 }, { widget: "favorites" }] },
+  });
+  if (!hall.ok()) throw new Error(`placing the hallway board failed: HTTP ${hall.status()}`);
   // Widgets at explicit heights on the private board (#353): a centered one,
   // a single card and a tile grid, each cut short of its content, and a
   // single card made taller than its content.

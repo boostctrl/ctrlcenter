@@ -1,16 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLocalePrefs } from "./PrefsProvider";
-import { usePolling } from "./usePolling";
+import { useLiveWeather } from "./useLiveWeather";
 import { shortDate, timeString } from "@/lib/datetime";
-import {
-  fetchWeather,
-  unitSymbol,
-  weatherCodeToIcon,
-  type CurrentWeather,
-} from "@/lib/weather";
+import { unitSymbol, weatherCodeToIcon, type CurrentWeather } from "@/lib/weather";
 
 // Header widget: live date + clock in the visitor's effective time zone, plus
 // the weather when enabled (server-rendered default, re-fetched client-side
@@ -26,9 +21,8 @@ export default function TimeWeather({
   showClock?: boolean;
   initial: CurrentWeather | null;
 }) {
-  const { timezone, location, units } = useLocalePrefs();
+  const { timezone } = useLocalePrefs();
   const [now, setNow] = useState<Date | null>(null);
-  const [fetched, setFetched] = useState<CurrentWeather | null>(null);
 
   useEffect(() => {
     if (!showClock) return; // no clock to tick when it's hidden
@@ -41,21 +35,7 @@ export default function TimeWeather({
     return () => clearTimeout(timer);
   }, [showClock]);
 
-  // Always refetch live on mount (and every 10 min, while the tab is visible)
-  // for the effective location/units, rather than relying on the server-cached
-  // SSR seed. This keeps the widget current and in sync with the /weather page,
-  // which refetches the same way — the two no longer drift apart on
-  // independent 30-min cache windows.
-  const loadWeather = useCallback(
-    async (signal: AbortSignal) => {
-      const w = await fetchWeather(location.latitude, location.longitude, units, signal);
-      if (w && !signal.aborted) setFetched(w);
-    },
-    [location.latitude, location.longitude, units]
-  );
-  usePolling(loadWeather, 10 * 60 * 1000, { enabled: weatherEnabled });
-
-  const weather = fetched ?? initial;
+  const { weather, location, units } = useLiveWeather(initial, weatherEnabled);
   const time = now ? timeString(now, timezone) : " ";
   const date = now ? shortDate(now, timezone) : initialDate;
   const showWeather = weatherEnabled && weather;

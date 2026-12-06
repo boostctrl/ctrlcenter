@@ -357,3 +357,43 @@ describe("Boards & widgets: the boards (#588)", () => {
     );
   });
 });
+
+describe("Boards & widgets: how a board opens as a kiosk (#649)", () => {
+  it("offers as laid out or ambient for a public board, and saves the choice", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Board settings" }));
+    const settings = screen.getByRole("region", { name: "Home board settings" });
+    const kiosk = within(settings).getByRole("combobox", { name: "On a kiosk" }) as HTMLSelectElement;
+    expect([...kiosk.options].map((o) => o.text)).toEqual(["As laid out", "Ambient"]);
+    expect(kiosk.value).toBe("layout");
+    await user.selectOptions(kiosk, "ambient");
+    expect(within(settings).getByText(/a large clock, with the weather, status, calendar, countdowns and favorites/)).toBeTruthy();
+    await waitFor(
+      () => {
+        const patch = to("/api/boards").at(-1)?.body as { upsert?: { id: string; kiosk?: string }[] };
+        expect(patch?.upsert?.find((b) => b.id === "home")?.kiosk).toBe("ambient");
+      },
+      { timeout: 2000 }
+    );
+    // Back to as laid out: sent as such, so the stored choice is cleared.
+    await user.selectOptions(kiosk, "layout");
+    await waitFor(
+      () => {
+        const patch = to("/api/boards").at(-1)?.body as { upsert?: { id: string; kiosk?: string }[] };
+        expect(patch?.upsert?.find((b) => b.id === "home")?.kiosk).toBe("layout");
+      },
+      { timeout: 2000 }
+    );
+  });
+
+  it("isn't offered for a board a kiosk can't open", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Board settings" }));
+    const settings = screen.getByRole("region", { name: "Home board settings" });
+    await user.selectOptions(within(settings).getByRole("combobox", { name: "Who can open it" }), "private");
+    expect(within(settings).queryByRole("combobox", { name: "On a kiosk" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open as a kiosk" })).toBeNull();
+  });
+});

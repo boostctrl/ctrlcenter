@@ -315,6 +315,19 @@ export function Boards() {
           what a visitor sees, but leaving it lands on the board as whoever
           is signed in.
         </P>
+        <P>
+          A board&apos;s settings choose how it looks as a kiosk, under{" "}
+          <strong>On a kiosk</strong>. <strong>As laid out</strong> is the
+          board as you arranged it. <strong>Ambient</strong> is made to read
+          from across a room: a large clock and date, then the parts the
+          board shows, each larger. The weather, where it has a weather card
+          or the header card. Status as a ring, where it has a status card
+          or the header card. <strong>This week</strong>, the next seven days
+          from its calendars. <strong>Coming up</strong>, its countdowns and
+          its calendars past this week. Its favorites, where it has the
+          favorites row: the ones pinned in the tablet&apos;s own browser, so
+          pin them there before opening the kiosk.
+        </P>
       </Part>
       <Part title="Home-page components">
         <P>

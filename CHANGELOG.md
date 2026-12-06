@@ -68,6 +68,15 @@ here.
   the proxy refuses an action, the page says which of these to set. It never
   needs `POST=1`. The README's "A Docker host without Portainer" shows how to
   set up the proxy. (#650)
+- **An ambient view for a kiosk.** A wall tablet can show a board to read
+  from across a room: a large clock and the weather, status as a ring, this
+  week's calendar, what's coming up, and the favorites pinned on that tablet,
+  large. Choose **Ambient** under **On a kiosk** in a board's settings on
+  Admin → Boards & widgets. It's built from the widgets the board shows: a
+  board without a calendar has no week, and one without a weather card has
+  no weather. **As laid out** keeps the board's own layout, as before. Both
+  hide the pointer, keep the screen on, reload after an upgrade, drift
+  against burn-in and dim at night. (#649)
 
 ### Changed
 

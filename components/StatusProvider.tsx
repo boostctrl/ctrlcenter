@@ -45,6 +45,12 @@ export function StatusProvider({
   );
 }
 
+// The latest statuses by app id, or null outside a provider: for a view
+// that draws them its own way (the kiosk's status ring, #649).
+export function useStatuses(): Map<string, AppStatus> | null {
+  return useContext(StatusContext);
+}
+
 // Renders a small online/offline dot for an app. Renders nothing when status
 // checks are disabled (no provider) or before the first poll resolves.
 export function StatusDot({ id }: { id: string }) {

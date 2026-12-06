@@ -9,19 +9,22 @@ import { mutate } from "./store";
 // under its id, and a new board starts empty. Its icon likewise: left out, the
 // stored one stays (the editor's board menu doesn't send icons); "" removes it.
 // Its theme (#337) the same way, and its audience (#423): left out it
-// stays, null or empty clears it.
+// stays, null or empty clears it. Its kiosk view (#649) too: left out it
+// stays, and only ambient is stored.
 export async function replaceBoards(input: BoardsUpdate): Promise<Board[]> {
   return mutate((config) => {
     const stored = new Map(config.boards.map((b) => [b.id, b]));
-    config.boards = input.map(({ layout, icon, theme, audience, ...meta }) => {
+    config.boards = input.map(({ layout, icon, theme, audience, kiosk, ...meta }) => {
       const kept = icon === undefined ? stored.get(meta.id)?.icon : icon;
       const keptTheme = theme === undefined ? stored.get(meta.id)?.theme : theme;
       const keptAudience = audience === undefined ? stored.get(meta.id)?.audience : (audience ?? undefined);
+      const keptKiosk = kiosk === undefined ? stored.get(meta.id)?.kiosk : kiosk;
       return {
         ...meta,
         ...(kept ? { icon: kept } : {}),
         ...(keptTheme ? { theme: keptTheme } : {}),
         ...(audienceEmpty(keptAudience) ? {} : { audience: keptAudience }),
+        ...(keptKiosk === "ambient" ? { kiosk: keptKiosk } : {}),
         layout: layout
           ? { sections: layout.sections }
           : (stored.get(meta.id)?.layout ?? { sections: [] }),

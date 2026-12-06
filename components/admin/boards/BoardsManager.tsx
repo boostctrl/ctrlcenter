@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { MAX_BOARDS, MAX_BOARD_NAME, MAX_FEED_CARDS, MEMBERS, boardName, newBoardId, type WidgetInstance } from "@/lib/schema";
+import { MAX_BOARDS, MAX_BOARD_NAME, MAX_FEED_CARDS, MEMBERS, boardName, newBoardId, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { defaultSpanFor, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { instanceLabels } from "@/lib/widgets/labels";
@@ -454,6 +454,27 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           </div>
           {board.visibility === "private" && !board.audience?.members && (
             <AudiencePicker idPrefix={`board-${board.id}-audience`} value={board.audience} onChange={(audience) => updateBoard(board.id, { audience })} />
+          )}
+          {/* How it opens as a kiosk (#649); only a public board does. */}
+          {board.visibility === "public" && (
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+              <label className="flex w-full min-w-0 flex-col gap-1.5 text-sm @[40rem]:w-56">
+                <span className={fieldLabelClasses}>On a kiosk</span>
+                <select
+                  value={board.kiosk ?? "layout"}
+                  onChange={(e) => updateBoard(board.id, { kiosk: e.target.value as KioskView })}
+                  className={controlClasses}
+                >
+                  <option value="layout">As laid out</option>
+                  <option value="ambient">Ambient</option>
+                </select>
+              </label>
+              <p className="min-w-0 flex-1 basis-60 pb-2 text-xs text-ink-50">
+                {board.kiosk === "ambient"
+                  ? "To read from across a room: a large clock, with the weather, status, calendar, countdowns and favorites this board shows."
+                  : "The board as you lay it out, with no site bar."}
+              </p>
+            </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <p className="min-w-0 flex-1 basis-60 text-xs text-ink-50">

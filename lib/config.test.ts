@@ -15,6 +15,7 @@ import {
 } from "./schema";
 import { log } from "./log";
 import { FOUNDING_ACCOUNT_ID, userSchema } from "./schema/auth";
+import { boardSchema } from "./schema/boards";
 
 // config.ts captures CONFIG_PATH at module load, so the env var has to be set
 // before the module is imported — hence the dynamic import in beforeAll.
@@ -1359,6 +1360,23 @@ describe("accounts (#423)", () => {
     expect(auth.totp.enabled).toBe(false);
     expect(auth.users[0].totp.enabled).toBe(false);
     await expect(config.setAccountPassword("nobody", "h", "s")).rejects.toThrow(/No account/);
+  });
+});
+
+describe("a board's kiosk view (#649)", () => {
+  it("is kept by a board save that leaves it out, and stored only when ambient", async () => {
+    await config.replaceBoards([{ id: "home", name: "Home", visibility: "public", kiosk: "ambient" }]);
+    expect((await config.readConfigInternal()).boards[0].kiosk).toBe("ambient");
+    await config.replaceBoards([{ id: "home", name: "Home", visibility: "public" }]);
+    expect((await config.readConfigInternal()).boards[0].kiosk).toBe("ambient");
+    await config.replaceBoards([{ id: "home", name: "Home", visibility: "public", kiosk: "layout" }]);
+    expect((await config.readConfigInternal()).boards[0]).not.toHaveProperty("kiosk");
+  });
+  it("reads a word it doesn't know as laid out, keeping the board", () => {
+    const board = boardSchema.parse({ id: "hall", kiosk: "Ambiant" });
+    expect(board.id).toBe("hall");
+    expect(board.kiosk).toBeUndefined();
+    expect(boardSchema.parse({ id: "hall", kiosk: "ambient" }).kiosk).toBe("ambient");
   });
 });
 

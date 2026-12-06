@@ -36,6 +36,7 @@ const SETTINGS: Row[] = [
   ["Site bar", "look", "Site bar", "top bar backdrop fade toolbar navigation menu search field position align left center right hide off"],
   ["Add a board", "boards", null, "new page"],
   ["Add a widget", "boards", null, "clock calendar feed notes"],
+  ["Kiosk", "boards", null, "wall tablet ambient large clock display screen open as a kiosk"],
   ["Status checks", "checks", "Status checks", "uptime monitoring on off"],
   ["Uptime check interval", "checks", "Status checks", "how often poll frequency"],
   ["Default status range", "checks", "Status checks", "status page history days"],

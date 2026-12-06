@@ -10,6 +10,7 @@ import { dashboardOf } from "@/lib/account-prefs";
 import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME, myBoardChoices, myBoardSections } from "@/lib/my-board";
 import { boardLayoutSchema, boardName, monitoredApps, type Board } from "@/lib/schema";
 import { loadHomeData } from "@/lib/widgets/load";
+import { loadAmbient } from "@/lib/widgets/ambient-load";
 import { rowsFor } from "@/lib/board-rows";
 import { boardDefaultTheme } from "@/lib/board-theme";
 import { packKey, resolveThemeGallery } from "@/lib/theme";
@@ -17,6 +18,7 @@ import BoardTheme from "@/components/BoardTheme";
 import SiteBar from "@/components/site-bar/SiteBar";
 import { CustomizeProvider } from "@/components/Customize";
 import Kiosk from "@/components/Kiosk";
+import Ambient from "@/components/Ambient";
 import SetupDone from "@/components/SetupDone";
 
 // One board, server-rendered (#298): the home page (`boardId` null, the first
@@ -36,7 +38,7 @@ export default async function BoardPage({
   edit: boolean;
   mine?: boolean;
   // ?kiosk (#548): the board on a wall tablet, as a visitor sees it, with
-  // no page chrome.
+  // no page chrome; on a board set to ambient, its ambient view (#649).
   kiosk?: boolean;
   // ?setup=done: the admin, just through setup, lands here (#687).
   setupDone?: boolean;
@@ -86,16 +88,6 @@ export default async function BoardPage({
   const widgets = mine ? rows.filter((w) => !w.hidden) : rows;
   const onShow = new Set(widgets.map((w) => w.id));
   const editable = isAdmin && !mine && !kiosk;
-  const data = await loadHomeData({
-    settings,
-    instances: editable ? config.widgets : config.widgets.filter((w) => onShow.has(w.id)),
-    apps,
-    bookmarks,
-    groups: config.groups,
-    widgets,
-    isAdmin,
-    now: new Date(),
-  });
   const nav = navPages(config, viewer, start, Boolean(dashboard?.mine));
   const here = mine ? MY_BOARD_HREF : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
   // The greeting is the page's heading; a board without one still names
@@ -110,6 +102,36 @@ export default async function BoardPage({
   // editor's board menu offers the gallery to pin one.
   const gallery = resolveThemeGallery(config.themes).map((r) => r.pack);
   const boardTheme = board.theme ? boardDefaultTheme(settings.theme, board, gallery) : null;
+
+  // A kiosk on a board set to ambient (#649): its own view, built from the
+  // board's parts, which reads only what it shows.
+  const now = new Date();
+  if (kiosk && !mine && board.kiosk === "ambient") {
+    const ambient = await loadAmbient({ settings, widgets, instances: config.widgets, statusEnabled, now });
+    return (
+      // Polled only for the ring: a board without status asks for none.
+      <StatusProvider enabled={ambient.status}>
+        <Kiosk exit={here}>
+          <main id="main-content">
+            <h1 className="sr-only">{boardName(board)}</h1>
+            <BoardTheme theme={boardTheme} />
+            <Ambient data={ambient} apps={apps} />
+          </main>
+        </Kiosk>
+      </StatusProvider>
+    );
+  }
+
+  const data = await loadHomeData({
+    settings,
+    instances: editable ? config.widgets : config.widgets.filter((w) => onShow.has(w.id)),
+    apps,
+    bookmarks,
+    groups: config.groups,
+    widgets,
+    isAdmin,
+    now,
+  });
 
   const main = (
     <main
