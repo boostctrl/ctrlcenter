@@ -22,7 +22,7 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
 - **release** — cut a release with `scripts/release.sh` and keep hands off the
   tag-driven pipeline.
 - **persona-audit** — agents use the build as six kinds of user and report
-  where they got stuck, as issue drafts for the maintainer (#692).
+  where they got stuck, verified and filed as issues (#692).
 
 ## Branch model
 

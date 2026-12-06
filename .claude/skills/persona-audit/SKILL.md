@@ -1,6 +1,6 @@
 ---
 name: persona-audit
-description: Use CtrlCenter the way a particular kind of person would and report where they got stuck. Use when asked for a persona audit, a user-side walkthrough, or to "try it as a new user / member / admin", and on each release candidate. Agents play six personas against a real build, a second pass verifies every finding against the code and the issue history, and the output is issue drafts for the maintainer, never filed issues.
+description: Use CtrlCenter the way a particular kind of person would and report where they got stuck. Use when asked for a persona audit, a user-side walkthrough, or to "try it as a new user / member / admin", and on each release candidate. Agents play six personas against a real build, a second pass verifies every finding against the code and the issue history, and the output is filed issues and a tracker.
 ---
 
 # Persona audit
@@ -15,8 +15,10 @@ The plan and its review live in #692.
 
 - **Audits start after 3.5.0 ships** (decided 2026-12-05: that release is
   already large). Don't run one on a 3.5.0 release candidate.
-- **Until the review after 3.6.0 ships, findings are drafts for the
-  maintainer to approve. Never file them.**
+- **Verified findings are filed directly.** The maintainer decided this on
+  2026-12-06 in #692's review, after two full runs had shown what the audits
+  find. The developer running the audit decides what to file, where it goes,
+  and what a deliberate behaviour should become.
 
 ## The personas
 
@@ -32,9 +34,12 @@ what done looks like, a time budget, and what to watch.
 | `admin.md` | The household's admin | `populated` | desktop |
 | `media-stack.md` | Heavy Plex, Jellyfin and *arr user | `populated` | desktop, then phone |
 
-The first audit runs all six on whatever follows 3.5.0. After that, run all
-six on each release candidate, and otherwise the personas whose path the
-recent changes cross: say which you picked and why.
+Run all six on each release candidate. Between candidates, run the
+personas whose path a large change crosses, before its candidate, and say
+which you picked and why. There are no scheduled runs, because between
+candidates the code changes too little to repay one. All six earn their
+keep: in each of the first two runs, every persona found things no other
+did.
 
 ## Steps
 
@@ -68,7 +73,7 @@ recent changes cross: say which you picked and why.
 4. **Verify** every finding yourself, or with one subagent that has the
    source (see Verification). Only verified findings become drafts.
 
-5. **Write the drafts** (see Drafts) and send the file to the maintainer.
+5. **Write the drafts and file them** (see Filing).
 
 6. **Stop the instances** (`kill <pid>`, printed by each start).
 
@@ -112,8 +117,10 @@ A persona sees symptoms and can be wrong. For each finding, with the source:
   isn't a finding; a control that only a selector could reach is.
 - **Find the cause**: the file and line, or the config default behind it.
 - **Check it was meant**: search the changelog and the issue that built the
-  feature. Behaviour an issue chose on purpose is a question for the
-  maintainer, not a bug: draft it as such (as #681 was checked against #304).
+  feature. Behaviour an issue chose on purpose isn't a bug. Decide what it
+  should become, weighing that issue's reasons, then file the decision as
+  an enhancement or drop the finding with a reason. #681 was checked against
+  #304 this way, and the rc.1 audit's questions became #803 to #805.
 - **Search issues**, open and closed. A match open: add to the draft that
   it confirms that issue. A match closed: draft reopening it.
 - **Merge** findings two personas hit, and keep both personas in the draft:
@@ -125,10 +132,9 @@ A persona sees symptoms and can be wrong. For each finding, with the source:
   constant transfer speed, a fixed Seerr count): numbers that disagree
   only because of that aren't findings.
 
-## Drafts
+## Filing
 
-Write `$RUN/drafts.md` and send it to the maintainer. Do not create, edit
-or comment on GitHub issues. It holds:
+Write `$RUN/drafts.md` first, as the run's record. It holds:
 
 1. **The run**: date, the commit audited, the personas run, and a table of
    persona by goal (done or abandoned, time, actions).
@@ -141,15 +147,18 @@ or comment on GitHub issues. It holds:
    verification, one line each with why. This is how the personas improve.
 
 Order the drafts by how badly they hit people (blocked first), and group
-them by theme (setup, phone, keyboard, …). A long list, as the first full
-audit is expected to give, also gets one tracker draft in the style of
-#636: the themes, each finding a line under its theme, so the maintainer
-can plan a release around it rather than triage a flood of separate
-issues.
+them by theme (setup, phone, keyboard, …).
 
-When the maintainer approves drafts, file those as CLAUDE.md asks, each
-with the `persona-audit` label as well (create it the first time), so the
-review in #692 can count what this finds.
+Then file every draft as CLAUDE.md asks, adding the `persona-audit` label
+so later reviews can count what audits find.
+- Bugs for the release under audit go on its milestone and are fixed
+  before it ships.
+- A full run also gets one tracker issue in the style of #806: the themes,
+  with each finding a line under its theme beside its issue, so a release
+  can be planned around it.
+- When a new issue takes over a line in an earlier tracker, tick that line.
+- Never put a screenshot path (they are local to the run) or a link to a
+  claude.ai artifact in an issue.
 
 ## What the first run taught (2026-12-05)
 
@@ -167,6 +176,6 @@ review in #692 can count what this finds.
 
 - A finding about a persona card, the harness or `browse.mjs` (a step it
   can't express, a starting state that's missing) is fixed here, in this
-  skill, not drafted.
+  skill, not filed.
 - When the app changes what a persona's goals rely on (a page renamed, a
   feature added), update the card in the same change.
