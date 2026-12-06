@@ -19,6 +19,9 @@ export function Checks() {
             new app starts), <strong>2xx &amp; 3xx + sign-in</strong> (a 401
             or 403 as well, for an app behind a login or a proxy&apos;s
             access list), <strong>Any response</strong>, or codes you list.
+            Under Any response, a proxy&apos;s 502 or 504 (the app behind it
+            isn&apos;t answering) still counts as up, but shows amber with
+            a warning, so a stopped app doesn&apos;t pass as healthy.
             It can also require a keyword in the response body. The
             app&apos;s Monitoring section and Admin → Monitors show the code
             each check got last.

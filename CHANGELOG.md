@@ -125,6 +125,14 @@ here.
 - On the **Overview**, an app that is down says how long it has been down,
   links to its outages on its status page, and is tagged **Apps**, where
   **Open its check** takes you. (#742)
+- **A stopped app behind a proxy no longer passes as healthy.** When an
+  app's check counts **Any response** as up, the proxy's own 502 Bad
+  Gateway or 504 Gateway Timeout page kept it green. It still counts as
+  up, as you chose, but it now shows amber with "Its proxy answered HTTP
+  502: the app behind it isn't responding", and sends a warning alert.
+  The Overview lists it under what needs attention, Admin → Monitors
+  marks it beside its rule, and the app's check says to choose **2xx &
+  3xx** to count it as down. (#667)
 
 ### Fixed
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { AppItem } from "@/lib/schema";
-import { isOutage, type AppStatus } from "@/lib/status";
+import { isOutage, passingOnGateway, type AppStatus } from "@/lib/status";
 import { StateDot } from "@/components/StatusTimeline";
 import { stateDetail, stateWord } from "../apps/appDraft";
 import { checkHref, intervalOf, methodLabel, upRule } from "./checksView";
@@ -78,6 +78,9 @@ export default function ChecksTable({
               const status = statuses.get(app.id);
               const every = intervalOf(app, siteInterval);
               const everyText = `Every ${every.minutes} min`;
+              // Passing on a proxy's 502 or 504 under "Any response" (#667),
+              // said beside the rule that lets it.
+              const gateway = checksOn && app.monitor && passingOnGateway(app, status) ? `Passing on its proxy's ${status!.status}` : null;
               return (
                 <tr key={app.id} data-check={app.id} className="border-t border-fg/10 align-top">
                   <th scope="row" className="px-2 py-2.5 font-medium">
@@ -88,6 +91,7 @@ export default function ChecksTable({
                     <span className="block truncate text-xs font-normal text-ink-50 @[46rem]:hidden">
                       {app.monitor ? `${methodLabel(app)} · ${upRule(app)} · ${everyText.toLowerCase()}` : "Not checked"}
                     </span>
+                    {gateway && <span className="block text-xs font-normal text-status-warning @[46rem]:hidden">{gateway}</span>}
                   </th>
                   {app.monitor ? (
                     <>
@@ -96,6 +100,7 @@ export default function ChecksTable({
                         <span className="block truncate" title={upRule(app)}>
                           {upRule(app)}
                         </span>
+                        {gateway && <span className="block text-xs text-status-warning">{gateway}</span>}
                       </td>
                       <td className="hidden px-2 py-2.5 whitespace-nowrap text-ink-80 @[46rem]:table-cell">
                         {everyText}

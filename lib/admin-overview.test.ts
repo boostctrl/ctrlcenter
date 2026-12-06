@@ -229,6 +229,33 @@ describe("the Overview (#591)", () => {
     ]);
   });
 
+  // #667: a proxy's error passing an "Any response" check is wrong now, not
+  // on its way, and the fix is in the app's check.
+  it("puts an app passing on a proxy's error under Attention, with its fix", () => {
+    const gateway = { up: true, status: 502, ms: 9, warning: "Its proxy answered HTTP 502: the app behind it isn't responding" };
+    const o = buildOverview(facts({ apps: [{ app: { ...app("sonarr", "Sonarr"), checkType: "http", expectStatus: "" }, status: gateway }] }));
+    expect(o.upcoming).toEqual([]);
+    expect(o.attention).toEqual([
+      {
+        id: "gateway:sonarr",
+        level: "warn",
+        area: "checks",
+        title: "Sonarr's proxy answered HTTP 502",
+        detail: "The app behind the proxy isn't responding, but its check counts any response as up. Choose 2xx & 3xx to count this as down.",
+        where: "Apps",
+        action: "Open its check",
+        href: "/admin/apps?edit=sonarr&section=monitoring",
+      },
+    ]);
+    // A host behind the proxy that stops takes every app on it: they fold.
+    const many = Array.from({ length: 5 }, (_, i) => ({
+      app: { ...app(`a${i + 1}`, `App ${i + 1}`), checkType: "http" as const, expectStatus: "" },
+      status: gateway,
+    }));
+    const folded = buildOverview(facts({ apps: many })).attention;
+    expect(folded.at(-1)).toMatchObject({ id: "checks:more", level: "warn", title: "2 more apps pass on a proxy's error", detail: "App 4 and App 5." });
+  });
+
   it("tells its own answers from anything else", () => {
     expect(isOverview(buildOverview(facts()))).toBe(true);
     for (const v of [null, undefined, [], {}, { attention: [] }, "x"]) expect(isOverview(v)).toBe(false);

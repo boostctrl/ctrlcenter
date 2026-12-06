@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   summarize,
   matchesStatus,
+  passingOnGateway,
+  gatewayWarning,
   statusMessage,
   formatBarLabel,
   timelineSummary,
@@ -257,5 +259,27 @@ describe("formatSince", () => {
   it("falls back to UTC when the time zone is invalid", () => {
     expect(formatSince(ms, "Not/AZone", "h1")).toBe("10:04 PM");
     expect(formatSince(ms, "Not/AZone", "d90")).toBe("Jul 4");
+  });
+});
+
+// #667: an "Any response" check that a reverse proxy's 502 or 504 kept green.
+describe("passingOnGateway", () => {
+  const anyHttp = { checkType: "http", expectStatus: "" };
+  it("is an HTTP check on any response that got a 502 or 504", () => {
+    expect(passingOnGateway(anyHttp, { up: true, status: 502 })).toBe(true);
+    expect(passingOnGateway(anyHttp, { up: true, status: 504 })).toBe(true);
+    expect(passingOnGateway({ ...anyHttp, expectStatus: "  " }, { up: true, status: 502 })).toBe(true);
+  });
+  it("leaves out 503, which apps send themselves, and every other code", () => {
+    for (const status of [200, 401, 500, 503]) expect(passingOnGateway(anyHttp, { up: true, status })).toBe(false);
+  });
+  it("leaves out a rule the admin chose, and other kinds of check", () => {
+    expect(passingOnGateway({ checkType: "http", expectStatus: "200-399, 502" }, { up: true, status: 502 })).toBe(false);
+    expect(passingOnGateway({ checkType: "keyword", expectStatus: "" }, { up: true, status: 502 })).toBe(false);
+    expect(passingOnGateway(anyHttp, { up: false, status: 502 })).toBe(false);
+    expect(passingOnGateway(anyHttp, null)).toBe(false);
+  });
+  it("says what happened in words a visitor can follow", () => {
+    expect(gatewayWarning(502)).toBe("Its proxy answered HTTP 502: the app behind it isn't responding");
   });
 });

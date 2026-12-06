@@ -65,6 +65,25 @@ describe("checkApp · http", () => {
     expect(r.status).toBe(404);
   });
 
+  // #667: up as chosen, but amber, with words the status page can show.
+  it("warns when any response passes on a proxy's 502 or 504", async () => {
+    mockFetch(502);
+    expect(await checkApp({ ...base, url: "https://x.example", checkType: "http" })).toMatchObject({
+      up: true,
+      status: 502,
+      warning: "Its proxy answered HTTP 502: the app behind it isn't responding",
+    });
+    mockFetch(504);
+    expect((await checkApp({ ...base, url: "https://x.example", checkType: "http" })).warning).toMatch(/HTTP 504/);
+    mockFetch(503);
+    expect((await checkApp({ ...base, url: "https://x.example", checkType: "http" })).warning).toBeUndefined();
+    mockFetch(502);
+    expect(await checkApp({ ...base, url: "https://x.example", checkType: "http", expectStatus: "200-399" })).toMatchObject({
+      up: false,
+      status: 502,
+    });
+  });
+
   it("is down on a network error", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("boom"));
     const r = await checkApp({ ...base, url: "https://x.example", checkType: "http" });

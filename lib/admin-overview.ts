@@ -8,13 +8,14 @@
 // facts, tested without a server. The facts are collected in
 // ./admin-overview-server.ts, kept apart so the pages can import this one.
 import type { AppItem, StatusAnnouncement } from "./schema";
-import { isOutage, type AppStatus } from "./status";
+import { isOutage, passingOnGateway, type AppStatus } from "./status";
 import { troubleTitle } from "./service-errors";
 import { announcementWindowLabel, visibleAnnouncements } from "./status-announcements";
 import type { ChecklistRow } from "./security-checklist";
 
 export type OverviewLevel = "bad" | "warn" | "info";
-export type OverviewArea = "apps" | "integrations" | "people" | "security" | "discovery";
+// `checks`: an app whose check passes on a proxy's error (#667).
+export type OverviewArea = "apps" | "checks" | "integrations" | "people" | "security" | "discovery";
 
 // One thing to act on, with where it is fixed.
 export type AttentionItem = {
@@ -42,6 +43,13 @@ export type AttentionItem = {
 export const FOLD_KEEP = 3;
 const FOLDS: Partial<Record<OverviewArea, { title: (n: number) => string } & Pick<AttentionItem, "where" | "action" | "href">>> = {
   apps: { title: (n) => `${n} more ${n === 1 ? "app is" : "apps are"} down`, where: "Monitors", action: "Open Monitors", href: "/admin/checks" },
+  // A host behind a proxy that stops takes every app on it.
+  checks: {
+    title: (n) => `${n} more ${n === 1 ? "app passes" : "apps pass"} on a proxy's error`,
+    where: "Monitors",
+    action: "Open Monitors",
+    href: "/admin/checks",
+  },
   integrations: {
     title: (n) => `${n} more ${n === 1 ? "integration isn't" : "integrations aren't"} working`,
     where: "Integrations",
@@ -123,7 +131,8 @@ export type OverviewFacts = {
   checksOn: boolean;
   // The apps that are checked, each with its latest result, if it has one.
   apps: {
-    app: Pick<AppItem, "id" | "name" | "url">;
+    // Its check's type and codes tell a proxy's error passing as up (#667).
+    app: Pick<AppItem, "id" | "name" | "url"> & Partial<Pick<AppItem, "checkType" | "expectStatus">>;
     status: AppStatus | null;
     // When its open outage began, when the history has it (#742).
     downSince?: number | null;
@@ -203,7 +212,21 @@ export function buildOverview(f: OverviewFacts): Overview {
   }
   if (f.checksOn) {
     for (const { app, status } of f.apps) {
-      if (status?.up && status.warning) {
+      // Passing on a proxy's 502 or 504 under "Any response" (#667) isn't on
+      // its way: the app behind the proxy isn't answering now.
+      if (passingOnGateway(app, status)) {
+        names.set(`gateway:${app.id}`, app.name);
+        attention.push({
+          id: `gateway:${app.id}`,
+          level: "warn",
+          area: "checks",
+          title: `${app.name}'s proxy answered HTTP ${status!.status}`,
+          detail: "The app behind the proxy isn't responding, but its check counts any response as up. Choose 2xx & 3xx to count this as down.",
+          where: "Apps",
+          action: "Open its check",
+          href: edit("apps", app.id, "monitoring"),
+        });
+      } else if (status?.up && status.warning) {
         upcoming.push({
           id: `warning:${app.id}`,
           level: "warn",

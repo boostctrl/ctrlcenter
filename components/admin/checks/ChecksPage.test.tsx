@@ -15,6 +15,7 @@ vi.mock("next/navigation", async (original) => ({
 
 const { default: AdminShell } = await import("../AdminShell");
 const { default: ChecksPage } = await import("../pages/ChecksPage");
+const { default: ChecksTable } = await import("./ChecksTable");
 
 // The Checks page (#589): the switch and the site's defaults, then every
 // app's check in one table.
@@ -126,5 +127,21 @@ describe("Checks: every app's check (#589)", () => {
     expect(row("nas").textContent).toContain("Every 1 min");
     await user.click(saveNow);
     await waitFor(() => expect(saves).toEqual([{ statusInterval: 15 }]), { timeout: 300 });
+  });
+});
+
+// #667: beside the "Any response" rule that lets a proxy's error pass.
+describe("Checks: a proxy's error passing as up", () => {
+  it("says so beside the rule, only for any response", () => {
+    const apps = configSchema.parse({
+      apps: [
+        { id: "sonarr", name: "Sonarr", url: "https://sonarr.lan" },
+        { id: "radarr", name: "Radarr", url: "https://radarr.lan", expectStatus: "200-399, 502" },
+      ],
+    }).apps;
+    const gateway = { up: true, status: 502, ms: 9, warning: "Its proxy answered HTTP 502: the app behind it isn't responding" };
+    render(<ChecksTable apps={apps} statuses={new Map([["sonarr", gateway], ["radarr", gateway]])} checksOn siteInterval={5} />);
+    expect(within(row("sonarr")).getAllByText("Passing on its proxy's 502")).not.toHaveLength(0);
+    expect(within(row("radarr")).queryByText("Passing on its proxy's 502")).toBeNull();
   });
 });

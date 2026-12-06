@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import type { Group } from "@/lib/schema";
-import { CHECK_TYPES, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
+import { CHECK_TYPES, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
 import { ChipGroup } from "@/components/ChipGroup";
 import { StateDot, StatusTimeline } from "@/components/StatusTimeline";
 import { useLocalePrefs } from "@/components/PrefsProvider";
@@ -323,7 +323,9 @@ export function AppMonitoring({
               )}
               <Hint>
                 {d.upMode === "any"
-                  ? "Any reachable host counts as up, even a 4xx or 5xx, such as a proxy's 502 for an app that has stopped."
+                  ? passingOnGateway(d, status)
+                    ? `Its last check got HTTP ${status!.status} from a proxy, which counts as up here, though the app behind the proxy isn't responding. Choose 2xx & 3xx to count this as down.`
+                    : "Any reachable host counts as up, even a 4xx or 5xx, such as a proxy's 502 for an app that has stopped."
                   : d.upMode === "ok"
                     ? "Up on a success or a redirect (2xx or 3xx)."
                     : d.upMode === "signin"

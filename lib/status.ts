@@ -11,8 +11,9 @@ export type AppStatus = {
   up: boolean;
   status: number | null;
   ms: number;
-  // Up, but with something to fix soon (#294) — today a TLS certificate near
-  // expiry. Counts as up for uptime and alerts; shown amber with this text.
+  // Up, but with something to fix (#294): a TLS certificate near expiry, or a
+  // proxy's 502 or 504 passing an "Any response" check (#667). Counts as up
+  // for uptime and alerts; shown amber with this text.
   warning?: string;
   // Down, but inside a maintenance window for this app (#293): shown as "Under
   // maintenance" in a neutral colour, not as an outage.
@@ -70,6 +71,31 @@ export function matchesStatus(code: number, spec: string): boolean {
     return /^\d{3}$/.test(token) && Number(token) === code;
   });
 }
+
+// A reverse proxy's own answer for an app behind it that didn't respond
+// (#667): 502 Bad Gateway, 504 Gateway Timeout. 503 is left out: apps send it
+// themselves for maintenance, so it would be noise.
+const GATEWAY_CODES = new Set([502, 504]);
+
+// An HTTP check on "Any response" that passed on one of those. It counts as up,
+// as the admin chose, but the app behind the proxy isn't answering, so it
+// carries a warning and the admin's pages point at the fix.
+export function passingOnGateway(
+  app: { checkType?: string; expectStatus?: string },
+  s: Pick<AppStatus, "up" | "status"> | null | undefined
+): boolean {
+  return (
+    Boolean(s?.up) &&
+    (app.checkType ?? "http") === "http" &&
+    !(app.expectStatus ?? "").trim() &&
+    s?.status != null &&
+    GATEWAY_CODES.has(s.status)
+  );
+}
+
+// The warning's words: shown on the status page and in the alert, so they say
+// what a visitor can follow and nothing about settings.
+export const gatewayWarning = (code: number): string => `Its proxy answered HTTP ${code}: the app behind it isn't responding`;
 
 // The ways an app's reachability can be checked. `http` (and `keyword`, which
 // also matches the response body) speak HTTP and honour `expectStatus`; `tcp`,

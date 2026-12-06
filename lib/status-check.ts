@@ -2,7 +2,7 @@ import net from "node:net";
 import tls from "node:tls";
 import dns from "node:dns/promises";
 import { execFile } from "node:child_process";
-import { DNS_PROBE_NAME, matchesStatus, type AppStatus } from "./status";
+import { DNS_PROBE_NAME, gatewayWarning, matchesStatus, passingOnGateway, type AppStatus } from "./status";
 import { readCapped, timeoutSignal } from "./fetch-body";
 import { evaluateJsonQuery, parseJsonQuery } from "./json-query";
 import { lastPushAt } from "./push";
@@ -75,10 +75,15 @@ export async function checkApp(app: CheckInput, ctx: CheckContext = {}): Promise
     await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
     result = await checkOnce(app);
   }
+  // Passing on a proxy's 502 or 504 under "Any response" (#667): still up, as
+  // chosen, but amber.
+  if (passingOnGateway(app, result)) result = { ...result, warning: gatewayWarning(result.status!) };
   // The certificate watch alongside an https HTTP-family check (#294): only
-  // a warning — an expired certificate already fails the request itself.
+  // a warning — an expired certificate already fails the request itself. A
+  // proxy's error above says more than a certificate's date.
   if (
     result.up &&
+    !result.warning &&
     app.certWarnDays &&
     (app.checkType === "http" || app.checkType === "keyword" || app.checkType === "json") &&
     hostFromUrl(app.url).https
