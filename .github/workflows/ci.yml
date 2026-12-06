@@ -21,25 +21,42 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
 
-      # Browser smoke test of the standalone build: renders the key pages in
-      # Chromium and signs in through the real form (scripts/smoke.mjs).
+  # Browser smoke test of the standalone build: renders the key pages in
+  # Chromium and signs in through the real form (scripts/smoke.mjs). Split
+  # into shards, each its own job with its own build and server, so the
+  # longest is a few minutes rather than ten (#807). Each builds for itself
+  # for the reason smoke-webkit does.
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
       - run: npx playwright-core install --with-deps chromium
-      - run: npm run smoke
+      - run: npm run smoke -- --shard ${{ matrix.shard }}/4
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: smoke-screenshots
+          name: smoke-screenshots-${{ matrix.shard }}
           path: smoke-screenshots/
           if-no-files-found: ignore
 
   # The sized-cell keyboard contract (#355) and clip-box geometry (#354) in
   # WebKit, Safari's engine, where they differ from Chromium (#430): the same
-  # build, driven by scripts/smoke.mjs with SMOKE_BROWSER=webkit. Its own job,
-  # so the Chromium run above stays as long as it is. It builds for itself
-  # rather than taking verify's output: the build is ~30 s of a ~2 min job
-  # that runs beside verify (6–12 min), and waiting on verify's artifact
+  # build, driven by scripts/smoke.mjs with SMOKE_BROWSER=webkit. It builds
+  # for itself rather than taking another job's output: the build is ~40 s
+  # of a ~2 min job that runs beside the others, and waiting on an artifact
   # would add a minute or two to every run to save those seconds (#448).
   smoke-webkit:
     runs-on: ubuntu-latest

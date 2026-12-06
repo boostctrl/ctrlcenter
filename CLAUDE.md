@@ -82,7 +82,9 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   checks the user side at a phone's 390px for sideways scroll and 44px tap
   targets (#646), and signs in
   through the real login form (needs `npx playwright-core install
-  chromium` once, or `CHROMIUM_PATH` set to a Chromium binary).
+  chromium` once, or `CHROMIUM_PATH` set to a Chromium binary). It runs in
+  shards side by side, one per four cores up to four (`SMOKE_SHARDS=1` for
+  one), and CI runs it as four jobs (#807).
   `npm run smoke:webkit` runs the sized-card keyboard contract (#355) and
   clip-box geometry (#354) in WebKit, Safari's engine, where they differ from
   Chromium (#430); CI runs it as its own job (needs `npx playwright-core

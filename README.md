@@ -830,7 +830,8 @@ smoke` renders the key pages in Playwright Chromium and audits them with
 axe-core, and `npm run smoke:webkit` repeats the sized-card keyboard checks in
 Playwright WebKit (Safari's engine, `npx playwright-core install webkit`),
 where a scrollable card is only reachable by Tab because the app makes it so;
-CI runs both.
+CI runs both. The Chromium run splits into shards that run side by side, one
+per four cores up to four (`SMOKE_SHARDS=1` runs it in one).
 
 To see the Integrations page and every integration's own page with data,
 without the services themselves, run `node scripts/fake-services.mjs`: it

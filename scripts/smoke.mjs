@@ -12,6 +12,9 @@
 // CI artifact. Needs a Chromium for playwright-core: `npx playwright-core
 // install chromium`, or CHROMIUM_PATH pointing at one.
 //
+// The Chromium run is split into shards that run side by side, each with a
+// server of its own (#807): see "Sharding" below.
+//
 // With SMOKE_BROWSER=webkit (`npm run smoke:webkit`, its own CI job) it
 // launches Playwright's WebKit instead — Safari's engine, `npx playwright-core
 // install webkit` or WEBKIT_PATH — and runs only the sized-cell keyboard
@@ -60,6 +63,45 @@ if (BROWSER !== "chromium" && BROWSER !== "webkit") {
   process.exit(2);
 }
 
+// Sharding (#807). The Chromium run is a list of units (chromiumUnits); a
+// shard runs its share of them, in their usual order, against a server of
+// its own. `--shard 2/4` (or SMOKE_SHARD=2/4) runs one shard, as each CI
+// job does. Without one, the run is split into SMOKE_SHARDS shards (by
+// default one per four cores, up to four) run side by side, each its own
+// process, and their reports come back prefixed with the shard.
+const shardArg = (() => {
+  const args = process.argv.slice(2);
+  const i = args.findIndex((a) => a === "--shard" || a.startsWith("--shard="));
+  if (i < 0) return process.env.SMOKE_SHARD || "";
+  return args[i].includes("=") ? args[i].split("=")[1] : (args[i + 1] ?? "");
+})();
+const SHARD = (() => {
+  if (!shardArg) return null;
+  const m = /^(\d+)\/(\d+)$/.exec(shardArg);
+  if (!m || +m[1] < 1 || +m[1] > +m[2]) {
+    console.error(`--shard ${shardArg}: give it as N/M, with N from 1 to M.`);
+    process.exit(2);
+  }
+  return { index: +m[1], count: +m[2] };
+})();
+const SHARDS = Math.max(1, Number(process.env.SMOKE_SHARDS) || Math.min(4, Math.floor(os.availableParallelism() / 4)));
+// How long each unit takes, in seconds (each prints its time; these are from
+// a 4-shard run on 2026-12-06), so the shards come out even (shardOf): the
+// longest first, each to the shard with the least so far. A unit not listed
+// counts as a minute. admin-light, the longest, sets the floor: four shards
+// come to 166, 129, 130 and 135 seconds.
+const UNIT_SECONDS = {
+  "admin-light": 166,
+  "theme-matrix": 114,
+  "admin-dark": 108,
+  status: 54,
+  phone: 47,
+  accounts: 34,
+  "public-light": 15,
+  "public-dark": 15,
+  "setup-upgrade": 7,
+};
+
 if (!fs.existsSync(path.join(STANDALONE, "server.js"))) {
   console.error("No standalone build — run `npm run build` first.");
   process.exit(2);
@@ -80,20 +122,25 @@ if (stray.length > 0) {
 }
 
 // Same assembly as the Dockerfile's runner stage (cp into an existing dir
-// would nest static/static, hence the rm first).
-for (const [from, to] of [
-  [path.join(ROOT, ".next", "static"), path.join(STANDALONE, ".next", "static")],
-  [path.join(ROOT, "public"), path.join(STANDALONE, "public")],
-]) {
-  fs.rmSync(to, { recursive: true, force: true });
-  fs.cpSync(from, to, { recursive: true });
+// would nest static/static, hence the rm first). Once, by the run that
+// starts the shards: they share the build.
+if (!process.env.SMOKE_ASSEMBLED) {
+  for (const [from, to] of [
+    [path.join(ROOT, ".next", "static"), path.join(STANDALONE, ".next", "static")],
+    [path.join(ROOT, "public"), path.join(STANDALONE, "public")],
+  ]) {
+    fs.rmSync(to, { recursive: true, force: true });
+    fs.cpSync(from, to, { recursive: true });
+  }
+  // And the image's entry point beside server.js, so the smoke run serves
+  // through the same wrapper production does.
+  fs.copyFileSync(
+    path.join(ROOT, "scripts", "server-entry.mjs"),
+    path.join(STANDALONE, "server-entry.mjs")
+  );
 }
-// And the image's entry point beside server.js, so the smoke run serves
-// through the same wrapper production does.
-fs.copyFileSync(
-  path.join(ROOT, "scripts", "server-entry.mjs"),
-  path.join(STANDALONE, "server-entry.mjs")
-);
+
+if (BROWSER === "chromium" && !SHARD && SHARDS > 1) process.exit(await runShards(SHARDS));
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrlcenter-smoke-"));
 const configPath = path.join(dataDir, "config.yaml");
@@ -194,10 +241,44 @@ try {
 
 // The Chromium run: the public pages signed out, every built-in look, the
 // admin pages and editor flows signed in, then the status, setup and upgrade
-// phases — each page audited with axe.
+// phases — each page audited with axe. Each unit stands alone after
+// addBoards, so a shard can run any of them; they keep this order, since
+// setup and upgrade swap the config out and come last (#807).
+function chromiumUnits(run) {
+  return [
+    ["public-light", () => publicPages("light", run)],
+    ["public-dark", () => publicPages("dark", run)],
+    ["theme-matrix", () => themeMatrixPhase(run)],
+    ["admin-light", () => adminPhase("light", run)],
+    ["admin-dark", () => adminPhase("dark", run)],
+    ["accounts", () => accountsPhase(run)],
+    ["phone", () => phonePhase(run)],
+    ["status", () => statusPhase(run)],
+    ["setup-upgrade", async () => {
+      await setupPhase(run);
+      await upgradePhase(run);
+    }],
+  ];
+}
+
 async function chromiumPhases(run) {
-  // Public pages, signed out.
-  for (const scheme of ["light", "dark"]) {
+  const units = chromiumUnits(run);
+  const mine = SHARD ? shardOf(units.map(([name]) => name), SHARD) : null;
+  for (const [name, unit] of units) {
+    if (mine && !mine.has(name)) continue;
+    const started = Date.now();
+    try {
+      await unit();
+    } catch (e) {
+      failures.push(`${name}: aborted: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+    }
+    console.log(`time  ${name} ${Math.round((Date.now() - started) / 1000)}s`);
+  }
+}
+
+// Signed out: the public pages, in one scheme.
+async function publicPages(scheme, run) {
+  {
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       colorScheme: scheme,
@@ -243,12 +324,12 @@ async function chromiumPhases(run) {
     }
     await ctx.close();
   }
+}
 
-  await themeMatrixPhase(run);
-
-  // Sign in through the real form, then render the admin pages — in both
-  // schemes, since contrast regressions tend to be scheme-specific.
-  for (const scheme of ["light", "dark"]) {
+// Sign in through the real form, then render the admin pages, in each
+// scheme, since contrast regressions tend to be scheme-specific.
+async function adminPhase(scheme, run) {
+  {
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       colorScheme: scheme,
@@ -401,12 +482,51 @@ async function chromiumPhases(run) {
     }
     await ctx.close();
   }
+}
 
-  await accountsPhase(run);
-  await phonePhase(run);
-  await statusPhase(run);
-  await setupPhase(run);
-  await upgradePhase(run);
+function shardOf(names, { index, count }) {
+  const load = Array(count).fill(0);
+  const mine = new Set();
+  const order = names.map((name, i) => ({ name, i, s: UNIT_SECONDS[name] ?? 60 })).sort((a, b) => b.s - a.s || a.i - b.i);
+  for (const u of order) {
+    const to = load.indexOf(Math.min(...load));
+    load[to] += u.s;
+    if (to === index - 1) mine.add(u.name);
+  }
+  return mine;
+}
+
+// Runs the shards side by side, each its own process with its own server,
+// and passes each line on with its shard in front. Its exit code: 0 when
+// every shard passed.
+async function runShards(count) {
+  const started = Date.now();
+  console.log(`Smoke test in ${count} shards (SMOKE_SHARDS=1 runs it in one)`);
+  const codes = await Promise.all(
+    Array.from({ length: count }, (_, i) => {
+      const tag = `[${i + 1}/${count}]`;
+      const child = spawn(process.execPath, [...process.execArgv, import.meta.filename], {
+        env: { ...process.env, SMOKE_SHARD: `${i + 1}/${count}`, SMOKE_ASSEMBLED: "1" },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
+        let rest = "";
+        stream.setEncoding("utf8");
+        stream.on("data", (chunk) => {
+          const lines = (rest + chunk).split("\n");
+          rest = lines.pop();
+          for (const line of lines) out.write(`${tag} ${line}\n`);
+        });
+        stream.on("end", () => rest && out.write(`${tag} ${rest}\n`));
+      }
+      return new Promise((resolve) => child.on("close", (code) => resolve(code ?? 1)));
+    })
+  );
+  const failed = codes.map((c, i) => (c === 0 ? null : i + 1)).filter(Boolean);
+  const took = `${Math.round((Date.now() - started) / 1000)}s`;
+  if (failed.length) console.error(`\nSmoke test failed in shard${failed.length > 1 ? "s" : ""} ${failed.join(", ")} of ${count} (${took}); each shard's failures are listed above.`);
+  else console.log(`\nSmoke test passed in ${count} shards (${took}); screenshots in ${path.relative(ROOT, OUT) || OUT}`);
+  return failed.length ? 1 : 0;
 }
 
 // Every built-in theme and palette, in both schemes, on the home page (#322):

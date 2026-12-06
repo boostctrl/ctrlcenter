@@ -33,13 +33,14 @@ finalizes the changelog, bumps `package.json` + `package-lock.json` together,
 commits `Release X.Y.Z`, fast-forwards `main`, tags that exact commit, and
 pushes.
 
-The local gate takes about 12 minutes, smoke most of it, so the script skips
+The local gate takes about 7 minutes on a 20-core machine, smoke in four
+shards most of it (#807), and longer with fewer cores, so the script skips
 it when CI already passed on the `develop` commit being released (#689): the
 release commit changes only the changelog and versions, and the Release
 workflow runs the full gate again before publishing. The dry run's
 **Quality gate** line says which will happen. Pass `--gate` to run it locally
-anyway. When it does run, start the script in the background: it outlasts a
-10-minute command limit.
+anyway. When it does run, start the script in the background: on a smaller
+machine it can outlast a 10-minute command limit.
 
 ## After — hands off
 
