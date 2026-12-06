@@ -10,9 +10,9 @@ release before reporting it.
 ## Reporting a vulnerability
 
 **Please report security issues as GitHub issues:**
-[**open a new issue**](https://github.com/boostctrl/ctrlcenter/issues/new) and
-apply the `security` label. Keeping reports in the open tracker keeps triage,
-discussion, and the fix in one visible place.
+[**open a security issue**](https://github.com/boostctrl/ctrlcenter/issues/new?template=security.yml),
+whose form labels it `security`. Keeping reports in the open tracker keeps
+triage, discussion, and the fix in one visible place.
 
 Helpful details to include:
 

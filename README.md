@@ -848,7 +848,8 @@ Open-Meteo.
 
 Work lands on `develop`; `main` only advances by fast-forward when a release
 is cut with `scripts/release.sh X.Y.Z`, whose `v*` tag push builds the image
-and publishes the GitHub release. The full workflow conventions — branching,
+and publishes the GitHub release. To contribute, start with
+[CONTRIBUTING.md](CONTRIBUTING.md); the full workflow conventions — branching,
 changelog, issue hygiene — live in [CLAUDE.md](CLAUDE.md).
 
 ### How it fits together

@@ -1,0 +1,9 @@
+# Every issue gets a label (CLAUDE.md), so the forms are the way in.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/boostctrl/ctrlcenter/security/advisories/new
+    about: For a security problem that's easy to exploit against a typical install.
+  - name: Contributing guide
+    url: https://github.com/boostctrl/ctrlcenter/blob/main/CONTRIBUTING.md
+    about: Picking an issue (comment /assign), running it locally, and what a pull request needs.

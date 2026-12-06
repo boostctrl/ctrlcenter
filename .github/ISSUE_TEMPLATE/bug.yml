@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in CtrlCenter doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. For a security problem, use the security form or [SECURITY.md](https://github.com/boostctrl/ctrlcenter/blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you did, and what CtrlCenter did. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps from a page that loads, as exactly as you can.
+      placeholder: |
+        1. Sign in as an admin
+        2. Open Admin → Apps
+        3. …
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag you run, such as 3.5.1. If it's `latest`, say roughly when you last pulled it.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How it's installed
+      options:
+        - Docker Compose
+        - docker run
+        - Another container platform (Unraid, TrueNAS, Kubernetes, …)
+        - From source
+  - type: input
+    id: where
+    attributes:
+      label: Browser and device
+      placeholder: Firefox on Windows, Safari on an iPhone, …
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Anything relevant from the container's log (`docker logs ctrlcenter`). Check it for passwords, tokens and addresses first.
+      render: text

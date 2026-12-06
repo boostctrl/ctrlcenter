@@ -1,0 +1,34 @@
+name: Security problem
+description: A weakness someone could use against a CtrlCenter install.
+labels: [security]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be public. If it's easy to exploit against a typical install, report it privately instead: [Security → Report a vulnerability](https://github.com/boostctrl/ctrlcenter/security/advisories/new). [SECURITY.md](https://github.com/boostctrl/ctrlcenter/blob/main/SECURITY.md) has the policy.
+  - type: textarea
+    id: impact
+    attributes:
+      label: The problem and its impact
+      description: What an attacker could do, and what they'd need first (an account, network access, …).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce it
+      description: Steps, a proof of concept, or logs.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag you run, such as 3.5.1.
+    validations:
+      required: true
+  - type: input
+    id: deployment
+    attributes:
+      label: How it's deployed
+      placeholder: Behind Nginx Proxy Manager with TLS, straight on the LAN, …

@@ -1,0 +1,67 @@
+name: Assign
+
+# Claiming an issue (#811): comment `/assign` on an open issue nobody has,
+# and it's yours; `/unassign` gives it back. Pull requests and bots are left
+# alone. The comment reaches the script only as an environment variable,
+# never as part of it, and nothing from the repository is checked out.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+jobs:
+  assign:
+    if: >-
+      !github.event.issue.pull_request &&
+      github.event.comment.user.type != 'Bot' &&
+      (startsWith(github.event.comment.body, '/assign') || startsWith(github.event.comment.body, '/unassign'))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: assign-${{ github.event.issue.number }}
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          AUTHOR: ${{ github.event.comment.user.login }}
+          BODY: ${{ github.event.comment.body }}
+          GUIDE: ${{ github.server_url }}/${{ github.repository }}/blob/develop/CONTRIBUTING.md
+        run: |
+          set -euo pipefail
+          # The command is the comment's first word: "/assign please" counts,
+          # "/assignment" doesn't.
+          command=$(printf '%s\n' "$BODY" | head -n 1 | tr -d '\r' | awk '{ print $1 }')
+          case "$command" in /assign | /unassign) ;; *) exit 0 ;; esac
+
+          reply() { gh issue comment "$ISSUE" --body "$1"; }
+          read -r state assignees < <(gh issue view "$ISSUE" --json state,assignees \
+            --jq '[.state, ([.assignees[].login] | join(","))] | join(" ")')
+          has() { [[ ",$assignees," == *",$1,"* ]]; }
+
+          if [ "$command" = /assign ]; then
+            if [ "$state" != OPEN ]; then
+              reply "@$AUTHOR, this issue is closed, so there's nothing to take on. Have a look at the open ones."
+            elif has "$AUTHOR"; then
+              exit 0
+            elif [ -n "$assignees" ]; then
+              # Named, not mentioned: the holder isn't pinged each time someone asks.
+              verb=has; [[ "$assignees" == *,* ]] && verb=have
+              reply "@$AUTHOR, this one is taken: ${assignees//,/, } $verb it. If it goes quiet, ask here whether they're still on it."
+            else
+              gh api -X POST "repos/$GH_REPO/issues/$ISSUE/assignees" -f "assignees[]=$AUTHOR" > /dev/null
+              # GitHub drops an assignee it won't accept instead of failing.
+              now=$(gh issue view "$ISSUE" --json assignees --jq '[.assignees[].login] | join(",")')
+              if [[ ",$now," == *",$AUTHOR,"* ]]; then
+                reply "It's yours, @$AUTHOR. Thank you! [CONTRIBUTING.md]($GUIDE) covers setting up, the checks a pull request needs, and the changelog line. Comment \`/unassign\` if you can't get to it."
+              else
+                reply "@$AUTHOR, GitHub wouldn't assign this to you. A maintainer will sort it out."
+              fi
+            fi
+          else
+            if has "$AUTHOR"; then
+              gh api -X DELETE "repos/$GH_REPO/issues/$ISSUE/assignees" -f "assignees[]=$AUTHOR" > /dev/null
+              reply "Unassigned, @$AUTHOR: it's open for anyone again. Thanks for letting us know."
+            fi
+          fi
