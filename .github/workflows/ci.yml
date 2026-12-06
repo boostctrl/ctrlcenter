@@ -52,6 +52,26 @@ jobs:
           path: smoke-screenshots/
           if-no-files-found: ignore
 
+  # CLAUDE.md's commit rules (#809): a changelog line with each change to the
+  # app, and one closing keyword per issue. The commit-msg hook checks them
+  # first; this checks what arrives, an outside pull request's included.
+  # Not on main, which only fast-forwards to commits checked on develop.
+  commit-rules:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: node scripts/commit-rules.mjs "$RANGE"
+        env:
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('{0}..{1}', github.event.before, github.sha) }}
+
   # The sized-cell keyboard contract (#355) and clip-box geometry (#354) in
   # WebKit, Safari's engine, where they differ from Chromium (#430): the same
   # build, driven by scripts/smoke.mjs with SMOKE_BROWSER=webkit. It builds

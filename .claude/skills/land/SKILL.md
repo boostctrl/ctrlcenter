@@ -20,7 +20,10 @@ the steps that get dropped at the end of a long, complex task.
    HTML-that-loads smoke test is not verification.
 4. **Changelog.** Every user-visible change gets an entry under
    `## [Unreleased]` in `CHANGELOG.md`, written for end users, referencing its
-   issues (`(#NN)`) — in the **same commit** as the change.
+   issues (`(#NN)`) — in the **same commit** as the change. A change to the
+   app nobody running it will notice says so instead, in a trailer:
+   `Changelog: none (a refactor)`. The commit-msg hook and CI check both
+   this and the closing keywords below (#809).
 5. **Deferred findings.** Anything you noticed but didn't fix — bugs, follow-up
    ideas, cleanups — becomes a GitHub issue *now*, before it evaporates with
    the conversation. Search closed issues first and reopen a match instead of

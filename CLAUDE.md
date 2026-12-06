@@ -31,7 +31,8 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
 - `main` is the release branch. It only ever advances by fast-forward from
   `develop` at release time — never by direct commit (a pre-commit hook in
   `.githooks/` enforces this; `npm install` wires it up via the `prepare`
-  script).
+  script). The same folder's commit-msg hook checks the changelog and
+  closing-keyword rules below (`scripts/commit-rules.mjs`).
 
 ## Releases
 
@@ -59,6 +60,11 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   (`(#NN)`).
 - Release notes are extracted verbatim from the version's section, so write
   entries for end users, not for developers.
+- A commit that changes the app (`app/`, `components/`, `lib/`, `public/`,
+  the Dockerfile, Next's config; tests aside) without touching
+  `CHANGELOG.md` is refused by the commit-msg hook and by CI (#809). When
+  the people running it won't notice (a refactor, a comment), say so in a
+  trailer: `Changelog: none (a refactor)`.
 
 ## Issues
 
@@ -68,7 +74,7 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
 - Before filing, search closed issues; reopen a matching one instead of
   duplicating it.
 - Closing keywords apply to one issue each: write `Closes #12, Closes #34`,
-  not `Closes #12, #34`.
+  not `Closes #12, #34` (the commit-msg hook and CI refuse the second).
 
 ## Verification
 
@@ -89,6 +95,8 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   clip-box geometry (#354) in WebKit, Safari's engine, where they differ from
   Chromium (#430); CI runs it as its own job (needs `npx playwright-core
   install webkit` once, or `WEBKIT_PATH`).
+- Claude Code lints each script it edits (`.claude/settings.json`), so an
+  ESLint error comes back at the edit rather than at `npm run lint`.
 - For visual changes, also look at the pages you changed: copy `.next/static`
   into the standalone output and drive it with Playwright Chromium. HTML-only
   smoke tests pass even when the CSS is missing — actually render the page.

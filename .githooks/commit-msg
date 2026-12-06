@@ -1,0 +1,12 @@
+#!/bin/sh
+# CLAUDE.md's commit rules (#809): a changelog line with a change to the app
+# (or a "Changelog: none" trailer saying why not), and one closing keyword
+# per issue. The rules live in scripts/commit-rules.mjs, which CI runs too.
+#
+# Override for a genuine exception:  git commit --no-verify
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "commit-msg: node isn't on PATH, so CLAUDE.md's commit rules weren't checked (CI will)."
+  exit 0
+fi
+exec node "$(git rev-parse --show-toplevel)/scripts/commit-rules.mjs" --message-file "$1"
