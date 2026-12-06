@@ -42,7 +42,9 @@ export type AttentionItem = {
 // names the app; the fold names the rest and opens them in place. One more
 // than that isn't folded: a fold of one saves nothing.
 export const FOLD_KEEP = 3;
-const FOLDS: Partial<Record<OverviewArea, { title: (n: number) => string } & Pick<AttentionItem, "where" | "action" | "href">>> = {
+const FOLDS: Partial<
+  Record<OverviewArea, { title: (n: number, rows: AttentionItem[]) => string } & Pick<AttentionItem, "where" | "action" | "href">>
+> = {
   apps: { title: (n) => `${n} more ${n === 1 ? "app is" : "apps are"} down`, where: "Monitors", action: "Open Monitors", href: "/admin/checks" },
   // A host behind a proxy that stops takes every app on it.
   checks: {
@@ -52,12 +54,21 @@ const FOLDS: Partial<Record<OverviewArea, { title: (n: number) => string } & Pic
     href: "/admin/checks",
   },
   integrations: {
-    title: (n) => `${n} more ${n === 1 ? "integration isn't" : "integrations aren't"} working`,
+    // Ones that answer with a problem (#743) are fixed in the service, on
+    // the deck, not in their settings: they aren't "not working".
+    title: (n, rows) =>
+      rows.every((r) => r.action === "Configure")
+        ? `${n} more ${n === 1 ? "integration isn't" : "integrations aren't"} working`
+        : `${n} more ${n === 1 ? "integration needs" : "integrations need"} attention`,
     where: "Integrations",
     action: "Open Integrations",
     href: "/admin/integrations",
   },
 };
+
+// A message as a sentence of a detail: TrueNAS's alerts end in a full stop
+// already, the deck's trouble lines don't.
+const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 
 // "a, b, c, d and e", or the first four "and 3 more".
 function namesLine(names: string[]): string {
@@ -82,15 +93,19 @@ export function foldAttention(items: AttentionItem[], names: ReadonlyMap<string,
     }
     let row = folds.get(a.area);
     if (!row) {
-      const { title, ...fix } = fold;
-      row = { id: `${a.area}:more`, level: a.level, area: a.area, title: title(total - FOLD_KEEP), detail: "", ...fix, folded: [] };
+      // Titled once it holds its rows, below.
+      const { where, action, href } = fold;
+      row = { id: `${a.area}:more`, level: a.level, area: a.area, title: "", detail: "", where, action, href, folded: [] };
       folds.set(a.area, row);
       out.push(row);
     }
     row.folded!.push(a);
     if (ORDER[a.level] < ORDER[row.level]) row.level = a.level;
   }
-  for (const row of folds.values()) row.detail = `${namesLine(row.folded!.map((a) => names.get(a.id) ?? a.title))}.`;
+  for (const row of folds.values()) {
+    row.title = FOLDS[row.area]!.title(row.folded!.length, row.folded!);
+    row.detail = `${namesLine(row.folded!.map((a) => names.get(a.id) ?? a.title))}.`;
+  }
   return out;
 }
 
@@ -142,8 +157,17 @@ export type OverviewFacts = {
     downSince?: number | null;
   }[];
   // The integrations that are switched on; null while their first reading
-  // is still out (see admin-overview-server.ts).
-  integrations: { id: string; label: string; error: string | null }[] | null;
+  // is still out (see admin-overview-server.ts). `trouble` is what the
+  // Integrations deck lists for one that answers (#743): a red tile, a
+  // tripped VPN guard, TrueNAS's alerts, errored torrents.
+  integrations:
+    | {
+        id: string;
+        label: string;
+        error: string | null;
+        trouble?: { tone: "down" | "warn"; message: string }[];
+      }[]
+    | null;
   accounts: {
     id: string;
     name: string;
@@ -264,6 +288,27 @@ export function buildOverview(f: OverviewFacts): Overview {
       href: edit("integrations", i.id),
     });
   }
+  // Integrations that answer and say something is wrong (#743): the same
+  // judgement as the Integrations deck's list, so "healthy" here means the
+  // deck's ring is green. Red is the deck's "Attention needed", amber what
+  // it notes beside it. The fix is in the service, so the link is the deck.
+  const troubled = connected
+    .filter((i) => !i.error && i.trouble?.length)
+    .map((i) => ({ ...i, level: (i.trouble?.some((t) => t.tone === "down") ? "bad" : "warn") as OverviewLevel }));
+  for (const i of troubled) {
+    names.set(`integration:${i.id}`, i.label);
+    attention.push({
+      id: `integration:${i.id}`,
+      level: i.level,
+      area: "integrations",
+      title: i.level === "bad" ? `${i.label} needs attention` : `${i.label} is worth a look`,
+      detail: (i.trouble ?? []).map((t) => sentence(t.message)).join(" "),
+      where: "Integrations",
+      action: "Open Integrations",
+      href: "/admin/integrations",
+    });
+  }
+  const unhealthy = failing.length + troubled.filter((i) => i.level === "bad").length;
 
   // Accounts an admin requires a second factor of, that have none: until
   // they do, they reach only their own page. A passkey counts (#575).
@@ -376,17 +421,22 @@ export function buildOverview(f: OverviewFacts): Overview {
         ? "Checking"
         : connected.length === 0
           ? "None connected"
-          : `${connected.length - failing.length} of ${connected.length} healthy`,
+          : `${connected.length - unhealthy} of ${connected.length} healthy`,
       detail: !f.integrations
         ? "Waiting on the services to answer."
         : connected.length === 0
           ? "Connect a service to watch it here."
-          : failing.length === 1
+          : failing.length === 1 && troubled.length === 0
             ? `${failing[0].label}: ${failing[0].error}`
-            : failing.length > 1
+            : failing.length > 0 && troubled.length === 0
               ? `${failing.length} aren't working`
-              : "Every service is answering.",
-      level: !f.integrations || connected.length === 0 ? "off" : failing.length > 0 ? "bad" : "ok",
+              : failing.length + troubled.length === 1
+                ? `${troubled[0].label}: ${troubled[0].trouble?.[0]?.message}`
+                : failing.length + troubled.length > 1
+                  ? `${failing.length + troubled.length} need a look`
+                  : "Every service is answering.",
+      level:
+        !f.integrations || connected.length === 0 ? "off" : unhealthy > 0 ? "bad" : troubled.length > 0 ? "warn" : "ok",
       href: "/admin/integrations",
     },
     {
@@ -423,11 +473,16 @@ export function buildOverview(f: OverviewFacts): Overview {
   const overall = worst(attention.map((a) => a.level));
   if (overall) badges.overview = { text: String(attention.length), level: overall };
   if (down.length > 0) badges.checks = { text: `${down.length} down`, level: "bad" };
-  if (failing.length > 0)
+  if (failing.length > 0 && troubled.length === 0)
     badges.integrations = {
       text: plural(failing.length, "error"),
       level: "bad",
     };
+  // The red ones, as Integrations' Problems filter counts them; amber
+  // only when nothing is red.
+  else if (troubled.length > 0)
+    badges.integrations =
+      unhealthy > 0 ? { text: plural(unhealthy, "problem"), level: "bad" } : { text: plural(troubled.length, "problem"), level: "warn" };
   if (found.length > 0) badges.apps = { text: `${found.length} new`, level: "info" };
   if (unprotected.length > 0) badges.people = { text: String(unprotected.length), level: "warn" };
   if (flagged.length > 0)

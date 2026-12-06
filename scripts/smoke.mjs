@@ -1181,9 +1181,20 @@ async function overviewPage(ctx, hasWarning) {
     // The same counts beside the sidebar's items.
     const badge = async (id) => (await page.locator(`aside [data-nav-badge="${id}"]`).textContent().catch(() => null))?.trim();
     if ((await badge("checks")) !== "1 down") say(`Monitors is marked "${await badge("checks")}", not "1 down"`);
-    if ((await badge("integrations")) !== "1 error") say(`Integrations is marked "${await badge("integrations")}", not "1 error"`);
+    // The unreachable one and every red tile (#743), as the Integrations
+    // page's Problems filter counts them.
+    if (!/^\d+ problems$/.test((await badge("integrations")) ?? ""))
+      say(`Integrations is marked "${await badge("integrations")}", not "N problems"`);
     if (!/^\d+ to look at$/.test((await badge("overview")) ?? "")) say("the Overview's own item carries no count");
-    if (parseInt((await badge("overview")) ?? "0", 10) !== ids.length) say("the Overview's count isn't the number of things it lists");
+    // A long run folds (#603), and the folded rows are listed once opened:
+    // the count is every row, the folded ones too.
+    const closed = page.getByRole("button", { name: "Show them" });
+    while (await closed.count()) await closed.first().click();
+    const every = (await listed()).filter((id) => !id.endsWith(":more"));
+    if (parseInt((await badge("overview")) ?? "0", 10) !== every.length) say("the Overview's count isn't the number of things it lists");
+    // One that answers with a red tile (#743): the fake proxy manager's
+    // expired certificate.
+    if (!every.includes("integration:npm")) say("an integration with a red tile isn't listed");
 
     // What is coming up: the window running, and the certificate near its end.
     const main = page.getByRole("main");

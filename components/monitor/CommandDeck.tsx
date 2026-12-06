@@ -13,7 +13,7 @@ import { guardVerdict } from "@/lib/vpn-guard";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
 import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
-import { troubleLine } from "@/lib/service-errors";
+import { integrationTrouble, TROUBLE_ORDER, type TroubleKind } from "./trouble";
 
 // The Monitor's command deck (#520, after the health bar of #208 and #509):
 // the whole homelab read at once, before the eye reaches any one tile. A
@@ -334,75 +334,49 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
 
 type Problem = { tone: "down" | "warn"; message: string; source: string; href: string };
 
-// The names an errored-torrent problem gives, past which it counts.
-const ERRORED_NAMED = 2;
+// Where the problems past the list's few are, so none goes unnamed (#743):
+// ", from Radarr, TrueNAS and qBittorrent".
+function hiddenFrom(rest: Problem[]): string {
+  const names = [...new Set(rest.map((p) => p.source))];
+  if (names.length === 0) return "";
+  return `, from ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}`;
+}
 
 // What the deck says is wrong, each linking to the page that shows it: a
 // VPN guard tripped, the TrueNAS alerts, any integration that can't be
-// reached (#509) or that answered and refused its key (#704), and a
-// client's errored torrents (#722). `attention` is the deck's red: an
-// integration offline, a guard tripped or a critical alert. `degraded` is
-// its amber: an integration answering with old data, or torrents in error.
+// reached (#509) or that answered and refused its key (#704), whatever
+// else turned a tile red, in its own words (#743), and a client's errored
+// torrents (#722). The judgement is integrationTrouble's, which the
+// Overview reads too. `attention` is the deck's red: anything red on the
+// list, so the ring, the verdict and the list agree. `degraded` is its
+// amber: an integration answering with old data, or torrents in error.
 // Exported for the unit tests.
-export function deckTrouble(snapshot: MonitorSnapshot): {
-  alerts: { level: string; message: string }[];
-  guards: { entry: MonitorEntry; verdict: ReturnType<typeof guardVerdict> }[];
+export function deckTrouble(
+  snapshot: MonitorSnapshot,
+  now: number | null = null
+): {
+  counts: Record<TroubleKind, number>;
   attention: boolean;
   degraded: boolean;
   problems: Problem[];
 } {
-  const offline = snapshot.filter((e) => serviceState(e) === "unreachable");
   const stale = snapshot.filter((e) => serviceState(e) === "stale").length;
-  const alerts = snapshot.flatMap((e) => (e.type === "truenas" ? (e.data?.alerts ?? []) : []));
-  // A VPN that is down, or torrents moving outside it (#205). One that
-  // can't be reached is counted with the offline ones.
-  const guards = snapshot.flatMap((e) => {
-    if (e.type !== "gluetun" || !e.data || serviceState(e) === "unreachable") return [];
-    const v = guardVerdict(e.data);
-    return v.level === "bad" ? [{ entry: e as MonitorEntry, verdict: v }] : [];
-  });
-  const errored = snapshot.flatMap((e) =>
-    e.type === "qbittorrent" && e.data && e.data.counts.errored > 0 && serviceState(e) !== "unreachable"
-      ? [{ entry: e as MonitorEntry, count: e.data.counts.errored, names: e.data.errored.map((t) => t.name) }]
-      : []
-  );
-  const attention = offline.length > 0 || guards.length > 0 || alerts.some((a) => a.level === "critical");
-  const problems: Problem[] = [
-    ...guards.map(({ entry, verdict }) => ({
-      tone: "down" as const,
-      message: `${verdict.headline}. ${verdict.detail}`,
-      source: entry.label,
-      href: page(entry.id),
-    })),
-    ...snapshot.flatMap((e) =>
-      e.type === "truenas"
-        ? (e.data?.alerts ?? []).map((a) => ({
-            tone: a.level === "critical" ? ("down" as const) : ("warn" as const),
-            message: a.message,
-            source: e.label,
-            href: page(e.id),
-          }))
-        : []
-    ),
-    ...offline.map((e) => ({
-      tone: "down" as const,
-      message: troubleLine(e.error),
-      source: e.label,
-      href: page(e.id),
-    })),
-    ...errored.map(({ entry, count, names }) => {
-      const shown = names.slice(0, ERRORED_NAMED);
-      const rest = count - shown.length;
-      const list = rest > 0 ? `${shown.join(", ")} and ${rest} more` : shown.join(" and ");
-      return {
-        tone: "warn" as const,
-        message: count === 1 ? `A torrent errored: ${list}` : `${count} torrents errored: ${list}`,
-        source: entry.label,
-        href: page(entry.id),
-      };
-    }),
-  ];
-  return { alerts, guards, attention, degraded: stale > 0 || errored.length > 0, problems };
+  const found = snapshot.flatMap((e) => integrationTrouble(e, now).map((t) => ({ ...t, entry: e })));
+  const rank = (k: TroubleKind) => TROUBLE_ORDER.indexOf(k);
+  // Red first, as only the first few show: then by kind, each kind in the
+  // integrations' order.
+  const red = (t: { tone: string }) => (t.tone === "down" ? 0 : 1);
+  const sorted = found
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => red(a.t) - red(b.t) || rank(a.t.kind) - rank(b.t.kind) || a.i - b.i)
+    .map(({ t }) => t);
+  const counts = Object.fromEntries(TROUBLE_ORDER.map((k) => [k, found.filter((t) => t.kind === k).length])) as Record<TroubleKind, number>;
+  return {
+    counts,
+    attention: found.some((t) => t.tone === "down"),
+    degraded: stale > 0 || counts.errored > 0,
+    problems: sorted.map((t) => ({ tone: t.tone, message: t.message, source: t.entry.label, href: page(t.entry.id) })),
+  };
 }
 
 export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapshot; now: number | null }) {
@@ -418,7 +392,7 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
   const disabled = n("disabled");
   const connected = live + stale + offline;
 
-  const { alerts, guards, attention, degraded, problems } = deckTrouble(snapshot);
+  const { counts, attention, degraded, problems } = deckTrouble(snapshot, now);
   const tone: Tone = attention ? "down" : degraded ? "warn" : connected > 0 ? "up" : "muted";
   const verdict = attention
     ? "Attention needed"
@@ -432,8 +406,10 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
   const summary = attention
     ? [
         offline ? `${offline} offline` : null,
-        guards.length ? "VPN guard" : null,
-        alerts.length ? `${alerts.length} alert${alerts.length === 1 ? "" : "s"}` : null,
+        counts.guard ? "VPN guard" : null,
+        counts.alert ? `${counts.alert} alert${counts.alert === 1 ? "" : "s"}` : null,
+        // A red tile for another reason (#743).
+        counts.tile ? `${counts.tile} ${counts.tile === 1 ? "problem" : "problems"}` : null,
       ]
         .filter(Boolean)
         .join(" · ")
@@ -528,7 +504,9 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
             </li>
           ))}
           {problems.length > PROBLEM_CAP && (
-            <li className="px-6 py-2.5 text-xs text-ink-50 lg:px-8">and {problems.length - PROBLEM_CAP} more</li>
+            <li className="px-6 py-2.5 text-xs text-ink-50 lg:px-8">
+              and {problems.length - PROBLEM_CAP} more{hiddenFrom(problems.slice(PROBLEM_CAP))}
+            </li>
           )}
         </ul>
       )}

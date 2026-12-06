@@ -13,9 +13,11 @@ export function AdminPortal() {
           The <A href="/admin">admin portal</A> (password-protected) opens
           on the <strong>Overview</strong>: what needs you across the site,
           worst first. An app that is down, an integration that can&apos;t
-          be reached, an account that has to set up two-factor and
-          hasn&apos;t, and anything red or amber on the security checklist
-          are each listed with a link to where it is fixed, and it says{" "}
+          be reached or that reports a problem of its own (an expired
+          certificate, an unhealthy container, a pool nearly full: what
+          turns its tile red on Integrations), an account that has to set
+          up two-factor and hasn&apos;t, and anything red or amber on the
+          security checklist are each listed with a link to where it is fixed, and it says{" "}
           <em>All clear</em> when there is nothing. When one failure takes
           many apps or integrations down with it, the first three of each
           are listed and the rest fold into one row, &ldquo;5 more apps are

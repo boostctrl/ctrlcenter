@@ -141,6 +141,74 @@ describe("the Overview (#591)", () => {
     expect(o.stats[1]).toMatchObject({ detail: "2 aren't working" });
   });
 
+  // #743: it said "14 of 14 healthy" while the Integrations deck's ring was
+  // red for an expired certificate, an unhealthy container, AdGuard off.
+  it("lists an integration whose deck tile is red, and counts it unhealthy", () => {
+    const o = buildOverview(
+      facts({
+        integrations: [
+          { id: "sonarr", label: "Sonarr", error: null, trouble: [] },
+          {
+            id: "npm",
+            label: "Nginx Proxy Manager",
+            error: null,
+            trouble: [{ tone: "down", message: "A certificate has expired, and 2 proxy hosts are offline" }],
+          },
+        ],
+      })
+    );
+    expect(o.attention).toEqual([
+      expect.objectContaining({
+        id: "integration:npm",
+        level: "bad",
+        title: "Nginx Proxy Manager needs attention",
+        detail: "A certificate has expired, and 2 proxy hosts are offline.",
+        action: "Open Integrations",
+        href: "/admin/integrations",
+      }),
+    ]);
+    expect(o.stats[1]).toMatchObject({
+      value: "1 of 2 healthy",
+      detail: "Nginx Proxy Manager: A certificate has expired, and 2 proxy hosts are offline",
+      level: "bad",
+    });
+    expect(o.badges.integrations).toEqual({ text: "1 problem", level: "bad" });
+  });
+
+  it("puts every reason in one row, and an amber-only one as worth a look", () => {
+    const o = buildOverview(
+      facts({
+        integrations: [
+          {
+            id: "truenas",
+            label: "TrueNAS",
+            error: null,
+            trouble: [
+              { tone: "down", message: "Pool 'tank' state is DEGRADED." },
+              { tone: "down", message: "Pool tank is 93% full" },
+            ],
+          },
+          { id: "qb", label: "qBittorrent", error: null, trouble: [{ tone: "warn", message: "A torrent errored: Big.iso" }] },
+          { id: "seerr", label: "Seerr", error: "HTTP 500", trouble: [{ tone: "down", message: "Not working: HTTP 500" }] },
+        ],
+      })
+    );
+    expect(o.attention.map((a) => [a.level, a.title, a.detail])).toEqual([
+      // One that can't be read is listed once, by its error.
+      ["bad", "Seerr isn't working", "HTTP 500"],
+      ["bad", "TrueNAS needs attention", "Pool 'tank' state is DEGRADED. Pool tank is 93% full."],
+      ["warn", "qBittorrent is worth a look", "A torrent errored: Big.iso."],
+    ]);
+    // Amber isn't unhealthy, as the deck's verdict isn't "Attention needed".
+    expect(o.stats[1]).toMatchObject({ value: "1 of 3 healthy", detail: "3 need a look", level: "bad" });
+    // The red ones, as the Integrations page's Problems filter counts.
+    expect(o.badges.integrations).toEqual({ text: "2 problems", level: "bad" });
+
+    const amber = buildOverview(facts({ integrations: [{ id: "qb", label: "qBittorrent", error: null, trouble: [{ tone: "warn", message: "A torrent errored: Big.iso" }] }] }));
+    expect(amber.stats[1]).toMatchObject({ value: "1 of 1 healthy", level: "warn" });
+    expect(amber.badges.integrations).toEqual({ text: "1 problem", level: "warn" });
+  });
+
   it("says it is still checking while the integrations' first reading is out", () => {
     const o = buildOverview(facts({ integrations: null }));
     expect(o.attention).toEqual([]);
@@ -312,6 +380,19 @@ describe("the Overview folds a long run of one kind (#603)", () => {
     // The counts still count every item: 8 + 10 + 1.
     expect(o.badges.overview).toEqual({ text: "19", level: "bad" });
     expect(o.badges.checks).toEqual({ text: "8 down", level: "bad" });
+  });
+
+  // #743: a service that answers with a problem isn't "not working".
+  it("says folded integrations need attention when any of them answers", () => {
+    const red = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `r${i + 1}`,
+        label: `Red ${i + 1}`,
+        error: null,
+        trouble: [{ tone: "down" as const, message: "A container is unhealthy" }],
+      }));
+    const o = buildOverview(facts({ integrations: [...failing(3), ...red(2)] }));
+    expect(o.attention.at(-1)).toMatchObject({ id: "integrations:more", title: "2 more integrations need attention", detail: "Red 1 and Red 2." });
   });
 
   it("doesn't fold one more than it keeps: a fold of one saves nothing", () => {

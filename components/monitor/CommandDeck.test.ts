@@ -72,6 +72,86 @@ describe("the deck's problems", () => {
   });
 });
 
+// #743: the ring went red for a tile's own trouble while the list left it
+// out and the verdict said "All systems normal".
+describe("the deck's red tiles", () => {
+  const adguard = (on: boolean): MonitorEntry =>
+    ({
+      id: "adguard",
+      type: "adguard",
+      label: "AdGuard Home",
+      ...status,
+      data: {
+        protectionEnabled: on,
+        totalQueries: 100,
+        blocked: 10,
+        blockedRatio: 0.1,
+        avgProcessingMs: 2,
+        windowLabel: null,
+        series: [],
+        blockedSeries: [],
+        topBlocked: [],
+        topQueried: [],
+        topClients: [],
+        safeBrowsing: 0,
+        parental: 0,
+        filters: null,
+      },
+    }) as MonitorEntry;
+  const npm = (expired: number, offline: number): MonitorEntry => ({
+    id: "npm",
+    type: "npm",
+    label: "Proxy",
+    ...status,
+    data: { hosts: 5, enabled: 5, offline, certificates: 5, expiring: 0, expired, soonest: null },
+  });
+  const portainer = (unhealthy: number): MonitorEntry =>
+    ({
+      id: "portainer",
+      type: "portainer",
+      label: "Portainer",
+      ...status,
+      data: { totals: { running: 9, stopped: 0, unhealthy, total: 9 }, endpoints: [], containers: [] },
+    }) as unknown as MonitorEntry;
+
+  it("lists what turned a tile red, in its own words, and says Attention needed", () => {
+    const t = deckTrouble([adguard(false), npm(2, 1), portainer(1)]);
+    expect(t.attention).toBe(true);
+    expect(t.counts.tile).toBe(3);
+    expect(t.problems.map((p) => [p.tone, p.source, p.message])).toEqual([
+      ["down", "AdGuard Home", "Protection is off, so nothing is being blocked"],
+      ["down", "Proxy", "2 certificates have expired, and a proxy host is offline"],
+      ["down", "Portainer", "A container is unhealthy"],
+    ]);
+  });
+
+  it("has nothing to say of a tile that isn't red", () => {
+    expect(deckTrouble([adguard(true), npm(0, 0), portainer(0)])).toMatchObject({ attention: false, problems: [] });
+  });
+
+  it("puts red before amber, so the few it shows are the worst", () => {
+    const truenas = {
+      id: "truenas",
+      type: "truenas",
+      label: "TrueNAS",
+      ...status,
+      data: { pools: [], alerts: [{ level: "warning", message: "Space usage for pool backup is 91%." }], apps: [], system: null },
+    } as unknown as MonitorEntry;
+    const t = deckTrouble([truenas, portainer(1)]);
+    expect(t.problems.map((p) => [p.tone, p.source])).toEqual([
+      ["down", "Portainer"],
+      ["warn", "TrueNAS"],
+    ]);
+  });
+
+  it("names an integration out of reach once, as out of reach", () => {
+    const off = { ...adguard(false), data: null, error: "fetch failed: ECONNREFUSED" } as MonitorEntry;
+    const t = deckTrouble([off]);
+    expect(t.problems).toHaveLength(1);
+    expect(t.problems[0].message).toMatch(/ECONNREFUSED$/);
+  });
+});
+
 // #723: the deck's Network vital, past the devices allowed offline.
 describe("the Network vital", () => {
   const unifi = (disconnected: number, allowed: number): MonitorEntry => ({

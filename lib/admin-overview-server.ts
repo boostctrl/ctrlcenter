@@ -12,6 +12,7 @@ import { collectSecurityFacts, securityChecklist } from "./security-checklist";
 import { waitingInInbox } from "./discovery-server";
 import { openOutageStarts } from "./status-history";
 import { buildOverview, type Overview } from "./admin-overview";
+import { integrationTrouble, TROUBLE_ORDER } from "@/components/monitor/trouble";
 
 // How long a read waits on the integrations and on a probe of the apps the
 // poller has nothing current for. Both are cached, and a stale snapshot is
@@ -43,7 +44,19 @@ export async function gatherOverview(config: Config, now = Date.now()): Promise<
     now,
     checksOn,
     apps: monitored.map((app) => ({ app, status: results?.get(app.id) ?? null, downSince: starts.get(app.id) ?? null })),
-    integrations: snapshot ? snapshot.filter((e) => e.enabled && e.configured).map((e) => ({ id: e.id, label: e.label, error: e.error })) : null,
+    // What the Integrations deck lists for each (#743), so the two agree.
+    integrations: snapshot
+      ? snapshot
+          .filter((e) => e.enabled && e.configured)
+          .map((e) => ({
+            id: e.id,
+            label: e.label,
+            error: e.error,
+            trouble: integrationTrouble(e, now)
+              .sort((a, b) => TROUBLE_ORDER.indexOf(a.kind) - TROUBLE_ORDER.indexOf(b.kind))
+              .map(({ tone, message }) => ({ tone, message })),
+          }))
+      : null,
     accounts: accountsOf(config.auth).map((u) => ({
       id: u.id,
       name: u.name,

@@ -32,6 +32,10 @@ export type SegmentTone = "pending" | "processing" | "available";
 //   ring    — 0..1 gauge fill for services with a natural proportion; omitted →
 //             a plain number badge (a count service shows its visual instead)
 //   alert   — tint the gauge/number danger (near-full capacity, WAN down, …)
+//   trouble — what made `alert` red, as a sentence for the Integrations
+//             deck's list and the Overview (#743), where the tile's lines
+//             are 34 characters; unset where those name it another way (a
+//             tripped VPN guard, TrueNAS's own alerts, an offline service)
 //   lines   — 1–3 readout lines beside the headline; the first is the headline
 //   visual  — the purposeful bottom visual, when the service has one
 export type Glance = {
@@ -39,11 +43,19 @@ export type Glance = {
   caption: string;
   ring?: number;
   alert?: boolean;
+  trouble?: string;
   lines: string[];
   visual?: GlanceVisual;
 };
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+// "A container is" / "3 containers are", to start a trouble sentence.
+const some = (n: number, one: string, many: string, is: string, are: string) => (n === 1 ? `A ${one} ${is}` : `${n} ${many} ${are}`);
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+// Every stream transcoding: the CPU-cost red of a media server's tile.
+const allTranscoding = (streams: number) => (streams === 1 ? "Its one stream is transcoding" : `All ${streams} streams are transcoding`);
 
 // Local midnight for a timestamp — the day-bucket boundary for the upcoming strip.
 const startOfDay = (ms: number): number => {
@@ -76,6 +88,34 @@ function unifiDevicesLine(devices: ServiceSnapshotMap["unifi"]["devices"]): stri
   if (devicesDown(devices)) return `${plural(devices.disconnected, "device")} down`;
   const online = `${plural(devices.online, "device")} online`;
   return devices.disconnected > 0 ? `${online} · ${devices.disconnected} offline` : online;
+}
+
+// Each red tile's trouble in a sentence (#743).
+function npmTrouble(d: ServiceSnapshotMap["npm"]): string | undefined {
+  const parts = [
+    d.expired > 0 ? some(d.expired, "certificate", "certificates", "has", "have") + " expired" : null,
+    d.offline > 0 ? some(d.offline, "proxy host", "proxy hosts", "is", "are") + " offline" : null,
+  ].filter((x): x is string => x !== null);
+  return parts.length ? parts.map((x, i) => (i ? lower(x) : x)).join(", and ") : undefined;
+}
+function unifiTrouble(d: ServiceSnapshotMap["unifi"]): string | undefined {
+  const parts = [
+    d.internet.up ? null : "The internet is down",
+    devicesDown(d.devices) ? some(d.devices.disconnected, "device", "devices", "is", "are") + " down" : null,
+  ].filter((x): x is string => x !== null);
+  return parts.length ? parts.map((x, i) => (i ? lower(x) : x)).join(", and ") : undefined;
+}
+// The fullest pool past 90%, by name.
+function truenasFull(pools: ServiceSnapshotMap["truenas"]["pools"]): string | undefined {
+  const full = [...pools].sort((a, b) => (b.usedRatio ?? 0) - (a.usedRatio ?? 0))[0];
+  if (!full || (full.usedRatio ?? 0) < 0.9) return undefined;
+  return `Pool ${full.name} is ${Math.round((full.usedRatio ?? 0) * 100)}% full`;
+}
+// An *arr's health errors, the first as it says it.
+function arrTrouble(d: ServiceSnapshotMap["sonarr"]): string | undefined {
+  const errors = d.health.filter((h) => h.type === "error");
+  if (errors.length === 0) return undefined;
+  return errors.length === 1 ? errors[0].message : `${errors[0].message} (and ${errors.length - 1} more)`;
 }
 
 export const GLANCES: {
@@ -147,6 +187,7 @@ export const GLANCES: {
       // The share of streams that are transcoding — the CPU-cost read.
       ring: d.transcodeCount / d.streamCount,
       alert: d.transcodeCount > 0 && d.transcodeCount === d.streamCount,
+      trouble: d.transcodeCount > 0 && d.transcodeCount === d.streamCount ? allTranscoding(d.streamCount) : undefined,
       lines: [
         top ? line(top.title) : `${plural(d.streamCount, "stream")} active`,
         line(
@@ -164,6 +205,7 @@ export const GLANCES: {
       center: String(d.enabled),
       caption: "proxy hosts",
       alert: d.expired > 0 || d.offline > 0,
+      trouble: npmTrouble(d),
       lines: [
         d.expired > 0
           ? `${plural(d.expired, "certificate")} expired`
@@ -189,6 +231,7 @@ export const GLANCES: {
       // The share of streams that are transcoding: the CPU-cost read.
       ring: d.transcodeCount / d.streamCount,
       alert: d.transcodeCount > 0 && d.transcodeCount === d.streamCount,
+      trouble: d.transcodeCount > 0 && d.transcodeCount === d.streamCount ? allTranscoding(d.streamCount) : undefined,
       lines: [
         top ? line(top.title) : `${plural(d.streamCount, "stream")} active`,
         line([top?.user, d.transcodeCount > 0 ? plural(d.transcodeCount, "transcode") : null].filter(Boolean).join(" · ")) ||
@@ -206,6 +249,7 @@ export const GLANCES: {
       // The share of streams that are transcoding: the CPU-cost read.
       ring: d.transcodeCount / d.streamCount,
       alert: d.transcodeCount > 0 && d.transcodeCount === d.streamCount,
+      trouble: d.transcodeCount > 0 && d.transcodeCount === d.streamCount ? allTranscoding(d.streamCount) : undefined,
       lines: [
         top ? line(top.title) : `${plural(d.streamCount, "stream")} active`,
         line([top?.user, d.transcodeCount > 0 ? plural(d.transcodeCount, "transcode") : null].filter(Boolean).join(" · ")) ||
@@ -218,6 +262,7 @@ export const GLANCES: {
     caption: "blocked",
     ring: d.blockedRatio,
     alert: !d.protectionEnabled,
+    trouble: d.protectionEnabled ? undefined : "Protection is off, so nothing is being blocked",
     lines: [
       d.protectionEnabled ? `${formatCount(d.totalQueries)} queries` : "⚠ Protection off",
       ...(d.avgProcessingMs != null
@@ -238,6 +283,7 @@ export const GLANCES: {
       caption: "clients",
       ring: total > 0 ? wireless / total : undefined,
       alert: !d.internet.up || devicesDown(d.devices),
+      trouble: unifiTrouble(d),
       lines: [`${wireless} wifi · ${wired} wired`, line(wan), unifiDevicesLine(d.devices)],
     };
   },
@@ -294,6 +340,8 @@ export const GLANCES: {
       caption: fullest != null ? "capacity" : "pools",
       ring: fullest ?? undefined,
       alert: (fullest ?? 0) >= 0.9 || critical,
+      // Its alerts are listed by the deck as they are; the capacity is said.
+      trouble: truenasFull(d.pools),
       lines,
     };
   },
@@ -304,6 +352,7 @@ export const GLANCES: {
       caption: "running",
       ring: total > 0 ? running / total : undefined,
       alert: unhealthy > 0,
+      trouble: unhealthy > 0 ? some(unhealthy, "container", "containers", "is", "are") + " unhealthy" : undefined,
       lines: [
         stopped > 0 ? `${stopped} stopped` : `${total} total`,
         ...(unhealthy > 0
@@ -326,6 +375,7 @@ function dockerGlance(d: ServiceSnapshotMap["docker"]): Glance {
     caption: "running",
     ring: total > 0 ? running / total : undefined,
     alert: unhealthy > 0,
+    trouble: unhealthy > 0 ? some(unhealthy, "container", "containers", "is", "are") + " unhealthy" : undefined,
     lines: [stopped > 0 ? `${stopped} stopped` : `${total} total`, ...(unhealthy > 0 ? [`${unhealthy} unhealthy`] : [])],
   };
 }
@@ -355,6 +405,7 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null): Glance 
       center: String(thisWeek),
       caption: "this week",
       alert: errors > 0,
+      trouble: arrTrouble(d),
       lines: [
         line(latest.title),
         line([latest.event, ago].filter(Boolean).join(" · ")) || latest.event,
@@ -367,6 +418,7 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null): Glance 
     center: "0",
     caption: "this week",
     alert: errors > 0,
+    trouble: arrTrouble(d),
     lines: [
       d.upcoming.length > 0 ? `${plural(d.upcoming.length, "upcoming")}` : "No recent activity",
       ...(errors > 0

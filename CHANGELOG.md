@@ -219,6 +219,16 @@ here.
 - While My account → Look or Welcome's look step is still loading, the
   **Theme for** switch no longer shows **Light** pressed on a dark screen,
   and the theme previews show the look on screen. (#745)
+- Admin → Integrations' **Attention needed** list now names everything
+  that turns a service red on its ring: an expired certificate or an
+  offline proxy host, AdGuard with protection off, the internet or devices
+  down on UniFi, a pool over 90% full, an unhealthy container, an *arr's
+  health errors and a server where every stream is transcoding. Its verdict
+  counts them too, so it no longer says all is well beside a red ring.
+  (#743)
+- The admin Overview lists the same problems, and counts a service with
+  one as not healthy, rather than "14 of 14 healthy" while Integrations
+  showed red. (#743)
 
 ## [3.5.1] - 2026-12-05
 
