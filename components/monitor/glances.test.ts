@@ -122,3 +122,37 @@ describe("UniFi's glance", () => {
     expect(PUBLIC_GLANCES.unifi(unifi(3, 2), NOW).alert).toBe(true);
   });
 });
+
+describe("qBittorrent glance", () => {
+  const torrent = (name: string, state: string, progress = 0.42) => ({ hash: name, name, state, progress, eta: 600, size: 1, dlspeed: 0, upspeed: 0, ratio: 0, category: "" });
+  const qb = (torrents: ReturnType<typeof torrent>[], counts: Partial<{ downloading: number; seeding: number; paused: number; errored: number; stalled: number }>) =>
+    GLANCES.qbittorrent(
+      {
+        counts: { total: torrents.length, downloading: 0, seeding: 0, paused: 0, errored: 0, stalled: 0, ...counts },
+        torrents,
+        downSpeed: 1_000_000,
+        upSpeed: 0,
+      } as unknown as Parameters<typeof GLANCES.qbittorrent>[0],
+      NOW
+    );
+
+  it("shows the headline download's progress", () => {
+    const g = qb([torrent("Debian 13", "downloading")], { downloading: 1 });
+    expect(g.lines.slice(1)).toEqual(["Debian 13", "42% · 10m"]);
+  });
+
+  // #722, reopened: the stalled and errored line went while anything downloaded.
+  it("says what is stalled or errored while others download", () => {
+    const g = qb(
+      [torrent("Debian 13", "downloading"), torrent("Fedora", "downloading"), torrent("Arch", "stalled"), torrent("Mint", "error")],
+      { downloading: 2, stalled: 1, errored: 1 }
+    );
+    expect(g).toMatchObject({ center: "2", caption: "downloading" });
+    expect(g.lines.slice(1)).toEqual(["Debian 13", "1 stalled · 1 errored"]);
+  });
+
+  it("says it when nothing downloads", () => {
+    const g = qb([torrent("Arch", "stalled"), torrent("Mint", "seeding", 1)], { stalled: 1, seeding: 1 });
+    expect(g.lines.slice(1)).toEqual(["1 seeding · 0 paused", "1 stalled"]);
+  });
+});

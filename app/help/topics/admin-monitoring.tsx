@@ -725,11 +725,14 @@ export function Announcements() {
           Explain an outage where people will look for the explanation.
           While signed in, open a service&apos;s detail page from{" "}
           <A href="/status">/status</A>: every recorded outage in the log
-          offers <em>Add note</em> (or a pencil beside an existing note).
-          Type the reason — &ldquo;planned maintenance&rdquo;, &ldquo;ISP
-          fault&rdquo; — and press <Kbd>Enter</Kbd>; clearing the text
-          deletes the note after a confirmation. Visitors see a note
-          wherever they can see the service itself.
+          that has ended offers <em>Add note</em> (or a pencil beside an
+          existing note). Type the reason — &ldquo;planned
+          maintenance&rdquo;, &ldquo;ISP fault&rdquo; — and press{" "}
+          <Kbd>Enter</Kbd>; clearing the text deletes the note after a
+          confirmation. Visitors see a note wherever they can see the
+          service itself. An outage still going on has no note yet: to tell
+          people about it while it lasts, post an <strong>incident</strong>{" "}
+          under Status announcements, above.
         </P>
         <P>
           Notes are stored with the recorded uptime history, not the

@@ -124,16 +124,20 @@ export const GLANCES: {
     // The snapshot's torrents are active-first, so the first downloading one is
     // the headline transfer — a "now downloading" line with its progress/ETA.
     const top = d.torrents.find((t) => t.state === "downloading");
+    // Stalled downloads aren't downloading (#722), but are still waiting,
+    // and that is said while others download too: in place of the
+    // headline's progress, which its page still shows.
+    const waiting = [stalled > 0 ? `${stalled} stalled` : null, errored > 0 ? `${errored} errored` : null].filter(Boolean);
     const lines = [speeds];
     if (top) {
       lines.push(line(top.name));
       lines.push(
-        `${Math.round(top.progress * 100)}%${top.eta != null ? ` · ${formatEta(top.eta)}` : ""}`
+        waiting.length
+          ? waiting.join(" · ")
+          : `${Math.round(top.progress * 100)}%${top.eta != null ? ` · ${formatEta(top.eta)}` : ""}`
       );
     } else {
       lines.push(`${seeding} seeding · ${paused} paused`);
-      // Stalled downloads aren't downloading (#722), but are still waiting.
-      const waiting = [stalled > 0 ? `${stalled} stalled` : null, errored > 0 ? `${errored} errored` : null].filter(Boolean);
       if (waiting.length) lines.push(waiting.join(" · "));
     }
     return {

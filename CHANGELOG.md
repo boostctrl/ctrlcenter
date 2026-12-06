@@ -12,6 +12,20 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Overview's Integrations numbers add up.** It could read "9 of 15
+  healthy · 7 need a look" while the sidebar said 6 problems. Now it reads
+  "9 of 15 healthy · 6 need attention, 1 worth a look": the ones that need
+  attention are those the sidebar and the Problems filter count, and one
+  worth a look is working with something to note. (#757)
+- **qBittorrent's card says when a torrent is stalled or errored while
+  others download.** It only said so when nothing was downloading; now it
+  takes the place of the progress line. (#722)
+- Gluetun's page says its count is of torrents **downloading, stalled or
+  seeding**: stalled ones were counted but not named. (#733)
+- Help no longer says every outage offers **Add note**: only one that has
+  ended does. For one still going on, post an incident announcement.
 ## [3.6.0-rc.1] - 2026-12-06
 
 ### Added

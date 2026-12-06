@@ -496,7 +496,16 @@ export function buildOverview(f: OverviewFacts): Overview {
               : failing.length + troubled.length === 1
                 ? `${troubled[0].label}: ${troubled[0].trouble?.[0]?.message}`
                 : failing.length + troubled.length > 1
-                  ? `${failing.length + troubled.length} need a look`
+                  ? // Red and amber apart (#757): the red ones are those the
+                    // value doesn't count as healthy, and the sidebar's and
+                    // the Problems filter's count; amber ones are healthy
+                    // with something to note, so the counts add up.
+                    [
+                      unhealthy > 0 && `${unhealthy} ${unhealthy === 1 ? "needs" : "need"} attention`,
+                      unhealthy < failing.length + troubled.length && `${failing.length + troubled.length - unhealthy} worth a look`,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")
                   : "Every service is answering.",
       level:
         !f.integrations || connected.length === 0 ? "off" : unhealthy > 0 ? "bad" : troubled.length > 0 ? "warn" : "ok",

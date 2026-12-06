@@ -81,11 +81,12 @@ export default function GluetunDetail({ data }: { data: GluetunSnapshot }) {
               }
               secondary={
                 // What it counts, named (#733): the deck's "downloading"
-                // leaves out seeding and stalled torrents.
+                // leaves out seeding and stalled torrents. Stalled ones
+                // count here, as the guard's (#722), so they're named too.
                 client.transferring
-                  ? `Moving data · ${client.active} downloading or seeding`
+                  ? `Moving data · ${client.active} downloading, stalled or seeding`
                   : client.active > 0
-                    ? `${client.active} downloading or seeding, nothing moving right now`
+                    ? `${client.active} downloading, stalled or seeding, nothing moving right now`
                     : "Idle"
               }
               trailing={

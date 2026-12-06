@@ -201,13 +201,44 @@ describe("the Overview (#591)", () => {
       ["warn", "qBittorrent is worth a look", "A torrent errored: Big.iso."],
     ]);
     // Amber isn't unhealthy, as the deck's verdict isn't "Attention needed".
-    expect(o.stats[1]).toMatchObject({ value: "1 of 3 healthy", detail: "3 need a look", level: "bad" });
+    // #757: it said "1 of 3 healthy · 3 need a look"; the red and the
+    // amber are counted apart, so they add up.
+    expect(o.stats[1]).toMatchObject({ value: "1 of 3 healthy", detail: "2 need attention, 1 worth a look", level: "bad" });
     // The red ones, as the Integrations page's Problems filter counts.
     expect(o.badges.integrations).toEqual({ text: "2 problems", level: "bad" });
 
     const amber = buildOverview(facts({ integrations: [{ id: "qb", label: "qBittorrent", error: null, trouble: [{ tone: "warn", message: "A torrent errored: Big.iso" }] }] }));
     expect(amber.stats[1]).toMatchObject({ value: "1 of 1 healthy", level: "warn" });
     expect(amber.badges.integrations).toEqual({ text: "1 problem", level: "warn" });
+
+    const twoAmber = buildOverview(
+      facts({
+        integrations: [
+          { id: "qb", label: "qBittorrent", error: null, trouble: [{ tone: "warn", message: "A torrent errored: Big.iso" }] },
+          { id: "sab", label: "SABnzbd", error: null, trouble: [{ tone: "warn", message: "The queue is paused" }] },
+          { id: "seerr", label: "Seerr", error: null, trouble: [] },
+        ],
+      })
+    );
+    expect(twoAmber.stats[1]).toMatchObject({ value: "3 of 3 healthy", detail: "2 worth a look", level: "warn" });
+  });
+
+  // #757: "9 of 15 healthy · 7 need a look" beside a sidebar saying 6.
+  it("counts healthy and needing attention so they add up, and agree with the sidebar", () => {
+    const ok = (n: number) => ({ id: `ok${n}`, label: `OK ${n}`, error: null, trouble: [] });
+    const red = (n: number) => ({ id: `red${n}`, label: `Red ${n}`, error: null, trouble: [{ tone: "down" as const, message: "Down" }] });
+    const o = buildOverview(
+      facts({
+        integrations: [
+          ...[1, 2, 3, 4, 5, 6, 7, 8].map(ok),
+          ...[1, 2, 3, 4, 5].map(red),
+          { id: "seerr", label: "Seerr", error: "HTTP 500", trouble: [] },
+          { id: "qb", label: "qBittorrent", error: null, trouble: [{ tone: "warn", message: "A torrent errored: Big.iso" }] },
+        ],
+      })
+    );
+    expect(o.stats[1]).toMatchObject({ value: "9 of 15 healthy", detail: "6 need attention, 1 worth a look" });
+    expect(o.badges.integrations).toEqual({ text: "6 problems", level: "bad" });
   });
 
   it("says it is still checking while the integrations' first reading is out", () => {
