@@ -34,12 +34,11 @@ what done looks like, a time budget, and what to watch.
 | `admin.md` | The household's admin | `populated` | desktop |
 | `media-stack.md` | Heavy Plex, Jellyfin and *arr user | `populated` | desktop, then phone |
 
-Run all six on each release candidate. Between candidates, run the
-personas whose path a large change crosses, before its candidate, and say
-which you picked and why. There are no scheduled runs, because between
-candidates the code changes too little to repay one. All six earn their
-keep: in each of the first two runs, every persona found things no other
-did.
+Before each weekly release (the release skill), run the personas whose
+path the week's changes cross, on the build being released, and say which
+you picked and why. Run all six on a release candidate, and at least once
+every four weeks whatever the changes: in each of the first two runs, every
+persona found things no other did.
 
 ## Steps
 

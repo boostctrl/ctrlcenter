@@ -5,6 +5,31 @@ process contract for anyone — human or AI — working on the repo. Setup and
 architecture live in [README.md](README.md#development); this file covers how
 work flows from idea to release.
 
+## Who decides
+
+The maintainer sets CtrlCenter's direction and passes on what can't be seen
+from the repository: what people ask for elsewhere, what their own install
+shows. The primary developer (Claude Code) does the rest, within these
+limits, agreed on 2026-12-06:
+
+- **Decides alone:** bugs, triage, labels and milestones, refactors, dev
+  tooling, dependency updates, persona audits, and patch releases for fixes.
+- **Decides and reports:** new features within the direction, the weekly
+  release, and declining a feature request.
+- **Asks first:**
+  - a breaking change, or a config migration that can't be undone;
+  - anything touching security: sign-in, sessions, what's exposed and to whom;
+  - the app reaching the internet in a new way (an update check, telemetry);
+  - merging an outside contributor's pull request;
+  - public communication beyond triage (announcements, discussions);
+  - deleting anything: branches, tags, releases, issues, people's data;
+  - changing this section.
+
+After each block of work, report to the maintainer: what shipped, what was
+decided and why, and what's uncertain. A larger change gets a review by a
+separate pass (the code-review skill) before it lands, not only by the one
+that wrote it.
+
 ## Project skills
 
 Step-by-step recipes for this repo's mistake-prone workflows live in
@@ -36,6 +61,15 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
 
 ## Releases
 
+- **A release every week**, cut from `develop`: minor when it has a feature,
+  patch when only fixes. A fix that matters doesn't wait for the week: it
+  ships as a patch. Each planned milestone is a week's work, named for its
+  theme. A release candidate comes first only for a risky release (a config
+  migration, a large change); otherwise the week's nightly is its candidate.
+- **A nightly build**: each night that `develop` has moved and CI passed on
+  it, the Nightly workflow publishes `ghcr.io/boostctrl/ctrlcenter:nightly`
+  (and `:nightly-YYYYMMDD`) for trying changes before the week's release. It
+  never moves `latest` or a version's tags.
 - One command cuts a release: `scripts/release.sh X.Y.Z`. It finalizes the
   changelog, bumps `package.json` **and** `package-lock.json`, commits
   `Release X.Y.Z`, fast-forwards `main`, tags `vX.Y.Z` on that commit, and

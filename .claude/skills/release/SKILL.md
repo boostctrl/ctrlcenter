@@ -8,6 +8,11 @@ description: Cut and publish a release. Use when asked to release, ship, publish
 `scripts/release.sh` does the mechanical work; this checklist is the judgment
 around it.
 
+A release goes out every week, and a patch whenever a fix matters
+(CLAUDE.md, Releases). The weekly one is the developer's call, reported to
+the maintainer afterwards; it isn't held for a feature that isn't ready, which
+moves to the next week's milestone instead.
+
 ## Before
 
 1. Everything intended for the release is committed and pushed to `develop`,
@@ -20,6 +25,12 @@ around it.
 3. Pick the version from the Unreleased content (SemVer): breaking → major,
    any new feature → minor, fixes/tweaks only → patch. Planned milestones are
    named for their theme, not a number, so the number follows the content.
+4. Run the **persona-audit** skill on the build being released (the week's
+   nightly, or the release candidate when there is one): the personas whose
+   path the week's changes cross. Fix what blocks people before releasing;
+   file the rest.
+5. A release candidate (`X.Y.Z-rc.N`) only for a risky release: a config
+   migration, or a change large enough to want a few days in people's hands.
 
 ## Cut
 
