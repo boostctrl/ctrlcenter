@@ -87,7 +87,9 @@ function AttentionRow({ item: a, nested = false }: { item: AttentionItem; nested
           </p>
           <p className="text-[13px] break-words text-ink-50">{a.detail}</p>
         </div>
-        <span className="rounded-full border border-fg/10 bg-fg/5 px-2.5 py-0.5 text-xs whitespace-nowrap text-ink-60">{a.where}</span>
+        {/* Where it is, as plain words: a pill here read as one more button
+            beside the real ones (#787). */}
+        <span className="text-xs whitespace-nowrap text-ink-50">{a.where}</span>
         {a.folded && (
           <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className={buttonClasses("ghost", "sm")}>
             {open ? "Hide them" : "Show them"}

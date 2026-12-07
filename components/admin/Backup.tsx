@@ -9,6 +9,18 @@ import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
 import ImportFrom from "./ImportFrom";
 
+// A backup's file name, dated in the given zone (the browser's by default):
+// ctrlcenter-config-2026-12-06.json.
+export function backupName(at: Date, timeZone?: string): string {
+  let day: string;
+  try {
+    day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  } catch {
+    day = at.toISOString().slice(0, 10);
+  }
+  return `ctrlcenter-config-${day}.json`;
+}
+
 // Export and import of the whole configuration, on a page of their own
 // (#584); they were two buttons in the old portal's header, the export
 // behind a dialog. A backup leaves secrets out unless asked (#366), and an
@@ -33,9 +45,12 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
         toast(apiErrorMessage(data, "Export failed"), "error");
         return;
       }
-      downloadJson("ctrlcenter-config.json", await res.json());
+      // Dated, on the browser's clock, so one week's backup doesn't
+      // overwrite the last (#787).
+      const name = backupName(new Date());
+      downloadJson(name, await res.json());
       // Said, since a download can land with no sign of it (#736).
-      toast(exportSecrets ? "Exported, with secrets, as ctrlcenter-config.json" : "Exported as ctrlcenter-config.json");
+      toast(exportSecrets ? `Exported, with secrets, as ${name}` : `Exported as ${name}`);
       setExportSecrets(false);
     } catch {
       toast("Export failed", "error");

@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
   };
   return NextResponse.json(body, {
     headers: {
-      "Content-Disposition": 'attachment; filename="ctrlcenter-config.json"',
+      "Content-Disposition": `attachment; filename="ctrlcenter-config-${new Date().toISOString().slice(0, 10)}.json"`,
     },
   });
 }

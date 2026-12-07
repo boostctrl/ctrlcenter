@@ -14,6 +14,11 @@ here.
 
 ### Fixed
 
+- **Backups carry their date.** An export is saved as
+  `ctrlcenter-config-2026-12-06.json`, so a week's backup no longer
+  overwrites the last. (#787)
+- **The Overview's place names no longer look like buttons.** "Apps",
+  "Integrations" and "Alerts" beside each item are plain words now. (#787)
 - **Admin → Monitors fits its table at 1280px.** An app's state and its
   detail ("Up HTTP 200 · 103 ms") ran past the table's edge; the detail now
   sits under the word. (#748)
