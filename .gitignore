@@ -73,3 +73,6 @@ next-env.d.ts
 
 # Claude Code agent worktrees
 /.claude/worktrees/
+
+# Written before each build from node_modules (#838): scripts/notices.mjs
+/public/third-party-notices.txt

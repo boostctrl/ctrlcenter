@@ -28,6 +28,8 @@ here.
 - **The home page says when setup isn't finished.** An admin who left the
   guided setup half-way sees "Setup isn't finished" at the top of the home
   page, with **Continue setup**, on a phone too. (#789)
+- **Third-party notices.** The image now carries the licence of every
+  package and font it ships, linked from Help → Upgrading. (#838)
 
 ### Changed
 

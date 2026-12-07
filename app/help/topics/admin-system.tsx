@@ -305,6 +305,18 @@ export function Backup() {
 export function Upgrading() {
   return (
     <>
+      <Part title="Which version is running">
+        <P>
+          The foot of the admin&apos;s Overview says it: the release, such as
+          3.7.0, or for a nightly image its build and the release it follows.
+          A bug report asks for it.
+        </P>
+        <P>
+          CtrlCenter is under the MIT licence. The packages and fonts it
+          ships, each with its own licence, are listed in its{" "}
+          <A href="/third-party-notices.txt">third-party notices</A>.
+        </P>
+      </Part>
       <Part title="From 2.x to 3.0">
         <P>
           3.0 organizes the config differently — boards, widgets with their
