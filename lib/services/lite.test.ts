@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fillBody, forgetLiteSessions, formatLiteValue, getLiteSnapshot, mapLiteSnapshot, probeLite, requestUrl } from "./lite";
+import { fillBody, forgetLiteSessions, formatLiteValue, getLiteSnapshot, mapLiteSnapshot, probeLite, requestUrl, setLiteSignOutGrace } from "./lite";
 import { insecureHttpsRequest } from "./http";
 import { LITE_CATALOG } from "./catalog";
 import { liteDefinitionSchema, type LiteDefinition, type LiteDefinitionInput } from "./catalog/schema";
@@ -12,12 +12,14 @@ vi.mock("./http", async (original) => ({ ...(await original<typeof import("./htt
 // credentials as the definition says, and only to the saved service.
 
 type Call = { url: string; method: string; headers: Record<string, string>; body?: string };
+let answer: (call: Call) => Response | Promise<Response>;
 let calls: Call[];
-let answer: (call: Call) => Response;
 
 beforeEach(() => {
   calls = [];
   forgetLiteSessions();
+  // Ended sessions are signed out at once here, not after the grace.
+  setLiteSignOutGrace(0);
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
     const call = {
       url: String(url),
@@ -326,6 +328,128 @@ describe("sessions", () => {
   it("take the statuses a definition says mean a wrong password as refused", async () => {
     answer = () => new Response("{}", { status: 400 });
     await expect(run(session({ refused: [400] }))).rejects.toThrow("Sign-in refused — check the API key");
+  });
+});
+
+// The second review of #755: one session per service at a time, each ended
+// once, and what requests learn kept.
+describe("one session per service", () => {
+  const logins = () => calls.filter((c) => c.url.endsWith("/login") && c.method === "POST").length;
+  const ended = () => calls.filter((c) => c.method === "DELETE").map((c) => c.headers["x-sid"]);
+  const twoRequests = (over: Record<string, unknown> = {}) =>
+    def({
+      auth: {
+        type: "session",
+        login: { path: "/login", body: { p: "{apiKey}" }, token: { path: "$.sid", header: "X-Sid" }, logout: { path: "/login", method: "DELETE" }, ...over },
+      },
+      requests: { a: { path: "/a" }, b: { path: "/b" } },
+      probe: { from: "a", expect: "$.n" },
+      fields: [
+        { label: "A", from: "a", path: "$.n" },
+        { label: "B", from: "b", path: "$.n" },
+      ],
+    });
+
+  it("uses a renewal that finished before a later refusal, rather than signing in again", async () => {
+    let sid = 0;
+    const live = () => `s${sid}`;
+    answer = async (call) => {
+      if (call.method === "DELETE") return new Response(null, { status: 204 });
+      if (call.url.endsWith("/login")) return ok({ sid: `s${++sid}` });
+      // /b answers after /a's renewal is done.
+      if (call.url.endsWith("/b")) await new Promise((r) => setTimeout(r, 20));
+      return call.headers["x-sid"] === live() && sid > 1 ? ok({ n: 1 }) : new Response("", { status: 401 });
+    };
+    const snap = await run(twoRequests());
+    expect(snap.fields.map((f) => f.value)).toEqual(["1", "1"]);
+    expect(logins()).toBe(2);
+    expect(ended()).toEqual(["s1"]);
+  });
+
+  it("keeps the API path each request found, whichever request answered last", async () => {
+    answer = (call) => (call.url.includes("/api/5/") ? new Response("", { status: 404 }) : ok({ n: 1 }));
+    const d = def({
+      credentials: "none",
+      probe: { from: "a", expect: "$.n" },
+      requests: {
+        a: { path: "/api/5/a", alternates: ["/api/4/a"] },
+        b: { path: "/api/5/b", alternates: ["/api/4/b"] },
+        c: { path: "/api/5/c", alternates: ["/api/4/c"] },
+      },
+      fields: [
+        { label: "A", from: "a", path: "$.n" },
+        { label: "B", from: "b", path: "$.n" },
+        { label: "C", from: "c", path: "$.n" },
+      ],
+    });
+    await run(d);
+    calls = [];
+    await run(d);
+    expect(calls.map((c) => new URL(c.url).pathname).sort()).toEqual(["/api/4/a", "/api/4/b", "/api/4/c"]);
+  });
+
+  it("keeps the old session when a renewal fails, and ends it when one succeeds", async () => {
+    // s1 is refused, the renewal after it can't sign in, and the next one
+    // gets s2.
+    let attempts = 0;
+    let sid = 0;
+    answer = (call) => {
+      if (call.method === "DELETE") return new Response(null, { status: 204 });
+      if (call.url.endsWith("/login")) return ++attempts === 2 ? new Response("", { status: 500 }) : ok({ sid: `s${++sid}` });
+      return call.headers["x-sid"] === "s2" ? ok({ n: 1 }) : new Response("", { status: 401 });
+    };
+    const d = session({ logout: { path: "/login", method: "DELETE" } });
+    await expect(run(d)).rejects.toThrow("Sign-in failed: HTTP 500");
+    expect(ended()).toEqual([]);
+    expect((await run(d)).fields[0].value).toBe("1");
+    expect(ended()).toEqual(["s1"]);
+  });
+
+  it("ends the session of credentials since edited", async () => {
+    answer = (call) =>
+      call.method === "DELETE" ? new Response(null, { status: 204 }) : call.url.endsWith("/login") ? ok({ sid: `for-${JSON.parse(call.body!).p}` }) : ok({ n: 1 });
+    const d = session({ logout: { path: "/login", method: "DELETE" } });
+    await run(d, { ...cfg, apiKey: "old" });
+    await run(d, { ...cfg, apiKey: "new" });
+    expect(ended()).toEqual(["for-old"]);
+  });
+
+  it("ends the oldest session when there are too many to keep", async () => {
+    answer = (call) =>
+      call.method === "DELETE" ? new Response(null, { status: 204 }) : call.url.endsWith("/login") ? ok({ sid: new URL(call.url).hostname }) : ok({ n: 1 });
+    const d = session({ logout: { path: "/login", method: "DELETE" } });
+    for (let i = 0; i <= 100; i++) await run(d, { ...cfg, url: `http://h${i}.lan` });
+    expect(ended()).toEqual(["h0.lan"]);
+  });
+
+  function session(over: Record<string, unknown> = {}) {
+    return def({
+      auth: { type: "session", login: { path: "/login", body: { p: "{apiKey}" }, token: { path: "$.sid", header: "X-Sid" }, ...over } },
+    });
+  }
+});
+
+describe("a health rule's reply that doesn't hold what it reads", () => {
+  it("is unread, while a count of nothing is 0", () => {
+    const d = def({
+      health: [
+        { from: "main", path: "$.result.connected", test: "== false", says: "Not connected" },
+        { from: "main", path: "$.result.items[*]", reduce: "count", test: "> 0", says: "{n} items" },
+      ],
+    });
+    const snap = mapLiteSnapshot(d, { main: { result: null, error: { code: 2 } } });
+    expect(snap.unread).toEqual([0]);
+    expect(snap.trouble).toEqual([]);
+  });
+});
+
+describe("Uptime Kuma's addresses", () => {
+  const kuma = { slugAfter: "status", slugMissing: "Use a status page's address, …/status/<name>" };
+  it("keeps a proxy's subpath, and takes a stray % as typed", () => {
+    expect(requestUrl("https://proxy.lan/kuma/status/home", "/api/status-page/heartbeat/{slug}", true, kuma)).toBe(
+      "https://proxy.lan/kuma/api/status-page/heartbeat/home"
+    );
+    expect(requestUrl("http://k.lan/status/50%", "/api/status-page/heartbeat/{slug}", true, kuma)).toBe("http://k.lan/api/status-page/heartbeat/50%25");
   });
 });
 

@@ -1460,10 +1460,10 @@ function handle(req, res, actions) {
     });
     return;
   }
-  // The lite integrations (#755). Uptime Kuma's status page is read from
-  // the server's root, as it would be on a real one: its address here is
-  // /uptimekuma/status/home, and the page's JSON is at /api/….
-  if (url.pathname === "/api/status-page/heartbeat/home") return send(res, 200, uptimeKuma(now));
+  // The lite integrations (#755). Uptime Kuma sits under /uptimekuma, as
+  // behind a proxy's subpath: its status page is /uptimekuma/status/home,
+  // and the page's JSON is read from its root, /uptimekuma/api/….
+  if (url.pathname === "/uptimekuma/api/status-page/heartbeat/home") return send(res, 200, uptimeKuma(now));
   if (LITE_SERVICES.has(service)) return liteService(service, req, res, bare, now);
   // The socket proxy asks no one for anything (#650).
   if (service === "docker") {

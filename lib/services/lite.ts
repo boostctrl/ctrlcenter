@@ -140,12 +140,15 @@ export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unk
   const trouble: LiteSnapshot["trouble"] = [];
   const unread: number[] = [];
   for (const [index, rule] of def.health.entries()) {
-    if (!answered(rule, replies)) {
+    // Unread: its request didn't answer, or the reply doesn't hold what it
+    // reads (Deluge's `result: null` beside an error). Neither tripped nor
+    // clear, so a warning on it isn't called resolved. A count of nothing
+    // is 0, which is a reading.
+    const value = answered(rule, replies) ? readMeasure(rule, replies) : undefined;
+    if (value === undefined) {
       unread.push(index);
       continue;
     }
-    const value = readMeasure(rule, replies);
-    if (value === undefined) continue;
     const test = parseTest(rule.test);
     if ("error" in test || !passes(test, value)) continue;
     const n = asNumber(value);
@@ -181,21 +184,31 @@ async function send(
 }
 
 // The address a request goes to: the saved address with its path joined,
-// or its origin with `fromOrigin`. `{slug}` is the part of the saved path
-// after `/<slugAfter>/`; an address that names none is refused in the
+// or with `fromOrigin` the service's own root: the origin, and any path
+// before `/<slugAfter>/` (a service behind a proxy's subpath,
+// https://proxy.lan/kuma/status/home). `{slug}` is the part after
+// `/<slugAfter>/`; an address that names none is refused in the
 // definition's words.
 export function requestUrl(saved: string, path: string, fromOrigin: boolean, def?: Pick<LiteDefinition, "slugAfter" | "slugMissing">): string {
   const base = serviceBase(saved);
   const parsed = new URL(base);
+  const parts = parsed.pathname.split("/").filter(Boolean);
+  const at = def?.slugAfter ? parts.indexOf(def.slugAfter) : -1;
   let filled = path;
   if (path.includes("{slug}")) {
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    const at = def?.slugAfter ? parts.indexOf(def.slugAfter) : -1;
-    const slug = at >= 0 ? (parts[at + 1] ?? "") : "";
-    if (!slug) throw new ServiceError(def?.slugMissing ?? "The address doesn't name a page");
-    filled = path.replaceAll("{slug}", encodeURIComponent(decodeURIComponent(slug)));
+    const raw = at >= 0 ? (parts[at + 1] ?? "") : "";
+    if (!raw) throw new ServiceError(def?.slugMissing ?? "The address doesn't name a page");
+    // Taken as it was typed when it isn't valid percent-encoding (a stray %).
+    let slug = raw;
+    try {
+      slug = decodeURIComponent(raw);
+    } catch {
+      // Kept raw.
+    }
+    filled = path.replaceAll("{slug}", encodeURIComponent(slug));
   }
-  return `${fromOrigin ? parsed.origin : base}${filled}`;
+  const root = at > 0 ? `${parsed.origin}/${parts.slice(0, at).join("/")}` : parsed.origin;
+  return `${fromOrigin ? root : base}${filled}`;
 }
 
 // Fill "{username}", "{password}" and "{apiKey}" into a login body, in one
@@ -218,26 +231,85 @@ export function fillBody(body: unknown, cfg: LiteConfig): unknown {
 // oldest first out. On globalThis, as Next bundles the routes and the
 // Monitor's poller apart (lib/singleton.ts), with one sign-in in flight per
 // key that every request waiting on it shares.
-type Session = { headers: Record<string, string>; csrf?: string; at: number; signedIn: boolean; alternates?: Record<string, string> };
+//
+// Every session that leaves the store (replaced, too old, crowded out, or
+// left behind by an edited credential) is ended once, after a grace that
+// lets requests already using it finish. `id` tells one session from the
+// next, so a request's late change (an older API path, a CSRF token) is
+// merged into the session it was made with and never brings an ended one
+// back.
+type Session = {
+  id: number;
+  headers: Record<string, string>;
+  csrf?: string;
+  at: number;
+  maxAgeMs: number;
+  signedIn: boolean;
+  alternates?: Record<string, string>;
+  // Ends it at the service, where the definition says how.
+  end?: () => Promise<void>;
+};
+type SessionChange = Partial<Pick<Session, "csrf" | "alternates">>;
 const SESSIONS = globalSingleton("__ctrlcenterLiteSessions", () => new Map<string, Session>());
 const SIGNING_IN = globalSingleton("__ctrlcenterLiteSignIns", () => new Map<string, Promise<Session>>());
+const NEXT_ID = globalSingleton("__ctrlcenterLiteSessionIds", () => ({ n: 0 }));
 const MAX_SESSIONS = 100;
+// Longer than a request's deadline (SERVICE_TIMEOUT_MS) and its retries.
+let signOutGraceMs = 30_000;
 
 function sessionKey(type: string, cfg: LiteConfig): string {
-  const secret = createHash("sha256").update(`${cfg.username}\0${cfg.password}\0${cfg.apiKey}`).digest("hex");
-  return `${type}\0${cfg.url.trim()}\0${secret}`;
+  return `${type}\0${cfg.url.trim()}\0${createHash("sha256").update(`${cfg.username}\0${cfg.password}\0${cfg.apiKey}`).digest("hex")}`;
+}
+// The part of the key before the credentials: another key with it is the
+// same service under credentials since edited.
+const servicePart = (key: string) => key.slice(0, key.lastIndexOf("\0") + 1);
+
+// End a session that has left the store, once its requests are done.
+function retire(session: Session) {
+  if (!session.end) return;
+  const end = session.end;
+  session.end = undefined;
+  if (signOutGraceMs <= 0) return void end();
+  setTimeout(() => void end(), signOutGraceMs).unref?.();
 }
 
+// Store `session` under `key`, retiring the one it replaces, any left
+// under the same service with other credentials, any past its age, and the
+// oldest past MAX_SESSIONS.
 function remember(key: string, session: Session) {
-  SESSIONS.delete(key);
+  const now = Date.now();
+  for (const [k, s] of SESSIONS) {
+    if (k === key ? s.id !== session.id : servicePart(k) === servicePart(key) || now - s.at >= s.maxAgeMs) {
+      SESSIONS.delete(k);
+      retire(s);
+    }
+  }
   SESSIONS.set(key, session);
-  while (SESSIONS.size > MAX_SESSIONS) SESSIONS.delete(SESSIONS.keys().next().value as string);
+  while (SESSIONS.size > MAX_SESSIONS) {
+    const [k, s] = SESSIONS.entries().next().value as [string, Session];
+    SESSIONS.delete(k);
+    retire(s);
+  }
+}
+
+// Merge a request's change into the session it was made with, while that
+// is still the one stored; a later session keeps its own.
+function amend(key: string, base: Session, change: SessionChange): Session {
+  const stored = SESSIONS.get(key);
+  const merge = (s: Session): Session => ({ ...s, ...change, alternates: { ...s.alternates, ...change.alternates } });
+  if (stored?.id !== base.id) return merge(base);
+  const next = merge(stored);
+  SESSIONS.set(key, next);
+  return next;
 }
 
 // Exported for the tests.
 export function forgetLiteSessions() {
   SESSIONS.clear();
   SIGNING_IN.clear();
+}
+export function setLiteSignOutGrace(ms: number) {
+  signOutGraceMs = ms;
 }
 
 const signInRefused = (def: LiteDefinition) =>
@@ -251,12 +323,11 @@ const cookiePairs = (setCookie: string[]) =>
 
 const loginOf = (def: LiteDefinition) => (def.auth.type === "session" ? def.auth.login : null);
 
-async function signIn(def: LiteDefinition, cfg: LiteConfig, csrf: string | undefined): Promise<Session> {
+async function signIn(def: LiteDefinition, cfg: LiteConfig): Promise<SignedIn> {
   const login = loginOf(def);
-  const at = Date.now();
-  if (!login) return { headers: {}, csrf, at, signedIn: false };
+  if (!login) return { headers: {}, signedIn: false };
   // Nothing to sign in with, where the service may have no password.
-  if (login.tokenOptional && !cfg.username && !cfg.password && !cfg.apiKey) return { headers: {}, csrf, at, signedIn: false };
+  if (login.tokenOptional && !cfg.username && !cfg.password && !cfg.apiKey) return { headers: {}, signedIn: false };
   const reply = await send(cfg, requestUrl(cfg.url, login.path, false), {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -279,19 +350,38 @@ async function signIn(def: LiteDefinition, cfg: LiteConfig, csrf: string | undef
     const cookies = cookiePairs(reply.setCookie);
     if (cookies) headers.Cookie = cookies;
   }
-  return { headers, csrf, at, signedIn: Object.keys(headers).length > 0 };
+  return { headers, signedIn: Object.keys(headers).length > 0 };
 }
 
-// End a session that's no longer used, where the definition says how; a
-// failure only means the service ends it itself, later.
-async function signOut(def: LiteDefinition, cfg: LiteConfig, session: Session | undefined): Promise<void> {
+// What a sign-in hands back: the headers that carry it.
+type SignedIn = { headers: Record<string, string>; signedIn: boolean };
+
+// A session from a sign-in, carrying over what the one before it learned
+// (its CSRF token, the API paths that answered). Ending it, where the
+// definition says how, is a request sent with it; a failure only means the
+// service ends it itself, later.
+function newSession(def: LiteDefinition, cfg: LiteConfig, fresh: SignedIn, carry: Session | undefined): Session {
   const logout = loginOf(def)?.logout;
-  if (!logout || !session?.signedIn) return;
-  try {
-    await send(cfg, requestUrl(cfg.url, logout.path, false), { method: logout.method, headers: { Accept: "application/json", ...session.headers } });
-  } catch (e) {
-    log.debug("lite integration sign-out failed", { host: hostOf(cfg.url), reason: errorReason(e) });
-  }
+  const end =
+    logout && fresh.signedIn
+      ? async () => {
+          try {
+            await send(cfg, requestUrl(cfg.url, logout.path, false), { method: logout.method, headers: { Accept: "application/json", ...fresh.headers } });
+          } catch (e) {
+            log.debug("lite integration sign-out failed", { host: hostOf(cfg.url), reason: errorReason(e) });
+          }
+        }
+      : undefined;
+  return {
+    id: ++NEXT_ID.n,
+    headers: fresh.headers,
+    csrf: carry?.csrf,
+    alternates: carry?.alternates,
+    at: Date.now(),
+    maxAgeMs: (loginOf(def)?.maxAgeMinutes ?? 30) * 60_000,
+    signedIn: fresh.signedIn,
+    end,
+  };
 }
 
 function authHeaders(def: LiteDefinition, cfg: LiteConfig): Record<string, string> {
@@ -320,51 +410,59 @@ function withQueryKey(def: LiteDefinition, cfg: LiteConfig, url: string): string
 // probe's own, which is ended when the probe is done.
 type Holder = {
   current(): Session | undefined;
-  // A fresh session in place of `stale` (none, too old, or refused).
+  // A session in place of `stale` (none, too old, or refused): one stored
+  // since, else a fresh sign-in.
   renew(stale: Session | undefined): Promise<Session>;
-  keep(session: Session): void;
+  // A request's change to the session it was made with.
+  amend(base: Session, change: SessionChange): Session;
 };
+
+const fresh = (s: Session | undefined): s is Session => s !== undefined && Date.now() - s.at < s.maxAgeMs;
 
 function sharedHolder(type: LiteServiceId, def: LiteDefinition, cfg: LiteConfig): Holder {
   const key = sessionKey(type, cfg);
-  const maxAge = (loginOf(def)?.maxAgeMinutes ?? 30) * 60_000;
   return {
     current() {
       const s = SESSIONS.get(key);
-      return s && Date.now() - s.at < maxAge ? s : undefined;
+      return fresh(s) ? s : undefined;
     },
     renew(stale) {
+      // Another request renewed it already: use that one.
+      const stored = SESSIONS.get(key);
+      if (fresh(stored) && stored.id !== stale?.id) return Promise.resolve(stored);
       const pending = SIGNING_IN.get(key);
       if (pending) return pending;
-      const old = stale ?? SESSIONS.get(key);
-      const run = signIn(def, cfg, old?.csrf)
-        .then((s) => {
-          remember(key, { ...s, alternates: old?.alternates });
-          void signOut(def, cfg, old);
-          return SESSIONS.get(key)!;
-        })
-        .catch((e) => {
-          SESSIONS.delete(key);
-          throw e;
+      // On failure the stored session stays where it is, so the renewal
+      // that does replace it ends it.
+      const run = signIn(def, cfg)
+        .then((signed) => {
+          const session = newSession(def, cfg, signed, SESSIONS.get(key));
+          remember(key, session);
+          return session;
         })
         .finally(() => SIGNING_IN.delete(key));
       SIGNING_IN.set(key, run);
       return run;
     },
-    keep: (session) => remember(key, session),
+    amend: (base, change) => amend(key, base, change),
   };
 }
 
 function probeHolder(def: LiteDefinition, cfg: LiteConfig): Holder & { session?: Session } {
   const h: Holder & { session?: Session } = {
     current: () => h.session,
-    async renew(stale) {
-      const s = await signIn(def, cfg, stale?.csrf);
-      void signOut(def, cfg, h.session);
-      h.session = { ...s, alternates: h.session?.alternates };
+    async renew() {
+      const session = newSession(def, cfg, await signIn(def, cfg), h.session);
+      if (h.session) retire(h.session);
+      h.session = session;
+      return session;
+    },
+    amend(base, change) {
+      const merge = (s: Session): Session => ({ ...s, ...change, alternates: { ...s.alternates, ...change.alternates } });
+      if (h.session?.id !== base.id) return merge(base);
+      h.session = merge(h.session);
       return h.session;
     },
-    keep: (session) => (h.session = session),
   };
   return h;
 }
@@ -410,8 +508,7 @@ async function fetchRequest(def: LiteDefinition, cfg: LiteConfig, name: string, 
       const token = reply.header(def.csrfHeader);
       if (token) {
         csrfTried = true;
-        session = { ...session, csrf: token };
-        holder.keep(session);
+        session = holder.amend(session, { csrf: token });
         continue;
       }
     }
@@ -431,8 +528,7 @@ async function fetchRequest(def: LiteDefinition, cfg: LiteConfig, name: string, 
     }
     if (!reply.ok) throw new ServiceError(`HTTP ${reply.status}`);
     if (paths[pathAt] !== (session.alternates?.[name] ?? req.path)) {
-      session = { ...session, alternates: { ...session.alternates, [name]: paths[pathAt] } };
-      holder.keep(session);
+      session = holder.amend(session, { alternates: { [name]: paths[pathAt] } });
     }
     return parseJson<unknown>(reply.text);
   }
@@ -481,6 +577,7 @@ export async function probeLite(type: LiteServiceId, cfg: LiteConfig): Promise<P
       return typeof version === "string" && version !== "" ? `${def.label} ${version.slice(0, 32)}` : def.label;
     });
   } finally {
-    await signOut(def, cfg, holder.session);
+    // Its own session, which nothing else uses: ended at once.
+    await holder.session?.end?.();
   }
 }
