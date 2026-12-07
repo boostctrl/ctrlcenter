@@ -246,10 +246,13 @@ type Session = {
   maxAgeMs: number;
   signedIn: boolean;
   alternates?: Record<string, string>;
+  // The service is an older version (`newerFrom`), as its last CSRF
+  // challenge said: requests send their `olderBody`.
+  older?: boolean;
   // Ends it at the service, where the definition says how.
   end?: () => Promise<void>;
 };
-type SessionChange = Partial<Pick<Session, "csrf" | "alternates">>;
+type SessionChange = Partial<Pick<Session, "csrf" | "alternates" | "older">>;
 const SESSIONS = globalSingleton("__ctrlcenterLiteSessions", () => new Map<string, Session>());
 const SIGNING_IN = globalSingleton("__ctrlcenterLiteSignIns", () => new Map<string, Promise<Session>>());
 const NEXT_ID = globalSingleton("__ctrlcenterLiteSessionIds", () => ({ n: 0 }));
@@ -377,6 +380,7 @@ function newSession(def: LiteDefinition, cfg: LiteConfig, fresh: SignedIn, carry
     headers: fresh.headers,
     csrf: carry?.csrf,
     alternates: carry?.alternates,
+    older: carry?.older,
     at: Date.now(),
     maxAgeMs: (loginOf(def)?.maxAgeMinutes ?? 30) * 60_000,
     signedIn: fresh.signedIn,
@@ -483,6 +487,13 @@ function saysExpired(def: LiteDefinition, text: string): boolean {
   return !("error" in test) && passes(test, readMeasure({ from: "r", path: expired.path }, { r: data }));
 }
 
+// Whether a CSRF challenge's version header says the service is older than
+// `newerFrom`: no header (a version from before it was sent) is older.
+export function isOlder(newerFrom: { major: number }, header: string | null): boolean {
+  const major = Number(/^\s*(\d+)/.exec(header ?? "")?.[1]);
+  return !Number.isFinite(major) || major < newerFrom.major;
+}
+
 // One request of the definition's, signing in (again) when it's refused or
 // told its session is over, answering a CSRF challenge, and trying older
 // paths on a 404, each at most once.
@@ -501,14 +512,15 @@ async function fetchRequest(def: LiteDefinition, cfg: LiteConfig, name: string, 
     const url = withQueryKey(def, cfg, requestUrl(cfg.url, paths[pathAt], req.fromOrigin, def));
     const headers: Record<string, string> = { Accept: "application/json", ...authHeaders(def, cfg), ...session.headers };
     if (def.csrfHeader && session.csrf) headers[def.csrfHeader] = session.csrf;
-    const body = req.method === "POST" ? JSON.stringify(req.body ?? {}) : undefined;
+    const sent = session.older && req.olderBody !== undefined ? req.olderBody : req.body;
+    const body = req.method === "POST" ? JSON.stringify(sent ?? {}) : undefined;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const reply = await send(cfg, url, { method: req.method, headers, body });
     if (reply.status === 409 && def.csrfHeader && !csrfTried) {
       const token = reply.header(def.csrfHeader);
       if (token) {
         csrfTried = true;
-        session = holder.amend(session, { csrf: token });
+        session = holder.amend(session, { csrf: token, ...(def.newerFrom ? { older: isOlder(def.newerFrom, reply.header(def.newerFrom.header)) } : {}) });
         continue;
       }
     }

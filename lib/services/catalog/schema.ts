@@ -65,6 +65,10 @@ const request = z.object({
   method: z.enum(["GET", "POST"]).default("GET"),
   body: z.unknown().optional(),
   fromOrigin: z.boolean().default(false),
+  // The body an older version of the service takes instead, sent when the
+  // definition's `newerFrom` says the service is older (Transmission before
+  // 4.1 speaks its own RPC rather than JSON-RPC 2.0).
+  olderBody: z.unknown().optional(),
   // Read only when a field or rule needs it, and a failure of an optional
   // request leaves its fields empty instead of failing the tile.
   optional: z.boolean().default(false),
@@ -182,9 +186,14 @@ export const liteDefinitionSchema = z
     liveMs: z.number().int().min(5_000).max(300_000),
     auth: auth.default({ type: "none" }),
     csrfHeader: z.string().optional(),
+    // How the service says it's the newer version, for requests with an
+    // `olderBody`: a version header on its CSRF challenge (the 409), newer
+    // from that major version on. A challenge without the header, or with
+    // an older version, means older.
+    newerFrom: z.object({ header: z.string().min(1), major: z.number().int().min(1) }).optional(),
     requests: z.record(z.string(), request),
     // What Test connection reads, and where in it the version is.
-    probe: z.object({ from: z.string(), expect: jsonPath, version: jsonPath.optional() }),
+    probe: z.object({ from: z.string(), expect: z.union([jsonPath, z.array(jsonPath).min(1).max(3)]), version: jsonPath.optional() }),
     // Up to four, the first the tile's headline.
     fields: z.array(field).min(1).max(4),
     health: z.array(health).max(4).default([]),
@@ -206,6 +215,9 @@ export const liteDefinitionSchema = z
     }
     if (Object.values(d.requests).some((r) => [r.path, ...(r.alternates ?? [])].some((p) => p.includes("{slug}"))) && !d.slugAfter) {
       ctx.addIssue({ code: "custom", message: "a path with {slug} needs slugAfter", path: ["slugAfter"] });
+    }
+    if (Object.values(d.requests).some((r) => r.olderBody !== undefined) && !(d.newerFrom && d.csrfHeader)) {
+      ctx.addIssue({ code: "custom", message: "an olderBody needs newerFrom and the csrfHeader it rides on", path: ["newerFrom"] });
     }
     if (d.auth.type === "basic" && d.credentials !== "userPass") {
       ctx.addIssue({ code: "custom", message: "basic auth sends a username and password: credentials must be userPass", path: ["credentials"] });

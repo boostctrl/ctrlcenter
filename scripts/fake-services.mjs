@@ -1220,19 +1220,35 @@ function liteBody(service, bare, json, now) {
       if (bare === "/api/v1/indexerstatus") return [{ indexerId: 4, disabledTill: new Date(now + HOUR).toISOString() }];
       if (bare === "/api/v1/health") return [{ type: "warning", message: "Indexers unavailable due to failures: Nyaa" }];
       return undefined;
-    case "transmission":
+    case "transmission": {
+      // Transmission 4.1's JSON-RPC 2.0 (RPC 6.0.0), and the RPC before it,
+      // which 4.x still takes.
+      const stats = { active: 4, paused: 2, total: 11, down: Math.round(6.2 * 1024 ** 2 * drift()), up: Math.round(820 * 1024 * drift(2)) };
+      if (bare === "/transmission/rpc" && json?.jsonrpc === "2.0" && json.method === "session_stats")
+        return {
+          jsonrpc: "2.0",
+          id: json.id,
+          result: {
+            active_torrent_count: stats.active,
+            paused_torrent_count: stats.paused,
+            torrent_count: stats.total,
+            download_speed: stats.down,
+            upload_speed: stats.up,
+          },
+        };
       if (bare === "/transmission/rpc" && json?.method === "session-stats")
         return {
           result: "success",
           arguments: {
-            activeTorrentCount: 4,
-            pausedTorrentCount: 2,
-            torrentCount: 11,
-            downloadSpeed: Math.round(6.2 * 1024 ** 2 * drift()),
-            uploadSpeed: Math.round(820 * 1024 * drift(2)),
+            activeTorrentCount: stats.active,
+            pausedTorrentCount: stats.paused,
+            torrentCount: stats.total,
+            downloadSpeed: stats.down,
+            uploadSpeed: stats.up,
           },
         };
       return undefined;
+    }
     case "deluge":
       if (bare === "/json" && json?.method === "web.update_ui")
         return {
@@ -1321,7 +1337,7 @@ function liteService(service, req, res, bare, now) {
       return send(res, 200, { id: json.id, error: null, result: ok }, ok ? { "set-cookie": "_session_id=fake-deluge; Path=/json" } : {});
     }
     if (service === "transmission" && h["x-transmission-session-id"] !== TRANSMISSION_SESSION) {
-      return send(res, 409, "<h1>409: Conflict</h1>", { "x-transmission-session-id": TRANSMISSION_SESSION });
+      return send(res, 409, "<h1>409: Conflict</h1>", { "x-transmission-session-id": TRANSMISSION_SESSION, "x-transmission-rpc-version": "6.0.1" });
     }
     const ok = {
       pihole: h["x-ftl-sid"] === PIHOLE_SID,

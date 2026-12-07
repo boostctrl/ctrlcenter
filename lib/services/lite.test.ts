@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fillBody, forgetLiteSessions, formatLiteValue, getLiteSnapshot, mapLiteSnapshot, probeLite, requestUrl, setLiteSignOutGrace } from "./lite";
+import { fillBody, forgetLiteSessions, formatLiteValue, getLiteSnapshot, isOlder, mapLiteSnapshot, probeLite, requestUrl, setLiteSignOutGrace } from "./lite";
 import { insecureHttpsRequest } from "./http";
 import { LITE_CATALOG } from "./catalog";
 import { liteDefinitionSchema, type LiteDefinition, type LiteDefinitionInput } from "./catalog/schema";
@@ -146,6 +146,41 @@ describe("auth styles", () => {
     const d = def({ credentials: "userPass", auth: { type: "basic" }, csrfHeader: "X-Transmission-Session-Id" });
     expect((await run(d)).fields[0].value).toBe("3");
     expect(calls).toHaveLength(2);
+  });
+
+  // Transmission 4.1 says it speaks JSON-RPC 2.0 on its 409; an older one
+  // doesn't, and gets the body it takes.
+  it("sends the newer body when the challenge's version header says so, and the older one otherwise", async () => {
+    const d = def({
+      credentials: "userPass",
+      auth: { type: "basic" },
+      csrfHeader: "X-Transmission-Session-Id",
+      newerFrom: { header: "X-Transmission-Rpc-Version", major: 6 },
+      requests: { main: { path: "/rpc", method: "POST", body: { jsonrpc: "2.0", method: "session_stats", id: 1 }, olderBody: { method: "session-stats" } } },
+      fields: [{ label: "N", from: "main", path: ["$.result.n", "$.arguments.n"] }],
+      probe: { from: "main", expect: ["$.result", "$.arguments"] },
+    });
+    const server = (version: string | null) => (call: { headers: Record<string, string>; body?: string }) => {
+      if (call.headers["x-transmission-session-id"] !== "s1") {
+        return new Response("", { status: 409, headers: { "X-Transmission-Session-Id": "s1", ...(version ? { "X-Transmission-Rpc-Version": version } : {}) } });
+      }
+      const body = JSON.parse(call.body ?? "{}");
+      return body.jsonrpc === "2.0" ? ok({ jsonrpc: "2.0", id: body.id, result: { n: 6 } }) : ok({ result: "success", arguments: { n: 4 } });
+    };
+    answer = server("6.0.1");
+    expect((await run(d)).fields[0].value).toBe("6");
+    forgetLiteSessions();
+    answer = server(null);
+    expect((await run(d)).fields[0].value).toBe("4");
+    expect(JSON.parse(calls.at(-1)!.body!)).toEqual({ method: "session-stats" });
+  });
+
+  it("reads a version header's major number", () => {
+    expect(isOlder({ major: 6 }, "6.0.1")).toBe(false);
+    expect(isOlder({ major: 6 }, "7.2.0")).toBe(false);
+    expect(isOlder({ major: 6 }, "5.4.0")).toBe(true);
+    expect(isOlder({ major: 6 }, null)).toBe(true);
+    expect(isOlder({ major: 6 }, "abc")).toBe(true);
   });
 
   it("refuses a redirect to another host, so the key stays with the service", async () => {
