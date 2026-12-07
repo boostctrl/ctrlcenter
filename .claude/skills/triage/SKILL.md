@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Triage newly opened issues and pull requests (labels, a milestone, the duplicate search, a review of an outside contributor's pull request). Started by a cloud scheduled task when one is opened, and used by the daily run for what came in overnight.
+description: Triage newly opened issues and pull requests (labels, a milestone, the duplicate search, a first look at an outside contributor's pull request). Started by a cloud scheduled task when one is opened, and used by the daily run for what came in overnight.
 ---
 
 # Triage
@@ -47,10 +47,17 @@ open pull request from an outside contributor that has no reply from
 ## A pull request
 
 - **Dependabot's**: leave it to the daily run.
-- **An outside contributor's**: review it against CLAUDE.md and the issue
-  it answers (one change, tests, a changelog entry, closing keywords, CI),
-  reply with what you found, and label it `needs-maintainer`. Never merge
-  it and never push to its branch: merging is the maintainer's call.
+- **An outside contributor's**: a first look, so they hear back
+  quickly. Thank them, check that CI is running and that the template's
+  checklist is filled in, and say plainly anything missing that they'd
+  want to know now. The thorough review, the approval and the merge come
+  in the next daily run (CLAUDE.md, Outside contributors). Say so, and
+  offer to make the small fixes (a changelog entry, a closing keyword)
+  ourselves.
+
+  If it touches security, the workflows, the Dockerfile or the
+  dependencies, label it `needs-maintainer` too. Triage never approves,
+  merges or pushes.
 
 ## Report
 

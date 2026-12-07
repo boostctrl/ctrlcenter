@@ -1,0 +1,38 @@
+name: Claims
+
+# Once a day, claims that went quiet (CLAUDE.md, Outside contributors): an
+# issue claimed with /assign gets a check-in after a week with no pull
+# request or word from its claimer, and is freed a week after that.
+# scripts/claims.sh does the work. Run by hand from the Actions tab, it only
+# says what it would do unless "Act" is ticked.
+on:
+  schedule:
+    - cron: "47 13 * * *" # mid-morning in the US
+  workflow_dispatch:
+    inputs:
+      act:
+        description: Act (otherwise only say what would happen)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: claims
+
+jobs:
+  claims:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/claims.sh
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          DRY_RUN: ${{ (github.event_name == 'schedule' || inputs.act) && '0' || '1' }}
+        run: bash scripts/claims.sh

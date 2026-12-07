@@ -45,16 +45,19 @@ jobs:
               reply "@$AUTHOR, this issue is closed, so there's nothing to take on. Have a look at the open ones."
             elif has "$AUTHOR"; then
               exit 0
+            elif [ "$assignees" = "$GITHUB_REPOSITORY_OWNER" ]; then
+              # The developer's runs assign the owner's account as they start one.
+              reply "@$AUTHOR, we're already working on this one, so it should land soon. Issues labelled \`good first issue\` or \`help wanted\` are set aside for contributors."
             elif [ -n "$assignees" ]; then
               # Named, not mentioned: the holder isn't pinged each time someone asks.
               verb=has; [[ "$assignees" == *,* ]] && verb=have
-              reply "@$AUTHOR, this one is taken: ${assignees//,/, } $verb it. If it goes quiet, ask here whether they're still on it."
+              reply "@$AUTHOR, this one is taken: ${assignees//,/, } $verb it. A claim with no pull request or word for a week gets a check-in, and it's freed a week after that if nobody answers."
             else
               gh api -X POST "repos/$GH_REPO/issues/$ISSUE/assignees" -f "assignees[]=$AUTHOR" > /dev/null
               # GitHub drops an assignee it won't accept instead of failing.
               now=$(gh issue view "$ISSUE" --json assignees --jq '[.assignees[].login] | join(",")')
               if [[ ",$now," == *",$AUTHOR,"* ]]; then
-                reply "It's yours, @$AUTHOR. Thank you! [CONTRIBUTING.md]($GUIDE) covers setting up, the checks a pull request needs, and the changelog line. Comment \`/unassign\` if you can't get to it."
+                reply "It's yours, @$AUTHOR. Thank you! [CONTRIBUTING.md]($GUIDE) covers setting up, the checks a pull request needs, and the changelog line. There's no rush: if a week goes by without a pull request or a word from you, we'll ask whether you're still on it, and after two weeks it's freed for someone else. Comment \`/unassign\` if you can't get to it."
               else
                 reply "@$AUTHOR, GitHub wouldn't assign this to you. A maintainer will sort it out."
               fi

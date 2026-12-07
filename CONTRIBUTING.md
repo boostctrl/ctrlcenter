@@ -6,8 +6,11 @@ CtrlCenter locally, and what a pull request needs before it can be merged.
 ## Picking something to work on
 
 - **An existing issue:** comment `/assign` on an open issue nobody is assigned
-  to, and it's yours. Comment `/unassign` if you can't get to it, so someone
-  else can. Issues labelled
+  to, and it's yours. (One assigned to `boostctrl` is already being worked
+  on.) Comment `/unassign` if you can't get to it, so someone else can. If a
+  week goes by with no pull request or word from you, we'll ask whether
+  you're still on it; after two weeks it's freed for someone else, and you
+  can always `/assign` it again. Issues labelled
   [`good first issue`](https://github.com/boostctrl/ctrlcenter/labels/good%20first%20issue)
   or [`help wanted`](https://github.com/boostctrl/ctrlcenter/labels/help%20wanted)
   are good places to start.
@@ -15,6 +18,16 @@ CtrlCenter locally, and what a pull request needs before it can be merged.
   and say how you'd go about it, so we can agree on the approach before you
   spend time on it.
 - **A security problem:** follow [SECURITY.md](SECURITY.md) instead.
+
+### Take your time
+
+CtrlCenter moves fast: most of its development is done with AI coding
+tools, and a release goes out every week. Don't let that rush you. An issue
+you've claimed is yours, and nobody else works on it while you have it. If
+it was planned for this week's release, it waits for the next one. Your
+pull request won't be turned away for falling behind, either: we bring it up
+to date with `develop`, and offer any small fix it needs, such as the
+changelog line, as a suggestion you can accept.
 
 ## Running it locally
 
@@ -78,8 +91,14 @@ how work flows here.
 
 ## Pull requests
 
-Fill in the template's checklist. A maintainer will review it, and CI must
-pass before it's merged. Contributions are released under the project's
+Fill in the template's checklist, and tick **Allow edits by maintainers** so
+we can keep it up to date. You'll get a first reply within minutes, and a
+thorough review, which runs your change, within about a day. Like most of
+CtrlCenter's development, reviews are done with AI coding tools. Once CI
+passes and the review is happy, it's merged. A change that touches security,
+the workflows, the Dockerfile or the dependencies also waits for the
+project's owner. It's squash-merged, you stay its author, and the release
+notes thank you by name. Contributions are released under the project's
 [MIT license](LICENSE).
 
 CtrlCenter is built mostly with AI coding tools (see the README's

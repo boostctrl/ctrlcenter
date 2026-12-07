@@ -17,12 +17,15 @@ agreed on 2026-12-06:
 - **Decides alone:** bugs, triage, labels and milestones, refactors, dev
   tooling, dependency updates, persona audits, and patch releases for fixes.
 - **Decides and reports:** new features within the direction, the weekly
-  release, and declining a feature request.
+  release, declining a feature request, and approving and merging an
+  outside contributor's pull request once CI passes and it has had a
+  thorough review (see Outside contributors; agreed 2026-12-06).
 - **Asks first:**
   - a breaking change, or a config migration that can't be undone;
   - anything touching security: sign-in, sessions, what's exposed and to whom;
   - the app reaching the internet in a new way (an update check, telemetry);
-  - merging an outside contributor's pull request;
+  - merging an outside contributor's pull request that touches security,
+    the workflows, the Dockerfile or the dependencies;
   - public communication beyond triage (announcements, discussions);
   - deleting anything: branches, tags, releases, issues, people's data;
   - changing this section.
@@ -43,6 +46,54 @@ first" leaves it for the maintainer: its issue gets the `needs-maintainer`
 label and a comment with the question. When the maintainer opens a session
 to see what needs them, the **review** skill gathers that queue, the runs'
 reports and the week's release.
+
+## Outside contributors
+
+They work at a person's pace, and the developer's runs much faster. So
+they're pointed at work the runs aren't about to do, and their work is
+kept from going stale while it waits. CONTRIBUTING.md tells them this.
+
+- **Taking an issue.** A run assigns `boostctrl` to an issue when it
+  starts it, and unassigns it if it stops unfinished, so `/assign` says
+  it's taken. An issue a contributor has claimed is theirs (see Issues).
+- **Claims expire.** After 7 days with no pull request of theirs and no
+  word from them, the Claims workflow asks whether they're still on it.
+  Seven days after that, it frees the issue with thanks, and they can
+  claim it again.
+- **What to offer them.** `good first issue` marks small, self-contained
+  work that needs little of the codebase (a script, a help page, a test).
+  `help wanted` marks work we'd welcome a hand with that isn't planned
+  soon, such as each service still to add as an integration definition
+  once the engine exists (#755). Both go on Backlog issues only, which the
+  runs don't take, so they're set aside for contributors. When the plan
+  needs one, its label comes off as it moves into a milestone, unless
+  someone has claimed it. A small finding nothing this week needs can go
+  to Backlog as a `good first issue`.
+- **Their pull request stays mergeable.** When `develop` moves on, the
+  developer brings it up to date on GitHub (they're asked to allow edits
+  by maintainers), and offers what CLAUDE.md asks for that they missed,
+  such as a changelog entry or a closing keyword, as a suggested change
+  rather than sending it back. It's squash-merged with a message that
+  keeps the rules, and they stay its author.
+- **A thorough review** comes before approving one:
+  - read every changed line;
+  - run the code-review skill at `xhigh`;
+  - run the change: the quality gate, and `npm run look` for anything
+    people see;
+  - check what it adds that could reach out or run code: a dependency, a
+    network call, a script or install hook, a workflow, anything minified
+    or obfuscated;
+  - confirm it does what its issue asks, and nothing more.
+
+  Then approve it on GitHub, saying what was checked, and merge it. If it
+  touches security, the workflows, the Dockerfile or the dependencies,
+  review it the same way, then label it `needs-maintainer` with the
+  review's verdict (Who decides).
+- **Credit.** Their changelog entry ends "Thanks, @name."
+- **A pull request waiting on its author** (changes asked for, no reply)
+  gets a friendly nudge after 14 days. After 30, the developer either
+  finishes it in their name (their commits kept, and credited) or closes
+  it with thanks. Finishing it merges it, so the merge rule applies.
 
 ## Project skills
 
