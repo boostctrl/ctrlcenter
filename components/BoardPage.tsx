@@ -21,6 +21,9 @@ import { CustomizeProvider } from "@/components/Customize";
 import Kiosk from "@/components/Kiosk";
 import Ambient from "@/components/Ambient";
 import SetupDone from "@/components/SetupDone";
+import Link from "next/link";
+import { buttonClasses } from "@/lib/buttons";
+import { setupWaiting } from "@/lib/setup";
 
 // One board, server-rendered (#298): the home page (`boardId` null, the first
 // board this visitor can open) or /b/<id>. A private board is a 404 for
@@ -92,6 +95,7 @@ export default async function BoardPage({
   const widgets = mine ? rows.filter((w) => !w.hidden) : rows;
   const onShow = new Set(widgets.map((w) => w.id));
   const editable = isAdmin && !mine && !kiosk;
+  const waiting = isAdmin ? setupWaiting(config) : null;
   const nav = navPages(config, viewer, start, Boolean(dashboard?.mine));
   const here = mine ? MY_BOARD_HREF : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
   // The greeting is the page's heading; a board without one still names
@@ -151,6 +155,21 @@ export default async function BoardPage({
       {!hasGreeting && <h1 className="sr-only">{boardName(board)}</h1>}
       {/* On the admin's home page until its Got it (#761). */}
       {isAdmin && !kiosk && here === "/" && <SetupDone fromSetup={setupDone} />}
+      {/* Setup left half-way (#789): nothing else on the board leads back
+          to it, least of all on a phone. */}
+      {isAdmin && !kiosk && waiting && (
+        <div role="region" aria-label="Setup" data-setup-waiting className="glass-card flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
+          <p className="min-w-0 flex-[1_1_16rem] text-sm text-ink-90">
+            <strong className="font-semibold">Setup isn&apos;t finished.</strong>{" "}
+            <span className="text-ink-60">
+              It&apos;s waiting at step {waiting.step} of {waiting.of}.
+            </span>
+          </p>
+          <Link href="/admin/setup" className={buttonClasses("primary")}>
+            Continue setup
+          </Link>
+        </div>
+      )}
       <BoardTheme theme={boardTheme} />
       <Dashboard
         // A fresh editor (state, undo stack) per board.

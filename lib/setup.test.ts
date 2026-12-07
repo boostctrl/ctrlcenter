@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { appNameFromUrl, appOfPort, needsSetup, parsePasted } from "./setup";
+import { appNameFromUrl, appOfPort, needsSetup, parsePasted, setupWaiting } from "./setup";
 import { configSchema } from "./schema";
 import { migrateV2toV3 } from "./config-migrate-v3";
 
@@ -58,5 +58,19 @@ describe("pasted apps", () => {
     // A host names itself, whatever its port.
     expect(appNameFromUrl("http://media.lan:8096")).toBe("Media");
     expect(appOfPort(3000)).toBeNull();
+  });
+});
+
+// #789: where a setup left half-way resumes, for the home page's line.
+describe("setupWaiting (#789)", () => {
+  const cfg = (settings: object, apps: unknown[] = []) =>
+    ({ settings, apps, bookmarks: [] }) as unknown as Parameters<typeof setupWaiting>[0];
+  it("names the step it waits at, counted from 1", () => {
+    expect(setupWaiting(cfg({ setupStep: 3 }, [{}]))).toEqual({ step: 4, of: 5 });
+    expect(setupWaiting(cfg({}))).toEqual({ step: 1, of: 5 });
+  });
+  it("is null once it's finished, or for a config written by hand", () => {
+    expect(setupWaiting(cfg({ setupComplete: true, setupStep: 2 }))).toBeNull();
+    expect(setupWaiting(cfg({}, [{}]))).toBeNull();
   });
 });

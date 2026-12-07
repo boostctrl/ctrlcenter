@@ -15,7 +15,7 @@ import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
 import { packByRef, packDesign, packKey, packLightAccents, packScene, type ThemePack } from "@/lib/theme";
 import { ThemeTile } from "@/components/theme-builder/ThemeTile";
 import { PackPreview } from "@/components/theme-builder/PackPreview";
-import { appNameFromUrl, parsePasted } from "@/lib/setup";
+import { SETUP_STEPS, appNameFromUrl, parsePasted } from "@/lib/setup";
 import CitySearch from "./CitySearch";
 import TwoFactor from "./TwoFactor";
 import ReauthDialog from "./ReauthDialog";
@@ -31,7 +31,7 @@ import { UP_OK } from "./apps/appDraft";
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-const STEPS = ["Location and time", "Your first apps", "Status and alerts", "Protect the portal", "A theme"] as const;
+const STEPS = SETUP_STEPS;
 
 // The example config's apps, for "start from a few examples": placeholders to
 // point at your own services later, unmonitored until you do.

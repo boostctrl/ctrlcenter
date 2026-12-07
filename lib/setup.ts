@@ -7,6 +7,16 @@
 import type { Config } from "./schema";
 import { SERVICE_IDS, SERVICE_META } from "./services/ids";
 
+// The setup's steps, in order.
+export const SETUP_STEPS = ["Location and time", "Your first apps", "Status and alerts", "Protect the portal", "A theme"] as const;
+
+// Where an unfinished setup would resume (#789), for the home page's line
+// to an admin: its step, counted from 1, or null when it isn't waiting.
+export function setupWaiting(config: Pick<Config, "settings" | "apps" | "bookmarks">): { step: number; of: number } | null {
+  if (!needsSetup(config)) return null;
+  return { step: Math.min(config.settings.setupStep ?? 0, SETUP_STEPS.length - 1) + 1, of: SETUP_STEPS.length };
+}
+
 export function needsSetup(config: Pick<Config, "settings" | "apps" | "bookmarks">): boolean {
   if (config.settings.setupComplete) return false;
   if (config.settings.setupStep !== undefined) return true;
