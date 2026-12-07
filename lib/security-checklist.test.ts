@@ -336,3 +336,24 @@ describe("isPrivateIp", () => {
     }
   });
 });
+
+// #785: what a signed-out visitor sees, said in the checklist.
+describe("securityChecklist: signed-out visitors (#785)", () => {
+  it("isn't a row without the facts (at boot)", () => {
+    expect(securityChecklist(GREEN).find((r) => r.id === "everyone")).toBeUndefined();
+  });
+
+  it("says when nothing is for everyone", () => {
+    expect(row({ everyone: { apps: 0, bookmarks: 0, boards: [] } }, "everyone")).toMatchObject({ level: "ok", detail: expect.stringContaining("everything is for members") });
+  });
+
+  it("counts what is, and is a worry only once someone signed in from outside", () => {
+    const everyone = { apps: 7, bookmarks: 1, boards: ["Home"] };
+    const inside = row({ everyone, sessions: [{ ip: "192.168.1.5", https: true, forwarded: false }] }, "everyone");
+    expect(inside.level).toBe("ok");
+    expect(inside.detail).toMatch(/^7 apps, 1 bookmark and the Home board are for everyone/);
+    const outside = row({ everyone, sessions: [{ ip: "203.0.113.9", https: true, forwarded: true }] }, "everyone");
+    expect(outside.level).toBe("warn");
+    expect(outside.detail).toContain("from outside your network");
+  });
+});

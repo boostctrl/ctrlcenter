@@ -21,6 +21,10 @@ here.
 - **Recovery codes can be copied or saved.** Turning on two-factor now
   offers **Copy all** and **Download** beside the ten codes, so on a phone
   they no longer take a screenshot. (#790)
+- **The Security checklist says what signed-out visitors see**: how many
+  apps and bookmarks, and which boards, are for everyone. It asks for a
+  look once someone has signed in from outside your network, so it shows on
+  the Overview then. (#785)
 
 ### Changed
 

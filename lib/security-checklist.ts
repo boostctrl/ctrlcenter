@@ -18,6 +18,7 @@ import { credentialStatus, type CredentialStatus } from "./config-crypto";
 import { readConfigOnDisk } from "./config";
 import { expandEnvRefs } from "./secrets";
 import { isPlainHttp } from "./urls";
+import { visibleTo } from "./visibility";
 
 export type ChecklistLevel = "ok" | "warn" | "bad";
 
@@ -71,6 +72,9 @@ export type SecurityFacts = {
   // Whether any TrueNAS integration is set up, and the labels of those
   // reached over plain http (#560).
   truenas: { enabled: boolean; http: string[] };
+  // What a signed-out visitor sees (#785): how many apps and bookmarks are
+  // for everyone, and the boards that are. Left out at boot.
+  everyone?: { apps: number; bookmarks: number; boards: string[] };
 };
 
 // A loopback or private-range address — one a plain-HTTP sign-in from is a
@@ -367,6 +371,34 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
           }
   );
 
+  // What anyone who reaches the site sees (#785), said whether or not it's
+  // a worry: a household's apps are often meant for everyone. A worry once a
+  // session has signed in from outside the private ranges, which says the
+  // site is reached from the internet.
+  if (f.everyone) {
+    const { apps, bookmarks, boards } = f.everyone;
+    const parts = [
+      apps > 0 && (apps === 1 ? "1 app" : `${apps} apps`),
+      bookmarks > 0 && (bookmarks === 1 ? "1 bookmark" : `${bookmarks} bookmarks`),
+      boards.length > 0 && `the ${list(boards)} ${boards.length === 1 ? "board" : "boards"}`,
+    ].filter((p): p is string => Boolean(p));
+    const outside = f.sessions.some((s) => !isPrivateIp(s.ip));
+    rows.push(
+      parts.length === 0
+        ? { id: "everyone", level: "ok", title: "Signed-out visitors", detail: "See no apps, bookmarks or boards: everything is for members." }
+        : {
+            id: "everyone",
+            level: outside && apps + bookmarks > 0 ? "warn" : "ok",
+            title: "Signed-out visitors",
+            detail: `${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`} ${
+              apps + bookmarks + boards.length === 1 ? "is" : "are"
+            } for everyone: anyone who reaches the site sees them, and the status page lists the apps it checks.${
+              outside ? " Someone has signed in from outside your network, so that may include the internet." : ""
+            } Make an app or bookmark Members only in its editor, under Apps or Bookmarks.`,
+          }
+    );
+  }
+
   // Only with a TrueNAS integration: whether its key goes over https (#560).
   // TrueNAS 25.04 and later revoke a key the first time it arrives over http.
   if (f.truenas.enabled) {
@@ -415,7 +447,7 @@ export function truenasFacts(integrations: Config["integrations"]): SecurityFact
 // Gather the facts from the config, the environment and (unless `sessions`
 // is false, as at boot) the live session list.
 export async function collectSecurityFacts(
-  config: Pick<Config, "auth" | "integrations" | "settings">,
+  config: Pick<Config, "auth" | "integrations" | "settings"> & Partial<Pick<Config, "apps" | "bookmarks" | "boards">>,
   opts: { sessions?: boolean } = {}
 ): Promise<SecurityFacts> {
   const labels = integrationLabels(config.integrations);
@@ -450,6 +482,14 @@ export async function collectSecurityFacts(
     },
     adminFallback: adminFallback(config.auth),
     truenas: truenasFacts(config.integrations),
+    everyone:
+      config.apps && config.bookmarks && config.boards
+        ? {
+            apps: visibleTo(config.apps, null).length,
+            bookmarks: visibleTo(config.bookmarks, null).length,
+            boards: visibleTo(config.boards, null).map((b) => b.name || b.id),
+          }
+        : undefined,
   };
 }
 
