@@ -14,6 +14,10 @@ here.
 
 ### Added
 
+- **The admin's Overview says which version is running**, at the foot of
+  the page: "CtrlCenter 3.7.0", or for a nightly its build and the release
+  it follows, "CtrlCenter nightly-20261208 (1a2b3c4), after 3.7.0". It's
+  shown to admins only. The bug report form asks for it. (#815)
 - **Recovery codes can be copied or saved.** Turning on two-factor now
   offers **Copy all** and **Download** beside the ten codes, so on a phone
   they no longer take a screenshot. (#790)

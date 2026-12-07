@@ -15,6 +15,11 @@ on:
         required: false
         type: string
         default: ""
+      build:
+        description: Which build this is when it isn't a release ("nightly-YYYYMMDD <commit>"), shown on the admin's Overview (#815)
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -64,6 +69,8 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            CTRLCENTER_BUILD=${{ inputs.build }}
           # Push an untagged, single-platform image and record its digest; the
           # merge job applies the real tags across both arch digests.
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true

@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.decide.outputs.build }}
+      label: ${{ steps.decide.outputs.label }}
     steps:
       - id: decide
         env:
@@ -52,6 +53,8 @@ jobs:
           else
             echo "Building ${SHA:0:7} (the nightly was ${built:-not built yet})."
             echo "build=true" >> "$GITHUB_OUTPUT"
+            # What the admin's Overview calls it (#815), as its image tag does.
+            echo "label=nightly-$(date -u +%Y%m%d) ${SHA:0:7}" >> "$GITHUB_OUTPUT"
           fi
 
   image:
@@ -63,3 +66,4 @@ jobs:
         type=raw,value=nightly
         type=raw,value=nightly-{{date 'YYYYMMDD'}}
       flavor: latest=false
+      build: ${{ needs.check.outputs.label }}

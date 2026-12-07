@@ -4,6 +4,7 @@ import { requireAdminPage } from "@/lib/api-auth";
 import { ADMIN_HOME, adminTitle, legacyAdminPath } from "@/lib/admin-nav";
 import { overviewForRequest } from "@/lib/admin-overview-server";
 import { listSecurityEvents } from "@/lib/security-events";
+import { appVersion } from "@/lib/version";
 import OverviewPage from "@/components/admin/pages/OverviewPage";
 
 export const metadata: Metadata = { title: adminTitle("overview") };
@@ -29,5 +30,5 @@ export default async function Page({
   // Signing in returns to where the old address led.
   await requireAdminPage(target);
   if (target !== ADMIN_HOME) redirect(target);
-  return <OverviewPage initial={await overviewForRequest()} events={await listSecurityEvents(RECENT)} />;
+  return <OverviewPage initial={await overviewForRequest()} events={await listSecurityEvents(RECENT)} version={appVersion()} />;
 }

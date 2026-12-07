@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import type { AppVersion } from "@/lib/version";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
@@ -64,7 +65,7 @@ function open(initial: Overview, events: SecurityEvent[] = [], shared?: Overview
       }}
       account={{ id: "admin", name: "Admin" }}
     >
-      <OverviewPage initial={initial} events={events} />
+      <OverviewPage initial={initial} events={events} version={version} />
     </AdminShell>
   );
 }
@@ -75,13 +76,25 @@ const item = (id: string) => {
   return within(li);
 };
 
+let version: AppVersion;
 beforeEach(() => {
+  version = { version: "3.6.0", build: null };
   locale.value = { timezone: "UTC", zoneTag: "" };
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("OverviewPage", () => {
+  // #815: the version at the foot, and a nightly's build with it.
+  it("says which version is running, and which nightly", () => {
+    const { unmount } = open(buildOverview(facts({})));
+    expect(main().getByText("CtrlCenter 3.6.0")).toBeTruthy();
+    unmount();
+    version = { version: "3.6.0", build: { tag: "nightly-20261208", commit: "1a2b3c4" } };
+    open(buildOverview(facts({})));
+    expect(main().getByText("CtrlCenter nightly-20261208 (1a2b3c4), after 3.6.0")).toBeTruthy();
+  });
+
   // #747: the site's zone is UTC here; an admin in Berlin reads Berlin's
   // times, named.
   it("words what's coming up in the admin's own zone, and names it", () => {

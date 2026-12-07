@@ -1,5 +1,6 @@
 "use client";
 
+import type { AppVersion } from "@/lib/version";
 import { useState } from "react";
 import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
@@ -117,7 +118,23 @@ function AttentionRow({ item: a, nested = false }: { item: AttentionItem; nested
   );
 }
 
-export default function OverviewPage({ initial, events }: { initial: Overview; events: SecurityEvent[] }) {
+// Which build is running (#815), the way a bug report asks for it: a
+// release's version, or the nightly's tag and commit and the release it
+// follows.
+function versionLine({ version, build }: AppVersion): string {
+  if (!build) return `CtrlCenter ${version}`;
+  return `CtrlCenter ${build.tag}${build.commit ? ` (${build.commit})` : ""}, after ${version}`;
+}
+
+export default function OverviewPage({
+  initial,
+  events,
+  version,
+}: {
+  initial: Overview;
+  events: SecurityEvent[];
+  version: AppVersion;
+}) {
   const { overview: shared } = useAdmin();
   // The page's own reading is fresh on arrival; the frame's takes over as it
   // refreshes.
@@ -251,6 +268,9 @@ export default function OverviewPage({ initial, events }: { initial: Overview; e
           )}
         </Panel>
       </div>
+      <p data-version className="text-xs text-ink-50">
+        {versionLine(version)}
+      </p>
     </AdminPageFrame>
   );
 }

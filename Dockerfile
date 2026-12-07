@@ -20,6 +20,11 @@ ENV PORT=3000
 # interfaces, so the published port and the healthcheck can't reach it.
 ENV HOSTNAME=0.0.0.0
 ENV CONFIG_PATH=/config/config.yaml
+# Which build this is, when it isn't a release (#815): the nightly passes
+# "nightly-YYYYMMDD <commit>", and the admin's Overview shows it beside the
+# version. Empty for a release, whose version says it all.
+ARG CTRLCENTER_BUILD=""
+ENV CTRLCENTER_BUILD=$CTRLCENTER_BUILD
 
 # su-exec lets the entrypoint drop from root to the app user after fixing
 # permissions on the bind-mounted /config volume.
