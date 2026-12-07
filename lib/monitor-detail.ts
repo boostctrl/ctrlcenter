@@ -20,6 +20,7 @@ import { getMonitorSnapshot, guardedClient } from "./monitor";
 import { resolveIntegration } from "./services/resolve";
 import { ServiceError } from "./services/http";
 import { log, errorReason } from "./log";
+import { INTEGRATIONS_PATH } from "./admin-nav";
 
 export type { DetailData };
 
@@ -46,6 +47,16 @@ export type DetailResult = {
   [K in ServiceId]: DetailResultFor<K>;
 }[ServiceId];
 
+// Where a lite integration's page address leads (#755): it has no page of
+// its own, so to the service itself, or to the list when its address isn't
+// one a browser can open, to its settings there. Undefined when the id
+// isn't a lite integration.
+export function liteIntegrationTarget(id: string, integrations: Integration[]): string | undefined {
+  const integration = integrations.find((i) => i.id === id);
+  if (!integration || !SERVICE_META[integration.type].lite) return undefined;
+  return openUrlOf(resolveIntegration(integration).url) ?? `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}`;
+}
+
 function openUrlOf(url: string): string | null {
   try {
     const u = new URL(url.trim());
@@ -70,7 +81,8 @@ export async function getServiceDetail(
   actionsEnabled: boolean
 ): Promise<DetailResult | null> {
   const integration = integrations.find((i) => i.id === id);
-  if (!integration || !isServiceConfigured(integration)) return null;
+  // A lite integration (#755) has no page, so no detail read.
+  if (!integration || !isServiceConfigured(integration) || SERVICE_META[integration.type].lite) return null;
   const head = {
     id,
     service: integration.type,

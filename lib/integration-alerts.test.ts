@@ -5,6 +5,7 @@ import path from "node:path";
 import { configSchema, integrationsUpdateSchema } from "./schema";
 import { SERVICE_IDS, SERVICE_META, alertConditionsOn } from "./services/ids";
 import type { MonitorEntry } from "./monitor";
+import type { LiteSnapshot } from "./services/lite";
 import type { TruenasSnapshot } from "./services/truenas";
 import type { ArrSnapshot } from "./services/arr";
 import type { QbittorrentSnapshot } from "./services/qbittorrent";
@@ -63,6 +64,41 @@ describe("the conditions", () => {
     expect(integrationsUpdateSchema.safeParse([stored]).success).toBe(true);
     expect(integrationsUpdateSchema.safeParse([{ ...stored, alertOn: ["pool"] }]).success).toBe(true);
     expect(integrationsUpdateSchema.safeParse([{ ...stored, alertOn: "pool" }]).success).toBe(false);
+  });
+});
+
+// A lighter integration's health rules (#755): a rule whose request didn't
+// answer is unread, so its warning is neither cleared nor sent again.
+describe("a lite integration's health", () => {
+  const read = CONDITION_READERS.pihole!.health as (d: LiteSnapshot, ctx?: ReaderContext) => ConditionReading | null;
+  const ctx = { integration: { type: "pihole" as const }, known: () => true };
+  const snap = (over: Partial<LiteSnapshot>): LiteSnapshot => ({ fields: [], share: null, trouble: [], ...over });
+
+  it("names each tripped rule, and leaves an unread one alone", () => {
+    const reading = read(snap({ trouble: [{ rule: 0, text: "Blocking is off" }] }), ctx)!;
+    expect([...reading.items.keys()]).toEqual(["rule-0"]);
+    expect(reading.unread).toBeUndefined();
+    const partial = read(snap({ unread: [1] }), ctx)!;
+    expect(partial.unread?.("rule-1")).toBe(true);
+    expect(partial.unread?.("rule-0")).toBe(false);
+  });
+
+  it("is no reading when none of its rules could be read", () => {
+    expect(read(snap({ unread: [0, 1] }), ctx)).toBeNull();
+  });
+
+  it("keeps a warning on through a poll its rule couldn't read, and clears it after", () => {
+    const step = (prev: Map<string, HealthState>, d: LiteSnapshot) => {
+      const reading = read(d, ctx);
+      return reading ? evaluateHealth(prev, [{ integration: "dns", condition: "health", reading }], 1) : { next: prev, events: [] };
+    };
+    const warned = step(new Map(), snap({ trouble: [{ rule: 0, text: "Blocking is off" }] }));
+    expect(warned.events.map((e) => e.type)).toEqual(["warning"]);
+    // Its first rule couldn't be read this time; the other could.
+    const held = step(warned.next, snap({ unread: [0] }));
+    expect(held.events).toEqual([]);
+    const cleared = step(held.next, snap({}));
+    expect(cleared.events.map((e) => e.type)).toEqual(["cleared"]);
   });
 });
 

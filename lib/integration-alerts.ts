@@ -21,8 +21,9 @@ import { integrationPath } from "@/lib/admin-nav";
 import { devicesDown } from "./services/unifi-devices";
 import type { Config, Integration } from "./schema";
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
-import type { ServiceId, ServiceSnapshotMap } from "./services/registry";
-import { alertAfterMinutes, alertConditionsOn } from "./services/ids";
+import type { LiteSnapshot, ServiceId, ServiceSnapshotMap } from "./services/registry";
+import { alertAfterMinutes, alertConditionsOn, LITE_HEALTH_CONDITION, LITE_IDS, SERVICE_META, type LiteServiceId } from "./services/ids";
+import { LITE_CATALOG } from "./services/catalog";
 import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
 import { resolveIntegration } from "./services/resolve";
 import { guardVerdict, sameAddress } from "./vpn-guard";
@@ -112,7 +113,26 @@ function readContainer(items: Map<string, ItemReading>, key: string, what: strin
   } else items.set(key, "hold");
 }
 
+// A lite integration's health rules (#755), as one condition: each rule
+// that trips is a problem, known by its place in the definition, as what it
+// says changes with its count. A rule whose request didn't answer this time
+// is unread, so a warning on it is neither cleared nor sent again; with
+// none read, there's no reading.
+export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
+  const ruleCount = ctx ? (SERVICE_META[ctx.integration.type].lite ? LITE_CATALOG[ctx.integration.type as LiteServiceId].health.length : 0) : 0;
+  const unread = new Set((d.unread ?? []).map((r) => `rule-${r}`));
+  if (unread.size > 0 && unread.size >= ruleCount) return null;
+  return {
+    items: new Map(d.trouble.map((t): [string, ItemReading] => [`rule-${t.rule}`, { bad: true, text: t.text }])),
+    gone: (warned) => `resolved: ${warned}`,
+    ...(unread.size > 0 ? { unread: (item: string) => unread.has(item) } : {}),
+  };
+};
+
 export const CONDITION_READERS: Readers = {
+  ...(Object.fromEntries(LITE_IDS.filter((id) => SERVICE_META[id].alertConditions).map((id) => [id, { [LITE_HEALTH_CONDITION]: liteHealth } as Record<string, Reader<LiteSnapshot>>])) as {
+    [K in LiteServiceId]?: Record<string, Reader<LiteSnapshot>>;
+  }),
   qbittorrent: {
     stalled: (d, ctx) => ({
       items: new Map(d.stalled.map((t): [string, ItemReading] => [t.hash, { bad: true, text: STALLED + t.name }])),

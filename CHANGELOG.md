@@ -14,6 +14,19 @@ here.
 
 ### Added
 
+- **Thirteen more services on the Integrations page.** Pi-hole, Uptime
+  Kuma, Speedtest Tracker, Glances, Beszel, Scrutiny, Immich,
+  Audiobookshelf, Lidarr, Readarr, Prowlarr, Transmission and Deluge
+  connect as lighter integrations: each gets a card with up to four of its
+  numbers (Pi-hole's blocked share and queries, the drives Scrutiny says
+  are failing, the latest speed test, who's listening on Audiobookshelf),
+  the test-connection button, and its problems on the status ring, on the
+  deck's list and the Overview, with an alert for them if you turn it on
+  in its **Alerts** settings. They have no page of their own: **Open**
+  takes you to the service. The Apps page offers to connect them when it
+  finds one running, and importing from Homepage brings their widgets
+  across. Help → Integrations says how to ask for one that's missing.
+  (#755)
 - **The admin's Overview says which version is running**, at the foot of
   the page: "CtrlCenter 3.7.0", or for a nightly its build and the release
   it follows, "CtrlCenter nightly-20261208 (1a2b3c4), after 3.7.0". It's

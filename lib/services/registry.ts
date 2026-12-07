@@ -53,8 +53,14 @@ import { getTautulliDetail, type TautulliDetail } from "./tautulli";
 import { getArrDetail, type ArrDetail } from "./arr";
 import { getUnifiDetail, type UnifiDetail } from "./unifi";
 import type { ResolvedIntegration } from "./resolve";
+import { LITE_IDS, type LiteServiceId } from "./catalog";
+import { getLiteSnapshot, probeLite, type LiteSnapshot } from "./lite";
 
 export { SERVICE_IDS, SERVICE_LABELS, SERVICE_META, type ServiceId };
+export type { LiteSnapshot };
+
+// Every lite type (#755) reads the same way: one engine, its definition.
+type LiteMap<T> = { [K in LiteServiceId]: T };
 
 // What each service's snapshot fetcher yields — the payload its Monitor card
 // receives. Client components may import this with `import type` (erased at
@@ -74,7 +80,7 @@ export type ServiceSnapshotMap = {
   truenas: TruenasSnapshot;
   unifi: UnifiSnapshot;
   gluetun: GluetunSnapshot;
-};
+} & LiteMap<LiteSnapshot>;
 
 // The superset of credential fields a Test-connection probe can carry
 // (mirrors the /api/monitor/test body); each service reads the ones it
@@ -189,6 +195,17 @@ export const SERVICES: {
     detail: (cfg) => getGluetunSnapshot(cfg),
     probe: ({ url, apiKey }) => probeGluetun({ url, apiKey }),
   },
+  ...(Object.fromEntries(
+    LITE_IDS.map((type) => [
+      type,
+      {
+        snapshot: (cfg: ResolvedIntegration) => getLiteSnapshot(type, cfg),
+        // No page of its own: the detail read is the tile's.
+        detail: (cfg: ResolvedIntegration) => getLiteSnapshot(type, cfg),
+        probe: (fields: ProbeFields) => probeLite(type, fields),
+      },
+    ])
+  ) as LiteMap<ServiceDefinition<LiteSnapshot, LiteSnapshot>>),
 };
 
 // An integration is configured when it's enabled and has a URL. An

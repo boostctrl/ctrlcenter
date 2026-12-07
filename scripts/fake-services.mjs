@@ -1144,6 +1144,221 @@ function unifi(path) {
   return undefined;
 }
 
+// --- The lite integrations (#755) ---
+
+// Each answers its definition's requests (lib/services/catalog/), signed in
+// the way that service signs in, with a little of everything worth showing:
+// a system down, a failing indexer, a drive failing its checks.
+const PIHOLE_SID = "fake-pihole-sid";
+const BESZEL_TOKEN = "fake-beszel-token";
+const TRANSMISSION_SESSION = "fake-transmission-session";
+const basicOk = (h) => h.authorization === `Basic ${Buffer.from(`${FAKE_USER}:${FAKE_PASSWORD}`).toString("base64")}`;
+
+const KUMA_MONITORS = ["Home Assistant", "NAS web UI", "Plex", "Nextcloud", "Router", "Off-site backup", "Mail relay", "Printer"];
+function uptimeKuma(now) {
+  const heartbeatList = {};
+  const uptimeList = {};
+  KUMA_MONITORS.forEach((_, i) => {
+    const down = i === 5;
+    heartbeatList[String(i + 1)] = Array.from({ length: 3 }, (_, k) => ({
+      status: down && k === 2 ? 0 : 1,
+      time: new Date(now - (2 - k) * MIN).toISOString().slice(0, 19).replace("T", " "),
+      msg: down && k === 2 ? "connect ETIMEDOUT" : "",
+      ping: 12 + i,
+    }));
+    uptimeList[`${i + 1}_24`] = down ? 0.97 : 1;
+  });
+  return { heartbeatList, uptimeList };
+}
+
+function servarrLite(bare, version, queue, missing, health) {
+  if (bare === "/api/v1/system/status") return { appName: "", version };
+  if (bare === "/api/v1/queue") return { page: 1, pageSize: 1, totalRecords: queue, records: [] };
+  if (bare === "/api/v1/wanted/missing") return { page: 1, pageSize: 1, totalRecords: missing, records: [] };
+  if (bare === "/api/v1/health") return health;
+  return undefined;
+}
+
+// The body of a lite service's request, or undefined when it has none
+// there. `json` is a POST's parsed body.
+function liteBody(service, bare, json, now) {
+  switch (service) {
+    case "pihole":
+      if (bare === "/api/stats/summary")
+        return {
+          queries: { total: Math.round(48_211 * drift()), blocked: Math.round(7_420 * drift()), percent_blocked: 15.4 },
+          clients: { active: 23, total: 31 },
+          gravity: { domains_being_blocked: 1_284_903 },
+        };
+      if (bare === "/api/dns/blocking") return { blocking: "enabled", timer: null };
+      return undefined;
+    case "beszel":
+      if (bare === "/api/collections/systems/records")
+        return {
+          page: 1,
+          totalItems: 5,
+          items: [
+            { name: "nas", status: "up", info: { cpu: 18.2 * drift() } },
+            { name: "proxmox-1", status: "up", info: { cpu: 41.7 * drift(1) } },
+            { name: "proxmox-2", status: "up", info: { cpu: 9.3 } },
+            { name: "pi-garage", status: "down", info: { cpu: 0 } },
+            { name: "media-box", status: "up", info: { cpu: 27 } },
+          ],
+        };
+      return undefined;
+    case "immich":
+      if (bare === "/api/server/statistics")
+        return { photos: 48_302, videos: 2_117, usage: 812 * GB, usageByUser: [{ userName: "a" }, { userName: "b" }, { userName: "c" }] };
+      return undefined;
+    case "lidarr":
+      return servarrLite(bare, "2.9.6.4552", 3, 128, [{ source: "IndexerCheck", type: "warning", message: "No indexers available with RSS sync enabled" }]);
+    case "readarr":
+      return servarrLite(bare, "0.4.10.2734", 0, 42, []);
+    case "prowlarr":
+      if (bare === "/api/v1/system/status") return { version: "1.30.2.4939" };
+      if (bare === "/api/v1/indexer") return Array.from({ length: 9 }, (_, i) => ({ id: i + 1, enable: i !== 8 }));
+      if (bare === "/api/v1/indexerstatus") return [{ indexerId: 4, disabledTill: new Date(now + HOUR).toISOString() }];
+      if (bare === "/api/v1/health") return [{ type: "warning", message: "Indexers unavailable due to failures: Nyaa" }];
+      return undefined;
+    case "transmission":
+      if (bare === "/transmission/rpc" && json?.method === "session-stats")
+        return {
+          result: "success",
+          arguments: {
+            activeTorrentCount: 4,
+            pausedTorrentCount: 2,
+            torrentCount: 11,
+            downloadSpeed: Math.round(6.2 * 1024 ** 2 * drift()),
+            uploadSpeed: Math.round(820 * 1024 * drift(2)),
+          },
+        };
+      return undefined;
+    case "deluge":
+      if (bare === "/json" && json?.method === "web.update_ui")
+        return {
+          id: json.id,
+          error: null,
+          result: {
+            connected: true,
+            stats: { download_rate: Math.round(3.1 * 1024 ** 2 * drift()), upload_rate: Math.round(410 * 1024 * drift(1)) },
+            torrents: Object.fromEntries(
+              ["Downloading", "Downloading", "Seeding", "Seeding", "Seeding", "Paused", "Error"].map((state, i) => [`hash${i}`, { state }])
+            ),
+          },
+        };
+      return undefined;
+    case "glances":
+      // Glances 5's API (version 5), whose lists come wrapped in `data`.
+      if (bare === "/api/5/quicklook") return { cpu: 23.4 * drift(), mem: 61.8, swap: 4.1 };
+      if (bare === "/api/5/load") return { min1: 0.82, min5: 0.71, min15: 0.66, cpucore: 8 };
+      if (bare === "/api/5/fs")
+        return {
+          _key: "mnt_point",
+          data: [
+            { mnt_point: "/", percent: 41.2 },
+            { mnt_point: "/mnt/media", percent: 87.5 },
+          ],
+        };
+      return undefined;
+    case "scrutiny":
+      if (bare === "/api/summary")
+        return {
+          success: true,
+          data: {
+            summary: Object.fromEntries(
+              // sdd fails Scrutiny's thresholds; sde was passed by override
+              // (flag 8), which is no failure; sdg is archived.
+              ["sda", "sdb", "sdc", "sdd", "sde", "sdf", "sdg"].map((name, i) => [
+                `0x5000c500${i}`,
+                {
+                  device: { device_name: name, device_status: i === 3 ? 2 : i === 4 ? 8 : 0, archived: i === 6 },
+                  smart: { temp: 33 + i * 2 },
+                },
+              ])
+            ),
+          },
+        };
+      return undefined;
+    case "speedtest":
+      if (bare === "/api/v1/results/latest")
+        return { data: { id: 812, ping: 11.4, download_bits: 912_400_000, upload_bits: 41_200_000, healthy: true, created_at: iso(now - 40 * MIN) } };
+      return undefined;
+    case "audiobookshelf":
+      if (bare === "/api/libraries") return { libraries: [{ id: "l1", name: "Audiobooks" }, { id: "l2", name: "Podcasts" }] };
+      if (bare === "/api/users/online") return { usersOnline: [{ id: "u1" }, { id: "u2" }], openSessions: [{ id: "s1" }] };
+      return undefined;
+  }
+  return undefined;
+}
+
+// A lite service's request: its sign-in, its credentials, then its body.
+function liteService(service, req, res, bare, now) {
+  const h = req.headers;
+  let raw = "";
+  req.on("data", (c) => (raw += c));
+  req.on("end", () => {
+    let json = null;
+    try {
+      json = raw ? JSON.parse(raw) : null;
+    } catch {
+      // Not JSON: answered as a request without a body.
+    }
+    // Sign-ins.
+    if (service === "pihole" && bare === "/api/auth" && req.method === "DELETE") {
+      res.writeHead(h["x-ftl-sid"] === PIHOLE_SID ? 204 : 401);
+      return res.end();
+    }
+    if (service === "pihole" && bare === "/api/auth") {
+      const valid = json?.password === FAKE_KEY;
+      return send(res, valid ? 200 : 401, { session: { valid, sid: valid ? PIHOLE_SID : null, validity: 1800 } });
+    }
+    if (service === "beszel" && bare === "/api/collections/users/auth-with-password") {
+      if (json?.identity !== FAKE_USER || json?.password !== FAKE_PASSWORD) return send(res, 400, { message: "Failed to authenticate." });
+      return send(res, 200, { token: BESZEL_TOKEN, record: {} });
+    }
+    if (service === "deluge" && bare === "/json" && json?.method === "auth.login") {
+      const ok = json.params?.[0] === FAKE_KEY;
+      return send(res, 200, { id: json.id, error: null, result: ok }, ok ? { "set-cookie": "_session_id=fake-deluge; Path=/json" } : {});
+    }
+    if (service === "transmission" && h["x-transmission-session-id"] !== TRANSMISSION_SESSION) {
+      return send(res, 409, "<h1>409: Conflict</h1>", { "x-transmission-session-id": TRANSMISSION_SESSION });
+    }
+    const ok = {
+      pihole: h["x-ftl-sid"] === PIHOLE_SID,
+      beszel: h.authorization === BESZEL_TOKEN,
+      immich: h["x-api-key"] === FAKE_KEY,
+      lidarr: h["x-api-key"] === FAKE_KEY,
+      readarr: h["x-api-key"] === FAKE_KEY,
+      prowlarr: h["x-api-key"] === FAKE_KEY,
+      transmission: basicOk(h),
+      deluge: /(?:^|;\s*)_session_id=fake-deluge/.test(h.cookie ?? ""),
+      glances: true,
+      scrutiny: true,
+      speedtest: h.authorization === `Bearer ${FAKE_KEY}`,
+      audiobookshelf: h.authorization === `Bearer ${FAKE_KEY}`,
+    }[service];
+    if (!ok) return send(res, 401, { error: "Unauthorized" });
+    const body = liteBody(service, bare, json, now);
+    if (body === undefined) return send(res, 404, { error: "Not found" });
+    send(res, 200, body);
+  });
+}
+
+const LITE_SERVICES = new Set([
+  "pihole",
+  "beszel",
+  "immich",
+  "lidarr",
+  "readarr",
+  "prowlarr",
+  "transmission",
+  "deluge",
+  "glances",
+  "scrutiny",
+  "speedtest",
+  "audiobookshelf",
+]);
+
 // --- The server ---
 
 function send(res, status, body, headers = {}) {
@@ -1245,6 +1460,11 @@ function handle(req, res, actions) {
     });
     return;
   }
+  // The lite integrations (#755). Uptime Kuma's status page is read from
+  // the server's root, as it would be on a real one: its address here is
+  // /uptimekuma/status/home, and the page's JSON is at /api/….
+  if (url.pathname === "/api/status-page/heartbeat/home") return send(res, 200, uptimeKuma(now));
+  if (LITE_SERVICES.has(service)) return liteService(service, req, res, bare, now);
   // The socket proxy asks no one for anything (#650).
   if (service === "docker") {
     const { status, body } = dockerProxy(req.method ?? "GET", path, actions);
@@ -1367,6 +1587,20 @@ export function fakeIntegrations(base) {
     row("npm", "npm", "", login),
     row("unifi", "unifi", "", login),
     row("gluetun", "gluetun", "", key),
+    // The lite integrations (#755).
+    row("pihole", "pihole", "", key),
+    row("uptimekuma", "uptimekuma", "", { url: `${base}/uptimekuma/status/home` }),
+    row("speedtest", "speedtest", "", key),
+    row("glances", "glances", ""),
+    row("beszel", "beszel", "", login),
+    row("scrutiny", "scrutiny", ""),
+    row("immich", "immich", "", key),
+    row("audiobookshelf", "audiobookshelf", "", key),
+    row("lidarr", "lidarr", "", key),
+    row("readarr", "readarr", "", key),
+    row("prowlarr", "prowlarr", "", key),
+    row("transmission", "transmission", "", login),
+    row("deluge", "deluge", "", key),
   ];
 }
 

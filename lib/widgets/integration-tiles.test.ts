@@ -10,7 +10,7 @@ vi.mock("../monitor", () => ({ getMonitorSnapshot }));
 import { PUBLIC_GLANCES, GLANCES, tileContent } from "@/components/monitor/glances";
 import { integrationTiles, shownToGuests } from "./integration-tiles";
 import { integrationSchema, newInstance, type InstanceOf } from "../schema";
-import { SERVICE_IDS, type ServiceId } from "../services/ids";
+import { LITE_IDS, SERVICE_IDS, type ServiceId } from "../services/ids";
 
 const NOW = Date.UTC(2026, 9, 10, 12);
 const L = (what: string) => `LEAK-${what}`;
@@ -107,7 +107,22 @@ const SNAPSHOTS: Record<ServiceId, unknown> = {
     forwardedPort: 51413,
     guarding: { id: "qb", label: L("client"), transferring: true, active: 2, address: { v4: L("home-ip"), v6: null } },
   },
-};
+  // A lite integration's snapshot (#755) is numbers under its definition's
+  // labels, and its rules' own sentences: nothing the service named.
+  ...Object.fromEntries(
+    LITE_IDS.map((id) => [
+      id,
+      {
+        fields: [
+          { label: "Blocked", value: "12.5%", number: 12.5 },
+          { label: "Clients", value: "8", number: 8 },
+        ],
+        share: 0.125,
+        trouble: [{ rule: 0, text: "Blocking is off" }],
+      },
+    ])
+  ),
+} as Record<ServiceId, unknown>;
 
 afterEach(() => vi.clearAllMocks());
 

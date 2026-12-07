@@ -10,7 +10,11 @@
 // themselves are instances (lib/schema/integrations.ts): any number of each
 // type, each with its own id.
 
-export const SERVICE_IDS = [
+import { LITE_CATALOG, LITE_IDS, type LiteServiceId } from "./catalog";
+import { sayRule } from "./catalog/schema";
+
+// The full integrations: each its own client, glance and page.
+export const FULL_SERVICE_IDS = [
   "qbittorrent",
   "sonarr",
   "radarr",
@@ -26,7 +30,13 @@ export const SERVICE_IDS = [
   "unifi",
   "gluetun",
 ] as const;
-export type ServiceId = (typeof SERVICE_IDS)[number];
+export type FullServiceId = (typeof FULL_SERVICE_IDS)[number];
+
+// Every type: the full ones, then the lite ones (#755), each run from a
+// data file (lib/services/catalog/) by one engine, with a tile and no page.
+export const SERVICE_IDS = [...FULL_SERVICE_IDS, ...LITE_IDS] as const;
+export type ServiceId = FullServiceId | LiteServiceId;
+export { LITE_IDS, type LiteServiceId };
 
 // A health condition an integration can send alerts about (#540): its id in
 // the integration's `alertOn` list, and the switch's words. `after` makes it
@@ -41,6 +51,8 @@ export type AlertCondition = {
 
 export type ServiceMeta = {
   label: string;
+  // Run by the definitions engine (#755): a tile, and no page of its own.
+  lite?: true;
   // Which credentials it signs in with: a WebUI login, an API key, or none
   // (a Docker socket proxy, #650, lets in whoever reaches it).
   credentials: "userPass" | "apiKey" | "none";
@@ -66,7 +78,8 @@ export type ServiceMeta = {
   // integration whose id is the type's (the one a 2.x config migrated to).
   // A type added since 3.0 has none.
   legacyEnv?: string;
-  // The key may be left blank: the service can answer without one.
+  // The key may be left blank: the service can answer without one. On a
+  // sign-in type, the sign-in may be (a lite one on basic auth, #755).
   keyOptional?: boolean;
   // Its address is an API with no page of its own to open (Gluetun's control
   // server), so its page offers no "Open …" link.
@@ -124,7 +137,7 @@ export const MONITOR_GROUPS = ["Network", "Storage & Containers", "Media"] as co
 // out means the first integration of the guarded type.
 export const GUARDS_NOTHING = false;
 
-export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
+const FULL_META: Record<FullServiceId, ServiceMeta> = {
   qbittorrent: {
     label: "qBittorrent",
     credentials: "userPass",
@@ -439,6 +452,58 @@ export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
     ],
   },
 };
+
+// The id of a lite type's one alert condition: any of its health rules
+// (#755).
+export const LITE_HEALTH_CONDITION = "health";
+
+// A lite type's facts, from its definition. What it can alert about, beyond
+// being unreachable, is its health rules, as one switch.
+function liteMeta(id: LiteServiceId): ServiceMeta {
+  const d = LITE_CATALOG[id];
+  const meta: ServiceMeta = {
+    label: d.label,
+    lite: true,
+    credentials: d.credentials,
+    intro: d.intro,
+    urlLabel: d.urlLabel,
+    placeholder: d.placeholder,
+    keyHint: d.keyHint,
+    keyLabel: d.keyLabel,
+    usernameLabel: d.usernameLabel,
+    signInHint: d.signInHint,
+    // Basic auth is sent only with a username, so a sign-in may be left blank.
+    keyOptional: d.keyOptional || d.auth.type === "basic" || undefined,
+    insecureTls: d.selfSignedTls,
+    group: d.group,
+    tagline: d.tagline,
+    icon: d.icon,
+    images: d.images,
+    webPorts: d.webPorts,
+    liveMs: d.liveMs,
+  };
+  if (d.health.length > 0) {
+    meta.alertConditions = [
+      {
+        id: LITE_HEALTH_CONDITION,
+        label: `${d.label} reports a problem`,
+        hint: `${d.health.map((h) => sayRule(h.says, null)).join("; ")}. Cleared when it no longer does.`,
+      },
+    ];
+  }
+  // Leave out what the definition doesn't set, as a hand-written entry would.
+  for (const key of Object.keys(meta) as (keyof ServiceMeta)[]) if (meta[key] === undefined) delete meta[key];
+  return meta;
+}
+
+export const SERVICE_META: Record<ServiceId, ServiceMeta> = {
+  ...FULL_META,
+  ...(Object.fromEntries(LITE_IDS.map((id) => [id, liteMeta(id)])) as Record<LiteServiceId, ServiceMeta>),
+};
+
+export function isLiteType(type: ServiceId): type is LiteServiceId {
+  return SERVICE_META[type].lite === true;
+}
 
 // The integration one stands guard over (SERVICE_META's `guards`): the one
 // its `guards` names when that is of the guarded type, the first of that type

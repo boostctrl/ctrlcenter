@@ -407,11 +407,21 @@ export default function IntegrationsManager({
                 onChange={(e) => set({ ...blankIntegration(e.target.value as ServiceId), name: draft.name, url: draft.url })}
                 hint={meta.intro}
               >
-                {SERVICE_IDS.map((t) => (
-                  <option key={t} value={t}>
-                    {SERVICE_META[t].label}
-                    {integrations.some((i) => i.type === t) ? " (another)" : ""}
-                  </option>
+                {/* The full integrations, then the lighter ones (#755). */}
+                {(
+                  [
+                    ["With a page of its own", SERVICE_IDS.filter((t) => !SERVICE_META[t].lite)],
+                    ["A tile and a link", SERVICE_IDS.filter((t) => SERVICE_META[t].lite)],
+                  ] as const
+                ).map(([group, types]) => (
+                  <optgroup key={group} label={group}>
+                    {types.map((t) => (
+                      <option key={t} value={t}>
+                        {SERVICE_META[t].label}
+                        {integrations.some((i) => i.type === t) ? " (another)" : ""}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </SelectField>
             )}
@@ -540,7 +550,7 @@ export default function IntegrationsManager({
             {meta.insecureTls && (
               <ToggleRow
                 label="Allow self-signed certificate"
-                hint="Skip TLS verification for this HTTPS controller. Leave off unless it uses a self-signed certificate."
+                hint="Skip checking its HTTPS certificate. Leave off unless the service uses a certificate of its own making (self-signed)."
                 checked={draft.allowInsecureTls}
                 onChange={(allowInsecureTls) => set({ ...draft, allowInsecureTls })}
               />

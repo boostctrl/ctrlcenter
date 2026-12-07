@@ -1,0 +1,42 @@
+// Scrutiny (#755): its summary of every drive's SMART state, open to
+// whoever reaches its web UI. A drive's device_status is a set of flags:
+// 1 failed SMART, 2 failed Scrutiny's own thresholds (a later flag, 8,
+// marks one passed by override, so it's read by bits, not as "not 0").
+// Archived drives aren't counted.
+import { defineLite } from "./schema";
+
+const DRIVES = "$.data.summary.*.device";
+const KEPT = ".archived != true";
+
+export const scrutiny = defineLite({
+  id: "scrutiny",
+  label: "Scrutiny",
+  tagline: "Drive health",
+  icon: "scrutiny",
+  group: "Storage & Containers",
+  intro: "How many drives it watches, any failing their SMART checks, and the hottest one.",
+  placeholder: "http://192.168.1.10:8080",
+  credentials: "none",
+  images: ["scrutiny", "scrutiny-web", "scrutiny-omnibus"],
+  webPorts: [8080],
+  liveMs: 300_000,
+  requests: {
+    summary: { path: "/api/summary" },
+  },
+  probe: { from: "summary", expect: "$.data.summary" },
+  fields: [
+    { label: "Failing", from: "summary", path: "$.data.summary.*.device.device_status", reduce: "count", where: "& 3" },
+    { label: "Drives", from: "summary", path: DRIVES, reduce: "count", where: KEPT },
+    { label: "Hottest", from: "summary", path: "$.data.summary.*.smart.temp", reduce: "max", format: "celsius" },
+  ],
+  health: [
+    {
+      from: "summary",
+      path: "$.data.summary.*.device.device_status",
+      reduce: "count",
+      where: "& 3",
+      test: "> 0",
+      says: "{n} {drive is|drives are} failing SMART checks",
+    },
+  ],
+});

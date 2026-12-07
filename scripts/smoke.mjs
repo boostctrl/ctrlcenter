@@ -677,6 +677,10 @@ async function adminAddresses(ctx) {
       const at = new URL(page.url());
       if (at.pathname + at.search + at.hash !== to) wrong.push(`${from} led to ${at.pathname + at.search + at.hash}, not ${to}`);
     }
+    // A lighter integration has no page (#755): its address, which the
+    // deck's list and its alerts link to, leads to the service itself.
+    await page.goto(`${base}/admin/integrations/pihole`);
+    if (page.url() !== `${fakeServices.base}/pihole`) wrong.push(`a lighter integration's address led to ${page.url()}, not the service`);
     if (wrong.length) failures.push(`old admin addresses: ${wrong.join("; ")}`);
     else console.log("ok    the old admin addresses lead to the pages that replaced them");
     // A link from before the cards opened their own settings named a card by

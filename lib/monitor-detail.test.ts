@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getServiceDetail } from "./monitor-detail";
+import { getServiceDetail, liteIntegrationTarget } from "./monitor-detail";
 import { swrCache } from "./swr-cache";
 import { integrationSchema, type Integration } from "./schema";
 
@@ -71,5 +71,17 @@ describe("a Gluetun's detail (#205)", () => {
   it("offers no link to open: its address is an API, not a page", async () => {
     expect((await getServiceDetail("vpn", list(), false))?.openUrl).toBeNull();
     expect((await getServiceDetail("qb", list(), false))?.openUrl).toBe("http://qb.local:8080");
+  });
+});
+
+// A lighter integration has no page (#755): no detail read, and its address
+// leads to the service, or to its settings when that isn't one to open.
+describe("a lite integration", () => {
+  const pihole = integrationSchema.parse({ id: "dns", type: "pihole", url: "http://pi.hole/", apiKey: "k" });
+  it("has no detail, and leads to the service", async () => {
+    expect(await getServiceDetail("dns", [pihole], false)).toBeNull();
+    expect(liteIntegrationTarget("dns", [pihole])).toBe("http://pi.hole");
+    expect(liteIntegrationTarget("dns", [{ ...pihole, url: "pi.hole" }])).toBe("/admin/integrations?edit=dns");
+    expect(liteIntegrationTarget("sonarr", [integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://s" })])).toBeUndefined();
   });
 });

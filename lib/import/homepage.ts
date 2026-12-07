@@ -5,6 +5,7 @@
 // CtrlCenter has an integration for become integrations; bookmarks become
 // bookmarks.
 import { SERVICE_META, type ServiceId } from "../services/ids";
+import { LITE_CATALOG } from "../services/catalog";
 import { HTTP_CHECK, UNCHECKED, hasPlaceholder, hostOf, iconFor, isObject, secretValue, text, webAddress, type ReadContext } from "./common";
 import { emptyItems, type ImportCheck, type ImportItems } from "./types";
 
@@ -25,6 +26,20 @@ const WIDGETS: Record<string, ServiceId> = {
   truenas: "truenas",
   unifi: "unifi",
   gluetun: "gluetun",
+  // The lighter integrations (#755).
+  pihole: "pihole",
+  uptimekuma: "uptimekuma",
+  speedtest: "speedtest",
+  glances: "glances",
+  beszel: "beszel",
+  scrutiny: "scrutiny",
+  immich: "immich",
+  audiobookshelf: "audiobookshelf",
+  lidarr: "lidarr",
+  readarr: "readarr",
+  prowlarr: "prowlarr",
+  transmission: "transmission",
+  deluge: "deluge",
 };
 
 // Why an information widget (widgets.yaml) isn't brought in.
@@ -162,18 +177,28 @@ function integration(service: string, w: Record<string, unknown>, out: ImportIte
     return;
   }
   const label = SERVICE_META[type].label;
-  if (hasPlaceholder(w.url)) {
+  if (hasPlaceholder(w.url) || (type === "uptimekuma" && hasPlaceholder(w.slug))) {
     out.skipped.push({ what: `${service}'s ${label} widget`, why: "Its address is a Homepage variable, which CtrlCenter can't read in an address." });
     return;
   }
-  const url = webAddress(w.url);
+  // Uptime Kuma's widget names its status page apart from the address;
+  // CtrlCenter takes the page's own address.
+  const base = webAddress(w.url);
+  const slug = text(w.slug, 100);
+  if (type === "uptimekuma" && base && !slug) {
+    out.skipped.push({ what: `${service}'s ${label} widget`, why: `It names no status page. ${LITE_CATALOG.uptimekuma.slugMissing}.` });
+    return;
+  }
+  const url = type === "uptimekuma" && base ? `${base.replace(/\/+$/, "")}/status/${encodeURIComponent(slug)}` : base;
   if (!url) {
     out.skipped.push({ what: `${service}'s ${label} widget`, why: "It has no web address." });
     return;
   }
   if (out.integrations.some((i) => i.type === type && i.url === url)) return;
   const byKey = SERVICE_META[type].credentials === "apiKey";
-  const key = secretValue(w.key);
+  // Deluge's web password is its key here; Homepage calls it a password.
+  const key = secretValue(type === "deluge" ? w.password : w.key);
+  const signs = SERVICE_META[type].credentials !== "none" && !SERVICE_META[type].keyOptional;
   const user = secretValue(w.username);
   const pass = secretValue(w.password);
   if (byKey && !key.value && !key.file && type === "truenas") {
@@ -186,8 +211,8 @@ function integration(service: string, w: Record<string, unknown>, out: ImportIte
   const notes = [
     ...(envs.length > 0 ? [`Set ${envs.join(" and ")} for CtrlCenter too: it's read the same way.`] : []),
     ...(files.length > 0 ? [`Homepage read ${files.length === 1 ? "a secret" : "its secrets"} from the file ${files.join(" and ")} names: paste ${files.length === 1 ? "it" : "them"} in here.`] : []),
-    ...(byKey && !key.value && !key.file && !SERVICE_META[type].keyOptional ? ["Add its key."] : []),
-    ...(!byKey && !user.value && !user.file ? ["Add its sign-in."] : []),
+    ...(byKey && !key.value && !key.file && signs ? ["Add its key."] : []),
+    ...(!byKey && !user.value && !user.file && signs ? ["Add its sign-in."] : []),
     ...(type === "portainer" && w.env !== undefined ? ["Homepage read one environment; CtrlCenter reads them all."] : []),
   ];
   out.integrations.push({

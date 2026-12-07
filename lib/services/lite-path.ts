@@ -1,0 +1,126 @@
+// Reading values out of a JSON reply for the integration definitions
+// (#755). A small JSONPath subset, a step up from lib/json-query.ts's: as well
+// as `.name`, `[0]` and `["name"]`, it takes `[-1]` (the last item) and `*`
+// or `[*]` (every item of a list, every value of an object), so a path can
+// read several values: `$.items[*].status`, `$.summary.*.temp`,
+// `$.heartbeatList.*[-1].status`. Pure.
+
+import { evaluateJsonQuery, parseJsonQuery, type JsonQuery } from "../json-query";
+
+export type PathStep = string | number | "*";
+const EVERY = "*";
+
+export function parseLitePath(source: string): PathStep[] | { error: string } {
+  const src = source.trim();
+  if (!src.startsWith("$")) return { error: "Start the path with $" };
+  const steps: PathStep[] = [];
+  let i = 1;
+  while (i < src.length) {
+    const rest = src.slice(i);
+    let m: RegExpExecArray | null;
+    if ((m = /^\.\*/.exec(rest)) || (m = /^\[\s*\*\s*\]/.exec(rest))) {
+      steps.push(EVERY);
+    } else if ((m = /^\.([A-Za-z0-9_$-]+)/.exec(rest))) {
+      steps.push(m[1]);
+    } else if ((m = /^\[\s*(-?\d+)\s*\]/.exec(rest))) {
+      steps.push(Number(m[1]));
+    } else if ((m = /^\[\s*(["'])((?:\\.|(?!\1).)*)\1\s*\]/.exec(rest))) {
+      steps.push(m[2].replace(/\\(.)/g, "$1"));
+    } else {
+      return { error: `Can't read the path at position ${i + 1}` };
+    }
+    i += m[0].length;
+  }
+  return steps;
+}
+
+// Every value the path reaches. A path without `*` reaches at most one.
+export function readPath(data: unknown, steps: readonly PathStep[]): unknown[] {
+  let current: unknown[] = [data];
+  for (const step of steps) {
+    const next: unknown[] = [];
+    for (const node of current) {
+      if (node === null || typeof node !== "object") continue;
+      if (step === EVERY) {
+        next.push(...(Array.isArray(node) ? node : Object.values(node)));
+      } else if (typeof step === "number") {
+        if (!Array.isArray(node)) continue;
+        const at = step < 0 ? node.length + step : step;
+        if (at >= 0 && at < node.length) next.push(node[at]);
+      } else if (Object.hasOwn(node, step)) {
+        next.push((node as Record<string, unknown>)[step]);
+      }
+    }
+    current = next;
+  }
+  return current;
+}
+
+export const hasWildcard = (steps: readonly PathStep[]) => steps.includes(EVERY);
+
+// A test written as an operator and a value (`> 0`, `== "error"`), parsed
+// once into lib/json-query's comparison on the value itself; or `& 3`, any
+// of those bits set (a status made of flags). A `.path` before it tests
+// that path inside the value (`.device.archived != true`, for `where`).
+export type Test = { sub: PathStep[] | null } & ({ kind: "compare"; query: JsonQuery } | { kind: "mask"; bits: number });
+
+export function parseTest(source: string): Test | { error: string } {
+  let rest = source.trim();
+  let sub: PathStep[] | null = null;
+  const at = /^\.[A-Za-z0-9_$.-]+/.exec(rest);
+  if (at) {
+    const steps = parseLitePath(`$${at[0]}`);
+    if ("error" in steps) return steps;
+    sub = steps;
+    rest = rest.slice(at[0].length).trim();
+  }
+  const mask = /^&\s*(\d+)$/.exec(rest);
+  if (mask) return { sub, kind: "mask", bits: Number(mask[1]) };
+  const q = parseJsonQuery(`$ ${rest}`);
+  if ("error" in q) return q;
+  if (q.op === null) return { error: "A test needs an operator" };
+  return { sub, kind: "compare", query: q };
+}
+
+export function passes(test: Test, value: unknown): boolean {
+  let v = value;
+  if (test.sub) {
+    const found = readPath(value, test.sub);
+    // Without the path, only "isn't" holds.
+    if (found.length === 0) return test.kind === "compare" && test.query.op === "!=";
+    v = found[0];
+  }
+  if (test.kind === "mask") {
+    const n = asNumber(v);
+    return n !== null && Number.isInteger(n) && (n & test.bits) !== 0;
+  }
+  return evaluateJsonQuery(test.query, v);
+}
+
+export const asNumber = (v: unknown): number | null => {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
+  return null;
+};
+
+export type Reduce = "count" | "sum" | "max" | "min" | "first";
+
+// One value from what a path reached: undefined when there's nothing to say
+// (the path reached nothing, and the reading isn't a count).
+export function reduceValues(values: unknown[], reduce: Reduce | undefined, where: Test | null): unknown {
+  const kept = where ? values.filter((v) => passes(where, v)) : values;
+  switch (reduce) {
+    case "count":
+      return kept.length;
+    case "sum":
+    case "max":
+    case "min": {
+      const nums = kept.map(asNumber).filter((n): n is number => n !== null);
+      if (nums.length === 0) return undefined;
+      if (reduce === "sum") return nums.reduce((a, b) => a + b, 0);
+      return reduce === "max" ? Math.max(...nums) : Math.min(...nums);
+    }
+    default:
+      return kept[0];
+  }
+}

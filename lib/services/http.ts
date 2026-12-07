@@ -135,6 +135,9 @@ export type InsecureResponse = {
   // Raw Set-Cookie headers (an array, unlike fetch's combined single string) —
   // a session login needs the individual cookies intact.
   setCookie: string[];
+  // Any other response header, by name (a session id a service hands back
+  // on a 409, #755).
+  header: (name: string) => string | null;
   text: string;
 };
 
@@ -203,6 +206,10 @@ export async function insecureHttpsRequest(
               status,
               ok: status >= 200 && status < 300,
               setCookie: res.headers["set-cookie"] ?? [],
+              header: (name) => {
+                const v = res.headers[name.toLowerCase()];
+                return v === undefined ? null : Array.isArray(v) ? v.join(", ") : v;
+              },
               text: Buffer.concat(chunks).toString("utf8"),
             });
           })

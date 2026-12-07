@@ -9,7 +9,9 @@
 import { formatCount } from "./kit/format";
 import { devicesDown } from "@/lib/services/unifi-devices";
 import type { ServiceId } from "@/lib/services/ids";
-import type { ServiceSnapshotMap } from "@/lib/services/registry";
+import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
+import { LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
+import { lowerFirst } from "@/lib/services/catalog/schema";
 import type { MonitorEntry } from "@/lib/monitor";
 import { serviceState, type ServiceState } from "@/lib/monitor-state";
 import { formatBytes, formatEta, formatSpeed } from "@/lib/format";
@@ -363,7 +365,37 @@ export const GLANCES: {
     };
   },
   docker: dockerGlance,
+  ...liteGlances(),
 };
+
+// A lite integration's tile (#755): its first field as the headline, with a
+// ring when that's a percentage, the rest as lines, and what its health
+// rules found in red ahead of them. The same for every audience: the fields
+// are what the definition chose to show.
+export function liteGlance(d: LiteSnapshot): Glance {
+  const [head, ...rest] = d.fields;
+  const texts = d.trouble.map((t) => t.text);
+  const trouble = texts.length === 0 ? undefined : texts.length === 1 ? texts[0] : `${texts[0]} (and ${texts.length - 1} more)`;
+  const lines = [
+    ...texts.map(line),
+    ...rest.filter((f) => f.value !== null).map((f) => line(`${f.label} ${f.value}`)),
+  ].slice(0, 3);
+  // The headline's unit goes to its caption, so the number fits its badge:
+  // "912 Mbps" reads 912 over "Mbps download".
+  const [figure, ...unit] = (head?.value ?? "–").split(" ");
+  const caption = lowerFirst(head?.label ?? "");
+  return {
+    center: figure,
+    caption: unit.length > 0 ? `${unit.join(" ")} ${caption}` : caption,
+    ...(d.share !== null ? { ring: d.share } : {}),
+    ...(trouble ? { alert: true, trouble } : {}),
+    lines: lines.length > 0 ? lines : ["Connected"],
+  };
+}
+
+function liteGlances(): { [K in LiteServiceId]: (d: LiteSnapshot) => Glance } {
+  return Object.fromEntries(LITE_IDS.map((id) => [id, liteGlance])) as { [K in LiteServiceId]: (d: LiteSnapshot) => Glance };
+}
 
 // A Docker host's containers (#650): running against the total, the same
 // on the Monitor and on a public tile, as the counts are all it shows.
@@ -617,6 +649,7 @@ export const PUBLIC_GLANCES: {
     };
   },
   docker: dockerGlance,
+  ...liteGlances(),
 };
 
 // A tile's whole content: its state and glance, ready to render. Built on

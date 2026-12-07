@@ -202,7 +202,12 @@ Built with Next.js 16, React 19, and Tailwind v4.
   subtitles, container or bandwidth. **Gluetun** stands guard over the qBittorrent behind
   it: its card and page say whether the VPN tunnel is up and where it comes
   out, and turn red when torrents move while the tunnel is down or from an
-  address that isn't the VPN's. Read-only by default;
+  address that isn't the VPN's. Lighter integrations give a tile with up to
+  four numbers, Test connection, their problems on the status ring and in
+  alerts, and a link to the service, without a page of their own:
+  <!-- lite-integrations -->**Pi-hole, Uptime Kuma, Speedtest Tracker,
+  Glances, Beszel, Scrutiny, Immich, Audiobookshelf, Lidarr, Readarr,
+  Prowlarr, Transmission and Deluge**<!-- /lite-integrations -->. Read-only by default;
   for **qBittorrent, Seerr, Portainer and Docker** you can opt in per integration
   ("Allow actions from the dashboard") to act from the page — pause/resume/delete
   torrents, approve/deny requests, and start/stop/restart containers with a
@@ -515,7 +520,8 @@ integrations:               # the private Integrations page's connections, any
                                      # raises an alert, or an app stops
   # alertOn by type: truenas pool | alert | app; sonarr and radarr health;
   # portainer and docker container; unifi device; qbittorrent stalled | errored;
-  # gluetun tunnel | leak
+  # gluetun tunnel | leak; a lighter integration's health (pihole, beszel,
+  # uptimekuma, …: those that report problems)
   - { id: unifi, type: unifi, url: "https://192.168.1.1",
       username: ctrlcenter, password: "${UNIFI_PASS}",
       alertOn: [device],

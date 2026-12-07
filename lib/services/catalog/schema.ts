@@ -1,0 +1,246 @@
+// Integration definitions (#755): a service described as data, run by one
+// engine (lib/services/lite.ts), so a new service is a short file in this
+// folder rather than a new client. A "lite" integration gets a tile, Test
+// connection, its health on the status ring and the Overview, and alerts;
+// it has no page of its own (a service that earns one becomes a full
+// integration, with its client in lib/services/).
+//
+// Pure data and its schema, safe to import from client components: the
+// admin form and the Monitor face read the labels and hints from here.
+// Definitions ship with the app only; nobody supplies their own.
+
+import { z } from "zod";
+
+// A path into a JSON reply, a small JSONPath subset (lib/services/lite-path.ts):
+// `$.queries.total`, `$.items[0].name`, `$[-1]` (the last), and `*` for every
+// item of a list or every value of an object (`$.items[*].status`,
+// `$.summary.*.temp`). A path with `*` reads several values, which a field
+// or a health rule counts, adds up, or takes the largest of.
+const jsonPath = z.string().regex(/^\$/, "a path starts with $");
+
+// What a value means, for formatting it on the tile.
+//   number   — a plain number, grouped (12,345)
+//   compact  — a large count shortened (12.3k)
+//   percent  — a number that is already a percentage (42.1 → 42.1%)
+//   ratio    — a share from 0 to 1 (0.421 → 42.1%)
+//   bytes    — a size in bytes (1.2 TB)
+//   rate     — bytes a second (12.3 MB/s)
+//   bits     — bits a second (940 Mbps)
+//   ms       — milliseconds (12 ms)
+//   celsius  — a temperature (38 °C)
+// Numbers only, on purpose: a tile set to "Everyone" shows its fields, and
+// a count can't carry a name, a title or an address from the service
+// (lib/widgets/integration-tiles.test.ts).
+export const LITE_FORMATS = ["number", "compact", "percent", "ratio", "bytes", "rate", "bits", "ms", "celsius"] as const;
+
+// How a path that reads several values becomes one:
+//   count — how many there are (with `where`, how many pass it)
+//   sum   — added up
+//   max   — the largest
+//   min   — the smallest
+//   first — the first
+const reduce = z.enum(["count", "sum", "max", "min", "first"]);
+
+// A comparison on a value, written as an operator and a JSON value:
+// `== "error"`, `> 0`, `!= 1`; or `& 3`, which passes when any of those
+// bits is set (a status that is a set of flags).
+const TEST = /^\s*((==|!=|<=|>=|<|>)\s*\S|&\s*\d+\s*$)/;
+const test = z.string().regex(TEST, "a test is an operator and a value, e.g. > 0");
+// What each of several values is counted by: a test on the value, or on a
+// path inside it (`.device.archived != true`). A value without that path
+// passes only `!=`.
+const where = z
+  .string()
+  .refine((s) => TEST.test(s.replace(/^\s*\.[A-Za-z0-9_$.-]+/, "")), "a test, optionally after a .path, e.g. .status == \"up\"");
+
+// One request to the service. `path` is joined to the address the admin
+// saved (or to its origin, with `fromOrigin`), and may hold `{slug}`: the
+// part of the saved address after `/<slugAfter>/` (an Uptime Kuma status
+// page's name, after /status/). `body` is sent as JSON with a POST.
+// `alternates` are tried in turn when the path answers 404 (an older
+// version's API), and the one that answers is kept.
+const request = z.object({
+  path: z.string().regex(/^\//, "a path starts with /"),
+  alternates: z.array(z.string().regex(/^\//)).max(3).optional(),
+  method: z.enum(["GET", "POST"]).default("GET"),
+  body: z.unknown().optional(),
+  fromOrigin: z.boolean().default(false),
+  // Read only when a field or rule needs it, and a failure of an optional
+  // request leaves its fields empty instead of failing the tile.
+  optional: z.boolean().default(false),
+});
+
+// What reads a value from a reply: the request it comes from, the path (or
+// paths, the first that reaches anything: a reply whose shape changed
+// between versions), and how several values become one.
+const measure = {
+  from: z.string().min(1),
+  path: z.union([jsonPath, z.array(jsonPath).min(1).max(3)]),
+  reduce: reduce.optional(),
+  where: where.optional(),
+};
+
+const field = z.object({
+  label: z.string().min(1).max(24),
+  ...measure,
+  format: z.enum(LITE_FORMATS).default("number"),
+  // Multiplied in before formatting (a kilobyte figure to bytes: 1024).
+  scale: z.number().positive().optional(),
+  decimals: z.number().int().min(0).max(3).optional(),
+});
+
+// A health rule: when its test passes, the service needs a look, and `says`
+// is the sentence shown for it: "{n}" is the value read, and "{one|many}"
+// picks by it ("{n} {drive is|drives are} failing").
+const health = z.object({
+  ...measure,
+  test,
+  says: z.string().min(1).max(80),
+});
+
+// Where the credentials go. `key` and `user`/`password` name the
+// integration's own fields (its API key, its username and password).
+//   none    — nothing; the service answers whoever asks
+//   header  — the API key in a header (`X-Api-Key`)
+//   query   — the API key as a query parameter (`?apikey=`)
+//   bearer  — the API key as `Authorization: Bearer …`
+//   basic   — the username and password as basic auth (none while the
+//             username is blank)
+//   session — sign in with a POST, then send what it hands back: a cookie,
+//             or a token from its JSON reply in a header. Signs in again
+//             once when a request is refused (401/403).
+// `csrfHeader` is for a service that refuses a first request with 409 and
+// names a header to send back (Transmission's X-Transmission-Session-Id);
+// it may go with any style.
+const sessionLogin = z.object({
+  path: z.string().regex(/^\//),
+  // The JSON body, with "{username}", "{password}" or "{apiKey}" standing
+  // for the integration's own values.
+  body: z.unknown(),
+  // The token in the reply, and the header that carries it; without one,
+  // the cookies it sets are sent.
+  token: z.object({ path: jsonPath, header: z.string().min(1), prefix: z.string().default("") }).optional(),
+  // A test the reply must pass to count as signed in (Deluge answers 200
+  // with `"result": false` to a wrong password).
+  ok: z.object({ path: jsonPath, test }).optional(),
+  // A token may be missing when the service has no password set (Pi-hole):
+  // carry on without one.
+  tokenOptional: z.boolean().default(false),
+  // The statuses its sign-in answers a wrong password with (PocketBase's
+  // is 400).
+  refused: z.array(z.number().int().min(400).max(499)).default([401, 403]),
+  // A reply that says the session is over although it's a 2xx (Deluge
+  // answers `{"error": {"code": 1}}`): signed in again once, as a 401 is.
+  expired: z.object({ path: jsonPath, test }).optional(),
+  // How long a session is used before a fresh sign-in, in minutes.
+  maxAgeMinutes: z.number().int().min(1).max(1440).default(30),
+  // How to end a session that's no longer used, where the service has few
+  // to hand out (Pi-hole's seats): a request sent with the session.
+  logout: z.object({ path: z.string().regex(/^\//), method: z.enum(["DELETE", "POST", "GET"]) }).optional(),
+});
+
+const auth = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("none") }),
+  z.object({ type: z.literal("header"), name: z.string().min(1) }),
+  z.object({ type: z.literal("query"), name: z.string().min(1) }),
+  z.object({ type: z.literal("bearer") }),
+  z.object({ type: z.literal("basic") }),
+  z.object({ type: z.literal("session"), login: sessionLogin }),
+]);
+
+export const liteDefinitionSchema = z
+  .object({
+    id: z.string().regex(/^[a-z][a-z0-9]*$/),
+    label: z.string().min(1).max(40),
+    tagline: z.string().min(1).max(40),
+    // Its logo in the icon set (dashboard-icons slug).
+    icon: z.string().min(1),
+    group: z.enum(["Network", "Storage & Containers", "Media"]),
+    // The admin form's copy.
+    intro: z.string().min(1),
+    placeholder: z.string().min(1),
+    credentials: z.enum(["userPass", "apiKey", "none"]),
+    keyLabel: z.string().optional(),
+    keyHint: z.string().optional(),
+    keyOptional: z.boolean().optional(),
+    usernameLabel: z.string().optional(),
+    signInHint: z.string().optional(),
+    // The saved address is a page under the service rather than the
+    // service itself (an Uptime Kuma status page): what the field is called.
+    urlLabel: z.string().default("URL"),
+    // Where the page's name is in that address (`status`: …/status/<name>),
+    // for `{slug}`, and what to say when the address names none.
+    slugAfter: z.string().optional(),
+    slugMissing: z.string().optional(),
+    // It may serve https with a certificate of its own making (Pi-hole
+    // does by default): offer "Allow self-signed certificate".
+    selfSignedTls: z.boolean().optional(),
+    // The images it runs from and the ports its page is on (#543).
+    images: z.array(z.string().min(1)).min(1),
+    webPorts: z.array(z.number().int().min(1).max(65535)).optional(),
+    // How often its tile refreshes while a page is open.
+    liveMs: z.number().int().min(5_000).max(300_000),
+    auth: auth.default({ type: "none" }),
+    csrfHeader: z.string().optional(),
+    requests: z.record(z.string(), request),
+    // What Test connection reads, and where in it the version is.
+    probe: z.object({ from: z.string(), expect: jsonPath, version: jsonPath.optional() }),
+    // Up to four, the first the tile's headline.
+    fields: z.array(field).min(1).max(4),
+    health: z.array(health).max(4).default([]),
+  })
+  .superRefine((d, ctx) => {
+    const names = new Set(Object.keys(d.requests));
+    const check = (from: string, path: (string | number)[]) => {
+      if (!names.has(from)) ctx.addIssue({ code: "custom", message: `no request named "${from}"`, path });
+    };
+    check(d.probe.from, ["probe", "from"]);
+    d.fields.forEach((f, i) => check(f.from, ["fields", i, "from"]));
+    d.health.forEach((h, i) => check(h.from, ["health", i, "from"]));
+    if (d.requests[d.probe.from]?.optional) {
+      ctx.addIssue({ code: "custom", message: "the probe's request can't be optional", path: ["probe", "from"] });
+    }
+    const needsKey = ["header", "query", "bearer"].includes(d.auth.type);
+    if (needsKey && d.credentials !== "apiKey") {
+      ctx.addIssue({ code: "custom", message: `${d.auth.type} auth sends the API key: credentials must be apiKey`, path: ["credentials"] });
+    }
+    if (Object.values(d.requests).some((r) => [r.path, ...(r.alternates ?? [])].some((p) => p.includes("{slug}"))) && !d.slugAfter) {
+      ctx.addIssue({ code: "custom", message: "a path with {slug} needs slugAfter", path: ["slugAfter"] });
+    }
+    if (d.auth.type === "basic" && d.credentials !== "userPass") {
+      ctx.addIssue({ code: "custom", message: "basic auth sends a username and password: credentials must be userPass", path: ["credentials"] });
+    }
+  });
+
+// The definition as it's written in a catalog file (defaults may be left
+// out), and as the engine reads it (defaults filled in).
+export type LiteDefinitionInput = z.input<typeof liteDefinitionSchema>;
+export type LiteDefinition = z.output<typeof liteDefinitionSchema>;
+export type LiteFormat = (typeof LITE_FORMATS)[number];
+
+// A health rule's sentence for the value it read: `n` as text, or null for
+// the general form ("Some drives are failing"), as an alert switch's hint
+// puts it.
+export function sayRule(says: string, n: string | number | null): string {
+  const one = n !== null && Number(n) === 1;
+  const text = says.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, single: string, plural: string) => (one ? single : plural));
+  if (n !== null) return text.replaceAll("{n}", String(n));
+  // A figure in brackets goes; any other becomes "some".
+  const general = text.replace(/\s*\([^()]*\{n\}[^()]*\)/g, "").replaceAll("{n}", "some");
+  return general.charAt(0).toUpperCase() + general.slice(1);
+}
+
+// A label inside a sentence: its first letter lowered, unless its first
+// word is an initialism ("API key", "CPU" stay; "Busiest CPU" becomes
+// "busiest CPU").
+export function lowerFirst(label: string): string {
+  const word = label.split(/\s/)[0] ?? "";
+  if (word.length > 1 && word === word.toUpperCase() && /[A-Z]/.test(word)) return label;
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
+// Each catalog file declares its definition through this, which checks it
+// against the schema at compile time and keeps its id's literal type.
+export function defineLite<const I extends string>(def: LiteDefinitionInput & { id: I }): LiteDefinitionInput & { id: I } {
+  return def;
+}

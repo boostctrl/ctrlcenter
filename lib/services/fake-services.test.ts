@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { startFakeServices, fakeIntegrations } from "../../scripts/fake-services.mjs";
-import { SERVICES } from "./registry";
+import { SERVICES, type LiteSnapshot } from "./registry";
+import { LITE_CATALOG, LITE_IDS } from "./catalog";
 import { resolveIntegration } from "./resolve";
 import { integrationSchema, type Integration } from "../schema";
 
@@ -47,6 +48,53 @@ describe("the fake services (#507)", () => {
       expect(nonEmpty(detail)).toBe(true);
     }
   );
+
+  // The lite integrations (#755): every field of every definition reads a
+  // value through the engine, and Test connection passes, so a definition
+  // that asks for something its sample doesn't hold fails here.
+  it.each(LITE_IDS)("serves %s's fields through the engine, and its probe", async (type) => {
+    const integration = integrations.find((i) => i.type === type)!;
+    const cfg = resolveIntegration(integration);
+    const snapshot = (await SERVICES[type].snapshot(cfg)) as LiteSnapshot;
+    expect(snapshot.fields.filter((f) => f.value === null).map((f) => f.label)).toEqual([]);
+    expect(snapshot.fields).toHaveLength(LITE_CATALOG[type].fields.length);
+    const probe = await SERVICES[type].probe({ ...cfg });
+    expect(probe).toMatchObject({ ok: true });
+  });
+
+  it("shows a lite integration's trouble from its sample", async () => {
+    const read = async (type: (typeof LITE_IDS)[number]) =>
+      ((await SERVICES[type].snapshot(resolveIntegration(integrations.find((i) => i.type === type)!))) as LiteSnapshot).trouble.map((t) => t.text);
+    expect(await read("beszel")).toEqual(["1 system is down"]);
+    expect(await read("scrutiny")).toEqual(["1 drive is failing SMART checks"]);
+    expect(await read("uptimekuma")).toEqual(["1 monitor is down"]);
+    expect(await read("prowlarr")).toEqual(["1 indexer is failing"]);
+    expect(await read("pihole")).toEqual([]);
+    // Scrutiny: a drive passed by override (flag 8) isn't failing, and an
+    // archived one isn't counted.
+    const scrutiny = (await SERVICES.scrutiny.snapshot(resolveIntegration(integrations.find((i) => i.type === "scrutiny")!))) as LiteSnapshot;
+    expect(scrutiny.fields.map((f) => [f.label, f.value])).toEqual([
+      ["Failing", "1"],
+      ["Drives", "6"],
+      ["Hottest", "45 °C"],
+    ]);
+  });
+
+  it("says plainly when Uptime Kuma's address isn't a status page's", async () => {
+    const kuma = integrations.find((i) => i.type === "uptimekuma")!;
+    await expect(SERVICES.uptimekuma.snapshot(resolveIntegration({ ...kuma, url: server.base }))).rejects.toThrow(
+      "Use a status page's address, …/status/<name>"
+    );
+  });
+
+  it("refuses a lite integration's wrong credentials in its own words", async () => {
+    const pihole = integrations.find((i) => i.type === "pihole")!;
+    const beszel = integrations.find((i) => i.type === "beszel")!;
+    await expect(SERVICES.pihole.snapshot(resolveIntegration({ ...pihole, apiKey: "wrong" }))).rejects.toThrow(
+      "Sign-in refused — check the app password"
+    );
+    await expect(SERVICES.beszel.snapshot(resolveIntegration({ ...beszel, password: "wrong" }))).rejects.toThrow("Sign-in refused — check the username and password");
+  });
 
   it("answers a wrong key as the real service would", async () => {
     const sonarr = integrations.find((i) => i.type === "sonarr")!;

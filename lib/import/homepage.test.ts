@@ -129,6 +129,8 @@ describe("Homepage's files (#544)", () => {
     expect(integrations).toEqual([
       // Plex's own widget, with its token (#664).
       expect.objectContaining({ type: "plex", name: "", url: "http://plex:32400", apiKey: "plexkey" }),
+      // A lighter integration (#755), from the service's second widget.
+      expect.objectContaining({ type: "immich", name: "Plex", url: "http://immich:2283", apiKey: "", note: "Add its key." }),
       expect.objectContaining({
         type: "sonarr",
         name: "",
@@ -145,9 +147,50 @@ describe("Homepage's files (#544)", () => {
       }),
     ]);
     expect(skipped).toEqual([
-      { what: "Plex's immich widget", why: "CtrlCenter has no integration for it." },
       { what: "NAS's TrueNAS widget", why: "It signs in with a username and password; CtrlCenter signs in to TrueNAS with an API key." },
       { what: "Grafana", why: "Its address is a Homepage variable, which CtrlCenter can't read in an address." },
+    ]);
+  });
+
+  it("brings in the lighter integrations' widgets in their own terms (#755)", () => {
+    const text = `
+- Lab:
+    - Kuma:
+        widget: { type: uptimekuma, url: "http://kuma:3001", slug: home }
+    - Torrents:
+        widget: { type: deluge, url: "http://deluge:8112", password: webpw }
+    - Host:
+        widget: { type: glances, url: "http://glances:61208", metric: cpu }
+    - Drives:
+        widget: { type: scrutiny, url: "http://scrutiny:8080" }
+    - DNS:
+        widget: { type: pihole, url: "http://pihole", key: apppw }
+`;
+    const { integrations } = read([{ name: "services.yaml", text }]);
+    expect(integrations).toEqual([
+      expect.objectContaining({ type: "uptimekuma", url: "http://kuma:3001/status/home" }),
+      expect.objectContaining({ type: "deluge", apiKey: "webpw" }),
+      expect.objectContaining({ type: "glances", url: "http://glances:61208", username: "" }),
+      expect.objectContaining({ type: "scrutiny", url: "http://scrutiny:8080" }),
+      expect.objectContaining({ type: "pihole", apiKey: "apppw" }),
+    ]);
+    // Neither Glances nor Scrutiny need a sign-in, so nothing asks for one.
+    expect(integrations.filter((i) => "note" in i)).toEqual([]);
+  });
+
+  it("skips an Uptime Kuma widget that names no status page, or names it by a variable", () => {
+    const text = `
+- Lab:
+    - Kuma:
+        widget: { type: uptimekuma, url: "http://kuma:3001" }
+    - Kuma2:
+        widget: { type: uptimekuma, url: "http://kuma2:3001", slug: "{{HOMEPAGE_VAR_SLUG}}" }
+`;
+    const { integrations, skipped } = read([{ name: "services.yaml", text }]);
+    expect(integrations).toEqual([]);
+    expect(skipped).toEqual([
+      { what: "Kuma's Uptime Kuma widget", why: "It names no status page. Use a status page's address, …/status/<name>." },
+      { what: "Kuma2's Uptime Kuma widget", why: "Its address is a Homepage variable, which CtrlCenter can't read in an address." },
     ]);
   });
 

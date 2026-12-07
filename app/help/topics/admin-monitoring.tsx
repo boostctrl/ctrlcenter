@@ -2,6 +2,11 @@
 // help page (#277) into its topics; each Part is a section with its own
 // heading and anchor (app/help/ui.tsx).
 import { A, Code, Kbd, LIST_CLASS, P, Part } from "../ui";
+import { ISSUES } from "../HelpChrome";
+import { LITE_CATALOG, LITE_IDS } from "@/lib/services/catalog";
+
+// "A, B and C".
+const listOf = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 export function Checks() {
   return (
@@ -153,6 +158,29 @@ export function Integrations() {
           seconds for the busiest services (qBittorrent, Plex, Tautulli,
           Jellyfin), up to
           half a minute for the slower ones (Sonarr, Radarr, TrueNAS).
+        </P>
+      </Part>
+      <Part title="Lighter integrations">
+        <P>
+          Some services connect more lightly:{" "}
+          {listOf(LITE_IDS.map((id) => LITE_CATALOG[id].label))}. Each gets a
+          card with up to four of its numbers, the same test-connection
+          button, a red ring and a line on the deck&apos;s list when it
+          reports a problem (a system down, a drive failing its checks,
+          blocking turned off), and an alert for that if you turn it on in
+          its <strong>Alerts</strong> settings. They have no page of their
+          own: <strong>Open</strong> takes you to the service itself. The
+          full integrations are the ones people live in, with a page, the
+          detail and, for some, actions.
+        </P>
+        <P>
+          Missing a service you run? Ask for it on{" "}
+          <A href={`${ISSUES}/new?template=feature.yml`} external>
+            GitHub
+          </A>
+          , saying which service and what you&apos;d want to see from it:
+          a lighter integration is a short description of where its numbers
+          are, so a new one is quick to add.
         </P>
       </Part>
       <Part title="Each service's page">

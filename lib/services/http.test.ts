@@ -267,8 +267,12 @@ describe("insecureHttpsRequest", () => {
       status: 200,
       ok: true,
       setCookie: ["TOKEN=jwt; Path=/; HttpOnly", "csrf=1"],
+      header: expect.any(Function),
       text: "hello",
     });
+    // Any other header, by name in any case (a 409's session id, #755).
+    expect(out.header("Set-Cookie")).toBe("TOKEN=jwt; Path=/; HttpOnly, csrf=1");
+    expect(out.header("X-Missing")).toBeNull();
     expect(got).toEqual({ method: "POST", key: "SECRET", body: "u=1" });
   });
 

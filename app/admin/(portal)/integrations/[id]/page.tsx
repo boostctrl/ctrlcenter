@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getSiteConfig } from "@/lib/config";
 import { requireAdminPage } from "@/lib/api-auth";
 import { integrationPath } from "@/lib/admin-nav";
-import { getServiceDetail } from "@/lib/monitor-detail";
+import { getServiceDetail, liteIntegrationTarget } from "@/lib/monitor-detail";
 import { integrationLabels } from "@/lib/services/ids";
 import MonitorDetail from "@/components/monitor/MonitorDetail";
 
@@ -23,6 +23,10 @@ export default async function Page({ params }: Params) {
   const { id } = await params;
   await requireAdminPage(integrationPath(id));
   const site = await getSiteConfig();
+  // A lite integration (#755) has no page: its address leads to the
+  // service.
+  const lite = liteIntegrationTarget(id, site.integrations);
+  if (lite) redirect(lite);
   // An unknown id 404s the same way an unconfigured integration does.
   const result = await getServiceDetail(id, site.integrations, site.twoFactorEnabled);
   if (!result) notFound();
