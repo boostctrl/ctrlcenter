@@ -255,6 +255,11 @@ at your own risk**, and review the code yourself first.
    cp .env.example .env
    # edit .env: set ADMIN_PASSWORD
    ```
+   It's a starting password: once you're in, set your own under **My
+   account → Sign-in**. If the app will be reached directly, without a
+   reverse proxy in front (as at `http://localhost:3000`), also set
+   `TRUSTED_PROXY_HOPS=0` in `.env`, so the login throttle sees each
+   visitor's own address. Behind a proxy, leave it at 1.
 2. Pull and run the published image:
    ```bash
    docker compose pull

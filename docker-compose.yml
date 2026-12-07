@@ -37,3 +37,6 @@ services:
       # Optional: cookie-signing secret. If unset, one is generated on first
       # start and kept in the config volume.
       - SESSION_SECRET=${SESSION_SECRET:-}
+      # Reverse proxies in front of the app, for the login throttle: 1 behind
+      # one (the default), 0 when it's reached directly. See .env.example.
+      - TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-1}

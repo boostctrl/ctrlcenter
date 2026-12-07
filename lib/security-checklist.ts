@@ -120,7 +120,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
             id: "password",
             level: "warn",
             title: "Admin password",
-            detail: "Comes only from ADMIN_PASSWORD. Set one in the portal so it can be changed without a restart and never sits in the container's environment.",
+            detail: "The admin password is still the one from ADMIN_PASSWORD in your .env, which is only a starting point. Set your own under My account → Sign-in, so it can be changed without a restart and doesn't sit in the container's environment.",
           }
         : { id: "password", level: "bad", title: "Admin password", detail: NO_PASSWORD_MESSAGE }
   );

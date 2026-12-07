@@ -18,6 +18,14 @@ here.
   offers **Copy all** and **Download** beside the ten codes, so on a phone
   they no longer take a screenshot. (#790)
 
+### Changed
+
+- **The Quick start says what the Overview will ask about.** It says the
+  `.env` password is a starting point to replace under **My account →
+  Sign-in**, and to set `TRUSTED_PROXY_HOPS=0` when the app is reached
+  without a reverse proxy; `.env.example` and `docker-compose.yml` list the
+  setting. The Overview's password item says the same. (#791)
+
 ### Fixed
 
 - **Backups carry their date.** An export is saved as
