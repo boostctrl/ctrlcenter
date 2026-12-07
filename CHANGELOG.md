@@ -14,6 +14,9 @@ here.
 
 ### Fixed
 
+- **Admin → Monitors fits its table at 1280px.** An app's state and its
+  detail ("Up HTTP 200 · 103 ms") ran past the table's edge; the detail now
+  sits under the word. (#748)
 - **An alert to a port that can't be used fails at once.** A channel whose
   address is on a port web requests aren't allowed to use (9, 25, 6000 and
   the like) was tried again for an hour, reading **Trying again**. It now

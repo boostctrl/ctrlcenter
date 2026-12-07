@@ -113,17 +113,21 @@ export default function ChecksTable({
                       Not checked: no status dot, no row on the status page, no alerts.
                     </td>
                   )}
-                  <td className="px-2 py-2.5 text-right whitespace-nowrap @[46rem]:text-left">
+                  {/* Wide, the detail ("HTTP 200 · 103 ms") wraps under the word
+                      rather than running past the column (#748). */}
+                  <td className="px-2 py-2.5 text-right whitespace-nowrap @[46rem]:text-left @[46rem]:whitespace-normal">
                     {!app.monitor ? (
                       <span className="text-ink-50">Off</span>
                     ) : !checksOn ? (
                       <span className="text-ink-50">Checks are off</span>
                     ) : (
-                      <span className="inline-flex items-center gap-2">
-                        <StateDot status={status} />
-                        {stateWord(status, app.checkType)}
-                        {stateDetail(status) && <span className="hidden text-ink-50 @[46rem]:inline">{stateDetail(status)}</span>}
-                      </span>
+                      <>
+                        <span className="inline-flex items-center gap-2">
+                          <StateDot status={status} />
+                          {stateWord(status, app.checkType)}
+                        </span>
+                        {stateDetail(status) && <span className="hidden pl-[1.125rem] text-xs text-ink-50 @[46rem]:block">{stateDetail(status)}</span>}
+                      </>
                     )}
                   </td>
                 </tr>

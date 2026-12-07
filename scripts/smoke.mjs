@@ -1408,6 +1408,10 @@ async function monitoringPages(ctx) {
     await now("smoke-down", /^Down\s*Connection refused$/);
     await now("smoke-up", /^Up/);
     await now("smoke-maint", /^Maintenance\s*Connection refused$/);
+    // The state's detail wraps under its word instead of running past the
+    // table (#748).
+    const overflow = await page.locator("table:has([data-check])").evaluate((t) => t.scrollWidth - t.parentElement.clientWidth);
+    if (overflow > 1) say(`the Monitors table runs ${overflow}px past its card`);
 
     // Save now sends a change at once, without waiting out the pause.
     const before = (await settings()).statusDefaultRange;
