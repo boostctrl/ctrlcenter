@@ -8,6 +8,7 @@ import { useConfirm } from "./Confirm";
 import { useFocusTrap } from "./useFocusTrap";
 import { controlClasses } from "./ui";
 import { buttonClasses } from "@/lib/buttons";
+import { squareIcon } from "./squareIcon";
 
 const MAX_RESULTS = 120;
 
@@ -72,7 +73,8 @@ export default function IconPicker({
     setUploadError(null);
     try {
       const body = new FormData();
-      body.append("file", file);
+      // A non-square raster is squared here, before it's sent (#838).
+      body.append("file", await squareIcon(file));
       const res = await fetch("/api/icons", { method: "POST", body });
       const data = await res.json().catch(() => null);
       if (!res.ok) {

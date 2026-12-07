@@ -42,7 +42,10 @@ here.
   guided setup half-way sees "Setup isn't finished" at the top of the home
   page, with **Continue setup**, on a phone too. (#789)
 - **Third-party notices.** The image now carries the licence of every
-  package and font it ships, linked from Help → Upgrading. (#838)
+  package and font it ships, each with its full text, linked from Help →
+  Upgrading. The image no longer includes the sharp image library and the
+  native libraries it brought: an uploaded icon that isn't square is now
+  squared in your browser before it's sent, as before. (#838)
 - **Importing from Homepage brings its Docker hosts.** Each host in
   `docker.yaml` with a host and port becomes a Docker integration; one
   reached through a socket on Homepage's machine is listed as left behind,

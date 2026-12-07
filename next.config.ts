@@ -27,6 +27,11 @@ const nextConfig: NextConfig = {
   // it's had its own advisories (AVIF RCE, SVG DoS). Unoptimized means Next
   // doesn't serve that endpoint at all.
   images: { unoptimized: true },
+  // So Next's own copy of sharp, for that optimizer, stays out of the image
+  // too: sharp loads libvips and some two dozen native libraries under LGPL,
+  // MPL and other licences, for a feature turned off here (#838). The admin's
+  // browser squares an uploaded icon instead.
+  outputFileTracingExcludes: { "*": ["node_modules/sharp/**", "node_modules/@img/**", "node_modules/detect-libc/**"] },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

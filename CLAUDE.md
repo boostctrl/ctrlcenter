@@ -220,6 +220,15 @@ legal question.
   fonts under the SIL Open Font License 1.1 or Apache 2.0; code under MIT,
   ISC, BSD or Apache 2.0; images, icons and data under CC0, CC BY (with
   its attribution) or MIT.
+- And on 2026-12-07: **everything that ships is disclosed, and its
+  licence's terms are met. There are no licence exceptions in a release.**
+  `scripts/notices.mjs` runs after every build: it writes the third-party
+  notices (each package and font with its licence's own text) and fails
+  the build on anything it can't disclose, or whose licence asks more than
+  the notice does. The licences it accepts are the list above plus MIT-0,
+  0BSD and PSF-2.0, whose only condition is keeping the notice. A licence
+  with further terms (LGPL, MPL, GPL) doesn't go in unless the maintainer
+  agrees how its terms are met.
 - Leave out anything with an unclear licence, terms of use in place of a
   licence, or a non-commercial, no-derivatives or "personal use" clause.
   Check the licence at its source (the package and the upstream project),
