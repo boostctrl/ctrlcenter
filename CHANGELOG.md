@@ -25,6 +25,9 @@ here.
   overwrites the last. (#787)
 - **The Overview's place names no longer look like buttons.** "Apps",
   "Integrations" and "Alerts" beside each item are plain words now. (#787)
+- **The status page groups its apps at every width.** The groups a phone
+  showed (Media, Infrastructure, …) now head the list on a tablet and a
+  desktop too. (#782)
 - **Admin → Monitors fits its table at 1280px.** An app's state and its
   detail ("Up HTTP 200 · 103 ms") ran past the table's edge; the detail now
   sits under the word. (#748)

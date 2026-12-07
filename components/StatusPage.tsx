@@ -194,193 +194,200 @@ export default function StatusPage({
           {/* A phone's list (#645): a row an app, by group. */}
           <PhoneList apps={apps} order={groups} statuses={statuses} history={history} range={range} />
 
-          <div className="space-y-3 max-sm:hidden">
-            {apps.map((app) => {
-              const s = statuses.get(app.id);
-              const h = history.get(app.id);
-              const uptime = h ? h.uptime[range as keyof UptimeWindows] : null;
-              // The selected range's average latency, keyed exactly like uptime
-              // (the range keys are a subset of the window keys). Null when the
-              // range recorded no up-check latency — we render nothing then.
-              const latency = h ? h.latency[range as keyof LatencyWindows] : null;
-              const series = h?.series[range] ?? [];
-              // How far back this app's data reaches, but only when it's
-              // materially short of the selected window — the data misses more
-              // than 5% of the window's head, so the uptime % covers less range
-              // than the toggle claims (an app watched five minutes reads
-              // "100.0%" over 90d). Null when there's no data at all (since is
-              // null; the % already renders "—") or when coverage is ≥95% of the
-              // window, so a nearly-full window isn't cluttered with the note.
-              const coverageSince =
-                h && h.since != null && h.since - (now - windowMs) > windowMs * 0.05
-                  ? h.since
-                  : null;
-              // The current outage's start as the poller recorded it, but only
-              // when the live check also says down. The live dot/detail come
-              // from the on-demand /api/status check while downSince comes from
-              // the background poller, so for a poll or two they can disagree
-              // (the live check flips first). When the poller hasn't recorded
-              // this outage yet (downSince null) we keep the plain wording rather
-              // than fabricate a duration. `now` ticks, so the duration updates.
-              const outageStart =
-                s && isOutage(s) && h?.downSince != null ? h.downSince : null;
-              const dur = outageStart != null ? downDuration(outageStart, now) : null;
-              // The row's figures, used in two places: the fixed-width right
-              // column from sm up, and the second row below sm. Deliberately
-              // lean (#174): the HTTP status, live latency, and
-              // "Unreachable"/"Checking…" wording that used to render here now
-              // live only on the service's detail page (#150) — the list is
-              // for the glance, the detail page for the diagnosis. The StateDot
-              // already tells up from down at a glance; the one extra thing an
-              // outage shows here is how long it's been going.
-              const figures = (
-                <>
-                  {/* Uptime % and its range-average latency share one line
-                      (#137) — the % anchors it in semibold, the latency trails
-                      muted, so a healthy mature app's column is two lines, not
-                      four. flex-wrap lets an outsized latency value wrap under
-                      the % (still right-aligned) instead of truncating the
-                      fixed-width column. Latency renders only when the range has
-                      a sample, so a range with no latency data shows nothing
-                      (not a dash). */}
-                  <p className="flex flex-wrap items-baseline justify-end gap-x-1 tabular-nums">
-                    <span className="font-semibold">{fmtPct(uptime)}</span>
-                    {latency && (
-                      <span className="text-xs text-ink-45">
-                        · avg {latency.avg} ms
-                      </span>
-                    )}
-                  </p>
-                  {/* How far back the data actually reaches, shown only when the
-                      selected range asks for a longer window than exists (see
-                      coverageSince above). One short muted line like "since Jul
-                      4" ("since 5:04 PM" for the 1h range). Kept as visible text
-                      rather than folded into a tooltip: the at-a-glance honesty
-                      of a young app's "100.0%" is the whole point of #112, and
-                      tooltips are exactly the mouse-only channel #116 retired. */}
-                  {coverageSince != null && (
-                    <p className="text-xs text-ink-45">
-                      since {formatSince(coverageSince, timezone, range, zoneTag)}
-                    </p>
-                  )}
-                  {s?.maintenance && (
-                    <p className="text-xs text-status-info">Under maintenance</p>
-                  )}
-                  {s && isOutage(s) && (
-                    <p
-                      // Absolute outage start on hover, in the visitor's zone,
-                      // so "Down for 23m" reveals exactly when it began. Before
-                      // the poller records the outage there's no honest
-                      // duration yet, so it's just "Down".
-                      title={
-                        outageStart != null
-                          ? `down since ${instantLabel(outageStart, timezone, zoneTag)}`
-                          : undefined
-                      }
-                      className="text-xs text-status-down"
-                    >
-                      {dur ? `Down for ${dur}` : "Down"}
-                      {/* Why its check got no answer (#666). */}
-                      {s.reason && ` · ${s.reason}`}
-                    </p>
-                  )}
-                  {s?.up && s.warning && (
-                    <p className="text-xs text-status-warning">{s.warning}</p>
-                  )}
-                </>
-              );
-              // One strip element for both layouts (like `figures` above), so
-              // the desktop and mobile mounts can't drift apart prop by prop.
-              const timeline = series.length > 0 && (
-                <StatusTimeline
-                  points={series}
-                  timeZone={timezone}
-                  zoneTag={zoneTag}
-                  range={range}
-                  uptimePct={uptime}
-                  since={h?.since ?? null}
-                />
-              );
-              return (
-                <div
-                  key={app.id}
-                  className={`glass-card relative px-5 py-4 transition-colors hover:bg-fg/[0.03] ${
-                    s?.maintenance
-                      ? "ring-1 ring-status-info/30"
-                      : s && !s.up
-                        ? "ring-1 ring-status-down/30"
-                        : s?.warning
-                          ? "ring-1 ring-status-warning/30"
-                          : ""
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    <StateDot status={s} />
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fg/5 ring-1 ring-fg/10">
-                      <Icon icon={app.icon} name={app.name} size={24} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      {/* The whole card opens the per-service detail view
-                          (#150/#181): the name link stays the single tab stop
-                          and stretches its hit area over the card (the card is
-                          `relative`, the link's ::after overlays it), while
-                          the heartbeat strip re-raises itself below so its
-                          per-pill tap/keyboard readouts (#116) keep receiving
-                          their own events instead of the link's. The name
-                          underlines from the link's own hover — which the
-                          overlay extends to the whole card — not the card's,
-                          so it stays quiet while a visitor works the strip. */}
-                      <Link
-                        href={`/status/${app.id}`}
-                        aria-label={`${app.name} — uptime details`}
-                        className="group/name accent-focus rounded-sm outline-none after:absolute after:inset-0"
-                      >
-                        <p className="truncate font-semibold text-ink-90 underline-offset-4 group-hover/name:underline group-focus-visible/name:underline">
-                          {app.name}
-                        </p>
-                      </Link>
-                      <p className="truncate text-sm text-ink-55">
-                        {app.subtitle
-                          ? `${app.subtitle} · ${host(app.url)}`
-                          : host(app.url)}
+          {/* From sm up the cards, by the same groups as a phone's list
+              (#782), each under its name. */}
+          <div className="space-y-6 max-sm:hidden">
+            {groupApps(apps, groups).map((g) => (
+              <section key={g.name} aria-label={g.name || undefined} className="space-y-3">
+                {g.name && <h2 className="px-1 text-xs font-bold tracking-[0.16em] text-ink-70 uppercase">{g.name}</h2>}
+                {g.apps.map((app) => {
+                  const s = statuses.get(app.id);
+                  const h = history.get(app.id);
+                  const uptime = h ? h.uptime[range as keyof UptimeWindows] : null;
+                  // The selected range's average latency, keyed exactly like uptime
+                  // (the range keys are a subset of the window keys). Null when the
+                  // range recorded no up-check latency — we render nothing then.
+                  const latency = h ? h.latency[range as keyof LatencyWindows] : null;
+                  const series = h?.series[range] ?? [];
+                  // How far back this app's data reaches, but only when it's
+                  // materially short of the selected window — the data misses more
+                  // than 5% of the window's head, so the uptime % covers less range
+                  // than the toggle claims (an app watched five minutes reads
+                  // "100.0%" over 90d). Null when there's no data at all (since is
+                  // null; the % already renders "—") or when coverage is ≥95% of the
+                  // window, so a nearly-full window isn't cluttered with the note.
+                  const coverageSince =
+                    h && h.since != null && h.since - (now - windowMs) > windowMs * 0.05
+                      ? h.since
+                      : null;
+                  // The current outage's start as the poller recorded it, but only
+                  // when the live check also says down. The live dot/detail come
+                  // from the on-demand /api/status check while downSince comes from
+                  // the background poller, so for a poll or two they can disagree
+                  // (the live check flips first). When the poller hasn't recorded
+                  // this outage yet (downSince null) we keep the plain wording rather
+                  // than fabricate a duration. `now` ticks, so the duration updates.
+                  const outageStart =
+                    s && isOutage(s) && h?.downSince != null ? h.downSince : null;
+                  const dur = outageStart != null ? downDuration(outageStart, now) : null;
+                  // The row's figures, used in two places: the fixed-width right
+                  // column from sm up, and the second row below sm. Deliberately
+                  // lean (#174): the HTTP status, live latency, and
+                  // "Unreachable"/"Checking…" wording that used to render here now
+                  // live only on the service's detail page (#150) — the list is
+                  // for the glance, the detail page for the diagnosis. The StateDot
+                  // already tells up from down at a glance; the one extra thing an
+                  // outage shows here is how long it's been going.
+                  const figures = (
+                    <>
+                      {/* Uptime % and its range-average latency share one line
+                          (#137) — the % anchors it in semibold, the latency trails
+                          muted, so a healthy mature app's column is two lines, not
+                          four. flex-wrap lets an outsized latency value wrap under
+                          the % (still right-aligned) instead of truncating the
+                          fixed-width column. Latency renders only when the range has
+                          a sample, so a range with no latency data shows nothing
+                          (not a dash). */}
+                      <p className="flex flex-wrap items-baseline justify-end gap-x-1 tabular-nums">
+                        <span className="font-semibold">{fmtPct(uptime)}</span>
+                        {latency && (
+                          <span className="text-xs text-ink-45">
+                            · avg {latency.avg} ms
+                          </span>
+                        )}
                       </p>
-                    </div>
-                    {/* Heartbeat sits inline with the rest of the row on wider
-                        screens (left of the uptime figure); it drops to its own
-                        line below sm where there's no room for it. `relative`
-                        lifts the strip above the stretched link's overlay (same
-                        painting layer, later in the DOM), keeping the pills'
-                        own pointer/keyboard interaction. */}
-                    {timeline && (
-                      <div className="relative hidden shrink-0 sm:block sm:w-44 lg:w-72">
-                        {timeline}
+                      {/* How far back the data actually reaches, shown only when the
+                          selected range asks for a longer window than exists (see
+                          coverageSince above). One short muted line like "since Jul
+                          4" ("since 5:04 PM" for the 1h range). Kept as visible text
+                          rather than folded into a tooltip: the at-a-glance honesty
+                          of a young app's "100.0%" is the whole point of #112, and
+                          tooltips are exactly the mouse-only channel #116 retired. */}
+                      {coverageSince != null && (
+                        <p className="text-xs text-ink-45">
+                          since {formatSince(coverageSince, timezone, range, zoneTag)}
+                        </p>
+                      )}
+                      {s?.maintenance && (
+                        <p className="text-xs text-status-info">Under maintenance</p>
+                      )}
+                      {s && isOutage(s) && (
+                        <p
+                          // Absolute outage start on hover, in the visitor's zone,
+                          // so "Down for 23m" reveals exactly when it began. Before
+                          // the poller records the outage there's no honest
+                          // duration yet, so it's just "Down".
+                          title={
+                            outageStart != null
+                              ? `down since ${instantLabel(outageStart, timezone, zoneTag)}`
+                              : undefined
+                          }
+                          className="text-xs text-status-down"
+                        >
+                          {dur ? `Down for ${dur}` : "Down"}
+                          {/* Why its check got no answer (#666). */}
+                          {s.reason && ` · ${s.reason}`}
+                        </p>
+                      )}
+                      {s?.up && s.warning && (
+                        <p className="text-xs text-status-warning">{s.warning}</p>
+                      )}
+                    </>
+                  );
+                  // One strip element for both layouts (like `figures` above), so
+                  // the desktop and mobile mounts can't drift apart prop by prop.
+                  const timeline = series.length > 0 && (
+                    <StatusTimeline
+                      points={series}
+                      timeZone={timezone}
+                      zoneTag={zoneTag}
+                      range={range}
+                      uptimePct={uptime}
+                      since={h?.since ?? null}
+                    />
+                  );
+                  return (
+                    <div
+                      key={app.id}
+                      className={`glass-card relative px-5 py-4 transition-colors hover:bg-fg/[0.03] ${
+                        s?.maintenance
+                          ? "ring-1 ring-status-info/30"
+                          : s && !s.up
+                            ? "ring-1 ring-status-down/30"
+                            : s?.warning
+                              ? "ring-1 ring-status-warning/30"
+                              : ""
+                      }`}
+                    >
+                      <div className="flex items-center gap-4">
+                        <StateDot status={s} />
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fg/5 ring-1 ring-fg/10">
+                          <Icon icon={app.icon} name={app.name} size={24} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          {/* The whole card opens the per-service detail view
+                              (#150/#181): the name link stays the single tab stop
+                              and stretches its hit area over the card (the card is
+                              `relative`, the link's ::after overlays it), while
+                              the heartbeat strip re-raises itself below so its
+                              per-pill tap/keyboard readouts (#116) keep receiving
+                              their own events instead of the link's. The name
+                              underlines from the link's own hover — which the
+                              overlay extends to the whole card — not the card's,
+                              so it stays quiet while a visitor works the strip. */}
+                          <Link
+                            href={`/status/${app.id}`}
+                            aria-label={`${app.name} — uptime details`}
+                            className="group/name accent-focus rounded-sm outline-none after:absolute after:inset-0"
+                          >
+                            <p className="truncate font-semibold text-ink-90 underline-offset-4 group-hover/name:underline group-focus-visible/name:underline">
+                              {app.name}
+                            </p>
+                          </Link>
+                          <p className="truncate text-sm text-ink-55">
+                            {app.subtitle
+                              ? `${app.subtitle} · ${host(app.url)}`
+                              : host(app.url)}
+                          </p>
+                        </div>
+                        {/* Heartbeat sits inline with the rest of the row on wider
+                            screens (left of the uptime figure); it drops to its own
+                            line below sm where there's no room for it. `relative`
+                            lifts the strip above the stretched link's overlay (same
+                            painting layer, later in the DOM), keeping the pills'
+                            own pointer/keyboard interaction. */}
+                        {timeline && (
+                          <div className="relative hidden shrink-0 sm:block sm:w-44 lg:w-72">
+                            {timeline}
+                          </div>
+                        )}
+                        {/* Fixed width so the heartbeat's right edge — and thus the
+                            whole strip — lands in the same place on every row,
+                            regardless of how wide the uptime figure or detail text
+                            is. Only from sm up: below that the strip wraps anyway,
+                            so the reserved 128px only squeezed the name to a stub
+                            ("Home A…") — there the figures move to the second row
+                            and the name gets the full width (#110). From lg up the
+                            column has room for "100.0% · avg 116 ms" on one line,
+                            so rows don't wrap by how many digits their latency
+                            has. */}
+                        <div className="hidden w-32 shrink-0 text-right sm:block lg:w-40">
+                          {figures}
+                        </div>
                       </div>
-                    )}
-                    {/* Fixed width so the heartbeat's right edge — and thus the
-                        whole strip — lands in the same place on every row,
-                        regardless of how wide the uptime figure or detail text
-                        is. Only from sm up: below that the strip wraps anyway,
-                        so the reserved 128px only squeezed the name to a stub
-                        ("Home A…") — there the figures move to the second row
-                        and the name gets the full width (#110). From lg up the
-                        column has room for "100.0% · avg 116 ms" on one line,
-                        so rows don't wrap by how many digits their latency
-                        has. */}
-                    <div className="hidden w-32 shrink-0 text-right sm:block lg:w-40">
-                      {figures}
+                      <div className="mt-3 flex items-end gap-4 sm:hidden">
+                        {/* Same `relative` lift as the desktop strip mount. The
+                            figures stay under the overlay on purpose: they're
+                            display text, and a tap there should open the detail
+                            page like the rest of the card. */}
+                        <div className="relative min-w-0 flex-1">{timeline}</div>
+                        <div className="shrink-0 text-right">{figures}</div>
+                      </div>
                     </div>
-                  </div>
-                  <div className="mt-3 flex items-end gap-4 sm:hidden">
-                    {/* Same `relative` lift as the desktop strip mount. The
-                        figures stay under the overlay on purpose: they're
-                        display text, and a tap there should open the detail
-                        page like the rest of the card. */}
-                    <div className="relative min-w-0 flex-1">{timeline}</div>
-                    <div className="shrink-0 text-right">{figures}</div>
-                  </div>
-                </div>
-              );
-            })}
+                  );
+                })}
+              </section>
+            ))}
           </div>
         </>
       )}
@@ -397,6 +404,24 @@ export function lastAnswer(s: AppStatus | undefined): string {
   const state = s.up ? "up" : "down";
   // A check that got no answer says why, when it knows (#666).
   return s.status ? `${state} · ${s.status}` : !s.up && s.reason ? `${state} · ${reasonInSentence(s.reason)}` : state;
+}
+
+// The apps by group (#645, #782): the groups in the site's order, then any
+// it doesn't list (the apps in none); the apps in the site's order within
+// each.
+function groupApps(apps: StatusAppMeta[], order: string[]): { name: string; apps: StatusAppMeta[] }[] {
+  const groups: { name: string; apps: StatusAppMeta[] }[] = [];
+  for (const app of apps) {
+    const name = app.group ?? "";
+    const g = groups.find((x) => x.name === name);
+    if (g) g.apps.push(app);
+    else groups.push({ name, apps: [app] });
+  }
+  const rank = (name: string) => {
+    const i = order.indexOf(name);
+    return i < 0 ? order.length : i;
+  };
+  return groups.sort((a, b) => rank(a.name) - rank(b.name));
 }
 
 // The status list on a phone (#645): a row an app, with its name, its last
@@ -417,20 +442,7 @@ function PhoneList({
   history: Map<string, AppHistory>;
   range: StatusRangeKey;
 }) {
-  // The groups in the site's order, then any it doesn't list (the apps in
-  // none); the apps in the site's order within each.
-  const groups: { name: string; apps: StatusAppMeta[] }[] = [];
-  for (const app of apps) {
-    const name = app.group ?? "";
-    const g = groups.find((x) => x.name === name);
-    if (g) g.apps.push(app);
-    else groups.push({ name, apps: [app] });
-  }
-  const rank = (name: string) => {
-    const i = order.indexOf(name);
-    return i < 0 ? order.length : i;
-  };
-  groups.sort((a, b) => rank(a.name) - rank(b.name));
+  const groups = groupApps(apps, order);
   return (
     <div className="flex flex-col gap-5 sm:hidden">
       {groups.map((g) => (
