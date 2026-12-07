@@ -140,6 +140,18 @@ if (!process.env.SMOKE_ASSEMBLED) {
   );
 }
 
+// A whole run starts from an empty folder of its browser's pictures (#821),
+// so a page renamed or removed leaves no stale picture behind: the WebKit
+// run's are named webkit-* (or *-webkit), and each run clears only its own. A lone
+// --shard run keeps what's there, since the other shards' pictures are
+// still current (CI's shards each start from a fresh checkout).
+if (!SHARD && fs.existsSync(OUT)) {
+  for (const f of fs.readdirSync(OUT)) {
+    const webkit = f.startsWith("webkit-") || f.endsWith("-webkit.png");
+    if (f.endsWith(".png") && webkit === (BROWSER === "webkit")) fs.rmSync(path.join(OUT, f), { force: true });
+  }
+}
+
 if (BROWSER === "chromium" && !SHARD && SHARDS > 1) process.exit(await runShards(SHARDS));
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrlcenter-smoke-"));
