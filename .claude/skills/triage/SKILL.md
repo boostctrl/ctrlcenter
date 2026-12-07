@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Triage newly opened issues and pull requests (labels, a milestone, the duplicate search, a first look at an outside contributor's pull request). Started by a cloud scheduled task when one is opened, and used by the daily run for what came in overnight.
+description: Triage newly opened issues and pull requests (labels, a milestone, the duplicate search, a first look at an outside contributor's pull request). Started every hour by a cloud scheduled task, and used by the daily run for what came in overnight.
 ---
 
 # Triage
@@ -14,10 +14,21 @@ nothing.
 
 ## Which
 
-The GitHub event that started the run names the issue or pull request.
-When it doesn't, triage every open issue without a milestone, and every
-open pull request from an outside contributor that has no reply from
-`boostctrl` yet.
+A scheduled task starts this run every hour; nothing names an issue for
+it. Triage every open issue without a milestone, and every open pull
+request from an outside contributor that has no reply from `boostctrl`
+yet:
+
+```sh
+gh issue list --repo boostctrl/ctrlcenter --state open --search "no:milestone" --limit 100
+gh pr list --repo boostctrl/ctrlcenter --state open --limit 50
+```
+
+Issues the developer filed already carry a milestone, so most hours this
+finds nothing. Then stop at once, with a one-line report ("Nothing new to
+triage."): an hourly run that finds nothing should cost next to nothing.
+When the maintainer names an issue or a pull request in the prompt,
+triage that one.
 
 ## An issue
 

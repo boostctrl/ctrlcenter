@@ -39,8 +39,8 @@ that wrote it.
 
 Scheduled tasks in the cloud start the developer with nobody at the
 keyboard: the **daily-run** skill once a day (the week's milestone, and on
-Sundays getting the release ready), and the **triage** skill when an issue
-or a pull request is opened. They push to `develop` only; the release is
+Sundays getting the release ready), and the **triage** skill every hour,
+for issues and pull requests opened since. They push to `develop` only; the release is
 cut on the maintainer's machine. A run that reaches something under "Asks
 first" leaves it for the maintainer: its issue gets the `needs-maintainer`
 label and a comment with the question. When the maintainer opens a session

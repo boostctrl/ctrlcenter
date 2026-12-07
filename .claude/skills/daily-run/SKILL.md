@@ -103,9 +103,24 @@ no tracker, the order the table names them), and for each:
    (a config key, a file format) or can't be undone, write the proposal in
    the issue, label it `needs-maintainer`, and take the next issue.
 3. Build it with the project skills (land, visual-verify, new-widget,
-   new-scene), run the full quality gate, commit as CLAUDE.md says, push to
-   `develop`, and wait for CI to go green. A larger change gets a
-   code-review pass before it lands.
+   new-scene) and run the full quality gate. Then, before anything is
+   pushed:
+   - **A larger change is reviewed first** (a few hundred lines, or a new
+     engine, file format, service client or anything near sign-in): run
+     the code-review skill over the whole diff, fix what it finds, and run
+     the gate again. What reaches `develop` is the reviewed change, never
+     the draft with its fixes following it in a later push (#755 landed
+     a 2,500-line engine fourteen minutes ahead of its review's fixes).
+   - **Every commit pushed builds on its own.** The nightly, a release
+     and a later bisect can land on any one of them. When a change spans
+     several commits, check each one (`git rebase -x "npm run typecheck
+     && npm run build" <base>`), and push them together, once the gate
+     has passed on the last. A commit that relies on a file a later one
+     removes, or adds, is reordered or folded in first (16994cf failed
+     its build on a file its successor deleted).
+
+   Then commit as CLAUDE.md says, push to `develop`, and wait for CI to go
+   green.
    - **An issue labelled `design`** (how something looks: themes, fonts,
      scenes, layouts) is built by a subagent on Fable, which the
      maintainer chose for visual work: the Agent tool with model `fable`
