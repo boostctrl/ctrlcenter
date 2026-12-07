@@ -14,101 +14,13 @@ here.
 
 ### Added
 
-- **A nightly image.** `ghcr.io/boostctrl/ctrlcenter:nightly` is built from
-  the development branch each night it changes, to try what's coming before
-  its release. It can break, and a config it moves to a newer version won't
-  open in an older release: copy `config/` first, and keep `latest` where you
-  depend on it. Releases now come out weekly.
-
-### Fixed
-
-- **The Overview's Integrations numbers add up.** It could read "9 of 15
-  healthy · 7 need a look" while the sidebar said 6 problems. Now it reads
-  "9 of 15 healthy · 6 need attention, 1 worth a look": the ones that need
-  attention are those the sidebar and the Problems filter count, and one
-  worth a look is working with something to note. (#757)
-- **qBittorrent's card says when a torrent is stalled or errored while
-  others download.** It only said so when nothing was downloading; now it
-  takes the place of the progress line. (#722)
-- Gluetun's page says its count is of torrents **downloading, stalled or
-  seeding**: stalled ones were counted but not named. (#733)
-- Help no longer says every outage offers **Add note**: only one that has
-  ended does. For one still going on, post an incident announcement.
-- **Signed out, a new install's home page asks you to sign in.** Setup's
-  apps are for members, so a visitor saw "Nothing here yet. Add your first
-  app or bookmark." Now it says to sign in to see the dashboard's apps,
-  with a link. A member with nothing to see is no longer offered to add
-  apps. (#758)
-- **Setup no longer gives a pasted app another brand's logo.** An app at
-  `cloud.home.lan` got Alibaba Cloud's, a NAS TerraMaster's, a wiki
-  Wiki.js's: the icon set lists such everyday words for its own icons. They
-  now get a letter tile, here and in discovery and the importers. (#759)
-- **Your own look can be edited and saved.** A look that no theme holds now
-  has **Edit your own look**, with **Save as my theme**. Pressing a theme
-  over it asks first, as **Use the site's theme** does, since it can't be
-  recovered. (#760)
-- **Setup's closing note says where your apps are.** It sent you to **Edit
-  this dashboard**, which arranges the cards but can't rename an app or
-  change its icon: it now links **Apps** in the admin for that, and on a
-  phone says the editor is under **Boards**. It also stays on the home
-  page until you press **Got it**. (#761)
-- A new install's weather names its place, **Washington, District of
-  Columbia, US**, until you choose another, where it said only "54°".
-  (#762)
-- **A username typed while the sign-in page loads is kept.** On a slow
-  first load it was wiped as the page came alive. (#763)
-- After your password, the **Authentication code** field has the cursor,
-  ready to type in. (#764)
-- **Edit** on a theme takes you into its editor: focus stayed on the button,
-  scrolled out of sight. (#765)
-- The sign-in and setup pages have their own titles in the browser's tab
-  and history, where both said the dashboard's. (#770)
-- **A new push check waits for its first ping.** One nothing had pinged yet
-  read Up at "100% · 0 ms", or Down, depending on how long the server had
-  been running. It now says **Waiting for the first ping**, counts no
-  uptime and sends no alert until a ping comes or its interval passes
-  without one. Push checks no longer show a response time, since a ping
-  has none. (#766)
-- **The status page doesn't say all is well during an incident.** While an
-  incident announcement is active, its headline and the status pill take
-  the incident's title (or "Incidents in progress", for more than one), in
-  amber, rather than "All systems operational". (#767)
-- **Recent activity says which integration's key changed,** "Integration
-  address or credentials changed: Sonarr", and now also records a change
-  to an alert channel's address or credentials, naming the channel. (#768)
-- An uptime timeline's **worst stretch** no longer starts before an app's
-  first check or ends later than now. (#769)
-- **An app's status page says when its outage began,** "Down since 12:26
-  PM, for 3m", in the header rather than in a tooltip a phone can't show.
-  On a phone, **Updated** sits under the state instead of squeezing it into
-  a narrow column. "Updated 4m ago" no longer sits beside "for 3m": both
-  now count whole minutes. (#771)
-- **Names fit better on a phone.** Two-across app tiles give a name two
-  lines, where "AdGuard Home" read "AdGuard…". On Integrations, the ring is
-  smaller and sits beside the verdict, so the numbers start on the first
-  screen, and the tiles, torrent names and stream rows wrap to a second
-  line instead of cutting off the quality, the device or **Remote**.
-  Customize's **Done** is a full-size tap target. (#772)
-- A person's **API tokens**, under **Sessions & tokens** in People, say
-  when they expire, "expires in 2d", where every one said "expires just
-  now".
-- **An imported keyword check counts only a working page as up,** a 2xx or
-  3xx answer, as one you add by hand does. It passed on any answer, even an
-  error page that happened to hold its word. (#710)
-- **The site menu closes when you Tab out of it,** where it stayed open
-  over whatever had focus. (#773)
-- **The search field shows the same focus ring as every other control,**
-  where it had a faint edge that was hard to see on a light theme. (#774)
-## [3.6.0-rc.1] - 2026-12-06
-
-### Added
-
 - **qBittorrent tells you about errored torrents.** A torrent in error, or
   whose files are missing, now has an alert of its own: turn on **A torrent
   errors** in the integration's **Alerts**. It's also listed under the
   Integrations page's problems. A stalled download is no longer counted as
-  downloading on the tile, the card and the page: it's counted as stalled.
-  (#722)
+  downloading on the tile, the card and the page: it's counted as stalled,
+  and the card says when one is stalled or errored even while others
+  download. (#722)
 - **UniFi can let some devices be offline.** Wi-Fi cameras and other gear
   that comes and goes turned UniFi's tile red. Set **Devices allowed
   offline** in the integration's **Dashboard** settings, and until more
@@ -173,6 +85,11 @@ here.
   channel, and Alerts carries a count in the sidebar. A channel's **Send
   test** now shows in its **Recent deliveries**, so once you've fixed it,
   a test that gets through clears the warning. (#753)
+- **A nightly image.** `ghcr.io/boostctrl/ctrlcenter:nightly` is built from
+  the development branch each night it changes, to try what's coming before
+  its release. It can break, and a config it moves to a newer version won't
+  open in an older release: copy `config/` first, and keep `latest` where you
+  depend on it. Releases now come out weekly.
 
 ### Changed
 
@@ -192,9 +109,11 @@ here.
   account → Look**, pressing a theme also opened its editor, which on a
   phone made the page several screens long when you only wanted to
   switch. Now a press only puts the theme on, and **Edit** at the top
-  opens its editor as a second step. With the editor closed,
+  takes you into its editor as a second step. With the editor closed,
   **Dark** and **Light** sit at the top, to choose which look a theme
-  goes on. (#717)
+  goes on. A look that no theme holds has **Edit your own look**, with
+  **Save as my theme**, and pressing a theme over it asks first, as **Use
+  the site's theme** does, since it can't be recovered. (#717, #760, #765)
 - **API tokens, the README and "Open an issue" are for admins.** They're
   for whoever runs the install, so a member's **My account** no longer has
   **API tokens**, and Help no longer ends with the project's README and
@@ -207,16 +126,22 @@ here.
   paste in at setup or import is seen by the accounts that sign in, and
   not by signed-out visitors. Apps and bookmarks you already have keep
   what they were. On a wall tablet or kiosk that isn't signed in, set a
-  new app to **Everyone** for it to show there. (#720)
+  new app to **Everyone** for it to show there. Signed out, a home page
+  whose apps are all for members asks you to sign in to see them, with a
+  link, rather than saying there's nothing here; a member with nothing to
+  see is no longer offered to add apps. (#720, #758)
 - **Setup ends on your new dashboard.** Finishing the guided setup now opens
-  the dashboard it just made, with a short note on where the admin is,
-  rather than the admin's Overview. Skip setup still goes to the Overview.
-  (#687)
+  the dashboard it just made, rather than the admin's Overview, with a note
+  that stays until you press **Got it**: it links **Apps** in the admin, to
+  rename an app or change its icon, and on a phone says the layout editor
+  is under **Boards**. Skip setup still goes to the Overview. (#687, #761)
 - **Setup's pasted apps come out tidier.** An app pasted as only an IP
   address is named by its port when that's well known (8096 is Jellyfin,
   32400 Plex, 8989 Sonarr and so on), each app gets its icon when the icon
   set has one for its name, and the preview names any line it skipped
-  because it isn't an address. (#685)
+  because it isn't an address. A name that's an everyday word, such as
+  cloud, nas or wiki, gets a letter tile rather than another brand's logo,
+  here, in discovery and in the importers. (#685, #759)
 - **Setup shows what a theme looks like.** Its theme step now shows each
   theme's card in its own design over its scene, dark and light, and the
   one you pick as a preview of the dashboard in both modes, rather than
@@ -277,7 +202,8 @@ here.
   address says so: "Near Arlington, US", and on the weather page "from your
   connection". A location set by typing its coordinates names no place, as
   before, and one kept from an earlier version has no name until you pick
-  its city again. (#741)
+  its city again. A new install's weather names its place, **Washington,
+  District of Columbia, US**, until you choose another. (#741, #762)
 
 ### Fixed
 
@@ -297,8 +223,8 @@ here.
   you choose one. The field now holds only a zone you chose, says which is
   used when you haven't, and offers to keep the browser's. (#727)
 - The deck's Downloads tile says how many torrents are **downloading**, and
-  Gluetun's page how many are **downloading or seeding**, where both said
-  "active" of different counts. (#733)
+  Gluetun's page how many are **downloading, stalled or seeding**, where
+  both said "active" of different counts. (#733)
 - Welcome's **Pick a look** step names its two rows of Light and Dark: one
   is **Light or dark**, what your browser shows, and the other is **Theme
   for**, which look a theme you press goes on. The theme editor's switch
@@ -330,15 +256,61 @@ here.
   health errors and a server where every stream is transcoding. Its verdict
   counts them too, so it no longer says all is well beside a red ring.
   (#743)
-- The admin Overview lists the same problems, and counts a service with
-  one as not healthy, rather than "14 of 14 healthy" while Integrations
-  showed red. (#743)
+- The admin Overview lists the same problems and counts them as the
+  sidebar does, "9 of 15 healthy · 6 need attention, 1 worth a look", where
+  it said "14 of 14 healthy" while Integrations showed red. Those that need
+  attention are the ones the sidebar and the Problems filter count; one
+  worth a look is working, with something to note. (#743, #757)
 - The integration pages follow your time zone too, like the rest of the
   admin: Sonarr's next airing and Radarr's next release,
   the dates beside what's coming up, the days of the week's activity, and
   the times on every page's charts. Where your zone isn't the site's, the
   times name it ("Today · 9:00 PM Berlin"). An API token's dates and the
   date a sign-in was linked under My account follow it as well. (#752)
+- Help no longer says every outage offers **Add note**: only one that has
+  ended does. For one still going on, post an incident announcement.
+- **A username typed while the sign-in page loads is kept.** On a slow
+  first load it was wiped as the page came alive. (#763)
+- After your password, the **Authentication code** field has the cursor,
+  ready to type in. (#764)
+- The sign-in and setup pages have their own titles in the browser's tab
+  and history, where both said the dashboard's. (#770)
+- **A new push check waits for its first ping.** One nothing had pinged yet
+  read Up at "100% · 0 ms", or Down, depending on how long the server had
+  been running. It now says **Waiting for the first ping**, counts no
+  uptime and sends no alert until a ping comes or its interval passes
+  without one. Push checks no longer show a response time, since a ping
+  has none. (#766)
+- **The status page doesn't say all is well during an incident.** While an
+  incident announcement is active, its headline and the status pill take
+  the incident's title (or "Incidents in progress", for more than one), in
+  amber, rather than "All systems operational". (#767)
+- **Recent activity says which integration's key changed,** "Integration
+  address or credentials changed: Sonarr", and now also records a change
+  to an alert channel's address or credentials, naming the channel. (#768)
+- An uptime timeline's **worst stretch** no longer starts before an app's
+  first check or ends later than now. (#769)
+- **An app's status page says when its outage began,** "Down since 12:26
+  PM, for 3m", in the header rather than in a tooltip a phone can't show.
+  On a phone, **Updated** sits under the state instead of squeezing it into
+  a narrow column. "Updated 4m ago" no longer sits beside "for 3m": both
+  now count whole minutes. (#771)
+- **Names fit better on a phone.** Two-across app tiles give a name two
+  lines, where "AdGuard Home" read "AdGuard…". On Integrations, the ring is
+  smaller and sits beside the verdict, so the numbers start on the first
+  screen, and the tiles, torrent names and stream rows wrap to a second
+  line instead of cutting off the quality, the device or **Remote**.
+  Customize's **Done** is a full-size tap target. (#772)
+- A person's **API tokens**, under **Sessions & tokens** in People, say
+  when they expire, "expires in 2d", where every one said "expires just
+  now".
+- **An imported keyword check counts only a working page as up,** a 2xx or
+  3xx answer, as one you add by hand does. It passed on any answer, even an
+  error page that happened to hold its word. (#710)
+- **The site menu closes when you Tab out of it,** where it stayed open
+  over whatever had focus. (#773)
+- **The search field shows the same focus ring as every other control,**
+  where it had a faint edge that was hard to see on a light theme. (#774)
 
 ## [3.5.1] - 2026-12-05
 
@@ -5717,8 +5689,7 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.6.0-rc.1...HEAD
-[3.6.0-rc.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.1...v3.6.0-rc.1
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.1...HEAD
 [3.5.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.5.0...v3.5.1
 [3.5.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.1...v3.5.0
 [3.4.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.4.0...v3.4.1
