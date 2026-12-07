@@ -3,7 +3,7 @@
 // source's reader; the items are then numbered, and the ones like
 // something already there are marked so they start unpicked.
 import * as YAML from "js-yaml";
-import { readHomepage } from "./homepage";
+import { readHomepage, readHomepageDocker } from "./homepage";
 import { readDashy, readHeimdall, readHomer } from "./dashboards";
 import { readBookmarksHtml } from "./bookmarks-html";
 import { readUptimeKuma } from "./uptime-kuma";
@@ -31,6 +31,7 @@ const READERS: Reader[] = [
   (doc, ctx) => readDashy(doc, ctx),
   (doc, ctx) => readHomer(doc, ctx),
   (doc, ctx) => readHomepage(doc, ctx),
+  (doc) => readHomepageDocker(doc),
   (doc, ctx) => readHeimdall(doc, ctx),
   (_doc, ctx, raw) => readBookmarksHtml(raw, ctx),
 ];

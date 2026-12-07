@@ -243,14 +243,19 @@ export function Backup() {
         <ul className={LIST_CLASS}>
           <li>
             <strong>Homepage</strong>: <Code>services.yaml</Code>,{" "}
-            <Code>bookmarks.yaml</Code> and <Code>widgets.yaml</Code>.
+            <Code>bookmarks.yaml</Code>, <Code>widgets.yaml</Code> and{" "}
+            <Code>docker.yaml</Code>.
             Services become apps in their groups, checked where Homepage
             checked them (<Code>siteMonitor</Code> over HTTP,{" "}
             <Code>ping</Code> by ping); their widgets for Sonarr, Radarr,
             qBittorrent, AdGuard Home, Plex, Tautulli, Jellyfin, Overseerr
-            or Jellyseerr, Portainer, TrueNAS, UniFi and Gluetun become
-            integrations, keys
-            and all. A key written as{" "}
+            or Jellyseerr, Portainer, TrueNAS, UniFi, Gluetun and the lighter
+            integrations (Pi-hole, Uptime Kuma, Glances and the rest) become
+            integrations, keys and all. Each Docker host in{" "}
+            <Code>docker.yaml</Code> with a <Code>host</Code> and{" "}
+            <Code>port</Code> becomes a Docker integration; one reached
+            through a <Code>socket</Code> on Homepage&apos;s machine stays
+            behind, since CtrlCenter&apos;s container can&apos;t reach it. A key written as{" "}
             <Code>{"{{HOMEPAGE_VAR_NAME}}"}</Code> comes in as{" "}
             <Code>{"${HOMEPAGE_VAR_NAME}"}</Code>: give CtrlCenter&apos;s
             container the same variable. Homepage&apos;s information widgets

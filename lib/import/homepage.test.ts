@@ -261,3 +261,35 @@ describe("Homepage's files (#544)", () => {
     });
   });
 });
+
+// #750: docker.yaml's hosts become Docker integrations.
+describe("Homepage's docker.yaml (#750)", () => {
+  const DOCKER = `
+my-docker:
+  host: dockerproxy
+  port: 2375
+nas:
+  host: 192.168.1.20
+  port: "2375"
+local:
+  socket: /var/run/docker.sock
+secret:
+  host: "{{HOMEPAGE_VAR_DOCKER_HOST}}"
+  port: 2375
+`;
+
+  it("makes a Docker integration of each host and port, and says why a socket stays behind", () => {
+    const p = read([{ name: "docker.yaml", text: DOCKER }]);
+    expect(p.files).toEqual([{ name: "docker.yaml", as: "Homepage Docker hosts" }]);
+    expect(p.integrations.map((i) => [i.type, i.name, i.url])).toEqual([
+      ["docker", "my-docker", "http://dockerproxy:2375"],
+      ["docker", "nas", "http://192.168.1.20:2375"],
+    ]);
+    expect(p.skipped.map((s) => s.what)).toEqual(["The Docker host local", "The Docker host secret"]);
+    expect(p.skipped[0].why).toContain("socket proxy");
+  });
+
+  it("isn't taken for any other file", () => {
+    expect(read([{ name: "x.yaml", text: "a:\n  host: h\n  port: 1\nb: 2" }]).files[0].as).toBeNull();
+  });
+});

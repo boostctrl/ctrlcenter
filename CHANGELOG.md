@@ -43,6 +43,10 @@ here.
   page, with **Continue setup**, on a phone too. (#789)
 - **Third-party notices.** The image now carries the licence of every
   package and font it ships, linked from Help → Upgrading. (#838)
+- **Importing from Homepage brings its Docker hosts.** Each host in
+  `docker.yaml` with a host and port becomes a Docker integration; one
+  reached through a socket on Homepage's machine is listed as left behind,
+  with why. (#750)
 
 ### Changed
 

@@ -1,5 +1,5 @@
-// Homepage (gethomepage.dev, #544): services.yaml, bookmarks.yaml and
-// widgets.yaml. Each is a list of one-key maps: a group and what's in it, or
+// Homepage (gethomepage.dev, #544): services.yaml, bookmarks.yaml,
+// widgets.yaml and docker.yaml (#750). Each is a list of one-key maps: a group and what's in it, or
 // an information widget and its options. Services become apps, with a
 // status check where Homepage had one (siteMonitor, ping); their widgets
 // CtrlCenter has an integration for become integrations; bookmarks become
@@ -225,4 +225,52 @@ function integration(service: string, w: Record<string, unknown>, out: ImportIte
     apiKey: byKey ? key.value : "",
     ...(notes.length > 0 ? { note: notes.join(" ") } : {}),
   });
+}
+
+// docker.yaml (#750): Homepage's Docker hosts, a map of a name to where it
+// reaches one: `host` and `port` (a socket proxy, or Docker over TCP), or
+// `socket`, a socket on Homepage's own machine. Null when the file isn't
+// one: every entry has to be one of the two.
+export function readHomepageDocker(doc: unknown): { as: string; items: ImportItems } | null {
+  if (!isObject(doc)) return null;
+  const entries = Object.entries(doc);
+  const isHost = (v: unknown) => isObject(v) && (("host" in v && "port" in v) || "socket" in v);
+  if (entries.length === 0 || !entries.every(([, v]) => isHost(v))) return null;
+  const out = emptyItems();
+  for (const [key, raw] of entries.slice(0, MAX_ENTRIES)) {
+    const v = raw as Record<string, unknown>;
+    const name = text(key, 60);
+    if ("socket" in v && !("host" in v)) {
+      out.skipped.push({
+        what: `The Docker host ${name}`,
+        why: "It's a socket on Homepage's machine, which CtrlCenter's container can't reach. Run a Docker socket proxy there and connect it as a Docker integration.",
+      });
+      continue;
+    }
+    const host = text(v.host, 253);
+    const port = Number(v.port);
+    if (hasPlaceholder(v.host) || hasPlaceholder(v.port)) {
+      out.skipped.push({ what: `The Docker host ${name}`, why: "Its address comes from one of Homepage's variables: connect it as a Docker integration by hand." });
+      continue;
+    }
+    if (!/^[A-Za-z0-9.:\[\]_-]+$/.test(host) || !Number.isInteger(port) || port < 1 || port > 65535) {
+      out.skipped.push({ what: `The Docker host ${name}`, why: "Its host or port isn't one CtrlCenter can read." });
+      continue;
+    }
+    const notes = [
+      "CtrlCenter reads Docker through a socket proxy that allows CONTAINERS=1, as Homepage does.",
+      ...("tls" in v ? ["Homepage reached it with TLS certificates, which CtrlCenter's Docker integration doesn't use: point it at a socket proxy instead."] : []),
+    ];
+    out.integrations.push({
+      ref: "",
+      type: "docker",
+      name,
+      url: `http://${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${port}`,
+      username: "",
+      password: "",
+      apiKey: "",
+      note: notes.join(" "),
+    });
+  }
+  return { as: "Homepage Docker hosts", items: out };
 }
