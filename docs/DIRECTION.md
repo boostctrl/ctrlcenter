@@ -25,6 +25,9 @@ opens. One YAML file, or the admin, sets it all up.
 3. **Someone moving from another dashboard** (Homepage, Homarr, Dashy,
    Homer, Heimdall, Flame, Uptime Kuma), who should get their setup across
    in minutes.
+4. **Now and then, a small office**: a couple of looks and a board
+   template made for it, alongside the rest. It doesn't change who
+   CtrlCenter is for.
 
 ## Speed
 
@@ -86,10 +89,11 @@ the next.
 
 | Week of | Release | What's in it |
 | --- | --- | --- |
-| Dec 7 | 3.6.0 early in the week; 3.7.0, with a candidate on Thursday | **Integrations as data, and everything the audits found.** The engine (#755) and its first batch (Pi-hole, Beszel, Immich, Lidarr, Readarr, Prowlarr, Transmission, Deluge, Uptime Kuma, Glances, Scrutiny, Speedtest Tracker) with Audiobookshelf. Every open persona-audit finding (#806, and the six on Backlog). Moving in: Flame (#756) and Homepage's Docker hosts (#750). The version in the app (#815), and the open bugs (#748, #749, #754). |
+| Dec 7 | 3.6.0 (out December 6); 3.7.0, the nightly its candidate | **Integrations as data, and everything the audits found.** The engine (#755) and its first batch (Pi-hole, Beszel, Immich, Lidarr, Readarr, Prowlarr, Transmission, Deluge, Uptime Kuma, Glances, Scrutiny, Speedtest Tracker) with Audiobookshelf. Every open persona-audit finding (#806, and the six on Backlog). Moving in: Flame (#756) and Homepage's Docker hosts (#750). The version in the app (#815), and the open bugs (#748, #749, #754). |
 | Dec 14 | 3.8.0 | **The long tail, and the home dashboard.** Home Assistant and Proxmox as full integrations (#651); another 15–20 services on the engine, from what home labs run most; a Prometheus `/metrics` reader (Traefik, Caddy, node-exporter); the home dashboard as the household meets it, signed out on a phone. |
-| Dec 21 | 3.9.0 | **What else the others have**: from a fresh comparison with Homepage, Homarr, Dashy and Glance, the gaps beyond integrations, the largest first. |
-| Dec 28 | 3.10.0 | The rest of that comparison, and the next batch of services. |
+| Dec 21 | 3.9.0 | **Theming and the board editor** (tracker #837): more of every part of a theme, fonts first (about 36, and how type is set); two or three looks for an office, with calm palettes and still backgrounds; board templates; and the editor's next round, from an audit of it: the phone view arranged on its own, a card's own look, sections, duplicating and moving several cards. |
+| Dec 28 | 3.10.0 | **What else the others have**: from a fresh comparison with Homepage, Homarr, Dashy and Glance, the gaps beyond integrations, the largest first. |
+| Jan 4 | 3.11.0 | The rest of that comparison, and the next batch of services. |
 
 ## How we'll know it's working
 
@@ -108,3 +112,10 @@ On 2026-12-06 the maintainer settled what the first draft asked:
   and Audiobookshelf aren't yet, with more after them. The audience is home
   lab users at large, so more integrations are always welcome.
 - **Pace**: larger releases. Speed is how CtrlCenter catches up.
+
+Later the same day the maintainer passed on three requests from people
+using it: more theming, with more of every part and fonts above all; a
+couple of looks for business users, as extra options that don't take
+over; and a further round on the board editor. They became the week of
+December 21, and the comparison moved a week later. Visual design work
+is built on Fable (the `design` label).

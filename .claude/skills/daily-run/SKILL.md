@@ -85,6 +85,14 @@ no tracker, the order the table names them), and for each:
    new-scene), run the full quality gate, commit as CLAUDE.md says, push to
    `develop`, and wait for CI to go green. A larger change gets a
    code-review pass before it lands.
+   - **An issue labelled `design`** (how something looks: themes, fonts,
+     scenes, layouts) is built by a subagent on Fable, which the
+     maintainer chose for visual work: the Agent tool with model `fable`
+     and effort `xhigh`. Give it the issue, CLAUDE.md, the skills that
+     apply and DIRECTION.md's "What to protect", and ask it to build the
+     change, verify it with `npm run look`, and run the gate, leaving it
+     uncommitted. Then review it yourself: the diff with the code-review
+     skill, and the pictures. Fix what's wrong, and land it.
 4. Anything found along the way and not fixed gets an issue.
 
 Land each change as it's finished: a run can be cut off, and a change left
