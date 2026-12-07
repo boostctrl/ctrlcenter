@@ -28,7 +28,10 @@ moves to the next week's milestone instead.
 4. Run the **persona-audit** skill on the build being released (the week's
    nightly, or the release candidate when there is one): the personas whose
    path the week's changes cross. Fix what blocks people before releasing;
-   file the rest.
+   file the rest. The Sunday daily run does this in the cloud: when its
+   report shows it audited `develop` and only its fixes have landed since,
+   check the issues it filed for anything that blocks a person, and don't
+   audit again.
 5. A release candidate (`X.Y.Z-rc.N`) only for a risky release: a config
    migration, or a change large enough to want a few days in people's hands.
 

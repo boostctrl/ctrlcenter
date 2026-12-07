@@ -32,6 +32,18 @@ decided and why, and what's uncertain. A larger change gets a review by a
 separate pass (the code-review skill) before it lands, not only by the one
 that wrote it.
 
+## Unattended runs
+
+Scheduled tasks in the cloud start the developer with nobody at the
+keyboard: the **daily-run** skill once a day (the week's milestone, and on
+Sundays getting the release ready), and the **triage** skill when an issue
+or a pull request is opened. They push to `develop` only; the release is
+cut on the maintainer's machine. A run that reaches something under "Asks
+first" leaves it for the maintainer: its issue gets the `needs-maintainer`
+label and a comment with the question. When the maintainer opens a session
+to see what needs them, the **review** skill gathers that queue, the runs'
+reports and the week's release.
+
 ## Project skills
 
 Step-by-step recipes for this repo's mistake-prone workflows live in
@@ -50,6 +62,8 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   tag-driven pipeline.
 - **persona-audit** — agents use the build as six kinds of user and report
   where they got stuck, verified and filed as issues (#692).
+- **daily-run**, **triage**, **review** — the unattended runs and the
+  maintainer's catch-up (see Unattended runs).
 
 ## Branch model
 
@@ -111,6 +125,13 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   duplicating it.
 - Closing keywords apply to one issue each: write `Closes #12, Closes #34`,
   not `Closes #12, #34` (the commit-msg hook and CI refuse the second).
+- Never link a claude.ai artifact or design canvas, or a path on someone's
+  machine (a screenshot, a scratch file), from an issue, a pull request or
+  a comment.
+- An issue an outside contributor has claimed (with `/assign`, or by saying
+  they're on it) is theirs: don't fix it, even when it's in the week's
+  milestone. If their change isn't in by the release, move the issue to the
+  next milestone.
 
 ## Verification
 
