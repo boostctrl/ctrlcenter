@@ -12,6 +12,13 @@ here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An alert to a port that can't be used fails at once.** A channel whose
+  address is on a port web requests aren't allowed to use (9, 25, 6000 and
+  the like) was tried again for an hour, reading **Trying again**. It now
+  reads **Failed**, with the reason, straight away. (#754)
+
 ## [3.6.0] - 2026-12-06
 
 ### Added

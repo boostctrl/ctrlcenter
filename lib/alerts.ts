@@ -839,6 +839,7 @@ export type ChannelResult = { ok: boolean; detail: string };
 type Delivery = ChannelResult & { retry: boolean };
 const retryableStatus = (s: number): boolean => s === 408 || s === 425 || s === 429 || (s >= 500 && s !== 501);
 const PERMANENT_ERRORS = new Set([REDIRECTED_AWAY, "Too many redirects", "Set a valid http(s) URL"]);
+const BAD_PORT = "Port not allowed for HTTP";
 
 // Fire one request, time-boxed, and report the outcome instead of throwing so
 // both the poller (which logs) and the test path (which shows the result) share
@@ -862,7 +863,9 @@ async function fire(req: AlertRequest): Promise<Delivery & { status?: number }> 
     return {
       ok: false,
       detail: service ? e.message : timedOut ? "Timed out" : failureReason(e) ? `${hostOf(req.url)}: ${reasonInSentence(why)}` : why,
-      retry: !(service && PERMANENT_ERRORS.has(e.message)) && !(timedOut && req.fanOut),
+      // fetch refuses a port browsers block (9, 25, 6000) before it connects:
+      // no try will ever pass, so it fails at once rather than queueing (#754).
+      retry: !(service && PERMANENT_ERRORS.has(e.message)) && !(timedOut && req.fanOut) && failureReason(e) !== BAD_PORT,
     };
   }
 }

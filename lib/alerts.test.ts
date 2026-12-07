@@ -1951,6 +1951,14 @@ describe("trying failed deliveries again (#565)", () => {
     expect(await pendingDeliveries()).toEqual([]);
   });
 
+  it("doesn't keep an alert to a port fetch refuses: it fails at once, saying why (#754)", async () => {
+    fetchMock.mockRejectedValue(Object.assign(new TypeError("fetch failed"), { cause: new Error("bad port") }));
+    await processAlerts([{ id: "a", up: false }], apps, config({ url: "http://127.0.0.1:9/" }), prior);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await pendingDeliveries()).toEqual([]);
+    expect(warn.mock.calls[0][1]).not.toHaveProperty("then");
+  });
+
   it("gives up an hour after it was first meant to go out, saying so", async () => {
     const cfg = config();
     await processAlerts([{ id: "a", up: false }], apps, cfg, prior);
