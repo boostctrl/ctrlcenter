@@ -90,9 +90,13 @@ async function startInstance(state) {
   const instance = JSON.parse(fs.readFileSync(path.join(dir, "instance.json"), "utf8"));
   return {
     instance,
-    stop: () => {
+    // Stops it, then removes its folder (#820) once it has exited.
+    stop: async () => {
       child.removeAllListeners("exit");
+      const exited = new Promise((resolve) => child.once("exit", resolve));
       child.kill("SIGTERM");
+      await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5_000))]);
+      fs.rmSync(dir, { recursive: true, force: true });
     },
   };
 }
@@ -102,7 +106,7 @@ const slug = (page) => page.replace(/^\/+/, "").replace(/[^a-z0-9]+/gi, "-").rep
 async function main() {
   const o = options(process.argv.slice(2));
   let instance;
-  let stop = () => {};
+  let stop = async () => {};
   if (o.instance) instance = JSON.parse(fs.readFileSync(o.instance, "utf8"));
   else {
     const state = o.fresh ? "fresh" : "populated";
@@ -112,7 +116,7 @@ async function main() {
   }
   const account = o.as === "visitor" ? null : instance.accounts?.[o.as];
   if (o.as !== "visitor" && !account) {
-    stop();
+    await stop();
     usage(`This instance has no ${o.as} account${instance.state === "fresh" ? " (a fresh install has only the admin)" : ""}.`);
   }
 
@@ -164,7 +168,7 @@ async function main() {
     }
   } finally {
     await browser.close();
-    stop();
+    await stop();
   }
   console.log(`\n${files.length} picture${files.length === 1 ? "" : "s"} in ${path.relative(process.cwd(), o.out) || "."}/` + (failed.length ? `; ${failed.length} failed` : ""));
   return failed.length ? 1 : 0;

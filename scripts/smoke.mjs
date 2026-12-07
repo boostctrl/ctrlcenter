@@ -155,6 +155,12 @@ if (!SHARD && fs.existsSync(OUT)) {
 if (BROWSER === "chromium" && !SHARD && SHARDS > 1) process.exit(await runShards(SHARDS));
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrlcenter-smoke-"));
+// The TLS check's certificate folder, when it made one. Both go when the run
+// ends (#820), after a failure's server log has been printed.
+let tlsDir = null;
+const removeTemp = () => {
+  for (const d of [dataDir, tlsDir]) if (d) fs.rmSync(d, { recursive: true, force: true });
+};
 const configPath = path.join(dataDir, "config.yaml");
 fs.copyFileSync(path.join(ROOT, "config", "config.example.yaml"), configPath);
 fs.mkdirSync(OUT, { recursive: true });
@@ -2501,7 +2507,7 @@ function freePort() {
 // A local TLS server whose certificate expires in five days — inside the TLS
 // check's default 14-day warning window. Null when openssl isn't available.
 async function startTlsServer() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrlcenter-smoke-tls-"));
+  const dir = (tlsDir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrlcenter-smoke-tls-")));
   try {
     execFileSync(
       "openssl",
@@ -2523,6 +2529,8 @@ if (failures.length) {
   console.error(`\n${failures.length} failure(s):`);
   for (const f of failures) console.error(`FAIL  ${f}`);
   console.error(`\n--- server log (${logPath}) ---\n${fs.readFileSync(logPath, "utf8")}`);
+  removeTemp();
   process.exit(1);
 }
+removeTemp();
 console.log(`\nSmoke test${BROWSER === "webkit" ? " (WebKit)" : ""} passed; screenshots in ${path.relative(ROOT, OUT) || OUT}`);

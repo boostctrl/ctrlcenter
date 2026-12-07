@@ -8,6 +8,9 @@ export default defineConfig({
     alias: { "@": path.resolve(import.meta.dirname, ".") },
   },
   test: {
+    // Every test's temporary folders go in one per run, removed at its end
+    // (#820).
+    globalSetup: ["./vitest.global-setup.ts"],
     // Two projects, one `npm test` (#289): logic and route handlers run in
     // plain Node; component tests (*.test.tsx) get a jsdom document.
     projects: [
