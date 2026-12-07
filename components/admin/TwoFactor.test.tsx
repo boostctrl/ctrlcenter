@@ -2,7 +2,10 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "./Toast";
-import TwoFactor from "./TwoFactor";
+
+const saved: [string, string][] = [];
+vi.mock("@/lib/download", () => ({ downloadText: (name: string, text: string) => saved.push([name, text]) }));
+const { default: TwoFactor } = await import("./TwoFactor");
 
 const SECRET = "JBSWY3DPEHPK3PXP";
 const URI = `otpauth://totp/CtrlCenter:sam?secret=${SECRET}&issuer=CtrlCenter`;
@@ -31,5 +34,32 @@ describe("TwoFactor setup", () => {
     await user.click(screen.getByRole("button", { name: "Copy the key" }));
     expect(await navigator.clipboard.readText()).toBe(SECRET);
     screen.getByRole("button", { name: "Copied" });
+  });
+
+  // #790: the recovery codes copy, or save as a file, in one go.
+  it("copies the recovery codes whole, and downloads them", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST" && String(init.body ?? "").includes("code")
+          ? Response.json({ ok: true, recoveryCodes: ["aaaa-1111", "bbbb-2222"] })
+          : Response.json({ secret: SECRET, otpauthUri: URI, qr: "data:image/png;base64,AA==" })
+      )
+    );
+    render(
+      <ToastProvider>
+        <TwoFactor enabled={false} onChange={() => {}} />
+      </ToastProvider>
+    );
+    await user.click(screen.getByRole("button", { name: "Enable" }));
+    await user.type(await screen.findByLabelText("6-digit code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Activate" }));
+    await screen.findByText("Save your recovery codes");
+    await user.click(screen.getByRole("button", { name: "Copy all" }));
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toContain("aaaa-1111\nbbbb-2222\n");
+    await user.click(screen.getByRole("button", { name: "Download" }));
+    expect(saved).toEqual([["ctrlcenter-recovery-codes.txt", copied]]);
   });
 });

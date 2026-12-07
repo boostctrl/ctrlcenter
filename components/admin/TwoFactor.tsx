@@ -1,5 +1,6 @@
 "use client";
 
+import { downloadText } from "@/lib/download";
 import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { TextField, Button } from "./ui";
@@ -46,6 +47,7 @@ export default function TwoFactor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [codesCopied, setCodesCopied] = useState(false);
   const toast = useToast();
   const open = step !== null;
   const trapRef = useFocusTrap<HTMLDivElement>(open);
@@ -69,6 +71,20 @@ export default function TwoFactor({
     setError(null);
     setBusy(false);
     setCopied(false);
+  }
+
+  // The recovery codes as a file or the clipboard holds them: one a line,
+  // under a line saying what they are.
+  const codesText = () =>
+    `CtrlCenter two-factor recovery codes. Each works once.\n\n${recoveryCodes.join("\n")}\n`;
+  async function copyCodes() {
+    try {
+      await navigator.clipboard.writeText(codesText());
+      setCodesCopied(true);
+      setTimeout(() => setCodesCopied(false), 1500);
+    } catch {
+      // Clipboard blocked: Download, or select them by hand.
+    }
   }
 
   // The key, without the spaces it's shown with, for an app on this device.
@@ -291,6 +307,20 @@ export default function TwoFactor({
                     </li>
                   ))}
                 </ul>
+                {/* On a phone a list is a screenshot or a fiddly
+                    selection (#790): the codes copy or save in one go. */}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="ghost" onClick={copyCodes}>
+                    {codesCopied ? "Copied" : "Copy all"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => downloadText("ctrlcenter-recovery-codes.txt", codesText())}
+                  >
+                    Download
+                  </Button>
+                </div>
                 <Button
                   type="button"
                   onClick={() => {

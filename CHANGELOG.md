@@ -12,6 +12,12 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **Recovery codes can be copied or saved.** Turning on two-factor now
+  offers **Copy all** and **Download** beside the ten codes, so on a phone
+  they no longer take a screenshot. (#790)
+
 ### Fixed
 
 - **Backups carry their date.** An export is saved as
