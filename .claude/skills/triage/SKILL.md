@@ -22,7 +22,8 @@ open pull request from an outside contributor that has no reply from
 ## An issue
 
 1. **Duplicates.** Search open and closed issues for the same thing
-   (`gh search issues --repo boostctrl/ctrlcenter "<words>" --state all`).
+   (`gh search issues --repo boostctrl/ctrlcenter "<words>"`, which takes
+   both without a `--state`).
    - An open match: comment with a link to it, label `duplicate`, and
      close the new one as not planned.
    - A closed match that's the same bug back: reopen the old one with a
