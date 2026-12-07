@@ -1,0 +1,63 @@
+name: Cleanup
+
+# Once a week, what builds leave behind:
+# - Actions caches nobody has used for a week (an npm cache per lockfile,
+#   the image builds' layers), so the ones in use stay under GitHub's 10 GB.
+# - Nightly images older than two weeks (:nightly-YYYYMMDD), and untagged
+#   images no tag uses. A version's tags, latest and nightly are never
+#   touched, and a multi-arch image goes with its platform images.
+# Run it by hand from the Actions tab: it lists what would go and deletes
+# nothing unless "Delete" is ticked.
+on:
+  schedule:
+    - cron: "37 9 * * 1" # Mondays, the morning after the week's release
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: Delete (otherwise only list what would go)
+        type: boolean
+        default: false
+
+permissions:
+  actions: write # delete caches
+  packages: write # delete image versions
+
+concurrency:
+  group: cleanup
+
+jobs:
+  caches:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          DELETE: ${{ github.event_name == 'schedule' || inputs.delete }}
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh cache list --limit 1000 --json id,key,lastAccessedAt,sizeInBytes \
+            --jq ".[] | select(.lastAccessedAt < \"$cutoff\") | \"\(.id) \(.sizeInBytes) \(.lastAccessedAt[0:10]) \(.key)\"" > stale.txt
+          count=$(wc -l < stale.txt)
+          mb=$(awk '{s += $2} END {printf "%d", s / 1048576}' stale.txt)
+          echo "$count caches unused since before $cutoff, $mb MB."
+          if [ "$DELETE" != "true" ]; then
+            cut -d' ' -f3- stale.txt
+            echo "Listed only: run with Delete ticked to remove them."
+            exit 0
+          fi
+          while read -r id _ _ key; do
+            gh cache delete "$id" >/dev/null && echo "Deleted $key"
+          done < stale.txt
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: ctrlcenter
+          delete-tags: nightly-*
+          exclude-tags: nightly,latest
+          delete-untagged: true
+          older-than: 14 days
+          dry-run: ${{ !(github.event_name == 'schedule' || inputs.delete) }}

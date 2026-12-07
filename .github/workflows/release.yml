@@ -110,3 +110,17 @@ jobs:
             --title "$GITHUB_REF_NAME" \
             --notes-file release-notes.md \
             --verify-tag $prerelease
+
+      # A final release takes its candidates' place on the Releases page:
+      # their entries go, their tags and images stay.
+      - name: Remove this version's release candidates from the Releases page
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release list --limit 200 --json tagName,isPrerelease \
+            --jq ".[] | select(.isPrerelease and (.tagName | startswith(\"${GITHUB_REF_NAME}-rc.\"))) | .tagName" |
+          while read -r tag; do
+            gh release delete "$tag" --yes
+            echo "Removed the $tag release; the tag stays."
+          done
