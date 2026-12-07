@@ -160,6 +160,23 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   as the admin (or `--as member`, `--as visitor`) into `look/` (#808). Open
   the pictures: HTML-only smoke tests pass even when the CSS is missing.
 
+## Third-party licences
+
+The maintainer's rule (2026-12-06): nothing goes in that could raise a
+legal question.
+
+- Bundle or depend only on what's openly licensed for redistribution:
+  fonts under the SIL Open Font License 1.1 or Apache 2.0; code under MIT,
+  ISC, BSD or Apache 2.0; images, icons and data under CC0, CC BY (with
+  its attribution) or MIT.
+- Leave out anything with an unclear licence, terms of use in place of a
+  licence, or a non-commercial, no-derivatives or "personal use" clause.
+  Check the licence at its source (the package and the upstream project),
+  not only a listing's label.
+- Nothing is named, styled or branded after a product it isn't (a palette
+  "inspired by" an editor theme is described by its colours, not the
+  editor's name).
+
 ## UI conventions
 
 - Reuse the app's canonical button recipe instead of one-off styles.

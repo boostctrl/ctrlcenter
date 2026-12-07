@@ -90,7 +90,7 @@ the next.
 | Week of | Release | What's in it |
 | --- | --- | --- |
 | Dec 7 | 3.6.0 (out December 6); 3.7.0, the nightly its candidate | **Integrations as data, and everything the audits found.** The engine (#755) and its first batch (Pi-hole, Beszel, Immich, Lidarr, Readarr, Prowlarr, Transmission, Deluge, Uptime Kuma, Glances, Scrutiny, Speedtest Tracker) with Audiobookshelf. Every open persona-audit finding (#806, and the six on Backlog). Moving in: Flame (#756) and Homepage's Docker hosts (#750). The version in the app (#815), and the open bugs (#748, #749, #754). |
-| Dec 14 | 3.8.0 | **The long tail, and the home dashboard.** Home Assistant and Proxmox as full integrations (#651); another 15–20 services on the engine, from what home labs run most; a Prometheus `/metrics` reader (Traefik, Caddy, node-exporter); the home dashboard as the household meets it, signed out on a phone. |
+| Dec 14 | 3.8.0 | **The long tail, and the home dashboard.** Home Assistant and Proxmox as full integrations (#651); another 15–20 services on the engine, from what home labs run most; a Prometheus `/metrics` reader (Traefik, Caddy, node-exporter); the home dashboard as the household meets it, signed out on a phone, and the pages it opens: a calendar page worth opening even with no events (#839), and pages for media (#840) and the feeds (#841). |
 | Dec 21 | 3.9.0 | **Theming and the board editor** (tracker #837): more of every part of a theme, fonts first (about 36, and how type is set); two or three looks for an office, with calm palettes and still backgrounds; board templates; and the editor's next round, from an audit of it: the phone view arranged on its own, a card's own look, sections, duplicating and moving several cards. |
 | Dec 28 | 3.10.0 | **What else the others have**: from a fresh comparison with Homepage, Homarr, Dashy and Glance, the gaps beyond integrations, the largest first. |
 | Jan 4 | 3.11.0 | The rest of that comparison, and the next batch of services. |
@@ -119,3 +119,8 @@ couple of looks for business users, as extra options that don't take
 over; and a further round on the board editor. They became the week of
 December 21, and the comparison moved a week later. Visual design work
 is built on Fable (the `design` label).
+The calendar page, which is dull with no events, and other pages like it
+went to the week of December 14, built as pages. Whether pages become
+editable boards is decided once the editor's round is done (#842). And
+nothing goes in that could raise a legal question: openly licensed fonts,
+code and data only (CLAUDE.md, "Third-party licences").
