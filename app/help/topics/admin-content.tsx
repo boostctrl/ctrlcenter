@@ -330,14 +330,65 @@ export function Boards() {
           A board&apos;s settings choose how it looks as a kiosk, under{" "}
           <strong>On a kiosk</strong>. <strong>As laid out</strong> is the
           board as you arranged it. <strong>Ambient</strong> is made to read
-          from across a room: a large clock and date, then the parts the
-          board shows, each larger. The weather, where it has a weather card
-          or the header card. Status as a ring, where it has a status card
-          or the header card. <strong>This week</strong>, the next seven days
-          from its calendars. <strong>Coming up</strong>, its countdowns and
-          its calendars past this week. Its favorites, where it has the
-          favorites row: the ones pinned in the tablet&apos;s own browser, so
-          pin them there before opening the kiosk.
+          from across a room, and fills the screen with what the board
+          shows, each part in a form to read from there:
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>A large clock and the date</strong>, always. The
+            board&apos;s world clocks sit beside it, then the weather, where
+            it has a weather card or the header card, and status as a ring,
+            where it has a status card or the header card.
+          </li>
+          <li>
+            <strong>The week as seven days</strong>, from today: each day
+            with its forecast, where the board shows the weather, and its
+            events, from the board&apos;s calendars. On a tablet on its
+            side the days run across; upright, down. A day lists the events
+            that fit and counts the rest. A quiet week is a week of weather;
+            with no weather either, a line under the date says{" "}
+            <em>Nothing on this week</em>.
+          </li>
+          <li>
+            <strong>The rest as panels</strong>: a feed&apos;s headlines,
+            large, with their source and age; <strong>Coming up</strong>,
+            the board&apos;s countdowns and its calendars past this week; a
+            notes card; and its integration tiles, API cards and system
+            stats together as large numbers with their names. One panel
+            fills the width, and two or three share it.
+          </li>
+          <li>
+            <strong>Favorites</strong>, large, to open from the wall: the
+            apps pinned in the tablet&apos;s own browser, so pin them there
+            before opening the kiosk. Applications and bookmarks cards are
+            for pressing, so they aren&apos;t drawn: favorites stand in for
+            them. On a board with apps cards and no favorites row, the
+            favorites shown are the pinned apps those cards hold.
+          </li>
+        </ul>
+        <P>
+          When there are more panels than fit, they take turns, a few at a
+          time, and a list longer than its panel turns its own pages
+          rather than dropping what doesn't fit. A very long title is
+          shortened, and the clock shows the first six world clocks. On a
+          screen too short for both, the week takes its turn with them. Dots
+          show which is on. <strong>Tap anywhere on them to
+          hold</strong> what&apos;s on show, and tap again to let it move
+          on; a hold lets go by itself after two minutes. With reduced
+          motion, or a theme set to Still, they swap without sliding. On a
+          phone nothing takes turns: everything is listed, and the page
+          scrolls.
+        </P>
+        <P>
+          When something can&apos;t be read, the view says so in place of
+          leaving it out: <em>Can&apos;t read the calendar</em> under the
+          date, rather than a quiet week, the same for a feed, and a{" "}
+          <em>!</em> for an integration, an API card or the system stats.
+          A kiosk is signed out, so an integration tile or an API card set
+          to <strong>Only me</strong> isn&apos;t on it. With{" "}
+          <strong>Ambient</strong> chosen, the board&apos;s settings list
+          what it shows of this board and what it leaves out, each with why,
+          and <strong>See the ambient view</strong> opens it.
         </P>
       </Part>
       <Part title="Home-page components">

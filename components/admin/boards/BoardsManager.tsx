@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { MAX_BOARDS, MAX_BOARD_NAME, MAX_FEED_CARDS, MEMBERS, boardName, newBoardId, type KioskView, type WidgetInstance } from "@/lib/schema";
+import { MAX_BOARDS, MAX_BOARD_NAME, MAX_FEED_CARDS, MEMBERS, boardName, monitoredApps, newBoardId, type KioskView, type WidgetInstance } from "@/lib/schema";
+import { ambientPlan } from "@/lib/ambient";
 import { defaultSpanFor, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { instanceLabels } from "@/lib/widgets/labels";
@@ -91,7 +92,9 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   const editing = target !== null;
   const open = (next: Target, anchor?: Element | null) => editor.requestOpen(next, { anchor });
   // The open widget's name follows its title as it is typed.
-  const widgetLabels = instanceLabels(draft && openId ? widgets.map((w) => (w.id === openId ? draft : w)) : widgets);
+  // The widgets as edited: an open editor's draft in its place.
+  const editedWidgets = draft && openId ? widgets.map((w) => (w.id === openId ? draft : w)) : widgets;
+  const widgetLabels = instanceLabels(editedWidgets);
 
   // Another board, once the open editor has let go (rule 2 of #585: leaving
   // saves first, and asks when it can't).
@@ -187,6 +190,16 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   }
 
   const lineOf = (w: LayoutWidget) => rowLine(w, widgetLabels[w.id] ?? typeLabel(w.type), shownElsewhere(w.id, boards, board.id));
+  // What the board's ambient view makes of each widget it shows (#847), for
+  // its settings to say: a widget dropped without a word looks like a bug.
+  const ambient =
+    board.visibility === "public" && board.kiosk === "ambient"
+      ? ambientPlan(shown, editedWidgets, widgetLabels, {
+          weather: d.settings.weather.enabled,
+          // A kiosk shows a visitor's status: private apps aren't in it.
+          status: d.settings.statusChecks && monitoredApps(items.apps.filter((a) => !a.private)).length > 0,
+        })
+      : null;
   const openRow = openId ? rows.find((r) => r.id === openId) : undefined;
   const editorNode = target && draft && openRow ? renderEditor(draft, openRow) : null;
 
@@ -471,9 +484,55 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
               </label>
               <p className="min-w-0 flex-1 basis-60 pb-2 text-xs text-ink-50">
                 {board.kiosk === "ambient"
-                  ? "To read from across a room: a large clock, with the weather, status, calendar, countdowns and favorites this board shows."
+                  ? "To read from across a room: a large clock, the week as seven days, and the rest of this board in panels that take turns when there are more than fit."
                   : "The board as you lay it out, with no site bar."}
               </p>
+            </div>
+          )}
+          {ambient && (
+            <div data-ambient-plan className="flex flex-col gap-3 rounded-lg border border-fg/10 p-3 text-sm">
+              <div className="grid grid-cols-1 gap-x-6 gap-y-3 @[40rem]:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <p id={`ambient-shows-${board.id}`} className={fieldLabelClasses}>
+                    Ambient shows
+                  </p>
+                  {ambient.shows.length > 0 ? (
+                    <ul aria-labelledby={`ambient-shows-${board.id}`} className="flex flex-col gap-1">
+                      {ambient.shows.map((s) => (
+                        <li key={s.id} className="text-ink-60">
+                          <span className="font-medium text-ink-90">{s.label}.</span> {s.how}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-ink-60">The clock and the date alone: nothing this board shows is drawn.</p>
+                  )}
+                </div>
+                {ambient.leavesOut.length > 0 && (
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <p id={`ambient-leaves-${board.id}`} className={fieldLabelClasses}>
+                      It leaves out
+                    </p>
+                    <ul aria-labelledby={`ambient-leaves-${board.id}`} className="flex flex-col gap-1">
+                      {ambient.leavesOut.map((o) => (
+                        <li key={o.id} className="text-ink-60">
+                          <span className="font-medium text-ink-90">{o.label}.</span> {o.why}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                {savedBoardIds.has(board.id) && (
+                  <a href={`${href}?kiosk`} target="_blank" rel="noreferrer" className={buttonClasses("ghost", "sm")}>
+                    See the ambient view
+                  </a>
+                )}
+                <p className="min-w-0 flex-1 basis-60 text-xs text-ink-50">
+                  A kiosk is signed out, so it shows what a visitor would see. Favorites are the apps pinned in the tablet&apos;s own browser.
+                </p>
+              </div>
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">

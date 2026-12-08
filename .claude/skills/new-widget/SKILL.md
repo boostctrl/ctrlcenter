@@ -76,6 +76,12 @@ If it has content:
   - Mind the edit-mode contract in that file's header: in edit mode, search
     gates are suspended so every widget previews real content.
   - Titled widgets honour `widget.hideLabel`.
+- Say what a kiosk's ambient view makes of it, in `AMBIENT_FORMS`
+  (`lib/ambient.ts`): how it draws the type from across a room, or why it
+  leaves it out. The table is typed over every type, so typecheck fails
+  until it does, and a board's settings list the answer (#847). To draw it,
+  read it in `lib/widgets/ambient-load.ts` as a visitor gets it, and give it
+  a panel in `components/ambient/panels.tsx`.
 
 ## 4. Server data: `lib/widgets/` (only if it needs any)
 

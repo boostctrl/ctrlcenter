@@ -60,6 +60,31 @@ here.
 
 ### Changed
 
+- **A kiosk's ambient view shows the whole board, and fills the screen.** It
+  drew the clock, the weather, status, the calendar, countdowns and
+  favorites, dropped every other widget without a word, and left a quiet
+  week as an empty box. It still shows only what a signed-out visitor could
+  see on the board; Help → Boards and widgets → A board as a kiosk has the
+  rest. Now:
+  - **The week is seven days**, each with its forecast and its events,
+    across a tablet on its side and down one upright. A quiet week is a
+    week of weather; with no weather either, "Nothing on this week" is a
+    line under the date. An event that lasts several days is on each of
+    them.
+  - **The news is on it**: a feed's headlines, large, a few at a time with
+    their source and age, turning over on their own.
+  - **So is the rest**: a notes card, world clocks beside the clock, and
+    integration tiles, API cards and system stats as large numbers with
+    their names. Apps and bookmarks are for pressing, so the favorites
+    pinned on the tablet stand in for them.
+  - **The layout follows what there is.** One panel fills the width, two or
+    three share it, and more than fit take turns; a long list turns its own
+    pages rather than being cut off. Tap to hold what's on show. With
+    reduced motion they swap without sliding.
+  - **It says when something's wrong**: "Can't read the calendar" in place
+    of a quiet week, and the same for a feed.
+  - **A board's settings say what Ambient shows** of that board and what it
+    leaves out, each with why, with a link to see it. (#847)
 - **Seerr's page says what you're approving and that it's done.** A request
   shows 4K and the seasons asked for, approving one says so and moves to the
   next, and with actions off it tells you where to turn them on. An

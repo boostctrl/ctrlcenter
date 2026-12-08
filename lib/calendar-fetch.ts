@@ -114,8 +114,18 @@ async function loadParsedEvents(
   url: string,
   auth?: CalendarAuth
 ): Promise<CalendarEvent[]> {
+  return (await readParsedEvents(url, auth)) ?? [];
+}
+
+// The same, telling a calendar that can't be read (null: an address that
+// isn't http(s), or one that has never answered with a calendar) from one
+// with nothing in it.
+async function readParsedEvents(
+  url: string,
+  auth?: CalendarAuth
+): Promise<CalendarEvent[] | null> {
   const target = url.trim().replace(/^webcal:\/\//i, "https://");
-  if (!/^https?:\/\//i.test(target)) return [];
+  if (!/^https?:\/\//i.test(target)) return null;
   // Only a successful ICS parse replaces the entry; a failure (undefined)
   // keeps serving the last good one.
   const headers = calendarHeaders(auth);
@@ -123,7 +133,7 @@ async function loadParsedEvents(
     const { text } = await requestIcs(target, headers);
     return text ? parseICS(text) : undefined;
   });
-  return events ?? [];
+  return events ?? null;
 }
 
 // Expand a parsed feed over a window, or [] if that fails. expandRecurring
@@ -166,7 +176,21 @@ export async function fetchCalendarRange(
   to: number,
   auth?: CalendarAuth
 ): Promise<CalendarEvent[]> {
-  const events = await loadParsedEvents(url, auth);
+  return (await readCalendarRange(url, from, to, auth)) ?? [];
+}
+
+// The same range, or null when the calendar can't be read, for a view that
+// says so in place of "nothing on" (the kiosk's ambient view, #847). A
+// calendar that answered once keeps its last good events while it's down.
+// Never throws.
+export async function readCalendarRange(
+  url: string,
+  from: number,
+  to: number,
+  auth?: CalendarAuth
+): Promise<CalendarEvent[] | null> {
+  const events = await readParsedEvents(url, auth);
+  if (!events) return null;
   const expanded = expandSafely(events, from, to);
   return expanded
     .filter(

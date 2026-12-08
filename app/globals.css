@@ -1404,3 +1404,86 @@ html[data-kiosk][data-idle],
 html[data-kiosk][data-idle] * {
   cursor: none !important;
 }
+
+/* The kiosk's ambient view (#847, components/Ambient.tsx). `wall:` is a
+   screen it fills, a tablet's either way round: anything smaller (a phone,
+   a tablet too short for it) lists everything and scrolls. `wall-wide:` is
+   one on its side, where the week runs across as seven columns, and
+   `wall-tall:` one upright, where it runs down as seven rows. */
+@custom-variant wall (@media (min-width: 768px) and (min-height: 480px));
+@custom-variant wall-wide (@media (min-width: 768px) and (min-height: 480px) and (min-aspect-ratio: 5/4));
+@custom-variant wall-tall (@media (min-width: 768px) and (min-height: 480px) and (max-aspect-ratio: 1249/1000));
+
+/* Its measures, which the view's script reads off rulers: the gap between
+   its parts; a panel's height at ease (a heading and a few items) and the
+   least it's worth showing at; the least width of one; and the least the
+   week needs (seven rows upright, one row of columns on its side). */
+.ambient {
+  --amb-gap: 2.5vmin;
+  --amb-panel: max(24vmin, 11.5rem);
+  --amb-panel-least: max(19vmin, 9.25rem);
+  --amb-panel-width: 18rem;
+  --amb-week: max(44vmin, 21rem);
+}
+@media (min-aspect-ratio: 5/4) {
+  .ambient {
+    --amb-week: max(20vmin, 9.5rem);
+  }
+}
+
+/* A list there that holds more than its box shows: on a wall it runs on
+   into columns to the side, each a page, and the box shows one page at a
+   time (--page). Nothing is cut through: an item goes to the next page
+   whole. Off a wall it's an ordinary list. */
+@media (min-width: 768px) and (min-height: 480px) {
+  .ambient-pages {
+    position: absolute;
+    inset: 0;
+    columns: var(--page-columns, 1);
+    column-gap: var(--amb-gap);
+    column-fill: auto;
+    transform: translateX(calc(var(--page, 0) * -1 * (100% + var(--amb-gap))));
+  }
+  .ambient-pages > * {
+    /* The second is what an older tablet's browser goes by. */
+    break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+  }
+}
+
+/* What takes turns there slides or fades to its place; it swaps at once
+   with reduced motion or the Still motion level. */
+.ambient-turn {
+  transition:
+    opacity 700ms ease,
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambient-turn {
+    transition: none;
+  }
+}
+[data-motion="off"] .ambient-turn {
+  transition: none;
+}
+
+/* A panel's text is sized to its box, so a panel with the screen to itself
+   reads from further off than three sharing it: a twentieth of the box's
+   width (a line of some forty letters), no more than a twelfth of its
+   height (room for a heading and a few items), within limits. Everything
+   inside a panel is in ems of this. Where the browser can't measure the
+   box, and off a wall, it follows the screen. The stage gives a panel its
+   size on a wall, so containing it there costs it nothing. */
+.ambient-panel-body {
+  font-size: clamp(1rem, 2.5vmin, 1.45rem);
+}
+@media (min-width: 768px) and (min-height: 480px) {
+  @supports (width: 1cqw) {
+    .ambient-panel {
+      container-type: size;
+    }
+    .ambient-panel-body {
+      font-size: clamp(1rem, min(8.5cqh, 5cqw), 2.25rem);
+    }
+  }
+}

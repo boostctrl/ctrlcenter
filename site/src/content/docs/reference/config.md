@@ -170,7 +170,7 @@ Cards fill each row from left to right. A row is 24 columns wide.
 | On a board | What it does |
 | --- | --- |
 | `theme` | A theme from the gallery, just for this board |
-| `kiosk` | `ambient` gives it a large clock when opened [as a kiosk](/guide/boards/#a-board-as-a-kiosk) |
+| `kiosk` | `ambient` makes it a screen to read from across a room when opened [as a kiosk](/guide/boards/#a-board-as-a-kiosk): a large clock, the week as seven days, and the rest of the board in panels that take turns |
 
 | On a card | What it does |
 | --- | --- |

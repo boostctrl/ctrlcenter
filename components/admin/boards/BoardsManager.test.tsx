@@ -368,7 +368,7 @@ describe("Boards & widgets: how a board opens as a kiosk (#649)", () => {
     expect([...kiosk.options].map((o) => o.text)).toEqual(["As laid out", "Ambient"]);
     expect(kiosk.value).toBe("layout");
     await user.selectOptions(kiosk, "ambient");
-    expect(within(settings).getByText(/a large clock, with the weather, status, calendar, countdowns and favorites/)).toBeTruthy();
+    expect(within(settings).getByText(/a large clock, the week as seven days, and the rest of this board in panels/)).toBeTruthy();
     await waitFor(
       () => {
         const patch = to("/api/boards").at(-1)?.body as { upsert?: { id: string; kiosk?: string }[] };
@@ -385,6 +385,33 @@ describe("Boards & widgets: how a board opens as a kiosk (#649)", () => {
       },
       { timeout: 2000 }
     );
+  });
+
+  // #847: a widget the view dropped without a word looked like a bug.
+  it("says what ambient shows of the board, what it leaves out and why, with a link to see it", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Board settings" }));
+    const settings = screen.getByRole("region", { name: "Home board settings" });
+    // Nothing of it while the board opens as laid out.
+    expect(within(settings).queryByRole("list", { name: "Ambient shows" })).toBeNull();
+    await user.selectOptions(within(settings).getByRole("combobox", { name: "On a kiosk" }), "ambient");
+    const items = (name: string) =>
+      within(within(settings).getByRole("list", { name }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent);
+    expect(items("Ambient shows")).toEqual(["Favorites. The apps pinned on the tablet, large, to open from the wall."]);
+    expect(items("It leaves out")).toEqual([
+      "Greeting. The clock and the date take its place.",
+      "Applications. Apps are for pressing, so the favorites pinned on the tablet stand in for them.",
+      "Notes. The note is empty.",
+    ]);
+    const see = within(settings).getByRole("link", { name: "See the ambient view" });
+    expect(see.getAttribute("href")).toBe("/?kiosk");
+    // It follows the board: a widget taken off it leaves the list.
+    await user.click(screen.getByRole("switch", { name: "Show Favorites on the Home board" }));
+    expect(within(settings).queryByRole("list", { name: "Ambient shows" })).toBeNull();
+    expect(within(settings).getByText(/The clock and the date alone/)).toBeTruthy();
   });
 
   it("isn't offered for a board a kiosk can't open", async () => {

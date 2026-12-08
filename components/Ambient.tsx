@@ -1,30 +1,42 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useState } from "react";
 import Icon from "./Icon";
 import { useFavorites, useLocalePrefs } from "./PrefsProvider";
 import { useActiveIncidents, useStatuses } from "./StatusProvider";
-import { useLiveWeather } from "./useLiveWeather";
+import { useLiveForecast } from "./useLiveWeather";
+import Week from "./ambient/Week";
+import { Stage, type StagePanel } from "./ambient/turns";
+import { ComingUpPanel, NewsPanel, NotePanel, NumbersPanel } from "./ambient/panels";
 import {
   AMBIENT_FAVORITES,
+  WEEK_NAME,
   ambientComingUp,
   ambientWeek,
-  inDays,
+  panelName,
   ringArcs,
   ringCounts,
+  uniqueNames,
   type AmbientData,
+  type AmbientForecast,
+  type AmbientForecastDay,
 } from "@/lib/ambient";
+import { dayKeyAt } from "@/lib/calendar";
 import { formatInZone, isValidTimeZone } from "@/lib/datetime";
 import { isOutage, statusMessage } from "@/lib/status";
-import { placeName, unitSymbol, weatherCodeLabel, weatherCodeToIcon } from "@/lib/weather";
+import { placeName, unitSymbol, weatherCodeLabel, weatherCodeToIcon, type Units } from "@/lib/weather";
 import { boardApps, type AppItem } from "@/lib/schema";
 
-// A kiosk's ambient view (#649): the board on a wall tablet, read from across
-// a room, in place of its own layout. A large clock and the weather, a status
-// ring, this week and what's coming up, and the board's favorites, large,
-// each where the board has it (lib/ambient.ts). Sizes follow the screen's
-// shorter side, so a tablet either way round fills the same. Kiosk wraps it:
-// the pointer hides, the screen stays on, it drifts and dims at night.
+// A kiosk's ambient view (#649, #847): the board on a wall tablet, read from
+// across a room, in place of its own layout. A large clock with the world
+// clocks, the weather and a status ring beside it; the week as seven days,
+// each with its forecast and its events; the rest of the board as panels
+// that share the screen and take turns (./ambient/turns); and its
+// favorites, large. Each where the board has it (lib/ambient.ts): what the
+// board shows is on the screen, no box is empty, and the screen is full.
+// Sizes follow the screen's shorter side, so a tablet either way round
+// fills the same. Kiosk wraps it: the pointer hides, the screen stays on,
+// it drifts and dims at night.
 
 // The clock's minute: the server's at first, so the first render matches
 // it; then the tablet's own, on the minute.
@@ -60,188 +72,123 @@ function clockParts(now: number, tz: string): { time: string; period: string } {
   };
 }
 
-// How many of a list's [data-fit] rows fit in its box, in order. The rest
-// stay in the layout, hidden, so a larger box shows them again, and the
-// panel counts them. All of them until measured, and wherever nothing can
-// be measured.
-function useFit(ref: RefObject<HTMLElement | null>, key: string): number {
-  const [fit, setFit] = useState(Infinity);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const bottom = el.getBoundingClientRect().bottom + 1;
-      const rows = el.querySelectorAll<HTMLElement>("[data-fit]");
-      let n = 0;
-      while (n < rows.length && rows[n].getBoundingClientRect().bottom <= bottom) n++;
-      setFit(n === rows.length ? Infinity : n);
-    };
-    measure();
-    // The box changes with the screen, and with the count under it.
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    // The rows change height once the fonts are in.
-    void document.fonts?.ready.then(measure);
-    return () => observer.disconnect();
-  }, [ref, key]);
-  return fit;
-}
-
-const heading = "text-[clamp(0.8rem,1.9vmin,1.05rem)] font-bold tracking-[0.16em] text-ink-60 uppercase";
+const NO_DAYS: AmbientForecastDay[] = [];
 
 export default function Ambient({ data, apps }: { data: AmbientData; apps: AppItem[] }) {
   const { timezone } = useLocalePrefs();
   const now = useMinute(data.now);
   const { time, period } = clockParts(now, timezone);
   const date = formatInZone(new Date(now), timezone, { weekday: "long", month: "long", day: "numeric" });
+  const { forecast, location, units } = useLiveForecast(data.initialForecast, data.weather);
 
-  const weekRef = useRef<HTMLUListElement>(null);
-  const comingRef = useRef<HTMLUListElement>(null);
-  const week = data.events ? ambientWeek(data.events, now, timezone) : null;
+  // The week: its events where the board has a calendar that can be read,
+  // its forecast where it shows the weather. With neither, there's no week
+  // to draw, and a quiet one says so under the date instead of in a box.
+  const days = ambientWeek(data.events ?? [], now, timezone);
+  const daily = new Map((forecast?.daily ?? NO_DAYS).map((d) => [d.date, d]));
+  const busy = days.some((d) => d.events.length > 0);
+  const hasWeek = busy || days.some((d) => daily.has(d.iso));
+  const quiet = data.events !== null && !data.eventsUnsure && !hasWeek;
+
   const coming = ambientComingUp(data.events, data.countdowns, now, timezone);
-  const panels = Boolean(week) || coming.length > 0;
-
-  // Each panel's rows in order, numbered for the fitting: an event, or a
-  // day's "and N more" (which stands for N).
-  let n = 0;
-  const days = (week?.days ?? []).map((day) => ({
-    ...day,
-    rows: day.events.map((e) => ({ ...e, at: n++ })),
-    moreAt: day.more > 0 ? n++ : -1,
-  }));
-  const weekKey = `${now}|${days.map((d) => `${d.iso}:${d.events.length}`).join()}`;
-  const weekFit = useFit(weekRef, weekKey);
-  const weekHidden =
-    days.reduce((sum, d) => sum + d.rows.filter((r) => r.at >= weekFit).length + (d.moreAt >= weekFit ? d.more : 0), 0) + (week?.later ?? 0);
-  const comingFit = useFit(comingRef, `${now}|${coming.length}`);
-  const comingHidden = Math.max(0, coming.length - comingFit);
-  const both = Boolean(week) && coming.length > 0;
-  const shown = (at: number, fit: number) => (at < fit ? "" : "invisible");
+  // The panels with something in them, each by a name of its own.
+  const filled = data.panels.filter((p) => (p.kind === "comingUp" ? coming.length > 0 : p.kind === "numbers" ? p.items.length > 0 : true));
+  const names = uniqueNames(filled.map(panelName), [WEEK_NAME]);
+  const panels: StagePanel[] = filled.map((p, i) => {
+    const label = names[i];
+    switch (p.kind) {
+      case "news":
+        return { id: p.id, node: <NewsPanel id={p.id} label={label} title={p.title} items={p.items} now={now} /> };
+      case "comingUp":
+        return { id: p.id, node: <ComingUpPanel id={p.id} label={label} items={coming} /> };
+      case "note":
+        return { id: p.id, node: <NotePanel id={p.id} label={label} title={p.title} content={p.content} /> };
+      case "numbers":
+        return { id: p.id, node: <NumbersPanel id={p.id} label={label} items={p.items} /> };
+    }
+  });
+  const stage = hasWeek || panels.length > 0;
 
   return (
-    // From a tablet's width up, the screen and no more: what doesn't fit is
-    // counted, not scrolled to. On a phone it scrolls.
-    <div className="flex min-h-dvh flex-col gap-[3vmin] p-[4vmin] md:h-dvh md:min-h-0">
-      <header
-        className={`flex flex-wrap items-end justify-between gap-x-[6vmin] gap-y-[3vmin] ${panels || data.favorites ? "" : "my-auto justify-center"}`}
-      >
-        <div>
-          <p className="flex items-baseline gap-[1.5vmin] leading-none font-semibold tracking-tight">
-            <span className="text-[clamp(4.5rem,16vmin,12rem)] tabular-nums">{time}</span>
-            <span className="text-[clamp(1.25rem,4.5vmin,2.75rem)] font-medium text-ink-60">{period}</span>
-          </p>
-          <p className="mt-[1.5vmin] text-[clamp(1.25rem,4vmin,2.25rem)] text-ink-70">{date}</p>
+    // On a wall, the screen and no more: what doesn't fit takes its turn,
+    // not a scroll. On a phone it scrolls.
+    <div className="ambient flex min-h-dvh flex-col gap-[var(--amb-gap)] p-[4vmin] wall:h-dvh wall:min-h-0 wall:p-[3vmin]">
+      <header className={`flex flex-wrap items-end justify-between gap-x-[4vmin] gap-y-[2.5vmin] ${stage || data.favorites ? "" : "my-auto justify-center"}`}>
+        <div className="flex flex-wrap items-end gap-x-[4vmin] gap-y-[2vmin]">
+          <div>
+            <p className="flex items-baseline gap-[1.5vmin] leading-none font-semibold tracking-tight">
+              <span className="text-[clamp(4.5rem,13vmin,10rem)] tabular-nums">{time}</span>
+              <span className="text-[clamp(1.25rem,4.5vmin,2.75rem)] font-medium text-ink-60">{period}</span>
+            </p>
+            <p className="mt-[1.5vmin] text-[clamp(1.25rem,3.5vmin,2rem)] leading-tight text-ink-70">{date}</p>
+            {quiet && <p className="mt-[1vmin] text-[clamp(1rem,2.6vmin,1.5rem)] text-ink-60">Nothing on this week</p>}
+            {data.troubles.map((trouble) => (
+              // Said, not left as an empty box or as "nothing on".
+              <p key={trouble} data-ambient-trouble className="mt-[1vmin] flex items-baseline gap-[1vmin] text-[clamp(1rem,2.6vmin,1.5rem)] text-ink-80">
+                <span aria-hidden className="font-bold text-status-warning">
+                  !
+                </span>
+                {trouble}
+              </p>
+            ))}
+          </div>
+          {data.clocks.length > 0 && <WorldClocks clocks={data.clocks} now={now} home={timezone} />}
         </div>
-        {(data.weather || data.status) && (
-          <div className="flex flex-wrap items-end gap-x-[6vmin] gap-y-[3vmin]">
-            {data.weather && <Weather data={data} />}
+        {((data.weather && forecast) || data.status) && (
+          <div className="flex flex-wrap items-end gap-x-[4vmin] gap-y-[2.5vmin]">
+            {data.weather && forecast && <Weather current={forecast.current} place={placeName(location)} units={units} />}
             {data.status && <StatusRing apps={apps} />}
           </div>
         )}
       </header>
 
-      {panels && (
-        <div
-          className={`grid min-h-0 flex-1 gap-[3vmin] md:grid-rows-[minmax(0,1fr)] ${
-            both ? "md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : "max-w-4xl"
-          }`}
-        >
-          {week && (
-            <section aria-labelledby="ambient-week" className="glass-card flex min-h-0 min-w-0 flex-col gap-[2vmin] p-[3vmin]">
-              <h2 id="ambient-week" className={heading}>
-                This week
-              </h2>
-              {days.length === 0 ? (
-                <p className="text-[clamp(1rem,2.8vmin,1.5rem)] text-ink-60">Nothing on the calendar this week.</p>
-              ) : (
-                <ul ref={weekRef} className="flex min-h-0 flex-1 flex-col gap-[2vmin] overflow-hidden">
-                  {days.map((day) => (
-                    <li key={day.iso} className="flex flex-col gap-[1vmin]">
-                      {/* A day shows when its first event does. */}
-                      <p className={`flex items-baseline gap-[1.5vmin] ${shown(day.rows[0].at, weekFit)}`}>
-                        <span className="text-[clamp(1.1rem,3.2vmin,1.75rem)] font-semibold">{day.label}</span>
-                        <span className="text-[clamp(0.9rem,2.3vmin,1.25rem)] text-ink-50">{day.date}</span>
-                      </p>
-                      <ul className="flex flex-col gap-[0.6vmin]">
-                        {day.rows.map((e) => (
-                          <li
-                            key={e.at}
-                            data-fit
-                            className={`flex items-baseline gap-[2.5vmin] text-[clamp(1rem,2.7vmin,1.5rem)] ${shown(e.at, weekFit)}`}
-                          >
-                            <span className="w-[5.2em] shrink-0 text-ink-60 tabular-nums">{e.time}</span>
-                            <span className="min-w-0 truncate text-ink-90">{e.summary}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      {day.moreAt >= 0 && (
-                        <p data-fit className={`text-[clamp(0.9rem,2.3vmin,1.2rem)] text-ink-50 ${shown(day.moreAt, weekFit)}`}>
-                          and {day.more} more
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {weekHidden > 0 && <p className="text-[clamp(0.9rem,2.3vmin,1.2rem)] text-ink-50">{weekHidden} more later this week</p>}
-            </section>
-          )}
-          {coming.length > 0 && (
-            <section aria-labelledby="ambient-coming" className="glass-card @container flex min-h-0 min-w-0 flex-col gap-[2vmin] p-[3vmin]">
-              <h2 id="ambient-coming" className={heading}>
-                Coming up
-              </h2>
-              <ul ref={comingRef} className="flex min-h-0 flex-1 flex-col gap-[2.2vmin] overflow-hidden">
-                {coming.map((c, i) => (
-                  // Side by side where the panel is wide; on a tablet upright,
-                  // when how far off goes under the name.
-                  <li
-                    key={i}
-                    data-fit
-                    className={`flex flex-col @[22rem]:flex-row @[22rem]:items-baseline @[22rem]:justify-between @[22rem]:gap-[3vmin] ${shown(i, comingFit)}`}
-                  >
-                    <span className="min-w-0 truncate text-[clamp(1rem,2.8vmin,1.5rem)] text-ink-90">{c.label}</span>
-                    <span className="shrink-0 @[22rem]:text-right">
-                      <span className="text-[clamp(1rem,2.8vmin,1.5rem)] font-semibold tabular-nums @[22rem]:block">{inDays(c.days)}</span>
-                      <span className="text-[clamp(0.8rem,2vmin,1.05rem)] text-ink-50 @[22rem]:block">
-                        <span className="@[22rem]:hidden"> · </span>
-                        {c.date}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {comingHidden > 0 && <p className="text-[clamp(0.9rem,2.3vmin,1.2rem)] text-ink-50">and {comingHidden} more</p>}
-            </section>
-          )}
-        </div>
+      {stage && (
+        <Stage week={hasWeek ? (large) => <Week days={days} forecast={daily} current={forecast?.current} large={large} /> : null} panels={panels} />
       )}
 
-      {data.favorites && <Favorites apps={apps} />}
+      {data.favorites && <Favorites apps={apps} among={data.favoriteIds} />}
     </div>
   );
 }
 
+// The board's world clocks, beside the large one: each place's time, and
+// its day where that isn't the day here.
+function WorldClocks({ clocks, now, home }: { clocks: AmbientData["clocks"]; now: number; home: string }) {
+  const today = dayKeyAt(now, home);
+  return (
+    <ul aria-label="World clocks" className="grid grid-flow-col grid-rows-3 gap-x-[4vmin] gap-y-[0.8vmin] pb-[0.6vmin] text-[clamp(1rem,2.6vmin,1.5rem)] leading-tight">
+      {clocks.map((clock, i) => {
+        const { time, period } = clockParts(now, clock.timeZone);
+        const elsewhere = dayKeyAt(now, clock.timeZone) !== today;
+        return (
+          <li key={i} className="flex items-baseline justify-between gap-[2.5vmin]">
+            <span className="max-w-[9em] truncate text-ink-70">{clock.label}</span>
+            <span className="shrink-0 font-semibold tabular-nums">
+              {time} <span className="text-[0.8em] font-medium text-ink-60">{period}</span>
+              {elsewhere && <span className="ml-[0.5em] text-[0.8em] font-medium text-ink-60">{formatInZone(new Date(now), clock.timeZone, { weekday: "short" })}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 // The weather, large: the visitor's own place and units, kept current.
-function Weather({ data }: { data: AmbientData }) {
-  const { weather, location, units } = useLiveWeather(data.initialWeather, data.weather);
-  if (!weather) return null;
-  const place = placeName(location);
+function Weather({ current, place, units }: { current: AmbientForecast["current"]; place: string; units: Units }) {
   // A code it has no words for says nothing.
-  const sky = weatherCodeLabel(weather.code).replace("—", "");
+  const sky = weatherCodeLabel(current.code).replace("—", "");
   return (
     <div className="flex items-center gap-[2.5vmin]">
-      <span className="wx-icon text-[clamp(3rem,10vmin,6rem)] leading-none" aria-hidden>
-        {weatherCodeToIcon(weather.code, weather.isDay)}
+      <span className="wx-icon text-[clamp(2.75rem,8vmin,5rem)] leading-none" aria-hidden>
+        {weatherCodeToIcon(current.code, current.isDay)}
       </span>
       <div>
-        <p className="text-[clamp(2.5rem,9vmin,5.5rem)] leading-none font-semibold tabular-nums">
-          {Math.round(weather.temperature)}
+        <p className="text-[clamp(2.25rem,8vmin,5rem)] leading-none font-semibold tabular-nums">
+          {Math.round(current.temperature)}
           {unitSymbol(units)}
         </p>
-        <p className="mt-[1vmin] text-[clamp(0.95rem,2.4vmin,1.3rem)] text-ink-60">
-          {[sky, place].filter(Boolean).join(" · ")}
-        </p>
+        <p className="mt-[1vmin] text-[clamp(0.95rem,2.4vmin,1.3rem)] text-ink-60">{[sky, place].filter(Boolean).join(" · ")}</p>
       </div>
     </div>
   );
@@ -275,8 +222,8 @@ function StatusRing({ apps }: { apps: AppItem[] }) {
   const maintenance = monitored.filter((a) => statuses.get(a.id)!.maintenance).map((a) => a.name);
   const message = statusMessage(down, monitored.length, maintenance, incidents);
   return (
-    <div className="flex flex-col items-center gap-[1.5vmin]">
-      <div className="relative size-[clamp(6.5rem,19vmin,10rem)]">
+    <div className="flex flex-col items-center gap-[1.2vmin]">
+      <div className="relative size-[clamp(5.25rem,13.5vmin,8rem)]">
         <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden>
           <circle cx="60" cy="60" r={R} fill="none" stroke="currentColor" strokeOpacity="0.1" strokeWidth={STROKE} />
           {ringArcs(counts, CIRCUMFERENCE, GAP).map((arc) => (
@@ -294,11 +241,11 @@ function StatusRing({ apps }: { apps: AppItem[] }) {
           ))}
         </svg>
         <p className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-          <span className="text-[clamp(1.75rem,6vmin,3.25rem)] font-semibold tabular-nums">{counts.up + counts.warning}</span>
-          <span className="mt-[0.8vmin] text-[clamp(0.75rem,1.9vmin,1rem)] text-ink-60">of {counts.total} up</span>
+          <span className="text-[clamp(1.4rem,4.4vmin,2.6rem)] font-semibold tabular-nums">{counts.up + counts.warning}</span>
+          <span className="mt-[0.5vmin] text-[clamp(0.7rem,1.6vmin,0.9rem)] text-ink-60">of {counts.total} up</span>
         </p>
       </div>
-      <p className="max-w-[18rem] text-center text-[clamp(0.95rem,2.4vmin,1.3rem)] font-medium">
+      <p className="max-w-[14em] text-center text-[clamp(0.95rem,2.4vmin,1.3rem)] leading-tight font-medium">
         {message}
         {down.length > 1 && <span className="block text-[0.85em] font-normal text-ink-60">{listNames(down)}</span>}
       </p>
@@ -312,15 +259,26 @@ function listNames(names: string[]): string {
   return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
 }
 
-// The favorites pinned on this tablet, large, to open from the wall.
-function Favorites({ apps }: { apps: AppItem[] }) {
+// The favorites pinned on this tablet, large, to open from the wall: what
+// stands in for the board's apps and bookmarks, which are for pressing.
+// `among` holds them to the apps the board's own cards show, where it has
+// no favorites row.
+function Favorites({ apps, among }: { apps: AppItem[]; among?: string[] }) {
   const { favorites } = useFavorites();
+  const allowed = among ? new Set(among) : null;
   const byId = new Map(boardApps(apps).map((a) => [a.id, a]));
   const pinned = favorites
     .map((id) => byId.get(id))
-    .filter((a): a is AppItem => a !== undefined)
+    .filter((a): a is AppItem => a !== undefined && (allowed === null || allowed.has(a.id)))
     .slice(0, AMBIENT_FAVORITES);
-  if (pinned.length === 0) return null;
+  if (pinned.length === 0)
+    // The board has apps, and none is pinned here: say how to have them,
+    // rather than leave them missing without a word (try-out of #847).
+    return allowed && allowed.size > 0 ? (
+      <p className="mt-auto text-center text-[clamp(0.85rem,1.9vmin,1.05rem)] text-ink-60">
+        Pin this board&apos;s apps as favorites on this tablet to open them from here.
+      </p>
+    ) : null;
   return (
     <nav aria-label="Favorites" className="mt-auto">
       <ul className="flex flex-wrap justify-center gap-x-[min(3vmin,2vw)] gap-y-[2vmin]">
@@ -330,17 +288,12 @@ function Favorites({ apps }: { apps: AppItem[] }) {
               href={app.url}
               target="_blank"
               rel="noreferrer"
-              className="flex w-[clamp(5.5rem,min(15vmin,13.5vw),9rem)] flex-col items-center gap-[1vmin] rounded-2xl p-1 text-center"
+              className="flex w-[clamp(5.5rem,min(14vmin,13.5vw),8.5rem)] flex-col items-center gap-[0.8vmin] rounded-2xl p-1 text-center"
             >
-              <span
-                className="flex size-[clamp(3.75rem,10.5vmin,6.25rem)] items-center justify-center rounded-[28%] bg-fg/5 ring-1 ring-fg/10"
-                aria-hidden
-              >
+              <span className="flex size-[clamp(3.5rem,9vmin,5.5rem)] items-center justify-center rounded-[28%] bg-fg/5 ring-1 ring-fg/10" aria-hidden>
                 <Icon icon={app.icon} name={app.name} size={48} className="size-[58%]" />
               </span>
-              <span className="line-clamp-2 w-full text-[clamp(0.85rem,2vmin,1.1rem)] leading-tight font-semibold break-words text-ink-90">
-                {app.name}
-              </span>
+              <span className="line-clamp-2 w-full text-[clamp(0.85rem,1.9vmin,1.05rem)] leading-tight font-semibold break-words text-ink-90">{app.name}</span>
             </a>
           </li>
         ))}

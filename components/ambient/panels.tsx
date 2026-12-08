@@ -1,0 +1,167 @@
+"use client";
+
+import { Fragment, useMemo } from "react";
+import { Panel } from "./turns";
+import { ageOf, inDays, type AmbientHeadline, type AmbientNumber, type ComingUp } from "@/lib/ambient";
+import { parseMarkdown, type InlineToken, type MarkdownBlock } from "@/lib/markdown";
+
+// The ambient view's panels (#847): each of the board's other widgets in a
+// form to read from across a room. Nothing here is for pressing (the
+// favorites are), so a tap anywhere holds what's on show. A panel's list
+// turns its own pages when it holds more than fits, and its text is sized
+// to its box, so every size here is in ems of that (./turns).
+
+// An item of a panel's list: kept whole, with room under it.
+const item = "mb-[0.6em] break-inside-avoid";
+// What's said under an item, smaller: where it's from, how old, how far off.
+const under = "text-[max(0.76em,0.8rem)] leading-snug text-ink-60";
+
+// A feed's headlines, large, with where each is from (when the card mixes
+// feeds; otherwise the heading says) and how old it is.
+export function NewsPanel({ id, label, title, items, now }: { id: string; label: string; title: string; items: AmbientHeadline[]; now: number }) {
+  return (
+    <Panel id={id} title={title} label={label} columns="20em">
+      {items.map((headline, i) => (
+        <li key={i} className={item}>
+          <p className="line-clamp-3 text-[1.04em] leading-snug font-semibold [overflow-wrap:anywhere] text-ink-90">{headline.title}</p>
+          <p className={`mt-[0.1em] truncate ${under}`}>{[headline.source, ageOf(headline.at, now)].filter(Boolean).join(" · ")}</p>
+        </li>
+      ))}
+    </Panel>
+  );
+}
+
+// What's coming up: each with how far off it is, and its date.
+export function ComingUpPanel({ id, label, items }: { id: string; label: string; items: ComingUp[] }) {
+  return (
+    <Panel id={id} title="Coming up" label={label} columns="14em">
+      {items.map((c, i) => (
+        <li key={i} className={item}>
+          <p className="line-clamp-2 leading-snug [overflow-wrap:anywhere] text-ink-90">{c.label}</p>
+          <p className={`mt-[0.1em] ${under}`}>
+            <span className="font-semibold text-ink-90 tabular-nums">{inDays(c.days)}</span> · {c.date}
+          </p>
+        </li>
+      ))}
+    </Panel>
+  );
+}
+
+// A note's inline text. A link is its words alone: nothing on a panel is
+// for pressing.
+function Inline({ tokens }: { tokens: InlineToken[] }) {
+  return tokens.map((t, i) => {
+    switch (t.kind) {
+      case "text":
+        return <Fragment key={i}>{t.text}</Fragment>;
+      case "break":
+        return <br key={i} />;
+      case "code":
+        return (
+          <code key={i} className="rounded bg-fg/10 px-[0.3em] font-mono text-[0.88em]">
+            {t.text}
+          </code>
+        );
+      case "bold":
+        return (
+          <strong key={i} className="font-semibold text-ink-90">
+            <Inline tokens={t.children} />
+          </strong>
+        );
+      case "italic":
+        return (
+          <em key={i}>
+            <Inline tokens={t.children} />
+          </em>
+        );
+      case "link":
+        return <Inline key={i} tokens={t.children} />;
+    }
+  });
+}
+
+// A row of a note: its words, kept whole.
+const row = "break-inside-avoid leading-snug [overflow-wrap:anywhere] text-ink-80";
+
+// A note's blocks as the rows a panel turns through: a list is a row an
+// item, so a long one runs onto the next page between items. Its headings
+// come under the card's title, or under the page's where it has none.
+function noteRows(blocks: MarkdownBlock[], titled: boolean) {
+  const Heading = titled ? "h3" : "h2";
+  return blocks.flatMap((block, b) => {
+    switch (block.kind) {
+      case "heading":
+        return [
+          <Heading key={b} className={`${row} mb-[0.5em] text-[1.1em] font-semibold text-ink-90`}>
+            <Inline tokens={block.children} />
+          </Heading>,
+        ];
+      case "paragraph":
+        return [
+          <p key={b} className={`${row} mb-[0.6em]`}>
+            <Inline tokens={block.children} />
+          </p>,
+        ];
+      case "list":
+        return block.items.map((tokens, i) => (
+          <p key={`${b}-${i}`} className={`${row} mb-[0.45em] flex gap-[0.6em]`}>
+            <span aria-hidden={!block.ordered} className="shrink-0 text-ink-60 tabular-nums">
+              {block.ordered ? `${i + 1}.` : "•"}
+            </span>
+            <span className="min-w-0">
+              <Inline tokens={tokens} />
+            </span>
+          </p>
+        ));
+      case "quote":
+        return [
+          <blockquote key={b} className={`${row} mb-[0.6em] border-l-2 border-[var(--accent-from)] pl-[0.7em] italic`}>
+            <Inline tokens={block.children} />
+          </blockquote>,
+        ];
+      case "codeBlock":
+        return [
+          <pre key={b} className={`${row} mb-[0.6em] overflow-hidden rounded-lg bg-fg/[0.06] p-[0.6em] font-mono text-[0.8em] leading-relaxed whitespace-pre-wrap`}>
+            {block.text}
+          </pre>,
+        ];
+      case "rule":
+        return [<hr key={b} className="mb-[0.6em] break-inside-avoid border-fg/10" />];
+    }
+  });
+}
+
+// A note, as a card: its title, and its words large.
+export function NotePanel({ id, label, title, content }: { id: string; label: string; title: string; content: string }) {
+  const blocks = useMemo(() => parseMarkdown(content), [content]);
+  return (
+    <Panel id={id} title={title || undefined} label={label} columns="20em" list={false}>
+      {noteRows(blocks, title !== "")}
+    </Panel>
+  );
+}
+
+const TONE = { warn: "text-status-warning", critical: "text-status-down" } as const;
+// A short figure is large; words in its place (a state, a version) less so.
+const sizeOf = (value: string) => (value.length <= 5 ? "text-[2.5em]" : value.length <= 9 ? "text-[1.8em]" : "text-[1.25em]");
+
+// Integrations, API cards and system stats: each a large number with its
+// name. The name comes first for a screen reader; the number leads the eye.
+export function NumbersPanel({ id, label, items }: { id: string; label: string; items: AmbientNumber[] }) {
+  return (
+    <Panel id={id} label={label} columns="12em">
+      {items.map((n, i) => (
+        <li key={i} className={`${item} flex items-center gap-[0.7em]`}>
+          <p className="min-w-0 flex-1">
+            <span className="block truncate text-[0.95em] leading-tight font-semibold text-ink-90">{n.name}</span>
+            {n.detail && <span className={`line-clamp-2 ${under}`}>{n.detail}</span>}
+          </p>
+          <p className={`order-first max-w-[62%] shrink-0 truncate leading-none font-semibold tabular-nums ${sizeOf(n.value)} ${n.tone ? TONE[n.tone] : ""}`}>
+            {n.value}
+            {n.unit && <span className="ml-[0.25em] text-[max(0.36em,0.8rem)] font-medium text-ink-60">{n.unit}</span>}
+          </p>
+        </li>
+      ))}
+    </Panel>
+  );
+}

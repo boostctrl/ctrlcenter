@@ -112,10 +112,11 @@ export default async function BoardPage({
   const boardTheme = board.theme ? boardDefaultTheme(settings.theme, board, gallery) : null;
 
   // A kiosk on a board set to ambient (#649): its own view, built from the
-  // board's parts, which reads only what it shows.
+  // board's parts, which reads only what it shows. A kiosk is read as a
+  // visitor, so these are a visitor's rows, widgets and apps (#847).
   const now = new Date();
   if (kiosk && !mine && board.kiosk === "ambient") {
-    const ambient = await loadAmbient({ settings, widgets, instances: config.widgets, statusEnabled, now });
+    const ambient = await loadAmbient({ settings, widgets, instances: config.widgets.filter((w) => onShow.has(w.id)), apps, statusEnabled, now });
     return (
       // Polled only for the ring: a board without status asks for none.
       <StatusProvider enabled={ambient.status} incidents={incidents}>

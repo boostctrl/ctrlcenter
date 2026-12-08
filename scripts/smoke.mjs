@@ -28,7 +28,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { launchBrowser, checkPage, axeScript } from "./page-check.mjs";
-import { startFakeServices, fakeIntegrations } from "./fake-services.mjs";
+import { startFakeServices, fakeIntegrations, fakeSources } from "./fake-services.mjs";
 import { startWeatherStub, stubThirdParty } from "./third-party-stubs.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -86,10 +86,11 @@ const SHARD = (() => {
 })();
 const SHARDS = Math.max(1, Number(process.env.SMOKE_SHARDS) || Math.min(4, Math.floor(os.availableParallelism() / 4)));
 // How long each unit takes, in seconds (each prints its time; these are from
-// a 4-shard run on 2026-12-06), so the shards come out even (shardOf): the
-// longest first, each to the shard with the least so far. A unit not listed
-// counts as a minute. admin-light, the longest, sets the floor: four shards
-// come to 166, 129, 130 and 135 seconds.
+// a 4-shard run on 2026-12-06, and ambient's from a run of 2026-12-08 set
+// against the others'), so the shards come out even (shardOf): the longest
+// first, each to the shard with the least so far. A unit not listed counts
+// as a minute. admin-light, the longest, sets the floor: four shards come
+// to 166, 144, 142 and 148 seconds.
 const UNIT_SECONDS = {
   "admin-light": 166,
   "theme-matrix": 114,
@@ -97,6 +98,7 @@ const UNIT_SECONDS = {
   status: 54,
   phone: 47,
   accounts: 34,
+  ambient: 40,
   "public-light": 15,
   "public-dark": 15,
   "setup-upgrade": 7,
@@ -271,6 +273,7 @@ function chromiumUnits(run) {
     ["admin-dark", () => adminPhase("dark", run)],
     ["accounts", () => accountsPhase(run)],
     ["phone", () => phonePhase(run)],
+    ["ambient", () => ambientPhase(run)],
     ["status", () => statusPhase(run)],
     ["setup-upgrade", async () => {
       await setupPhase(run);
@@ -1544,6 +1547,11 @@ async function addBoards() {
       // A board set to open as an ambient kiosk (#649), last, so the
       // others keep their places.
       { id: "hall", name: "Hallway", visibility: "public", kiosk: "ambient" },
+      // And the other weeks its view can meet (#847): a quiet one with the
+      // weather, a quiet one without, and a calendar that can't be read.
+      { id: "hall-quiet", name: "Hallway, quiet", visibility: "public", kiosk: "ambient" },
+      { id: "hall-bare", name: "Hallway, bare", visibility: "public", kiosk: "ambient" },
+      { id: "hall-down", name: "Hallway, down", visibility: "public", kiosk: "ambient" },
     ],
   });
   if (!res.ok()) throw new Error(`adding boards failed: HTTP ${res.status()}`);
@@ -1574,6 +1582,10 @@ async function addBoards() {
   // A public integration tile on the public board (#301): its offline tile,
   // public view, renders for signed-out visitors.
   const config = await (await ctx.request.get(`${base}/api/config`)).json();
+  // The sample household's calendar and news, each as it comes: with a
+  // week of events, with none, and broken.
+  const sources = fakeSources(fakeServices.base);
+  const calendar = (id, url) => ({ id, type: "calendar", url, count: 5, homeView: "agenda", hideWhenEmpty: false, username: "", password: "" });
   const widgets = await ctx.request.put(`${base}/api/widgets`, {
     headers: { Origin: base },
     data: [
@@ -1623,6 +1635,23 @@ async function addBoards() {
         title: "Dates",
         items: [{ label: "Certificate renewal", date: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) }],
       },
+      // Its week, its news and its world clocks (#847).
+      calendar("hall-week", sources.calendar.ordinary),
+      calendar("hall-quiet-week", sources.calendar.empty),
+      calendar("hall-down-week", sources.calendar.broken),
+      { id: "hall-news", type: "feed", title: "", urls: [sources.news.ordinary], count: 6, summaries: false },
+      {
+        id: "hall-zones",
+        type: "worldClocks",
+        title: "Elsewhere",
+        items: [
+          { label: "London", timeZone: "Europe/London" },
+          { label: "", timeZone: "Asia/Tokyo" },
+        ],
+      },
+      // A tile only the admin sees: a kiosk is signed out, and never
+      // carries it.
+      { id: "hall-private", type: "integration", integration: "radarr", view: "glance", visibility: "admin" },
     ],
   });
   if (!widgets.ok()) throw new Error(`adding the board widgets failed: HTTP ${widgets.status()} ${await widgets.text()}`);
@@ -1631,11 +1660,21 @@ async function addBoards() {
     data: { sections: [{ widget: "favorites" }, { widget: "sonarr-tile", span: 8 }, { widget: "health-api", span: 8 }, { widget: "bookmarks" }] },
   });
   if (!media.ok()) throw new Error(`placing the integration tile failed: HTTP ${media.status()}`);
-  const hall = await ctx.request.put(`${base}/api/boards/hall/layout`, {
-    headers: { Origin: base },
-    data: { sections: [{ widget: "headerCard", span: 8 }, { widget: "hall-dates", span: 8 }, { widget: "favorites" }] },
-  });
-  if (!hall.ok()) throw new Error(`placing the hallway board failed: HTTP ${hall.status()}`);
+  // The hallway board holds one of everything the ambient view draws, and
+  // what it leaves out (#847).
+  const halls = {
+    hall: ["headerCard", "hall-week", "hall-news", "hall-dates", "rules", "hall-zones", "sonarr-tile", "health-api", "hall-private", "apps", "favorites"],
+    "hall-quiet": ["headerCard", "hall-quiet-week"],
+    "hall-bare": ["clock", "hall-quiet-week"],
+    "hall-down": ["headerCard", "hall-down-week"],
+  };
+  for (const [id, rows] of Object.entries(halls)) {
+    const hall = await ctx.request.put(`${base}/api/boards/${id}/layout`, {
+      headers: { Origin: base },
+      data: { sections: rows.map((widget) => ({ widget, span: 8 })) },
+    });
+    if (!hall.ok()) throw new Error(`placing the ${id} board failed: HTTP ${hall.status()}`);
+  }
   // Widgets at explicit heights on the private board (#353): a centered one,
   // a single card and a tile grid, each cut short of its content, and a
   // single card made taller than its content.
@@ -1652,6 +1691,238 @@ async function addBoards() {
   });
   if (!infra.ok()) throw new Error(`sizing the infra board's widgets failed: HTTP ${infra.status()}`);
   await ctx.close();
+}
+
+// A kiosk's ambient view (#847), at the three sizes it was found wanting at
+// (two tablets on their side, one upright), in both schemes: a busy week on
+// a board with a feed and one of everything else, a quiet week with the
+// weather and one without, and a calendar that can't be read. The three
+// rules it's held to: what the board shows is on the screen, no box is
+// empty, and the screen is full. Then that more than fit take turns, a tap
+// holds them, a kiosk carries nothing a visitor couldn't see, and the
+// board's settings say what it shows.
+async function ambientPhase(run) {
+  const SIZES = [
+    [1280, 800],
+    [1024, 600],
+    [800, 1280],
+  ];
+  const admin = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    await signIn(admin);
+    // The favorites pinned on the tablet: what a visitor can pin.
+    const apps = (await (await admin.request.get(`${base}/api/config`)).json()).apps;
+    const pins = apps.slice(0, 5).map((a) => a.id);
+
+    // What's true of the view on any board: it fits the screen and fills
+    // its width, no card is empty, and no line of a list is cut through.
+    const always = (page) =>
+      page.evaluate(() => {
+        const wrong = [];
+        const doc = document.documentElement;
+        if (doc.scrollHeight > innerHeight + 1) wrong.push(`it runs ${doc.scrollHeight - innerHeight}px past the screen`);
+        if (doc.scrollWidth > innerWidth) wrong.push(`it runs ${doc.scrollWidth - innerWidth}px sideways`);
+        const shown = (el) => !el.closest('[data-ambient-page="off"]');
+        for (const card of document.querySelectorAll(".ambient .glass-card")) {
+          if (shown(card) && card.innerText.trim() === "") wrong.push("a card is empty");
+        }
+        const stage = document.querySelector("[data-ambient-stage]");
+        const week = document.querySelector("[data-ambient-week]");
+        if (stage && week && shown(week)) {
+          if (week.getBoundingClientRect().width < stage.clientWidth - 2) wrong.push("the week doesn't fill the width");
+          const box = week.querySelector("ul").getBoundingClientRect();
+          for (const row of week.querySelectorAll("[data-event]")) {
+            const r = row.getBoundingClientRect();
+            if (r.bottom > box.bottom + 1 || r.top < box.top - 1) wrong.push(`the event "${row.innerText.trim().slice(0, 30)}" is cut off`);
+          }
+        }
+        for (const row of document.querySelectorAll('[data-ambient-page="on"] > div')) {
+          const panels = [...row.querySelectorAll(":scope > [data-ambient-panel]")];
+          if (panels.length === 0) continue;
+          const width = panels.reduce((sum, p) => sum + p.getBoundingClientRect().width, 0) + (panels.length - 1) * parseFloat(getComputedStyle(row).columnGap);
+          if (stage && Math.abs(width - stage.clientWidth) > 2) wrong.push(`${panels.length} panel(s) take ${Math.round(width)}px of ${stage.clientWidth}`);
+        }
+        // A list's items are whole on its page, or on another: never across
+        // its edge.
+        for (const list of document.querySelectorAll('[data-ambient-page="on"] .ambient-pages')) {
+          const box = list.parentElement.getBoundingClientRect();
+          let whole = 0;
+          for (const item of list.children) {
+            const r = item.getBoundingClientRect();
+            const inside = r.left >= box.left - 1 && r.right <= box.right + 1;
+            const outside = r.left >= box.right - 1 || r.right <= box.left + 1;
+            if (!inside && !outside) wrong.push(`"${item.innerText.trim().slice(0, 30)}" is cut by its panel's side`);
+            else if (inside && (r.bottom > box.bottom + 1 || r.top < box.top - 1)) wrong.push(`"${item.innerText.trim().slice(0, 30)}" is cut by its panel's foot`);
+            else if (inside) whole++;
+          }
+          if (whole === 0) wrong.push("a panel shows none of its list");
+        }
+        return wrong;
+      });
+    const text = (page) => page.evaluate(() => document.querySelector(".ambient").innerText);
+    const days = (page) =>
+      page.evaluate(() => [...document.querySelectorAll("[data-ambient-week] [data-day]")].map((d) => ({ text: d.innerText, events: d.querySelectorAll("[data-event]").length })));
+
+    // Each board, and what's to be seen on it.
+    const boards = {
+      // A busy week, a feed, and the rest of a board.
+      hall: async (page, say) => {
+        const week = await days(page);
+        if (week.length !== 7) say(`the week has ${week.length} days, not seven`);
+        if (!week.every((d) => /\d+°/.test(d.text))) say("a day of the week has no forecast");
+        const listed = week.reduce((n, d) => n + d.events, 0);
+        if (listed < 3) say(`the week lists ${listed} events of a busy one`);
+        // Every event of this week fits: none is counted in place of shown.
+        if (week.some((d) => /\d+ more|\d+ events?/.test(d.text))) say("an event is counted, not listed, with room for it");
+        const all = await page.evaluate(() => document.querySelector(".ambient").textContent);
+        for (const [what, words] of [
+          ["the feed's headlines", "Riverside park reopens"],
+          ["a headline's age", "hours ago"],
+          ["the countdown", "Certificate renewal"],
+          ["the notes card", "Rotate the offsite drive"],
+          ["the world clocks", "London"],
+          ["the integration tile", "Sonarr 4K"],
+          ["the API card", "App health"],
+        ]) {
+          if (!all.includes(words)) say(`${what} isn't on it`);
+        }
+        const names = await page.locator("[data-ambient-panel]").evaluateAll((els) => els.map((e) => e.getAttribute("data-ambient-panel")));
+        // In the board's order: coming up where its calendar sits.
+        if (names.join(" ") !== "ambient.coming-up hall-news rules ambient.numbers") say(`its panels are ${names.join(", ")}`);
+        if ((await page.getByRole("navigation", { name: "Favorites" }).getByRole("link").count()) === 0) say("the favorites pinned on the tablet aren't on it");
+        if (/Nothing on|Can't read/.test(await text(page))) say("it says something's wrong, or nothing's on");
+      },
+      // A quiet week is a week of weather, not an empty box.
+      "hall-quiet": async (page, say) => {
+        const week = await days(page);
+        if (week.length !== 7 || !week.every((d) => /\d+°/.test(d.text))) say("a quiet week isn't seven days of weather");
+        if (week.some((d) => d.events > 0)) say("a quiet week lists an event");
+        if (/Nothing on/.test(await text(page))) say('it says "Nothing on" over a week of weather');
+      },
+      // Without the weather either, a line under the date, and no card.
+      "hall-bare": async (page, say) => {
+        if (!(await text(page)).includes("Nothing on this week")) say('it doesn\'t say "Nothing on this week"');
+        if ((await page.locator(".ambient .glass-card").count()) > 0) say("a quiet week without the weather still has a card");
+      },
+      // A calendar that can't be read says so.
+      "hall-down": async (page, say) => {
+        const words = await text(page);
+        if (!words.includes("Can't read the calendar")) say("it doesn't say the calendar can't be read");
+        if (/Nothing on/.test(words)) say('it says "Nothing on" for a calendar it couldn\'t read');
+        if ((await days(page)).length !== 7) say("the week of weather is gone with the calendar");
+      },
+    };
+
+    for (const scheme of ["light", "dark"]) {
+      for (const [width, height] of SIZES) {
+        // The stand-in weather's days are UTC's, so the tablet's are too.
+        const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, timezoneId: "UTC" });
+        await ctx.addInitScript((ids) => localStorage.setItem("ctrlcenter:favorites", JSON.stringify(ids)), pins);
+        for (const [board, look] of Object.entries(boards)) {
+          // The hallway at every size in both schemes; the three other
+          // weeks lay out the same in the dark, so one size shows their
+          // colours.
+          if (board !== "hall" && scheme === "dark" && width !== 1280) continue;
+          const where = `/b/${board}?kiosk at ${width}x${height} (${scheme})`;
+          await run(ctx, `/b/${board}?kiosk`, `ambient-${board}-${width}x${height}-${scheme}`, async (page) => {
+            // The fonts settle what fits, and the view lays itself out
+            // over a few frames: what's still wrong once it has is wrong.
+            await page.evaluate(() => document.fonts.ready);
+            const settled = await eventually(page, () => always(page), (wrong) => wrong.length === 0, 8_000);
+            for (const problem of settled.state) failures.push(`${where}: ${problem}`);
+            await look(page, (problem) => failures.push(`${where}: ${problem}`));
+          });
+        }
+        await ctx.close();
+      }
+    }
+    console.log("ok    the ambient view at three sizes: a busy week with a feed, a quiet one, one without the weather, and a calendar that can't be read");
+
+    // More than fit take turns, on their own; a tap holds what's on show,
+    // and another lets it go. Upright, the hallway's four panels are two
+    // pages of two.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 800, height: 1280 }, timezoneId: "UTC" });
+      const page = await ctx.newPage();
+      try {
+        await page.goto(`${base}/b/hall?kiosk`);
+        const on = () => page.locator("[data-ambient-page]").evaluateAll((els) => els.map((e) => e.getAttribute("data-ambient-page")).join(" "));
+        await page.locator('[data-ambient-page="off"]').first().waitFor({ state: "attached", timeout: 10_000 });
+        const first = await on();
+        if (first !== "on off") throw new Error(`four panels upright are on pages "${first}", not two`);
+        const hold = page.getByRole("button", { name: "Hold what's on show" });
+        // A tap on a panel holds it.
+        await page.locator('[data-ambient-page="on"] [data-ambient-panel]').first().click();
+        if ((await hold.getAttribute("aria-pressed")) !== "true") throw new Error("a tap didn't hold what's on show");
+        await page.screenshot({ path: path.join(OUT, "ambient-held-light.png") });
+        await page.waitForTimeout(1_000);
+        // From the keyboard, the button lets it go.
+        await hold.focus();
+        await page.keyboard.press("Enter");
+        if ((await hold.getAttribute("aria-pressed")) !== "false") throw new Error("the Hold button didn't let go");
+        const turned = await eventually(page, on, (state) => state === "off on", 45_000);
+        if (!turned.ok) throw new Error("the second page of panels never took its turn");
+        // Every panel stays in the page for a screen reader, whichever is on.
+        if ((await page.getByRole("region", { name: "Coming up" }).count()) !== 1) throw new Error("a panel off show left the page");
+        console.log(`ok    the ambient view's panels take turns (${Math.round(turned.ms / 1000)}s), and a tap holds them`);
+      } catch (e) {
+        await page.screenshot({ path: path.join(OUT, "ambient-turns-failed.png") }).catch(() => {});
+        failures.push(`ambient turns: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+      } finally {
+        await ctx.close();
+      }
+    }
+
+    // With reduced motion they swap without moving.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce", timezoneId: "UTC" });
+      const page = await ctx.newPage();
+      try {
+        await page.goto(`${base}/b/hall?kiosk`);
+        await page.locator(".ambient-turn").first().waitFor({ state: "attached", timeout: 10_000 });
+        const moving = await page.locator(".ambient-turn").evaluateAll((els) => els.filter((e) => getComputedStyle(e).transitionDuration.split(",").some((d) => parseFloat(d) > 0)).length);
+        if (moving > 0) failures.push(`ambient: ${moving} parts still animate with reduced motion`);
+        else console.log("ok    the ambient view swaps without animation with reduced motion");
+      } finally {
+        await ctx.close();
+      }
+    }
+
+    // A kiosk is a visitor's view, whoever is signed in: what only the
+    // admin sees isn't in the page, and nor is what a widget is fetched
+    // with.
+    {
+      const html = await (await admin.request.get(`${base}/b/hall?kiosk`)).text();
+      if (!html.includes("Sonarr 4K")) failures.push("/b/hall?kiosk: the public integration tile is missing for a signed-in admin");
+      // The board's other tile, Radarr's, is the admin's alone.
+      if (html.includes("Radarr")) failures.push("/b/hall?kiosk: an admin-only tile reached the kiosk");
+      const leaked = [fakeServices.base, integrationUrl, "/household/"].filter((u) => u && html.includes(u.replace("http://", "")));
+      if (leaked.length) failures.push(`/b/hall?kiosk: the page carries what its widgets are fetched with (${leaked.join(", ")})`);
+      else console.log("ok    /b/hall?kiosk carries a visitor's view for the admin too, and no widget's address");
+    }
+
+    // The board's settings say what ambient shows of it, what it leaves
+    // out, and lead to it.
+    await run(admin, "/admin/boards?board=hall", "ambient-settings-light", async (page) => {
+      await page.getByRole("button", { name: "Board settings", exact: true }).click();
+      const list = (name) => page.getByRole("list", { name }).getByRole("listitem").allInnerTexts();
+      const shows = (await list("Ambient shows")).join("\n");
+      const out = (await list("It leaves out")).join("\n");
+      for (const words of ["Header card.", "Its events on the week's seven days", "Its headlines, large", "Dates. Its dates, under Coming up", "House rules. A card of its own", "Elsewhere. Its clocks", "Integration. Its headline as a large number", "App health.", "Favorites."]) {
+        if (!shows.includes(words)) failures.push(`/admin/boards: Ambient shows doesn't list "${words}"`);
+      }
+      for (const words of ["Only you see it", "Apps are for pressing"]) {
+        if (!out.includes(words)) failures.push(`/admin/boards: what Ambient leaves out doesn't say "${words}"`);
+      }
+      const href = await page.getByRole("link", { name: "See the ambient view" }).getAttribute("href");
+      if (href !== "/b/hall?kiosk") failures.push(`/admin/boards: See the ambient view leads to ${href}`);
+      else console.log("ok    /admin/boards says what a board's ambient view shows and leaves out, with a link to it");
+    });
+  } catch (e) {
+    failures.push(`ambient: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await admin.close();
+  }
 }
 
 // An API widget's Test (#302) fetches with the form's values and shows what

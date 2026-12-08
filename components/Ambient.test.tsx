@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AmbientData } from "@/lib/ambient";
 import type { AppStatus } from "@/lib/status";
 import type { AppItem } from "@/lib/schema";
 
-// A kiosk's ambient view (#649): the board read from across a room.
+// A kiosk's ambient view (#649, #847): the board read from across a room.
 
 const prefs = vi.hoisted(() => ({ favorites: ["plex", "gone", "nas"] }));
 vi.mock("./PrefsProvider", () => ({
@@ -21,6 +21,7 @@ vi.mock("./usePolling", () => ({ usePolling: () => {} }));
 vi.mock("./Icon", () => ({ default: () => null }));
 
 const { default: Ambient } = await import("./Ambient");
+const { TICK_MS, HOLD_MS } = await import("./ambient/turns");
 
 // Saturday, December 5, 2026, 10:00 AM in Chicago.
 const NOW = Date.parse("2026-12-05T16:00:00Z");
@@ -28,11 +29,16 @@ const app = (id: string, name: string): AppItem => ({ id, name, url: `https://${
 const APPS = [app("plex", "Plex"), app("nas", "Old NAS"), app("ha", "Home Assistant"), app("pihole", "Pi-hole")];
 const up: AppStatus = { up: true, status: 200, ms: 5 };
 const down: AppStatus = { up: false, status: null, ms: 0 };
+const FORECAST = {
+  current: { temperature: 71.6, humidity: 40, code: 0, isDay: true },
+  // The week from today, a degree warmer each day.
+  daily: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-${String(5 + i).padStart(2, "0")}`, code: i === 1 ? 61 : 3, max: 58.4 + i, min: 41 + i })),
+};
 
 const data = (over: Partial<AmbientData> = {}): AmbientData => ({
   now: NOW,
   weather: true,
-  initialWeather: { temperature: 71.6, humidity: 40, code: 0, isDay: true },
+  initialForecast: FORECAST,
   status: true,
   events: [
     { summary: "Lunch", start: Date.parse("2026-12-05T18:00:00Z"), allDay: false },
@@ -40,10 +46,15 @@ const data = (over: Partial<AmbientData> = {}): AmbientData => ({
     // 6:00 PM on Sunday the 13th in Chicago, the 14th in UTC.
     { summary: "Party", start: Date.parse("2026-12-14T00:00:00Z"), allDay: false },
   ],
+  troubles: [],
   countdowns: [{ label: "Domain renewal", date: "2026-12-12" }],
+  clocks: [],
+  panels: [{ kind: "comingUp", id: "ambient.coming-up" }],
   favorites: true,
   ...over,
 });
+const bare = (over: Partial<AmbientData> = {}) =>
+  data({ weather: false, initialForecast: null, status: false, events: null, countdowns: [], panels: [], favorites: false, ...over });
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
@@ -98,36 +109,224 @@ describe("Ambient", () => {
     render(<Ambient data={data()} apps={APPS} />);
     expect(screen.queryByText(/^of \d+ up$/)).toBeNull();
   });
+});
 
-  it("lists this week by day, and what's coming up", () => {
+describe("Ambient: the week as seven days (#847)", () => {
+  const days = () => within(screen.getByRole("region", { name: "The week ahead" })).getAllByRole("listitem").filter((li) => li.hasAttribute("data-day"));
+
+  it("gives each day its forecast and its events, and lists later ones as coming up", () => {
     render(<Ambient data={data()} apps={APPS} />);
-    const week = screen.getByRole("region", { name: "This week" });
-    expect(within(week).getByText("Today")).toBeTruthy();
-    expect(within(week).getByText("Lunch")).toBeTruthy();
-    expect(within(week).getByText("12:00 PM")).toBeTruthy();
-    expect(within(week).getByText("Tomorrow")).toBeTruthy();
-    expect(within(week).queryByText("Party")).toBeNull();
+    expect(days()).toHaveLength(7);
+    const [today, tomorrow, monday] = days();
+    expect(within(today).getByText("Today")).toBeTruthy();
+    expect(within(today).getByText("Lunch")).toBeTruthy();
+    expect(within(today).getByText("12 PM")).toBeTruthy();
+    expect(today.textContent).toContain("58°");
+    expect(today.textContent).toContain("41°");
+    expect(within(tomorrow).getByText("Tomorrow")).toBeTruthy();
+    expect(within(tomorrow).getByText("Recital")).toBeTruthy();
+    // Said to a screen reader, drawn as a picture.
+    expect(within(tomorrow).getByText("Rain, high")).toBeTruthy();
+    // A day with nothing on is still a day of weather.
+    expect(within(monday).getByText("Monday")).toBeTruthy();
+    expect(monday.textContent).toContain("60°");
+    expect(within(monday).queryByRole("list")).toBeNull();
+    expect(screen.queryByText("Party", { selector: "[data-day] *" })).toBeNull();
     const coming = screen.getByRole("region", { name: "Coming up" });
     const rows = within(coming).getAllByRole("listitem").map((li) => li.textContent);
     expect(rows).toEqual(["Domain renewalIn 7 days · Sat, Dec 12", "PartyIn 8 days · Sun, Dec 13"]);
   });
 
-  it("says when the week is clear, and leaves out what the board doesn't have", () => {
-    render(<Ambient data={data({ events: [], countdowns: [], weather: false, status: false, favorites: false })} apps={APPS} />);
-    expect(screen.getByText("Nothing on the calendar this week.")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
-    expect(screen.queryByText(/°F/)).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "Favorites" })).toBeNull();
-  });
-
-  it("has no calendar panels on a board without a calendar or countdowns", () => {
-    render(<Ambient data={data({ events: null, countdowns: [] })} apps={APPS} />);
-    expect(screen.queryByRole("region", { name: "This week" })).toBeNull();
+  it("is a week of weather when nothing is on, not an empty box", () => {
+    render(<Ambient data={data({ events: [], countdowns: [] })} apps={APPS} />);
+    expect(days()).toHaveLength(7);
+    for (const day of days()) expect(day.textContent).toMatch(/\d+°/);
+    expect(screen.queryByText(/Nothing on/)).toBeNull();
     expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
   });
 
-  it("shows the rows that fit the screen, and counts the rest", () => {
-    // A list's box ends at 100px; its rows end 40px apart.
+  it("says a quiet week in a line under the date when there's no weather either, with no card", () => {
+    render(<Ambient data={bare({ events: [] })} apps={APPS} />);
+    expect(screen.getByText("Nothing on this week")).toBeTruthy();
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(document.querySelector(".glass-card")).toBeNull();
+  });
+
+  it("says when the calendar can't be read, in place of nothing on", () => {
+    render(<Ambient data={bare({ troubles: ["Can't read the calendar"] })} apps={APPS} />);
+    expect(screen.getByText("Can't read the calendar")).toBeTruthy();
+    expect(screen.queryByText(/Nothing on/)).toBeNull();
+    expect(document.querySelector(".glass-card")).toBeNull();
+    // With the weather, the week is still drawn, and it still says so.
+    render(<Ambient data={data({ events: null, countdowns: [], troubles: ["Can't read the calendar"] })} apps={APPS} />);
+    expect(screen.getByRole("region", { name: "The week ahead" })).toBeTruthy();
+    expect(screen.getAllByText("Can't read the calendar")).toHaveLength(2);
+  });
+
+  it("doesn't call a week quiet when one of its calendars couldn't be read, and does when only a feed couldn't", () => {
+    render(<Ambient data={bare({ events: [], eventsUnsure: true, troubles: ["Can't read one of the calendars"] })} apps={APPS} />);
+    expect(screen.getByText("Can't read one of the calendars")).toBeTruthy();
+    expect(screen.queryByText(/Nothing on/)).toBeNull();
+    render(<Ambient data={bare({ events: [], troubles: ["Can't read Local news"] })} apps={APPS} />);
+    expect(screen.getByText("Can't read Local news")).toBeTruthy();
+    expect(screen.getByText("Nothing on this week")).toBeTruthy();
+  });
+
+  it("has no week on a board without a calendar or the weather", () => {
+    render(<Ambient data={bare()} apps={APPS} />);
+    expect(screen.queryByRole("region", { name: "The week ahead" })).toBeNull();
+    expect(screen.queryByText(/Nothing on/)).toBeNull();
+  });
+
+  it("lists the events that fit a day, the same for every day, and counts the rest", () => {
+    // Each event a day lists is 40px of the week's height; its box is 100px.
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+      const lists = [...this.querySelectorAll("[data-day] ul")];
+      return 40 * Math.max(0, ...lists.map((ul) => ul.children.length));
+    });
+    const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
+    try {
+      const at = (iso: string, summary: string) => ({ summary, start: Date.parse(iso), allDay: false });
+      const events = [
+        at("2026-12-05T18:00:00Z", "Lunch"),
+        at("2026-12-05T19:00:00Z", "Walk"),
+        at("2026-12-05T21:00:00Z", "Tea"),
+        at("2026-12-05T23:00:00Z", "Dinner"),
+        at("2026-12-06T15:00:00Z", "Brunch"),
+      ];
+      render(<Ambient data={data({ events, countdowns: [] })} apps={APPS} />);
+      const [today, tomorrow] = days();
+      expect(within(today).getAllByRole("listitem").map((li) => li.lastChild?.textContent)).toEqual(["Lunch", "Walk"]);
+      expect(within(today).getByText("2 more")).toBeTruthy();
+      expect(within(tomorrow).getByText("Brunch")).toBeTruthy();
+      expect(within(tomorrow).queryByText(/more/)).toBeNull();
+    } finally {
+      scroll.mockRestore();
+      client.mockRestore();
+    }
+  });
+});
+
+describe("Ambient: the rest of the board (#847)", () => {
+  it("shows a feed's headlines with their source and age", () => {
+    const panel = {
+      kind: "news" as const,
+      id: "news",
+      title: "Local news",
+      items: [
+        { title: "Riverside park reopens", source: "The Courier", at: NOW - 3 * 3_600_000 },
+        { title: "Snow expected by Thursday", at: NOW - 26 * 3_600_000 },
+        { title: "Library extends its hours", at: null },
+      ],
+    };
+    render(<Ambient data={bare({ panels: [panel] })} apps={APPS} />);
+    const news = screen.getByRole("region", { name: "Local news" });
+    expect(within(news).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Riverside park reopensThe Courier · 3 hours ago",
+      "Snow expected by ThursdayYesterday",
+      "Library extends its hours",
+    ]);
+    // To read, not to press.
+    expect(within(news).queryByRole("link")).toBeNull();
+  });
+
+  it("shows a note as a card, its links as words", () => {
+    const note = { kind: "note" as const, id: "rules", title: "House rules", content: "## This week\n- Rotate the drive on **Friday**\n- See [the wiki](https://wiki.lan)\n\nBay 3 is ours." };
+    render(<Ambient data={bare({ panels: [note] })} apps={APPS} />);
+    const card = screen.getByRole("region", { name: "House rules" });
+    expect(within(card).getByRole("heading", { name: "This week", level: 3 })).toBeTruthy();
+    expect(within(card).getByText("Friday").tagName).toBe("STRONG");
+    expect(within(card).getByText(/the wiki/)).toBeTruthy();
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(within(card).getByText("Bay 3 is ours.")).toBeTruthy();
+  });
+
+  it("shows integrations, API cards and system stats as large numbers with their name", () => {
+    const numbers = {
+      kind: "numbers" as const,
+      id: "ambient.numbers",
+      items: [
+        { name: "Sonarr", value: "6", unit: "upcoming", detail: "6 upcoming" },
+        { name: "Power", value: "412", unit: "W", detail: "Now" },
+        { name: "Sonarr 4K", value: "!", unit: "offline", detail: "Can’t reach", tone: "critical" as const },
+      ],
+    };
+    render(<Ambient data={bare({ panels: [numbers] })} apps={APPS} />);
+    const rows = within(screen.getByRole("region", { name: "Numbers" })).getAllByRole("listitem");
+    // The name first for a screen reader, then its number.
+    expect(rows.map((li) => li.textContent)).toEqual(["Sonarr6 upcoming6upcoming", "PowerNow412W", "Sonarr 4KCan’t reach!offline"]);
+    expect(within(rows[2]).getByText("!").className).toMatch(/text-status-down/);
+  });
+
+  it("puts the world clocks beside the clock, with the day where it isn't today's", () => {
+    const clocks = [
+      { label: "London", timeZone: "Europe/London" },
+      { label: "Tokyo", timeZone: "Asia/Tokyo" },
+    ];
+    render(<Ambient data={bare({ clocks })} apps={APPS} />);
+    const rows = within(screen.getByRole("list", { name: "World clocks" })).getAllByRole("listitem");
+    expect(rows.map((li) => li.textContent?.replace(/\s+/g, " "))).toEqual(["London4:00 PM", "Tokyo1:00 AMSun"]);
+  });
+
+  it("leaves out the coming up panel when nothing is", () => {
+    render(<Ambient data={bare({ events: [], panels: [{ kind: "comingUp", id: "ambient.coming-up" }] })} apps={APPS} />);
+    expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
+  });
+
+  it("tells a screen reader apart two cards that share a title", () => {
+    const note = (id: string, content: string) => ({ kind: "note" as const, id, title: "Notes", content });
+    render(<Ambient data={bare({ panels: [note("a", "Bins on Monday."), note("b", "Bay 3 is ours.")] })} apps={APPS} />);
+    expect(within(screen.getByRole("region", { name: "Notes" })).getByText("Bins on Monday.")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Notes (2)" })).getByText("Bay 3 is ours.")).toBeTruthy();
+    // Both go by their title to the eye.
+    expect(screen.getAllByRole("heading", { name: "Notes", level: 2 })).toHaveLength(2);
+  });
+});
+
+describe("Ambient: more panels than fit take turns (#847)", () => {
+  const four = (): AmbientData =>
+    data({
+      panels: [
+        { kind: "news", id: "news", title: "Local news", items: [{ title: "Riverside park reopens", at: NOW }] },
+        { kind: "comingUp", id: "ambient.coming-up" },
+        { kind: "note", id: "rules", title: "House rules", content: "Bay 3 is ours." },
+        { kind: "numbers", id: "ambient.numbers", items: [{ name: "Power", value: "412", unit: "W" }] },
+      ],
+    });
+  // Each page of the stage: whether it's on show, and the panels on it.
+  const pages = (): [string | null, (string | null)[]][] =>
+    [...document.querySelectorAll("[data-ambient-page]")].map((p) => [
+      p.getAttribute("data-ambient-page"),
+      [...p.querySelectorAll("[data-ambient-panel]")].map((x) => x.getAttribute("data-ambient-panel")),
+    ]);
+  const tick = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: NOW });
+  });
+
+  it("shares a page between two or three, and splits four evenly over two", () => {
+    const three = four();
+    three.panels = three.panels.slice(0, 3);
+    const { unmount } = render(<Ambient data={three} apps={APPS} />);
+    expect(pages()).toEqual([["on", ["news", "ambient.coming-up", "rules"]]]);
+    // Nothing takes turns, so there's nothing to hold.
+    expect(screen.queryByRole("button", { name: "Hold what's on show" })).toBeNull();
+    unmount();
+    render(<Ambient data={four()} apps={APPS} />);
+    expect(pages()).toEqual([
+      ["on", ["news", "ambient.coming-up"]],
+      ["off", ["rules", "ambient.numbers"]],
+    ]);
+  });
+
+  it("keeps the week over the panels where both can be read, and has it take its turn where they can't", () => {
+    // The stylesheet's measures, as the view reads them off its rulers: a
+    // panel at ease is 150px high and 300 wide, 120 at the least, and the
+    // week needs 160.
+    const measure = (el: HTMLElement) => (el.className.includes("--amb-panel-least") ? 120 : el.className.includes("--amb-panel)") ? 150 : el.className.includes("h-[var(--amb-week)]") ? 160 : 0);
+    let stage = 400;
     vi.stubGlobal(
       "ResizeObserver",
       class {
@@ -135,33 +334,83 @@ describe("Ambient", () => {
         disconnect() {}
       }
     );
-    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      const list = this.closest("ul.overflow-hidden");
-      if (this === list) return { bottom: 100 } as DOMRect;
-      if (list && this.hasAttribute("data-fit")) return { bottom: 40 * ([...list.querySelectorAll("[data-fit]")].indexOf(this) + 1) } as DOMRect;
-      return { bottom: 0 } as DOMRect;
-    });
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return measure(this);
+      }),
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300),
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-ambient-stage") ? stage : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-ambient-stage") ? 1200 : 0;
+      }),
+    ];
     try {
-      const at = (iso: string, summary: string) => ({ summary, start: Date.parse(iso), allDay: false });
-      const events = [
-        at("2026-12-05T18:00:00Z", "Lunch"),
-        at("2026-12-05T23:00:00Z", "Dinner"),
-        at("2026-12-06T15:00:00Z", "Brunch"),
-        at("2026-12-06T21:00:00Z", "Recital"),
-      ];
-      render(<Ambient data={data({ events, countdowns: [] })} apps={APPS} />);
-      const week = screen.getByRole("region", { name: "This week" });
-      expect(within(week).getByText("Dinner").closest("li")?.className).not.toMatch(/invisible/);
-      // Tomorrow's first event doesn't fit, so neither does its day.
-      expect(within(week).getByText("Brunch").closest("li")?.className).toMatch(/invisible/);
-      expect(within(week).getByText("Tomorrow").closest("p")?.className).toMatch(/invisible/);
-      expect(within(week).getByText("2 more later this week")).toBeTruthy();
+      const week = () => document.querySelector("[data-ambient-week]")!;
+      const { unmount } = render(<Ambient data={four()} apps={APPS} />);
+      // Room for both: the week stays, and only the panels take turns.
+      expect(pages().map(([on, panels]) => [on, panels.length])).toEqual([
+        ["on", 2],
+        ["off", 2],
+      ]);
+      expect(week().closest("[data-ambient-page]")).toBeNull();
+      unmount();
+      // A shorter stage: the week is the first page, the panels follow.
+      stage = 260;
+      render(<Ambient data={four()} apps={APPS} />);
+      expect(pages().map(([on, panels]) => [on, panels.length])).toEqual([
+        ["on", 0],
+        ["off", 2],
+        ["off", 2],
+      ]);
+      expect(week().closest("[data-ambient-page]")?.getAttribute("data-ambient-page")).toBe("on");
+      tick(2 * TICK_MS);
+      expect(pages().map(([on]) => on)).toEqual(["off", "on", "off"]);
     } finally {
-      rect.mockRestore();
+      for (const spy of spies) spy.mockRestore();
       vi.unstubAllGlobals();
     }
   });
 
+  it("turns to the next page by itself, and round again", () => {
+    render(<Ambient data={four()} apps={APPS} />);
+    tick(TICK_MS);
+    expect(pages().map(([on]) => on)).toEqual(["on", "off"]);
+    tick(TICK_MS);
+    expect(pages().map(([on]) => on)).toEqual(["off", "on"]);
+    tick(2 * TICK_MS);
+    expect(pages().map(([on]) => on)).toEqual(["on", "off"]);
+    // Every panel stays in the page for a screen reader, whichever is on.
+    expect(screen.getByRole("region", { name: "House rules" })).toBeTruthy();
+  });
+
+  it("holds what's on show at a tap, until another or a while has passed", () => {
+    render(<Ambient data={four()} apps={APPS} />);
+    const stage = document.querySelector("[data-ambient-stage]")!;
+    const button = screen.getByRole("button", { name: "Hold what's on show" });
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByText("Riverside park reopens"));
+    expect(stage.hasAttribute("data-held")).toBe(true);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(within(button).getByText("Held")).toBeTruthy();
+    tick(6 * TICK_MS);
+    expect(pages().map(([on]) => on)).toEqual(["on", "off"]);
+    // A second tap lets it go.
+    fireEvent.click(screen.getByText("Riverside park reopens"));
+    expect(stage.hasAttribute("data-held")).toBe(false);
+    tick(2 * TICK_MS);
+    expect(pages().map(([on]) => on)).toEqual(["off", "on"]);
+    // From the keyboard, the button does the same; a hold nobody ends,
+    // ends itself.
+    fireEvent.click(button);
+    expect(stage.hasAttribute("data-held")).toBe(true);
+    tick(HOLD_MS);
+    expect(stage.hasAttribute("data-held")).toBe(false);
+  });
+});
+
+describe("Ambient: favorites", () => {
   it("shows the favorites pinned on this tablet, large, in pin order", () => {
     render(<Ambient data={data()} apps={APPS} />);
     const nav = screen.getByRole("navigation", { name: "Favorites" });
@@ -170,6 +419,12 @@ describe("Ambient", () => {
       ["Plex", "https://plex.lan"],
       ["Old NAS", "https://nas.lan"],
     ]);
+  });
+
+  it("offers only the board's own apps where they stand in for its apps cards", () => {
+    render(<Ambient data={data({ favoriteIds: ["nas", "ha"] })} apps={APPS} />);
+    const links = within(screen.getByRole("navigation", { name: "Favorites" })).getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual(["Old NAS"]);
   });
 
   it("shows no favorites when none are pinned", () => {

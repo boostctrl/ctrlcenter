@@ -27,9 +27,9 @@ export const boardVisibilitySchema = z.enum(BOARD_VISIBILITIES);
 export type BoardVisibility = z.infer<typeof boardVisibilitySchema>;
 
 // How a board looks opened as a kiosk (#649): as laid out, its own
-// arrangement with no page chrome (#548), or ambient, a fixed arrangement
-// built from its parts and read from across a room (components/Ambient).
-// Stored only when ambient; absent is as laid out.
+// arrangement with no page chrome (#548), or ambient, a view built from its
+// parts to read from across a room, laid out by what there is (#847,
+// components/Ambient). Stored only when ambient; absent is as laid out.
 export const KIOSK_VIEWS = ["layout", "ambient"] as const;
 export const kioskViewSchema = z.enum(KIOSK_VIEWS);
 export type KioskView = z.infer<typeof kioskViewSchema>;

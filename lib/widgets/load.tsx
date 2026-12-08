@@ -15,7 +15,7 @@ import { fetchWeather } from "../weather";
 import { collectSystemStats, type SystemStats } from "../system-stats";
 import { greetingFor, hourIn, shortDate } from "../datetime";
 import { getCalendarAuth, getSiteConfig } from "../config";
-import { integrationTiles } from "./integration-tiles";
+import { integrationTiles, type IntegrationTile } from "./integration-tiles";
 import { getApiView, type ApiResult } from "../api-widget";
 import {
   feedUrls,
@@ -56,7 +56,7 @@ type Loader = (ctx: LoadContext) => Promise<Partial<HomeData>>;
 // The instances of `type` worth loading: shown on the board, or (for the admin
 // previewing the editor) placed at all.
 function shownOf<T extends WidgetInstance["type"]>(
-  ctx: LoadContext,
+  ctx: Pick<LoadContext, "instances" | "widgets" | "isAdmin">,
   type: T
 ): InstanceOf<T>[] {
   const visible = new Set(
@@ -132,54 +132,63 @@ const LOADERS: Loader[] = [
     return { initialWeather: await fetchWeather(w.latitude, w.longitude, w.units) };
   },
 
-  // Gated on the widget actually being shown (or the admin, who previews every
-  // widget in the editor), so a hidden card costs no reads on a guest render.
-  async (ctx) => {
-    const systemStats: Record<string, SystemStats | null> = {};
-    await Promise.all(
-      shownOf(ctx, "systemStats").map(async (w) => {
-        systemStats[w.id] = await collectSystemStats(w.disks);
-      })
-    );
-    return { systemStats };
-  },
-
-  // API widgets (#302): admin-only ones only for the admin, and a visitor
-  // never sees why one failed (the message could name a host).
-  async (ctx) => {
-    const widgets = shownOf(ctx, "api").filter((w) => ctx.isAdmin || w.visibility === "public");
-    if (widgets.length === 0) return {};
-    // The page's instances have their header values blanked (secret); the
-    // fetch needs the stored ones.
-    const stored = new Map((await getSiteConfig()).widgets.map((w) => [w.id, w]));
-    const apiViews: Record<string, ApiResult> = {};
-    await Promise.all(
-      widgets.map(async (w) => {
-        const full = stored.get(w.id);
-        const result = await getApiView(full?.type === "api" ? full : w);
-        apiViews[w.id] = ctx.isAdmin ? result : { view: result.view, error: result.view ? null : "Unavailable" };
-      })
-    );
-    return { apiViews };
-  },
-
-  // Integration tiles (#301): admin-only ones only for the admin. The
-  // integrations' credentials come from the server-side config; the public
-  // config the page renders from carries none.
-  async (ctx) => {
-    const widgets = shownOf(ctx, "integration");
-    if (widgets.length === 0) return {};
-    const { integrations } = await getSiteConfig();
-    return {
-      integrationTiles: await integrationTiles(widgets, integrations, {
-        isAdmin: ctx.isAdmin,
-        now: ctx.now.getTime(),
-        // Built on the server, so an *arr's week is the site's (#752).
-        timeZone: ctx.settings.timezone || "UTC",
-      }),
-    };
-  },
+  loadSystemStats,
+  loadApiViews,
+  loadIntegrationTiles,
 ];
+
+// These three are also what a kiosk's ambient view reads its numbers with
+// (lib/widgets/ambient-load.ts, #847), so it carries exactly what the board
+// would: one rule for who sees what, in one place.
+type NumbersContext = Pick<LoadContext, "settings" | "instances" | "widgets" | "isAdmin" | "now">;
+
+// Gated on the widget actually being shown (or the admin, who previews every
+// widget in the editor), so a hidden card costs no reads on a guest render.
+export async function loadSystemStats(ctx: NumbersContext): Promise<{ systemStats: Record<string, SystemStats | null> }> {
+  const systemStats: Record<string, SystemStats | null> = {};
+  await Promise.all(
+    shownOf(ctx, "systemStats").map(async (w) => {
+      systemStats[w.id] = await collectSystemStats(w.disks);
+    })
+  );
+  return { systemStats };
+}
+
+// API widgets (#302): admin-only ones only for the admin, and a visitor
+// never sees why one failed (the message could name a host).
+export async function loadApiViews(ctx: NumbersContext): Promise<{ apiViews?: Record<string, ApiResult> }> {
+  const widgets = shownOf(ctx, "api").filter((w) => ctx.isAdmin || w.visibility === "public");
+  if (widgets.length === 0) return {};
+  // The page's instances have their header values blanked (secret); the
+  // fetch needs the stored ones.
+  const stored = new Map((await getSiteConfig()).widgets.map((w) => [w.id, w]));
+  const apiViews: Record<string, ApiResult> = {};
+  await Promise.all(
+    widgets.map(async (w) => {
+      const full = stored.get(w.id);
+      const result = await getApiView(full?.type === "api" ? full : w);
+      apiViews[w.id] = ctx.isAdmin ? result : { view: result.view, error: result.view ? null : "Unavailable" };
+    })
+  );
+  return { apiViews };
+}
+
+// Integration tiles (#301): admin-only ones only for the admin. The
+// integrations' credentials come from the server-side config; the public
+// config the page renders from carries none.
+export async function loadIntegrationTiles(ctx: NumbersContext): Promise<{ integrationTiles?: Record<string, IntegrationTile> }> {
+  const widgets = shownOf(ctx, "integration");
+  if (widgets.length === 0) return {};
+  const { integrations } = await getSiteConfig();
+  return {
+    integrationTiles: await integrationTiles(widgets, integrations, {
+      isAdmin: ctx.isAdmin,
+      now: ctx.now.getTime(),
+      // Built on the server, so an *arr's week is the site's (#752).
+      timeZone: ctx.settings.timezone || "UTC",
+    }),
+  };
+}
 
 export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
   const { settings, apps, bookmarks, instances, now } = ctx;
