@@ -68,6 +68,8 @@ here.
 
 ### Fixed
 
+- **A news story is dated by your own day.** A story from 7:58 in the evening
+  in Chicago no longer reads as tomorrow's. (#851)
 - **Sonarr and Radarr tiles say "6 upcoming"**, not "6 upcomings". (#850)
 - **A mistake in `config.yaml` no longer puts the file in the log**, with the
   password hashes and keys in it. The log says what's wrong and on which line.

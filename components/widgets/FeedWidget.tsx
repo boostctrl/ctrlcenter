@@ -1,4 +1,5 @@
 import SectionTitle from "../SectionTitle";
+import FeedDate from "./FeedDate";
 import type { Feed } from "@/lib/feed";
 
 // Home-page RSS/Atom feed section. Server-rendered (like CalendarWidget) with
@@ -6,18 +7,6 @@ import type { Feed } from "@/lib/feed";
 // only http(s) links are ever linked (lib/feed.ts enforces both). Renders its
 // empty/error state rather than nothing so a misconfigured feed stays
 // discoverable; page.tsx passes null when the feature is off.
-
-// Day-level label, fixed to UTC: feed dates are day-granular and this is a
-// server component, so a visitor-zone conversion isn't available (and the
-// off-by-a-few-hours case only shifts which day label a midnight post gets).
-function dateLabel(ms: number | null): string | null {
-  if (ms == null) return null;
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(ms));
-}
 
 export default function FeedWidget({
   feed,
@@ -40,7 +29,6 @@ export default function FeedWidget({
         {feed && feed.items.length > 0 ? (
           <ul className="divide-y divide-fg/10">
             {feed.items.map((item, i) => {
-              const date = dateLabel(item.publishedAt);
               const row = (
                 <>
                   <span className="min-w-0 flex-1">
@@ -58,11 +46,7 @@ export default function FeedWidget({
                       </span>
                     )}
                   </span>
-                  {date && (
-                    <span className="shrink-0 text-xs text-ink-40 tabular-nums">
-                      {date}
-                    </span>
-                  )}
+                  {item.publishedAt != null && <FeedDate ms={item.publishedAt} />}
                 </>
               );
               return (
