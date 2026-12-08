@@ -11,7 +11,7 @@ const { default: ImportFrom } = await import("./ImportFrom");
 const PREVIEW: ImportPreview = {
   files: [{ name: "Pasted text", as: "Homepage services" }],
   apps: [
-    { ref: "app:0", name: "Plex", subtitle: "", url: "https://plex.lan", icon: "plex", group: "Media", check: { monitor: true, checkType: "http" } },
+    { ref: "app:0", name: "Plex", subtitle: "", url: "https://plex.lan", icon: "plex", group: "Media", check: { monitor: true, checkType: "http", expectStatus: "200-299, 401", interval: 1, retries: 2, certWarnDays: 14 } },
     { ref: "app:1", name: "Wiki", subtitle: "", url: "https://wiki.lan", icon: "", group: "", check: { monitor: false, checkType: "http" }, exists: true },
   ],
   bookmarks: [],
@@ -62,6 +62,9 @@ describe("Bring in from another dashboard (#544)", () => {
     expect(within(apps).getByText("already here")).toBeTruthy();
     expect(screen.getByText("A note.")).toBeTruthy();
     expect(screen.getByText(/Not brought in: 1/)).toBeTruthy();
+    // #779: what a check brings is said, and what's left out is open.
+    expect(within(apps).getByText("plex.lan · Media · HTTP check · up on 200-299, 401 · every 1 min · 2 retries · certificate watched")).toBeTruthy();
+    expect(screen.getByText(/Not brought in: 1/).closest("details")?.open).toBe(true);
 
     // A group's box picks or drops all of it.
     const integrations = screen.getByRole("group", { name: /Integrations/ });

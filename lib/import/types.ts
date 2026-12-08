@@ -19,6 +19,8 @@ export type ImportCheck = {
   interval?: number;
   timeout?: number;
   retries?: number;
+  // Days' warning before an https address's certificate expires (#779).
+  certWarnDays?: number;
 };
 
 // Every item has `ref`, its place in this preview, by which the admin's

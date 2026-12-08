@@ -53,12 +53,23 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 function detail(kind: Kind, item: ImportPreview[Kind][number]): string {
   if (kind === "apps") {
     const a = item as ImportPreview["apps"][number];
-    const check = !a.check.monitor
+    const c = a.check;
+    const check = !c.monitor
       ? "not checked"
-      : a.check.checkType === "tcp" && a.check.port
-        ? `port ${a.check.port} checked`
-        : CHECK_WORDS[a.check.checkType];
-    return [host(a.url), a.group || "no group", check, a.onBoards === false ? "not on boards" : ""].filter(Boolean).join(" · ");
+      : c.checkType === "tcp" && c.port
+        ? `port ${c.port} checked`
+        : CHECK_WORDS[c.checkType];
+    // What the check brings with it (#779): its codes, how often, retries,
+    // and a certificate watch.
+    const settings = c.monitor
+      ? [
+          c.expectStatus ? `up on ${c.expectStatus}` : "",
+          c.interval ? `every ${plural(c.interval, "min", "min")}` : "",
+          c.retries ? plural(c.retries, "retry", "retries") : "",
+          c.certWarnDays ? "certificate watched" : "",
+        ]
+      : [];
+    return [host(a.url), a.group || "no group", check, ...settings, a.onBoards === false ? "not on boards" : ""].filter(Boolean).join(" · ");
   }
   if (kind === "bookmarks") {
     const b = item as ImportPreview["bookmarks"][number];
@@ -375,7 +386,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
                             {labelOf(kind, item)}
                             {item.exists && <span className="text-xs font-normal text-status-warning">already here</span>}
                           </span>
-                          <span className="block truncate text-xs text-ink-55">{detail(kind, item)}</span>
+                          <span className="block text-xs text-ink-55 [overflow-wrap:anywhere]">{detail(kind, item)}</span>
                           {item.note && <span className="block text-xs text-ink-70 [overflow-wrap:anywhere]">{item.note}</span>}
                         </span>
                       </label>
@@ -386,7 +397,8 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
             );
           })}
           {preview.skipped.length > 0 && (
-            <details className="text-sm">
+            // Open, so what's left out isn't missed above Add (#779).
+            <details className="text-sm" open>
               <summary className="cursor-pointer text-ink-70">Not brought in: {preview.skipped.length}</summary>
               <ul className="mt-2 flex flex-col gap-1">
                 {preview.skipped.map((s, i) => (

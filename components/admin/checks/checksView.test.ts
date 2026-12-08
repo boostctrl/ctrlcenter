@@ -15,6 +15,12 @@ describe("upRule", () => {
     expect(upRule(app({ expectStatus: "200, 401" }))).toBe("Response 200, 401");
   });
 
+  // #779: a certificate set to be watched shows it was.
+  it("says an https check's certificate is watched", () => {
+    expect(upRule(app({ expectStatus: "200-399", certWarnDays: 14 }))).toBe("A 2xx or 3xx response; certificate watched, 14 days' warning");
+    expect(upRule(app({ url: "http://nas.lan", certWarnDays: 14 }))).toBe("Any response");
+  });
+
   it("names what each other method looks for", () => {
     expect(upRule(app({ checkType: "keyword", keyword: " Welcome " }))).toBe("The page contains “Welcome”");
     expect(upRule(app({ checkType: "json", jsonQuery: '$.status == "ok"' }))).toBe('$.status == "ok" holds');

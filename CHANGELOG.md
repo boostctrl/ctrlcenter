@@ -60,6 +60,11 @@ here.
 
 ### Changed
 
+- **The import preview shows what each check brings**: the responses it
+  accepts, how often it runs, its retries and a certificate watch, and
+  **Not brought in** is open. Uptime Kuma's certificate expiry warning comes
+  across, a Kuma interval longer than an hour says it was cut to one, and
+  Admin → Checks says when a certificate is watched. (#779)
 - **A ping check that fails says why**: ping isn't allowed in the container
   (it needs NET_RAW), the name wasn't found, or no reply came in time. A ping
   monitor imported from Uptime Kuma says the container needs NET_RAW. (#781)

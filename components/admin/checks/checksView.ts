@@ -29,8 +29,18 @@ function tcpPort(app: AppItem): number {
   }
 }
 
-// What has to hold for the app to count as up, in a few words.
+// What has to hold for the app to count as up, in a few words, with the
+// certificate watch an https check adds (#779).
 export function upRule(app: AppItem): string {
+  const rule = baseRule(app);
+  const watched =
+    app.certWarnDays != null &&
+    ["http", "keyword", "json"].includes(app.checkType) &&
+    /^https:/i.test(app.url.trim());
+  return watched ? `${rule}; certificate watched, ${app.certWarnDays} days' warning` : rule;
+}
+
+function baseRule(app: AppItem): string {
   const expect = app.expectStatus.trim();
   const mode = modeFromExpect(expect);
   const codes =

@@ -63,6 +63,8 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
       const follows = m.maxredirects !== 0;
       const codes = Array.isArray(m.accepted_statuscodes) ? m.accepted_statuscodes.map((c) => text(c, 20)).filter(Boolean) : [];
       if (codes.length > 0) extra.expectStatus = follows ? withRedirects(codes.join(", ")) : codes.join(", ");
+      // Kuma's certificate expiry warning, at CtrlCenter's 14 days (#779).
+      if (m.expiryNotification === true && url && /^https:/i.test(url)) extra.certWarnDays = 14;
       if (follows && type !== "http") {
         notes.push("Uptime Kuma followed redirects; CtrlCenter reads the address itself, so if it redirects, check the address it lands on.");
       }
@@ -121,6 +123,10 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
   const interval = int(m.interval);
   const timeout = int(m.timeout);
   const retries = int(m.maxretries);
+  const minutes = interval ? Math.round(interval / 60) : null;
+  if (minutes && minutes > CHECK_MAX_MINUTES) {
+    notes.push(`Uptime Kuma checked it every ${minutes} minutes; CtrlCenter checks at least hourly, so it's every ${CHECK_MAX_MINUTES}.`);
+  }
   const check: ImportCheck = {
     monitor: m.active !== 0 && m.active !== false,
     checkType,

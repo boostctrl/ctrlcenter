@@ -184,3 +184,25 @@ describe("Uptime Kuma's backup read with a Homepage file", () => {
     expect(p.apps.find((a) => a.name === "Wiki")!.exists).toBeUndefined();
   });
 });
+
+// #779: what a Kuma monitor brings, said, and its certificate watch kept.
+describe("Uptime Kuma's certificate expiry and long intervals", () => {
+  const kuma = JSON.stringify({
+    version: "1.23.16",
+    notificationList: [],
+    monitorList: [
+      { id: 1, name: "Cloud certificate", type: "http", url: "https://cloud.lan", expiryNotification: true, active: 1 },
+      { id: 2, name: "Plain", type: "http", url: "http://plain.lan", expiryNotification: true, active: 1 },
+      { id: 3, name: "Slow", type: "http", url: "https://slow.lan", interval: 7200, active: 1 },
+    ],
+  });
+  const p = readImport([{ name: "Uptime_Kuma_Backup.json", text: kuma }], { icons }, nothing);
+  it("watches an https address's certificate when Kuma did", () => {
+    expect(p.apps[0].check.certWarnDays).toBe(14);
+    expect(p.apps[1].check.certWarnDays).toBeUndefined();
+  });
+  it("says when an interval is cut to an hour", () => {
+    expect(p.apps[2].check.interval).toBe(60);
+    expect(p.apps[2].note).toMatch(/every 120 minutes.*every 60/);
+  });
+});

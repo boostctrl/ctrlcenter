@@ -76,6 +76,7 @@ const appOf = (a: Record<string, unknown>) => {
     interval: check.interval,
     timeout: check.timeout,
     retries: check.retries,
+    certWarnDays: check.certWarnDays,
   });
 };
 const bookmarkOf = (b: Record<string, unknown>) =>

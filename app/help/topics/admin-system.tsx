@@ -293,8 +293,9 @@ export function Backup() {
           <li>
             <strong>Uptime Kuma</strong>: the JSON its Settings → Backup
             exports. HTTP, keyword, JSON query, port, ping and DNS monitors
-            become apps checked the same way, with their interval, timeout
-            and retries, in the group Kuma had them in (or{" "}
+            become apps checked the same way, with their accepted codes,
+            interval, timeout, retries and certificate expiry warning, all
+            shown in the preview, in the group Kuma had them in (or{" "}
             <em>Uptime Kuma</em>). They come in as checks alone, with{" "}
             <strong>On boards</strong> off, so a router&apos;s ping doesn&apos;t
             become a tile; turn it on for any you want on a board. A monitor
