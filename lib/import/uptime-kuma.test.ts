@@ -179,7 +179,11 @@ describe("Uptime Kuma's backup read with a Homepage file", () => {
     const p = readImport([files[1]], { icons }, have);
     const port = p.apps.find((a) => a.name === "Proxmox port")!;
     expect(port.exists).toBe(true);
-    expect(port.note).toMatch(/here as Proxmox, so its TCP port check isn't brought in/);
+    expect(port.note).toBe("It's here as Proxmox, so its TCP port check isn't brought in: set it on that app's Monitoring section.");
+    // Already checked that way: nothing to ask for.
+    const again = readImport([files[1]], { icons }, { ...nothing, apps: [{ name: "Wiki", url: "https://wiki.lan", checkType: "http", monitor: true }] });
+    expect(again.apps.find((a) => a.name === "Wiki")).toMatchObject({ exists: true });
+    expect(again.apps.find((a) => a.name === "Wiki")!.note).toBeUndefined();
     expect(p.apps.find((a) => a.name === "Plex")!.exists).toBe(true);
     expect(p.apps.find((a) => a.name === "Wiki")!.exists).toBeUndefined();
   });

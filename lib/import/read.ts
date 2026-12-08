@@ -58,7 +58,8 @@ function parse(text: string): unknown {
 // names, to tell which an import would add.
 export type Existing = {
   groups?: string[];
-  apps: { name: string; url: string }[];
+  // With how each is checked, so a check already set isn't asked for again.
+  apps: { name: string; url: string; checkType?: string; monitor?: boolean }[];
   bookmarks: { url: string }[];
   integrations: { type: string; url: string }[];
   channels: { type: string; url: string; token: string; chatId: string; userKey: string; smtp?: { host: string; to: string } }[];
@@ -238,9 +239,12 @@ function mark(items: ImportItems, have: Existing): ImportItems {
     apps: items.apps.map((a, i) => {
       const here = have.apps.find((x) => sameApp(x, a));
       if (!here) return { ...a, ref: `app:${i}` };
-      // What isn't brought in with it is said (#776).
-      const lost = a.check.monitor ? `It's here as ${here.name}, so its ${checkLabel(a.check)} isn't brought in: set it on ${here.name}'s Monitoring section.` : "";
-      return { ...(lost ? withNote(a, lost) : a), ref: `app:${i}`, exists: true as const };
+      // Nothing comes in with it, so what the other file would have done
+      // to it isn't said; a check it would leave behind is (#776), unless
+      // the app is already checked that way.
+      const same = here.monitor !== false && here.checkType === a.check.checkType;
+      const lost = a.check.monitor && !same ? `It's here as ${here.name}, so its ${checkLabel(a.check)} isn't brought in: set it on that app's Monitoring section.` : undefined;
+      return { ...a, note: lost, ref: `app:${i}`, exists: true as const };
     }),
     bookmarks: items.bookmarks.map((b, i) => ({
       ...b,
