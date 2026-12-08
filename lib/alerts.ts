@@ -1471,7 +1471,7 @@ async function tried(ch: AlertChannel, label: string, what: string, { ok, detail
     ok,
     // Tried, not promised: quiet hours, or what the channel no longer takes,
     // can still hold or drop one.
-    detail: waiting > 0 ? `${detail}. ${waiting === 1 ? "The alert waiting for it is" : `The ${waiting} alerts waiting for it are`} tried again within a minute` : detail,
+    detail: waiting > 0 ? `${detail} · ${waiting === 1 ? "the alert waiting for it is" : `the ${waiting} alerts waiting for it are`} tried again within a minute` : detail,
   };
 }
 

@@ -1899,7 +1899,7 @@ describe("trying failed deliveries again (#565)", () => {
     answer(200);
     const { results } = await sendTestAlert(cfg, "hook");
     expect(results[0].ok).toBe(true);
-    expect(results[0].detail).toMatch(/The alert waiting for it is tried again within a minute$/);
+    expect(results[0].detail).toMatch(/ · the alert waiting for it is tried again within a minute$/);
     // A minute on, not the interval's five.
     await retryDeliveries(cfg, 5, Date.now() + MIN);
     expect(sent().at(-1)).toBe("🔴 Alpha is down");
