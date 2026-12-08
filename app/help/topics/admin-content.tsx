@@ -306,7 +306,10 @@ export function Boards() {
       </Part>
       <Part title="A board as a kiosk">
         <P>
-          Any public board opens on a wall tablet as a kiosk: add{" "}
+          Any board for everyone opens on a wall tablet as a kiosk. A kiosk
+          is signed out, so first set the apps you want on it to{" "}
+          <strong>Everyone</strong>, under <strong>Visibility</strong> on
+          Admin → Apps. Then add{" "}
           <Code>?kiosk</Code> to its address (<Code>/?kiosk</Code> for the
           first board, <Code>/b/kitchen?kiosk</Code> for another), or press{" "}
           <strong>Open as a kiosk</strong> on Admin → Boards &amp; widgets.
@@ -338,7 +341,7 @@ export function Boards() {
       <Part title="Home-page components">
         <P>
           The dashboard is a grid of widgets you arrange in place. Choose
-          what appears — the greeting, clock, search box, apps, bookmarks,
+          what appears — the greeting, clock, apps, bookmarks,
           the favorites row — then shape
           the layout directly on the page.
         </P>

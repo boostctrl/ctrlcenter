@@ -525,17 +525,17 @@ export function Privacy() {
     <>
       <Part title="Your data">
         <P>
-          Everything you personalize (appearance, greeting, time zone,
-          weather location, theme, and favorites) is stored in your
-          browser&apos;s local storage. It never leaves your device and
-          isn&apos;t tied to any account, so two people on the same
-          ctrlcenter each see their own setup. <em>Reset all settings</em>{" "}
-          clears it.
+          What you personalize (your look, greeting, time zone, weather
+          location and favorites) is yours alone. While you&apos;re signed
+          out it&apos;s kept in this browser and nowhere else. Signed in,
+          it&apos;s kept with your account too, on the CtrlCenter server, so
+          it follows you to every device.{" "}
+          <em>Reset all settings</em> clears it.
         </P>
       </Part>
       <Part title="Installing it as an app">
         <P>
-          ctrlcenter is a progressive web app, so you can install it from
+          CtrlCenter is a progressive web app, so you can install it from
           your browser&apos;s menu (&ldquo;Install&rdquo; on desktop, or
           &ldquo;Add to Home Screen&rdquo; on mobile). It then opens in its
           own window, using the name and icon the admin has set.

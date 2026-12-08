@@ -287,9 +287,14 @@ export function Integrations() {
       </Part>
       <Part title="Who can see it">
         <P>
-          Everything about it is admin-only: the page, the data it polls,
-          and the stored credentials all sit behind your sign-in, and
-          nothing from an integration ever appears on the public dashboard.
+          Admins only: the page, the data it polls and the stored
+          credentials all sit behind your sign-in. The one exception is
+          yours to make. A tile you put on a board is for admins too, unless
+          you set its <strong>Who sees it</strong> to{" "}
+          <strong>Everyone</strong>, and then it shows visitors counts and
+          states, with no names, titles, hosts or errors.
+        </P>
+        <P>
           Any field can name an environment variable instead of holding the
           secret: write <Code>{"${SONARR_4K_KEY}"}</Code> and set that
           variable for the container. It&apos;s read on the server and never
@@ -787,9 +792,9 @@ export function Badges() {
           at <code>/api/status/badge/&lt;id&gt;.svg</code> (the id is in
           the app&apos;s status page address). It shows whether the app is up,
           or with <code>?type=uptime</code> or <code>?type=response</code> its
-          uptime or average response time; add <code>&amp;range=</code>
-          <code>1h</code>, <code>24h</code>, <code>30d</code> (the default)
-          or <code>90d</code>, and <code>&amp;label=</code> to change the
+          uptime or average response time; add <code>&amp;range=1h</code>,{" "}
+          <code>24h</code>, <code>30d</code> (the default) or <code>90d</code>,
+          and <code>&amp;label=</code> to change the
           left-hand text. A private app&apos;s badge only works while signed
           in.
         </P>

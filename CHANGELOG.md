@@ -80,6 +80,10 @@ here.
   (#856)
 - **The Help no longer mentions the floating menu**, which 3.5 took away, and
   its search box's hint fits on a phone. (#856)
+- **The Help is right about your data.** Signed in, your look, favorites and
+  settings are kept with your account on the server, not only in your browser
+  as it said. It also says now that an integration's tile can be shown to
+  everyone, and that a kiosk shows only the apps that are for everyone. (#856)
 - **Backups carry their date.** An export is saved as
   `ctrlcenter-config-2026-12-06.json`, so a week's backup no longer
   overwrites the last. (#787)

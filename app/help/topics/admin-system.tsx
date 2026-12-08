@@ -140,14 +140,14 @@ export function Security() {
           plaintext (a value typed into the file by hand works, and is
           encrypted at the next save), and <strong>Replace key</strong> saves
           every credential again under a new key. A <Code>{"${NAME}"}</Code>{" "}
-          reference stays as it is. An older version of ctrlcenter can&apos;t
+          reference stays as it is. An older version of CtrlCenter can&apos;t
           read the encrypted values: export a backup with secrets before
           going back to one.
         </P>
       </Part>
       <Part title="Deployment">
         <P>
-          ctrlcenter is meant to run <strong>behind a reverse proxy</strong>{" "}
+          CtrlCenter is meant to run <strong>behind a reverse proxy</strong>{" "}
           (for TLS and a stable address). Login attempts are rate-limited per
           client IP — the one your proxy reports in{" "}
           <Code>X-Forwarded-For</Code>, or the connection&apos;s own address
@@ -155,7 +155,7 @@ export function Security() {
         </P>
         <P>
           Set <Code>TRUSTED_PROXY_HOPS</Code> to how many proxies sit in
-          front of the app (default <Code>1</Code>). If you expose ctrlcenter{" "}
+          front of the app (default <Code>1</Code>). If you expose CtrlCenter{" "}
           <strong>directly, with no proxy</strong>, set it to <Code>0</Code>{" "}
           so each visitor is limited by their actual connection. Otherwise a
           visitor can spoof <Code>X-Forwarded-For</Code> to forge a fresh IP
@@ -168,7 +168,7 @@ export function Security() {
           the app steps past them to the visitor&apos;s own address: the
           sign-in alerts and the login throttle then follow the visitor, not
           Cloudflare. <Code>TRUSTED_PROXY_HOPS</Code> still counts only your
-          own proxy, which also covers reaching ctrlcenter on your network
+          own proxy, which also covers reaching CtrlCenter on your network
           without Cloudflare. <Code>TRUSTED_PROXIES</Code> takes addresses and
           ranges too (<Code>10.0.0.0/8</Code>), for any other proxy that sits
           in front on some paths and not others. Until it names Cloudflare,
