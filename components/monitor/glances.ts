@@ -451,7 +451,7 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
     alert: errors > 0,
     trouble: arrTrouble(d),
     lines: [
-      d.upcoming.length > 0 ? `${plural(d.upcoming.length, "upcoming")}` : "No recent activity",
+      d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "No recent activity",
       ...(errors > 0
         ? [plural(errors, "error")]
         : warnings > 0
@@ -511,7 +511,7 @@ const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
     alert: d.health.some((h) => h.type === "error"),
     lines: [
       `${thisWeek} grabbed or imported`,
-      d.upcoming.length > 0 ? plural(d.upcoming.length, "upcoming") : "Nothing upcoming",
+      d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "Nothing upcoming",
     ],
     visual: { kind: "days", values },
   };

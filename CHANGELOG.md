@@ -68,6 +68,7 @@ here.
 
 ### Fixed
 
+- **Sonarr and Radarr tiles say "6 upcoming"**, not "6 upcomings". (#850)
 - **A mistake in `config.yaml` no longer puts the file in the log**, with the
   password hashes and keys in it. The log says what's wrong and on which line.
   If you've shared a log from a time when every page said Internal Server

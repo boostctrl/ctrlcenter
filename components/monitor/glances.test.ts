@@ -32,6 +32,13 @@ describe("Sonarr and Radarr glance health line", () => {
     expect(g.alert).toBe(false);
     expect(g.lines).toEqual(["No recent activity"]);
   });
+
+  // #850: "6 upcomings".
+  it("says how many are upcoming without an s", () => {
+    const d = { ...quiet([]), upcoming: Array.from({ length: 6 }, () => ({})) } as unknown as Parameters<typeof GLANCES.sonarr>[0];
+    expect(GLANCES.sonarr(d, NOW).lines).toEqual(["6 upcoming"]);
+    expect(PUBLIC_GLANCES.sonarr(d, NOW).lines).toContain("6 upcoming");
+  });
 });
 
 // #205: the VPN guard's card.
