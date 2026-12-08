@@ -248,7 +248,7 @@ async function main(args) {
     const files = (sha) => git("diff-tree", "--no-commit-id", "--name-only", "-r", sha).split("\n").filter(isApp);
     const issues = entries.flatMap((e) => e.issues);
     const after = commits.filter((sha, i) => {
-      if (copied.includes(sha) || without.includes(sha) || out.some((o) => o.sha === sha)) return false;
+      if (copied.includes(sha) || without.includes(sha) || out.some((o) => o.sha === sha) || made(sha).feature) return false;
       const earlier = commits.slice(0, i).filter((s) => copied.includes(s)).flatMap(files);
       const named = [...git("log", "-1", "--format=%B", sha).matchAll(/#(\d+)\b/g)].some((m) => issues.includes(Number(m[1])));
       return named || files(sha).some((f) => earlier.includes(f));
