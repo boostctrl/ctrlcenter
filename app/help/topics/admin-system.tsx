@@ -297,7 +297,12 @@ export function Backup() {
             and retries, in the group Kuma had them in (or{" "}
             <em>Uptime Kuma</em>). They come in as checks alone, with{" "}
             <strong>On boards</strong> off, so a router&apos;s ping doesn&apos;t
-            become a tile; turn it on for any you want on a board. Telegram, Discord, Slack, ntfy, Gotify,
+            become a tile; turn it on for any you want on a board. A monitor
+            for an app you already have, or one another file brings, by its
+            name or its address (a port monitor by its host and port), puts
+            its check on that app when both files are read together, and the
+            preview says so; one for an app already here says which check it
+            leaves for you to set. Telegram, Discord, Slack, ntfy, Gotify,
             Pushover, email and webhook notifications become alert channels;
             an ntfy topic&apos;s sign-in rides in its address. A push monitor
             is added by hand, as its address here is a new one.

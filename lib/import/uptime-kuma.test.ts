@@ -117,3 +117,69 @@ describe("Uptime Kuma's DNS monitors (#700)", () => {
     expect(p.skipped).toEqual([{ what: "DNS", why: expect.stringMatching(/no DNS server/) }]);
   });
 });
+
+// #776, #777: an app in both a Homepage file and Kuma's backup.
+describe("Uptime Kuma's backup read with a Homepage file", () => {
+  const services = [
+    "- Media:",
+    "    - Plex:",
+    "        href: https://plex.lan",
+    "    - Proxmox:",
+    "        href: https://192.168.1.10:8006",
+    "",
+  ].join("\n");
+  const kuma = JSON.stringify({
+    version: "1.23.16",
+    notificationList: [],
+    monitorList: [
+      { id: 1, name: "Plex", type: "http", url: "http://192.168.1.5:32400", interval: 60, maxretries: 2, accepted_statuscodes: ["200-299", "401"], active: 1 },
+      { id: 2, name: "Proxmox port", type: "port", hostname: "192.168.1.10", port: 8006, active: 1 },
+      { id: 3, name: "Wiki", type: "http", url: "https://wiki.lan", active: 1 },
+      { id: 4, name: "Wiki words", type: "keyword", url: "https://wiki.lan", keyword: "Welcome", active: 1 },
+    ],
+  });
+  const files = [
+    { name: "services.yaml", text: services },
+    { name: "Uptime_Kuma_Backup.json", text: kuma },
+  ];
+
+  it("puts Kuma's check on the app at the same address, and says so", () => {
+    const p = readImport(files, { icons }, nothing);
+    expect(p.apps.map((a) => a.name)).toEqual(["Plex", "Proxmox", "Plex", "Wiki", "Wiki words"]);
+    // The TCP monitor on Proxmox's host and port is Proxmox's check (#777).
+    expect(p.apps[1].check).toMatchObject({ monitor: true, checkType: "tcp", port: 8006 });
+    expect(p.apps[1].note).toMatch(/TCP port check comes from Proxmox port/);
+    // Kuma's Plex checks another address: its check isn't moved onto it.
+    expect(p.apps[0]).toMatchObject({ url: "https://plex.lan", check: { monitor: false } });
+    expect(p.apps[2]).toMatchObject({ url: "http://192.168.1.5:32400", onBoards: false, check: { interval: 1, retries: 2 } });
+    expect(p.apps[2].note).toMatch(/Plex in the other file is at another address/);
+    // Two monitors on one address stay two checks.
+    expect(p.apps.slice(3).map((a) => a.check.checkType)).toEqual(["http", "keyword"]);
+  });
+
+  it("gives an app one monitor's check, keeping a second as its own", () => {
+    const wiki = "- Docs:\n    - Wiki:\n        href: https://wiki.lan\n";
+    const p = readImport([{ name: "services.yaml", text: wiki }, files[1]], { icons }, nothing);
+    const names = p.apps.map((a) => a.name);
+    expect(names.filter((n) => n.startsWith("Wiki"))).toEqual(["Wiki", "Wiki words"]);
+    const board = p.apps.find((a) => a.name === "Wiki")!;
+    expect(board).toMatchObject({ check: { checkType: "http" } });
+    expect(board.onBoards).not.toBe(false);
+  });
+
+  it("keeps two board apps of one name at two addresses", () => {
+    const two = "- Hosts:\n    - Portainer:\n        href: http://10.0.0.1:9000\n- More:\n    - Portainer:\n        href: http://10.0.0.2:9000\n";
+    const p = readImport([{ name: "services.yaml", text: two }], { icons }, nothing);
+    expect(p.apps.map((a) => a.url)).toEqual(["http://10.0.0.1:9000", "http://10.0.0.2:9000"]);
+  });
+
+  it("matches the same way against apps already here, naming the check left out", () => {
+    const have: Existing = { ...nothing, apps: [{ name: "Proxmox", url: "https://192.168.1.10:8006" }, { name: "Media server", url: "http://192.168.1.5:32400" }] };
+    const p = readImport([files[1]], { icons }, have);
+    const port = p.apps.find((a) => a.name === "Proxmox port")!;
+    expect(port.exists).toBe(true);
+    expect(port.note).toMatch(/here as Proxmox, so its TCP port check isn't brought in/);
+    expect(p.apps.find((a) => a.name === "Plex")!.exists).toBe(true);
+    expect(p.apps.find((a) => a.name === "Wiki")!.exists).toBeUndefined();
+  });
+});

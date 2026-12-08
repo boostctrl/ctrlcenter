@@ -60,6 +60,11 @@ here.
 
 ### Changed
 
+- **Importing Uptime Kuma with a Homepage file keeps Kuma's checks.** A
+  monitor at an app's address puts its check on that app, a port monitor on
+  an app's host and port is recognised as that app, and one that shares only
+  a name says so. A monitor for an app you already have says which check it
+  leaves for you to set. (#776, #777)
 - **A push check can watch a daily or weekly job.** Its interval, how often
   the job runs, now goes up to a week: 1440 minutes for a nightly backup.
   A missed run still shows within minutes of being due. (#775)

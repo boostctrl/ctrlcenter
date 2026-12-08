@@ -10,6 +10,7 @@ import { readUptimeKuma } from "./uptime-kuma";
 import { MAX_GROUPS } from "../schema/groups";
 import { MAX_INTEGRATIONS } from "../schema/integrations";
 import { sameAddress, type ReadContext } from "./common";
+import { CHECK_TYPES } from "../status";
 import {
   MAX_IMPORT_APPS,
   MAX_IMPORT_BOOKMARKS,
@@ -17,6 +18,8 @@ import {
   MAX_IMPORT_INTEGRATIONS,
   emptyItems,
   type ImportFile,
+  type ImportCheck,
+  type ImportedApp,
   type ImportItems,
   type ImportPreview,
 } from "./types";
@@ -146,6 +149,70 @@ function fitGroups(items: ImportItems, have: string[]): ImportItems {
   return { ...items, apps: items.apps.map((a) => moved(a, true)), bookmarks: items.bookmarks.map((b) => moved(b, false)) };
 }
 
+// Where an app is checked, for telling two apart: a TCP check's port is
+// part of it (#777), so Kuma's "Proxmox port" on 192.168.1.10:8006 is the
+// Proxmox at https://192.168.1.10:8006.
+export function checkedAddress(a: { url: string; check?: ImportCheck }): string {
+  if (a.check?.checkType !== "tcp" || !a.check.port) return a.url;
+  try {
+    const u = new URL(a.url);
+    u.port = String(a.check.port);
+    return u.href;
+  } catch {
+    return a.url;
+  }
+}
+
+// One rule for the same app (#776), within a read and against what's here:
+// the same name, or the same address.
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+function sameApp(a: { name: string; url: string; check?: ImportCheck }, b: { name: string; url: string; check?: ImportCheck }): boolean {
+  return sameName(a.name, b.name) || sameAddress(checkedAddress(a), checkedAddress(b));
+}
+
+const checkLabel = (c: ImportCheck) => {
+  const type = CHECK_TYPES.find((t) => t.key === c.checkType)?.label ?? c.checkType;
+  return `${type} check${c.interval ? ` (every ${c.interval} min)` : ""}`;
+};
+const withNote = <T extends { note?: string }>(item: T, note: string): T => ({ ...item, note: item.note ? `${item.note} ${note}` : note });
+
+// An app in both files (#776) comes once, with the check: a monitor's check
+// (one on no board) goes onto the board's app at the same address, one
+// monitor to an app. Two board apps are one only when both their name and
+// their address match (a service listed in two groups): two Portainers on
+// two hosts stay two. Two monitors are never one, as a monitor may check one
+// address two ways. A monitor that shares only a name keeps its own address
+// and comes in as a check of its own, said.
+function foldApps(apps: ImportedApp[]): ImportedApp[] {
+  const out: ImportedApp[] = [];
+  // The board apps that took a monitor's check already.
+  const holds = new Set<number>();
+  const at = (a: ImportedApp) => checkedAddress(a);
+  const takeCheck = (board: ImportedApp, mon: ImportedApp) =>
+    withNote({ ...board, check: mon.check }, `Its ${checkLabel(mon.check)} comes from ${mon.name}.${mon.note ? ` ${mon.note}` : ""}`);
+  for (const app of apps) {
+    if (app.onBoards !== false) {
+      if (out.some((k) => k.onBoards !== false && sameName(k.name, app.name) && sameAddress(at(k), at(app)))) continue;
+      // After a monitor at its address: the monitor's check comes onto it.
+      const m = out.findIndex((k, i) => k.onBoards === false && k.check.monitor && !holds.has(i) && sameAddress(at(k), at(app)));
+      if (m >= 0) {
+        out[m] = takeCheck(app, out[m]);
+        holds.add(m);
+      } else out.push(app);
+      continue;
+    }
+    const b = app.check.monitor ? out.findIndex((k, i) => k.onBoards !== false && !holds.has(i) && sameAddress(at(k), at(app))) : -1;
+    if (b >= 0) {
+      out[b] = takeCheck(out[b], app);
+      holds.add(b);
+      continue;
+    }
+    const named = out.find((k) => k.onBoards !== false && sameName(k.name, app.name));
+    out.push(named ? withNote(app, `${named.name} in the other file is at another address, so this comes in as a check of its own.`) : app);
+  }
+  return out;
+}
+
 // The same thing named in two files (a service in two groups) comes once.
 function dedupe(items: ImportItems): ImportItems {
   const once = <T,>(list: T[], key: (t: T) => string) => {
@@ -158,7 +225,7 @@ function dedupe(items: ImportItems): ImportItems {
     });
   };
   return {
-    apps: once(items.apps, (a) => `${a.name.toLowerCase()} ${a.url}`),
+    apps: foldApps(items.apps),
     bookmarks: once(items.bookmarks, (b) => `${b.group.toLowerCase()} ${b.url}`),
     integrations: once(items.integrations, (i) => `${i.type} ${i.url}`),
     channels: once(items.channels, channelKey),
@@ -167,13 +234,14 @@ function dedupe(items: ImportItems): ImportItems {
 }
 
 function mark(items: ImportItems, have: Existing): ImportItems {
-  const lower = (s: string) => s.trim().toLowerCase();
   return {
-    apps: items.apps.map((a, i) => ({
-      ...a,
-      ref: `app:${i}`,
-      ...(have.apps.some((x) => lower(x.name) === lower(a.name) || sameAddress(x.url, a.url)) ? { exists: true } : {}),
-    })),
+    apps: items.apps.map((a, i) => {
+      const here = have.apps.find((x) => sameApp(x, a));
+      if (!here) return { ...a, ref: `app:${i}` };
+      // What isn't brought in with it is said (#776).
+      const lost = a.check.monitor ? `It's here as ${here.name}, so its ${checkLabel(a.check)} isn't brought in: set it on ${here.name}'s Monitoring section.` : "";
+      return { ...(lost ? withNote(a, lost) : a), ref: `app:${i}`, exists: true as const };
+    }),
     bookmarks: items.bookmarks.map((b, i) => ({
       ...b,
       ref: `bookmark:${i}`,
