@@ -85,7 +85,10 @@ export default async function SiteBar({
         // And finds the admin's pages and settings (#669), first in the
         // admin itself.
         // Its own integrations and channels among them (#784), by name.
-        ...(isAdmin ? { admin: { first: current === "admin", own: await ownOf() } } : {}),
+        // Not on a page that is no page (`current` null): the root
+        // not-found's bar travels in every page's payload, a kiosk's too,
+        // which is a visitor's view whoever is signed in.
+        ...(isAdmin ? { admin: { first: current === "admin", ...(current === null ? {} : { own: await ownOf() }) } } : {}),
       }}
       searchField={settings.search.field}
       backdrop={settings.siteBar.backdrop}
