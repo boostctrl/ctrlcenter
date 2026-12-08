@@ -68,6 +68,10 @@ here.
 
 ### Fixed
 
+- **A mistake in `config.yaml` no longer puts the file in the log**, with the
+  password hashes and keys in it. The log says what's wrong and on which line.
+  If you've shared a log from a time when every page said Internal Server
+  Error, check what's in it. (#858)
 - **You can change your password after a while away.** Ten minutes after
   signing in, "Confirm it's you" opened behind the password form, which then
   stayed on "Changing…". (#857)

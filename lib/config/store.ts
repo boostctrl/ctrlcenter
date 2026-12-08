@@ -80,7 +80,18 @@ async function ensureConfigExists(): Promise<void> {
 const YAML_SCHEMA = YAML.CORE_SCHEMA.withTags(YAML.mergeTag);
 
 export function parseConfigYaml(raw: string): unknown {
-  const docs = YAML.loadAll(raw, { schema: YAML_SCHEMA });
+  let docs: unknown[];
+  try {
+    docs = YAML.loadAll(raw, { schema: YAML_SCHEMA });
+  } catch (e) {
+    // js-yaml's own error holds the text it was reading, and Next writes an
+    // error's every field to the log: the whole file, secrets included (#858).
+    // Its reason can quote a value too ('unidentified alias "hunter2"').
+    const { reason, mark } = e as { reason?: string; mark?: { line?: number } };
+    const what = reason?.split(/["'<]/)[0].trim() || "it couldn't be read";
+    const where = typeof mark?.line === "number" ? `, at line ${mark.line + 1}` : "";
+    throw new Error(`config.yaml isn't valid YAML: ${what}${where}`);
+  }
   if (docs.length > 1) {
     throw new Error("config.yaml must contain a single YAML document");
   }

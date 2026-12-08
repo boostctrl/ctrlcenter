@@ -1,3 +1,4 @@
+import { inspect } from "util";
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import fs from "fs/promises";
 import os from "os";
@@ -186,6 +187,20 @@ describe("readConfigInternal", () => {
     expect(() => config.parseConfigYaml("a: 1\n---\nb: 2\n")).toThrow(
       /single YAML document/
     );
+  });
+
+  it("says what's wrong with a file it can't read, and nothing that's in it (#858)", async () => {
+    for (const [yaml, why] of [
+      ["settings:\n  title: hunter2\nsettings:\n  title: Two\n", "duplicated mapping key, at line 3"],
+      ["auth:\n  passwordHash: *hunter2\n", "unidentified alias, at line 2"],
+      ['auth:\n  passwordHash: "hunter2\n', "at line"],
+    ]) {
+      await fs.writeFile(configPath, yaml, "utf8");
+      const error = await config.readConfigInternal().then(() => null, (e: unknown) => e);
+      expect(String(error)).toContain("config.yaml isn't valid YAML");
+      expect(String(error)).toContain(why);
+      expect(inspect(error, { depth: null, showHidden: true })).not.toContain("hunter2");
+    }
   });
 
   it("drops a malformed hand-edited row instead of failing the whole load", async () => {
