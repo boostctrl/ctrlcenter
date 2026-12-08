@@ -48,6 +48,7 @@ describe("pasted apps", () => {
       skipped: [],
       names: { "http://192.168.1.2": "AdGuard Home", "http://10.0.0.5:8080": "Home lab" },
     });
+    expect(parsePasted("Router: http://192.168.1.1\nNextcloud - https://cloud.lan").names).toEqual({ "http://192.168.1.1": "Router", "https://cloud.lan": "Nextcloud" });
     // Two addresses on a line are two apps, not a name and an address.
     expect(parsePasted("http://nas.lan http://plex.lan:32400")).toEqual({ urls: ["http://nas.lan", "http://plex.lan:32400"], skipped: [], names: {} });
   });

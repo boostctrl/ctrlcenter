@@ -94,7 +94,9 @@ export function parsePasted(text: string): { urls: string[]; skipped: string[]; 
     if (href === null) skipped.push(t);
     else if (!urls.includes(href)) {
       urls.push(href);
-      if (name) names[href] = name.slice(0, 80);
+      // "Router: http://…" and "NAS - http://…" name it without the mark.
+      const named = name.replace(/\s*[:\-–—|]+$/, "").trim();
+      if (named) names[href] = named.slice(0, 80);
     }
   }
   return { urls, skipped, names };
