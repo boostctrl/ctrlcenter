@@ -8,6 +8,9 @@ import { expandEnvRefs, resolveSecret } from "../secrets";
 import { SERVICE_META } from "./ids";
 
 export type ResolvedIntegration = {
+  // The integration it was resolved from, where there is one (a connection
+  // test before saving has none): what a kept session belongs to (#855).
+  id?: string;
   url: string;
   username: string;
   password: string;
@@ -24,6 +27,7 @@ export function resolveIntegration(
       ? resolveSecret(meta.legacyEnv, stored)
       : stored;
   return {
+    id: i.id,
     url: expandEnvRefs(i.url),
     username: expandEnvRefs(i.username),
     password: expandEnvRefs(legacy("password", i.password)),

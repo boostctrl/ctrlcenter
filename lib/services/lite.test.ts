@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fillBody, forgetLiteSessions, formatLiteValue, getLiteSnapshot, isOlder, mapLiteSnapshot, probeLite, requestUrl, setLiteSignOutGrace } from "./lite";
+import { type LiteConfig, fillBody, forgetLiteSessions, formatLiteValue, getLiteSnapshot, isOlder, mapLiteSnapshot, probeLite, requestUrl, setLiteSignOutGrace } from "./lite";
 import { insecureHttpsRequest } from "./http";
 import { LITE_CATALOG } from "./catalog";
 import { liteDefinitionSchema, type LiteDefinition, type LiteDefinitionInput } from "./catalog/schema";
@@ -56,7 +56,7 @@ const def = (over: Partial<LiteDefinitionInput>): LiteDefinition =>
 
 // Run a made-up definition through the engine by standing it in for one in
 // the catalogue.
-async function run(d: LiteDefinition, c = cfg) {
+async function run(d: LiteDefinition, c: LiteConfig = cfg) {
   const saved = LITE_CATALOG.immich;
   LITE_CATALOG.immich = d;
   try {
@@ -447,6 +447,19 @@ describe("one session per service", () => {
     await run(d, { ...cfg, apiKey: "old" });
     await run(d, { ...cfg, apiKey: "new" });
     expect(ended()).toEqual(["for-old"]);
+  });
+
+  // #855: two Beszel users at one address signed each other out.
+  it("keeps a session for each integration at the same address", async () => {
+    answer = (call) =>
+      call.method === "DELETE" ? new Response(null, { status: 204 }) : call.url.endsWith("/login") ? ok({ sid: `for-${JSON.parse(call.body!).p}` }) : ok({ n: 1 });
+    const d = session({ logout: { path: "/login", method: "DELETE" } });
+    for (let i = 0; i < 2; i++) {
+      await run(d, { ...cfg, id: "beszel", apiKey: "ann" });
+      await run(d, { ...cfg, id: "beszel-2", apiKey: "bob" });
+    }
+    expect(logins()).toBe(2);
+    expect(ended()).toEqual([]);
   });
 
   it("ends the oldest session when there are too many to keep", async () => {

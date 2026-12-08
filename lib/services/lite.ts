@@ -41,7 +41,7 @@ export type LiteSnapshot = {
   unread?: number[];
 };
 
-export type LiteConfig = Pick<ResolvedIntegration, "url" | "username" | "password" | "apiKey" | "allowInsecureTls">;
+export type LiteConfig = Pick<ResolvedIntegration, "id" | "url" | "username" | "password" | "apiKey" | "allowInsecureTls">;
 
 // --- Reading the replies -------------------------------------------------
 
@@ -230,8 +230,9 @@ export function fillBody(body: unknown, cfg: LiteConfig): unknown {
 
 // Signed-in sessions and CSRF tokens, kept between polls so a service with
 // few sessions to hand out (Pi-hole) isn't signed in once a minute. Keyed by
-// the address and a hash of the credentials, so an edited credential starts
-// afresh; used for the definition's maxAgeMinutes, then replaced; bounded,
+// the integration, the address and a hash of the credentials, so an edited
+// credential starts afresh, and two integrations for one service signed in
+// as different people keep a session each (#855); used for the definition's maxAgeMinutes, then replaced; bounded,
 // oldest first out. On globalThis, as Next bundles the routes and the
 // Monitor's poller apart (lib/singleton.ts), with one sign-in in flight per
 // key that every request waiting on it shares.
@@ -265,10 +266,11 @@ const MAX_SESSIONS = 100;
 let signOutGraceMs = 30_000;
 
 function sessionKey(type: string, cfg: LiteConfig): string {
-  return `${type}\0${cfg.url.trim()}\0${createHash("sha256").update(`${cfg.username}\0${cfg.password}\0${cfg.apiKey}`).digest("hex")}`;
+  const credentials = createHash("sha256").update(`${cfg.username}\0${cfg.password}\0${cfg.apiKey}`).digest("hex");
+  return `${type}\0${cfg.id ?? ""}\0${cfg.url.trim()}\0${credentials}`;
 }
 // The part of the key before the credentials: another key with it is the
-// same service under credentials since edited.
+// same integration under credentials since edited.
 const servicePart = (key: string) => key.slice(0, key.lastIndexOf("\0") + 1);
 
 // End a session that has left the store, once its requests are done.
