@@ -1892,6 +1892,20 @@ describe("trying failed deliveries again (#565)", () => {
     expect(await pendingDeliveries()).toEqual([]);
   });
 
+  // #843: once a test gets through (a fixed address), what waits goes next round.
+  it("sends what waits for a channel at the next round once a test gets through, and says so", async () => {
+    const cfg = config();
+    await processAlerts([{ id: "a", up: false }], apps, cfg, prior);
+    answer(200);
+    const { results } = await sendTestAlert(cfg, "hook");
+    expect(results[0].ok).toBe(true);
+    expect(results[0].detail).toMatch(/The alert waiting for it is tried again within a minute$/);
+    // A minute on, not the interval's five.
+    await retryDeliveries(cfg, 5, Date.now() + MIN);
+    expect(sent().at(-1)).toBe("🔴 Alpha is down");
+    expect(await pendingDeliveries()).toEqual([]);
+  });
+
   it("keeps a channel's alerts in order: what comes next waits behind what it couldn't take", async () => {
     const cfg = config();
     await processAlerts([{ id: "a", up: false }], apps, cfg, prior);

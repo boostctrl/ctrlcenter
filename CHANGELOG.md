@@ -60,6 +60,11 @@ here.
 
 ### Changed
 
+- **A channel's Send test sends what was waiting for it.** When alerts are
+  waiting to be tried again and a test gets through (say, after you fixed its
+  address), they're tried again within a minute, and the test's result says
+  how many.
+  (#843)
 - **Setup's apps step takes a name before an address**
   ("AdGuard Home http://192.168.1.2"), so an app at a bare IP address isn't
   named after it, and says the apps are seen by everyone who signs in.

@@ -1458,9 +1458,31 @@ export async function sendTestAlert(
 // again, so whether it could be is no business of the form's. It goes in
 // the channel's log too (#753), so one that gets through after a fix says
 // the channel works again, there and on the Overview.
+//
+// A test that gets through also sends what was waiting for the channel on
+// the next round, rather than at its next try, and says so (#843): after an
+// address is fixed, the alerts held for it go to the new one.
 async function tried(ch: AlertChannel, label: string, what: string, { ok, detail }: Delivery): Promise<TestResult> {
   await recordDelivery(ch.id, { at: Date.now(), what, outcome: ok ? "sent" : "failed", detail });
-  return { id: ch.id, label, ok, detail };
+  const waiting = ok ? await tryWaitingNow(ch.id) : 0;
+  return {
+    id: ch.id,
+    label,
+    ok,
+    // Tried, not promised: quiet hours, or what the channel no longer takes,
+    // can still hold or drop one.
+    detail: waiting > 0 ? `${detail}. ${waiting === 1 ? "The alert waiting for it is" : `The ${waiting} alerts waiting for it are`} tried again within a minute` : detail,
+  };
+}
+
+// Make a channel's waiting deliveries due at the next round; how many.
+async function tryWaitingNow(channel: string): Promise<number> {
+  await loadAlertState();
+  const book = pendingBook();
+  const queue = queueOf(channel);
+  for (const [key, p] of queue) book.set(key, { ...p, lastTry: 0 });
+  if (queue.length > 0) writeBook("deliveries", book);
+  return queue.length;
 }
 
 // Send a sample inbound-webhook event (#347, lib/notification-samples.ts)
