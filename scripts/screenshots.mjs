@@ -69,9 +69,10 @@ config.widgets.find((w) => w.id === "countdown").items = [
   { label: "Fibre upgrade", date: day(32) },
 ];
 // A home lab that's mostly well: with every sample service connected, a dozen
-// report a problem at once. No download tools: these pictures are the first
-// people see of CtrlCenter (#876).
-const SHOWN = ["adguard", "speedtest", "truenas", "docker", "glances", "plex", "jellyfin", "immich", "audiobookshelf"];
+// report a problem at once. The download tools are among them, but
+// not the ones with the most to report: these pictures are the first people
+// see of CtrlCenter (#876).
+const SHOWN = ["adguard", "speedtest", "truenas", "docker", "plex", "jellyfin", "seerr", "immich", "sonarr", "qbittorrent", "gluetun", "glances"];
 const integrations = fakeIntegrations(fake.base).filter((i) => SHOWN.includes(i.id));
 config.integrations = integrations;
 fs.writeFileSync(configPath, YAML.dump(config));

@@ -67,7 +67,7 @@ TrueNAS, reverse proxies and where your data lives.
 
 | | |
 | --- | --- |
-| **Integrations**: what your services report, and what needs you. ![The Integrations page: a status ring reading 9 of 9 online beside totals for streams, DNS, storage and containers, then what needs attention](docs/screenshots/monitor.png) | **Status page**: uptime, response times and outages. ![The status page](docs/screenshots/status.png) |
+| **Integrations**: what your services report, and what needs you. ![The Integrations page: a status ring reading 12 of 12 online beside totals for streams, DNS, VPN, storage, containers, requests, library and downloads, then what needs attention](docs/screenshots/monitor.png) | **Status page**: uptime, response times and outages. ![The status page](docs/screenshots/status.png) |
 | **An integration's page**: AdGuard Home's queries, and what it blocked. ![AdGuard Home's own page under Integrations](docs/screenshots/monitor-adguard.png) | **Weather**: now, by the hour and for the week. ![The weather page in light mode](docs/screenshots/weather.png) |
 | **Theme builder**: colors, designs, scenes and fonts. ![A visitor's settings: the themes to pick from and change](docs/screenshots/theme-builder.png) | **Layout editor**: arrange every card on the page itself. ![The home page in edit mode](docs/screenshots/layout-editor.png) |
 | **Admin: Overview**: what needs you, worst first. ![The admin Overview: tiles for apps, integrations, people and security, then a list of what needs attention with a link beside each](docs/screenshots/admin-overview.png) | **Admin: Apps**: every app, edited in place. ![The admin Apps page: apps by group, one row open into its editor with Details, Visibility and Monitoring tabs](docs/screenshots/admin-apps.png) |

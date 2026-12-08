@@ -203,19 +203,6 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
   const out: Vital[] = [];
 
-  const qb = ofType("qbittorrent");
-  if (qb.length) {
-    const downloading = sum(qb.map((e) => e.data!.counts.downloading));
-    out.push({
-      label: "Downloads",
-      value: `↓ ${formatSpeed(sum(qb.map((e) => e.data!.downSpeed)))}`,
-      // "downloading", not "active", which Gluetun's page says of seeding
-      // and stalled torrents too (#733).
-      sub: `↑ ${formatSpeed(sum(qb.map((e) => e.data!.upSpeed)))} · ${downloading} downloading`,
-      href: page(qb[0].id),
-      trend: trends.qbittorrent,
-    });
-  }
   // Plex's streams, read directly (#664) or through Tautulli, and
   // Jellyfin's (#545), as one total; a server Plex and a Tautulli both
   // watch counts once, by Plex.
@@ -329,6 +316,20 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       value: now === null ? "–" : String(sum(arrs.map((e) => arrWeek(e.data!, now, timeZone).thisWeek))),
       sub: "grabbed or imported this week",
       href: page(arrs[0].id),
+    });
+  }
+  // Last, as downloads are among the cards (#876).
+  const qb = ofType("qbittorrent");
+  if (qb.length) {
+    const downloading = sum(qb.map((e) => e.data!.counts.downloading));
+    out.push({
+      label: "Downloads",
+      value: `↓ ${formatSpeed(sum(qb.map((e) => e.data!.downSpeed)))}`,
+      // "downloading", not "active", which Gluetun's page says of seeding
+      // and stalled torrents too (#733).
+      sub: `↑ ${formatSpeed(sum(qb.map((e) => e.data!.upSpeed)))} · ${downloading} downloading`,
+      href: page(qb[0].id),
+      trend: trends.qbittorrent,
     });
   }
   return out;

@@ -326,7 +326,7 @@ const TORRENTS = [
   ["Arrival.2016.1080p.BluRay.x264", "stalledUP", 1, 0],
   ["debian-13.1.0-amd64-netinst.iso", "uploading", 1, 0],
   ["Slow.Horses.S04.1080p.ATVP.WEB-DL", "pausedUP", 1, 0],
-  ["Aftersun.2022.1080p.MUBI.WEB-DL", "error", 0.33, 0],
+  ["linuxmint-22.1-cinnamon-64bit.iso", "error", 0.33, 0],
   ["Silo.S02E05.1080p.ATVP.WEB-DL", "checkingDL", 0.12, 0],
   ["Blue.Eye.Samurai.S01.1080p.NF.WEB-DL", "stalledUP", 1, 0],
   ["ubuntu-24.04.2-desktop-amd64.iso", "uploading", 1, 0],

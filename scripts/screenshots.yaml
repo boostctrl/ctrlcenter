@@ -52,9 +52,9 @@ apps:
   - { id: plex, name: Plex, subtitle: Movies and shows, url: "https://www.plex.tv", icon: plex-alt, group: media }
   - { id: jellyfin, name: Jellyfin, subtitle: Media server, url: "https://jellyfin.org", icon: jellyfin, group: media }
   - { id: immich, name: Immich, subtitle: Photos, url: "https://immich.app", icon: immich, group: media }
-  - { id: audiobookshelf, name: Audiobookshelf, subtitle: Audiobooks, url: "https://www.audiobookshelf.org", icon: audiobookshelf, group: media }
-  - { id: navidrome, name: Navidrome, subtitle: Music, url: "https://www.navidrome.org", icon: navidrome, group: media }
   - { id: seerr, name: Seerr, subtitle: Requests, url: "https://seerr.dev", icon: seerr, group: media }
+  - { id: sonarr, name: Sonarr, subtitle: Series, url: "https://sonarr.tv", icon: sonarr, group: media }
+  - { id: radarr, name: Radarr, subtitle: Movies, url: "https://radarr.video", icon: radarr, group: media }
   - { id: proxmox, name: Proxmox, subtitle: Hypervisor, url: "https://www.proxmox.com", icon: proxmox, group: infrastructure }
   - { id: portainer, name: Portainer, subtitle: Containers, url: "https://www.portainer.io", icon: portainer, group: infrastructure }
   - { id: home-assistant, name: Home Assistant, subtitle: Automation, url: "https://www.home-assistant.io", icon: home-assistant-alt, group: infrastructure }
