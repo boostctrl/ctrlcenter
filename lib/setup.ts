@@ -72,18 +72,32 @@ export function appNameFromUrl(url: string): string {
 // The URLs in pasted text: one per line (or comma-separated), http(s) only,
 // duplicates dropped. A bare host is given http:// when it looks like one (a
 // dot, a port, or localhost); anything else is skipped, and said to be
-// (#685).
-export function parsePasted(text: string): { urls: string[]; skipped: string[] } {
+// (#685). A line may start with the app's name ("AdGuard Home
+// http://192.168.1.2", #788), kept in `names` by its URL.
+export function parsePasted(text: string): { urls: string[]; skipped: string[]; names: Record<string, string> } {
   const urls: string[] = [];
   const skipped: string[] = [];
-  for (const raw of text.split(/[\n,]+/)) {
+  const names: Record<string, string> = {};
+  // A line of addresses alone is each of them, not a name and an address.
+  const lines = text
+    .split(/[\n,]+/)
+    .flatMap((raw) => {
+      const words = raw.trim().split(/\s+/);
+      return words.length > 1 && words.every((w) => pastedUrl(w) !== null) ? words : [raw];
+    });
+  for (const raw of lines) {
     const t = raw.trim();
     if (!t) continue;
-    const href = pastedUrl(t);
+    const at = t.search(/\S+$/);
+    const name = t.slice(0, at).trim();
+    const href = pastedUrl(t.slice(at));
     if (href === null) skipped.push(t);
-    else if (!urls.includes(href)) urls.push(href);
+    else if (!urls.includes(href)) {
+      urls.push(href);
+      if (name) names[href] = name.slice(0, 80);
+    }
   }
-  return { urls, skipped };
+  return { urls, skipped, names };
 }
 
 function pastedUrl(t: string): string | null {

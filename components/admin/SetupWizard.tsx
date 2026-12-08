@@ -357,8 +357,8 @@ function AppsStep({ onSave, onImport, saving }: StepProps) {
   // What this step has already added, so a retry after one add fails picks up
   // where it stopped instead of adding the earlier apps a second time (#464).
   const added = useRef(new Set<string>());
-  const { urls, skipped } = parsePasted(text);
-  const names = urls.map(appNameFromUrl);
+  const { urls, skipped, names: given } = parsePasted(text);
+  const names = urls.map((url) => given[url] ?? appNameFromUrl(url));
   const addOnce = async (key: string, app: Record<string, unknown>) => {
     if (added.current.has(key)) return;
     // Starting on a success or a redirect, as an app added in the editor
@@ -377,13 +377,16 @@ function AppsStep({ onSave, onImport, saving }: StepProps) {
         })
       }
     >
+      {/* Who will see them, said where they're added (#805): a member's,
+          as a new app is (#720), so a signed-out home page isn't a surprise. */}
+      <p className="text-sm text-ink-70">Seen by everyone who signs in. Change who sees each one under Apps.</p>
       <TextArea
         label="Paste your apps' addresses"
         rows={5}
-        placeholder={"http://jellyfin.lan:8096\nhttps://nextcloud.example.com"}
+        placeholder={"http://jellyfin.lan:8096\nAdGuard Home http://192.168.1.2"}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        hint="One per line. Each becomes an app named after its address, or its port when that's well known, with its icon when the name has one. Rename any of them later."
+        hint="One per line, with its name first if you like. Without one, each is named after its address, or its port when that's well known, with its icon when the name has one. Rename any of them later."
       />
       <div aria-live="polite" className="flex flex-col gap-1 empty:hidden">
         {urls.length > 0 && (

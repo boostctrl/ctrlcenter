@@ -37,7 +37,19 @@ describe("pasted apps", () => {
       urls: ["http://jellyfin.lan:8096", "https://nas.lan"],
       // A repeat isn't skipped, only left out.
       skipped: ["ftp://x", "not a url!"],
+      names: {},
     });
+  });
+
+  // #788: an IP address alone names nothing, so a line can say the name.
+  it("takes a name written before the address", () => {
+    expect(parsePasted("AdGuard Home http://192.168.1.2\n  Home lab  10.0.0.5:8080\nnas.lan")).toEqual({
+      urls: ["http://192.168.1.2", "http://10.0.0.5:8080", "http://nas.lan"],
+      skipped: [],
+      names: { "http://192.168.1.2": "AdGuard Home", "http://10.0.0.5:8080": "Home lab" },
+    });
+    // Two addresses on a line are two apps, not a name and an address.
+    expect(parsePasted("http://nas.lan http://plex.lan:32400")).toEqual({ urls: ["http://nas.lan", "http://plex.lan:32400"], skipped: [], names: {} });
   });
 
   it("names an app after its host", () => {

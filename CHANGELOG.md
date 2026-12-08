@@ -60,6 +60,10 @@ here.
 
 ### Changed
 
+- **Setup's apps step takes a name before an address**
+  ("AdGuard Home http://192.168.1.2"), so an app at a bare IP address isn't
+  named after it, and says the apps are seen by everyone who signs in.
+  (#788, #805)
 - **The admin's search finds your own integrations and alert channels** by
   their names, and opens their editors: "sonarr" leads to where Sonarr's API
   key is changed, and "phone" to the channel called Phone. Stored credentials

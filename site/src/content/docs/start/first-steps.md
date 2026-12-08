@@ -8,7 +8,7 @@ description: The guided setup, then the handful of things worth doing in your fi
 The first time you sign in, CtrlCenter walks you through five steps. You can skip any of them; everything's in the admin later.
 
 1. **Location and time.** For the weather, the clock and the greeting.
-2. **Your first apps.** Type or paste their addresses, or import them from [another dashboard](/start/moving-in/).
+2. **Your first apps.** Type or paste their addresses, one a line, with a name before one if you like (`AdGuard Home http://192.168.1.2`), or import them from [another dashboard](/start/moving-in/). They're seen by everyone who signs in; who sees each one is changed under **Apps**.
 3. **Status and alerts.** Whether CtrlCenter checks your apps, and where it tells you one is down.
 4. **Protect the portal.** Two-factor sign-in, for the admin.
 5. **A theme.** You can change it whenever you like.
