@@ -110,6 +110,10 @@ here.
 
 ### Fixed
 
+- **Connecting a service no longer says what isn't so**: that its card joins
+  the end of the page, which depended on your order, and that a blank field
+  keeps the key you saved, when there's none yet. The variable it suggests
+  for Pi-hole's password is `PI_HOLE_KEY`, not `PIHOLE_PI_HOLE_KEY`. (#876)
 - **An all-day event stays on the calendar until its day is over where you
   are.** West of Greenwich it left by the evening (bin day's reminder was gone
   by 6 PM in Chicago); east of it, yesterday's stayed into the morning.

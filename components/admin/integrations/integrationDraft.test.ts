@@ -146,6 +146,7 @@ describe("the example variable a credential's hint gives", () => {
     expect(envVariableExample("Sonarr 4K", "sonarr", "apiKey")).toBe("SONARR_4K_KEY");
     expect(envVariableExample("Sonarr", "sonarr", "apiKey")).toBe("SONARR_KEY");
     expect(envVariableExample("Seerr", "seerr", "apiKey")).toBe("SEERR_KEY");
+    expect(envVariableExample("Pi-hole", "pihole", "apiKey")).toBe("PI_HOLE_KEY");
     expect(envVariableExample("qBittorrent", "qbittorrent", "userPass")).toBe("QBITTORRENT_PASSWORD");
     expect(envVariableExample("Living-room Plex", "plex", "apiKey")).toBe("LIVING_ROOM_PLEX_KEY");
     expect(envVariableExample("Café NAS", "truenas", "apiKey")).toBe("TRUENAS_CAFE_NAS_KEY");

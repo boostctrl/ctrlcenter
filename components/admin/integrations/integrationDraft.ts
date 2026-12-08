@@ -40,7 +40,8 @@ export function envVariableExample(
     .split(/[^A-Z0-9]+/)
     .filter(Boolean);
   const own = type.toUpperCase();
-  const name = words.includes(own) ? words : [own, ...words];
+  // "Pi-hole" is pihole, in two words.
+  const name = words.join("").includes(own) ? words : [own, ...words];
   return `${name.join("_")}_${credentials === "apiKey" ? "KEY" : "PASSWORD"}`;
 }
 

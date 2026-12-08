@@ -568,8 +568,8 @@ export default function IntegrationsManager({
             />
             {meta.credentials !== "none" && (
               <Hint>
-                A {meta.credentials === "apiKey" ? "key" : "password"} is stored encrypted and never shown again; leave the
-                field blank to keep the one saved. Any field can name an environment variable instead: write{" "}
+                A {meta.credentials === "apiKey" && !/password/i.test(meta.keyLabel ?? "") ? "key" : "password"} is stored
+                encrypted and never shown again{isNew ? "" : "; leave the field blank to keep the one saved"}. Any field can name an environment variable instead: write{" "}
                 <code>{`\${${envVariableExample(label, draft.type, meta.credentials)}}`}</code> and set that variable for the
                 container.
                 {legacy && <> The {legacy} variable, if set, wins over this field.</>}
@@ -731,7 +731,7 @@ export default function IntegrationsManager({
         title={isNew ? `New ${meta.label}` : label}
         statusLine={
           isNew ? (
-            "It joins the end of the grid once connected."
+            "It gets a card once connected."
           ) : (
             <>
               {content && <LiveDot state={content.state === "stale" ? "stale" : content.state === "live" ? "live" : "unreachable"} />}
