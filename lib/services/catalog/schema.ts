@@ -48,10 +48,12 @@ const TEST = /^\s*((==|!=|<=|>=|<|>)\s*\S|&\s*\d+\s*$)/;
 const test = z.string().regex(TEST, "a test is an operator and a value, e.g. > 0");
 // What each of several values is counted by: a test on the value, or on a
 // path inside it (`.device.archived != true`). A value without that path
-// passes only `!=`.
-const where = z
+// passes only `!=`. Several tests count a value that passes all of them
+// (`[".archived != true", ".device_status & 3"]`).
+const whereTest = z
   .string()
   .refine((s) => TEST.test(s.replace(/^\s*\.[A-Za-z0-9_$.-]+/, "")), "a test, optionally after a .path, e.g. .status == \"up\"");
+const where = z.union([whereTest, z.array(whereTest).min(1).max(3)]);
 
 // One request to the service. `path` is joined to the address the admin
 // saved (or to its origin, with `fromOrigin`), and may hold `{slug}`: the

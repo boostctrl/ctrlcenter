@@ -25,7 +25,7 @@ import {
   serviceRequest,
   type ProbeResult,
 } from "./http";
-import { asNumber, hasWildcard, parseLitePath, parseTest, passes, readPath, reduceValues, type PathStep } from "./lite-path";
+import { asNumber, hasWildcard, parseLitePath, parseTest, passes, readPath, reduceValues, type PathStep, type Test } from "./lite-path";
 import type { ResolvedIntegration } from "./resolve";
 
 // A lite integration's snapshot: its fields, formatted, and what needs a
@@ -98,7 +98,7 @@ export function formatLiteValue(value: unknown, format: LiteFormat, decimals?: n
 }
 
 
-type Measure = { from: string; path: string | string[]; reduce?: "count" | "sum" | "max" | "min" | "first"; where?: string };
+type Measure = { from: string; path: string | string[]; reduce?: "count" | "sum" | "max" | "min" | "first"; where?: string | string[] };
 
 // Whether a measure's request answered this time: a rule whose request
 // didn't is unread, neither tripped nor clear.
@@ -109,8 +109,12 @@ const answered = (m: { from: string }, replies: Record<string, unknown>) => Obje
 // the first that reaches anything is read.
 export function readMeasure(m: Measure, replies: Record<string, unknown>): unknown {
   if (!answered(m, replies)) return undefined;
-  const where = m.where ? parseTest(m.where) : null;
-  if (where && "error" in where) return undefined;
+  const where: Test[] = [];
+  for (const source of m.where === undefined ? [] : Array.isArray(m.where) ? m.where : [m.where]) {
+    const test = parseTest(source);
+    if ("error" in test) return undefined;
+    where.push(test);
+  }
   const paths = Array.isArray(m.path) ? m.path : [m.path];
   let steps: PathStep[] = [];
   let values: unknown[] = [];

@@ -16,7 +16,7 @@ describe("the catalogue of lite integrations", () => {
     for (const m of [...def.fields, ...def.health, { path: def.probe.expect }]) {
       for (const path of [m.path].flat()) expect(parseLitePath(path), path).toBeInstanceOf(Array);
     }
-    for (const m of [...def.fields, ...def.health]) if (m.where) expect(parseTest(m.where)).not.toHaveProperty("error");
+    for (const m of [...def.fields, ...def.health]) for (const w of m.where === undefined ? [] : [m.where].flat()) expect(parseTest(w)).not.toHaveProperty("error");
     for (const h of def.health) expect(parseTest(h.test)).not.toHaveProperty("error");
   });
 

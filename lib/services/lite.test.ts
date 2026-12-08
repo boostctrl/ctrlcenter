@@ -539,6 +539,18 @@ describe("tests on values", () => {
     expect([{ archived: true }, { archived: false }, {}].filter((v) => passes(kept, v))).toHaveLength(2);
   });
 
+  // #854: a failed drive that was pulled and archived kept Scrutiny red.
+  it("count a value only when it passes every test", () => {
+    const drive = (device_status: number, archived: boolean) => ({ device: { device_status, archived }, smart: { temp: 30 } });
+    const summary = { data: { summary: { a: drive(1, true), b: drive(0, false), c: drive(2, false) } } };
+    const scrutiny = LITE_CATALOG.scrutiny;
+    const snap = mapLiteSnapshot(scrutiny, { summary });
+    expect(snap.fields.slice(0, 2).map((f) => f.value)).toEqual(["1", "2"]);
+    expect(snap.trouble).toHaveLength(1);
+    const healthy = { data: { summary: { a: drive(1, true), b: drive(0, false) } } };
+    expect(mapLiteSnapshot(scrutiny, { summary: healthy }).trouble).toEqual([]);
+  });
+
   it("leave a rule whose request didn't answer unread", () => {
     const d = def({
       requests: { main: { path: "/a" }, extra: { path: "/b", optional: true } },

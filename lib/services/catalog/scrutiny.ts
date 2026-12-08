@@ -7,6 +7,9 @@ import { defineLite } from "./schema";
 
 const DRIVES = "$.data.summary.*.device";
 const KEPT = ".archived != true";
+// Failing, and still in use: a failed drive that was pulled and archived
+// no longer keeps the tile red (#854).
+const FAILING = [KEPT, ".device_status & 3"];
 
 export const scrutiny = defineLite({
   id: "scrutiny",
@@ -25,16 +28,16 @@ export const scrutiny = defineLite({
   },
   probe: { from: "summary", expect: "$.data.summary" },
   fields: [
-    { label: "Failing", from: "summary", path: "$.data.summary.*.device.device_status", reduce: "count", where: "& 3" },
+    { label: "Failing", from: "summary", path: DRIVES, reduce: "count", where: FAILING },
     { label: "Drives", from: "summary", path: DRIVES, reduce: "count", where: KEPT },
     { label: "Hottest", from: "summary", path: "$.data.summary.*.smart.temp", reduce: "max", format: "celsius" },
   ],
   health: [
     {
       from: "summary",
-      path: "$.data.summary.*.device.device_status",
+      path: DRIVES,
       reduce: "count",
-      where: "& 3",
+      where: FAILING,
       test: "> 0",
       says: "{n} {drive is|drives are} failing SMART checks",
     },

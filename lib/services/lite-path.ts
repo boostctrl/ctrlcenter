@@ -106,9 +106,11 @@ export const asNumber = (v: unknown): number | null => {
 export type Reduce = "count" | "sum" | "max" | "min" | "first";
 
 // One value from what a path reached: undefined when there's nothing to say
-// (the path reached nothing, and the reading isn't a count).
-export function reduceValues(values: unknown[], reduce: Reduce | undefined, where: Test | null): unknown {
-  const kept = where ? values.filter((v) => passes(where, v)) : values;
+// (the path reached nothing, and the reading isn't a count). With several
+// tests, a value is kept when it passes every one.
+export function reduceValues(values: unknown[], reduce: Reduce | undefined, where: Test | readonly Test[] | null): unknown {
+  const tests = where === null ? [] : Array.isArray(where) ? where : [where as Test];
+  const kept = tests.length > 0 ? values.filter((v) => tests.every((t) => passes(t, v))) : values;
   switch (reduce) {
     case "count":
       return kept.length;
