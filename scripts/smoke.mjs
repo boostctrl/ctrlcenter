@@ -1908,7 +1908,7 @@ async function ambientPhase(run) {
       const list = (name) => page.getByRole("list", { name }).getByRole("listitem").allInnerTexts();
       const shows = (await list("Ambient shows")).join("\n");
       const out = (await list("It leaves out")).join("\n");
-      for (const words of ["Header card.", "Its events on the week's seven days", "Its headlines, large", "Dates. Its dates, under Coming up", "House rules. A card of its own", "Elsewhere. Its clocks", "Integration. Its headline as a large number", "App health.", "Favorites."]) {
+      for (const words of ["Header card.", "Its events on the week's seven days", "Its headlines, large", "Dates. Its dates, under Coming up", "House rules. A card of its own", "Elsewhere. Its first six clocks", "Integration. Its headline as a large number", "App health.", "Favorites."]) {
         if (!shows.includes(words)) failures.push(`/admin/boards: Ambient shows doesn't list "${words}"`);
       }
       for (const words of ["Only you see it", "Apps are for pressing"]) {
