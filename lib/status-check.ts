@@ -422,6 +422,16 @@ async function checkDns(app: CheckInput): Promise<AppStatus> {
 // so there's no command-injection surface). NOTE: in a container ICMP needs the
 // NET_RAW capability (or a permissive net.ipv4.ping_group_range); without it
 // `ping` errors and the app simply reports down rather than crashing.
+// Why a ping failed (#781), from #666's short list: there's no ping to run,
+// ping refused to (a container without NET_RAW), the name didn't resolve,
+// or no reply came. Exported for the tests.
+export function pingReason(err: { code?: unknown } | null, stderr: string, seconds: number): string {
+  if (err?.code === "ENOENT") return "No ping command here";
+  if (/not permitted|permission denied|socket:|cap_net_raw|setuid/i.test(stderr)) return "Ping isn't allowed here (NET_RAW)";
+  if (/unknown host|not known|cannot resolve|bad address|name resolution|no address associated/i.test(stderr)) return "Name not found";
+  return `No reply in ${seconds}s`;
+}
+
 function checkIcmp(app: CheckInput): Promise<AppStatus> {
   const start = Date.now();
   const { host } = hostFromUrl(app.url);
@@ -438,8 +448,13 @@ function checkIcmp(app: CheckInput): Promise<AppStatus> {
       "ping",
       args,
       { timeout: timeoutOf(app) },
-      (err) => {
-        resolve({ up: !err, status: null, ms: Date.now() - start });
+      (err, _stdout, stderr) => {
+        resolve({
+          up: !err,
+          status: null,
+          ms: Date.now() - start,
+          ...(err ? { reason: pingReason(err as { code?: unknown }, String(stderr ?? ""), deadline) } : {}),
+        });
       }
     );
   });

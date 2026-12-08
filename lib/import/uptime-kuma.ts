@@ -91,6 +91,7 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
     case "ping":
       url = host ? hostAddress(host) : null;
       checkType = "icmp";
+      notes.push("A ping check needs CtrlCenter's container to be allowed to ping: add NET_RAW to its cap_add.");
       break;
     case "dns": {
       // Kuma asks a resolver (the first it lists) for the monitor's name;

@@ -3,7 +3,7 @@ import net from "node:net";
 import tls from "node:tls";
 import { EventEmitter } from "node:events";
 import dnsPromises from "node:dns/promises";
-import { checkApp } from "./status-check";
+import { checkApp, pingReason } from "./status-check";
 
 // Whether this host can bind IPv6 loopback at all. Some containers and CI
 // sandboxes can't (listen → EAFNOSUPPORT), and the IPv6-literal test below
@@ -593,5 +593,16 @@ describe("checkApp · why it got no answer (#666)", () => {
     expect((await checkApp({ ...base, url: "https://x.example", checkType: "http", expectStatus: "200-399" })).reason).toBeUndefined();
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("something internal at /srv/app"));
     expect((await checkApp({ ...base, url: "https://x.example", checkType: "http" })).reason).toBeUndefined();
+  });
+});
+
+// #781: a failed ping says why.
+describe("a failed ping's reason", () => {
+  it("names a container that can't ping, a name that doesn't resolve, and no reply", () => {
+    expect(pingReason({ code: 2 }, "ping: socket: Operation not permitted", 5)).toBe("Ping isn't allowed here (NET_RAW)");
+    expect(pingReason({ code: "ENOENT" }, "", 5)).toBe("No ping command here");
+    expect(pingReason({ code: 2 }, "ping: nas.lan: Name or service not known", 5)).toBe("Name not found");
+    expect(pingReason({ code: 2 }, "ping: bad address 'nas.lan'", 5)).toBe("Name not found");
+    expect(pingReason({ code: 1 }, "", 5)).toBe("No reply in 5s");
   });
 });

@@ -60,6 +60,9 @@ here.
 
 ### Changed
 
+- **A ping check that fails says why**: ping isn't allowed in the container
+  (it needs NET_RAW), the name wasn't found, or no reply came in time. A ping
+  monitor imported from Uptime Kuma says the container needs NET_RAW. (#781)
 - **Importing Uptime Kuma with a Homepage file keeps Kuma's checks.** A
   monitor at an app's address puts its check on that app, a port monitor on
   an app's host and port is recognised as that app, and one that shares only
