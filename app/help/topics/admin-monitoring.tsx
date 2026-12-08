@@ -154,7 +154,7 @@ export function Integrations() {
           drag one by the grip at the bottom left of its card to put it
           anywhere, or use <strong>Move earlier</strong> and{" "}
           <strong>Move later</strong> in its settings&apos;{" "}
-          <strong>Dashboard</strong> section.
+          <strong>Page and tile</strong> section.
           Services you haven&apos;t connected wait in one row below the cards.
           Everything updates live while the tab is open: every few
           seconds for the busiest services (qBittorrent, Plex, Tautulli,
@@ -510,7 +510,7 @@ export function Alerts() {
             <strong>UniFi:</strong> an access point, switch, gateway or
             other adopted device that was connected goes offline. Gear that
             comes and goes, like Wi-Fi cameras, can be let off: set{" "}
-            <em>Devices allowed offline</em> under its Dashboard settings,
+            <em>Devices allowed offline</em> under its Page and tile settings,
             and until more than that many are offline its tile, the Overview
             and this alert say nothing.
           </li>

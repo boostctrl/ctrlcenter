@@ -117,7 +117,7 @@ describe("Integrations: the cards (#586)", () => {
     expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Connectionnas.lan",
       "AlertsNone",
-      "DashboardOn no board",
+      "Page and tileOn no board",
     ]);
     expect(window.location.search).toBe("?edit=nas");
     const button = screen.getByRole("button", { name: "Close NAS" });
@@ -158,7 +158,7 @@ describe("Integrations: the cards' order (#671)", () => {
     expect(cards()).toEqual(["NAS", "Sonarr", "Sonarr 2"]);
     await user.click(screen.getByRole("button", { name: "Configure Sonarr 2" }));
     const editor = editorOf("Configure Sonarr 2");
-    await user.click(within(editor).getByRole("tab", { name: /^Dashboard/ }));
+    await user.click(within(editor).getByRole("tab", { name: /^Page and tile/ }));
     within(editor).getByText("3 of 3");
     await user.click(within(editor).getByRole("button", { name: "Move earlier" }));
     await waitFor(() => expect(cards()).toEqual(["NAS", "Sonarr 2", "Sonarr"]));
@@ -439,7 +439,7 @@ describe("Integrations: connecting (#586)", () => {
     mount();
     await user.click(screen.getByRole("button", { name: "Configure NAS" }));
     const editor = editorOf("Configure NAS");
-    await user.click(within(editor).getByRole("tab", { name: /^Dashboard/ }));
+    await user.click(within(editor).getByRole("tab", { name: /^Page and tile/ }));
     const onHome = within(editor).getByRole("switch", { name: "Show on the Home board" }) as HTMLInputElement;
     expect(onHome.checked).toBe(false);
     await user.click(onHome);
@@ -452,7 +452,7 @@ describe("Integrations: connecting (#586)", () => {
     const board = (sent.find((s) => s.url === "/api/boards")!.body as { upsert: { id: string; layout: { sections: { widget: string; hidden?: boolean }[] } }[] }).upsert[0];
     expect(board.layout.sections.at(-1)).toMatchObject({ widget: "integration-ab12cd34", hidden: false });
     expect((within(editor).getByRole("switch", { name: "Show on the Home board" }) as HTMLInputElement).checked).toBe(true);
-    expect(within(editor).getByRole("tab", { name: /^Dashboard/ }).textContent).toContain("On Home");
+    expect(within(editor).getByRole("tab", { name: /^Page and tile/ }).textContent).toContain("On Home");
     // Off again hides the tile there; the tile itself stays.
     await user.click(within(editor).getByRole("switch", { name: "Show on the Home board" }));
     await waitFor(() => expect(sent.filter((s) => s.url === "/api/boards")).toHaveLength(2), { timeout: 2000 });

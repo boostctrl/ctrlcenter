@@ -60,6 +60,11 @@ here.
 
 ### Changed
 
+- **Seerr's page says what you're approving and that it's done.** A request
+  shows 4K and the seasons asked for, approving one says so and moves to the
+  next, and with actions off it tells you where to turn them on. An
+  integration's **Dashboard** settings are now called **Page and tile**.
+  (#800)
 - **qBittorrent's page tells "Files missing" from "Error"**, offers
   **Recheck** on an errored torrent when actions are on, and sorting by
   status puts errored and stalled torrents first. (#798)

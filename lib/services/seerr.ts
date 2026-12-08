@@ -40,6 +40,10 @@ export type SeerrRequest = {
   status: SeerrRequestStatus;
   // When the request was made (epoch ms), or null.
   at: number | null;
+  // A request for the 4K server, and a series' seasons asked for (#800), as
+  // Seerr shows them before approving.
+  is4k?: true;
+  seasons?: number[];
   // On the page only (#522): the title's poster, and its page in Seerr.
   poster?: string;
   href?: string;
@@ -77,6 +81,8 @@ type RawRequest = {
   status?: number;
   type?: string;
   createdAt?: string;
+  is4k?: boolean;
+  seasons?: { seasonNumber?: number }[];
   media?: {
     tmdbId?: number;
     mediaType?: string;
@@ -131,6 +137,13 @@ export function mapSeerrRequest(raw: RawRequest, title: string): SeerrRequest {
     type: raw.type === "tv" ? "tv" : "movie",
     status: requestStatus(raw),
     at: toMs(raw.createdAt),
+    ...(raw.is4k === true ? { is4k: true as const } : {}),
+    ...(raw.type === "tv" && Array.isArray(raw.seasons)
+      ? (() => {
+          const seasons = [...new Set(raw.seasons.map((s) => s?.seasonNumber).filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0))].sort((a, b) => a - b);
+          return seasons.length > 0 ? { seasons } : {};
+        })()
+      : {}),
   };
 }
 

@@ -177,6 +177,13 @@ describe("mapSeerrRequest", () => {
     ).toBe("plex");
     expect(mapSeerrRequest({ requestedBy: {} }, "T").requester).toBe("(unknown)");
   });
+
+  // #800: what Seerr shows before approving.
+  it("keeps 4K and a series' seasons", () => {
+    const r = mapSeerrRequest({ type: "tv", is4k: true, seasons: [{ seasonNumber: 3 }, { seasonNumber: 1 }, { seasonNumber: 1 }] }, "T");
+    expect(r).toMatchObject({ is4k: true, seasons: [1, 3] });
+    expect(mapSeerrRequest({ type: "movie", is4k: false }, "T")).not.toHaveProperty("is4k");
+  });
 });
 
 describe("probeSeerr", () => {

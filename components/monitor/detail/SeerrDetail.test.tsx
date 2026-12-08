@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { SeerrDetail as SeerrDetailData } from "@/lib/services/seerr";
 import { ConfirmProvider } from "@/components/admin/Confirm";
 import { MonitorIntegrationContext } from "../actions";
-import SeerrDetail from "./SeerrDetail";
+import { ToastProvider } from "@/components/admin/Toast";
+import SeerrDetail, { seasonsLabel } from "./SeerrDetail";
 
 // Seerr's page (#511): what's waiting for approval, and Approve and Deny on
 // it only when actions are on.
@@ -21,13 +22,15 @@ const data: SeerrDetailData = {
 
 afterEach(() => vi.unstubAllGlobals());
 
-const mount = (actionsAllowed: boolean) =>
+const mount = (actionsAllowed: boolean, d: SeerrDetailData = data) =>
   render(
-    <ConfirmProvider>
-      <MonitorIntegrationContext.Provider value="seerr">
-        <SeerrDetail data={data} actionsAllowed={actionsAllowed} onActed={() => {}} />
-      </MonitorIntegrationContext.Provider>
-    </ConfirmProvider>
+    <ToastProvider>
+      <ConfirmProvider>
+        <MonitorIntegrationContext.Provider value="seerr">
+          <SeerrDetail data={d} actionsAllowed={actionsAllowed} onActed={() => {}} />
+        </MonitorIntegrationContext.Provider>
+      </ConfirmProvider>
+    </ToastProvider>
   );
 
 describe("SeerrDetail", () => {
@@ -54,5 +57,31 @@ describe("SeerrDetail", () => {
     const [url, init] = action()!;
     expect(url).toBe("/api/monitor/action");
     expect(JSON.parse(String(init.body))).toEqual({ service: "seerr", action: "approve", id: 7, integration: "seerr" });
+  });
+
+  // #800: an approval is said, with focus on the next; a request says 4K
+  // and its seasons; read-only, the admin is told how to approve here.
+  it("says an approval, and moves focus to the next waiting request", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));
+    const two = { ...data, pending: 2, waiting: [...data.waiting, { id: 9, title: "Andor", requester: "Sam", type: "tv" as const, status: "pending" as const, at: null }] };
+    mount(true, two);
+    fireEvent.click(screen.getByRole("button", { name: "Approve Dune: Part Two" }));
+    await screen.findByText("Approved Dune: Part Two");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Approve Andor" })));
+  });
+
+  it("says 4K and the seasons asked for, and how to turn actions on", () => {
+    const d = { ...data, waiting: [{ ...data.waiting[0], id: 3, title: "The Expanse", type: "tv" as const, is4k: true as const, seasons: [1, 2, 3] }] };
+    mount(false, d);
+    const waiting = screen.getByRole("region", { name: /Waiting for approval/ });
+    expect(within(waiting).getByText("Series · Seasons 1–3 · 4K · Alex")).toBeDefined();
+    expect(screen.getByRole("link", { name: "turn on actions" }).getAttribute("href")).toBe("/admin/integrations?edit=seerr&section=dashboard");
+  });
+
+  it("words seasons briefly", () => {
+    expect(seasonsLabel([2])).toBe("Season 2");
+    expect(seasonsLabel([1, 2])).toBe("Seasons 1 and 2");
+    expect(seasonsLabel([1, 3, 5])).toBe("Seasons 1, 3 and 5");
+    expect(seasonsLabel([1, 2, 3, 5])).toBe("Seasons 1–3 and 5");
   });
 });

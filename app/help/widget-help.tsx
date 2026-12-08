@@ -81,7 +81,7 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           Put any service from <strong>Admin → Integrations</strong> on a
           board as a tile — the same one that page shows. The quickest way is
           the integration&apos;s own editor there: under{" "}
-          <strong>Dashboard</strong>, switch it on for each board. Or, on{" "}
+          <strong>Page and tile</strong>, switch it on for each board. Or, on{" "}
           <strong>Admin → Boards &amp; widgets</strong>, <strong>Add widget</strong>{" "}
           → <strong>Integration</strong> and pick the service.
         </P>

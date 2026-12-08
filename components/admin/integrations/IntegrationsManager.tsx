@@ -141,11 +141,14 @@ async function connectionProblem(d: IntegrationDraft): Promise<string | null> {
 export default function IntegrationsManager({
   initial,
   initialEdit,
+  initialSection,
   initialAdd,
   connect,
 }: {
   initial: MonitorSnapshot;
   initialEdit?: string;
+  // ?section= (#800): the editor opens on that section, as the Apps page's does.
+  initialSection?: string;
   // ?add= (#735): the editor of a new one opens.
   initialAdd?: string;
   connect?: FoundConnection;
@@ -188,6 +191,7 @@ export default function IntegrationsManager({
   const editor = useItemEditor<IntegrationDraft>({
     basePath: "/admin/integrations",
     initialEdit,
+    initialSection,
     // A service found (?connect=) opens its own new one, filled in.
     initialAdd: initialAdd && !connect ? {} : undefined,
     draftOf: (target) => {
@@ -637,7 +641,7 @@ export default function IntegrationsManager({
     }
     sections.push({
       id: "dashboard",
-      label: "Dashboard",
+      label: "Page and tile",
       summary: summaries.dashboard,
       content: (
         <>

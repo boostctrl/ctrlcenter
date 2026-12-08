@@ -157,7 +157,7 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
   it("unlocks the actions opt-in on Integrations when it is on", async () => {
     const user = userEvent.setup();
     admin({ twoFactorEnabled: true, integrations: [qb()] }).open(<IntegrationsPage snapshot={[]} />);
-    await configure(user, "qBittorrent", /^Dashboard/);
+    await configure(user, "qBittorrent", /^Page and tile/);
     expect(actionsSwitch().disabled).toBe(false);
     expect(screen.queryByText(/Needs two-factor authentication/)).toBeNull();
   });
@@ -165,7 +165,7 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
   it("keeps it locked while it is off, and says where to turn it on", async () => {
     const user = userEvent.setup();
     admin({ integrations: [qb()] }).open(<IntegrationsPage snapshot={[]} />);
-    await configure(user, "qBittorrent", /^Dashboard/);
+    await configure(user, "qBittorrent", /^Page and tile/);
     expect(actionsSwitch().disabled).toBe(true);
     expect(actionsSwitch().checked).toBe(false);
     // #704: it named "your account page"; the page is My account.

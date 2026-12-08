@@ -8,11 +8,13 @@ import IntegrationsManager, { type FoundConnection } from "../integrations/Integ
 export default function IntegrationsPage({
   snapshot,
   edit,
+  section,
   add,
   connect,
 }: {
   snapshot: MonitorSnapshot;
   edit?: string;
+  section?: string;
   add?: string;
   connect?: FoundConnection;
 }) {
@@ -21,7 +23,7 @@ export default function IntegrationsPage({
   const { draft } = useAdmin();
   return (
     <AdminPageFrame page="integrations" save={draft}>
-      <IntegrationsManager initial={snapshot} initialEdit={edit} initialAdd={add} connect={connect} />
+      <IntegrationsManager initial={snapshot} initialEdit={edit} initialSection={section} initialAdd={add} connect={connect} />
     </AdminPageFrame>
   );
 }
