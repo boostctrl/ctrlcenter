@@ -1440,6 +1440,84 @@ function readForm(req) {
   });
 }
 
+// --- What a household's own cards read (#848) ---
+//
+// A calendar and a news feed, each in four states: an ordinary one; an empty
+// one; one with far too much; and one that's broken (HTTP 500). And JSON for
+// an API card.
+
+const SOURCE_STATES = { ordinary: "", empty: "-empty", overfull: "-overfull", broken: "-broken" };
+
+// Their addresses, for a widget's settings.
+export function fakeSources(base) {
+  const each = (name, ext) =>
+    Object.fromEntries(Object.entries(SOURCE_STATES).map(([state, suffix]) => [state, `${base}/household/${name}${suffix}.${ext}`]));
+  return { calendar: each("calendar", "ics"), news: each("news", "xml"), json: `${base}/household/power.json` };
+}
+
+const LONG_TITLE = "Quarterly residents' association meeting about the car park, the gate and the bins";
+
+// [days from today, the hour in UTC (null for all day), what]
+const FAMILY_WEEK = [
+  [0, null, "Bin day"],
+  [1, 15, "Dentist"],
+  [1, 22, "Choir practice"],
+  [2, 23, "Parents' evening"],
+  [4, 18, LONG_TITLE],
+  [5, null, "Grandma visiting"],
+  [12, 17, "Car service"],
+  [24, null, "School holidays"],
+];
+// The day it is in Chicago, the sample site's zone (near enough: an hour out
+// in summer). In the evening it's already tomorrow in UTC.
+const icsDay = (ms) => iso(ms - 6 * HOUR).slice(0, 10).replaceAll("-", "");
+function householdCalendar(state, now) {
+  const overfull = Array.from({ length: 70 }, (_, i) => [Math.floor(i / 10), 13 + (i % 10), i % 5 === 0 ? LONG_TITLE : `Appointment ${i + 1}`]);
+  const events = state === "empty" ? [] : state === "overfull" ? overfull : FAMILY_WEEK;
+  const rows = events.flatMap(([days, hour, what], i) => {
+    const day = icsDay(now + days * DAY);
+    const at = (minutes) => `${day}T${hour}${minutes}00Z`;
+    return [
+      "BEGIN:VEVENT",
+      `UID:household-${i}@example.com`,
+      `DTSTAMP:${day}T000000Z`,
+      ...(hour === null ? [`DTSTART;VALUE=DATE:${day}`] : [`DTSTART:${at("00")}`, `DTEND:${at("45")}`]),
+      `SUMMARY:${what}`,
+      "END:VEVENT",
+    ];
+  });
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CtrlCenter//Sample//EN", ...rows, "END:VCALENDAR", ""].join("\r\n");
+}
+
+const HEADLINES = [
+  "Riverside park reopens after a two-year rebuild",
+  "Snow expected across the region by Thursday",
+  "Library extends its weekend hours",
+  "Robotics team takes the state title, and is already raising money for the national final in the spring",
+  "New bus route links the hospital and the station",
+  "Farmers' market moves indoors for the winter",
+];
+function householdNews(state, now) {
+  const titles = state === "empty" ? [] : state === "overfull" ? Array.from({ length: 60 }, (_, i) => `${HEADLINES[i % HEADLINES.length]} (${i + 1})`) : HEADLINES;
+  const items = titles.map(
+    (title, i) =>
+      `<item><title>${title}</title><link>https://example.com/news/${i}</link><guid>news-${i}</guid>` +
+      `<pubDate>${new Date(now - i * 3 * HOUR).toUTCString()}</pubDate><description>The first lines of the story, as a feed carries them.</description></item>`
+  );
+  return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Local news</title><link>https://example.com/news</link><description>Sample</description>${items.join("")}</channel></rss>`;
+}
+
+function household(res, bare, now) {
+  if (bare === "/power.json") return send(res, 200, { watts: 412, today: { kwh: 8.6 } });
+  const match = /^\/(calendar|news)(-\w+)?\.(ics|xml)$/.exec(bare);
+  const state = Object.keys(SOURCE_STATES).find((s) => SOURCE_STATES[s] === (match?.[2] ?? ""));
+  if (!match || !state) return send(res, 404, { error: "Not found" });
+  if (state === "broken") return send(res, 500, { error: "Broken on purpose" });
+  const calendar = match[1] === "calendar";
+  res.writeHead(200, { "content-type": calendar ? "text/calendar; charset=utf-8" : "application/rss+xml; charset=utf-8" });
+  res.end(calendar ? householdCalendar(state, now) : householdNews(state, now));
+}
+
 function handle(req, res, actions) {
   const url = new URL(req.url ?? "/", "http://fake.local");
   const [, service, ...rest] = url.pathname.split("/");
@@ -1481,6 +1559,7 @@ function handle(req, res, actions) {
   // and the page's JSON is read from its root, /uptimekuma/api/….
   if (url.pathname === "/uptimekuma/api/status-page/heartbeat/home") return send(res, 200, uptimeKuma(now));
   if (LITE_SERVICES.has(service)) return liteService(service, req, res, bare, now);
+  if (service === "household") return household(res, bare, now);
   // The socket proxy asks no one for anything (#650).
   if (service === "docker") {
     const { status, body } = dockerProxy(req.method ?? "GET", path, actions);

@@ -119,6 +119,11 @@ no tracker, the order the table names them), and for each:
      removes, or adds, is reordered or folded in first (16994cf failed
      its build on a file its successor deleted).
 
+   - **A new or changed feature is tried** with the try-out skill, and what
+     it finds is fixed, before it's pushed (#848).
+   - **Nothing noticed is dropped**: what looked off in any picture is fixed
+     or filed.
+
    Then commit as CLAUDE.md says, push to `develop`, and wait for CI to go
    green.
    - **An issue labelled `design`** (how something looks: themes, fonts,
@@ -132,6 +137,12 @@ no tracker, the order the table names them), and for each:
 4. Anything found along the way and not fixed gets an issue. A small,
    self-contained one that nothing this week needs goes to Backlog as a
    `good first issue` (CLAUDE.md, Outside contributors).
+
+**By the end of Friday's run, try what's on `develop` untried**
+(`node scripts/release-checks.mjs` lists it), so there's time to fix what that
+finds. **Saturday's run lands no new or changed feature after 10:00 in New
+York**: what lands in the 24 hours before Sunday's 10:23 release isn't in it
+(CLAUDE.md, Releases). Fixes, tests and docs still land.
 
 Land each change as it's finished: a run can be cut off, and a change left
 uncommitted is lost. Keep going until the milestone is done or all that's
@@ -149,9 +160,19 @@ On a Sunday in America/New_York, start no new work. Instead:
 3. Run the persona-audit skill on `develop`'s head with the personas this
    week's changes cross, and file what it finds. Fix before the release
    what blocks a person; the rest goes to next week.
-4. Move what's still open in this week's milestone to the next one.
-5. Run `scripts/release.sh X.Y.Z --dry-run` with the version the release
-   skill would pick, and put its plan in the report.
+4. Check the release's features, as of when it goes out:
+
+   ```sh
+   node scripts/release-checks.mjs --at "$(TZ=America/New_York date -d 10:23 -Iseconds)"
+   ```
+
+   Try whatever isn't tried (the try-out skill). Revert a feature that landed
+   too late or doesn't hold up, reopen its issue in the next week's milestone,
+   and say so in the report. The release on the maintainer's machine can do
+   neither, and won't go out while one is marked ✋.
+5. Move what's still open in this week's milestone to the next one.
+6. Run `scripts/release.sh X.Y.Z --dry-run --at "<the same time>"` with the
+   version the release skill would pick, and put its plan in the report.
 
 ## 6. Report
 
@@ -161,6 +182,7 @@ words:
 - **Waiting on you**: each `needs-maintainer` item, one line with its
   question.
 - **Shipped**: commits pushed and issues closed.
+- **Tried**: each feature tried out, what it found, and any held back.
 - **Decided**: the calls made, one line each with why.
 - **Health**: CI, the nightly, Dependabot, and any setup step that failed.
 - **Next**: what the next run picks up.

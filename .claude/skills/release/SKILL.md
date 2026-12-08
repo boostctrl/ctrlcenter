@@ -32,7 +32,17 @@ moves to the next week's milestone instead.
    report shows it audited `develop` and only its fixes have landed since,
    check the issues it filed for anything that blocks a person, and don't
    audit again.
-5. A release candidate (`X.Y.Z-rc.N`) only for a risky release: a config
+5. **Its features**: `node scripts/release-checks.mjs` lists each new or
+   changed one, and `release.sh` refuses while any is marked ✋ (CLAUDE.md,
+   Releases; #848).
+   - *Not tried yet*: try it with the **try-out** skill.
+   - *Landed in the last 24 hours*: it isn't in this release. Revert it on
+     `develop`, reopen its issue in the next week's milestone, and land it
+     again once the release is out. Or, if the release can wait, wait.
+   - Never pass `--urgent` unless the maintainer said to for this release.
+   - The unattended run on the maintainer's machine can't try or revert
+     anything: it stops and reports.
+6. A release candidate (`X.Y.Z-rc.N`) only for a risky release: a config
    migration, or a change large enough to want a few days in people's hands.
 
 ## Cut

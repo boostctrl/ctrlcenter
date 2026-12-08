@@ -111,6 +111,8 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   registries and the hard-coded counts.
 - **release** — cut a release with `scripts/release.sh` and keep hands off the
   tag-driven pipeline.
+- **try-out** — a separate agent uses a new feature from its release note,
+  before it's pushed or released (#848).
 - **persona-audit** — agents use the build as six kinds of user and report
   where they got stuck, verified and filed as issues (#692).
 - **daily-run**, **triage**, **review** — the unattended runs and the
@@ -133,6 +135,17 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   ships as a patch. Each planned milestone is a week's work, named for its
   theme. A release candidate comes first only for a risky release (a config
   migration, a large change); otherwise the week's nightly is its candidate.
+- **Nothing new in the last 24 hours** (agreed 2026-12-07, #848). A new or
+  changed feature that lands within 24 hours of a release isn't in it: the
+  week's goes out on Sunday at 10:23 in New York, so from Saturday at 10:23
+  until it's out `develop` takes only fixes, tests and docs. A feature
+  finished in between waits on a branch.
+- **Every new or changed feature is tried first** (the same day): the try-out
+  skill, by an agent with only the release note and the running app. No
+  result, no release.
+- `scripts/release.sh` refuses a release that breaks either rule, release
+  candidates aside. `--urgent` skips both, for a fix that can't wait, and only
+  when the maintainer says so.
 - **A nightly build**: each night that `develop` has moved and CI passed on
   it, the Nightly workflow publishes `ghcr.io/boostctrl/ctrlcenter:nightly`
   (and `:nightly-YYYYMMDD`) for trying changes before the week's release. It
@@ -210,6 +223,11 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   screenshots each page at a phone's and a desktop's width, light and dark,
   as the admin (or `--as member`, `--as visitor`) into `look/` (#808). Open
   the pictures: HTML-only smoke tests pass even when the CSS is missing.
+- **Nothing noticed is dropped** (agreed 2026-12-07, #848): anything that
+  looks off in a picture, however small and whether or not the change caused
+  it, is fixed or filed before the change is committed.
+- The sample home those pictures come from shows every kind of widget;
+  `lib/sample-home.test.ts` fails when one is missing.
 
 ## Third-party licences
 

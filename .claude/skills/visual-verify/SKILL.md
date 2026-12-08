@@ -81,6 +81,13 @@ doesn't offer — and either way, look at the screenshots (step 5).
    assets load; whether the page looks right is your judgment call. Compare
    against the intent of the change, not just "did something render".
 
+   **Look at it as other people will have it**, not only as you set it up:
+   on an ordinary board (the sample home's `/`, `/b/kitchen` and
+   `/b/everything`), with nothing to show, with far too much, and with what
+   it reads broken. `start.mjs` puts a calendar and a feed in each of those
+   states under `sources` in `instance.json`. Write down whatever looks off,
+   and fix or file it before you commit (#848).
+
 6. Kill the server. If it's a background task of this session, stop it by task
    id. Don't reach for `pkill -f "standalone/server.js"`: the process renames
    itself to `next-server (v…)` so the pattern misses it — while matching (and

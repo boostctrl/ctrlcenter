@@ -122,6 +122,9 @@ contents automatically.
   breaks it. That's the guard working; update the expectations.
 - `lib/widgets/defs.test.ts` checks labels, spans, empty reasons, and that
   the instance union matches the registry.
+- `lib/sample-home.test.ts` fails until the sample home shows the new type:
+  add one, with something in it, to
+  `.claude/skills/persona-audit/populated.mjs` (#848).
 - Never touch `lib/config-migrate-v3.ts`: its widget table is frozen as of
   2.13, describing what a v2 config contained.
 

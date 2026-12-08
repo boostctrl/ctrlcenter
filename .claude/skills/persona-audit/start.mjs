@@ -5,9 +5,9 @@
 //
 // fresh      A new install: no config yet, only ADMIN_PASSWORD. The setup
 //            wizard is waiting.
-// populated  A home lab in use: the README screenshots' configuration
-//            (scripts/screenshots.yaml), every integration connected to the
-//            sample services (scripts/fake-services.mjs), and a member
+// populated  A home lab in use (populated.mjs): the README screenshots'
+//            configuration, every kind of widget, every integration connected
+//            to the sample services (scripts/fake-services.mjs), and a member
 //            account.
 //
 // Needs a production build (`npm run build`). Third-party weather comes from
@@ -21,8 +21,9 @@ import os from "node:os";
 import path from "node:path";
 import * as YAML from "js-yaml";
 import { request } from "playwright-core";
-import { startFakeServices, fakeIntegrations } from "../../../scripts/fake-services.mjs";
+import { startFakeServices, fakeSources } from "../../../scripts/fake-services.mjs";
 import { startWeatherStub } from "../../../scripts/third-party-stubs.mjs";
+import { populatedConfig } from "./populated.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -82,7 +83,6 @@ while (!isAssembled()) {
 
 const ADMIN = { username: "admin", password: "persona-admin-password" };
 const MEMBER = { id: "sam", name: "Sam", password: "persona-member-password" };
-const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const freePort = () =>
   new Promise((resolve, reject) => {
     const srv = net.createServer();
@@ -102,29 +102,7 @@ const weather = await startWeatherStub();
 let fake = null;
 if (state === "populated") {
   fake = await startFakeServices(0);
-  const config = YAML.load(fs.readFileSync(path.join(ROOT, "scripts", "screenshots.yaml"), "utf8"));
-  const countdown = config.widgets.find((w) => w.id === "countdown");
-  if (countdown)
-    countdown.items = [
-      { label: "Domain renewal", date: day(7) },
-      { label: "Server maintenance", date: day(14) },
-    ];
-  // Two of a kind, as a heavy *arr user runs them: a 4K Sonarr beside the HD
-  // one, answered by the same sample service.
-  const integrations = fakeIntegrations(fake.base);
-  const sonarr = integrations.find((i) => i.type === "sonarr");
-  config.integrations = [...integrations, { ...sonarr, id: "sonarr-4k", name: "Sonarr 4K" }];
-  // Something that is always down, wherever this runs: the sample apps
-  // point at public sites, which are up from a networked machine.
-  config.apps.push({
-    id: "old-nas",
-    name: "Old NAS",
-    subtitle: "Backups",
-    url: "http://127.0.0.1:9",
-    icon: "synology",
-    group: "infrastructure",
-  });
-  fs.writeFileSync(configPath, YAML.dump(config));
+  fs.writeFileSync(configPath, YAML.dump(populatedConfig(fake.base)));
 }
 
 const port = await freePort();
@@ -199,6 +177,9 @@ const instance = {
     homepageServices: path.join(fixtures, "homepage-services.yaml"),
     uptimeKumaBackup: path.join(fixtures, "uptime-kuma-backup.json"),
   },
+  // Addresses for a calendar or a feed widget: an ordinary one, an empty one,
+  // an overfull one and a broken one.
+  ...(fake ? { sources: fakeSources(fake.base) } : {}),
   configPath,
   serverLog: path.join(outDir, "server.log"),
 };

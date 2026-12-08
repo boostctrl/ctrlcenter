@@ -1,0 +1,83 @@
+import { describe, it, expect } from "vitest";
+import { features, isResult, late } from "../scripts/release-checks.mjs";
+
+// What a release asks of the features in it (#848): scripts/release-checks.mjs.
+const CHANGELOG = `# Changelog
+
+Each release groups changes under **Added** and the rest.
+
+## [Unreleased]
+
+### Added
+
+- **Thirteen more services.** Pi-hole, Immich and
+  others connect. (#755)
+- The admin Overview says when alerts fail: a channel
+  whose last alert failed. (#753, #754)
+
+### Changed
+
+- **The Quick start says more.** (#791)
+
+### Fixed
+
+- **Backups carry their date.** (#787)
+
+## [3.7.0-rc.1] - 2026-12-11
+
+### Added
+
+- **Recovery codes can be copied.** (#790)
+
+## [3.6.0] - 2026-12-06
+
+### Added
+
+- **An ambient view for a kiosk.** (#649)
+`;
+
+describe("a release's features (#848)", () => {
+  it("are what's added and changed in Unreleased, not its fixes or what's out", () => {
+    expect(features(CHANGELOG)).toEqual([
+      { name: "Thirteen more services", issues: [755] },
+      { name: "The admin Overview says when alerts fail", issues: [753, 754] },
+      { name: "The Quick start says more", issues: [791] },
+    ]);
+  });
+
+  it("take in a release candidate's, which are folded back into Unreleased", () => {
+    expect(features(CHANGELOG, { candidates: true }).map((f) => f.issues[0])).toEqual([755, 753, 791, 790]);
+  });
+
+  it("are none when nothing waits", () => {
+    expect(features("# Changelog\n\n## [Unreleased]\n\n## [3.6.0] - 2026-12-06\n\n### Added\n\n- **Old.** (#1)\n")).toEqual([]);
+  });
+
+  it("are late when they weren't there at the cutoff", () => {
+    const then = features(CHANGELOG);
+    const ambient = { name: "The ambient view, redone", issues: [847] };
+    expect(late([...then, ambient], then)).toEqual([ambient]);
+  });
+
+  it("aren't late for being reworded, or folded in from a candidate", () => {
+    const then = features(CHANGELOG, { candidates: true });
+    expect(late([{ name: "Services, thirteen more", issues: [755] }, { name: "Copy your recovery codes", issues: [790] }], then)).toEqual([]);
+  });
+});
+
+describe("a try-out's result (#848)", () => {
+  const since = Date.parse("2026-12-06T19:35:00-05:00");
+  const comment = { user: "boostctrl", at: "2026-12-08T08:00:00Z", body: "**Tried** on 02f1e88: it holds up." };
+
+  it("is the maintainer's comment that opens with Tried, since the last release", () => {
+    expect(isResult(comment, since)).toBe(true);
+    expect(isResult({ ...comment, body: "Tried on 02f1e88." }, since)).toBe(true);
+  });
+
+  it("isn't anyone else's, an older one, or one that only mentions it", () => {
+    expect(isResult({ ...comment, user: "someone" }, since)).toBe(false);
+    expect(isResult({ ...comment, at: "2026-12-05T08:00:00Z" }, since)).toBe(false);
+    expect(isResult({ ...comment, body: "I tried it and it broke." }, since)).toBe(false);
+    expect(isResult({ ...comment, body: "Tries hard." }, since)).toBe(false);
+  });
+});

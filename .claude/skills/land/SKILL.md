@@ -9,7 +9,9 @@ Run this top to bottom when a change is finished. Its whole purpose is to catch
 the steps that get dropped at the end of a long, complex task.
 
 1. **Branch.** You're on `develop`. Never commit to `main` — it only advances
-   by fast-forward at release time.
+   by fast-forward at release time. From Saturday at 10:23 in New York until
+   Sunday's release is out, a new or changed feature waits on a branch
+   (CLAUDE.md, Releases).
 2. **Quality gate.** `npm run lint && npm run typecheck && npm test &&
    npm run build && npm run smoke` — identical to CI, so a local pass means a
    green push. Don't skip typecheck: `next build` compiles without checking
@@ -17,7 +19,13 @@ the steps that get dropped at the end of a long, complex task.
    (`npx playwright-core install chromium`, or set `CHROMIUM_PATH`).
 3. **Visual check.** If the change touches anything rendered (components,
    styles, scenes, layout, help copy), run the **visual-verify** skill. An
-   HTML-that-loads smoke test is not verification.
+   HTML-that-loads smoke test is not verification. **Nothing noticed is
+   dropped**: list what looked off in the pictures as you look, and fix or
+   file every line of it before you commit. "I'll judge that later" is how
+   the ambient view's empty panels shipped: they were seen, put off, and
+   forgotten (#848).
+   A new or changed feature is then tried with the **try-out** skill before
+   it's pushed.
 4. **Changelog.** Every user-visible change gets an entry under
    `## [Unreleased]` in `CHANGELOG.md`, written for end users, referencing its
    issues (`(#NN)`) — in the **same commit** as the change. A change to the

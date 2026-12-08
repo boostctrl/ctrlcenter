@@ -40,6 +40,9 @@ you picked and why. Run all six on a release candidate, and at least once
 every four weeks whatever the changes: in each of the first two runs, every
 persona found things no other did.
 
+The personas' goals are fixed, so an audit doesn't cover a new feature unless
+a card happens to cross it: the try-out skill does that (#848).
+
 ## Steps
 
 1. **Build** the code under audit: `npm run build`.
@@ -55,10 +58,10 @@ persona found things no other did.
 
    Each writes `instance.json` (address, accounts, fixture files, the site's
    time zone) once it's healthy. `fresh` is a new install, waiting at the
-   setup. `populated` is a home lab in use: the README screenshots'
-   configuration, every integration answering from the sample services
-   (two Sonarrs among them), an app that is always down, and a member
-   account.
+   setup. `populated` is a home lab in use (`populated.mjs`): the README
+   screenshots' configuration, every kind of widget, every integration
+   answering from the sample services (two Sonarrs among them), an app that
+   is always down, and a member account.
 
    **One instance per persona run**, all started at once (they share the
    build safely): a persona changes what the next one would find (a key
