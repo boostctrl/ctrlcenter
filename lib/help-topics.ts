@@ -58,7 +58,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   { id: "search-engine", title: "Search engine and custom bangs", line: "Where a search goes, and shortcuts of your own.", group: "content", admin: { label: "General", href: "/admin/general" } },
   { id: "calendar-feeds", title: "Calendar feeds", line: "An iCal or CalDAV feed for the Upcoming card and the calendar page.", group: "content", admin: { label: "Boards & widgets", href: "/admin/boards" } },
   { id: "checks", title: "Status checks", line: "How each app is checked, what counts as up, and the status page's history.", group: "monitoring", admin: { label: "Monitors", href: "/admin/checks" } },
-  { id: "integrations", title: "Integrations", line: "Connecting Sonarr, TrueNAS, Portainer and the rest, and what each page shows.", group: "monitoring", admin: { label: "Integrations", href: "/admin/integrations" } },
+  { id: "integrations", title: "Integrations", line: "Connecting TrueNAS, Plex, UniFi and the rest, and what each page shows.", group: "monitoring", admin: { label: "Integrations", href: "/admin/integrations" } },
   { id: "alerts", title: "Alerts", line: "Channels, what each one hears, and quiet hours.", group: "monitoring", admin: { label: "Alerts", href: "/admin/alerts" } },
   { id: "inbound-webhooks", title: "Inbound webhooks", line: "Sonarr, Radarr and Seerr events, sent on through your channels.", group: "monitoring", admin: { label: "Inbound webhooks", href: "/admin/webhooks" } },
   { id: "announcements", title: "Announcements and incidents", line: "The banner, maintenance windows, and notes on an outage.", group: "monitoring", admin: { label: "Announcements", href: "/admin/announcements" } },

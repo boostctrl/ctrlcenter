@@ -801,7 +801,7 @@ function dockerProxy(method, path, actions) {
           Image: image,
           State: up ? "running" : state,
           Status: up ? "Up Less than a second" : status,
-          Labels: { ...(project ? { "com.docker.compose.project": project, "com.docker.compose.service": name.slice(1).replace(/^immich_/, "") } : {}), ...labels },
+          Labels: { ...(project ? { "com.docker.compose.project": project, "com.docker.compose.service": name.slice(1).replace("_", "-") } : {}), ...labels },
           Ports: ports.map(([pub, priv]) => ({ IP: "0.0.0.0", PrivatePort: priv, PublicPort: pub, Type: "tcp" })),
         };
       }),

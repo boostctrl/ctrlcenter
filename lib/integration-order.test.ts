@@ -6,7 +6,7 @@ import type { ServiceId } from "./services/ids";
 const list = (pairs: [string, ServiceId][]) => pairs.map(([id, type]) => ({ id, type }));
 const ids = (l: { id: string }[]) => l.map((i) => i.id);
 
-// In the order they were added: media, network, storage, network, media.
+// In the order they were added: downloads, network, storage, network, media.
 const added = list([
   ["sonarr", "sonarr"],
   ["adguard", "adguard"],
@@ -17,7 +17,7 @@ const added = list([
 
 describe("the Integrations page's order", () => {
   it("goes by the type's group, then the order added, until the admin moves a card", () => {
-    expect(ids(orderIntegrations(added, []))).toEqual(["adguard", "npm", "truenas", "sonarr", "plex"]);
+    expect(ids(orderIntegrations(added, []))).toEqual(["adguard", "npm", "truenas", "plex", "sonarr"]);
   });
 
   it("follows the admin's order once there is one, whatever the groups", () => {
@@ -42,10 +42,10 @@ describe("the Integrations page's order", () => {
 
   it("stores every card's place after a move, from the order on show", () => {
     const shown = orderIntegrations(added, []);
-    // Plex, last of the media services, to the front.
-    expect(moveIntegration(shown, 4, 0)).toEqual(["plex", "adguard", "npm", "truenas", "sonarr"]);
+    // Sonarr, the last card, to the front.
+    expect(moveIntegration(shown, 4, 0)).toEqual(["sonarr", "adguard", "npm", "truenas", "plex"]);
     // One place later.
-    expect(moveIntegration(shown, 0, 1)).toEqual(["npm", "adguard", "truenas", "sonarr", "plex"]);
+    expect(moveIntegration(shown, 0, 1)).toEqual(["npm", "adguard", "truenas", "plex", "sonarr"]);
   });
 
   it("leaves the order as shown for a move that goes nowhere", () => {

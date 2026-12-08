@@ -13,21 +13,22 @@
 import { LITE_CATALOG, LITE_IDS, type LiteServiceId } from "./catalog";
 import { sayRule } from "./catalog/schema";
 
-// The full integrations: each its own client, glance and page.
+// The full integrations: each its own client, glance and page. Those of a
+// group (MONITOR_GROUPS) are listed in this order.
 export const FULL_SERVICE_IDS = [
-  "qbittorrent",
-  "sonarr",
-  "radarr",
   "adguard",
   "npm",
-  "plex",
-  "tautulli",
-  "jellyfin",
-  "seerr",
+  "unifi",
+  "truenas",
   "portainer",
   "docker",
-  "truenas",
-  "unifi",
+  "plex",
+  "jellyfin",
+  "tautulli",
+  "seerr",
+  "sonarr",
+  "radarr",
+  "qbittorrent",
   "gluetun",
 ] as const;
 export type FullServiceId = (typeof FULL_SERVICE_IDS)[number];
@@ -130,8 +131,15 @@ export function serviceOfImage(image: string): ServiceId | null {
 }
 
 // The Monitor face's clusters, in order: the infrastructure leads, media
-// follows.
-export const MONITOR_GROUPS = ["Network", "Storage & Containers", "Media"] as const;
+// follows, and what fetches it comes last (#876). The documentation lists the
+// integrations by them too.
+export const MONITOR_GROUPS = ["Network", "Storage & Containers", "Media", "Downloads"] as const;
+
+// The types of each group, as Connect a service lists them (#876): its full
+// integrations, then its lite ones.
+export function servicesByGroup(): { group: (typeof MONITOR_GROUPS)[number]; types: ServiceId[] }[] {
+  return MONITOR_GROUPS.map((group) => ({ group, types: SERVICE_IDS.filter((t) => SERVICE_META[t].group === group) }));
+}
 
 // The id an integration's `guards` holds for "nothing", where leaving it
 // out means the first integration of the guarded type.
@@ -147,7 +155,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     placeholder: "http://192.168.1.10:8080",
     legacyEnv: "CTRLCENTER_QBITTORRENT_PASS",
     actions: true,
-    group: "Media",
+    group: "Downloads",
     tagline: "Downloads",
     icon: "qbittorrent",
     images: ["qbittorrent", "qbittorrent-nox"],
@@ -175,7 +183,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     placeholder: "http://192.168.1.10:8989",
     keyHint: "Sonarr → Settings → General → API Key.",
     legacyEnv: "CTRLCENTER_SONARR_KEY",
-    group: "Media",
+    group: "Downloads",
     tagline: "TV series",
     icon: "sonarr",
     images: ["sonarr"],
@@ -197,7 +205,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     placeholder: "http://192.168.1.10:7878",
     keyHint: "Radarr → Settings → General → API Key.",
     legacyEnv: "CTRLCENTER_RADARR_KEY",
-    group: "Media",
+    group: "Downloads",
     tagline: "Movies",
     icon: "radarr",
     images: ["radarr"],
@@ -432,7 +440,8 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
     keyOptional: true,
     noWebUi: true,
     guards: "qbittorrent",
-    group: "Network",
+    // Beside the qBittorrent it guards.
+    group: "Downloads",
     tagline: "VPN tunnel",
     icon: "gluetun",
     images: ["gluetun"],

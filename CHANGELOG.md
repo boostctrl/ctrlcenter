@@ -60,6 +60,11 @@ here.
 
 ### Changed
 
+- **Connect a service lists services by kind**: network, storage and
+  containers, media, then downloads. It opens on the first one you haven't
+  connected rather than on Sonarr. Until you've put the Integrations page's
+  cards in an order of your own, they go by the same kinds, so Gluetun and the
+  download tools come last there too. (#876)
 - **Seerr's page says what you're approving and that it's done.** A request
   shows 4K and the seasons asked for, approving one says so and moves to the
   next, and with actions off it tells you where to turn them on. An

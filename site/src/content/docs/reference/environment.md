@@ -50,21 +50,21 @@ Any key, password or address in an integration can come from a variable you name
 
 ```yaml title="config.yaml"
 integrations:
-  - id: sonarr
-    type: sonarr
-    url: "http://192.168.1.10:8989"
-    apiKey: "${SONARR_KEY}"
+  - id: jellyfin
+    type: jellyfin
+    url: "http://192.168.1.10:8096"
+    apiKey: "${JELLYFIN_KEY}"
 ```
 
 Then give the container that variable:
 
 ```yaml title="docker-compose.yml"
     environment:
-      - SONARR_KEY=${SONARR_KEY}
+      - JELLYFIN_KEY=${JELLYFIN_KEY}
 ```
 
 ```bash title=".env"
-SONARR_KEY=0123456789abcdef
+JELLYFIN_KEY=0123456789abcdef
 ```
 
 An API widget's address and headers can use them too. `ADMIN_PASSWORD` and `SESSION_SECRET` can't be used this way.

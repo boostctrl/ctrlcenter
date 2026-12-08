@@ -115,7 +115,7 @@ Docker may not let the container ping. Allow it in `docker-compose.yml`, then ru
 
 CtrlCenter's server makes the connection, not your browser. So:
 
-- **Don't use `localhost`.** Use the machine's address (`http://192.168.1.10:8989`) or, on the same Docker network, the container's name (`http://sonarr:8989`).
+- **Don't use `localhost`.** Use the machine's address (`http://192.168.1.10:8096`) or, on the same Docker network, the container's name (`http://jellyfin:8096`).
 - **Use the service's own address**, not one that goes through your proxy's sign-in page.
 - **Check the port**, and whether it's `http` or `https`.
 

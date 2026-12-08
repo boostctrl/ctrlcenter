@@ -1,6 +1,7 @@
 // The order of the cards on Admin → Integrations (#671). Until the admin
 // moves one, the cards go by their type's group (network, then storage and
-// containers, then media), each group in the order its services were added.
+// containers, then media, then downloads), each group in the order its
+// services were added.
 // Once they have, the order is theirs (settings.integrationOrder), and a
 // service connected since joins at the end.
 import { MONITOR_GROUPS, SERVICE_META, type ServiceId } from "./services/ids";

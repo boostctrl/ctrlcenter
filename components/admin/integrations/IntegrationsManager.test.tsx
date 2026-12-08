@@ -460,6 +460,24 @@ describe("Integrations: connecting (#586)", () => {
     expect(sent.filter((s) => s.url === "/api/widgets" && s.method === "POST")).toHaveLength(1);
   });
 
+  it("lists services by kind, downloads last, and opens on the first not connected (#876)", async () => {
+    const user = userEvent.setup();
+    mount([integrationSchema.parse({ id: "adguard", type: "adguard", url: "http://adguard.lan" })], <IntegrationsPage snapshot={[]} />);
+    const rest = within(screen.getByRole("region", { name: "Not connected yet" })).getAllByRole("button");
+    expect(rest[0].textContent).toBe("+ Nginx Proxy Manager");
+    await user.click(screen.getByRole("button", { name: "Connect a service" }));
+    const select = within(editorOf("Connect a service")).getByLabelText<HTMLSelectElement>(/^Service/);
+    expect(select.value).toBe("npm");
+    const groups = [...select.querySelectorAll("optgroup")];
+    expect(groups.map((g) => g.label)).toEqual(["Network", "Storage & Containers", "Media", "Downloads"]);
+    expect([...groups[3].querySelectorAll("option")].map((o) => o.value)).toEqual(
+      expect.arrayContaining(["sonarr", "radarr", "qbittorrent", "gluetun", "prowlarr", "transmission", "deluge"])
+    );
+    // The row of the rest is in the same order.
+    const listed = [...select.querySelectorAll("option")].map((o) => `+ ${o.textContent}`);
+    expect(rest.map((b) => b.textContent)).toEqual(listed.filter((l) => !l.includes("(another)")));
+  });
+
   it("gives a second one of a type an id of its own", async () => {
     const user = userEvent.setup();
     mount([integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://sonarr.lan" })], <IntegrationsPage snapshot={[]} />);

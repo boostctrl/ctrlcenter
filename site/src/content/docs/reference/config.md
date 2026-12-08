@@ -199,7 +199,7 @@ widgets:
     items:
       - { label: Berlin, timeZone: Europe/Berlin }
   - { id: media, type: apps, title: Media, filter: { group: media } }
-  - { id: sonarr-tile, type: integration, integration: sonarr }
+  - { id: jellyfin-tile, type: integration, integration: jellyfin }
   - id: nas
     type: api
     title: NAS
@@ -247,7 +247,7 @@ And these with some:
 
 | Setting | Works with | What it does |
 | --- | --- | --- |
-| `allowActions` | qBittorrent, Seerr, Portainer, Docker | Allows actions from the dashboard |
+| `allowActions` | Portainer, Docker, Seerr, qBittorrent | Allows actions from the dashboard |
 | `allowInsecureTls` | UniFi, Pi-hole | Accepts a self-signed certificate |
 | `offlineAllowed` | UniFi | How many devices can be offline before it's a problem |
 | `guards` | Gluetun | The `id` of the qBittorrent behind it, or `false` |
