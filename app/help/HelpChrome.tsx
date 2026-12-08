@@ -25,7 +25,7 @@ export function HelpSearch({ query = "", compact = false }: { query?: string; co
           name="q"
           defaultValue={query}
           maxLength={100}
-          placeholder={compact ? "Search help" : "Search help: quiet hours, passkeys, bangs…"}
+          placeholder={compact ? "Search help" : "Search help: passkeys, bangs…"}
           className={`min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-ink-50 ${compact ? "text-sm" : "text-[0.95rem]"}`}
         />
       </label>

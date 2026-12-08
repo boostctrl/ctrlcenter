@@ -340,8 +340,7 @@ export function Boards() {
           The dashboard is a grid of widgets you arrange in place. Choose
           what appears — the greeting, clock, search box, apps, bookmarks,
           the favorites row — then shape
-          the layout directly on the page. (The floating navigation menu
-          is switched on and off on <strong>Admin → General</strong>.)
+          the layout directly on the page.
         </P>
         <P>
           Any widget can appear more than once, each with its own content:

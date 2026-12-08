@@ -7,8 +7,8 @@ settings:
     latitude: 38.9072
     longitude: -77.0369
     units: imperial
-# The dashboards (boards), easiest edited visually: sign in and pick "Edit
-# layout" from the floating corner menu, and manage the list in the admin
+# The dashboards (boards), easiest edited visually: sign in and choose "Edit
+# this dashboard" from the menu, and manage the list in the admin
 # portal's Boards & widgets page. The first board is the home page; the others
 # live at /b/<id>. A private board is only there for the signed-in admin.
 # Each board's layout places widgets (by their id in `widgets` below) on a

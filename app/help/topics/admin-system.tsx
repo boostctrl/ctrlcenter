@@ -16,8 +16,8 @@ export function Accounts() {
       </Part>
       <Part title="Accounts and groups">
         <P>
-          <strong>Admin → Accounts &amp; groups</strong> adds more accounts: an <em>admin</em>
-          runs this portal, a <em>member</em> signs in to see the boards, apps
+          <strong>Admin → Accounts &amp; groups</strong> adds more accounts: an{" "}
+          <em>admin</em> runs this portal, a <em>member</em> signs in to see the boards, apps
           and bookmarks shared with them. <strong>Add account</strong>{" "}
           makes an <strong>invite link</strong> by default: you pass it on,
           and the person chooses their own password from it. It works once,

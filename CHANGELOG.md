@@ -61,6 +61,11 @@ here.
 
 ### Fixed
 
+- **The sample `.env` file is right about a `$` in the password.** In single
+  quotes, write it once: it said twice, and then the password didn't work.
+  (#856)
+- **The Help no longer mentions the floating menu**, which 3.5 took away, and
+  its search box's hint fits on a phone. (#856)
 - **Backups carry their date.** An export is saved as
   `ctrlcenter-config-2026-12-06.json`, so a week's backup no longer
   overwrites the last. (#787)
