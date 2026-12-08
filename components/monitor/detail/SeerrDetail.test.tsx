@@ -75,7 +75,7 @@ describe("SeerrDetail", () => {
     mount(false, d);
     const waiting = screen.getByRole("region", { name: /Waiting for approval/ });
     expect(within(waiting).getByText("Series · Seasons 1–3 · 4K · Alex")).toBeDefined();
-    expect(screen.getByRole("link", { name: "turn on actions" }).getAttribute("href")).toBe("/admin/integrations?edit=seerr&section=dashboard");
+    expect(screen.getByRole("link", { name: "Turn on actions to approve here" }).getAttribute("href")).toBe("/admin/integrations?edit=seerr&section=dashboard");
   });
 
   it("words seasons briefly", () => {

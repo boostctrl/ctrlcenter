@@ -126,16 +126,13 @@ export default function SeerrDetail({
               "Approve or deny below"
             ) : (
               // How to approve them here, for the admin this page is for (#800).
-              <>
-                Review them in Seerr, or{" "}
-                <Link
-                  href={`/admin/integrations?edit=${encodeURIComponent(integration)}&section=dashboard`}
-                  className="underline underline-offset-2 hover:text-fg"
-                >
-                  turn on actions
-                </Link>{" "}
-                to approve them here
-              </>
+              // Short, as a card's hint is one line.
+              <Link
+                href={`/admin/integrations?edit=${encodeURIComponent(integration)}&section=dashboard`}
+                className="underline underline-offset-2 hover:text-fg"
+              >
+                Turn on actions to approve here
+              </Link>
             )
           }
         />
