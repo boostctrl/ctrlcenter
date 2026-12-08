@@ -341,7 +341,7 @@ export function Integrations() {
           <strong>qBittorrent</strong>, <strong>Seerr</strong>,{" "}
           <strong>Portainer</strong> and <strong>Docker</strong> you can turn on{" "}
           <strong>Allow actions from the dashboard</strong> per integration
-          to control them from the page — pause, resume, or delete torrents;
+          to control them from the page — pause, resume, recheck or delete torrents;
           approve or deny requests; start, stop, or restart containers and
           read their logs. Actions stay off until you enable them, need
           two-factor sign-in turned on, ask before anything destructive, and

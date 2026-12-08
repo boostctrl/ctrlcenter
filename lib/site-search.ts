@@ -57,7 +57,7 @@ const has = (q: string, ...fields: string[]) => fields.some((f) => f.toLowerCase
 // restarts it rather than opening Plex. The verb alone ("request", "start")
 // doesn't (#656): Enter would run whichever action came first, which the
 // search never named.
-const ACTION_VERBS = new Set(["start", "stop", "restart", "pause", "resume", "delete", "approve", "decline", "run", "wake", "request"]);
+const ACTION_VERBS = new Set(["start", "stop", "restart", "pause", "resume", "recheck", "delete", "approve", "decline", "run", "wake", "request"]);
 
 // The groups for a query, in the order they show; the first result of the
 // first group is what Enter opens.

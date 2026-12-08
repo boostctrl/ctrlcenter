@@ -60,6 +60,9 @@ here.
 
 ### Changed
 
+- **qBittorrent's page tells "Files missing" from "Error"**, offers
+  **Recheck** on an errored torrent when actions are on, and sorting by
+  status puts errored and stalled torrents first. (#798)
 - **A channel's Send test sends what was waiting for it.** When alerts are
   waiting to be tried again and a test gets through (say, after you fixed its
   address), they're tried again within a minute, and the test's result says

@@ -160,6 +160,14 @@ describe("POST /api/monitor/action target ids (#379)", () => {
       .map(([, init]) => String(init?.body));
     expect(sent).toEqual([`hashes=${HASH}`, `hashes=${HASH.toUpperCase()}`, `hashes=${HASH_V2}`]);
   });
+
+  // #798: the first step for an errored torrent.
+  it("rechecks a torrent", async () => {
+    const fetchMock = stubServices();
+    expect((await act({ ...pause, action: "recheck" })).status).toBe(200);
+    const sent = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/v2/torrents/recheck")).map(([, init]) => String(init?.body));
+    expect(sent).toEqual([`hashes=${HASH}`]);
+  });
 });
 
 describe("POST /api/monitor/action, a Seerr request (#546)", () => {

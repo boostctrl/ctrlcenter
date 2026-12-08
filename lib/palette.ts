@@ -19,7 +19,7 @@ import { log, errorReason } from "./log";
 
 // What /api/monitor/action takes.
 export type ActionRequest =
-  | { integration: string; service: "qbittorrent"; action: "pause" | "resume" | "delete"; hash: string }
+  | { integration: string; service: "qbittorrent"; action: "pause" | "resume" | "recheck" | "delete"; hash: string }
   | { integration: string; service: "seerr"; action: "approve" | "decline"; id: number }
   | { integration: string; service: "seerr"; action: "request"; mediaType: "movie" | "tv"; mediaId: number }
   | { integration: string; service: "portainer"; action: "start" | "stop" | "restart"; endpoint: number; container: string }
@@ -111,6 +111,7 @@ async function actionsOf(i: Integration, label: string): Promise<PaletteAction[]
       const meta = `${label} · ${t.state}`;
       if (t.state === "paused") add({ id: `${i.id}:resume:${t.hash}`, label: `Resume ${t.name}`, meta, destructive: false, request: { ...base, action: "resume" } }, "torrent");
       else add({ id: `${i.id}:pause:${t.hash}`, label: `Pause ${t.name}`, meta, destructive: false, request: { ...base, action: "pause" } }, "torrent");
+      if (t.state === "error") add({ id: `${i.id}:recheck:${t.hash}`, label: `Recheck ${t.name}`, meta, destructive: false, request: { ...base, action: "recheck" } }, "torrent check verify");
       add({ id: `${i.id}:delete:${t.hash}`, label: `Delete ${t.name}`, meta: `${label} · keeps its files`, destructive: true, request: { ...base, action: "delete" } }, "torrent remove");
     }
   } else if (i.type === "portainer") {

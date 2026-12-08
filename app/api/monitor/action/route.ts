@@ -6,6 +6,7 @@ import type { ResolvedIntegration } from "@/lib/services/resolve";
 import {
   pauseTorrent,
   resumeTorrent,
+  recheckTorrent,
   deleteTorrent,
   TORRENT_HASH_PATTERN,
 } from "@/lib/services/qbittorrent";
@@ -44,7 +45,7 @@ const bodySchema = z.discriminatedUnion("service", [
   z.object({
     integration,
     service: z.literal("qbittorrent"),
-    action: z.enum(["pause", "resume", "delete"]),
+    action: z.enum(["pause", "resume", "recheck", "delete"]),
     hash: z.string().regex(TORRENT_HASH_PATTERN),
     // Only meaningful for delete; ignored otherwise. Defaults to keeping data.
     deleteFiles: z.boolean().optional(),
@@ -83,6 +84,7 @@ async function perform(body: ActionBody, c: ResolvedIntegration): Promise<void> 
     case "qbittorrent": {
       if (body.action === "pause") return pauseTorrent(c, body.hash);
       if (body.action === "resume") return resumeTorrent(c, body.hash);
+      if (body.action === "recheck") return recheckTorrent(c, body.hash);
       return deleteTorrent(c, body.hash, body.deleteFiles ?? false);
     }
     case "seerr": {

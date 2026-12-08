@@ -55,14 +55,16 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "progress", label: "Progress" },
 ];
 
+// What needs a look first (#798): errored and stalled ones are problems
+// since #722, then what's moving.
 const STATUS_RANK: Record<TorrentState, number> = {
-  downloading: 0,
+  error: 0,
   stalled: 1,
-  queued: 2,
-  checking: 3,
-  seeding: 4,
-  paused: 5,
-  error: 6,
+  downloading: 2,
+  queued: 3,
+  checking: 4,
+  seeding: 5,
+  paused: 6,
 };
 
 function sortTorrents(list: QbittorrentTorrent[], key: SortKey): QbittorrentTorrent[] {
@@ -122,10 +124,11 @@ function TorrentRow({
   actions?: {
     busy: string | null;
     onPauseResume: (t: QbittorrentTorrent) => void;
+    onRecheck: (t: QbittorrentTorrent) => void;
     onDelete: (t: QbittorrentTorrent) => void;
   };
 }) {
-  const state = STATE[torrent.state];
+  const state = torrent.missingFiles ? { ...STATE.error, label: "Files missing" } : STATE[torrent.state];
   const busy = actions?.busy === torrent.hash;
   return (
     <Row
@@ -148,6 +151,11 @@ function TorrentRow({
           />
           {actions && (
             <span className="flex shrink-0 gap-2">
+              {torrent.state === "error" && (
+                <Button aria-label={`Recheck ${torrent.name}`} variant="ghost" size="sm" disabled={busy} onClick={() => actions.onRecheck(torrent)}>
+                  Recheck
+                </Button>
+              )}
               <Button
                 aria-label={`${torrent.state === "paused" ? "Resume" : "Pause"} ${torrent.name}`}
                 variant="ghost"
@@ -245,6 +253,7 @@ export default function QbittorrentDetail({
             action: t.state === "paused" ? "resume" : "pause",
             hash: t.hash,
           }),
+        onRecheck: (t: QbittorrentTorrent) => run(t.hash, { service: "qbittorrent" as const, action: "recheck", hash: t.hash }),
         onDelete: (t: QbittorrentTorrent) => setPendingDelete(t),
       }
     : undefined;

@@ -244,6 +244,10 @@ describe("getQbittorrentSnapshot", () => {
       { hash: "h1", name: "bad" },
       { hash: "h0", name: "lost" },
     ]);
+    // #798: which of them lost their files, told apart from other errors.
+    const byName = new Map(snap.torrents.map((t) => [t.name, t]));
+    expect(byName.get("lost")?.missingFiles).toBe(true);
+    expect(byName.get("bad")?.missingFiles).toBeUndefined();
   });
 
   // #205: the VPN guard compares this with the tunnel's address.

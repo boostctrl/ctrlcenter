@@ -12,7 +12,7 @@ import { fetchWithReauth } from "@/components/admin/reauth";
 export type MonitorActionBody =
   | {
       service: "qbittorrent";
-      action: "pause" | "resume" | "delete";
+      action: "pause" | "resume" | "recheck" | "delete";
       hash: string;
       deleteFiles?: boolean;
     }
