@@ -30,8 +30,19 @@ const nextConfig: NextConfig = {
   // So Next's own copy of sharp, for that optimizer, stays out of the image
   // too: sharp loads libvips and some two dozen native libraries under LGPL,
   // MPL and other licences, for a feature turned off here (#838). The admin's
-  // browser squares an uploaded icon instead.
-  outputFileTracingExcludes: { "*": ["node_modules/sharp/**", "node_modules/@img/**", "node_modules/detect-libc/**"] },
+  // browser squares an uploaded icon instead. And Next's downloader for its
+  // compiler, with the copy of tar it unpacks with (Blue Oak, a licence not
+  // on CLAUDE.md's list): only a build that can't find the compiler loads
+  // it, never the server.
+  outputFileTracingExcludes: {
+    "*": [
+      "node_modules/sharp/**",
+      "node_modules/@img/**",
+      "node_modules/detect-libc/**",
+      "node_modules/next/dist/lib/download-swc.js",
+      "node_modules/next/dist/compiled/tar/**",
+    ],
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
