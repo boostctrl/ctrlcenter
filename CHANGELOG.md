@@ -105,6 +105,10 @@ here.
 
 ### Fixed
 
+- **An all-day event stays on the calendar until its day is over where you
+  are.** West of Greenwich it left by the evening (bin day's reminder was gone
+  by 6 PM in Chicago); east of it, yesterday's stayed into the morning.
+  (#849)
 - **A news story is dated by your own day.** A story from 7:58 in the evening
   in Chicago no longer reads as tomorrow's. (#851)
 - **Sonarr and Radarr tiles say "6 upcoming"**, not "6 upcomings". (#850)

@@ -564,13 +564,28 @@ export function eventWhen(
 
 // Sort by start and keep the next `count` events that haven't finished yet (an
 // all-day event without an explicit end runs to the end of its day).
+// When an event is over (#849): a timed one at its end (or start); an
+// all-day one, kept as midnight UTC, when its last day ends where it's read.
+// Without a zone (the server, which doesn't know the reader's), an all-day
+// one is kept a day longer, for the page to make the last cut: bin day's
+// reminder stayed until 6 PM in Chicago, and yesterday's until 10 AM in
+// Sydney.
+export function eventOverAt(e: Pick<CalendarEvent, "start" | "end" | "allDay">, timeZone?: string): number {
+  if (!e.allDay) return e.end ?? e.start;
+  const endDay = e.end ?? e.start + DAY_MS;
+  if (!timeZone || !validZone(timeZone)) return endDay + DAY_MS;
+  const d = new Date(endDay);
+  return zonedToUtc(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, timeZone);
+}
+
 export function upcomingEvents(
   events: CalendarEvent[],
   now: number,
-  count: number
+  count: number,
+  timeZone?: string
 ): CalendarEvent[] {
   return events
-    .filter((e) => (e.end ?? (e.allDay ? e.start + DAY_MS : e.start)) > now)
+    .filter((e) => eventOverAt(e, timeZone) > now)
     .sort((a, b) => a.start - b.start)
     .slice(0, Math.max(0, count));
 }

@@ -5,6 +5,7 @@ import {
   parseRRule,
   expandRecurring,
   upcomingEvents,
+  eventOverAt,
   eventWhen,
   buildMonthGrid,
   eventDayKey,
@@ -862,5 +863,20 @@ describe("eventDayKey / bucketByDay", () => {
     const map = bucketByDay(events, "UTC");
     expect(map.get("2026-07-01")?.map((e) => e.summary)).toEqual(["A", "B"]);
     expect(map.get("2026-07-02")?.map((e) => e.summary)).toEqual(["C"]);
+  });
+});
+
+// #849: an all-day event lasts until its day ends where it's read.
+describe("when an all-day event is over", () => {
+  const dec7 = { start: Date.UTC(2026, 11, 7), allDay: true };
+  it("is midnight at its end in the reader's zone", () => {
+    expect(eventOverAt(dec7, "America/Chicago")).toBe(Date.parse("2026-12-08T06:00:00Z"));
+    expect(eventOverAt(dec7, "Australia/Sydney")).toBe(Date.parse("2026-12-07T13:00:00Z"));
+    // Bin day in Chicago at 7 PM is still bin day.
+    expect(upcomingEvents([{ ...dec7, title: "Bins" } as never], Date.parse("2026-12-08T01:00:00Z"), 5, "America/Chicago")).toHaveLength(1);
+  });
+  it("is kept a day longer where the zone isn't known", () => {
+    expect(eventOverAt(dec7)).toBe(Date.UTC(2026, 11, 9));
+    expect(eventOverAt({ start: 5, end: 9, allDay: false })).toBe(9);
   });
 });

@@ -4,7 +4,7 @@
 // client components that format events never import network or secret code.
 import { createHash } from "node:crypto";
 import {
-  DAY_MS,
+  eventOverAt,
   RECUR_WINDOW_MS,
   expandRecurring,
   parseICS,
@@ -170,7 +170,9 @@ export async function fetchCalendarRange(
   const expanded = expandSafely(events, from, to);
   return expanded
     .filter(
-      (e) => (e.end ?? (e.allDay ? e.start + DAY_MS : e.start)) > from && e.start < to
+      // A day's slack for an all-day event, whose day ends in the reader's
+      // zone (#849): the month grid places it by its date.
+      (e) => eventOverAt(e) > from && e.start < to
     )
     .sort((a, b) => a.start - b.start);
 }

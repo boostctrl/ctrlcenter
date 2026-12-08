@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocalePrefs } from "./PrefsProvider";
-import { eventWhen, type CalendarEvent } from "@/lib/calendar";
+import { eventOverAt, eventWhen, type CalendarEvent } from "@/lib/calendar";
 
 // The list of agenda rows, shared by the home "Upcoming" card and the /calendar
 // page. Times render in the visitor's effective time zone (it starts as the admin
@@ -17,7 +17,9 @@ export default function AgendaList({
   const { timezone } = useLocalePrefs();
   return (
     <ul className="flex flex-col gap-3">
-      {events.map((e, i) => {
+      {/* The last cut, in the reader's zone (#849): an all-day event stays
+          until its day ends here, which the server can't know. */}
+      {events.filter((e) => eventOverAt(e, timezone) > now).map((e, i) => {
         const { day, time } = eventWhen(e, timezone, now);
         return (
           <li key={i} className="flex items-baseline gap-4">
