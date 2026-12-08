@@ -10,8 +10,14 @@ export const metadata: Metadata = { title: "Page not found" };
 // status or Monitor detail id): the same subpage shell as the other pages, so
 // a mistyped link lands somewhere that looks like this site and leads back,
 // instead of Next's bare default.
+//
+// Its site bar is a visitor's, whoever is signed in (#882): Next carries the
+// root not-found in every page's payload, so the signed-in viewer's own bar
+// (an admin's private apps and boards) rode along on every page, a kiosk's
+// too. A signed-in person who meets a 404 sees Sign in there until they
+// move on.
 export default async function NotFound() {
-  const pub = await readPublicConfig();
+  const pub = await readPublicConfig(undefined, { visitor: true });
   return (
     <>
     <SiteBar site={pub} current={null} here="/" />

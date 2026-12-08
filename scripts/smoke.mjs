@@ -1896,6 +1896,9 @@ async function ambientPhase(run) {
       if (!html.includes("Sonarr 4K")) failures.push("/b/hall?kiosk: the public integration tile is missing for a signed-in admin");
       // The board's other tile, Radarr's, is the admin's alone.
       if (html.includes("Radarr")) failures.push("/b/hall?kiosk: an admin-only tile reached the kiosk");
+      // Nor the admin's own site bar, by way of the 404 page's (#882): the
+      // private board's name.
+      if (/\bInfra\b/.test(html)) failures.push("/b/hall?kiosk: the admin's private board's name reached the kiosk");
       const leaked = [fakeServices.base, integrationUrl, "/household/"].filter((u) => u && html.includes(u.replace("http://", "")));
       if (leaked.length) failures.push(`/b/hall?kiosk: the page carries what its widgets are fetched with (${leaked.join(", ")})`);
       else console.log("ok    /b/hall?kiosk carries a visitor's view for the admin too, and no widget's address");

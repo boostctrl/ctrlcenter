@@ -136,6 +136,12 @@ here.
 
 ### Fixed
 
+- **A page no longer carries the signed-in person's own menu in its source.**
+  Every page's code held the site bar of the "Page not found" page as its
+  viewer would see it, so a wall tablet's kiosk, left signed in as the admin,
+  had the admin's private apps and boards in its page source, though it never
+  showed them. That page's bar is now a visitor's: signed in, you see **Sign
+  in** there until you move on. (#882)
 - **Connecting a service no longer says what isn't so**: that its card joins
   the end of the page, which depended on your order, and that a blank field
   keeps the key you saved, when there's none yet. The variable it suggests
