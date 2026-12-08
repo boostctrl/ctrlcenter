@@ -4,6 +4,7 @@
 // check, not a tile: each comes in on no board (#662).
 import { parseJsonQuery } from "../json-query";
 import { DNS_PROBE_NAME, type CheckType } from "../status";
+import { CHECK_MAX_MINUTES } from "../schema/apps-bookmarks";
 import { iconFor, isObject, text, webAddress, withRedirects, type ReadContext } from "./common";
 import { emptyItems, type ImportCheck, type ImportItems, type ImportedChannel } from "./types";
 
@@ -123,7 +124,7 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
     monitor: m.active !== 0 && m.active !== false,
     checkType,
     ...extra,
-    ...(interval ? { interval: clamp(Math.round(interval / 60), 1, 60) } : {}),
+    ...(interval ? { interval: clamp(Math.round(interval / 60), 1, CHECK_MAX_MINUTES) } : {}),
     ...(timeout && timeout > 0 ? { timeout: clamp(Math.round(timeout), 1, 60) } : {}),
     ...(retries !== null && retries > 0 ? { retries: clamp(retries, 0, 5) } : {}),
   };

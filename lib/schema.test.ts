@@ -20,7 +20,7 @@ import {
   MAX_FEED_CARDS,
   MAX_FEED_URLS,
   MAX_WIDGET_INSTANCES,
-  weatherSchema, audienceInputSchema, audienceSchema, MAX_AUDIENCE, boardSchema } from "./schema";
+  weatherSchema, audienceInputSchema, audienceSchema, MAX_AUDIENCE, boardSchema, checkMinutes } from "./schema";
 
 describe("feedUrls", () => {
   it("trims entries and drops blank rows", () => {
@@ -663,5 +663,28 @@ describe("audience (#423)", () => {
     const board = boardSchema.parse({ id: "b", visibility: "private", audience: { users: ["sam"] } });
     expect(board.audience).toEqual({ users: ["sam"] });
     expect(boardSchema.parse({ id: "b" }).audience).toBeUndefined();
+  });
+});
+
+// #775: a push check watching a nightly job.
+describe("a push check's interval", () => {
+  const app = { name: "Backup", url: "http://nas.lan" };
+  it("goes up to a week for a push check, and an hour for any other", () => {
+    expect(appInputSchema.safeParse({ ...app, checkType: "push", interval: 1440 }).success).toBe(true);
+    expect(appInputSchema.safeParse({ ...app, checkType: "push", interval: 10081 }).success).toBe(false);
+    expect(appInputSchema.safeParse({ ...app, checkType: "http", interval: 1440 }).success).toBe(false);
+    expect(appInputSchema.safeParse({ ...app, interval: 60 }).success).toBe(true);
+  });
+
+  it("is kept in the file", () => {
+    expect(appItemSchema.parse({ id: "b", ...app, checkType: "push", interval: 1440 }).interval).toBe(1440);
+  });
+
+  it("is looked at on the global interval, while other checks run on their own, at most hourly", () => {
+    expect(checkMinutes({ checkType: "push", interval: 1440 }, 5)).toBe(5);
+    expect(checkMinutes({ checkType: "push", interval: 2 }, 5)).toBe(2);
+    expect(checkMinutes({ checkType: "http", interval: 1440 }, 5)).toBe(60);
+    expect(checkMinutes({ checkType: "http", interval: 15 }, 5)).toBe(15);
+    expect(checkMinutes({}, undefined)).toBe(5);
   });
 });

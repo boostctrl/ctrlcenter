@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { readPublicConfig } from "@/lib/api-auth";
 import { configMtime } from "@/lib/config";
-import { monitoredApps } from "@/lib/schema";
+import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { getAppDetail, loadHistory } from "@/lib/status-history";
 import { buildStatusFeed } from "@/lib/status-feed";
 
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   if (settings.statusChecks) {
     await loadHistory();
     for (const app of monitoredApps(config.apps)) {
-      const minutes = app.interval ?? settings.statusInterval ?? 5;
+      const minutes = checkMinutes(app, settings.statusInterval);
       for (const outage of getAppDetail(app.id, "UTC", minutes).outages) {
         outages.push({ app: { id: app.id, name: app.name }, outage });
       }

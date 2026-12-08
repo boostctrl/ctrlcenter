@@ -10,6 +10,9 @@ import { secretFields } from "./meta";
 import { cleanTags, groupNameInput, tagsInput } from "./groups";
 import { isIpv4, isMac, normalizeMac } from "../mac";
 
+// The longest a push check waits between its job's runs: a week (#775).
+export const PUSH_MAX_MINUTES = 7 * 24 * 60;
+
 // A JSON query must parse (#294); an empty one is allowed while editing, and
 // fails the check until it's filled in.
 const jsonQuery = z.string().refine((q) => q.trim() === "" || !("error" in parseJsonQuery(q)), {
@@ -59,8 +62,10 @@ export const appItemSchema = z.object({
   // (minutes) replaces the global status interval, `timeout` (seconds) the
   // 5-second default, and `retries` re-attempts a failed check that many times
   // within one poll before it counts as down. Out-of-range hand edits drop
-  // back to the global value rather than failing the load.
-  interval: z.number().int().min(1).max(60).optional().catch(undefined),
+  // back to the global value rather than failing the load. A push check's
+  // interval is how often its job runs, up to a week (#775); any other
+  // check's is at most an hour (checkMinutes).
+  interval: z.number().int().min(1).max(PUSH_MAX_MINUTES).optional().catch(undefined),
   timeout: z.number().int().min(1).max(60).optional().catch(undefined),
   retries: z.number().int().min(0).max(5).optional().catch(undefined),
   // Render only for the admin session; readPublicConfig() (lib/api-auth.ts)
@@ -104,6 +109,17 @@ export function monitoredApps<T extends { monitor?: boolean }>(apps: T[]): T[] {
 
 // The apps a board can show (#662): every list of apps to open (a card,
 // the favorites, the search) goes through this; a check alone is in none.
+// How often an app is checked, in minutes: its own interval, else the
+// global one. A check runs at most an hour apart; a push check, whose
+// interval is how often its job runs (up to a week, #775), is looked at on
+// the global interval, so a missed run shows within minutes of being due.
+export const CHECK_MAX_MINUTES = 60;
+export function checkMinutes(app: { checkType?: string; interval?: number }, globalMinutes: number | undefined): number {
+  const global = globalMinutes ?? 5;
+  const own = app.interval ?? global;
+  return app.checkType === "push" ? Math.min(own, global) : Math.min(own, CHECK_MAX_MINUTES);
+}
+
 export function boardApps<T extends { onBoards?: boolean }>(apps: T[]): T[] {
   return apps.filter((a) => a.onBoards !== false);
 }
@@ -146,7 +162,7 @@ export const appInputSchema = z
     certWarnDays: z.number().int().min(1).max(365).optional(),
     monitor: z.boolean().optional().default(true),
     onBoards: z.boolean().optional().default(true),
-    interval: z.number().int().min(1).max(60).optional(),
+    interval: z.number().int().min(1).max(PUSH_MAX_MINUTES).optional(),
     timeout: z.number().int().min(1).max(60).optional(),
     retries: z.number().int().min(0).max(5).optional(),
     private: z.boolean().optional(),
@@ -155,6 +171,11 @@ export const appInputSchema = z
     tags: tagsInput.optional().default([]),
     mac: macInput.optional().default(""),
     wakeAddress: wakeAddressInput.optional().default(""),
+  })
+  // Only a push check's interval (how often its job runs) goes past an hour.
+  .refine((v) => v.checkType === "push" || v.interval === undefined || v.interval <= CHECK_MAX_MINUTES, {
+    message: `Interval must be a whole number from 1 to ${CHECK_MAX_MINUTES}`,
+    path: ["interval"],
   })
   .transform(membersByDefault);
 
@@ -184,7 +205,7 @@ export const appUpdateSchema = z.object({
   certWarnDays: z.number().int().min(1).max(365).nullable().optional(),
   monitor: z.boolean().optional(),
   onBoards: z.boolean().optional(),
-  interval: z.number().int().min(1).max(60).nullable().optional(),
+  interval: z.number().int().min(1).max(PUSH_MAX_MINUTES).nullable().optional(),
   timeout: z.number().int().min(1).max(60).nullable().optional(),
   retries: z.number().int().min(0).max(5).nullable().optional(),
   private: z.boolean().optional(),

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readPublicConfig } from "@/lib/api-auth";
-import { monitoredApps } from "@/lib/schema";
+import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { latestCheck } from "@/lib/status-latest";
 import { checkSignature } from "@/lib/status-check";
 import { getHistory, loadHistory } from "@/lib/status-history";
@@ -64,7 +64,7 @@ export async function GET(
   const range: StatusRangeKey =
     STATUS_RANGES.find((r) => r.key === rangeParam || r.label === rangeParam)?.key ?? "d30";
   const custom = q.get("label")?.trim().slice(0, 40);
-  const minutes = app.interval ?? settings.statusInterval ?? 5;
+  const minutes = checkMinutes(app, settings.statusInterval);
 
   if (type === "uptime" || type === "response") {
     await loadHistory();

@@ -16,7 +16,7 @@ import { latestCheck } from "./status-latest";
 import { swrCache } from "./swr-cache";
 import { maintenanceApps } from "./status-announcements";
 import type { StatusResult } from "./status";
-import type { AppItem, Settings } from "./schema";
+import { checkMinutes, type AppItem, type Settings } from "./schema";
 
 const PROBE_TTL_MS = 30_000;
 type Probe = { at: number; results: StatusResult[] };
@@ -53,7 +53,7 @@ export async function currentStatuses(
     const current =
       c &&
       c.signature === checkSignature(app) &&
-      now - c.at <= 2 * (app.interval ?? globalMinutes) * 60_000 + POLL_SLACK_MS;
+      now - c.at <= 2 * checkMinutes(app, globalMinutes) * 60_000 + POLL_SLACK_MS;
     if (current) {
       byId.set(app.id, c.result);
       checkedAt.set(app.id, c.at);

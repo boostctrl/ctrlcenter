@@ -10,7 +10,7 @@ import {
 } from "./status-history";
 import { mapLimit } from "./concurrency";
 import { publishChecks } from "./status-latest";
-import { monitoredApps } from "./schema";
+import { checkMinutes, monitoredApps } from "./schema";
 import { processAlerts, retryDeliveries } from "./alerts";
 import { notifyMembers } from "./member-alerts";
 import { announceToMembers } from "./member-announcements";
@@ -110,7 +110,7 @@ async function round(): Promise<void> {
     const due = apps.filter(
       (a) =>
         now - (lastChecked.get(a.id) ?? 0) >=
-        (a.interval ?? globalMinutes) * 60_000 - TICK_MS / 2
+        checkMinutes(a, globalMinutes) * 60_000 - TICK_MS / 2
     );
     if (due.length === 0) return;
     // Claim the slots before the awaits, so a slow round can't be re-entered.
@@ -128,7 +128,7 @@ async function round(): Promise<void> {
     // Capture the prior per-app state before recording this tick, so alert
     // seeding on first run reflects the previous readings, not the current one.
     const prior = priorDownStreaks(
-      apps.map((a) => ({ id: a.id, intervalMs: (a.interval ?? globalMinutes) * 60_000 }))
+      apps.map((a) => ({ id: a.id, intervalMs: checkMinutes(a, globalMinutes) * 60_000 }))
     );
     // How long each app that is back had been down (#566), read while its
     // outage is still open: from the first failed check to this good one.

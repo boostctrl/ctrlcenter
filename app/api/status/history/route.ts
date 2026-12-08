@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readConfigInternal } from "@/lib/config";
 import { viewerOf } from "@/lib/api-auth";
 import { visibleTo } from "@/lib/visibility";
-import { monitoredApps } from "@/lib/schema";
+import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { loadHistory, getHistory } from "@/lib/status-history";
 import { isValidTimeZone } from "@/lib/datetime";
 import type { StatusHistory } from "@/lib/status";
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     getHistory(
       visible.map((a) => a.id),
       timeZone,
-      (id) => visible.find((a) => a.id === id)?.interval ?? settings.statusInterval
+      (id) => checkMinutes(visible.find((a) => a.id === id) ?? {}, settings.statusInterval)
     ),
     { headers: NO_SHARED_CACHE }
   );

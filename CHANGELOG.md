@@ -60,6 +60,9 @@ here.
 
 ### Changed
 
+- **A push check can watch a daily or weekly job.** Its interval, how often
+  the job runs, now goes up to a week: 1440 minutes for a nightly backup.
+  A missed run still shows within minutes of being due. (#775)
 - **The Quick start says what the Overview will ask about.** It says the
   `.env` password is a starting point to replace under **My account →
   Sign-in**, and to set `TRUSTED_PROXY_HOPS=0` when the app is reached

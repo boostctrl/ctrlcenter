@@ -129,6 +129,10 @@ describe("an app's draft", () => {
     // A bare host is one: it gets its scheme when stored.
     expect(validateApp(draft({ url: "plex.lan:32400" }))).toBeNull();
     expect(validateApp(draft({ interval: "0" }))).toBe("Interval must be a whole number from 1 to 60.");
+    // #775: a push check's interval is how often its job runs, up to a week.
+    expect(validateApp(draft({ checkType: "push", interval: "1440" }))).toBeNull();
+    expect(validateApp(draft({ checkType: "push", interval: "20000" }))).toBe("Interval must be a whole number from 1 to 10080.");
+    expect(validateApp(draft({ interval: "1440" }))).toBe("Interval must be a whole number from 1 to 60.");
     expect(validateApp(draft({ retries: "2.5" }))).toBe("Retries must be a whole number from 0 to 5.");
     expect(validateApp(draft({ checkType: "json", jsonQuery: "status ==" }))).toMatch(/^JSON query: /);
     // What the chosen method doesn't use, and an app that isn't checked, can't hold it up.

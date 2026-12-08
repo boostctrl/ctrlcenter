@@ -83,7 +83,7 @@ These matter only when `statusChecks` is on.
 | `jsonQuery` | For `json`: what must be true, such as `$.status == "ok"` |
 | `port` | For `tcp`: the port to try |
 | `certWarnDays` | Warn this many days before its certificate expires |
-| `interval` | Minutes between checks, 1 to 60 |
+| `interval` | Minutes between checks, 1 to 60. For a push check, how often its job runs, up to 10080 (a week) |
 | `timeout` | Seconds to wait for an answer, 1 to 60 |
 | `retries` | Extra tries before it counts as down, 0 to 5 |
 

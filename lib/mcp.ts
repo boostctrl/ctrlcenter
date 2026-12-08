@@ -8,7 +8,7 @@
 import pkg from "../package.json";
 import type { Viewer } from "./api-auth";
 import type { Config } from "./schema";
-import { monitoredApps } from "./schema";
+import { checkMinutes, monitoredApps } from "./schema";
 import { visibleTo } from "./visibility";
 import { currentStatuses } from "./status-current";
 import { getAppDetail, getHistory, loadHistory } from "./status-history";
@@ -62,7 +62,7 @@ function appsFor(ctx: McpContext) {
 }
 
 const intervalOf = (ctx: McpContext, apps: ReturnType<typeof appsFor>) => (id: string) =>
-  apps.find((a) => a.id === id)?.interval ?? ctx.config.settings.statusInterval;
+  checkMinutes(apps.find((a) => a.id === id) ?? {}, ctx.config.settings.statusInterval);
 
 const TOOLS: Tool[] = [
   {

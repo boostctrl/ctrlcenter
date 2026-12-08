@@ -55,7 +55,8 @@ export function Checks() {
             <strong>Push (heartbeat).</strong> For cron jobs and backups:
             the app gets a secret URL that your job calls each time it runs
             (<code>curl -fsS</code> is enough), and it counts as down when a
-            run is missed. Set its interval to how often the job runs. A new
+            run is missed. Set its interval to how often the job runs, up to
+            a week: 1440 minutes for a nightly backup. A new
             one is <em>Waiting for the first ping</em> until its job first
             calls, and down if a whole interval passes without it.
           </li>

@@ -1,4 +1,4 @@
-import type { AppItem, Audience, Group } from "@/lib/schema";
+import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type AppItem, type Audience, type Group } from "@/lib/schema";
 import { CHECK_TYPES, type AppStatus, type CheckType } from "@/lib/status";
 import { groupName } from "@/lib/groups";
 import { parseJsonQuery } from "@/lib/json-query";
@@ -250,7 +250,7 @@ export function validateApp(d: AppDraft): string | null {
     const problem =
       (applies.port(d) ? numberProblem("Port", d.port, 1, 65535) : null) ??
       (applies.certWarnDays(d) ? numberProblem("The certificate warning", d.certWarnDays, 1, 365) : null) ??
-      numberProblem("Interval", d.interval, 1, 60) ??
+      numberProblem("Interval", d.interval, 1, d.checkType === "push" ? PUSH_MAX_MINUTES : CHECK_MAX_MINUTES) ??
       numberProblem("Timeout", d.timeout, 1, 60) ??
       numberProblem("Retries", d.retries, 0, 5);
     if (problem) return problem;

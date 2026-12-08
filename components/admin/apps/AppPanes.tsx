@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import type { Group } from "@/lib/schema";
+import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type Group } from "@/lib/schema";
 import { CHECK_TYPES, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
 import { DOCS_PLACES } from "@/lib/docs-site";
 import { DNS_REASONS } from "@/lib/check-failure";
@@ -135,7 +135,8 @@ function PushUrl({ token }: { token: string }) {
       <CopyUrlField label="Push URL" ariaLabel="Push URL" url={url} />
       <Hint>
         Have your job call it each time it runs — e.g. <code>curl -fsS &lt;url&gt;</code> at the end of a backup script — and
-        set the interval under Advanced to how often it runs. Missing a run plus a minute counts as down.
+        set the interval under Advanced to how often it runs, in minutes, up to a week (1440 for once a day). Missing a run
+        plus a minute counts as down.
       </Hint>
     </div>
   );
@@ -365,7 +366,7 @@ export function AppMonitoring({
                 label="Interval (min)"
                 type="number"
                 min={1}
-                max={60}
+                max={d.checkType === "push" ? PUSH_MAX_MINUTES : CHECK_MAX_MINUTES}
                 placeholder={`${defaultInterval} (default)`}
                 value={d.interval}
                 onChange={(e) => set({ ...d, interval: e.target.value })}

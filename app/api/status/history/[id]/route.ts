@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readConfigInternal } from "@/lib/config";
 import { viewerOf } from "@/lib/api-auth";
 import { visibleTo } from "@/lib/visibility";
-import { monitoredApps } from "@/lib/schema";
+import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { loadHistory, getAppDetail } from "@/lib/status-history";
 import { isValidTimeZone } from "@/lib/datetime";
 import type { StatusDetailResponse } from "@/lib/status";
@@ -41,7 +41,7 @@ export async function GET(
     app: getAppDetail(
       id,
       timeZone,
-      apps.find((a) => a.id === id)?.interval ?? settings.statusInterval
+      checkMinutes(apps.find((a) => a.id === id) ?? {}, settings.statusInterval)
     ),
   };
   return NextResponse.json(body, { headers: NO_SHARED_CACHE });
