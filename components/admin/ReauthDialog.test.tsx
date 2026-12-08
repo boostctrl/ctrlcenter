@@ -8,6 +8,18 @@ import { requestReauth } from "./reauth";
 // popup's answer settling it.
 afterEach(() => vi.unstubAllGlobals());
 
+// #857: it opened behind the change password dialog, which asks for it.
+describe("ReauthDialog asked for by another dialog", () => {
+  it("opens outside whatever it's mounted in, in front of it", async () => {
+    const { container } = render(<ReauthDialog />);
+    act(() => void requestReauth(false));
+    const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog.className).toContain("z-[70]");
+    act(() => screen.getByRole("button", { name: "Cancel" }).click());
+  });
+});
+
 describe("ReauthDialog with a provider", () => {
   it("offers the provider and the password, and settles when the popup reports success", async () => {
     render(<ReauthDialog />);

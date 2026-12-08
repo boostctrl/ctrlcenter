@@ -68,6 +68,9 @@ here.
 
 ### Fixed
 
+- **You can change your password after a while away.** Ten minutes after
+  signing in, "Confirm it's you" opened behind the password form, which then
+  stayed on "Changing…". (#857)
 - **The sample `.env` file is right about a `$` in the password.** In single
   quotes, write it once: it said twice, and then the password didn't work.
   (#856)

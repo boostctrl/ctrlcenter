@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { Button, TextField } from "./ui";
 import { useFocusTrap } from "./useFocusTrap";
@@ -173,9 +174,11 @@ export default function ReauthDialog() {
     withPassword && "with your password",
   ].filter((w): w is string => Boolean(w));
   const either = ways.length > 1 ? `${ways.slice(0, -1).join(", ")} or ${ways.at(-1)}` : ways[0];
-  return (
+  // At the end of the page and in front of everything on it: what asks for it
+  // can be a dialog of its own (#857).
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-[10vh] backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/60 p-4 pt-[10vh] backdrop-blur-sm"
       onMouseDown={() => settle(false)}
       role="dialog"
       aria-modal="true"
@@ -248,6 +251,7 @@ export default function ReauthDialog() {
         </div>
       </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
