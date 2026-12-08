@@ -49,7 +49,7 @@ export function features(changelog, { candidates = false } = {}) {
 }
 
 // An entry's own words for itself: its bold opening, or its first sentence.
-function nameOf(text) {
+export function nameOf(text) {
   const bold = /^\*\*(.+?)\*\*/.exec(text)?.[1];
   return (bold ?? text.split(/(?<=[.:])\s/)[0]).replace(/[.,:]+$/, "");
 }
@@ -92,8 +92,9 @@ function main(args) {
   const cutoff = new Date(at - DAY_MS).toISOString();
   const commit = git("rev-list", "-1", "--first-parent", `--before=${cutoff}`, "HEAD");
   const tooLate = new Set(late(now, commit ? features(git("show", `${commit}:CHANGELOG.md`), { candidates: true }) : []));
-  // Since the last release that wasn't a candidate.
-  const since = Date.parse(git("log", "-1", "--format=%cI", git("describe", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "*-*")));
+  // Since the last release that wasn't a candidate, nor only fixes: one of
+  // those is merged into develop, so it isn't a first parent (#853).
+  const since = Date.parse(git("log", "-1", "--format=%cI", git("describe", "--first-parent", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "*-*")));
 
   let missing = 0;
   console.log(`Features to check (${now.length}):`);

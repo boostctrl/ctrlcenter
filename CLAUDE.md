@@ -109,8 +109,8 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
 - **new-scene** — every touchpoint for adding a scene (backdrop) to the theme
   builder: the motion and colour contracts, the CSS stilling lists, the typed
   registries and the hard-coded counts.
-- **release** — cut a release with `scripts/release.sh` and keep hands off the
-  tag-driven pipeline.
+- **release** — cut a release with `scripts/release.sh`, or one of fixes alone
+  with `scripts/release-fixes.mjs`, and keep hands off the tag-driven pipeline.
 - **try-out** — a separate agent uses a new feature from its release note,
   before it's pushed or released (#848).
 - **persona-audit** — agents use the build as six kinds of user and report
@@ -122,8 +122,9 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
 
 - All work lands on `develop`. Small, focused commits with imperative subject
   lines ("Add …", "Fix …", "Cap …").
-- `main` is the release branch. It only ever advances by fast-forward from
-  `develop` at release time — never by direct commit (a pre-commit hook in
+- `main` is the release branch. It only ever advances by fast-forward at
+  release time, from `develop` or to a release of fixes alone (see Releases)
+  — never by direct commit (a pre-commit hook in
   `.githooks/` enforces this; `npm install` wires it up via the `prepare`
   script). The same folder's commit-msg hook checks the changelog and
   closing-keyword rules below (`scripts/commit-rules.mjs`).
@@ -131,8 +132,7 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
 ## Releases
 
 - **A release every week**, cut from `develop`: minor when it has a feature,
-  patch when only fixes. A fix that matters doesn't wait for the week: it
-  ships as a patch. Each planned milestone is a week's work, named for its
+  patch when only fixes. Each planned milestone is a week's work, named for its
   theme. A release candidate comes first only for a risky release (a config
   migration, a large change); otherwise the week's nightly is its candidate.
 - **Nothing new in the last 24 hours** (agreed 2026-12-07, #848). A new or
@@ -144,8 +144,13 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   skill, by an agent with only the release note and the running app. No
   result, no release.
 - `scripts/release.sh` refuses a release that breaks either rule, release
-  candidates aside. `--urgent` skips both, for a fix that can't wait, and only
-  when the maintainer says so.
+  candidates aside.
+- **A fix that matters doesn't wait for the week** (agreed 2026-12-07, #853):
+  `node scripts/release-fixes.mjs` ships a patch of the last release plus
+  every fix that's ready, and the features wait for Sunday. It copies onto
+  the last release each commit whose changelog entries are all fixes, so a
+  fix lands in a commit of its own, never with a feature. `develop` then takes
+  the release in with a merge.
 - **A nightly build**: each night that `develop` has moved and CI passed on
   it, the Nightly workflow publishes `ghcr.io/boostctrl/ctrlcenter:nightly`
   (and `:nightly-YYYYMMDD`) for trying changes before the week's release. It

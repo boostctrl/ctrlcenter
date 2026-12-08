@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cut a release in one command.
 #
-#   scripts/release.sh X.Y.Z [--dry-run] [--no-push] [--gate] [--at <when>] [--urgent]
+#   scripts/release.sh X.Y.Z [--dry-run] [--no-push] [--gate] [--at <when>]
 #
 # From `develop`, this finalizes the CHANGELOG (Unreleased -> [X.Y.Z] - date,
 # with refreshed compare links), bumps package.json + package-lock.json in
@@ -21,29 +21,29 @@
 #   --no-push   do everything locally but stop before pushing
 #   --gate      run the local quality gate even when CI already passed
 #   --at <when> with --dry-run: check the features as of a release cut then
-#   --urgent    a fix that can't wait for that: only when the maintainer says so
+#
+# For a fix that can't wait for that: scripts/release-fixes.mjs (#853).
 set -euo pipefail
 
 REPO_URL="https://github.com/boostctrl/ctrlcenter"
 
 die() { echo "✋ $*" >&2; exit 1; }
 
-version="" dry_run=0 no_push=0 force_gate=0 at="" want_at=0 urgent=0
+version="" dry_run=0 no_push=0 force_gate=0 at="" want_at=0
 for arg in "$@"; do
   if [ "$want_at" = 1 ]; then at="$arg" want_at=0; continue; fi
   case "$arg" in
     --at) want_at=1 ;;
-    --urgent) urgent=1 ;;
     --dry-run) dry_run=1 ;;
     --no-push) no_push=1 ;;
     --gate) force_gate=1 ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) die "Unknown flag: $arg" ;;
     *) [ -z "$version" ] || die "Unexpected argument: $arg"; version="$arg" ;;
   esac
 done
 
-[ -n "$version" ] || die "Usage: scripts/release.sh X.Y.Z [--dry-run] [--no-push] [--gate] [--at <when>] [--urgent]"
+[ -n "$version" ] || die "Usage: scripts/release.sh X.Y.Z [--dry-run] [--no-push] [--gate] [--at <when>]"
 [ "$want_at" = 0 ] || die "--at needs a time, such as 2026-12-13T10:23-05:00."
 # Only a plan can be checked ahead of time: a release goes out now.
 [ -z "$at" ] || [ "$dry_run" = 1 ] || die "--at goes with --dry-run."
@@ -116,9 +116,7 @@ echo "  Then: commit 'Release $version' on develop, ff main, tag, push."
 
 # --- Have its features been tried, and had a day? (#848) ---------------------
 # A candidate is how they get tried.
-if [ "$urgent" = 1 ]; then
-  echo "Features not checked (--urgent)."
-elif [[ $version != *-* ]]; then
+if [[ $version != *-* ]]; then
   node scripts/release-checks.mjs ${at:+--at "$at"} \
     || die "Not ready to release: see the features marked ✋ above."
 fi

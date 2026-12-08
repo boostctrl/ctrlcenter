@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut and publish a release. Use when asked to release, ship, publish, or tag a new version. Wraps scripts/release.sh and the tag-driven pipeline — never tag or create GitHub releases by hand.
+description: Cut and publish a release, or a patch of urgent fixes alone. Use when asked to release, ship, publish, or tag a new version. Wraps scripts/release.sh and the tag-driven pipeline — never tag or create GitHub releases by hand.
 ---
 
 # Cut a release
@@ -39,7 +39,6 @@ moves to the next week's milestone instead.
    - *Landed in the last 24 hours*: it isn't in this release. Revert it on
      `develop`, reopen its issue in the next week's milestone, and land it
      again once the release is out. Or, if the release can wait, wait.
-   - Never pass `--urgent` unless the maintainer said to for this release.
    - The unattended run on the maintainer's machine can't try or revert
      anything: it stops and reports.
 6. A release candidate (`X.Y.Z-rc.N`) only for a risky release: a config
@@ -66,6 +65,34 @@ workflow runs the full gate again before publishing. The dry run's
 anyway. When it does run, start the script in the background: on a smaller
 machine it can outlast a 10-minute command limit.
 
+## A fix that can't wait
+
+A patch of fixes alone (CLAUDE.md, Releases; #853): the last release plus
+every fix on `develop`, without the features, which wait for Sunday. The
+urgent fix lands on `develop` first, like any other. Then, with CI green on
+it:
+
+```bash
+node scripts/release-fixes.mjs --dry-run   # what goes out, and what's left out and why
+node scripts/release-fixes.mjs             # the real thing
+```
+
+It picks the version, runs the quality gate on exactly what's going out (start
+it in the background), commits `Release X.Y.Z` on `main`, tags it, merges it
+into `develop` and pushes. Steps 1 to 6 above are the weekly release's, and
+there are no features to try.
+
+- **The urgent fix must be under Going out.** If it's left out because it
+  doesn't apply to the last release, redo it there: a branch from the last
+  tag, one commit, its changelog entry worded as on `develop`, then
+  `--with <that commit>`.
+- **Read what's under Not copied**: a commit that corrects one of the fixes
+  without a changelog entry of its own has to go with it (`--with <commit>`).
+- The gate failing often means a fix leans on a commit that wasn't copied.
+  Add that one (`--with <commit>`) if it isn't a feature, or leave the fix out
+  (`--without <commit>`).
+- It only runs on the maintainer's machine: the cloud runs can't push `main`.
+
 ## After — hands off
 
 The `v*` tag push runs the Release workflow: re-test → multi-arch image to
@@ -83,7 +110,8 @@ gh release view vX.Y.Z
 ```
 
 Then rename the release's milestone to `X.Y.Z` (keeping the theme in its
-description), close it, and close its tracker issue.
+description), close it, and close its tracker issue. A release of fixes alone
+has no milestone: the week's stays open.
 
 If the workflow fails **before** the image is published, fix on `develop` and
 cut the next patch version — don't force-move or delete tags; a pushed tag may

@@ -26,7 +26,7 @@ const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
 const APP = [/^app\//, /^components\//, /^lib\//, /^public\//, /^Dockerfile$/, /^next\.config\.[cm]?[jt]s$/, /^proxy\.ts$/, /^middleware\.ts$/];
 // Not what they see: tests and their fixtures.
 const NOT_APP = [/\.test\.[cm]?[jt]sx?$/, /(^|\/)__fixtures__\//, /(^|\/)__tests__\//, /\.snap$/];
-const isApp = (file) => APP.some((r) => r.test(file)) && !NOT_APP.some((r) => r.test(file));
+export const isApp = (file) => APP.some((r) => r.test(file)) && !NOT_APP.some((r) => r.test(file));
 
 const SAYS_NONE = /^Changelog:\s*none\b/im;
 // A keyword, then an issue, then more issues with no keyword of their own.
