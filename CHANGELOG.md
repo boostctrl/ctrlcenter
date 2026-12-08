@@ -60,6 +60,10 @@ here.
 
 ### Changed
 
+- **The admin's search finds your own integrations and alert channels** by
+  their names, and opens their editors: "sonarr" leads to where Sonarr's API
+  key is changed, and "phone" to the channel called Phone. Stored credentials
+  says its key is CtrlCenter's own. (#784)
 - **The import preview shows what each check brings**: the responses it
   accepts, how often it runs, its retries and a certificate watch, and
   **Not brought in** is open. Uptime Kuma's certificate expiry warning comes

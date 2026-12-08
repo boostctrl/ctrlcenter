@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { JUMP_TARGETS, searchJump } from "./admin-search";
+import { JUMP_TARGETS, ownTargets, searchJump } from "./admin-search";
 import { ADMIN_PAGES, adminPageAt } from "./admin-nav";
 
 const labels = (q: string) => searchJump(q).map((t) => t.label);
@@ -87,5 +87,31 @@ describe("jump to a setting (#591)", () => {
       if (t.card) expect(cards.has(t.card), `${t.label}: no card ${t.card}`).toBe(true);
     }
     expect(new Set(JUMP_TARGETS.map((t) => t.id)).size).toBe(JUMP_TARGETS.length);
+  });
+});
+
+// #784: the admin's own integrations and channels, by their names.
+describe("the admin's own integrations and channels", () => {
+  const targets = [
+    ...JUMP_TARGETS,
+    ...ownTargets({
+      integrations: [
+        { id: "sonarr", type: "sonarr", name: "" },
+        { id: "radarr-4k", type: "radarr", name: "Radarr 4K" },
+      ],
+      channels: [{ id: "c1", type: "telegram", name: "Phone" }],
+    }),
+  ];
+  const first = (q: string) => searchJump(q, 8, targets)[0];
+
+  it("are found by name, opening their editors", () => {
+    expect(first("sonarr")).toMatchObject({ label: "Sonarr", where: "Integration", href: "/admin/integrations?edit=sonarr" });
+    expect(first("radarr 4k")).toMatchObject({ label: "Radarr 4K", href: "/admin/integrations?edit=radarr-4k" });
+    expect(first("phone")).toMatchObject({ label: "Phone", where: "Alert channel", href: "/admin/alerts?edit=c1" });
+  });
+
+  it("are where a service's key is changed", () => {
+    expect(first("sonarr key")).toMatchObject({ where: "Integration" });
+    expect(first("sonarr api")).toMatchObject({ where: "Integration" });
   });
 });

@@ -7,6 +7,9 @@
 // setting added to a page is added here, by its label.
 import { ADMIN_PAGES, adminPage, type AdminPageId } from "./admin-nav";
 import { settingsCardId } from "./nav";
+import { SERVICE_META, type ServiceId } from "./services/ids";
+import { CHANNEL_LABELS } from "./alert-channels";
+import type { ChannelType } from "./schema/alerts";
 
 export type JumpTarget = {
   id: string;
@@ -79,7 +82,7 @@ const SETTINGS: Row[] = [
   ["Weather", "general", "Weather", "location city units celsius fahrenheit forecast"],
   ["Security checklist", "security", "Checklist", "hardening https session secret safe to expose exposed internet facing public reverse proxy"],
   ["Sessions", "security", "Sessions", "signed in devices sign out everywhere idle timeout"],
-  ["Stored credentials", "security", "Stored credentials", "encryption key secrets rotate"],
+  ["Stored credentials", "security", "Stored credentials", "encryption key secrets rotate config file"],
   ["Recent activity", "security", "Recent activity", "security log audit sign-ins"],
   ["Export the configuration", "backup", "Export", "download backup json secrets"],
   ["Import a configuration", "backup", "Import", "restore upload"],
@@ -133,6 +136,40 @@ export const JUMP_TARGETS: JumpTarget[] = [
     };
   }),
 ];
+
+// The admin's own integrations and alert channels, by the names they gave
+// them (#784): "Sonarr" opens Sonarr's integration, where its API key is
+// changed, and "Phone" the channel called that.
+export function ownTargets(own: {
+  integrations: { id: string; type: ServiceId; name: string }[];
+  channels: { id: string; type: ChannelType; name: string }[];
+}): JumpTarget[] {
+  const edit = (page: string, id: string) => `/admin/${page}?edit=${encodeURIComponent(id)}`;
+  return [
+    ...own.integrations.map((i): JumpTarget => {
+      const service = SERVICE_META[i.type]?.label ?? i.type;
+      return {
+        id: `integration:${i.id}`,
+        label: i.name.trim() || service,
+        where: "Integration",
+        href: edit("integrations", i.id),
+        words: `${service} ${i.type} api key token password credentials rotate change connection`,
+        kind: "setting",
+      };
+    }),
+    ...own.channels.map((c): JumpTarget => {
+      const type = CHANNEL_LABELS[c.type] ?? c.type;
+      return {
+        id: `channel:${c.id}`,
+        label: c.name.trim() || type,
+        where: "Alert channel",
+        href: edit("alerts", c.id),
+        words: `${type} alert channel notification address token`,
+        kind: "setting",
+      };
+    }),
+  ];
+}
 
 const fold = (s: string) =>
   s

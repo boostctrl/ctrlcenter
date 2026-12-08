@@ -5,7 +5,7 @@
 // takes the place of the sidebar's "Jump to a setting". Pure, so the bar and
 // its tests share it.
 import { appBangMap, buildSearchUrl, engineLabel, parseBang, resolveBang, type SearchConfig } from "./search";
-import { searchJump } from "./admin-search";
+import { JUMP_TARGETS, searchJump, type JumpTarget } from "./admin-search";
 import type { PaletteAction } from "./palette";
 
 export type SearchApp = { id: string; name: string; subtitle: string; url: string; icon: string; tags: string[] };
@@ -22,7 +22,8 @@ export type SearchIndex = {
   actions?: boolean;
   // An admin's finds the admin's pages and settings (#669); `first` on an
   // admin page, where they are what is looked for.
-  admin?: { first: boolean };
+  // The admin's own integrations and channels (#784), by name.
+  admin?: { first: boolean; own?: JumpTarget[] };
 };
 
 // One result. An app, a bookmark, a bang or a web search opens in a new
@@ -96,7 +97,7 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
   const adminGroup: SearchGroup | null = index.admin
     ? {
         name: "Admin",
-        results: searchJump(query, MAX_PER_GROUP).map(
+        results: searchJump(query, MAX_PER_GROUP, [...JUMP_TARGETS, ...(index.admin.own ?? [])]).map(
           (t): SearchResult => ({
             id: `admin:${t.id}`,
             kind: "setting",

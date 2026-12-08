@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { ADMIN_NAV, ADMIN_OVERVIEW, adminPageAt, type AdminPage } from "@/lib/admin-nav";
-import { searchJump, type JumpTarget } from "@/lib/admin-search";
+import { JUMP_TARGETS, ownTargets, searchJump, type JumpTarget } from "@/lib/admin-search";
 import type { NavBadge, Overview } from "@/lib/admin-overview";
 import { buttonClasses } from "@/lib/buttons";
 import { signOut } from "@/lib/sign-out";
@@ -158,7 +158,14 @@ function NavList({
 }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(0);
-  const results = useMemo(() => searchJump(query), [query]);
+  // The admin's own integrations and channels too, by name (#784).
+  const { draft } = useAdmin();
+  const channels = draft.settings.alerts.channels;
+  const targets = useMemo(
+    () => [...JUMP_TARGETS, ...ownTargets({ integrations: draft.integrations, channels })],
+    [draft.integrations, channels]
+  );
+  const results = useMemo(() => searchJump(query, 8, targets), [query, targets]);
   const active = Math.min(picked, Math.max(0, results.length - 1));
   const listId = useId();
   const searching = query.trim() !== "";

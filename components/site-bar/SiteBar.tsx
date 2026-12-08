@@ -4,7 +4,18 @@ import { dashboardOf } from "@/lib/account-prefs";
 import { groupName } from "@/lib/groups";
 import { boardApps } from "@/lib/schema";
 import { readMemberNotifications, unreadCount } from "@/lib/member-notifications";
+import { readConfigInternal } from "@/lib/config";
+import { ownTargets } from "@/lib/admin-search";
 import SiteBarClient, { type MenuPlace } from "./SiteBarClient";
+
+// The admin's integrations and alert channels, by id, type and name only.
+async function ownOf() {
+  const { integrations, settings } = await readConfigInternal();
+  return ownTargets({
+    integrations: integrations.map(({ id, type, name }) => ({ id, type, name })),
+    channels: settings.alerts.channels.map(({ id, type, name }) => ({ id, type, name })),
+  });
+}
 
 type Public = Awaited<ReturnType<typeof readPublicConfig>>;
 
@@ -73,7 +84,8 @@ export default async function SiteBar({
         actions: isAdmin,
         // And finds the admin's pages and settings (#669), first in the
         // admin itself.
-        ...(isAdmin ? { admin: { first: current === "admin" } } : {}),
+        // Its own integrations and channels among them (#784), by name.
+        ...(isAdmin ? { admin: { first: current === "admin", own: await ownOf() } } : {}),
       }}
       searchField={settings.search.field}
       backdrop={settings.siteBar.backdrop}
