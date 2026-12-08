@@ -369,7 +369,7 @@ export function Boards() {
         <P>
           When there are more panels than fit, they take turns, a few at a
           time, and a list longer than its panel turns its own pages
-          rather than dropping what doesn't fit. A very long title is
+          rather than dropping what doesn&apos;t fit. A very long title is
           shortened, and the clock shows the first six world clocks. On a
           screen too short for both, the week takes its turn with them. Dots
           show which is on. <strong>Tap anywhere on them to
