@@ -6,7 +6,7 @@ description: Use CtrlCenter the way a particular kind of person would and report
 # Persona audit
 
 Agents use the production build as specific people would, from what those
-people know (the README and the in-app Help, not the source), and report
+people know (the documentation and the in-app Help, not the source), and report
 where they got stuck. The quality gate proves the code does what it says;
 this finds where what it says isn't what a person needs. The first run, a
 cold install on 2026-12-05, found #681 to #687.
@@ -45,7 +45,8 @@ a card happens to cross it: the try-out skill does that (#848).
 
 ## Steps
 
-1. **Build** the code under audit: `npm run build`.
+1. **Build** the code under audit: `npm run build`, and the documentation's
+   generated pages: `(cd site && npm ci && npm run generate)`.
 
 2. **Start the instances** each persona needs, as background tasks, one
    directory per run in the scratchpad:
@@ -85,8 +86,9 @@ Give each subagent its card in full, and this:
 
 > You are the person on this card, using CtrlCenter at `<base>` (details in
 > `<instance.json>`). Stay in character: you know only what the card says,
-> the README (`README.md`), and what the app itself shows you, its Help
-> pages included. **Don't read any other file in the repository.**
+> the README (`README.md`), the documentation (the Markdown pages in
+> `site/src/content/docs/`), and what the app itself shows you, its Help pages
+> included. **Don't read any other file in the repository.**
 >
 > Drive the app by writing short Playwright scripts, one step each, with
 > `.claude/skills/persona-audit/browse.mjs` (its header shows how). Use

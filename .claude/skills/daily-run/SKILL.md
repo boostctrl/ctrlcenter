@@ -83,8 +83,9 @@ Whatever was opened or commented on since yesterday
 (`gh issue list --state all --search "updated:>=YYYY-MM-DD"`):
 
 - **New issues and pull requests**: the triage skill.
-- **New comments**: answer what's triage (a question the README or the
-  Help answers, a request for detail). Anything that needs the maintainer
+- **New comments**: answer what's triage (a question the
+  [documentation](https://boostctrl.github.io/ctrlcenter/) answers: link the
+  page, a request for detail). Anything that needs the maintainer
   gets `needs-maintainer`.
 - **An issue someone claimed** with `/assign` is theirs now: leave it.
 
@@ -157,6 +158,10 @@ On a Sunday in America/New_York, start no new work. Instead:
 2. Compare `## [Unreleased]` in CHANGELOG.md with
    `git log v<last>..develop --oneline` and add what's missing, written
    for the people running it.
+   Then read the same list as someone who wants to use each thing: is it in
+   the documentation (CLAUDE.md, Documentation), and is what's there still
+   true? Pages that show an old screen get new pictures
+   (`npm run screenshots`).
 3. Run the persona-audit skill on `develop`'s head with the personas this
    week's changes cross, and file what it finds. Fix before the release
    what blocks a person; the rest goes to next week.

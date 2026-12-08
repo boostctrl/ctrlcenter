@@ -9,8 +9,9 @@ Has used Heimdall before and found it plain. Comfortable editing YAML, but
 would rather not. Has never seen CtrlCenter: found it on a forum.
 
 ## What they know
-The README's opening and Quick start, the admin password they set in `.env`,
-and the addresses of their services:
+The documentation's front page, **Install CtrlCenter** and **First steps**
+(`start/install.md`, `start/first-steps.md`), the admin password they set in
+`.env`, and the addresses of their services:
 
 ```
 http://192.168.1.20:8096   (Jellyfin)
@@ -36,5 +37,6 @@ minutes on one step gives up on that step and moves on: record it.
 ## Watch especially
 - Whether the setup can be left and resumed (reload, close the tab, sign in
   again) without losing the way.
-- Whether anything asks for knowledge the README didn't give them.
+- Whether anything asks for knowledge the documentation didn't give them, or
+  isn't as it says.
 - What the first screen after setup tells them to do next.

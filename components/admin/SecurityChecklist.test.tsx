@@ -25,7 +25,7 @@ describe("SecurityChecklist", () => {
     expect((await screen.findByRole("link", { name: "HTTPS" })).getAttribute("href")).toBe("/help/security#deployment");
     expect(screen.getByRole("link", { name: "Reverse proxy" }).getAttribute("href")).toBe("/help/security#deployment");
     const secret = screen.getByRole("link", { name: /^Session secret/ });
-    expect(secret.getAttribute("href")).toBe("https://github.com/boostctrl/ctrlcenter#environment-variables");
+    expect(secret.getAttribute("href")).toBe("https://boostctrl.github.io/ctrlcenter/reference/environment/");
     expect(secret.getAttribute("target")).toBe("_blank");
     expect(screen.getByRole("link", { name: "Two-factor authentication" }).getAttribute("href")).toBe("/account?section=sign-in");
     expect(screen.getByRole("link", { name: "Stored credentials" }).getAttribute("href")).toBe("/admin/security#settings-card-stored-credentials");

@@ -1,0 +1,25 @@
+---
+// Above each page built ahead of its release: what it describes isn't out yet.
+import Default from "@astrojs/starlight/components/Banner.astro";
+
+const released = __DOCS_RELEASED__;
+const version = __DOCS_VERSION__;
+---
+
+{!released && (
+  <div class="ahead">
+    These pages cover the next release. You may not have everything here in {version} yet.
+  </div>
+)}
+<Default />
+
+<style>
+  .ahead {
+    padding: 0.5rem var(--sl-nav-pad-x);
+    font-size: var(--sl-text-sm);
+    text-align: center;
+    color: var(--sl-color-white);
+    background: var(--sl-color-gray-6);
+    border-block-end: 1px solid var(--sl-color-hairline);
+  }
+</style>

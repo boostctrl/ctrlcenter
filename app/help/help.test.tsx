@@ -95,17 +95,17 @@ describe("searching help", () => {
   });
 });
 
-// #718: the README and the project's issues are for whoever runs the install.
+// #718: the documentation and the project's issues are for whoever runs the install.
 describe("the project's own links", () => {
   const links = (el: HTMLElement) => [...el.querySelectorAll("a")].map((a) => a.textContent);
 
   it("are an admin's at the foot of the help center, and no member's", () => {
-    expect(links(render(<ProjectLinks isAdmin />).container)).toEqual(["project README", "Open an issue"]);
+    expect(links(render(<ProjectLinks isAdmin />).container)).toEqual(["documentation", "Open an issue"]);
     expect(render(<ProjectLinks isAdmin={false} />).container.innerHTML).toBe("");
   });
 
-  it("name the README to a visitor, who may run the install, and not to a member", () => {
-    expect(links(render(<AdminGuideNote signedIn={false} />).container)).toEqual(["sign in as an admin", "project README"]);
+  it("name the documentation to a visitor, who may run the install, and not to a member", () => {
+    expect(links(render(<AdminGuideNote signedIn={false} />).container)).toEqual(["sign in as an admin", "documentation"]);
     expect(links(render(<AdminGuideNote signedIn />).container)).toEqual([]);
   });
 });

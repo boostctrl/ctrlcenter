@@ -1,0 +1,70 @@
+---
+title: CtrlCenter
+description: A home lab dashboard and status page in one container. Open your apps, see what's up, and find out what needs you.
+head:
+  - tag: title
+    content: "CtrlCenter: a home lab dashboard and status page"
+tableOfContents: false
+editUrl: false
+prev: false
+next: false
+hero:
+  title: "Your home\u00a0lab's front\u00a0door"
+  tagline: CtrlCenter is a dashboard and a status page in one container. Open your apps, see what's up, and find out what needs you.
+  actions:
+    - text: Install it
+      link: start/install/
+    - text: See the integrations
+      link: integrations/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from "@astrojs/starlight/components";
+import { Image } from "astro:assets";
+import dashboard from "../../assets/screenshots/dashboard.png";
+import monitor from "../../assets/screenshots/monitor.png";
+import status from "../../assets/screenshots/status.png";
+
+<a href={dashboard.src}><Image src={dashboard} alt="The home dashboard: a greeting, the clock and status card, search, app groups with live status dots, notes, countdowns and world clocks" loading="eager" /></a>
+
+## What it does
+
+<CardGrid>
+  <Card title="Opens your apps" icon="rocket">
+    Every service and bookmark on one page, with search, favorites and shortcuts. Share each one with everyone, your household, or just yourself.
+  </Card>
+  <Card title="Watches them" icon="heart">
+    Checks each app, keeps 90 days of history on a status page, and alerts you by email, Telegram, Discord, ntfy and more.
+  </Card>
+  <Card title="Reads your services" icon="puzzle">
+    Downloads, streams, storage, containers and blocked queries, from Sonarr, Plex, TrueNAS, Pi-hole and others.
+  </Card>
+  <Card title="Looks how you like" icon="pencil">
+    Drag cards where you want them, then pick a theme or build your own, with a light and a dark side.
+  </Card>
+</CardGrid>
+
+## See it
+
+### Integrations
+
+One page for what your services report, with whatever needs you at the top.
+
+<a href={monitor.src}><Image src={monitor} alt="The Integrations page: a status ring beside totals for downloads, streams, DNS, VPN, storage and containers, then what needs attention" /></a>
+
+### The status page
+
+Uptime, response times and outages for each app.
+
+<a href={status.src}><Image src={status} alt="The status page: each service's uptime and 90-day timeline" /></a>
+
+## Where to next
+
+<CardGrid>
+  <LinkCard title="Install CtrlCenter" href="start/install/" description="Running in about five minutes, with Docker Compose." />
+  <LinkCard title="Move from another dashboard" href="start/moving-in/" description="Bring your apps from Homepage, Dashy, Homer, Heimdall or Uptime Kuma." />
+  <LinkCard title="Connect a service" href="integrations/" description="Every service it connects to, and where to find each key." />
+  <LinkCard title="Fix a problem" href="start/troubleshooting/" description="Sign-in, checks that say down, and connections that fail." />
+</CardGrid>
+
+CtrlCenter is free and open source, under the MIT licence: [the code is on GitHub](https://github.com/boostctrl/ctrlcenter). It's built mostly with AI coding tools: see [how it's made](https://github.com/boostctrl/ctrlcenter#ai-disclaimer) before you rely on it.

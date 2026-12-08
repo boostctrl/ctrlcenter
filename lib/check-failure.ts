@@ -8,7 +8,7 @@
 // (undici) wraps it as the `cause` of a bare "fetch failed".
 
 // A name that didn't resolve, or a DNS server that didn't answer: the app's
-// page then points to the README's section on split-horizon DNS.
+// page then points to the documentation on split-horizon DNS.
 export const DNS_REASONS: ReadonlySet<string> = new Set(["Name not found", "DNS server didn't answer"]);
 
 const BY_CODE: Record<string, string> = {

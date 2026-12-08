@@ -1,0 +1,269 @@
+// Writes the pages that come from the app itself, so they can't fall behind
+// it: the guide (the in-app Help's topics) and a page per integration (what
+// the admin's form says about it). They land in src/content/docs/guide/ and
+// integrations/, which git ignores: edit app/help/topics/, lib/services/, or
+// an integration's own notes in src/notes/integrations/<id>.md instead.
+//
+// Needs the app's packages (npm ci at the repository's root).
+import fs from "node:fs";
+import path from "node:path";
+import { runnerImport } from "vite";
+import { toMarkdown, slugOf } from "./to-markdown.mjs";
+
+const SITE = path.resolve(import.meta.dirname, "..");
+const ROOT = path.resolve(SITE, "..");
+const DOCS = path.join(SITE, "src", "content", "docs");
+const NOTES = path.join(SITE, "src", "notes", "integrations");
+
+const { module: app } = await runnerImport(path.join(SITE, "scripts", "app-source.ts"), {
+  root: ROOT,
+  configFile: false,
+  logLevel: "error",
+  css: { postcss: {} },
+  resolve: {
+    alias: [
+      { find: /^@\//, replacement: `${ROOT}/` },
+      { find: "next/link", replacement: path.join(SITE, "scripts", "next-link.tsx") },
+    ],
+  },
+});
+
+function fresh(dir) {
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+// YAML takes a JSON string as it is.
+const page = (front, body) =>
+  `---\n${Object.entries(front)
+    .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+    .join("\n")}\n---\n\n${body.trim()}\n`;
+
+// --- The guide ---
+
+// A Help section's anchor, as the site spells it.
+const anchors = {};
+for (const t of app.HELP_TOPICS) {
+  anchors[t.id] = {};
+  toMarkdown(app.TOPIC_BODIES[t.id](), { Part: app.Part, onPart: (title) => (anchors[t.id][app.helpAnchor(title)] = slugOf(title)) });
+}
+
+// Where a link in the Help goes from the site: another topic, or a page of
+// this site. A page of the reader's own CtrlCenter has no address here, so
+// its link becomes bold words.
+function link(href) {
+  const help = /^\/help\/([a-z0-9-]+)(?:#(.+))?$/.exec(href);
+  if (help) return `/guide/${help[1]}/${help[2] ? `#${anchors[help[1]]?.[help[2]] ?? help[2]}` : ""}`;
+  if (href === "/help") return "/";
+  if (href.startsWith("/")) return null;
+  // The app links here by the site's full address.
+  const here = "https://boostctrl.github.io/ctrlcenter/";
+  return href.startsWith(here) ? `/${href.slice(here.length)}` : href;
+}
+
+const guide = path.join(DOCS, "guide");
+fresh(guide);
+for (const [i, t] of app.HELP_TOPICS.entries()) {
+  const body = toMarkdown(app.TOPIC_BODIES[t.id](), { Part: app.Part, link });
+  fs.writeFileSync(
+    path.join(guide, `${t.id}.md`),
+    page(
+      {
+        title: t.title,
+        description: t.line,
+        editUrl: "https://github.com/boostctrl/ctrlcenter/tree/develop/app/help/topics",
+        sidebar: { order: i },
+      },
+      `${t.line}\n\n${t.admin ? `In CtrlCenter: **Admin → ${t.admin.label}**\n\n` : ""}${body}`
+    )
+  );
+}
+
+// --- The integrations ---
+
+const integrations = path.join(DOCS, "integrations");
+fresh(integrations);
+
+const seconds = (ms) => (ms < 60_000 ? `every ${ms / 1000} seconds` : ms === 60_000 ? "once a minute" : `every ${ms / 60_000} minutes`);
+// A command's option, which Markdown would turn into a dash.
+const options = (text) => text.replace(/(?<=^|\s)--[a-z-]+/g, "`$&`");
+const variable = (id, what) => `${id.toUpperCase()}_${what}`;
+
+function integrationPage(id) {
+  const m = app.SERVICE_META[id];
+  const notesFile = path.join(NOTES, `${id}.md`);
+  const notes = fs.existsSync(notesFile) ? fs.readFileSync(notesFile, "utf8").trim() : "";
+  const lite = m.lite ? app.LITE_CATALOG[id] : null;
+  const out = [m.intro, ""];
+
+  if (lite) {
+    out.push("It's a **lighter integration**: a card with its numbers, its problems and alerts, and a link to the service. It has no page of its own in CtrlCenter.", "");
+  }
+
+  out.push("## Connect it", "");
+  out.push("1. In CtrlCenter, open **Admin → Integrations** and press **Connect a service**.", `2. Pick **${m.label}**.`);
+  let step = 3;
+  out.push(`${step++}. **${m.urlLabel}:** the address CtrlCenter's server reaches it at, such as \`${m.placeholder}\`.`);
+  if (m.credentials === "apiKey") {
+    const key = m.keyLabel ?? "API key";
+    out.push(`${step++}. **${key}${m.keyOptional ? " (optional)" : ""}:** ${m.keyHint ?? `${m.label}'s ${key}.`}`);
+    if (m.keyUserHint) out.push(`${step++}. **Key's user:** ${m.keyUserHint}`);
+  } else if (m.credentials === "userPass") {
+    out.push(`${step++}. **${m.usernameLabel ?? "Username"} and password${m.keyOptional ? " (optional)" : ""}:** ${m.signInHint ? options(m.signInHint) : `the sign-in you use for ${m.label}'s own page.`}`);
+  } else {
+    out.push(`${step++}. **No key or password.** ${m.signInHint ?? `${m.label} answers without one.`}`);
+  }
+  if (m.insecureTls) out.push(`${step++}. If its https certificate is self-signed, turn on **Allow self-signed certificate**.`);
+  out.push(`${step++}. Press **Test connection**, then **Connect**.`, "");
+  if (m.httpWarning) out.push(`:::caution\n${m.httpWarning}\n:::`, "");
+
+  if (notes) out.push(notes, "");
+
+  if (lite) {
+    out.push("## What it shows", "", ...lite.fields.map((f) => `- ${f.label}${f.format === "rate" ? " (speed)" : ""}`), "");
+  }
+
+  if (m.alertConditions?.length) {
+    out.push("## Alerts", "", "Off until you turn them on, under **Alerts** in the integration's settings:", "");
+    for (const c of m.alertConditions) {
+      const after = c.after ? ` It waits ${c.after.minutes} minutes unless you change it.` : "";
+      out.push(`- **${c.label}.** ${c.hint}${after}`);
+    }
+    out.push("", "They go out through your [alert channels](/guide/alerts/).", "");
+  }
+
+  if (m.actions) {
+    out.push(
+      "## Actions",
+      "",
+      `${m.label} is read-only until you turn on **Allow actions from the dashboard** in its settings, which needs two-factor sign-in. See [Actions from the page](/guide/integrations/#actions-from-the-page).`,
+      ""
+    );
+  }
+
+  const yaml = [`integrations:`, `  - id: ${id}`, `    type: ${id}`, `    url: "${m.placeholder}"`];
+  if (m.credentials === "apiKey") yaml.push(`    apiKey: "\${${variable(id, "KEY")}}"`);
+  if (m.keyUserHint) yaml.push(`    username: truenas_admin`);
+  if (m.credentials === "userPass") yaml.push(`    username: ${m.usernameLabel === "Email" ? "ctrlcenter@example.com" : id === "glances" ? "glances" : "ctrlcenter"}`, `    password: "\${${variable(id, "PASS")}}"`);
+  if (m.alertConditions?.length) yaml.push(`    alertOn: [${m.alertConditions.map((c) => c.id).join(", ")}]`);
+  out.push("## In config.yaml", "", "```yaml title=\"config.yaml\"", ...yaml, "```", "");
+  if (m.credentials !== "none") {
+    out.push("`${…}` reads that variable from the container's environment, so the secret stays out of the file. [More on that](/reference/environment/#your-own-variables).", "");
+  }
+
+  out.push(`While a page showing it is open, CtrlCenter refreshes it ${seconds(m.liveMs)}.`, "");
+  return page(
+    {
+      title: m.label,
+      description: `Connect ${m.label} to CtrlCenter: where its address and sign-in go, what it shows, and the alerts it can send.`,
+      editUrl: `https://github.com/boostctrl/ctrlcenter/tree/develop/site/src/notes/integrations`,
+    },
+    out.join("\n")
+  );
+}
+
+const ids = [...app.FULL_SERVICE_IDS, ...app.LITE_IDS];
+for (const id of ids) fs.writeFileSync(path.join(integrations, `${id}.md`), integrationPage(id));
+
+const byName = (a, b) => app.SERVICE_META[a].label.localeCompare(app.SERVICE_META[b].label);
+const table = (group) =>
+  [
+    "| Service | What it's for | In CtrlCenter |",
+    "| --- | --- | --- |",
+    ...ids
+      .filter((id) => app.SERVICE_META[id].group === group)
+      .sort(byName)
+      .map((id) => {
+        const m = app.SERVICE_META[id];
+        return `| [${m.label}](/integrations/${id}/) | ${m.tagline} | ${m.lite ? "A card" : m.actions ? "A card, a page and actions" : "A card and a page"} |`;
+      }),
+  ].join("\n");
+fs.writeFileSync(
+  path.join(integrations, "index.md"),
+  page(
+    {
+      title: "Integrations",
+      description: `The ${ids.length} services CtrlCenter connects to, and how to connect each one.`,
+      editUrl: false,
+      sidebar: { label: "All integrations", order: -1 },
+    },
+    `An integration shows what a service itself reports: downloads, streams, storage, containers, blocked queries. CtrlCenter connects to ${ids.length} services, and to as many of each as you run.
+
+Connect one in **Admin → Integrations → Connect a service**. Only admins see them, unless you [put a tile on a board for everyone](/guide/integrations/#who-can-see-it), and they're read-only unless you say otherwise.
+
+${app.MONITOR_GROUPS.map((g) => `## ${g}\n\n${table(g)}`).join("\n\n")}
+
+## Not on the list?
+
+- **Show a number from it anyway.** An [API widget](/guide/boards/) reads any JSON address and puts a value, a gauge or a list on a board, with alerts.
+- **Ask for it.** [Open a feature request](https://github.com/boostctrl/ctrlcenter/issues/new?template=feature.yml) naming the service and what you'd like to see from it.
+`
+  )
+);
+
+// --- Pages that are the repository's own files ---
+
+const REPO = "https://github.com/boostctrl/ctrlcenter";
+const project = path.join(DOCS, "project");
+fresh(project);
+
+function repoPage(file, as, title, description) {
+  const text = fs
+    .readFileSync(path.join(ROOT, file), "utf8")
+    // Its own title is the page's.
+    .replace(/^# .*\n+/, "")
+    // Links to other files in the repository, which are pages here or on GitHub.
+    .replace(/\]\((?!https?:|#|\/)([^)\s]+)\)/g, (_, target) => {
+      if (target === "SECURITY.md") return "](/project/security/)";
+      if (target === "CONTRIBUTING.md") return "](/project/contributing/)";
+      return `](${REPO}/blob/develop/${target})`;
+    });
+  fs.writeFileSync(path.join(project, `${as}.md`), page({ title, description, editUrl: `${REPO}/edit/develop/${file}` }, text));
+}
+repoPage("SECURITY.md", "security", "Security", "Report a vulnerability, and run CtrlCenter safely: what to set, what it connects to, and opening it to the internet.");
+repoPage("CONTRIBUTING.md", "contributing", "Contributing", "Pick something to work on, run CtrlCenter from its source, and open a pull request.");
+
+// Whose code the site itself is served with (CLAUDE.md, "Third-party
+// licences"). What else it's built with stays on the machine that builds it.
+const served = ["@astrojs/starlight", "astro", "astro-expressive-code"];
+const notices = served.map((name) => {
+  const dir = path.join(SITE, "node_modules", name);
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  if (pkg.license !== "MIT") throw new Error(`${name} is now under ${pkg.license}: see CLAUDE.md, "Third-party licences".`);
+  return { name, version: pkg.version, license: pkg.license, text: fs.readFileSync(path.join(dir, "LICENSE"), "utf8").trim() };
+});
+fs.writeFileSync(
+  path.join(project, "licences.md"),
+  page(
+    { title: "Licences", description: "CtrlCenter's own licence, and the open source software this site is served with.", editUrl: false },
+    `CtrlCenter and these pages are under the [MIT licence](${REPO}/blob/develop/LICENSE). What ships inside CtrlCenter is listed in its third-party notices: **Help → Upgrading**, in the app.
+
+This site is served with code from:
+
+${notices.map((n) => `## ${n.name}\n\nVersion ${n.version}, ${n.license}.\n\n\`\`\`text\n${n.text}\n\`\`\``).join("\n\n")}
+`
+  )
+);
+
+// What the sidebar lists, for astro.config.mjs.
+const sidebar = {
+  guide: app.HELP_GROUPS.map((g) => ({
+    label: g.title,
+    items: app.HELP_TOPICS.filter((t) => t.group === g.id).map((t) => `guide/${t.id}`),
+  })),
+  integrations: app.MONITOR_GROUPS.map((g) => ({
+    label: g,
+    items: ids.filter((id) => app.SERVICE_META[id].group === g).sort(byName).map((id) => `integrations/${id}`),
+  })),
+};
+fs.mkdirSync(path.join(SITE, "src", "generated"), { recursive: true });
+fs.writeFileSync(path.join(SITE, "src", "generated", "sidebar.json"), `${JSON.stringify(sidebar, null, 2)}\n`);
+
+// The screenshots the pages show, from the ones `npm run screenshots` takes.
+fs.cpSync(path.join(ROOT, "docs", "screenshots"), path.join(SITE, "src", "assets", "screenshots"), { recursive: true });
+// And the one a link to the site shows, where its address doesn't change.
+fs.copyFileSync(path.join(ROOT, "docs", "screenshots", "dashboard.png"), path.join(SITE, "public", "dashboard.png"));
+
+console.log(`Generated ${app.HELP_TOPICS.length} guide pages and ${ids.length + 1} integration pages.`);
+// Vite's module runner keeps the process alive.
+process.exit(0);

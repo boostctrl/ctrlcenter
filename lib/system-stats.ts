@@ -10,7 +10,7 @@
 // - "host": whole-machine readings. Chosen on bare metal (reads /proc
 //   directly), or opted into from a container by mounting the host's /proc
 //   read-only (default mount point /host/proc, override with
-//   CTRLCENTER_HOST_PROC) — see the README's deployment notes.
+//   CTRLCENTER_HOST_PROC) — see the Help's System stats card.
 //
 // Reads are cheap local files, but the collector is still time-boxed and
 // cached: the home page is force-dynamic and reachable anonymously, so a

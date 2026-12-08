@@ -1,0 +1,96 @@
+/* CtrlCenter's own colours over Starlight's defaults: violet to cyan, on the
+   near-black the app opens on. Each pairing clears WCAG AA. */
+:root {
+  --sl-color-accent-low: #241a45;
+  --sl-color-accent: #8b6cf0;
+  --sl-color-accent-high: #d5c8ff;
+  --sl-color-bg: #0a0b12;
+  --sl-color-bg-nav: #0d0f18;
+  --sl-color-bg-sidebar: #0d0f18;
+  --sl-text-h1: 2.25rem;
+  --sl-text-h2: 1.625rem;
+  --sl-text-h3: 1.25rem;
+  --cc-gradient: linear-gradient(90deg, #a78bfa, #22d3ee);
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #e6dfff;
+  --sl-color-accent: #6240c8;
+  --sl-color-accent-high: #33207a;
+  --sl-color-bg: #ffffff;
+  --sl-color-bg-nav: #f7f7fb;
+  --sl-color-bg-sidebar: #f7f7fb;
+}
+
+/* The front page's opening: centred, and short enough that the picture under
+   it shows on the first screen. */
+.hero {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  padding-block: clamp(1.5rem, 6vmin, 3.5rem) 1rem;
+  text-align: center;
+}
+
+.hero > div {
+  align-items: center;
+  text-align: center;
+}
+
+.hero > div > div:first-child {
+  align-items: center;
+}
+
+.hero .actions {
+  justify-content: center;
+}
+
+.hero :is(h1, .tagline) {
+  text-wrap: balance;
+}
+
+[data-theme="dark"] .hero h1 {
+  color: transparent;
+  background: var(--cc-gradient);
+  background-clip: text;
+}
+
+/* Screenshots: the app's own dark surface needs an edge on both themes. */
+.sl-markdown-content img:not(.card img) {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.75rem;
+}
+
+/* Tables fit a phone: a long name breaks rather than push the table wider
+   than the page. (Starlight's scroll sideways, which a keyboard can't do.) */
+.sl-markdown-content table {
+  display: table;
+  width: 100%;
+}
+
+.sl-markdown-content :is(td, th) code {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 30rem) {
+  .sl-markdown-content table {
+    font-size: var(--sl-text-sm);
+  }
+  .sl-markdown-content :is(td, th):first-child {
+    min-width: 8.25rem;
+  }
+  .sl-markdown-content :is(td, th):not(:first-child) {
+    padding-inline-start: 0.5rem;
+  }
+}
+
+/* The sidebar's inner groups, quieter than the sections they're in. */
+.top-level ul summary .large {
+  font-size: var(--sl-text-sm);
+  font-weight: 500;
+  color: var(--sl-color-gray-2);
+}
+
+/* A key, such as Ctrl K, stays on one line. */
+.sl-markdown-content kbd {
+  white-space: nowrap;
+}

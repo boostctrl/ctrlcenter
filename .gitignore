@@ -76,3 +76,15 @@ next-env.d.ts
 
 # Written after each build from what it ships (#838): scripts/notices.mjs
 /public/third-party-notices.txt
+
+# The documentation site (site/): what it's built from, and into
+/site/node_modules/
+/site/dist/
+/site/.astro/
+# Written by site/scripts/generate.mjs from the app, before each build
+/site/src/content/docs/guide/
+/site/src/content/docs/integrations/
+/site/src/content/docs/project/
+/site/src/generated/
+/site/src/assets/screenshots/
+/site/public/dashboard.png

@@ -7,3 +7,5 @@ npm-debug.log*
 # A dev checkout's runtime data (config.yaml with the password hash and
 # integration credentials, uploads, status history) must never reach the image.
 config/
+# The documentation site is published on its own, not shipped in the image.
+site/

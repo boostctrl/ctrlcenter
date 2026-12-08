@@ -3,6 +3,7 @@
 // heading and anchor (app/help/ui.tsx).
 import { A, Code, Kbd, LIST_CLASS, P, Part } from "../ui";
 import { ISSUES } from "../HelpChrome";
+import { DOCS_PLACES } from "@/lib/docs-site";
 import { LITE_CATALOG, LITE_IDS } from "@/lib/services/catalog";
 
 // "A, B and C".
@@ -98,11 +99,11 @@ export function Checks() {
           proxy), the container must ask your local DNS server, or every check
           goes out through the internet: a WAN outage then marks every app
           down while the apps are fine. Set <Code>dns:</Code> on the container
-          to your local DNS server; the{" "}
-          <A href="https://github.com/boostctrl/ctrlcenter#status-checks-and-split-horizon-dns" external>
-            README
-          </A>{" "}
-          shows how, and how to see what a name resolves to inside the
+          to your local DNS server;{" "}
+          <A href={DOCS_PLACES.splitDns} external>
+            Troubleshooting
+          </A>
+          , in the documentation, shows how, and how to see what a name resolves to inside the
           container.
         </P>
         <P>

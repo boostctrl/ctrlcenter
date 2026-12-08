@@ -14,7 +14,7 @@ export const glances = defineLite({
   placeholder: "http://192.168.1.10:61208",
   credentials: "userPass",
   signInHint:
-    "Leave both blank unless Glances asks for a password (set with glances --set-password, or password under [outputs] in its configuration). The username is glances unless you changed it.",
+    "Leave both blank unless Glances asks for a password (one set with its --password option, or under [outputs] in its configuration). The username is glances unless you changed it.",
   images: ["glances"],
   webPorts: [61208],
   liveMs: 10_000,

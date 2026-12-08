@@ -99,8 +99,6 @@ accent change re-seeds its field in the new colour (#395).
 
 - `lib/theme.test.ts` "catalog sizes": `SCENES` length (ids including
   `none`) and the test title.
-- `README.md`: the Scenes bullet under Theming (count and id list) and the
-  `scene:` comment in the config reference.
 - `app/help/page.tsx` "Themes & looks": the scene examples; the count is
   derived from `SCENES.length - 1`, so leave the number alone.
 - `docs/ROADMAP_3.0.md` quotes catalog sizes only inside dated audit text;
@@ -112,8 +110,8 @@ A pack is one row appended at the **end** of `THEME_PACKS` in `lib/theme.ts`
 (gallery order; materialised galleries append new built-ins). Its colours
 must pass `lib/theme-paint.test.ts` (button ink 4.5:1, ink on a 10% card
 fill 4.5:1, both modes); bump the `THEME_PACKS` length and the theme count
-in the test title of `lib/theme.test.ts` "catalog sizes" (neither the README
-nor the help page states a pack count).
+in the test title of `lib/theme.test.ts` "catalog sizes" (the help page
+states no pack count).
 
 ## 7. Verify
 

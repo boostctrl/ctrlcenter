@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The documentation site has its own styles: none of its words are classes. */
+@source not "../site";
 
 :root {
   /* Theme native controls — <select> dropdown lists, scrollbars, checkboxes — to

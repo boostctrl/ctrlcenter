@@ -1,0 +1,150 @@
+---
+title: Troubleshooting
+description: Fixes for signing in, an empty dashboard, checks that say down, integrations that won't connect, and alerts that don't arrive.
+---
+
+To see what CtrlCenter is doing, read its log:
+
+```bash
+docker logs --tail 100 ctrlcenter
+```
+
+For more detail, set `LOG_LEVEL=debug` in the container's environment.
+
+## Every page says "Internal Server Error"
+
+CtrlCenter can't read `config.yaml`, usually after an edit by hand. The log says which line: `config.yaml isn't valid YAML`. The usual mistakes are a section that's there twice, such as a second `settings:`, and a line indented wrongly. Fix it and reload the page. You don't need to restart.
+
+## Signing in
+
+### The password from .env doesn't work
+
+- **You've set one in CtrlCenter since.** Once you do, the one in `.env` no longer works.
+- **It has a `$` in it.** Docker changes those, unless the password is in single quotes: `ADMIN_PASSWORD='my$password'`. Then run `docker compose up -d`.
+
+### "Too many attempts"
+
+After five wrong passwords, CtrlCenter makes you wait five minutes, then longer each time, up to an hour. Wait it out, or restart the container.
+
+### I forgot my password
+
+If another admin can sign in, they can send you a link: **Admin → Accounts & groups**, your account, **Sign-in**, **Send reset link**.
+
+If you're the only admin, clear the stored password so the one in `.env` works again:
+
+1. Stop CtrlCenter: `docker compose down` (or stop it in Portainer, TrueNAS or whatever runs it).
+2. In the folder mounted at `/config`, make a copy: `sudo cp config/config.yaml config/config.yaml.copy`
+3. Open `config.yaml` there, with `sudo`, and find `auth:`.
+4. Set `passwordHash` and `passwordSalt` to `""`, in both places: right under `auth:`, and in the account with `id: admin` under `users:`.
+5. Start it again: `docker compose up -d`
+6. Sign in as **admin** with the password in `.env` (or the stack's environment variables), then set a new one.
+
+### I lost my authenticator
+
+Use one of the recovery codes you saved. Without one, another admin can turn it off from your account's **Sign-in** section.
+
+If you're the only admin, follow the steps above, but in step 4 set `enabled: false` under `totp:` in both places instead.
+
+### Signing in brings me back to the sign-in page
+
+Your browser isn't keeping the sign-in. This happens when your proxy says the page is https and you opened it over http. Open the https address, or check that your proxy sends the right `X-Forwarded-Proto`.
+
+### There's no passkey option
+
+Browsers offer passkeys only over https, at a name. They don't work over plain http or at an address like `192.168.1.10`. [Set up a reverse proxy](/start/reverse-proxy/).
+
+## The dashboard
+
+### It's empty when I'm signed out
+
+New apps are only for people who sign in. In **Admin → Apps**, press **Select**, tick the apps, and set **Who sees them** to **Everyone**.
+
+### An icon is missing
+
+CtrlCenter fetches each icon once from `cdn.jsdelivr.net`, so it needs the internet the first time. Otherwise, **Upload image** in the icon picker.
+
+### The weather is for the wrong place
+
+Set the site's place in **Admin → General**. Each person can also set their own under **My account**.
+
+## Status checks
+
+### Every app is down at once
+
+CtrlCenter probably can't find your apps by name, or reaches them through the internet when it goes down.
+
+Many home labs give a name two addresses: one outside, and one at home from AdGuard Home or Pi-hole. The container has to ask your home DNS server to get the second. Set it in `docker-compose.yml`:
+
+```yaml title="docker-compose.yml"
+    dns:
+      - 192.168.1.53   # your AdGuard Home or Pi-hole
+```
+
+Run `docker compose up -d`, then see which address it gets:
+
+```bash
+docker exec ctrlcenter node -e "require('dns').lookup('app.example.com',{all:true},(e,a)=>console.log(e||a))"
+```
+
+### One app is down, but it works for me
+
+The reason is on the app's status page, and in **Admin → Monitors**:
+
+| It says | What to do |
+| --- | --- |
+| **Name not found**, **DNS server didn't answer** | The container can't look the name up. See [above](#every-app-is-down-at-once). |
+| **Connection refused** | Nothing answers on that port. If the app runs on the same machine, don't use `localhost`: inside the container, that's CtrlCenter itself. |
+| **Timed out** | A firewall may be in the way, or the app is slow. Give it longer under **Advanced check settings**. |
+| **Certificate not trusted** | It's self-signed. Check it over http, or use a TCP or TLS check. |
+| **Certificate expired** | Renew the app's certificate. |
+| **Port not allowed for HTTP** | Use a TCP check. |
+| **A code such as 401 or 403** | The app wants a sign-in. In **Admin → Apps**, open it, go to **Monitoring**, and set **Counts as up when** to **2xx & 3xx + sign-in**. |
+
+### Every ping check is down
+
+Docker may not let the container ping. Allow it in `docker-compose.yml`, then run `docker compose up -d`:
+
+```yaml title="docker-compose.yml"
+    cap_add:
+      - NET_RAW
+```
+
+## Integrations
+
+### It can't connect
+
+CtrlCenter's server makes the connection, not your browser. So:
+
+- **Don't use `localhost`.** Use the machine's address (`http://192.168.1.10:8989`) or, on the same Docker network, the container's name (`http://sonarr:8989`).
+- **Use the service's own address**, not one that goes through your proxy's sign-in page.
+- **Check the port**, and whether it's `http` or `https`.
+
+### It says the key is wrong
+
+[Each integration's page](/integrations/) says which key it needs and where to find it.
+
+### TrueNAS worked once, then stopped
+
+TrueNAS cancels a key that arrives over plain http. Make a new key, and use the `https://` address.
+
+### The action buttons aren't there
+
+They're off until you turn on **Allow actions from the dashboard** in the integration's settings, and that needs [two-factor sign-in](/guide/your-account/#two-factor-authentication).
+
+## Alerts
+
+### Nothing arrives
+
+1. In **Admin → Alerts**, check that **Alerts** is on, and so is the channel.
+2. Open the channel and press **Send test**.
+3. Look under **Recent deliveries**. It lists what was sent, what wasn't, and why.
+
+An alert goes out after two failed checks in a row, so a short blip doesn't send one.
+
+### Alerts about sign-ins from strange addresses
+
+If you use Cloudflare, those are probably its servers. [Tell CtrlCenter about them](/start/reverse-proxy/#cloudflare).
+
+## Still stuck?
+
+[Open a bug report](https://github.com/boostctrl/ctrlcenter/issues/new/choose). Say which version you run (it's at the foot of **Admin → Overview**), what you did, and what happened. Remove any keys and addresses from what you paste.

@@ -3,7 +3,9 @@
 CtrlCenter is a self-hosted homepage/dashboard (Next.js). This file is the
 process contract for anyone — human or AI — working on the repo. Setup and
 architecture live in [README.md](README.md#development); this file covers how
-work flows from idea to release.
+work flows from idea to release. The documentation people read is
+[its own site](https://boostctrl.github.io/ctrlcenter/), built from
+[site/](site/README.md).
 
 ## Who decides
 
@@ -15,7 +17,8 @@ The primary developer (Claude Code) does the rest, within these limits,
 agreed on 2026-12-06:
 
 - **Decides alone:** bugs, triage, labels and milestones, refactors, dev
-  tooling, dependency updates, persona audits, and patch releases for fixes.
+  tooling, dependency updates, persona audits, patch releases for fixes, and
+  the documentation, its public site included (agreed 2026-12-07, #856).
 - **Decides and reports:** new features within the direction, the weekly
   release, declining a feature request, and approving and merging an
   outside contributor's pull request once CI passes and it has had a
@@ -184,6 +187,31 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   `CHANGELOG.md` is refused by the commit-msg hook and by CI (#809). When
   the people running it won't notice (a refactor, a comment), say so in a
   trailer: `Changelog: none (a refactor)`.
+
+## Documentation
+
+Three kinds, each with one place it's written (agreed 2026-12-07, #856):
+
+- **The Help** (`app/help/`): how to use and run CtrlCenter, from inside it.
+  The site's Guide is made from it.
+- **The site** (`site/`): the rest of what people need, from installing to the
+  `config.yaml` reference, and a page per integration made from
+  `lib/services/`. Anyone can find it, and it's often the first they see of
+  CtrlCenter. [site/README.md](site/README.md) says how it's written and
+  where each page comes from.
+- **The README**: what CtrlCenter is, pictures, and how to start it. Nothing
+  else goes in: link to the site.
+
+A commit with a new or changed feature updates what documents it, or says why
+not in a trailer: `Docs: none (the page explains itself)`. The commit-msg hook
+and CI check, and `npm test` fails when an environment variable, a setting or
+a kind of widget isn't in the site's reference, or a `config.yaml` example
+wouldn't work.
+
+The site is published when `main` moves, so it describes the release people
+run. A correction that shouldn't wait for one is published from `develop`
+(`gh workflow run docs.yml --ref develop`), and again after a release of fixes
+alone, which publishes what `main` has.
 
 ## Issues
 

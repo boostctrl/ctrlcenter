@@ -1,0 +1,272 @@
+---
+// The search button in the header, and the dialog it opens. In place of
+// Starlight's own, whose engine ships code under a licence outside the ones
+// CLAUDE.md allows.
+import { Icon } from "@astrojs/starlight/components";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<docs-search data-base={base}>
+  <button class="open" type="button" aria-haspopup="dialog" aria-label="Search" aria-keyshortcuts="Control+K">
+    <Icon name="magnifier" />
+    <span class="label" aria-hidden="true">Search</span>
+    <kbd class="keys" aria-hidden="true">Ctrl K</kbd>
+  </button>
+  <dialog aria-label="Search the docs">
+    <form method="dialog">
+      <label class="sr-only" for="docs-search-field">Search the docs</label>
+      <input id="docs-search-field" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" enterkeyhint="go" />
+      <button class="close" type="submit" value="close">Close</button>
+    </form>
+    <p class="status" role="status"></p>
+    <ul class="hits"></ul>
+  </dialog>
+</docs-search>
+
+<script>
+  import { search, type Page } from "../search";
+
+  class DocsSearch extends HTMLElement {
+    private pages: Promise<Page[]> | null = null;
+
+    connectedCallback() {
+      const base = this.dataset.base ?? "/";
+      const dialog = this.querySelector("dialog")!;
+      const field = this.querySelector("input")!;
+      const status = this.querySelector<HTMLElement>(".status")!;
+      const list = this.querySelector("ul")!;
+
+      const load = () =>
+        (this.pages ??= fetch(`${base}search-index.json`).then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json() as Promise<Page[]>;
+        }));
+
+      const open = () => {
+        if (dialog.open) return;
+        dialog.showModal();
+        field.select();
+        load().catch(() => (this.pages = null));
+      };
+
+      // The latest words typed: an answer to older ones is dropped.
+      let asked = 0;
+      const show = async () => {
+        const mine = ++asked;
+        const query = field.value.trim();
+        if (!query) {
+          list.replaceChildren();
+          status.textContent = "";
+          return;
+        }
+        let pages: Page[];
+        try {
+          pages = await load();
+        } catch {
+          this.pages = null;
+          if (mine === asked) status.textContent = "The search couldn't load. Check your connection and try again.";
+          return;
+        }
+        if (mine !== asked) return;
+        const { hits, more, instead } = search(pages, query);
+        const count = more ? `The first ${hits.length} results` : `${hits.length} ${hits.length === 1 ? "result" : "results"}`;
+        status.textContent = hits.length === 0 ? `Nothing found for “${query}”.` : instead ? `Nothing found for “${query}”. ${count} for “${instead}”` : count;
+        list.replaceChildren(
+          ...hits.map((h) => {
+            const li = document.createElement("li");
+            const a = document.createElement("a");
+            a.href = base + h.href;
+            const title = document.createElement("strong");
+            title.textContent = h.title === h.page ? h.page : `${h.page}: ${h.title}`;
+            const section = document.createElement("small");
+            section.textContent = h.section;
+            const text = document.createElement("span");
+            const mark = document.createElement("mark");
+            mark.textContent = h.match;
+            text.append(h.before, ...(h.match ? [mark] : []), h.after);
+            a.append(...(h.section ? [section] : []), title, text);
+            li.append(a);
+            return li;
+          })
+        );
+      };
+
+      this.querySelector(".open")!.addEventListener("click", open);
+      field.addEventListener("input", show);
+      // A press outside the dialog closes it. Both ends of it: selecting the
+      // field's words can end out there.
+      const outside = (e: MouseEvent) => {
+        const box = dialog.getBoundingClientRect();
+        return e.target === dialog && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom);
+      };
+      let startedOutside = false;
+      dialog.addEventListener("pointerdown", (e) => (startedOutside = outside(e)));
+      dialog.addEventListener("click", (e) => {
+        if (startedOutside && outside(e)) dialog.close();
+        // A result on this same page only moves down it.
+        if ((e.target as Element).closest("a")) dialog.close();
+      });
+      dialog.addEventListener("keydown", (e) => {
+        const links = [...list.querySelectorAll("a")];
+        const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+        if (e.key === "ArrowDown" && links.length > 0) {
+          e.preventDefault();
+          links[Math.min(at + 1, links.length - 1)].focus();
+        } else if (e.key === "ArrowUp" && at >= 0) {
+          e.preventDefault();
+          (at === 0 ? field : links[at - 1]).focus();
+        } else if (e.key === "Enter" && document.activeElement === field) {
+          // The form's own Enter would close the dialog.
+          e.preventDefault();
+          links[0]?.click();
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        const typing = (e.target as Element).closest?.("input, textarea, select, [contenteditable]");
+        if ((e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing && !dialog.open)) {
+          e.preventDefault();
+          open();
+        }
+      });
+      if (/Mac|iPhone|iPad/.test(navigator.platform)) this.querySelector(".keys")!.textContent = "⌘ K";
+    }
+  }
+  customElements.define("docs-search", DocsSearch);
+</script>
+
+<style>
+  docs-search {
+    display: contents;
+  }
+  .open {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-1);
+    font-size: var(--sl-text-xl);
+    cursor: pointer;
+  }
+  .label,
+  .keys {
+    display: none;
+  }
+  @media (min-width: 50rem) {
+    .open {
+      width: 100%;
+      max-width: 22rem;
+      height: 2.5rem;
+      padding-inline: 0.75rem;
+      justify-content: flex-start;
+      border: 1px solid var(--sl-color-gray-5);
+      border-radius: 0.5rem;
+      color: var(--sl-color-gray-2);
+      font-size: var(--sl-text-sm);
+    }
+    .open:hover {
+      border-color: var(--sl-color-gray-2);
+      color: var(--sl-color-white);
+    }
+    .label {
+      display: block;
+    }
+    .keys {
+      display: block;
+      margin-inline-start: auto;
+      padding: 0.1rem 0.4rem;
+      border-radius: 0.25rem;
+      background: var(--sl-color-gray-6);
+      font-family: inherit;
+      font-size: var(--sl-text-xs);
+    }
+  }
+
+  dialog {
+    width: min(40rem, calc(100vw - 2rem));
+    max-height: min(40rem, calc(100dvh - 4rem));
+    margin: 4rem auto auto;
+    padding: 1rem;
+    overflow: auto;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.75rem;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-1);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 60%);
+  }
+  form {
+    display: flex;
+    gap: 0.5rem;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 2.75rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--sl-color-white);
+    font: inherit;
+  }
+  input::placeholder {
+    color: var(--sl-color-gray-2);
+    opacity: 1;
+  }
+  .close {
+    min-width: 4rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--sl-color-gray-1);
+    font: inherit;
+    cursor: pointer;
+  }
+  .status {
+    margin: 0.75rem 0.25rem 0.25rem;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+  .status:empty {
+    display: none;
+  }
+  .hits {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* Made by the script, so not Astro's to scope. */
+  .hits :global(a) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.5rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    text-decoration: none;
+  }
+  .hits :global(a:hover),
+  .hits :global(a:focus-visible) {
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-white);
+  }
+  .hits :global(strong) {
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+  .hits :global(small) {
+    font-size: var(--sl-text-xs);
+  }
+  .hits :global(mark) {
+    background: transparent;
+    color: var(--sl-color-text-accent);
+    font-weight: 600;
+  }
+</style>

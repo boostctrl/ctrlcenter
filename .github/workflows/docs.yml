@@ -1,0 +1,61 @@
+name: Docs
+
+# Publishes the documentation site (site/, #856) to GitHub Pages:
+# https://boostctrl.github.io/ctrlcenter/. main moves only at a release, so
+# what's published describes the release people run. CI builds it on every
+# push and pull request (ci.yml), so a page that's broken is found there.
+#
+# Started by hand on develop, it publishes what the next release will have,
+# and each page says so.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped halfway: the last to start wins.
+concurrency:
+  group: docs
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # main moves for a release candidate too, which isn't what people run.
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '-rc.')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            site/package-lock.json
+
+      # The app's own packages too: the guide and the integrations' pages are
+      # made from its code.
+      - run: npm ci
+      - run: npm ci
+        working-directory: site
+      - run: npm run build
+        working-directory: site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

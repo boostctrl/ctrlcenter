@@ -59,11 +59,15 @@ the code fits together.
   them rather than for developers, with the issue number: `(#123)`. A change
   they won't notice (a refactor, a test) instead says so in the commit message,
   on a line of its own at the end: `Changelog: none (a refactor)`.
+- **Update the documentation** when you add or change a feature: the in-app
+  Help (`app/help/`), or the [documentation site](site/README.md). If there's
+  nothing to say there, the commit message says so, like the changelog line:
+  `Docs: none (the page explains itself)`.
 - **Close the issue in the commit or pull request** with one keyword per
   issue: `Closes #12, Closes #34`. GitHub reads `Closes #12, #34` as closing
   only #12.
 
-The git hook that `npm install` turns on checks the last two rules as you
+The git hook that `npm install` turns on checks the last three rules as you
 commit, and CI checks them again on the pull request.
 
 ## Checking it

@@ -46,7 +46,10 @@ service, is the plan's centre.
 ## Quiet, for now
 
 CtrlCenter runs without attention until it's more mature: no announcements,
-listings or promotion. Outside contributors are welcome (CONTRIBUTING.md)
+listings or promotion. The [documentation
+site](https://boostctrl.github.io/ctrlcenter/) is public, and search engines
+may list it: whoever comes across CtrlCenter should meet that first, not an
+old issue. Outside contributors are welcome (CONTRIBUTING.md)
 but not sought.
 
 ## What to protect
@@ -124,3 +127,6 @@ went to the week of December 14, built as pages. Whether pages become
 editable boards is decided once the editor's round is done (#842). And
 nothing goes in that could raise a legal question: openly licensed fonts,
 code and data only (CLAUDE.md, "Third-party licences").
+
+On 2026-12-07 the maintainer asked for real documentation, and gave it to the
+developer to build and keep (#856).

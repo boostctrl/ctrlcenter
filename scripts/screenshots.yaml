@@ -1,4 +1,5 @@
-# The sample configuration the README's screenshots are taken from
+# The sample configuration the README's and the documentation's screenshots
+# are taken from
 # (scripts/screenshots.mjs, #604). Apps point at the projects' public sites,
 # so their status checks come back up; integrations are added by the script,
 # pointed at the sample services (scripts/fake-services.mjs). The countdown's
@@ -11,6 +12,7 @@ settings:
   title: Home
   timezone: America/Chicago
   statusChecks: true
+  statusDefaultRange: d90
   weather:
     enabled: true
     latitude: 41.8781

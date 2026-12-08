@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-ctrlcenter ships as a rolling release. Only the latest published version (see
+CtrlCenter ships as a rolling release. Only the latest published version (see
 the [releases page](https://github.com/boostctrl/ctrlcenter/releases)) receives
 security fixes. Please make sure you can reproduce an issue on the latest
 release before reporting it.
@@ -16,7 +16,7 @@ triage, discussion, and the fix in one visible place.
 
 Helpful details to include:
 
-- affected version and how ctrlcenter is deployed (reverse proxy, direct, etc.),
+- affected version and how CtrlCenter is deployed (reverse proxy, direct, etc.),
 - a description of the impact and the steps to reproduce,
 - any proof-of-concept or logs.
 
@@ -31,7 +31,7 @@ unless you'd prefer to stay anonymous.
 
 ## Deployment expectations
 
-ctrlcenter is designed to run **behind a reverse proxy** that terminates TLS and
+CtrlCenter is designed to run **behind a reverse proxy** that terminates TLS and
 is the public entry point. A couple of settings matter for a safe deployment:
 
 - Set a strong `ADMIN_PASSWORD` (or configure a password in the admin portal;
@@ -47,7 +47,7 @@ is the public entry point. A couple of settings matter for a safe deployment:
   `__Host-` prefix, and `HSTS=1` has the app add `Strict-Transport-Security`
   if the proxy doesn't.
 - Set `TRUSTED_PROXY_HOPS` to match your proxy chain — in particular, set it to
-  `0` if you expose ctrlcenter directly with no proxy, so a client can't spoof
+  `0` if you expose CtrlCenter directly with no proxy, so a client can't spoof
   `X-Forwarded-For` to bypass the per-IP login throttle. With `0`, the Docker
   image throttles each client by its real connection address. An IPv6 client
   counts by its /64 block, and wrong two-factor codes are counted across all
@@ -61,7 +61,7 @@ is the public entry point. A couple of settings matter for a safe deployment:
   Cloudflare, restrict it to Cloudflare's ranges, or use Authenticated Origin
   Pulls, as Cloudflare advises. Anyone else's Cloudflare traffic, a Worker
   for instance, also comes from those ranges.
-- Consider turning on **two-factor authentication** (Your account → Sign-in),
+- Consider turning on **two-factor authentication** (My account → Sign-in),
   especially if the portal is reachable beyond a network you fully trust.
 - Point an alert channel at somewhere you'll see it and leave its
   **Security** events on: a sign-in from a new address, a lockout, the second
@@ -77,24 +77,26 @@ is the public entry point. A couple of settings matter for a safe deployment:
   afterwards. Take a link back from the account's row if it went to the
   wrong place.
 
-See the [README](README.md) for the full configuration reference. Findings that
+See [the documentation](https://boostctrl.github.io/ctrlcenter/) for the full configuration reference. Findings that
 require an already-compromised host, or a configuration the docs explicitly warn
 against, may be considered out of scope.
 
 ## Running with integrations enabled
 
-The admin's Integrations page can connect to other self-hosted services (qBittorrent,
-Sonarr/Radarr, AdGuard Home, TrueNAS, UniFi, Tautulli, Seerr, Portainer). Those
+The admin's Integrations page can connect to [other self-hosted
+services](https://boostctrl.github.io/ctrlcenter/integrations/). Those
 connections hold credentials and reach into your internal network, so a few
-practices matter. Integration data and the routes that fetch it are admin-only
-and never render on any public page — these steps keep the surrounding
-deployment safe.
+practices matter. Integration data and the routes that fetch it are admin-only,
+with one exception an admin has to choose: an integration's tile on a board can
+be set to **Everyone**, and then shows visitors counts and states, with no
+names, titles, hosts or errors. These steps keep the surrounding deployment
+safe.
 
 - **Keep secrets in the environment, not the config file.** Every integration
-  credential can come from a `CTRLCENTER_<SERVICE>_*` environment variable
-  instead of `config.yaml` — leave the field blank in the admin. That keeps the
-  secret out of the file, out of backups, and out of the config volume. The
-  full list is in the environment-variable table in the [README](README.md).
+  credential can be [an environment
+  variable](https://boostctrl.github.io/ctrlcenter/reference/environment/#your-own-variables):
+  write `${NAME}` in its field instead of the value. That keeps the secret out
+  of the file, out of backups, and out of the config volume.
   An env-held credential is only ever sent to the URL saved for that service:
   **Test connection** against a different URL uses just what's typed in the
   form, and changing the saved one — or an API widget's request, a
@@ -105,11 +107,11 @@ deployment safe.
   is followed.
 - **Assume each service key is all-powerful.** Sonarr, Radarr, qBittorrent, and
   most others expose a single unscoped API key or a full-control account, which
-  ctrlcenter cannot narrow. Treat every configured credential as full access to
+  CtrlCenter cannot narrow. Treat every configured credential as full access to
   that service, and give the integration the least privilege the service itself
   allows (a read-only or limited role where one exists, e.g. UniFi or Portainer).
 - **Write actions are opt-in, off by default, and need two-factor
-  authentication.** qBittorrent, Seerr, and Portainer can act from the
+  authentication.** qBittorrent, Seerr, Portainer and Docker can act from the
   Integrations page (pause/resume/delete torrents, approve/deny requests,
   start/stop/restart containers, and a read-only log tail), but only after
   you turn on "Allow
@@ -121,7 +123,7 @@ deployment safe.
   server. Turning two-factor authentication off turns actions off with it. Leave the opt-in off for any integration you only
   want to observe, and remember that an action-enabled key needs write access to
   its service, not just read.
-- **Firewall the container to just the services it monitors.** ctrlcenter
+- **Firewall the container to just the services it monitors.** CtrlCenter
   fetches the base URLs an admin configures, and the admin-only "Test
   connection" button will attempt a connection to any `host:port` an admin
   enters. Restrict the container's egress to the specific service addresses it
@@ -165,7 +167,7 @@ deployment safe.
   password), so a full backup can be restored elsewhere — store that file, and
   `config.yaml` itself, as you would any secret. The admin password hash and
   the two-factor secret are **never** exported.
-- **Keep credential managers out of the dashboard.** Don't point ctrlcenter at a
+- **Keep credential managers out of the dashboard.** Don't point CtrlCenter at a
   secrets or password manager (e.g. Vaultwarden/Bitwarden); aggregating that
   behind one admin session is exactly the concentration of risk to avoid, and
   there is no integration for it by design.

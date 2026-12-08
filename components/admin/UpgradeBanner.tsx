@@ -5,10 +5,9 @@
 // a link to the full notes. Shown until dismissed.
 import { useState } from "react";
 import type { UpgradeSummary } from "@/lib/config/upgrade";
+import { DOCS_PLACES } from "@/lib/docs-site";
 import { MAX_GROUPS } from "@/lib/schema";
 import { Button } from "./ui";
-
-export const UPGRADE_NOTES_URL = "https://github.com/boostctrl/ctrlcenter#upgrading-to-30";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -78,7 +77,7 @@ export default function UpgradeBanner({ notice }: { notice: UpgradeSummary }) {
         <code>config.yaml</code> and run the <code>:2.13</code> image — 2.x can&apos;t read a 3.0 config.
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <a href={UPGRADE_NOTES_URL} target="_blank" rel="noopener noreferrer" className="text-sm text-ink-80 underline">
+        <a href={DOCS_PLACES.upgradeTo3} target="_blank" rel="noopener noreferrer" className="text-sm text-ink-80 underline">
           Read the upgrade notes
         </a>
         <Button variant="ghost" type="button" onClick={dismiss}>

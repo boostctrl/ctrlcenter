@@ -2,6 +2,7 @@
 // help page (#277) into its topics; each Part is a section with its own
 // heading and anchor (app/help/ui.tsx).
 import { A, Code, LIST_CLASS, P, Part } from "../ui";
+import { DOCS, DOCS_PLACES } from "@/lib/docs-site";
 
 export function Accounts() {
   return (
@@ -175,12 +176,16 @@ export function Security() {
           Cloudflare&apos;s servers as one place.
         </P>
         <P>
-          Installation, environment variables, and the full configuration
-          reference live in the{" "}
-          <A href="https://github.com/boostctrl/ctrlcenter#readme" external>
-            project README
+          <A href={DOCS_PLACES.reverseProxy} external>
+            Behind a reverse proxy
           </A>
-          .
+          , in the documentation, sets up Nginx Proxy Manager, Caddy, Traefik,
+          nginx or Cloudflare step by step. Installing, every environment
+          variable and the whole of <Code>config.yaml</Code> are{" "}
+          <A href={DOCS} external>
+            there
+          </A>{" "}
+          too.
         </P>
       </Part>
     </>
@@ -337,9 +342,9 @@ export function Upgrading() {
           To go back, stop the container, copy the backup over the live
           config and run the <Code>:2.13</Code> image; 2.x refuses a 3.0
           file rather than guessing at it, and anything changed since the
-          upgrade is lost. The{" "}
-          <A href="https://github.com/boostctrl/ctrlcenter#upgrading-to-30" external>
-            README
+          upgrade is lost.{" "}
+          <A href={DOCS_PLACES.upgradeTo3} external>
+            The documentation
           </A>{" "}
           has the full table of what moved.
         </P>

@@ -1,4 +1,4 @@
-// The README's screenshots (#604), from the production build in one command:
+// The README's and the documentation's screenshots (#604, #856), from the production build in one command:
 //
 //   npm run build && npm run screenshots [-- name ...]
 //
@@ -68,8 +68,31 @@ config.widgets.find((w) => w.id === "countdown").items = [
   { label: "Server maintenance", date: day(14) },
   { label: "Fibre upgrade", date: day(32) },
 ];
-config.integrations = fakeIntegrations(fake.base);
+// A home lab that's mostly well: with every sample service connected, a dozen
+// report a problem at once.
+const SHOWN = ["sonarr", "radarr", "seerr", "tautulli", "jellyfin", "qbittorrent", "gluetun", "portainer", "truenas", "adguard", "immich", "prowlarr"];
+const integrations = fakeIntegrations(fake.base).filter((i) => SHOWN.includes(i.id));
+config.integrations = integrations;
 fs.writeFileSync(configPath, YAML.dump(config));
+
+// Ninety days of checks, with an outage now and then: the status page has
+// something to show. In the form CtrlCenter used before its database, which
+// it reads in on its first start.
+const HOUR = 3_600_000;
+const thisHour = Math.floor(Date.now() / HOUR);
+const history = { apps: {}, outages: {} };
+config.apps.forEach((app, n) => {
+  // How long ago each outage was, in hours, and how long it lasted.
+  const outages = [[[430, 2]], [], [[1210, 1], [95, 3]], [], [[1700, 5]], []][n % 6];
+  const ms = 40 + ((n * 37) % 90);
+  history.apps[app.id] = {};
+  for (let ago = 1; ago < 90 * 24; ago++) {
+    const down = outages.some(([start, hours]) => ago <= start && ago > start - hours);
+    history.apps[app.id][thisHour - ago] = down ? [0, 12] : [12, 0, 12, 12 * (ms + ((ago * 7) % 23)), ms + 60];
+  }
+  history.outages[app.id] = outages.map(([start, hours]) => [(thisHour - start) * HOUR, (thisHour - start + hours) * HOUR]);
+});
+fs.writeFileSync(path.join(dataDir, "status-history.json"), JSON.stringify(history));
 
 const port = await freePort();
 const BASE = `http://127.0.0.1:${port}`;
@@ -157,15 +180,6 @@ async function open(ctx, url, ready) {
   return page;
 }
 
-// The theme builder's card on /settings, without the corner menu: the card
-// is taller than the window, so the capture scrolls and the menu, fixed to
-// the window's corner, would land on it.
-const builderCard = async (page) => {
-  // Through the DOM: the page's CSP turns away an added style sheet.
-  await page.evaluate(() => document.querySelectorAll(".fixed.right-5.bottom-5").forEach((el) => (el.style.visibility = "hidden")));
-  return page.getByRole("heading", { name: "Theme builder" }).locator("xpath=ancestor::*[contains(concat(' ', @class, ' '), ' glass-card ')][1]");
-};
-
 const SHOTS = {
   // The home dashboard, under the README's title.
   dashboard: async () => {
@@ -177,18 +191,12 @@ const SHOTS = {
     const page = await open(await contextFor("dark"), "/?edit=1");
     await save("layout-editor", await page.screenshot());
   },
-  // The visitor's theme builder, its Themes tab and its Scene tab: the
-  // builder's own card.
+  // The themes a visitor can pick from and change.
   "theme-builder": async () => {
     const page = await open(await contextFor("dark", VIEW, false), "/account?section=look");
-    await save("theme-builder", await (await builderCard(page)).screenshot());
-  },
-  "scene-tab": async () => {
-    const page = await open(await contextFor("dark", VIEW, false), "/account?section=look");
-    const builder = await builderCard(page);
-    await builder.getByRole("tab", { name: "Scene" }).click();
-    await settle(page, 1500);
-    await save("scene-tab", await builder.screenshot());
+    await page.getByRole("heading", { name: "Theme", exact: true }).waitFor();
+    await settle(page);
+    await save("theme-builder", await page.screenshot());
   },
   status: async () => {
     const page = await open(await contextFor("dark", VIEW, false), "/status");
@@ -257,7 +265,7 @@ const SHOTS = {
     const ctx = await contextFor("dark");
     const api = (method, url, data) => ctx.request.fetch(`${BASE}${url}`, { method, headers: { Origin: BASE }, data });
     await api("PUT", "/api/integrations", [
-      ...fakeIntegrations(fake.base),
+      ...integrations,
       { id: "sonarr-4k", type: "sonarr", name: "Sonarr 4K", enabled: true, url: "http://127.0.0.1:9", username: "", password: "", apiKey: "x", allowInsecureTls: false, allowActions: false },
     ]);
     await api("POST", "/api/accounts", { id: "kim", name: "Kim Lee", role: "member", password: "a-long-first-password", requireTwoFactor: true });

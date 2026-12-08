@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Hint } from "./ui";
+import { DOCS_PLACES } from "@/lib/docs-site";
 import { helpHref } from "@/lib/help-topics";
 import { settingsCardId } from "@/lib/nav";
 import { useToast } from "./Toast";
@@ -25,15 +26,15 @@ const LABEL: Record<ChecklistLevel, string> = {
 };
 
 // Where each row is set or explained (#737): the account's own sign-in, the
-// Sign-in page, the Help's deployment notes (which point on to the README),
-// and the README's environment variables for the session secret.
+// Sign-in page, the Help's deployment notes, and the documentation's
+// environment variables for the session secret.
 const ROW_LINK: Record<string, { href: string; external?: boolean }> = {
   totp: { href: "/account?section=sign-in" },
   password: { href: "/account?section=sign-in" },
   https: { href: helpHref("security", "deployment") },
   proxy: { href: helpHref("security", "deployment") },
   "trusted-proxies": { href: helpHref("security", "deployment") },
-  secret: { href: "https://github.com/boostctrl/ctrlcenter#environment-variables", external: true },
+  secret: { href: DOCS_PLACES.environment, external: true },
   provider: { href: "/admin/sign-in" },
   forward: { href: "/admin/sign-in" },
   fallback: { href: "/admin/sign-in" },

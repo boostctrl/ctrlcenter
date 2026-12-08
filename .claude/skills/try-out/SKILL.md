@@ -63,8 +63,9 @@ nothing does.
 >
 > > <the changelog entry, word for word>
 >
-> Use it. You know only that note, the app, its Help and `README.md`. **Don't
-> read any other file in the repository.** Drive the app with short Playwright
+> Use it. You know only that note, the app, its Help, `README.md` and the
+> documentation in `site/src/content/docs/`. **Don't read any other file in
+> the repository.** Drive the app with short Playwright
 > scripts through `.claude/skills/persona-audit/browse.mjs` (its header shows
 > how; `PERSONA_INSTANCE=<instance.json>`), and open the pictures it takes:
 > most of what matters here is how it looks.

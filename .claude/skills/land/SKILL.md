@@ -32,6 +32,11 @@ the steps that get dropped at the end of a long, complex task.
    app nobody running it will notice says so instead, in a trailer:
    `Changelog: none (a refactor)`. The commit-msg hook and CI check both
    this and the closing keywords below (#809).
+   A new or changed feature updates what documents it, in the same commit:
+   the Help (`app/help/`), which the site's Guide is made from, or the site's
+   own pages (`site/src/`). If there's nothing to say there, a trailer says
+   why: `Docs: none (the page explains itself)`. After changing either, build
+   the site (`cd site && npm ci && npm run build`), which checks every link.
 5. **Deferred findings.** Anything you noticed but didn't fix — bugs, follow-up
    ideas, cleanups — becomes a GitHub issue *now*, before it evaporates with
    the conversation. Search closed issues first and reopen a match instead of

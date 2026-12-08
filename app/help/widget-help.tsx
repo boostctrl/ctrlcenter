@@ -146,9 +146,10 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           configured limits — a container can&apos;t see the rest of the
           machine, and the card won&apos;t pretend it does. Run directly on
           a machine and it reads the whole host. To get host numbers from
-          inside a container, mount the host&apos;s <code>/proc</code>{" "}
-          read-only at <code>/host/proc</code> (see the README&apos;s
-          deployment notes) and the card switches to host mode by itself.
+          inside a container, add{" "}
+          <code>/proc:/host/proc:ro</code> to its <code>volumes:</code> and
+          run <code>docker compose up -d</code>: the card switches to host
+          mode by itself.
         </P>
         <P>
           Disks are per-path either way: the app&apos;s data volume is

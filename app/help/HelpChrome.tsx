@@ -2,9 +2,9 @@
 // box, the list of topics, the line that tells a non-admin where the admin
 // guide is, and the project's own links.
 import Link from "next/link";
+import { DOCS } from "@/lib/docs-site";
 import { HELP_GROUPS, helpHref, visibleTopics } from "@/lib/help-topics";
 
-export const README = "https://github.com/boostctrl/ctrlcenter#readme";
 export const ISSUES = "https://github.com/boostctrl/ctrlcenter/issues";
 
 // A plain form: the results are the landing page's, rendered on the
@@ -66,7 +66,7 @@ export function TopicList({ isAdmin, current }: { isAdmin: boolean; current?: st
 }
 
 // What a visitor or a member is told in the admin guide's place. The
-// README is named to a visitor alone, who may be whoever runs the install,
+// documentation is named to a visitor alone, who may be whoever runs the install,
 // not yet signed in; a member isn't (#718).
 export function AdminGuideNote({ signedIn }: { signedIn: boolean }) {
   return (
@@ -84,8 +84,8 @@ export function AdminGuideNote({ signedIn }: { signedIn: boolean }) {
         <>
           {" "}
           Installing, upgrading and every environment variable are in the{" "}
-          <a href={README} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-85 underline underline-offset-2 hover:text-fg">
-            project README
+          <a href={DOCS} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-85 underline underline-offset-2 hover:text-fg">
+            documentation
           </a>
           .
         </>
@@ -94,7 +94,7 @@ export function AdminGuideNote({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-// The project's README and issues, at the foot of the help center: for
+// The documentation and the project's issues, at the foot of the help center: for
 // whoever runs the install, so an admin's alone (#718).
 export function ProjectLinks({ isAdmin }: { isAdmin: boolean }) {
   if (!isAdmin) return null;
@@ -102,8 +102,8 @@ export function ProjectLinks({ isAdmin }: { isAdmin: boolean }) {
     <footer className="flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-fg/10 pt-5 text-sm text-ink-60">
       <p>
         Installing, upgrading and every environment variable: the{" "}
-        <a href={README} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-85 underline underline-offset-2 hover:text-fg">
-          project README
+        <a href={DOCS} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-85 underline underline-offset-2 hover:text-fg">
+          documentation
         </a>
         .
       </p>

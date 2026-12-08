@@ -24,7 +24,7 @@ A typical month of admin chores:
 
 ## Done when
 Each chore is done, or they would have to go to the config file or the
-README to finish it.
+documentation to finish it.
 
 ## Budget
 45 minutes.

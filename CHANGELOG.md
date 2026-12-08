@@ -50,6 +50,13 @@ here.
   `docker.yaml` with a host and port becomes a Docker integration; one
   reached through a socket on Homepage's machine is listed as left behind,
   with why. (#750)
+- **CtrlCenter has a documentation site**:
+  [boostctrl.github.io/ctrlcenter](https://boostctrl.github.io/ctrlcenter/).
+  It covers installing it, reverse proxies, alerts on your phone, single
+  sign-on, moving from another dashboard and fixing what goes wrong, with a
+  page for every integration, a reference for `config.yaml`, and all of the
+  in-app Help to read before you install. The app's links to the README go
+  there now. (#856)
 
 ### Changed
 

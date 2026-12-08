@@ -1,0 +1,29 @@
+---
+title: Move from another dashboard
+description: Bring your apps, checks and alerts into CtrlCenter from Homepage, Dashy, Homer, Heimdall, Uptime Kuma or your browser.
+---
+
+CtrlCenter reads other dashboards' own files. Nothing you already have is replaced, and you choose what comes in.
+
+1. Get the file, from the table below.
+2. In CtrlCenter, open **Admin → Backup** and find **Bring in from another dashboard**. (During the first setup, press **Finish setup and open the importer** in the apps step.)
+3. Choose the files, or paste one, and press **Read**.
+4. Untick anything you don't want, and press **Add**.
+
+| Coming from | The file | What comes in |
+| --- | --- | --- |
+| **Homepage** | `services.yaml`, `bookmarks.yaml`, `widgets.yaml`, `docker.yaml` | Apps and their groups, bookmarks, checks, and the integrations CtrlCenter has too, with their keys |
+| **Dashy** | `conf.yml` | Apps by section, with their checks |
+| **Homer** | `config.yml` | Apps, the top links as bookmarks, and some integrations |
+| **Heimdall** | `HeimdallExport.json`, from its settings | Apps, grouped by their first tag |
+| **Uptime Kuma** | The JSON from **Settings → Backup** | Checks, and the notifications CtrlCenter can send too |
+| **A browser** | The HTML file its bookmarks export to | Bookmarks, by folder |
+
+## After importing
+
+- **Check who sees them.** Imported apps are only for people who sign in. To show them to everyone, press **Select** in **Admin → Apps**, tick them, and use **Who sees them**.
+- **Homepage's variables.** A key written `{{HOMEPAGE_VAR_NAME}}` comes in as `${HOMEPAGE_VAR_NAME}`. Give CtrlCenter's container the same variable.
+- **Uptime Kuma's checks** come in without a tile on the dashboard. Turn on **On boards** for any you want there.
+- **Uptime Kuma's push monitors** have to be added by hand, as the address to call is a new one.
+
+[Every detail of what comes in](/guide/backup/#bringing-in-another-dashboard).

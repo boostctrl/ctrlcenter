@@ -6,10 +6,11 @@
 ## Who they are
 Has run Homepage for two years (the `services.yaml` in the fixtures) and
 Uptime Kuma beside it (the backup). Tired of keeping two containers and two
-lists in step. Read CtrlCenter's README claim that it replaces both.
+lists in step. Read in CtrlCenter's documentation that it replaces both.
 
 ## What they know
-Homepage and Uptime Kuma well; the README; their own two files.
+Homepage and Uptime Kuma well; the documentation, **Move from another
+dashboard** (`start/moving-in.md`) above all; their own two files.
 
 ## Goal
 Get both into CtrlCenter and switch off the old containers with confidence:

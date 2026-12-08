@@ -37,7 +37,7 @@ describe("the app editor's check, on a proxy's error", () => {
   });
 });
 
-// #666: a name CtrlCenter's server can't resolve points to the README.
+// #666: a name CtrlCenter's server can't resolve points to the documentation.
 describe("the app editor's check, on a name not found", () => {
   beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => Response.json({}))));
   afterEach(() => vi.unstubAllGlobals());
@@ -61,17 +61,17 @@ describe("the app editor's check, on a name not found", () => {
   it("says why, and links to split-horizon DNS", () => {
     open("http");
     expect(screen.getByText(/Name not found/)).toBeTruthy();
-    const link = screen.getByRole("link", { name: "Status checks and split-horizon DNS" });
-    expect(link.getAttribute("href")).toBe("https://github.com/boostctrl/ctrlcenter#status-checks-and-split-horizon-dns");
+    const link = screen.getByRole("link", { name: "The documentation" });
+    expect(link.getAttribute("href")).toBe("https://boostctrl.github.io/ctrlcenter/start/troubleshooting/#every-app-is-down-at-once");
   });
 
   it("leaves it out for a DNS check, about the server it tests", () => {
     open("dns");
-    expect(screen.queryByRole("link", { name: "Status checks and split-horizon DNS" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "The documentation" })).toBeNull();
   });
 
   it("leaves it out for a refused connection", () => {
     open("http", { ...down, reason: "Connection refused" });
-    expect(screen.queryByRole("link", { name: "Status checks and split-horizon DNS" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "The documentation" })).toBeNull();
   });
 });

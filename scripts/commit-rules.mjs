@@ -5,6 +5,10 @@
 //   not with a `Changelog: none` trailer (a refactor, a comment, a test).
 //   The app is app/, components/, lib/, public/, the Dockerfile and Next's
 //   config, tests aside.
+// - A commit with a new or changed feature (a new entry under Added or Changed
+//   in the changelog) also changes what documents it (#856), or says why not
+//   with a `Docs: none` trailer. The documentation is the site's own pages,
+//   the in-app Help and the integrations' facts, which the site is made from.
 // - Each closing keyword names one issue. "Closes #12, #34" closes only #12,
 //   so it's refused; "Closes #12, Closes #34" passes.
 //
@@ -19,6 +23,7 @@
 // Exits 1 with what to change when a rule is broken.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { features } from "./release-checks.mjs";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
 
@@ -28,12 +33,17 @@ const APP = [/^app\//, /^components\//, /^lib\//, /^public\//, /^Dockerfile$/, /
 const NOT_APP = [/\.test\.[cm]?[jt]sx?$/, /(^|\/)__fixtures__\//, /(^|\/)__tests__\//, /\.snap$/];
 export const isApp = (file) => APP.some((r) => r.test(file)) && !NOT_APP.some((r) => r.test(file));
 
+const DOCS = [/^site\/src\//, /^app\/help\//, /^lib\/help-topics\.ts$/, /^lib\/services\/(ids\.ts|catalog\/)/, /^(README|SECURITY)\.md$/];
+const isDocs = (file) => DOCS.some((r) => r.test(file)) && !NOT_APP.some((r) => r.test(file));
+
 const SAYS_NONE = /^Changelog:\s*none\b/im;
+const SAYS_NO_DOCS = /^Docs:\s*none\b/im;
 // A keyword, then an issue, then more issues with no keyword of their own.
 const KEYWORD = String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)`;
 const LISTED = new RegExp(String.raw`${KEYWORD}:?\s+#(\d+)((?:\s*(?:,|and|&)\s*#\d+)+)`, "gi");
 
-export function problems(message, files) {
+// `added` is what the commit adds under Added and Changed in the changelog.
+export function problems(message, files, added = []) {
   const out = [];
   // What git drops from a message: its comment lines.
   const text = message
@@ -48,6 +58,12 @@ export function problems(message, files) {
         `or, if they won't notice, say why in a trailer: "Changelog: none (a refactor)".`
     );
   }
+  if (app.length > 0 && added.length > 0 && !files.some(isDocs) && !SAYS_NO_DOCS.test(text)) {
+    out.push(
+      `It adds or changes a feature ("${added[0].name}") but not the documentation: site/src/, or the Help in app/help/, ` +
+        `which the site shows too. If there's nothing to say there, say why in a trailer: "Docs: none (the page explains itself)".`
+    );
+  }
   for (const m of text.matchAll(LISTED)) {
     const rest = [...m[2].matchAll(/#(\d+)/g)].map((r) => r[1]);
     out.push(
@@ -56,6 +72,21 @@ export function problems(message, files) {
     );
   }
   return out;
+}
+
+// The entries under Added and Changed that one version of the changelog has
+// and the one before it doesn't. Each is named as git show names a file.
+function newFeatures(before, after) {
+  const at = (rev) => {
+    try {
+      return features(execFileSync("git", ["show", rev], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }));
+    } catch {
+      return []; // no such commit, or no changelog in it
+    }
+  };
+  // By name: two features can share an issue.
+  const had = new Set(at(before).map((f) => f.name));
+  return at(after).filter((f) => !had.has(f.name));
 }
 
 function report(where, found) {
@@ -73,7 +104,7 @@ function main(args) {
     if (fs.existsSync(`${gitDir}/MERGE_HEAD`)) return 0;
     const message = fs.readFileSync(args[fileFlag + 1], "utf8");
     const staged = git("diff", "--cached", "--name-only").split("\n").filter(Boolean);
-    const bad = report("This commit breaks CLAUDE.md's rules", problems(message, staged));
+    const bad = report("This commit breaks CLAUDE.md's rules", problems(message, staged, newFeatures("HEAD:CHANGELOG.md", ":CHANGELOG.md")));
     if (bad) console.error('   (git commit --no-verify skips this, for a real exception.)');
     return bad;
   }
@@ -104,7 +135,7 @@ function main(args) {
     if (/dependabot\[bot\]@users\.noreply\.github\.com$/.test(git("log", "-1", "--format=%ae", sha).trim())) continue;
     const message = git("log", "-1", "--format=%B", sha);
     const files = git("diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha).split("\n").filter(Boolean);
-    bad |= report(`${sha.slice(0, 7)} ${message.split("\n")[0]}`, problems(message, files));
+    bad |= report(`${sha.slice(0, 7)} ${message.split("\n")[0]}`, problems(message, files, newFeatures(`${sha}^:CHANGELOG.md`, `${sha}:CHANGELOG.md`)));
   }
   if (!bad) console.log(`ok    ${commits.length} commit${commits.length === 1 ? " keeps" : "s keep"} CLAUDE.md's commit rules`);
   return bad;

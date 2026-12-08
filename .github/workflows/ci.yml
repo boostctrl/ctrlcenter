@@ -55,6 +55,29 @@ jobs:
           path: smoke-screenshots/
           if-no-files-found: ignore
 
+  # The documentation site (site/, #856): every page builds, and every link
+  # between them goes somewhere. docs.yml publishes it, from main.
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            site/package-lock.json
+
+      # The app's own packages too: the guide and the integrations' pages are
+      # made from its code.
+      - run: npm ci
+      - run: npm ci
+        working-directory: site
+      - run: npm run build
+        working-directory: site
+
   # CLAUDE.md's commit rules (#809): a changelog line with each change to the
   # app, and one closing keyword per issue. The commit-msg hook checks them
   # first; this checks what arrives, an outside pull request's included.

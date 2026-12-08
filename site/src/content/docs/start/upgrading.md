@@ -1,0 +1,52 @@
+---
+title: Upgrade CtrlCenter
+description: Upgrade CtrlCenter, pick an image tag, go back to an older version, and move from 2.x to 3.0.
+---
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+A new release comes out most Sundays. The [release notes](https://github.com/boostctrl/ctrlcenter/releases) say what changed. To see which version you run, look at the foot of **Admin → Overview**.
+
+Back up the `config` folder first if you'd want to go back. [What's in it](/reference/files/).
+
+## Image tags
+
+| Tag | What you get |
+| --- | --- |
+| `latest` | The newest release |
+| `3.6` | The newest 3.6 release, fixes included |
+| `3.6.0` | That release exactly |
+| `nightly` | What's coming, built each night it changes. It can break: back up first, and don't run it where you depend on it. |
+
+## Going back
+
+1. Stop it: `docker compose down`.
+2. Put back your copy of the `config` folder.
+3. Set the older version's tag in `docker-compose.yml`, and start it again.
+
+An older version may not open a newer version's `config.yaml`, which is why you need the copy. Anything you changed since is lost.
+
+## From 2.x to 3.0
+
+There's nothing to do by hand. The first time 3.0 starts, it converts your `config.yaml` and keeps the old one beside it as `config.v2.bak.yaml`. The log and a banner in the admin say what moved.
+
+| In 2.x | In 3.0 |
+| --- | --- |
+| `settings.layout.sections` | The first board in `boards:`. Scale and spacing stay in `settings.layout`. |
+| `settings.notes`, `.countdown`, `.worldClocks`, `.systemStats`, `.calendar`, `.feeds` | One entry each in `widgets:` |
+| A bookmark's `category` | `groups:`, which apps and bookmarks name with `group:` |
+| `settings.integrations.<service>` | `integrations:`, a list, so you can have two of a kind |
+| `settings.alerts.webhookUrl`, `.type`, `.email` | The first entries in `settings.alerts.channels` |
+
+Your comments are kept, apart from those on settings that moved. Your `CTRLCENTER_*` variables keep working.
+
+To go back to 2.x, stop the container, restore the old file, and run the `2.13` image:
+
+```bash
+sudo cp config/config.v2.bak.yaml config/config.yaml
+```
+
+If the log or the banner named a dated copy (`config.v2.bak.YYYY-MM-DD.yaml`), restore that one instead.

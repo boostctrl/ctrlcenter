@@ -14,6 +14,11 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Claude Code agent worktrees: separate checkouts, linted on their own.
     ".claude/worktrees/**",
+    // The documentation site's dependencies and what it builds.
+    "site/node_modules/**",
+    "site/dist/**",
+    "site/.astro/**",
+    "site/src/generated/**",
   ]),
 ]);
 

@@ -1,0 +1,10 @@
+// The documentation site (site/, #856), and the places in it the app links to.
+// lib/docs.test.ts checks that each is there.
+export const DOCS = "https://boostctrl.github.io/ctrlcenter/";
+
+export const DOCS_PLACES = {
+  environment: `${DOCS}reference/environment/`,
+  reverseProxy: `${DOCS}start/reverse-proxy/`,
+  splitDns: `${DOCS}start/troubleshooting/#every-app-is-down-at-once`,
+  upgradeTo3: `${DOCS}start/upgrading/#from-2x-to-30`,
+} as const;
