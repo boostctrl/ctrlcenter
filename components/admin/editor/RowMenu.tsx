@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { buttonClasses } from "@/lib/buttons";
+import { placeMenu } from "./menuPlacement";
 
 // A row's "…" menu (#585): what can be done to the row without opening it.
 // It also holds the moves a drag makes (up, down, to the top, to the end),
@@ -25,7 +26,12 @@ export default function RowMenu({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const id = useId();
+
+  useLayoutEffect(() => {
+    if (open && buttonRef.current && menuRef.current) placeMenu(buttonRef.current, menuRef.current);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -81,8 +87,10 @@ export default function RowMenu({
       </button>
       {open && (
         <div
+          ref={menuRef}
           id={id}
           role="menu"
+          data-row-menu
           aria-label={label}
           className={`absolute top-full z-20 mt-1 flex max-h-[min(24rem,60vh)] flex-col overflow-y-auto rounded-xl border border-fg/10 bg-[var(--background)] p-1 shadow-lg ${
             actions.some((a) => a.hint) ? "w-72 max-w-[calc(100vw-2rem)]" : "min-w-44"

@@ -76,6 +76,12 @@ here.
   address is on a port web requests aren't allowed to use (9, 25, 6000 and
   the like) was tried again for an hour, reading **Trying again**. It now
   reads **Failed**, with the reason, straight away. (#754)
+- **A theme's ⋯ menu opens over the other themes.** In Admin → Themes it
+  opened behind the tiles below it, where most of it couldn't be seen or
+  clicked. (#845)
+- **The admin's menus stay on a phone's screen.** The last rows' ⋯ menu ended
+  under the bottom bar, with **Delete** out of reach, and **Add widget** ran
+  off the left of the screen. (#846)
 
 ## [3.6.0] - 2026-12-06
 

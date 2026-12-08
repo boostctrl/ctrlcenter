@@ -827,6 +827,12 @@ select optgroup {
     background-color: color-mix(in srgb, var(--surface-bg-hover) calc(100% * var(--fill-share)), transparent);
     box-shadow: var(--surface-shadow-hover);
   }
+  /* Each card is a layer of its own (its frost makes it one), drawn over the
+     cards before it. One with a row's menu open in it (RowMenu) comes forward,
+     or the menu would be behind the next card (#845). */
+  .glass-card:has([data-row-menu]) {
+    z-index: 20;
+  }
   /* A content widget at an explicit height (#353). The cell is exactly that
      tall but no longer clips: a scroll box clips to its square padding box,
      and the cell's cut every card shadow inside it flat. Instead the heading

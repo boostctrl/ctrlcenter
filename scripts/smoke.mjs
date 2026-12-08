@@ -697,6 +697,26 @@ async function adminAddresses(ctx) {
   }
 }
 
+// Opens a row's menu (RowMenu) and gives what in it can't be seen or clicked:
+// lines behind something else (#845), under a phone's bars or off the screen
+// (#846). Lines its own scrolling hides don't count.
+async function menuOutOfReach(page, trigger) {
+  await trigger.click();
+  const menu = page.locator("[data-row-menu]");
+  await menu.waitFor({ timeout: 5_000 });
+  return menu.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return [...el.querySelectorAll('[role="menuitem"]')]
+      .filter((item) => {
+        const b = item.getBoundingClientRect();
+        const y = (b.top + b.bottom) / 2;
+        if (y < box.top || y > box.bottom) return false;
+        return [b.left + 6, (b.left + b.right) / 2, b.right - 6].some((x) => !el.contains(document.elementFromPoint(x, y)));
+      })
+      .map((item) => item.textContent);
+  });
+}
+
 // The admin below 900px (#584): the sidebar gives way to a bar with a menu
 // button, never stacking above the page, and nothing spills sideways. Checked
 // at a tablet's width and a phone's, with the menu open for the audit. Every
@@ -761,6 +781,18 @@ async function adminNarrow(scheme, run) {
       const box = await menu.boundingBox();
       if (!box || box.x < 0 || box.x + box.width > width) failures.push(`/admin/apps at ${width}px: the menu runs off the screen`);
     });
+    // A menu opened from the last row, or from a button at the left, stays
+    // where it can be tapped (#846).
+    for (const [address, id, button] of [
+      ["/admin/apps", "apps", /^More for /],
+      ["/admin/boards", "boards", "Add widget"],
+      ["/admin/themes", "themes", /^More for /],
+    ]) {
+      await run(ctx, address, `admin-${id}-rowmenu-${name}-${scheme}`, async (page) => {
+        const lost = await menuOutOfReach(page, page.locator("main").getByRole("button", { name: button }).last());
+        if (lost.length) failures.push(`${address} at ${width}px: its menu's ${lost.join(", ")} can't be reached`);
+      });
+    }
     // The site's search finds the admin's pages and settings (#669): "/"
     // puts the keyboard in the site bar's field on a tablet; on a phone the
     // bottom bar's Search opens it.
@@ -955,6 +987,12 @@ async function themesGallery(ctx) {
       // The index of the first tile in each row.
       return [...new Set(tops)].map((t) => tops.indexOf(t));
     });
+    // The first tile's menu is over the tiles below it, not behind (#845).
+    const lost = await menuOutOfReach(page, page.locator("[data-card]").first().locator('[aria-haspopup="menu"]'));
+    if (lost.length) failures.push(`/admin/themes: the first tile's menu has ${lost.join(", ")} behind the other tiles`);
+    else console.log("ok    /admin/themes: a tile's menu opens over the other tiles");
+    await page.keyboard.press("Escape");
+
     for (const first of rows) {
       // The second tile of the row where there is one: it has a neighbour on
       // each side.
