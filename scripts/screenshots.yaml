@@ -51,10 +51,10 @@ groups:
 apps:
   - { id: plex, name: Plex, subtitle: Movies and shows, url: "https://www.plex.tv", icon: plex-alt, group: media }
   - { id: jellyfin, name: Jellyfin, subtitle: Media server, url: "https://jellyfin.org", icon: jellyfin, group: media }
+  - { id: immich, name: Immich, subtitle: Photos, url: "https://immich.app", icon: immich, group: media }
+  - { id: seerr, name: Seerr, subtitle: Requests, url: "https://seerr.dev", icon: seerr, group: media }
   - { id: sonarr, name: Sonarr, subtitle: Series, url: "https://sonarr.tv", icon: sonarr, group: media }
   - { id: radarr, name: Radarr, subtitle: Movies, url: "https://radarr.video", icon: radarr, group: media }
-  - { id: seerr, name: Seerr, subtitle: Requests, url: "https://seerr.dev", icon: seerr, group: media }
-  - { id: prowlarr, name: Prowlarr, subtitle: Indexers, url: "https://prowlarr.com", icon: prowlarr, group: media }
   - { id: proxmox, name: Proxmox, subtitle: Hypervisor, url: "https://www.proxmox.com", icon: proxmox, group: infrastructure }
   - { id: portainer, name: Portainer, subtitle: Containers, url: "https://www.portainer.io", icon: portainer, group: infrastructure }
   - { id: home-assistant, name: Home Assistant, subtitle: Automation, url: "https://www.home-assistant.io", icon: home-assistant-alt, group: infrastructure }
@@ -62,7 +62,7 @@ apps:
   - { id: pi-hole, name: Pi-hole, subtitle: DNS, url: "https://pi-hole.net", icon: pi-hole, group: infrastructure }
   - { id: tailscale, name: Tailscale, subtitle: VPN, url: "https://tailscale.com", icon: tailscale, group: infrastructure }
   - { id: nextcloud, name: Nextcloud, subtitle: Files, url: "https://nextcloud.com", icon: nextcloud, group: files }
-  - { id: photoprism, name: PhotoPrism, subtitle: Photos, url: "https://www.photoprism.app", icon: photoprism, group: files }
+  - { id: mealie, name: Mealie, subtitle: Recipes, url: "https://mealie.io", icon: mealie, group: files }
   - { id: vaultwarden, name: Vaultwarden, subtitle: Passwords, url: "https://github.com/dani-garcia/vaultwarden", icon: vaultwarden, group: files }
   - { id: paperless, name: Paperless, subtitle: Documents, url: "https://docs.paperless-ngx.com", icon: paperless-ngx, group: files }
 bookmarks:

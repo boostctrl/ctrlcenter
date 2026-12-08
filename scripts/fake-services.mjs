@@ -326,7 +326,7 @@ const TORRENTS = [
   ["Arrival.2016.1080p.BluRay.x264", "stalledUP", 1, 0],
   ["debian-13.1.0-amd64-netinst.iso", "uploading", 1, 0],
   ["Slow.Horses.S04.1080p.ATVP.WEB-DL", "pausedUP", 1, 0],
-  ["Aftersun.2022.1080p.MUBI.WEB-DL", "error", 0.33, 0],
+  ["linuxmint-22.1-cinnamon-64bit.iso", "error", 0.33, 0],
   ["Silo.S02E05.1080p.ATVP.WEB-DL", "checkingDL", 0.12, 0],
   ["Blue.Eye.Samurai.S01.1080p.NF.WEB-DL", "stalledUP", 1, 0],
   ["ubuntu-24.04.2-desktop-amd64.iso", "uploading", 1, 0],
@@ -801,7 +801,7 @@ function dockerProxy(method, path, actions) {
           Image: image,
           State: up ? "running" : state,
           Status: up ? "Up Less than a second" : status,
-          Labels: { ...(project ? { "com.docker.compose.project": project, "com.docker.compose.service": name.slice(1).replace(/^immich_/, "") } : {}), ...labels },
+          Labels: { ...(project ? { "com.docker.compose.project": project, "com.docker.compose.service": name.slice(1).replace("_", "-") } : {}), ...labels },
           Ports: ports.map(([pub, priv]) => ({ IP: "0.0.0.0", PrivatePort: priv, PublicPort: pub, Type: "tcp" })),
         };
       }),

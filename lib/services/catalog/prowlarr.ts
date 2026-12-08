@@ -7,7 +7,7 @@ export const prowlarr = defineLite({
   label: "Prowlarr",
   tagline: "Indexers",
   icon: "prowlarr",
-  group: "Media",
+  group: "Downloads",
   intro: "Its indexers, the ones failing, and its health warnings.",
   placeholder: "http://192.168.1.10:9696",
   credentials: "apiKey",

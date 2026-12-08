@@ -7,7 +7,7 @@ export const deluge = defineLite({
   label: "Deluge",
   tagline: "Downloads",
   icon: "deluge",
-  group: "Media",
+  group: "Downloads",
   intro: "Transfer speeds, and how many torrents are downloading.",
   placeholder: "http://192.168.1.10:8112",
   credentials: "apiKey",

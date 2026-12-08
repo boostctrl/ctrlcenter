@@ -187,7 +187,7 @@ fs.writeFileSync(
       editUrl: false,
       sidebar: { label: "All integrations", order: -1 },
     },
-    `An integration shows what a service itself reports: downloads, streams, storage, containers, blocked queries. CtrlCenter connects to ${ids.length} services, and to as many of each as you run.
+    `An integration shows what a service itself reports: storage, containers, streams, network clients, blocked ads. CtrlCenter connects to ${ids.length} services, and to as many of each as you run.
 
 Connect one in **Admin → Integrations → Connect a service**. Only admins see them, unless you [put a tile on a board for everyone](/guide/integrations/#who-can-see-it), and they're read-only unless you say otherwise.
 

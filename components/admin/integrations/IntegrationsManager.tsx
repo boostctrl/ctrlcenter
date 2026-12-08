@@ -6,11 +6,11 @@ import type { MonitorSnapshot } from "@/lib/monitor";
 import { SECRET_PLACEHOLDER } from "@/lib/schema";
 import {
   GUARDS_NOTHING,
-  SERVICE_IDS,
   SERVICE_META,
   alertAfterMinutes,
   guardedBy,
   integrationLabels,
+  servicesByGroup,
   type ServiceId,
 } from "@/lib/services/ids";
 import { MAX_OFFLINE_ALLOWED } from "@/lib/services/unifi-devices";
@@ -188,6 +188,11 @@ export default function IntegrationsManager({
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // The types nobody has connected (#509): one quiet row at the end.
+  const unused = servicesByGroup()
+    .flatMap((g) => g.types)
+    .filter((t) => !integrations.some((i) => i.type === t));
+
   const editor = useItemEditor<IntegrationDraft>({
     basePath: "/admin/integrations",
     initialEdit,
@@ -195,7 +200,8 @@ export default function IntegrationsManager({
     // A service found (?connect=) opens its own new one, filled in.
     initialAdd: initialAdd && !connect ? {} : undefined,
     draftOf: (target) => {
-      if (target.kind === "new") return blankIntegration((target.at as ServiceId | undefined) ?? "sonarr");
+      // Connect a service opens on the first type not connected yet.
+      if (target.kind === "new") return blankIntegration((target.at as ServiceId | undefined) ?? unused[0] ?? "adguard");
       return integrations.find((i) => i.id === target.id) ?? null;
     },
     stored: integrationPayload,
@@ -296,8 +302,6 @@ export default function IntegrationsManager({
   // The card last opened stays whatever the view (rule 5 of #585).
   const [pinned, setPinned] = useState<string | null>(null);
   const shown = cards.filter((c) => view === "all" || c.problem || c.integration.id === openId || c.integration.id === pinned);
-  // The types nobody has connected (#509): one quiet row at the end.
-  const unused = SERVICE_IDS.filter((t) => !integrations.some((i) => i.type === t));
   // The snapshot as the deck reads it: the integrations there are now, in
   // the cards' order.
   const live = ordered.flatMap((i) => byId.get(i.id) ?? []);
@@ -409,15 +413,9 @@ export default function IntegrationsManager({
                 label="Service"
                 value={draft.type}
                 onChange={(e) => set({ ...blankIntegration(e.target.value as ServiceId), name: draft.name, url: draft.url })}
-                hint={meta.intro}
+                hint={meta.lite ? `${meta.intro} A tile and a link, with no page of its own.` : meta.intro}
               >
-                {/* The full integrations, then the lighter ones (#755). */}
-                {(
-                  [
-                    ["With a page of its own", SERVICE_IDS.filter((t) => !SERVICE_META[t].lite)],
-                    ["A tile and a link", SERVICE_IDS.filter((t) => SERVICE_META[t].lite)],
-                  ] as const
-                ).map(([group, types]) => (
+                {servicesByGroup().map(({ group, types }) => (
                   <optgroup key={group} label={group}>
                     {types.map((t) => (
                       <option key={t} value={t}>
@@ -570,8 +568,8 @@ export default function IntegrationsManager({
             />
             {meta.credentials !== "none" && (
               <Hint>
-                A {meta.credentials === "apiKey" ? "key" : "password"} is stored encrypted and never shown again; leave the
-                field blank to keep the one saved. Any field can name an environment variable instead: write{" "}
+                A {meta.credentials === "apiKey" && !/password/i.test(meta.keyLabel ?? "") ? "key" : "password"} is stored
+                encrypted and never shown again{isNew ? "" : "; leave the field blank to keep the one saved"}. Any field can name an environment variable instead: write{" "}
                 <code>{`\${${envVariableExample(label, draft.type, meta.credentials)}}`}</code> and set that variable for the
                 container.
                 {legacy && <> The {legacy} variable, if set, wins over this field.</>}
@@ -733,7 +731,7 @@ export default function IntegrationsManager({
         title={isNew ? `New ${meta.label}` : label}
         statusLine={
           isNew ? (
-            "It joins the end of the grid once connected."
+            "It gets a card once connected."
           ) : (
             <>
               {content && <LiveDot state={content.state === "stale" ? "stale" : content.state === "live" ? "live" : "unreachable"} />}

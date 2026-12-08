@@ -10,7 +10,7 @@ export const transmission = defineLite({
   label: "Transmission",
   tagline: "Downloads",
   icon: "transmission",
-  group: "Media",
+  group: "Downloads",
   intro: "Transfer speeds, and how many torrents are active.",
   placeholder: "http://192.168.1.10:9091",
   credentials: "userPass",

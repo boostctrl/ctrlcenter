@@ -233,10 +233,10 @@ export function Apps() {
             container&apos;s name.
           </li>
           <li>
-            <strong>Integrations</strong>: a service running Sonarr,
-            Radarr, qBittorrent, AdGuard Home, Plex, Tautulli, Jellyfin, Seerr (or
-            Overseerr or Jellyseerr), Portainer, UniFi or Nginx Proxy
-            Manager, whoever publishes the image,
+            <strong>Integrations</strong>: a service running AdGuard
+            Home, Nginx Proxy Manager, UniFi, Portainer, Plex, Jellyfin,
+            Tautulli, Seerr (or Overseerr or Jellyseerr), Sonarr, Radarr or
+            qBittorrent, whoever publishes the image,
             is offered <strong>Connect</strong>, even once it&apos;s an app.
             That opens a new integration on{" "}
             <strong>Admin → Integrations</strong> with its address filled

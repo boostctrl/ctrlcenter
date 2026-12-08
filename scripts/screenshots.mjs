@@ -69,8 +69,10 @@ config.widgets.find((w) => w.id === "countdown").items = [
   { label: "Fibre upgrade", date: day(32) },
 ];
 // A home lab that's mostly well: with every sample service connected, a dozen
-// report a problem at once.
-const SHOWN = ["sonarr", "radarr", "seerr", "tautulli", "jellyfin", "qbittorrent", "gluetun", "portainer", "truenas", "adguard", "immich", "prowlarr"];
+// report a problem at once. The download tools are among them, but
+// not the ones with the most to report: these pictures are the first people
+// see of CtrlCenter (#876).
+const SHOWN = ["adguard", "speedtest", "truenas", "docker", "plex", "jellyfin", "seerr", "immich", "sonarr", "qbittorrent", "gluetun", "glances"];
 const integrations = fakeIntegrations(fake.base).filter((i) => SHOWN.includes(i.id));
 config.integrations = integrations;
 fs.writeFileSync(configPath, YAML.dump(config));
@@ -239,10 +241,10 @@ const SHOTS = {
     await page.waitForTimeout(2000);
     await save("monitor", await page.screenshot());
   },
-  "monitor-sonarr": async () => {
-    const page = await open(await contextFor("dark"), "/admin/integrations/sonarr");
+  "monitor-adguard": async () => {
+    const page = await open(await contextFor("dark"), "/admin/integrations/adguard");
     await page.waitForTimeout(1500);
-    await save("monitor-sonarr", await page.screenshot());
+    await save("monitor-adguard", await page.screenshot());
   },
   // The whole page, clipped to its column, in a window narrow enough that
   // the column is about 900 wide. The email preview is a frame that paints
@@ -266,7 +268,7 @@ const SHOTS = {
     const api = (method, url, data) => ctx.request.fetch(`${BASE}${url}`, { method, headers: { Origin: BASE }, data });
     await api("PUT", "/api/integrations", [
       ...integrations,
-      { id: "sonarr-4k", type: "sonarr", name: "Sonarr 4K", enabled: true, url: "http://127.0.0.1:9", username: "", password: "", apiKey: "x", allowInsecureTls: false, allowActions: false },
+      { id: "cabin-nas", type: "truenas", name: "Cabin NAS", enabled: true, url: "http://127.0.0.1:9", username: "", password: "", apiKey: "x", allowInsecureTls: false, allowActions: false },
     ]);
     await api("POST", "/api/accounts", { id: "kim", name: "Kim Lee", role: "member", password: "a-long-first-password", requireTwoFactor: true });
     await wait(8000);

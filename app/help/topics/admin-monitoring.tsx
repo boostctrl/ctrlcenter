@@ -130,9 +130,9 @@ export function Integrations() {
     <>
       <Part title="Connecting a service">
         <P>
-          Connect qBittorrent, Sonarr, Radarr, AdGuard Home, Nginx Proxy
-          Manager, Plex, Tautulli, Jellyfin, Seerr, Portainer, Docker,
-          TrueNAS, UniFi or Gluetun on the private{" "}
+          Connect TrueNAS, UniFi, Docker, Portainer, AdGuard Home, Nginx
+          Proxy Manager, Plex, Jellyfin, Tautulli, Seerr, Sonarr, Radarr,
+          qBittorrent or Gluetun on the private{" "}
           <A href="/admin/integrations">Integrations</A> page (
           <strong>Admin → Integrations</strong>) — as many of each as you
           run, each with its own name — and the same page shows them at a
@@ -150,16 +150,17 @@ export function Integrations() {
           stored key or password is never shown again: leave the field blank
           to keep it, or type to replace it. <strong>Problems</strong>{" "}
           narrows the cards to the ones that need a look. The cards start
-          out by kind (network, then storage and containers, then media);
+          out by kind (network, then storage and containers, then media, then
+          downloads);
           drag one by the grip at the bottom left of its card to put it
           anywhere, or use <strong>Move earlier</strong> and{" "}
           <strong>Move later</strong> in its settings&apos;{" "}
           <strong>Page and tile</strong> section.
           Services you haven&apos;t connected wait in one row below the cards.
           Everything updates live while the tab is open: every few
-          seconds for the busiest services (qBittorrent, Plex, Tautulli,
-          Jellyfin), up to
-          half a minute for the slower ones (Sonarr, Radarr, TrueNAS).
+          seconds for the busiest services (Plex, Jellyfin, Tautulli,
+          qBittorrent), up to
+          half a minute for the slower ones (TrueNAS, Sonarr, Radarr).
         </P>
       </Part>
       <Part title="Lighter integrations">
@@ -188,9 +189,11 @@ export function Integrations() {
       <Part title="Each service's page">
         <P>
           Open a card for that service&apos;s own page: its headline
-          numbers, then the detail. That&apos;s what&apos;s coming up and
-          what was recently grabbed or imported for Sonarr and Radarr;
-          requests waiting for approval for Seerr; who&apos;s streaming,
+          numbers, then the detail. That&apos;s pools, alerts and apps for
+          TrueNAS; clients and devices for UniFi; environments and their
+          containers for Portainer; the containers on a Docker host, one
+          failing its health check first, for Docker; the query trend and
+          most-blocked domains for AdGuard Home; who&apos;s streaming,
           the libraries, what was added lately with its artwork, the
           version and any update waiting for Plex, which connects with the
           server owner&apos;s Plex token (in Plex Web, an item&apos;s{" "}
@@ -202,12 +205,10 @@ export function Integrations() {
           one is out) and any scheduled task that failed for Jellyfin;
           each proxy host and when each certificate ends for Nginx Proxy
           Manager, which signs in as one of its users (by email and
-          password, without two-factor); every torrent for qBittorrent;
-          environments and
-          their containers for Portainer; the containers on a Docker host,
-          one failing its health check first, for Docker; pools, alerts and apps for
-          TrueNAS; the query trend and most-blocked domains for AdGuard
-          Home; and clients and devices for UniFi. If a service stops
+          password, without two-factor); requests waiting for approval for
+          Seerr; what&apos;s coming up and what was recently grabbed or
+          imported for Sonarr and Radarr; and every torrent for qBittorrent.
+          If a service stops
           answering, its page keeps showing the last data it had and says
           how old it is.
         </P>
@@ -226,29 +227,6 @@ export function Integrations() {
           the subtitles (burned into the picture), the container, or the
           bandwidth, when it plays at a lower quality than the file for a
           slow connection or because the player asked for less.
-        </P>
-      </Part>
-      <Part title="Gluetun, the VPN guard">
-        <P>
-          <strong>Gluetun</strong> is the VPN container qBittorrent is
-          often run behind, and connecting it adds a guard. Its card and
-          page show whether the tunnel is up, the address it comes out at
-          and the port it forwards. Beside a qBittorrent it also says what
-          a healthy-looking qBittorrent hides: torrents moving while the
-          tunnel is down, or from an address that isn&apos;t the
-          VPN&apos;s. The comparison needs qBittorrent 5.1 or later, which
-          reports the address it last saw itself at; that address trails a
-          change of VPN server by a few minutes, so a difference only
-          counts while data is moving. Its settings choose which
-          qBittorrent runs behind it (the first one, unless you say
-          otherwise, or none). Gluetun&apos;s control server listens on
-          port 8000 and, since 3.40, answers only to a role in its auth
-          config: give CtrlCenter an <Code>apikey</Code> role with the
-          routes <Code>GET /v1/vpn/status</Code>,{" "}
-          <Code>GET /v1/publicip/ip</Code> and{" "}
-          <Code>GET /v1/portforward</Code>, and paste the key into the
-          integration. CtrlCenter only reads; it never pauses a torrent or
-          restarts the VPN.
         </P>
       </Part>
       <Part title="Readings and history">
@@ -297,7 +275,7 @@ export function Integrations() {
         </P>
         <P>
           Any field can name an environment variable instead of holding the
-          secret: write <Code>{"${SONARR_4K_KEY}"}</Code> and set that
+          secret: write <Code>{"${JELLYFIN_KEY}"}</Code> and set that
           variable for the container. It&apos;s read on the server and never
           shown in the admin.
         </P>
@@ -338,15 +316,38 @@ export function Integrations() {
       <Part title="Actions from the page">
         <P>
           Connections are read-only by default. For{" "}
-          <strong>qBittorrent</strong>, <strong>Seerr</strong>,{" "}
-          <strong>Portainer</strong> and <strong>Docker</strong> you can turn on{" "}
+          <strong>Portainer</strong>, <strong>Docker</strong>,{" "}
+          <strong>Seerr</strong> and <strong>qBittorrent</strong> you can turn on{" "}
           <strong>Allow actions from the dashboard</strong> per integration
-          to control them from the page — pause, resume, recheck or delete torrents;
-          approve or deny requests; start, stop, or restart containers and
-          read their logs. Actions stay off until you enable them, need
+          to control them from the page — start, stop, or restart containers and
+          read their logs; approve or deny requests; pause, resume, recheck or
+          delete torrents. Actions stay off until you enable them, need
           two-factor sign-in turned on, ask before anything destructive, and
           are logged on the server. Leave the switch off and the dashboard
           can look but never touch.
+        </P>
+      </Part>
+      <Part title="Gluetun, the VPN guard">
+        <P>
+          <strong>Gluetun</strong> is the VPN container qBittorrent is
+          often run behind, and connecting it adds a guard. Its card and
+          page show whether the tunnel is up, the address it comes out at
+          and the port it forwards. Beside a qBittorrent it also says what
+          a healthy-looking qBittorrent hides: torrents moving while the
+          tunnel is down, or from an address that isn&apos;t the
+          VPN&apos;s. The comparison needs qBittorrent 5.1 or later, which
+          reports the address it last saw itself at; that address trails a
+          change of VPN server by a few minutes, so a difference only
+          counts while data is moving. Its settings choose which
+          qBittorrent runs behind it (the first one, unless you say
+          otherwise, or none). Gluetun&apos;s control server listens on
+          port 8000 and, since 3.40, answers only to a role in its auth
+          config: give CtrlCenter an <Code>apikey</Code> role with the
+          routes <Code>GET /v1/vpn/status</Code>,{" "}
+          <Code>GET /v1/publicip/ip</Code> and{" "}
+          <Code>GET /v1/portforward</Code>, and paste the key into the
+          integration. CtrlCenter only reads; it never pauses a torrent or
+          restarts the VPN.
         </P>
       </Part>
     </>

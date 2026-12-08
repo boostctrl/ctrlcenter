@@ -252,9 +252,9 @@ export function Backup() {
             <Code>docker.yaml</Code>.
             Services become apps in their groups, checked where Homepage
             checked them (<Code>siteMonitor</Code> over HTTP,{" "}
-            <Code>ping</Code> by ping); their widgets for Sonarr, Radarr,
-            qBittorrent, AdGuard Home, Plex, Tautulli, Jellyfin, Overseerr
-            or Jellyseerr, Portainer, TrueNAS, UniFi, Gluetun and the lighter
+            <Code>ping</Code> by ping); their widgets for AdGuard Home,
+            UniFi, TrueNAS, Portainer, Plex, Jellyfin, Tautulli, Overseerr or
+            Jellyseerr, Sonarr, Radarr, qBittorrent, Gluetun and the lighter
             integrations (Pi-hole, Uptime Kuma, Glances and the rest) become
             integrations, keys and all. Each Docker host in{" "}
             <Code>docker.yaml</Code> with a <Code>host</Code> and{" "}

@@ -4,7 +4,7 @@
 import type { LiteDefinitionInput } from "./schema";
 
 export const servarr = {
-  group: "Media",
+  group: "Downloads",
   intro: "The download queue, what's missing, and its health warnings.",
   credentials: "apiKey",
   liveMs: 60_000,

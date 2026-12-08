@@ -85,6 +85,12 @@ here.
     of a quiet week, and the same for a feed.
   - **A board's settings say what Ambient shows** of that board and what it
     leaves out, each with why, with a link to see it. (#847)
+- **Connect a service lists services by kind**: network, storage and
+  containers, media, then downloads. It opens on the first one you haven't
+  connected rather than on Sonarr. Until you've put the Integrations page's
+  cards in an order of your own, they go by the same kinds, so Gluetun and the
+  download tools come last there too, as Downloads does among the totals at
+  the top. (#876)
 - **Seerr's page says what you're approving and that it's done.** A request
   shows 4K and the seasons asked for, approving one says so and moves to the
   next, and with actions off it tells you where to turn them on. An
@@ -130,6 +136,10 @@ here.
 
 ### Fixed
 
+- **Connecting a service no longer says what isn't so**: that its card joins
+  the end of the page, which depended on your order, and that a blank field
+  keeps the key you saved, when there's none yet. The variable it suggests
+  for Pi-hole's password is `PI_HOLE_KEY`, not `PIHOLE_PI_HOLE_KEY`. (#876)
 - **An all-day event stays on the calendar until its day is over where you
   are.** West of Greenwich it left by the evening (bin day's reminder was gone
   by 6 PM in Chicago); east of it, yesterday's stayed into the morning.
