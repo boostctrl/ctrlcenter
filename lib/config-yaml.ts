@@ -43,14 +43,23 @@ const idOf = (v: unknown): string | undefined =>
 // Write `value` into `node`, reusing it (and its comments) where the shapes
 // agree; returns the node to keep at this position. `prev` is what this
 // position read as before the edit (undefined when unknown).
-function apply(doc: Document, node: Node, value: unknown, prev: unknown): Node {
+function apply(doc: Document, node: Node, value: unknown, prev: unknown, keep: boolean): Node {
+  // A value the edit didn't change stays as the file has it (#885). The two
+  // differ only when the read couldn't take what's written (a setting out of
+  // range reads as its default), and rewriting it as the default would erase
+  // what the person wrote without their saying so.
+  if (keep && prev !== undefined && isDeepStrictEqual(value, prev)) {
+    if (isScalar(node)) return node;
+    // Likewise a list or a section that wasn't one (`apps: {}`).
+    if (node != null && (Array.isArray(value) ? !isSeq(node) : isPlainObject(value) && !isMap(node))) return node;
+  }
   if (isPlainObject(value)) {
     if (!isMap(node)) {
       // Nothing here in the file. With the old value known, write only what
       // differs from it, so untouched defaults stay implicit.
       if (node == null && isPlainObject(prev)) {
         const map = doc.createNode({}) as YAMLMap;
-        return apply(doc, map, value, prev);
+        return apply(doc, map, value, prev, keep);
       }
       return doc.createNode(value);
     }
@@ -67,10 +76,10 @@ function apply(doc: Document, node: Node, value: unknown, prev: unknown): Node {
       if (v === undefined) continue;
       const pair = node.items.find((p) => keyOf(p.key) === k);
       if (pair) {
-        pair.value = apply(doc, pair.value, v, before?.[k]);
+        pair.value = apply(doc, pair.value, v, before?.[k], keep);
       } else if (!before || !isDeepStrictEqual(v, before[k])) {
         // Absent from the file and changed (or nothing to compare with).
-        node.add(doc.createPair(k, apply(doc, null, v, before?.[k])));
+        node.add(doc.createPair(k, apply(doc, null, v, before?.[k], keep)));
       }
     }
     return node;
@@ -96,12 +105,40 @@ function apply(doc: Document, node: Node, value: unknown, prev: unknown): Node {
     }
     const prevList = Array.isArray(prev) ? prev : [];
     const prevById = new Map(prevList.flatMap((p) => (idOf(p) ? [[idOf(p)!, p]] : [])));
-    node.items = value.map((v, i) => {
+    const items = value.map((v, i) => {
       const id = idOf(v);
       const at = id !== undefined ? byId.get(id) : old[i];
       const was = id !== undefined ? prevById.get(id) : prevList[i];
-      return at === undefined ? doc.createNode(v) : apply(doc, at, v, was);
-    }) as typeof node.items;
+      // Matched by position, `was` needn't be what `at` read as (a read
+      // that drops or merges items shifts the rest), so nothing is kept
+      // there on the strength of it.
+      return at === undefined ? doc.createNode(v) : apply(doc, at, v, was, keep && id !== undefined);
+    });
+    if (keep && Array.isArray(prev)) {
+      // A row the read left out (#885) — one with a mistake in it, so the
+      // app never saw it and the edit can't have removed it — stays in the
+      // file where it was, after the row it followed. Only in lists of
+      // records with ids, where "the app saw it" can be told; and not a row
+      // whose id the edit itself now uses (it was replaced).
+      const keyed = [...prevList, ...value].some((v) => idOf(v) !== undefined) || byId.size > 0;
+      const seen = new Set([...prevById.keys(), ...value.flatMap((v) => idOf(v) ?? [])]);
+      if (keyed) {
+        let after: unknown = null;
+        for (const item of old) {
+          // A list of records holds only mappings, so anything else in it
+          // (`- oops`) couldn't be read either.
+          const id = isMap(item) ? item.get("id") : undefined;
+          const unread = typeof id !== "string" || !seen.has(id);
+          if (!unread) {
+            if (items.includes(item)) after = item;
+            continue;
+          }
+          items.splice(after === null ? 0 : items.indexOf(after) + 1, 0, item);
+          after = item;
+        }
+      }
+    }
+    node.items = items as typeof node.items;
     return node;
   }
   // A scalar: keep the node (style, comments) when the type is unchanged.
@@ -140,16 +177,23 @@ function hasAliasesOrMerges(doc: Document): boolean {
 // afresh. `read` turns YAML text into what the app would load from it, and
 // must give back `value` for the result to be used. `prev` is what `raw`
 // read as before the edit; omit it to write every key of `value`.
+//
+// With `keepUnread` (and `prev`), what the file holds that the read couldn't
+// take survives the edit (#885): a row with a mistake in it, in a list of
+// records with ids, and a value left as written where it reads as something
+// else (a default) and the edit didn't change it. Leave it off when `prev`
+// isn't a plain read of `raw` (a shape migration's).
 export function updateYamlText(
   raw: string,
   value: unknown,
   read: (text: string) => unknown,
-  prev?: unknown
+  prev?: unknown,
+  { keepUnread = false }: { keepUnread?: boolean } = {}
 ): string | null {
   try {
     const doc = parseDocument(raw);
     if (doc.errors.length > 0 || hasAliasesOrMerges(doc)) return null;
-    doc.contents = apply(doc, doc.contents, value, prev) as typeof doc.contents;
+    doc.contents = apply(doc, doc.contents, value, prev, keepUnread && prev !== undefined) as typeof doc.contents;
     // No folding: a long URL or description stays on its line, as typed.
     const text = doc.toString({ lineWidth: 0 });
     const roundTrip = JSON.parse(JSON.stringify(read(text)));

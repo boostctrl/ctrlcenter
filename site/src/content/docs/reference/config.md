@@ -8,7 +8,7 @@ Everything you set up in the admin is saved in `config.yaml`, and you can edit e
 You never have to open this file. It's here if you'd rather keep your setup as text. [Where it is](/reference/files/).
 
 :::caution[Before you edit it]
-- **Make a copy.** An app or card with a mistake in it is skipped without a message, and the next save in the admin deletes it from the file.
+- **A mistake leaves out only what it's in.** An app, bookmark, group, card, board, integration or account with a mistake is left out of the site, and a setting that isn't valid is read as its default. The admin's **Overview** says what was left out and why, and so does the log. Saving in the admin keeps what you wrote as it is, so fixing the line in the file brings it back.
 - **Each section is in the file once.** To use an example from this page, add its lines to the section you have. A second `settings:` or `apps:` makes every page an error until you take it out.
 :::
 

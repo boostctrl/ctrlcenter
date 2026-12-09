@@ -14,11 +14,13 @@ import { troubleTitle } from "./service-errors";
 import { announcementWindowLabel, visibleAnnouncements } from "./status-announcements";
 import type { ChecklistRow } from "./security-checklist";
 import { GAVE_UP, TOO_MANY, type DeliveryEntry } from "./delivery-log-shape";
+import { DOCS_PLACES } from "./docs-site";
 
 export type OverviewLevel = "bad" | "warn" | "info";
 // `checks`: an app whose check passes on a proxy's error (#667); `alerts`:
 // a channel whose alerts aren't getting through (#753).
-export type OverviewArea = "apps" | "checks" | "integrations" | "alerts" | "people" | "security" | "discovery";
+// `config`: what config.yaml holds that couldn't be read (#885).
+export type OverviewArea = "apps" | "checks" | "integrations" | "alerts" | "people" | "security" | "discovery" | "config";
 
 // One thing to act on, with where it is fixed.
 export type AttentionItem = {
@@ -189,6 +191,8 @@ export type OverviewFacts = {
   announcements: StatusAnnouncement[];
   // The site's time zone, for the windows' wording.
   timeZone: string;
+  // What config.yaml holds that the read left out (#885): where, and why.
+  unread?: { what: string; why: string }[];
 };
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -407,6 +411,27 @@ export function buildOverview(f: OverviewFacts): Overview {
       title: r.title,
       detail: r.detail,
       ...fix,
+    });
+  }
+  // What config.yaml holds that couldn't be read (#885): left out of the
+  // site, and kept in the file at a save here, until it's fixed there.
+  const unread = f.unread ?? [];
+  if (unread.length > 0) {
+    const one = unread.length === 1;
+    attention.push({
+      id: "config:unread",
+      level: "warn",
+      area: "config",
+      title: one ? "An entry in config.yaml can't be read" : `${unread.length} entries in config.yaml can't be read`,
+      detail: `${unread
+        .slice(0, 5)
+        .map((e) => `${e.what}: ${e.why}`)
+        .join("; ")}${unread.length > 5 ? `; and ${unread.length - 5} more, in the log` : ""}. ${
+        one ? "It's" : "They're"
+      } left out of the site until fixed in the file, and saving here keeps ${one ? "it" : "them"} there as written.`,
+      where: "config.yaml",
+      action: "Open the reference",
+      href: DOCS_PLACES.configFile,
     });
   }
   // Services found on the admin's servers that wait in the Apps page's

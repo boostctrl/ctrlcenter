@@ -3,6 +3,7 @@
 export const DOCS = "https://boostctrl.github.io/ctrlcenter/";
 
 export const DOCS_PLACES = {
+  configFile: `${DOCS}reference/config/`,
   environment: `${DOCS}reference/environment/`,
   reverseProxy: `${DOCS}start/reverse-proxy/`,
   splitDns: `${DOCS}start/troubleshooting/#every-app-is-down-at-once`,

@@ -106,3 +106,40 @@ describe("updateYamlText", () => {
     expect(update("", { a: 1 })).toBe("a: 1\n");
   });
 });
+
+describe("keeping what the read couldn't take (#885)", () => {
+  const raw = [
+    "apps:",
+    "  - { id: a, name: A }",
+    "  # b has a typo",
+    "  - { id: b, nmae: B }",
+    "  - { id: c, name: C }",
+    "n: 90 # too big",
+    "",
+  ].join("\n");
+  // What the app read: b left out, n as its default.
+  const prev = { apps: [{ id: "a", name: "A" }, { id: "c", name: "C" }], n: 5 };
+  const read = (text: string) => {
+    const v = parseConfigYaml(text) as { apps: { id: string; name?: string }[]; n: number };
+    return { apps: v.apps.filter((a) => a.name !== undefined), n: v.n > 60 ? 5 : v.n };
+  };
+
+  it("keeps an unread row after the one it followed, and a value the edit didn't change", () => {
+    const value = { apps: [{ id: "c", name: "C2" }], n: 5 };
+    const out = updateYamlText(raw, value, read, prev, { keepUnread: true });
+    expect(out).toBe(["apps:", "  # b has a typo", "  - { id: b, nmae: B }", "  - { id: c, name: C2 }", "n: 90 # too big", ""].join("\n"));
+  });
+
+  it("drops them without keepUnread, as before", () => {
+    const out = updateYamlText(raw, { apps: [{ id: "c", name: "C" }], n: 5 }, read, prev);
+    expect(out).not.toContain("nmae");
+    expect(out).toContain("n: 5");
+  });
+
+  it("lets the edit replace an unread row by using its id", () => {
+    const value = { apps: [...prev.apps, { id: "b", name: "B" }], n: 5 };
+    const out = updateYamlText(raw, value, read, prev, { keepUnread: true });
+    expect(out).not.toContain("nmae");
+    expect((parseConfigYaml(out!) as { apps: unknown[] }).apps).toHaveLength(3);
+  });
+});

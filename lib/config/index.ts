@@ -12,7 +12,9 @@ export {
   replaceConfig,
   configMtime,
   NotFoundError,
+  unreadConfigEntries,
 } from "./store";
+export type { UnreadEntry } from "./unread";
 export * from "./redact";
 export * from "./settings";
 export * from "./items";

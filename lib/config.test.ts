@@ -221,6 +221,138 @@ describe("readConfigInternal", () => {
   });
 });
 
+describe("what the read can't take (#885)", () => {
+  const file = [
+    "schemaVersion: 3",
+    "settings:",
+    "  title: Home",
+    "  statusInterval: 90 # every hour and a half",
+    "  weather:",
+    "    enabled: true",
+    "    units: celsius",
+    "apps:",
+    "  - { id: one, name: One, url: \"https://one.example.com\" }",
+    "  # Two, by hand",
+    "  - { id: two, nmae: Two, url: \"https://two.example.com\" }",
+    "  - { id: three, name: Three, url: \"https://three.example.com\" }",
+    "",
+  ].join("\n");
+
+  it("reads a setting that isn't valid as its default, and says what was left out", async () => {
+    await fs.writeFile(configPath, file, "utf8");
+    const read = await config.readConfigInternal();
+    expect(read.settings.title).toBe("Home");
+    expect(read.settings.statusInterval).toBe(5);
+    // Only the field with the mistake falls back, not its section.
+    expect(read.settings.weather.enabled).toBe(true);
+    expect(read.apps.map((a) => a.id)).toEqual(["one", "three"]);
+    const unread = await config.unreadConfigEntries();
+    expect(unread.map((e) => e.what)).toEqual(["settings.statusInterval", "settings.weather.units", 'app "two"']);
+    expect(unread[2].why).toBe("name is missing");
+  });
+
+  it("keeps them in the file, as written, through a save in the admin", async () => {
+    await fs.writeFile(configPath, file, "utf8");
+    await config.updateSettings(settingsInput({ title: "Renamed" }));
+    const after = await fs.readFile(configPath, "utf8");
+    expect(after).toContain("title: Renamed");
+    expect(after).toContain("statusInterval: 90 # every hour and a half");
+    expect(after).toContain("units: celsius");
+    expect(after).toContain("# Two, by hand");
+    expect(after).toContain("{ id: two, nmae: Two");
+    // Fixed in the file, it's back.
+    await fs.writeFile(configPath, after.replace("nmae", "name"), "utf8");
+    expect((await config.readConfigInternal()).apps.map((a) => a.id)).toEqual(["one", "two", "three"]);
+  });
+
+  it("keeps an unread row where it was when the list around it changes", async () => {
+    await fs.writeFile(configPath, file, "utf8");
+    await config.deleteApp("one");
+    await config.createApp(appInput({ name: "Four", url: "https://four.example.com" }));
+    const raw = YAML.load(await fs.readFile(configPath, "utf8")) as { apps: { id: string }[] };
+    expect(raw.apps.map((a) => a.id).slice(0, 2)).toEqual(["two", "three"]);
+    expect(raw.apps).toHaveLength(3);
+  });
+
+  it("changes a setting the admin saves, even one that couldn't be read", async () => {
+    await fs.writeFile(configPath, file, "utf8");
+    await config.updateSettings(settingsInput({ statusInterval: 30 }));
+    expect(await fs.readFile(configPath, "utf8")).toContain("statusInterval: 30");
+    expect((await config.readConfigInternal()).settings.statusInterval).toBe(30);
+  });
+
+  it("names a row with no id, and a repeated id only where the read keeps one", async () => {
+    await fs.writeFile(
+      configPath,
+      YAML.dump({
+        schemaVersion: 3,
+        apps: [
+          { id: "a", name: "A", url: "https://a.example.com" },
+          { id: "a", name: "A again", url: "https://a2.example.com" },
+          { name: "No id", url: "https://n.example.com" },
+        ],
+        groups: [
+          { id: "g", name: 5 },
+          { id: "g", name: "G" },
+          { id: "g", name: "G again" },
+        ],
+      }),
+      "utf8"
+    );
+    const read = await config.readConfigInternal();
+    // Both apps named "a" are read; the second valid group "g" isn't.
+    expect(read.apps.map((a) => a.name)).toEqual(["A", "A again"]);
+    expect(read.groups.map((g) => g.name)).toEqual(["G"]);
+    expect(await config.unreadConfigEntries()).toEqual([
+      { what: "app at position 3 of apps", why: "id is missing" },
+      { what: 'group "g"', why: expect.stringMatching(/^name: /) },
+      { what: 'group "g"', why: "another row has the same id" },
+    ]);
+  });
+
+  it("keeps a row that isn't a record, and a list that isn't a list", async () => {
+    await fs.writeFile(configPath, `${file}bookmarks: {}\n`.replace('  - { id: three', "  - oops\n  - { id: three"), "utf8");
+    await config.readConfigInternal();
+    expect((await config.unreadConfigEntries()).map((e) => e.what)).toEqual(
+      expect.arrayContaining(["app at position 3 of apps", "bookmarks"])
+    );
+    await config.updateSettings(settingsInput({ title: "Renamed" }));
+    const after = await fs.readFile(configPath, "utf8");
+    expect(after).toContain("  - oops\n");
+    expect(after).toContain("bookmarks: {}");
+  });
+
+  it("keeps them, without the comments, in a file it can't edit in place", async () => {
+    await fs.writeFile(configPath, `base: &b\n  title: Home\n${file.replace("settings:\n  title: Home\n", "settings:\n  <<: *b\n")}`, "utf8");
+    await config.updateSettings(settingsInput({ title: "Renamed" }));
+    const after = YAML.load(await fs.readFile(configPath, "utf8")) as { apps: { id: string }[]; settings: { statusInterval: number } };
+    expect(after.apps.map((a) => a.id)).toEqual(["one", "two", "three"]);
+    expect(after.settings.statusInterval).toBe(90);
+    expect((await config.readConfigInternal()).settings.title).toBe("Renamed");
+  });
+
+  it("doesn't stop a save over a list the read tidies, like repeated tags", async () => {
+    await fs.writeFile(
+      configPath,
+      "schemaVersion: 3\n# mine\napps:\n  - { id: a, name: A, url: \"https://a.example.com\", tags: [TV, tv, Movies] }\n",
+      "utf8"
+    );
+    await config.updateApp("a", appInput({ name: "A2", url: "https://a.example.com" }));
+    expect(await fs.readFile(configPath, "utf8")).toContain("# mine");
+  });
+
+  it("keeps a sign-in setting with a mistake as strict as before", async () => {
+    await fs.writeFile(configPath, "schemaVersion: 3\nsettings:\n  signIn: 5\n", "utf8");
+    await expect(config.readConfigInternal()).rejects.toThrow();
+  });
+
+  it("says nothing of a file it reads whole", async () => {
+    await fs.writeFile(configPath, "schemaVersion: 3\nsettings:\n  title: Fine\n", "utf8");
+    await config.readConfigInternal();
+    expect(await config.unreadConfigEntries()).toEqual([]);
+  });
+});
+
 describe("read cache", () => {
   it("hands each caller its own copy", async () => {
     const a = await config.readConfigInternal();

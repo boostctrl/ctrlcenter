@@ -61,6 +61,10 @@ Browsers offer passkeys only over https, at a name. They don't work over plain h
 
 ## The dashboard
 
+### An app or setting I added to config.yaml isn't there
+
+It has a mistake in it, such as a misspelled key or a value out of range, so CtrlCenter left it out: an app or card isn't shown, and a setting is read as its default. Under **Needs attention**, the admin's **Overview** names each one and what's wrong with it, and the log says the same (`config.yaml has an entry CtrlCenter can't read`). Fix it in the file and reload. Saving in the admin meanwhile keeps it in the file as you wrote it.
+
 ### It's empty when I'm signed out
 
 New apps are only for people who sign in. In **Admin → Apps**, press **Select**, tick the apps, and set **Who sees them** to **Everyone**.

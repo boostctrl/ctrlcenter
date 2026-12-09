@@ -15,6 +15,7 @@ import { restoreImportSecrets, mergeImportedAccounts } from "./redact";
 import { withGroups } from "../account-groups";
 import { beginKeyRotation, decryptConfig, encryptConfig, finishKeyRotation } from "../config-crypto";
 import { globalSingleton } from "../singleton";
+import { settleSettings, unreadLine, unreadRows, type UnreadEntry } from "./unread";
 import { CONFIG_SCHEMA_VERSION, configSchema, configReadSchema, type Config } from "../schema";
 
 // turbopackIgnore: a runtime path, not a build input. Without it Next's file
@@ -49,7 +50,10 @@ type ConfigWrites = {
   migrationTask: Promise<void> | null;
   migrationFailed: boolean;
   // The last parsed read, keyed on the file's identity — see cachedRead.
-  readCache?: { key: string; config: Config; changed: boolean } | null;
+  readCache?: { key: string; config: Config; changed: boolean; unread: UnreadEntry[] } | null;
+  // What the last read said it couldn't take, so the log says it once per
+  // change of the file rather than on every read.
+  unreadLogged?: string;
 };
 const writes = globalSingleton<ConfigWrites>("__ctrlcenterConfigWrites", () => ({
   queue: Promise.resolve(),
@@ -125,22 +129,44 @@ async function loadMigrated(): Promise<{
   config: Config;
   changed: boolean;
   raw: string;
+  unread: UnreadEntry[];
 }> {
   await ensureConfigExists();
   const raw = await fs.readFile(CONFIG_PATH, "utf8");
-  const { value, changed } = migrateConfig(parseConfigYaml(raw));
-  // Lenient read: a single malformed row is dropped rather than 500-ing every
-  // page on a hand-edited file (see configReadSchema). Writes/imports stay strict.
+  const { config, changed, unread } = readText(raw);
   // The stored credentials are decrypted here (#370), so everything past the
   // file sees them as typed.
-  return { config: await decryptConfig(configReadSchema.parse(value)), changed, raw };
+  return { config: await decryptConfig(config), changed, raw, unread };
+}
+
+// Lenient read: a single malformed row is dropped, and a setting that isn't
+// valid reads as its default, rather than 500-ing every page on a
+// hand-edited file (see configReadSchema). Writes/imports stay strict. What
+// was left out is said in the log, once per version of the file, and on the
+// Overview (#885).
+function readText(raw: string): { config: Config; changed: boolean; unread: UnreadEntry[] } {
+  const { value, changed } = migrateConfig(parseConfigYaml(raw));
+  const unread: UnreadEntry[] = [];
+  const settled = settleSettings(value, unread);
+  const config = configReadSchema.parse(settled);
+  unread.push(...unreadRows(settled, config));
+  return { config, changed, unread };
+}
+
+function logUnread(unread: UnreadEntry[]): void {
+  const said = unread.map(unreadLine).join("; ");
+  if (said === (writes.unreadLogged ?? "")) return;
+  writes.unreadLogged = said;
+  if (said)
+    log.warn(
+      `config.yaml has ${unread.length === 1 ? "an entry" : `${unread.length} entries`} CtrlCenter can't read, left out until fixed: ${unread.slice(0, 20).map(unreadLine).join("; ")}${unread.length > 20 ? `; and ${unread.length - 20} more` : ""}`
+    );
 }
 
 // What config text holds, as the file has it: the read path above, minus
 // the file and minus the decryption. A write is compared and checked in this
 // form, so what lands in the file is the encrypted one.
-const readConfigText = (text: string): Config =>
-  configReadSchema.parse(migrateConfig(parseConfigYaml(text)).value);
+const readConfigText = (text: string): Config => readText(text).config;
 
 // The config as config.yaml holds it, credentials encrypted: for the
 // at-rest status in Settings → Security (#370).
@@ -157,19 +183,25 @@ export async function readConfigOnDisk(): Promise<Config> {
 // so either invalidates it. Callers get their own structuredClone, so one can't
 // mutate what the next one sees. Queue-internal writers keep calling
 // loadMigrated directly — they must see the file as it is right now.
-async function cachedRead(): Promise<{ config: Config; changed: boolean }> {
+async function cachedRead(): Promise<{ config: Config; changed: boolean; unread: UnreadEntry[] }> {
   await ensureConfigExists();
   const st = await fs.stat(CONFIG_PATH);
   const key = `${st.ino}:${st.size}:${st.mtimeMs}`;
   const hit = writes.readCache;
   if (hit && hit.key === key) {
-    return { config: structuredClone(hit.config), changed: hit.changed };
+    return { config: structuredClone(hit.config), changed: hit.changed, unread: structuredClone(hit.unread) };
   }
-  const { config, changed } = await loadMigrated();
+  const { config, changed, unread } = await loadMigrated();
+  logUnread(unread);
   // Stat-then-read can race a write: then this entry holds newer content under
   // the older key, and the next read's stat simply misses and reloads.
-  writes.readCache = { key, config: structuredClone(config), changed };
-  return { config, changed };
+  writes.readCache = { key, config: structuredClone(config), changed, unread: structuredClone(unread) };
+  return { config, changed, unread };
+}
+
+// What config.yaml holds that the read left out (#885), for the Overview.
+export async function unreadConfigEntries(): Promise<UnreadEntry[]> {
+  return (await cachedRead()).unread;
 }
 
 // The raw, unfiltered config — private apps/bookmarks and the admin credential
@@ -254,7 +286,7 @@ function dump(value: unknown): string {
 // safely, a plain dump. Either way the credentials go in encrypted (#370):
 // the change is worked out between the file as it stands and the encrypted
 // config, so a plaintext value in the file is replaced too.
-async function writeConfig(config: Config, previous?: { raw: string }): Promise<void> {
+async function writeConfig(config: Config, previous?: { raw: string; changed?: boolean }): Promise<void> {
   // Whatever version the file was read at, it's written in this build's shape.
   const validated = configSchema.parse({
     ...config,
@@ -264,9 +296,28 @@ async function writeConfig(config: Config, previous?: { raw: string }): Promise<
   let text: string | null = null;
   if (previous) {
     // Always (re)stamp the version, even into a file that left it implicit.
-    const before: Partial<Config> = readConfigText(previous.raw);
+    const read = readText(previous.raw);
+    const before: Partial<Config> = read.config;
     delete before.schemaVersion;
-    text = updateYamlText(previous.raw, onDisk, readConfigText, before);
+    // What the file holds that the read couldn't take stays in it (#885),
+    // unless this write is also the file's shape migration, whose rows
+    // aren't the file's own.
+    const keepUnread = !previous.changed;
+    text = updateYamlText(previous.raw, onDisk, readConfigText, before, { keepUnread });
+    if (text === null && keepUnread && read.unread.length > 0) {
+      // The file can't be edited in place (anchors, merge keys), and a plain
+      // dump would erase what couldn't be read. Its comments go, as with any
+      // such file, but the entries stay: the same edit, applied to the file
+      // with its anchors and merges spelled out.
+      const plain = YAML.dump(parseConfigYaml(previous.raw), { lineWidth: 100, noRefs: true });
+      text = updateYamlText(plain, onDisk, readConfigText, before, { keepUnread });
+      if (text === null) {
+        log.warn(
+          `config.yaml was saved without what CtrlCenter couldn't read in it: ${read.unread.map(unreadLine).join("; ")}. The copy before the save is in ${path.basename(CONFIG_BAK)}.`
+        );
+        await snapshotBak(previous.raw);
+      }
+    }
   }
   await writeFileAtomic(CONFIG_PATH, text ?? dump(onDisk));
 }
@@ -300,7 +351,7 @@ export async function mutate<T>(fn: (config: Config) => T): Promise<T> {
       await recordUpgrade(raw, original, migrateConfig(original).value);
     }
     const out = fn(config);
-    await writeConfig(config, { raw });
+    await writeConfig(config, { raw, changed });
     return out;
   });
   // Keep the queue alive even if this mutation failed, but don't let one
@@ -321,9 +372,9 @@ export async function resaveConfig(): Promise<void> {
 // nothing).
 export async function rotateConfigKey(): Promise<void> {
   const result = writes.queue.then(async () => {
-    const { config, raw } = await loadMigrated();
+    const { config, raw, changed } = await loadMigrated();
     await beginKeyRotation();
-    await writeConfig(config, { raw });
+    await writeConfig(config, { raw, changed });
     await finishKeyRotation();
     writes.readCache = null;
   });

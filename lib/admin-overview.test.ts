@@ -576,3 +576,24 @@ describe("the Overview names an alert channel that isn't getting through (#753)"
     expect(o.badges.alerts).toEqual({ text: "2", level: "bad" });
   });
 });
+
+describe("what config.yaml holds that can't be read (#885)", () => {
+  it("says what, and why, and where the file is explained", () => {
+    const o = buildOverview(
+      facts({ unread: [{ what: 'app "two"', why: "name: Invalid input" }, { what: "settings.statusInterval", why: "Too big" }] })
+    );
+    expect(o.attention).toEqual([
+      expect.objectContaining({
+        id: "config:unread",
+        level: "warn",
+        title: "2 entries in config.yaml can't be read",
+        detail: expect.stringMatching(/^app "two": name: Invalid input; settings\.statusInterval: Too big\. They're left out/),
+        href: expect.stringContaining("reference/config/"),
+      }),
+    ]);
+  });
+
+  it("says nothing when the file reads whole", () => {
+    expect(buildOverview(facts({ unread: [] })).attention).toEqual([]);
+  });
+});

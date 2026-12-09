@@ -80,7 +80,7 @@ const IMPORT_LISTS = [
 type Issue = z.core.$ZodIssue;
 // An issue as a clause: the field it's on (from `depth` into its path), then
 // zod's message; a custom message says it all on its own.
-const clause = (issue: Issue, depth: number): string => {
+export const issueClause = (issue: Issue, depth: number): string => {
   const field = issue.path.slice(depth).join(".");
   return field && issue.code !== "custom" ? `${field}: ${issue.message}` : issue.message;
 };
@@ -103,14 +103,14 @@ export function importListError(raw: unknown): string | null {
     const items: unknown[] = [];
     for (let i = 0; i < rows.length; i++) {
       const parsed = item.safeParse(rows[i]);
-      if (!parsed.success) return `The ${name(i)} in that file isn't valid: ${clause(parsed.error.issues[0], 0)}.`;
+      if (!parsed.success) return `The ${name(i)} in that file isn't valid: ${issueClause(parsed.error.issues[0], 0)}.`;
       items.push(parsed.data);
     }
     const checked = list.safeParse(items);
     if (checked.success) continue;
     const issue = checked.error.issues[0];
     const at = issue.path[0];
-    if (typeof at === "number") return `The ${name(at)} in that file isn't valid: ${clause(issue, 1)}.`;
+    if (typeof at === "number") return `The ${name(at)} in that file isn't valid: ${issueClause(issue, 1)}.`;
     if (issue.code === "too_big") {
       return `That file has ${rows.length} ${label}s; CtrlCenter holds at most ${issue.maximum}.`;
     }

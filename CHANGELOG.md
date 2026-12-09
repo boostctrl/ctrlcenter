@@ -153,6 +153,14 @@ here.
 - **A news story is dated by your own day.** A story from 7:58 in the evening
   in Chicago no longer reads as tomorrow's. (#851)
 - **Sonarr and Radarr tiles say "6 upcoming"**, not "6 upcomings". (#850)
+- **A mistake in `config.yaml` no longer costs you what you wrote.** An app,
+  bookmark, group, card, board, integration or account with a mistake in it
+  was left out without a word, and the next save in the admin deleted it from
+  the file, comments and all. It now stays in the file as you wrote it, and
+  the Overview's **Needs attention** and the log say what was left out and
+  why, so you can fix it.
+  A setting that isn't valid, like `statusInterval: 90`, is read as its
+  default instead of making every page an error. (#885, #859)
 - **A mistake in `config.yaml` no longer puts the file in the log**, with the
   password hashes and keys in it. The log says what's wrong and on which line.
   If you've shared a log from a time when every page said Internal Server
