@@ -9,9 +9,9 @@ To see what CtrlCenter is doing, read its log:
 docker logs --tail 100 ctrlcenter
 ```
 
-For more detail, set `LOG_LEVEL=debug` in the container's environment.
+For more detail, add `LOG_LEVEL=debug` to the `environment:` list in your Compose file (putting it in `.env` alone does nothing), then run `docker compose up -d`.
 
-## Every page says "Internal Server Error"
+## Every page says "CtrlCenter couldn't load" or "Internal Server Error"
 
 CtrlCenter can't read `config.yaml`, usually after an edit by hand. The log says which line: `config.yaml isn't valid YAML`. The usual mistakes are a section that's there twice, such as a second `settings:`, and a line indented wrongly. Fix it and reload the page. You don't need to restart.
 

@@ -15,13 +15,15 @@ TRUSTED_PROXY_HOPS=1
 
 Then run `docker compose up -d` to apply it. CtrlCenter uses this to tell visitors apart when it limits sign-in attempts. Too low or too high, and it counts the wrong address.
 
+Then close the way round the proxy. While port 3000 is open to your network, anyone who reaches it directly can claim to be any address and get past the limit on sign-in attempts. In the Compose file, take out the `ports:` lines when the proxy reaches CtrlCenter over a shared Docker network, or change them to `"127.0.0.1:3000:3000"` when the proxy runs on the same machine outside Docker.
+
 - **No proxy:** `TRUSTED_PROXY_HOPS=0`
 - **One proxy:** `TRUSTED_PROXY_HOPS=1`
 - **Cloudflare, then your proxy:** `TRUSTED_PROXY_HOPS=1`, and [one more setting](#cloudflare)
 
 ## Set up the proxy
 
-Each example sends `home.example.com` to CtrlCenter at `ctrlcenter:3000`. That name works when the proxy runs in Docker on the same machine and shares a network with CtrlCenter. If it doesn't, use your server's address instead, such as `192.168.1.10:3000`.
+Each example sends `home.example.com` to CtrlCenter at `ctrlcenter:3000`, except nginx's, which runs on the machine itself and uses `127.0.0.1:3000`. That name works when the proxy runs in Docker on the same machine and shares a network with CtrlCenter. If it doesn't, use your server's address instead, such as `192.168.1.10:3000`.
 
 To share the proxy's network, add it to CtrlCenter's Compose file, then run `docker compose up -d`. `docker network ls` lists the names.
 
@@ -72,6 +74,12 @@ Add these labels to CtrlCenter in `docker-compose.yml`. `letsencrypt` and `webse
 ### nginx
 
 ```nginx title="ctrlcenter.conf"
+server {
+    listen 80;
+    server_name home.example.com;
+    return 301 https://$host$request_uri;
+}
+
 server {
     listen 443 ssl;
     server_name home.example.com;

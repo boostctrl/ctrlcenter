@@ -7,7 +7,7 @@ Everything CtrlCenter stores is in one folder: the one mounted at `/config`, whi
 
 ## Back it up
 
-**Copy the whole folder.** This is the complete backup:
+**Copy the whole folder.** This is the complete backup, unless `CONFIG_KEY` or `SESSION_SECRET` is set in the container's environment: keep those with it, because without the same `CONFIG_KEY` the keys and passwords in `config.yaml` can't be read.
 
 ```bash
 docker compose stop
@@ -28,7 +28,8 @@ To restore it, stop CtrlCenter, put the folder back, and start it again.
 | File | What it holds |
 | --- | --- |
 | `config.yaml` | Your settings, apps, boards and accounts. [All of its settings](/reference/config/). |
-| `config.yaml.bak` | Your settings from just before the last import. One from an older version can hold two-factor secrets that aren't encrypted. |
+| `config.yaml.bak` | Your settings from just before the last import, or before an older file was rewritten for this version. One from an older version can hold two-factor secrets that aren't encrypted. |
+| `config.v2.bak.yaml` | Your settings as they were before an upgrade from 2.x, kept in case you go back. It holds keys and passwords that aren't encrypted, your password's hash and two-factor secrets, so delete it once you're settled on 3.x. |
 | `config.key` | The key that encrypts stored keys, passwords and two-factor secrets. Without it, you'd have to enter the keys and passwords again, and sign in with a recovery code. |
 | `session-secret` | Signs people's sessions. Without it, everyone signs in again. |
 | `status-history.db` | Uptime history |
@@ -39,6 +40,9 @@ To restore it, stop CtrlCenter, put the folder back, and start it again.
 | `security-events.jsonl` | The security log |
 | `alert-state.json`, `webhook-digest.json` | Alerts still open, or waiting to be sent |
 | `monitor-history.json` | The last day of readings, for the charts |
+| `notifications/` | Members' alert settings, with their email addresses |
+| `discovery.json` | Services found on your servers, and the ones you've ignored |
+| `upgrade-notice.json` | What the last upgrade changed, for the notice in the admin |
 
 Only CtrlCenter's own user can read `config.yaml`, so use `sudo` to open it on the server.
 
@@ -46,7 +50,7 @@ Only CtrlCenter's own user can read `config.yaml`, so use `sudo` to open it on t
 
 `config.yaml` is an ordinary text file, and CtrlCenter keeps your comments when it saves. If you put it in git:
 
-- Use [`${NAME}`](/reference/environment/#your-own-variables) for every key and password.
+- Use [`${NAME}`](/reference/environment/#your-own-variables) for integrations' keys and passwords, and wherever else that page says it works. Elsewhere, such as an alert channel's token or a calendar's password, `${NAME}` is sent as it's written, so leave those to the admin, where they're stored encrypted.
 - Keep the repository private. The file still holds your accounts, with their passwords hashed.
 - Leave out `config.key` and `session-secret`, but keep a copy of `config.key` somewhere safe. If you restore `config.yaml` without it, codes from your authenticator app won't work, and you'll need a recovery code.
 - If an older commit of the file has a `secret:` under `totp:` that doesn't start with `enc:`, anyone who can see the repository can make that account's codes. Turn two-factor off and on again under **My account → Sign-in** to get a new secret.

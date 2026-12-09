@@ -11,7 +11,9 @@ An admin makes one under **My account → API tokens**. It's shown once, so copy
 curl -H "Authorization: Bearer cct_…" https://home.example.com/api/status
 ```
 
-A token sees what its account sees, and can't change settings. One made as **Read and act** can also run [the actions](/guide/integrations/#actions-from-the-page) you've allowed.
+A token sees what its account sees, and can't change settings. One made as **Read and act** can also run [the actions](/guide/integrations/#actions-from-the-page) you've allowed, and read Portainer's and your Docker hosts' container lists and logs.
+
+A new token lasts 90 days unless you choose otherwise when you make it. For something that runs unattended, like the Home Assistant sensor below, choose **Never** or note when to make a new one: an expired token gets `401`.
 
 ## What you can read
 
@@ -20,8 +22,8 @@ A token sees what its account sees, and can't change settings. One made as **Rea
 | `/api/status` | Each app's status now |
 | `/api/status/history` | Each app's uptime |
 | `/api/status/history/<app id>` | One app's uptime, response times and outages |
-| `/api/apps`, `/api/bookmarks` | Your apps and bookmarks |
-| `/api/monitor` | Every integration's numbers |
+| `/api/apps`, `/api/bookmarks` | Every app and bookmark, private ones included (an admin's token only) |
+| `/api/monitor` | Every integration's numbers (an admin's token only, like the two below) |
 | `/api/monitor/<integration id>` | One integration's page |
 | `/api/monitor/<integration id>/history` | Its readings over the last day |
 
