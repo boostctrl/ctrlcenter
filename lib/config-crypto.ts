@@ -1,9 +1,10 @@
 // Stored credentials encrypted at rest (#370): every password, key and token
 // in config.yaml — the fields marked `credential` in the schemas (alert
 // channel tokens, the SMTP password, inbound webhook tokens, a calendar's
-// password) and each integration's password and API key — is written as
-// `enc:v1:` + AES-256-GCM, and decrypted when the file is read, so the rest
-// of the app sees the values as they were typed.
+// password), each integration's password and API key, and each account's
+// two-factor secret (#886) — is written as `enc:v1:` + AES-256-GCM, and
+// decrypted when the file is read, so the rest of the app sees the values as
+// they were typed.
 //
 // The key is CONFIG_KEY from the environment when it's set, else 32 random
 // bytes generated on first use into config.key beside config.yaml (owner
@@ -22,7 +23,9 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync }
 import { mapCredentials } from "./schema/meta";
 import { settingsSchema } from "./schema/settings";
 import { widgetInstanceSchema } from "./schema/instances";
+import type { TotpAuth } from "./schema/auth";
 import type { Config } from "./schema";
+import { accountsOf } from "./accounts";
 import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 
@@ -169,14 +172,45 @@ export function decryptValue(value: string, keys: readonly Buffer[]): { plain: s
   return null;
 }
 
+// Whether a value from the config is still encrypted: one no key here opened,
+// as decryptConfig leaves it.
+export const isSealed = (v: string) => v.startsWith(ENC_PREFIX);
+
 // Every credential in a config through `fn`: the schema-marked fields of
-// the settings and the widgets, and each integration's password and key.
+// the settings and the widgets, each integration's password and key, and
+// each account's two-factor secret, the one being set up included (#886).
+// The founding account's is in the file twice (lib/config/auth.ts).
 function mapConfig(config: Config, fn: (v: string) => string): Config {
+  const totp = (t: TotpAuth): TotpAuth => ({ ...t, secret: fn(t.secret), pendingSecret: fn(t.pendingSecret) });
   return {
     ...config,
     settings: mapCredentials(settingsSchema, config.settings, fn),
     widgets: config.widgets.map((w) => mapCredentials(widgetInstanceSchema, w, fn)),
     integrations: config.integrations.map((i) => ({ ...i, password: fn(i.password), apiKey: fn(i.apiKey) })),
+    auth: {
+      ...config.auth,
+      totp: totp(config.auth.totp),
+      users: config.auth.users.map((u) => ({ ...u, totp: totp(u.totp) })),
+    },
+  };
+}
+
+// A config with only the two-factor secrets in use, one per account: what
+// counts as a stored credential. A setup left half-way, or the secret of a
+// factor turned off by hand, opens nothing, and one no key opens mustn't keep
+// the key from being replaced.
+function countable(config: Config): Config {
+  const off: TotpAuth = { enabled: false, secret: "", pendingSecret: "", recoveryCodes: [] };
+  return {
+    ...config,
+    auth: {
+      ...config.auth,
+      totp: off,
+      users: accountsOf(config.auth).map((u) => ({
+        ...u,
+        totp: u.totp.enabled ? { ...u.totp, pendingSecret: "" } : off,
+      })),
+    },
   };
 }
 
@@ -191,7 +225,7 @@ export async function encryptConfig(config: Config): Promise<Config> {
   if (!current) return config;
   const sealed = sealedFor(current);
   return mapConfig(config, (v) => {
-    if (!storable(v) || v.startsWith(ENC_PREFIX)) return v;
+    if (!storable(v) || isSealed(v)) return v;
     let out = sealed.get(v);
     if (!out) {
       out = encryptValue(v, current);
@@ -208,7 +242,7 @@ export async function encryptConfig(config: Config): Promise<Config> {
 export async function decryptConfig(config: Config): Promise<Config> {
   const { current, candidates } = await keysFor(false);
   return mapConfig(config, (v) => {
-    if (!v.startsWith(ENC_PREFIX)) return v;
+    if (!isSealed(v)) return v;
     const opened = decryptValue(v, candidates);
     if (!opened) return v;
     if (current && opened.key.equals(current)) sealedFor(current).set(opened.plain, v);
@@ -223,9 +257,9 @@ export type CredentialStatus = { source: KeySource; encrypted: number; plaintext
 export async function credentialStatus(onDisk: Config): Promise<CredentialStatus> {
   const { source, candidates } = await keysFor(true);
   const status: CredentialStatus = { source, encrypted: 0, plaintext: 0, unreadable: 0 };
-  mapConfig(onDisk, (v) => {
+  mapConfig(countable(onDisk), (v) => {
     if (!storable(v)) return v;
-    if (!v.startsWith(ENC_PREFIX)) status.plaintext++;
+    if (!isSealed(v)) status.plaintext++;
     else if (decryptValue(v, candidates)) status.encrypted++;
     else status.unreadable++;
     return v;

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { viewerOf } from "@/lib/api-auth";
 import { readConfigInternal } from "@/lib/config";
-import { verifyCredentials } from "@/lib/credentials";
+import { verifyCredentials, wrongCodeMessage } from "@/lib/credentials";
 import { clientKey, pruneRateLimit, rateLimit, refundRateLimit } from "@/lib/rate-limit";
 import {
   PER_CLIENT_MAX_ATTEMPTS,
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json(
       {
-        error: result.reason === "code" ? "Invalid authentication code" : "Invalid password",
+        error: result.reason === "code" ? wrongCodeMessage(account) : "Invalid password",
         totpRequired: account.totp.enabled,
       },
       { status: 401 }

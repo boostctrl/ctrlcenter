@@ -4,7 +4,8 @@ import { z } from "zod";
 // Opt-in TOTP second factor (#198). All server-side under `auth`, so stripAuth
 // keeps it out of every public/exported config (never in a browser after
 // enrollment). `secret` is the active base32 TOTP secret; `pendingSecret`
-// holds a not-yet-confirmed secret mid-enrollment; `recoveryCodes` are the
+// holds a not-yet-confirmed secret mid-enrollment, both encrypted in
+// config.yaml (#886, lib/config-crypto.ts); `recoveryCodes` are the
 // PBKDF2 hashes of the unused one-time codes. `enabled` is the single flag the
 // login flow and the admin UI read.
 export const totpRecoveryCodeSchema = z.object({

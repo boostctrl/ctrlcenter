@@ -323,7 +323,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
           id: "credentials",
           level: "bad",
           title: "Stored credentials",
-          detail: `${n(c.unreadable)} can't be opened with the current key, so ${c.unreadable === 1 ? "it doesn't" : "they don't"} work. Bring back the key ${c.unreadable === 1 ? "it was" : "they were"} saved with (config.key, or CONFIG_KEY as CONFIG_KEY_PREVIOUS), or enter ${c.unreadable === 1 ? "it" : "them"} again.`,
+          detail: `${n(c.unreadable)} can't be opened with the current key, so ${c.unreadable === 1 ? "it doesn't" : "they don't"} work. Bring back the key ${c.unreadable === 1 ? "it was" : "they were"} saved with (config.key, or CONFIG_KEY as CONFIG_KEY_PREVIOUS), or enter ${c.unreadable === 1 ? "it" : "them"} again. An account's two-factor is turned off and set up again.`,
         }
       : c.source === "none"
         ? {

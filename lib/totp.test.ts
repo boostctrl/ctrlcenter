@@ -108,6 +108,26 @@ describe("verifyTotp", () => {
   });
 });
 
+// A secret no key here opens stays as its ciphertext (#886). Read as base32
+// with the rest skipped, it would be a secret anyone with config.yaml has.
+describe("a secret that's still encrypted", () => {
+  const sealed = "enc:v1:q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA";
+
+  it("accepts no code, not even the one its own letters make", async () => {
+    const now = 5 * 30_000;
+    const code = await totpCode(sealed, now);
+    expect(await verifyTotp(sealed, code, now)).toBe(false);
+    expect(await verifyTotpOnce(sealed, code, now)).toBe(false);
+  });
+
+  it("leaves a secret written with spaces, dashes or lower case working", async () => {
+    const now = 5 * 30_000;
+    const written = RFC_SECRET_BASE32.match(/.{1,4}/g)!.join("-").toLowerCase();
+    expect(await verifyTotp(written, RFC_HOTP[5], now)).toBe(true);
+    expect(await verifyTotp(written.replaceAll("-", " "), RFC_HOTP[5], now)).toBe(true);
+  });
+});
+
 describe("generateTotpSecret", () => {
   it("returns a 32-char base32 secret (160 bits) that its own code verifies", async () => {
     const secret = generateTotpSecret();

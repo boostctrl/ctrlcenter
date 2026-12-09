@@ -83,7 +83,8 @@ export default function StoredCredentials({ onChange }: { onChange: () => void }
       {status.unreadable > 0 && (
         <p className="text-xs text-status-down">
           Those don&apos;t work until the key they were saved with is back (as config.key, or as CONFIG_KEY_PREVIOUS), or
-          they&apos;re entered again.
+          they&apos;re entered again. An account&apos;s two-factor is turned off and set up again: yours under My account,
+          anyone else&apos;s in Accounts &amp; groups.
         </p>
       )}
       <div className="flex flex-wrap gap-2">

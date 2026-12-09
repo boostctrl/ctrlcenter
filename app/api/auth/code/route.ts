@@ -3,7 +3,7 @@ import { issueSession, setSessionCookie, verifyFlow } from "@/lib/auth";
 import { findAccount } from "@/lib/accounts";
 import { isSameOriginRequest } from "@/lib/api-auth";
 import { noteSignIn, readConfigInternal } from "@/lib/config";
-import { verifySecondFactor } from "@/lib/credentials";
+import { verifySecondFactor, wrongCodeMessage } from "@/lib/credentials";
 import { SIGNIN_CODE_COOKIE, SIGNIN_CODE_PATH, type PendingSignIn } from "@/lib/provider-signin";
 import { clientKey, rateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, chargeWrongCode, codeChecksPausedFor } from "@/lib/login-throttle";
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
     }
     await recordSecurityEvent("signin.fail", meta);
     if (chargeWrongCode()) notifySecurityEvent(await recordSecurityEvent("signin.locked", meta, CODES_LOCKED));
-    return NextResponse.json({ error: "Invalid authentication code" }, { status: 401 });
+    return NextResponse.json({ error: wrongCodeMessage(account) }, { status: 401 });
   }
   refundRateLimit(throttleKey);
   const { token } = await issueSession(request, account, { via: pending.via, groups: pending.groups });

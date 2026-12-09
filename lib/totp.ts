@@ -121,6 +121,11 @@ async function matchTotpStep(
   atMs: number
 ): Promise<number | null> {
   if (typeof token !== "string" || !/^\d{6}$/.test(token.trim())) return null;
+  // Only base32 is a secret. One still encrypted (`enc:v1:…`, the key it was
+  // saved with gone, #886) must match nothing: base32Decode skips what isn't
+  // base32, so it would make a secret of the ciphertext, which anyone who has
+  // config.yaml could make too.
+  if (!/^[A-Z2-7\s=-]+$/i.test(secretBase32)) return null;
   const code = token.trim();
   const secret = base32Decode(secretBase32);
   if (secret.length === 0) return null;

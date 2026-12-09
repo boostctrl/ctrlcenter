@@ -1,9 +1,11 @@
 import type { User } from "./schema/auth";
 import { verifyEnvPassword, verifyPasswordHash } from "./auth";
 import { usesEnvPassword } from "./accounts";
+import { isSealed } from "./config-crypto";
 import { spendTotpRecoveryCode } from "./config";
 import { verifyTotpOnce } from "./totp";
 import { verifyRecoveryCode } from "./recovery-codes";
+import { log } from "./log";
 
 // The one credential check (#366), per account (#423): the password (a
 // stored hash, else ADMIN_PASSWORD for the founding admin) and, with the
@@ -44,5 +46,20 @@ export async function verifySecondFactor(account: User, totpCode: unknown): Prom
   // on success so it can't be reused.
   const match = await verifyRecoveryCode(code, account.totp.recoveryCodes);
   if (match.matched && (await spendTotpRecoveryCode(account.id, match.matched.hash))) return { ok: true };
+  if (isSealed(account.totp.secret)) {
+    log.warn("can't read an account's two-factor secret: config.key or CONFIG_KEY isn't the key it was saved with", {
+      account: account.id,
+    });
+  }
   return { ok: false, reason: "code" };
+}
+
+// What to say of a code that didn't pass. With the account's secret under a
+// key that isn't here (#886: config.yaml restored without its config.key), no
+// code from an app can: only a recovery code gets in, or another admin
+// turning the factor off.
+export function wrongCodeMessage(account: User | null, otherwise = "Invalid authentication code"): string {
+  return account && isSealed(account.totp.secret)
+    ? "CtrlCenter can't read your two-factor secret: the key it was saved with is missing. Use a recovery code, or ask another admin to turn your two-factor off."
+    : otherwise;
 }

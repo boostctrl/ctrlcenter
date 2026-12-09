@@ -45,6 +45,12 @@ Use one of the recovery codes you saved. Without one, another admin can turn it 
 
 If you're the only admin, follow the steps above, but in step 4 set `enabled: false` under `totp:` in both places instead.
 
+### "CtrlCenter can't read your two-factor secret"
+
+`config.yaml` was put back without the `config.key` it was saved with, or `CONFIG_KEY` has changed. Put the old key back and restart.
+
+If it's gone, sign in with a recovery code, then turn two-factor off and on again under **My account → Sign-in**. You'll need a second recovery code to turn it off. If you've run out, or an admin requires two-factor of you, do what you would for [a lost authenticator](#i-lost-my-authenticator).
+
 ### Signing in brings me back to the sign-in page
 
 Your browser isn't keeping the sign-in. This happens when your proxy says the page is https and you opened it over http. Open the https address, or check that your proxy sends the right `X-Forwarded-Proto`.

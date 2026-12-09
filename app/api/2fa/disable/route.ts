@@ -3,6 +3,7 @@ import { viewerOf } from "@/lib/api-auth";
 import { requireRecentAuth } from "@/lib/reauth";
 import { disableTotp, clearAllowActions } from "@/lib/config";
 import { rateLimit, pruneRateLimit, clientKey } from "@/lib/rate-limit";
+import { wrongCodeMessage } from "@/lib/credentials";
 import { verifyTotpOnce } from "@/lib/totp";
 import { verifyRecoveryCode } from "@/lib/recovery-codes";
 import { FOUNDING_ACCOUNT_ID, totpDisableSchema } from "@/lib/schema";
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest) {
     (await verifyRecoveryCode(code, account.totp.recoveryCodes)).ok;
   if (!ok) {
     return NextResponse.json(
-      { error: "That code didn't match." },
+      { error: wrongCodeMessage(account, "That code didn't match.") },
       { status: 401 }
     );
   }

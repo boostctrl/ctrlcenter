@@ -29,7 +29,7 @@ Only `ADMIN_PASSWORD` is required.
 
 | Variable | What it does |
 | --- | --- |
-| `CONFIG_KEY` | Encrypts the keys and passwords in `config.yaml`. Set it to keep it out of the config folder. CtrlCenter makes one on first start if you don't. |
+| `CONFIG_KEY` | Encrypts the keys, passwords and two-factor secrets in `config.yaml`. Set it to keep it out of the config folder. CtrlCenter makes one on first start if you don't. |
 | `CONFIG_KEY_PREVIOUS` | The old key, while you change to a new one. Remove it after your next save. |
 | `CTRLCENTER_SMTP_PASS` | The password for email alerts. |
 | `CTRLCENTER_CALDAV_PASS` | The password for the calendar widget whose id is `calendar`. |

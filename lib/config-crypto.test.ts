@@ -111,6 +111,96 @@ describe("config.yaml at rest", () => {
     expect(widgets.api).toMatchObject({ headers: [{ name: "Authorization", value: "Bearer abc" }] });
   });
 
+  describe("two-factor secrets (#886)", () => {
+    const SECRET = "JBSWY3DPEHPK3PXP";
+    const PENDING = "KRSXG5CTMVRXEZLU";
+    const totp = (secret: string, pendingSecret = "") => ({ enabled: secret !== "", secret, pendingSecret, recoveryCodes: [] });
+    // As 3.6 wrote it: the founding admin's in both places, a member's, and a
+    // setup someone is half-way through.
+    const write = async () => {
+      await fs.writeFile(
+        configPath,
+        YAML.dump({
+          auth: {
+            totp: totp(SECRET),
+            users: [
+              { id: "admin", role: "admin", totp: totp(SECRET) },
+              { id: "sam", totp: totp("GEZDGNBVGY3TQOJQ") },
+              { id: "kim", totp: totp("", PENDING) },
+            ],
+          },
+        })
+      );
+    };
+    const status = async () => credentialStatus(await config.readConfigOnDisk());
+    const loseKey = async () => {
+      await fs.writeFile(keyFilePath(), randomBytes(32).toString("base64url"));
+      forgetConfigKeys();
+      // The config's read cache goes by the file, which hasn't changed.
+      const later = new Date(Date.now() + 5000);
+      await fs.utimes(configPath, later, later);
+    };
+
+    it("reads them as they are, and encrypts every one on the next save", async () => {
+      await write();
+      expect((await config.readConfigInternal()).auth.totp.secret).toBe(SECRET);
+      // One per account with two-factor on, though the file has the admin's twice.
+      expect(await status()).toMatchObject({ plaintext: 2, encrypted: 0 });
+      await config.resaveConfig();
+      const text = await fs.readFile(configPath, "utf8");
+      for (const secret of [SECRET, PENDING, "GEZDGNBVGY3TQOJQ"]) expect(text).not.toContain(secret);
+      expect(await status()).toMatchObject({ plaintext: 0, encrypted: 2, unreadable: 0 });
+      forgetConfigKeys();
+      const { auth } = await config.readConfigInternal();
+      expect(auth.totp.secret).toBe(SECRET);
+      expect(auth.users.map((u) => [u.totp.secret, u.totp.pendingSecret])).toEqual([
+        [SECRET, ""],
+        ["GEZDGNBVGY3TQOJQ", ""],
+        ["", PENDING],
+      ]);
+    });
+
+    it("encrypts a single 3.0 admin's, which lists no accounts", async () => {
+      await fs.writeFile(configPath, YAML.dump({ auth: { totp: totp(SECRET) } }));
+      expect(await status()).toMatchObject({ plaintext: 1 });
+      await config.resaveConfig();
+      expect(await fs.readFile(configPath, "utf8")).not.toContain(SECRET);
+      expect((await config.readConfigInternal()).auth.totp.secret).toBe(SECRET);
+    });
+
+    it("never writes a new one in plaintext", async () => {
+      await config.setTotpPendingSecret("admin", PENDING);
+      expect(await fs.readFile(configPath, "utf8")).not.toContain(PENDING);
+      await config.confirmTotpEnrollment("admin", PENDING, []);
+      expect(await fs.readFile(configPath, "utf8")).not.toContain(PENDING);
+      expect((await config.readConfigInternal()).auth.totp).toMatchObject({ enabled: true, secret: PENDING });
+    });
+
+    it("stay readable through a new key", async () => {
+      await write();
+      await config.resaveConfig();
+      await config.rotateConfigKey();
+      forgetConfigKeys();
+      expect((await config.readConfigInternal()).auth.users[1].totp.secret).toBe("GEZDGNBVGY3TQOJQ");
+      expect(await status()).toMatchObject({ encrypted: 2, unreadable: 0 });
+    });
+
+    it("are kept, and counted, when the key is lost; one that opens nothing isn't counted", async () => {
+      await write();
+      await config.resaveConfig();
+      const before = await fs.readFile(configPath, "utf8");
+      await loseKey();
+      await config.resaveConfig();
+      expect(YAML.load(await fs.readFile(configPath, "utf8"))).toEqual(YAML.load(before));
+      expect(await status()).toMatchObject({ unreadable: 2 });
+      // Turned off by hand in the file, as the site says to when locked out.
+      const off = YAML.load(before) as { auth: { totp: { enabled: boolean }; users: { totp: { enabled: boolean } }[] } };
+      for (const { totp } of [off.auth, ...off.auth.users]) totp.enabled = false;
+      await fs.writeFile(configPath, YAML.dump(off));
+      expect(await status()).toMatchObject({ unreadable: 0 });
+    });
+  });
+
   it("keeps the key beside config.yaml, readable by its owner alone", async () => {
     await save();
     expect(keyFilePath()).toBe(path.join(path.dirname(configPath), "config.key"));

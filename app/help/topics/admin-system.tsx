@@ -131,18 +131,21 @@ export function Security() {
         <P>
           <strong>Stored credentials</strong> — the passwords, keys and
           tokens kept for integrations, alert channels, inbound webhooks,
-          API widgets and calendars — are
+          API widgets and calendars, and each account&apos;s two-factor
+          secret — are
           encrypted in <Code>config.yaml</Code>, so a copy of the file on its
           own gives none of them away. The key is <Code>CONFIG_KEY</Code> when
           you set one, otherwise a random key kept in{" "}
           <Code>config.key</Code> beside the config: back the two up
-          together. <strong>Encrypt now</strong> encrypts any still in
+          together. Without the key, codes from an authenticator app stop
+          working, and you sign in with a recovery code.{" "}
+          <strong>Encrypt now</strong> encrypts any still in
           plaintext (a value typed into the file by hand works, and is
           encrypted at the next save), and <strong>Replace key</strong> saves
           every credential again under a new key. A <Code>{"${NAME}"}</Code>{" "}
           reference stays as it is. An older version of CtrlCenter can&apos;t
-          read the encrypted values: export a backup with secrets before
-          going back to one.
+          read the encrypted values: before going back to one, export a
+          backup with secrets and turn two-factor off.
         </P>
       </Part>
       <Part title="Deployment">
@@ -211,12 +214,12 @@ export function Backup() {
           calendar addresses and their credentials, email credentials and
           webhook tokens are blanked, and restoring that file onto this
           instance keeps the ones stored here. Tick <em>Include secrets</em>{" "}
-          for a complete copy, which may ask you to confirm it&apos;s you
-          first. Either
+          for a complete copy, each account&apos;s password hash and
+          two-factor secret included, which may ask you to confirm it&apos;s
+          you first. Either
           way, an API widget&apos;s address and request body are included as
           written, so keep a token there in a header or a{" "}
-          <Code>{"${NAME}"}</Code> reference. The admin password is never
-          included.
+          <Code>{"${NAME}"}</Code> reference.
         </P>
         <P>
           Icons and wallpapers you uploaded are bundled into the export

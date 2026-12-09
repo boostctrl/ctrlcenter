@@ -11,7 +11,8 @@ import { removeMemberNotifications } from "../member-notifications";
 // materialises `users` from the legacy fields (a file 3.0 wrote lists none);
 // the founding account's credential is then also written back to those
 // fields, so a 3.0.x build, which reads them and ignores `users`, signs in
-// after a rollback. `fn` gets a copy to edit and its return value comes
+// after a rollback (with two-factor on, by a recovery code: it can't read the
+// encrypted secret, #886). `fn` gets a copy to edit and its return value comes
 // back; throwing inside it writes nothing.
 async function mutateAccount<T>(id: string, fn: (account: User) => T): Promise<T> {
   return mutate((config) => {

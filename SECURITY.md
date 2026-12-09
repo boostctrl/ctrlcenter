@@ -164,9 +164,14 @@ safe.
   without integration credentials, calendar and email credentials or webhook
   tokens; restoring it onto the same instance keeps the ones stored there.
   Ticking **Include secrets** writes them in plaintext (after confirming your
-  password), so a full backup can be restored elsewhere — store that file, and
-  `config.yaml` itself, as you would any secret. The admin password hash and
-  the two-factor secret are **never** exported.
+  password), and with them each account's password hash and two-factor secret,
+  so a full backup can be restored elsewhere — store that file, and
+  `config.yaml` itself, as you would any secret.
+- **Keep `config.yaml` private, and `config.key` more so.** The passwords,
+  keys and tokens in `config.yaml`, and each account's two-factor secret, are
+  encrypted with `config.key` beside it, or with `CONFIG_KEY`. The file still
+  holds password hashes, calendar addresses and the tokens push checks report
+  with, and a copy of the whole folder has the key too.
 - **Keep credential managers out of the dashboard.** Don't point CtrlCenter at a
   secrets or password manager (e.g. Vaultwarden/Bitwarden); aggregating that
   behind one admin session is exactly the concentration of risk to avoid, and

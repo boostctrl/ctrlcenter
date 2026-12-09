@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { NO_PASSWORD_MESSAGE, issueSession, setSessionCookie } from "@/lib/auth";
 import { findAccount, mustSetUpTwoFactor, passwordConfigured } from "@/lib/accounts";
 import { noteSignIn, readConfigInternal } from "@/lib/config";
-import { verifyCredentials, type CredentialResult } from "@/lib/credentials";
+import { verifyCredentials, wrongCodeMessage, type CredentialResult } from "@/lib/credentials";
 import { FOUNDING_ACCOUNT_ID, USER_ID_PATTERN } from "@/lib/schema";
 import { rateLimit, refundRateLimit, pruneRateLimit, clientKey } from "@/lib/rate-limit";
 import {
@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
     // wrong to a caller who never sends a code.
     return NextResponse.json(
       {
-        error: result.reason === "totp-required" ? "Enter your authentication code" : "Invalid authentication code",
+        error: result.reason === "totp-required" ? "Enter your authentication code" : wrongCodeMessage(account),
         totpRequired: true,
       },
       { status: 401 }

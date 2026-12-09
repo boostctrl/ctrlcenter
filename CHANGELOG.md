@@ -191,6 +191,17 @@ here.
   under the bottom bar, with **Delete** out of reach, and **Add widget** ran
   off the left of the screen. (#846)
 
+### Security
+
+- **Two-factor secrets are encrypted in `config.yaml`.** They were in plain
+  text, so anyone who could read the file, in a git repository or a backup,
+  could make your sign-in codes. They're now encrypted like your stored
+  passwords, the next time someone signs in or saves a change. If someone else
+  may have seen your `config.yaml` or a copy of it, turn two-factor off and on
+  again for a new secret. Keep `config.key` with your backups: without it, only
+  a recovery code gets you past two-factor. Before going back to an older
+  version, turn two-factor off, or put back the config folder it had. (#886)
+
 ## [3.6.0] - 2026-12-06
 
 ### Added
