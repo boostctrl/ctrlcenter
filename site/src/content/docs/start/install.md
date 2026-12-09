@@ -79,6 +79,8 @@ CtrlCenter works without the internet, except for:
 | Icons, the first time each is used | `cdn.jsdelivr.net` |
 | Weather | `api.open-meteo.com` |
 | Alerts | the services you send them to |
+| Jellyfin's update check, when you connect Jellyfin | `api.github.com` |
+| Feeds, calendars and API cards | the addresses you give them |
 
 There's no account with us, and no telemetry. [Security](/project/security/) lists what your visitors' browsers connect to.
 
