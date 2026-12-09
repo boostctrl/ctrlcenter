@@ -209,7 +209,7 @@ widgets:
     display: gauge
     fields:
       - { label: Used, path: $.used_pct, unit: "%" }
-    thresholds: { warn: 80, critical: 95 }
+    thresholds: { warn: 80, critical: 95 }   # direction: below, for a number that's bad when low
     alerts: true
 ```
 
@@ -394,17 +394,17 @@ settings:
 | `design` | How cards look: `glass`, `aero`, `flat`, `soft`, `minimal`, `bold`, `cyber`, `clay`, `frost`, `outline`, `paper`, `gradient`, `aura`, `emboss`, `carve`, `stripe`, `sketch` or `console` |
 | `scene` | What's behind them: `aurora`, `abyss`, `nebula`, `grid`, `starfield`, `waves`, `rays`, `traces`, `dots`, `horizon`, `orbit`, `peaks`, `rain`, `fireflies`, `blueprint`, `prisms`, `petals`, `comets`, `topography`, `snow`, `embers`, `bokeh`, `beams`, `bubbles`, `glyphs` or `none` |
 | `sceneIntensity`, `sceneMotion` | How strong the scene is (0 to 100), and how it moves: `normal`, `calm` or `off` |
-| `wallpaper` | A picture: its `src`, then `blur`, `dim` (0 to 100) and `fit` (`cover`, `contain` or `tile`). `src` is a web address, a pattern (`/backgrounds/` and `linen.svg`, `hatch.svg`, `honeycomb.svg`, `grain.svg` or `vignette.svg`), or one you've uploaded (`/api/icons/` and its name in the `uploads` folder). |
+| `wallpaper` | A picture: its `src`, then `blur` (0 to 40), `dim` (0 to 100) and `fit` (`cover`, `contain` or `tile`). A value out of range leaves the whole wallpaper out. `src` is a web address, a pattern (`/backgrounds/` and `linen.svg`, `hatch.svg`, `honeycomb.svg`, `grain.svg` or `vignette.svg`), or one you've uploaded (`/api/icons/` and its name in the `uploads` folder). |
 | `font`, `headingFont` | `jakarta`, `inter`, `poppins`, `nunito`, `lora`, `jetbrains`, `outfit`, `grotesk`, `manrope`, `rubik`, `playfair` or `quicksand` |
 | `accentFrom`, `accentTo` | The accent colors. The same one twice is a solid color. |
 | `background`, `foreground` | The page and its text. Set both. |
 | `status` | Colors for `up`, `down`, `warning` and `info`. Set all four. |
 | `density` | `compact`, `comfortable` or `spacious` |
-| `tune` | Changes to the design, as a percentage of its own: `{ radius: 100, border: 100, blur: 100, shadow: 100, fill: 100, glow: 100 }`. Set all six. |
+| `tune` | Changes to the design, as a percentage of its own: `{ radius: 100, border: 100, blur: 100, shadow: 100, fill: 100, glow: 100 }`. Set all six. `radius`, `blur` and `shadow` go up to 200, `border`, `fill` and `glow` to 300. |
 
 Light mode can differ. Add `Light` to the name of any of these but `mode`: `sceneLight`, `backgroundLight`.
 
-In `themeSchedule`, `dayStart` and `nightStart` are times such as `"07:00"`, and `dayMode` and `nightMode` can be `light` or `dark`.
+In `themeSchedule`, `dayStart` and `nightStart` are times such as `"07:00"`, and `dayMode` and `nightMode` can be `light`, `dark` or `system` (the viewer's own).
 
 ### Set up in the admin
 

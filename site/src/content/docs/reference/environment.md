@@ -21,7 +21,7 @@ Only `ADMIN_PASSWORD` is required.
 | --- | --- |
 | `TRUSTED_PROXY_HOPS` | How many of your own proxies are in front. Set `0` if there are none, or visitors can dodge the limit on sign-in attempts. Default: `1`. |
 | `TRUSTED_PROXIES` | Other proxies to see past: addresses, ranges such as `10.0.0.0/8`, or `cloudflare`, separated by commas. |
-| `HSTS` | Set `1` to have browsers always use https for CtrlCenter's name and every name under it, if your proxy doesn't already say so. |
+| `HSTS` | Set `1` to have browsers always use https for CtrlCenter's name and every name under it, if your proxy doesn't already say so. It's sent only on requests that arrive over https, which behind a proxy means one that sends `X-Forwarded-Proto: https`. |
 
 [Behind a reverse proxy](/start/reverse-proxy/) explains which to use.
 
@@ -32,7 +32,7 @@ Only `ADMIN_PASSWORD` is required.
 | `CONFIG_KEY` | Encrypts the keys, passwords and two-factor secrets in `config.yaml`. Set it to keep it out of the config folder. CtrlCenter makes one on first start if you don't. If you set it on an install that already has `config.key`, keep that file until you've saved something in the admin: what's stored is encrypted with it until then. |
 | `CONFIG_KEY_PREVIOUS` | The old key, while you change to a new one. Remove it after your next save. |
 | `CTRLCENTER_SMTP_PASS` | The password for email alerts. |
-| `CTRLCENTER_CALDAV_PASS` | The password for the calendar widget whose id is `calendar`. |
+| `CTRLCENTER_CALDAV_PASS` | The password for the calendar widget whose id is `calendar`, used when that calendar has a `username`. |
 
 ## Everything else
 
@@ -42,6 +42,7 @@ Only `ADMIN_PASSWORD` is required.
 | `CTRLCENTER_WEATHER_API` | Where the server gets the weather. Point it at your own [Open-Meteo](https://open-meteo.com/en/docs) if you run one. Default: `https://api.open-meteo.com`. |
 | `CTRLCENTER_HOST_PROC` | Where the [System stats card](/guide/boards/#system-stats-card) looks for the host's `/proc`. Default: `/host/proc`. |
 | `CTRLCENTER_ICON_CACHE_MAX_BYTES` | How much space saved icons may take. Default: `67108864` (64 MB). |
+| `PORT` | The port CtrlCenter listens on inside the container. The healthcheck follows it. Default: `3000`. |
 | `LOG_LEVEL` | How much goes in the log: `debug`, `info`, `warn` or `error`. Default: `info`. |
 
 ## Your own variables
