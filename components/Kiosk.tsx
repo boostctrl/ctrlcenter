@@ -10,6 +10,9 @@ import { HOLD_MS, IDLE_MS, driftAt, isNight } from "@/lib/kiosk";
 const REFRESH_MS = 10 * 60_000;
 const HEALTH_MS = 60_000;
 const DRIFT_MS = 4 * 60_000;
+// How soon a page drawn without a source that hadn't answered yet is drawn
+// again (#883), doubling each time it still hasn't.
+export const LATE_MS = 3_000;
 
 // A board as a kiosk (#548): on a wall tablet, as a visitor sees it, with no
 // page chrome. The pointer hides when it rests, the screen is kept awake
@@ -18,11 +21,31 @@ const DRIFT_MS = 4 * 60_000;
 // been restarted, as an upgrade does. The layout drifts a few pixels every
 // few minutes and the screen dims at night, against burn-in. Holding any
 // corner for three seconds leaves, to `exit`: a hold anywhere in a corner,
-// so a tap on what's there still reaches it (#656).
-export default function Kiosk({ exit, children }: { exit: string; children: ReactNode }) {
+// so a tap on what's there still reaches it (#656). `waiting` is when the
+// server drew a page that went without something slow (the ambient view's
+// sources have a deadline, #883), and undefined when it had everything.
+export default function Kiosk({ exit, waiting, children }: { exit: string; waiting?: number; children: ReactNode }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [night, setNight] = useState(false);
+
+  // What was late is asked for again soon, and less soon each time it's
+  // still missing, up to the ordinary ten minutes.
+  const tries = useRef(0);
+  useEffect(() => {
+    if (waiting === undefined) {
+      tries.current = 0;
+      return;
+    }
+    const timer = setTimeout(
+      () => {
+        tries.current += 1;
+        router.refresh();
+      },
+      Math.min(LATE_MS * 2 ** tries.current, REFRESH_MS)
+    );
+    return () => clearTimeout(timer);
+  }, [waiting, router]);
 
   // The page is a kiosk: the stylesheet hides the pointer while it rests.
   useEffect(() => {

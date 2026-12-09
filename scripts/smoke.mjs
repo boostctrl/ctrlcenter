@@ -86,11 +86,11 @@ const SHARD = (() => {
 })();
 const SHARDS = Math.max(1, Number(process.env.SMOKE_SHARDS) || Math.min(4, Math.floor(os.availableParallelism() / 4)));
 // How long each unit takes, in seconds (each prints its time; these are from
-// a 4-shard run on 2026-12-06, and ambient's from a run of 2026-12-08 set
+// a 4-shard run on 2026-12-06, and ambient's from a run of 2026-12-09 set
 // against the others'), so the shards come out even (shardOf): the longest
 // first, each to the shard with the least so far. A unit not listed counts
 // as a minute. admin-light, the longest, sets the floor: four shards come
-// to 166, 144, 142 and 148 seconds.
+// to 166, 144, 149 and 149 seconds.
 const UNIT_SECONDS = {
   "admin-light": 166,
   "theme-matrix": 114,
@@ -98,7 +98,7 @@ const UNIT_SECONDS = {
   status: 54,
   phone: 47,
   accounts: 34,
-  ambient: 40,
+  ambient: 48,
   "public-light": 15,
   "public-dark": 15,
   "setup-upgrade": 7,
@@ -1297,6 +1297,8 @@ async function statusPhase(run) {
     await new Promise((r) => setTimeout(r, 500));
   }
   console.log(`ok    status states: ${apps.map((a) => `${a.id}=${expected[a.id]}`).join(", ")}`);
+  // With status checks on, the hallway's kiosk has its ring.
+  await ambientRing();
 
   for (const scheme of ["light", "dark"]) {
     const ctx = await browser.newContext({
@@ -1552,6 +1554,8 @@ async function addBoards() {
       { id: "hall-quiet", name: "Hallway, quiet", visibility: "public", kiosk: "ambient" },
       { id: "hall-bare", name: "Hallway, bare", visibility: "public", kiosk: "ambient" },
       { id: "hall-down", name: "Hallway, down", visibility: "public", kiosk: "ambient" },
+      // And one whose feed answers seconds late (#883).
+      { id: "hall-slow", name: "Hallway, slow", visibility: "public", kiosk: "ambient" },
     ],
   });
   if (!res.ok()) throw new Error(`adding boards failed: HTTP ${res.status()}`);
@@ -1640,6 +1644,11 @@ async function addBoards() {
       calendar("hall-quiet-week", sources.calendar.empty),
       calendar("hall-down-week", sources.calendar.broken),
       { id: "hall-news", type: "feed", title: "", urls: [sources.news.ordinary], count: 6, summaries: false },
+      // A feed that answers with no entries, and one that answers late
+      // (#883). A feed, not a calendar: /calendar reads every calendar, and
+      // would wait on it and have it read before its board is opened.
+      { id: "hall-empty-news", type: "feed", title: "Village news", urls: [sources.news.empty], count: 6, summaries: false },
+      { id: "hall-slow-news", type: "feed", title: "Late news", urls: [sources.news.slow], count: 6, summaries: false },
       {
         id: "hall-zones",
         type: "worldClocks",
@@ -1664,9 +1673,10 @@ async function addBoards() {
   // what it leaves out (#847).
   const halls = {
     hall: ["headerCard", "hall-week", "hall-news", "hall-dates", "rules", "hall-zones", "sonarr-tile", "health-api", "hall-private", "apps", "favorites"],
-    "hall-quiet": ["headerCard", "hall-quiet-week"],
+    "hall-quiet": ["headerCard", "hall-quiet-week", "hall-empty-news"],
     "hall-bare": ["clock", "hall-quiet-week"],
     "hall-down": ["headerCard", "hall-down-week"],
+    "hall-slow": ["clock", "hall-slow-news", "rules"],
   };
   for (const [id, rows] of Object.entries(halls)) {
     const hall = await ctx.request.put(`${base}/api/boards/${id}/layout`, {
@@ -1700,7 +1710,11 @@ async function addBoards() {
 // rules it's held to: what the board shows is on the screen, no box is
 // empty, and the screen is full. Then that more than fit take turns, a tap
 // holds them, a kiosk carries nothing a visitor couldn't see, and the
-// board's settings say what it shows.
+// board's settings say what it shows. And what its try-out found (#883): a
+// panel's text is never small, the Hold button is a finger's size and clear
+// of the favorites, nothing moves when the status ring arrives, a feed with
+// no entries isn't said to be unreadable, and a slow calendar doesn't hold
+// the page.
 async function ambientPhase(run) {
   const SIZES = [
     [1280, 800],
@@ -1757,6 +1771,14 @@ async function ambientPhase(run) {
           }
           if (whole === 0) wrong.push("a panel shows none of its list");
         }
+        // A panel's text is never under what a wall is read at (#883: it
+        // followed its box down to 14px whenever the top of the screen
+        // grew). The stylesheet's --amb-text.
+        const least = Math.max(0.025 * Math.min(innerWidth, innerHeight), 17);
+        for (const body of document.querySelectorAll('[data-ambient-page="on"] .ambient-panel-body')) {
+          const size = parseFloat(getComputedStyle(body).fontSize);
+          if (size < least - 0.5) wrong.push(`a panel's text is ${size}px, under the ${least}px a wall is read at`);
+        }
         return wrong;
       });
     const text = (page) => page.evaluate(() => document.querySelector(".ambient").innerText);
@@ -1777,6 +1799,8 @@ async function ambientPhase(run) {
         const all = await page.evaluate(() => document.querySelector(".ambient").textContent);
         for (const [what, words] of [
           ["the feed's headlines", "Riverside park reopens"],
+          // Where it's from, a single feed's too (#883), and how old.
+          ["a headline's source", "Local news · "],
           ["a headline's age", "hours ago"],
           ["the countdown", "Certificate renewal"],
           ["the notes card", "Rotate the offsite drive"],
@@ -1797,7 +1821,12 @@ async function ambientPhase(run) {
         const week = await days(page);
         if (week.length !== 7 || !week.every((d) => /\d+°/.test(d.text))) say("a quiet week isn't seven days of weather");
         if (week.some((d) => d.events > 0)) say("a quiet week lists an event");
-        if (/Nothing on/.test(await text(page))) say('it says "Nothing on" over a week of weather');
+        const words = await text(page);
+        if (/Nothing on/.test(words)) say('it says "Nothing on" over a week of weather');
+        // Its feed answers with no entries: read, with nothing to show,
+        // which isn't one that can't be read (#883).
+        if (/Can't read/.test(words)) say("it says a feed with no entries can't be read");
+        if ((await page.locator("[data-ambient-panel]").count()) > 0) say("a feed with no entries has a panel");
       },
       // Without the weather either, a line under the date, and no card.
       "hall-bare": async (page, say) => {
@@ -1843,6 +1872,7 @@ async function ambientPhase(run) {
     // pages of two.
     {
       const ctx = await browser.newContext({ viewport: { width: 800, height: 1280 }, timezoneId: "UTC" });
+      await ctx.addInitScript((ids) => localStorage.setItem("ctrlcenter:favorites", JSON.stringify(ids)), pins);
       const page = await ctx.newPage();
       try {
         await page.goto(`${base}/b/hall?kiosk`);
@@ -1851,6 +1881,27 @@ async function ambientPhase(run) {
         const first = await on();
         if (first !== "on off") throw new Error(`four panels upright are on pages "${first}", not two`);
         const hold = page.getByRole("button", { name: "Hold what's on show" });
+        // A finger's size, under the stage and clear of the favorites
+        // (#883: it was ten pixels, in the gap between them).
+        await page.getByRole("navigation", { name: "Favorites" }).waitFor({ timeout: 10_000 });
+        const placed = await eventually(
+          page,
+          () =>
+            page.evaluate(() => {
+              const box = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+              const button = box("button[aria-label=\"Hold what's on show\"]");
+              const stage = box("[data-ambient-stage]");
+              const favorites = box('nav[aria-label="Favorites"]');
+              if (!button || !stage || !favorites) return "it isn't on the page";
+              if (button.width < 44 || button.height < 44) return `it's ${Math.round(button.width)}x${Math.round(button.height)}px, under a finger's 44`;
+              if (button.top < stage.bottom - 0.5) return "it lies over the stage";
+              if (button.bottom > favorites.top + 0.5) return "it lies over the favorites";
+              return "";
+            }),
+          (wrong) => wrong === "",
+          5_000
+        );
+        if (!placed.ok) throw new Error(`the Hold button: ${placed.state}`);
         // A tap on a panel holds it.
         await page.locator('[data-ambient-page="on"] [data-ambient-panel]').first().click();
         if ((await hold.getAttribute("aria-pressed")) !== "true") throw new Error("a tap didn't hold what's on show");
@@ -1883,6 +1934,40 @@ async function ambientPhase(run) {
         const moving = await page.locator(".ambient-turn").evaluateAll((els) => els.filter((e) => getComputedStyle(e).transitionDuration.split(",").some((d) => parseFloat(d) > 0)).length);
         if (moving > 0) failures.push(`ambient: ${moving} parts still animate with reduced motion`);
         else console.log("ok    the ambient view swaps without animation with reduced motion");
+      } finally {
+        await ctx.close();
+      }
+    }
+
+    // A slow source doesn't hold the page (#883: a slow calendar kept the
+    // whole kiosk, the clock included, blank for twelve seconds). The
+    // board's feed answers after four: the page comes without it, not
+    // saying that it can't be read, and has its headlines soon after
+    // without being opened again. (That the status ring's late arrival
+    // moves nothing is the status phase's to see, which has status checks
+    // on: ambientRing.)
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: "UTC" });
+      const page = await ctx.newPage();
+      try {
+        // By an address nothing has read: a feed read once is kept, and an
+        // earlier phase may have opened the board.
+        const cold = await admin.request.put(`${base}/api/widgets/hall-slow-news`, {
+          headers: { Origin: base },
+          data: { id: "hall-slow-news", type: "feed", title: "Late news", urls: [`${fakeSources(fakeServices.base).news.slow}?unread=${Date.now()}`], count: 6, summaries: false },
+        });
+        if (!cold.ok()) throw new Error(`giving the slow feed a new address failed: HTTP ${cold.status()}`);
+        const html = await (await fetch(`${base}/b/hall-slow?kiosk`)).text();
+        if (!html.includes("Rotate the offsite drive")) throw new Error("the page came without the rest of the board");
+        if (html.includes("Riverside park reopens")) throw new Error("the page waited for its slow feed");
+        if (/Can(&#x27;|')t read/.test(html)) throw new Error("the page says the feed can't be read while it waits for it");
+        await page.goto(`${base}/b/hall-slow?kiosk`);
+        await page.getByText("Riverside park reopens").first().waitFor({ timeout: 40_000 });
+        if (/Can't read/.test(await text(page))) throw new Error("a feed that answered late is said to be unreadable");
+        console.log("ok    the ambient view comes without a slow feed, and has its headlines once it has answered");
+      } catch (e) {
+        await page.screenshot({ path: path.join(OUT, "ambient-slow-failed.png") }).catch(() => {});
+        failures.push(`ambient slow source: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
       } finally {
         await ctx.close();
       }
@@ -1925,6 +2010,54 @@ async function ambientPhase(run) {
     failures.push(`ambient: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
   } finally {
     await admin.close();
+  }
+}
+
+// Nothing on a kiosk's ambient view moves when its status ring arrives
+// (#883: it came after the page, and pushed the week and the panels down a
+// fifth of the screen). Its place is kept, empty, until the first poll
+// answers: here, seconds late. Run by the status phase, where status checks
+// are on and the hallway's header card has a ring to show.
+async function ambientRing() {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: "UTC" });
+  await ctx.route("**/api/status", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 4_000));
+    await route.continue().catch(() => {});
+  });
+  const page = await ctx.newPage();
+  try {
+    await page.goto(`${base}/b/hall?kiosk`);
+    const ring = page.locator("[data-ambient-ring]");
+    await ring.waitFor({ state: "attached", timeout: 10_000 });
+    // How far down each part is, and how tall. (Across, the parts beside
+    // the clock give way as its digits change with the minute.)
+    const places = () =>
+      page.evaluate(() =>
+        ["[data-ambient-ring]", '[aria-label="World clocks"]', "[data-ambient-weather]", "[data-ambient-week]", "[data-ambient-panel]"]
+          .map((part) => {
+            const box = document.querySelector(part)?.getBoundingClientRect();
+            return `${part} ${box ? `${Math.round(box.top)}+${Math.round(box.height)}` : "missing"}`;
+          })
+          .join("; ")
+      );
+    // Once the page has laid itself out, with the ring still empty.
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator("[data-ambient-panel]").first().waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(1_000);
+    const before = await places();
+    if (before.includes("missing")) throw new Error(`a part of the hallway isn't on its kiosk (${before})`);
+    if ((await ring.getAttribute("data-ambient-ring")) !== "waiting") throw new Error("the ring was filled before the first poll answered");
+    if (/\bof \d+ up\b|operational|is down/.test(await ring.innerText())) throw new Error("the ring says how things are before it knows");
+    await page.locator('[data-ambient-ring="known"]').waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(500);
+    const after = await places();
+    if (after !== before) throw new Error(`the page moved when the status ring arrived: ${before} became ${after}`);
+    console.log("ok    the ambient view keeps the status ring's place, and nothing moves when it arrives");
+  } catch (e) {
+    await page.screenshot({ path: path.join(OUT, "ambient-ring-failed.png") }).catch(() => {});
+    failures.push(`ambient ring: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  } finally {
+    await ctx.close();
   }
 }
 

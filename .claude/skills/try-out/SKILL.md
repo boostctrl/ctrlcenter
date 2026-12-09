@@ -29,7 +29,7 @@ nothing does.
    A feature of the first run wants `fresh`. The populated one has every kind
    of widget, a **Kitchen** board for a wall tablet, an **Everything** board
    with one of each, and in `instance.json` under `sources` a calendar and a
-   feed in four states: ordinary, empty, overfull and broken.
+   feed in five states: ordinary, empty, overfull, broken and slow.
 
 2. **Give it to a separate agent**, with the prompt below and nothing more:
    the changelog entry word for word, and the instance. Not the issue, the
@@ -79,7 +79,7 @@ nothing does.
 >   end up empty, or stop making sense?
 > - **Empty**: nothing to show yet, or a quiet week.
 > - **Broken**: what it reads is down, wrong or slow. `sources` in
->   `instance.json` has addresses that fail.
+>   `instance.json` has addresses that fail, and that answer late.
 > - **Overfull**: far more than it expects, and long names.
 > - **One and many** of whatever it's made of.
 > - **Where it will be used**: a phone, a desktop or a wall tablet, light and

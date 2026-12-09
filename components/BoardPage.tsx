@@ -120,7 +120,8 @@ export default async function BoardPage({
     return (
       // Polled only for the ring: a board without status asks for none.
       <StatusProvider enabled={ambient.status} incidents={incidents}>
-        <Kiosk exit={here}>
+        {/* What hadn't answered by its deadline is asked for again soon (#883). */}
+        <Kiosk exit={here} waiting={ambient.late ? ambient.now : undefined}>
           <main id="main-content">
             <h1 className="sr-only">{boardName(board)}</h1>
             <BoardTheme theme={boardTheme} />

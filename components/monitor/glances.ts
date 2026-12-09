@@ -40,6 +40,11 @@ export type SegmentTone = "pending" | "processing" | "available";
 //             are 34 characters; unset where those name it another way (a
 //             tripped VPN guard, TrueNAS's own alerts, an offline service)
 //   lines   — 1–3 readout lines beside the headline; the first is the headline
+//   counts  — what the headline counts, where the first line is the headline
+//             said again with it ("20 grabbed or imported" under "20 this
+//             week"): for a view that draws the headline large beside one
+//             line (the kiosk's ambient view, #883) to say without the
+//             figure twice
 //   visual  — the purposeful bottom visual, when the service has one
 export type Glance = {
   center: string;
@@ -48,6 +53,7 @@ export type Glance = {
   alert?: boolean;
   trouble?: string;
   lines: string[];
+  counts?: string;
   visual?: GlanceVisual;
 };
 
@@ -505,14 +511,16 @@ export const arrWeek = (d: ServiceSnapshotMap["sonarr"], now: number | null, tim
 
 const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone?: string): Glance => {
   const { thisWeek, values } = arrWeek(d, now, timeZone);
+  const counts = "grabbed or imported";
   return {
     center: String(thisWeek),
     caption: "this week",
     alert: d.health.some((h) => h.type === "error"),
     lines: [
-      `${thisWeek} grabbed or imported`,
+      `${thisWeek} ${counts}`,
       d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "Nothing upcoming",
     ],
+    counts,
     visual: { kind: "days", values },
   };
 };

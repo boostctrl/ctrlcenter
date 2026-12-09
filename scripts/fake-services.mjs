@@ -1442,11 +1442,15 @@ function readForm(req) {
 
 // --- What a household's own cards read (#848) ---
 //
-// A calendar and a news feed, each in four states: an ordinary one; an empty
-// one; one with far too much; and one that's broken (HTTP 500). And JSON for
-// an API card.
+// A calendar and a news feed, each in five states: an ordinary one; an empty
+// one; one with far too much; one that's broken (HTTP 500); and a slow one,
+// the ordinary one answered late (#883). And JSON for an API card.
 
-const SOURCE_STATES = { ordinary: "", empty: "-empty", overfull: "-overfull", broken: "-broken" };
+const SOURCE_STATES = { ordinary: "", empty: "-empty", overfull: "-overfull", broken: "-broken", slow: "-slow" };
+// How late the slow one answers: past the deadline the kiosk's ambient view
+// gives a source, and inside the time a calendar or a feed is given at all,
+// so it's late and not broken.
+export const SLOW_SOURCE_MS = 4_000;
 
 // Their addresses, for a widget's settings.
 export function fakeSources(base) {
@@ -1514,8 +1518,12 @@ function household(res, bare, now) {
   if (!match || !state) return send(res, 404, { error: "Not found" });
   if (state === "broken") return send(res, 500, { error: "Broken on purpose" });
   const calendar = match[1] === "calendar";
-  res.writeHead(200, { "content-type": calendar ? "text/calendar; charset=utf-8" : "application/rss+xml; charset=utf-8" });
-  res.end(calendar ? householdCalendar(state, now) : householdNews(state, now));
+  const answer = () => {
+    res.writeHead(200, { "content-type": calendar ? "text/calendar; charset=utf-8" : "application/rss+xml; charset=utf-8" });
+    res.end(calendar ? householdCalendar(state, now) : householdNews(state, now));
+  };
+  if (state === "slow") setTimeout(answer, SLOW_SOURCE_MS);
+  else answer();
 }
 
 function handle(req, res, actions) {

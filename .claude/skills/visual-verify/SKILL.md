@@ -84,7 +84,7 @@ doesn't offer — and either way, look at the screenshots (step 5).
    **Look at it as other people will have it**, not only as you set it up:
    on an ordinary board (the sample home's `/`, `/b/kitchen` and
    `/b/everything`), with nothing to show, with far too much, and with what
-   it reads broken. `start.mjs` puts a calendar and a feed in each of those
+   it reads broken or slow. `start.mjs` puts a calendar and a feed in each of those
    states under `sources` in `instance.json`. Write down whatever looks off,
    and fix or file it before you commit (#848).
 

@@ -62,5 +62,9 @@ describe("the sample home lab (#848)", () => {
     expect(await items(news.overfull)).toBe(15);
     expect((await fetch(calendar.broken)).status).toBe(500);
     expect((await fetch(news.broken)).status).toBe(500);
+    // And slow (#883): the ordinary ones, answered seconds late. Not waited
+    // for here; the smoke run's kiosk does.
+    expect(calendar.slow).toMatch(/\/household\/calendar-slow\.ics$/);
+    expect(news.slow).toMatch(/\/household\/news-slow\.xml$/);
   });
 });

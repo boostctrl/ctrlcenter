@@ -74,6 +74,15 @@ function clockParts(now: number, tz: string): { time: string; period: string } {
 
 const NO_DAYS: AmbientForecastDay[] = [];
 
+// Where a part beside the clock goes in the row they share on a tablet on
+// its side, and on a phone: the world clocks, the weather, then the ring.
+// Upright they're placed as they come (the header, below).
+const PLACE = {
+  zones: "order-1 wall-tall:order-none",
+  weather: "order-2 wall-tall:order-none",
+  ring: "order-3 wall-tall:order-none",
+};
+
 export default function Ambient({ data, apps }: { data: AmbientData; apps: AppItem[] }) {
   const { timezone } = useLocalePrefs();
   const now = useMinute(data.now);
@@ -109,12 +118,27 @@ export default function Ambient({ data, apps }: { data: AmbientData; apps: AppIt
   });
   const stage = hasWeek || panels.length > 0;
 
+  // The parts beside the clock, each with its place kept from the first
+  // render (#883): the ring and the weather used to arrive after the page,
+  // and push everything under them down. On a tablet on its side they share
+  // the clock's row. Upright there are two rows: the clock with one of them
+  // at the far side (the ring, else the weather, else the world clocks),
+  // and the rest under it, spread the same way. They used to wrap as they
+  // came, and huddle at the left of a row of their own.
+  const [beside, ...under] = [
+    data.status ? <StatusRing key="ring" apps={apps} /> : null,
+    data.weather ? <Weather key="weather" current={forecast?.current ?? null} place={placeName(location)} units={units} /> : null,
+    data.clocks.length > 0 ? <WorldClocks key="zones" clocks={data.clocks} now={now} home={timezone} /> : null,
+  ].filter((part) => part !== null);
+  // With nothing else on the board, the clock is the page, in its middle.
+  const only = !stage && !data.favorites;
+
   return (
     // On a wall, the screen and no more: what doesn't fit takes its turn,
     // not a scroll. On a phone it scrolls.
     <div className="ambient flex min-h-dvh flex-col gap-[var(--amb-gap)] p-[4vmin] wall:h-dvh wall:min-h-0 wall:p-[3vmin]">
-      <header className={`flex flex-wrap items-end justify-between gap-x-[4vmin] gap-y-[2.5vmin] ${stage || data.favorites ? "" : "my-auto justify-center"}`}>
-        <div className="flex flex-wrap items-end gap-x-[4vmin] gap-y-[2vmin]">
+      <header className={`flex flex-wrap items-center gap-x-[4vmin] gap-y-[2.5vmin] ${only ? "my-auto justify-center" : "justify-between"}`}>
+        <div className={`contents wall-tall:flex wall-tall:w-full wall-tall:items-center wall-tall:gap-x-[4vmin] ${only ? "wall-tall:justify-center" : "wall-tall:justify-between"}`}>
           <div>
             <p className="flex items-baseline gap-[1.5vmin] leading-none font-semibold tracking-tight">
               <span className="text-[clamp(4.5rem,13vmin,10rem)] tabular-nums">{time}</span>
@@ -122,28 +146,37 @@ export default function Ambient({ data, apps }: { data: AmbientData; apps: AppIt
             </p>
             <p className="mt-[1.5vmin] text-[clamp(1.25rem,3.5vmin,2rem)] leading-tight text-ink-70">{date}</p>
             {quiet && <p className="mt-[1vmin] text-[clamp(1rem,2.6vmin,1.5rem)] text-ink-60">Nothing on this week</p>}
+          </div>
+          {beside}
+        </div>
+        {under.length > 0 && (
+          <div
+            className={`contents wall-tall:flex wall-tall:w-full wall-tall:flex-wrap wall-tall:items-center wall-tall:gap-x-[4vmin] wall-tall:gap-y-[2.5vmin] ${
+              only ? "wall-tall:justify-center" : "wall-tall:justify-between"
+            }`}
+          >
+            {under}
+          </div>
+        )}
+        {data.troubles.length > 0 && (
+          // Said, not left as an empty box or as "nothing on": in a line of
+          // their own under the clock's row, so they move nothing in it
+          // (#883: under the date, they pushed the world clocks out of line).
+          <ul className="order-last flex w-full flex-wrap gap-x-[4vmin] gap-y-[0.8vmin]">
             {data.troubles.map((trouble) => (
-              // Said, not left as an empty box or as "nothing on".
-              <p key={trouble} data-ambient-trouble className="mt-[1vmin] flex items-baseline gap-[1vmin] text-[clamp(1rem,2.6vmin,1.5rem)] text-ink-80">
+              <li key={trouble} data-ambient-trouble className="flex items-baseline gap-[1vmin] text-[clamp(1rem,2.6vmin,1.5rem)] leading-tight text-ink-80">
                 <span aria-hidden className="font-bold text-status-warning">
                   !
                 </span>
                 {trouble}
-              </p>
+              </li>
             ))}
-          </div>
-          {data.clocks.length > 0 && <WorldClocks clocks={data.clocks} now={now} home={timezone} />}
-        </div>
-        {((data.weather && forecast) || data.status) && (
-          <div className="flex flex-wrap items-end gap-x-[4vmin] gap-y-[2.5vmin]">
-            {data.weather && forecast && <Weather current={forecast.current} place={placeName(location)} units={units} />}
-            {data.status && <StatusRing apps={apps} />}
-          </div>
+          </ul>
         )}
       </header>
 
       {stage && (
-        <Stage week={hasWeek ? (large) => <Week days={days} forecast={daily} current={forecast?.current} large={large} /> : null} panels={panels} />
+        <Stage week={hasWeek ? (large) => <Week days={days} forecast={daily} current={forecast?.current} large={large} /> : null} quiet={!busy} panels={panels} />
       )}
 
       {data.favorites && <Favorites apps={apps} among={data.favoriteIds} />}
@@ -151,12 +184,32 @@ export default function Ambient({ data, apps }: { data: AmbientData; apps: AppIt
   );
 }
 
+// How the world clocks are laid out, by how many there are. On a tablet on
+// its side, one under another, so six are no wider than one and the clock's
+// row never needs a second (#883); upright and on a phone, in threes side
+// by side.
+const ZONE_ROWS = [
+  "",
+  "grid-rows-1",
+  "grid-rows-2",
+  "grid-rows-3",
+  "grid-rows-2 wall-wide:grid-rows-4",
+  "grid-rows-3 wall-wide:grid-rows-5",
+  "grid-rows-3 wall-wide:grid-rows-6",
+];
+
 // The board's world clocks, beside the large one: each place's time, and
 // its day where that isn't the day here.
 function WorldClocks({ clocks, now, home }: { clocks: AmbientData["clocks"]; now: number; home: string }) {
   const today = dayKeyAt(now, home);
   return (
-    <ul aria-label="World clocks" className="grid grid-flow-col grid-rows-3 gap-x-[4vmin] gap-y-[0.8vmin] pb-[0.6vmin] text-[clamp(1rem,2.6vmin,1.5rem)] leading-tight">
+    <ul
+      aria-label="World clocks"
+      className={`grid grid-flow-col gap-x-[3vmin] gap-y-[0.8vmin] text-[clamp(1rem,2.6vmin,1.5rem)] leading-tight ${PLACE.zones} ${ZONE_ROWS[Math.min(clocks.length, 6)]} ${
+        // Five or six in the height of the clock: a little smaller, and closer.
+        clocks.length > 4 ? "wall-wide:gap-y-[0.5vmin] wall-wide:text-[clamp(0.95rem,2.3vmin,1.35rem)] wall-wide:leading-[1.2]" : ""
+      }`}
+    >
       {clocks.map((clock, i) => {
         const { time, period } = clockParts(now, clock.timeZone);
         const elsewhere = dayKeyAt(now, clock.timeZone) !== today;
@@ -174,21 +227,22 @@ function WorldClocks({ clocks, now, home }: { clocks: AmbientData["clocks"]; now
   );
 }
 
-// The weather, large: the visitor's own place and units, kept current.
-function Weather({ current, place, units }: { current: AmbientForecast["current"]; place: string; units: Units }) {
+// The weather, large: the visitor's own place and units, kept current. Its
+// place is kept while the reading is still on its way.
+function Weather({ current, place, units }: { current: AmbientForecast["current"] | null; place: string; units: Units }) {
   // A code it has no words for says nothing.
-  const sky = weatherCodeLabel(current.code).replace("—", "");
+  const sky = current ? weatherCodeLabel(current.code).replace("—", "") : "";
   return (
-    <div className="flex items-center gap-[2.5vmin]">
+    <div data-ambient-weather={current ? "known" : "waiting"} className={`flex items-center gap-[2.5vmin] ${PLACE.weather} ${current ? "" : "invisible"}`} aria-hidden={current ? undefined : true}>
       <span className="wx-icon text-[clamp(2.75rem,8vmin,5rem)] leading-none" aria-hidden>
-        {weatherCodeToIcon(current.code, current.isDay)}
+        {current ? weatherCodeToIcon(current.code, current.isDay) : weatherCodeToIcon(0)}
       </span>
       <div>
         <p className="text-[clamp(2.25rem,8vmin,5rem)] leading-none font-semibold tabular-nums">
-          {Math.round(current.temperature)}
+          {current ? Math.round(current.temperature) : "00"}
           {unitSymbol(units)}
         </p>
-        <p className="mt-[1vmin] text-[clamp(0.95rem,2.4vmin,1.3rem)] text-ink-60">{[sky, place].filter(Boolean).join(" · ")}</p>
+        <p className="mt-[1vmin] line-clamp-2 max-w-[16em] text-[clamp(0.95rem,2.4vmin,1.3rem)] leading-tight text-ink-60">{[sky, place].filter(Boolean).join(" · ") || " "}</p>
       </div>
     </div>
   );
@@ -209,21 +263,23 @@ const ARC_CLASS = {
 
 // Status as a ring, in place of the status line: each state its share of
 // the ring, the apps up counted in the middle, and the line's own words
-// under it. Nothing until the first poll answers, so it never shows "all
-// up" before it knows.
+// under it. Its place is there from the first render, the ring empty until
+// the first poll answers: it never shows "all up" before it knows, and
+// arriving, it moves nothing (#883: it pushed the week and the panels down
+// a fifth of the screen). Two lines under it, whatever it says, for the
+// same reason.
 function StatusRing({ apps }: { apps: AppItem[] }) {
   const statuses = useStatuses();
   const incidents = useActiveIncidents();
-  if (!statuses || statuses.size === 0) return null;
-  const monitored = apps.filter((a) => statuses.has(a.id));
-  if (monitored.length === 0) return null;
-  const counts = ringCounts(monitored.map((a) => statuses.get(a.id)!));
-  const down = monitored.filter((a) => isOutage(statuses.get(a.id)!)).map((a) => a.name);
-  const maintenance = monitored.filter((a) => statuses.get(a.id)!.maintenance).map((a) => a.name);
-  const message = statusMessage(down, monitored.length, maintenance, incidents);
+  const monitored = statuses ? apps.filter((a) => statuses.has(a.id)) : [];
+  const known = monitored.length > 0;
+  const counts = ringCounts(monitored.map((a) => statuses!.get(a.id)!));
+  const down = monitored.filter((a) => isOutage(statuses!.get(a.id)!)).map((a) => a.name);
+  const maintenance = monitored.filter((a) => statuses!.get(a.id)!.maintenance).map((a) => a.name);
+  const message = known ? statusMessage(down, monitored.length, maintenance, incidents) : "";
   return (
-    <div className="flex flex-col items-center gap-[1.2vmin]">
-      <div className="relative size-[clamp(5.25rem,13.5vmin,8rem)]">
+    <div data-ambient-ring={known ? "known" : "waiting"} className={`flex flex-col items-center gap-[1.2vmin] ${PLACE.ring}`}>
+      <div className="relative size-[clamp(4.5rem,12vmin,7.5rem)]">
         <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden>
           <circle cx="60" cy="60" r={R} fill="none" stroke="currentColor" strokeOpacity="0.1" strokeWidth={STROKE} />
           {ringArcs(counts, CIRCUMFERENCE, GAP).map((arc) => (
@@ -240,14 +296,17 @@ function StatusRing({ apps }: { apps: AppItem[] }) {
             />
           ))}
         </svg>
-        <p className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-          <span className="text-[clamp(1.4rem,4.4vmin,2.6rem)] font-semibold tabular-nums">{counts.up + counts.warning}</span>
-          <span className="mt-[0.5vmin] text-[clamp(0.7rem,1.6vmin,0.9rem)] text-ink-60">of {counts.total} up</span>
-        </p>
+        {known && (
+          <p className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+            <span className="text-[clamp(1.3rem,4vmin,2.4rem)] font-semibold tabular-nums">{counts.up + counts.warning}</span>
+            <span className="mt-[0.5vmin] text-[clamp(0.7rem,1.5vmin,0.85rem)] text-ink-60">of {counts.total} up</span>
+          </p>
+        )}
       </div>
-      <p className="max-w-[14em] text-center text-[clamp(0.95rem,2.4vmin,1.3rem)] leading-tight font-medium">
-        {message}
-        {down.length > 1 && <span className="block text-[0.85em] font-normal text-ink-60">{listNames(down)}</span>}
+      <p className="h-[2.5em] w-[12.5em] text-center text-[clamp(0.9rem,2.4vmin,1.3rem)] leading-tight font-medium">
+        {/* The names take the second line; without them the words may. */}
+        <span className={down.length > 1 ? "block truncate" : "line-clamp-2"}>{message}</span>
+        {down.length > 1 && <span className="block truncate text-[0.85em] font-normal text-ink-60">{listNames(down)}</span>}
       </p>
     </div>
   );

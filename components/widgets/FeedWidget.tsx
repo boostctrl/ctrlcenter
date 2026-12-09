@@ -69,7 +69,8 @@ export default function FeedWidget({
           </ul>
         ) : (
           <p className="text-sm text-ink-45">
-            Couldn&apos;t load the feed right now.
+            {/* A feed that answers with no entries was read (#883). */}
+            {feed ? "Nothing in this feed yet." : "Couldn't load the feed right now."}
           </p>
         )}
       </div>

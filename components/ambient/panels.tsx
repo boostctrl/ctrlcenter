@@ -9,18 +9,19 @@ import { parseMarkdown, type InlineToken, type MarkdownBlock } from "@/lib/markd
 // form to read from across a room. Nothing here is for pressing (the
 // favorites are), so a tap anywhere holds what's on show. A panel's list
 // turns its own pages when it holds more than fits, and its text is sized
-// to its box, so every size here is in ems of that (./turns).
+// to what it holds, so every size here is in ems of that (./turns).
 
 // An item of a panel's list: kept whole, with room under it.
 const item = "mb-[0.6em] break-inside-avoid";
 // What's said under an item, smaller: where it's from, how old, how far off.
 const under = "text-[max(0.76em,0.8rem)] leading-snug text-ink-60";
 
-// A feed's headlines, large, with where each is from (when the card mixes
-// feeds; otherwise the heading says) and how old it is.
+// A feed's headlines, large, with where each is from and how old it is. A
+// single feed's say where too (#883): the heading is the card's own title,
+// which needn't be the feed's name.
 export function NewsPanel({ id, label, title, items, now }: { id: string; label: string; title: string; items: AmbientHeadline[]; now: number }) {
   return (
-    <Panel id={id} title={title} label={label} columns="20em">
+    <Panel id={id} title={title} label={label} columns="18em">
       {items.map((headline, i) => (
         <li key={i} className={item}>
           <p className="line-clamp-3 text-[1.04em] leading-snug font-semibold [overflow-wrap:anywhere] text-ink-90">{headline.title}</p>
@@ -34,7 +35,7 @@ export function NewsPanel({ id, label, title, items, now }: { id: string; label:
 // What's coming up: each with how far off it is, and its date.
 export function ComingUpPanel({ id, label, items }: { id: string; label: string; items: ComingUp[] }) {
   return (
-    <Panel id={id} title="Coming up" label={label} columns="14em">
+    <Panel id={id} title="Coming up" label={label} columns="12em">
       {items.map((c, i) => (
         <li key={i} className={item}>
           <p className="line-clamp-2 leading-snug [overflow-wrap:anywhere] text-ink-90">{c.label}</p>
@@ -135,7 +136,7 @@ function noteRows(blocks: MarkdownBlock[], titled: boolean) {
 export function NotePanel({ id, label, title, content }: { id: string; label: string; title: string; content: string }) {
   const blocks = useMemo(() => parseMarkdown(content), [content]);
   return (
-    <Panel id={id} title={title || undefined} label={label} columns="20em" list={false}>
+    <Panel id={id} title={title || undefined} label={label} columns="18em" list={false}>
       {noteRows(blocks, title !== "")}
     </Panel>
   );
@@ -149,7 +150,7 @@ const sizeOf = (value: string) => (value.length <= 5 ? "text-[2.5em]" : value.le
 // name. The name comes first for a screen reader; the number leads the eye.
 export function NumbersPanel({ id, label, items }: { id: string; label: string; items: AmbientNumber[] }) {
   return (
-    <Panel id={id} label={label} columns="12em">
+    <Panel id={id} label={label} columns="11em">
       {items.map((n, i) => (
         <li key={i} className={`${item} flex items-center gap-[0.7em]`}>
           <p className="min-w-0 flex-1">
@@ -158,7 +159,14 @@ export function NumbersPanel({ id, label, items }: { id: string; label: string; 
           </p>
           <p className={`order-first max-w-[62%] shrink-0 truncate leading-none font-semibold tabular-nums ${sizeOf(n.value)} ${n.tone ? TONE[n.tone] : ""}`}>
             {n.value}
-            {n.unit && <span className="ml-[0.25em] text-[max(0.36em,0.8rem)] font-medium text-ink-60">{n.unit}</span>}
+            {/* A space of its own, small as the unit is: without one a
+                screen reader said "20this week" (#883). */}
+            {n.unit && (
+              <span className="text-[max(0.36em,0.8rem)] font-medium text-ink-60">
+                {" "}
+                {n.unit}
+              </span>
+            )}
           </p>
         </li>
       ))}

@@ -178,7 +178,7 @@ const instance = {
     uptimeKumaBackup: path.join(fixtures, "uptime-kuma-backup.json"),
   },
   // Addresses for a calendar or a feed widget: an ordinary one, an empty one,
-  // an overfull one and a broken one.
+  // an overfull one, a broken one and a slow one.
   ...(fake ? { sources: fakeSources(fake.base) } : {}),
   configPath,
   serverLog: path.join(outDir, "server.log"),

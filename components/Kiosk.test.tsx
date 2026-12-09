@@ -3,15 +3,18 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 
 // A board as a kiosk (#548): held three seconds in a corner, it leaves; the
 // pointer hides while it rests.
+// One router for the page's life, as the app's is.
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: () => {}, replace: () => {} }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+  useRouter: () => router,
 }));
-const { default: Kiosk } = await import("./Kiosk");
+const { default: Kiosk, LATE_MS } = await import("./Kiosk");
 
 let assigned: string[];
 beforeEach(() => {
   vi.useFakeTimers();
+  router.refresh.mockClear();
   assigned = [];
   vi.stubGlobal("location", { ...window.location, assign: (to: string) => assigned.push(to), reload: () => {} });
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ started: 1 })));
@@ -85,5 +88,56 @@ describe("the kiosk (#548)", () => {
     expect("idle" in html.dataset).toBe(false);
     unmount();
     expect("kiosk" in html.dataset).toBe(false);
+  });
+});
+
+// #883: the ambient view's sources have a deadline, and the page is drawn
+// without what hadn't answered by it.
+describe("a kiosk drawn without something slow", () => {
+  const TEN_MINUTES = 10 * 60_000;
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+  it("is drawn again soon, less soon each time it's still missing, and then as ever", () => {
+    const { rerender } = render(
+      <Kiosk exit="/" waiting={1}>
+        board
+      </Kiosk>
+    );
+    wait(LATE_MS - 1);
+    expect(router.refresh).not.toHaveBeenCalled();
+    wait(1);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    // Drawn again, and still without it: twice as long.
+    rerender(
+      <Kiosk exit="/" waiting={2}>
+        board
+      </Kiosk>
+    );
+    wait(LATE_MS);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    wait(LATE_MS);
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+    // With everything: only the ordinary ten minutes, from when it opened.
+    rerender(<Kiosk exit="/">board</Kiosk>);
+    wait(8 * LATE_MS);
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+    wait(TEN_MINUTES - 11 * LATE_MS);
+    expect(router.refresh).toHaveBeenCalledTimes(3);
+    // Late again another day, it starts from soon.
+    rerender(
+      <Kiosk exit="/" waiting={3}>
+        board
+      </Kiosk>
+    );
+    wait(LATE_MS);
+    expect(router.refresh).toHaveBeenCalledTimes(4);
+  });
+
+  it("asks no sooner than ever of a page that had everything", () => {
+    render(<Kiosk exit="/">board</Kiosk>);
+    wait(TEN_MINUTES - 1);
+    expect(router.refresh).not.toHaveBeenCalled();
+    wait(1);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });

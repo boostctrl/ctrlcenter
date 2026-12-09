@@ -296,12 +296,16 @@ describe("a headline's age", () => {
 });
 
 describe("large numbers", () => {
-  it("takes an integration tile's headline, caption and first line", () => {
-    expect(tileNumber({ label: "Sonarr", center: "6", caption: "upcoming", lines: ["6 upcoming", "2 missing"] })).toEqual({
-      name: "Sonarr",
-      value: "6",
-      unit: "upcoming",
-      detail: "6 upcoming",
+  it("doesn't repeat a headline of one, said in the singular", () => {
+    expect(tileNumber({ label: "Plex", center: "1", caption: "streams", lines: ["1 stream active", "Direct play"] }).detail).toBe("Direct play");
+  });
+
+  it("takes an integration tile's headline, caption and a line that says more", () => {
+    expect(tileNumber({ label: "Portainer", center: "5", caption: "running", lines: ["2 stopped", "1 unhealthy"] })).toEqual({
+      name: "Portainer",
+      value: "5",
+      unit: "running",
+      detail: "2 stopped",
     });
     expect(tileNumber({ label: "Sonarr 4K", center: "!", caption: "offline", alert: true, lines: ["Can’t reach"] })).toEqual({
       name: "Sonarr 4K",
@@ -310,6 +314,24 @@ describe("large numbers", () => {
       detail: "Can’t reach",
       tone: "critical",
     });
+  });
+
+  // #883: Sonarr's read "20 this week" beside "20 grabbed or imported".
+  it("doesn't say a tile's headline twice", () => {
+    // What the headline counts, where the tile says, without the figure.
+    expect(tileNumber({ label: "Sonarr", center: "20", caption: "this week", lines: ["20 grabbed or imported", "6 upcoming"], counts: "grabbed or imported" })).toEqual({
+      name: "Sonarr",
+      value: "20",
+      unit: "this week",
+      detail: "Grabbed or imported",
+    });
+    // A line that opens with the headline gives way to the next.
+    expect(tileNumber({ label: "Plex", center: "3", caption: "streams", lines: ["3 streams active", "Direct play"] }).detail).toBe("Direct play");
+    expect(tileNumber({ label: "Sonarr", center: "6", caption: "upcoming", lines: ["6 upcoming"] })).toEqual({ name: "Sonarr", value: "6", unit: "upcoming" });
+    // The same figure counting something else is another thing to say.
+    expect(tileNumber({ label: "Portainer", center: "5", caption: "running", lines: ["5 stopped"] }).detail).toBe("5 stopped");
+    // A headline with no caption is no headline to repeat.
+    expect(tileNumber({ label: "Seerr", center: "Off", caption: "", lines: ["Off for now"] }).detail).toBe("Off for now");
   });
 
   it("takes an API card's stat or gauge, each of its rows, or how many a list of names holds", () => {

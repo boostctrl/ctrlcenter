@@ -338,24 +338,32 @@ export function Boards() {
             <strong>A large clock and the date</strong>, always. The
             board&apos;s world clocks sit beside it, then the weather, where
             it has a weather card or the header card, and status as a ring,
-            where it has a status card or the header card.
+            where it has a status card or the header card. On a tablet on
+            its side they share the clock&apos;s row; upright, the ring sits
+            across from the clock, with the weather and the world clocks
+            under them.
           </li>
           <li>
             <strong>The week as seven days</strong>, from today: each day
             with its forecast, where the board shows the weather, and its
             events, from the board&apos;s calendars. On a tablet on its
             side the days run across; upright, down. A day lists the events
-            that fit and counts the rest. A quiet week is a week of weather;
-            with no weather either, a line under the date says{" "}
+            that fit and counts the rest; on a busy week a long name is cut
+            to a line before an event is left out. A quiet week is a week of
+            weather; with no weather either, a line under the date says{" "}
             <em>Nothing on this week</em>.
           </li>
           <li>
             <strong>The rest as panels</strong>: a feed&apos;s headlines,
-            large, with their source and age; <strong>Coming up</strong>,
-            the board&apos;s countdowns and its calendars past this week; a
-            notes card; and its integration tiles, API cards and system
-            stats together as large numbers with their names. One panel
-            fills the width, and two or three share it.
+            large, each with its feed&apos;s name and its age;{" "}
+            <strong>Coming up</strong>, the board&apos;s countdowns and its
+            calendars past this week; a notes card; and its integration
+            tiles, API cards and system stats together as large numbers with
+            their names. One panel fills the width, and two or three share
+            it. A panel&apos;s text is set as large as fills it, so a short
+            note is larger than a long list, and never smaller than reads
+            from across a room: what doesn&apos;t fit at that size turns
+            pages.
           </li>
           <li>
             <strong>Favorites</strong>, large, to open from the wall: the
@@ -373,18 +381,23 @@ export function Boards() {
           shortened, and the clock shows the first six world clocks. On a
           screen too short for both, the week takes its turn with them. Dots
           show which is on. <strong>Tap anywhere on them to
-          hold</strong> what&apos;s on show, and tap again to let it move
-          on; a hold lets go by itself after two minutes. With reduced
-          motion, or a theme set to Still, they swap without sliding. On a
-          phone nothing takes turns: everything is listed, and the page
-          scrolls.
+          hold</strong> what&apos;s on show, or press <strong>Hold</strong>{" "}
+          under them, and tap again to let it move on; a hold lets go by
+          itself after two minutes. With reduced motion, or a theme set to
+          Still, they swap without sliding. On a phone nothing takes turns:
+          everything is listed, and the page scrolls.
         </P>
         <P>
           When something can&apos;t be read, the view says so in place of
-          leaving it out: <em>Can&apos;t read the calendar</em> under the
-          date, rather than a quiet week, the same for a feed, and a{" "}
-          <em>!</em> for an integration, an API card or the system stats.
-          A kiosk is signed out, so an integration tile or an API card set
+          leaving it out: <em>Can&apos;t read the calendar</em> in a line
+          under the clock, rather than a quiet week, the same for a feed,
+          and a <em>!</em> for an integration, an API card or the system
+          stats. A feed with nothing in it yet isn&apos;t one that
+          can&apos;t be read: it has no panel until it has a headline.
+          Nothing waits for a calendar, a feed or a service that&apos;s
+          slow to answer: after a second the screen is drawn without it,
+          and it&apos;s added soon after it answers. A kiosk is signed out,
+          so an integration tile or an API card set
           to <strong>Only me</strong> isn&apos;t on it. With{" "}
           <strong>Ambient</strong> chosen, the board&apos;s settings list
           what it shows of this board and what it leaves out, each with why,

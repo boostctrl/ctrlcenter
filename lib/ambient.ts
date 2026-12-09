@@ -222,13 +222,17 @@ export type AmbientData = {
   // The status ring, where the board shows status and checks are on.
   status: boolean;
   // The board's calendars' events from today on, or null when it has none
-  // that can be read. `eventsUnsure` when one of several couldn't be: the
-  // week may hold more than is known, so a quiet one isn't said to be.
+  // that can be read. `eventsUnsure` when one of several couldn't be, or
+  // hasn't answered yet: the week may hold more than is known, so a quiet
+  // one isn't said to be.
   events: CalendarEvent[] | null;
   eventsUnsure?: boolean;
   // What couldn't be read, each in a few words ("Can't read the calendar"),
-  // said under the date in place of an empty box.
+  // said under the clock in place of an empty box.
   troubles: string[];
+  // Something the board shows hadn't answered by its deadline (#883), and
+  // the page went without it: the kiosk asks again soon.
+  late?: boolean;
   countdowns: AmbientCountdown[];
   clocks: { label: string; timeZone: string }[];
   panels: AmbientPanel[];
@@ -404,15 +408,25 @@ export function ageOf(at: number | null, now: number): string {
   return MONTH_DAY.format(new Date(at));
 }
 
-// The numbers of an integration's tile: its headline figure, with its
-// caption as the unit ("6 upcoming") and its first line under the name. A
-// tile that can't reach its service says so the same way, in red.
-export function tileNumber(tile: { label: string; center: string; caption: string; alert?: boolean; lines: string[] }): AmbientNumber {
+// The number of an integration's tile: its headline figure, with its
+// caption as the unit ("6 upcoming") and a line under the name. A tile that
+// can't reach its service says so the same way, in red. The line is the
+// tile's first that says something its headline doesn't (#883: "20 this
+// week" stood beside "20 grabbed or imported"): what the headline counts
+// where the tile says ("Grabbed or imported"), and never a line that opens
+// with the headline itself ("Direct play" under "3 streams", not "3 streams
+// active").
+export function tileNumber(tile: { label: string; center: string; caption: string; alert?: boolean; lines: string[]; counts?: string }): AmbientNumber {
+  // The headline in a line, plural or singular ("1 stream active" under
+  // "1 streams").
+  const heads = [tile.caption, tile.caption.replace(/s$/, "")].map((c) => `${tile.center} ${c}`);
+  const opens = (line: string) => heads.some((h) => line === h || line.startsWith(`${h} `));
+  const detail = tile.counts ? tile.counts.charAt(0).toUpperCase() + tile.counts.slice(1) : tile.lines.find((line) => !tile.caption || !opens(line));
   return {
     name: tile.label,
     value: tile.center,
     ...(tile.caption ? { unit: tile.caption } : {}),
-    ...(tile.lines[0] ? { detail: tile.lines[0] } : {}),
+    ...(detail ? { detail } : {}),
     ...(tile.alert ? { tone: "critical" as const } : {}),
   };
 }

@@ -72,19 +72,27 @@ here.
     line under the date. An event that lasts several days is on each of
     them.
   - **The news is on it**: a feed's headlines, large, a few at a time with
-    their source and age, turning over on their own.
+    the feed they're from and their age, turning over on their own. A feed
+    with nothing in it yet has no panel, and isn't called unreadable.
   - **So is the rest**: a notes card, world clocks beside the clock, and
     integration tiles, API cards and system stats as large numbers with
     their names. Apps and bookmarks are for pressing, so the favorites
     pinned on the tablet stand in for them.
   - **The layout follows what there is.** One panel fills the width, two or
     three share it, and more than fit take turns; a long list turns its own
-    pages rather than being cut off. Tap to hold what's on show. With
-    reduced motion they swap without sliding.
+    pages, evenly, rather than being cut off or shrunk. Text stays at a size
+    to read across a room. Upright, the clock, the ring, the weather and the
+    world clocks take two rows, and a busy week cuts a long name to a line
+    before it leaves an event out. **Hold**, a full-size button under the
+    panels, keeps what's on show. With reduced motion they swap without
+    sliding.
+  - **It doesn't wait for what's slow.** The clock is up at once; a
+    calendar, feed or service slower than a second joins the screen when
+    it answers, and nothing moves when the status ring arrives.
   - **It says when something's wrong**: "Can't read the calendar" in place
     of a quiet week, and the same for a feed.
   - **A board's settings say what Ambient shows** of that board and what it
-    leaves out, each with why, with a link to see it. (#847)
+    leaves out, each with why, with a link to see it. (#847, #883)
 - **Connect a service lists services by kind**: network, storage and
   containers, media, then downloads. It opens on the first one you haven't
   connected rather than on Sonarr. Until you've put the Integrations page's
@@ -136,6 +144,8 @@ here.
 
 ### Fixed
 
+- **A news card whose feed has nothing in it yet says so**, rather than
+  "Couldn't load the feed right now". (#883)
 - **A page no longer carries the signed-in person's own menu in its source.**
   Every page's code held the site bar of the "Page not found" page as its
   viewer would see it, so a wall tablet's kiosk, left signed in as the admin,

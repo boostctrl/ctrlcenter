@@ -105,6 +105,8 @@ afterEach(() => {
   fetchForecast.mockClear();
   collectSystemStats.mockClear();
   getMonitorSnapshot.mockReset();
+  // What each source last answered (#883) is one test's, not the next's.
+  (globalThis as unknown as Record<string, Map<string, unknown> | undefined>).__ctrlcenterAmbientSources?.clear();
 });
 
 function stubSources() {
@@ -222,14 +224,49 @@ describe("loadAmbient", () => {
         id: "news",
         // The feed's own name, where the card has none.
         title: "Wire",
+        // Each headline says where it's from, a single feed's too (#883).
         items: [
-          { title: "First headline", at: Date.parse("2098-12-31T09:00:00Z") },
-          { title: "Second headline", at: null },
+          { title: "First headline", at: Date.parse("2098-12-31T09:00:00Z"), source: "Wire" },
+          { title: "Second headline", at: null, source: "Wire" },
         ],
       },
       { kind: "note", id: "notes", title: "House rules", content: "- Bins on **Monday**" },
     ]);
     expect(data.troubles).toEqual(["Can't read Local news"]);
+  });
+
+  // #883: "Can't read Local news" for a feed that answered with no entries.
+  it("says nothing of a feed that answers with no entries: it was read, and has nothing to show", async () => {
+    const EMPTY_FEED = "https://feeds.example.test/quiet";
+    const quiet = { ...newInstance("feed", "quiet"), title: "Village news", urls: [EMPTY_FEED] };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) =>
+        String(input instanceof Request ? input.url : input) === EMPTY_FEED
+          ? new Response('<?xml version="1.0"?><rss version="2.0"><channel><title>Quiet</title></channel></rss>', { headers: { "content-type": "application/rss+xml" } })
+          : new Response("", { status: 500 })
+      )
+    );
+    const data = await load([row("quiet", "feed"), row("dead", "feed")], { instances: [quiet, dead] });
+    // No panel, as no box is empty; and only the dead one can't be read.
+    expect(data.panels).toEqual([]);
+    expect(data.troubles).toEqual(["Can't read Local news"]);
+  });
+
+  it("says a feed can't be read when the address with entries failed beside an empty one", async () => {
+    const EMPTY_FEED = "https://feeds.example.test/quiet-too";
+    const mixed = { ...newInstance("feed", "mixed"), title: "Mixed news", urls: [DEAD_FEED, EMPTY_FEED] };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) =>
+        String(input instanceof Request ? input.url : input) === EMPTY_FEED
+          ? new Response('<?xml version="1.0"?><rss version="2.0"><channel><title>Quiet</title></channel></rss>', { headers: { "content-type": "application/rss+xml" } })
+          : new Response("", { status: 500 })
+      )
+    );
+    const data = await load([row("mixed", "feed")], { instances: [mixed] });
+    expect(data.panels).toEqual([]);
+    expect(data.troubles).toEqual(["Can't read Mixed news"]);
   });
 
   it("gathers the numbers together where the first sits, as a visitor gets them", async () => {
@@ -238,13 +275,25 @@ describe("loadAmbient", () => {
     expect(data.panels.map((p) => p.kind)).toEqual(["note", "numbers"]);
     const numbers = data.panels[1];
     expect(numbers.kind === "numbers" && numbers.items).toEqual([
-      // The tile's own headline, as the board's tile has it.
-      { name: "Sonarr", value: "0", unit: "this week", detail: "0 grabbed or imported" },
+      // The tile's own headline, as the board's tile has it, and what it
+      // counts, once (#883: "0 this week" beside "0 grabbed or imported").
+      { name: "Sonarr", value: "0", unit: "this week", detail: "Grabbed or imported" },
       { name: "Power", value: "412", unit: "W", detail: "Now" },
       { name: "CPU", value: "12", unit: "%", detail: "This server" },
     ]);
     // The public view of the tile: counts, never a title from the service.
     expect(JSON.stringify(data)).not.toContain("private title");
+  });
+
+  it("doesn't wait for ever on a source whose read throws", async () => {
+    stubSources();
+    getMonitorSnapshot.mockRejectedValue(new Error("boom"));
+    const first = await load([row("notes", "notes"), row("tile", "integration")]);
+    const again = await load([row("notes", "notes"), row("tile", "integration")]);
+    // Answered (as nothing), so not asked for again as late.
+    expect(first.late ?? false).toBe(false);
+    expect(again.late ?? false).toBe(false);
+    expect(again.panels.map((p) => p.kind)).toEqual(["note"]);
   });
 
   it("never carries what only the admin sees, even handed its rows", async () => {
@@ -273,5 +322,115 @@ describe("loadAmbient", () => {
     const withRow = await load([row("media", "apps"), row("f", "favorites")]);
     expect(withRow.favorites).toBe(true);
     expect(withRow.favoriteIds).toBeUndefined();
+  });
+});
+
+// #883: a slow API card held the whole kiosk, the clock included, for six
+// seconds, and a slow calendar for twelve.
+describe("loadAmbient: a deadline for each source", () => {
+  // Long enough for what's cached to answer on a busy machine, and far
+  // short of what a test waits for.
+  const DEADLINE = 100;
+  // A calendar of each test's own (the calendars' cache outlives a test)
+  // beside the home one. Its first request waits to be answered; any other
+  // of its requests (the `?export` tried after a failure, a second read)
+  // fails at once.
+  let made = 0;
+  function slowCalendar() {
+    const url = `https://cal.example.test/slow-${++made}.ics`;
+    const slow = { ...newInstance("calendar", `slow-cal-${made}`), url };
+    let answer!: (res: Response) => void;
+    const first = new Promise<Response>((resolve) => (answer = resolve));
+    let asked = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const target = String(input instanceof Request ? input.url : input);
+        if (target.startsWith(url)) return asked++ === 0 ? first : new Response("", { status: 500 });
+        if (target.startsWith(HOME_URL)) return new Response(ics(vevent("1", "Dinner", "20990101T180000Z"), vevent("2", "Shared", "20990102T180000Z")));
+        return new Response("", { status: 500 });
+      })
+    );
+    return {
+      answer,
+      asked: () => asked,
+      alone: () => load([row(slow.id, "calendar")], { instances: [slow], deadlineMs: DEADLINE }),
+      page: () => load([row("home-cal", "calendar"), row(slow.id, "calendar"), row("notes", "notes")], { instances: [home, slow, notes], deadlineMs: DEADLINE }),
+    };
+  }
+
+  it("draws the page without what's late, and has it on the next once it has answered", async () => {
+    const source = slowCalendar();
+    const { page } = source;
+    const first = await page();
+    // The rest is all there, and nothing is said to be wrong, or quiet.
+    expect(first.late).toBe(true);
+    expect(first.events?.map((e) => e.summary)).toEqual(["Dinner", "Shared"]);
+    expect(first.eventsUnsure).toBe(true);
+    expect(first.troubles).toEqual([]);
+    expect(first.panels.map((p) => p.kind)).toEqual(["comingUp", "note"]);
+    // The read went on. Still out, the next page joins it and asks no twice.
+    expect((await page()).late).toBe(true);
+    expect(source.asked()).toBe(1);
+    source.answer(new Response(ics(vevent("9", "Late lunch", "20990101T120000Z"))));
+    await vi.waitFor(
+      async () => {
+        const next = await page();
+        expect(next.late).toBeUndefined();
+        expect(next.events?.map((e) => e.summary)).toEqual(["Late lunch", "Dinner", "Shared"]);
+        expect(next.eventsUnsure).toBeUndefined();
+      },
+      { timeout: 5_000 }
+    );
+  });
+
+  it("goes without a lone calendar that's late, and doesn't call the week quiet", async () => {
+    const data = await slowCalendar().alone();
+    expect(data).toMatchObject({ late: true, events: null, troubles: [] });
+  });
+
+  it("says so once a source that was late turns out unreadable", async () => {
+    const source = slowCalendar();
+    expect((await source.page()).troubles).toEqual([]);
+    source.answer(new Response("", { status: 500 }));
+    await vi.waitFor(
+      async () => {
+        const next = await source.page();
+        expect(next.late).toBeUndefined();
+        expect(next.troubles).toEqual(["Can't read one of the calendars"]);
+      },
+      { timeout: 5_000 }
+    );
+  });
+
+  it("keeps what a source last said while it's slow to say it again", async () => {
+    stubSources();
+    const board = [row("server", "systemStats")];
+    const before = await load(board, { deadlineMs: DEADLINE });
+    expect(before.late).toBeUndefined();
+    const cpu = [{ kind: "numbers", id: "ambient.numbers", items: [{ name: "CPU", value: "12", unit: "%", detail: "This server" }] }];
+    expect(before.panels).toEqual(cpu);
+    // The next reading hangs: the last one stands, and the page says it's waiting.
+    let done!: () => void;
+    collectSystemStats.mockImplementationOnce(
+      () => new Promise((resolve) => (done = () => resolve({ source: "container" as const, cpu: { percent: 40, cores: 4 }, memory: null, disks: [] })))
+    );
+    const during = await load(board, { deadlineMs: DEADLINE });
+    expect(during.late).toBe(true);
+    expect(during.panels).toEqual(cpu);
+    done();
+    await vi.waitFor(
+      async () => {
+        const after = await load(board, { deadlineMs: DEADLINE });
+        expect(after.late).toBeUndefined();
+      },
+      { timeout: 5_000 }
+    );
+  });
+
+  it("is never late for what the board doesn't read", async () => {
+    stubSources();
+    const data = await load([row("notes", "notes"), row("soon", "countdown"), row("zones", "worldClocks")], { deadlineMs: 0 });
+    expect(data.late).toBeUndefined();
   });
 });

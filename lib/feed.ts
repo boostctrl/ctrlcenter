@@ -539,6 +539,13 @@ async function loadFeed(
     error: result.error ?? "Unreadable feed",
     at,
   });
+  // A feed that answers with no entries was read, and is empty (#883): kept
+  // as that, so a card can tell it from one that can't be read, unless an
+  // earlier parse with entries is still there to serve.
+  if (result.feed && !prev?.value.feed.items.length) {
+    feedFailures.delete(target);
+    return { feed: result.feed };
+  }
   feedFailures.set(target, at);
   return undefined;
 }
@@ -572,13 +579,14 @@ async function fetchOneFeed(url: string, cap: number): Promise<Feed | null> {
 // duplicate doesn't shortchange the list; "" is not an identity, so unlinked
 // items are exempt. Each item is stamped with its source feed's label only
 // when more than one feed contributed, so a single feed shows no redundant
-// labels. `count` caps the result; the title falls back to the first feed's
-// own title. Exported for unit testing the interleave.
+// labels; a feed with no entries contributes nothing. `count` caps the
+// result; the title falls back to the first feed's own title. Exported for
+// unit testing the interleave.
 export function mergeFeeds(
   sources: { feed: Feed; source: string }[],
   count: number
 ): Feed {
-  const label = sources.length > 1;
+  const label = sources.filter((s) => s.feed.items.length > 0).length > 1;
   type Tagged = { item: FeedItem; effective: number; order: number };
   const tagged: Tagged[] = [];
   let order = 0;
@@ -620,10 +628,16 @@ export function mergeFeeds(
 // One slow or dead feed degrades to nothing from that feed rather than emptying
 // the widget or delaying the page (each fetch is independently time-boxed and
 // cached). `count` caps the merged list. Returns null when no URL is usable or
-// none resolved. Never throws.
+// none resolved; feeds that were read and have no entries make a feed with
+// no items, which isn't one that can't be read (#883). `sources: "always"`
+// names each item's feed even when only one has entries, for a view whose
+// heading needn't be the feed's name (the kiosk's ambient view, #883): by
+// its own title, and not at all where it has none. With several, they're
+// labelled as mergeFeeds labels them. Never throws.
 export async function fetchFeeds(
   urls: string[],
-  count: number
+  count: number,
+  { sources = "mixed" }: { sources?: "mixed" | "always" } = {}
 ): Promise<Feed | null> {
   const targets = urls
     .map((u) => u.trim())
@@ -643,7 +657,14 @@ export async function fetchFeeds(
     (r): r is { feed: Feed; source: string } => r !== null
   );
   if (resolved.length === 0) return null;
-  return mergeFeeds(resolved, count);
+  const merged = mergeFeeds(resolved, count);
+  // Empty only because the feeds that would have had entries failed: that's
+  // one that can't be read, not a quiet one.
+  if (merged.items.length === 0 && resolved.length < targets.length) return null;
+  if (sources !== "always") return merged;
+  const withEntries = resolved.filter((r) => r.feed.items.length > 0);
+  const alone = withEntries.length === 1 ? withEntries[0].feed.title.trim() : "";
+  return alone ? { ...merged, items: merged.items.map((item) => ({ ...item, source: alone })) } : merged;
 }
 
 // Fresh (uncached) reachability check for the admin's "Test feed" button.

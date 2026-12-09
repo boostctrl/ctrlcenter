@@ -714,3 +714,76 @@ describe("failed feeds are not refetched on every render (#393)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+// #883: the kiosk's ambient view said "Can't read" of a feed that answered
+// with no entries, and the board's card "Couldn't load the feed".
+describe("a feed with no entries is read, and empty", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const EMPTY = `<rss version="2.0"><channel><title>Quiet</title></channel></rss>`;
+  const rss = (source: string, title: string) =>
+    `<rss version="2.0"><channel><title>${source}</title><item><title>${title}</title><link>https://x.example/${encodeURIComponent(title)}</link></item></channel></rss>`;
+  const serve = (pages: Record<string, string | null>) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const body = pages[String(input instanceof Request ? input.url : input)];
+        return body == null ? new Response("nope", { status: 500 }) : new Response(body);
+      })
+    );
+
+  it("comes back as a feed with no items, where one that can't be read is null", async () => {
+    serve({ "https://empty-a.example/feed": EMPTY, "https://empty-a.example/gone": null });
+    expect(await fetchFeeds(["https://empty-a.example/feed"], 5)).toEqual({ title: "Quiet", items: [] });
+    expect(await fetchFeeds(["https://empty-a.example/gone"], 5)).toBeNull();
+    // The admin's diagnostics still say what's the matter with it.
+    expect(getFeedHealth()["https://empty-a.example/feed"]).toMatchObject({ ok: false, error: "Feed has no readable entries" });
+  });
+
+  it("keeps the entries it had when it comes back with none", async () => {
+    const url = "https://empty-b.example/feed";
+    serve({ [url]: rss("Src", "v1") });
+    const base = Date.now();
+    const now = vi.spyOn(Date, "now").mockReturnValue(base);
+    expect((await fetchFeeds([url], 5))?.items[0].title).toBe("v1");
+    serve({ [url]: EMPTY });
+    now.mockReturnValue(base + 6 * 60_000);
+    await fetchFeeds([url], 5);
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await fetchFeeds([url], 5))?.items[0].title).toBe("v1");
+  });
+
+  it("doesn't turn on source labels beside the one feed that has entries", async () => {
+    serve({ "https://empty-c.example/quiet": EMPTY, "https://empty-c.example/news": rss("Wire", "v1") });
+    const feed = await fetchFeeds(["https://empty-c.example/quiet", "https://empty-c.example/news"], 5);
+    expect(feed?.items).toEqual([{ title: "v1", url: "https://x.example/v1", publishedAt: null }]);
+  });
+});
+
+// #883: on the ambient view a single feed's headlines said how old they
+// were and not where they were from.
+describe("fetchFeeds naming each item's feed", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const rss = (source: string, title: string) =>
+    `<rss version="2.0"><channel>${source ? `<title>${source}</title>` : ""}<item><title>${title}</title><link>https://y.example/${encodeURIComponent(title)}</link></item></channel></rss>`;
+
+  it("names a single feed's items by its own title when asked to, and never by its address", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => new Response(String(input).includes("untitled") ? rss("", "u1") : rss("The Courier", "c1")))
+    );
+    const one = "https://always-a.example/feed";
+    expect((await fetchFeeds([one], 5))?.items[0].source).toBeUndefined();
+    expect((await fetchFeeds([one], 5, { sources: "always" }))?.items[0].source).toBe("The Courier");
+    // One with no title of its own has no name to give.
+    const untitled = "https://always-a.example/untitled";
+    expect((await fetchFeeds([untitled], 5, { sources: "always" }))?.items[0].source).toBeUndefined();
+    // Several are named as they always were, an untitled one by its host.
+    const both = await fetchFeeds([one, untitled], 5, { sources: "always" });
+    expect(both?.items.map((i) => i.source).sort()).toEqual(["The Courier", "always-a.example"]);
+  });
+});
