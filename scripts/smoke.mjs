@@ -86,11 +86,12 @@ const SHARD = (() => {
 })();
 const SHARDS = Math.max(1, Number(process.env.SMOKE_SHARDS) || Math.min(4, Math.floor(os.availableParallelism() / 4)));
 // How long each unit takes, in seconds (each prints its time; these are from
-// a 4-shard run on 2026-12-06, and ambient's from a run of 2026-12-10 set
-// against the others', once it held the 4:3 tablet's checks, #892), so the
+// a 4-shard run on 2026-12-06, and ambient's from runs of 2026-12-10 set
+// against the others', once it held the 4:3 tablet's checks, #892, and the
+// slow calendar's, which waits for it and for a turn, #904), so the
 // shards come out even (shardOf): the longest first, each to the shard with
 // the least so far. A unit not listed counts as a minute. admin-light, the
-// longest, sets the floor: four shards come to 166, 148, 155 and 151
+// longest, sets the floor: four shards come to 166, 163, 155 and 161
 // seconds.
 const UNIT_SECONDS = {
   "admin-light": 166,
@@ -99,7 +100,7 @@ const UNIT_SECONDS = {
   status: 54,
   phone: 47,
   accounts: 34,
-  ambient: 60,
+  ambient: 85,
   "public-light": 15,
   "public-dark": 15,
   "setup-upgrade": 7,
@@ -1561,6 +1562,8 @@ async function addBoards() {
       { id: "hall-down", name: "Hallway, down", visibility: "public", kiosk: "ambient" },
       // And one whose feed answers seconds late (#883).
       { id: "hall-slow", name: "Hallway, slow", visibility: "public", kiosk: "ambient" },
+      // And one for a calendar that does (#904), over a feed and a note.
+      { id: "hall-late", name: "Hallway, late", visibility: "public", kiosk: "ambient" },
     ],
   });
   if (!res.ok()) throw new Error(`adding boards failed: HTTP ${res.status()}`);
@@ -1654,6 +1657,9 @@ async function addBoards() {
       // would wait on it and have it read before its board is opened.
       { id: "hall-empty-news", type: "feed", title: "Village news", urls: [sources.news.empty], count: 6, summaries: false },
       { id: "hall-slow-news", type: "feed", title: "Late news", urls: [sources.news.slow], count: 6, summaries: false },
+      // The calendar that answers late (#904) is the ordinary one until its
+      // own check gives it the slow address, and again after.
+      calendar("hall-late-week", sources.calendar.ordinary),
       {
         id: "hall-zones",
         type: "worldClocks",
@@ -1682,6 +1688,7 @@ async function addBoards() {
     "hall-bare": ["clock", "hall-quiet-week"],
     "hall-down": ["headerCard", "hall-down-week"],
     "hall-slow": ["clock", "hall-slow-news", "rules"],
+    "hall-late": ["headerCard", "hall-late-week", "hall-news", "rules", "favorites"],
   };
   for (const [id, rows] of Object.entries(halls)) {
     const hall = await ctx.request.put(`${base}/api/boards/${id}/layout`, {
@@ -1722,7 +1729,11 @@ async function addBoards() {
 // the page. And what its second try-out called broken (#892), on a 4:3
 // tablet either way round: with every app pinned the favorites keep to one
 // row and take turns, leaving the week and the panels their room; and an
-// overfull week turns pages through each day's events.
+// overfull week turns pages through each day's events. And what the try-out
+// before its release said would read as broken (#904): a slow calendar
+// keeps the room an ordinary week takes, so nothing moves when its events
+// arrive or at the turn after, and the foot's room is there from the first
+// the screen shows; and a board with little on it fills the screen.
 async function ambientPhase(run) {
   const SIZES = [
     [1280, 800],
@@ -1793,6 +1804,20 @@ async function ambientPhase(run) {
         return wrong;
       });
     const text = (page) => page.evaluate(() => document.querySelector(".ambient").innerText);
+    // How the clock stands: its digits' size against the screen's shorter
+    // side (0.13 on a full board), where the middle of its block is, and
+    // how much of the width the block takes.
+    const clock = (page) =>
+      page.evaluate(() => {
+        const block = document.querySelector("[data-ambient-clock]");
+        const r = block.getBoundingClientRect();
+        return {
+          size: parseFloat(getComputedStyle(block.querySelector("span")).fontSize) / Math.min(innerWidth, innerHeight),
+          x: (r.left + r.width / 2) / innerWidth,
+          y: (r.top + r.height / 2) / innerHeight,
+          across: r.width / innerWidth,
+        };
+      });
     const days = (page) =>
       page.evaluate(() => [...document.querySelectorAll("[data-ambient-week] [data-day]")].map((d) => ({ text: d.innerText, events: d.querySelectorAll("[data-event]").length })));
 
@@ -1839,11 +1864,47 @@ async function ambientPhase(run) {
         // which isn't one that can't be read (#883).
         if (/Can't read/.test(words)) say("it says a feed with no entries can't be read");
         if ((await page.locator("[data-ambient-panel]").count()) > 0) say("a feed with no entries has a panel");
+        // With little else on the board, what there is fills the screen
+        // (#904: the week was a strip across the middle of a blank one):
+        // the clock is large, and the week of weather has the room under
+        // it, each day with its sky in words too, none of it cut off.
+        if ((await clock(page)).size < 0.2) say("the clock is no larger over a week of weather alone than on a full board");
+        const filled = await page.evaluate(() => {
+          const stage = document.querySelector("[data-ambient-stage]");
+          const card = document.querySelector("[data-ambient-week]");
+          const list = card.querySelector("ul").getBoundingClientRect();
+          const out = (el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && (r.bottom > list.bottom + 1 || r.top < list.top - 1 || r.right > list.right + 1 || r.left < list.left - 1);
+          };
+          const days = [...card.querySelectorAll("[data-day]")];
+          return {
+            spare: Math.round(stage.clientHeight - card.getBoundingClientRect().height),
+            cut: days.filter((day) => [...day.children].some(out)).length,
+            // A day's name, its sky in words, and its figures. A sky there
+            // are no words for keeps its line's room and says nothing: no
+            // line is drawn empty.
+            said: days.filter((day) => day.querySelectorAll("p").length === 3).length,
+            short: days.filter((day) => day.querySelectorAll("p").length + day.querySelectorAll("[data-ambient-wordless]").length < 3).length,
+            empty: days.filter((day) => [...day.querySelectorAll("p")].some((p) => p.innerText.trim() === "")).length,
+          };
+        });
+        if (filled.spare > 2) say(`a week of weather alone leaves ${filled.spare}px of the stage empty`);
+        if (filled.cut > 0) say(`${filled.cut} day(s) of a week of weather alone are cut off`);
+        if (filled.said === 0) say("no day of a week of weather alone says its sky in words");
+        if (filled.short > 0) say(`${filled.short} day(s) of a week of weather alone have no forecast, or no room for its words`);
+        if (filled.empty > 0) say(`${filled.empty} day(s) of a week of weather alone have an empty line`);
       },
-      // Without the weather either, a line under the date, and no card.
+      // Without the weather either, a line under the date, and no card: the
+      // clock is the page (#904: it was a small one in the middle of a blank
+      // screen), large and in the middle of it.
       "hall-bare": async (page, say) => {
         if (!(await text(page)).includes("Nothing on this week")) say('it doesn\'t say "Nothing on this week"');
         if ((await page.locator(".ambient .glass-card").count()) > 0) say("a quiet week without the weather still has a card");
+        const { size, x, y, across } = await clock(page);
+        if (size < 0.22) say(`the clock alone is ${Math.round(size * 100)}% of the screen's shorter side, no larger than on a full board`);
+        if (Math.abs(x - 0.5) > 0.03 || Math.abs(y - 0.5) > 0.08) say(`the clock alone is centred ${Math.round(x * 100)}% across and ${Math.round(y * 100)}% down the screen`);
+        if (across < 0.5 || across > 1) say(`the clock alone takes ${Math.round(across * 100)}% of the screen's width`);
       },
       // A calendar that can't be read says so.
       "hall-down": async (page, say) => {
@@ -2155,6 +2216,140 @@ async function ambientPhase(run) {
         failures.push(`ambient slow source: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
       } finally {
         await ctx.close();
+      }
+    }
+
+    // A slow calendar keeps its place without taking the screen (#904: while
+    // it was read the week held half the screen with one small line in it,
+    // and ten seconds after its events came the whole screen was laid out
+    // again). Its week stands as tall as an ordinary one meanwhile, so for
+    // the sample household's, which is one, nothing moves: not from what the
+    // server drew to what the tablet makes of it (the foot used to come
+    // after the page, and push the panels down), not when the events come,
+    // and not at the turn after, when what was kept is let go. On a tablet
+    // on its side with favorites pinned, and upright with none, where the
+    // foot is the line that says how to have some: the page is marked for
+    // that before it's drawn, so the foot starts with that line's room, not
+    // a row of favorites'. Upright it's looked at from the tablet's own
+    // layout on: the server can't know how many panels go across there.
+    {
+      const sources = fakeSources(fakeServices.base);
+      const late = (url) =>
+        admin.request.put(`${base}/api/widgets/hall-late-week`, {
+          headers: { Origin: base },
+          data: { id: "hall-late-week", type: "calendar", url, count: 5, homeView: "agenda", hideWhenEmpty: false, username: "", password: "" },
+        });
+      // Where the week, the panels on show and the foot are: each its top,
+      // height, left and width.
+      const places = (page) =>
+        page.evaluate(() => {
+          const box = (el) => {
+            const r = el.getBoundingClientRect();
+            return [r.top, r.height, r.left, r.width].map(Math.round);
+          };
+          const one = (part) => {
+            const el = document.querySelector(part);
+            return el ? box(el) : null;
+          };
+          return {
+            week: one("[data-ambient-week]"),
+            panels: [...document.querySelectorAll('[data-ambient-page="on"] [data-ambient-panel]')].map(box),
+            foot: one("[data-ambient-foot]"),
+            reading: document.querySelector("[data-ambient-week] [data-ambient-reading]") !== null,
+            stage: document.querySelector("[data-ambient-stage]")?.clientHeight ?? 0,
+          };
+        });
+      const at = (box) => (box ? `${box[0]}+${box[1]} (${box[2]}+${box[3]} across)` : "nowhere");
+      const differs = (a, b, by) => (a === null) !== (b === null) || (a !== null && a.some((n, i) => Math.abs(n - b[i]) > by));
+      // What moved between two looks, by more than `by` pixels.
+      const moved = (was, now, by) => {
+        const out = [];
+        if (differs(was.week, now.week, by)) out.push(`the week went from ${at(was.week)} to ${at(now.week)}`);
+        if (differs(was.foot, now.foot, by)) out.push(`the foot went from ${at(was.foot)} to ${at(now.foot)}`);
+        if (was.panels.length !== now.panels.length) out.push(`${was.panels.length} panels became ${now.panels.length}`);
+        else was.panels.forEach((box, i) => differs(box, now.panels[i], by) && out.push(`a panel went from ${at(box)} to ${at(now.panels[i])}`));
+        return out;
+      };
+      const found = failures.length;
+      try {
+        for (const [width, height, pinned] of [
+          [1280, 800, true],
+          [800, 1280, false],
+        ]) {
+          const where = `ambient slow calendar at ${width}x${height}`;
+          // By an address nothing has read: a calendar read once is kept.
+          const cold = await late(`${sources.calendar.slow}?unread=${Date.now()}`);
+          if (!cold.ok()) throw new Error(`giving the slow calendar a new address failed: HTTP ${cold.status()}`);
+          let drawn = null;
+          if (width > height) {
+            // What the server drew, before any of the page's script has run.
+            const still = await browser.newContext({ viewport: { width, height }, timezoneId: "UTC", javaScriptEnabled: false });
+            try {
+              const page = await still.newPage();
+              await page.goto(`${base}/b/hall-late?kiosk`);
+              await page.evaluate(() => document.fonts.ready);
+              drawn = await places(page);
+              await page.screenshot({ path: path.join(OUT, `ambient-late-${width}x${height}-drawn.png`) });
+            } finally {
+              await still.close();
+            }
+            if (!drawn.reading) throw new Error("the page waited for its slow calendar");
+          }
+          const ctx = await browser.newContext({ viewport: { width, height }, timezoneId: "UTC" });
+          if (pinned) await ctx.addInitScript((ids) => localStorage.setItem("ctrlcenter:favorites", JSON.stringify(ids)), pins);
+          const page = await ctx.newPage();
+          try {
+            await page.goto(`${base}/b/hall-late?kiosk`);
+            await page.evaluate(() => document.fonts.ready);
+            await (pinned ? page.getByRole("navigation", { name: "Favorites" }) : page.getByText(/^Pin apps as favorites/)).waitFor({ timeout: 10_000 });
+            await page.waitForTimeout(800);
+            const read = await places(page);
+            await page.screenshot({ path: path.join(OUT, `ambient-late-${width}x${height}-reading.png`) });
+            if (!read.reading) throw new Error("the calendar had answered before its week was looked at");
+            if (!read.week || read.panels.length === 0 || !read.foot) throw new Error(`a part of the board is missing while its calendar is read (the week ${at(read.week)}, ${read.panels.length} panels, the foot ${at(read.foot)})`);
+            if (!pinned) {
+              // The line at the foot has the room of two lines of it, not of
+              // a row of favorites.
+              const marked = await page.evaluate(() => document.documentElement.getAttribute("data-pins"));
+              if (marked !== "none") failures.push(`${where}: a tablet with nothing pinned is marked "${marked}" before the page is drawn`);
+              if (read.foot[1] > 0.08 * height) failures.push(`${where}: the foot keeps ${read.foot[1]}px for the line that says how to pin favorites`);
+            }
+            // On its side the most a week could take was over half the
+            // stage. (Upright, seven rows are that with nothing on them.)
+            if (width > height && read.week[1] > 0.5 * read.stage) failures.push(`${where}: a week still being read takes ${read.week[1]}px of a ${read.stage}px stage`);
+            if (drawn) for (const what of moved(drawn, read, 1)) failures.push(`${where}: from what the server drew to the page as it settles, ${what}`);
+            await page.locator("[data-ambient-week] [data-event]").first().waitFor({ state: "attached", timeout: 40_000 });
+            await page.waitForTimeout(300);
+            const arrived = await places(page);
+            for (const what of moved(read, arrived, 1)) failures.push(`${where}: when its events came, ${what}`);
+            // Let go at the next turn (the news turns its pages), or at once
+            // where nothing does.
+            await page.locator("[data-ambient-week-box]").waitFor({ state: "detached", timeout: 20_000 });
+            await page.waitForTimeout(1_000);
+            const settled = await places(page);
+            await page.screenshot({ path: path.join(OUT, `ambient-late-${width}x${height}-settled.png`) });
+            // An ordinary week takes what was kept for it, give or take a
+            // line's rounding. The foot lets go then what it kept and
+            // didn't need (a second line of names, where its favorites'
+            // take one), and the panels have that: nothing else changes.
+            const freed = arrived.foot[1] - settled.foot[1];
+            if (freed < -4) failures.push(`${where}: the foot grew ${-freed}px at the turn after its events came`);
+            const due = { ...arrived, foot: settled.foot, panels: arrived.panels.map(([top, tall, left, wide]) => [top, tall + freed, left, wide]) };
+            for (const what of moved(due, settled, 4)) failures.push(`${where}: at the turn after its events came, ${what}`);
+            for (const problem of await always(page)) failures.push(`${where}: ${problem}`);
+          } catch (e) {
+            await page.screenshot({ path: path.join(OUT, `ambient-late-${width}x${height}-failed.png`) }).catch(() => {});
+            throw e;
+          } finally {
+            await ctx.close();
+          }
+        }
+        if (failures.length === found) console.log("ok    a slow calendar on the ambient view keeps an ordinary week's room: nothing moves when the page settles, when its events come, or at the turn after");
+      } catch (e) {
+        failures.push(`ambient slow calendar: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+      } finally {
+        const back = await late(sources.calendar.ordinary);
+        if (!back.ok()) failures.push(`ambient: putting the late hallway's calendar back failed: HTTP ${back.status()}`);
       }
     }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AmbientData } from "@/lib/ambient";
 import type { AppStatus } from "@/lib/status";
 import type { AppItem } from "@/lib/schema";
@@ -22,6 +22,8 @@ vi.mock("./Icon", () => ({ default: () => null }));
 
 const { default: Ambient } = await import("./Ambient");
 const { TICK_MS, HOLD_MS, pageAt, weekCrowded } = await import("./ambient/turns");
+const { SETTLE_MS, SETTLE_MOST_MS } = await import("./ambient/Favorites");
+const { FAVORITES_KEY, PINS_SCRIPT, saveFavorites } = await import("@/lib/prefs");
 
 // Saturday, December 5, 2026, 10:00 AM in Chicago.
 const NOW = Date.parse("2026-12-05T16:00:00Z");
@@ -783,10 +785,11 @@ describe("Ambient: favorites", () => {
       const { unmount } = render(<Ambient data={data()} apps={APPS} />);
       expect(screen.queryByText(/Pin /)).toBeNull();
       expect(screen.queryByRole("navigation", { name: "Favorites" })).toBeNull();
-      expect(document.querySelector("[data-ambient-foot]")!.className).toContain("wall:min-h-[var(--amb-fav-row)]");
+      expect(document.querySelector("[data-ambient-foot]")!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
       unmount();
-      // On a board with no favorites to show, there's no place to keep.
-      render(<Ambient data={data({ favorites: false })} apps={APPS} />);
+      // On a board with no favorites to show, and nothing that takes
+      // turns, there's no place to keep.
+      render(<Ambient data={data({ favorites: false, panels: [] })} apps={APPS} />);
       expect(document.querySelector("[data-ambient-foot]")).toBeNull();
     } finally {
       prefs.favorites = ["plex", "gone", "nas"];
@@ -893,6 +896,722 @@ describe("Ambient: favorites", () => {
       expect(screen.queryByRole("button", { name: "Hold what's on show" })).toBeNull();
     } finally {
       prefs.favorites = ["plex", "gone", "nas"];
+    }
+  });
+});
+
+// #904: a slow calendar held half the screen with one small line in it, then
+// the whole screen was laid out again; and the foot came after the page,
+// and moved the panels a finger's height.
+describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
+  const news = { kind: "news" as const, id: "news", title: "Local news", items: [{ title: "Riverside park reopens", at: NOW }] };
+  const note = { kind: "note" as const, id: "rules", title: "House rules", content: "Bay 3 is ours." };
+  const numbers = { kind: "numbers" as const, id: "ambient.numbers", items: [{ name: "Power", value: "412", unit: "W" }] };
+  const comingUp = { kind: "comingUp" as const, id: "ambient.coming-up" };
+  // Four panels are two pages, which take turns; three are one, which doesn't.
+  const four = (over: Partial<AmbientData> = {}) => data({ panels: [news, comingUp, note, numbers], ...over });
+  const three = (over: Partial<AmbientData> = {}) => data({ panels: [news, comingUp, note], ...over });
+  const stillRead = { events: null, eventsPending: true, late: true };
+  const tick = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  // The fonts are in (jsdom has none to wait for), then the moment after.
+  const settle = async () => {
+    await act(async () => {
+      await Promise.resolve();
+      vi.advanceTimersByTime(SETTLE_MS);
+    });
+  };
+  const box = () => document.querySelector<HTMLElement>("[data-ambient-week]")!.parentElement!;
+  const foot = () => document.querySelector<HTMLElement>("[data-ambient-foot]");
+  const days = () => [...document.querySelectorAll<HTMLElement>("[data-ambient-week] [data-day]")];
+  const panels = () => [...document.querySelectorAll('[data-ambient-page="on"] [data-ambient-panel]')].map((p) => p.getAttribute("data-ambient-panel"));
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: NOW });
+  });
+
+  it("reads a calendar where today's events will be, in the room an ordinary week takes", () => {
+    render(<Ambient data={three(stillRead)} apps={APPS} />);
+    const said = within(days()[0]).getByText("Reading the calendar…");
+    // On its side, the three lines of its fullest day; upright and on a
+    // phone, a second thing on one day and a long name on another, shared
+    // between the rows.
+    expect(said.className).toContain("wall-wide:min-h-[4.425em]");
+    for (const day of days()) expect(day.className).toContain("py-[1.31em] wall-tall:py-[0.797em]");
+    // And not the most a week could take, as it was.
+    expect(box().getAttribute("data-ambient-week-box")).toBe("reading");
+    expect(box().className).not.toContain("wall:h-(--share)");
+    expect(box().style.height).toBe("");
+  });
+
+  it("gives up what a week of events would where the room it keeps doesn't fit: its rows closer, then a name's lines", () => {
+    // Upright, the rows share one box. It holds the week once its rows are
+    // closer and a long name is down to two lines.
+    const rows = () => days()[0].className;
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return !this.matches("[data-ambient-week] > ul") ? 0 : rows().includes("py-[0.478em]") ? 100 : 200;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
+    try {
+      render(<Ambient data={three(stillRead)} apps={APPS} />);
+      for (const day of days()) expect(day.className).toContain("wall-tall:py-[0.478em]");
+      expect(within(days()[0]).getByText("Reading the calendar…")).toBeTruthy();
+    } finally {
+      scroll.mockRestore();
+      client.mockRestore();
+    }
+  });
+
+  it("keeps the week as tall as it stood when its events come, and lets go at the next turn", () => {
+    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-ambient-week-box") ? 182 : 0;
+    });
+    try {
+      const { rerender } = render(<Ambient data={four(stillRead)} apps={APPS} />);
+      expect(box().style.height).toBe("");
+      rerender(<Ambient data={four()} apps={APPS} />);
+      expect(screen.queryByText("Reading the calendar…")).toBeNull();
+      expect(within(days()[0]).getByText("Lunch")).toBeTruthy();
+      expect(box().getAttribute("data-ambient-week-box")).toBe("held");
+      expect(box().style.height).toBe("182px");
+      for (const day of days()) expect(day.className).not.toContain("py-[1.31em]");
+      tick(TICK_MS);
+      expect(box().hasAttribute("data-ambient-week-box")).toBe(false);
+      expect(box().style.height).toBe("");
+    } finally {
+      tall.mockRestore();
+    }
+  });
+
+  // The review of #904: a hold stops the pages turning, and with them it
+  // stopped "the next turn": a week kept until then stayed at the height
+  // it stood at without its events, and Coming up with nothing in it stayed
+  // beside it, for as long as the hold did.
+  it("lets go at the clock's next tick under a hold too, with the pages still held", () => {
+    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-ambient-week-box") ? 182 : 0;
+    });
+    try {
+      const five = [news, comingUp, note, numbers, { ...note, id: "more", title: "More rules" }];
+      const none = { countdowns: [], events: data().events!.slice(0, 2), panels: five };
+      const { rerender } = render(<Ambient data={data({ ...stillRead, countdowns: [], panels: five })} apps={APPS} />);
+      fireEvent.click(screen.getByRole("button", { name: "Hold what's on show" }));
+      rerender(<Ambient data={data(none)} apps={APPS} />);
+      expect(box().style.height).toBe("182px");
+      expect(screen.getByRole("region", { name: "Coming up" })).toBeTruthy();
+      const shown = panels();
+      tick(TICK_MS);
+      expect(box().hasAttribute("data-ambient-week-box")).toBe(false);
+      expect(box().style.height).toBe("");
+      expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
+      // Still held: the page that was on show is, however long.
+      expect(document.querySelector("[data-ambient-stage]")!.hasAttribute("data-held")).toBe(true);
+      tick(4 * TICK_MS);
+      expect(panels()[0]).toBe(shown[0]);
+      expect(document.querySelector("[data-ambient-stage]")!.hasAttribute("data-held")).toBe(true);
+    } finally {
+      tall.mockRestore();
+    }
+  });
+
+  it("doesn't hold the week at a height it stood at on a stage of another size", () => {
+    // A tablet turned round while the week is held: the stage is measured
+    // again, and what the week stood at on the other says nothing here.
+    let stage = { width: 1200, height: 400 };
+    const observed = new Set<() => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private measure: () => void) {
+          observed.add(measure);
+        }
+        observe() {}
+        disconnect() {
+          observed.delete(this.measure);
+        }
+      }
+    );
+    const measure = (el: HTMLElement) =>
+      el.hasAttribute("data-ambient-week-box") ? 182 : el.className.includes("--amb-panel-least") ? 120 : el.className.includes("--amb-panel)") ? 150 : el.className.includes("h-[var(--amb-week)]") ? 160 : 0;
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return measure(this);
+      }),
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300),
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-ambient-stage") ? stage.height : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-ambient-stage") ? stage.width : 0;
+      }),
+    ];
+    try {
+      const { rerender } = render(<Ambient data={four(stillRead)} apps={APPS} />);
+      rerender(<Ambient data={four()} apps={APPS} />);
+      expect(box().getAttribute("data-ambient-week-box")).toBe("held");
+      expect(box().style.height).toBe("182px");
+      // A pixel of rounding isn't another stage.
+      stage = { width: 1200, height: 401 };
+      act(() => observed.forEach((again) => again()));
+      expect(box().style.height).toBe("182px");
+      stage = { width: 640, height: 900 };
+      act(() => observed.forEach((again) => again()));
+      expect(box().getAttribute("data-ambient-week-box")).toBe("held");
+      expect(box().style.height).toBe("");
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("lets the week go at once where nothing takes turns", () => {
+    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(182);
+    try {
+      const { rerender } = render(<Ambient data={three(stillRead)} apps={APPS} />);
+      rerender(<Ambient data={three()} apps={APPS} />);
+      expect(box().hasAttribute("data-ambient-week-box")).toBe(false);
+      expect(box().style.height).toBe("");
+    } finally {
+      tall.mockRestore();
+    }
+  });
+
+  it("fits a full week into that room until the turn, and only then gives it the stage", () => {
+    // A stage with room for the week and a row of panels, and a week whose
+    // box, while it shares the stage, holds one event a day (as in "gives
+    // the stage in its turn to a week too full to share it").
+    const measure = (el: HTMLElement) =>
+      el.hasAttribute("data-ambient-week-box")
+        ? 182
+        : el.className.includes("--amb-panel-least")
+          ? 120
+          : el.className.includes("--amb-panel)")
+            ? 150
+            : el.className.includes("h-[var(--amb-week)]")
+              ? 160
+              : 0;
+    const list = (el: HTMLElement) => el.matches("[data-ambient-week] > ul");
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    );
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return measure(this);
+      }),
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300),
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-ambient-stage") ? 400 : list(this) ? 40 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-ambient-stage") ? 1200 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+        if (!list(this) || this.className.includes("2.8vmin")) return 0;
+        return 40 * Math.max(0, ...[...this.querySelectorAll("[data-day] ul")].map((ul) => ul.children.length));
+      }),
+    ];
+    try {
+      const week = () => document.querySelector("[data-ambient-week]")!;
+      const events = Array.from({ length: 5 }, (_, n) => ({ summary: `Event ${n + 1}`, start: Date.parse(`2026-12-05T${18 + n}:00:00Z`), allDay: false }));
+      const { rerender } = render(<Ambient data={four(stillRead)} apps={APPS} />);
+      rerender(<Ambient data={four({ events })} apps={APPS} />);
+      // Five pages of one in the room it's held in: it stays where it is.
+      expect(box().getAttribute("data-ambient-week-box")).toBe("held");
+      expect(week().closest("[data-ambient-page]")).toBeNull();
+      expect(week().querySelectorAll("[data-week-page]")).toHaveLength(5);
+      // At the turn it's let go, and found too full to share the stage.
+      tick(TICK_MS);
+      expect(week().closest("[data-ambient-page]")).not.toBeNull();
+      expect(week().querySelector("[data-week-page]")).toBeNull();
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps Coming up until the next turn when the calendar has nothing after this week", () => {
+    const none = { countdowns: [], events: data().events!.slice(0, 2) };
+    const { rerender } = render(<Ambient data={four({ ...stillRead, countdowns: [] })} apps={APPS} />);
+    expect(within(screen.getByRole("region", { name: "Coming up" })).getByText("Reading the calendar…")).toBeTruthy();
+    expect(panels()).toEqual(["news", "ambient.coming-up"]);
+    rerender(<Ambient data={four(none)} apps={APPS} />);
+    // It says so in its place, and its neighbours stay where they are.
+    expect(within(screen.getByRole("region", { name: "Coming up" })).getByText("Nothing after this week")).toBeTruthy();
+    expect(panels()).toEqual(["news", "ambient.coming-up"]);
+    tick(TICK_MS);
+    expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
+    expect(panels()).toEqual(["news", "rules", "ambient.numbers"]);
+    // It was never there for a calendar that had answered with the page.
+    cleanup();
+    render(<Ambient data={four(none)} apps={APPS} />);
+    expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
+    // And a note that goes by its name keeps it.
+    cleanup();
+    render(<Ambient data={four({ ...none, panels: [comingUp, { ...note, title: "Coming up" }] })} apps={APPS} />);
+    expect(screen.getByRole("region", { name: "Coming up" }).getAttribute("data-ambient-panel")).toBe("rules");
+  });
+
+  // A page that's loaded: what's pinned on the tablet is read after the
+  // first the screen shows.
+  const load = (given: AmbientData, pinned: string[]) => {
+    prefs.favorites = [];
+    prefs.loaded = false;
+    const drawn = render(<Ambient data={given} apps={APPS} />);
+    prefs.favorites = pinned;
+    prefs.loaded = true;
+    drawn.rerender(<Ambient data={given} apps={APPS} />);
+    return drawn;
+  };
+  afterEach(() => {
+    prefs.favorites = ["plex", "gone", "nas"];
+    prefs.loaded = true;
+  });
+
+  it("stands the hint in the room the foot starts with, and keeps the hint's own from the first turn", async () => {
+    const { unmount } = load(four(), []);
+    expect(screen.getByText(/^Pin apps as favorites/)).toBeTruthy();
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    await settle();
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    tick(TICK_MS);
+    // Two lines' room, or the Hold button's, whether it runs to them or
+    // not: where the page was marked as having nothing pinned, the same
+    // room it started with.
+    expect(foot()!.className).not.toContain("--amb-foot-room");
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-hint-row)]");
+    unmount();
+    // With nothing taking turns, a moment after the page is set.
+    load(three(), []);
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    await settle();
+    expect(foot()!.className).not.toContain("--amb-foot-room");
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-hint-row)]");
+  });
+
+  // The review of #904: `late` is so at every refresh while a source keeps
+  // missing its deadline, and the foot waited on it, with nothing turning,
+  // for ever: the room it kept was never let go.
+  it("doesn't keep the foot's room for what's only slow, nor for ever for what's still being read", async () => {
+    // Slow, and everything has answered before: a moment after the page is
+    // set, as on any other.
+    const slow = load(three({ late: true }), []);
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    await settle();
+    expect(foot()!.className).not.toContain("--amb-foot-room");
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-hint-row)]");
+    slow.unmount();
+    // A calendar that has never answered may bring something that turns:
+    // that's waited for.
+    const pending = load(three(stillRead), []);
+    await settle();
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    // Its answer is the end of the wait.
+    pending.rerender(<Ambient data={three({ late: true })} apps={APPS} />);
+    await settle();
+    expect(foot()!.className).not.toContain("--amb-foot-room");
+    pending.unmount();
+    // So is a feed that hasn't. And one that never answers isn't waited on
+    // for good.
+    load(three({ late: true, panels: [{ ...news, items: [], pending: true }, comingUp, note] }), []);
+    await settle();
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    tick(SETTLE_MOST_MS - SETTLE_MS - 1);
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    tick(1);
+    expect(foot()!.className).not.toContain("--amb-foot-room");
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-hint-row)]");
+  });
+
+  // The server can't know what a tablet has pinned, and the page's script
+  // reads it after the first the screen shows: a line of script ahead of
+  // the page says which room the foot starts with.
+  it("marks the page with whether anything is pinned, before it's drawn", () => {
+    const run = () => new Function(PINS_SCRIPT)();
+    const marked = () => document.documentElement.getAttribute("data-pins");
+    try {
+      localStorage.removeItem(FAVORITES_KEY);
+      run();
+      expect(marked()).toBe("none");
+      localStorage.setItem(FAVORITES_KEY, "[]");
+      run();
+      expect(marked()).toBe("none");
+      localStorage.setItem(FAVORITES_KEY, '["plex"]');
+      run();
+      expect(marked()).toBe("some");
+      // The review of #904: anything with a length counted as pinned. What
+      // isn't a list of ids is nothing pinned, as the page itself reads it,
+      // and breaks nothing.
+      for (const junk of ["{not json", '"plex"', '{"length":2}', "7", "[5,null]", "null"]) {
+        document.documentElement.removeAttribute("data-pins");
+        localStorage.setItem(FAVORITES_KEY, junk);
+        run();
+        expect([junk, marked()]).toEqual([junk, "none"]);
+      }
+      // It leaves no name behind it.
+      expect("p" in globalThis).toBe(false);
+    } finally {
+      localStorage.removeItem(FAVORITES_KEY);
+      document.documentElement.removeAttribute("data-pins");
+    }
+  });
+
+  // The review of #904: the mark was made when the page loaded and never
+  // again, so the ambient view come to from another page, after pinning or
+  // unpinning there, kept the wrong room.
+  it("keeps the mark as apps are pinned and unpinned", () => {
+    const marked = () => document.documentElement.getAttribute("data-pins");
+    try {
+      saveFavorites(["plex"]);
+      expect(marked()).toBe("some");
+      saveFavorites([]);
+      expect(marked()).toBe("none");
+      saveFavorites(["plex", "nas"]);
+      expect(marked()).toBe("some");
+    } finally {
+      localStorage.removeItem(FAVORITES_KEY);
+      document.documentElement.removeAttribute("data-pins");
+    }
+  });
+
+  it("draws the foot as it will stay where what's pinned is known from the start", async () => {
+    // Come to from another page of the site: nothing to keep room for, and
+    // nothing to let go.
+    const pinned = render(<Ambient data={four()} apps={APPS} />);
+    expect(screen.getByRole("navigation", { name: "Favorites" })).toBeTruthy();
+    expect(foot()!.className).not.toContain("min-h");
+    await settle();
+    tick(TICK_MS);
+    expect(foot()!.className).not.toContain("min-h");
+    pinned.unmount();
+    prefs.favorites = [];
+    render(<Ambient data={four()} apps={APPS} />);
+    expect(screen.getByText(/^Pin apps as favorites/)).toBeTruthy();
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-hint-row)]");
+    expect(foot()!.className).not.toContain("--amb-foot-room");
+    tick(TICK_MS);
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-hint-row)]");
+  });
+
+  // The mark can't say whose the favorites are: a tablet with another
+  // board's pinned is drawn with a row's room, and has the hint to show.
+  it("stands the hint in the middle of a row's room where what's pinned is another board's, and leaves it there", async () => {
+    for (const given of [four({ favoriteIds: ["ha"] }), three({ favoriteIds: ["ha"] })]) {
+      const { unmount } = load(given, ["plex", "nas"]);
+      const hint = screen.getByText(/^Pin this board's apps as favorites/);
+      expect(screen.queryByRole("navigation", { name: "Favorites" })).toBeNull();
+      const drawn = foot()!.className;
+      expect(drawn).toContain("wall:min-h-[var(--amb-foot-room)]");
+      expect(drawn).toContain("justify-center");
+      expect(foot()!.contains(hint)).toBe(true);
+      // Whether the pages turn or nothing does: nothing moves for the mark
+      // having been wrong.
+      await settle();
+      expect(foot()!.className).toBe(drawn);
+      tick(2 * TICK_MS);
+      expect(foot()!.className).toBe(drawn);
+      unmount();
+    }
+    // With nothing pinned at all the page was marked so, and the room is
+    // the hint's own; with one of this board's, the favorites stand at the
+    // foot of theirs.
+    const none = load(four({ favoriteIds: ["ha"] }), []);
+    expect(foot()!.className).toContain("justify-end");
+    none.unmount();
+    load(four({ favoriteIds: ["ha"] }), ["plex", "ha"]);
+    expect(screen.getByRole("navigation", { name: "Favorites" })).toBeTruthy();
+    expect(foot()!.className).toContain("justify-end");
+    tick(TICK_MS);
+    expect(foot()!.className).not.toContain("--amb-foot-room");
+  });
+
+  // The room is a row whose names take two lines: with one line's, a
+  // longer name pushed the panels up when the favorites came.
+  it("stands the favorites in the same room, which closes up to them at the first turn", async () => {
+    prefs.favorites = [];
+    prefs.loaded = false;
+    const { rerender } = render(<Ambient data={four()} apps={APPS} />);
+    expect(screen.queryByRole("navigation", { name: "Favorites" })).toBeNull();
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    prefs.favorites = ["plex", "gone", "nas"];
+    prefs.loaded = true;
+    rerender(<Ambient data={four()} apps={APPS} />);
+    await settle();
+    expect(screen.getByRole("navigation", { name: "Favorites" })).toBeTruthy();
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    tick(TICK_MS);
+    expect(screen.getByRole("navigation", { name: "Favorites" })).toBeTruthy();
+    expect(foot()!.className).not.toContain("--amb-foot-room");
+  });
+
+  it("keeps the Hold button's room on a board with panels and no apps to pin, until it's plain nothing turns", async () => {
+    // Nothing turns: its room is there with the page, and goes a moment after.
+    const { unmount } = render(<Ambient data={three({ favorites: false })} apps={APPS} />);
+    expect(foot()!.className).toContain("wall:min-h-11");
+    expect(screen.queryByRole("button", { name: "Hold what's on show" })).toBeNull();
+    await settle();
+    expect(foot()).toBeNull();
+    unmount();
+    // Not while a calendar is still being read: what it brings may turn.
+    const pending = render(<Ambient data={three({ favorites: false, ...stillRead })} apps={APPS} />);
+    await settle();
+    expect(foot()!.className).toContain("wall:min-h-11");
+    // But not for good (the review of #904: an empty box a finger high
+    // stayed at the foot of the screen for as long as anything was slow).
+    tick(SETTLE_MOST_MS);
+    expect(foot()).toBeNull();
+    pending.unmount();
+    // And what's only slow isn't waited on at all.
+    const slow = render(<Ambient data={three({ favorites: false, late: true })} apps={APPS} />);
+    expect(foot()!.className).toContain("wall:min-h-11");
+    await settle();
+    expect(foot()).toBeNull();
+    slow.unmount();
+    // Where something turns, the button stands in it.
+    render(<Ambient data={four({ favorites: false })} apps={APPS} />);
+    await settle();
+    expect(foot()!.className).toContain("wall:min-h-11");
+    expect(screen.getByRole("button", { name: "Hold what's on show" })).toBeTruthy();
+  });
+});
+
+// #904: a board with only an empty calendar was a small clock, the date and
+// "Nothing on this week" in the middle of a blank screen.
+describe("Ambient: a board with little on it fills the screen (#904)", () => {
+  const view = () => document.querySelector<HTMLElement>(".ambient")!;
+  const clock = () => document.querySelector<HTMLElement>("[data-ambient-clock]")!;
+  const days = () => [...document.querySelectorAll<HTMLElement>("[data-ambient-week] [data-day]")];
+
+  it("sets the clock large in the middle of the screen where it's all there is", () => {
+    const { unmount } = render(<Ambient data={bare({ events: [] })} apps={APPS} />);
+    expect(view().getAttribute("data-ambient-bare")).toBe("clock");
+    expect(view().querySelector("header")!.className).toContain("flex-1 justify-center");
+    expect(clock().className).toContain("text-center");
+    // In the unit the stylesheet makes larger for such a board.
+    expect(within(clock()).getByText("10:00").className).toContain("var(--amb-cu)");
+    expect(within(clock()).getByText("Nothing on this week").className).toContain("var(--amb-cu)");
+    // With the whole height to stand in.
+    expect(view().style.getPropertyValue("--amb-rest")).toBe("0");
+    unmount();
+    // Over its favorites too: in the middle of what they leave, and no
+    // taller than that.
+    const pinned = render(<Ambient data={bare({ events: [], favorites: true })} apps={APPS} />);
+    expect(view().getAttribute("data-ambient-bare")).toBe("clock");
+    expect(view().querySelector("header")!.className).toContain("flex-1 justify-center");
+    expect(screen.getByRole("navigation", { name: "Favorites" })).toBeTruthy();
+    expect(view().style.getPropertyValue("--amb-rest")).toBe("19");
+    pinned.unmount();
+    // What a full board has beside it goes in a row under it, on any
+    // screen: the row is the clock's own.
+    const beside = render(<Ambient data={bare({ status: true, clocks: [{ label: "London", timeZone: "Europe/London" }], troubles: ["Can't read the calendar"] })} apps={APPS} />);
+    expect(view().getAttribute("data-ambient-bare")).toBe("clock");
+    const row = clock().parentElement!;
+    expect(row.className).toBe("flex w-full justify-center");
+    expect(row.querySelector("[data-ambient-ring]")).toBeNull();
+    const under = screen.getByRole("list", { name: "World clocks" }).parentElement!;
+    expect(under.className).toContain("flex w-full flex-wrap");
+    expect(under.querySelector("[data-ambient-ring]")).not.toBeNull();
+    expect(view().style.getPropertyValue("--amb-rest")).toBe("27");
+    beside.unmount();
+    // And a clock alone.
+    render(<Ambient data={bare()} apps={APPS} />);
+    expect(view().getAttribute("data-ambient-bare")).toBe("clock");
+  });
+
+  it("gives a week of weather the room under the clock, each day with its sky in words and its high and low", () => {
+    render(<Ambient data={data({ events: [], countdowns: [], panels: [] })} apps={APPS} />);
+    expect(view().getAttribute("data-ambient-bare")).toBe("week");
+    // The clock has its row to itself; the weather and the ring are under
+    // it upright, and counted for the room they take beside it on its side.
+    expect(view().style.getPropertyValue("--amb-beside")).toBe("2");
+    expect(clock().parentElement!.querySelector("[data-ambient-ring], [data-ambient-weather]")).toBeNull();
+    expect(view().querySelector("header")!.className).not.toContain("justify-center");
+    const week = document.querySelector("[data-ambient-week]")!;
+    expect(week.className).toContain("ambient-week-fill");
+    expect(week.querySelector("ul")!.hasAttribute("data-fill")).toBe(true);
+    expect(week.parentElement!.className).toContain("flex-1");
+    expect(days()).toHaveLength(7);
+    const [today, tomorrow] = days();
+    expect(within(today).getByText("Today")).toBeTruthy();
+    expect(within(today).getByText("Overcast")).toBeTruthy();
+    expect(today.textContent).toContain("high58°low41°");
+    expect(within(tomorrow).getByText("Rain")).toBeTruthy();
+    expect(screen.queryByText(/Nothing on/)).toBeNull();
+  });
+
+  it("gives today the reading now where the forecast starts a day late", () => {
+    const late = { ...FORECAST, daily: FORECAST.daily.slice(1) };
+    render(<Ambient data={data({ initialForecast: late, events: [], countdowns: [], panels: [] })} apps={APPS} />);
+    const [today] = days();
+    expect(within(today).getByText("Clear")).toBeTruthy();
+    expect(today.textContent).toContain("now72°");
+  });
+
+  // Favorites that take turns, a row of two at a time: something on the
+  // view turns, though the board has little on it.
+  const turning = (run: () => void) => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: NOW });
+    prefs.favorites = ["plex", "nas", "ha", "pihole"];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    );
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.className.includes("--amb-fav-least") ? 100 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-ambient-foot") ? 250 : 0;
+      }),
+    ];
+    try {
+      run();
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+      vi.unstubAllGlobals();
+      prefs.favorites = ["plex", "gone", "nas"];
+    }
+  };
+  const tick = () => act(() => void vi.advanceTimersByTime(TICK_MS));
+  const comingUp = { kind: "comingUp" as const, id: "ambient.coming-up" };
+  const stillRead = { events: null, eventsPending: true, late: true, countdowns: [], panels: [comingUp] };
+  const empty = { events: [], countdowns: [], panels: [comingUp] };
+
+  // The review of #904: a calendar that answered with nothing on turned the
+  // board into one with little on it the moment it did, clock and all.
+  it("waits for the next turn to lay the screen out anew when a slow calendar answers with nothing on", () => {
+    turning(() => {
+      const { rerender } = render(<Ambient data={data(stillRead)} apps={APPS} />);
+      expect(screen.getByRole("button", { name: "Hold what's on show" })).toBeTruthy();
+      expect(view().hasAttribute("data-ambient-bare")).toBe(false);
+      const header = view().querySelector("header")!.innerHTML;
+      rerender(<Ambient data={data(empty)} apps={APPS} />);
+      // Until the turn it's drawn from what it had, as it was: the clock
+      // and what's beside it, the week being read, Coming up in its place.
+      expect(view().hasAttribute("data-ambient-bare")).toBe(false);
+      expect(view().querySelector("header")!.innerHTML).toBe(header);
+      expect(document.querySelector("[data-fill]")).toBeNull();
+      expect(document.querySelector("[data-ambient-week-box]")!.getAttribute("data-ambient-week-box")).toBe("reading");
+      expect(screen.getByRole("region", { name: "Coming up" })).toBeTruthy();
+      tick();
+      // Then all of it at once: the clock large, the week of weather with
+      // the stage, and no panel kept on it.
+      expect(view().getAttribute("data-ambient-bare")).toBe("week");
+      expect(document.querySelector("[data-fill]")).not.toBeNull();
+      expect(screen.queryByText("Reading the calendar…")).toBeNull();
+      expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
+      // With nothing kept on it for another turn.
+      const box = document.querySelector("[data-ambient-week]")!.parentElement!;
+      expect(box.className).toContain("flex-1");
+      expect(box.hasAttribute("data-ambient-week-box")).toBe(false);
+    });
+  });
+
+  it("does the same without the weather, where the clock becomes the page", () => {
+    turning(() => {
+      const { rerender } = render(<Ambient data={bare({ ...stillRead, favorites: true })} apps={APPS} />);
+      rerender(<Ambient data={bare({ ...empty, favorites: true })} apps={APPS} />);
+      expect(view().hasAttribute("data-ambient-bare")).toBe(false);
+      expect(document.querySelector("[data-ambient-week]")).not.toBeNull();
+      expect(screen.queryByText("Nothing on this week")).toBeNull();
+      tick();
+      expect(view().getAttribute("data-ambient-bare")).toBe("clock");
+      expect(document.querySelector("[data-ambient-stage]")).toBeNull();
+      expect(screen.getByText("Nothing on this week")).toBeTruthy();
+    });
+  });
+
+  it("and the other way, when a calendar that couldn't be read turns up something on", () => {
+    turning(() => {
+      const unsure = { ...empty, eventsUnsure: true, troubles: ["Can't read one of the calendars"] };
+      const { rerender } = render(<Ambient data={data(unsure)} apps={APPS} />);
+      expect(view().getAttribute("data-ambient-bare")).toBe("week");
+      rerender(<Ambient data={data({ countdowns: [], panels: [comingUp] })} apps={APPS} />);
+      expect(view().getAttribute("data-ambient-bare")).toBe("week");
+      expect(document.querySelector("[data-fill]")).not.toBeNull();
+      expect(screen.queryByText("Lunch")).toBeNull();
+      expect(screen.getByText("Can't read one of the calendars")).toBeTruthy();
+      tick();
+      expect(view().hasAttribute("data-ambient-bare")).toBe(false);
+      expect(document.querySelector("[data-fill]")).toBeNull();
+      expect(screen.getByText("Lunch")).toBeTruthy();
+      expect(screen.queryByText("Can't read one of the calendars")).toBeNull();
+      // What changes nothing of how it's laid out doesn't wait.
+      rerender(<Ambient data={data({ countdowns: [], panels: [comingUp], troubles: ["Can't read the news"] })} apps={APPS} />);
+      expect(screen.getByText("Can't read the news")).toBeTruthy();
+    });
+  });
+
+  it("lays it out at once where nothing takes turns: there's no turn to wait for, and it changes once", () => {
+    const { rerender } = render(<Ambient data={data(stillRead)} apps={APPS} />);
+    expect(view().hasAttribute("data-ambient-bare")).toBe(false);
+    rerender(<Ambient data={data(empty)} apps={APPS} />);
+    expect(view().getAttribute("data-ambient-bare")).toBe("week");
+    expect(document.querySelector("[data-fill]")).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
+    rerender(<Ambient data={data({ countdowns: [], panels: [comingUp] })} apps={APPS} />);
+    expect(view().hasAttribute("data-ambient-bare")).toBe(false);
+    expect(screen.getByText("Lunch")).toBeTruthy();
+  });
+
+  it("keeps the clock's own time while the rest waits", () => {
+    turning(() => {
+      // Five seconds to the minute.
+      vi.setSystemTime(NOW + 55_000);
+      const { rerender } = render(<Ambient data={data(stillRead)} apps={APPS} />);
+      expect(within(clock()).getByText("10:00")).toBeTruthy();
+      rerender(<Ambient data={data(empty)} apps={APPS} />);
+      act(() => void vi.advanceTimersByTime(6_000));
+      expect(within(clock()).getByText("10:01")).toBeTruthy();
+      expect(view().hasAttribute("data-ambient-bare")).toBe(false);
+      expect(screen.getAllByText("Reading the calendar…")).toHaveLength(2);
+      act(() => void vi.advanceTimersByTime(4_000));
+      expect(view().getAttribute("data-ambient-bare")).toBe("week");
+      expect(within(clock()).getByText("10:01")).toBeTruthy();
+    });
+  });
+
+  // The review of #904: the favorites' room was counted on a board with a
+  // favorites row and no app to pin, where the foot draws nothing.
+  it("counts the favorites' room only where there are apps to pin", () => {
+    const none = render(<Ambient data={bare({ events: [], favorites: true })} apps={[]} />);
+    expect(view().getAttribute("data-ambient-bare")).toBe("clock");
+    expect(document.querySelector("[data-ambient-foot]")).toBeNull();
+    expect(view().style.getPropertyValue("--amb-rest")).toBe("0");
+    none.unmount();
+    // Nor where they stand in for apps cards that show none.
+    render(<Ambient data={bare({ events: [], favorites: true, favoriteIds: [] })} apps={APPS} />);
+    expect(view().style.getPropertyValue("--amb-rest")).toBe("0");
+  });
+
+  // The review of #904: a sky with no words for it left an empty line.
+  it("keeps the room of a sky it has no words for, and draws no empty line", () => {
+    const odd = { ...FORECAST, daily: FORECAST.daily.map((d, i) => (i === 2 ? { ...d, code: 1234 } : d)) };
+    render(<Ambient data={data({ initialForecast: odd, events: [], countdowns: [], panels: [] })} apps={APPS} />);
+    const lines = (day: HTMLElement) => [...day.querySelectorAll("p")].map((p) => p.textContent);
+    expect(lines(days()[1])).toHaveLength(3);
+    expect(lines(days()[2])).toHaveLength(2);
+    for (const day of days()) for (const line of lines(day)) expect(line).not.toBe("");
+    const room = days()[2].querySelector("[data-ambient-wordless]")!;
+    expect(room.getAttribute("aria-hidden")).toBe("true");
+    expect(room.className).toContain("wall-wide:min-h-[2.5em]");
+    expect(room.className).toBe(within(days()[1]).getByText("Rain").className.replace("line-clamp-2 text-ink-60 ", ""));
+  });
+
+  it("is an ordinary board as soon as there's a panel, something on, or a calendar still to read", () => {
+    for (const some of [data(), data({ countdowns: [], panels: [] }), data({ events: null, eventsPending: true, countdowns: [], panels: [] }), bare({ panels: [{ kind: "note", id: "n", title: "", content: "Bay 3." }] })]) {
+      const { unmount } = render(<Ambient data={some} apps={APPS} />);
+      expect(view().hasAttribute("data-ambient-bare")).toBe(false);
+      expect(document.querySelector("[data-fill]")).toBeNull();
+      expect(within(clock()).getByText("10:00").className).toContain("var(--amb-cu)");
+      unmount();
     }
   });
 });

@@ -16,8 +16,10 @@ const item = "mb-[0.6em] break-inside-avoid";
 // What's said under an item, smaller: where it's from, how old, how far off.
 const under = "text-[max(0.76em,0.8rem)] leading-snug text-ink-60";
 // A panel whose source hasn't answered yet says so in its place (#892), so
-// nothing moves when it does.
-const reading = (what: string) => <li className={`${item} leading-snug text-ink-60`}>Reading {what}…</li>;
+// nothing moves when it does. On a wall its box is the stage's to give; on
+// a phone, where a panel is as tall as its list, `room` keeps what the
+// list will likely take.
+const reading = (what: string, room = "") => <li className={`${item} leading-snug text-ink-60 ${room}`}>Reading {what}…</li>;
 
 // A feed's headlines, large, with where each is from and how old it is. A
 // single feed's say where too (#883): the heading is the card's own title,
@@ -51,11 +53,15 @@ export function NewsPanel({
   );
 }
 
-// What's coming up: each with how far off it is, and its date.
+// What's coming up: each with how far off it is, and its date. With
+// nothing in it, it's on show only while its calendar is read and for the
+// turn after (#904), and says which.
 export function ComingUpPanel({ id, label, items, pending = false }: { id: string; label: string; items: ComingUp[]; pending?: boolean }) {
   return (
     <Panel id={id} title="Coming up" label={label} columns="12em">
-      {pending && items.length === 0 && reading("the calendar")}
+      {/* On a phone, the room of two things coming up, each with its date
+          under it (#904: the panels under it moved when they came). */}
+      {items.length === 0 && (pending ? reading("the calendar", "min-h-[5.75em] wall:min-h-0") : <li className={`${item} leading-snug text-ink-60`}>Nothing after this week</li>)}
       {items.map((c, i) => (
         <li key={i} className={item}>
           <p className="line-clamp-[var(--amb-lines,2)] leading-snug [overflow-wrap:anywhere] text-ink-90">{c.label}</p>

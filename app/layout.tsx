@@ -22,6 +22,7 @@ import type { Settings } from "@/lib/schema";
 import { weatherPlace } from "@/lib/schema/widgets";
 import { inlineThemeScript } from "@/lib/theme-paint";
 import { accountPrefsScript } from "@/lib/account-prefs-keys";
+import { PINS_SCRIPT } from "@/lib/prefs";
 import { readAccountPrefs, startBoardOf } from "@/lib/account-prefs";
 import { scheduleState, themeWithPack } from "@/lib/theme-schedule";
 import { boardDefaultTheme, boardForPath } from "@/lib/board-theme";
@@ -271,6 +272,10 @@ export default async function RootLayout({
       <body className="relative min-h-full overflow-x-hidden antialiased">
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: prefsScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Whether anything is pinned here (#904), after an account's copy
+            is in this browser's storage: a constant, with nothing of the
+            request in it. */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PINS_SCRIPT }} />
         {/* First Tab stop on every page (#274); every page's <main> carries
             id="main-content". Visible only while focused. */}
         <a

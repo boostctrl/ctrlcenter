@@ -41,6 +41,10 @@ export const HOLD_MS = 2 * 60_000;
 // little less aren't worth its place over the panels.
 const WEEK_PAGES_MOST = 3;
 const WEEK_PAGES_SPARE = 1;
+// How far, in pixels, the stage may be from the size a week being read
+// stood in for the week still to be held at that height: a pixel of
+// rounding isn't a tablet turned round.
+const STOOD_SLACK = 2;
 // Whether a week whose fullest day has `busiest` events, and takes `pages`
 // turns where it shares the stage, is to take the stage in its turn.
 export const weekCrowded = (pages: number, busiest: number): boolean =>
@@ -54,6 +58,10 @@ export const WEEK_ID = "ambient.week";
 type Clock = {
   held: boolean;
   turning: boolean;
+  // How many times it has ticked since the page came up. A hold stops the
+  // pages turning, not the count: what's kept until the next turn is let go
+  // then all the same, so nothing is kept for as long as a hold lasts.
+  ticks: number;
   toggle: () => void;
   // Whatever takes turns joins with what it does at each tick, and leaves
   // with null.
@@ -62,21 +70,23 @@ type Clock = {
   stage: { count: number; at: number };
   show: (count: number, at: number) => void;
 };
-const ClockContext = createContext<Clock>({ held: false, turning: false, toggle: () => {}, join: () => {}, stage: { count: 0, at: 0 }, show: () => {} });
+const ClockContext = createContext<Clock>({ held: false, turning: false, ticks: 0, toggle: () => {}, join: () => {}, stage: { count: 0, at: 0 }, show: () => {} });
 
 export function Turning({ children }: { children: ReactNode }) {
   const [held, setHeld] = useState(false);
   const turners = useRef(new Map<string, () => void>());
   const [turning, setTurning] = useState(false);
+  const [ticks, setTicks] = useState(0);
   const join = useCallback((id: string, tick: (() => void) | null) => {
     if (tick) turners.current.set(id, tick);
     else turners.current.delete(id);
     setTurning(turners.current.size > 0);
   }, []);
   useEffect(() => {
-    if (held || !turning) return;
+    if (!turning) return;
     const timer = setInterval(() => {
-      for (const tick of [...turners.current.values()]) tick();
+      if (!held) for (const tick of [...turners.current.values()]) tick();
+      setTicks((was) => was + 1);
     }, TICK_MS);
     return () => clearInterval(timer);
   }, [held, turning]);
@@ -89,7 +99,7 @@ export function Turning({ children }: { children: ReactNode }) {
   const toggle = useCallback(() => setHeld((was) => !was), []);
   const [stage, setStage] = useState({ count: 0, at: 0 });
   const show = useCallback((count: number, at: number) => setStage((was) => (was.count === count && was.at === at ? was : { count, at })), []);
-  const clock = useMemo(() => ({ held: held && turning, turning, toggle, join, stage, show }), [held, turning, toggle, join, stage, show]);
+  const clock = useMemo(() => ({ held: held && turning, turning, ticks, toggle, join, stage, show }), [held, turning, ticks, toggle, join, stage, show]);
   return <ClockContext value={clock}>{children}</ClockContext>;
 }
 
@@ -105,6 +115,50 @@ export function useTicks(id: string, active: boolean, tick: () => void): void {
     join(id, () => latest.current());
     return () => join(id, null);
   }, [id, active, join]);
+}
+
+// What stood while something slow was read is let go at the next turn, not
+// the moment its answer comes: the screen then changes as its pages turn,
+// not under someone's eyes (#892). With nothing turning there's no next
+// turn to wait for, and it's let go at once, in the same step as what came.
+//
+// Whether what was `on` is still kept: while it's on, and from then until
+// the next tick.
+export function useKept(on: boolean): boolean {
+  const { turning, ticks } = useContext(ClockContext);
+  // `since`: the tick it went off at, once it has.
+  const [was, setWas] = useState<{ kept: boolean; since: number | null }>({ kept: on, since: null });
+  if (on) {
+    if (!was.kept || was.since !== null) setWas({ kept: true, since: null });
+    return true;
+  }
+  if (!was.kept) return false;
+  if (!turning || (was.since !== null && ticks !== was.since)) {
+    setWas({ kept: false, since: null });
+    return false;
+  }
+  if (was.since === null) setWas({ kept: true, since: ticks });
+  return true;
+}
+
+// The same for how the whole view is laid out (#904: a board that turned
+// out to have little on it was laid out again, clock and all, the moment
+// its calendar answered). `from` is what the view is drawn from, and `key`
+// how that lays it out. While something turns, a change of `key` waits for
+// the next tick, and until then the view is drawn from what it had: never
+// from the new in the old layout, which would be a third thing to see.
+// Gives what to draw from. `from`'s parts are compared one by one, so it
+// may be put together anew at each render.
+export function useAtTurn<K, V extends Record<string, unknown>>(key: K, from: V): V {
+  const { turning, ticks } = useContext(ClockContext);
+  const [was, setWas] = useState({ key, from, ticks, waiting: false });
+  if (Object.is(key, was.key) || !turning || (was.waiting && ticks !== was.ticks)) {
+    const same = Object.is(key, was.key) && Object.keys(from).every((part) => Object.is(from[part], was.from[part]));
+    if (was.waiting || !same) setWas({ key, from, ticks, waiting: false });
+    return from;
+  }
+  if (!was.waiting) setWas({ ...was, ticks, waiting: true });
+  return was.from;
 }
 
 // Whether the screen is one the view fills (the stylesheet's `wall`), where
@@ -462,7 +516,9 @@ function useRoom(stage: RefObject<HTMLElement | null>, rulers: Rulers, quiet: bo
   return room;
 }
 
-export type StagePanel = { id: string; node: ReactNode };
+// A panel of the stage. One that's `leaving` has nothing left to show: it's
+// on only where it stood while a calendar was read, until the next turn.
+export type StagePanel = { id: string; node: ReactNode; leaving?: boolean };
 
 // `week` draws the week, larger where it has the stage to itself; null
 // where the board has none. `quiet` when it has no events: a week of
@@ -470,27 +526,41 @@ export type StagePanel = { id: string; node: ReactNode };
 // the panels on a screen where a week of events takes its turn with them.
 // `weekKey` changes with what's on the week, and `weekBusiest` is the most
 // events any of its days has. `reserve` while its calendar is still being
-// read: it keeps the room a week of events would take, so the panels under
-// it don't move when they come (#892).
+// read: the week then stands as tall as an ordinary one (it draws that
+// room itself), and what it stood at is kept until the next turn after its
+// events come, so the panels under it move neither then nor, for a week
+// like most, at all (#892, #904). `fill` on a board with little on it,
+// where a week of weather takes the whole stage.
 export function Stage({
   week,
   weekKey = "",
   weekBusiest = 0,
   quiet = false,
   reserve = false,
-  panels,
+  fill = false,
+  panels: all,
 }: {
-  week: ((large: boolean) => ReactNode) | null;
+  // `held`: its events are in, and it's kept as tall as it stood without.
+  week: ((large: boolean, held: boolean) => ReactNode) | null;
   weekKey?: string;
   weekBusiest?: number;
   quiet?: boolean;
   reserve?: boolean;
+  fill?: boolean;
   panels: StagePanel[];
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const panelRuler = useRef<HTMLDivElement>(null);
   const leastRuler = useRef<HTMLDivElement>(null);
   const weekRuler = useRef<HTMLDivElement>(null);
+  // What stood while a calendar was being read is let go at the next turn,
+  // not the moment its events come (useKept). Until then the week is `held`
+  // at the height it stood at, and a panel that's leaving stays.
+  // Nothing is kept on a board with little on it: there the week has the
+  // stage, and it's laid out so at a turn already (useAtTurn).
+  const kept = useKept(reserve) && !fill;
+  const held = kept && !reserve;
+  const panels = kept ? all : all.filter((p) => !p.leaving);
   const hasWeek = week !== null;
   const hasPanels = panels.length > 0;
   const room = useRoom(stage, { panel: panelRuler, least: leastRuler, week: weekRuler }, quiet);
@@ -516,13 +586,14 @@ export function Stage({
   // four pages however much room it's given, and keeps its place on a
   // stage where it has them, or one more. Found once for a week on a stage
   // of this size: with the stage to itself it has fewer pages, which isn't
-  // to bring it back.
+  // to bring it back. Not while it's held at what it stood at without its
+  // events, which says nothing of the room it's about to have.
   const wall = useWall();
   const size = `${weekKey}|${room.width}x${room.height}`;
   const [crowded, setCrowded] = useState<string | null>(null);
   const shares = wall && hasWeek && hasPanels && room.fits;
   const weekPages = counts.get(WEEK_ID) ?? 1;
-  if (shares && crowded !== size && weekCrowded(weekPages, weekBusiest)) setCrowded(size);
+  if (shares && !held && crowded !== size && weekCrowded(weekPages, weekBusiest)) setCrowded(size);
   const pinned = !hasWeek || !hasPanels || (room.fits && crowded !== size);
   // Under the week there's one row of panels.
   const rows = hasWeek && pinned ? 1 : room.down;
@@ -543,23 +614,33 @@ export function Stage({
   // Off a wall its pages are listed one under another, and nothing turns.
   const turning = wall && (pages.length > 1 || [...counts.values()].some((count) => count > 1));
 
-  // The room kept for a week whose calendar was still being read is let go
-  // at the next turn, not the moment its events come: the panels under it
-  // then change size as their pages turn, not under someone's eyes (#892).
-  // With nothing turning, at once.
-  const [kept, setKept] = useState(reserve);
-  if (reserve !== kept && (reserve || !turning)) setKept(reserve);
-  const keeps = reserve || (kept && turning);
+  // How tall the week stands while its calendar is read, for it to be held
+  // at once its events are in; and the stage it stood so in. On another (a
+  // tablet turned round, a window resized) that height says nothing, and
+  // the week takes what it needs there.
+  const weekBox = useRef<HTMLDivElement>(null);
+  const [stood, setStood] = useState({ box: 0, width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = weekBox.current;
+    if (!reserve || !el) return;
+    const measure = () => {
+      const next = { box: el.offsetHeight, width: stage.current?.clientWidth ?? 0, height: stage.current?.clientHeight ?? 0 };
+      setStood((was) => (was.box === next.box && was.width === next.width && was.height === next.height ? was : next));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [reserve, pinned, room.width, room.height]);
+  const stands = stood.box > 0 && Math.abs(stood.width - room.width) <= STOOD_SLACK && Math.abs(stood.height - room.height) <= STOOD_SLACK;
 
   // The clock's tick reads the pages as they are when it comes.
-  const latest = useRef({ pages: pages.length, stay, reserve });
+  const latest = useRef({ pages: pages.length, stay });
   useEffect(() => {
-    latest.current = { pages: pages.length, stay, reserve };
+    latest.current = { pages: pages.length, stay };
   });
-  useTicks("stage", turning, () => {
-    setTurn((was) => nextTurn(was, latest.current.pages, latest.current.stay));
-    if (!latest.current.reserve) setKept(false);
-  });
+  useTicks("stage", turning, () => setTurn((was) => nextTurn(was, latest.current.pages, latest.current.stay)));
 
   // Which page is on, for the dots beside the Hold button.
   const { show } = clock;
@@ -583,6 +664,9 @@ export function Stage({
   }, [clock.turning, toggle]);
 
   const alone = !hasPanels;
+  // A week of weather on a board with little else has the whole stage, on
+  // a phone too (#904: it was a strip across the middle of a blank screen).
+  const filled = fill && alone;
   // The week's own height, up to what leaves a row of panels at ease; on a
   // stage too short for that, what it needs itself, which still leaves
   // them their least.
@@ -592,18 +676,20 @@ export function Stage({
       ref={stage}
       data-ambient-stage
       data-held={clock.held ? "" : undefined}
-      className={`relative flex flex-col gap-[var(--amb-gap)] wall:min-h-0 wall:flex-1 ${alone ? "wall:justify-center" : ""}`}
+      className={`relative flex flex-col gap-[var(--amb-gap)] wall:min-h-0 wall:flex-1 ${filled ? "flex-1" : alone ? "wall:justify-center" : ""}`}
     >
       <div ref={panelRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel)] w-[var(--amb-panel-width)] wall:block" />
       <div ref={leastRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel-least)] w-px wall:block" />
       <div ref={weekRuler} aria-hidden className={`pointer-events-none invisible absolute hidden w-px wall:block ${quiet ? "h-[var(--amb-week-quiet)]" : "h-[var(--amb-week)]"}`} />
       {week && pinned && (
         <div
-          style={{ "--share": share } as CSSProperties}
-          className={`flex flex-col wall:min-h-0 ${alone ? "wall:max-h-full" : `wall:max-h-(--share) wall:shrink-0 ${keeps ? "wall:h-(--share)" : ""}`}`}
+          ref={weekBox}
+          data-ambient-week-box={reserve ? "reading" : held ? "held" : undefined}
+          style={{ "--share": share, ...(held && !alone && stands ? { height: stood.box } : {}) } as CSSProperties}
+          className={`flex flex-col wall:min-h-0 ${filled ? "flex-1" : alone ? "wall:max-h-full" : "wall:max-h-(--share) wall:shrink-0"}`}
         >
           {/* Always on show, so its days turn by the clock itself. */}
-          <TurnsContext value={{ turn: turn.tick, cycle: counts.get(WEEK_ID) ?? 1, report }}>{week(alone)}</TurnsContext>
+          <TurnsContext value={{ turn: turn.tick, cycle: counts.get(WEEK_ID) ?? 1, report }}>{week(alone, held)}</TurnsContext>
         </div>
       )}
       {pages.length > 0 && (
@@ -634,7 +720,7 @@ export function Stage({
                     </div>
                   ))
                 ) : (
-                  <div className="flex flex-col wall:max-h-full wall:min-h-0">{week?.(true)}</div>
+                  <div className="flex flex-col wall:max-h-full wall:min-h-0">{week?.(true, false)}</div>
                 )}
               </TurnsContext>
             </div>
@@ -648,6 +734,11 @@ export function Stage({
 // Whether anything on the view takes turns: there's then something to hold.
 export function useTurning(): boolean {
   return useContext(ClockContext).turning;
+}
+
+// Whether the first turn has been: what was kept until then can go.
+export function useTicked(): boolean {
+  return useContext(ClockContext).ticks > 0;
 }
 
 // The Hold button, with the stage's dots beside it (#892: they sat inside

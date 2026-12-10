@@ -341,7 +341,11 @@ export function Boards() {
             where it has a status card or the header card. On a tablet on
             its side they share the clock&apos;s row, a long place name cut
             short to keep it one row; upright, the ring sits across from the
-            clock, with the weather and the world clocks under them.
+            clock, with the weather and the world clocks under them. On a
+            board with no panels and nothing on its week, the clock is
+            larger still: upright it has a row to itself, with the others
+            under it, and where it&apos;s all the board has, it stands in
+            the middle of the screen.
           </li>
           <li>
             <strong>The week as seven days</strong>, from today: each day
@@ -352,7 +356,9 @@ export function Boards() {
             rest, saying which are on show (<em>3–4 of 10</em>). A long
             name is shortened, less so where its day has room. A quiet week
             is a week of weather; with no weather either, a line under the
-            date says <em>Nothing on this week</em>.
+            date says <em>Nothing on this week</em>. On a board with no
+            panels, a week of weather takes the rest of the screen, each
+            day with its sky in words and its high and low.
           </li>
           <li>
             <strong>The rest as panels</strong>: a feed&apos;s headlines,
@@ -405,9 +411,20 @@ export function Boards() {
           Nothing waits for a calendar, a feed or a service that&apos;s
           slow to answer: after a second the screen is drawn without it. A
           calendar or a feed keeps its place meanwhile, saying{" "}
-          <em>Reading the calendar…</em>, so nothing else moves when it
-          answers. A kiosk is signed out, so an integration tile or an API
-          card set to <strong>Only me</strong> isn&apos;t on it. With{" "}
+          <em>Reading the calendar…</em>: the week stands as tall as an
+          ordinary week, so nothing else moves when its events arrive. One
+          that turns out much fuller or emptier takes its own room when the
+          pages next turn, and <strong>Coming up</strong> leaves then if
+          nothing is. A board left with little on it is laid out for that,
+          its clock larger, at that turn too. Where nothing takes turns
+          there&apos;s no turn to wait for, and all of this happens as the
+          answer arrives. The foot of the screen has its room from the start
+          too: for the favorites, or on a tablet with none pinned for the
+          line that says how to have some, and for the Hold button. The
+          favorites&apos; room is a row whose names take two lines; where
+          theirs take one, it closes up to them when the pages first turn.
+          A kiosk is signed out, so an integration tile or an API card set
+          to <strong>Only me</strong> isn&apos;t on it. With{" "}
           <strong>Ambient</strong> chosen, the board&apos;s settings list
           what it shows of this board and what it leaves out, each with why,
           and <strong>See the ambient view</strong> opens it.

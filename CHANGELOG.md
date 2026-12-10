@@ -106,11 +106,19 @@ here.
     row, on a 4:3 screen too; upright they take two. **Hold**, a full-size
     button at the foot of the screen, keeps what's on show. With reduced
     motion they swap without sliding.
+  - **A board with little on it fills the screen too.** With no panels and
+    nothing on the week, the clock and the date are set large: in the
+    middle of the screen where they're all there is, and otherwise over a
+    week of weather that takes the rest of it, each day with its sky in
+    words and its high and low.
   - **It doesn't wait for what's slow.** The clock is up at once; a
     calendar, feed or service slower than a second joins the screen when
     it answers. A calendar or a feed keeps its place until then and says
-    it's being read, so nothing moves when it arrives, or when the status
-    ring does.
+    it's being read: the week stands as tall as an ordinary week, and the
+    favorites and the Hold button have their room from the start. So
+    nothing moves when the events arrive, or when the status ring or the
+    favorites do. A week that turns out much fuller or emptier than most
+    takes its own room when the pages next turn, not while you're reading.
   - **It says when something's wrong**: "Can't read the calendar" in place
     of a quiet week, and the same for a feed.
   - **On every kiosk, a corner reached with the keyboard shows its ring in
@@ -118,7 +126,8 @@ here.
     drawn over whatever the board had there (the clock's first digit, on
     this view). Held with a finger or the mouse, it's as it was.
   - **A board's settings say what Ambient shows** of that board and what it
-    leaves out, each with why, with a link to see it. (#847, #883, #892)
+    leaves out, each with why, with a link to see it. (#847, #883, #892,
+    #904)
 - **Connect a service lists services by kind**: network, storage and
   containers, media, then downloads. It opens on the first one you haven't
   connected rather than on Sonarr. Until you've put the Integrations page's

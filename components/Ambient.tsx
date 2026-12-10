@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useLocalePrefs } from "./PrefsProvider";
 import { useActiveIncidents, useStatuses } from "./StatusProvider";
 import { useLiveForecast } from "./useLiveWeather";
-import Foot from "./ambient/Favorites";
+import Foot, { offeredApps } from "./ambient/Favorites";
 import Week from "./ambient/Week";
-import { Stage, Turning, type StagePanel } from "./ambient/turns";
+import { Stage, Turning, useAtTurn, type StagePanel } from "./ambient/turns";
 import { ComingUpPanel, NewsPanel, NotePanel, NumbersPanel } from "./ambient/panels";
 import {
   WEEK_NAME,
@@ -19,6 +19,7 @@ import {
   type AmbientData,
   type AmbientForecast,
   type AmbientForecastDay,
+  type AmbientPanel,
 } from "@/lib/ambient";
 import { dayKeyAt } from "@/lib/calendar";
 import { formatInZone, isValidTimeZone } from "@/lib/datetime";
@@ -84,13 +85,9 @@ const PLACE = {
   ring: "order-3 wall-tall:order-none",
 };
 
-export default function Ambient({ data, apps }: { data: AmbientData; apps: AppItem[] }) {
-  const { timezone } = useLocalePrefs();
-  const now = useMinute(data.now);
-  const { time, period } = clockParts(now, timezone);
-  const date = formatInZone(new Date(now), timezone, { weekday: "long", month: "long", day: "numeric" });
-  const { forecast, location, units } = useLiveForecast(data.initialForecast, data.weather);
-
+// What the view makes of what it's given: the week, the panels, and how
+// the screen is laid out for them.
+function read(data: AmbientData, forecast: AmbientForecast | null, now: number, timezone: string) {
   // The week: its events where the board has a calendar that can be read,
   // its forecast where it shows the weather. With neither, there's no week
   // to draw, and a quiet one says so under the date instead of in a box.
@@ -105,24 +102,76 @@ export default function Ambient({ data, apps }: { data: AmbientData; apps: AppIt
   const quiet = data.events !== null && !data.eventsUnsure && !reading && !hasWeek;
 
   const coming = ambientComingUp(data.events, data.countdowns, now, timezone);
-  // The panels with something in them, or on its way, each by a name of
-  // its own.
-  const filled = data.panels.filter((p) => (p.kind === "comingUp" ? coming.length > 0 || reading : p.kind === "numbers" ? p.items.length > 0 : true));
-  const names = uniqueNames(filled.map(panelName), [WEEK_NAME]);
-  const panels: StagePanel[] = filled.map((p, i) => {
-    const label = names[i];
+  // The panels with something in them, or on its way. Coming up with
+  // nothing in it is `leaving`: it's drawn only where it stood while its
+  // calendar was being read, and until the next turn (the stage's to say,
+  // #904), so the panels beside it don't move the moment the calendar
+  // answers.
+  const filled = data.panels.filter((p) => p.kind !== "numbers" || p.items.length > 0);
+  const leaving = (p: AmbientPanel) => p.kind === "comingUp" && coming.length === 0 && !reading;
+  const staying = filled.filter((p) => !leaving(p)).length;
+  const stage = hasWeek || staying > 0;
+  // Little on the board (#904: one with only an empty calendar was a small
+  // clock in the middle of a blank screen): no panels, and nothing on the
+  // week, or no week. What there is then fills the screen: the clock is set
+  // large (--amb-cu, in the stylesheet), in the middle of the screen where
+  // it's all there is ("clock"), and a week of weather takes the room under
+  // it ("week"). Not while a calendar is still being read: most have
+  // something on, and the board is then an ordinary one ("full").
+  const bare = staying === 0 && !busy && !reading;
+  const layout = !bare ? ("full" as const) : stage ? ("week" as const) : ("clock" as const);
+  return { days, daily, busy, reading, hasWeek, quiet, coming, filled, leaving, staying, stage, bare, layout };
+}
+
+export default function Ambient(props: { data: AmbientData; apps: AppItem[] }) {
+  // One clock for everything on the view that takes turns, and one hold for
+  // all of it. The view reads it too: how it's laid out changes at a turn.
+  return (
+    <Turning>
+      <View {...props} />
+    </Turning>
+  );
+}
+
+function View({ data: latest, apps }: { data: AmbientData; apps: AppItem[] }) {
+  const { timezone } = useLocalePrefs();
+  const minute = useMinute(latest.now);
+  const { time, period } = clockParts(minute, timezone);
+  const date = formatInZone(new Date(minute), timezone, { weekday: "long", month: "long", day: "numeric" });
+  const live = useLiveForecast(latest.initialForecast, latest.weather);
+  const { location, units } = live;
+
+  // How the screen is laid out follows what's on the board, and what's on
+  // it can change after the page is up: a slow calendar answers with
+  // nothing on, one that couldn't be read turns up events, the forecast
+  // comes. While something takes turns, that waits for the next turn, as
+  // the week's height does, and the view is drawn from what it had until
+  // then (useAtTurn); with nothing turning it's laid out anew in the same
+  // step as what came, once and not twice. The clock itself never waits.
+  const given = { data: latest, forecast: live.forecast, now: minute };
+  const fresh = read(latest, live.forecast, minute, timezone);
+  const from = useAtTurn(fresh.layout, given);
+  const { data, forecast, now } = from;
+  const { days, daily, busy, reading, hasWeek, quiet, coming, filled, leaving, staying, stage, bare, layout } =
+    from === given ? fresh : read(data, forecast, now, timezone);
+
+  // Each panel by a name of its own. Those that stay are named first, so
+  // one that's leaving takes no name from them.
+  const named = [...filled.filter((p) => !leaving(p)), ...filled.filter(leaving)];
+  const names = new Map(uniqueNames(named.map(panelName), [WEEK_NAME]).map((name, i) => [named[i].id, name]));
+  const panels: StagePanel[] = filled.map((p) => {
+    const label = names.get(p.id) ?? panelName(p);
     switch (p.kind) {
       case "news":
-        return { id: p.id, node: <NewsPanel id={p.id} label={label} title={p.title} items={p.items} now={now} pending={p.pending} /> };
+        return { id: p.id, node: <NewsPanel id={p.id} label={label} title={p.title} items={p.items} now={minute} pending={p.pending} /> };
       case "comingUp":
-        return { id: p.id, node: <ComingUpPanel id={p.id} label={label} items={coming} pending={reading} /> };
+        return { id: p.id, leaving: leaving(p), node: <ComingUpPanel id={p.id} label={label} items={coming} pending={reading} /> };
       case "note":
         return { id: p.id, node: <NotePanel id={p.id} label={label} title={p.title} content={p.content} /> };
       case "numbers":
         return { id: p.id, node: <NumbersPanel id={p.id} label={label} items={p.items} /> };
     }
   });
-  const stage = hasWeek || panels.length > 0;
 
   // The parts beside the clock, each with its place kept from the first
   // render (#883): the ring and the weather used to arrive after the page,
@@ -133,55 +182,74 @@ export default function Ambient({ data, apps }: { data: AmbientData; apps: AppIt
   // two rows: the clock with one of them at the far side (the ring, else
   // the weather, else the world clocks), and the rest under it, spread the
   // same way. They used to wrap as they came, and huddle at the left of a
-  // row of their own.
-  const [beside, ...under] = [
+  // row of their own. On a board with little on it the clock has the first
+  // row to itself upright, as wide as the screen, and they all go under it.
+  const parts = [
     data.status ? <StatusRing key="ring" apps={apps} /> : null,
     data.weather ? <Weather key="weather" current={forecast?.current ?? null} place={placeName(location)} units={units} /> : null,
-    data.clocks.length > 0 ? <WorldClocks key="zones" clocks={data.clocks} now={now} home={timezone} /> : null,
+    data.clocks.length > 0 ? <WorldClocks key="zones" clocks={data.clocks} now={minute} home={timezone} /> : null,
   ].filter((part) => part !== null);
-  // With nothing else on the board, the clock is the page, in its middle.
-  const only = !stage && !data.favorites;
+  const [beside, ...under] = bare ? [null, ...parts] : parts;
+  // Over a stage the header is spread across the top, in the rows above.
+  // With no stage the clock is the page: in the middle of it, or of what
+  // the favorites leave, with a row to itself on any screen and the rest
+  // in a row under it.
+  const rows = stage
+    ? {
+        all: "justify-between wall-wide:flex-nowrap wall-wide:gap-x-[calc(3*var(--amb-u))]",
+        first: "contents wall-tall:flex wall-tall:w-full wall-tall:items-center wall-tall:justify-between wall-tall:gap-x-[4vmin]",
+        under: "contents wall-tall:flex wall-tall:w-full wall-tall:flex-wrap wall-tall:items-center wall-tall:justify-between wall-tall:gap-x-[4vmin] wall-tall:gap-y-[2.5vmin]",
+      }
+    : {
+        all: "justify-center",
+        first: "flex w-full justify-center",
+        under: "flex w-full flex-wrap items-center justify-center gap-x-[6vmin] gap-y-[2.5vmin]",
+      };
+  // What the stylesheet sizes the clock by on such a board: how many parts
+  // share its row on a tablet on its side, and where it's the page, how
+  // much of the screen's height the rest takes, in hundredths of its
+  // shorter side: the row under it, the favorites where there are apps to
+  // pin (with none the foot draws nothing), a line for each thing that
+  // can't be read.
+  const offers = offeredApps(apps, data.favorites, data.favoriteIds).length > 0;
+  const sizing = bare
+    ? ({ "--amb-beside": parts.length, "--amb-rest": (parts.length > 0 ? 22 : 0) + (offers ? 19 : 0) + 5 * data.troubles.length } as CSSProperties)
+    : undefined;
 
   return (
     // On a wall, the screen and no more: what doesn't fit takes its turn,
     // not a scroll. On a phone it scrolls.
-    <div className="ambient flex min-h-dvh flex-col gap-[var(--amb-gap)] p-[4vmin] wall:h-dvh wall:min-h-0 wall:p-[3vmin]">
-      <header className={`flex flex-col gap-y-[1.5vmin] ${only ? "my-auto" : ""}`}>
-        <div
-          className={`flex flex-wrap items-center gap-x-[calc(4*var(--amb-u))] gap-y-[2.5vmin] wall-wide:flex-nowrap wall-wide:gap-x-[calc(3*var(--amb-u))] ${
-            only ? "justify-center" : "justify-between"
-          }`}
-        >
-          <div className={`contents wall-tall:flex wall-tall:w-full wall-tall:items-center wall-tall:gap-x-[4vmin] ${only ? "wall-tall:justify-center" : "wall-tall:justify-between"}`}>
-            <div className="wall-wide:shrink-0">
-              <p className="flex items-baseline gap-[calc(1.5*var(--amb-u))] leading-none font-semibold tracking-tight">
-                <span className="text-[length:clamp(4.5rem,calc(13*var(--amb-u)),10rem)] tabular-nums">{time}</span>
-                <span className="text-[length:clamp(1.25rem,calc(4.5*var(--amb-u)),2.75rem)] font-medium text-ink-60">{period}</span>
+    <div
+      data-ambient-bare={layout === "full" ? undefined : layout}
+      style={sizing}
+      className="ambient flex min-h-dvh flex-col gap-[var(--amb-gap)] p-[4vmin] wall:h-dvh wall:min-h-0 wall:p-[3vmin]"
+    >
+      <header className={`flex flex-col gap-y-[1.5vmin] ${stage ? "" : "flex-1 justify-center"}`}>
+        <div className={`flex flex-wrap items-center gap-x-[calc(4*var(--amb-u))] gap-y-[2.5vmin] ${rows.all}`}>
+          <div className={rows.first}>
+            <div data-ambient-clock className={`wall-wide:shrink-0 ${stage ? "" : "text-center"}`}>
+              <p className={`flex items-baseline gap-[calc(1.5*var(--amb-cu))] leading-none font-semibold tracking-tight ${stage ? "" : "justify-center"}`}>
+                <span className="text-[length:clamp(4.5rem,calc(13*var(--amb-cu)),calc(10rem*var(--amb-most)))] tabular-nums">{time}</span>
+                <span className="text-[length:clamp(1.25rem,calc(4.5*var(--amb-cu)),calc(2.75rem*var(--amb-most)))] font-medium text-ink-60">{period}</span>
               </p>
-              <p className="mt-[calc(1.5*var(--amb-u))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-u)),2rem)] leading-tight text-ink-70">{date}</p>
+              <p className="mt-[calc(1.5*var(--amb-cu))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),calc(2rem*var(--amb-most)))] leading-tight text-ink-70">{date}</p>
               {/* As large as the date: it's what the screen has to say
                   about the week (#892: it was small print under it). */}
               {quiet && (
-                <p className="mt-[calc(0.8*var(--amb-u))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-u)),2rem)] leading-tight font-medium text-ink-90">Nothing on this week</p>
+                <p className="mt-[calc(0.8*var(--amb-cu))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),calc(2rem*var(--amb-most)))] leading-tight font-medium text-ink-90">
+                  Nothing on this week
+                </p>
               )}
             </div>
             {beside}
           </div>
-          {under.length > 0 && (
-            <div
-              className={`contents wall-tall:flex wall-tall:w-full wall-tall:flex-wrap wall-tall:items-center wall-tall:gap-x-[4vmin] wall-tall:gap-y-[2.5vmin] ${
-                only ? "wall-tall:justify-center" : "wall-tall:justify-between"
-              }`}
-            >
-              {under}
-            </div>
-          )}
+          {under.length > 0 && <div className={rows.under}>{under}</div>}
         </div>
         {data.troubles.length > 0 && (
           // Said, not left as an empty box or as "nothing on": in a line of
           // their own under the clock's row, so they move nothing in it
           // (#883: under the date, they pushed the world clocks out of line).
-          <ul className="flex w-full flex-wrap gap-x-[4vmin] gap-y-[0.8vmin]">
+          <ul className={`flex w-full flex-wrap gap-x-[4vmin] gap-y-[0.8vmin] ${stage ? "" : "justify-center"}`}>
             {data.troubles.map((trouble) => (
               <li key={trouble} data-ambient-trouble className="flex items-baseline gap-[1vmin] text-[clamp(1rem,2.6vmin,1.5rem)] leading-tight text-ink-80">
                 <span aria-hidden className="font-bold text-status-warning">
@@ -194,21 +262,35 @@ export default function Ambient({ data, apps }: { data: AmbientData; apps: AppIt
         )}
       </header>
 
-      {/* One clock for everything under the header that takes turns, and
-          one hold for all of it. */}
-      <Turning>
-        {stage && (
-          <Stage
-            week={hasWeek ? (large) => <Week days={days} forecast={daily} current={forecast?.current} large={large} reading={reading} /> : null}
-            weekKey={days.map((d) => `${d.iso}:${d.events.length}`).join()}
-            weekBusiest={Math.max(0, ...days.map((d) => d.events.length))}
-            quiet={!busy && !reading}
-            reserve={reading}
-            panels={panels}
-          />
-        )}
-        <Foot apps={apps} favorites={data.favorites} among={data.favoriteIds} leftOut={data.leftOut} marks={data.appStatus} />
-      </Turning>
+      {stage && (
+        <Stage
+          week={
+            hasWeek
+              ? (large, held) => <Week days={days} forecast={daily} current={forecast?.current} large={large} reading={reading} held={held} fill={bare} />
+              : null
+          }
+          weekKey={days.map((d) => `${d.iso}:${d.events.length}`).join()}
+          weekBusiest={Math.max(0, ...days.map((d) => d.events.length))}
+          quiet={!busy && !reading}
+          reserve={reading}
+          fill={bare}
+          panels={panels}
+        />
+      )}
+      <Foot
+        apps={apps}
+        favorites={data.favorites}
+        among={data.favoriteIds}
+        leftOut={data.leftOut}
+        marks={data.appStatus}
+        // Panels mostly take turns, and what's still being read may yet: a
+        // calendar or a feed that has never answered, whose place says so.
+        // Not whatever is slow (`late`): what has answered before is on the
+        // page, and a source that's slow every time would have the foot
+        // wait for ever (#904).
+        mayTurn={staying > 0}
+        reading={reading || data.panels.some((p) => p.kind === "news" && p.pending === true)}
+      />
     </div>
   );
 }

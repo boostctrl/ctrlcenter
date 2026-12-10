@@ -1424,10 +1424,16 @@ html[data-kiosk][data-idle] * {
    forecast, a column. Then what the clock's row is sized in (--amb-u): the
    screen's shorter side, and on a screen on its side its width too, so the
    clock, the world clocks, the weather and the ring share one row on a 4:3
-   tablet as they do on a wider one (#892). And a favorite's tile: its width
-   at ease and at the least, the gap between two, its icon, and how tall a
-   row of them is with a line of name each, whose place is kept until the
-   tablet's own are known. */
+   tablet as they do on a wider one (#892). The clock itself is sized in
+   --amb-cu: the same unit, except on a board with little on it (below),
+   where --amb-most is how far past their usual most its sizes may go. And
+   a favorite's tile: its width at ease and at the least, the gap between
+   two, its icon, and how tall a row of them is where a name takes two
+   lines, the most the foot may need (#904: with a line of name each, a
+   longer one pushed the panels up when the favorites came). The foot's
+   room from the first the screen shows (--amb-foot-room) is that row, or
+   on a tablet with nothing pinned the room of the line that says how to
+   have some: two lines of it, or the Hold button beside it. */
 .ambient {
   --amb-gap: 2.5vmin;
   --amb-text: max(2.5vmin, 1.0625rem);
@@ -1438,11 +1444,20 @@ html[data-kiosk][data-idle] * {
   --amb-week: max(44vmin, 21rem);
   --amb-week-quiet: var(--amb-week);
   --amb-u: 1vmin;
+  --amb-cu: var(--amb-u);
+  --amb-most: 1;
   --amb-fav: clamp(5.5rem, min(14vmin, 13.5vw), 8.5rem);
   --amb-fav-least: 5.5rem;
   --amb-fav-gap: min(2.2vmin, 1.6vw);
   --amb-fav-icon: clamp(3.5rem, 9vmin, 5.5rem);
-  --amb-fav-row: calc(0.5rem + var(--amb-fav-icon) + 0.8vmin + 1.25 * clamp(0.85rem, 1.9vmin, 1.05rem));
+  --amb-fav-row: calc(0.5rem + var(--amb-fav-icon) + 0.8vmin + 2.5 * clamp(0.85rem, 1.9vmin, 1.05rem));
+  --amb-hint-row: max(2.75rem, 2.75 * clamp(0.95rem, 2.2vmin, 1.3rem));
+  --amb-foot-room: var(--amb-fav-row);
+}
+/* What's pinned is the tablet's own to know: a line of script ahead of the
+   page marks it (PINS_SCRIPT, lib/prefs.ts). */
+html[data-pins="none"] .ambient {
+  --amb-foot-room: var(--amb-hint-row);
 }
 @media (min-aspect-ratio: 5/4) {
   .ambient {
@@ -1453,6 +1468,86 @@ html[data-kiosk][data-idle] * {
 @media (min-width: 768px) and (min-height: 480px) and (min-aspect-ratio: 5/4) {
   .ambient {
     --amb-u: min(1vmin, 0.66vw);
+  }
+}
+
+/* A board with little on it (#904: one with only an empty calendar was a
+   small clock in the middle of a blank screen): no panels, and nothing on
+   the week, or no week at all. What there is then fills the screen, and
+   the clock is set as large as the room it has holds (--amb-cu): the
+   width of its row ("12:00 AM" over its date is 46 of its units), and no
+   more of the screen's height than leaves the rest theirs.
+
+   Where the clock is the page ("clock") it has a row to itself on any
+   screen, and with the date and a line under it stands 24.5 units tall, in
+   what the rest leaves of the screen's height (--amb-rest, from the view,
+   in hundredths of the screen's shorter side). Over a week of weather
+   ("week") it has a row to itself upright and on a phone; on a tablet on
+   its side, what the parts beside it leave of the row, each some 33 of
+   their units wide with its gap. There it stops short of leaving the week
+   a strip: under half the screen's height, once the parts under it upright
+   (30 units) have theirs. */
+.ambient[data-ambient-bare] {
+  --amb-most: 4;
+  --amb-clock-room: calc(100vw - 8vmin);
+  --amb-clock-most: 3vmin;
+  --amb-cu: max(var(--amb-u), min(calc(var(--amb-clock-room) / 46), var(--amb-clock-most)));
+}
+.ambient[data-ambient-bare="clock"] {
+  --amb-clock-most: min(3vmin, calc((100vh - 8vmin - var(--amb-rest, 0) * 1vmin) / 24.5));
+}
+@media (min-width: 768px) and (min-height: 480px) {
+  .ambient[data-ambient-bare] {
+    --amb-clock-room: calc(100vw - 6vmin);
+  }
+  .ambient[data-ambient-bare="week"] {
+    --amb-clock-most: calc((52vh - 30vmin) / 19);
+  }
+}
+@media (min-width: 768px) and (min-height: 480px) and (min-aspect-ratio: 5/4) {
+  .ambient[data-ambient-bare="week"] {
+    --amb-clock-room: calc(100vw - 6vmin - var(--amb-beside, 0) * 33 * var(--amb-u));
+    --amb-clock-most: 2.2vmin;
+  }
+}
+
+/* A week of weather with the stage to itself, on such a board (#904: it was
+   a strip across the middle of a blank screen): its days fill the card, a
+   column or a row each, and their type follows the card's size, so a day's
+   name, its sky and its high and low are as large as a seventh of the card
+   holds. Where the browser can't size by the card (an older tablet), by the
+   screen; on a phone it's the week's ordinary size, in rows as tall as
+   fill the screen. */
+.ambient-week-days[data-fill] {
+  font-size: clamp(0.95rem, 2.3vmin, 1.35rem);
+}
+.ambient-week-icon {
+  font-size: 1.5em;
+}
+@media (min-width: 768px) and (min-height: 480px) {
+  .ambient-week-days[data-fill] {
+    font-size: clamp(1.05rem, 3vmin, 2.4rem);
+  }
+  @supports (width: 1cqw) {
+    .ambient-week-fill {
+      container-type: size;
+    }
+    .ambient-week-days[data-fill] {
+      font-size: clamp(1rem, min(4.1cqw, 4.6cqh), 4rem);
+    }
+  }
+}
+@media (min-width: 768px) and (min-height: 480px) and (min-aspect-ratio: 5/4) {
+  .ambient-week-icon {
+    font-size: 3em;
+  }
+  @supports (width: 1cqw) {
+    .ambient-week-days[data-fill] {
+      font-size: clamp(1rem, min(2.15cqw, 6.8cqh), 4rem);
+    }
+    .ambient-week-icon {
+      font-size: min(9cqw, 24cqh);
+    }
   }
 }
 
