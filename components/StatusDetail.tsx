@@ -489,12 +489,11 @@ export default function StatusDetail({
           <dt className="text-ink-45">Method</dt>
           <dd className="text-ink-80">{checkTypeLabel}</dd>
           <dt className="text-ink-45">Target</dt>
-          {/* HTTP and keyword checks request the whole URL, so show it (minus
-              any credentials); the socket-level checks only use the host. */}
-          <dd className="truncate text-ink-80" title={checkTarget(app.url, check.type)}>
-            {checkTarget(app.url, check.type)}
+          {/* Show the endpoint actually checked, including the DNS/TCP port. */}
+          <dd className="truncate text-ink-80" title={checkTarget(app.url, check.type, check.port)}>
+            {checkTarget(app.url, check.type, check.port)}
           </dd>
-          {check.type === "tcp" && check.port != null && (
+          {(check.type === "tcp" || check.type === "dns") && check.port != null && (
             <>
               <dt className="text-ink-45">Port</dt>
               <dd className="tabular-nums text-ink-80">{check.port}</dd>
