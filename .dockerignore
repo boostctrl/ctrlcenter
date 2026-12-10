@@ -9,3 +9,8 @@ npm-debug.log*
 config/
 # The documentation site is published on its own, not shipped in the image.
 site/
+# Tests run in CI, not in the image's build, and they may read what isn't
+# here: lib/docs.test.ts imports the site's search, and `next build`
+# type-checks every file it's given (#893).
+**/*.test.ts
+**/*.test.tsx
