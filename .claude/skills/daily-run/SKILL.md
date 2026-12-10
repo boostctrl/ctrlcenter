@@ -32,7 +32,7 @@ the repository and on GitHub: issues, labels, milestones, comments.
 
 ## 1. Set up
 
-- Node 24 or later (`node -v`; if older, `nvm install 24` or the
+- Node 24.15 or later (`node -v`; if older, `nvm install 24` or the
   environment's equivalent), then `npm ci`, which also wires the git hooks
   that check each commit message.
 - Chromium for the smoke tests: `npx playwright-core install chromium`, or
@@ -40,53 +40,86 @@ the repository and on GitHub: issues, labels, milestones, comments.
   `/opt/pw-browsers`). The WebKit smoke runs in CI only.
 - Work on `develop` itself (`git checkout develop && git pull --ff-only`),
   not on a branch of your own.
-- `gh auth status`. Without a working `gh`, do the code work and say in
-  the report what you couldn't see.
+- `gh api repos/boostctrl/ctrlcenter --jq .full_name`. Without a working
+  `gh`, do the code work and say in the report what you couldn't see.
+  Cloud sessions reach GitHub through `gh api` only (`gh pr`, `gh issue`,
+  `gh run` and `gh workflow` are refused): the triage skill's Commands
+  table has the calls for issues and comments, and the ones below are
+  written that way.
 
 If a step here fails, say so at the top of the report: the maintainer
 fixes the environment.
 
 ## 2. Health
 
-1. **CI on `develop`** (`gh run list --branch develop --limit 5`). If the
-   latest run failed, fixing it comes before anything else.
-2. **The nightly** (`gh run list --workflow Nightly --limit 2`). A failure
-   gets a fix if it's quick, an issue otherwise.
-3. **Dependabot.** Its minor-and-patch group merges itself. Single bumps,
+With `R=repos/boostctrl/ctrlcenter`:
+
+1. **CI on `develop`**
+   (`gh api "$R/actions/runs?branch=develop&per_page=5" --jq '.workflow_runs[] | "\(.name) \(.head_sha[0:7]) \(.status) \(.conclusion)"'`).
+   If the latest CI run failed, fixing it comes before anything else.
+2. **The nightly**
+   (`gh api "$R/actions/workflows/nightly.yml/runs?per_page=2" --jq '.workflow_runs[] | "\(.head_sha[0:7]) \(.conclusion) \(.created_at)"'`).
+   A run that passed may have skipped its image (`check` decides): look at
+   its jobs (`gh api $R/actions/runs/<id>/jobs`) before calling the image
+   built. A failure gets a fix if it's quick, an issue otherwise.
+3. **Pull requests are open to everyone**
+   (`gh api $R --jq .pull_request_creation_policy` says `all`). Anything
+   else stops outside contributors at the door: say so at the top
+   of the report.
+4. **Dependabot.** Its minor-and-patch group merges itself. Single bumps,
    majors, the base image and the Actions group are the developer's: read
    the release notes of what changed, check CI on the pull request, and
-   merge it when both are clean (`gh pr merge N --merge`, then
-   `gh workflow run ci.yml --ref develop`, as dependabot-merge.yml does).
-   A bump that needs code changes becomes an issue in the week's milestone.
-4. **Outside contributors' pull requests** (CLAUDE.md, Outside
+   merge it when both are clean
+   (`gh api -X PUT $R/pulls/N/merge -f merge_method=merge -f sha=<head sha>`),
+   then start CI on `develop`
+   (`gh api -X POST $R/actions/workflows/ci.yml/dispatches -f ref=develop`),
+   as dependabot-merge.yml does. A bump that needs code changes becomes an
+   issue in the week's milestone.
+5. **Outside contributors' pull requests** (CLAUDE.md, Outside
    contributors):
+   - one whose CI is waiting to be started (`action_required`): the
+     triage skill's first look says when to start it and when to leave it
+     for the maintainer;
    - one not yet reviewed gets the thorough review CLAUDE.md describes,
-     a reply saying what was found, and, when it's ready, an approval on
-     GitHub saying what was checked. One that touches security, the
-     workflows, the Dockerfile or the dependencies gets
-     `needs-maintainer` with the review's verdict instead;
-   - one approved and green: bring it up to date if `develop` has moved
-     on (`gh pr update-branch N`, which merges `develop` into it on
-     GitHub). What the rules ask for that it lacks, a changelog entry
-     ending "Thanks, @name." above all, goes in as a suggested change in a
-     review for them to accept: the commit-rules check would refuse a
-     merge without it. Then squash-merge it with a message that keeps the
-     rules (`gh pr merge N --squash`), and report it. If it conflicts in
-     a way GitHub can't merge, say where, and offer to resolve it if they
-     prefer;
+     a reply saying what was found (naming the commit reviewed, which
+     tells triage it's been looked at), and, when it's ready, an approval on
+     GitHub saying what was checked
+     (`gh api -X POST $R/pulls/N/reviews -f commit_id=<head sha> -f event=APPROVE -f body='…'`).
+     One that touches security, the workflows, the Dockerfile or the
+     dependencies gets `needs-maintainer` with the review's verdict
+     instead. Run it merged with today's `develop`, which is what lands:
+     `git fetch origin pull/N/head:pr-N`, then in a worktree of it
+     `git merge origin/develop` and the gate. GitHub doesn't tell a session
+     when a fork's CI finishes: look;
+   - one approved and green: what the rules ask for that it lacks, a
+     changelog entry ending "Thanks, @name." above all, goes in as a
+     suggested change in a review for them to accept: the commit-rules
+     check would refuse a merge without it. Then squash-merge it at the
+     commit you reviewed, with a message that keeps the rules (its closing
+     keywords and trailers), and report it:
+     `gh api -X PUT $R/pulls/N/merge -f merge_method=squash -f sha=<head sha> -f commit_title='<subject> (#N)' -f commit_message='…'`.
+     GitHub squashes it onto today's `develop` without updating its
+     branch, so test that merge as above, not only the branch. If
+     `develop` has moved onto the same files since, test again first;
+   - one that conflicts: with `maintainer_can_modify`, update it on GitHub
+     (`gh api -X PUT $R/pulls/N/update-branch -f expected_head_sha=<head sha>`),
+     and if GitHub can't, say where it conflicts and offer to resolve it.
+     Without it, say where it conflicts and ask them to merge `develop` in,
+     or tick **Allow edits by maintainers** so we can;
    - one waiting on its author: a friendly nudge after 14 days; after 30,
      finish it in their name or close it with thanks.
 
 ## 3. Triage
 
-Whatever was opened or commented on since yesterday
-(`gh issue list --state all --search "updated:>=YYYY-MM-DD"`):
+The triage skill runs every two hours on its own, so most of what came
+in has had its first answer. Catch what it missed: whatever was opened or
+commented on since yesterday
+(`gh api "$R/issues?state=all&since=<yesterday>T00:00:00Z&per_page=100"`,
+pull requests included):
 
 - **New issues and pull requests**: the triage skill.
-- **New comments**: answer what's triage (a question the
-  [documentation](https://boostctrl.github.io/ctrlcenter/) answers: link the
-  page, a request for detail). Anything that needs the maintainer
-  gets `needs-maintainer`.
+- **New comments**: the triage skill's "A comment". Anything that needs
+  the maintainer gets `needs-maintainer`.
 - **An issue someone claimed** with `/assign` is theirs now: leave it.
 
 ## 4. The week's work (Monday to Saturday)
@@ -97,7 +130,8 @@ no tracker, the order the table names them), and for each:
 
 1. Skip it if it's claimed, waiting on the maintainer, or under Asks
    first. Otherwise assign it to `boostctrl` as you start
-   (`gh issue edit N --add-assignee boostctrl`), so a contributor's
+   (`gh api -X POST $R/issues/N/assignees -f 'assignees[]=boostctrl'`;
+   `-X DELETE` the same way to unassign), so a contributor's
    `/assign` says it's taken, and unassign it if you stop unfinished.
 2. When the issue and DIRECTION.md leave a design call open, make it if
    it's easy to change later. When it settles something people will write

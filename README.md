@@ -83,7 +83,7 @@ at your own risk**, and review the code yourself first.
 
 ## Development
 
-Requires **Node.js 24+** (the version CI and the Docker image use).
+Requires **Node.js 24.15+** (CI and the Docker image use Node 24).
 
 ```bash
 npm install
