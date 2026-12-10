@@ -76,7 +76,10 @@ describe(".dockerignore", () => {
     expect(sources.some((rel) => rel.startsWith("site/"))).toBe(false);
     const missing = sources.flatMap((rel) =>
       imports(rel)
-        .filter((target) => !target.startsWith("..") && ignored(target))
+        // .next/ is what the build itself writes: next-env.d.ts, which a
+        // build leaves behind, imports its types, and the image's build
+        // writes them again.
+        .filter((target) => !target.startsWith("..") && !target.startsWith(".next/") && ignored(target))
         .map((target) => `${rel} imports ${target}, which .dockerignore keeps out of the image`),
     );
     expect(missing).toEqual([]);
