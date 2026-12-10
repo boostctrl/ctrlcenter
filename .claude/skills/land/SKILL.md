@@ -48,6 +48,8 @@ the steps that get dropped at the end of a long, complex task.
    named for its theme ("Accounts and sign-in"), and gets its version number
    when it's cut; a patch's is named for its version. Create the milestone if
    it's missing.
-7. **Push and confirm.** Push `develop`, then check CI:
-   `gh run list --branch develop --limit 1` (and `gh run watch <id>
-   --exit-status` if in doubt). A push isn't landed until CI is green.
+7. **Push and confirm.** Push `develop`, then check CI on the commit you
+   pushed:
+   `gh api "repos/boostctrl/ctrlcenter/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[] | "\(.name) \(.status) \(.conclusion)"'`
+   (`gh run` is refused in cloud sessions; this works everywhere). Look
+   again until it's done. A push isn't landed until CI is green.

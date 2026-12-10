@@ -31,7 +31,7 @@ changelog line, as a suggestion you can accept.
 
 ## Running it locally
 
-You need **Node.js 24** or newer.
+You need **Node.js 24.15** or newer.
 
 ```bash
 git clone https://github.com/<you>/ctrlcenter.git
@@ -96,8 +96,10 @@ how work flows here.
 ## Pull requests
 
 Fill in the template's checklist, and tick **Allow edits by maintainers** so
-we can keep it up to date. You'll get a first reply within minutes, and a
-thorough review, which runs your change, within about a day. Like most of
+we can keep it up to date. You'll get a first reply within a couple of
+hours, and a thorough review, which runs your change, within about a day.
+On your first pull request here, GitHub holds its CI until we start it,
+which we do once we've read the change. Like most of
 CtrlCenter's development, reviews are done with AI coding tools. Once CI
 passes and the review is happy, it's merged. A change that touches security,
 the workflows, the Dockerfile or the dependencies also waits for the

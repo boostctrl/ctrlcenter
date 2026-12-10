@@ -42,9 +42,9 @@ that wrote it.
 
 Scheduled tasks in the cloud start the developer with nobody at the
 keyboard: the **daily-run** skill once a day (the week's milestone, and on
-Sundays getting the release ready), and the **triage** skill when someone
-outside the project opens an issue or a pull request. They push to `develop` only; the release is
-cut on the maintainer's machine. A run that reaches something under "Asks
+Sundays getting the release ready), and the **triage** skill every two
+hours, for what people outside the project opened or wrote. They push to
+`develop` only; the release is cut on the maintainer's machine. A run that reaches something under "Asks
 first" leaves it for the maintainer: its issue gets the `needs-maintainer`
 label and a comment with the question. When the maintainer opens a session
 to see what needs them, the **review** skill gathers that queue, the runs'
@@ -72,12 +72,18 @@ kept from going stale while it waits. CONTRIBUTING.md tells them this.
   needs one, its label comes off as it moves into a milestone, unless
   someone has claimed it. A small finding nothing this week needs can go
   to Backlog as a `good first issue`.
-- **Their pull request stays mergeable.** When `develop` moves on, the
-  developer brings it up to date on GitHub (they're asked to allow edits
-  by maintainers), and offers what CLAUDE.md asks for that they missed,
-  such as a changelog entry or a closing keyword, as a suggested change
-  rather than sending it back. It's squash-merged with a message that
+- **Their pull request stays mergeable.** It's tested merged with the
+  current `develop`, which is what lands; when they conflict, the developer
+  brings it up to date on GitHub (they're asked to allow edits by
+  maintainers), or asks them to if that's off. The developer also offers
+  what CLAUDE.md asks for that they missed, such as a changelog entry or
+  a closing keyword, as a suggested change rather than sending it back. It's squash-merged with a message that
   keeps the rules, and they stay its author.
+- **Their first CI waits to be read.** GitHub holds a first-time
+  contributor's CI until a maintainer starts it. Triage starts it once
+  it has read the diff, unless the change touches what runs at install,
+  build or test time (the workflows, scripts, dependencies, root config),
+  which waits for the maintainer.
 - **A thorough review** comes before approving one:
   - read every changed line;
   - run the code-review skill at `xhigh`;
