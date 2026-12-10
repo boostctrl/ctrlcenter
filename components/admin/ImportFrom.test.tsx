@@ -21,6 +21,7 @@ const PREVIEW: ImportPreview = {
   channels: [],
   skipped: [{ what: "Grafana", why: "Its address is a Homepage variable." }],
   integrationRoom: 10,
+  layoutGroups: [],
 };
 let previewed: ImportPreview = PREVIEW;
 
@@ -78,6 +79,7 @@ describe("Bring in from another dashboard (#544)", () => {
       bookmarks: [],
       integrations: PREVIEW.integrations,
       channels: [],
+      layout: false,
     });
     await screen.findByText("Added 1 app and 1 integration. Reloading…");
     // Added, and the page about to reload: no second press (#657).
@@ -197,5 +199,29 @@ describe("Bring in Uptime Kuma's checks (#662)", () => {
     const apps = await screen.findByRole("group", { name: /Apps/ });
     expect(within(apps).queryByText(/on no board/)).toBeNull();
     expect(within(apps).queryByText(/not on boards/)).toBeNull();
+  });
+
+  // #778: Homepage's layout, offered for a file with two groups or more.
+  it("offers a card per group for the groups picked, and sends it only when ticked", async () => {
+    const user = userEvent.setup();
+    const tools = { ...PREVIEW.apps[0], ref: "app:2", name: "Grafana", url: "https://grafana.lan", group: "Tools" };
+    previewed = { ...PREVIEW, apps: [PREVIEW.apps[0], tools], integrations: [], layoutGroups: ["Media", "Tools"] };
+    render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    await user.type(screen.getByLabelText("Or paste a file"), "x");
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    const box = (await screen.findByRole("checkbox", { name: /Lay out the home page as Homepage had it/ })) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(screen.getByText(/Media, Tools/)).toBeTruthy();
+    await user.click(box);
+    // Unpicking Tools leaves one group: no offer, and none sent.
+    await user.click(within(screen.getByRole("group", { name: /Apps/ })).getByRole("checkbox", { name: /Grafana/ }));
+    expect(screen.queryByRole("checkbox", { name: /Lay out the home page/ })).toBeNull();
+    await user.click(within(screen.getByRole("group", { name: /Apps/ })).getByRole("checkbox", { name: /Grafana/ }));
+    await user.click(screen.getByRole("button", { name: "Add 2 items" }));
+    expect(sent.at(-1)?.body).toMatchObject({ layout: true });
   });
 });

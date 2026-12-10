@@ -12,7 +12,7 @@ CtrlCenter reads other dashboards' own files. Nothing you already have is replac
 
 | Coming from | The file | What comes in |
 | --- | --- | --- |
-| **Homepage** | `services.yaml`, `bookmarks.yaml`, `docker.yaml` | Apps and their groups, bookmarks, checks, and the integrations CtrlCenter has too, with their keys. `widgets.yaml` is read, but its information widgets have nothing to become: add CtrlCenter's own cards. |
+| **Homepage** | `services.yaml`, `bookmarks.yaml`, `docker.yaml` | Apps and their groups, bookmarks, checks, and the integrations CtrlCenter has too, with their keys. With more than one group, it offers to lay the home page out as Homepage had it, an Applications card per group. `widgets.yaml` is read, but its information widgets have nothing to become: add CtrlCenter's own cards. |
 | **Dashy** | `conf.yml` | Apps by section, with their checks |
 | **Homer** | `config.yml` | Apps, the top links as bookmarks, and some integrations |
 | **Heimdall** | `HeimdallExport.json`, from its settings | Apps, grouped by their first tag |

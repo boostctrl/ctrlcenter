@@ -96,7 +96,9 @@ const labelOf = (kind: Kind, item: ImportPreview[Kind][number]): string =>
 // What was added, kept over the reload that follows it (#739): a toast
 // went with the page.
 const ADDED_KEY = "ctrlcenter:imported";
-type AddedCounts = Record<Kind, number>;
+// `cards`: Applications cards put on the home board (#778).
+// `layoutNote`: why the home page was left as it was, when asked (#778).
+type AddedCounts = Record<Kind, number> & { cards?: number; layoutNote?: string };
 
 function readAdded(): AddedCounts | null {
   try {
@@ -104,7 +106,7 @@ function readAdded(): AddedCounts | null {
     sessionStorage.removeItem(ADDED_KEY);
     const v = raw ? (JSON.parse(raw) as Partial<AddedCounts>) : null;
     if (!v) return null;
-    return { apps: v.apps ?? 0, bookmarks: v.bookmarks ?? 0, integrations: v.integrations ?? 0, channels: v.channels ?? 0 };
+    return { apps: v.apps ?? 0, bookmarks: v.bookmarks ?? 0, integrations: v.integrations ?? 0, channels: v.channels ?? 0, cards: v.cards ?? 0, layoutNote: v.layoutNote };
   } catch {
     return null;
   }
@@ -116,6 +118,7 @@ const addedLine = (c: AddedCounts): string => {
     c.bookmarks && plural(c.bookmarks, "bookmark"),
     c.integrations && plural(c.integrations, "integration"),
     c.channels && plural(c.channels, "alert channel"),
+    c.cards && `${plural(c.cards, "Applications card")} on the home page`,
   ].filter(Boolean) as string[];
   return said.length < 2 ? said.join("") : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`;
 };
@@ -134,8 +137,14 @@ function AddedNote({ counts, checksOn, alertsOn }: { counts: AddedCounts; checks
   return (
     <div ref={ref} tabIndex={-1} role="status" className={`${subCardClasses} flex flex-col gap-2 p-4 text-sm outline-none`}>
       <p className="font-medium text-ink-90">Added {addedLine(counts)}.</p>
-      {places.length > 0 && (
+      {counts.layoutNote && <p className="text-ink-70">{counts.layoutNote}</p>}
+      {(places.length > 0 || !!counts.cards) && (
         <p className="flex flex-wrap gap-x-4 gap-y-1">
+          {!!counts.cards && (
+            <Link href="/" className="underline underline-offset-2 hover:text-ink-90">
+              Open the home page
+            </Link>
+          )}
           {places.map((p) => (
             <Link key={p.id} href={p.href} className="underline underline-offset-2 hover:text-ink-90">
               Open {p.label}
@@ -184,6 +193,8 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   // The refs of the items to add.
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Homepage's layout on the home board, a card per group (#778).
+  const [layout, setLayout] = useState(false);
 
   async function choose(e: ChangeEvent<HTMLInputElement>) {
     const chosen = [...(e.target.files ?? [])];
@@ -215,6 +226,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
       const p = body as ImportPreview;
       setPreview(p);
       // What isn't here yet starts picked.
+      setLayout(false);
       setPicked(new Set(KINDS.flatMap(({ kind }) => p[kind].filter((i) => !i.exists).map((i) => i.ref))));
     } catch {
       toast("Couldn't read those files", "error");
@@ -232,7 +244,10 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
 
   async function add() {
     if (!preview) return;
-    const body = Object.fromEntries(KINDS.map(({ kind }) => [kind, preview[kind].filter((i) => picked.has(i.ref))]));
+    const body = {
+      ...Object.fromEntries(KINDS.map(({ kind }) => [kind, preview[kind].filter((i) => picked.has(i.ref))])),
+      layout: layout && layoutGroups.length > 1,
+    };
     setAdding(true);
     try {
       const res = await fetchWithReauth("/api/config/import", {
@@ -275,6 +290,14 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
   // More integrations picked than the config has room for (#657).
   const integrationsPicked = preview ? preview.integrations.filter((i) => picked.has(i.ref)).length : 0;
   const integrationsOver = preview ? integrationsPicked - preview.integrationRoom : 0;
+  // The groups a card each would be for: those of the picked apps, in the
+  // file's order (#778).
+  const pickedOnBoards = preview ? preview.apps.filter((a) => picked.has(a.ref) && a.onBoards !== false) : [];
+  const pickedGroups = new Set(pickedOnBoards.map((a) => a.group.trim().toLowerCase()));
+  // An app picked in no group would have no card: no offer then.
+  const layoutGroups = pickedGroups.has("")
+    ? []
+    : (preview?.layoutGroups ?? []).filter((g) => pickedGroups.has(g.trim().toLowerCase()));
 
   return (
     <Card
@@ -398,6 +421,24 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
               </fieldset>
             );
           })}
+          {layoutGroups.length > 1 && (
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="accent-focus mt-1 h-4 w-4 shrink-0"
+                checked={layout}
+                onChange={(e) => setLayout(e.target.checked)}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">Lay out the home page as Homepage had it</span>
+                <span className="block text-xs text-ink-55 [overflow-wrap:anywhere]">
+                  An Applications card for each group ({layoutGroups.slice(0, 5).join(", ")}
+                  {layoutGroups.length > 5 ? ` and ${layoutGroups.length - 5} more` : ""}), where the card showing every group is, or at the
+                  end. Your other groups get a card too. The rest of the page stays as it is.
+                </span>
+              </span>
+            </label>
+          )}
           {preview.skipped.length > 0 && (
             // Open, so what's left out isn't missed above Add (#779).
             <details className="text-sm" open>

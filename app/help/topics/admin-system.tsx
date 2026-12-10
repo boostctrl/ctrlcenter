@@ -255,7 +255,11 @@ export function Backup() {
             <Code>docker.yaml</Code>.
             Services become apps in their groups, checked where Homepage
             checked them (<Code>siteMonitor</Code> over HTTP,{" "}
-            <Code>ping</Code> by ping); their widgets for AdGuard Home,
+            <Code>ping</Code> by ping). With more than one group, the
+            preview offers{" "}
+            <strong>Lay out the home page as Homepage had it</strong>: an
+            Applications card for each group, in the file&apos;s order, in
+            place of the one that shows every group. Their widgets for AdGuard Home,
             UniFi, TrueNAS, Portainer, Plex, Jellyfin, Tautulli, Overseerr or
             Jellyseerr, Sonarr, Radarr, qBittorrent, Gluetun and the lighter
             integrations (Pi-hole, Uptime Kuma, Glances and the rest) become

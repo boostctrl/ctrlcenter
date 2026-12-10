@@ -48,6 +48,14 @@ here.
   asks for `example.com` and is up whenever the server answers, as before.
   Importing from Uptime Kuma fills it from the monitor, so its DNS monitors
   are checked the same way. (#780)
+- **Importing from Homepage can lay the home page out as Homepage had
+  it.** When its `services.yaml` has more than one group, the preview
+  offers **Lay out the home page as Homepage had it**: an Applications card
+  for each group, in the file's order, where the card showing every group
+  was, using a group's card if you have one already. The rest of the page
+  stays as it is. Where that would leave an app off the page or show it
+  twice (an app in no group, say), the page is left alone and the import
+  says why. (#778)
 - **Third-party notices.** The image now carries the licence of every
   package and font it ships, those inside Next included, each with its full
   text, linked from Help → Upgrading. The image no longer includes the sharp image library and the

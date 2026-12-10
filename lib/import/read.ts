@@ -17,6 +17,7 @@ import {
   MAX_IMPORT_CHANNELS,
   MAX_IMPORT_INTEGRATIONS,
   emptyItems,
+  cardGroups,
   type ImportFile,
   type ImportCheck,
   type ImportedApp,
@@ -80,6 +81,7 @@ const channelKey = (c: { type: string; url?: string; token?: string; chatId?: st
 
 export function readImport(files: ImportFile[], ctx: ReadContext, have: Existing): ImportPreview {
   const all = emptyItems();
+  const homepageApps = new Set<ImportedApp>();
   const read = files.map((f) => {
     const doc = parse(f.text);
     if (doc === undefined) return { name: f.name, as: null, error: "It isn't JSON, YAML or a bookmark file." };
@@ -95,6 +97,7 @@ export function readImport(files: ImportFile[], ctx: ReadContext, have: Existing
       }
       if (!r) continue;
       all.apps.push(...r.items.apps);
+      if (r.as === "Homepage services") r.items.apps.forEach((a) => homepageApps.add(a));
       all.bookmarks.push(...r.items.bookmarks);
       all.integrations.push(...r.items.integrations);
       all.channels.push(...r.items.channels);
@@ -104,8 +107,16 @@ export function readImport(files: ImportFile[], ctx: ReadContext, have: Existing
     return { name: f.name, as: null, error: "It isn't a file CtrlCenter can import." };
   });
   const items = mark(fitGroups(capped(dedupe(all)), have.groups ?? []), have);
-  return { files: read, ...items, integrationRoom: Math.max(0, MAX_INTEGRATIONS - have.integrations.length) };
+  // Only the Homepage file's groups, in its order (#778).
+  const homepage = all.apps.filter((a) => homepageApps.has(a));
+  return {
+    files: read,
+    ...items,
+    integrationRoom: Math.max(0, MAX_INTEGRATIONS - have.integrations.length),
+    layoutGroups: cardGroups(homepage),
+  };
 }
+
 
 // No more of each than one import brings in (#657), the rest said.
 function capped(items: ImportItems): ImportItems {

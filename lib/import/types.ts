@@ -79,7 +79,10 @@ export type ImportItems = {
 
 // `integrationRoom`: how many more integrations the config has room for,
 // so the preview can say when more are picked (#657).
-export type ImportPreview = ImportItems & { files: ImportFileRead[]; integrationRoom: number };
+// `layoutGroups`: a Homepage file's groups, in its order, when it has more
+// than one, so the preview can offer to lay the home board out as Homepage
+// had it, a card per group (#778); empty otherwise.
+export type ImportPreview = ImportItems & { files: ImportFileRead[]; integrationRoom: number; layoutGroups: string[] };
 
 // A file to read: its name and its text.
 export type ImportFile = { name: string; text: string };
@@ -96,3 +99,15 @@ export const MAX_IMPORT_INTEGRATIONS = 50;
 export const MAX_IMPORT_CHANNELS = 50;
 
 export const emptyItems = (): ImportItems => ({ apps: [], bookmarks: [], integrations: [], channels: [], skipped: [] });
+
+// The groups the board apps are in, in the order they came (#778): a card
+// for each is Homepage's layout. One group or none needs no offer.
+export function cardGroups(apps: { group: string; onBoards?: boolean }[]): string[] {
+  const seen = new Map<string, string>();
+  for (const a of apps) {
+    const name = a.group.trim();
+    if (a.onBoards === false || !name || seen.has(name.toLowerCase())) continue;
+    seen.set(name.toLowerCase(), name);
+  }
+  return seen.size > 1 ? [...seen.values()] : [];
+}

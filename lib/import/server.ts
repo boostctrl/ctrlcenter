@@ -50,6 +50,9 @@ export const picksSchema = z.object({
   bookmarks: picks(MAX_IMPORT_BOOKMARKS, "bookmarks"),
   integrations: picks(MAX_IMPORT_INTEGRATIONS, "integrations"),
   channels: picks(MAX_IMPORT_CHANNELS, "alert channels"),
+  // Lay the home board out with an Applications card per group the picked
+  // apps are in (#778), as the preview offered for a Homepage file.
+  layout: z.boolean().default(false),
 });
 type Picks = z.infer<typeof picksSchema>;
 
@@ -107,7 +110,7 @@ const channelOf = (c: Record<string, unknown>) =>
 // The picks as the config stores them, or what's wrong with the first that
 // won't be.
 export function mergeOf(picks: Picks): { ok: true; merge: ImportMerge } | { ok: false; error: string } {
-  const out: ImportMerge = { apps: [], bookmarks: [], integrations: [], channels: [] };
+  const out: ImportMerge = { apps: [], bookmarks: [], integrations: [], channels: [], layout: picks.layout };
   const each = <T,>(
     list: Record<string, unknown>[],
     noun: string,

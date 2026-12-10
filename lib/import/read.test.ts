@@ -108,3 +108,14 @@ describe("readImport (#657)", () => {
     expect(p.apps.map((a) => a.name)).toEqual(["Plex"]);
   });
 });
+
+// #778: the groups a card each would be for, Homepage's layout.
+describe("cardGroups", () => {
+  it("lists the board apps' groups in order, once each, only when there are two or more", async () => {
+    const { cardGroups } = await import("./types");
+    const app = (group: string, onBoards?: boolean) => ({ group, onBoards });
+    expect(cardGroups([app("Media"), app("Tools"), app("media"), app(""), app("Checks", false), app("Docs")])).toEqual(["Media", "Tools", "Docs"]);
+    expect(cardGroups([app("Media"), app("Media")])).toEqual([]);
+    expect(cardGroups([])).toEqual([]);
+  });
+});

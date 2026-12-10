@@ -65,6 +65,8 @@ describe("POST /api/config/import/preview", () => {
       ["Wiki", "", true],
     ]);
     expect(p.integrations).toEqual([expect.objectContaining({ ref: "integration:0", type: "sonarr", apiKey: "abc123" })]);
+    // Two groups: the offer of Homepage's layout (#778).
+    expect(p.layoutGroups).toEqual(["Media", "Tools"]);
     const { readConfigInternal } = await import("@/lib/config");
     expect((await readConfigInternal()).apps).toHaveLength(1);
   });
@@ -74,7 +76,7 @@ describe("POST /api/config/import", () => {
   it("merges the apps picked, in their groups, with their checks", async () => {
     const p = (await (await read(admin)).json()) as ImportPreview;
     const res = await add({ apps: p.apps.filter((a) => !a.exists) }, admin);
-    expect(await res.json()).toEqual({ apps: 2, bookmarks: 0, integrations: 0, channels: 0 });
+    expect(await res.json()).toEqual({ apps: 2, bookmarks: 0, integrations: 0, channels: 0, cards: 0 });
     const { readConfigInternal } = await import("@/lib/config");
     const config = await readConfigInternal();
     expect(config.apps.map((a) => a.name)).toEqual(["Wiki", "Plex", "Sonarr"]);
@@ -146,7 +148,7 @@ describe("POST /api/config/import", () => {
     expect(p.files.map((f) => f.as)).toEqual(["Uptime Kuma backup", "Browser bookmarks"]);
     const fresh = await adminSession();
     const added = await add({ apps: p.apps, bookmarks: p.bookmarks, channels: p.channels }, fresh);
-    expect(await added.json()).toEqual({ apps: 1, bookmarks: 1, integrations: 0, channels: 1 });
+    expect(await added.json()).toEqual({ apps: 1, bookmarks: 1, integrations: 0, channels: 1, cards: 0 });
     const { readConfigInternal } = await import("@/lib/config");
     const config = await readConfigInternal();
     // A monitor is a check, not a tile (#662).
@@ -188,5 +190,100 @@ describe("POST /api/config/import", () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/more than the 100 groups/);
     expect((await readConfigInternal()).groups).toHaveLength(have);
+  });
+
+  // #778: Homepage's groups as a card each on the home page.
+  it("lays the home page out with a card per group when asked, where the all-groups card was", async () => {
+    const { readConfigInternal } = await import("@/lib/config");
+    const homepage = ["- Video:", "    - Kodi:", "        href: https://kodi.lan", "- Network:", "    - Router:", "        href: https://router.lan", "- Docs:", "    - Paper:", "        href: https://paper.lan", ""].join("\n");
+    const res0 = await preview(request("/api/config/import/preview", { method: "POST", body: { files: [{ name: "services.yaml", text: homepage }] }, session: admin }));
+    const p = (await res0.json()) as ImportPreview;
+    expect(p.layoutGroups).toEqual(["Video", "Network", "Docs"]);
+    // An app on the boards in no group would lose its card, so that's refused, and nothing is written.
+    // Nothing else is held back: the apps come in, the page stays, and it says why.
+    const left = await add({ apps: p.apps.map((a) => ({ ...a, name: `${a.name} 0`, url: a.url.replace(".lan", "0.lan") })), layout: true }, admin);
+    expect(left.status).toBe(200);
+    expect(await left.json()).toMatchObject({ apps: 3, cards: 0, layoutNote: expect.stringMatching(/stays as it was: Wiki.* in no group/) });
+    const { mutate } = await import("@/lib/config/store");
+    await mutate((c) => {
+      c.groups.push({ id: "misc", name: "Misc" });
+      for (const a of c.apps) if (!a.group) a.group = "misc";
+    });
+    const before = await readConfigInternal();
+    const home = before.boards[0].layout.sections;
+    const at = home.findIndex((r) => before.widgets.find((w) => w.id === r.widget)?.type === "apps");
+    expect(at).toBeGreaterThanOrEqual(0);
+
+    const res = await add({ apps: p.apps, layout: true }, admin);
+    const after = await readConfigInternal();
+    // The file's groups first, in its order, then every other group with apps on the boards.
+    const withApps = new Set(after.apps.filter((a) => a.onBoards !== false).map((a) => a.group));
+    const others = after.groups.filter((g) => withApps.has(g.id) && !["Video", "Network", "Docs"].includes(g.name)).map((g) => g.name);
+    const n = 3 + others.length;
+    expect(await res.json()).toMatchObject({ apps: 3, cards: n });
+    const rows = after.boards[0].layout.sections;
+    expect(rows).toHaveLength(home.length - 1 + n);
+    const cards = rows.slice(at, at + n).map((r) => after.widgets.find((w) => w.id === r.widget)!);
+    expect(cards.map((w) => (w.type === "apps" ? w.title : w.type))).toEqual(["Video", "Network", "Docs", ...others]);
+    const groupOf = (name: string) => after.groups.find((g) => g.name === name)!.id;
+    expect(cards.slice(0, 3).map((w) => (w.type === "apps" ? w.filter.group : ""))).toEqual([groupOf("Video"), groupOf("Network"), groupOf("Docs")]);
+    // The all-groups card is still a widget, just not on the page.
+    expect(after.widgets.some((w) => w.id === home[at].widget)).toBe(true);
+    expect(rows.slice(0, at)).toEqual(home.slice(0, at));
+    expect(rows.slice(at + n)).toEqual(home.slice(at + 1));
+
+    // Again: each group has its card, so nothing more is put there, and it says so.
+    const again = await add({ apps: p.apps.map((a) => ({ ...a, name: `${a.name} 2`, url: a.url.replace(".lan", "2.lan") })), layout: true }, admin);
+    expect(await again.json()).toMatchObject({ cards: 0, layoutNote: expect.stringMatching(/its own Applications card there already/) });
+    expect((await readConfigInternal()).boards[0].layout.sections).toHaveLength(rows.length);
+  });
+
+  it("leaves the home page as it is unless asked", async () => {
+    const { readConfigInternal } = await import("@/lib/config");
+    const before = (await readConfigInternal()).boards[0].layout.sections;
+    const apps = [
+      { name: "A1", url: "https://a1.lan", icon: "", group: "Alpha", check: { monitor: false, checkType: "http" } },
+      { name: "B1", url: "https://b1.lan", icon: "", group: "Beta", check: { monitor: false, checkType: "http" } },
+    ];
+    expect(await (await add({ apps }, admin)).json()).toMatchObject({ cards: 0 });
+    expect((await readConfigInternal()).boards[0].layout.sections).toEqual(before);
+  });
+
+  it("adds the file's groups at the end with no all-groups card, and refuses to guess between two", async () => {
+    const { readConfigInternal } = await import("@/lib/config");
+    const { mutate } = await import("@/lib/config/store");
+    const file = (g1: string, g2: string) => [
+      { name: `${g1} app`, url: `https://${g1.toLowerCase()}.lan`, icon: "", group: g1, check: { monitor: false, checkType: "http" } },
+      { name: `${g2} app`, url: `https://${g2.toLowerCase()}.lan`, icon: "", group: g2, check: { monitor: false, checkType: "http" } },
+    ];
+    // Two cards showing every group.
+    await mutate((c) => {
+      const every = c.widgets.find((w) => w.type === "apps" && !w.filter.group)!;
+      for (const id of ["apps-twin", "apps-twin-2"]) {
+        c.widgets.push({ ...every, id } as (typeof c.widgets)[number]);
+        c.boards[0].layout.sections.push({ widget: id });
+      }
+    });
+    const twice = await add({ apps: file("Gamma", "Delta"), layout: true }, admin);
+    expect(await twice.json()).toMatchObject({ apps: 2, cards: 0, layoutNote: expect.stringMatching(/more than one Applications card showing every group/) });
+    // None: the file's groups at the end, nothing else moved.
+    await mutate((c) => {
+      const every = new Set(c.widgets.filter((w) => w.type === "apps" && !w.filter.group).map((w) => w.id));
+      c.boards[0].layout.sections = c.boards[0].layout.sections.filter((r) => !every.has(r.widget));
+    });
+    // Gamma's card is on the page already; Delta's is a widget off it, used again rather than copied.
+    await mutate((c) => {
+      const gamma = c.groups.find((g) => g.name === "Gamma")!.id;
+      const delta = c.groups.find((g) => g.name === "Delta")!.id;
+      c.widgets.push({ id: "gamma-card", type: "apps", title: "Gamma", filter: { group: gamma, tag: "", private: "any" } } as (typeof c.widgets)[number]);
+      c.widgets.push({ id: "delta-card", type: "apps", title: "Delta", filter: { group: delta, tag: "", private: "any" } } as (typeof c.widgets)[number]);
+      c.boards[0].layout.sections.push({ widget: "gamma-card" });
+    });
+    const before = await readConfigInternal();
+    const rows0 = before.boards[0].layout.sections;
+    expect(await (await add({ apps: file("Gamma", "Delta").map((a) => ({ ...a, name: `${a.name} 3`, url: a.url.replace(".lan", "3.lan") })), layout: true }, admin)).json()).toMatchObject({ cards: 1 });
+    const after = await readConfigInternal();
+    expect(after.boards[0].layout.sections).toEqual([...rows0, { widget: "delta-card" }]);
+    expect(after.widgets).toHaveLength(before.widgets.length);
   });
 });
