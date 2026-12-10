@@ -130,7 +130,11 @@ no tracker, the order the table names them), and for each:
    - **An issue labelled `design`** (how something looks: themes, fonts,
      scenes, layouts) is built by a subagent on Fable, which the
      maintainer chose for visual work: the Agent tool with model `fable`
-     and effort `xhigh`. Give it the issue, CLAUDE.md, the skills that
+     and effort `xhigh`. When Fable isn't available (its limit is
+     reached, or a request to it fails), use model `opus` at the same
+     effort instead, and say so in the report (agreed 2026-12-10); a
+     subagent cut off by the limit partway is continued on Opus rather
+     than left waiting. Give it the issue, CLAUDE.md, the skills that
      apply and DIRECTION.md's "What to protect", and ask it to build the
      change, verify it with `npm run look`, and run the gate, leaving it
      uncommitted. Then review it yourself: the diff with the code-review
