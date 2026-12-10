@@ -187,6 +187,16 @@ export function cornerAt(x: number, y: number, width: number, height: number): P
   return null;
 }
 
+// Where a corner's ring sits for the keyboard: in the corner itself, small,
+// off what the board has there (#892: in the middle of its corner, it was
+// drawn over the first digit of the ambient view's clock).
+const TUCKED: Record<Place, string> = {
+  "top-0 left-0": "items-start justify-start",
+  "top-0 right-0": "items-start justify-end",
+  "bottom-0 left-0": "items-end justify-start",
+  "bottom-0 right-0": "items-end justify-end",
+};
+
 // One corner to leave by, a ring filling as it's held: by a finger or a
 // mouse anywhere in it (the page listens, `pointerHeld`), or by Enter or
 // Space on the button, which lets every pointer through.
@@ -218,9 +228,9 @@ function Corner({ place, exit, pointerHeld }: { place: Place; exit: string; poin
       onKeyUp={stop}
       onBlur={stop}
       onContextMenu={(e) => e.preventDefault()}
-      className={`pointer-events-none fixed z-50 flex h-20 w-20 items-center justify-center opacity-0 outline-none select-none focus-visible:opacity-100 ${place} ${holding ? "opacity-100" : ""}`}
+      className={`pointer-events-none fixed z-50 flex h-20 w-20 p-1.5 opacity-0 outline-none select-none focus-visible:opacity-100 ${place} ${pointerHeld ? "items-center justify-center" : TUCKED[place]} ${holding ? "opacity-100" : ""}`}
     >
-      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden className="-rotate-90">
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden className={`-rotate-90 ${pointerHeld ? "" : "size-6"}`}>
         <circle cx="22" cy="22" r="18" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="4" />
         <circle
           cx="22"

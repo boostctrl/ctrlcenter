@@ -86,11 +86,12 @@ const SHARD = (() => {
 })();
 const SHARDS = Math.max(1, Number(process.env.SMOKE_SHARDS) || Math.min(4, Math.floor(os.availableParallelism() / 4)));
 // How long each unit takes, in seconds (each prints its time; these are from
-// a 4-shard run on 2026-12-06, and ambient's from a run of 2026-12-09 set
-// against the others'), so the shards come out even (shardOf): the longest
-// first, each to the shard with the least so far. A unit not listed counts
-// as a minute. admin-light, the longest, sets the floor: four shards come
-// to 166, 144, 149 and 149 seconds.
+// a 4-shard run on 2026-12-06, and ambient's from a run of 2026-12-10 set
+// against the others', once it held the 4:3 tablet's checks, #892), so the
+// shards come out even (shardOf): the longest first, each to the shard with
+// the least so far. A unit not listed counts as a minute. admin-light, the
+// longest, sets the floor: four shards come to 166, 148, 155 and 151
+// seconds.
 const UNIT_SECONDS = {
   "admin-light": 166,
   "theme-matrix": 114,
@@ -98,7 +99,7 @@ const UNIT_SECONDS = {
   status: 54,
   phone: 47,
   accounts: 34,
-  ambient: 48,
+  ambient: 60,
   "public-light": 15,
   "public-dark": 15,
   "setup-upgrade": 7,
@@ -323,6 +324,10 @@ async function publicPages(scheme, run) {
       // A board set to ambient opens as its ambient view on a kiosk (#649).
       const hall = await (await fetch(`${base}/b/hall?kiosk`)).text();
       if (!hall.includes("Coming up") || !hall.includes("Certificate renewal")) failures.push("/b/hall?kiosk: the ambient view's coming up is missing");
+      // What's pinned is the tablet's to say, after the page: the server
+      // can't know that nothing is (#892: every kiosk was sent "Pin apps as
+      // favorites…", swapped for its favorites once it had loaded).
+      else if (/Pin (this board(&#x27;|')s )?apps as favorites/.test(hall)) failures.push("/b/hall?kiosk: the page says to pin favorites before it knows what's pinned");
       else console.log("ok    /b/hall?kiosk opens as its ambient view");
       const res = await fetch(`${base}/b/infra`);
       if (res.status !== 404) failures.push(`/b/infra: signed-out visitor got HTTP ${res.status}, not 404`);
@@ -1714,7 +1719,10 @@ async function addBoards() {
 // panel's text is never small, the Hold button is a finger's size and clear
 // of the favorites, nothing moves when the status ring arrives, a feed with
 // no entries isn't said to be unreadable, and a slow calendar doesn't hold
-// the page.
+// the page. And what its second try-out called broken (#892), on a 4:3
+// tablet either way round: with every app pinned the favorites keep to one
+// row and take turns, leaving the week and the panels their room; and an
+// overfull week turns pages through each day's events.
 async function ambientPhase(run) {
   const SIZES = [
     [1280, 800],
@@ -1762,6 +1770,9 @@ async function ambientPhase(run) {
           const box = list.parentElement.getBoundingClientRect();
           let whole = 0;
           for (const item of list.children) {
+            // One taller than its box runs on over the next page, its last
+            // line alone there (#892: eight dots for six headlines).
+            if (list.tagName === "UL" && item.getClientRects().length > 1) wrong.push(`"${item.innerText.trim().slice(0, 30)}" is split over two pages`);
             const r = item.getBoundingClientRect();
             const inside = r.left >= box.left - 1 && r.right <= box.right + 1;
             const outside = r.left >= box.right - 1 || r.right <= box.left + 1;
@@ -1796,6 +1807,7 @@ async function ambientPhase(run) {
         if (listed < 3) say(`the week lists ${listed} events of a busy one`);
         // Every event of this week fits: none is counted in place of shown.
         if (week.some((d) => /\d+ more|\d+ events?/.test(d.text))) say("an event is counted, not listed, with room for it");
+        if ((await page.locator("[data-ambient-week] [data-week-page]").count()) > 0) say("a day of an ordinary week turns pages, with room for its events");
         const all = await page.evaluate(() => document.querySelector(".ambient").textContent);
         for (const [what, words] of [
           ["the feed's headlines", "Riverside park reopens"],
@@ -1867,6 +1879,172 @@ async function ambientPhase(run) {
     }
     console.log("ok    the ambient view at three sizes: a busy week with a feed, a quiet one, one without the weather, and a calendar that can't be read");
 
+    // What the second try-out called broken (#892), on a 4:3 tablet on its
+    // side and upright. With seventeen apps pinned, the favorites wrapped
+    // onto a second row that left the week "1 event" a day and the panels
+    // strips, and the eleventh on were dropped. The apps that make them up
+    // to seventeen are this check's own, never monitored, and are taken
+    // away after it: the later phases expect the list as it was. For
+    // everyone, said outright: a new app is for members until it's set
+    // otherwise, and a kiosk, signed out, rightly leaves those out.
+    const added = [];
+    try {
+      const open = apps.filter((a) => !a.private).map((a) => a.id);
+      for (let n = 1; open.length + added.length < 17; n++) {
+        const made = await admin.request.post(`${base}/api/apps`, {
+          headers: { Origin: base },
+          data: { name: `Wall tablet ${n}`, url: `https://wall-${n}.example.com`, monitor: false, private: false },
+        });
+        if (!made.ok()) throw new Error(`adding an app to pin failed: HTTP ${made.status()}`);
+        added.push((await made.json()).id);
+      }
+      const many = [...open, ...added];
+      for (const [width, height] of [
+        [1080, 810],
+        [810, 1080],
+      ]) {
+        const ctx = await browser.newContext({ viewport: { width, height }, timezoneId: "UTC" });
+        await ctx.addInitScript((ids) => localStorage.setItem("ctrlcenter:favorites", JSON.stringify(ids)), many);
+        const where = `/b/hall?kiosk at ${width}x${height} with ${many.length} favorites`;
+        await run(ctx, "/b/hall?kiosk", `ambient-favorites-${width}x${height}-light`, async (page) => {
+          await page.evaluate(() => document.fonts.ready);
+          await page.getByRole("navigation", { name: "Favorites" }).waitFor({ timeout: 10_000 });
+          const settled = await eventually(page, () => always(page), (wrong) => wrong.length === 0, 8_000);
+          for (const problem of settled.state) failures.push(`${where}: ${problem}`);
+          const seen = await eventually(
+            page,
+            () =>
+              page.evaluate((pinned) => {
+                const wrong = [];
+                const nav = document.querySelector('nav[aria-label="Favorites"]');
+                const links = [...nav.querySelectorAll("a")];
+                // Every one is there, a row of them on show at a time.
+                if (links.length !== pinned) wrong.push(`${links.length} of ${pinned} favorites are on it`);
+                const rows = [...nav.querySelectorAll("[data-ambient-row]")];
+                if (rows.length < 2) wrong.push("more favorites than a row holds don't take turns");
+                const on = rows.filter((r) => r.getAttribute("data-ambient-row") === "on");
+                if (rows.length && on.length !== 1) wrong.push(`${on.length} rows of favorites are on show`);
+                const tiles = [...(on[0]?.querySelectorAll("a") ?? [])].map((a) => a.getBoundingClientRect());
+                if (new Set(tiles.map((t) => Math.round(t.top))).size > 1) wrong.push("the favorites on show are on more than one row");
+                if (tiles.some((t) => t.left < 0 || t.right > innerWidth)) wrong.push("a favorite on show runs off the screen");
+                if (!document.querySelector('[data-ambient-dots="favorites"]')) wrong.push("nothing shows which row of favorites is on");
+                // The clock's row is one row: the ring isn't under it.
+                const ring = document.querySelector("[data-ambient-ring]")?.getBoundingClientRect();
+                const zones = document.querySelector('[aria-label="World clocks"]')?.getBoundingClientRect();
+                if (innerWidth > innerHeight && ring && zones && ring.top > zones.bottom) wrong.push("the status ring fell under the clock's row");
+                // The week keeps its events' names, and a panel its height.
+                const week = document.querySelector("[data-ambient-week]");
+                if (!week || week.closest('[data-ambient-page="off"]')) wrong.push("the week isn't on show");
+                else if (/\d+ events?\b/.test(week.innerText)) wrong.push("the week counts a day's events in place of naming them");
+                else if (week.querySelectorAll("[data-event]").length < 3) wrong.push("the week names fewer than three events");
+                const least = Math.max(0.21 * Math.min(innerWidth, innerHeight), 148);
+                for (const panel of document.querySelectorAll('[data-ambient-page="on"] [data-ambient-panel]')) {
+                  const height = panel.getBoundingClientRect().height;
+                  if (height < least - 1) wrong.push(`a panel is a strip ${Math.round(height)}px high`);
+                }
+                // A list has no more pages than items.
+                for (const panel of document.querySelectorAll("[data-ambient-panel]")) {
+                  const dots = panel.querySelectorAll(":scope > span .ring-inset").length;
+                  const items = panel.querySelectorAll("ul.ambient-pages > *").length;
+                  if (items > 0 && dots > items) wrong.push(`a list of ${items} has ${dots} pages`);
+                }
+                return wrong;
+              }, many.length),
+            (wrong) => wrong.length === 0,
+            8_000
+          );
+          for (const problem of seen.state) failures.push(`${where}: ${problem}`);
+        });
+        await ctx.close();
+      }
+      console.log(`ok    the ambient view with ${many.length} favorites pinned: one row of them in turn, and the week and the panels keep their room`);
+    } catch (e) {
+      failures.push(`ambient favorites: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+    } finally {
+      for (const id of added) {
+        const gone = await admin.request.delete(`${base}/api/apps/${id}`, { headers: { Origin: base } });
+        if (!gone.ok()) failures.push(`ambient: taking away an app added for the favorites failed: HTTP ${gone.status()}`);
+      }
+    }
+
+    // An overfull week, ten events a day: each day listed two, cut short,
+    // and counted the rest for ever. The hallway's own calendar reads the
+    // overfull one for this, and is put back after: every other calendar
+    // on the instance is on /calendar too.
+    {
+      const sources = fakeSources(fakeServices.base);
+      const week = (url) =>
+        admin.request.put(`${base}/api/widgets/hall-week`, {
+          headers: { Origin: base },
+          data: { id: "hall-week", type: "calendar", url, count: 5, homeView: "agenda", hideWhenEmpty: false, username: "", password: "" },
+        });
+      try {
+        const set = await week(sources.calendar.overfull);
+        if (!set.ok()) throw new Error(`giving the hallway an overfull calendar failed: HTTP ${set.status()}`);
+        for (const [width, height] of [
+          [1080, 810],
+          [810, 1080],
+        ]) {
+          const ctx = await browser.newContext({ viewport: { width, height }, timezoneId: "UTC" });
+          await ctx.addInitScript((ids) => localStorage.setItem("ctrlcenter:favorites", JSON.stringify(ids)), pins);
+          const where = `/b/hall?kiosk at ${width}x${height} with an overfull week`;
+          await run(ctx, "/b/hall?kiosk", `ambient-overfull-${width}x${height}-light`, async (page) => {
+            await page.evaluate(() => document.fonts.ready);
+            await page.locator("[data-ambient-week] [data-week-page]").first().waitFor({ state: "attached", timeout: 15_000 });
+            const settled = await eventually(page, () => always(page), (wrong) => wrong.length === 0, 8_000);
+            for (const problem of settled.state) failures.push(`${where}: ${problem}`);
+            // The day after today, which has all ten still ahead of it.
+            const day = () =>
+              page.evaluate(() => {
+                const day = document.querySelectorAll("[data-ambient-week] [data-day]")[1];
+                const on = day.querySelector('[data-week-page="on"]');
+                // A name down to one line, and cut: in a column, where the
+                // time takes the first line of two, or beside its time.
+                const cut = (e) => {
+                  const clamp = Number(getComputedStyle(e).webkitLineClamp) || 0;
+                  const name = e.lastElementChild;
+                  return clamp > 0 ? clamp < 3 && e.scrollHeight > e.clientHeight + 1 : name.scrollWidth > name.clientWidth + 1;
+                };
+                const shown = [...(on?.querySelectorAll("[data-event]") ?? [])];
+                return {
+                  events: day.querySelectorAll("[data-event]").length,
+                  pages: day.querySelectorAll("[data-week-page]").length,
+                  on: shown.map((e) => e.innerText.replace(/\s+/g, " ").trim()),
+                  cut: shown.filter(cut).map((e) => e.innerText.replace(/\s+/g, " ").trim()),
+                  count: [...day.querySelectorAll("[data-week-count]")].find((c) => c.getBoundingClientRect().width > 0 && !c.closest('[data-week-page="off"]'))?.innerText ?? "",
+                  text: day.innerText,
+                  shown: !day.closest('[data-ambient-page="off"]'),
+                };
+              });
+            const first = await eventually(page, day, (d) => d.shown && d.on.length > 0, 60_000);
+            if (!first.ok) {
+              failures.push(`${where}: the week never came on show`);
+              return;
+            }
+            const { events, pages, on, cut, count, text } = first.state;
+            if (events !== 10) failures.push(`${where}: a day of ten events carries ${events}`);
+            if (pages < 2) failures.push(`${where}: a day of ten events has ${pages} page`);
+            if (/\d+ more|\d+ events?\b/.test(text)) failures.push(`${where}: a day counts its events in place of turning to them`);
+            if (!/^\d+(–\d+)? of 10$/.test(count)) failures.push(`${where}: a day says "${count}" for which of its events are on show`);
+            // On its side, where a day is a narrow column, a name keeps
+            // two lines: one line of it said "Quarte…", "Appoin…".
+            if (width > height && cut.length > 0) failures.push(`${where}: a name is cut to one line of its column (${cut.join("; ")})`);
+            // It turns to the day's next events by itself.
+            const turned = await eventually(page, day, (d) => d.shown && d.on.length > 0 && d.on.join() !== on.join(), 45_000);
+            if (!turned.ok) failures.push(`${where}: the day never turned to its next events`);
+            else if (turned.state.count === count) failures.push(`${where}: the day turned, and still says "${count}"`);
+          });
+          await ctx.close();
+        }
+        console.log("ok    an overfull week on the ambient view turns pages through each day's events");
+      } catch (e) {
+        failures.push(`ambient overfull week: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+      } finally {
+        const back = await week(sources.calendar.ordinary);
+        if (!back.ok()) failures.push(`ambient: putting the hallway's calendar back failed: HTTP ${back.status()}`);
+      }
+    }
+
     // More than fit take turns, on their own; a tap holds what's on show,
     // and another lets it go. Upright, the hallway's four panels are two
     // pages of two.
@@ -1882,20 +2060,27 @@ async function ambientPhase(run) {
         if (first !== "on off") throw new Error(`four panels upright are on pages "${first}", not two`);
         const hold = page.getByRole("button", { name: "Hold what's on show" });
         // A finger's size, under the stage and clear of the favorites
-        // (#883: it was ten pixels, in the gap between them).
+        // (#883: it was ten pixels, in the gap between them). At the end
+        // of their row, clear of the stage and of the screen's edge, with
+        // the stage's dots beside it and not inside it (#892).
         await page.getByRole("navigation", { name: "Favorites" }).waitFor({ timeout: 10_000 });
         const placed = await eventually(
           page,
           () =>
             page.evaluate(() => {
-              const box = (sel) => document.querySelector(sel)?.getBoundingClientRect();
-              const button = box("button[aria-label=\"Hold what's on show\"]");
-              const stage = box("[data-ambient-stage]");
-              const favorites = box('nav[aria-label="Favorites"]');
-              if (!button || !stage || !favorites) return "it isn't on the page";
+              const box = (el) => el?.getBoundingClientRect();
+              const hold = document.querySelector("button[aria-label=\"Hold what's on show\"]");
+              const button = box(hold);
+              const stage = box(document.querySelector("[data-ambient-stage]"));
+              const tiles = [...document.querySelectorAll('nav[aria-label="Favorites"] a')].map(box);
+              if (!button || !stage || tiles.length === 0) return "it isn't on the page";
               if (button.width < 44 || button.height < 44) return `it's ${Math.round(button.width)}x${Math.round(button.height)}px, under a finger's 44`;
-              if (button.top < stage.bottom - 0.5) return "it lies over the stage";
-              if (button.bottom > favorites.top + 0.5) return "it lies over the favorites";
+              if (button.top < stage.bottom + 4) return "it touches the stage";
+              if (button.bottom > innerHeight - 8) return `it's ${Math.round(innerHeight - button.bottom)}px from the screen's edge`;
+              if (tiles.some((t) => t.left < button.right && t.right > button.left && t.top < button.bottom && t.bottom > button.top)) return "it lies over a favorite";
+              const dots = document.querySelector('[data-ambient-dots="stage"]');
+              if (!dots) return "the stage's dots aren't beside it";
+              if (hold.contains(dots)) return "the stage's dots are inside it";
               return "";
             }),
           (wrong) => wrong === "",
@@ -1996,7 +2181,7 @@ async function ambientPhase(run) {
       const list = (name) => page.getByRole("list", { name }).getByRole("listitem").allInnerTexts();
       const shows = (await list("Ambient shows")).join("\n");
       const out = (await list("It leaves out")).join("\n");
-      for (const words of ["Header card.", "Its events on the week's seven days", "Its headlines, large", "Dates. Its dates, under Coming up", "House rules. A card of its own", "Elsewhere. Its first six clocks", "Integration. Its headline as a large number", "App health.", "Favorites."]) {
+      for (const words of ["Header card.", "Its events on the week's seven days", "Its headlines, large", "Dates. Its dates, under Coming up", "House rules. A card of its own", "Elsewhere. Its first six clocks", "Sonarr 4K. Its headline as a large number", "App health.", "Favorites."]) {
         if (!shows.includes(words)) failures.push(`/admin/boards: Ambient shows doesn't list "${words}"`);
       }
       for (const words of ["Only you see it", "Apps are for pressing"]) {

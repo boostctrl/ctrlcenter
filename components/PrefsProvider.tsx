@@ -98,6 +98,10 @@ export type FavoritesValue = {
   // Per-visitor pinned app IDs (pin order) and a toggle. Surfaced as a Favorites
   // row on the dashboard; client-only.
   favorites: string[];
+  // False until they've been read from this browser, after the first
+  // render: an empty list isn't yet "none pinned" (#892: the kiosk's ambient
+  // view said to pin some, then swapped that for the ones there were).
+  loaded: boolean;
   toggleFavorite: (id: string) => void;
   // Put the favorites in this order (#638); ids not pinned are ignored, and
   // pinned ones left out keep their places at the end.
@@ -225,6 +229,7 @@ export function PrefsProvider({
   const [detectedTz, setDetectedTz] = useState<string | undefined>();
   // Pinned app IDs (starts empty to match SSR; hydrated from localStorage on mount).
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [favoritesLoaded, setFavoritesLoaded] = useState(false);
   // What a signed-in member hid from their dashboard (#643), the same way.
   const [dashboard, setDashboard] = useState<DashboardPrefs>(EMPTY_DASHBOARD);
   // Under a schedule the site default is the current phase's theme, flipped
@@ -270,6 +275,7 @@ export function PrefsProvider({
     setPrefs(stored);
     setDetectedTz(detectTimezone());
     setFavorites(loadFavorites());
+    setFavoritesLoaded(true);
     setDashboard(loadDashboard());
 
     return detectFromIp(stored);
@@ -449,8 +455,8 @@ export function PrefsProvider({
     [look, reset, themeSchedule]
   );
   const favoritesValue = useMemo<FavoritesValue>(
-    () => ({ favorites, toggleFavorite, orderFavorites }),
-    [favorites, toggleFavorite, orderFavorites]
+    () => ({ favorites, loaded: favoritesLoaded, toggleFavorite, orderFavorites }),
+    [favorites, favoritesLoaded, toggleFavorite, orderFavorites]
   );
 
   // Only an account keeps a dashboard of its own; a visitor's browser

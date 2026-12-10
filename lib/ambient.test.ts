@@ -9,16 +9,22 @@ import {
   ambientPlan,
   ambientWeek,
   apiNumbers,
+  evenPages,
   inDays,
   inPages,
   nextTurn,
+  panelColumns,
   panelName,
   panelPages,
+  refitWeek,
   ringArcs,
   ringCounts,
   statNumbers,
   tileNumber,
   uniqueNames,
+  weekAtMost,
+  type WeekFit,
+  type WeekSeen,
 } from "./ambient";
 import type { CalendarEvent } from "./calendar";
 import { newInstance, type WidgetInstance } from "./schema";
@@ -73,6 +79,7 @@ describe("ambientParts", () => {
       apis: ["power"],
       favorites: true,
       standIn: null,
+      leftOut: ["apps"],
     });
   });
 
@@ -95,6 +102,15 @@ describe("ambientParts", () => {
       { id: "old", type: "apps", hidden: true },
     ]);
     expect(parts).toMatchObject({ favorites: true, standIn: ["media", "infra"] });
+  });
+
+  // #892: for the view to say so on a tablet with nothing pinned yet.
+  it("says which cards for pressing the board has, that the view leaves out", () => {
+    const of = (...types: ("apps" | "bookmarks" | "favorites" | "notes")[]) => ambientParts(types.map((type, i) => ({ id: `w${i}`, type }))).leftOut;
+    expect(of("apps", "bookmarks")).toEqual(["apps", "bookmarks"]);
+    expect(of("bookmarks", "favorites")).toEqual(["bookmarks"]);
+    expect(of("favorites", "notes")).toEqual([]);
+    expect(ambientParts([{ id: "links", type: "bookmarks", hidden: true }]).leftOut).toEqual([]);
   });
 });
 
@@ -127,7 +143,7 @@ describe("what the board's settings say it shows (#847)", () => {
     const plan = ambientPlan(rows, instances, labels, { weather: true, status: false });
     expect(plan.shows.map((s) => s.label)).toEqual(["Header card", "Calendar", "Local news", "House rules", "Integration", "Power", "Favorites"]);
     expect(plan.shows[0].how).toBe("The clock, large, with the weather beside it.");
-    expect(plan.shows[2].how).toBe("Its headlines, large, a few at a time.");
+    expect(plan.shows[2].how).toBe("Its headlines, large, a page at a time.");
     const out = Object.fromEntries(plan.leavesOut.map((o) => [o.id, o.why]));
     expect(Object.keys(out)).toEqual(["greeting", "unset", "blank", "mine", "apps", "bookmarks", "status"]);
     expect(out.unset).toBe("It has no calendar address yet.");
@@ -138,6 +154,31 @@ describe("what the board's settings say it shows (#847)", () => {
     expect(out.status).toBe("Status checks are off, or no app is checked.");
     // Every row is in one list or the other.
     expect(plan.shows.length + plan.leavesOut.length).toBe(rows.length);
+  });
+
+  // #892: the settings said "Integration", where the view says "Sonarr".
+  it("names an integration's tile after its service, where it's told the names", () => {
+    const plan = ambientPlan(rows, instances, labels, { weather: true, status: false }, { sonarr: "Sonarr 4K", radarr: "Radarr" });
+    expect(plan.shows.map((s) => s.label)).toContain("Sonarr 4K");
+    expect(plan.shows.map((s) => s.label)).not.toContain("Integration");
+    expect(plan.leavesOut.find((o) => o.id === "mine")?.label).toBe("Radarr");
+  });
+
+  // The review of #892: two tiles of one integration both read "Sonarr 4K."
+  it("tells apart two tiles of one integration, and a tile from a card titled as its service is", () => {
+    const twice: WidgetInstance[] = [
+      { ...newInstance("integration", "a"), integration: "sonarr", visibility: "public" as const },
+      { ...newInstance("notes", "n"), title: "Sonarr 4K", content: "Ask before deleting." },
+      { ...newInstance("integration", "b"), integration: "sonarr", visibility: "public" as const },
+    ];
+    const plan = ambientPlan(
+      twice.map((w) => ({ id: w.id, type: w.type })),
+      twice,
+      instanceLabels(twice),
+      { weather: true, status: true },
+      { sonarr: "Sonarr 4K" }
+    );
+    expect(plan.shows.map((s) => s.label)).toEqual(["Sonarr 4K", "Sonarr 4K (2)", "Sonarr 4K (3)"]);
   });
 
   it("passes over what the board hides", () => {
@@ -194,8 +235,10 @@ describe("ambientWeek", () => {
     expect(days[6].events).toEqual([{ summary: "Late show", time: "11:30 PM" }]);
   });
 
-  it("carries a few a day, and counts the rest", () => {
-    const busy = Array.from({ length: AMBIENT_DAY_EVENTS + 2 }, (_, h) => at(`2026-12-09T${String(14 + h).padStart(2, "0")}:00:00Z`, `Event ${h + 1}`));
+  // As many as a day could turn its pages through (#892: six, of which
+  // an overfull day showed two and counted the rest for ever).
+  it("carries a day's events, up to a few pages of them, and counts the rest", () => {
+    const busy = Array.from({ length: AMBIENT_DAY_EVENTS + 2 }, (_, n) => at(`2026-12-09T14:${String(n).padStart(2, "0")}:00Z`, `Event ${n + 1}`));
     const wednesday = ambientWeek(busy, NOW, TZ)[4];
     expect(wednesday.events).toHaveLength(AMBIENT_DAY_EVENTS);
     expect(wednesday.events[0].summary).toBe("Event 1");
@@ -402,6 +445,213 @@ describe("how the panels share the screen", () => {
   it("puts the panels themselves in those pages, in order", () => {
     expect(inPages(["a", "b", "c", "d", "e"], 2, 2)).toEqual([[["a", "b"], ["c"]], [["d", "e"]]]);
     expect(inPages([], 3, 1)).toEqual([]);
+  });
+});
+
+// #892: two panels on an upright tablet stood side by side, a third full.
+describe("how the panels are laid out where there's room for two rows", () => {
+  it("lays two over each other on an upright stage, and side by side on one on its side", () => {
+    // Upright: 760 wide, 800 high. Side by side they'd be towers.
+    expect(panelColumns(2, 2, 2, 760, 800, 20)).toBe(1);
+    expect(panelPages(2, 1, 2)).toEqual([[1, 1]]);
+    // On its side: over each other they'd be strips.
+    expect(panelPages(2, panelColumns(2, 3, 2, 1030, 600, 20), 2)).toEqual([[2]]);
+    expect(panelPages(2, panelColumns(2, 3, 2, 1850, 770, 27), 2)).toEqual([[2]]);
+  });
+
+  it("never takes more pages for a better shape", () => {
+    // Three, upright: one across would be two pages of them.
+    expect(panelColumns(3, 2, 2, 760, 800, 20)).toBe(2);
+    // Three on its side: two over one, not three towers.
+    expect(panelColumns(3, 3, 2, 1030, 600, 20)).toBe(2);
+    expect(panelPages(3, 2, 2)).toEqual([[2, 1]]);
+  });
+
+  it("is as many across as fit where there's one row, or nothing to go by", () => {
+    expect(panelColumns(2, 3, 1, 1030, 200, 20)).toBe(3);
+    expect(panelColumns(4, 3, 2, 0, 0)).toBe(3);
+    expect(panelColumns(0, 3, 2, 1030, 600)).toBe(3);
+  });
+});
+
+describe("a list in even pages (#892)", () => {
+  it("shares its items over as few pages as hold them, as evenly as they come", () => {
+    expect(evenPages(10, 4)).toEqual([
+      [0, 4],
+      [4, 7],
+      [7, 10],
+    ]);
+    expect(evenPages(17, 8)).toEqual([
+      [0, 6],
+      [6, 12],
+      [12, 17],
+    ]);
+    expect(evenPages(3, 6)).toEqual([[0, 3]]);
+    expect(evenPages(2, 1)).toEqual([
+      [0, 1],
+      [1, 2],
+    ]);
+  });
+
+  it("is one empty page for nothing", () => {
+    expect(evenPages(0, 6)).toEqual([[0, 0]]);
+  });
+});
+
+describe("how the week is set to fit its box (#892)", () => {
+  const most = weekAtMost(3);
+  const fits = [false, false, false];
+  // What's seen of a week of three days with two, ten and no events.
+  const seen = (over: boolean[], more: Partial<WeekSeen> = {}): WeekSeen => ({ counts: [2, 10, 0], over, across: true, large: false, ...more });
+  // Drawn again and again until it's settled, `over` saying what runs past
+  // the box as it's then set.
+  const settle = (start: WeekFit, over: (fit: WeekFit) => boolean[], more: Partial<WeekSeen> = {}): WeekFit => {
+    let fit = start;
+    for (let i = 0; i < 40; i++) {
+      const next = refitWeek(fit, seen(over(fit), more));
+      if (!next) return fit;
+      fit = next;
+    }
+    throw new Error("the week never settled");
+  };
+
+  it("starts with every event and three lines to each, and stays there when that fits", () => {
+    expect(most.days).toEqual([
+      { listed: 6, lines: 3 },
+      { listed: 6, lines: 3 },
+      { listed: 6, lines: 3 },
+    ]);
+    expect(refitWeek(most, seen(fits))).toBeNull();
+  });
+
+  it("has a column that runs over page its events before it cuts their names to a line", () => {
+    // The second day fits four events at three lines each.
+    const fit = settle(most, (f) => [false, f.days[1].listed > 4, false]);
+    expect(fit.days[1]).toEqual({ listed: 4, lines: 3, full: true });
+    // The other days gave up nothing.
+    expect(fit.days[0]).toEqual({ listed: 6, lines: 3 });
+    expect(fit.paged).toBe(true);
+    // Only a column too short for one event at three lines cuts its name.
+    const tight = settle(most, (f) => [false, f.days[1].lines > 1, false]);
+    expect(tight.days[1]).toEqual({ listed: 1, lines: 1, full: true });
+  });
+
+  it("gives a long name a line more in a column with room under it, and no more than fits", () => {
+    // The first day's two events have two lines of room under them.
+    const grown = refitWeek(most, seen(fits, { room: [2, 0, 0] }));
+    expect(grown?.days.map((d) => d.lines)).toEqual([4, 3, 3]);
+    // One line of room isn't one for each of two events.
+    expect(refitWeek(most, seen(fits, { room: [1, 0, 0] }))).toBeNull();
+    // Nor does a day with nothing on take any.
+    expect(refitWeek(most, seen(fits, { room: [0, 0, 5] }))).toBeNull();
+  });
+
+  // The review of #892: what's seen is measured, and a measure can be a
+  // pixel out. Told there was room for a line that then ran over, the fit
+  // took it back and gave it again for ever ("Maximum update depth
+  // exceeded"); and once the larger print had been kept, anything running
+  // over started the whole fit again.
+  it("takes back a line that doesn't fit after all, and doesn't try it again", () => {
+    // The first day is said to have two lines of room, and runs over with a
+    // fourth line all the same.
+    const fit = settle(most, (f) => [f.days[0].lines > 3, false, false], { room: [2, 0, 0] });
+    expect(fit.days[0]).toEqual({ listed: 6, lines: 3, full: true });
+    // Settled: the same measure again changes nothing.
+    expect(refitWeek(fit, seen(fits, { room: [2, 0, 0] }))).toBeNull();
+  });
+
+  it("keeps what it has tried when something runs over after the larger print came back", () => {
+    // Its second day fits three events; the first is said to have room for
+    // a line it hasn't.
+    const fit = settle(most, (f) => [f.days[0].lines > 3, f.days[1].listed > 3, false], { large: true, room: [2, 0, 0] });
+    expect(fit.dense).toBe(false);
+    expect(fit.eased).toEqual(["print"]);
+    expect(fit.paged).toBe(true);
+    expect(fit.days.map((d) => `${d.listed}x${d.lines}`)).toEqual(["6x3", "3x3", "6x3"]);
+  });
+
+  it("settles whatever it's told of itself", () => {
+    // Measures that agree with nothing, a few hundred ways: each fit comes
+    // to rest well inside what React allows in one go.
+    let seed = 892;
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let run = 0; run < 300; run++) {
+      const across = random() < 0.5;
+      const large = random() < 0.5;
+      const counts = Array.from({ length: 3 }, () => Math.floor(random() * 12));
+      let fit: WeekFit | null = most;
+      let rounds = 0;
+      while (fit && rounds < 45) {
+        const over = across ? counts.map(() => random() < 0.4) : counts.map(() => random() < 0.5).fill(random() < 0.5);
+        const room = over.some(Boolean) ? undefined : counts.map(() => Math.floor(random() * 4));
+        fit = refitWeek(fit, { counts, over, room, across, large });
+        rounds++;
+      }
+      expect(fit, `run ${run} was still changing after ${rounds} rounds`).toBeNull();
+    }
+    // And told that it never fits, it stops when there's nothing left to give.
+    for (const [across, large] of [
+      [true, true],
+      [true, false],
+      [false, true],
+      [false, false],
+    ]) {
+      let fit: WeekFit | null = most;
+      let last = most;
+      let rounds = 0;
+      while (fit && rounds < 45) {
+        last = fit;
+        fit = refitWeek(fit, seen([true, true, true], { across, large }));
+        rounds++;
+      }
+      expect(fit).toBeNull();
+      expect(last.days.map((d) => Math.min(d.listed, 2))).toEqual([1, 1, 2]);
+    }
+  });
+
+  it("gives up the room between rows, then every name's lines, then an event from the fullest day", () => {
+    const rows = { across: false };
+    const steps: WeekFit[] = [];
+    let fit: WeekFit | null = most;
+    while (fit && steps.length < 12) {
+      steps.push(fit);
+      fit = refitWeek(fit, seen([true, true, true], rows));
+    }
+    expect(steps.map((s) => `${s.snug ? "snug" : "roomy"} ${s.days.map((d) => `${d.listed}x${d.lines}`).join(" ")}`).slice(0, 6)).toEqual([
+      "roomy 6x3 6x3 6x3",
+      "snug 6x3 6x3 6x3",
+      "snug 6x2 6x2 6x2",
+      "snug 6x1 6x1 6x1",
+      // The day with ten lists six: one fewer, then another.
+      "snug 6x1 5x1 6x1",
+      "snug 6x1 4x1 6x1",
+    ]);
+    // Down to the first day's two, they give up one together; at one each
+    // there's nothing left.
+    expect(steps.at(-1)?.days.map((d) => d.listed)).toEqual([1, 1, 6]);
+  });
+
+  it("tries back what it gave up before its events were paged, and keeps what then fits", () => {
+    // Rows that fit with two events a day at a line each, whatever the room
+    // between them, and at no more lines than that.
+    const fit = settle(most, (f) => f.days.map(() => f.days[1].listed > 2 || f.days[1].lines > 1), { across: false });
+    expect(fit.days[1]).toEqual({ listed: 2, lines: 1 });
+    // The room between rows came back; a second line didn't fit, and went.
+    expect(fit.snug).toBe(false);
+    expect(fit.eased).toEqual(["room", "lines"]);
+    expect(fit.trial).toBeUndefined();
+  });
+
+  it("sets a week with the stage to itself in the larger print again once paging has made room for it", () => {
+    const large = { large: true };
+    // Too tall in the larger print until its second day pages down to three.
+    const fit = settle(most, (f) => [false, f.days[1].listed > 3, false], large);
+    expect(fit.dense).toBe(false);
+    expect(fit.days[1].listed).toBe(3);
+    // Where the larger print never fits, the ordinary one stays.
+    const small = settle(most, (f) => [false, !f.dense || f.days[1].listed > 5, false], large);
+    expect(small.dense).toBe(true);
+    expect(small.days[1].listed).toBe(5);
   });
 });
 

@@ -78,6 +78,20 @@ describe("the kiosk (#548)", () => {
     expect(assigned).toEqual(["/"]);
   });
 
+  // #892: in the middle of its corner, the keyboard's ring was drawn over
+  // the first digit of the ambient view's clock.
+  it("draws a corner's ring in the corner itself for the keyboard, and in its middle under a finger", () => {
+    render(<Kiosk exit="/">board</Kiosk>);
+    const [topLeft, , , bottomRight] = screen.getAllByRole("button", { name: "Hold for three seconds to leave the kiosk" });
+    expect(topLeft.className.split(" ")).toEqual(expect.arrayContaining(["items-start", "justify-start"]));
+    expect(bottomRight.className.split(" ")).toEqual(expect.arrayContaining(["items-end", "justify-end"]));
+    expect(topLeft.querySelector("svg")?.getAttribute("class")).toContain("size-6");
+    fireEvent.pointerDown(window, { clientX: 10, clientY: 10, pointerId: 1 });
+    expect(topLeft.className.split(" ")).toEqual(expect.arrayContaining(["items-center", "justify-center"]));
+    expect(topLeft.querySelector("svg")?.getAttribute("class")).not.toContain("size-6");
+    fireEvent.pointerUp(window, { pointerId: 1 });
+  });
+
   it("marks the page a kiosk, idle once the pointer rests", () => {
     const { unmount } = render(<Kiosk exit="/">board</Kiosk>);
     const html = document.documentElement;

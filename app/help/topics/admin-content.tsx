@@ -339,19 +339,20 @@ export function Boards() {
             board&apos;s world clocks sit beside it, then the weather, where
             it has a weather card or the header card, and status as a ring,
             where it has a status card or the header card. On a tablet on
-            its side they share the clock&apos;s row; upright, the ring sits
-            across from the clock, with the weather and the world clocks
-            under them.
+            its side they share the clock&apos;s row, a long place name cut
+            short to keep it one row; upright, the ring sits across from the
+            clock, with the weather and the world clocks under them.
           </li>
           <li>
             <strong>The week as seven days</strong>, from today: each day
             with its forecast, where the board shows the weather, and its
             events, from the board&apos;s calendars. On a tablet on its
-            side the days run across; upright, down. A day lists the events
-            that fit and counts the rest; on a busy week a long name is cut
-            to a line before an event is left out. A quiet week is a week of
-            weather; with no weather either, a line under the date says{" "}
-            <em>Nothing on this week</em>.
+            side the days run across; upright, down. A day with more on
+            than fits lists a few of its events at a time and turns to the
+            rest, saying which are on show (<em>3–4 of 10</em>). A long
+            name is shortened, less so where its day has room. A quiet week
+            is a week of weather; with no weather either, a line under the
+            date says <em>Nothing on this week</em>.
           </li>
           <li>
             <strong>The rest as panels</strong>: a feed&apos;s headlines,
@@ -363,29 +364,36 @@ export function Boards() {
             it. A panel&apos;s text is set as large as fills it, so a short
             note is larger than a long list, and never smaller than reads
             from across a room: what doesn&apos;t fit at that size turns
-            pages.
+            pages, which on a small panel can be a headline at a time.
           </li>
           <li>
             <strong>Favorites</strong>, large, to open from the wall: the
             apps pinned in the tablet&apos;s own browser, so pin them there
-            before opening the kiosk. Applications and bookmarks cards are
-            for pressing, so they aren&apos;t drawn: favorites stand in for
-            them. On a board with apps cards and no favorites row, the
-            favorites shown are the pinned apps those cards hold.
+            before opening the kiosk. They keep to one row, and more than it
+            holds take turns, a row at a time. With status checks on, one
+            whose app is down is marked with a red ring. Applications and
+            bookmarks cards are for pressing, so they aren&apos;t drawn:
+            favorites stand in for them, and a tablet with none pinned says
+            so at the foot of the screen. On a board with apps cards and no
+            favorites row, the favorites shown are the pinned apps those
+            cards hold.
           </li>
         </ul>
         <P>
           When there are more panels than fit, they take turns, a few at a
           time, and a list longer than its panel turns its own pages
-          rather than dropping what doesn&apos;t fit. A very long title is
-          shortened, and the clock shows the first six world clocks. On a
-          screen too short for both, the week takes its turn with them. Dots
-          show which is on. <strong>Tap anywhere on them to
-          hold</strong> what&apos;s on show, or press <strong>Hold</strong>{" "}
-          under them, and tap again to let it move on; a hold lets go by
-          itself after two minutes. With reduced motion, or a theme set to
-          Still, they swap without sliding. On a phone nothing takes turns:
-          everything is listed, and the page scrolls.
+          rather than dropping what doesn&apos;t fit. Lists side by side
+          turn together, and a group that comes back starts from its first
+          page. A very long title is shortened, and the clock shows the
+          first six world clocks. On a screen too short for both, the week
+          takes its turn with the panels, and so does a week too full to
+          read in the room it has beside them. Dots show which is on.{" "}
+          <strong>Tap anywhere on them to hold</strong> what&apos;s on show,
+          or press <strong>Hold</strong> at the foot of the screen, and tap
+          again to let it move on; a hold lets go by itself after two
+          minutes. With reduced motion, or a theme set to Still, they swap
+          without sliding. On a phone nothing takes turns: everything is
+          listed, and the page scrolls.
         </P>
         <P>
           When something can&apos;t be read, the view says so in place of
@@ -395,10 +403,11 @@ export function Boards() {
           stats. A feed with nothing in it yet isn&apos;t one that
           can&apos;t be read: it has no panel until it has a headline.
           Nothing waits for a calendar, a feed or a service that&apos;s
-          slow to answer: after a second the screen is drawn without it,
-          and it&apos;s added soon after it answers. A kiosk is signed out,
-          so an integration tile or an API card set
-          to <strong>Only me</strong> isn&apos;t on it. With{" "}
+          slow to answer: after a second the screen is drawn without it. A
+          calendar or a feed keeps its place meanwhile, saying{" "}
+          <em>Reading the calendar…</em>, so nothing else moves when it
+          answers. A kiosk is signed out, so an integration tile or an API
+          card set to <strong>Only me</strong> isn&apos;t on it. With{" "}
           <strong>Ambient</strong> chosen, the board&apos;s settings list
           what it shows of this board and what it leaves out, each with why,
           and <strong>See the ambient view</strong> opens it.

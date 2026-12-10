@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -14,15 +15,17 @@ import {
   type RefObject,
 } from "react";
 import { buttonClasses } from "@/lib/buttons";
-import { inPages, nextTurn, type Turn } from "@/lib/ambient";
+import { AMBIENT_DAY_LISTED, inPages, nextTurn, panelColumns, type Turn } from "@/lib/ambient";
 
 // How the ambient view's parts share the screen (#847). Under the clock is
 // the stage: the week, then the panels. One panel fills its width, two or
 // three share it, and more than fit take turns, a page of them at a time.
 // A list inside a panel that holds more than its box does the same: a page
-// at a time, an item never cut through. Where even the week and one row of
-// panels can't both be read, the week takes its turn with them. A tap holds
-// what's on show; reduced motion swaps without moving (.ambient-turn).
+// at a time, an item never cut through. So does a day of the week with more
+// on than its box holds, and the row of favorites under the stage (#892).
+// Where even the week and one row of panels can't both be read, the week
+// takes its turn with them. A tap holds what's on show; reduced motion
+// swaps without moving (.ambient-turn).
 
 // How long a list's page stays, how many of those a page of panels stays at
 // the least, and how long a tap holds before it lets go by itself (so a
@@ -30,11 +33,120 @@ import { inPages, nextTurn, type Turn } from "@/lib/ambient";
 export const TICK_MS = 10_000;
 const PAGE_TICKS = 2;
 export const HOLD_MS = 2 * 60_000;
+// A week that would take more turns than this to read through while it
+// shares the stage has the stage to itself in its turn instead, where each
+// day lists more at a time. Where that would save it more than a turn or
+// so: a day lists AMBIENT_DAY_LISTED at a time at the most, so one with
+// twenty events takes four turns with all the room there is, and five in a
+// little less aren't worth its place over the panels.
+const WEEK_PAGES_MOST = 3;
+const WEEK_PAGES_SPARE = 1;
+// Whether a week whose fullest day has `busiest` events, and takes `pages`
+// turns where it shares the stage, is to take the stage in its turn.
+export const weekCrowded = (pages: number, busiest: number): boolean =>
+  pages > WEEK_PAGES_MOST && pages > Math.ceil(busiest / AMBIENT_DAY_LISTED) + WEEK_PAGES_SPARE;
+// What the week reports its pages as: no widget's id has a dot in it.
+export const WEEK_ID = "ambient.week";
 
-// What a panel reads: the ticks since its page came on show, and where it
-// says how many pages its own list has.
-type Turns = { turn: number; report: (id: string, pages: number) => void };
-const TurnsContext = createContext<Turns>({ turn: 0, report: () => {} });
+// One clock for everything that takes turns, so they turn together, and
+// one hold for all of it (#892: the favorites turn too, and the button that
+// holds them is theirs as much as the stage's).
+type Clock = {
+  held: boolean;
+  turning: boolean;
+  toggle: () => void;
+  // Whatever takes turns joins with what it does at each tick, and leaves
+  // with null.
+  join: (id: string, tick: (() => void) | null) => void;
+  // The stage's pages, for the dots beside the Hold button.
+  stage: { count: number; at: number };
+  show: (count: number, at: number) => void;
+};
+const ClockContext = createContext<Clock>({ held: false, turning: false, toggle: () => {}, join: () => {}, stage: { count: 0, at: 0 }, show: () => {} });
+
+export function Turning({ children }: { children: ReactNode }) {
+  const [held, setHeld] = useState(false);
+  const turners = useRef(new Map<string, () => void>());
+  const [turning, setTurning] = useState(false);
+  const join = useCallback((id: string, tick: (() => void) | null) => {
+    if (tick) turners.current.set(id, tick);
+    else turners.current.delete(id);
+    setTurning(turners.current.size > 0);
+  }, []);
+  useEffect(() => {
+    if (held || !turning) return;
+    const timer = setInterval(() => {
+      for (const tick of [...turners.current.values()]) tick();
+    }, TICK_MS);
+    return () => clearInterval(timer);
+  }, [held, turning]);
+  // A hold lets go by itself.
+  useEffect(() => {
+    if (!held) return;
+    const timer = setTimeout(() => setHeld(false), HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [held]);
+  const toggle = useCallback(() => setHeld((was) => !was), []);
+  const [stage, setStage] = useState({ count: 0, at: 0 });
+  const show = useCallback((count: number, at: number) => setStage((was) => (was.count === count && was.at === at ? was : { count, at })), []);
+  const clock = useMemo(() => ({ held: held && turning, turning, toggle, join, stage, show }), [held, turning, toggle, join, stage, show]);
+  return <ClockContext value={clock}>{children}</ClockContext>;
+}
+
+// Takes turns while `active`: `tick` runs every TICK_MS, unless held.
+export function useTicks(id: string, active: boolean, tick: () => void): void {
+  const { join } = useContext(ClockContext);
+  const latest = useRef(tick);
+  useEffect(() => {
+    latest.current = tick;
+  });
+  useEffect(() => {
+    if (!active) return;
+    join(id, () => latest.current());
+    return () => join(id, null);
+  }, [id, active, join]);
+}
+
+// Whether the screen is one the view fills (the stylesheet's `wall`), where
+// its parts take turns; off one, a phone, everything is listed. A wall
+// until it's known, and wherever it can't be asked.
+const WALL = "(min-width: 768px) and (min-height: 480px)";
+export function useWall(): boolean {
+  const [wall, setWall] = useState(true);
+  useLayoutEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia(WALL);
+    const read = () => setWall(query.matches);
+    read();
+    query.addEventListener("change", read);
+    return () => query.removeEventListener("change", read);
+  }, []);
+  return wall;
+}
+
+// What a panel reads: the ticks since its page came on show, how many of
+// them the longest list beside it takes (`cycle`), and where it says how
+// many pages its own list has.
+type Turns = { turn: number; cycle: number; report: (id: string, pages: number) => void };
+const TurnsContext = createContext<Turns>({ turn: 0, cycle: 1, report: () => {} });
+
+// Which of its `pages` something is on, `turn` ticks in, beside others the
+// longest of which has `cycle`. They turn together and start again
+// together (#892: each went round by itself, so a short list slid back to
+// its start while its neighbour went on): one with fewer pages rests on
+// its last until the longest has been through.
+export const pageAt = (turn: number, pages: number, cycle: number): number => (pages > 1 ? Math.min(turn % Math.max(cycle, pages), pages - 1) : 0);
+
+// The ticks since what this is in came on show, for something with `pages`
+// of its own to turn through: the stage keeps it on show until it has.
+export function useTurn(id: string, pages: number): { turn: number; cycle: number } {
+  const { turn, cycle, report } = useContext(TurnsContext);
+  useEffect(() => {
+    report(id, pages);
+    return () => report(id, 0);
+  }, [id, pages, report]);
+  return { turn, cycle };
+}
 
 // How many pages a list's items run to (.ambient-pages lays them out as
 // columns to the side): where its last item ends, in boxes. One anywhere
@@ -107,6 +219,31 @@ function balance(list: HTMLElement, pages: number): void {
   at(Math.ceil(high));
 }
 
+// An item cut through by its box: one taller than a page runs on over the
+// next, a line or two alone there.
+const cut = (list: HTMLElement) => [...list.children].some((item) => item.getClientRects().length > 1);
+
+// The items of a list whose every page gives each a column to itself: one
+// item a page, or one beside another. Not one alone in the last column of
+// a page whose others hold more, which stays level with them.
+function alone(list: HTMLElement): HTMLElement[] {
+  const origin = list.getBoundingClientRect().left;
+  const stride = list.clientWidth + (parseFloat(getComputedStyle(list).columnGap) || 0);
+  const pages = new Map<number, Map<number, HTMLElement[]>>();
+  for (const item of [...list.children] as HTMLElement[]) {
+    const left = Math.round(item.getBoundingClientRect().left);
+    const page = Math.floor((left - origin + 1) / stride);
+    const columns = pages.get(page) ?? new Map<number, HTMLElement[]>();
+    columns.set(left, [...(columns.get(left) ?? []), item]);
+    pages.set(page, columns);
+  }
+  // Only where every page is so: a page of one left over after pages of
+  // several stays at the top with them, or the list would jump from top to
+  // middle as it turns.
+  const each = [...pages.values()];
+  return each.every((columns) => [...columns.values()].every((column) => column.length === 1)) ? each.flatMap((columns) => [...columns.values()].flat()) : [];
+}
+
 // Sets a panel's text to the size that fills it (#883), and says how many
 // pages its list then has. Never under the least a wall is read at
 // (--amb-text): a box too small for its list at that size turns pages
@@ -117,7 +254,11 @@ function balance(list: HTMLElement, pages: number): void {
 function fit(body: HTMLElement, list: HTMLElement): number {
   // From the list as the stylesheet has it.
   list.style.bottom = "";
-  for (const item of list.children) (item as HTMLElement).style.breakAfter = "";
+  list.style.removeProperty("--amb-lines");
+  for (const item of [...list.children] as HTMLElement[]) {
+    item.style.breakAfter = "";
+    delete item.dataset.alone;
+  }
   // Off a wall, and wherever nothing can be measured, the stylesheet's
   // size stands and the list is whole.
   if (list.clientWidth === 0 || getComputedStyle(list).position !== "absolute") {
@@ -129,20 +270,36 @@ function fit(body: HTMLElement, list: HTMLElement): number {
     return pagesIn(list);
   };
   const px = () => parseFloat(getComputedStyle(body).fontSize);
-  const pages = at("var(--amb-text)");
+  let pages = at("var(--amb-text)");
+  const items = list.tagName === "UL";
+  // An item too tall for its box even at that size was cut through, its
+  // last line alone on a page of its own (#892: a headline clipped
+  // mid-line, then "Local news · 1 minute ago" with no headline, and eight
+  // dots for six headlines). Its name gives up a line, then another, until
+  // it's whole.
+  if (items) {
+    for (const lines of [2, 1]) {
+      if (!cut(list)) break;
+      list.style.setProperty("--amb-lines", String(lines));
+      pages = pagesIn(list);
+    }
+  }
   let low = px();
-  if (at("var(--amb-text-most)") > pages) {
+  if (at("var(--amb-text-most)") > pages || (items && cut(list))) {
     let high = px();
     while (high - low > 0.5) {
       const mid = (low + high) / 2;
-      if (at(`${mid}px`) <= pages) low = mid;
+      if (at(`${mid}px`) <= pages && !(items && cut(list))) low = mid;
       else high = mid;
     }
     at(`${low}px`);
   }
   // A list's items are shared out by count. A note's blocks aren't alike (a
   // heading isn't to end a column), so it's evened by height.
-  if (pages > 1 && !(list.tagName === "UL" && spread(list, pages))) balance(list, pages);
+  if (pages > 1 && !(items && spread(list, pages))) balance(list, pages);
+  // One to a column stands in the middle of it (#892: a headline a page sat
+  // at the top of a half-empty panel), where every page shows them so.
+  if (items) for (const item of alone(list)) item.dataset.alone = "";
   return pagesIn(list);
 }
 
@@ -150,7 +307,6 @@ function fit(body: HTMLElement, list: HTMLElement): number {
 // is in ems of) and its .ambient-pages element, how many pages it has, and
 // the one on show.
 function usePages(id: string): { body: RefObject<HTMLDivElement | null>; list: RefObject<HTMLElement | null>; pages: number; at: number } {
-  const { turn, report } = useContext(TurnsContext);
   const body = useRef<HTMLDivElement | null>(null);
   const list = useRef<HTMLElement | null>(null);
   const [pages, setPages] = useState(1);
@@ -173,21 +329,18 @@ function usePages(id: string): { body: RefObject<HTMLDivElement | null>; list: R
       changed.disconnect();
     };
   }, []);
-  useEffect(() => {
-    report(id, pages);
-    return () => report(id, 0);
-  }, [id, pages, report]);
-  return { body, list, pages, at: pages > 1 ? turn % pages : 0 };
+  const { turn, cycle } = useTurn(id, pages);
+  return { body, list, pages, at: pageAt(turn, pages, cycle) };
 }
 
 // Which of several pages is on show, as dots: the one on show filled, the
 // rest rings, so it reads by shape and each has an edge to see (#883: they
 // were five faint pixels). The fill moves with what it stands for
 // (.ambient-turn), not ahead of it. For the eye only.
-function Dots({ count, at }: { count: number; at: number }) {
+export function Dots({ count, at, of }: { count: number; at: number; of?: string }) {
   if (count < 2) return null;
   return (
-    <span aria-hidden className="flex shrink-0 items-center gap-[clamp(5px,0.8vmin,8px)]">
+    <span aria-hidden data-ambient-dots={of} className="flex shrink-0 items-center gap-[clamp(5px,0.8vmin,8px)]">
       {Array.from({ length: Math.min(count, 8) }, (_, i) => (
         <span key={i} data-on={i === at % 8 ? "" : undefined} className="relative size-[clamp(8px,1.1vmin,11px)] rounded-full ring-[1.5px] ring-fg/60 ring-inset">
           <span className={`ambient-turn absolute inset-0 rounded-full bg-fg/80 ${i === at % 8 ? "" : "opacity-0"}`} />
@@ -258,11 +411,12 @@ export function Panel({
   );
 }
 
-// How the stage is laid out: how many panels go across and down a page,
-// and whether the week stays above them or takes its turn with them.
-type Layout = { columns: number; rows: number; pinned: boolean };
+// The room the stage has, off its rulers: its box and the gap between its
+// parts, how many panels fit across and down it at ease, and whether the
+// week and a row of panels under it can both be read.
+type Room = { width: number; height: number; gap: number; across: number; down: number; fits: boolean };
 // Until it's measured, and wherever it can't be: a tablet on its side.
-const START: Layout = { columns: 3, rows: 1, pinned: true };
+const START: Room = { width: 0, height: 0, gap: 0, across: 3, down: 1, fits: true };
 const within = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
 // The rulers are the stylesheet's measures in pixels (.ambient): a panel's
@@ -271,8 +425,8 @@ const within = (n: number, low: number, high: number) => Math.min(high, Math.max
 // is then the shorter one: measured again when that changes.
 type Rulers = { panel: RefObject<HTMLElement | null>; least: RefObject<HTMLElement | null>; week: RefObject<HTMLElement | null> };
 
-function useLayout(stage: RefObject<HTMLElement | null>, rulers: Rulers, hasWeek: boolean, hasPanels: boolean, quiet: boolean): Layout {
-  const [layout, setLayout] = useState(START);
+function useRoom(stage: RefObject<HTMLElement | null>, rulers: Rulers, quiet: boolean): Room {
+  const [room, setRoom] = useState(START);
   useLayoutEffect(() => {
     const el = stage.current;
     const panel = rulers.panel.current;
@@ -284,25 +438,28 @@ function useLayout(stage: RefObject<HTMLElement | null>, rulers: Rulers, hasWeek
       let next = START;
       if (panel.offsetHeight > 0) {
         const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
-        // The week stays while a row of panels under it is still worth
-        // reading; on a shorter stage it takes its turn with them.
-        const pinned = !hasWeek || !hasPanels || el.clientHeight >= week.offsetHeight + gap + least.offsetHeight;
         next = {
-          columns: within(Math.floor((el.clientWidth + gap) / (panel.offsetWidth + gap)), 1, 3),
-          // Under the week there's one row of panels; with the stage to
-          // themselves, two where they fit at ease.
-          rows: hasWeek && pinned ? 1 : within(Math.floor((el.clientHeight + gap) / (panel.offsetHeight + gap)), 1, 2),
-          pinned,
+          width: el.clientWidth,
+          height: el.clientHeight,
+          gap,
+          across: within(Math.floor((el.clientWidth + gap) / (panel.offsetWidth + gap)), 1, 3),
+          // With the stage to themselves, two rows where they fit at ease.
+          down: within(Math.floor((el.clientHeight + gap) / (panel.offsetHeight + gap)), 1, 2),
+          // The week stays while a row of panels under it is still worth
+          // reading; on a shorter stage it takes its turn with them.
+          fits: el.clientHeight >= week.offsetHeight + gap + least.offsetHeight,
         };
       }
-      setLayout((was) => (was.columns === next.columns && was.rows === next.rows && was.pinned === next.pinned ? was : next));
+      setRoom((was) =>
+        was.width === next.width && was.height === next.height && was.gap === next.gap && was.across === next.across && was.down === next.down && was.fits === next.fits ? was : next
+      );
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [stage, rulers.panel, rulers.least, rulers.week, hasWeek, hasPanels, quiet]);
-  return layout;
+  }, [stage, rulers.panel, rulers.least, rulers.week, quiet]);
+  return room;
 }
 
 export type StagePanel = { id: string; node: ReactNode };
@@ -311,22 +468,33 @@ export type StagePanel = { id: string; node: ReactNode };
 // where the board has none. `quiet` when it has no events: a week of
 // weather alone needs little room on a tablet on its side, and stays over
 // the panels on a screen where a week of events takes its turn with them.
-export function Stage({ week, quiet = false, panels }: { week: ((large: boolean) => ReactNode) | null; quiet?: boolean; panels: StagePanel[] }) {
+// `weekKey` changes with what's on the week, and `weekBusiest` is the most
+// events any of its days has. `reserve` while its calendar is still being
+// read: it keeps the room a week of events would take, so the panels under
+// it don't move when they come (#892).
+export function Stage({
+  week,
+  weekKey = "",
+  weekBusiest = 0,
+  quiet = false,
+  reserve = false,
+  panels,
+}: {
+  week: ((large: boolean) => ReactNode) | null;
+  weekKey?: string;
+  weekBusiest?: number;
+  quiet?: boolean;
+  reserve?: boolean;
+  panels: StagePanel[];
+}) {
   const stage = useRef<HTMLDivElement>(null);
   const panelRuler = useRef<HTMLDivElement>(null);
   const leastRuler = useRef<HTMLDivElement>(null);
   const weekRuler = useRef<HTMLDivElement>(null);
   const hasWeek = week !== null;
-  const layout = useLayout(stage, { panel: panelRuler, least: leastRuler, week: weekRuler }, hasWeek, panels.length > 0, quiet);
-
-  // What takes turns: the panels a page at a time, and before them the
-  // week, where it can't stay.
-  type Page = { key: string; ids: string[]; rows: StagePanel[][] | null };
-  const pages: Page[] = [
-    // "ambient.week" is no widget's id: none has a dot in it.
-    ...(hasWeek && !layout.pinned ? [{ key: "ambient.week", ids: [], rows: null }] : []),
-    ...inPages(panels, layout.columns, layout.rows).map((rows) => ({ key: rows[0][0].id, ids: rows.flat().map((p) => p.id), rows })),
-  ];
+  const hasPanels = panels.length > 0;
+  const room = useRoom(stage, { panel: panelRuler, least: leastRuler, week: weekRuler }, quiet);
+  const clock = useContext(ClockContext);
 
   const [turn, setTurn] = useState<Turn>({ tick: 0, page: 0, since: 0 });
   const [counts, setCounts] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -339,126 +507,181 @@ export function Stage({ week, quiet = false, panels }: { week: ((large: boolean)
       return next;
     });
   }, []);
-  const [held, setHeld] = useState(false);
+
+  // The week stays over the panels where both can be read. One so full that
+  // each day would turn page after page in the room that leaves it (#892:
+  // an overfull week showed two events a day, cut short, for ever) takes
+  // the stage in its turn instead, where each day lists more at a time.
+  // Only where that's so (weekCrowded): one day of twenty events has its
+  // four pages however much room it's given, and keeps its place on a
+  // stage where it has them, or one more. Found once for a week on a stage
+  // of this size: with the stage to itself it has fewer pages, which isn't
+  // to bring it back.
+  const wall = useWall();
+  const size = `${weekKey}|${room.width}x${room.height}`;
+  const [crowded, setCrowded] = useState<string | null>(null);
+  const shares = wall && hasWeek && hasPanels && room.fits;
+  const weekPages = counts.get(WEEK_ID) ?? 1;
+  if (shares && crowded !== size && weekCrowded(weekPages, weekBusiest)) setCrowded(size);
+  const pinned = !hasWeek || !hasPanels || (room.fits && crowded !== size);
+  // Under the week there's one row of panels.
+  const rows = hasWeek && pinned ? 1 : room.down;
+  const columns = panelColumns(panels.length, room.across, rows, room.width, room.height, room.gap);
+
+  // What takes turns: the panels a page at a time, and before them the
+  // week, where it can't stay.
+  type Page = { key: string; ids: string[]; rows: StagePanel[][] | null };
+  const pages: Page[] = [
+    ...(hasWeek && !pinned ? [{ key: WEEK_ID, ids: [WEEK_ID], rows: null }] : []),
+    ...inPages(panels, columns, rows).map((rows) => ({ key: rows[0][0].id, ids: rows.flat().map((p) => p.id), rows })),
+  ];
 
   const on = pages.length > 0 ? turn.page % pages.length : 0;
   // A page stays until its longest list has been through its own pages.
-  const stay = (page: number) => Math.max(PAGE_TICKS, ...(pages[page]?.ids ?? []).map((id) => counts.get(id) ?? 1));
-  const turning = pages.length > 1 || [...counts.values()].some((count) => count > 1);
+  const longest = (page: number) => Math.max(1, ...(pages[page]?.ids ?? []).map((id) => counts.get(id) ?? 1));
+  const stay = (page: number) => Math.max(PAGE_TICKS, longest(page));
+  // Off a wall its pages are listed one under another, and nothing turns.
+  const turning = wall && (pages.length > 1 || [...counts.values()].some((count) => count > 1));
 
-  // The timer reads the pages as they are when it fires.
-  const latest = useRef({ pages: pages.length, stay });
+  // The room kept for a week whose calendar was still being read is let go
+  // at the next turn, not the moment its events come: the panels under it
+  // then change size as their pages turn, not under someone's eyes (#892).
+  // With nothing turning, at once.
+  const [kept, setKept] = useState(reserve);
+  if (reserve !== kept && (reserve || !turning)) setKept(reserve);
+  const keeps = reserve || (kept && turning);
+
+  // The clock's tick reads the pages as they are when it comes.
+  const latest = useRef({ pages: pages.length, stay, reserve });
   useEffect(() => {
-    latest.current = { pages: pages.length, stay };
+    latest.current = { pages: pages.length, stay, reserve };
   });
-  useEffect(() => {
-    if (held || !turning) return;
-    const timer = setInterval(() => setTurn((was) => nextTurn(was, latest.current.pages, latest.current.stay)), TICK_MS);
-    return () => clearInterval(timer);
-  }, [held, turning]);
+  useTicks("stage", turning, () => {
+    setTurn((was) => nextTurn(was, latest.current.pages, latest.current.stay));
+    if (!latest.current.reserve) setKept(false);
+  });
 
-  // A hold lets go by itself.
+  // Which page is on, for the dots beside the Hold button.
+  const { show } = clock;
   useEffect(() => {
-    if (!held) return;
-    const timer = setTimeout(() => setHeld(false), HOLD_MS);
-    return () => clearTimeout(timer);
-  }, [held]);
+    show(pages.length, on);
+    return () => show(0, 0);
+  }, [show, pages.length, on]);
 
   // A tap anywhere on the stage holds what's on show, and lets it go. The
-  // button under it does the same for a keyboard.
+  // Hold button does the same for a keyboard.
+  const { toggle } = clock;
   useEffect(() => {
     const el = stage.current;
-    if (!el || !turning) return;
+    if (!el || !clock.turning) return;
     const tap = (e: MouseEvent) => {
       if (e.target instanceof Element && e.target.closest("a, button")) return;
-      setHeld((was) => !was);
+      toggle();
     };
     el.addEventListener("click", tap);
     return () => el.removeEventListener("click", tap);
-  }, [turning]);
+  }, [clock.turning, toggle]);
 
-  const alone = panels.length === 0;
+  const alone = !hasPanels;
+  // The week's own height, up to what leaves a row of panels at ease; on a
+  // stage too short for that, what it needs itself, which still leaves
+  // them their least.
+  const share = "max(var(--amb-week), calc(100% - var(--amb-panel) - var(--amb-gap)))";
   return (
-    <div className="flex flex-col gap-[var(--amb-gap)] wall:min-h-0 wall:flex-1">
-      <div
-        ref={stage}
-        data-ambient-stage
-        data-held={held && turning ? "" : undefined}
-        className={`relative flex flex-col gap-[var(--amb-gap)] wall:min-h-0 wall:flex-1 ${alone ? "wall:justify-center" : ""}`}
-      >
-        <div ref={panelRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel)] w-[var(--amb-panel-width)] wall:block" />
-        <div ref={leastRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel-least)] w-px wall:block" />
-        <div ref={weekRuler} aria-hidden className={`pointer-events-none invisible absolute hidden w-px wall:block ${quiet ? "h-[var(--amb-week-quiet)]" : "h-[var(--amb-week)]"}`} />
-        {week && layout.pinned && (
-          // Its own height, up to what leaves a row of panels at ease; on a
-          // stage too short for that, what it needs itself, which still
-          // leaves them their least.
-          <div
-            className={`flex flex-col wall:min-h-0 ${
-              alone ? "wall:max-h-full" : "wall:max-h-[max(var(--amb-week),calc(100%-var(--amb-panel)-var(--amb-gap)))] wall:shrink-0"
-            }`}
-          >
-            {week(alone)}
-          </div>
-        )}
-        {pages.length > 0 && (
-          <div className="flex flex-col gap-[var(--amb-gap)] wall:grid wall:min-h-0 wall:flex-1 wall:grid-cols-1 wall:grid-rows-1">
-            {pages.map((page, k) => (
-              // Off a wall the pages are listed one under another. On one
-              // they lie over each other, and the one on show is seen. The
-              // rest stay in the page for a screen reader, which reads the
-              // board whole.
-              <div
-                key={page.key}
-                data-ambient-page={k === on ? "on" : "off"}
-                className={`ambient-turn flex flex-col gap-[var(--amb-gap)] wall:col-start-1 wall:row-start-1 wall:min-h-0 ${
-                  page.rows ? "" : "wall:justify-center"
-                } ${k === on ? "" : "wall:pointer-events-none wall:opacity-0"}`}
-              >
-                <TurnsContext value={{ turn: pages.length === 1 ? turn.tick : k === on ? turn.tick - turn.since : 0, report }}>
-                  {page.rows ? (
-                    page.rows.map((row) => (
-                      <div
-                        key={row[0].id}
-                        style={{ "--n": row.length } as CSSProperties}
-                        className="grid grid-cols-1 gap-[var(--amb-gap)] wall:min-h-0 wall:flex-1 wall:grid-cols-[repeat(var(--n),minmax(0,1fr))] wall:grid-rows-1"
-                      >
-                        {row.map((panel) => (
-                          <Fragment key={panel.id}>{panel.node}</Fragment>
-                        ))}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="flex flex-col wall:max-h-full wall:min-h-0">{week?.(true)}</div>
-                  )}
-                </TurnsContext>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      {turning && (
-        // Under the stage, in a strip a finger's height (#883: it was ten
-        // pixels in the gap, on top of the favorites). The strip takes the
-        // gaps above and below it, so the stage gives up little for it.
-        <div className="hidden h-11 shrink-0 items-center justify-center wall:-my-[var(--amb-gap)] wall:flex">
-          <button
-            type="button"
-            aria-pressed={held}
-            aria-label="Hold what's on show"
-            onClick={() => setHeld((was) => !was)}
-            className="flex h-11 min-w-11 items-center justify-center rounded-[var(--control-radius)]"
-          >
-            <span className={`${buttonClasses("ghost")} flex items-center gap-2.5 ${held ? "ring-2 ring-fg/40" : ""}`}>
-              <Dots count={pages.length} at={on} />
-              <svg aria-hidden viewBox="0 0 12 12" className="size-3 fill-current">
-                {held ? <path d="M2.5 1.2v9.6L10.5 6z" /> : <path d="M2 1.5h3v9H2zM7 1.5h3v9H7z" />}
-              </svg>
-              {/* The button's name says what it does; its state is aria-pressed. */}
-              <span aria-hidden>{held ? "Held" : "Hold"}</span>
-            </span>
-          </button>
+    <div
+      ref={stage}
+      data-ambient-stage
+      data-held={clock.held ? "" : undefined}
+      className={`relative flex flex-col gap-[var(--amb-gap)] wall:min-h-0 wall:flex-1 ${alone ? "wall:justify-center" : ""}`}
+    >
+      <div ref={panelRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel)] w-[var(--amb-panel-width)] wall:block" />
+      <div ref={leastRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel-least)] w-px wall:block" />
+      <div ref={weekRuler} aria-hidden className={`pointer-events-none invisible absolute hidden w-px wall:block ${quiet ? "h-[var(--amb-week-quiet)]" : "h-[var(--amb-week)]"}`} />
+      {week && pinned && (
+        <div
+          style={{ "--share": share } as CSSProperties}
+          className={`flex flex-col wall:min-h-0 ${alone ? "wall:max-h-full" : `wall:max-h-(--share) wall:shrink-0 ${keeps ? "wall:h-(--share)" : ""}`}`}
+        >
+          {/* Always on show, so its days turn by the clock itself. */}
+          <TurnsContext value={{ turn: turn.tick, cycle: counts.get(WEEK_ID) ?? 1, report }}>{week(alone)}</TurnsContext>
         </div>
+      )}
+      {pages.length > 0 && (
+        <div className="flex flex-col gap-[var(--amb-gap)] wall:grid wall:min-h-0 wall:flex-1 wall:grid-cols-1 wall:grid-rows-1">
+          {pages.map((page, k) => (
+            // Off a wall the pages are listed one under another. On one
+            // they lie over each other, and the one on show is seen. The
+            // rest stay in the page for a screen reader, which reads the
+            // board whole.
+            <div
+              key={page.key}
+              data-ambient-page={k === on ? "on" : "off"}
+              className={`ambient-turn flex flex-col gap-[var(--amb-gap)] wall:col-start-1 wall:row-start-1 wall:min-h-0 ${
+                page.rows ? "" : "wall:justify-center"
+              } ${k === on ? "" : "wall:pointer-events-none wall:opacity-0"}`}
+            >
+              <TurnsContext value={{ turn: pages.length === 1 ? turn.tick : k === on ? turn.tick - turn.since : 0, cycle: longest(k), report }}>
+                {page.rows ? (
+                  page.rows.map((row) => (
+                    <div
+                      key={row[0].id}
+                      style={{ "--n": row.length } as CSSProperties}
+                      className="grid grid-cols-1 gap-[var(--amb-gap)] wall:min-h-0 wall:flex-1 wall:grid-cols-[repeat(var(--n),minmax(0,1fr))] wall:grid-rows-1"
+                    >
+                      {row.map((panel) => (
+                        <Fragment key={panel.id}>{panel.node}</Fragment>
+                      ))}
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex flex-col wall:max-h-full wall:min-h-0">{week?.(true)}</div>
+                )}
+              </TurnsContext>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Whether anything on the view takes turns: there's then something to hold.
+export function useTurning(): boolean {
+  return useContext(ClockContext).turning;
+}
+
+// The Hold button, with the stage's dots beside it (#892: they sat inside
+// it, as if part of what it does). A finger's height, and a tap on it holds
+// everything that takes turns, as a tap on the stage does. `ghost` is its
+// outline alone, unseen: as much room as it takes, for whatever has to
+// stand clear of it or balance it.
+export function Hold({ ghost = false }: { ghost?: boolean }) {
+  const { held, turning, toggle, stage } = useContext(ClockContext);
+  if (!turning) return null;
+  const face = (
+    <span className={`${buttonClasses("ghost")} flex items-center gap-2.5 ${held ? "ring-2 ring-fg/40" : ""}`}>
+      <svg aria-hidden viewBox="0 0 12 12" className="size-3 fill-current">
+        {held ? <path d="M2.5 1.2v9.6L10.5 6z" /> : <path d="M2 1.5h3v9H2zM7 1.5h3v9H7z" />}
+      </svg>
+      {/* The button's name says what it does; its state is aria-pressed. */}
+      <span aria-hidden>{held ? "Held" : "Hold"}</span>
+    </span>
+  );
+  return (
+    <div data-ambient-hold={ghost ? undefined : ""} className="hidden shrink-0 items-center gap-[1.5vmin] wall:flex">
+      <Dots count={stage.count} at={stage.at} of={ghost ? undefined : "stage"} />
+      {ghost ? (
+        <span className="flex h-11 min-w-11 items-center justify-center">{face}</span>
+      ) : (
+        <button
+          type="button"
+          aria-pressed={held}
+          aria-label="Hold what's on show"
+          onClick={toggle}
+          className="flex h-11 min-w-11 items-center justify-center rounded-[var(--control-radius)]"
+        >
+          {face}
+        </button>
       )}
     </div>
   );

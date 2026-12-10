@@ -82,32 +82,43 @@ here.
   see on the board; Help → Boards and widgets → A board as a kiosk has the
   rest. Now:
   - **The week is seven days**, each with its forecast and its events,
-    across a tablet on its side and down one upright. A quiet week is a
-    week of weather; with no weather either, "Nothing on this week" is a
-    line under the date. An event that lasts several days is on each of
-    them.
-  - **The news is on it**: a feed's headlines, large, a few at a time with
+    across a tablet on its side and down one upright. A day with more on
+    than fits lists a few of its events at a time and turns to the rest,
+    saying which are on show ("3–4 of 10"); a week too full to read beside
+    the panels takes the screen in its turn. A quiet week is a week of
+    weather; with no weather either, "Nothing on this week" is a line under
+    the date. An event that lasts several days is on each of them.
+  - **The news is on it**: a feed's headlines, large, a page at a time with
     the feed they're from and their age, turning over on their own. A feed
     with nothing in it yet has no panel, and isn't called unreadable.
   - **So is the rest**: a notes card, world clocks beside the clock, and
     integration tiles, API cards and system stats as large numbers with
     their names. Apps and bookmarks are for pressing, so the favorites
-    pinned on the tablet stand in for them.
+    pinned on the tablet stand in for them: every one of them, in one row
+    that takes turns when there are more than it holds, with a red ring on
+    one whose app is down. A tablet with none pinned says how to have them.
   - **The layout follows what there is.** One panel fills the width, two or
     three share it, and more than fit take turns; a long list turns its own
-    pages, evenly, rather than being cut off or shrunk. Text stays at a size
-    to read across a room. Upright, the clock, the ring, the weather and the
-    world clocks take two rows, and a busy week cuts a long name to a line
-    before it leaves an event out. **Hold**, a full-size button under the
-    panels, keeps what's on show. With reduced motion they swap without
-    sliding.
+    pages, evenly, rather than being cut off or shrunk, and lists side by
+    side turn together. Text stays at a size to read across a room, and a
+    short note is set large enough to fill its panel. On a tablet on its
+    side the clock, the world clocks, the weather and the ring share one
+    row, on a 4:3 screen too; upright they take two. **Hold**, a full-size
+    button at the foot of the screen, keeps what's on show. With reduced
+    motion they swap without sliding.
   - **It doesn't wait for what's slow.** The clock is up at once; a
     calendar, feed or service slower than a second joins the screen when
-    it answers, and nothing moves when the status ring arrives.
+    it answers. A calendar or a feed keeps its place until then and says
+    it's being read, so nothing moves when it arrives, or when the status
+    ring does.
   - **It says when something's wrong**: "Can't read the calendar" in place
     of a quiet week, and the same for a feed.
+  - **On every kiosk, a corner reached with the keyboard shows its ring in
+    the corner itself**, small and out of the board's way, where it was
+    drawn over whatever the board had there (the clock's first digit, on
+    this view). Held with a finger or the mouse, it's as it was.
   - **A board's settings say what Ambient shows** of that board and what it
-    leaves out, each with why, with a link to see it. (#847, #883)
+    leaves out, each with why, with a link to see it. (#847, #883, #892)
 - **Connect a service lists services by kind**: network, storage and
   containers, media, then downloads. It opens on the first one you haven't
   connected rather than on Sonarr. Until you've put the Integrations page's

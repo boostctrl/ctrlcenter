@@ -323,6 +323,21 @@ describe("loadAmbient", () => {
     expect(withRow.favorites).toBe(true);
     expect(withRow.favoriteIds).toBeUndefined();
   });
+
+  // #892: a favorite of an app that's down showed no sign of it, and a
+  // tablet with nothing pinned dropped the board's apps without a word.
+  it("says whether its favorites can be marked as down, and which cards for pressing it leaves out", async () => {
+    stubSources();
+    const board = [row("media", "apps"), row("links", "bookmarks"), row("f", "favorites")];
+    expect(await load(board)).toMatchObject({ appStatus: true, leftOut: ["apps", "bookmarks"] });
+    const unchecked = await load(board, { statusEnabled: false });
+    expect(unchecked.appStatus).toBeUndefined();
+    // With no favorites to show, there's nothing to mark, and nothing to say.
+    const none = await load([row("links", "bookmarks"), row("notes", "notes")]);
+    expect(none.favorites).toBe(false);
+    expect(none.appStatus).toBeUndefined();
+    expect(none.leftOut).toBeUndefined();
+  });
 });
 
 // #883: a slow API card held the whole kiosk, the clock included, for six
@@ -367,6 +382,8 @@ describe("loadAmbient: a deadline for each source", () => {
     expect(first.late).toBe(true);
     expect(first.events?.map((e) => e.summary)).toEqual(["Dinner", "Shared"]);
     expect(first.eventsUnsure).toBe(true);
+    // It's still being read, which the week says (#892).
+    expect(first.eventsPending).toBe(true);
     expect(first.troubles).toEqual([]);
     expect(first.panels.map((p) => p.kind)).toEqual(["comingUp", "note"]);
     // The read went on. Still out, the next page joins it and asks no twice.
@@ -379,6 +396,7 @@ describe("loadAmbient: a deadline for each source", () => {
         expect(next.late).toBeUndefined();
         expect(next.events?.map((e) => e.summary)).toEqual(["Late lunch", "Dinner", "Shared"]);
         expect(next.eventsUnsure).toBeUndefined();
+        expect(next.eventsPending).toBeUndefined();
       },
       { timeout: 5_000 }
     );
@@ -386,7 +404,36 @@ describe("loadAmbient: a deadline for each source", () => {
 
   it("goes without a lone calendar that's late, and doesn't call the week quiet", async () => {
     const data = await slowCalendar().alone();
-    expect(data).toMatchObject({ late: true, events: null, troubles: [] });
+    expect(data).toMatchObject({ late: true, events: null, eventsPending: true, troubles: [] });
+    // Coming up keeps its place for what the calendar will bring.
+    expect(data.panels).toEqual([{ kind: "comingUp", id: "ambient.coming-up" }]);
+  });
+
+  // #892: it came later, a panel more, and everything beside it moved.
+  it("keeps a late feed's place, and says nothing of whether it can be read", async () => {
+    let answer!: (res: Response) => void;
+    const first = new Promise<Response>((resolve) => (answer = resolve));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => first)
+    );
+    const late = { ...newInstance("feed", "late-news"), title: "Late news", urls: ["https://feeds.example.test/late"], count: 5 };
+    const page = () => load([row("late-news", "feed"), row("notes", "notes")], { instances: [late, notes], deadlineMs: DEADLINE });
+    const waiting = await page();
+    expect(waiting.late).toBe(true);
+    expect(waiting.troubles).toEqual([]);
+    expect(waiting.panels[0]).toEqual({ kind: "news", id: "late-news", title: "Late news", items: [], pending: true });
+    answer(new Response(RSS, { headers: { "content-type": "application/rss+xml" } }));
+    await vi.waitFor(
+      async () => {
+        const next = await page();
+        expect(next.late).toBeUndefined();
+        expect(next.panels[0]).toMatchObject({ kind: "news", id: "late-news", title: "Late news" });
+        expect(next.panels[0]).not.toHaveProperty("pending");
+        expect((next.panels[0] as { items: unknown[] }).items).toHaveLength(2);
+      },
+      { timeout: 5_000 }
+    );
   });
 
   it("says so once a source that was late turns out unreadable", async () => {
@@ -397,6 +444,7 @@ describe("loadAmbient: a deadline for each source", () => {
       async () => {
         const next = await source.page();
         expect(next.late).toBeUndefined();
+        expect(next.eventsPending).toBeUndefined();
         expect(next.troubles).toEqual(["Can't read one of the calendars"]);
       },
       { timeout: 5_000 }

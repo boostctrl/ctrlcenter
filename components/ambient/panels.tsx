@@ -15,16 +15,35 @@ import { parseMarkdown, type InlineToken, type MarkdownBlock } from "@/lib/markd
 const item = "mb-[0.6em] break-inside-avoid";
 // What's said under an item, smaller: where it's from, how old, how far off.
 const under = "text-[max(0.76em,0.8rem)] leading-snug text-ink-60";
+// A panel whose source hasn't answered yet says so in its place (#892), so
+// nothing moves when it does.
+const reading = (what: string) => <li className={`${item} leading-snug text-ink-60`}>Reading {what}…</li>;
 
 // A feed's headlines, large, with where each is from and how old it is. A
 // single feed's say where too (#883): the heading is the card's own title,
-// which needn't be the feed's name.
-export function NewsPanel({ id, label, title, items, now }: { id: string; label: string; title: string; items: AmbientHeadline[]; now: number }) {
+// which needn't be the feed's name. A headline runs to three lines, and to
+// fewer in a box too short for three (--amb-lines, ./turns).
+export function NewsPanel({
+  id,
+  label,
+  title,
+  items,
+  now,
+  pending = false,
+}: {
+  id: string;
+  label: string;
+  title: string;
+  items: AmbientHeadline[];
+  now: number;
+  pending?: boolean;
+}) {
   return (
     <Panel id={id} title={title} label={label} columns="18em">
+      {pending && items.length === 0 && reading("the news")}
       {items.map((headline, i) => (
         <li key={i} className={item}>
-          <p className="line-clamp-3 text-[1.04em] leading-snug font-semibold [overflow-wrap:anywhere] text-ink-90">{headline.title}</p>
+          <p className="line-clamp-[var(--amb-lines,3)] text-[1.04em] leading-snug font-semibold [overflow-wrap:anywhere] text-ink-90">{headline.title}</p>
           <p className={`mt-[0.1em] truncate ${under}`}>{[headline.source, ageOf(headline.at, now)].filter(Boolean).join(" · ")}</p>
         </li>
       ))}
@@ -33,12 +52,13 @@ export function NewsPanel({ id, label, title, items, now }: { id: string; label:
 }
 
 // What's coming up: each with how far off it is, and its date.
-export function ComingUpPanel({ id, label, items }: { id: string; label: string; items: ComingUp[] }) {
+export function ComingUpPanel({ id, label, items, pending = false }: { id: string; label: string; items: ComingUp[]; pending?: boolean }) {
   return (
     <Panel id={id} title="Coming up" label={label} columns="12em">
+      {pending && items.length === 0 && reading("the calendar")}
       {items.map((c, i) => (
         <li key={i} className={item}>
-          <p className="line-clamp-2 leading-snug [overflow-wrap:anywhere] text-ink-90">{c.label}</p>
+          <p className="line-clamp-[var(--amb-lines,2)] leading-snug [overflow-wrap:anywhere] text-ink-90">{c.label}</p>
           <p className={`mt-[0.1em] ${under}`}>
             <span className="font-semibold text-ink-90 tabular-nums">{inDays(c.days)}</span> · {c.date}
           </p>
@@ -148,21 +168,25 @@ const sizeOf = (value: string) => (value.length <= 5 ? "text-[2.5em]" : value.le
 
 // Integrations, API cards and system stats: each a large number with its
 // name. The name comes first for a screen reader; the number leads the eye.
+// Neither is cut for the other (#892: in a third of a tablet they read
+// "20 this …" and "Grabbed or…"): the name stands beside the number where
+// there's room for both, and under it where there isn't, so a wide panel
+// holds several across and a narrow one a few down.
 export function NumbersPanel({ id, label, items }: { id: string; label: string; items: AmbientNumber[] }) {
   return (
-    <Panel id={id} label={label} columns="11em">
+    <Panel id={id} label={label} columns="8.5em">
       {items.map((n, i) => (
-        <li key={i} className={`${item} flex items-center gap-[0.7em]`}>
-          <p className="min-w-0 flex-1">
-            <span className="block truncate text-[0.95em] leading-tight font-semibold text-ink-90">{n.name}</span>
-            {n.detail && <span className={`line-clamp-2 ${under}`}>{n.detail}</span>}
+        <li key={i} className="mb-[0.7em] flex break-inside-avoid flex-wrap items-center gap-x-[0.7em] gap-y-[0.2em]">
+          <p className="min-w-[6.5em] flex-1">
+            <span className="line-clamp-2 text-[0.95em] leading-tight font-semibold [overflow-wrap:anywhere] text-ink-90">{n.name}</span>
+            {n.detail && <span className={`line-clamp-[var(--amb-lines,2)] ${under}`}>{n.detail}</span>}
           </p>
-          <p className={`order-first max-w-[62%] shrink-0 truncate leading-none font-semibold tabular-nums ${sizeOf(n.value)} ${n.tone ? TONE[n.tone] : ""}`}>
-            {n.value}
+          <p className={`order-first flex max-w-full min-w-0 flex-wrap items-baseline gap-x-[0.14em] leading-none font-semibold tabular-nums ${sizeOf(n.value)} ${n.tone ? TONE[n.tone] : ""}`}>
+            <span className="max-w-full truncate">{n.value}</span>
             {/* A space of its own, small as the unit is: without one a
                 screen reader said "20this week" (#883). */}
             {n.unit && (
-              <span className="text-[max(0.36em,0.8rem)] font-medium text-ink-60">
+              <span className="text-[max(0.36em,0.8rem)] leading-tight font-medium text-ink-60">
                 {" "}
                 {n.unit}
               </span>

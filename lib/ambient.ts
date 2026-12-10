@@ -19,16 +19,18 @@ import type { ApiResult } from "./api-widget";
 import type { SystemStats } from "./system-stats";
 
 // How many days the week covers, today first; how many of a day's events
-// the page carries (the view lists those that fit and counts the rest); how
-// many things are coming up, world clocks sit beside the clock and favorites
-// are shown. A feed brings as many headlines as its card is set to.
+// the page carries, and how many of them a day lists at a time (it turns
+// pages through the rest, #892); how many things are coming up and how many
+// world clocks sit beside the clock. A feed brings as many headlines as its
+// card is set to, and every favorite pinned on the tablet is shown, a row
+// at a time.
 export const AMBIENT_DAYS = 7;
-export const AMBIENT_DAY_EVENTS = 6;
+export const AMBIENT_DAY_EVENTS = 20;
+export const AMBIENT_DAY_LISTED = 6;
 // Coming up turns its own pages, so it can hold the rest of the year
 // (#847: the ninth, a flight, went missing at 8).
 export const AMBIENT_COMING_UP = 30;
 export const AMBIENT_CLOCKS = 6;
-export const AMBIENT_FAVORITES = 10;
 
 // What the view makes of each kind of widget: how it draws one, or why it
 // leaves one out. Typed over every kind, so a new one has to say: 3.6.0's
@@ -43,7 +45,7 @@ export const AMBIENT_FORMS: Record<WidgetType, { draws: string } | { leavesOut: 
   status: { draws: "Status as a ring beside the clock." },
   calendar: { draws: "Its events on the week's seven days. Later ones are listed under Coming up." },
   notes: { draws: "A card of its own." },
-  feed: { draws: "Its headlines, large, a few at a time." },
+  feed: { draws: "Its headlines, large, a page at a time." },
   countdown: { draws: "Its dates, under Coming up." },
   worldClocks: { draws: "Its first six clocks, beside the large one." },
   systemStats: { draws: "Each figure as a large number." },
@@ -76,6 +78,9 @@ export type AmbientParts = {
   // The apps cards the favorites stand in for, where the board has no
   // favorites row: only the apps those cards show are offered.
   standIn: string[] | null;
+  // The cards for pressing the view leaves out, for it to say so on a
+  // tablet with nothing pinned yet (#892).
+  leftOut: ("apps" | "bookmarks")[];
 };
 
 export function ambientParts(rows: readonly Row[]): AmbientParts {
@@ -96,6 +101,7 @@ export function ambientParts(rows: readonly Row[]): AmbientParts {
     apis: ids("api"),
     favorites: row || has("apps"),
     standIn: row ? null : ids("apps"),
+    leftOut: (["apps", "bookmarks"] as const).filter((type) => has(type)),
   };
 }
 
@@ -135,14 +141,25 @@ export function ambientPlan(
   rows: readonly Row[],
   instances: readonly WidgetInstance[],
   labels: Readonly<Record<string, string>>,
-  site: { weather: boolean; status: boolean }
+  site: { weather: boolean; status: boolean },
+  // Each integration's name by its id: a tile goes by its service's
+  // ("Sonarr 4K"), as it does on the view, not by "Integration" (#892).
+  integrations: Readonly<Record<string, string>> = {}
 ): AmbientPlan {
   const byId = new Map(instances.map((w) => [w.id, w]));
   const plan: AmbientPlan = { shows: [], leavesOut: [] };
-  for (const r of rows.filter((x) => !x.hidden)) {
-    const w = byId.get(r.id);
-    if (!w) continue;
-    const label = labels[r.id] ?? r.type;
+  const listed = rows.filter((x) => !x.hidden && byId.has(x.id));
+  // Two tiles of one integration, or a tile and a card titled as its
+  // service is, are told apart by a number: "Sonarr 4K", "Sonarr 4K (2)".
+  const names = uniqueNames(
+    listed.map((r) => {
+      const w = byId.get(r.id)!;
+      return (w.type === "integration" ? integrations[w.integration] : undefined) ?? labels[r.id] ?? r.type;
+    })
+  );
+  for (const [i, r] of listed.entries()) {
+    const w = byId.get(r.id)!;
+    const label = names[i];
     const out = (why: string) => plan.leavesOut.push({ id: r.id, label, why });
     const form = AMBIENT_FORMS[r.type];
     const empty = emptyReason(w);
@@ -204,8 +221,10 @@ export function uniqueNames(names: readonly string[], taken: readonly string[] =
 // A panel under the week, in the board's order. "comingUp" marks where the
 // board's first countdown or calendar sits: the view fills it from the
 // events and countdowns, and leaves it out when nothing is coming up.
+// A feed that hasn't answered yet is `pending`: its panel keeps its place
+// and says it's being read, so nothing moves when it answers (#892).
 export type AmbientPanel =
-  | { kind: "news"; id: string; title: string; items: AmbientHeadline[] }
+  | { kind: "news"; id: string; title: string; items: AmbientHeadline[]; pending?: boolean }
   | { kind: "comingUp"; id: string }
   | { kind: "note"; id: string; title: string; content: string }
   | { kind: "numbers"; id: string; items: AmbientNumber[] };
@@ -227,6 +246,10 @@ export type AmbientData = {
   // one isn't said to be.
   events: CalendarEvent[] | null;
   eventsUnsure?: boolean;
+  // A calendar that has never answered is still being read (#892): the
+  // week and Coming up keep their places and say so, where the week used
+  // to look quiet and everything under it moved when the events came.
+  eventsPending?: boolean;
   // What couldn't be read, each in a few words ("Can't read the calendar"),
   // said under the clock in place of an empty box.
   troubles: string[];
@@ -240,6 +263,10 @@ export type AmbientData = {
   // Where favorites stand in for the board's apps cards, the apps those
   // cards show: no other is offered. Absent, every app the visitor sees is.
   favoriteIds?: string[];
+  // Status checks are on, so a favorite that's down can say so (#892).
+  appStatus?: boolean;
+  // The cards for pressing the board has and the view leaves out.
+  leftOut?: ("apps" | "bookmarks")[];
 };
 
 // Days between two ISO dates, by the calendar (no zone, no daylight saving).
@@ -347,6 +374,131 @@ export function ambientWeek(events: readonly CalendarEvent[], now: number, tz: s
       more: Math.max(0, list.length - AMBIENT_DAY_EVENTS),
     };
   });
+}
+
+// How a day of the week is set to fit: how many of its events it lists at a
+// time (the rest take their turn, a page of them after another), and how
+// many lines an event may run to: three to start with, and up to
+// WEEK_LINES_MOST in a column with room under it. `full` once it has had to
+// give something up: it takes no line more after that, however much room
+// it's then said to have, so a line that was tried and didn't fit isn't
+// tried again for ever.
+export type DayFit = { listed: number; lines: number; full?: boolean };
+export const WEEK_LINES_MOST = 5;
+
+// How the week is set to fit its box (#892). `dense` is the ordinary print
+// where the larger was on offer (a week with the stage to itself), `snug`
+// its rows closer together. Once an event has gone to a page of its own
+// (`paged`), what was given up before it is tried again, one thing at a
+// time (`trial`, with what to go back to; `eased` is what has been).
+type Ease = "print" | "room" | "lines";
+export type WeekFit = { days: DayFit[]; dense: boolean; snug: boolean; paged?: boolean; eased?: Ease[]; trial?: { what: Ease; back: WeekFit } };
+
+// Everything, for as many days: where it starts, and what's drawn wherever
+// nothing can be measured.
+export const weekAtMost = (days: number): WeekFit => ({ days: Array.from({ length: days }, () => ({ listed: AMBIENT_DAY_LISTED, lines: 3 })), dense: false, snug: false });
+
+// What's seen of the week as drawn: each day's events, the days that run
+// past the box, and for each day how many more lines there's room for under
+// its events, where a name there is cut short. On a tablet on its side
+// (`across`) each day is a column with a box of its own; upright, the days
+// are rows that share one. `large` where the larger print is on offer.
+export type WeekSeen = { counts: readonly number[]; over: readonly boolean[]; room?: readonly number[]; across: boolean; large: boolean };
+
+// One step down for the days of a week that doesn't fit, or null when
+// there's nothing left to give up.
+//
+// In columns each day gives up only what it must: an event's lines down to
+// three (its time, which often takes the first, and two of its name), then
+// events, which go to a page of their own, and the name's own lines last,
+// since a name cut to one line of a narrow column says nothing
+// ("Quarte…"). A day with room keeps its long name.
+//
+// In rows a line given up anywhere is room for all: every name's third and
+// second lines first, then an event from whichever days list the most.
+function tightenDays(fits: readonly DayFit[], seen: WeekSeen): DayFit[] | null {
+  const listed = (d: number) => Math.min(fits[d].listed, seen.counts[d]);
+  if (seen.across) {
+    const next = fits.map((fit, d): DayFit => {
+      if (!seen.over[d]) return fit;
+      if (fit.lines > 3) return { ...fit, lines: fit.lines - 1, full: true };
+      if (listed(d) > 1) return { ...fit, listed: listed(d) - 1, full: true };
+      if (fit.lines > 1) return { ...fit, lines: fit.lines - 1, full: true };
+      return fit;
+    });
+    return next.some((fit, d) => fit !== fits[d]) ? next : null;
+  }
+  const lines = Math.max(...fits.map((fit) => fit.lines));
+  if (lines > 1) return fits.map((fit) => ({ ...fit, lines: Math.min(fit.lines, lines - 1) }));
+  const most = Math.max(...fits.map((_, d) => listed(d)));
+  if (most <= 1) return null;
+  return fits.map((fit, d) => (listed(d) === most ? { ...fit, listed: most - 1 } : fit));
+}
+
+// The next thing to try back, of what was given up before the events were
+// paged: the room between rows, a name's second line, then the larger
+// print. In rows, not the larger print while names are down to a line:
+// it would cut them shorter still. Null when each has had its try.
+function easeWeek(fit: WeekFit, seen: WeekSeen): WeekFit | null {
+  const tried = fit.eased ?? [];
+  const tries: [Ease, WeekFit | null][] = [
+    ["room", !seen.across && fit.snug ? { ...fit, snug: false } : null],
+    ["lines", !seen.across && fit.days.some((d) => d.lines < 2) ? { ...fit, days: fit.days.map((d) => ({ ...d, lines: Math.max(d.lines, 2) })) } : null],
+    ["print", seen.large && fit.dense && (seen.across || fit.days.every((d) => d.lines >= 2)) ? { ...fit, dense: false } : null],
+  ];
+  for (const [what, next] of tries) {
+    if (next && !tried.includes(what)) return { ...next, trial: { what, back: fit } };
+  }
+  return null;
+}
+
+// How to draw the week next, from how it's set and what's seen of it, or
+// null when it's settled. While it doesn't fit, it gives up what costs the
+// reader least: the larger print first, then, in rows, the room between
+// them, then lines and events (tightenDays). Paging frees a day's worth of
+// room at a time, so what was given up before it is then tried back; and in
+// a column with room under it, a name that's cut short takes a line more
+// (#892: Sunday's long title stopped at two lines over an empty column).
+//
+// It settles whatever it's told, since what's seen is measured and a
+// measure can be a pixel out: each thing is tried back once (`eased`), the
+// larger print is given up for good only before anything else has been, and
+// a day takes a line more only until it has had to give one up (`full`).
+export function refitWeek(fit: WeekFit, seen: WeekSeen): WeekFit | null {
+  const over = seen.over.some(Boolean);
+  if (fit.trial) {
+    // Kept if it fits, undone if not; either way it has had its try.
+    const { what, back } = fit.trial;
+    const settled: WeekFit = { ...(over ? back : fit), trial: undefined, eased: [...(back.eased ?? []), what] };
+    return easeWeek(settled, seen) ?? settled;
+  }
+  if (over) {
+    // The larger print goes first, and everything starts again in the
+    // ordinary one. Not once the larger has been tried back and kept: what
+    // runs over then is a line or an event more, which is what gives way.
+    if (seen.large && !fit.dense && !(fit.eased ?? []).includes("print")) return { ...weekAtMost(fit.days.length), dense: true };
+    if (!seen.across && !fit.snug) return { ...fit, snug: true };
+    const days = tightenDays(fit.days, seen);
+    // With nothing else left to give, the larger print that was kept.
+    if (!days) return seen.large && !fit.dense ? { ...fit, dense: true } : null;
+    const listed = (of: readonly DayFit[], d: number) => Math.min(of[d].listed, seen.counts[d]);
+    return { ...fit, days, paged: fit.paged || days.some((_, d) => listed(days, d) < listed(fit.days, d)) };
+  }
+  if (fit.paged) {
+    const eased = easeWeek(fit, seen);
+    if (eased) return eased;
+  }
+  if (seen.across && seen.room) {
+    // A line more for each event a day lists at a time, where there's room
+    // for them all. Should it run past the box all the same, the line is
+    // taken back and the day is full.
+    const room = seen.room;
+    const days = fit.days.map((day, d) =>
+      !day.full && day.lines < WEEK_LINES_MOST && seen.counts[d] > 0 && room[d] >= Math.min(day.listed, seen.counts[d]) ? { ...day, lines: day.lines + 1 } : day
+    );
+    if (days.some((day, d) => day !== fit.days[d])) return { ...fit, days };
+  }
+  return null;
 }
 
 // "11 AM", "4:30 PM", in `tz`.
@@ -490,8 +642,50 @@ export function panelPages(count: number, columns: number, rows: number): number
   const cols = Math.max(1, Math.floor(columns));
   const slots = cols * Math.max(1, Math.floor(rows));
   if (count <= 0) return [];
-  const spread = (total: number, over: number) => Array.from({ length: over }, (_, i) => Math.floor(total / over) + (i < total % over ? 1 : 0));
-  return spread(count, Math.ceil(count / slots)).map((onPage) => spread(onPage, Math.ceil(onPage / cols)));
+  return evenly(count, Math.ceil(count / slots)).map((onPage) => evenly(onPage, Math.ceil(onPage / cols)));
+}
+
+// `total` shared over `over` as evenly as it comes, the larger shares first.
+const evenly = (total: number, over: number): number[] => Array.from({ length: over }, (_, i) => Math.floor(total / over) + (i < total % over ? 1 : 0));
+
+// A list in pages of at most `most`, as even as they come: where each page
+// starts and ends. A day's events on the week, and the favorites in their
+// row (#892): ten at four a page are 4, 3 and 3, not 4, 4 and 2. One page,
+// empty, for nothing.
+export function evenPages(count: number, most: number): [number, number][] {
+  const sizes = count > 0 ? evenly(count, Math.ceil(count / Math.max(1, Math.floor(most)))) : [0];
+  let from = 0;
+  return sizes.map((size) => [from, (from += size)]);
+}
+
+// How wide a panel is to how tall, where the stage could lay them out more
+// than one way: a card, not a tower or a strip.
+const PANEL_SHAPE = 1.6;
+
+// How many panels go across where the stage has room for several rows
+// (#892: two panels on an upright tablet stood side by side as towers a
+// third full, with room to lie one over the other at twice the width). Of
+// the ways that take the fewest pages, the one whose panels come nearest
+// that shape. `columns` and `rows` are the most that fit; `width`, `height`
+// and `gap` are the stage's.
+export function panelColumns(count: number, columns: number, rows: number, width: number, height: number, gap = 0): number {
+  const most = Math.max(1, Math.floor(columns));
+  if (count <= 0 || rows <= 1 || width <= 0 || height <= 0) return most;
+  let best = most;
+  let bestScore = Infinity;
+  for (let across = most; across >= 1; across--) {
+    const pages = panelPages(count, across, rows);
+    const page = pages[0];
+    const wide = (width - (page[0] - 1) * gap) / page[0];
+    const tall = (height - (page.length - 1) * gap) / page.length;
+    const score = pages.length * 1000 + Math.abs(Math.log(wide / tall / PANEL_SHAPE));
+    // On a tie, the wider grid: what it was before.
+    if (score < bestScore - 1e-9) {
+      best = across;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 // The panels themselves in those pages and rows, in order.

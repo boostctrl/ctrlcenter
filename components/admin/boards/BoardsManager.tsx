@@ -194,11 +194,18 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   // its settings to say: a widget dropped without a word looks like a bug.
   const ambient =
     board.visibility === "public" && board.kiosk === "ambient"
-      ? ambientPlan(shown, editedWidgets, widgetLabels, {
-          weather: d.settings.weather.enabled,
-          // A kiosk shows a visitor's status: private apps aren't in it.
-          status: d.settings.statusChecks && monitoredApps(items.apps.filter((a) => !a.private)).length > 0,
-        })
+      ? ambientPlan(
+          shown,
+          editedWidgets,
+          widgetLabels,
+          {
+            weather: d.settings.weather.enabled,
+            // A kiosk shows a visitor's status: private apps aren't in it.
+            status: d.settings.statusChecks && monitoredApps(items.apps.filter((a) => !a.private)).length > 0,
+          },
+          // A tile by its service's name, as the view has it.
+          labels
+        )
       : null;
   const openRow = openId ? rows.find((r) => r.id === openId) : undefined;
   const editorNode = target && draft && openRow ? renderEditor(draft, openRow) : null;
@@ -491,7 +498,10 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           )}
           {ambient && (
             <div data-ambient-plan className="flex flex-col gap-3 rounded-lg border border-fg/10 p-3 text-sm">
-              <div className="grid grid-cols-1 gap-x-6 gap-y-3 @[40rem]:grid-cols-2">
+              {/* Two columns only where there are two lists (#892: with
+                  nothing left out, the first wrapped at half the width
+                  beside an empty one). */}
+              <div className={`grid grid-cols-1 gap-x-6 gap-y-3 ${ambient.leavesOut.length > 0 ? "@[40rem]:grid-cols-2" : ""}`}>
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <p id={`ambient-shows-${board.id}`} className={fieldLabelClasses}>
                     Ambient shows

@@ -230,9 +230,14 @@ export async function loadAmbient({
     if (w.type === "feed") {
       const at = feeds.indexOf(w);
       if (at < 0) continue;
-      // Not yet answered: neither a panel nor a word about it.
+      // Not yet answered: its panel keeps its place and says it's being
+      // read (#892: it came later, and everything beside it moved), with
+      // no word about whether it can be.
       const answer = news[at];
-      if (!answer) continue;
+      if (!answer) {
+        panels.push({ kind: "news", id: w.id, title: w.title.trim() || "News", items: [], pending: true });
+        continue;
+      }
       const feed = answer.value;
       const title = w.title.trim() || feed?.title.trim() || "";
       if (!feed) troubles.push(`Can't read ${title || "the news"}`);
@@ -278,6 +283,8 @@ export async function loadAmbient({
     status: parts.status && statusEnabled,
     events: read.length > 0 ? events : null,
     ...(read.length > 0 && read.length < lists.length ? { eventsUnsure: true } : {}),
+    // One that has never answered is still being read.
+    ...(lists.some((l) => l === undefined) ? { eventsPending: true } : {}),
     // Once each: two untitled feeds that fail both say "Can't read the news".
     troubles: [...new Set(troubles)],
     ...(late ? { late: true } : {}),
@@ -285,6 +292,8 @@ export async function loadAmbient({
     clocks,
     panels,
     favorites: parts.favorites,
+    ...(parts.favorites && statusEnabled ? { appStatus: true } : {}),
+    ...(parts.favorites && parts.leftOut.length > 0 ? { leftOut: parts.leftOut } : {}),
     ...(standIn ? { favoriteIds: apps.filter((a) => standIn.some((w) => appMatches(a, w.filter))).map((a) => a.id) } : {}),
   };
 }

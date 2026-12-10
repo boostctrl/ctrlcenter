@@ -118,8 +118,9 @@ export default async function BoardPage({
   if (kiosk && !mine && board.kiosk === "ambient") {
     const ambient = await loadAmbient({ settings, widgets, instances: config.widgets.filter((w) => onShow.has(w.id)), apps, statusEnabled, now });
     return (
-      // Polled only for the ring: a board without status asks for none.
-      <StatusProvider enabled={ambient.status} incidents={incidents}>
+      // Polled only for the ring, and for its favorites to say which is down
+      // (#892): a board with neither asks for none.
+      <StatusProvider enabled={ambient.status || ambient.appStatus === true} incidents={incidents}>
         {/* What hadn't answered by its deadline is asked for again soon (#883). */}
         <Kiosk exit={here} waiting={ambient.late ? ambient.now : undefined}>
           <main id="main-content">

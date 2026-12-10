@@ -1,0 +1,215 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
+import Icon from "../Icon";
+import { useFavorites } from "../PrefsProvider";
+import { useStatuses } from "../StatusProvider";
+import { evenPages } from "@/lib/ambient";
+import { boardApps, type AppItem } from "@/lib/schema";
+import { Dots, Hold, useTicks, useTurning } from "./turns";
+
+// The foot of the ambient view (#847): the favorites pinned on this tablet,
+// large, to open from the wall, with the Hold button at their end. They
+// stand in for the board's apps and bookmarks, which are for pressing.
+//
+// On a wall they're one row, whatever the screen and however many (#892:
+// seventeen wrapped onto a second row that took the week's and the panels'
+// room, and the eleventh on were dropped without a word). More than a row
+// holds take turns, a row at a time, as even as they come, with dots under
+// them for which is on.
+
+// How many ticks a row of favorites stays: long enough to reach for one.
+const ROW_TICKS = 2;
+
+// What the view says on a tablet with nothing pinned (#892: a fresh one
+// dropped the board's apps and bookmarks with nothing on screen saying
+// why): what it leaves out, and how to have the apps.
+function hint(leftOut: readonly ("apps" | "bookmarks")[], own: boolean): string {
+  const apps = leftOut.includes("apps");
+  const bookmarks = leftOut.includes("bookmarks");
+  const what = apps && bookmarks ? "Apps and bookmarks aren't" : apps ? "Apps aren't" : bookmarks ? "Bookmarks aren't" : null;
+  return `${what ? `${what} drawn on this view. ` : ""}Pin ${own ? "this board's apps" : "apps"} as favorites on this tablet to open them from here.`;
+}
+
+export default function Foot({
+  apps,
+  favorites: shown,
+  among,
+  leftOut = [],
+  marks = false,
+}: {
+  apps: AppItem[];
+  // The board has a favorites row, or apps for them to stand in for.
+  favorites: boolean;
+  // Where they stand in for the board's apps cards, the apps those cards
+  // show: no other is offered.
+  among?: string[];
+  leftOut?: readonly ("apps" | "bookmarks")[];
+  // Status checks are on: one that's down says so.
+  marks?: boolean;
+}) {
+  const { favorites, loaded } = useFavorites();
+  const statuses = useStatuses();
+  const turning = useTurning();
+  const allowed = among ? new Set(among) : null;
+  const offered = shown ? boardApps(apps).filter((a) => allowed === null || allowed.has(a.id)) : [];
+  const byId = new Map(offered.map((a) => [a.id, a]));
+  const pinned = favorites.map((id) => byId.get(id)).filter((a): a is AppItem => a !== undefined);
+  const some = pinned.length > 0;
+
+  // How many a row holds: what's left of the foot beside the Hold button,
+  // in tiles at their least width. None off a wall, where they wrap.
+  const foot = useRef<HTMLDivElement>(null);
+  const ruler = useRef<HTMLSpanElement>(null);
+  const beside = useRef<HTMLDivElement>(null);
+  const [most, setMost] = useState(0);
+  useLayoutEffect(() => {
+    const el = foot.current;
+    const tile = ruler.current;
+    if (!el || !tile || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const least = tile.offsetWidth;
+      const gap = parseFloat(getComputedStyle(tile).marginLeft) || 0;
+      // The Hold button and the gap before it, and the gap after what
+      // balances it at the other end, which stays when that has given up
+      // its width.
+      const gaps = el.querySelector("[data-ambient-balance]") ? 2 : 1;
+      const taken = beside.current && beside.current.offsetWidth > 0 ? beside.current.offsetWidth + gaps * (parseFloat(getComputedStyle(el).columnGap) || 0) : 0;
+      setMost(least > 0 ? Math.max(1, Math.floor((el.clientWidth - taken + gap) / (least + gap))) : 0);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (beside.current) observer.observe(beside.current);
+    return () => observer.disconnect();
+  }, [some, turning]);
+  const rows = most > 0 ? evenPages(pinned.length, most) : [[0, pinned.length]];
+
+  // Which row is on. One with the keyboard's focus in it stays, and comes
+  // on when the focus reaches it: every favorite can be tabbed to. The
+  // keyboard's only: a favorite that's tapped keeps the focus after it has
+  // opened its app, and that isn't to stop the rows for good. Nor is one
+  // opened with a key: back from the app, they turn again.
+  const [tick, setTick] = useState(0);
+  const focused = useRef(false);
+  const tapped = useRef(false);
+  useTicks("favorites", rows.length > 1, () => {
+    if (!focused.current) setTick((was) => was + 1);
+  });
+  const on = Math.floor(tick / ROW_TICKS) % rows.length;
+  const press = () => {
+    tapped.current = true;
+    focused.current = false;
+  };
+  const focus = (e: FocusEvent<HTMLElement>) => {
+    if (tapped.current) return;
+    focused.current = true;
+    const row = Number((e.target as HTMLElement).closest("[data-row]")?.getAttribute("data-row") ?? -1);
+    if (row >= 0 && row !== on) setTick(row * ROW_TICKS);
+  };
+  const blur = (e: FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) focused.current = false;
+  };
+  useEffect(() => {
+    // Any key is the keyboard taking over from a finger.
+    const key = () => {
+      tapped.current = false;
+    };
+    const back = () => {
+      focused.current = false;
+    };
+    document.addEventListener("keydown", key, true);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      document.removeEventListener("keydown", key, true);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, []);
+
+  // What's pinned is read from this browser after the first render. Until
+  // then it isn't known that nothing is, so nothing is said of it (the hint
+  // was drawn on every kiosk, then swapped for its favorites), and on a
+  // wall their row's place is kept, so the stage isn't refitted when they
+  // come.
+  const waiting = shown && !loaded;
+  const say = loaded && !some && offered.length > 0 ? hint(leftOut, allowed !== null) : null;
+  if (!some && !say && !turning && !waiting) return null;
+  return (
+    <div
+      ref={foot}
+      data-ambient-foot
+      // Alone, the Hold button sits in the page's own margin, clear of the
+      // stage and of the screen's edge (#892: it touched the panels, four
+      // pixels from the edge).
+      className={`relative mt-auto flex justify-center gap-x-[var(--amb-fav-gap)] ${
+        some ? "items-start" : waiting ? "items-center wall:min-h-[var(--amb-fav-row)]" : `items-center ${say ? "" : "wall:-mt-[1vmin] wall:-mb-[1.5vmin]"}`
+      }`}
+    >
+      <span ref={ruler} aria-hidden className="pointer-events-none invisible absolute ml-[var(--amb-fav-gap)] hidden h-0 w-[var(--amb-fav-least)] wall:block" />
+      {some && turning && (
+        // As much room as the Hold button, at the other end while there's
+        // room for it: the row stays in the middle of the screen.
+        <div aria-hidden data-ambient-balance className="invisible hidden min-w-0 shrink-[999] overflow-hidden wall:block">
+          <Hold ghost />
+        </div>
+      )}
+      {some && (
+        <nav aria-label="Favorites" onPointerDown={press} onFocus={focus} onBlur={blur} className="relative min-w-0">
+          {/* On a wall the rows lie over each other, so the foot is as tall
+              as its tallest and nothing moves as they turn. */}
+          <div className="wall:grid wall:grid-cols-[minmax(0,1fr)]">
+            {rows.map(([from, to], k) => (
+              <ul
+                key={k}
+                data-row={k}
+                data-ambient-row={rows.length > 1 ? (k === on ? "on" : "off") : undefined}
+                className={`ambient-turn flex flex-wrap justify-center gap-x-[var(--amb-fav-gap)] gap-y-[2vmin] wall:col-start-1 wall:row-start-1 wall:flex-nowrap ${
+                  k === on ? "" : "wall:pointer-events-none wall:opacity-0"
+                }`}
+              >
+                {pinned.slice(from, to).map((app) => {
+                  const status = marks ? statuses?.get(app.id) : undefined;
+                  const state = status && !status.up ? (status.maintenance ? "under maintenance" : "down") : null;
+                  return (
+                    <li key={app.id} className="w-[var(--amb-fav)] wall:min-w-[var(--amb-fav-least)]">
+                      <a href={app.url} target="_blank" rel="noreferrer" className="flex w-full flex-col items-center gap-[0.8vmin] rounded-2xl p-1 text-center">
+                        <span className="relative flex size-[var(--amb-fav-icon)] items-center justify-center rounded-[28%] bg-fg/5 ring-1 ring-fg/10" aria-hidden>
+                          <Icon icon={app.icon} name={app.name} size={48} className={`size-[58%] ${state === "down" ? "opacity-60 grayscale" : ""}`} />
+                          {/* Down is a hollow ring, as on the board's own
+                              tiles, so it reads by shape as well as colour. */}
+                          {state && (
+                            <span
+                              data-ambient-mark={state}
+                              className={`absolute -top-[0.35vmin] -right-[0.35vmin] size-[clamp(0.9rem,2.2vmin,1.3rem)] rounded-full border-[3px] bg-[var(--background)] ${
+                                state === "down" ? "border-status-down" : "border-status-info"
+                              }`}
+                            />
+                          )}
+                        </span>
+                        <span className="line-clamp-2 w-full text-[clamp(0.85rem,1.9vmin,1.05rem)] leading-tight font-semibold break-words text-ink-90">
+                          {app.name}
+                          {state && <span className="sr-only">, {state}</span>}
+                        </span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            ))}
+          </div>
+          {/* In the page's margin under them, so they take no room. */}
+          <span className="absolute top-full left-1/2 mt-[calc((3vmin-clamp(8px,1.1vmin,11px))/2)] hidden -translate-x-1/2 wall:flex">
+            <Dots count={rows.length} at={on} of="favorites" />
+          </span>
+        </nav>
+      )}
+      {say && <p className="max-w-[40em] text-center text-[clamp(0.95rem,2.2vmin,1.3rem)] leading-snug text-ink-60">{say}</p>}
+      {turning && (
+        // Level with the icons, not with their names.
+        <div ref={beside} className={`hidden shrink-0 wall:block ${some ? "wall:mt-[calc(0.25rem+(var(--amb-fav-icon)-2.75rem)/2)]" : ""}`}>
+          <Hold />
+        </div>
+      )}
+    </div>
+  );
+}
