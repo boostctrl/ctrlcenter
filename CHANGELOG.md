@@ -144,6 +144,10 @@ here.
 
 ### Fixed
 
+- **A service's status detail shows the port its DNS or TCP check contacts.**
+  DNS no longer shows the web interface's port, and its configured port is
+  listed alongside the target. TCP follows its configured port, the URL's
+  port, then the scheme default. (#898) Thanks, @Pranjhi.
 - **A news card whose feed has nothing in it yet says so**, rather than
   "Couldn't load the feed right now". (#883)
 - **A page no longer carries the signed-in person's own menu in its source.**

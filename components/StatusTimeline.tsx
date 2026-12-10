@@ -19,9 +19,22 @@ import { useNow } from "./useNow";
 
 // Display host (no scheme/path) for an app URL; falls back to the raw string.
 // What a check actually contacts, for the status detail's "Target" row: the
-// full URL (credentials stripped) for HTTP/keyword checks, which request it,
-// else just the host (#277).
-export function checkTarget(url: string, type: string): string {
+// full URL (credentials stripped) for HTTP/keyword checks, which request it.
+// DNS ignores the web port; TCP uses its configured, URL or scheme port (#898).
+export function checkTarget(url: string, type: string, port?: number | null): string {
+  if (type === "dns" || type === "tcp") {
+    try {
+      const u = new URL(url);
+      const checkPort = type === "dns"
+        ? port ?? 53
+        : port ?? (u.port ? Number(u.port) : u.protocol === "https:" ? 443 : 80);
+      return type === "dns" && checkPort === 53
+        ? u.hostname
+        : `${u.hostname}:${checkPort}`;
+    } catch {
+      return url;
+    }
+  }
   if (type !== "http" && type !== "keyword") return host(url);
   try {
     const u = new URL(url);
