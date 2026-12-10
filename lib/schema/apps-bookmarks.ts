@@ -3,7 +3,7 @@
 // its name (groupName), and the server resolves or creates it.
 import { MEMBERS, audienceInputSchema, audienceSchema, type Audience } from "./audience";
 import { z } from "zod";
-import { CHECK_TYPE_KEYS, isDnsName } from "../status";
+import { CHECK_TYPE_KEYS, dnsNameProblem } from "../status";
 import { httpUrl } from "./shared";
 import { parseJsonQuery } from "../json-query";
 import { secretFields } from "./meta";
@@ -142,7 +142,10 @@ const macInput = z
 const dnsNameInput = z
   .string()
   .trim()
-  .refine((v) => v === "" || isDnsName(v), "A name to look up is a host name, like home.lan");
+  .superRefine((v, ctx) => {
+    const problem = v === "" ? null : dnsNameProblem(v);
+    if (problem) ctx.addIssue({ code: "custom", message: problem });
+  });
 const wakeAddressInput = z
   .string()
   .trim()

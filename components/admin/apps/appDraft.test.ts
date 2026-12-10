@@ -209,7 +209,7 @@ describe("a DNS check's name in the editor", () => {
   });
 
   it("asks for a fix while checked, and leaves a stored bad one alone while not", () => {
-    expect(validateApp({ ...dns, dnsName: "not a name" })).toMatch(/host name/);
+    expect(validateApp({ ...dns, dnsName: "not a name" })).toMatch(/^Name to look up: A name has no spaces/);
     expect(validateApp({ ...dns, dnsName: "not a name", monitor: false })).toBeNull();
     expect(appPayload({ ...dns, dnsName: "not a name", monitor: false }, true).dnsName).toBeUndefined();
   });

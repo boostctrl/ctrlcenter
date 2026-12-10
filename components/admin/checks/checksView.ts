@@ -63,8 +63,11 @@ function baseRule(app: AppItem): string {
     case "dns": {
       // It asks the server at the app's address (#780), so the rule names
       // what it asks for there.
+      // The server's port when it isn't 53, so two servers on one host
+      // read apart.
       const name = (app.dnsName ?? "").trim();
-      return name ? `${hostOf(app.url)} resolves ${name}` : `${hostOf(app.url)} answers DNS`;
+      const server = app.port && app.port !== 53 ? `${hostOf(app.url)}:${app.port}` : hostOf(app.url);
+      return name ? `${server} resolves ${name}` : `${server} answers DNS`;
     }
     case "icmp":
       return `${hostOf(app.url)} answers a ping`;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type Group } from "@/lib/schema";
-import { CHECK_TYPES, DNS_PROBE_NAME, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
+import { CHECK_TYPES, DNS_PROBE_NAME, dnsNameProblem, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
 import { DOCS_PLACES } from "@/lib/docs-site";
 import { DNS_REASONS } from "@/lib/check-failure";
 import { ChipGroup } from "@/components/ChipGroup";
@@ -285,7 +285,7 @@ export function AppMonitoring({
               onChange={(e) => set({ ...d, dnsName: e.target.value })}
               hint={
                 d.dnsName.trim() && !isDnsName(d.dnsName.trim()) ? (
-                  <span className="text-status-down">A name to look up is a host name, like home.lan.</span>
+                  <span className="text-status-down">{dnsNameProblem(d.dnsName.trim())}</span>
                 ) : d.dnsName.trim() ? (
                   <span className="[overflow-wrap:anywhere]">
                     Up when the server gives {d.dnsName.trim()} an address (IPv4, or IPv6 when there&apos;s none).

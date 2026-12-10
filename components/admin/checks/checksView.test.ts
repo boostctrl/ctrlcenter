@@ -32,6 +32,8 @@ describe("upRule", () => {
     // #780: the server at the address answers, or resolves the name asked for.
     expect(upRule(app({ checkType: "dns" }))).toBe("nas.lan answers DNS");
     expect(upRule(app({ checkType: "dns", dnsName: "home.lan" }))).toBe("nas.lan resolves home.lan");
+    expect(upRule(app({ checkType: "dns", dnsName: "home.lan", port: 5353 }))).toBe("nas.lan:5353 resolves home.lan");
+    expect(upRule(app({ checkType: "dns", port: 53 }))).toBe("nas.lan answers DNS");
     expect(upRule(app({ checkType: "icmp" }))).toBe("nas.lan answers a ping");
     expect(upRule(app({ checkType: "push" }))).toBe("Its heartbeat keeps arriving");
     expect(upRule(app({ checkType: "tls" }))).toBe("Its certificate is valid, with 14 days' warning");

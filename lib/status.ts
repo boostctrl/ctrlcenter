@@ -134,17 +134,30 @@ export const DNS_PROBE_NAME = "example.com";
 
 // A name a DNS check can ask for (#780): letters, digits and hyphens in dot-
 // separated labels of up to 63, 253 in all, and an optional final dot, such
-// as home.lan or nas.example.com. Shared by the schema and the admin's field.
+// as home.lan or nas.example.com. Shared by the schema, the check and the
+// admin's field, which says what's wrong with one that isn't.
 export const DNS_NAME_MAX = 253;
-export function isDnsName(v: string): boolean {
+export function dnsNameProblem(v: string): string | null {
   const name = v.endsWith(".") ? v.slice(0, -1) : v;
-  if (!name || name.length > DNS_NAME_MAX) return false;
-  const labels = name.split(".");
+  if (!name) return "A name to look up is a host name, like home.lan.";
   // An address isn't a name: asked for, it never resolves. No top-level
   // name is all digits, so that rules out every IPv4 address too.
-  if (/^\d+$/.test(labels[labels.length - 1]) || name.includes(":")) return false;
-  return labels.every((l) => /^(?!-)[a-z0-9_-]{1,63}(?<!-)$/i.test(l));
+  const labels = name.split(".");
+  if (name.includes(":") || /^\d+$/.test(labels[labels.length - 1])) {
+    return "That's an address. Enter the name that should resolve to it, like home.lan.";
+  }
+  if (/^[a-z]+:\/\//i.test(name) || name.includes("/")) return "Enter the name alone, without http:// or a path, like home.lan.";
+  if (/\s/.test(name)) return "A name has no spaces: home.lan, not home lan.";
+  if (name.length > DNS_NAME_MAX) return `A name is at most ${DNS_NAME_MAX} characters.`;
+  if (labels.some((l) => l === "")) return "A name has no empty part: one dot between each, like nas.home.lan.";
+  if (labels.some((l) => l.length > 63)) return "Each part of a name, between the dots, is at most 63 characters.";
+  if (labels.some((l) => /[^a-z0-9_-]/i.test(l))) {
+    return "A name uses only letters a to z, digits and hyphens. For an accented name, enter its xn-- form.";
+  }
+  if (labels.some((l) => l.startsWith("-") || l.endsWith("-"))) return "A part of a name doesn't start or end with a hyphen.";
+  return null;
 }
+export const isDnsName = (v: string): boolean => dnsNameProblem(v) === null;
 export const CHECK_TYPE_KEYS = CHECK_TYPES.map((c) => c.key) as [
   CheckType,
   ...CheckType[],

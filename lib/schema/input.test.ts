@@ -82,6 +82,12 @@ describe("an app's dnsName", () => {
     for (const bad of ["not a name", "-x.lan", "a..b", "x".repeat(64) + ".lan", "http://home.lan", "192.168.1.10", "fd00::10"]) {
       expect(appUpdateSchema.safeParse({ dnsName: bad }).success, bad).toBe(false);
     }
+    // Each says what's wrong with it.
+    const why = (v: string) => (appUpdateSchema.safeParse({ dnsName: v }) as { error: { issues: { message: string }[] } }).error.issues[0].message;
+    expect(why("192.168.1.10")).toMatch(/address/);
+    expect(why("café.lan")).toMatch(/xn--/);
+    expect(why("x".repeat(64) + ".lan")).toMatch(/63/);
+    expect(why("home lan")).toMatch(/spaces/);
     // Stored, a hand-edited one is kept as written, and its check says so.
     expect(appItemSchema.parse({ id: "p", ...app, dnsName: "not a name" }).dnsName).toBe("not a name");
     expect(appItemSchema.parse({ id: "p", ...app, dnsName: 5 }).dnsName).toBe("");

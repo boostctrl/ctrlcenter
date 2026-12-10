@@ -1,5 +1,5 @@
 import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type AppItem, type Audience, type Group } from "@/lib/schema";
-import { CHECK_TYPES, isDnsName, type AppStatus, type CheckType } from "@/lib/status";
+import { CHECK_TYPES, dnsNameProblem, isDnsName, type AppStatus, type CheckType } from "@/lib/status";
 import { groupName } from "@/lib/groups";
 import { parseJsonQuery } from "@/lib/json-query";
 import { withHttpScheme } from "@/lib/urls";
@@ -251,7 +251,10 @@ export function validateApp(d: AppDraft): string | null {
   const address = webAddressProblem(d.url);
   if (address) return address;
   if (d.monitor) {
-    if (d.checkType === "dns" && d.dnsName.trim() && !isDnsName(d.dnsName.trim())) return "The name to look up is a host name, like home.lan.";
+    if (d.checkType === "dns" && d.dnsName.trim()) {
+      const problem = dnsNameProblem(d.dnsName.trim());
+      if (problem) return `Name to look up: ${problem}`;
+    }
     if (d.checkType === "json" && d.jsonQuery.trim()) {
       const parsed = parseJsonQuery(d.jsonQuery);
       if ("error" in parsed) return `JSON query: ${parsed.error}`;

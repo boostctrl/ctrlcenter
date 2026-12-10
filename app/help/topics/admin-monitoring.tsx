@@ -43,6 +43,8 @@ export function Checks() {
             yours, such as <code>home.lan</code>, and it&apos;s up only
             while the server gives that name an address (IPv4, or IPv6 when
             there&apos;s none), so a local record that goes missing shows.
+            It asks on port 53, whatever port the app&apos;s address has;
+            set <strong>Port</strong> for a server that listens elsewhere.
           </li>
           <li>
             <strong>Ping.</strong> An ICMP echo (the container must be
