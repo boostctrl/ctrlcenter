@@ -41,6 +41,13 @@ here.
 - **The home page says when setup isn't finished.** An admin who left the
   guided setup half-way sees "Setup isn't finished" at the top of the home
   page, with **Continue setup**, on a phone too. (#789)
+- **A DNS check can name what to look up.** Give it a name such as
+  `home.lan` under **Name to look up** in the app's Monitoring section (or
+  `dnsName` in `config.yaml`), and it's up only while the DNS server at the
+  app's address gives that name an address, IPv4 or IPv6. Left empty, it
+  asks for `example.com` and is up whenever the server answers, as before.
+  Importing from Uptime Kuma fills it from the monitor, so its DNS monitors
+  are checked the same way. (#780)
 - **Third-party notices.** The image now carries the licence of every
   package and font it ships, those inside Next included, each with its full
   text, linked from Help → Upgrading. The image no longer includes the sharp image library and the

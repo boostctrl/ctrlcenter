@@ -81,7 +81,8 @@ These matter only when `statusChecks` is on.
 | `expectStatus` | For `http`: the codes that mean up, such as `"200-299, 401"`. Empty means any answer does. |
 | `keyword` | For `keyword`: text the page must contain |
 | `jsonQuery` | For `json`: what must be true, such as `$.status == "ok"` |
-| `port` | For `tcp`: the port to try |
+| `dnsName` | For `dns`: the name to ask the server for, such as `home.lan`; it's up only while the server gives it an address. Empty asks for `example.com`, and any answer counts. |
+| `port` | For `tcp`: the port to try. For `dns`: the server's port, if not 53 |
 | `certWarnDays` | Warn this many days before its certificate expires |
 | `interval` | Minutes between checks, 1 to 60. For a push check, how often its job runs, up to 10080 (a week) |
 | `timeout` | Seconds to wait for an answer, 1 to 60 |

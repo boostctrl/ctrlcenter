@@ -7,6 +7,15 @@
 // status page or an alert. Node puts the reason in an error's `code`; fetch
 // (undici) wraps it as the `cause` of a bare "fetch failed".
 
+// What a DNS check that names what to look up (#780) says when the server
+// answers without an address for it.
+export const DNS_NAME_REASONS = {
+  missing: "The name doesn't resolve there",
+  refused: "The server refused the lookup",
+  noAddress: "The name has no address there",
+  invalid: "Not a name to look up",
+} as const;
+
 // A name that didn't resolve, or a DNS server that didn't answer: the app's
 // page then points to the documentation on split-horizon DNS.
 export const DNS_REASONS: ReadonlySet<string> = new Set(["Name not found", "DNS server didn't answer"]);
@@ -18,6 +27,7 @@ const BY_CODE: Record<string, string> = {
   EAI_AGAIN: "DNS server didn't answer",
   // c-ares, for a DNS check's own query (dns.Resolver).
   ETIMEOUT: "DNS server didn't answer",
+  ESERVFAIL: "DNS server couldn't look it up",
   ECONNREFUSED: "Connection refused",
   ECONNRESET: "Connection dropped",
   EPIPE: "Connection dropped",

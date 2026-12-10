@@ -39,6 +39,7 @@ const app: AppItem = {
   monitor: true,
   onBoards: true,
   jsonQuery: "",
+  dnsName: "",
   pushToken: "",
   group: "",
   tags: [],

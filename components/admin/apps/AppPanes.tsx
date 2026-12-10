@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type Group } from "@/lib/schema";
-import { CHECK_TYPES, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
+import { CHECK_TYPES, DNS_PROBE_NAME, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
 import { DOCS_PLACES } from "@/lib/docs-site";
 import { DNS_REASONS } from "@/lib/check-failure";
 import { ChipGroup } from "@/components/ChipGroup";
@@ -109,7 +109,7 @@ function checkTypeHint(t: CheckType): string {
     case "keyword":
       return "Fetches the page; up only if the text below appears in the response.";
     case "dns":
-      return "Sends a DNS query to the URL's host — up when it answers. For DNS servers like Pi-hole.";
+      return "Asks the DNS server at the URL's host for a name. For DNS servers like Pi-hole, AdGuard Home or your router.";
     case "icmp":
       return "Pings the URL's host. Needs ICMP (NET_RAW) in containers.";
     case "json":
@@ -271,6 +271,29 @@ export function AppMonitoring({
               placeholder={d.checkType === "dns" ? "53" : "Defaults to the URL's port (or 443/80)"}
               value={d.port}
               onChange={(e) => set({ ...d, port: e.target.value })}
+            />
+          )}
+
+          {d.checkType === "dns" && (
+            <TextField
+              label="Name to look up"
+              placeholder={DNS_PROBE_NAME}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={d.dnsName}
+              onChange={(e) => set({ ...d, dnsName: e.target.value })}
+              hint={
+                d.dnsName.trim() && !isDnsName(d.dnsName.trim()) ? (
+                  <span className="text-status-down">A name to look up is a host name, like home.lan.</span>
+                ) : d.dnsName.trim() ? (
+                  <span className="[overflow-wrap:anywhere]">
+                    Up when the server gives {d.dnsName.trim()} an address (IPv4, or IPv6 when there&apos;s none).
+                  </span>
+                ) : (
+                  `Empty asks for ${DNS_PROBE_NAME}: up whenever the server answers. Name one of yours, such as home.lan, to check it resolves.`
+                )
+              }
             />
           )}
 

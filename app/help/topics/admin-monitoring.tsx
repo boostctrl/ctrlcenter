@@ -36,10 +36,13 @@ export function Checks() {
             <strong>TCP.</strong> A port accepts a connection.
           </li>
           <li>
-            <strong>DNS.</strong> The DNS server at the app&apos;s address
-            answers when asked for <code>example.com</code>: for a Pi-hole,
-            AdGuard Home or your router. It doesn&apos;t check that the
-            app&apos;s own name resolves.
+            <strong>DNS.</strong> Asks the DNS server at the app&apos;s
+            address (a Pi-hole, AdGuard Home or your router) for a name.
+            With <strong>Name to look up</strong> empty it asks for{" "}
+            <code>example.com</code>, and any answer counts. Name one of
+            yours, such as <code>home.lan</code>, and it&apos;s up only
+            while the server gives that name an address (IPv4, or IPv6 when
+            there&apos;s none), so a local record that goes missing shows.
           </li>
           <li>
             <strong>Ping.</strong> An ICMP echo (the container must be

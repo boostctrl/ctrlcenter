@@ -58,7 +58,9 @@ function detail(kind: Kind, item: ImportPreview[Kind][number]): string {
       ? "not checked"
       : c.checkType === "tcp" && c.port
         ? `port ${c.port} checked`
-        : CHECK_WORDS[c.checkType];
+        : c.checkType === "dns" && c.dnsName
+          ? `DNS check for ${c.dnsName}`
+          : CHECK_WORDS[c.checkType];
     // What the check brings with it (#779): its codes, how often, retries,
     // and a certificate watch.
     const settings = c.monitor

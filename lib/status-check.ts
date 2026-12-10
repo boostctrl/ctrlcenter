@@ -2,9 +2,9 @@ import net from "node:net";
 import tls from "node:tls";
 import dns from "node:dns/promises";
 import { execFile } from "node:child_process";
-import { DNS_PROBE_NAME, gatewayWarning, matchesStatus, passingOnGateway, type AppStatus } from "./status";
+import { DNS_PROBE_NAME, gatewayWarning, isDnsName, matchesStatus, passingOnGateway, type AppStatus } from "./status";
 import { readCapped, timeoutSignal } from "./fetch-body";
-import { failureReason } from "./check-failure";
+import { DNS_NAME_REASONS, failureReason } from "./check-failure";
 import { evaluateJsonQuery, parseJsonQuery } from "./json-query";
 import { firstCheckedAt, lastPushAt, pingedSinceStart } from "./push";
 import { hasHistory } from "./status-history";
@@ -28,7 +28,7 @@ type CheckInput = Pick<
   AppItem,
   "url" | "expectStatus" | "checkType" | "port" | "keyword" | "timeout" | "retries" | "interval"
 > &
-  Partial<Pick<AppItem, "jsonQuery" | "id" | "certWarnDays">>;
+  Partial<Pick<AppItem, "jsonQuery" | "dnsName" | "id" | "certWarnDays">>;
 
 // What a check can't read off the app itself.
 export type CheckContext = {
@@ -59,6 +59,8 @@ export function checkSignature(app: CheckInput): string {
     app.port,
     app.keyword,
     app.jsonQuery,
+    // Only when set, so a stored result from before #780 still matches.
+    ...(app.dnsName?.trim() ? [app.dnsName.trim()] : []),
     app.certWarnDays,
   ]);
 }
@@ -363,13 +365,17 @@ function rejectAfter(ms: number): Promise<never> {
   );
 }
 
-// DNS: treats the app URL's host as the DNS server under test and asks it to
-// resolve DNS_PROBE_NAME — the natural "is my Pi-hole answering queries?" check
-// (verifying the host's own name resolves would be useless for that).
+// DNS: treats the app URL's host as the DNS server under test. With no
+// `dnsName` it asks for DNS_PROBE_NAME, the natural "is my Pi-hole answering
+// queries?" check, where any answer counts. With one (#780), such as a
+// split-horizon home.lan, it's up only when the server gives that name an
+// address: IPv4, or IPv6 when it has none.
 async function checkDns(app: CheckInput): Promise<AppStatus> {
   const start = Date.now();
   const { host } = hostFromUrl(app.url);
   if (!host) return { up: false, status: null, ms: 0 };
+  const name = (app.dnsName ?? "").trim();
+  if (name && !isDnsName(name)) return { up: false, status: null, ms: 0, reason: DNS_NAME_REASONS.invalid };
 
   // The server's address. An IP literal is used directly; a hostname has to be
   // resolved (via the OS resolver) once just to reach the box at all — a failure
@@ -400,21 +406,63 @@ async function checkDns(app: CheckInput): Promise<AppStatus> {
 
   // The query only gets whatever budget the lookup left, so the whole check —
   // like every other check type — stays within one time budget.
-  const remaining = Math.max(1, timeoutOf(app) - (Date.now() - start));
-  const resolver = new dns.Resolver({ timeout: remaining, tries: 1 });
-  resolver.setServers([server]);
+  const budget = () => Math.max(1, timeoutOf(app) - (Date.now() - start));
+  const resolverFor = () => {
+    const r = new dns.Resolver({ timeout: budget(), tries: 1 });
+    r.setServers([server]);
+    return r;
+  };
+  const codeOf = (err: unknown) => (err as NodeJS.ErrnoException).code;
+
+  if (name) return checkDnsName(app, name, resolverFor, codeOf, start);
+
   try {
-    const addrs = await resolver.resolve4(DNS_PROBE_NAME);
+    const addrs = await resolverFor().resolve4(DNS_PROBE_NAME);
     return { up: addrs.length > 0, status: null, ms: Date.now() - start };
   } catch (err) {
     // NXDOMAIN / no-data / refused-recursion are *answers* from a live server
     // (an authoritative-only resolver refuses to recurse), so they prove it's
     // answering queries. Timeouts, ECONNREFUSED, and anything else → down.
-    const code = (err as NodeJS.ErrnoException).code;
+    const code = codeOf(err);
     const answered =
       code === "ENOTFOUND" || code === "ENODATA" || code === "EREFUSED";
     return { up: answered, status: null, ms: Date.now() - start, ...(answered ? {} : reasonOf(err, app)) };
   }
+}
+
+// A named DNS check (#780): the server must give the name an address. An A
+// record, else an AAAA one; a name the server says doesn't exist, one with
+// no address, or a refusal is down with its own reason, and no answer at all
+// is down with the usual one. Like every reason, these are fixed words from
+// check-failure.ts: the name stays off the status page and out of alerts.
+async function checkDnsName(
+  app: CheckInput,
+  name: string,
+  resolverFor: () => InstanceType<typeof dns.Resolver>,
+  codeOf: (err: unknown) => string | undefined,
+  start: number
+): Promise<AppStatus> {
+  const down = (reason: string): AppStatus => ({ up: false, status: null, ms: Date.now() - start, reason });
+  const answer = (err: unknown): AppStatus => {
+    const code = codeOf(err);
+    if (code === "ENOTFOUND") return down(DNS_NAME_REASONS.missing);
+    if (code === "EREFUSED") return down(DNS_NAME_REASONS.refused);
+    return { up: false, status: null, ms: Date.now() - start, ...reasonOf(err, app) };
+  };
+  try {
+    const v4 = await resolverFor().resolve4(name);
+    if (v4.length > 0) return { up: true, status: null, ms: Date.now() - start };
+  } catch (err) {
+    if (codeOf(err) !== "ENODATA") return answer(err);
+  }
+  // No IPv4 address: an IPv6-only name still counts.
+  try {
+    const v6 = await resolverFor().resolve6(name);
+    if (v6.length > 0) return { up: true, status: null, ms: Date.now() - start };
+  } catch (err) {
+    if (codeOf(err) !== "ENODATA") return answer(err);
+  }
+  return down(DNS_NAME_REASONS.noAddress);
 }
 
 // ICMP: one ping to the app URL's host. Uses the system `ping` binary via

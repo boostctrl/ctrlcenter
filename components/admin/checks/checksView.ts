@@ -60,8 +60,12 @@ function baseRule(app: AppItem): string {
       return app.jsonQuery.trim() ? `${app.jsonQuery.trim()} holds` : "No query set yet";
     case "tcp":
       return `Port ${tcpPort(app)} accepts a connection`;
-    case "dns":
-      return `${hostOf(app.url)} resolves`;
+    case "dns": {
+      // It asks the server at the app's address (#780), so the rule names
+      // what it asks for there.
+      const name = (app.dnsName ?? "").trim();
+      return name ? `${hostOf(app.url)} resolves ${name}` : `${hostOf(app.url)} answers DNS`;
+    }
     case "icmp":
       return `${hostOf(app.url)} answers a ping`;
     case "push":

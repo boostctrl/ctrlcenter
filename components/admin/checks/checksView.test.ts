@@ -29,7 +29,9 @@ describe("upRule", () => {
     expect(upRule(app({ checkType: "tcp" }))).toBe("Port 8443 accepts a connection");
     expect(upRule(app({ checkType: "tcp", url: "https://nas.lan" }))).toBe("Port 443 accepts a connection");
     expect(upRule(app({ checkType: "tcp", url: "http://nas.lan" }))).toBe("Port 80 accepts a connection");
-    expect(upRule(app({ checkType: "dns" }))).toBe("nas.lan resolves");
+    // #780: the server at the address answers, or resolves the name asked for.
+    expect(upRule(app({ checkType: "dns" }))).toBe("nas.lan answers DNS");
+    expect(upRule(app({ checkType: "dns", dnsName: "home.lan" }))).toBe("nas.lan resolves home.lan");
     expect(upRule(app({ checkType: "icmp" }))).toBe("nas.lan answers a ping");
     expect(upRule(app({ checkType: "push" }))).toBe("Its heartbeat keeps arriving");
     expect(upRule(app({ checkType: "tls" }))).toBe("Its certificate is valid, with 14 days' warning");

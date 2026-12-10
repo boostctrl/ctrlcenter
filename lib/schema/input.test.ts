@@ -70,3 +70,20 @@ describe("derived input schemas", () => {
     );
   });
 });
+
+// #780: a DNS check's name to look up.
+describe("an app's dnsName", () => {
+  it("takes a host name, or blank, and refuses anything else as input", async () => {
+    const { appInputSchema, appUpdateSchema, appItemSchema } = await import("../schema");
+    const app = { name: "Pi-hole", url: "http://192.168.1.2", checkType: "dns" };
+    expect(appInputSchema.parse({ ...app, dnsName: " home.lan " }).dnsName).toBe("home.lan");
+    expect(appInputSchema.parse(app).dnsName).toBe("");
+    expect(appUpdateSchema.safeParse({ dnsName: "nas.example.com." }).success).toBe(true);
+    for (const bad of ["not a name", "-x.lan", "a..b", "x".repeat(64) + ".lan", "http://home.lan", "192.168.1.10", "fd00::10"]) {
+      expect(appUpdateSchema.safeParse({ dnsName: bad }).success, bad).toBe(false);
+    }
+    // Stored, a hand-edited one is kept as written, and its check says so.
+    expect(appItemSchema.parse({ id: "p", ...app, dnsName: "not a name" }).dnsName).toBe("not a name");
+    expect(appItemSchema.parse({ id: "p", ...app, dnsName: 5 }).dnsName).toBe("");
+  });
+});

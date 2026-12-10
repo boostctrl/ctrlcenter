@@ -3,7 +3,7 @@
 // its name (groupName), and the server resolves or creates it.
 import { MEMBERS, audienceInputSchema, audienceSchema, type Audience } from "./audience";
 import { z } from "zod";
-import { CHECK_TYPE_KEYS } from "../status";
+import { CHECK_TYPE_KEYS, isDnsName } from "../status";
 import { httpUrl } from "./shared";
 import { parseJsonQuery } from "../json-query";
 import { secretFields } from "./meta";
@@ -37,6 +37,10 @@ export const appItemSchema = z.object({
   checkType: z.enum(CHECK_TYPE_KEYS).catch("http").default("http"),
   port: z.number().int().min(1).max(65535).optional(),
   keyword: z.string().default(""),
+  // The name a DNS check asks for (#780), such as home.lan; "" asks for
+  // example.com, which shows only whether the server answers. A hand-edited
+  // one that isn't a name is kept, and its check says so.
+  dnsName: z.string().trim().catch("").default(""),
   // The JSON query check's expression (#294), e.g. `$.status == "ok"`.
   jsonQuery: z.string().catch("").default(""),
   // Warn this many days before the TLS certificate expires (#294). The TLS
@@ -134,6 +138,11 @@ const macInput = z
   .string()
   .transform(normalizeMac)
   .refine((v) => v === "" || isMac(v), "A MAC address is six pairs of hex digits, like aa:bb:cc:dd:ee:ff");
+// A DNS check's name as typed (#780): blank, or a name like home.lan.
+const dnsNameInput = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || isDnsName(v), "A name to look up is a host name, like home.lan");
 const wakeAddressInput = z
   .string()
   .trim()
@@ -158,6 +167,7 @@ export const appInputSchema = z
     checkType: z.enum(CHECK_TYPE_KEYS).optional().default("http"),
     port: z.number().int().min(1).max(65535).optional(),
     keyword: z.string().optional().default(""),
+    dnsName: dnsNameInput.optional().default(""),
     jsonQuery: jsonQuery.optional().default(""),
     certWarnDays: z.number().int().min(1).max(365).optional(),
     monitor: z.boolean().optional().default(true),
@@ -201,6 +211,7 @@ export const appUpdateSchema = z.object({
   // keeps the stored value, since updates merge).
   port: z.number().int().min(1).max(65535).nullable().optional(),
   keyword: z.string().optional(),
+  dnsName: dnsNameInput.optional(),
   jsonQuery: jsonQuery.optional(),
   certWarnDays: z.number().int().min(1).max(365).nullable().optional(),
   monitor: z.boolean().optional(),

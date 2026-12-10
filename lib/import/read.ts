@@ -59,7 +59,7 @@ function parse(text: string): unknown {
 export type Existing = {
   groups?: string[];
   // With how each is checked, so a check already set isn't asked for again.
-  apps: { name: string; url: string; checkType?: string; monitor?: boolean }[];
+  apps: { name: string; url: string; checkType?: string; dnsName?: string; monitor?: boolean }[];
   bookmarks: { url: string }[];
   integrations: { type: string; url: string }[];
   channels: { type: string; url: string; token: string; chatId: string; userKey: string; smtp?: { host: string; to: string } }[];
@@ -189,20 +189,23 @@ function foldApps(apps: ImportedApp[]): ImportedApp[] {
   // The board apps that took a monitor's check already.
   const holds = new Set<number>();
   const at = (a: ImportedApp) => checkedAddress(a);
+  // A DNS check for a name of its own (#780) watches that name, not the
+  // server at the address, so it doesn't go onto the server's tile.
+  const folds = (a: ImportedApp) => !(a.check.checkType === "dns" && a.check.dnsName);
   const takeCheck = (board: ImportedApp, mon: ImportedApp) =>
     withNote({ ...board, check: mon.check }, `Its ${checkLabel(mon.check)} comes from ${mon.name}.${mon.note ? ` ${mon.note}` : ""}`);
   for (const app of apps) {
     if (app.onBoards !== false) {
       if (out.some((k) => k.onBoards !== false && sameName(k.name, app.name) && sameAddress(at(k), at(app)))) continue;
       // After a monitor at its address: the monitor's check comes onto it.
-      const m = out.findIndex((k, i) => k.onBoards === false && k.check.monitor && !holds.has(i) && sameAddress(at(k), at(app)));
+      const m = out.findIndex((k, i) => k.onBoards === false && k.check.monitor && folds(k) && !holds.has(i) && sameAddress(at(k), at(app)));
       if (m >= 0) {
         out[m] = takeCheck(app, out[m]);
         holds.add(m);
       } else out.push(app);
       continue;
     }
-    const b = app.check.monitor ? out.findIndex((k, i) => k.onBoards !== false && !holds.has(i) && sameAddress(at(k), at(app))) : -1;
+    const b = app.check.monitor && folds(app) ? out.findIndex((k, i) => k.onBoards !== false && !holds.has(i) && sameAddress(at(k), at(app))) : -1;
     if (b >= 0) {
       out[b] = takeCheck(out[b], app);
       holds.add(b);
@@ -242,7 +245,11 @@ function mark(items: ImportItems, have: Existing): ImportItems {
       // Nothing comes in with it, so what the other file would have done
       // to it isn't said; a check it would leave behind is (#776), unless
       // the app is already checked that way.
-      const same = here.monitor !== false && here.checkType === a.check.checkType;
+      const same =
+        here.monitor !== false &&
+        here.checkType === a.check.checkType &&
+        // A DNS check is the same only for the same name (#780).
+        (a.check.checkType !== "dns" || (here.dnsName ?? "").trim().toLowerCase() === (a.check.dnsName ?? "").toLowerCase());
       const lost = a.check.monitor && !same ? `It's here as ${here.name}, so its ${checkLabel(a.check)} isn't brought in: set it on that app's Monitoring section.` : undefined;
       return { ...a, note: lost, ref: `app:${i}`, exists: true as const };
     }),

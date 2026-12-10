@@ -98,13 +98,24 @@ describe("Uptime Kuma's DNS monitors (#700)", () => {
   const read = (m: Record<string, unknown>) =>
     readImport([{ name: "kuma.json", text: JSON.stringify({ version: "1.23.16", monitorList: [{ id: 1, name: "DNS", type: "dns", active: 1, ...m }] }) }], { icons }, nothing);
 
-  it("checks the server Kuma asked, at its port, and notes the name it asked for", () => {
-    const [app] = read({ hostname: "home.lan", dns_resolve_server: "192.168.1.2", port: 53 }).apps;
-    expect(app).toMatchObject({ url: "http://192.168.1.2", check: { checkType: "dns" } });
+  it("checks the server Kuma asked, at its port, for the name Kuma asked for (#780)", () => {
+    const [app] = read({ hostname: "home.lan", dns_resolve_server: "192.168.1.2", port: 53, dns_resolve_type: "A" }).apps;
+    expect(app).toMatchObject({ url: "http://192.168.1.2", check: { checkType: "dns", dnsName: "home.lan" } });
     expect(app.check?.port).toBeUndefined();
-    expect(app.note).toMatch(/home\.lan/);
+    // Checked the same way, so there's nothing to say.
+    expect(app.note).toBeUndefined();
     const [other] = read({ hostname: "home.lan", dns_resolve_server: "10.0.0.53", port: 5353 }).apps;
     expect(other).toMatchObject({ url: "http://10.0.0.53", check: { checkType: "dns", port: 5353 } });
+  });
+
+  it("says when Kuma asked for another kind of record, or for no name", () => {
+    const [mx] = read({ hostname: "_sip._tcp.home.lan", dns_resolve_server: "192.168.1.2", dns_resolve_type: "SRV" }).apps;
+    expect(mx.check?.dnsName).toBeUndefined();
+    expect(mx.note).toMatch(/SRV record/);
+    expect(read({ hostname: "my host.lan", dns_resolve_server: "192.168.1.2" }).apps[0].note).toMatch(/my host\.lan/);
+    const [nameless] = read({ dns_resolve_server: "192.168.1.2" }).apps;
+    expect(nameless.check?.dnsName).toBeUndefined();
+    expect(nameless.note).toMatch(/example\.com/);
   });
 
   it("takes the first of several servers, and an IPv6 one bracketed", () => {
@@ -116,6 +127,29 @@ describe("Uptime Kuma's DNS monitors (#700)", () => {
     const p = read({ hostname: "home.lan" });
     expect(p.apps).toEqual([]);
     expect(p.skipped).toEqual([{ what: "DNS", why: expect.stringMatching(/no DNS server/) }]);
+  });
+});
+
+// #780: a DNS check for a name watches the name, not the server's tile.
+describe("Uptime Kuma's named DNS monitors beside a server's app", () => {
+  const monitor = { id: 1, name: "NAS name", type: "dns", hostname: "nas.lan", dns_resolve_server: "192.168.1.2", active: 1 };
+  const kuma = JSON.stringify({ version: "1.23.16", notificationList: [], monitorList: [monitor] });
+
+  it("stays a check of its own beside the server's tile", () => {
+    const services = ["- Network:", "    - Pi-hole:", "        href: http://192.168.1.2", ""].join("\n");
+    const p = readImport([{ name: "services.yaml", text: services }, { name: "kuma.json", text: kuma }], { icons }, nothing);
+    expect(p.apps.map((a) => [a.name, a.check.checkType, a.check.dnsName])).toEqual([
+      ["Pi-hole", "http", undefined],
+      ["NAS name", "dns", "nas.lan"],
+    ]);
+  });
+
+  it("says it isn't brought in when the app there checks another name", () => {
+    const have = (dnsName: string) => ({ ...nothing, apps: [{ name: "Pi-hole", url: "http://192.168.1.2", checkType: "dns", dnsName, monitor: true }] });
+    const [other] = readImport([{ name: "kuma.json", text: kuma }], { icons }, have("")).apps;
+    expect(other).toMatchObject({ exists: true, note: expect.stringMatching(/isn't brought in/) });
+    const [same] = readImport([{ name: "kuma.json", text: kuma }], { icons }, have("nas.lan")).apps;
+    expect(same).toMatchObject({ exists: true, note: undefined });
   });
 });
 

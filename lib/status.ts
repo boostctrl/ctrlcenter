@@ -124,11 +124,27 @@ export const CHECK_TYPES = [
 ] as const;
 export type CheckType = (typeof CHECK_TYPES)[number]["key"];
 
-// What the DNS check asks the server at the app's address to resolve: a
-// stable, guaranteed-registered name any recursive resolver answers, so it
-// measures whether the server answers rather than whether one record
-// exists. Shared with the import's note (#700).
+// What the DNS check asks the server at the app's address to resolve when
+// the app names nothing (`dnsName`): a stable, guaranteed-registered name any
+// recursive resolver answers, so it measures whether the server answers
+// rather than whether one record exists (#700). An app's own `dnsName`
+// checks that name instead, and is down when the server can't resolve it
+// (#780).
 export const DNS_PROBE_NAME = "example.com";
+
+// A name a DNS check can ask for (#780): letters, digits and hyphens in dot-
+// separated labels of up to 63, 253 in all, and an optional final dot, such
+// as home.lan or nas.example.com. Shared by the schema and the admin's field.
+export const DNS_NAME_MAX = 253;
+export function isDnsName(v: string): boolean {
+  const name = v.endsWith(".") ? v.slice(0, -1) : v;
+  if (!name || name.length > DNS_NAME_MAX) return false;
+  const labels = name.split(".");
+  // An address isn't a name: asked for, it never resolves. No top-level
+  // name is all digits, so that rules out every IPv4 address too.
+  if (/^\d+$/.test(labels[labels.length - 1]) || name.includes(":")) return false;
+  return labels.every((l) => /^(?!-)[a-z0-9_-]{1,63}(?<!-)$/i.test(l));
+}
 export const CHECK_TYPE_KEYS = CHECK_TYPES.map((c) => c.key) as [
   CheckType,
   ...CheckType[],

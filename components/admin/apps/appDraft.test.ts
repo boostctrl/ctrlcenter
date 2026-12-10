@@ -198,3 +198,19 @@ describe("an app from a service found behind a proxy's access list (#653)", () =
     expect(d).toMatchObject({ checkType: "http", expectStatus: "200-399, 401, 403", upMode: "signin" });
   });
 });
+
+// #780: a DNS check's name to look up.
+describe("a DNS check's name in the editor", () => {
+  const dns = { ...BLANK_APP, name: "Pi-hole", url: "http://192.168.1.2", checkType: "dns" as const, methodChosen: true };
+
+  it("is sent trimmed for a DNS check, and cleared for any other", () => {
+    expect(appPayload({ ...dns, dnsName: " home.lan " }, true).dnsName).toBe("home.lan");
+    expect(appPayload({ ...dns, checkType: "http", dnsName: "home.lan" }, true).dnsName).toBe("");
+  });
+
+  it("asks for a fix while checked, and leaves a stored bad one alone while not", () => {
+    expect(validateApp({ ...dns, dnsName: "not a name" })).toMatch(/host name/);
+    expect(validateApp({ ...dns, dnsName: "not a name", monitor: false })).toBeNull();
+    expect(appPayload({ ...dns, dnsName: "not a name", monitor: false }, true).dnsName).toBeUndefined();
+  });
+});

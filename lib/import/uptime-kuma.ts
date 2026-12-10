@@ -3,7 +3,7 @@
 // Kuma had them in, and its notifications alert channels. A monitor is a
 // check, not a tile: each comes in on no board (#662).
 import { parseJsonQuery } from "../json-query";
-import { DNS_PROBE_NAME, type CheckType } from "../status";
+import { DNS_PROBE_NAME, isDnsName, type CheckType } from "../status";
 import { CHECK_MAX_MINUTES } from "../schema/apps-bookmarks";
 import { iconFor, isObject, text, webAddress, withRedirects, type ReadContext } from "./common";
 import { emptyItems, type ImportCheck, type ImportItems, type ImportedChannel } from "./types";
@@ -97,19 +97,25 @@ function monitor(m: Record<string, unknown>, groups: Map<unknown, string>, out: 
       break;
     case "dns": {
       // Kuma asks a resolver (the first it lists) for the monitor's name;
-      // CtrlCenter's DNS check asks the server at the app's address whether
-      // it answers (#700). So the address is the resolver's, on Kuma's port.
+      // CtrlCenter's DNS check asks the server at the app's address (#700)
+      // for its name to look up (#780). So the address is the resolver's, on
+      // Kuma's port, and the name is the monitor's.
       const server = text(m.dns_resolve_server, 255).split(/[\s,]+/).find(Boolean) ?? "";
       if (!server) return skip("It names no DNS server to ask, and CtrlCenter's DNS check asks the server at the app's address.");
       url = hostAddress(server);
       checkType = "dns";
       const port = int(m.port);
       if (port && port !== 53 && port > 0 && port < 65536) extra.port = port;
-      notes.push(
-        host
-          ? `Uptime Kuma asked this server for ${host}; CtrlCenter asks it for ${DNS_PROBE_NAME}, so it shows whether the server answers, not whether ${host} resolves.`
-          : `CtrlCenter asks this server for ${DNS_PROBE_NAME}, so it shows whether the server answers.`
-      );
+      // CtrlCenter asks for an address; Kuma can ask for other records (an
+      // SRV, MX or PTR name often has no address), and those keep the probe.
+      const kind = text(m.dns_resolve_type, 10).toUpperCase() || "A";
+      const address = kind === "A" || kind === "AAAA" || kind === "CNAME";
+      if (host && isDnsName(host) && address) extra.dnsName = host;
+      else if (host && !address) {
+        notes.push(`Uptime Kuma asked this server for ${host}'s ${kind} record; CtrlCenter asks for addresses, so it asks for ${DNS_PROBE_NAME} and shows whether the server answers.`);
+      } else if (host) {
+        notes.push(`Uptime Kuma asked this server for ${host}, which isn't a name CtrlCenter can look up, so it asks for ${DNS_PROBE_NAME} and shows whether the server answers.`);
+      } else notes.push(`CtrlCenter asks this server for ${DNS_PROBE_NAME}, so it shows whether the server answers.`);
       break;
     }
     case "push":

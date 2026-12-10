@@ -1,5 +1,5 @@
 import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type AppItem, type Audience, type Group } from "@/lib/schema";
-import { CHECK_TYPES, type AppStatus, type CheckType } from "@/lib/status";
+import { CHECK_TYPES, isDnsName, type AppStatus, type CheckType } from "@/lib/status";
 import { groupName } from "@/lib/groups";
 import { parseJsonQuery } from "@/lib/json-query";
 import { withHttpScheme } from "@/lib/urls";
@@ -55,6 +55,8 @@ export type AppDraft = {
   methodChosen: boolean;
   port: string;
   keyword: string;
+  // The name a DNS check asks for (#780); "" for example.com.
+  dnsName: string;
   jsonQuery: string;
   // Days before a TLS certificate's expiry to warn (#294); "" = default/off.
   certWarnDays: string;
@@ -89,6 +91,7 @@ export const BLANK_APP: AppDraft = {
   methodChosen: false,
   port: "",
   keyword: "",
+  dnsName: "",
   jsonQuery: "",
   certWarnDays: "",
   monitor: true,
@@ -140,6 +143,7 @@ export function draftOfApp(app: AppItem, groups: Group[]): AppDraft {
     methodChosen: true,
     port: num(app.port),
     keyword: app.keyword ?? "",
+    dnsName: app.dnsName ?? "",
     jsonQuery: app.jsonQuery ?? "",
     certWarnDays: num(app.certWarnDays),
     monitor: app.monitor !== false,
@@ -207,6 +211,10 @@ export function appPayload(d: AppDraft, editing: boolean) {
     checkType: d.checkType,
     expectStatus: d.checkType === "http" ? d.expectStatus.trim() : "",
     keyword: d.checkType === "keyword" ? d.keyword : "",
+    // A hand-edited name that isn't one is left as stored while the check
+    // is off, so an unrelated edit still saves (validateApp asks for a fix
+    // while it's on).
+    dnsName: d.checkType !== "dns" ? "" : isDnsName(d.dnsName.trim()) || !d.dnsName.trim() ? d.dnsName.trim() : undefined,
     jsonQuery: d.checkType === "json" ? d.jsonQuery : "",
     port: optional(d.port, applies.port(d)),
     certWarnDays: optional(d.certWarnDays, applies.certWarnDays(d)),
@@ -243,6 +251,7 @@ export function validateApp(d: AppDraft): string | null {
   const address = webAddressProblem(d.url);
   if (address) return address;
   if (d.monitor) {
+    if (d.checkType === "dns" && d.dnsName.trim() && !isDnsName(d.dnsName.trim())) return "The name to look up is a host name, like home.lan.";
     if (d.checkType === "json" && d.jsonQuery.trim()) {
       const parsed = parseJsonQuery(d.jsonQuery);
       if ("error" in parsed) return `JSON query: ${parsed.error}`;

@@ -3,7 +3,7 @@ import net from "node:net";
 import tls from "node:tls";
 import { EventEmitter } from "node:events";
 import dnsPromises from "node:dns/promises";
-import { checkApp, pingReason } from "./status-check";
+import { checkApp, checkSignature, pingReason } from "./status-check";
 
 // Whether this host can bind IPv6 loopback at all. Some containers and CI
 // sandboxes can't (listen → EAFNOSUPPORT), and the IPv6-literal test below
@@ -27,15 +27,15 @@ function mockFetch(status: number, body = "") {
 
 // Stub node:dns/promises Resolver so `new dns.Resolver()` yields an object whose
 // setServers/resolve4 the test controls — DNS tests never touch the network.
-function mockResolver(resolve4: ReturnType<typeof vi.fn>) {
+function mockResolver(resolve4: ReturnType<typeof vi.fn>, resolve6: ReturnType<typeof vi.fn> = vi.fn()) {
   const setServers = vi.fn();
   // A plain function (not an arrow) so `new dns.Resolver()` can construct it.
   vi.spyOn(dnsPromises, "Resolver").mockImplementation(function () {
-    return { setServers, resolve4 } as unknown as InstanceType<
+    return { setServers, resolve4, resolve6 } as unknown as InstanceType<
       typeof dnsPromises.Resolver
     >;
   });
-  return { setServers, resolve4 };
+  return { setServers, resolve4, resolve6 };
 }
 
 // A rejected resolve4 carrying a c-ares-style error code.
@@ -332,6 +332,65 @@ describe("checkApp · dns", () => {
     const r = await checkApp({ ...base, url: "http://pihole.lan", checkType: "dns" });
     expect(r.up).toBe(false);
     expect(resolver).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkApp · dns with a name to look up (#780)", () => {
+  const named = { ...base, url: "http://1.2.3.4", checkType: "dns" as const, dnsName: "home.lan" };
+
+  it("asks for the app's name, not the probe", async () => {
+    const { resolve4 } = mockResolver(vi.fn().mockResolvedValue(["192.168.1.10"]));
+    const r = await checkApp(named);
+    expect(r.up).toBe(true);
+    expect(resolve4).toHaveBeenCalledWith("home.lan");
+  });
+
+  it("is down, saying so, when the server says the name doesn't exist", async () => {
+    mockResolver(vi.fn().mockRejectedValue(dnsError("ENOTFOUND")));
+    const r = await checkApp(named);
+    expect(r).toMatchObject({ up: false, reason: "The name doesn't resolve there" });
+  });
+
+  it("is down when the server refuses to look it up", async () => {
+    mockResolver(vi.fn().mockRejectedValue(dnsError("EREFUSED")));
+    expect(await checkApp(named)).toMatchObject({ up: false, reason: "The server refused the lookup" });
+  });
+
+  it("takes an IPv6 address when there's no IPv4 one", async () => {
+    const { resolve6 } = mockResolver(vi.fn().mockRejectedValue(dnsError("ENODATA")), vi.fn().mockResolvedValue(["fd00::10"]));
+    const r = await checkApp(named);
+    expect(r.up).toBe(true);
+    expect(resolve6).toHaveBeenCalledWith("home.lan");
+  });
+
+  it("is down when the name has no address of either kind", async () => {
+    mockResolver(vi.fn().mockRejectedValue(dnsError("ENODATA")), vi.fn().mockRejectedValue(dnsError("ENODATA")));
+    expect(await checkApp(named)).toMatchObject({ up: false, reason: "The name has no address there" });
+  });
+
+  it("is down with the usual reason when the server doesn't answer", async () => {
+    mockResolver(vi.fn().mockRejectedValue(dnsError("ETIMEOUT")));
+    expect(await checkApp(named)).toMatchObject({ up: false, reason: "DNS server didn't answer" });
+  });
+
+  it("says a hand-edited name isn't one, without asking", async () => {
+    const resolver = vi.spyOn(dnsPromises, "Resolver");
+    const r = await checkApp({ ...named, dnsName: "not a name" });
+    expect(r).toMatchObject({ up: false, reason: "Not a name to look up" });
+    expect(resolver).not.toHaveBeenCalled();
+  });
+
+  it("asks for the probe when the name is blank, as before", async () => {
+    const { resolve4 } = mockResolver(vi.fn().mockRejectedValue(dnsError("ENOTFOUND")));
+    const r = await checkApp({ ...named, dnsName: "  " });
+    expect(r.up).toBe(true);
+    expect(resolve4).toHaveBeenCalledWith("example.com");
+  });
+
+  it("is part of what a stored result was checked with, only when set", () => {
+    const app = { url: "http://1.2.3.4", expectStatus: "", checkType: "dns" as const, keyword: "" };
+    expect(checkSignature({ ...app, dnsName: "" })).toBe(checkSignature(app));
+    expect(checkSignature({ ...app, dnsName: "home.lan" })).not.toBe(checkSignature(app));
   });
 });
 

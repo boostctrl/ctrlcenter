@@ -71,6 +71,7 @@ const appOf = (a: Record<string, unknown>) => {
     checkType: check.checkType,
     port: check.port,
     keyword: check.keyword,
+    dnsName: check.dnsName,
     jsonQuery: check.jsonQuery,
     expectStatus: check.expectStatus ?? UP_OK,
     interval: check.interval,

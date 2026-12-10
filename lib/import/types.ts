@@ -12,6 +12,8 @@ export type ImportCheck = {
   checkType: CheckType;
   port?: number;
   keyword?: string;
+  // The name a DNS check asks for (#780).
+  dnsName?: string;
   jsonQuery?: string;
   expectStatus?: string;
   // Minutes between checks, seconds before one gives up, and tries before
