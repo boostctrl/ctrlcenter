@@ -6,7 +6,7 @@ import { useFavorites } from "../PrefsProvider";
 import { useStatuses } from "../StatusProvider";
 import { evenPages } from "@/lib/ambient";
 import { boardApps, type AppItem } from "@/lib/schema";
-import { Dots, Hold, useTicked, useTicks, useTurning } from "./turns";
+import { Dots, Hold, useReady, useTicked, useTicks, useTurning, whenFontsIn } from "./turns";
 
 // The foot of the ambient view (#847): the favorites pinned on this tablet,
 // large, to open from the wall, with the Hold button at their end. They
@@ -20,12 +20,13 @@ import { Dots, Hold, useTicked, useTicks, useTurning } from "./turns";
 
 // How many ticks a row of favorites stays: long enough to reach for one.
 const ROW_TICKS = 2;
-// How long after everything is read and set, with nothing taking turns, the
-// room the foot kept and didn't need is let go. And the longest that's
+// How long after everything is read and set (the fonts in) the room the
+// foot kept and didn't need is let go: sooner than the view is first shown
+// (READY_MS, in ./turns), so it's let go unseen. And the longest that's
 // waited for while something is still being read: well past the few
 // seconds a calendar or a feed is given to answer, so the room is never
 // kept for good.
-export const SETTLE_MS = 400;
+export const SETTLE_MS = 120;
 export const SETTLE_MOST_MS = 30_000;
 
 // The apps the foot offers to pin: the board's own, or, where favorites
@@ -80,6 +81,47 @@ export default function Foot({
   const pinned = favorites.map((id) => byId.get(id)).filter((a): a is AppItem => a !== undefined);
   const some = pinned.length > 0;
 
+  // The foot's room is there from the first the page is laid out, whatever
+  // comes to stand in it (#904: it came after the page, with the hint and
+  // the Hold button, and moved the panels a finger's height). What it turns
+  // out not to need is let go (`settled`) a moment after everything is read
+  // and set, the fonts too: before the stage and the foot are first shown
+  // (#905: the favorites' room closed up to them at the first turn, ten
+  // seconds in, and the panels grew). What's still being read is waited
+  // for, since it may bring something that turns, but not for ever. And
+  // once the view is on show with something taking turns, what the foot
+  // still keeps (for a calendar that answered late) goes at the next turn,
+  // when the stage changes anyway, not the moment the answer comes.
+  const ticked = useTicked();
+  const ready = useReady();
+  const onShow = useRef(ready);
+  useEffect(() => {
+    onShow.current = ready;
+  });
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const undo = whenFontsIn(() => {
+      timer = setTimeout(
+        () => {
+          if (!(onShow.current && turning)) setStill(true);
+        },
+        reading ? SETTLE_MOST_MS : SETTLE_MS
+      );
+    });
+    return () => {
+      undo();
+      clearTimeout(timer);
+    };
+  }, [reading, turning]);
+  // The Hold button is there once something takes turns: known only when
+  // the stage has been measured. On a board whose parts mostly do, its
+  // place is kept from the start, beside the favorites or the line about
+  // them, with as much at their other end (#905: it came a moment after
+  // that line and pushed it aside), until it's plain that nothing turns.
+  // With no apps to pin, the foot is that button alone.
+  const holdRoom = turning || (mayTurn && !still);
+
   // How many a row holds: what's left of the foot beside the Hold button,
   // in tiles at their least width. None off a wall, where they wrap.
   const foot = useRef<HTMLDivElement>(null);
@@ -107,7 +149,7 @@ export default function Foot({
     observer.observe(el);
     if (beside.current) observer.observe(beside.current);
     return () => observer.disconnect();
-  }, [some, turning]);
+  }, [some, holdRoom]);
   const rows = most > 0 ? evenPages(pinned.length, most) : [[0, pinned.length]];
 
   // Which row is on. One with the keyboard's focus in it stays, and comes
@@ -151,28 +193,6 @@ export default function Foot({
     };
   }, []);
 
-  // The foot's room is there from the first the screen shows, whatever comes
-  // to stand in it (#904: it came after the page, with the hint and the
-  // Hold button, and moved the panels a finger's height). What it turns out
-  // not to need is let go as the week's is (`settled`): at the first turn,
-  // when the stage changes anyway, or, with nothing taking turns, a moment
-  // after everything is read and set (the fonts too). What's still being
-  // read is waited for, since it may bring something that turns, but not
-  // for ever.
-  const ticked = useTicked();
-  const [still, setStill] = useState(false);
-  useEffect(() => {
-    if (turning) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let over = false;
-    void (document.fonts?.ready ?? Promise.resolve()).then(() => {
-      if (!over) timer = setTimeout(() => setStill(true), reading ? SETTLE_MOST_MS : SETTLE_MS);
-    });
-    return () => {
-      over = true;
-      clearTimeout(timer);
-    };
-  }, [turning, reading]);
   // What's pinned was known when the view was first drawn: it was come to
   // from another page of the site, not loaded. The foot is then drawn as it
   // will stay, with no room to keep or to let go.
@@ -197,11 +217,7 @@ export default function Foot({
   // board's favorites will stand once one is pinned.
   const others = say !== null && !known && favorites.length > 0;
   const room = !settled || others ? "wall:min-h-[var(--amb-foot-room)]" : say ? "wall:min-h-[var(--amb-hint-row)]" : "";
-  // With no apps to pin it's the Hold button alone, which is there once
-  // something takes turns: known only when the stage has been measured,
-  // after the first the screen shows. On a board whose parts mostly do, its
-  // room is kept from the start.
-  if (!offers && !turning && (!mayTurn || still)) return null;
+  if (!offers && !holdRoom) return null;
   return (
     <div
       ref={foot}
@@ -209,13 +225,11 @@ export default function Foot({
       // Alone, the Hold button sits in the page's own margin, clear of the
       // stage and of the screen's edge (#892: it touched the panels, four
       // pixels from the edge), and only on a wall, where things turn.
-      className={`mt-auto flex-col ${others ? "justify-center" : "justify-end"} ${
-        offers ? `flex ${room}` : "hidden wall:-mt-[1vmin] wall:-mb-[1.5vmin] wall:flex wall:min-h-11 wall:justify-center"
-      }`}
+      className={`mt-auto flex-col ${others ? "justify-center" : "justify-end"} ${offers ? `flex ${room}` : "hidden wall:-mb-[1vmin] wall:flex wall:min-h-[var(--amb-hold)] wall:justify-center"}`}
     >
       <div className={`relative flex justify-center gap-x-[var(--amb-fav-gap)] ${some ? "items-start" : "items-center"}`}>
         <span ref={ruler} aria-hidden className="pointer-events-none invisible absolute ml-[var(--amb-fav-gap)] hidden h-0 w-[var(--amb-fav-least)] wall:block" />
-        {(some || say) && turning && (
+        {offers && holdRoom && (
           // As much room as the Hold button, at the other end while there's
           // room for it: the row stays in the middle of the screen.
           <div aria-hidden data-ambient-balance className="invisible hidden min-w-0 shrink-[999] overflow-hidden wall:block">
@@ -242,20 +256,28 @@ export default function Foot({
                     return (
                       <li key={app.id} className="w-[var(--amb-fav)] wall:min-w-[var(--amb-fav-least)]">
                         <a href={app.url} target="_blank" rel="noreferrer" className="flex w-full flex-col items-center gap-[0.8vmin] rounded-2xl p-1 text-center">
-                          <span className="relative flex size-[var(--amb-fav-icon)] items-center justify-center rounded-[28%] bg-fg/5 ring-1 ring-fg/10" aria-hidden>
+                          {/* One that's down has a ring round its tile (#905:
+                              the "red ring" was a dot at its corner): whole
+                              for down, with its icon greyed, and broken for
+                              maintenance, so the two read by shape as well
+                              as colour. */}
+                          <span
+                            data-ambient-mark={state ?? undefined}
+                            className={`relative flex size-[var(--amb-fav-icon)] items-center justify-center rounded-[28%] bg-fg/5 ${
+                              state === "down"
+                                ? "ring-[length:clamp(3px,0.55vmin,5px)] ring-status-down"
+                                : state
+                                  ? "outline-[length:clamp(3px,0.55vmin,5px)] outline-status-info outline-dashed"
+                                  : "ring-1 ring-fg/10"
+                            }`}
+                            aria-hidden
+                          >
                             <Icon icon={app.icon} name={app.name} size={48} className={`size-[58%] ${state === "down" ? "opacity-60 grayscale" : ""}`} />
-                            {/* Down is a hollow ring, as on the board's own
-                                tiles, so it reads by shape as well as colour. */}
-                            {state && (
-                              <span
-                                data-ambient-mark={state}
-                                className={`absolute -top-[0.35vmin] -right-[0.35vmin] size-[clamp(0.9rem,2.2vmin,1.3rem)] rounded-full border-[3px] bg-[var(--background)] ${
-                                  state === "down" ? "border-status-down" : "border-status-info"
-                                }`}
-                              />
-                            )}
                           </span>
-                          <span className="line-clamp-2 w-full text-[clamp(0.85rem,1.9vmin,1.05rem)] leading-tight font-semibold break-words text-ink-90">
+                          {/* A long name breaks between its syllables, not
+                              at whichever letter the tile ends on (#905:
+                              "Vaultwarde", then "n"). */}
+                          <span className="line-clamp-2 w-full text-[length:var(--amb-fav-name)] leading-tight font-semibold [overflow-wrap:anywhere] hyphens-auto text-ink-90">
                             {app.name}
                             {state && <span className="sr-only">, {state}</span>}
                           </span>
@@ -267,16 +289,19 @@ export default function Foot({
               ))}
             </div>
             {/* In the page's margin under them, so they take no room. */}
-            <span className="absolute top-full left-1/2 mt-[calc((3vmin-clamp(8px,1.1vmin,11px))/2)] hidden -translate-x-1/2 wall:flex">
+            <span className="absolute top-full left-1/2 mt-[calc((3vmin-var(--amb-dot))/2)] hidden -translate-x-1/2 wall:flex">
               <Dots count={rows.length} at={on} of="favorites" />
             </span>
           </nav>
         )}
-        {say && <p className="max-w-[40em] text-center text-[clamp(0.95rem,2.2vmin,1.3rem)] leading-snug text-ink-60">{say}</p>}
-        {turning && (
-          // Level with the icons, not with their names.
-          <div ref={beside} className={`hidden shrink-0 wall:block ${some ? "wall:mt-[calc(0.25rem+(var(--amb-fav-icon)-2.75rem)/2)]" : ""}`}>
-            <Hold />
+        {/* On one line wherever the screen is wide enough for it (#905: it
+            wrapped on a screen with room to spare). */}
+        {say && <p className="min-w-0 text-center text-[length:var(--amb-hint)] leading-snug text-balance text-ink-70">{say}</p>}
+        {holdRoom && (
+          // Level with the icons, not with their names. Its place is kept,
+          // unseen, until something turns.
+          <div ref={beside} aria-hidden={turning ? undefined : true} className={`hidden shrink-0 wall:block ${turning ? "" : "invisible"} ${some ? "wall:mt-[calc(0.25rem+(var(--amb-fav-icon)-var(--amb-hold))/2)]" : ""}`}>
+            <Hold ghost={!turning} />
           </div>
         )}
       </div>

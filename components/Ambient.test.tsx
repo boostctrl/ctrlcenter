@@ -21,7 +21,7 @@ vi.mock("./usePolling", () => ({ usePolling: () => {} }));
 vi.mock("./Icon", () => ({ default: () => null }));
 
 const { default: Ambient } = await import("./Ambient");
-const { TICK_MS, HOLD_MS, pageAt, weekCrowded } = await import("./ambient/turns");
+const { TICK_MS, HOLD_MS, READY_MS, FONTS_MOST_MS, pageAt, weekCrowded } = await import("./ambient/turns");
 const { SETTLE_MS, SETTLE_MOST_MS } = await import("./ambient/Favorites");
 const { FAVORITES_KEY, PINS_SCRIPT, saveFavorites } = await import("@/lib/prefs");
 
@@ -158,6 +158,85 @@ describe("Ambient", () => {
   });
 });
 
+// #905: before the view's script has measured it, the stage and the foot
+// were shown as a first guess and then set right: a full week squeezed
+// beside the panels and then taking the screen, text small and then large.
+describe("Ambient: the stage and the foot are first shown as they'll stay (#905)", () => {
+  const view = () => document.querySelector<HTMLElement>(".ambient")!;
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: NOW });
+  });
+
+  it("marks the view ready a moment after its fonts are in, and not before", async () => {
+    render(<Ambient data={data()} apps={APPS} />);
+    expect(view().hasAttribute("data-ambient-ready")).toBe(false);
+    // The fonts are in (jsdom has none to wait for).
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(view().hasAttribute("data-ambient-ready")).toBe(false);
+    act(() => void vi.advanceTimersByTime(READY_MS - 1));
+    expect(view().hasAttribute("data-ambient-ready")).toBe(false);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(view().hasAttribute("data-ambient-ready")).toBe(true);
+    // The foot has let go what it kept and didn't need before that.
+    expect(SETTLE_MS).toBeLessThan(READY_MS);
+  });
+
+  it("doesn't wait for ever for fonts that never come", async () => {
+    const fonts = Object.getOwnPropertyDescriptor(document, "fonts");
+    Object.defineProperty(document, "fonts", { configurable: true, value: { ready: new Promise(() => {}) } });
+    try {
+      render(<Ambient data={data()} apps={APPS} />);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      act(() => void vi.advanceTimersByTime(FONTS_MOST_MS + READY_MS - 1));
+      expect(view().hasAttribute("data-ambient-ready")).toBe(false);
+      act(() => void vi.advanceTimersByTime(1));
+      expect(view().hasAttribute("data-ambient-ready")).toBe(true);
+    } finally {
+      if (fonts) Object.defineProperty(document, "fonts", fonts);
+      else delete (document as { fonts?: unknown }).fonts;
+    }
+  });
+});
+
+// #905: on a board with only a note, the clock's row was the clock in one
+// corner of it.
+describe("Ambient: the date stands across from a clock with nothing beside it (#905)", () => {
+  const clock = () => document.querySelector<HTMLElement>("[data-ambient-clock]")!;
+  const note = { kind: "note" as const, id: "rules", title: "House rules", content: "Bay 3 is ours." };
+
+  it("sets the time at one end of the row and the date, larger, at the other", () => {
+    render(<Ambient data={bare({ panels: [note] })} apps={APPS} />);
+    expect(clock().getAttribute("data-ambient-clock")).toBe("lone");
+    expect(clock().className.split(" ")).toEqual(expect.arrayContaining(["wall:flex", "wall:flex-1", "wall:items-baseline", "wall:justify-between"]));
+    const date = screen.getByText("Saturday, December 5");
+    expect(date.parentElement!.className).toContain("wall:text-right");
+    expect(date.className).toContain("wall-wide:text-[length:clamp(1.5rem,calc(5.2*var(--amb-u)),3.75rem)]");
+    // One block still: the time, then the date.
+    expect(clock().textContent).toBe("10:00AMSaturday, December 5");
+  });
+
+  it("keeps the date under the time wherever something stands beside the clock, and on a board with little on it", () => {
+    for (const given of [data(), bare({ panels: [note], status: true }), bare({ panels: [note], clocks: [{ label: "London", timeZone: "Europe/London" }] }), bare(), bare({ events: [] })]) {
+      const { unmount } = render(<Ambient data={given} apps={APPS} />);
+      expect(clock().getAttribute("data-ambient-clock")).toBe("");
+      expect(clock().className).not.toContain("wall:justify-between");
+      expect(screen.getByText("Saturday, December 5").parentElement!.className).toBe("");
+      unmount();
+    }
+  });
+
+  it("says a quiet week under the date there too", () => {
+    render(<Ambient data={bare({ events: [], panels: [note] })} apps={APPS} />);
+    expect(clock().getAttribute("data-ambient-clock")).toBe("lone");
+    expect(screen.getByText("Saturday, December 5").parentElement!.lastElementChild!.textContent).toBe("Nothing on this week");
+  });
+});
+
 describe("Ambient: the week as seven days (#847)", () => {
   const days = () => within(screen.getByRole("region", { name: "The week ahead" })).getAllByRole("listitem").filter((li) => li.hasAttribute("data-day"));
 
@@ -170,7 +249,11 @@ describe("Ambient: the week as seven days (#847)", () => {
     expect(within(today).getByText("12 PM")).toBeTruthy();
     expect(today.textContent).toContain("58°");
     expect(today.textContent).toContain("41°");
-    expect(within(tomorrow).getByText("Tomorrow")).toBeTruthy();
+    // By its weekday, as the days after it are, in a row or a column (#905:
+    // "Tomorrow" in one and "Sun" in the other).
+    expect(within(tomorrow).getByText("Sunday")).toBeTruthy();
+    expect(within(tomorrow).getByText("Sun")).toBeTruthy();
+    expect(within(tomorrow).queryByText("Tomorrow")).toBeNull();
     expect(within(tomorrow).getByText("Recital")).toBeTruthy();
     // Said to a screen reader, drawn as a picture.
     expect(within(tomorrow).getByText("Rain, high")).toBeTruthy();
@@ -190,6 +273,29 @@ describe("Ambient: the week as seven days (#847)", () => {
     for (const day of days()) expect(day.textContent).toMatch(/\d+°/);
     expect(screen.queryByText(/Nothing on/)).toBeNull();
     expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
+  });
+
+  // #905: upright, a quiet week beside panels was forecasts down the left
+  // third of its box, and nothing to their right.
+  it("says each day's sky in words on a quiet week, upright, with its high and low at the far end of its row", () => {
+    const note = { kind: "note" as const, id: "rules", title: "House rules", content: "Bay 3 is ours." };
+    const { unmount } = render(<Ambient data={data({ events: [], countdowns: [], panels: [note] })} apps={APPS} />);
+    const [today, sunday] = days();
+    // For the eye, and upright only: a screen reader is told the sky beside it.
+    const words = within(sunday).getByText("Rain");
+    expect(words.getAttribute("aria-hidden")).toBe("true");
+    expect(words.className.split(" ")).toEqual(expect.arrayContaining(["hidden", "wall-tall:block", "flex-1"]));
+    expect(within(sunday).getByText("Rain, high")).toBeTruthy();
+    expect(within(today).getByText("Overcast")).toBeTruthy();
+    // The row is the day's, as wide as the week, the figures in columns.
+    expect(today.firstElementChild!.className.split(" ")).toEqual(expect.arrayContaining(["wall-tall:w-full", "wall-tall:grid-cols-[9em_minmax(0,1fr)]"]));
+    expect(today.firstElementChild!.className).not.toContain("wall-tall:grid-cols-[minmax(0,1fr)_auto]");
+    expect(within(today).getByText("58°").className.split(" ")).toContain("wall-tall:text-end");
+    unmount();
+    // Not on a week with something on, whose rows have their events there.
+    render(<Ambient data={data({ panels: [note] })} apps={APPS} />);
+    expect(within(days()[1]).queryByText("Rain")).toBeNull();
+    expect(days()[0].firstElementChild!.className.split(" ")).toContain("wall-tall:grid-cols-[minmax(0,1fr)_auto]");
   });
 
   it("says a quiet week in a line under the date when there's no weather either, with no card", () => {
@@ -298,7 +404,9 @@ describe("Ambient: the week as seven days (#847)", () => {
       // Three: a line each, and still all of them.
       render(<Ambient data={data({ events, countdowns: [] })} apps={APPS} />);
       expect(within(days()[0]).getAllByRole("listitem").map((li) => li.lastChild?.textContent)).toEqual(["Lunch", "Walk", "Tea"]);
-      expect(screen.getByText("Tea").className).toContain("wall-tall:line-clamp-1");
+      // To the end of its row before it's cut (#905: a clamp of one line
+      // stopped at the last whole word).
+      expect(screen.getByText("Tea").className.split(" ")).toContain("wall-tall:truncate");
     } finally {
       scroll.mockRestore();
       client.mockRestore();
@@ -381,13 +489,22 @@ describe("Ambient: the rest of the board (#847)", () => {
       ],
     };
     render(<Ambient data={bare({ panels: [numbers] })} apps={APPS} />);
-    const rows = within(screen.getByRole("region", { name: "Numbers" })).getAllByRole("listitem");
+    // Under a heading, as every other panel is (#905: it had none).
+    const panel = screen.getByRole("region", { name: "At a glance" });
+    expect(within(panel).getByRole("heading", { name: "At a glance" })).toBeTruthy();
+    const rows = within(panel).getAllByRole("listitem");
     // The name first for a screen reader, then its number, a space before
     // its unit (#883: it heard "6upcoming").
     expect(rows.map((li) => li.textContent)).toEqual(["Sonarr6 upcoming6 upcoming", "PowerNow412 W", "Sonarr 4KCan’t reach! offline"]);
     expect(within(rows[2]).getByText("!").parentElement!.className).toMatch(/text-status-down/);
-    // Nothing of either is cut for the other (#892: "20 this …").
-    for (const row of rows) expect(row.className.split(" ")).toContain("flex-wrap");
+    // Nothing of either is cut for the other (#892: "20 this …"): on a
+    // wall the name stands under its number, every one the same (#905: a
+    // short number had its name beside it); on a phone the names run down
+    // one side and the numbers down the other.
+    for (const row of rows) {
+      expect(row.className.split(" ")).toEqual(expect.arrayContaining(["wall:flex-col", "wall:items-start"]));
+      expect(row.lastElementChild!.className.split(" ")).toContain("wall:order-first");
+    }
   });
 
   it("puts the world clocks beside the clock, with the day where it isn't today's", () => {
@@ -677,13 +794,16 @@ describe("Ambient: more panels than fit take turns (#847)", () => {
 
   it("turns to the next page by itself, and round again", () => {
     render(<Ambient data={four()} apps={APPS} />);
-    // A dot a page beside the Hold button, not inside it (#892): the one
-    // on show filled, the rest rings.
+    // A dot a page, the one on show filled, the rest rings: under the
+    // stage they count, and not by the Hold button (#905: beside it, over
+    // the favorites' own, they read as two rows of the same dots).
     const dots = () => [...document.querySelectorAll('[data-ambient-dots="stage"] .ring-inset')].map((dot) => dot.hasAttribute("data-on"));
     expect(dots()).toEqual([true, false]);
     const hold = screen.getByRole("button", { name: "Hold what's on show" });
+    expect(document.querySelectorAll('[data-ambient-dots="stage"]')).toHaveLength(1);
+    expect(document.querySelector('[data-ambient-stage] > span > [data-ambient-dots="stage"]')).not.toBeNull();
+    expect(document.querySelector("[data-ambient-foot] [data-ambient-dots]")).toBeNull();
     expect(hold.querySelector("[data-ambient-dots]")).toBeNull();
-    expect(hold.parentElement!.querySelector('[data-ambient-dots="stage"]')).not.toBeNull();
     tick(TICK_MS);
     expect(pages().map(([on]) => on)).toEqual(["on", "off"]);
     tick(TICK_MS);
@@ -700,15 +820,19 @@ describe("Ambient: more panels than fit take turns (#847)", () => {
     const stage = document.querySelector("[data-ambient-stage]")!;
     const button = screen.getByRole("button", { name: "Hold what's on show" });
     expect(button.getAttribute("aria-pressed")).toBe("false");
-    // A finger's height (#883: it was ten pixels), under the stage and not
-    // in it, saying what it does.
-    expect(button.className.split(" ")).toEqual(expect.arrayContaining(["h-11", "min-w-11"]));
+    // A button to press from a step away (#883: it was ten pixels; #905: a
+    // chip of 88 by 44 with small print): the recipe's wall size, under the
+    // stage and not in it, saying what it does.
+    expect(button.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[clamp(3rem,7vmin,4.5rem)]", "text-[length:clamp(1.05rem,2.4vmin,1.6rem)]", "min-w-[clamp(7rem,17vmin,11rem)]"]));
+    expect(button.className).not.toContain("btn-accent");
     expect(stage.contains(button)).toBe(false);
     expect(within(button).getByText("Hold")).toBeTruthy();
     fireEvent.click(screen.getByText("Riverside park reopens"));
     expect(stage.hasAttribute("data-held")).toBe(true);
     expect(button.getAttribute("aria-pressed")).toBe("true");
+    // Filled while it holds, so it's seen to from where it's read.
     expect(within(button).getByText("Held")).toBeTruthy();
+    expect(button.className.split(" ")).toContain("btn-accent");
     tick(6 * TICK_MS);
     expect(pages().map(([on]) => on)).toEqual(["on", "off"]);
     // A second tap lets it go.
@@ -802,12 +926,19 @@ describe("Ambient: favorites", () => {
     const { unmount } = render(<Ambient data={data({ appStatus: true })} apps={APPS} />);
     const links = () => within(screen.getByRole("navigation", { name: "Favorites" })).getAllByRole("link");
     expect(links().map((a) => a.textContent)).toEqual(["Plex", "Old NAS, down"]);
-    expect(links()[1].querySelector("[data-ambient-mark]")?.getAttribute("data-ambient-mark")).toBe("down");
+    // A ring round its tile (#905: the "red ring" was a dot at its corner).
+    const mark = () => links()[1].querySelector("[data-ambient-mark]")!;
+    expect(mark().getAttribute("data-ambient-mark")).toBe("down");
+    expect(mark().className).toContain("size-[var(--amb-fav-icon)]");
+    expect(mark().className.split(" ")).toContain("ring-status-down");
     expect(links()[0].querySelector("[data-ambient-mark]")).toBeNull();
     unmount();
     statuses.map.set("nas", { up: false, status: null, ms: 0, maintenance: true });
     render(<Ambient data={data({ appStatus: true })} apps={APPS} />);
     expect(links()[1].textContent).toBe("Old NAS, under maintenance");
+    // A broken ring, so the two read by shape as well as colour.
+    expect(mark().className.split(" ")).toEqual(expect.arrayContaining(["outline-dashed", "outline-status-info"]));
+    expect(mark().className).not.toContain("ring-status-down");
   });
 
   // #892: seventeen wrapped onto a second row that took the week's and the
@@ -921,6 +1052,7 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     });
   };
   const box = () => document.querySelector<HTMLElement>("[data-ambient-week]")!.parentElement!;
+  const view = () => document.querySelector<HTMLElement>(".ambient")!;
   const foot = () => document.querySelector<HTMLElement>("[data-ambient-foot]");
   const days = () => [...document.querySelectorAll<HTMLElement>("[data-ambient-week] [data-day]")];
   const panels = () => [...document.querySelectorAll('[data-ambient-page="on"] [data-ambient-panel]')].map((p) => p.getAttribute("data-ambient-panel"));
@@ -983,11 +1115,14 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     }
   });
 
-  // The review of #904: a hold stops the pages turning, and with them it
-  // stopped "the next turn": a week kept until then stayed at the height
-  // it stood at without its events, and Coming up with nothing in it stayed
-  // beside it, for as long as the hold did.
-  it("lets go at the clock's next tick under a hold too, with the pages still held", () => {
+  // #905: "keeps what's on show" wasn't quite true. Under a hold the clock
+  // went on counting, so what waits for a turn was let go at the next tick
+  // all the same: the panels grew, a list lost a page, a note was set
+  // again. And what a slow calendar brought was drawn in under the finger.
+  // A hold now keeps all of it: what comes while it lasts joins the screen
+  // when it's let go, and what waits for a turn waits for the first one
+  // after that. (A hold lets go by itself, so nothing is kept for good.)
+  it("keeps everything on show under a hold: what comes waits for it to be let go, and for the turn after", () => {
     const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
       return this.hasAttribute("data-ambient-week-box") ? 182 : 0;
     });
@@ -995,20 +1130,54 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
       const five = [news, comingUp, note, numbers, { ...note, id: "more", title: "More rules" }];
       const none = { countdowns: [], events: data().events!.slice(0, 2), panels: five };
       const { rerender } = render(<Ambient data={data({ ...stillRead, countdowns: [], panels: five })} apps={APPS} />);
-      fireEvent.click(screen.getByRole("button", { name: "Hold what's on show" }));
+      const hold = screen.getByRole("button", { name: "Hold what's on show" });
+      fireEvent.click(hold);
+      const shown = panels();
+      // The calendar answers while the screen is held: nothing of it is
+      // drawn yet, however many ticks go by.
       rerender(<Ambient data={data(none)} apps={APPS} />);
+      for (let i = 0; i < 4; i++) {
+        tick(TICK_MS);
+        expect(screen.getAllByText("Reading the calendar…").length).toBeGreaterThan(0);
+        expect(within(days()[0]).queryByText("Lunch")).toBeNull();
+        expect(box().getAttribute("data-ambient-week-box")).toBe("reading");
+        expect(panels()).toEqual(shown);
+        expect(document.querySelector("[data-ambient-stage]")!.hasAttribute("data-held")).toBe(true);
+      }
+      // Let go, its events are on the week, which is kept as tall as it
+      // stood, with Coming up beside it, until the next turn.
+      fireEvent.click(hold);
+      expect(within(days()[0]).getByText("Lunch")).toBeTruthy();
+      expect(box().getAttribute("data-ambient-week-box")).toBe("held");
       expect(box().style.height).toBe("182px");
       expect(screen.getByRole("region", { name: "Coming up" })).toBeTruthy();
-      const shown = panels();
       tick(TICK_MS);
       expect(box().hasAttribute("data-ambient-week-box")).toBe(false);
       expect(box().style.height).toBe("");
       expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
-      // Still held: the page that was on show is, however long.
-      expect(document.querySelector("[data-ambient-stage]")!.hasAttribute("data-held")).toBe(true);
-      tick(4 * TICK_MS);
-      expect(panels()[0]).toBe(shown[0]);
-      expect(document.querySelector("[data-ambient-stage]")!.hasAttribute("data-held")).toBe(true);
+    } finally {
+      tall.mockRestore();
+    }
+  });
+
+  it("doesn't let go under a hold of what waits for a turn, nor close the foot's room", async () => {
+    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-ambient-week-box") ? 182 : 0;
+    });
+    try {
+      // Its events came before the hold: the week is kept until a turn.
+      const { rerender } = render(<Ambient data={four(stillRead)} apps={APPS} />);
+      rerender(<Ambient data={four()} apps={APPS} />);
+      expect(box().style.height).toBe("182px");
+      fireEvent.click(screen.getByRole("button", { name: "Hold what's on show" }));
+      tick(5 * TICK_MS);
+      expect(box().getAttribute("data-ambient-week-box")).toBe("held");
+      expect(box().style.height).toBe("182px");
+      // The first turn after it's let go.
+      fireEvent.click(screen.getByRole("button", { name: "Hold what's on show" }));
+      expect(box().style.height).toBe("182px");
+      tick(TICK_MS);
+      expect(box().style.height).toBe("");
     } finally {
       tall.mockRestore();
     }
@@ -1171,20 +1340,21 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     prefs.loaded = true;
   });
 
-  it("stands the hint in the room the foot starts with, and keeps the hint's own from the first turn", async () => {
+  it("stands the hint in the room the foot starts with, and keeps the hint's own once the page is set", async () => {
     const { unmount } = load(four(), []);
     expect(screen.getByText(/^Pin apps as favorites/)).toBeTruthy();
     expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    // A moment after the page is set, before the stage and the foot are
+    // first shown (#905: at the first turn, ten seconds in, where the
+    // panels were seen to grow). Two lines' room, or the Hold button's,
+    // whether it runs to them or not: where the page was marked as having
+    // nothing pinned, the same room it started with.
     await settle();
-    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
-    tick(TICK_MS);
-    // Two lines' room, or the Hold button's, whether it runs to them or
-    // not: where the page was marked as having nothing pinned, the same
-    // room it started with.
+    expect(view().hasAttribute("data-ambient-ready")).toBe(false);
     expect(foot()!.className).not.toContain("--amb-foot-room");
     expect(foot()!.className).toContain("wall:min-h-[var(--amb-hint-row)]");
     unmount();
-    // With nothing taking turns, a moment after the page is set.
+    // With nothing taking turns, the same.
     load(three(), []);
     expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
     await settle();
@@ -1330,7 +1500,7 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
 
   // The room is a row whose names take two lines: with one line's, a
   // longer name pushed the panels up when the favorites came.
-  it("stands the favorites in the same room, which closes up to them at the first turn", async () => {
+  it("stands the favorites in the same room, which closes up to them before they're first shown", async () => {
     prefs.favorites = [];
     prefs.loaded = false;
     const { rerender } = render(<Ambient data={four()} apps={APPS} />);
@@ -1339,18 +1509,68 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     prefs.favorites = ["plex", "gone", "nas"];
     prefs.loaded = true;
     rerender(<Ambient data={four()} apps={APPS} />);
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
     await settle();
     expect(screen.getByRole("navigation", { name: "Favorites" })).toBeTruthy();
+    expect(foot()!.className).not.toContain("--amb-foot-room");
+    expect(view().hasAttribute("data-ambient-ready")).toBe(false);
+    // While a calendar is still being read, the room waits for it, or for
+    // the first turn.
+    cleanup();
+    load(four(stillRead), ["plex", "gone", "nas"]);
+    await settle();
     expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
     tick(TICK_MS);
-    expect(screen.getByRole("navigation", { name: "Favorites" })).toBeTruthy();
     expect(foot()!.className).not.toContain("--amb-foot-room");
+  });
+
+  // Once the view is on show, what the foot still keeps goes at a turn,
+  // not the moment a late calendar answers: nothing moves under the eye.
+  it("lets the foot's room go at the next turn when a calendar answers after the view is on show", async () => {
+    const drawn = load(four(stillRead), ["plex", "gone", "nas"]);
+    await settle();
+    tick(READY_MS);
+    expect(view().hasAttribute("data-ambient-ready")).toBe(true);
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    drawn.rerender(<Ambient data={four()} apps={APPS} />);
+    await settle();
+    tick(SETTLE_MS);
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-foot-room)]");
+    tick(TICK_MS);
+    expect(foot()!.className).not.toContain("--amb-foot-room");
+  });
+
+  // #905: the Hold button came a moment after the line about pinning, and
+  // pushed it aside.
+  it("keeps the Hold button's place beside the line about pinning from the start, with as much at its other end", async () => {
+    const { unmount } = load(four(), []);
+    const line = screen.getByText(/^Pin apps as favorites/);
+    const row = line.parentElement!;
+    const ends = () => [row.querySelector("[data-ambient-balance]"), row.lastElementChild] as const;
+    // Something turns: the button is in its place, and its like, unseen,
+    // at the other end.
+    expect(ends()[0]!.className.split(" ")).toContain("invisible");
+    expect(within(ends()[1] as HTMLElement).getByRole("button", { name: "Hold what's on show" })).toBeTruthy();
+    unmount();
+    // Nothing turns: its place is kept, unseen and unsaid, on both sides,
+    // until it's plain that nothing will; the line is in the middle either
+    // way.
+    load(three(), []);
+    const kept = screen.getByText(/^Pin apps as favorites/).parentElement!;
+    expect(screen.queryByRole("button", { name: "Hold what's on show" })).toBeNull();
+    expect(kept.querySelector("[data-ambient-balance]")).not.toBeNull();
+    expect(kept.lastElementChild!.className.split(" ")).toContain("invisible");
+    expect(kept.lastElementChild!.getAttribute("aria-hidden")).toBe("true");
+    expect(kept.lastElementChild!.textContent).toBe("Hold");
+    await settle();
+    expect(kept.querySelector("[data-ambient-balance]")).toBeNull();
+    expect(kept.lastElementChild).toBe(screen.getByText(/^Pin apps as favorites/));
   });
 
   it("keeps the Hold button's room on a board with panels and no apps to pin, until it's plain nothing turns", async () => {
     // Nothing turns: its room is there with the page, and goes a moment after.
     const { unmount } = render(<Ambient data={three({ favorites: false })} apps={APPS} />);
-    expect(foot()!.className).toContain("wall:min-h-11");
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-hold)]");
     expect(screen.queryByRole("button", { name: "Hold what's on show" })).toBeNull();
     await settle();
     expect(foot()).toBeNull();
@@ -1358,7 +1578,7 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     // Not while a calendar is still being read: what it brings may turn.
     const pending = render(<Ambient data={three({ favorites: false, ...stillRead })} apps={APPS} />);
     await settle();
-    expect(foot()!.className).toContain("wall:min-h-11");
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-hold)]");
     // But not for good (the review of #904: an empty box a finger high
     // stayed at the foot of the screen for as long as anything was slow).
     tick(SETTLE_MOST_MS);
@@ -1366,14 +1586,14 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     pending.unmount();
     // And what's only slow isn't waited on at all.
     const slow = render(<Ambient data={three({ favorites: false, late: true })} apps={APPS} />);
-    expect(foot()!.className).toContain("wall:min-h-11");
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-hold)]");
     await settle();
     expect(foot()).toBeNull();
     slow.unmount();
     // Where something turns, the button stands in it.
     render(<Ambient data={four({ favorites: false })} apps={APPS} />);
     await settle();
-    expect(foot()!.className).toContain("wall:min-h-11");
+    expect(foot()!.className).toContain("wall:min-h-[var(--amb-hold)]");
     expect(screen.getByRole("button", { name: "Hold what's on show" })).toBeTruthy();
   });
 });
@@ -1414,7 +1634,11 @@ describe("Ambient: a board with little on it fills the screen (#904)", () => {
     const under = screen.getByRole("list", { name: "World clocks" }).parentElement!;
     expect(under.className).toContain("flex w-full flex-wrap");
     expect(under.querySelector("[data-ambient-ring]")).not.toBeNull();
-    expect(view().style.getPropertyValue("--amb-rest")).toBe("27");
+    // A line that can't be read is set by the clock's size there (#905: it
+    // was small print under a clock a third of the screen tall), and has
+    // its room.
+    expect(view().style.getPropertyValue("--amb-rest")).toBe("30");
+    expect(screen.getByText("Can't read the calendar").className).toContain("var(--amb-cu)");
     beside.unmount();
     // And a clock alone.
     render(<Ambient data={bare()} apps={APPS} />);

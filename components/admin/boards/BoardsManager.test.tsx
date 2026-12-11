@@ -400,7 +400,11 @@ describe("Boards & widgets: how a board opens as a kiosk (#649)", () => {
       within(within(settings).getByRole("list", { name }))
         .getAllByRole("listitem")
         .map((li) => li.textContent);
-    expect(items("Ambient shows")).toEqual(["Favorites. The apps pinned on the tablet, large, to open from the wall."]);
+    // The clock first, which no card on this board says is drawn (#905).
+    expect(items("Ambient shows")).toEqual([
+      "The clock and the date. Always, large, whatever the board shows.",
+      "Favorites. The apps pinned on the tablet, large, to open from the wall.",
+    ]);
     expect(items("It leaves out")).toEqual([
       "Greeting. The clock and the date take its place.",
       "Applications. Apps are for pressing, so the favorites pinned on the tablet stand in for them.",

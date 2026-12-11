@@ -105,49 +105,68 @@ here.
     across a tablet on its side and down one upright. A day with more on
     than fits lists a few of its events at a time and turns to the rest,
     saying which are on show ("3–4 of 10"); a week too full to read beside
-    the panels takes the screen in its turn. A quiet week is a week of
-    weather; with no weather either, "Nothing on this week" is a line under
-    the date. An event that lasts several days is on each of them.
+    the panels takes the screen in its turn. On a tablet on its side, a
+    week with something on has close to half the room under the clock, so
+    a long name isn't cut short over panels with room to spare. A quiet
+    week is a week of weather, each day's sky said in words where its row
+    is as wide as the screen; with no weather either, "Nothing on this
+    week" is a line under the date. An event that lasts several days is on
+    each of them.
   - **The news is on it**: a feed's headlines, large, a page at a time with
     the feed they're from and their age, turning over on their own. A feed
     with nothing in it yet has no panel, and isn't called unreadable.
   - **So is the rest**: a notes card, world clocks beside the clock, and
     integration tiles, API cards and system stats as large numbers with
-    their names. Apps and bookmarks are for pressing, so the favorites
-    pinned on the tablet stand in for them: every one of them, in one row
-    that takes turns when there are more than it holds, with a red ring on
-    one whose app is down. A tablet with none pinned says how to have them.
+    their names, under **At a glance**. Applications and bookmarks cards
+    are for pressing, so they aren't drawn. The apps pinned as favorites
+    on the tablet are, large: every one of them, in one row that takes
+    turns when there are more than it holds, with a red ring round the
+    tile of one whose app is down. A tablet with none pinned says how to
+    have them.
   - **The layout follows what there is.** One panel fills the width, two or
     three share it, and more than fit take turns; a long list turns its own
-    pages, evenly, rather than being cut off or shrunk, and lists side by
-    side turn together. Text stays at a size to read across a room, and a
-    short note is set large enough to fill its panel. On a tablet on its
-    side the clock, the world clocks, the weather and the ring share one
-    row, on a 4:3 screen too; upright they take two. **Hold**, a full-size
-    button at the foot of the screen, keeps what's on show. With reduced
-    motion they swap without sliding.
+    pages, evenly, rather than dropping what doesn't fit or shrinking, and
+    lists side by side turn together. Dots say which page is on: under the
+    panels, beside a panel's heading, and under the favorites. Text stays
+    at a size to read across a room (a very long headline or event name is
+    shortened), and a short note is set large enough to fill its panel.
+    What room a list has left over is shared out between its items, and a
+    wide panel sets them side by side, so no panel is a list at the top of
+    an empty box. On a tablet on its side the clock, the world clocks, the
+    weather and the ring share one row, on a 4:3 screen too; upright they
+    take two; with none of them on the board, the date stands across from
+    the time.
+  - **Hold keeps what's on show.** A tap on the panels, or on **Hold**, a
+    large button at the foot of the screen, stops everything that takes
+    turns. Until you tap again, or two minutes pass, the screen stays laid
+    out as it is and lists what it listed, with only the clocks and the
+    status ring going on: what a calendar or a feed brings meanwhile joins
+    it then. With reduced motion, pages swap without sliding.
   - **A board with little on it fills the screen too.** With no panels and
     nothing on the week, the clock and the date are set large: in the
     middle of the screen where they're all there is, and otherwise over a
     week of weather that takes the rest of it, each day with its sky in
     words and its high and low.
-  - **It doesn't wait for what's slow.** The clock is up at once; a
-    calendar, feed or service slower than a second joins the screen when
-    it answers. A calendar or a feed keeps its place until then and says
-    it's being read: the week stands as tall as an ordinary week, and the
-    favorites and the Hold button have their room from the start. So
-    nothing moves when the events arrive, or when the status ring or the
-    favorites do. A week that turns out much fuller or emptier than most
+  - **It doesn't wait for what's slow.** The clock is up at once, and the
+    week, the panels and the favorites a moment later, once they've been
+    laid out for the tablet's screen, so they're first shown as they'll
+    stay. A calendar, feed or service slower than a second joins the screen
+    when it answers. A calendar or a feed keeps its place until then and
+    says it's being read: the week stands as tall as an ordinary week, and
+    the favorites have their room from the start, so little moves when the
+    events arrive, or when the status ring or the favorites do. A week that turns out much fuller or emptier than most
     takes its own room when the pages next turn, not while you're reading.
   - **It says when something's wrong**: "Can't read the calendar" in place
     of a quiet week, and the same for a feed.
   - **On every kiosk, a corner reached with the keyboard shows its ring in
     the corner itself**, small and out of the board's way, where it was
     drawn over whatever the board had there (the clock's first digit, on
-    this view). Held with a finger or the mouse, it's as it was.
+    this view), and the ring is plain to see. **Skip to content** is
+    tucked into the corner on a kiosk too. Held with a finger or the
+    mouse, a corner is as it was.
   - **A board's settings say what Ambient shows** of that board and what it
     leaves out, each with why, with a link to see it. (#847, #883, #892,
-    #904)
+    #904, #905)
 - **Connect a service lists services by kind**: network, storage and
   containers, media, then downloads. It opens on the first one you haven't
   connected rather than on Sonarr. Until you've put the Integrations page's

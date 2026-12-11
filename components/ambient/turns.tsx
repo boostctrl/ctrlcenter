@@ -26,6 +26,13 @@ import { AMBIENT_DAY_LISTED, inPages, nextTurn, panelColumns, type Turn } from "
 // Where even the week and one row of panels can't both be read, the week
 // takes its turn with them. A tap holds what's on show; reduced motion
 // swaps without moving (.ambient-turn).
+//
+// All of it is measured, so none of it is known until the view's script has
+// run. Until it has, and the fonts are in, the stage and the foot are kept
+// out of sight (useReady, and .ambient in the stylesheet): what the screen
+// first shows of them is what stays, where it used to show a guess and then
+// set it right (#905: a full week drawn squeezed beside the panels, then
+// taking the screen; text set small, then large). The clock never waits.
 
 // How long a list's page stays, how many of those a page of panels stays at
 // the least, and how long a tap holds before it lets go by itself (so a
@@ -33,6 +40,11 @@ import { AMBIENT_DAY_LISTED, inPages, nextTurn, panelColumns, type Turn } from "
 export const TICK_MS = 10_000;
 const PAGE_TICKS = 2;
 export const HOLD_MS = 2 * 60_000;
+// How long the fonts are waited for before the view is measured for good
+// and shown, and how long after that it's given to come to rest: long
+// enough for what a measure sets off to be drawn and measured again.
+export const FONTS_MOST_MS = 1_500;
+export const READY_MS = 250;
 // A week that would take more turns than this to read through while it
 // shares the stage has the stage to itself in its turn instead, where each
 // day lists more at a time. Where that would save it more than a turn or
@@ -59,18 +71,37 @@ type Clock = {
   held: boolean;
   turning: boolean;
   // How many times it has ticked since the page came up. A hold stops the
-  // pages turning, not the count: what's kept until the next turn is let go
-  // then all the same, so nothing is kept for as long as a hold lasts.
+  // count with the pages (#905: what was kept until the next turn was let go
+  // under a hold all the same, so the panels grew and their lists were set
+  // again while "held"): a hold keeps what's on show, all of it, and what
+  // waits for a turn waits for the first one after it.
   ticks: number;
   toggle: () => void;
   // Whatever takes turns joins with what it does at each tick, and leaves
   // with null.
   join: (id: string, tick: (() => void) | null) => void;
-  // The stage's pages, for the dots beside the Hold button.
-  stage: { count: number; at: number };
-  show: (count: number, at: number) => void;
+  // The view has been measured with its fonts in, and has come to rest.
+  ready: boolean;
 };
-const ClockContext = createContext<Clock>({ held: false, turning: false, ticks: 0, toggle: () => {}, join: () => {}, stage: { count: 0, at: 0 }, show: () => {} });
+const ClockContext = createContext<Clock>({ held: false, turning: false, ticks: 0, toggle: () => {}, join: () => {}, ready: true });
+
+// Runs `then` once the page's fonts are in, or after FONTS_MOST_MS without
+// them: text is measured for good only then. Gives what undoes it.
+export function whenFontsIn(then: () => void): () => void {
+  let over = false;
+  const go = () => {
+    if (over) return;
+    over = true;
+    clearTimeout(most);
+    then();
+  };
+  const most = setTimeout(go, FONTS_MOST_MS);
+  void (document.fonts?.ready ?? Promise.resolve()).then(go);
+  return () => {
+    over = true;
+    clearTimeout(most);
+  };
+}
 
 export function Turning({ children }: { children: ReactNode }) {
   const [held, setHeld] = useState(false);
@@ -83,9 +114,10 @@ export function Turning({ children }: { children: ReactNode }) {
     setTurning(turners.current.size > 0);
   }, []);
   useEffect(() => {
-    if (!turning) return;
+    // Nothing ticks under a hold; let go, the next turn is a whole tick on.
+    if (!turning || held) return;
     const timer = setInterval(() => {
-      if (!held) for (const tick of [...turners.current.values()]) tick();
+      for (const tick of [...turners.current.values()]) tick();
       setTicks((was) => was + 1);
     }, TICK_MS);
     return () => clearInterval(timer);
@@ -97,10 +129,42 @@ export function Turning({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [held]);
   const toggle = useCallback(() => setHeld((was) => !was), []);
-  const [stage, setStage] = useState({ count: 0, at: 0 });
-  const show = useCallback((count: number, at: number) => setStage((was) => (was.count === count && was.at === at ? was : { count, at })), []);
-  const clock = useMemo(() => ({ held: held && turning, turning, ticks, toggle, join, stage, show }), [held, turning, ticks, toggle, join, stage, show]);
+  // Ready a moment after the fonts are in: what's measured before that is
+  // measured again with them.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const undo = whenFontsIn(() => {
+      timer = setTimeout(() => setReady(true), READY_MS);
+    });
+    return () => {
+      undo();
+      clearTimeout(timer);
+    };
+  }, []);
+  const clock = useMemo(() => ({ held: held && turning, turning, ticks, toggle, join, ready }), [held, turning, ticks, toggle, join, ready]);
   return <ClockContext value={clock}>{children}</ClockContext>;
+}
+
+// Whether the view has been measured and has come to rest: the stage and
+// the foot are shown from then (.ambient, in the stylesheet).
+export function useReady(): boolean {
+  return useContext(ClockContext).ready;
+}
+
+// What the view is drawn from, kept as it was for as long as a hold lasts
+// (#905): what a slow calendar or the ten-minute refresh brings while the
+// screen is held joins it when the hold is let go, not under the finger.
+export function useHeldAs<V extends Record<string, unknown>>(value: V): V {
+  const { held } = useContext(ClockContext);
+  const [was, setWas] = useState({ held: false, value });
+  if (!held) {
+    const same = Object.keys(value).every((part) => Object.is(value[part], was.value[part]));
+    if (was.held || !same) setWas({ held: false, value });
+    return value;
+  }
+  if (!was.held) setWas({ held: true, value: was.value });
+  return was.value;
 }
 
 // Takes turns while `active`: `tick` runs every TICK_MS, unless held.
@@ -195,7 +259,8 @@ export const pageAt = (turn: number, pages: number, cycle: number): number => (p
 // of its own to turn through: the stage keeps it on show until it has.
 export function useTurn(id: string, pages: number): { turn: number; cycle: number } {
   const { turn, cycle, report } = useContext(TurnsContext);
-  useEffect(() => {
+  // Before the screen is drawn: how the stage is laid out follows from it.
+  useLayoutEffect(() => {
     report(id, pages);
     return () => report(id, 0);
   }, [id, pages, report]);
@@ -219,21 +284,33 @@ function pagesIn(el: HTMLElement): number {
   return Math.max(1, Math.floor((end.right - el.getBoundingClientRect().left - 1) / (width + gap)) + 1);
 }
 
+// How many columns a page of the list has: as many as the stylesheet's
+// least width for one goes into it (--page-columns: "1", or "12em").
+function columnsOf(list: HTMLElement): number {
+  const style = getComputedStyle(list);
+  const count = parseInt(style.columnCount, 10);
+  if (count > 0) return count;
+  const least = parseFloat(style.columnWidth);
+  const gap = parseFloat(style.columnGap) || 0;
+  return least > 0 ? Math.max(1, Math.floor((list.clientWidth + gap) / (least + gap))) : 1;
+}
+
 // Shares a list's items evenly over the pages it takes (#883: Coming up's
 // second page held one item, the numbers' a lone "412 W"): as many to a
 // page as to any other, give or take one, and within a page as many to a
-// column, each column ended where its share is. Says whether that came
-// out, and leaves the list as it found it when it didn't: where a column's
-// share is taller than the column, or the browser doesn't end a column on
-// request.
+// column, each column ended where its share is. On one page too (#905:
+// four things coming up stood three in one column and one in the next, and
+// two stood one over the other beside an empty half). Says whether that
+// came out, and leaves the list as it found it when it didn't: where a
+// column's share is taller than the column, or the browser doesn't end a
+// column on request.
 function spread(list: HTMLElement, pages: number): boolean {
   const items = [...list.children] as HTMLElement[];
   const origin = list.getBoundingClientRect().left;
   const stride = list.clientWidth + (parseFloat(getComputedStyle(list).columnGap) || 0);
   const pageOf = (item: HTMLElement) => Math.floor((item.getBoundingClientRect().left - origin + 1) / stride);
-  // How many columns a page has: as many as the first, which is full.
-  const columns = new Set(items.filter((item) => pageOf(item) === 0).map((item) => Math.round(item.getBoundingClientRect().left))).size;
-  if (pages < 2 || columns === 0 || items.some((item) => item.getClientRects().length > 1)) return false;
+  const columns = columnsOf(list);
+  if ((pages < 2 && columns < 2) || items.length < 2 || items.some((item) => item.getClientRects().length > 1)) return false;
   const share = (of: number, over: number, at: number) => Math.floor(of / over) + (at < of % over ? 1 : 0);
   const firsts: number[] = [];
   let next = 0;
@@ -246,7 +323,7 @@ function spread(list: HTMLElement, pages: number): boolean {
       if (inColumn > 0 && next < items.length) items[next - 1].style.breakAfter = "column";
     }
   }
-  const came = pagesIn(list) === pages && firsts.every((first, page) => first < items.length && pageOf(items[first]) === page);
+  const came = pagesIn(list) === pages && !cut(list) && firsts.every((first, page) => first < items.length && pageOf(items[first]) === page);
   if (!came) for (const item of items) item.style.breakAfter = "";
   return came;
 }
@@ -277,25 +354,63 @@ function balance(list: HTMLElement, pages: number): void {
 // next, a line or two alone there.
 const cut = (list: HTMLElement) => [...list.children].some((item) => item.getClientRects().length > 1);
 
-// The items of a list whose every page gives each a column to itself: one
-// item a page, or one beside another. Not one alone in the last column of
-// a page whose others hold more, which stays level with them.
-function alone(list: HTMLElement): HTMLElement[] {
-  const origin = list.getBoundingClientRect().left;
-  const stride = list.clientWidth + (parseFloat(getComputedStyle(list).columnGap) || 0);
-  const pages = new Map<number, Map<number, HTMLElement[]>>();
+// The list's columns as they're drawn, each with its items, and how much
+// of its height they leave under them.
+function columnsDrawn(list: HTMLElement): { items: HTMLElement[]; spare: number }[] {
+  const box = list.getBoundingClientRect();
+  const byLeft = new Map<number, HTMLElement[]>();
   for (const item of [...list.children] as HTMLElement[]) {
     const left = Math.round(item.getBoundingClientRect().left);
-    const page = Math.floor((left - origin + 1) / stride);
-    const columns = pages.get(page) ?? new Map<number, HTMLElement[]>();
-    columns.set(left, [...(columns.get(left) ?? []), item]);
-    pages.set(page, columns);
+    byLeft.set(left, [...(byLeft.get(left) ?? []), item]);
   }
-  // Only where every page is so: a page of one left over after pages of
-  // several stays at the top with them, or the list would jump from top to
-  // middle as it turns.
-  const each = [...pages.values()];
-  return each.every((columns) => [...columns.values()].every((column) => column.length === 1)) ? each.flatMap((columns) => [...columns.values()].flat()) : [];
+  return [...byLeft.values()].map((items) => ({
+    items,
+    spare: box.bottom - items[items.length - 1].getBoundingClientRect().bottom - (items[0].getBoundingClientRect().top - box.top),
+  }));
+}
+
+// How far apart, at the most, two items of a list are moved by the room
+// their box has left over, in ems of its text: past that they'd read as
+// two things adrift, not as a list, and the rest goes over and under them.
+const AIR_MOST = 1.4;
+
+// What a list's box has left over once its text is as large as it goes is
+// shared out, so a panel isn't a list at the top of an empty box (#905:
+// two things coming up over a blank third, a headline alone over a blank
+// half). A list's items stand evenly down each column, with as much room
+// over the first and under the last as between two, or more where that
+// would part them too far (AIR_MOST): one alone stands in the middle. A
+// note is words to read down, so it keeps its own spacing and stands in
+// the middle of its box as it is. Undone where it would turn a page more.
+function air(list: HTMLElement, items: boolean, pages: number): void {
+  const columns = columnsDrawn(list);
+  if (columns.length === 0) return;
+  // A list cut short to even its pages (balance) stands in the middle of
+  // the box it was cut from: moved down, as tall as it was.
+  const short = parseFloat(list.style.bottom) || 0;
+  let down = short / 2;
+  if (items) {
+    const most = AIR_MOST * (parseFloat(getComputedStyle(list).fontSize) || 0);
+    // Each column by its own room. A full column has none, so it stands
+    // where it is, filling its box: nothing on another page can be seen to
+    // jump from it.
+    for (const column of columns) {
+      // A hair short of it all, so a rounded pixel doesn't end the column early.
+      const spare = column.spare - 1;
+      const between = Math.floor(Math.min(spare / (column.items.length + 1), most));
+      const over = Math.floor((spare - between * (column.items.length - 1)) / 2);
+      if (over < 1) continue;
+      column.items.forEach((item, i) => (item.style.paddingTop = `${i === 0 ? over : between}px`));
+    }
+    if (pagesIn(list) !== pages || cut(list)) for (const item of [...list.children] as HTMLElement[]) item.style.paddingTop = "";
+  } else {
+    // By its tallest column, so its columns start level.
+    down += Math.max(0, Math.min(...columns.map((column) => column.spare))) / 2;
+  }
+  down = Math.floor(down);
+  if (down < 1) return;
+  list.style.top = `${down}px`;
+  list.style.bottom = `${short - down}px`;
 }
 
 // Sets a panel's text to the size that fills it (#883), and says how many
@@ -304,14 +419,16 @@ function alone(list: HTMLElement): HTMLElement[] {
 // instead, where it used to shrink the text to a dashboard's. From there,
 // the largest size, up to the most (--amb-text-most), that takes no more
 // pages: so a short note is set large, not left in a corner of its card.
-// What still takes several pages is shared evenly over them.
+// What still takes several pages is shared evenly over them, and what room
+// is left over is shared out too (air, above).
 function fit(body: HTMLElement, list: HTMLElement): number {
   // From the list as the stylesheet has it.
+  list.style.top = "";
   list.style.bottom = "";
   list.style.removeProperty("--amb-lines");
   for (const item of [...list.children] as HTMLElement[]) {
     item.style.breakAfter = "";
-    delete item.dataset.alone;
+    item.style.paddingTop = "";
   }
   // Off a wall, and wherever nothing can be measured, the stylesheet's
   // size stands and the list is whole.
@@ -350,10 +467,8 @@ function fit(body: HTMLElement, list: HTMLElement): number {
   }
   // A list's items are shared out by count. A note's blocks aren't alike (a
   // heading isn't to end a column), so it's evened by height.
-  if (pages > 1 && !(items && spread(list, pages))) balance(list, pages);
-  // One to a column stands in the middle of it (#892: a headline a page sat
-  // at the top of a half-empty panel), where every page shows them so.
-  if (items) for (const item of alone(list)) item.dataset.alone = "";
+  if (!(items && spread(list, pages))) balance(list, pages);
+  air(list, items, pagesIn(list));
   return pagesIn(list);
 }
 
@@ -394,9 +509,9 @@ function usePages(id: string): { body: RefObject<HTMLDivElement | null>; list: R
 export function Dots({ count, at, of }: { count: number; at: number; of?: string }) {
   if (count < 2) return null;
   return (
-    <span aria-hidden data-ambient-dots={of} className="flex shrink-0 items-center gap-[clamp(5px,0.8vmin,8px)]">
+    <span aria-hidden data-ambient-dots={of} className="flex shrink-0 items-center gap-[var(--amb-dot-gap)]">
       {Array.from({ length: Math.min(count, 8) }, (_, i) => (
-        <span key={i} data-on={i === at % 8 ? "" : undefined} className="relative size-[clamp(8px,1.1vmin,11px)] rounded-full ring-[1.5px] ring-fg/60 ring-inset">
+        <span key={i} data-on={i === at % 8 ? "" : undefined} className="relative size-[var(--amb-dot)] rounded-full ring-[1.5px] ring-fg/60 ring-inset wall:ring-2">
           <span className={`ambient-turn absolute inset-0 rounded-full bg-fg/80 ${i === at % 8 ? "" : "opacity-0"}`} />
         </span>
       ))}
@@ -438,10 +553,16 @@ export function Panel({
       data-ambient-panel={id}
       className="ambient-panel glass-card min-w-0 p-[2vmin] [--surface-lift:0px] wall:min-h-0"
     >
-      <div ref={body} className="ambient-panel-body flex flex-col gap-[1.1vmin] wall:h-full wall:min-h-0">
+      <div ref={body} data-prose={list ? undefined : ""} className="ambient-panel-body flex flex-col gap-[1.1vmin] wall:h-full wall:min-h-0">
         {title && (
           // The same size on every card, whatever size its text is set at.
-          <h2 className="truncate text-[length:max(calc(0.72*var(--amb-text)),0.75rem)] leading-tight font-bold tracking-[0.16em] text-ink-60 uppercase">
+          // It stops short of the dots beside it, where its list has pages.
+          <h2
+            className={`truncate text-[length:max(calc(0.72*var(--amb-text)),0.75rem)] leading-tight font-bold tracking-[0.16em] text-ink-60 uppercase ${
+              pages > 1 ? "wall:mr-[calc(var(--dots)*var(--amb-dot)+(var(--dots)-1)*var(--amb-dot-gap)+1.2vmin)]" : ""
+            }`}
+            style={{ "--dots": Math.min(pages, 8) } as CSSProperties}
+          >
             {title}
           </h2>
         )}
@@ -457,8 +578,14 @@ export function Panel({
           )}
         </div>
       </div>
-      {/* In the card's top edge, so they take no room from the list. */}
-      <span className="absolute top-[0.5vmin] right-[2vmin] hidden h-[1.5vmin] items-center wall:flex">
+      {/* Beside the heading, level with it (#905: they were a few pixels in
+          the card's top edge); on a card without one, in its top edge, so
+          they take no room from the words. */}
+      <span
+        className={`absolute right-[2vmin] hidden items-center wall:flex ${
+          title ? "top-[2vmin] h-[calc(1.25*max(0.72*var(--amb-text),0.75rem))]" : "top-[calc((2vmin-var(--amb-dot))/2)] h-[var(--amb-dot)]"
+        }`}
+      >
         <Dots count={pages} at={at} />
       </span>
     </section>
@@ -642,13 +769,6 @@ export function Stage({
   });
   useTicks("stage", turning, () => setTurn((was) => nextTurn(was, latest.current.pages, latest.current.stay)));
 
-  // Which page is on, for the dots beside the Hold button.
-  const { show } = clock;
-  useEffect(() => {
-    show(pages.length, on);
-    return () => show(0, 0);
-  }, [show, pages.length, on]);
-
   // A tap anywhere on the stage holds what's on show, and lets it go. The
   // Hold button does the same for a keyboard.
   const { toggle } = clock;
@@ -669,8 +789,15 @@ export function Stage({
   const filled = fill && alone;
   // The week's own height, up to what leaves a row of panels at ease; on a
   // stage too short for that, what it needs itself, which still leaves
-  // them their least.
+  // them their least. On a tablet on its side, a week with something on (or
+  // that may yet have) is never a strip over panels with room to spare
+  // (#905: a board with only a calendar was a short week, a name cut in
+  // it, over a Coming up of two things three times its height): it has
+  // most of half the stage (--amb-week-share), and a long name the lines
+  // that gives it. Its room while its calendar is read is the same, so
+  // nothing moves for it when the events come.
   const share = "max(var(--amb-week), calc(100% - var(--amb-panel) - var(--amb-gap)))";
+  const least = quiet ? "" : "wall-wide:min-h-[min(var(--amb-week-share),var(--share))]";
   return (
     <div
       ref={stage}
@@ -686,7 +813,7 @@ export function Stage({
           ref={weekBox}
           data-ambient-week-box={reserve ? "reading" : held ? "held" : undefined}
           style={{ "--share": share, ...(held && !alone && stands ? { height: stood.box } : {}) } as CSSProperties}
-          className={`flex flex-col wall:min-h-0 ${filled ? "flex-1" : alone ? "wall:max-h-full" : "wall:max-h-(--share) wall:shrink-0"}`}
+          className={`flex flex-col wall:min-h-0 ${filled ? "flex-1" : alone ? "wall:max-h-full" : `wall:max-h-(--share) wall:shrink-0 ${least}`}`}
         >
           {/* Always on show, so its days turn by the clock itself. */}
           <TurnsContext value={{ turn: turn.tick, cycle: counts.get(WEEK_ID) ?? 1, report }}>{week(alone, held)}</TurnsContext>
@@ -727,6 +854,12 @@ export function Stage({
           ))}
         </div>
       )}
+      {/* Which page of the stage is on, under it, in the gap before the
+          foot: where what they count is (#905: beside the Hold button, over
+          the favorites' own, they read as two rows of the same dots). */}
+      <span className="absolute top-full left-1/2 mt-[calc((var(--amb-gap)-var(--amb-dot))/2)] hidden -translate-x-1/2 wall:flex">
+        <Dots count={pages.length} at={on} of="stage" />
+      </span>
     </div>
   );
 }
@@ -741,37 +874,33 @@ export function useTicked(): boolean {
   return useContext(ClockContext).ticks > 0;
 }
 
-// The Hold button, with the stage's dots beside it (#892: they sat inside
-// it, as if part of what it does). A finger's height, and a tap on it holds
-// everything that takes turns, as a tap on the stage does. `ghost` is its
-// outline alone, unseen: as much room as it takes, for whatever has to
-// stand clear of it or balance it.
+// The Hold button (#905: it was a small chip with small print, where the
+// release note called it full-size): as tall as a thumb and as wide as its
+// word needs at a size to read from a step away, filled while it holds. A
+// tap on it holds everything that takes turns, as a tap on the stage does.
+// `ghost` is its outline alone, unseen: as much room as it takes, for
+// whatever has to stand clear of it or balance it, or to keep its place
+// until it's known that something turns.
 export function Hold({ ghost = false }: { ghost?: boolean }) {
-  const { held, turning, toggle, stage } = useContext(ClockContext);
-  if (!turning) return null;
-  const face = (
-    <span className={`${buttonClasses("ghost")} flex items-center gap-2.5 ${held ? "ring-2 ring-fg/40" : ""}`}>
-      <svg aria-hidden viewBox="0 0 12 12" className="size-3 fill-current">
-        {held ? <path d="M2.5 1.2v9.6L10.5 6z" /> : <path d="M2 1.5h3v9H2zM7 1.5h3v9H7z" />}
+  const { held, turning, toggle } = useContext(ClockContext);
+  if (!turning && !ghost) return null;
+  const face = `${buttonClasses(held && !ghost ? "primary" : "ghost", "wall")} min-w-[clamp(7rem,17vmin,11rem)] gap-[0.55em]`;
+  const inside = (
+    <>
+      <svg aria-hidden viewBox="0 0 12 12" className="size-[0.72em] shrink-0 fill-current">
+        {held && !ghost ? <path d="M2.5 1.2v9.6L10.5 6z" /> : <path d="M2 1.5h3v9H2zM7 1.5h3v9H7z" />}
       </svg>
       {/* The button's name says what it does; its state is aria-pressed. */}
-      <span aria-hidden>{held ? "Held" : "Hold"}</span>
-    </span>
+      <span aria-hidden>{held && !ghost ? "Held" : "Hold"}</span>
+    </>
   );
   return (
-    <div data-ambient-hold={ghost ? undefined : ""} className="hidden shrink-0 items-center gap-[1.5vmin] wall:flex">
-      <Dots count={stage.count} at={stage.at} of={ghost ? undefined : "stage"} />
+    <div data-ambient-hold={ghost ? undefined : ""} className="hidden shrink-0 items-center wall:flex">
       {ghost ? (
-        <span className="flex h-11 min-w-11 items-center justify-center">{face}</span>
+        <span className={face}>{inside}</span>
       ) : (
-        <button
-          type="button"
-          aria-pressed={held}
-          aria-label="Hold what's on show"
-          onClick={toggle}
-          className="flex h-11 min-w-11 items-center justify-center rounded-[var(--control-radius)]"
-        >
-          {face}
+        <button type="button" aria-pressed={held} aria-label="Hold what's on show" onClick={toggle} className={face}>
+          {inside}
         </button>
       )}
     </div>

@@ -154,6 +154,8 @@ describe("what the board's settings say it shows (#847)", () => {
     expect(out.status).toBe("Status checks are off, or no app is checked.");
     // Every row is in one list or the other.
     expect(plan.shows.length + plan.leavesOut.length).toBe(rows.length);
+    // Its header card says the clock is drawn.
+    expect(plan.clockUnsaid).toBe(false);
   });
 
   // #892: the settings said "Integration", where the view says "Sonarr".
@@ -188,7 +190,29 @@ describe("what the board's settings say it shows (#847)", () => {
       labels,
       { weather: true, status: true }
     );
-    expect(plan).toEqual({ shows: [{ id: "rules", label: "House rules", how: "A card of its own." }], leavesOut: [] });
+    // What a note becomes is said (#905: "A card of its own." said
+    // nothing), and so is the clock, which no card left on the board does.
+    expect(plan).toEqual({ shows: [{ id: "rules", label: "House rules", how: "Its words, large, in a panel of their own." }], leavesOut: [], clockUnsaid: true });
+  });
+
+  // #905: a board with only a calendar listed it, and nothing of the clock
+  // that takes the top of its screen.
+  it("says the clock is always drawn where no card on the board does", () => {
+    const of = (types: WidgetInstance["type"][], site = { weather: true, status: true }) => {
+      const list = types.map((type) => newInstance(type, type));
+      return ambientPlan(
+        list.map((w) => ({ id: w.id, type: w.type })),
+        list,
+        instanceLabels(list),
+        site
+      ).clockUnsaid;
+    };
+    expect(of([])).toBe(true);
+    expect(of(["favorites", "bookmarks"])).toBe(true);
+    expect(of(["clock"])).toBe(false);
+    expect(of(["favorites", "headerCard"])).toBe(false);
+    // A weather card with the weather off is left out, and says nothing.
+    expect(of(["weather"], { weather: false, status: false })).toBe(true);
   });
 });
 
@@ -210,7 +234,9 @@ describe("ambientWeek", () => {
     const days = ambientWeek(events, NOW, TZ);
     expect(days.map((d) => [d.label, d.short, d.date, d.dayOfMonth])).toEqual([
       ["Today", "Today", "Dec 5", 5],
-      ["Tomorrow", "Sun", "Dec 6", 6],
+      // By its weekday, as the rest are (#905: "Tomorrow" in a row and
+      // "Sun" in a column).
+      ["Sunday", "Sun", "Dec 6", 6],
       ["Monday", "Mon", "Dec 7", 7],
       ["Tuesday", "Tue", "Dec 8", 8],
       ["Wednesday", "Wed", "Dec 9", 9],
@@ -413,10 +439,15 @@ describe("large numbers", () => {
         ],
       })
     ).toEqual([
-      { name: "CPU", value: "37", unit: "%", detail: "This server" },
+      // Each with what it's a share of (#905: the CPU alone said its
+      // card's title there).
+      { name: "CPU", value: "37", unit: "%", detail: "of the processor" },
       { name: "Memory", value: "25", unit: "%", detail: "4.0 GB of 16 GB" },
       { name: "Data", value: "25", unit: "%", detail: "50 GB of 200 GB" },
     ]);
+    // Not how many cores: a signed-out kiosk isn't told the server's size.
+    const cpu = (cores: number) => statNumbers("This server", { source: "container", cpu: { percent: 5, cores }, memory: null, disks: [] })[0].detail;
+    expect(cpu(1.5)).toBe("of the processor");
   });
 });
 
@@ -660,7 +691,8 @@ describe("what a screen reader calls each panel", () => {
     expect(panelName({ kind: "news", id: "n", title: "Local news", items: [] })).toBe("Local news");
     expect(panelName({ kind: "note", id: "a", title: "", content: "x" })).toBe("Note");
     expect(panelName({ kind: "comingUp", id: "c" })).toBe("Coming up");
-    expect(panelName({ kind: "numbers", id: "x", items: [] })).toBe("Numbers");
+    // The numbers' heading too (#905: their card had none).
+    expect(panelName({ kind: "numbers", id: "x", items: [] })).toBe("At a glance");
   });
 
   it("tells apart two that share a name, and one named as the week is", () => {

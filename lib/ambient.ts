@@ -44,7 +44,7 @@ export const AMBIENT_FORMS: Record<WidgetType, { draws: string } | { leavesOut: 
   weather: { draws: "The weather beside the clock, and each day's forecast in the week." },
   status: { draws: "Status as a ring beside the clock." },
   calendar: { draws: "Its events on the week's seven days. Later ones are listed under Coming up." },
-  notes: { draws: "A card of its own." },
+  notes: { draws: "Its words, large, in a panel of their own." },
   feed: { draws: "Its headlines, large, a page at a time." },
   countdown: { draws: "Its dates, under Coming up." },
   worldClocks: { draws: "Its first six clocks, beside the large one." },
@@ -112,6 +112,11 @@ export function ambientParts(rows: readonly Row[]): AmbientParts {
 export type AmbientPlan = {
   shows: { id: string; label: string; how: string }[];
   leavesOut: { id: string; label: string; why: string }[];
+  // The clock is drawn whatever the board shows. Where no card on it says
+  // so (a clock, or the header card), the settings do (#905: a board with
+  // only a calendar listed the calendar, and nothing of the clock that
+  // takes the top of its screen).
+  clockUnsaid: boolean;
 };
 
 // Why a widget with nothing in it yet isn't drawn, or null when it has
@@ -147,7 +152,7 @@ export function ambientPlan(
   integrations: Readonly<Record<string, string>> = {}
 ): AmbientPlan {
   const byId = new Map(instances.map((w) => [w.id, w]));
-  const plan: AmbientPlan = { shows: [], leavesOut: [] };
+  const plan: AmbientPlan = { shows: [], leavesOut: [], clockUnsaid: true };
   const listed = rows.filter((x) => !x.hidden && byId.has(x.id));
   // Two tiles of one integration, or a tile and a card titled as its
   // service is, are told apart by a number: "Sonarr 4K", "Sonarr 4K (2)".
@@ -176,6 +181,7 @@ export function ambientPlan(
       plan.shows.push({ id: r.id, label, how: beside ? `The clock, large, with ${beside} beside it.` : "The clock and the date, large." });
     } else plan.shows.push({ id: r.id, label, how: form.draws });
   }
+  plan.clockUnsaid = !plan.shows.some((s) => ["clock", "headerCard"].includes(byId.get(s.id)!.type));
   return plan;
 }
 
@@ -206,8 +212,11 @@ export const NUMBERS_ID = "ambient.numbers";
 // called as the week is, are told apart by a number, since each is a
 // region of the page and two regions can't go by one name.
 export const WEEK_NAME = "The week ahead";
+// The numbers' panel goes by NUMBERS_NAME, which is its heading too (#905:
+// it had none, and was the one card that didn't say what it was).
+export const NUMBERS_NAME = "At a glance";
 export const panelName = (panel: AmbientPanel): string =>
-  panel.kind === "comingUp" ? "Coming up" : panel.kind === "numbers" ? "Numbers" : panel.title.trim() || (panel.kind === "news" ? "News" : "Note");
+  panel.kind === "comingUp" ? "Coming up" : panel.kind === "numbers" ? NUMBERS_NAME : panel.title.trim() || (panel.kind === "news" ? "News" : "Note");
 
 export function uniqueNames(names: readonly string[], taken: readonly string[] = []): string[] {
   const seen = new Map<string, number>(taken.map((t) => [t.toLowerCase(), 1]));
@@ -317,8 +326,10 @@ export type AmbientEvent = {
 };
 export type AmbientDay = {
   iso: string;
-  // "Today", "Tomorrow", else the weekday ("Wednesday"), and its short
-  // form for a narrow column ("Today", "Tue").
+  // "Today", else the weekday ("Wednesday"), and its short form for a
+  // narrow column ("Today", "Tue"). The second day goes by its weekday as
+  // the rest do (#905: it was "Tomorrow" in a row and "Sat" in a column, so
+  // the same board said two things by how the tablet was turned).
   label: string;
   short: string;
   // "Dec 8", and the day of the month alone.
@@ -363,7 +374,7 @@ export function ambientWeek(events: readonly CalendarEvent[], now: number, tz: s
     const at = isoInstant(iso);
     return {
       iso,
-      label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : WEEKDAY.format(at),
+      label: i === 0 ? "Today" : WEEKDAY.format(at),
       short: i === 0 ? "Today" : WEEKDAY_SHORT.format(at),
       date: MONTH_DAY.format(at),
       dayOfMonth: at.getUTCDate(),
@@ -614,14 +625,18 @@ export function apiNumbers(title: string, result: ApiResult): AmbientNumber[] {
 }
 
 // The system stats' numbers: the CPU, the memory and each disk as a share
-// in use, with how much that is under the name.
+// in use, with how much that is of under the name; for the CPU, "of the
+// processor" (#905: it alone said its card's title there, "This server", as
+// if the memory and the disks beside it were some other machine's). Not its
+// cores: a signed-out kiosk would be told the server's size, which no other
+// public card says.
 export function statNumbers(title: string, stats: SystemStats | null): AmbientNumber[] {
   const card = title.trim() || "System stats";
   if (!stats) return [{ name: card, ...UNREAD }];
   const share = (used: number, total: number) => String(Math.round((used / total) * 100));
   const of = (used: number, total: number) => `${formatBytes(used)} of ${formatBytes(total)}`;
   const out: AmbientNumber[] = [];
-  if (stats.cpu) out.push({ name: "CPU", value: stats.cpu.percent.toFixed(0), unit: "%", detail: card });
+  if (stats.cpu) out.push({ name: "CPU", value: stats.cpu.percent.toFixed(0), unit: "%", detail: "of the processor" });
   if (stats.memory && stats.memory.totalBytes > 0)
     out.push({
       name: "Memory",

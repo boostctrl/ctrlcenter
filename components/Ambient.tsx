@@ -6,7 +6,7 @@ import { useActiveIncidents, useStatuses } from "./StatusProvider";
 import { useLiveForecast } from "./useLiveWeather";
 import Foot, { offeredApps } from "./ambient/Favorites";
 import Week from "./ambient/Week";
-import { Stage, Turning, useAtTurn, type StagePanel } from "./ambient/turns";
+import { Stage, Turning, useAtTurn, useHeldAs, useReady, type StagePanel } from "./ambient/turns";
 import { ComingUpPanel, NewsPanel, NotePanel, NumbersPanel } from "./ambient/panels";
 import {
   WEEK_NAME,
@@ -147,9 +147,14 @@ function View({ data: latest, apps }: { data: AmbientData; apps: AppItem[] }) {
   // comes. While something takes turns, that waits for the next turn, as
   // the week's height does, and the view is drawn from what it had until
   // then (useAtTurn); with nothing turning it's laid out anew in the same
-  // step as what came, once and not twice. The clock itself never waits.
-  const given = { data: latest, forecast: live.forecast, now: minute };
-  const fresh = read(latest, live.forecast, minute, timezone);
+  // step as what came, once and not twice. And while the screen is held,
+  // what comes waits for the hold to be let go (useHeldAs, #905). The clock
+  // itself never waits.
+  // The minute the panels read ages by is held too: a headline's "9
+  // minutes ago" turning "10" re-fits its panel under a hold.
+  const shown = useHeldAs({ data: latest, forecast: live.forecast, minute });
+  const given = { data: shown.data, forecast: shown.forecast, now: minute };
+  const fresh = read(shown.data, shown.forecast, minute, timezone);
   const from = useAtTurn(fresh.layout, given);
   const { data, forecast, now } = from;
   const { days, daily, busy, reading, hasWeek, quiet, coming, filled, leaving, staying, stage, bare, layout } =
@@ -163,7 +168,7 @@ function View({ data: latest, apps }: { data: AmbientData; apps: AppItem[] }) {
     const label = names.get(p.id) ?? panelName(p);
     switch (p.kind) {
       case "news":
-        return { id: p.id, node: <NewsPanel id={p.id} label={label} title={p.title} items={p.items} now={minute} pending={p.pending} /> };
+        return { id: p.id, node: <NewsPanel id={p.id} label={label} title={p.title} items={p.items} now={shown.minute} pending={p.pending} /> };
       case "comingUp":
         return { id: p.id, leaving: leaving(p), node: <ComingUpPanel id={p.id} label={label} items={coming} pending={reading} /> };
       case "note":
@@ -190,6 +195,11 @@ function View({ data: latest, apps }: { data: AmbientData; apps: AppItem[] }) {
     data.clocks.length > 0 ? <WorldClocks key="zones" clocks={data.clocks} now={minute} home={timezone} /> : null,
   ].filter((part) => part !== null);
   const [beside, ...under] = bare ? [null, ...parts] : parts;
+  // With nothing beside it over a stage, the clock's row was the clock in
+  // one corner of it (#905, on a board with only a note). The date then
+  // stands across from the time, larger, so the row is the two of them.
+  const lone = stage && !bare && parts.length === 0;
+  const ready = useReady();
   // Over a stage the header is spread across the top, in the rows above.
   // With no stage the clock is the page: in the middle of it, or of what
   // the favorites leave, with a row to itself on any screen and the rest
@@ -210,10 +220,11 @@ function View({ data: latest, apps }: { data: AmbientData; apps: AppItem[] }) {
   // much of the screen's height the rest takes, in hundredths of its
   // shorter side: the row under it, the favorites where there are apps to
   // pin (with none the foot draws nothing), a line for each thing that
-  // can't be read.
+  // can't be read (which is set by the clock's size there, #905: it was
+  // small print under a clock a third of the screen tall).
   const offers = offeredApps(apps, data.favorites, data.favoriteIds).length > 0;
   const sizing = bare
-    ? ({ "--amb-beside": parts.length, "--amb-rest": (parts.length > 0 ? 22 : 0) + (offers ? 19 : 0) + 5 * data.troubles.length } as CSSProperties)
+    ? ({ "--amb-beside": parts.length, "--amb-rest": (parts.length > 0 ? 22 : 0) + (offers ? 19 : 0) + 8 * data.troubles.length } as CSSProperties)
     : undefined;
 
   return (
@@ -221,25 +232,41 @@ function View({ data: latest, apps }: { data: AmbientData; apps: AppItem[] }) {
     // not a scroll. On a phone it scrolls.
     <div
       data-ambient-bare={layout === "full" ? undefined : layout}
+      // Measured, with its fonts in: the stage and the foot are shown from
+      // now (the stylesheet keeps them out of sight until then).
+      data-ambient-ready={ready ? "" : undefined}
       style={sizing}
       className="ambient flex min-h-dvh flex-col gap-[var(--amb-gap)] p-[4vmin] wall:h-dvh wall:min-h-0 wall:p-[3vmin]"
     >
       <header className={`flex flex-col gap-y-[1.5vmin] ${stage ? "" : "flex-1 justify-center"}`}>
         <div className={`flex flex-wrap items-center gap-x-[calc(4*var(--amb-u))] gap-y-[2.5vmin] ${rows.all}`}>
           <div className={rows.first}>
-            <div data-ambient-clock className={`wall-wide:shrink-0 ${stage ? "" : "text-center"}`}>
-              <p className={`flex items-baseline gap-[calc(1.5*var(--amb-cu))] leading-none font-semibold tracking-tight ${stage ? "" : "justify-center"}`}>
+            <div
+              data-ambient-clock={lone ? "lone" : ""}
+              className={`wall-wide:shrink-0 ${stage ? "" : "text-center"} ${lone ? "wall:flex wall:min-w-0 wall:flex-1 wall:items-baseline wall:justify-between wall:gap-x-[4vmin]" : ""}`}
+            >
+              <p className={`flex shrink-0 items-baseline gap-[calc(1.5*var(--amb-cu))] leading-none font-semibold tracking-tight ${stage ? "" : "justify-center"}`}>
                 <span className="text-[length:clamp(4.5rem,calc(13*var(--amb-cu)),calc(10rem*var(--amb-most)))] tabular-nums">{time}</span>
                 <span className="text-[length:clamp(1.25rem,calc(4.5*var(--amb-cu)),calc(2.75rem*var(--amb-most)))] font-medium text-ink-60">{period}</span>
               </p>
-              <p className="mt-[calc(1.5*var(--amb-cu))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),calc(2rem*var(--amb-most)))] leading-tight text-ink-70">{date}</p>
-              {/* As large as the date: it's what the screen has to say
-                  about the week (#892: it was small print under it). */}
-              {quiet && (
-                <p className="mt-[calc(0.8*var(--amb-cu))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),calc(2rem*var(--amb-most)))] leading-tight font-medium text-ink-90">
-                  Nothing on this week
+              <div className={lone ? "wall:min-w-0 wall:text-right" : ""}>
+                <p
+                  className={`mt-[calc(1.5*var(--amb-cu))] leading-tight text-ink-70 ${
+                    lone
+                      ? "text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),2rem)] wall:mt-0 wall-wide:text-[length:clamp(1.5rem,calc(5.2*var(--amb-u)),3.75rem)]"
+                      : "text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),calc(2rem*var(--amb-most)))]"
+                  }`}
+                >
+                  {date}
                 </p>
-              )}
+                {/* As large as the date: it's what the screen has to say
+                    about the week (#892: it was small print under it). */}
+                {quiet && (
+                  <p className="mt-[calc(0.8*var(--amb-cu))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),calc(2rem*var(--amb-most)))] leading-tight font-medium text-ink-90">
+                    Nothing on this week
+                  </p>
+                )}
+              </div>
             </div>
             {beside}
           </div>
@@ -251,7 +278,11 @@ function View({ data: latest, apps }: { data: AmbientData; apps: AppItem[] }) {
           // (#883: under the date, they pushed the world clocks out of line).
           <ul className={`flex w-full flex-wrap gap-x-[4vmin] gap-y-[0.8vmin] ${stage ? "" : "justify-center"}`}>
             {data.troubles.map((trouble) => (
-              <li key={trouble} data-ambient-trouble className="flex items-baseline gap-[1vmin] text-[clamp(1rem,2.6vmin,1.5rem)] leading-tight text-ink-80">
+              <li
+                key={trouble}
+                data-ambient-trouble
+                className="flex items-baseline gap-[1vmin] text-[length:clamp(1rem,max(2.6vmin,calc(1.9*var(--amb-cu))),calc(1.5rem*var(--amb-most)))] leading-tight text-ink-80"
+              >
                 <span aria-hidden className="font-bold text-status-warning">
                   !
                 </span>
@@ -396,8 +427,11 @@ function StatusRing({ apps }: { apps: AppItem[] }) {
   const maintenance = monitored.filter((a) => statuses!.get(a.id)!.maintenance).map((a) => a.name);
   const message = known ? statusMessage(down, monitored.length, maintenance, incidents) : "";
   return (
-    <div data-ambient-ring={known ? "known" : "waiting"} className={`flex shrink-0 flex-col items-center gap-[calc(1.2*var(--amb-u))] ${PLACE.ring}`}>
-      <div className="relative size-[clamp(4.5rem,calc(12*var(--amb-u)),7.5rem)]">
+    // On a phone the words stand beside the ring, so its row is the two of
+    // them (#905: the ring sat under the world clocks with nothing beside
+    // it); on a wall, under it.
+    <div data-ambient-ring={known ? "known" : "waiting"} className={`flex shrink-0 items-center gap-[3vmin] wall:flex-col wall:gap-[calc(1.2*var(--amb-u))] ${PLACE.ring}`}>
+      <div className="relative size-[clamp(5rem,calc(13*var(--amb-u)),8.75rem)] shrink-0">
         <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden>
           <circle cx="60" cy="60" r={R} fill="none" stroke="currentColor" strokeOpacity="0.1" strokeWidth={STROKE} />
           {ringArcs(counts, CIRCUMFERENCE, GAP).map((arc) => (
@@ -416,12 +450,15 @@ function StatusRing({ apps }: { apps: AppItem[] }) {
         </svg>
         {known && (
           <p className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-            <span className="text-[length:clamp(1.3rem,calc(4*var(--amb-u)),2.4rem)] font-semibold tabular-nums">{counts.up + counts.warning}</span>
-            <span className="mt-[calc(0.5*var(--amb-u))] text-[length:clamp(0.7rem,calc(1.5*var(--amb-u)),0.85rem)] text-ink-60">of {counts.total} up</span>
+            <span className="text-[length:clamp(1.4rem,calc(4.3*var(--amb-u)),2.9rem)] font-semibold tabular-nums">{counts.up + counts.warning}</span>
+            {/* As large as the ring holds under its figure (#905: 12px). */}
+            <span data-ambient-up className="mt-[calc(0.4*var(--amb-u))] text-[length:clamp(0.8rem,calc(1.85*var(--amb-u)),1.25rem)] font-medium whitespace-nowrap text-ink-70">
+              of {counts.total} up
+            </span>
           </p>
         )}
       </div>
-      <p className="h-[2.5em] w-[12.5em] text-center text-[length:clamp(0.9rem,calc(2.4*var(--amb-u)),1.3rem)] leading-tight font-medium">
+      <p className="max-w-[12.5em] text-[length:clamp(0.95rem,calc(2.4*var(--amb-u)),1.3rem)] leading-tight font-medium wall:h-[2.5em] wall:w-[12.5em] wall:text-center">
         {/* The names take the second line; without them the words may. */}
         <span className={down.length > 1 ? "block truncate" : "line-clamp-2"}>{message}</span>
         {down.length > 1 && <span className="block truncate text-[0.85em] font-normal text-ink-60">{listNames(down)}</span>}

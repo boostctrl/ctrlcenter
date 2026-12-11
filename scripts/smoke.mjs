@@ -88,7 +88,8 @@ const SHARDS = Math.max(1, Number(process.env.SMOKE_SHARDS) || Math.min(4, Math.
 // How long each unit takes, in seconds (each prints its time; these are from
 // a 4-shard run on 2026-12-06, and ambient's from runs of 2026-12-10 set
 // against the others', once it held the 4:3 tablet's checks, #892, and the
-// slow calendar's, which waits for it and for a turn, #904), so the
+// slow calendar's, which waits for it and for a turn, #904, and then holds
+// the screen past another, #905), so the
 // shards come out even (shardOf): the longest first, each to the shard with
 // the least so far. A unit not listed counts as a minute. admin-light, the
 // longest, sets the floor: four shards come to 166, 163, 155 and 161
@@ -100,7 +101,7 @@ const UNIT_SECONDS = {
   status: 54,
   phone: 47,
   accounts: 34,
-  ambient: 85,
+  ambient: 100,
   "public-light": 15,
   "public-dark": 15,
   "setup-upgrade": 7,
@@ -1733,7 +1734,12 @@ async function addBoards() {
 // before its release said would read as broken (#904): a slow calendar
 // keeps the room an ordinary week takes, so nothing moves when its events
 // arrive or at the turn after, and the foot's room is there from the first
-// the screen shows; and a board with little on it fills the screen.
+// the screen shows; and a board with little on it fills the screen. And
+// what the try-out after that said would read as broken (#905): the stage
+// and the foot are first shown as they'll stay (a full week was drawn
+// squeezed, then took the screen), a hold keeps what's on show, Skip to
+// content lies clear of the clock, and the Hold button is one to press
+// from a step away.
 async function ambientPhase(run) {
   const SIZES = [
     [1280, 800],
@@ -1792,6 +1798,31 @@ async function ambientPhase(run) {
             else if (inside) whole++;
           }
           if (whole === 0) wrong.push("a panel shows none of its list");
+          // What room its box has left over is shared out (#905: two
+          // things coming up over a blank third, a headline alone over a
+          // blank half): no column stands at the top of its box with much
+          // more under it than over it. And a list that's all on one page
+          // is shared evenly over its columns (three things coming up
+          // stood in one beside one in the next).
+          const columns = new Map();
+          for (const item of list.children) {
+            const r = item.getBoundingClientRect();
+            const left = Math.round(r.left);
+            // Where its words start: the room over an item is inside its
+            // box (the view sets it as padding).
+            const top = r.top + parseFloat(getComputedStyle(item).paddingTop);
+            const column = columns.get(left) ?? { top, bottom: r.bottom, items: 0, on: r.left >= box.left - 1 && r.right <= box.right + 1 };
+            columns.set(left, { ...column, top: Math.min(column.top, top), bottom: Math.max(column.bottom, r.bottom), items: column.items + 1 });
+          }
+          const shown = [...columns.values()].filter((column) => column.on);
+          // A note's columns start level: its tallest stands in the middle.
+          for (const column of list.tagName === "UL" ? shown : shown.slice().sort((x, y) => y.bottom - y.top - (x.bottom - x.top)).slice(0, 1)) {
+            const [over, under] = [column.top - box.top, box.bottom - column.bottom];
+            if (under - over > Math.max(24, 0.12 * box.height))
+              wrong.push(`${list.closest("[data-ambient-panel]").getAttribute("aria-label")} stands at the top of its panel, with ${Math.round(under)}px empty under it and ${Math.round(over)}px over it`);
+          }
+          const counts = shown.map((column) => column.items);
+          if (list.tagName === "UL" && shown.length === columns.size && Math.max(...counts) - Math.min(...counts) > 1) wrong.push(`a list has ${counts.join(" and ")} items in its columns`);
         }
         // A panel's text is never under what a wall is read at (#883: it
         // followed its box down to 14px whenever the top of the screen
@@ -2052,6 +2083,24 @@ async function ambientPhase(run) {
           await run(ctx, "/b/hall?kiosk", `ambient-overfull-${width}x${height}-light`, async (page) => {
             await page.evaluate(() => document.fonts.ready);
             await page.locator("[data-ambient-week] [data-week-page]").first().waitFor({ state: "attached", timeout: 15_000 });
+            // As the stage is first shown is how it stays (#905: the week
+            // was drawn squeezed beside the panels, then took the screen a
+            // moment later): which page is on, and where the week is.
+            const laid = () =>
+              page.evaluate(() => {
+                const week = [...document.querySelectorAll("[data-ambient-week]")].find((w) => !w.closest('[data-ambient-page="off"]'));
+                const box = week?.getBoundingClientRect();
+                return {
+                  pages: [...document.querySelectorAll("[data-ambient-page]")].map((p) => p.getAttribute("data-ambient-page")).join(" "),
+                  week: box ? [box.top, box.height].map(Math.round).join("+") : "off show",
+                };
+              });
+            await page.locator(".ambient[data-ambient-ready]").waitFor({ timeout: 10_000 });
+            const shown = await laid();
+            await page.waitForTimeout(1_500);
+            const after = await laid();
+            if (after.pages !== shown.pages || after.week !== shown.week)
+              failures.push(`${where}: the stage was first shown with its pages "${shown.pages}" and the week at ${shown.week}, and a moment later they were "${after.pages}" and ${after.week}`);
             const settled = await eventually(page, () => always(page), (wrong) => wrong.length === 0, 8_000);
             for (const problem of settled.state) failures.push(`${where}: ${problem}`);
             // The day after today, which has all ten still ahead of it.
@@ -2120,10 +2169,13 @@ async function ambientPhase(run) {
         const first = await on();
         if (first !== "on off") throw new Error(`four panels upright are on pages "${first}", not two`);
         const hold = page.getByRole("button", { name: "Hold what's on show" });
-        // A finger's size, under the stage and clear of the favorites
-        // (#883: it was ten pixels, in the gap between them). At the end
-        // of their row, clear of the stage and of the screen's edge, with
-        // the stage's dots beside it and not inside it (#892).
+        // A button to press from a step away, under the stage and clear of
+        // the favorites (#883: it was ten pixels, in the gap between them;
+        // #905: a chip of 88 by 44 with print smaller than the line beside
+        // it). At the end of their row, clear of the stage and of the
+        // screen's edge. The stage's dots are under the stage they count,
+        // not by the button (#892: inside it; #905: beside it, over the
+        // favorites' own).
         await page.getByRole("navigation", { name: "Favorites" }).waitFor({ timeout: 10_000 });
         const placed = await eventually(
           page,
@@ -2135,13 +2187,21 @@ async function ambientPhase(run) {
               const stage = box(document.querySelector("[data-ambient-stage]"));
               const tiles = [...document.querySelectorAll('nav[aria-label="Favorites"] a')].map(box);
               if (!button || !stage || tiles.length === 0) return "it isn't on the page";
-              if (button.width < 44 || button.height < 44) return `it's ${Math.round(button.width)}x${Math.round(button.height)}px, under a finger's 44`;
+              // 7% of the screen's shorter side tall, and its word at a
+              // size to read from there.
+              const side = Math.min(innerWidth, innerHeight);
+              if (button.width < 0.15 * side || button.height < 0.065 * side) return `it's ${Math.round(button.width)}x${Math.round(button.height)}px on a ${innerWidth}x${innerHeight} screen`;
+              const print = parseFloat(getComputedStyle(hold).fontSize);
+              if (print < 0.022 * side) return `its word is set at ${print}px`;
               if (button.top < stage.bottom + 4) return "it touches the stage";
               if (button.bottom > innerHeight - 8) return `it's ${Math.round(innerHeight - button.bottom)}px from the screen's edge`;
               if (tiles.some((t) => t.left < button.right && t.right > button.left && t.top < button.bottom && t.bottom > button.top)) return "it lies over a favorite";
-              const dots = document.querySelector('[data-ambient-dots="stage"]');
-              if (!dots) return "the stage's dots aren't beside it";
-              if (hold.contains(dots)) return "the stage's dots are inside it";
+              const dots = [...document.querySelectorAll('[data-ambient-dots="stage"]')];
+              if (dots.length !== 1) return `the stage has ${dots.length} rows of dots`;
+              const row = box(dots[0]);
+              if (hold.parentElement.contains(dots[0]) || document.querySelector("[data-ambient-foot]").contains(dots[0])) return "the stage's dots are by the Hold button";
+              if (row.top < stage.bottom || row.bottom > Math.min(...tiles.map((t) => t.top))) return "the stage's dots aren't between the stage and the favorites";
+              if (Math.abs((row.left + row.right) / 2 - (stage.left + stage.right) / 2) > 2) return "the stage's dots aren't under its middle";
               return "";
             }),
           (wrong) => wrong === "",
@@ -2289,6 +2349,10 @@ async function ambientPhase(run) {
               await page.goto(`${base}/b/hall-late?kiosk`);
               await page.evaluate(() => document.fonts.ready);
               drawn = await places(page);
+              // Laid out, and kept out of sight until the page's script
+              // has measured it (#905): the clock is all that's shown.
+              const seen = await page.evaluate(() => ["[data-ambient-clock]", "[data-ambient-stage]", "[data-ambient-foot]"].map((part) => getComputedStyle(document.querySelector(part)).opacity).join(" "));
+              if (seen !== "1 0 0") failures.push(`${where}: before the page's script has run, the clock, the stage and the foot are shown at ${seen}`);
               await page.screenshot({ path: path.join(OUT, `ambient-late-${width}x${height}-drawn.png`) });
             } finally {
               await still.close();
@@ -2303,6 +2367,9 @@ async function ambientPhase(run) {
             await page.evaluate(() => document.fonts.ready);
             await (pinned ? page.getByRole("navigation", { name: "Favorites" }) : page.getByText(/^Pin apps as favorites/)).waitFor({ timeout: 10_000 });
             await page.waitForTimeout(800);
+            // Measured by now, and on show.
+            const seen = await eventually(page, () => page.evaluate(() => ["[data-ambient-stage]", "[data-ambient-foot]"].map((part) => getComputedStyle(document.querySelector(part)).opacity).join(" ")), (shown) => shown === "1 1", 5_000);
+            if (!seen.ok) failures.push(`${where}: a second after the page came, the stage and the foot are shown at ${seen.state}`);
             const read = await places(page);
             await page.screenshot({ path: path.join(OUT, `ambient-late-${width}x${height}-reading.png`) });
             if (!read.reading) throw new Error("the calendar had answered before its week was looked at");
@@ -2322,6 +2389,22 @@ async function ambientPhase(run) {
             await page.waitForTimeout(300);
             const arrived = await places(page);
             for (const what of moved(read, arrived, 1)) failures.push(`${where}: when its events came, ${what}`);
+            if (pinned && (await page.getByRole("button", { name: "Hold what's on show" }).count()) === 0) failures.push(`${where}: nothing takes turns, so there's no hold to try`);
+            else if (pinned) {
+              // A hold keeps what's on show (#905: what waited for a turn
+              // was let go under it all the same, so the panels grew and
+              // their text was set again while "held"). Held past a turn,
+              // nothing has moved and no text has changed size.
+              const print = () => page.locator('[data-ambient-page="on"] .ambient-panel-body').evaluateAll((els) => els.map((e) => getComputedStyle(e).fontSize).join(" "));
+              const hold = page.getByRole("button", { name: "Hold what's on show" });
+              await hold.click();
+              const held = { places: await places(page), print: await print() };
+              await page.waitForTimeout(11_000);
+              if ((await hold.getAttribute("aria-pressed")) !== "true") failures.push(`${where}: the hold let go by itself within eleven seconds`);
+              for (const what of moved(held.places, await places(page), 0)) failures.push(`${where}: while held, ${what}`);
+              if ((await print()) !== held.print) failures.push(`${where}: while held, the panels' text went from ${held.print} to ${await print()}`);
+              await hold.click();
+            }
             // Let go at the next turn (the news turns its pages), or at once
             // where nothing does.
             await page.locator("[data-ambient-week-box]").waitFor({ state: "detached", timeout: 20_000 });
@@ -2353,6 +2436,46 @@ async function ambientPhase(run) {
       }
     }
 
+    // What the keyboard shows lies clear of the clock (#905: Skip to
+    // content, where every other page shows it, covered its first digit,
+    // as a corner's ring had). And a favorite's name is at a size to read
+    // (#905: 13px on a small tablet). How many apps are up, in the ring, is
+    // the status phase's to see, which has status checks on: ambientRing.
+    const before = failures.length;
+    for (const [width, height] of [
+      [1280, 800],
+      [1024, 600],
+      [800, 1280],
+    ]) {
+      const ctx = await browser.newContext({ viewport: { width, height }, timezoneId: "UTC" });
+      await ctx.addInitScript((ids) => localStorage.setItem("ctrlcenter:favorites", JSON.stringify(ids)), pins);
+      const page = await ctx.newPage();
+      const where = `/b/hall?kiosk at ${width}x${height}`;
+      try {
+        await page.goto(`${base}/b/hall?kiosk`);
+        await page.locator(".ambient[data-ambient-ready]").waitFor({ timeout: 10_000 });
+        await page.getByRole("navigation", { name: "Favorites" }).waitFor({ timeout: 10_000 });
+        await page.keyboard.press("Tab");
+        const skip = await page.evaluate(() => {
+          const link = document.activeElement;
+          const box = link.getBoundingClientRect();
+          const time = document.querySelector("[data-ambient-clock] span").getBoundingClientRect();
+          // A digit's ink starts a seventh of its size under its line's top.
+          return { text: link.textContent.trim(), over: Math.round(box.bottom - (time.top + time.height / 7)), wide: Math.round(box.width), tall: Math.round(box.height) };
+        });
+        if (skip.text !== "Skip to content") failures.push(`${where}: the first Tab stop is "${skip.text}"`);
+        else if (skip.over > 0) failures.push(`${where}: Skip to content lies ${skip.over}px over the clock's first digit`);
+        else if (skip.tall < 16 || skip.wide < 60) failures.push(`${where}: Skip to content is ${skip.wide}x${skip.tall}px`);
+        const name = await page.locator('nav[aria-label="Favorites"] a > span:last-child').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+        if (name < 15) failures.push(`${where}: a favorite's name is set at ${name}px`);
+      } catch (e) {
+        failures.push(`${where}: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+      } finally {
+        await ctx.close();
+      }
+    }
+    if (failures.length === before) console.log("ok    on the ambient view Skip to content lies clear of the clock, and a favorite's name is at a size to read");
+
     // A kiosk is a visitor's view, whoever is signed in: what only the
     // admin sees isn't in the page, and nor is what a widget is fetched
     // with.
@@ -2376,7 +2499,7 @@ async function ambientPhase(run) {
       const list = (name) => page.getByRole("list", { name }).getByRole("listitem").allInnerTexts();
       const shows = (await list("Ambient shows")).join("\n");
       const out = (await list("It leaves out")).join("\n");
-      for (const words of ["Header card.", "Its events on the week's seven days", "Its headlines, large", "Dates. Its dates, under Coming up", "House rules. A card of its own", "Elsewhere. Its first six clocks", "Sonarr 4K. Its headline as a large number", "App health.", "Favorites."]) {
+      for (const words of ["Header card.", "Its events on the week's seven days", "Its headlines, large", "Dates. Its dates, under Coming up", "House rules. Its words, large, in a panel of their own", "Elsewhere. Its first six clocks", "Sonarr 4K. Its headline as a large number", "App health.", "Favorites."]) {
         if (!shows.includes(words)) failures.push(`/admin/boards: Ambient shows doesn't list "${words}"`);
       }
       for (const words of ["Only you see it", "Apps are for pressing"]) {
@@ -2432,6 +2555,19 @@ async function ambientRing() {
     await page.waitForTimeout(500);
     const after = await places();
     if (after !== before) throw new Error(`the page moved when the status ring arrived: ${before} became ${after}`);
+    // How many are up is said inside the ring, at a size to read (#905: it
+    // was 12px at every size), clear of the ring's own stroke.
+    const said = await page.evaluate(() => {
+      const up = document.querySelector("[data-ambient-up]");
+      const round = up.closest("div").getBoundingClientRect();
+      const box = up.getBoundingClientRect();
+      const [x, y] = [round.left + round.width / 2, round.top + round.height / 2];
+      const inner = (round.width * 47) / 120;
+      const corners = [box.left, box.right].flatMap((cx) => [box.top, box.bottom].map((cy) => Math.hypot(cx - x, cy - y)));
+      return { text: up.innerText, size: parseFloat(getComputedStyle(up).fontSize), out: Math.round(Math.max(...corners) - inner) };
+    });
+    if (said.size < 14) throw new Error(`"${said.text}" in the ring is set at ${said.size}px`);
+    if (said.out > 0) throw new Error(`"${said.text}" runs ${said.out}px over the ring's stroke`);
     console.log("ok    the ambient view keeps the status ring's place, and nothing moves when it arrives");
   } catch (e) {
     await page.screenshot({ path: path.join(OUT, "ambient-ring-failed.png") }).catch(() => {});

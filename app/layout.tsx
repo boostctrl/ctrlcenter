@@ -277,10 +277,11 @@ export default async function RootLayout({
             request in it. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PINS_SCRIPT }} />
         {/* First Tab stop on every page (#274); every page's <main> carries
-            id="main-content". Visible only while focused. */}
+            id="main-content". Visible only while focused. On a kiosk it's
+            tucked into the corner, small (.skip-link, #905). */}
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-[var(--background)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg"
+          className="skip-link sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-[var(--background)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg"
         >
           Skip to content
         </a>

@@ -508,6 +508,13 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                   </p>
                   {ambient.shows.length > 0 ? (
                     <ul aria-labelledby={`ambient-shows-${board.id}`} className="flex flex-col gap-1">
+                      {/* Drawn whatever the board shows: said here where no
+                          card of the board's says it (#905). */}
+                      {ambient.clockUnsaid && (
+                        <li className="text-ink-60">
+                          <span className="font-medium text-ink-90">The clock and the date.</span> Always, large, whatever the board shows.
+                        </li>
+                      )}
                       {ambient.shows.map((s) => (
                         <li key={s.id} className="text-ink-60">
                           <span className="font-medium text-ink-90">{s.label}.</span> {s.how}

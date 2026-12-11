@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo } from "react";
 import { Panel } from "./turns";
-import { ageOf, inDays, type AmbientHeadline, type AmbientNumber, type ComingUp } from "@/lib/ambient";
+import { NUMBERS_NAME, ageOf, inDays, type AmbientHeadline, type AmbientNumber, type ComingUp } from "@/lib/ambient";
 import { parseMarkdown, type InlineToken, type MarkdownBlock } from "@/lib/markdown";
 
 // The ambient view's panels (#847): each of the board's other widgets in a
@@ -119,7 +119,9 @@ function noteRows(blocks: MarkdownBlock[], titled: boolean) {
     switch (block.kind) {
       case "heading":
         return [
-          <Heading key={b} className={`${row} mb-[0.5em] text-[1.1em] font-semibold text-ink-90`}>
+          // Never the last thing in a column, over nothing (#905: "Laundry"
+          // stood at the foot of one, its list at the head of the next).
+          <Heading key={b} className={`${row} mb-[0.5em] break-after-avoid text-[1.1em] font-semibold text-ink-90 [-webkit-column-break-after:avoid]`}>
             <Inline tokens={block.children} />
           </Heading>,
         ];
@@ -173,21 +175,26 @@ const TONE = { warn: "text-status-warning", critical: "text-status-down" } as co
 const sizeOf = (value: string) => (value.length <= 5 ? "text-[2.5em]" : value.length <= 9 ? "text-[1.8em]" : "text-[1.25em]");
 
 // Integrations, API cards and system stats: each a large number with its
-// name. The name comes first for a screen reader; the number leads the eye.
-// Neither is cut for the other (#892: in a third of a tablet they read
-// "20 this …" and "Grabbed or…"): the name stands beside the number where
-// there's room for both, and under it where there isn't, so a wide panel
-// holds several across and a narrow one a few down.
+// name, under one heading. The name comes first for a screen reader; the
+// number leads the eye. Neither is cut for the other (#892: in a third of
+// a tablet they read "20 this …" and "Grabbed or…"). On a wall the name
+// stands under its number, every one the same (#905: a short "5 %" had its
+// name beside it where the rest had theirs under), so a wide panel holds
+// several across and a narrow one a few down. On a phone the names run
+// down the left and the numbers down the right, each in line with the
+// rest (#905: a name started wherever its number ended).
 export function NumbersPanel({ id, label, items }: { id: string; label: string; items: AmbientNumber[] }) {
   return (
-    <Panel id={id} label={label} columns="8.5em">
+    <Panel id={id} title={NUMBERS_NAME} label={label} columns="8.5em">
       {items.map((n, i) => (
-        <li key={i} className="mb-[0.7em] flex break-inside-avoid flex-wrap items-center gap-x-[0.7em] gap-y-[0.2em]">
-          <p className="min-w-[6.5em] flex-1">
+        <li key={i} className="mb-[0.7em] flex break-inside-avoid items-center gap-x-[0.7em] gap-y-[0.2em] wall:flex-col wall:items-start">
+          <p className="min-w-0 flex-1 wall:flex-none">
             <span className="line-clamp-2 text-[0.95em] leading-tight font-semibold [overflow-wrap:anywhere] text-ink-90">{n.name}</span>
             {n.detail && <span className={`line-clamp-[var(--amb-lines,2)] ${under}`}>{n.detail}</span>}
           </p>
-          <p className={`order-first flex max-w-full min-w-0 flex-wrap items-baseline gap-x-[0.14em] leading-none font-semibold tabular-nums ${sizeOf(n.value)} ${n.tone ? TONE[n.tone] : ""}`}>
+          <p
+            className={`flex max-w-[65%] min-w-0 shrink-0 flex-wrap items-baseline justify-end gap-x-[0.14em] leading-none font-semibold tabular-nums wall:order-first wall:max-w-full wall:justify-start ${sizeOf(n.value)} ${n.tone ? TONE[n.tone] : ""}`}
+          >
             <span className="max-w-full truncate">{n.value}</span>
             {/* A space of its own, small as the unit is: without one a
                 screen reader said "20this week" (#883). */}

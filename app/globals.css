@@ -1405,6 +1405,20 @@ html[data-kiosk][data-idle] * {
   cursor: none !important;
 }
 
+/* On a kiosk the page starts at the screen's very corner, with no site bar
+   over it, so Skip to content, shown where it is on other pages, lay over
+   whatever the board has there (#905: the first digit of the ambient
+   view's clock, as the corner's ring had). It's tucked into the corner
+   itself, small, in the margin every board keeps. */
+html[data-kiosk] .skip-link:focus {
+  top: 2px;
+  left: 2px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}
+
 /* The kiosk's ambient view (#847, components/Ambient.tsx). `wall:` is a
    screen it fills, a tablet's either way round: anything smaller (a phone,
    a tablet too short for it) lists everything and scrolls. `wall-wide:` is
@@ -1433,7 +1447,12 @@ html[data-kiosk][data-idle] * {
    longer one pushed the panels up when the favorites came). The foot's
    room from the first the screen shows (--amb-foot-room) is that row, or
    on a tablet with nothing pinned the room of the line that says how to
-   have some: two lines of it, or the Hold button beside it. */
+   have some: two lines of it, or the Hold button beside it (--amb-hold is
+   that button's height). Then how much of the stage a week with something
+   on has at the least where it shares it, on a tablet on its side
+   (--amb-week-share); a favorite's name and the line about pinning, at a
+   size to read from a step away (#905: 13px on a small tablet); and a dot
+   of the rows that say which page is on, with the gap between two. */
 .ambient {
   --amb-gap: 2.5vmin;
   --amb-text: max(2.5vmin, 1.0625rem);
@@ -1443,16 +1462,22 @@ html[data-kiosk][data-idle] * {
   --amb-panel-width: 18rem;
   --amb-week: max(44vmin, 21rem);
   --amb-week-quiet: var(--amb-week);
+  --amb-week-share: 45%;
   --amb-u: 1vmin;
   --amb-cu: var(--amb-u);
   --amb-most: 1;
-  --amb-fav: clamp(5.5rem, min(14vmin, 13.5vw), 8.5rem);
-  --amb-fav-least: 5.5rem;
+  --amb-fav: clamp(6rem, 29vw, 9rem);
+  --amb-fav-least: 6rem;
   --amb-fav-gap: min(2.2vmin, 1.6vw);
   --amb-fav-icon: clamp(3.5rem, 9vmin, 5.5rem);
-  --amb-fav-row: calc(0.5rem + var(--amb-fav-icon) + 0.8vmin + 2.5 * clamp(0.85rem, 1.9vmin, 1.05rem));
-  --amb-hint-row: max(2.75rem, 2.75 * clamp(0.95rem, 2.2vmin, 1.3rem));
+  --amb-fav-name: clamp(0.95rem, 2.1vmin, 1.3rem);
+  --amb-fav-row: calc(0.5rem + var(--amb-fav-icon) + 0.8vmin + 2.5 * var(--amb-fav-name));
+  --amb-hold: clamp(3rem, 7vmin, 4.5rem);
+  --amb-hint: clamp(1.05rem, 2.5vmin, 1.6rem);
+  --amb-hint-row: max(var(--amb-hold), 2.75 * var(--amb-hint));
   --amb-foot-room: var(--amb-fav-row);
+  --amb-dot: clamp(9px, 1.3vmin, 14px);
+  --amb-dot-gap: clamp(6px, 0.9vmin, 10px);
 }
 /* What's pinned is the tablet's own to know: a line of script ahead of the
    page marks it (PINS_SCRIPT, lib/prefs.ts). */
@@ -1463,6 +1488,14 @@ html[data-pins="none"] .ambient {
   .ambient {
     --amb-week: max(20vmin, 9.5rem);
     --amb-week-quiet: max(11.5vmin, 5.5rem);
+  }
+}
+/* On a wall a favorite's tile follows the screen's shorter side. Off one,
+   on a phone, three go across it, each wide enough for a name of one long
+   word at the size it's read at (#905: "Vaultwarde", then "n" under it). */
+@media (min-width: 768px) and (min-height: 480px) {
+  .ambient {
+    --amb-fav: clamp(6rem, min(14vmin, 13.5vw), 9rem);
   }
 }
 @media (min-width: 768px) and (min-height: 480px) and (min-aspect-ratio: 5/4) {
@@ -1569,15 +1602,53 @@ html[data-pins="none"] .ambient {
     break-inside: avoid;
     -webkit-column-break-inside: avoid;
   }
-  /* An item with a column to itself, on a page that shows one to a column
-     (the view's script marks it), stands in the middle of its own (#892: a
-     headline a page sat at the top of a half-empty panel). An older
-     browser leaves it at the top. */
-  .ambient-pages > [data-alone] {
-    height: 100%;
-    margin-bottom: 0;
-    align-content: center;
+}
+
+/* The stage and the foot are measured before they're read: how the week and
+   the panels share the room, the size each panel's text is set at, how many
+   favorites a row holds, whether there's anything to hold. Until the view's
+   script has done that with the fonts in (it marks the view then), they're
+   kept out of sight, in the room they'll have, and then shown as they'll
+   stay (#905: they were shown as a first guess and set right a moment
+   later, the week squeezed and then taking the screen, text small and then
+   large, the foot's line moving aside for the Hold button). The clock and
+   what's beside it never wait. Nothing slides or fades into its first
+   place. Should the script never run, they're shown as they are after a
+   few seconds. Off a wall nothing is measured, and nothing waits. */
+@media (min-width: 768px) and (min-height: 480px) {
+  .ambient [data-ambient-stage],
+  .ambient [data-ambient-foot] {
+    transition: opacity 300ms ease;
   }
+  /* Out of reach too, not only out of sight: a tap on the unseen stage
+     would hold it, and Tab would reach favorites nobody can see. */
+  .ambient:not([data-ambient-ready]) [data-ambient-stage],
+  .ambient:not([data-ambient-ready]) [data-ambient-foot] {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    animation: ambient-unready 0s linear 5s forwards;
+  }
+  .ambient:not([data-ambient-ready]) .ambient-turn {
+    transition: none;
+  }
+}
+@keyframes ambient-unready {
+  to {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambient [data-ambient-stage],
+  .ambient [data-ambient-foot] {
+    transition: none;
+  }
+}
+[data-motion="off"] .ambient [data-ambient-stage],
+[data-motion="off"] .ambient [data-ambient-foot] {
+  transition: none;
 }
 
 /* What takes turns there slides or fades to its place; it swaps at once
@@ -1611,11 +1682,14 @@ html[data-pins="none"] .ambient {
    follows the panel's width, so three side by side stay near each other's
    size, and one with the screen to itself reads from further off: up to
    nearly two and a half times the least (#892: at 1.7 times a short note
-   left most of a large panel empty). Until
-   the script has run, a guess from the box: a twentieth of its width (a
-   line of some forty letters), no more than a twelfth of its height. Off a
-   wall it follows the screen. The stage gives a panel its size on a wall,
-   so containing it there costs it nothing. */
+   left most of a large panel empty), and a note, which is words to fill
+   its card, up to something over three times (#905: three lines stood
+   over a card two fifths empty). A list stops sooner, so a wide card sets
+   its items side by side, not one over another beside an empty half.
+   Until the script has run, a guess from the box: a twentieth of its width
+   (a line of some forty letters), no more than a twelfth of its height.
+   Off a wall it follows the screen. The stage gives a panel its size on a
+   wall, so containing it there costs it nothing. */
 .ambient-panel-body {
   font-size: clamp(1rem, 2.5vmin, 1.45rem);
 }
@@ -1630,6 +1704,9 @@ html[data-pins="none"] .ambient {
     .ambient-panel-body {
       --amb-text-most: clamp(var(--amb-text) * 1.3, 8cqw, var(--amb-text) * 2.4);
       font-size: clamp(var(--amb-text), min(8.5cqh, 5cqw), var(--amb-text-most));
+    }
+    .ambient-panel-body[data-prose] {
+      --amb-text-most: clamp(var(--amb-text) * 1.3, 8cqw, var(--amb-text) * 3.2);
     }
   }
 }

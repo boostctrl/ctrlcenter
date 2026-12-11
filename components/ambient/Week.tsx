@@ -107,7 +107,10 @@ const READING_ROOM = {
   snug: ["", "py-[1.31em] wall-tall:py-[0.388em]", "py-[1.31em] wall-tall:py-[0.478em]", "py-[1.31em] wall-tall:py-[0.577em]"],
 };
 // An event's name in a row (upright): on up to three lines of its own.
-const NAME_LINES = ["", "wall-tall:line-clamp-1", "wall-tall:line-clamp-2", "wall-tall:line-clamp-3"];
+// Down to one, it runs to the end of its row before it's cut (#905: a clamp
+// of one line stopped at the last whole word, "Quarterly residents'…", with
+// a third of the row empty after it).
+const NAME_LINES = ["", "wall-tall:truncate", "wall-tall:line-clamp-2", "wall-tall:line-clamp-3"];
 // In a column (on its side) the time runs into the name, on so many lines
 // between them. A row of one line stays a row, its name cut beside its
 // time: a clamp of one would push a name that doesn't fit beside the time
@@ -120,10 +123,12 @@ const EVENT_LINES = ["", "", "wall-wide:line-clamp-2", "wall-wide:line-clamp-3",
 // panels' text starts from (--amb-text). On its side a day is a seventh of
 // the width, so its text follows the width too: as large as a panel's on a
 // wide screen (#892: 20px on one read from across a room), and what a
-// column holds a few words of on a tablet.
+// column holds a few words of on a tablet. Never under the least a panel's
+// text is set at (#905: on a small tablet an event's name was 15px and its
+// time 13).
 const SIZE = {
-  shared: "text-[clamp(0.95rem,2.3vmin,1.35rem)] wall-tall:text-[clamp(1rem,2.5vmin,2rem)] wall-wide:text-[clamp(0.9rem,min(2.5vmin,1.7vw),2rem)]",
-  alone: "text-[clamp(1.05rem,2.8vmin,1.65rem)] wall-tall:text-[clamp(1.05rem,2.8vmin,2.3rem)] wall-wide:text-[clamp(1rem,min(3vmin,1.7vw),2.4rem)]",
+  shared: "text-[clamp(0.95rem,2.3vmin,1.35rem)] wall-tall:text-[clamp(1.0625rem,2.5vmin,2rem)] wall-wide:text-[clamp(1.0625rem,min(2.5vmin,1.7vw),2rem)]",
+  alone: "text-[clamp(1.05rem,2.8vmin,1.65rem)] wall-tall:text-[clamp(1.0625rem,2.8vmin,2.3rem)] wall-wide:text-[clamp(1.0625rem,min(3vmin,1.7vw),2.4rem)]",
 };
 
 // A day's name: the weekday in full where there's a row for it. In a column
@@ -257,6 +262,28 @@ export default function Week({
   const longest = wall ? Math.max(1, ...pages.map((p) => p.length)) : 1;
   const { turn } = useTurn(WEEK_ID, longest);
   const size = large && !fit.dense ? SIZE.alone : SIZE.shared;
+  // A week with nothing on, upright, where a day is a row as wide as the
+  // screen: each day's sky is said in words after its picture, and its high
+  // and low stand at the far end of the row, the figures in columns down
+  // the week (#905: the forecasts filled the left third of the box, and the
+  // rest was blank).
+  const skies = !reading && counts.every((n) => n === 0);
+  const sky = {
+    // One or the other: two templates in one class list are settled by the
+    // stylesheet's order, not this one's.
+    row: skies ? "wall-tall:w-full wall-tall:grid-cols-[9em_minmax(0,1fr)]" : "wall-tall:grid-cols-[minmax(0,1fr)_auto]",
+    line: skies ? "wall-tall:w-full wall-tall:gap-[0.6em]" : "",
+    figure: skies ? "wall-tall:w-[2.3em] wall-tall:text-end" : "",
+  };
+  const words = (code: number) =>
+    skies ? (
+      // For the eye: a screen reader is told the sky beside it.
+      // (With a line's own height: cut to one line, a tight one loses the
+      // tails of its letters.)
+      <span aria-hidden className="hidden min-w-0 flex-1 truncate text-[0.95em] leading-[1.35] text-ink-60 wall-tall:block">
+        {weatherCodeLabel(code).replace("—", "").trim()}
+      </span>
+    ) : null;
   return (
     <section
       aria-label={WEEK_NAME}
@@ -271,7 +298,11 @@ export default function Week({
       <ul
         ref={list}
         data-fill={fill ? "" : undefined}
-        className={`ambient-week-days m-[0.6em] flex flex-col wall:min-h-0 wall:overflow-hidden wall-wide:grid wall-wide:grid-cols-7 ${fill ? "flex-1" : size}`}
+        // On its side it's as tall as its card, which may be taller than its
+        // days need (the stage gives a week with something on a fair share
+        // of it): a long name then has the lines that leaves it, and the
+        // rules between the days run the card's height.
+        className={`ambient-week-days m-[0.6em] flex flex-col wall:min-h-0 wall:overflow-hidden wall-wide:grid wall-wide:grid-cols-7 ${fill ? "flex-1" : `wall-wide:flex-1 ${size}`}`}
       >
         {days.map((day, i) => {
           const weather = forecast.get(day.iso);
@@ -297,26 +328,33 @@ export default function Week({
                 reading ? READING_ROOM[fit.snug ? "snug" : "plain"][Math.max(1, Math.min(lines, 3))] : ROW_ROOM[fit.snug ? "snug" : "plain"]
               } ${frame}`}
             >
-              <div className="flex shrink-0 items-baseline justify-between gap-x-[0.6em] gap-y-[0.15em] wall:w-[15.5em] wall-tall:grid wall-tall:grid-cols-[minmax(0,1fr)_auto] wall-tall:content-start wall-wide:w-auto wall-wide:flex-col wall-wide:items-start wall-wide:justify-start wall-wide:gap-[0.3em]">
+              <div
+                className={`flex shrink-0 items-baseline justify-between gap-x-[0.6em] gap-y-[0.15em] wall:w-[15.5em] wall-tall:grid wall-tall:content-start wall-wide:w-auto wall-wide:flex-col wall-wide:items-start wall-wide:justify-start wall-wide:gap-[0.3em] ${sky.row}`}
+              >
                 <DayName day={day} today={i === 0} />
                 {weather && (
-                  <p className="flex shrink-0 items-center gap-[0.4em] text-[1.05em] leading-none tabular-nums">
+                  <p className={`flex shrink-0 items-center gap-[0.4em] text-[1.05em] leading-none tabular-nums ${sky.line}`}>
                     <span className="wx-icon text-[1.25em]" aria-hidden>
                       {weatherCodeToIcon(weather.code)}
                     </span>
+                    {words(weather.code)}
                     <span className="sr-only">{weatherCodeLabel(weather.code).replace("—", "")}, high</span>
-                    <span className="font-semibold">{Math.round(weather.max)}°</span>
+                    <span className={`font-semibold ${sky.figure}`}>{Math.round(weather.max)}°</span>
                     <span className="sr-only">low</span>
-                    <span className="text-ink-60">{Math.round(weather.min)}°</span>
+                    <span className={`text-ink-60 ${sky.figure}`}>{Math.round(weather.min)}°</span>
                   </p>
                 )}
                 {now && (
-                  <p className="flex shrink-0 items-center gap-[0.4em] text-[1.05em] leading-none tabular-nums">
+                  <p className={`flex shrink-0 items-center gap-[0.4em] text-[1.05em] leading-none tabular-nums ${sky.line}`}>
                     <span className="wx-icon text-[1.25em]" aria-hidden>
                       {weatherCodeToIcon(now.code, now.isDay)}
                     </span>
+                    {words(now.code)}
                     <span className="sr-only">{weatherCodeLabel(now.code).replace("—", "")}, now</span>
-                    <span className="font-semibold">{Math.round(now.temperature)}°</span>
+                    <span className={`font-semibold ${sky.figure}`}>{Math.round(now.temperature)}°</span>
+                    {/* The reading now has no low: its place is kept, so
+                        the figure stands under the highs. */}
+                    {skies && <span aria-hidden className={`hidden wall-tall:block ${sky.figure}`} />}
                   </p>
                 )}
                 {turns && !aside && (
