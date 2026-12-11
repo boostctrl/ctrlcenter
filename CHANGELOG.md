@@ -175,7 +175,8 @@ here.
   `.env` password is a starting point to replace under **My account →
   Sign-in**, and to set `TRUSTED_PROXY_HOPS=0` when the app is reached
   without a reverse proxy; `.env.example` and `docker-compose.yml` list the
-  setting. The Overview's password item says the same. (#791)
+  setting. The Overview's password item says the same, and its button
+  takes you there. (#791)
 
 ### Fixed
 

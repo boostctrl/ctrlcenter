@@ -207,6 +207,9 @@ const SIGN_IN = {
 };
 const CHECKLIST_FIX: Record<string, Pick<AttentionItem, "where" | "action" | "href">> = {
   totp: { where: "My account → Sign-in", action: "Set up", href: "/account?section=sign-in" },
+  // The admin password from .env is set where the item says (#791), not on
+  // the checklist's page.
+  password: { where: "My account → Sign-in", action: "Set a password", href: "/account?section=sign-in" },
   provider: SIGN_IN,
   forward: SIGN_IN,
 };

@@ -55,6 +55,8 @@ CtrlCenter runs as one Docker container. You need a machine with [Docker](https:
 
 5. Open `http://<your server>:3000/admin` and sign in as **admin** with that password.
 
+   That password is only a starting point: set your own under **My account → Sign-in**, and the one in `.env` stops working.
+
 A short setup starts by itself. [First steps](/start/first-steps/) covers it, and what to do after.
 
 ## Portainer, Dockge, Komodo or TrueNAS

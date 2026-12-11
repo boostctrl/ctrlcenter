@@ -20,6 +20,9 @@ import { expandEnvRefs } from "./secrets";
 import { isPlainHttp } from "./urls";
 import { visibleTo } from "./visibility";
 
+// A row's sentence starts with a capital: "The Home board is for everyone".
+const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 export type ChecklistLevel = "ok" | "warn" | "bad";
 
 export type ChecklistRow = {
@@ -124,7 +127,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
             id: "password",
             level: "warn",
             title: "Admin password",
-            detail: "The admin password is still the one from ADMIN_PASSWORD in your .env, which is only a starting point. Set your own under My account → Sign-in, so it can be changed without a restart and doesn't sit in the container's environment.",
+            detail: "The admin password is still the one from ADMIN_PASSWORD in your .env, which is only a starting point. Set your own under My account → Sign-in, so it can be changed without a restart and doesn't sit in the container's environment. From then on the one in .env no longer works.",
           }
         : { id: "password", level: "bad", title: "Admin password", detail: NO_PASSWORD_MESSAGE }
   );
@@ -390,9 +393,9 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
             id: "everyone",
             level: outside && apps + bookmarks > 0 ? "warn" : "ok",
             title: "Signed-out visitors",
-            detail: `${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`} ${
+            detail: `${capitalize(parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`)} ${
               apps + bookmarks + boards.length === 1 ? "is" : "are"
-            } for everyone: anyone who reaches the site sees them, and the status page lists the apps it checks.${
+            } for everyone: anyone who reaches the site sees ${apps + bookmarks + boards.length === 1 ? "it" : "them"}, and the status page lists the apps it checks.${
               outside ? " Someone has signed in from outside your network, so that may include the internet." : ""
             } Make an app or bookmark Members only in its editor, under Apps or Bookmarks.`,
           }

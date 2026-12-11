@@ -59,7 +59,8 @@ docker compose up -d
 ```
 
 Open **http://localhost:3000/admin** and sign in as **admin**. A short setup
-takes it from there. [The full
+takes it from there. The password in `.env` is only a starting point: set your
+own under **My account → Sign-in**, and the one in `.env` stops working. [The full
 guide](https://boostctrl.github.io/ctrlcenter/start/install/) covers Portainer,
 TrueNAS, reverse proxies and where your data lives.
 

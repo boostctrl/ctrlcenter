@@ -290,6 +290,9 @@ describe("the Overview (#591)", () => {
     const amber = buildOverview(facts({ checklist: [row("totp", "warn", "Two-factor authentication is off")] }));
     expect(amber.stats[3]).toMatchObject({ value: "1 worth a look", level: "warn" });
     expect(amber.badges.security).toEqual({ text: "1", level: "warn" });
+    // The .env password is set on your account page, where its item says (#791).
+    const env = buildOverview(facts({ checklist: [row("password", "warn", "The admin password is still the one from ADMIN_PASSWORD")] }));
+    expect(env.attention.map((x) => [x.id, x.where, x.action, x.href])).toEqual([["security:password", "My account → Sign-in", "Set a password", "/account?section=sign-in"]]);
   });
 
   it("puts the worst first, and counts everything on the Overview's own badge", () => {
