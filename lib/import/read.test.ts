@@ -119,3 +119,24 @@ describe("cardGroups", () => {
     expect(cardGroups([])).toEqual([]);
   });
 });
+
+describe("readImport: what's here already", () => {
+  const services = YAML.dump([{ Media: [{ Plex: { href: "http://plex:32400", widget: { type: "plex", url: "http://plex:32400", key: "t" } } }] }]);
+
+  it("takes an integration of a type under the same name for the one here, at another address", () => {
+    const have: Existing = { ...nothing, integrations: [{ type: "plex", name: "Plex", url: "http://192.168.1.5:32400" }] };
+    const p = readImport([{ name: "services.yaml", text: services }], { icons: null }, have);
+    expect(p.integrations.map((n) => [n.type, n.exists ?? false])).toEqual([["plex", true]]);
+    // Another name at another address is another server.
+    const other = readImport([{ name: "services.yaml", text: services }], { icons: null }, { ...nothing, integrations: [{ type: "plex", name: "Plex upstairs", url: "http://192.168.1.6:32400" }] });
+    expect(other.integrations.map((n) => n.exists ?? false)).toEqual([false]);
+  });
+
+  it("says a file of only comments is empty, not that it isn't YAML", () => {
+    const p = readImport([{ name: "docker.yaml", text: "---\n# For configuration options and examples, please see:\n" }, { name: "blank.yaml", text: "  \n" }], { icons: null }, nothing);
+    expect(p.files.map((f) => f.error)).toEqual([
+      "There's nothing in it to bring in: it's empty, or only comments.",
+      "There's nothing in it to bring in: it's empty, or only comments.",
+    ]);
+  });
+});

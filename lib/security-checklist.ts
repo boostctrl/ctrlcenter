@@ -395,7 +395,9 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
             title: "Signed-out visitors",
             detail: `${capitalize(parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`)} ${
               apps + bookmarks + boards.length === 1 ? "is" : "are"
-            } for everyone: anyone who reaches the site sees ${apps + bookmarks + boards.length === 1 ? "it" : "them"}, and the status page lists the apps it checks.${
+            } for everyone: anyone who reaches the site sees ${apps + bookmarks + boards.length === 1 ? "it" : "them"}${
+              boards.length > 0 ? `, with every widget on ${boards.length === 1 ? "that board" : "those boards"} (a calendar, server stats, an integration's numbers)` : ""
+            }, and the status page lists the apps it checks.${
               outside ? " Someone has signed in from outside your network, so that may include the internet." : ""
             } Make an app or bookmark Members only in its editor, under Apps or Bookmarks.`,
           }

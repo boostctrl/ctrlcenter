@@ -59,7 +59,11 @@ describe("TwoFactor setup", () => {
     await user.click(screen.getByRole("button", { name: "Copy all" }));
     const copied = await navigator.clipboard.readText();
     expect(copied).toContain("aaaa-1111\nbbbb-2222\n");
+    // It says which site they're for, and says it copied them.
+    expect(copied).toMatch(/^CtrlCenter two-factor recovery codes for localhost/);
+    expect(screen.getByRole("status").textContent).toBe("Copied all 2 codes. Paste them somewhere safe.");
     await user.click(screen.getByRole("button", { name: "Download" }));
-    expect(saved).toEqual([["ctrlcenter-recovery-codes.txt", copied]]);
+    expect(saved).toEqual([["ctrlcenter-recovery-codes-localhost.txt", copied]]);
+    expect(screen.getByRole("status").textContent).toBe("Downloaded as a text file. Keep it somewhere safe.");
   });
 });

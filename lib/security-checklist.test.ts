@@ -358,6 +358,6 @@ describe("securityChecklist: signed-out visitors (#785)", () => {
   });
 
   it("starts with a capital and says \"it\" for one thing", () => {
-    expect(row({ everyone: { apps: 0, bookmarks: 0, boards: ["Home"] } }, "everyone").detail).toMatch(/^The Home board is for everyone: anyone who reaches the site sees it,/);
+    expect(row({ everyone: { apps: 0, bookmarks: 0, boards: ["Home"] } }, "everyone").detail).toMatch(/^The Home board is for everyone: anyone who reaches the site sees it, with every widget on that board \(/);
   });
 });

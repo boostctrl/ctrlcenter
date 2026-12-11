@@ -33,9 +33,12 @@ here.
   shown to admins only. The bug report form asks for it. (#815)
 - **Recovery codes can be copied or saved.** Turning on two-factor now
   offers **Copy all** and **Download** beside the ten codes, so on a phone
-  they no longer take a screenshot. (#790)
+  they no longer take a screenshot. It says when they're copied or saved,
+  or that the browser wouldn't copy them, and the file names the site
+  they're for. (#790)
 - **The Security checklist says what signed-out visitors see**: how many
-  apps and bookmarks, and which boards, are for everyone. It asks for a
+  apps and bookmarks, and which boards, with every widget on them, are for
+  everyone. It asks for a
   look once someone has signed in from outside your network, so it shows on
   the Overview then. (#785)
 - **The home page says when setup isn't finished.** An admin who left the
@@ -64,7 +67,9 @@ here.
 - **Importing from Homepage brings its Docker hosts.** Each host in
   `docker.yaml` with a host and port becomes a Docker integration; one
   reached through a socket on Homepage's machine is listed as left behind,
-  with why. (#750)
+  with why. An integration you already have under the same name starts
+  unpicked rather than coming in again as "Plex 2", and a `docker.yaml`
+  with only comments in it is called empty, not unreadable. (#750)
 - **CtrlCenter has a documentation site**:
   [boostctrl.github.io/ctrlcenter](https://boostctrl.github.io/ctrlcenter/).
   It covers installing it, reverse proxies, alerts on your phone, single

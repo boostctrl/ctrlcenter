@@ -10,6 +10,7 @@ import { readUptimeKuma } from "./uptime-kuma";
 import { MAX_GROUPS } from "../schema/groups";
 import { MAX_INTEGRATIONS } from "../schema/integrations";
 import { sameAddress, type ReadContext } from "./common";
+import { SERVICE_META } from "../services/ids";
 import { CHECK_TYPES } from "../status";
 import {
   MAX_IMPORT_APPS,
@@ -40,8 +41,13 @@ const READERS: Reader[] = [
   (_doc, ctx, raw) => readBookmarksHtml(raw, ctx),
 ];
 
+// A file with nothing in it but comments, as Homepage's own docker.yaml
+// starts out: YAML reads it as nothing at all.
+const EMPTY = Symbol("empty");
+
 function parse(text: string): unknown {
   const t = text.trim();
+  if (t === "") return EMPTY;
   if (t.startsWith("<")) return null;
   try {
     return JSON.parse(t);
@@ -49,7 +55,7 @@ function parse(text: string): unknown {
     // Not JSON: YAML, of which JSON is a part.
   }
   try {
-    return YAML.load(t);
+    return YAML.load(t) ?? EMPTY;
   } catch {
     return undefined;
   }
@@ -62,7 +68,10 @@ export type Existing = {
   // With how each is checked, so a check already set isn't asked for again.
   apps: { name: string; url: string; checkType?: string; dnsName?: string; monitor?: boolean }[];
   bookmarks: { url: string }[];
-  integrations: { type: string; url: string }[];
+  // With its name: one of a type under the same name is the same service
+  // reached by another address (Homepage's `plex:32400` for your
+  // `192.168.1.5:32400`), not a second one.
+  integrations: { type: string; url: string; name?: string }[];
   channels: { type: string; url: string; token: string; chatId: string; userKey: string; smtp?: { host: string; to: string } }[];
 };
 
@@ -85,6 +94,7 @@ export function readImport(files: ImportFile[], ctx: ReadContext, have: Existing
   const read = files.map((f) => {
     const doc = parse(f.text);
     if (doc === undefined) return { name: f.name, as: null, error: "It isn't JSON, YAML or a bookmark file." };
+    if (doc === EMPTY) return { name: f.name, as: null, error: "There's nothing in it to bring in: it's empty, or only comments." };
     // An HTML file is read from its text alone.
     for (const reader of READERS) {
       // A reader that trips on a file fails that file alone, not the
@@ -248,6 +258,10 @@ function dedupe(items: ImportItems): ImportItems {
   };
 }
 
+// The name an integration comes in under: its own, or its service's.
+const integrationName = (n: { type: string; name: string }): string =>
+  n.name.trim() || (SERVICE_META[n.type as keyof typeof SERVICE_META]?.label ?? n.type);
+
 function mark(items: ImportItems, have: Existing): ImportItems {
   return {
     apps: items.apps.map((a, i) => {
@@ -272,7 +286,11 @@ function mark(items: ImportItems, have: Existing): ImportItems {
     integrations: items.integrations.map((n, i) => ({
       ...n,
       ref: `integration:${i}`,
-      ...(have.integrations.some((x) => x.type === n.type && sameAddress(x.url, n.url)) ? { exists: true } : {}),
+      ...(have.integrations.some(
+        (x) => x.type === n.type && (sameAddress(x.url, n.url) || (x.name ?? "").trim().toLowerCase() === integrationName(n).toLowerCase())
+      )
+        ? { exists: true }
+        : {}),
     })),
     channels: items.channels.map((c, i) => ({
       ...c,
