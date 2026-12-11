@@ -118,16 +118,29 @@ describe("security events (#368)", () => {
     expect(await securityLogPersisted()).toBe(true);
   });
 
-  it("caps the log and drops entries older than the retention", async () => {
-    const t = Date.now();
-    // Seed the file instead of recording the events one at a time: each record
-    // rewrites the whole log, so MAX_EVENTS of them made this test take longer
-    // than the five second budget under load (#908).
-    const file = path.join(dir, "security-events.jsonl");
-    const seeded = Array.from({ length: MAX_EVENTS + 5 }, (_, i) =>
+  // Both cap paths are tested from a seeded file: recording MAX_EVENTS entries
+  // one at a time rewrites the whole log each time, which took this file past its
+  // five second budget under load (#908).
+  function seedLog(count: number, t: number) {
+    const seeded = Array.from({ length: count }, (_, i) =>
       JSON.stringify({ at: t + i, kind: "action", ip: here.ip, userAgent: here.userAgent, detail: String(i) })
     );
-    fs.writeFileSync(file, seeded.join("\n") + "\n", "utf8");
+    fs.writeFileSync(path.join(dir, "security-events.jsonl"), seeded.join("\n") + "\n", "utf8");
+  }
+
+  it("caps the log when a record goes in", async () => {
+    const t = Date.now();
+    seedLog(MAX_EVENTS, t);
+    await recordSecurityEvent("signout", here, "newest", t + MAX_EVENTS);
+    const listed = await listSecurityEvents(MAX_EVENTS + 10, t + MAX_EVENTS);
+    expect(listed).toHaveLength(MAX_EVENTS);
+    expect(listed[0].detail).toBe("newest");
+    expect(listed.some((e) => e.detail === "0")).toBe(false);
+  });
+
+  it("caps what it loads, and drops entries older than the retention", async () => {
+    const t = Date.now();
+    seedLog(MAX_EVENTS + 5, t);
     const listed = await listSecurityEvents(MAX_EVENTS + 10, t + MAX_EVENTS);
     expect(listed).toHaveLength(MAX_EVENTS);
     // The newest survive the cap, the oldest do not.
