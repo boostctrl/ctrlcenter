@@ -63,7 +63,8 @@ here.
   says why. (#778)
 - **Third-party notices.** The image now carries the licence of every
   package and font it ships, those inside Next included, each with its full
-  text, linked from Help → Upgrading. The image no longer includes the sharp image library and the
+  text, and of Node.js and the Alpine Linux packages it's built on, with
+  where each one's source is (#912), linked from Help → Upgrading. The image no longer includes the sharp image library and the
   native libraries it brought: an uploaded icon that isn't square is now
   squared in your browser before it's sent, as before. (#838)
 - **Importing from Homepage brings its Docker hosts.** Each host in

@@ -35,6 +35,13 @@ RUN apk add --no-cache su-exec \
   && chown nextjs:nodejs /config
 
 COPY --from=builder /app/public ./public
+# The notices name what the image itself brings too (#912): Node.js and the
+# base image's own packages, read here where they're installed, with where
+# each one's source is and the text of each GPL, LGPL and MPL licence.
+COPY scripts/image-notices.mjs /tmp/notices/image-notices.mjs
+COPY licenses /tmp/notices/licenses
+RUN node /tmp/notices/image-notices.mjs ./public/third-party-notices.txt /tmp/notices/licenses \
+  && rm -rf /tmp/notices
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # The production entry wraps Next's server.js to hand the app each request's
