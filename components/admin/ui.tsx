@@ -134,6 +134,8 @@ type NumberSpec = {
   decimal?: boolean;
   // Greater than 0, with no lower limit to settle on (a gauge's "full").
   positive?: boolean;
+  // Move an out-of-range value to the nearest limit as it is typed.
+  clampOnInput?: boolean;
 };
 
 // A required field holds a number; an optional one (an API widget's
@@ -178,7 +180,15 @@ function settle(n: number, { min, max, decimal, positive }: NumberSpec): number 
 }
 
 function useNumberInput(props: NumberProps) {
-  const { value, min, max, decimal = false, positive = false, optional = false } = props;
+  const {
+    value,
+    min,
+    max,
+    decimal = false,
+    positive = false,
+    clampOnInput = false,
+    optional = false,
+  } = props;
   const spec: NumberSpec = { min, max, decimal, positive };
   // Only an optional field is ever handed null.
   const emit = props.onChange as (value: number | null) => void;
@@ -201,6 +211,19 @@ function useNumberInput(props: NumberProps) {
     } else if (n !== null && !Number.isNaN(n) && accepts(n, spec)) {
       setDraft({ text: raw, value: n });
       if (n !== value) emit(n);
+    } else if (
+      n !== null &&
+      !Number.isNaN(n) &&
+      clampOnInput &&
+      ((min !== undefined && n < min) ||
+        (positive && n <= 0) ||
+        (max !== undefined && n > max))
+    ) {
+      const settled = settle(n, spec);
+      if (settled !== null) {
+        setDraft({ text: String(settled), value: settled });
+        if (settled !== value) emit(settled);
+      }
     } else {
       setDraft({ text: raw, value });
     }
