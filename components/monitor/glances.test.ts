@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ArrHealthItem } from "@/lib/services/arr";
-import { GLANCES, PUBLIC_GLANCES, arrWeek } from "./glances";
+import { GLANCES, PUBLIC_GLANCES, arrWeek, liteGlance } from "./glances";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
 
@@ -161,5 +161,24 @@ describe("qBittorrent glance", () => {
   it("says it when nothing downloads", () => {
     const g = qb([torrent("Arch", "stalled"), torrent("Mint", "seeding", 1)], { stalled: 1, seeding: 1 });
     expect(g.lines.slice(1)).toEqual(["1 seeding · 0 paused", "1 stalled"]);
+  });
+});
+
+// #755's try-out: "7 up" beside "1 monitor is down" was drawn red. The
+// trouble is still an alert (the deck's list, the ring, the Overview), but a
+// calm one, so the good headline isn't.
+describe("a lighter integration's tile", () => {
+  const fields = [
+    { label: "Up", value: "7", number: 7 },
+    { label: "Down", value: "1", number: 1 },
+  ];
+  it("raises its trouble as a calm alert", () => {
+    const g = liteGlance({ fields, share: null, trouble: [{ rule: 0, text: "1 monitor is down" }] });
+    expect(g).toMatchObject({ center: "7", alert: true, calm: true, trouble: "1 monitor is down" });
+  });
+  it("is neither without trouble", () => {
+    const g = liteGlance({ fields, share: null, trouble: [] });
+    expect(g.alert).toBeUndefined();
+    expect(g.calm).toBeUndefined();
   });
 });

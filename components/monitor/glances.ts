@@ -39,6 +39,8 @@ export type SegmentTone = "pending" | "processing" | "available";
 //             deck's list and the Overview (#743), where the tile's lines
 //             are 34 characters; unset where those name it another way (a
 //             tripped VPN guard, TrueNAS's own alerts, an offline service)
+//   calm    — an alert whose headline isn't the trouble, so it isn't
+//             drawn red (a lighter integration's "7 up", #755)
 //   lines   — 1–3 readout lines beside the headline; the first is the headline
 //   counts  — what the headline counts, where the first line is the headline
 //             said again with it ("20 grabbed or imported" under "20 this
@@ -51,6 +53,7 @@ export type Glance = {
   caption: string;
   ring?: number;
   alert?: boolean;
+  calm?: boolean;
   trouble?: string;
   lines: string[];
   counts?: string;
@@ -376,8 +379,11 @@ export const GLANCES: {
 
 // A lite integration's tile (#755): its first field as the headline, with a
 // ring when that's a percentage, the rest as lines, and what its health
-// rules found in red ahead of them. The same for every audience: the fields
-// are what the definition chose to show.
+// rules found ahead of them. The same for every audience: the fields are
+// what the definition chose to show. Its trouble is an `alert`, which puts
+// it on the deck's list, its ring and the Overview, but `calm`: the
+// headline is often the good number ("7 up" beside "1 monitor is down"),
+// and drawn red it read as an alarm across a room.
 export function liteGlance(d: LiteSnapshot): Glance {
   const [head, ...rest] = d.fields;
   const texts = d.trouble.map((t) => t.text);
@@ -394,7 +400,7 @@ export function liteGlance(d: LiteSnapshot): Glance {
     center: figure,
     caption: unit.length > 0 ? `${unit.join(" ")} ${caption}` : caption,
     ...(d.share !== null ? { ring: d.share } : {}),
-    ...(trouble ? { alert: true, trouble } : {}),
+    ...(trouble ? { alert: true, calm: true, trouble } : {}),
     lines: lines.length > 0 ? lines : ["Connected"],
   };
 }

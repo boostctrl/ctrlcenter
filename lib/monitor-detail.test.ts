@@ -83,5 +83,16 @@ describe("a lite integration", () => {
     expect(liteIntegrationTarget("dns", [pihole])).toBe("http://pi.hole");
     expect(liteIntegrationTarget("dns", [{ ...pihole, url: "pi.hole" }])).toBe("/admin/integrations?edit=dns");
     expect(liteIntegrationTarget("sonarr", [integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "http://s" })])).toBeUndefined();
+    // The app people open, for the same service, over the address the
+    // server reads: by host, else by name, and only when it's the one.
+    const byHost = [{ name: "DNS", url: "http://pi.hole/admin/" }, { name: "Router", url: "http://192.168.1.1" }];
+    expect(liteIntegrationTarget("dns", [pihole], byHost)).toBe("http://pi.hole/admin");
+    const byName = [{ name: "Pi-hole", url: "https://dns.home.lan/admin" }];
+    expect(liteIntegrationTarget("dns", [{ ...pihole, url: "http://pihole:80" }], byName)).toBe("https://dns.home.lan/admin");
+    // Another service on the same host, at another port, isn't it.
+    const neighbour = [{ name: "Old NAS", url: "http://pi.hole:9" }];
+    expect(liteIntegrationTarget("dns", [pihole], neighbour)).toBe("http://pi.hole");
+    const two = [...byName, { name: "pihole", url: "https://dns2.home.lan" }];
+    expect(liteIntegrationTarget("dns", [{ ...pihole, url: "http://pihole:80" }], two)).toBe("http://pihole");
   });
 });

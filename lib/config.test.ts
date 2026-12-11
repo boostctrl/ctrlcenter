@@ -1237,6 +1237,8 @@ describe("spendTotpRecoveryCode", () => {
 describe("readConfigInternal stays off public surfaces", () => {
   const ALLOWED = [
     // Admin-only (proxy-gated) pages and routes.
+    // A lighter integration's Open finds the app for it (#755).
+    "app/admin/(portal)/integrations/[id]/page.tsx",
     // The admin's layout reads it once for every page under it (#584).
     "app/admin/(portal)/layout.tsx",
     "app/admin/setup/page.tsx",

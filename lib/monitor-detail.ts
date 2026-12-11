@@ -51,10 +51,42 @@ export type DetailResult = {
 // its own, so to the service itself, or to the list when its address isn't
 // one a browser can open, to its settings there. Undefined when the id
 // isn't a lite integration.
-export function liteIntegrationTarget(id: string, integrations: Integration[]): string | undefined {
+//
+// Its address is the one CtrlCenter's server reads, often a container's name
+// or an API path a browser can't open, so the app for the same service is
+// preferred when there's one: the app at the same host and port, or else the one app
+// named for it (#755's try-out: Open on Pi-hole showed {"error":
+// "Unauthorized"}).
+export function liteIntegrationTarget(
+  id: string,
+  integrations: Integration[],
+  apps: { name: string; url: string }[] = []
+): string | undefined {
   const integration = integrations.find((i) => i.id === id);
   if (!integration || !SERVICE_META[integration.type].lite) return undefined;
-  return openUrlOf(resolveIntegration(integration).url) ?? `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}`;
+  const url = resolveIntegration(integration).url;
+  const app = appFor(url, [integration.name, SERVICE_META[integration.type].label], apps);
+  return (app && openUrlOf(app.url)) ?? openUrlOf(url) ?? `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}`;
+}
+
+// Host and port: services often share a host on different ports.
+const hostOf = (url: string): string | null => {
+  try {
+    const u = new URL(url.trim());
+    return `${u.hostname.toLowerCase()}:${u.port || (u.protocol === "https:" ? "443" : "80")}`;
+  } catch {
+    return null;
+  }
+};
+const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// The one app at the integration's host and port, or else the one named
+// as it is.
+function appFor<A extends { name: string; url: string }>(url: string, names: string[], apps: A[]): A | undefined {
+  const host = hostOf(url);
+  const one = (list: A[]) => (list.length === 1 ? list[0] : undefined);
+  const keys = names.map(nameKey).filter(Boolean);
+  return (host ? one(apps.filter((a) => hostOf(a.url) === host)) : undefined) ?? one(apps.filter((a) => keys.includes(nameKey(a.name))));
 }
 
 function openUrlOf(url: string): string | null {

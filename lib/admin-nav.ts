@@ -88,7 +88,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         id: "integrations",
         label: "Integrations",
         href: "/admin/integrations",
-        blurb: "Your self-hosted services, live. Open one for its own page, or Configure it right here. Only admins see this page.",
+        blurb: "Your self-hosted services, live. Open one for its own page (a lighter one opens the service), or Configure it right here. Only admins see this page.",
         icon: "M12 22v-5 M9 8V2 M15 8V2 M18 8v5a6 6 0 0 1-12 0V8z",
       },
       {

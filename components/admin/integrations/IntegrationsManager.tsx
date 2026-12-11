@@ -630,8 +630,8 @@ export default function IntegrationsManager({
               <Link href="/admin/alerts" className="underline underline-offset-2 hover:text-ink-80">
                 alert channels
               </Link>
-              . Read from the service once a minute; while the service can&apos;t be reached these send nothing, as its
-              app&apos;s uptime check covers that.
+              . Read from the service once a minute; while the service can&apos;t be reached these send nothing. To hear
+              of that, give it an app whose uptime check watches the same address.
             </Hint>
           </div>
         ),
@@ -872,7 +872,14 @@ export default function IntegrationsManager({
                     )}
                     <span className="flex-1" />
                     {entry?.configured && (
-                      <Link href={integrationPath(i.id)} aria-label={`Open ${label}`} className={buttonClasses("ghost", "sm")}>
+                      <Link
+                        href={integrationPath(i.id)}
+                        aria-label={`Open ${label}`}
+                        className={buttonClasses("ghost", "sm")}
+                        // A lighter integration has no page: Open leads to
+                        // the service itself, in a tab of its own (#755).
+                        {...(SERVICE_META[i.type].lite ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                      >
                         Open
                       </Link>
                     )}

@@ -18,12 +18,14 @@ here.
   Kuma, Speedtest Tracker, Glances, Beszel, Scrutiny, Immich,
   Audiobookshelf, Lidarr, Readarr, Prowlarr, Transmission and Deluge
   connect as lighter integrations: each gets a card with up to four of its
-  numbers (Pi-hole's blocked share and queries, the drives Scrutiny says
-  are failing, the latest speed test, who's listening on Audiobookshelf),
+  numbers (Pi-hole's blocked share and queries, how many drives Scrutiny
+  says are failing, the latest speed test, how many are listening on
+  Audiobookshelf),
   the test-connection button, and its problems on the status ring, on the
   deck's list and the Overview, with an alert for them if you turn it on
   in its **Alerts** settings. They have no page of their own: **Open**
-  takes you to the service. The Apps page offers to connect them when it
+  takes you to the service in a new tab, at your app's address for it
+  when you have one. The Apps page offers to connect them when it
   finds one running, and importing from Homepage brings their widgets
   across. Help → Integrations says how to ask for one that's missing.
   (#755)

@@ -24,6 +24,7 @@ export default function Complication({
   caption,
   ring,
   alert,
+  calm,
   lines,
   visual,
 }: {
@@ -43,6 +44,9 @@ export default function Complication({
   // 0..1 gauge fill; omitted → a plain number badge (no decorative ring).
   ring?: number;
   alert?: boolean;
+  // An alert whose headline is the good number, so it isn't drawn red
+  // (#755).
+  calm?: boolean;
   lines: string[];
   visual?: GlanceVisual;
 }) {
@@ -101,9 +105,9 @@ export default function Complication({
       </div>
       <span className="order-first flex shrink-0">
         {ring !== undefined ? (
-          <Gauge state={state} center={center} caption={caption} ring={ring} alert={alert} />
+          <Gauge state={state} center={center} caption={caption} ring={ring} alert={alert && !calm} />
         ) : (
-          <NumberBadge center={center} caption={caption} alert={alert} />
+          <NumberBadge center={center} caption={caption} alert={alert && !calm} />
         )}
       </span>
     </>

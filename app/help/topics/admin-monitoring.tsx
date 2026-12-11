@@ -177,7 +177,10 @@ export function Integrations() {
           reports a problem (a system down, a drive failing its checks,
           blocking turned off), and an alert for that if you turn it on in
           its <strong>Alerts</strong> settings. They have no page of their
-          own: <strong>Open</strong> takes you to the service itself. The
+          own: <strong>Open</strong> takes you to the service itself, in a
+          new tab, at your app&apos;s address for it when there&apos;s one
+          (the app at the same host and port, or named for it), since the address
+          CtrlCenter reads may be one a browser can&apos;t open. The
           full integrations are the ones people live in, with a page, the
           detail and, for some, actions.
         </P>
@@ -544,8 +547,8 @@ export function Alerts() {
           page&apos;s data once a minute, so it adds next to nothing to
           what is asked of the service, and it takes as many readings in a
           row as an outage takes failed checks. While a service can&apos;t
-          be reached these send nothing; its app&apos;s uptime check covers
-          that. A channel narrowed to some apps lists the integrations
+          be reached these send nothing: to hear of that, give the service
+          an app whose uptime check watches the same address. A channel narrowed to some apps lists the integrations
           with a switch on.
         </P>
       </Part>
