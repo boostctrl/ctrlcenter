@@ -60,10 +60,11 @@ With `R=repos/boostctrl/ctrlcenter`:
    (`gh api "$R/actions/runs?branch=develop&per_page=5" --jq '.workflow_runs[] | "\(.name) \(.head_sha[0:7]) \(.status) \(.conclusion)"'`).
    If the latest CI run failed, fixing it comes before anything else.
 2. **The nightly**
-   (`gh api "$R/actions/workflows/nightly.yml/runs?per_page=2" --jq '.workflow_runs[] | "\(.head_sha[0:7]) \(.conclusion) \(.created_at)"'`).
-   A run that passed may have skipped its image (`check` decides): look at
-   its jobs (`gh api $R/actions/runs/<id>/jobs`) before calling the image
-   built. A failure gets a fix if it's quick, an issue otherwise.
+   (`gh api "$R/actions/workflows/nightly.yml/runs?per_page=10" --jq '.workflow_runs[] | "\(.id) \(.event) \(.head_sha[0:7]) \(.conclusion) \(.created_at)"'`).
+   It starts after each CI run on `develop` and builds only the day's first
+   green one, so most runs pass having skipped their image (`check`
+   decides): look at the jobs (`gh api $R/actions/runs/<id>/jobs`) of the
+   latest runs to find the one that built, before calling the image built. A failure gets a fix if it's quick, an issue otherwise.
 3. **Pull requests are open to everyone**
    (`gh api $R --jq .pull_request_creation_policy` says `all`). Anything
    else stops outside contributors at the door: say so at the top

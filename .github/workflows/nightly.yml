@@ -5,7 +5,16 @@ name: Nightly
 # day. Built only when develop has moved since the last one and CI passed on
 # that commit; it never touches latest or a version's tags. Run it by hand
 # from the Actions tab for a build now.
+#
+# It starts when CI passes on develop, once a day: GitHub started the cron
+# 12 to 17 hours late in December 2026, so a day's nightly could carry the
+# next day's tag or none. The cron stays as a backup for a day develop
+# doesn't move.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [develop]
   schedule:
     - cron: "0 8 * * *" # 08:00 UTC: 2 a.m. in the US's Central time
   workflow_dispatch:
@@ -20,7 +29,14 @@ concurrency:
 
 jobs:
   check:
-    if: github.ref == 'refs/heads/develop'
+    # From CI, only a run of develop's own tip that passed: a fork's pull
+    # request can be named develop too, and this job can push images.
+    if: >-
+      github.ref == 'refs/heads/develop' &&
+      (github.event_name != 'workflow_run' || (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_sha == github.sha &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.decide.outputs.build }}
@@ -33,8 +49,17 @@ jobs:
           SHA: ${{ github.sha }}
           ACTOR: ${{ github.actor }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
+          # From CI, one nightly a day: the first green develop of the UTC day.
+          today="nightly-$(date -u +%Y%m%d)"
+          if [ "$EVENT" = "workflow_run" ] &&
+            skopeo inspect --raw --creds "$ACTOR:$TOKEN" "docker://ghcr.io/boostctrl/ctrlcenter:$today" >/dev/null 2>&1; then
+            echo "Today's nightly ($today) is already built."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # CI on this exact commit, as scripts/release.sh asks: a push's run,
           # or the one started after Dependabot's group merges itself (#812).
           ci=$(gh api "repos/$GH_REPO/actions/runs?head_sha=$SHA&branch=develop&per_page=20" \
