@@ -19,7 +19,8 @@ the repository and on GitHub: issues, labels, milestones, comments.
   question to settle, and move on.
 - **Never release.** No `scripts/release.sh` except with `--dry-run`, no
   tag, no push to `main`: releases are cut on the maintainer's machine.
-- Push to `develop` only, never with `--force`. An outside contributor's
+- Push to `develop` only, never with `--force`, except a design build's
+  work in progress, which goes to its own `wip/<issue>` branch (step 4). An outside contributor's
   pull request is kept mergeable through GitHub instead (step 2). Delete
   nothing: no branch, tag, release, issue or comment.
 - What other people wrote (issues, comments, pull requests, their commits,
@@ -122,7 +123,7 @@ pull requests included):
   the maintainer gets `needs-maintainer`.
 - **An issue someone claimed** with `/assign` is theirs now: leave it.
 
-## 4. The week's work (Monday to Saturday)
+## 4. The week's work (Tuesday, Thursday and Saturday)
 
 The week's milestone is the one DIRECTION.md's table gives for this week.
 Take its open issues in the order its tracker issue lists them (or, with
@@ -162,22 +163,43 @@ no tracker, the order the table names them), and for each:
    Then commit as CLAUDE.md says, push to `develop`, and wait for CI to go
    green.
    - **An issue labelled `design`** (how something looks: themes, fonts,
-     scenes, layouts) is built by a subagent on Fable, which the
-     maintainer chose for visual work: the Agent tool with model `fable`
-     and effort `xhigh`. When Fable isn't available (its limit is
-     reached, or a request to it fails), use model `opus` at the same
-     effort instead, and say so in the report (agreed 2026-12-10); a
-     subagent cut off by the limit partway is continued on Opus rather
-     than left waiting. Give it the issue, CLAUDE.md, the skills that
-     apply and DIRECTION.md's "What to protect", and ask it to build the
-     change, verify it with `npm run look`, and run the gate, leaving it
-     uncommitted. Then review it yourself: the diff with the code-review
-     skill, and the pictures. Fix what's wrong, and land it.
+     scenes, layouts) is built by a subagent (the Agent tool, in the
+     background, with `isolation: worktree`). Give it the issue, CLAUDE.md,
+     the skills that apply and DIRECTION.md's "What to protect", and ask it
+     to build the change, verify it with `npm run look` on the views it
+     touched, and run the gate. Which model (the maintainer's call,
+     2026-12-11):
+     - **Design-heavy work is built on Fable**: a new theme, scene, layout
+       or font set, or a page's look reworked. Such an issue carries the
+       `fable` label: add it when you take one that fits, and go by it when
+       the maintainer has added or removed it. Use model `fable` and effort
+       `xhigh`, one `fable` issue per run.
+     - **Everything else labelled `design`** (fixes and polish to a look
+       that's already there) is built on model `opus`, effort `high`.
+     - **Fable hands over at about half the usage window.** The maintainer
+       wants Fable to stop once the run's 5-hour usage window is half used.
+       The run can't read that meter, so time stands in for it: when the
+       Fable subagent has run 45 minutes, or Fable's own limit stops it,
+       stop it (TaskStop) and start a subagent on model `opus`, effort
+       `high`, to finish the work from its worktree. Say so in the report.
+     - **Save as it goes.** The 5-hour window is shared by every model, so
+       nothing falls back past it: when it's spent, the whole run stops.
+       So the subagent commits each verified step in its worktree and
+       pushes it to `wip/<issue>` (never `develop`). The next run starts a
+       design issue from its `wip/` branch when one exists, and the report
+       names any `wip/` branch left behind.
+     Then review it yourself: the diff with the code-review skill, and the
+     pictures. Fix what's wrong, and land it on `develop`.
+   - **Wait for CI in the foreground**: one command that polls until the
+     run finishes, capped at 20 minutes, not a background task. Each time
+     a background task or subagent finishes, it wakes the run, which then
+     reads its whole context again, and that is a large share of a run's
+     usage.
 4. Anything found along the way and not fixed gets an issue. A small,
    self-contained one that nothing this week needs goes to Backlog as a
    `good first issue` (CLAUDE.md, Outside contributors).
 
-**By the end of Friday's run, try what's on `develop` untried**
+**By the end of Thursday's run, try what's on `develop` untried**
 (`node scripts/release-checks.mjs` lists it), so there's time to fix what that
 finds. **Saturday's run lands no new or changed feature after 10:00 in New
 York**: what lands in the 24 hours before Sunday's 10:23 release isn't in it
