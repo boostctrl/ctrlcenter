@@ -126,6 +126,19 @@ function sonarr(path, now) {
       records: rows.map(([title, s, e, status, tracked, done, timeleft]) => ({
         status,
         trackedDownloadStatus: tracked,
+        // The stuck one says why, as Sonarr does, with a path on its
+        // server in it (#799).
+        ...(tracked === "warning"
+          ? {
+              trackedDownloadState: "importPending",
+              statusMessages: [
+                {
+                  title: `${title}.S0${s}E0${e}.1080p.WEB-DL`,
+                  messages: [`No files found are eligible for import in /downloads/complete/${title.replace(/ /g, ".")}.S0${s}E0${e}`],
+                },
+              ],
+            }
+          : {}),
         size: 3.4 * GB,
         sizeleft: 3.4 * GB * (1 - done),
         timeleft,

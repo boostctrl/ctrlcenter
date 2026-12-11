@@ -379,6 +379,12 @@ export type ArrQueueItem = {
   progress: number | null;
   // "downloading", "paused", "queued", "completed", "warning", "failed".
   status: string;
+  // What the *arr says is wrong with a stuck one, in its terms (#799):
+  // "Import pending", "Import blocked", "Download failed". Absent otherwise.
+  state?: string;
+  // The *arr's first message about it, with any path on the server cut
+  // (#799): "No files found are eligible for import".
+  message?: string;
   // Time left as the service words it ("00:12:30"), or null.
   timeLeft: string | null;
   size: number | null;
@@ -419,6 +425,7 @@ type RawQueueRecord = {
   status?: string;
   trackedDownloadStatus?: string;
   trackedDownloadState?: string;
+  statusMessages?: { title?: string; messages?: unknown }[];
   size?: number;
   sizeleft?: number;
   timeleft?: string;
@@ -450,6 +457,37 @@ const total = (raw: unknown, fallback: number): number => {
   return typeof n === "number" && n >= 0 ? n : fallback;
 };
 
+// A stuck download's tracked state, as the *arr names it in its queue (#799).
+const TRACKED_STATE: Record<string, string> = {
+  importblocked: "Import blocked",
+  importpending: "Import pending",
+  failedpending: "Download failed",
+  failed: "Download failed",
+};
+// A path on the *arr's server (/downloads/…, D:\…), which says nothing to
+// the household and something about the server to anyone: cut to "…".
+const SERVER_PATH = /(?<![\w/])(?:[A-Za-z]:\\|\/)[^\s'"]*/g;
+const QUEUE_MESSAGE_MAX = 200;
+
+// The first thing the *arr says about a queued download (#799), or nothing.
+export function queueMessage(raw: RawQueueRecord["statusMessages"]): string | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  for (const m of raw) {
+    const lines = Array.isArray(m?.messages) ? m.messages : [];
+    for (const line of lines) {
+      if (typeof line !== "string") continue;
+      // The path goes, and the word that led to it: "eligible for import in
+      // /downloads/x." reads "eligible for import." (#799's try-out).
+      const text = line
+        .replace(new RegExp(`(?:\\s+(?:in|at|from|to|under|on))?\\s*${SERVER_PATH.source}`, "g"), (path) => /[.,;:)]+$/.exec(path)?.[0] ?? "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (text) return text.length > QUEUE_MESSAGE_MAX ? `${text.slice(0, QUEUE_MESSAGE_MAX - 1).trimEnd()}…` : text;
+    }
+  }
+  return undefined;
+}
+
 export function mapQueue(kind: ArrKind, raw: unknown, base?: string): ArrQueueItem[] {
   return records<RawQueueRecord>(raw)
     .slice(0, ARR_QUEUE_CAP)
@@ -460,6 +498,10 @@ export function mapQueue(kind: ArrKind, raw: unknown, base?: string): ArrQueueIt
       // says what the download client is doing.
       const tracked = (r.trackedDownloadStatus ?? "").toLowerCase();
       const status = tracked === "warning" || tracked === "error" ? (tracked === "error" ? "failed" : "warning") : (r.status ?? "queued").toLowerCase();
+      // What's wrong, in the *arr's words, for one that's stuck (#799).
+      const stuck = status === "warning" || status === "failed";
+      const state = stuck ? TRACKED_STATE[(r.trackedDownloadState ?? "").toLowerCase()] : undefined;
+      const message = stuck ? queueMessage(r.statusMessages) : undefined;
       return {
         title:
           (kind === "sonarr" ? r.series?.title?.trim() : r.movie?.title?.trim()) || r.title?.trim() || "(unknown)",
@@ -471,6 +513,8 @@ export function mapQueue(kind: ArrKind, raw: unknown, base?: string): ArrQueueIt
               : "",
         progress: size !== null && left !== null ? Math.min(1, Math.max(0, 1 - left / size)) : null,
         status,
+        ...(state ? { state } : {}),
+        ...(message ? { message } : {}),
         timeLeft: typeof r.timeleft === "string" && r.timeleft !== "" ? r.timeleft : null,
         size,
         ...(kind === "sonarr" ? seriesArt(r.series, base) : movieArt(r.movie, base)),

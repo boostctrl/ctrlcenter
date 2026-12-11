@@ -6,6 +6,7 @@ import {
   mapRadarrCalendar,
   mapHistory,
   mapQueue,
+  queueMessage,
   mapMissing,
   mapDisks,
   mapLibrary,
@@ -382,6 +383,33 @@ describe("the detail page's extras (#522, #523)", () => {
       { title: "Unparsed.Release", subtitle: "", progress: null, status: "queued", timeLeft: null, size: null },
     ]);
     expect(mapQueue("sonarr", null)).toEqual([]);
+  });
+
+  it("says what's wrong with a stuck one in the *arr's words, with the server's paths cut (#799)", () => {
+    const [stuck, failed, fine] = mapQueue("sonarr", {
+      records: [
+        {
+          status: "completed",
+          trackedDownloadStatus: "warning",
+          trackedDownloadState: "importPending",
+          statusMessages: [{ title: "Slow.Horses.S04E02", messages: ["No files found are eligible for import in /downloads/complete/Slow.Horses.S04E02"] }],
+          series: { title: "Slow Horses" },
+        },
+        { status: "completed", trackedDownloadStatus: "error", trackedDownloadState: "failedPending", statusMessages: [{ messages: [] }], series: { title: "Andor" } },
+        { status: "downloading", trackedDownloadStatus: "ok", trackedDownloadState: "downloading", statusMessages: [{ messages: ["Fine"] }], series: { title: "Severance" } },
+      ],
+    });
+    expect(stuck).toMatchObject({ status: "warning", state: "Import pending", message: "No files found are eligible for import" });
+    expect(failed).toMatchObject({ status: "failed", state: "Download failed" });
+    expect(failed).not.toHaveProperty("message");
+    expect(fine).not.toHaveProperty("state");
+    expect(fine).not.toHaveProperty("message");
+  });
+
+  it("finds the first message, cutting Windows paths too, and leaves words with a slash", () => {
+    expect(queueMessage(undefined)).toBeUndefined();
+    expect(queueMessage([{ messages: ["", 3] }, { messages: ["Sample file in D:\\Downloads\\x.mkv, and/or a bad name"] }])).toBe("Sample file, and/or a bad name");
+    expect(queueMessage([{ messages: ["x".repeat(300)] }])!.length).toBe(200);
   });
 
   it("maps what's missing and the disks", () => {

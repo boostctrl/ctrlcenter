@@ -214,8 +214,11 @@ export function Integrations() {
           each proxy host and when each certificate ends for Nginx Proxy
           Manager, which signs in as one of its users (by email and
           password, without two-factor); requests waiting for approval for
-          Seerr; what&apos;s coming up and what was recently grabbed or
-          imported for Sonarr and Radarr; and every torrent for qBittorrent.
+          Seerr; what&apos;s coming up, what was recently grabbed or
+          imported, and what&apos;s downloading (for one that&apos;s stuck,
+          what the service says is wrong, such as &ldquo;Import
+          pending&rdquo;) for Sonarr and Radarr; and every torrent for
+          qBittorrent.
           If a service stops
           answering, its page keeps showing the last data it had and says
           how old it is.

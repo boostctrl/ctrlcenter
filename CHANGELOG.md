@@ -82,6 +82,12 @@ here.
 
 ### Changed
 
+- **Sonarr's and Radarr's queue says what's wrong.** A download that's
+  stuck reads as the service puts it, "Import pending", "Import blocked" or
+  "Download failed", with its first message underneath ("No files found are
+  eligible for import"), where it said only "Needs a look", and the
+  Downloading figure says the same ("1 import pending"). Paths on the
+  server are left out. (#799)
 - **The status page speaks plainly to the household.** Signed out or as a
   member, each service reads "Working", "Working, behind a sign-in", "Not
   responding", "Unreachable" or "Not working", on a phone and on a wider

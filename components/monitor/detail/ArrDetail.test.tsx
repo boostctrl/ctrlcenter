@@ -163,7 +163,7 @@ describe("ArrDetail", () => {
     expect(link.getAttribute("target")).toBe("_blank");
     expect(queue.querySelector("img")?.getAttribute("src")).toBe("https://art.example/severance.jpg");
     // The stuck import shows in the headline tile.
-    expect(screen.getByText("Downloading", { selector: "span.uppercase" }).closest("div")?.textContent).toBe("Downloading21 need a look");
+    expect(screen.getByText("Downloading", { selector: "span.uppercase" }).closest("div")?.textContent).toBe("Downloading21 needs a look");
     const missing = screen.getByRole("region", { name: /Missing/ });
     expect(within(missing).getByRole("link", { name: /See them all/ }).getAttribute("href")).toBe("http://sonarr.lan/wanted/missing");
     expect(within(screen.getByRole("region", { name: /Disk space/ })).getByRole("listitem").textContent).toBe("/tv2.0 TB free of 20 TB90% used");

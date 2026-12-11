@@ -63,7 +63,12 @@ const QUEUE: Record<string, { tone: Tone; label: string }> = {
   warning: { tone: "warn", label: "Needs a look" },
   failed: { tone: "down", label: "Failed" },
 };
-const queueState = (q: ArrQueueItem) => QUEUE[q.status] ?? { tone: "muted" as Tone, label: q.status };
+// A stuck one says what the *arr says (#799): "Import pending", not "Needs
+// a look".
+const queueState = (q: ArrQueueItem) => {
+  const s = QUEUE[q.status] ?? { tone: "muted" as Tone, label: q.status };
+  return q.state ? { ...s, label: q.state } : s;
+};
 // "00:12:30" or "1.02:00:00" as the service gives it → "12m", "1d 2h".
 function timeLeft(raw: string | null): string {
   const m = raw?.match(/^(?:(\d+)\.)?(\d+):(\d+):(\d+)/);
@@ -100,7 +105,12 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
     if (now === null) return { label: "", values: [0, 0] };
     return { label: i === 6 ? "Today" : weekdayBefore(now, 6 - i, timezone), values };
   });
-  const stuck = data.queue.filter((q) => q.status === "warning" || q.status === "failed").length;
+  const stuckOnes = data.queue.filter((q) => q.status === "warning" || q.status === "failed");
+  const stuck = stuckOnes.length;
+  // In the queue's own words when they agree (#799): "1 import pending".
+  const states = new Set(stuckOnes.map((q) => q.state ?? ""));
+  const one = states.size === 1 ? [...states][0] : "";
+  const stuckHint = one ? `${stuck} ${one.charAt(0).toLowerCase()}${one.slice(1)}` : `${stuck} ${stuck === 1 ? "needs" : "need"} a look`;
   // The disk with the least room is the one to watch.
   const tightest = [...data.disks].sort((a, b) => a.free - b.free)[0];
   const fullness = tightest?.total ? 1 - tightest.free / tightest.total : null;
@@ -136,7 +146,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
           label="Downloading"
           value={data.queueTotal}
           tone={stuck > 0 ? "warn" : undefined}
-          hint={data.queueTotal === 0 ? "The queue is empty" : stuck > 0 ? `${stuck} need a look` : "in the queue"}
+          hint={data.queueTotal === 0 ? "The queue is empty" : stuck > 0 ? stuckHint : "in the queue"}
         />
         <Stat
           label="Missing"
@@ -223,8 +233,14 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
                     </>
                   }
                   below={
-                    q.progress !== null ? (
-                      <UsageBar ratio={q.progress} tone={state.tone === "down" || state.tone === "warn" ? state.tone : undefined} className="h-1" />
+                    q.progress !== null || q.message ? (
+                      <>
+                        {/* Why it's stuck, as the *arr says it (#799). */}
+                        {q.message && <p className="mb-1.5 text-xs text-ink-60">{q.message}</p>}
+                        {q.progress !== null && (
+                          <UsageBar ratio={q.progress} tone={state.tone === "down" || state.tone === "warn" ? state.tone : undefined} className="h-1" />
+                        )}
+                      </>
                     ) : undefined
                   }
                 />
