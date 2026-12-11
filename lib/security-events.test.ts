@@ -120,11 +120,22 @@ describe("security events (#368)", () => {
 
   it("caps the log and drops entries older than the retention", async () => {
     const t = Date.now();
-    for (let i = 0; i < MAX_EVENTS + 5; i++) await recordSecurityEvent("action", here, String(i), t + i);
-    expect((await listSecurityEvents(MAX_EVENTS + 10, t + MAX_EVENTS)).length).toBe(MAX_EVENTS);
+    // Seed the file instead of recording the events one at a time: each record
+    // rewrites the whole log, so MAX_EVENTS of them made this test take longer
+    // than the five second budget under load (#908).
+    const file = path.join(dir, "security-events.jsonl");
+    const seeded = Array.from({ length: MAX_EVENTS + 5 }, (_, i) =>
+      JSON.stringify({ at: t + i, kind: "action", ip: here.ip, userAgent: here.userAgent, detail: String(i) })
+    );
+    fs.writeFileSync(file, seeded.join("\n") + "\n", "utf8");
+    const listed = await listSecurityEvents(MAX_EVENTS + 10, t + MAX_EVENTS);
+    expect(listed).toHaveLength(MAX_EVENTS);
+    // The newest survive the cap, the oldest do not.
+    expect(listed[0].detail).toBe(String(MAX_EVENTS + 4));
+    expect(listed[listed.length - 1].detail).toBe(String(5));
     await recordSecurityEvent("signout", here, undefined, t + KEEP_MS + DAY);
-    const listed = await listSecurityEvents(50, t + KEEP_MS + DAY);
-    expect(listed.map((e) => e.kind)).toEqual(["signout"]);
+    const later = await listSecurityEvents(50, t + KEEP_MS + DAY);
+    expect(later.map((e) => e.kind)).toEqual(["signout"]);
   });
 
   it("skips a torn line and keeps the rest", async () => {
