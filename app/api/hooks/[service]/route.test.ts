@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import fs from "node:fs/promises";
 import * as YAML from "js-yaml";
 import { useScratchConfig, request, params } from "@/lib/testing/routes";
@@ -240,5 +240,93 @@ describe("POST /api/hooks/[service] during a channel's quiet hours (#541)", () =
       expect(info).toHaveBeenCalledWith("quiet hours: summary dropped, its channel is gone or off", { channel: "phone" })
     );
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/hooks/[service] with a webhook per integration (#801)", () => {
+  // Two Sonarrs, each with its own token; the first's is the one the type
+  // had before, moved to it when the config is read.
+  const seedIntegrations = (integrations: unknown[], webhooks: Record<string, unknown> = {}) =>
+    fs.writeFile(
+      configPath,
+      YAML.dump({
+        settings: {
+          alerts: { channels: CHANNELS },
+          webhooks: { enabled: true, digestSeconds: 60, sonarr: { enabled: true, token: "s3cret-token" }, ...webhooks },
+        },
+        integrations,
+      }),
+      "utf8"
+    );
+  const SONARRS = [
+    { id: "sonarr", type: "sonarr", url: "http://sonarr.lan:8989" },
+    { id: "sonarr-4k", type: "sonarr", name: "Sonarr 4K", url: "https://sonarr4k.example.com", webhook: { enabled: true, token: "four-k-token" } },
+    { id: "sonarr-off", type: "sonarr", webhook: { enabled: false, token: "off-token" } },
+  ];
+  const episode = {
+    eventType: "Download",
+    series: { id: 1, title: "The Bear" },
+    episodes: [{ id: 101, seasonNumber: 4, episodeNumber: 1, title: "Ep 1" }],
+    episodeFile: { quality: "WEBDL-1080p", size: 1024 ** 3 },
+  };
+  const relayed = (call: number) => JSON.parse(fetchMock.mock.calls[call][1].body as string) as { title: string; url?: string };
+
+  afterAll(() => seed(CHANNELS));
+
+  it("keeps the address already pasted working, now the first Sonarr's", async () => {
+    await seedIntegrations(SONARRS);
+    expect((await hook("sonarr", "s3cret-token")).status).toBe(200);
+    // The type's own entry is gone: the token is the integration's alone.
+    const { readConfigInternal } = await import("@/lib/config");
+    const config = await readConfigInternal();
+    expect(config.integrations[0].webhook).toMatchObject({ enabled: true, token: "s3cret-token" });
+    expect(config.settings.webhooks.sonarr.token).toBe("");
+  });
+
+  it("names the integration that posted, and links to its address", async () => {
+    await seedIntegrations(SONARRS);
+    await hook("sonarr", "four-k-token");
+    expect(relayed(0).title).toMatch(/^Sonarr 4K /);
+    expect(relayed(0).url).toBe("https://sonarr4k.example.com");
+    await hook("sonarr", "s3cret-token", { eventType: "Test", instanceName: "Sonarr" });
+    expect(relayed(1).title).toMatch(/^Sonarr /);
+    expect(relayed(1).url).toBe("http://sonarr.lan:8989");
+  });
+
+  it("keeps two Sonarrs' bursts apart, though both call themselves Sonarr", async () => {
+    await seedIntegrations(SONARRS);
+    await hook("sonarr", "s3cret-token", episode);
+    await hook("sonarr", "four-k-token", episode);
+    expect(pendingWebhookDigests()).toEqual([
+      { key: "sonarr@sonarr||Download|1", count: 1 },
+      { key: "sonarr-4k@sonarr||Download|1", count: 1 },
+    ]);
+  });
+
+  it("gives the same 401 for a webhook turned off, a token of another type, and one regenerated", async () => {
+    await seedIntegrations(SONARRS);
+    expect((await hook("sonarr", "off-token")).status).toBe(401);
+    expect((await hook("radarr", "four-k-token")).status).toBe(401);
+    // Regenerating the first Sonarr's token closes the old address: it
+    // isn't left open in the type's old entry.
+    const { mutate } = await import("@/lib/config/store");
+    await mutate((c) => {
+      c.integrations[0] = { ...c.integrations[0], webhook: { enabled: true, token: "fresh-token", url: "" } };
+    });
+    expect((await hook("sonarr", "s3cret-token")).status).toBe(401);
+    expect((await hook("sonarr", "fresh-token")).status).toBe(200);
+    await seedIntegrations(SONARRS, { enabled: false });
+    expect((await hook("sonarr", "four-k-token")).status).toBe(401);
+  });
+
+  it("closes the old address too when the token changes before anything has read the file", async () => {
+    await seedIntegrations(SONARRS);
+    const { mutate } = await import("@/lib/config/store");
+    await mutate((c) => {
+      c.integrations[0] = { ...c.integrations[0], webhook: { enabled: true, token: "fresh-token", url: "" } };
+    });
+    const file = YAML.load(await fs.readFile(configPath, "utf8")) as { settings: { webhooks: { sonarr?: { token?: string } } } };
+    expect(file.settings.webhooks.sonarr?.token ?? "").toBe("");
+    expect((await hook("sonarr", "s3cret-token")).status).toBe(401);
   });
 });

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { WEBHOOK_SERVICES } from "@/lib/schema";
+import { WEBHOOK_SERVICES, integrationLink, webhookServiceOf, type Integration, type IntegrationWebhook, type Settings, type WebhookService } from "@/lib/schema";
+import { integrationLabels } from "@/lib/services/ids";
 import { activeChannels } from "@/lib/alert-channels";
 import { withHttpScheme } from "@/lib/urls";
 import { ChipGroup } from "@/components/ChipGroup";
@@ -17,10 +18,13 @@ import type { SettingsDraft } from "../settings/useSettingsDraft";
 // with its preview. It was one card a screen and a half long. All of it is
 // the settings' and saves with them.
 export default function WebhooksManager({ d }: { d: SettingsDraft }) {
-  const { settings, alerts, status, webhooks, updateWebhooks, updateWebhookService, genWebhookToken, toggleWebhookService, confirm } = d;
+  const { settings, alerts, status, webhooks, integrations, updateWebhooks, updateWebhookService, updateIntegration, genWebhookToken, confirm } = d;
   // A Send sample waits out a pending autosave so it never tests old values.
   const saving = status === "saving";
-  const on = WEBHOOK_SERVICES.filter((svc) => webhooks[svc].enabled).length;
+  const rows = webhookRows(webhooks, integrations, { updateWebhookService, updateIntegration });
+  const on = rows.filter((r) => r.enabled).length;
+  // The types with no row yet: nothing connected, nothing from before.
+  const missing = WEBHOOK_SERVICES.filter((svc) => !rows.some((r) => r.service === svc)).map((svc) => WEBHOOK_LABELS[svc]);
   return (
     <>
       <Card
@@ -92,68 +96,110 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
         <>
           <Card
             title="Services"
-            intro="Each service has its own address: paste it into that app's webhook connection."
-            meta={`${on} of ${WEBHOOK_SERVICES.length} on`}
+            intro="Each Sonarr, Radarr and Seerr you've connected has its own address: paste it into that app's webhook connection."
+            meta={rows.length ? `${on} of ${rows.length} on` : undefined}
           >
-            {WEBHOOK_SERVICES.map((svc) => {
-              const w = webhooks[svc];
-              const label = WEBHOOK_LABELS[svc];
-              return (
-                <div key={svc} data-service={svc} className="flex flex-col gap-3 border-fg/10 [&:not(:first-child)]:border-t [&:not(:first-child)]:pt-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block font-medium">{label}</span>
-                      <span className="block text-xs text-ink-50">{w.enabled ? "Listening at the address below" : "Off: its address answers nothing"}</span>
+            {rows.length > 0 && missing.length > 0 && (
+              <p className="text-xs text-ink-50">
+                {missing.join(" and ")} {missing.length === 1 ? "isn't" : "aren't"} connected: connect{" "}
+                {missing.length === 1 ? "it" : "them"} on{" "}
+                <Link href="/admin/integrations" className="underline underline-offset-2">
+                  Integrations
+                </Link>{" "}
+                for {missing.length === 1 ? "an address" : "addresses"} here.
+              </p>
+            )}
+            {rows.length === 0 && (
+              <p className="text-sm text-ink-60">
+                Connect Sonarr, Radarr or Seerr on{" "}
+                <Link href="/admin/integrations" className="underline underline-offset-2">
+                  Integrations
+                </Link>{" "}
+                and each gets its own address here.
+              </p>
+            )}
+            {rows.map((row) => (
+              <div key={row.key} data-service={row.service} data-integration={row.id} className="flex flex-col gap-3 border-fg/10 [&:not(:first-child)]:border-t [&:not(:first-child)]:pt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block font-medium">{row.label}</span>
+                    <span className="block text-xs text-ink-50">
+                      {row.id
+                        ? row.enabled
+                          ? "Listening at the address below"
+                          : "Off: its address answers nothing"
+                        : row.note}
                     </span>
-                    <label className="flex shrink-0 cursor-pointer items-center">
-                      <Switch checked={w.enabled} onChange={(enabled) => toggleWebhookService(svc, enabled)} label={label} />
-                    </label>
-                  </div>
-                  {w.enabled && (
-                    <>
-                      <WebhookUrlRow
-                        service={svc}
-                        label={label}
-                        token={w.token}
-                        onRegenerate={async () => {
-                          // One misclick would otherwise break the service's
-                          // connection until the new URL is pasted (#399).
+                  </span>
+                  <label className="flex shrink-0 cursor-pointer items-center">
+                    <Switch
+                      checked={row.enabled}
+                      onChange={async (enabled) => {
+                        if (!enabled && row.removable) {
+                          // Its token goes with it: off for good, not one
+                          // switch away from answering again.
                           const ok = await confirm({
-                            title: `Regenerate the ${label} webhook token?`,
-                            message: `The URL already pasted into ${label} stops working until you paste the new one.`,
-                            confirmLabel: "Regenerate",
+                            title: `Remove the earlier ${WEBHOOK_LABELS[row.service]} address?`,
+                            message: `Anything still posting to it is refused from now on. Each ${WEBHOOK_LABELS[row.service]} keeps its own.`,
+                            confirmLabel: "Remove",
                             danger: true,
                           });
-                          if (ok) updateWebhookService(svc, { token: genWebhookToken() });
-                        }}
-                      />
-                      {/* The app's own address (#352): where the email's
-                          "Open in …" button and the push channels' link
-                          lead when an event names none. Seerr's never do;
-                          Sonarr's and Radarr's carry their own Application
-                          URL once it is set there, and that wins. A bare
-                          host gets http:// on blur (#277). */}
-                      <TextField
-                        label="Application URL"
-                        inputMode="url"
-                        autoCapitalize="off"
-                        autoComplete="off"
-                        spellCheck={false}
-                        placeholder="https://"
-                        hint={
-                          svc === "seerr"
-                            ? "Where a report's “Open in Seerr” link leads. Seerr sends no address with its events."
-                            : `Where a report's “Open in ${label}” link leads when an event carries no address. ${label} sends its own once Settings → General → Application URL is set there.`
+                          if (ok) row.set({ enabled: false, token: "" });
+                          return;
                         }
-                        value={w.url}
-                        onChange={(e) => updateWebhookService(svc, { url: e.target.value })}
-                        onBlur={(e) => updateWebhookService(svc, { url: withHttpScheme(e.target.value) })}
-                      />
-                    </>
-                  )}
+                        row.set(enabled && !row.token ? { enabled, token: genWebhookToken() } : { enabled });
+                      }}
+                      label={row.label}
+                    />
+                  </label>
                 </div>
-              );
-            })}
+                {row.enabled && (
+                  <>
+                    <WebhookUrlRow
+                      service={row.service}
+                      integration={row.id}
+                      label={row.label}
+                      token={row.token}
+                      onRegenerate={async () => {
+                        // One misclick would otherwise break the service's
+                        // connection until the new URL is pasted (#399).
+                        const ok = await confirm({
+                          title: `Regenerate the ${row.label} webhook token?`,
+                          message: `The URL already pasted into ${row.label} stops working until you paste the new one.`,
+                          confirmLabel: "Regenerate",
+                          danger: true,
+                        });
+                        if (ok) row.set({ token: genWebhookToken() });
+                      }}
+                    />
+                    {/* The app's own address (#352): where the email's
+                        "Open in …" button and the push channels' link
+                        lead when an event names none. Seerr's never do;
+                        Sonarr's and Radarr's carry their own Application
+                        URL once it is set there, and that wins. Blank, an
+                        integration's own address (#801). A bare host gets
+                        http:// on blur (#277). */}
+                    <TextField
+                      label="Application URL"
+                      inputMode="url"
+                      autoCapitalize="off"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder={row.fallbackUrl || "https://"}
+                      hint={
+                        (row.service === "seerr"
+                          ? `Where a report's “Open in ${row.label}” link leads. Seerr sends no address with its events.`
+                          : `Where a report's “Open in ${row.label}” link leads when an event carries no address. ${WEBHOOK_LABELS[row.service]} sends its own once Settings → General → Application URL is set there.`) +
+                        (row.fallbackUrl ? " Blank, the address it's connected at." : "")
+                      }
+                      value={row.url}
+                      onChange={(e) => row.set({ url: e.target.value })}
+                      onBlur={(e) => row.set({ url: withHttpScheme(e.target.value) })}
+                    />
+                  </>
+                )}
+              </div>
+            ))}
           </Card>
 
           {/* What the report carries (#347), on every channel that shows
@@ -195,7 +241,7 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
             />
             {/* The preview renders the draft; its Send sample reads the
                 saved config, so it also waits out a failed save. */}
-            <WebhookPreview webhooks={webhooks} alerts={alerts} siteTitle={settings.title} timeZone={settings.timezone} saving={saving || status === "error"} />
+            <WebhookPreview webhooks={webhooks} integrations={integrations} alerts={alerts} siteTitle={settings.title} timeZone={settings.timezone} saving={saving || status === "error"} />
           </Card>
         </>
       )}
@@ -203,4 +249,87 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
       <ButtonsCard d={d} />
     </>
   );
+}
+
+// One row per address (#801): each Sonarr, Radarr and Seerr integration's
+// own webhook, in the Integrations page's order, and after them a type's
+// webhook from before they had their own, while it's set up and has no
+// integration to move to (lib/config-migrate-webhooks.ts).
+type WebhookRow = {
+  key: string;
+  service: WebhookService;
+  id?: string;
+  label: string;
+  enabled: boolean;
+  token: string;
+  url: string;
+  // Where the link leads with the field blank: the integration's address.
+  fallbackUrl: string;
+  // What a type's webhook from before says of itself, and whether turning
+  // it off removes it (once its type has an integration to post to).
+  note?: string;
+  removable?: boolean;
+  set: (patch: Partial<IntegrationWebhook>) => void;
+};
+
+const BLANK_WEBHOOK: IntegrationWebhook = { enabled: false, token: "", url: "" };
+
+function webhookRows(
+  webhooks: Settings["webhooks"],
+  integrations: Integration[],
+  edit: Pick<SettingsDraft, "updateWebhookService" | "updateIntegration">
+): WebhookRow[] {
+  const labels = integrationLabels(integrations);
+  const firsts = new Set(WEBHOOK_SERVICES.flatMap((service) => integrations.find((i) => i.type === service)?.id ?? []));
+  // A type's webhook from before, which the server moves to the first
+  // integration of its type when it has none of its own: shown as that
+  // integration's, as the server holds it, so the page never mints a new
+  // token over the one already pasted. Its placeholder token saves as the
+  // stored one.
+  const takesOver = (i: Integration, service: WebhookService) => firsts.has(i.id) && !i.webhook && webhooks[service].token !== "";
+  const moved = new Set<WebhookService>();
+  const own: WebhookRow[] = integrations.flatMap((i) => {
+    const service = webhookServiceOf(i);
+    if (!service) return [];
+    const legacy = takesOver(i, service);
+    if (legacy) moved.add(service);
+    const w = i.webhook ?? (legacy ? { ...webhooks[service] } : BLANK_WEBHOOK);
+    return [
+      {
+        key: `i:${i.id}`,
+        service,
+        id: i.id,
+        label: labels[i.id],
+        enabled: w.enabled,
+        token: w.token,
+        url: w.url,
+        fallbackUrl: integrationLink(i.url),
+        set: (patch) => edit.updateIntegration(i.id, { webhook: { ...w, ...patch } }),
+      },
+    ];
+  });
+  // One that stays a type's own: no integration of its type yet, or the
+  // first already has a webhook of its own.
+  const legacy: WebhookRow[] = WEBHOOK_SERVICES.filter((service) => webhooks[service].token !== "" && !moved.has(service)).map((service) => {
+    const beside = integrations.some((i) => i.type === service);
+    return {
+      key: `s:${service}`,
+      service,
+      // Beside an integration of its type, told apart from it.
+      label: beside ? `${WEBHOOK_LABELS[service]}, earlier address` : WEBHOOK_LABELS[service],
+      enabled: webhooks[service].enabled,
+      token: webhooks[service].token,
+      url: webhooks[service].url,
+      fallbackUrl: "",
+      note: beside
+        ? `The address from before each ${WEBHOOK_LABELS[service]} had its own. Once ${WEBHOOK_LABELS[service]} posts to its new one, turn this off to remove it.`
+        : `The address from before each ${WEBHOOK_LABELS[service]} had its own. It moves to the first ${WEBHOOK_LABELS[service]} you connect, and keeps working.`,
+      removable: beside,
+      set: (patch) => edit.updateWebhookService(service, patch),
+    };
+  });
+  // Grouped by type, Sonarrs together, each type in the Integrations
+  // page's order.
+  const order = (r: WebhookRow) => WEBHOOK_SERVICES.indexOf(r.service);
+  return [...own, ...legacy].sort((a, b) => order(a) - order(b));
 }

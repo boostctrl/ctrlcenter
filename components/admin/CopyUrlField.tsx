@@ -21,10 +21,14 @@ export function CopyUrlField({
   label,
   ariaLabel,
   url,
+  canCopy = true,
 }: {
   label: string;
   ariaLabel: string;
   url: string;
+  // False while the URL shows a placeholder for a hidden secret, which
+  // would paste as a broken address (#801).
+  canCopy?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -48,7 +52,7 @@ export function CopyUrlField({
           onFocus={(e) => e.currentTarget.select()}
           className={`${controlClasses} min-w-0 flex-1 font-mono text-xs`}
         />
-        <Button variant="ghost" size="sm" type="button" onClick={copy} disabled={!url}>
+        <Button variant="ghost" size="sm" type="button" onClick={copy} disabled={!url || !canCopy}>
           {copied ? "Copied" : "Copy"}
         </Button>
       </div>

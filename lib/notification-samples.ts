@@ -11,7 +11,9 @@
 // is (#436). Client-safe (imports only lib/webhooks.ts) so the settings
 // form renders it in the browser on every keystroke.
 
-import type { DigestScope, WebhookService } from "./schema";
+import { WEBHOOK_SERVICES } from "./schema/webhooks";
+import { integrationLink } from "./schema/integrations";
+import type { DigestScope, Integration, WebhookService } from "./schema";
 import { mergeDigest, mergeDigests, parseWebhook, type DigestGroup, type WebhookNotification } from "./webhooks";
 
 export const SAMPLE_IDS = ["sonarr-import", "radarr-grab", "seerr-request", "sonarr-health", "busy-minute"] as const;
@@ -178,6 +180,23 @@ function burstOf(ns: WebhookNotification[]): DigestGroup {
 // the preview passes its draft, a Send sample the saved config. Just the
 // addresses, so the tokens stored beside them never ride along.
 export type SampleUrls = Partial<Record<WebhookService, string>>;
+
+// The address each service's samples link to (#801): the first integration
+// of its type with its webhook on, its Application URL or else its own
+// address when that's a link; else what the type's webhook from before
+// integrations had their own keeps.
+export function sampleUrls(
+  webhooks: Record<WebhookService, { url: string }>,
+  integrations: readonly Pick<Integration, "type" | "url" | "webhook">[]
+): SampleUrls {
+  const out: SampleUrls = {};
+  for (const service of WEBHOOK_SERVICES) {
+    const i = integrations.find((x) => x.type === service && x.webhook?.enabled);
+    const own = i ? i.webhook?.url || integrationLink(i.url) : "";
+    out[service] = own || webhooks[service].url;
+  }
+  return out;
+}
 
 // A sample event as the channels would get it. `digest` renders the season
 // import as the burst store sends it — eight episode events merged into one —

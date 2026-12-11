@@ -1,7 +1,8 @@
 // Config migrations, keyed on the file's `schemaVersion` (#288). migrateConfig
 // runs the ordered MIGRATIONS chain below: the frozen pre-2.0 shape migration
 // (#152) described next, then 3.0's `v2 → v3` (lib/config-migrate-v3.ts),
-// then 3.5's retirement of the search widget (lib/config-migrate-search.ts).
+// then 3.5's retirement of the search widget (lib/config-migrate-search.ts),
+// then 3.7's webhook per integration (lib/config-migrate-webhooks.ts).
 //
 // One-time migration of pre-2.0 config shapes (#152). Everything the 1.x line
 // accepted but 2.0 no longer stores lives here, applied structurally to the
@@ -30,6 +31,7 @@ import { GRID_COLUMNS, MAX_WIDGET_SPACE } from "./layout";
 import { CONFIG_SCHEMA_VERSION } from "./schema/config";
 import { migrateV2toV3 } from "./config-migrate-v3";
 import { retireSearchWidget } from "./config-migrate-search";
+import { adoptLegacyWebhooks } from "./config-migrate-webhooks";
 
 // The pre-2.1 single feed card's id in the 2.x list.
 const FEED_DEFAULT_ID = "feed";
@@ -244,6 +246,9 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   // 3.5: the search widget retires into the site bar (#640). After the
   // step above, which still gives a 2.x file one.
   { to: 3, appliesTo: (v) => v <= 3, run: retireSearchWidget },
+  // 3.7: each Sonarr, Radarr and Seerr integration has its own inbound
+  // webhook (#801); the one set up for its type moves to the first of them.
+  { to: 3, appliesTo: (v) => v <= 3, run: adoptLegacyWebhooks },
 ];
 
 // The schema a raw config claims; unstamped files predate the field (≤ 2.9)

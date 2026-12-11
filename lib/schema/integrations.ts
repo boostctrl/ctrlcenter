@@ -17,8 +17,25 @@ import { z } from "zod";
 import { MAX_OFFLINE_ALLOWED } from "../services/unifi-devices";
 import { SERVICE_IDS } from "../services/ids";
 import { wholeOf, listPatchOf } from "./input";
+import { httpUrl } from "./shared";
+import { WEBHOOK_SERVICES, type WebhookService } from "./webhooks";
 
 const integrationId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
+
+// A Sonarr's, Radarr's or Seerr's own inbound webhook (#801): the address
+// it posts its events to, /api/hooks/<type>?token=…, where the token alone
+// says which integration posted, so two Sonarrs keep apart and one can be
+// revoked without the other. The token is a credential the app makes,
+// redacted and encrypted like the API key (mapIntegrationSecrets). `url` is
+// where a report's "Open in …" leads when the event names no address;
+// blank, the integration's own. Left out until the admin turns it on.
+export const integrationWebhookSchema = z.object({
+  enabled: z.boolean().catch(false).default(false),
+  // No length cap: the read sees it encrypted (#370), longer than typed.
+  token: z.string().catch("").default(""),
+  url: httpUrl.or(z.literal("")).catch("").default(""),
+});
+export type IntegrationWebhook = z.infer<typeof integrationWebhookSchema>;
 
 export const integrationSchema = z.object({
   id: integrationId,
@@ -62,8 +79,44 @@ export const integrationSchema = z.object({
   // ports at, for the services discovery finds there ("192.168.1.10").
   // Left out, the socket proxy's own address, when a browser can use it.
   portsHost: z.string().max(253).optional().catch(undefined),
+  // Sonarr, Radarr and Seerr (#801): its inbound webhook, above.
+  webhook: integrationWebhookSchema.optional().catch(undefined),
 });
 export type Integration = z.infer<typeof integrationSchema>;
+
+// An integration's address as a report's "Open in …" link (#801): only an
+// http(s) one, and never with a user and password in it, since the report
+// goes out to email and chat services.
+export function integrationLink(url: string): string {
+  const t = url.trim();
+  if (!/^https?:\/\/\S+$/i.test(t)) return "";
+  try {
+    const u = new URL(t);
+    if (!u.username && !u.password) return t;
+    u.username = "";
+    u.password = "";
+    return u.toString();
+  } catch {
+    return "";
+  }
+}
+
+// Whether an integration's type takes inbound webhooks, and which route it
+// posts to.
+export const webhookServiceOf = (i: Pick<Integration, "type">): WebhookService | null =>
+  (WEBHOOK_SERVICES as readonly string[]).includes(i.type) ? (i.type as WebhookService) : null;
+
+// An integration with each of its credentials through `fn`: the password,
+// the API key and its inbound webhook's token. The one list of them, for
+// the admin's view, a backup, a restore and the encryption at rest.
+export function mapIntegrationSecrets(i: Integration, fn: (v: string, was?: string) => string, was?: Integration): Integration {
+  return {
+    ...i,
+    password: fn(i.password, was?.password),
+    apiKey: fn(i.apiKey, was?.apiKey),
+    ...(i.webhook ? { webhook: { ...i.webhook, token: fn(i.webhook.token, was?.webhook?.token) } } : {}),
+  };
+}
 
 // The shapes the clients take: a login, or a key. Kept so each client module
 // can type its own slice.

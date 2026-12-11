@@ -187,7 +187,13 @@ export function reportOptions(w: ReportOptions): ReportOptions {
 // names none — Seerr's never does, and an Arr's applicationUrl is blank
 // until set in its own settings. Checked like a payload URL (httpUrl
 // below): http(s) and bounded, or no link.
-export type ParseOptions = { url?: string };
+//
+// `app` and `source` say which integration posted (#801): its name heads the
+// report in place of the sender's own ("Sonarr 4K imported …"), `label`
+// stands in for the type's name when neither names one, and its id
+// keeps its bursts apart from another's of the same type, whatever their
+// payloads call themselves.
+export type ParseOptions = { url?: string; app?: string; label?: string; source?: string };
 
 // --- Bounds ---
 
@@ -767,7 +773,7 @@ export function parseArrWebhook(
   const eventType = str(p.eventType);
   if (!eventType) return null;
   const fixed = service === "sonarr" ? "Sonarr" : "Radarr";
-  const app = appOf(p, fixed);
+  const app = opts.app || appOf(p, opts.label || fixed);
   const media = arrMedia(service, p);
   // The sender's own address, else the one saved for it (#352).
   const url = httpUrl(p.applicationUrl) ?? httpUrl(opts.url);
@@ -1113,8 +1119,9 @@ export function parseSeerrWebhook(payload: unknown, opts: ParseOptions = {}): We
   // Seerr's payload names no address of its own: the saved one is the
   // button (#352), on every event, the Test included.
   const appUrl = httpUrl(opts.url);
-  const link = appUrl ? { label: "Open in Seerr", url: appUrl } : undefined;
-  const base = { service: "seerr" as const, app: "Seerr", eventType: nt, link };
+  const app = opts.app || opts.label || "Seerr";
+  const link = appUrl ? { label: `Open in ${app}`, url: appUrl } : undefined;
+  const base = { service: "seerr" as const, app, eventType: nt, link };
   if (nt === "TEST_NOTIFICATION") {
     return toContent({
       ...base,
@@ -1182,8 +1189,8 @@ export function parseSeerrWebhook(payload: unknown, opts: ParseOptions = {}): We
       ? digestOf({
           key: `seerr|${instance}|${keyPart(nt)}`,
           sender: `seerr|${instance}`,
-          lead: SEERR_DIGEST_LEADS[nt] ?? `Seerr ${lowerFirst(event)}: {n} requests`,
-          headline: "Seerr",
+          lead: (SEERR_DIGEST_LEADS[nt] ?? `Seerr ${lowerFirst(event)}: {n} requests`).replace(/^Seerr/, () => app),
+          headline: app,
           event,
           noun: "requests",
           items: [
@@ -1496,5 +1503,24 @@ export function parseWebhook(
   payload: unknown,
   opts: ParseOptions = {}
 ): WebhookNotification | null {
-  return service === "seerr" ? parseSeerrWebhook(payload, opts) : parseArrWebhook(service, payload, opts);
+  const n = service === "seerr" ? parseSeerrWebhook(payload, opts) : parseArrWebhook(service, payload, opts);
+  return n && opts.source ? fromSource(n, opts.source) : n;
+}
+
+// An event's burst keys with the integration that posted it in front (#801):
+// two Sonarrs that both call themselves "Sonarr" never share a burst.
+function fromSource(n: WebhookNotification, source: string): WebhookNotification {
+  if (!n.digest) return n;
+  const at = (key: string) => `${keyPart(source)}@${key}`;
+  const d = n.digest;
+  return {
+    ...n,
+    digest: {
+      ...d,
+      key: at(d.key),
+      sender: at(d.sender),
+      ...(d.folds ? { folds: at(d.folds) } : {}),
+      ...(d.foldInto ? { foldInto: at(d.foldInto) } : {}),
+    },
+  };
 }

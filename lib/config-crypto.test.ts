@@ -83,6 +83,17 @@ describe("config.yaml at rest", () => {
     expect(await credentialStatus(await config.readConfigOnDisk())).toMatchObject({ plaintext: 0, encrypted: 1, unreadable: 0 });
   });
 
+  it("encrypts an integration's own webhook token (#801)", async () => {
+    await fs.writeFile(
+      configPath,
+      YAML.dump({ integrations: [{ id: "sonarr", type: "sonarr", url: "http://s", webhook: { enabled: true, token: "tok-hook" } }] })
+    );
+    await save();
+    const file = YAML.load(await fs.readFile(configPath, "utf8")) as { integrations: { webhook: { token: string } }[] };
+    expect(file.integrations[0].webhook.token.startsWith(ENC_PREFIX)).toBe(true);
+    expect((await config.readConfigInternal()).integrations[0].webhook?.token).toBe("tok-hook");
+  });
+
   it("encrypts every kind of credential: alert channels, inbound webhooks, widgets", async () => {
     await fs.writeFile(
       configPath,

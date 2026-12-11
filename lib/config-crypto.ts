@@ -22,6 +22,7 @@ import path from "path";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from "crypto";
 import { mapCredentials } from "./schema/meta";
 import { settingsSchema } from "./schema/settings";
+import { mapIntegrationSecrets } from "./schema/integrations";
 import { widgetInstanceSchema } from "./schema/instances";
 import type { TotpAuth } from "./schema/auth";
 import type { Config } from "./schema";
@@ -177,7 +178,8 @@ export function decryptValue(value: string, keys: readonly Buffer[]): { plain: s
 export const isSealed = (v: string) => v.startsWith(ENC_PREFIX);
 
 // Every credential in a config through `fn`: the schema-marked fields of
-// the settings and the widgets, each integration's password and key, and
+// the settings and the widgets, each integration's password, key and
+// webhook token (#801), and
 // each account's two-factor secret, the one being set up included (#886).
 // The founding account's is in the file twice (lib/config/auth.ts).
 function mapConfig(config: Config, fn: (v: string) => string): Config {
@@ -186,7 +188,7 @@ function mapConfig(config: Config, fn: (v: string) => string): Config {
     ...config,
     settings: mapCredentials(settingsSchema, config.settings, fn),
     widgets: config.widgets.map((w) => mapCredentials(widgetInstanceSchema, w, fn)),
-    integrations: config.integrations.map((i) => ({ ...i, password: fn(i.password), apiKey: fn(i.apiKey) })),
+    integrations: config.integrations.map((i) => mapIntegrationSecrets(i, fn)),
     auth: {
       ...config.auth,
       totp: totp(config.auth.totp),

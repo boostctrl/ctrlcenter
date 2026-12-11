@@ -106,3 +106,45 @@ describe("integrations in the admin's view (#382)", () => {
     expect(restoreIntegrations([{ ...view[0], password: "" }], stored)[0].password).toBe("");
   });
 });
+
+describe("an integration's own inbound webhook (#801)", () => {
+  const hooked = () =>
+    config({
+      integrations: [
+        { id: "sonarr", type: "sonarr", url: "http://s", apiKey: "k", webhook: { enabled: true, token: "tok-own", url: "https://s.example" } },
+        { id: "sonarr-4k", type: "sonarr", url: "http://s4", webhook: { enabled: true, token: "${HOOK_TOKEN}" } },
+      ],
+    });
+
+  it("is a credential like the API key: hidden in the admin's view, blank in a backup without secrets", () => {
+    const view = integrationsForAdmin(hooked().integrations);
+    expect(view.map((i) => i.webhook)).toEqual([
+      { enabled: true, token: SECRET_PLACEHOLDER, url: "https://s.example" },
+      { enabled: true, token: "${HOOK_TOKEN}", url: "" },
+    ]);
+    const out = stripExportSecrets(stripAuth(hooked()));
+    expect(out.integrations.map((i) => i.webhook?.token)).toEqual(["", "${HOOK_TOKEN}"]);
+    expect(out.integrations[0].webhook).toMatchObject({ enabled: true, url: "https://s.example" });
+    expect(JSON.stringify(out)).not.toMatch(/tok-own/);
+    expect(stripSecrets(stripAuth(hooked())).integrations).toEqual([]);
+  });
+
+  it("comes back from the placeholder, from a backup's blank, and stays when a save leaves it out", () => {
+    const stored = hooked().integrations;
+    const view = integrationsForAdmin(stored);
+    expect(restoreIntegrations(view, stored)[0].webhook?.token).toBe("tok-own");
+    // A regenerated one arrives whole.
+    expect(restoreIntegrations([{ ...view[0], webhook: { ...view[0].webhook!, token: "new" } }], stored)[0].webhook?.token).toBe("new");
+    // An editor's save from before it was turned on doesn't turn it off.
+    const { webhook: _, ...bare } = view[0];
+    void _;
+    expect(restoreIntegrations([bare], stored)[0].webhook).toEqual(stored[0].webhook);
+    // A backup from before each had its own webhook has none: the
+    // instance's stays.
+    const old = stripExportSecrets(stripAuth(config())) as unknown as Config;
+    old.integrations = old.integrations.filter((i) => i.id === "sonarr");
+    expect(restoreImportSecrets({ ...old, auth: hooked().auth }, hooked()).integrations[0].webhook).toEqual(stored[0].webhook);
+    const backup = stripExportSecrets(stripAuth(hooked())) as unknown as Config;
+    expect(restoreImportSecrets({ ...backup, auth: hooked().auth }, hooked()).integrations[0].webhook?.token).toBe("tok-own");
+  });
+});

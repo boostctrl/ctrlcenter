@@ -267,7 +267,10 @@ export default function IntegrationsManager({
     const label = labels[id] ?? "this service";
     const ok = await confirm({
       title: `Disconnect ${label}?`,
-      message: "Its connection settings go with it. The service itself isn't touched.",
+      // Its own inbound webhook goes too (#801).
+      message: integrations.find((i) => i.id === id)?.webhook?.enabled
+        ? "Its connection settings go with it, and so does its inbound webhook: the address pasted into it stops working. The service itself isn't touched."
+        : "Its connection settings go with it. The service itself isn't touched.",
       confirmLabel: "Disconnect",
       danger: true,
     });

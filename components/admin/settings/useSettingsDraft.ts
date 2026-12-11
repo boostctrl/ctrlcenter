@@ -180,7 +180,10 @@ export function useSettingsDraft(
   const removeIntegration = async (id: string, label: string) => {
     const ok = await confirm({
       title: `Remove ${label}?`,
-      message: "Its connection settings go with it. The service itself isn't touched.",
+      // Its own inbound webhook goes too (#801).
+      message: integrations.find((i) => i.id === id)?.webhook?.enabled
+        ? "Its connection settings go with it, and so does its inbound webhook: the address pasted into it stops working. The service itself isn't touched."
+        : "Its connection settings go with it. The service itself isn't touched.",
       confirmLabel: "Remove",
       danger: true,
     });
@@ -188,7 +191,8 @@ export function useSettingsDraft(
     setIntegrations((list) => list.filter((i) => i.id !== id));
   };
 
-  // Inbound webhooks (#204). Toggling a service on mints a token if it has none;
+  // Inbound webhooks (#204). Turning one on mints a token if it has none (an
+  // integration's own, #801, or a type's from before, WebhooksManager);
   // "Regenerate" rotates it (invalidating the old URL). A random 32-hex token —
   // crypto.randomUUID is available in every browser this admin runs in.
   const webhooks = settings.webhooks;
@@ -206,13 +210,6 @@ export function useSettingsDraft(
       },
     }));
   const genWebhookToken = () => crypto.randomUUID().replace(/-/g, "");
-  const toggleWebhookService = (service: WebhookService, enabled: boolean) =>
-    updateWebhookService(
-      service,
-      enabled && !webhooks[service].token
-        ? { enabled, token: genWebhookToken() }
-        : { enabled }
-    );
 
   // Take in a change to the widgets that is already stored (#588): one
   // saved from its editor, one added, one removed.
@@ -470,7 +467,6 @@ export function useSettingsDraft(
     updateWebhooks,
     updateWebhookService,
     genWebhookToken,
-    toggleWebhookService,
     boards,
     savedBoardIds,
     addBoard,

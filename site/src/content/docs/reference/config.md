@@ -253,6 +253,7 @@ And these with some:
 | `offlineAllowed` | UniFi | How many devices can be offline before it's a problem |
 | `guards` | Gluetun | The `id` of the qBittorrent behind it, or `false` |
 | `portsHost` | Docker | The address its containers' ports are reached at |
+| `webhook` | Sonarr, Radarr, Seerr | Its own [inbound webhook](/guide/inbound-webhooks/): `enabled`, its `token`, and the `url` a report's "Open in" link leads to. Set it up in the admin, which makes the token. |
 
 ## Themes
 

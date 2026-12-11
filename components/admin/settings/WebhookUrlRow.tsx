@@ -31,11 +31,15 @@ export const WEBHOOK_WHERE: Record<WebhookService, string> = {
 // URL is completed on demand with a reveal that asks for the password.
 export function WebhookUrlRow({
   service,
+  integration,
   label,
   token,
   onRegenerate,
 }: {
   service: WebhookService;
+  // The integration whose own webhook this is (#801); none for a type's
+  // from before.
+  integration?: string;
   label: string;
   token: string;
   onRegenerate: () => void;
@@ -53,7 +57,9 @@ export function WebhookUrlRow({
   async function reveal() {
     setRevealing(true);
     try {
-      const res = await fetchWithReauth(`/api/hooks/token?service=${service}`);
+      const res = await fetchWithReauth(
+        integration ? `/api/hooks/token?integration=${encodeURIComponent(integration)}` : `/api/hooks/token?service=${service}`
+      );
       if (!res.ok) {
         // The server's own reason (#487), read from the body.
         const body: unknown = await res.json().catch(() => null);
@@ -68,13 +74,13 @@ export function WebhookUrlRow({
   }
   return (
     <div className="flex flex-col gap-2">
-      <CopyUrlField label="Webhook URL" ariaLabel={`${label} webhook URL`} url={url} />
+      <CopyUrlField label="Webhook URL" ariaLabel={`${label} webhook URL`} url={url} canCopy={!hidden} />
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-ink-45">
           {hidden
             ? "The token is hidden; reveal it (asks for your password) or regenerate it, then paste into "
             : "Paste into "}
-          {label} → {WEBHOOK_WHERE[service]}.
+          {WEBHOOK_LABELS[service]} → {WEBHOOK_WHERE[service]}.
         </p>
         <div className="flex shrink-0 gap-1">
           {hidden && (

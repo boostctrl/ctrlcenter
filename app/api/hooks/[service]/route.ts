@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { readConfigInternal } from "@/lib/config";
 import { WEBHOOK_SERVICES, type WebhookService } from "@/lib/schema";
 import { keyForLog, parseWebhook, reportOptions } from "@/lib/webhooks";
@@ -9,11 +8,13 @@ import { sendNotification, anyChannelReady } from "@/lib/alerts";
 import { rateLimit, pruneRateLimit, clientKey } from "@/lib/rate-limit";
 import { log } from "@/lib/log";
 import { recordWebhookEvent } from "@/lib/webhook-events";
+import { findWebhookSource } from "@/lib/webhook-sources";
 
 // Inbound webhooks (#204): Sonarr/Radarr/Seerr POST an event here and we
 // relay it out through the configured alert channels. Public by design — this
 // path sits outside the proxy's admin gate so an external app can reach it — but
-// gated by a per-service token, so it's never an open relay. Runs on Node (it
+// gated by a token, each integration's own (#801), so it's never an open
+// relay. Runs on Node (it
 // reads the config file and uses node:crypto); force-dynamic so it never caches.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,17 +32,6 @@ const WINDOW_MS = 60 * 1000;
 
 function isWebhookService(v: string): v is WebhookService {
   return (WEBHOOK_SERVICES as readonly string[]).includes(v);
-}
-
-// Constant-time token comparison. Length is checked first (a length mismatch
-// can't be constant-time anyway, and the token is a random secret, so its length
-// isn't sensitive); equal-length buffers then go through timingSafeEqual.
-function tokenMatches(provided: string, expected: string): boolean {
-  if (!expected) return false;
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
 }
 
 export async function POST(
@@ -68,16 +58,13 @@ export async function POST(
   }
 
   const token = new URL(request.url).searchParams.get("token") ?? "";
-  const { settings } = await readConfigInternal();
-  const svc = settings.webhooks[service];
-  // One uniform 401 whether the master switch is off, this service is off, or
-  // the token is wrong — the endpoint never reveals which services exist or are
-  // wired up.
-  if (
-    !settings.webhooks.enabled ||
-    !svc.enabled ||
-    !tokenMatches(token, svc.token)
-  ) {
+  const config = await readConfigInternal();
+  const { settings } = config;
+  // Which integration posted: the token says (#801). One uniform 401 whether
+  // the master switch is off, its webhook is off, or the token is wrong — the
+  // endpoint never reveals which services exist or are wired up.
+  const source = findWebhookSource(config, service, token);
+  if (!source) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -99,9 +86,11 @@ export async function POST(
     payload = null;
   }
 
-  // The service's saved address (#352) stands in for the URL the payload
-  // lacks: Seerr's always, an Arr's until its applicationUrl is set.
-  const notification = parseWebhook(service, payload, { url: svc.url });
+  // The saved address (#352) stands in for the URL the payload lacks:
+  // Seerr's always, an Arr's until its applicationUrl is set. The
+  // integration's name heads the report, and its id keeps its bursts its
+  // own (#801).
+  const notification = parseWebhook(service, payload, { url: source.url, app: source.name, label: source.label, source: source.id });
   // Unrecognized/empty event: accept it so the sender's test doesn't error, but
   // there's nothing to relay.
   if (!notification) {
@@ -148,6 +137,6 @@ export async function POST(
     siteTitle: settings.title,
     options: reportOptions(settings.webhooks),
   });
-  log.info("webhook relayed", { service });
+  log.info("webhook relayed", { service, ...(source.id ? { integration: source.id } : {}) });
   return NextResponse.json({ ok: true, delivered: true });
 }

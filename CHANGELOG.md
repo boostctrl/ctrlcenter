@@ -83,6 +83,20 @@ here.
 
 ### Changed
 
+- **Each Sonarr, Radarr and Seerr has its own inbound webhook.** With two
+  Sonarrs, such as one for 4K, each now has its own address on **Inbound
+  webhooks**, with its own token: its reports carry its name ("Sonarr 4K
+  imported …"), its bursts are grouped apart from the other's, and
+  regenerating one's token leaves the other's working. Before, both posted
+  to one address and read as the same Sonarr. The webhook you already had
+  moves to your first Sonarr (or Radarr, or Seerr), token and all, so the
+  address pasted into it keeps working. One with no integration of its
+  kind yet stays as it was, and moves to the first one you connect. A new
+  webhook now needs the service connected on **Integrations** first, and
+  its "Open in" link leads to the integration's address when its
+  Application URL is blank. Disconnecting an integration says its webhook
+  goes with it. In `config.yaml` it's the integration's `webhook:`. Going back to an earlier version, set the webhooks up again
+  there. (#801)
 - **Sonarr's and Radarr's queue says what's wrong.** A download that's
   stuck reads as the service puts it, "Import pending", "Import blocked" or
   "Download failed", with its first message underneath ("No files found are

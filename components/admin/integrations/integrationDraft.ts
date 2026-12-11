@@ -1,4 +1,4 @@
-import { SECRET_PLACEHOLDER, type Board, type Integration, type WidgetInstance } from "@/lib/schema";
+import { SECRET_PLACEHOLDER, mapIntegrationSecrets, type Board, type Integration, type WidgetInstance } from "@/lib/schema";
 import { SERVICE_META, alertAfterMinutes, type ServiceId } from "@/lib/services/ids";
 import { boardName } from "@/lib/schema";
 
@@ -104,7 +104,7 @@ export function newIntegrationId(type: ServiceId, taken: readonly string[], suff
 // isn't shown again and an emptied field stands for it.
 export function asStored(i: Integration): Integration {
   const hide = (v: string) => (v !== "" && !isEnvReference(v) ? SECRET_PLACEHOLDER : v);
-  return { ...i, password: hide(i.password), apiKey: hide(i.apiKey) };
+  return mapIntegrationSecrets(i, hide);
 }
 
 // A credential field's value as the admin sees it. A stored secret arrives as

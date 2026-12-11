@@ -1,4 +1,4 @@
-import type { AlertChannel, AlertConfig, AlertType, Settings, SmtpConfig } from "./schema";
+import type { AlertChannel, AlertConfig, AlertType, Integration, Settings, SmtpConfig } from "./schema";
 import {
   activeChannels,
   channelNamer,
@@ -13,7 +13,7 @@ import { loadAlertState, readBook, writeBook } from "./alert-state";
 import { GAVE_UP, TOO_MANY, deliveryRecordsWritten, recordDelivery } from "./delivery-log";
 import { log, hostOf, errorReason } from "./log";
 import { failureReason, reasonInSentence } from "./check-failure";
-import { resolveSecret } from "./secrets";
+import { expandEnvRefs, resolveSecret } from "./secrets";
 import { readCappedBytes } from "./fetch-body";
 import { REDIRECTED_AWAY, ServiceError, serviceFetch } from "./services/http";
 import { formatInZone, normalizeIntlSpaces } from "./datetime";
@@ -36,7 +36,7 @@ import {
   slackReport,
   telegramReport,
 } from "./channel-reports";
-import { sampleNotification, type SampleId } from "./notification-samples";
+import { sampleNotification, sampleUrls, type SampleId } from "./notification-samples";
 import { quietKindOf, quietUntil } from "./quiet-hours";
 import { holdUntil } from "./webhook-digest";
 import type { QuietKind } from "./schema";
@@ -1496,7 +1496,8 @@ async function tryWaitingNow(channel: string): Promise<number> {
 export async function sendSampleNotification(
   settings: Pick<Settings, "alerts" | "webhooks" | "title" | "timezone">,
   sample: SampleId,
-  channelId?: string
+  channelId?: string,
+  integrations: readonly Integration[] = []
 ): Promise<{ results: TestResult[] }> {
   const { alerts, webhooks } = settings;
   const channels =
@@ -1508,7 +1509,8 @@ export async function sendSampleNotification(
     content: sampleNotification(sample, {
       digest: webhooks.digestSeconds > 0,
       scope: webhooks.digestScope,
-      urls: { sonarr: webhooks.sonarr.url, radarr: webhooks.radarr.url, seerr: webhooks.seerr.url },
+      // An address from the environment as a real event's link has it.
+      urls: sampleUrls(webhooks, integrations.map((i) => ({ ...i, url: expandEnvRefs(i.url) }))),
     }),
     ctx: {
       at: Date.now(),

@@ -17,9 +17,9 @@ const { default: AdminShell } = await import("../AdminShell");
 const { default: WebhooksPage } = await import("../pages/WebhooksPage");
 
 // The Inbound webhooks page (#589): the switch and grouping, a row per
-// service, then what the report carries.
-function mount(webhooks: object, alerts: object = {}) {
-  const config = configSchema.parse({ settings: { webhooks, alerts } });
+// Sonarr, Radarr and Seerr integration (#801), then what the report carries.
+function mount(webhooks: object, alerts: object = {}, integrations: object[] = []) {
+  const config = configSchema.parse({ settings: { webhooks, alerts }, integrations });
   return render(
     <AdminShell
       initial={{
@@ -29,7 +29,7 @@ function mount(webhooks: object, alerts: object = {}) {
         widgets: config.widgets,
         boards: config.boards,
         groups: [],
-        integrations: [],
+        integrations: config.integrations,
         themes: [],
         twoFactorEnabled: false,
       }}
@@ -41,14 +41,23 @@ function mount(webhooks: object, alerts: object = {}) {
 }
 
 let saves: { webhooks?: Record<string, { enabled: boolean; token: string }> }[];
-const service = (id: string) => document.querySelector<HTMLElement>(`[data-service="${id}"]`)!;
+let integrationSaves: { upsert?: { id: string; webhook?: { enabled: boolean; token: string; url: string } }[] }[];
+const row = (id: string) => document.querySelector<HTMLElement>(`[data-integration="${id}"]`)!;
+const SONARRS = [
+  { id: "sonarr", type: "sonarr", url: "http://sonarr.lan:8989", webhook: { enabled: true, token: "tok-sonarr" } },
+  { id: "sonarr-4k", type: "sonarr", name: "Sonarr 4K", url: "http://sonarr4k.lan:8989" },
+  { id: "radarr", type: "radarr", url: "http://radarr.lan:7878" },
+  { id: "plex", type: "plex", url: "http://plex.lan:32400" },
+];
 
 beforeEach(() => {
   saves = [];
+  integrationSaves = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/settings" && init?.method === "PUT") saves.push(JSON.parse(String(init.body)));
+      if (url === "/api/integrations" && init?.method === "PUT") integrationSaves.push(JSON.parse(String(init.body)));
       return Response.json({ ok: true });
     })
   );
@@ -71,27 +80,84 @@ describe("Inbound webhooks (#589)", () => {
     expect(screen.queryByRole("heading", { name: "Report" })).toBeNull();
   });
 
-  it("has a row per service, each with its switch, and its address once it is on", () => {
-    mount({ enabled: true, sonarr: { enabled: true, token: "tok-sonarr" } });
+  it("has a row per Sonarr, Radarr and Seerr integration, each with its switch, and its address once it is on (#801)", () => {
+    mount({ enabled: true }, {}, SONARRS);
     const services = screen.getByRole("region", { name: "Services" });
     within(services).getByText("1 of 3 on");
     expect((within(services).getByRole("switch", { name: "Sonarr" }) as HTMLInputElement).checked).toBe(true);
-    expect(service("sonarr").textContent).toContain("Listening at the address below");
-    expect(within(service("sonarr")).getByRole("textbox", { name: /^Application URL/ })).toBeTruthy();
+    expect((within(services).getByRole("switch", { name: "Sonarr 4K" }) as HTMLInputElement).checked).toBe(false);
+    expect(within(services).queryByRole("switch", { name: /Plex/ })).toBeNull();
+    expect(row("sonarr").textContent).toContain("Listening at the address below");
+    const appUrl = within(row("sonarr")).getByRole("textbox", { name: /^Application URL/ }) as HTMLInputElement;
+    // Blank, the link is the address it's connected at.
+    expect(appUrl.placeholder).toBe("http://sonarr.lan:8989");
+    // Grouped by type, the two Sonarrs together; the type not connected is named.
+    expect([...services.querySelectorAll("[data-integration]")].map((el) => el.getAttribute("data-integration"))).toEqual(["sonarr", "sonarr-4k", "radarr"]);
+    within(services).getByText(/Seerr isn't connected/);
     // One that is off shows no address to paste.
-    expect(service("radarr").textContent).toContain("Off: its address answers nothing");
-    expect(within(service("radarr")).queryByRole("textbox")).toBeNull();
+    expect(row("sonarr-4k").textContent).toContain("Off: its address answers nothing");
+    expect(within(row("sonarr-4k")).queryByRole("textbox")).toBeNull();
   });
 
-  it("turns a service on with a token of its own, saved with the page", async () => {
+  it("turns one on with a token of its own, saved with its integration (#801)", async () => {
     const user = userEvent.setup();
+    mount({ enabled: true }, {}, SONARRS);
+    await user.click(screen.getByRole("switch", { name: "Sonarr 4K" }));
+    within(screen.getByRole("region", { name: "Services" })).getByText("2 of 3 on");
+    await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Save now" }));
+    await waitFor(() => expect(integrationSaves).toHaveLength(1), { timeout: 300 });
+    const saved = integrationSaves[0].upsert!;
+    expect(saved.map((i) => i.id)).toEqual(["sonarr-4k"]);
+    expect(saved[0].webhook!.enabled).toBe(true);
+    expect(saved[0].webhook!.token.length).toBeGreaterThan(10);
+    // Its own: the first Sonarr's is untouched.
+    expect(saved[0].webhook!.token).not.toBe("tok-sonarr");
+  });
+
+  it("says where to connect one when there's none", () => {
     mount({ enabled: true });
-    await user.click(screen.getByRole("switch", { name: "Radarr" }));
-    within(screen.getByRole("region", { name: "Services" })).getByText("1 of 3 on");
+    const services = screen.getByRole("region", { name: "Services" });
+    expect(within(services).getByRole("link", { name: "Integrations" }).getAttribute("href")).toBe("/admin/integrations");
+    expect(within(services).queryByRole("switch")).toBeNull();
+  });
+
+  it("keeps a type's earlier address while it has no integration to move to, saved with the settings", async () => {
+    const user = userEvent.setup();
+    mount({ enabled: true, radarr: { enabled: true, token: "tok-radarr" } });
+    const services = screen.getByRole("region", { name: "Services" });
+    within(services).getByText(/It moves to the first Radarr you connect/);
+    await user.click(within(services).getByRole("switch", { name: "Radarr" }));
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Save now" }));
     await waitFor(() => expect(saves).toHaveLength(1), { timeout: 300 });
-    expect(saves[0].webhooks!.radarr.enabled).toBe(true);
-    expect(saves[0].webhooks!.radarr.token.length).toBeGreaterThan(10);
+    expect(saves[0].webhooks!.radarr.enabled).toBe(false);
+  });
+
+  it("shows a type's earlier address as its first integration's, which the server moved it to", async () => {
+    const user = userEvent.setup();
+    mount({ enabled: true, sonarr: { enabled: true, token: "••••••••" } }, {}, [{ id: "sonarr-hd", type: "sonarr", url: "http://s" }, { id: "sonarr-2", type: "sonarr", url: "http://s2" }]);
+    const services = screen.getByRole("region", { name: "Services" });
+    // Its hidden token can't be copied as a broken address.
+    expect((within(row("sonarr-hd")).getByRole("button", { name: "Copy" }) as HTMLButtonElement).disabled).toBe(true);
+    // One row, the integration's, listening; no separate earlier one.
+    expect(row("sonarr-hd").textContent).toContain("Listening at the address below");
+    expect(within(services).getAllByRole("switch")).toHaveLength(2);
+    // Saved, it keeps the stored token: the placeholder, never a new one.
+    await user.type(within(row("sonarr-hd")).getByRole("textbox", { name: /^Application URL/ }), "https://hd.example.com");
+    await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Save now" }));
+    await waitFor(() => expect(integrationSaves).toHaveLength(1), { timeout: 300 });
+    expect(integrationSaves[0].upsert![0]).toMatchObject({ id: "sonarr-hd", webhook: { enabled: true, token: "••••••••", url: "https://hd.example.com" } });
+  });
+
+  it("removes an earlier address that can't move once it's turned off, after asking", async () => {
+    const user = userEvent.setup();
+    mount({ enabled: true, sonarr: { enabled: true, token: "••••••••" } }, {}, SONARRS);
+    const services = screen.getByRole("region", { name: "Services" });
+    await user.click(within(services).getByRole("switch", { name: "Sonarr, earlier address" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Save now" }));
+    await waitFor(() => expect(saves).toHaveLength(1), { timeout: 300 });
+    expect(saves[0].webhooks!.sonarr).toMatchObject({ enabled: false, token: "" });
+    expect(within(services).queryByRole("switch", { name: "Sonarr, earlier address" })).toBeNull();
   });
 
   it("says where to go when no alert channel hears inbound webhooks", () => {

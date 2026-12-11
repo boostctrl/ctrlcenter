@@ -640,8 +640,10 @@ export function InboundWebhooks() {
       </Part>
       <Part title="Setting one up">
         <P>
-          Turn on <strong>Admin → Inbound webhooks</strong>, enable a
-          service, and copy its URL. In Sonarr and Radarr, add a webhook
+          Connect the service on <strong>Admin → Integrations</strong>{" "}
+          first. Then turn on <strong>Admin → Inbound webhooks</strong>,
+          turn on the service&apos;s webhook, and copy its URL. In Sonarr
+          and Radarr, add a webhook
           under <strong>Settings → Connect</strong>, paste the URL, set the
           method to <strong>POST</strong>, and pick which events to send. In
           Seerr it&apos;s <strong>Settings → Notifications → Webhook</strong>:
@@ -653,7 +655,22 @@ export function InboundWebhooks() {
           <strong>Application URL</strong>, beside its webhook URL, is where
           the email&apos;s <em>Open in Seerr</em> button leads: Seerr sends
           no address with its events, and Sonarr and Radarr send their own,
-          so for them it only fills in when that is blank.
+          so for them it only fills in when that is blank. Left blank,
+          it&apos;s the address the integration is connected at.
+        </P>
+      </Part>
+      <Part title="Two of a kind">
+        <P>
+          With two Sonarrs (or Radarrs, or Seerrs), such as one for 4K,
+          each integration has its own webhook, with its own URL to paste
+          into that one. Its reports carry the integration&apos;s name
+          (&ldquo;Sonarr 4K imported …&rdquo;), its bursts are grouped
+          apart from the other&apos;s, and regenerating one&apos;s token
+          leaves the other&apos;s working. A webhook set up before each
+          integration had its own moved to the first integration of its
+          kind, so the URL already pasted keeps working. If there was no
+          integration of that kind yet, it stays on the page as it was,
+          and moves to the first one you connect.
         </P>
       </Part>
       <Part title="Outbound buttons">

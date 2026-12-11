@@ -1,7 +1,7 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState } from "react";
-import type { AlertConfig, WebhooksConfig } from "@/lib/schema";
+import type { AlertConfig, Integration, WebhooksConfig } from "@/lib/schema";
 import { CHANNEL_LABELS, activeChannels, channelNamer, sendsReports } from "@/lib/alert-channels";
 import { buildNotificationEmail, buildPreheader, cleanHeader } from "@/lib/webhook-email";
 import { appriseNotification } from "@/lib/webhook-markdown";
@@ -11,6 +11,7 @@ import {
   SAMPLE_LABELS,
   sampleAvailable,
   sampleNotification,
+  sampleUrls,
   type SampleId,
 } from "@/lib/notification-samples";
 import { ChipGroup } from "@/components/ChipGroup";
@@ -52,12 +53,15 @@ const MARKDOWN_READERS: { label: string; reads: (ch: AlertConfig["channels"][num
 // own policy, nothing in it can run or navigate, and its links are inert.
 export default function WebhookPreview({
   webhooks,
+  integrations = [],
   alerts,
   siteTitle,
   timeZone,
   saving,
 }: {
   webhooks: WebhooksConfig;
+  // Whose Application URLs the samples link to (#801).
+  integrations?: readonly Integration[];
   alerts: AlertConfig;
   siteTitle: string;
   timeZone: string;
@@ -71,7 +75,7 @@ export default function WebhookPreview({
   const [scheme, setScheme] = useState<Scheme | null>(null);
   const dark = scheme ? scheme === "dark" : !surfaceIsLight;
 
-  const { digestSeconds, digestScope, poster, facts, synopsis, subjectPrefix, sonarr, radarr, seerr } = webhooks;
+  const { digestSeconds, digestScope, poster, facts, synopsis, subjectPrefix } = webhooks;
   // The busy-minute sample (#359) is offered only while bursts of different
   // kinds are grouped; narrowing the scope with it selected falls back to
   // the season import.
@@ -79,12 +83,14 @@ export default function WebhookPreview({
   const offered = SAMPLE_IDS.filter((id) => sampleAvailable(id, grouping));
   const shown = sampleAvailable(sample, grouping) ? sample : "sonarr-import";
   // The draft's Application URLs (#352) are the samples' "Open in …" button,
-  // each its own service's, as a real event's would be (#436).
-  const urls = { sonarr: sonarr.url, radarr: radarr.url, seerr: seerr.url };
+  // each its own service's, as a real event's would be (#436): the first
+  // integration of each type with its webhook on (#801).
+  const urls = sampleUrls(webhooks, integrations);
+  const urlKey = JSON.stringify(urls);
   const notification = useMemo(
     () => sampleNotification(shown, { ...grouping, posterUrl: POSTER_URL, urls }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- grouping and urls are rebuilt from these
-    [shown, digestSeconds, digestScope, sonarr.url, radarr.url, seerr.url]
+    [shown, digestSeconds, digestScope, urlKey]
   );
   const email = useMemo(
     () =>

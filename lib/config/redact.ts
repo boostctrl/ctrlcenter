@@ -11,6 +11,7 @@ import {
   redactForExport,
   restoreAdminSecrets,
   restoreSecrets,
+  mapIntegrationSecrets,
   SECRET_PLACEHOLDER,
   type AppItem,
   type Config,
@@ -68,9 +69,10 @@ export function stripSecrets<
 }
 
 
-// The integration fields that are secrets (#300): the whole list is admin-only
-// on public surfaces, but a backup keeps the list and loses just these.
-const INTEGRATION_SECRETS = ["password", "apiKey"] as const;
+// The integration fields that are secrets (#300: password, API key, and its
+// inbound webhook's token, #801; mapIntegrationSecrets): the whole list is
+// admin-only on public surfaces, but a backup keeps the list and loses just
+// these.
 const isEnvRef = (v: string) => /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(v.trim());
 
 // A config for a backup without secrets (#366): every credential blanked
@@ -83,10 +85,7 @@ export function stripExportSecrets<T extends Omit<Config, "auth">>(config: T): T
     settings: redactForExport(settingsSchema, config.settings),
     apps: config.apps.map((a) => redactForExport(appItemSchema, a)),
     widgets: config.widgets.map((w) => redactForExport(widgetInstanceSchema, w)),
-    integrations: config.integrations.map((i) => ({
-      ...i,
-      ...Object.fromEntries(INTEGRATION_SECRETS.map((k) => [k, isEnvRef(i[k]) ? i[k] : ""])),
-    })),
+    integrations: config.integrations.map((i) => mapIntegrationSecrets(i, (v) => (isEnvRef(v) ? v : ""))),
   };
 }
 
@@ -137,10 +136,10 @@ export function restoreImportSecrets(incoming: Config, stored: Config): Config {
     integrations: incoming.integrations.map((i) => {
       const was = stored.integrations.find((o) => o.id === i.id);
       if (!was) return i;
-      return {
-        ...i,
-        ...Object.fromEntries(INTEGRATION_SECRETS.map((k) => [k, i[k] === "" ? was[k] : i[k]])),
-      };
+      // A backup from before each had its own webhook (#801) has none: the
+      // one this instance has stays.
+      const whole = !i.webhook && was.webhook ? { ...i, webhook: was.webhook } : i;
+      return mapIntegrationSecrets(whole, (v, old) => (v === "" && old !== undefined ? old : v), was);
     }),
   };
 }
@@ -163,7 +162,7 @@ export function widgetForAdmin(widget: WidgetInstance): WidgetInstance {
 }
 export function integrationsForAdmin(list: Integration[]): Integration[] {
   const hide = (v: string) => (v !== "" && !isEnvRef(v) ? SECRET_PLACEHOLDER : v);
-  return list.map((i) => ({ ...i, password: hide(i.password), apiKey: hide(i.apiKey) }));
+  return list.map((i) => mapIntegrationSecrets(i, hide));
 }
 
 // A settings patch, widget list or integrations list from the admin's forms
@@ -179,8 +178,10 @@ export function restoreWidgets(incoming: WidgetInstance[], stored: WidgetInstanc
 export function restoreIntegrations(incoming: Integration[], stored: Integration[]): Integration[] {
   return incoming.map((i) => {
     const was = stored.find((o) => o.id === i.id);
-    const keep = (v: string, k: "password" | "apiKey") =>
-      v === SECRET_PLACEHOLDER && was ? was[k] : v;
-    return { ...i, password: keep(i.password, "password"), apiKey: keep(i.apiKey, "apiKey") };
+    // Its inbound webhook is the Inbound webhooks page's (#801): a save that
+    // leaves it out, such as an editor's from before it was turned on,
+    // keeps the stored one.
+    const whole = !i.webhook && was?.webhook ? { ...i, webhook: was.webhook } : i;
+    return mapIntegrationSecrets(whole, (v, old) => (v === SECRET_PLACEHOLDER && was ? (old ?? "") : v), was);
   });
 }
