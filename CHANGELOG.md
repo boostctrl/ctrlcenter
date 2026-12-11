@@ -82,6 +82,13 @@ here.
 
 ### Changed
 
+- **The status page speaks plainly to the household.** Signed out or as a
+  member, each service reads "Working", "Working, behind a sign-in", "Not
+  responding", "Unreachable" or "Not working", on a phone and on a wider
+  screen alike, where a working service only showed its percentage; its own
+  page says the same, without the check's settings. An admin still sees the
+  code and the reason ("Down for 5m · HTTP 503", "Down · Timed out after
+  5s"), in the same words on a phone, on the list and on its page. (#803)
 - **A kiosk's ambient view shows the whole board, and fills the screen.** It
   drew the clock, the weather, status, the calendar, countdowns and
   favorites, dropped every other widget without a word, and left a quiet

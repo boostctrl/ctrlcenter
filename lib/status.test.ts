@@ -8,6 +8,8 @@ import {
   formatBarLabel,
   timelineSummary,
   formatSince,
+  inPlainWords,
+  reasonInPlainWords,
   type BarPoint,
 } from "./status";
 
@@ -318,5 +320,31 @@ describe("passingOnGateway", () => {
   });
   it("says what happened in words a visitor can follow", () => {
     expect(gatewayWarning(502)).toBe("Its proxy answered HTTP 502: the app behind it isn't responding");
+  });
+});
+
+describe("inPlainWords (#803)", () => {
+  it("says the answer as the household would, never against the dot", () => {
+    expect(inPlainWords(undefined)).toBe("Checking");
+    expect(inPlainWords({ up: true, status: 200, ms: 1 })).toBe("Working");
+    expect(inPlainWords({ up: true, status: null, ms: 1 })).toBe("Working");
+    expect(inPlainWords({ up: true, status: 401, ms: 1 })).toBe("Working, behind a sign-in");
+    expect(inPlainWords({ up: true, status: 403, ms: 1 })).toBe("Working, behind a sign-in");
+    expect(inPlainWords({ up: false, status: 401, ms: 1 })).toBe("Asks for a sign-in");
+    expect(inPlainWords({ up: false, status: 500, ms: 1 })).toBe("Not working");
+    expect(inPlainWords({ up: false, status: null, ms: 1, reason: "Timed out after 5s" })).toBe("Not responding");
+    expect(inPlainWords({ up: false, status: null, ms: 1, reason: "Connection refused" })).toBe("Unreachable");
+    expect(inPlainWords({ up: false, status: null, ms: 1, maintenance: true })).toBe("Under maintenance");
+    expect(inPlainWords({ up: false, status: null, ms: 0, pending: true })).toBe("Waiting for its first check");
+  });
+
+  it("says why a check got no answer in a few words", () => {
+    expect(reasonInPlainWords(undefined)).toBe("Not working");
+    expect(reasonInPlainWords("Timed out connecting")).toBe("Not responding");
+    expect(reasonInPlainWords("Name not found")).toBe("Unreachable");
+    expect(reasonInPlainWords("DNS server didn't answer")).toBe("Unreachable");
+    expect(reasonInPlainWords("Host unreachable")).toBe("Unreachable");
+    expect(reasonInPlainWords("Port not allowed for HTTP")).toBe("Unreachable");
+    expect(reasonInPlainWords("Certificate expired")).toBe("Not working");
   });
 });

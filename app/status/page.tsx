@@ -47,6 +47,7 @@ export default async function StatusRoute() {
             defaultRange={settings.statusDefaultRange}
             groups={config.groups.map((g) => g.name)}
             announcements={settings.statusAnnouncements}
+            isAdmin={pub.isAdmin}
           />
         ) : (
           <>

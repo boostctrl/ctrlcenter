@@ -459,3 +459,30 @@ export function statusMessage(
   if (downNames.length === 1) return `${downNames[0]} is down`;
   return "Multiple services down";
 }
+
+// A sign-in page's answer: the service is there, behind its login.
+const SIGN_IN_CODES: ReadonlySet<number> = new Set([401, 403]);
+
+// The last answer in the household's words (#803): what a member or a visitor
+// reads, where an admin reads the code and the reason that are the clue to
+// fixing it. The words never contradict the dot: a sign-in page reads
+// "Working, behind a sign-in" only when the check counts it as up, and "Asks
+// for a sign-in" in red when the check was set to count it as down.
+export function inPlainWords(s: AppStatus | undefined): string {
+  if (!s) return "Checking";
+  if (s.pending) return "Waiting for its first check";
+  if (s.maintenance) return "Under maintenance";
+  if (s.up) return s.status != null && SIGN_IN_CODES.has(s.status) ? "Working, behind a sign-in" : "Working";
+  if (s.status != null) return SIGN_IN_CODES.has(s.status) ? "Asks for a sign-in" : "Not working";
+  return reasonInPlainWords(s.reason);
+}
+
+// Why a check got no answer, in the household's words (#803): it didn't
+// answer in time, it couldn't be reached at all, or it answered wrong (a
+// certificate, a DNS name, a push job that didn't check in).
+export function reasonInPlainWords(reason: string | undefined): string {
+  if (!reason) return "Not working";
+  if (/^Timed out/.test(reason)) return "Not responding";
+  if (/^(Name not found|DNS server|Connection|Host unreachable|Network unreachable|Port not allowed)/.test(reason)) return "Unreachable";
+  return "Not working";
+}

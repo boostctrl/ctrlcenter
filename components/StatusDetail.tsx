@@ -32,6 +32,8 @@ import {
   type UptimeWindows,
   type LatencyWindows,
   type OutageEntry,
+  inPlainWords,
+  reasonInPlainWords,
 } from "@/lib/status";
 import type { StatusAppMeta } from "./StatusPage";
 
@@ -167,8 +169,11 @@ function OutageRow({
           {!outage.exact && (
             <span className="text-xs text-ink-40"> · approximate</span>
           )}
-          {/* Why its check failed (#666), from a fixed list of reasons. */}
-          {outage.reason && <span className="text-ink-55"> · {outage.reason}</span>}
+          {/* Why its check failed (#666), from a fixed list of reasons; in
+              plain words for the household (#803). */}
+          {outage.reason && (
+            <span className="text-ink-55"> · {isAdmin ? outage.reason : reasonInPlainWords(outage.reason)}</span>
+          )}
         </span>
         <span
           className={`text-sm tabular-nums ${
@@ -301,28 +306,29 @@ export default function StatusDetail({
   const outageStart =
     live && isOutage(live) && detail?.downSince != null ? detail.downSince : null;
   const dur = outageStart != null ? downDuration(outageStart, now) : null;
-  // A push app nothing has pinged yet has no reading (#766).
-  const liveDetail = !live
-    ? check.type === "push"
-      ? "Waiting for the first ping"
-      : "Checking…"
-    : live.maintenance
-      ? "Under maintenance"
-      : live.up
-      ? live.warning
-        ? live.warning
-        : check.type === "push"
-          ? "Pinging on schedule"
-          : `${live.status ? `HTTP ${live.status}` : "Reachable"} · ${live.ms}ms`
-      : // When it went down, in words (#771): a tooltip a phone can't open
-        // held it.
-        dur && outageStart != null
-        ? live.status
-          ? `Down since ${instantLabel(outageStart, timezone, zoneTag)}, for ${dur} · HTTP ${live.status}`
-          : `Unreachable since ${instantLabel(outageStart, timezone, zoneTag)}, for ${dur}${live.reason ? ` · ${live.reason}` : ""}`
-        : live.status
-          ? `Down · HTTP ${live.status}`
-          : `Unreachable${live.reason ? ` · ${live.reason}` : ""}`;
+  const since = outageStart != null ? instantLabel(outageStart, timezone, zoneTag) : null;
+  // The live state in words. A push app nothing has pinged yet has no
+  // reading (#766). The household reads the rest in plain words, an admin
+  // the code and the reason that are the clue to fixing it (#803). When it
+  // went down is said in words (#771): a tooltip a phone can't open held it.
+  const liveDetail = (() => {
+    if (!live) return check.type === "push" ? "Waiting for the first ping" : "Checking…";
+    if (live.maintenance) return "Under maintenance";
+    if (live.pending) return "Waiting for the first ping";
+    if (live.up) {
+      if (live.warning) return live.warning;
+      if (check.type === "push") return "Pinging on schedule";
+      if (!isAdmin) return inPlainWords(live);
+      return `${live.status ? `HTTP ${live.status}` : "Reachable"} · ${live.ms}ms`;
+    }
+    if (!isAdmin) {
+      const plain = inPlainWords(live);
+      return dur && since ? `${plain} since ${since}, for ${dur}` : plain;
+    }
+    // The list's words (#803): down, and why.
+    const why = live.status ? ` · HTTP ${live.status}` : live.reason ? ` · ${live.reason}` : "";
+    return dur && since ? `Down since ${since}, for ${dur}${why}` : `Down${why}`;
+  })();
   const rangeLabel = STATUS_RANGES.find((r) => r.key === range)!.label;
   const checkTypeLabel =
     CHECK_TYPES.find((c) => c.key === check.type)?.label ?? check.type;
@@ -482,35 +488,38 @@ export default function StatusDetail({
         </div>
       </ConfirmProvider>
 
-      {/* How this app is checked — read-only context for the graphs above. */}
-      <div className="glass-card px-5 py-4">
-        <p className="mb-2 text-sm text-ink-70">Check configuration</p>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-          <dt className="text-ink-45">Method</dt>
-          <dd className="text-ink-80">{checkTypeLabel}</dd>
-          <dt className="text-ink-45">Target</dt>
-          {/* Show the endpoint actually checked, including the DNS/TCP port. */}
-          <dd className="truncate text-ink-80" title={checkTarget(app.url, check.type, check.port)}>
-            {checkTarget(app.url, check.type, check.port)}
-          </dd>
-          {(check.type === "tcp" || check.type === "dns") && check.port != null && (
-            <>
-              <dt className="text-ink-45">Port</dt>
-              <dd className="tabular-nums text-ink-80">{check.port}</dd>
-            </>
-          )}
-          {(check.type === "http" || check.type === "keyword") && (
-            <>
-              <dt className="text-ink-45">Expected status</dt>
-              <dd className="tabular-nums text-ink-80">
-                {check.expectStatus.trim() === ""
-                  ? "Any response counts as up"
-                  : check.expectStatus}
-              </dd>
-            </>
-          )}
-        </dl>
-      </div>
+      {/* How this app is checked — read-only context for the graphs above,
+          and an admin's: the household doesn't need the codes (#803). */}
+      {isAdmin && (
+        <div className="glass-card px-5 py-4">
+          <p className="mb-2 text-sm text-ink-70">Check configuration</p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
+            <dt className="text-ink-45">Method</dt>
+            <dd className="text-ink-80">{checkTypeLabel}</dd>
+            <dt className="text-ink-45">Target</dt>
+            {/* Show the endpoint actually checked, including the DNS/TCP port. */}
+            <dd className="truncate text-ink-80" title={checkTarget(app.url, check.type, check.port)}>
+              {checkTarget(app.url, check.type, check.port)}
+            </dd>
+            {(check.type === "tcp" || check.type === "dns") && check.port != null && (
+              <>
+                <dt className="text-ink-45">Port</dt>
+                <dd className="tabular-nums text-ink-80">{check.port}</dd>
+              </>
+            )}
+            {(check.type === "http" || check.type === "keyword") && (
+              <>
+                <dt className="text-ink-45">Expected status</dt>
+                <dd className="tabular-nums text-ink-80">
+                  {check.expectStatus.trim() === ""
+                    ? "Any response counts as up"
+                    : check.expectStatus}
+                </dd>
+              </>
+            )}
+          </dl>
+        </div>
+      )}
     </div>
   );
 }

@@ -412,10 +412,16 @@ export function Pages() {
             detail view: a larger, finer-grained uptime graph,
             response-time analytics, every range&apos;s uptime at once, the
             outage log — exact start and end times, with any note the admin
-            has attached to an incident — and how the check is configured.
-            On a phone it lists a row a service, grouped as the dashboard
-            is, with its last answer (&ldquo;up · 401&rdquo;) and its
-            uptime; a tap opens the detail view.
+            has attached to an incident — and, for an admin, how the check
+            is configured. On a phone it lists each service on a row, grouped as
+            the dashboard is, with its last answer and its uptime; a tap
+            opens the detail view. Each service&apos;s answer reads in plain
+            words: &ldquo;Working&rdquo;, &ldquo;Working, behind a
+            sign-in&rdquo;, &ldquo;Not responding&rdquo;,
+            &ldquo;Unreachable&rdquo; or &ldquo;Not working&rdquo;. An admin
+            sees the check&apos;s own answer instead (&ldquo;Up · HTTP
+            401&rdquo;, &ldquo;Down for 5m · HTTP 503&rdquo;, &ldquo;Down ·
+            Timed out after 5s&rdquo;), the clue to fixing it.
           </li>
           <li>
             <A href="/calendar">Calendar</A> shows your full upcoming agenda

@@ -29,10 +29,10 @@ import {
   type StatusHistory,
   type UptimeWindows,
   type LatencyWindows,
+  inPlainWords,
 } from "@/lib/status";
 import type { StatusAnnouncement } from "@/lib/schema";
 import { activeIncidents } from "@/lib/status-announcements";
-import { reasonInSentence } from "@/lib/check-failure";
 
 export type StatusAppMeta = {
   id: string;
@@ -51,12 +51,16 @@ export default function StatusPage({
   defaultRange,
   announcements,
   groups = [],
+  isAdmin = false,
 }: {
   apps: StatusAppMeta[];
   defaultRange: StatusRangeKey;
   announcements: StatusAnnouncement[];
   // The site's groups by name, in order, for a phone's list (#645).
   groups?: string[];
+  // An admin reads each check's code and reason; everyone else plain words
+  // (#803).
+  isAdmin?: boolean;
 }) {
   const [statuses, setStatuses] = useState<Map<string, AppStatus>>(new Map());
   const [history, setHistory] = useState<Map<string, AppHistory>>(new Map());
@@ -192,7 +196,7 @@ export default function StatusPage({
           </div>
 
           {/* A phone's list (#645): a row an app, by group. */}
-          <PhoneList apps={apps} order={groups} statuses={statuses} history={history} range={range} />
+          <PhoneList apps={apps} order={groups} statuses={statuses} history={history} range={range} isAdmin={isAdmin} />
 
           {/* From sm up the cards, by the same groups as a phone's list
               (#782), each under its name. */}
@@ -284,10 +288,19 @@ export default function StatusPage({
                           }
                           className="text-xs text-status-down"
                         >
-                          {dur ? `Down for ${dur}` : "Down"}
-                          {/* Why its check got no answer (#666). */}
-                          {s.reason && ` · ${s.reason}`}
+                          {/* For an admin, how long and why: the check's code
+                              or the reason it got no answer (#666), the clue
+                              to fixing it. The household reads the one plain
+                              word its phone does (#803). */}
+                          {isAdmin
+                            ? `${dur ? `Down for ${dur}` : "Down"}${s.reason ? ` · ${s.reason}` : s.status ? ` · HTTP ${s.status}` : ""}`
+                            : inPlainWords(s)}
                         </p>
+                      )}
+                      {/* A working app says so to the household in words,
+                          not only by its dot (#803). */}
+                      {!isAdmin && s && !isOutage(s) && !s.maintenance && (
+                        <p className="text-xs text-ink-55">{inPlainWords(s)}</p>
                       )}
                       {s?.up && s.warning && (
                         <p className="text-xs text-status-warning">{s.warning}</p>
@@ -395,15 +408,19 @@ export default function StatusPage({
   );
 }
 
-// The last answer, as a phone's row says it (#645, #569): "up · 401", "down
-// · 503", "up" for a check with no HTTP code, "maintenance", or "checking"
-// before the first.
+// The last answer, as a phone's row says it to an admin (#645, #569): "Up ·
+// HTTP 401", "Down · HTTP 503", "Down · Connection refused", "Up" for a
+// check with no HTTP code, "Under maintenance", "Waiting for its first
+// check" for a push app's first ping, or "Checking" before the first.
+// Everyone else reads it in plain words (inPlainWords, #803).
 export function lastAnswer(s: AppStatus | undefined): string {
-  if (!s) return "checking";
-  if (s.maintenance) return "maintenance";
-  const state = s.up ? "up" : "down";
-  // A check that got no answer says why, when it knows (#666).
-  return s.status ? `${state} · ${s.status}` : !s.up && s.reason ? `${state} · ${reasonInSentence(s.reason)}` : state;
+  if (!s) return "Checking";
+  if (s.pending) return "Waiting for its first check";
+  if (s.maintenance) return "Under maintenance";
+  const state = s.up ? "Up" : "Down";
+  // A check that got no answer says why, when it knows (#666), in the
+  // desktop's words (#803).
+  return s.status ? `${state} · HTTP ${s.status}` : !s.up && s.reason ? `${state} · ${s.reason}` : state;
 }
 
 // The apps by group (#645, #782): the groups in the site's order, then any
@@ -435,12 +452,14 @@ function PhoneList({
   statuses,
   history,
   range,
+  isAdmin,
 }: {
   apps: StatusAppMeta[];
   order: string[];
   statuses: Map<string, AppStatus>;
   history: Map<string, AppHistory>;
   range: StatusRangeKey;
+  isAdmin: boolean;
 }) {
   const groups = groupApps(apps, order);
   return (
@@ -452,7 +471,7 @@ function PhoneList({
             {g.apps.map((app) => {
               const s = statuses.get(app.id);
               const uptime = history.get(app.id)?.uptime[range as keyof UptimeWindows] ?? null;
-              const tone = !s
+              const tone = !s || s.pending
                 ? "text-ink-50"
                 : s.maintenance
                   ? "text-status-info"
@@ -473,7 +492,7 @@ function PhoneList({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-ink-90">{app.name}</span>
                       <span className={`block text-xs tabular-nums ${tone}`} title={s?.warning}>
-                        {lastAnswer(s)}
+                        {isAdmin ? lastAnswer(s) : inPlainWords(s)}
                       </span>
                     </span>
                     <span className="w-14 shrink-0 text-right text-sm font-semibold tabular-nums text-ink-90">
