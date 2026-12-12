@@ -16,6 +16,6 @@
     "@astrojs/markdown-satteri": "^0.4.10",
     "@astrojs/starlight": "^0.43.2",
     "astro": "^7.4.14",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }
