@@ -514,3 +514,35 @@ export function PrefsProvider({
     </LocaleContext.Provider>
   );
 }
+
+const NO_FAVORITES: FavoritesValue = { favorites: [], loaded: true, toggleFavorite: () => {}, orderFavorites: () => {} };
+const NO_DASHBOARD: MyDashboardValue = {
+  canHide: false,
+  hiddenApps: new Set(),
+  hiddenGroups: new Set(),
+  hideApp: () => {},
+  showApp: () => {},
+  hideGroup: () => {},
+  showGroup: () => {},
+  showAll: () => {},
+  start: null,
+  setStart: async () => false,
+  mine: null,
+  setMine: async () => false,
+};
+
+// View as (#786): a member's board, seen by the admin, with neither's own
+// choices on it. The admin's pins and what they hid stay off it, and the
+// member's are never read; the greeting names the member. The look, and
+// the time and weather's place, stay this browser's.
+export function NoPrefsOfTheirs({ name, children }: { name: string; children: ReactNode }) {
+  const locale = useLocalePrefs();
+  const value = useMemo<LocaleValue>(() => ({ ...locale, accountName: name, greetingName: "" }), [locale, name]);
+  return (
+    <LocaleContext.Provider value={value}>
+      <FavoritesContext.Provider value={NO_FAVORITES}>
+        <MyDashboardContext.Provider value={NO_DASHBOARD}>{children}</MyDashboardContext.Provider>
+      </FavoritesContext.Provider>
+    </LocaleContext.Provider>
+  );
+}

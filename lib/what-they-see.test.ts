@@ -1,0 +1,75 @@
+import { describe, it, expect } from "vitest";
+import { viewAsHref, whatTheySee } from "./what-they-see";
+
+const source = {
+  boards: [
+    { id: "home", name: "Home", visibility: "public" as const },
+    { id: "infra", name: "Infrastructure", visibility: "private" as const },
+    { id: "family", name: "", visibility: "private" as const, audience: { groups: ["family"] } },
+  ],
+  apps: [
+    { group: "media", private: false },
+    { group: "media", private: true, audience: { users: ["jordan"] } },
+    { group: "infra", private: true },
+    { group: "infra", private: true },
+    // Kept off the boards: nobody sees it there.
+    { group: "infra", private: false, onBoards: false },
+    { group: "gone", private: false },
+  ],
+  bookmarks: [
+    { group: "media", private: true, audience: { members: true } },
+    { group: "infra", private: true, audience: { groups: ["ops"] } },
+  ],
+  groups: [
+    { id: "infra", name: "Infrastructure" },
+    { id: "media", name: "Media" },
+  ],
+};
+
+describe("what an account sees (#786)", () => {
+  it("lists the boards they can open, and their apps and bookmarks by group", () => {
+    const seen = whatTheySee(source, { id: "jordan", role: "member", groups: ["family"] });
+    expect(seen).toEqual({
+      admin: false,
+      boards: [
+        { id: "home", name: "Home" },
+        { id: "family", name: "family" },
+      ],
+      boardTotal: 3,
+      apps: {
+        shown: 3,
+        total: 5,
+        groups: [
+          { id: "infra", name: "Infrastructure", shown: 0, total: 2 },
+          { id: "media", name: "Media", shown: 2, total: 2 },
+          { id: "gone", name: "gone", shown: 1, total: 1 },
+        ],
+      },
+      bookmarks: {
+        shown: 1,
+        total: 2,
+        groups: [
+          { id: "infra", name: "Infrastructure", shown: 0, total: 1 },
+          { id: "media", name: "Media", shown: 1, total: 1 },
+        ],
+      },
+    });
+  });
+
+  it("follows their groups", () => {
+    const seen = whatTheySee(source, { id: "sam", role: "member", groups: ["ops"] });
+    if (seen.admin) throw new Error("not an admin");
+    expect(seen.boards.map((b) => b.id)).toEqual(["home"]);
+    expect(seen.apps.shown).toBe(2);
+    expect(seen.bookmarks.shown).toBe(2);
+  });
+
+  it("says an admin sees everything", () => {
+    expect(whatTheySee(source, { id: "kim", role: "admin", groups: [] })).toEqual({ admin: true });
+  });
+
+  it("makes View as's address", () => {
+    expect(viewAsHref("jordan")).toBe("/admin/view-as/jordan");
+    expect(viewAsHref("jordan.p", "infra")).toBe("/admin/view-as/jordan.p/infra");
+  });
+});
