@@ -431,8 +431,8 @@ export function Boards() {
           its place meanwhile, saying{" "}
           <em>Reading the calendar…</em>: the week stands as tall as an
           ordinary week, and stays that tall when its events arrive, its
-          days turning through what doesn&apos;t fit, so nothing under it
-          moves. One that turns out to have nothing on takes its own room
+          days turning through what doesn&apos;t fit, so the panels under
+          it don&apos;t move; only its days make room for what came. One that turns out to have nothing on takes its own room
           when the pages next turn, and <strong>Coming up</strong> leaves
           then if nothing is. A board left with little on it is laid out for that,
           its clock larger, at that turn too. Where nothing takes turns
