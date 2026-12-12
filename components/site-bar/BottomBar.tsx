@@ -11,11 +11,13 @@ import { CURRENT, GROUP, ITEM, ITEM_ICON } from "./styles";
 import type { MenuPlace, SiteBarProps } from "./SiteBarClient";
 import PlaceNote from "./PlaceNote";
 import { BellBadge, NotificationsItem, unreadWords } from "./Bell";
+import { useFocusTrap } from "@/components/admin/useFocusTrap";
 
 // The bottom bar (#641): the site bar's phone form, along the bottom edge
 // in place of the floating corner button and the strip of page links.
-// Home, Boards, Search, Status and You, the one you're on marked, each a
-// 44px target and more. Boards opens a sheet of the boards and pages;
+// Home, Menu, Search, Status and You, the one you're on marked, each a
+// 44px target and more. Menu opens a sheet of the boards and pages, and
+// Sign in or the admin portal (named for what it holds, #793);
 // Search the same search as the site bar, full screen. Pages end above it
 // (globals.css pads the body), so nothing hides under it.
 
@@ -65,6 +67,12 @@ export default function BottomBar({ props, unread = null }: { props: SiteBarProp
   const [searching, setSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const boardsButton = useRef<HTMLButtonElement>(null);
+  // The menu's sheet holds the focus while it's open, from its first item,
+  // and gives it back to Menu when it closes (#793).
+  const sheetRef = useFocusTrap<HTMLDivElement>(sheet);
+  useEffect(() => {
+    if (sheet) sheetRef.current?.querySelector<HTMLElement>("a[href], button")?.focus();
+  }, [sheet, sheetRef]);
   const searchButton = useRef<HTMLButtonElement>(null);
   const sheetId = useId();
   const listId = useId();
@@ -77,7 +85,7 @@ export default function BottomBar({ props, unread = null }: { props: SiteBarProp
   // Home is the board at `/`: the first, or a member's start board (#643).
   const home = boards.find((b) => b.href === "/") ?? boards[0];
   const status = pages.find((p) => p.id === "status");
-  // Boards is "where you are" on any other board.
+  // Menu is "where you are" on any other board.
   const onOtherBoard = boards.some((b) => b !== home && b.current);
 
   // Either overlay closes on Escape, back to the tab that opened it.
@@ -85,10 +93,8 @@ export default function BottomBar({ props, unread = null }: { props: SiteBarProp
     if (!sheet && !searching) return;
     function onKey(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
-      if (sheet) {
-        setSheet(false);
-        boardsButton.current?.focus();
-      }
+      // The sheet's focus trap gives the focus back to Menu as it closes.
+      if (sheet) setSheet(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -109,7 +115,8 @@ export default function BottomBar({ props, unread = null }: { props: SiteBarProp
       <span className={ITEM_ICON}>
         <Glyph name={p.glyph} />
       </span>
-      <span className="min-w-0 truncate">{p.name}</span>
+      {/* Wraps: a long board name is read whole (#793). */}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{p.name}</span>
       {p.note && <PlaceNote note={p.note} />}
     </Link>
   );
@@ -121,8 +128,10 @@ export default function BottomBar({ props, unread = null }: { props: SiteBarProp
           <div aria-hidden className="absolute inset-0 bg-black/40" />
           <div
             id={sheetId}
+            ref={sheetRef}
             role="dialog"
-            aria-label="Boards and pages"
+            aria-modal="true"
+            aria-label="Menu"
             onClick={(e) => {
               e.stopPropagation();
               // A choice closes the sheet.
@@ -130,6 +139,32 @@ export default function BottomBar({ props, unread = null }: { props: SiteBarProp
             }}
             className="absolute inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] max-h-[70vh] overflow-y-auto rounded-t-2xl border border-b-0 border-fg/15 bg-[var(--background)] p-2 pb-3 shadow-[0_-16px_40px_rgba(0,0,0,0.35)]"
           >
+            {/* Sign in and the admin portal first, above however many
+                boards there are (#793). */}
+            {admin && (
+              <>
+                <div className={GROUP}>Admin</div>
+                <Link href="/admin" className={ITEM}>
+                  <span className={ITEM_ICON}>
+                    <Glyph name="admin" />
+                  </span>
+                  Admin portal
+                </Link>
+              </>
+            )}
+            {/* Signed out, Sign in, back to this page, where the larger
+                screens' menu has it (#701). */}
+            {!you && (
+              <>
+                <div className={GROUP}>Account</div>
+                <Link href={`/login?next=${encodeURIComponent(here)}`} className={ITEM}>
+                  <span className={ITEM_ICON}>
+                    <Glyph name="signIn" />
+                  </span>
+                  Sign in
+                </Link>
+              </>
+            )}
             <div className={GROUP}>Boards</div>
             {boards.map(place)}
             <div className={GROUP}>Pages</div>
@@ -154,30 +189,6 @@ export default function BottomBar({ props, unread = null }: { props: SiteBarProp
                     Edit this dashboard
                   </button>
                 )}
-              </>
-            )}
-            {admin && (
-              <>
-                <div className={GROUP}>Admin</div>
-                <Link href="/admin" className={ITEM}>
-                  <span className={ITEM_ICON}>
-                    <Glyph name="admin" />
-                  </span>
-                  Admin portal
-                </Link>
-              </>
-            )}
-            {/* Signed out, Sign in, back to this page, where the larger
-                screens' menu has it (#701). */}
-            {!you && (
-              <>
-                <div className={GROUP}>Account</div>
-                <Link href={`/login?next=${encodeURIComponent(here)}`} className={ITEM}>
-                  <span className={ITEM_ICON}>
-                    <Glyph name="signIn" />
-                  </span>
-                  Sign in
-                </Link>
               </>
             )}
           </div>
@@ -243,15 +254,15 @@ export default function BottomBar({ props, unread = null }: { props: SiteBarProp
           onClick={() => setSheet((o) => !o)}
           className={`${TAB} ${sheet || onOtherBoard ? "text-fg" : "text-ink-60"}`}
         >
-          <Glyph name="board" size={22} />
-          Boards
+          <Glyph name="menu" size={22} />
+          Menu
         </button>
         {searchField && (
           <button
             ref={searchButton}
             type="button"
             onClick={() => {
-              // Search takes the screen: the Boards sheet goes (#656).
+              // Search takes the screen: the menu's sheet goes (#656).
               setSheet(false);
               setSearching(true);
             }}

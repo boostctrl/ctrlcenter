@@ -549,7 +549,7 @@ function Frame({
           <button
             ref={menuButtonRef}
             type="button"
-            aria-label={navOpen ? "Close menu" : "Menu"}
+            aria-label={navOpen ? "Close admin pages" : "Admin pages"}
             aria-expanded={navOpen}
             aria-controls="admin-menu"
             onClick={() => (navOpen ? closeNav() : setNavOpen(true))}

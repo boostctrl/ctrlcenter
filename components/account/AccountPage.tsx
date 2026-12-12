@@ -325,9 +325,19 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
           </div>
         )}
         {account ? (
-          <button type="button" onClick={() => void signOut()} className={buttonClasses("ghost")}>
-            Sign out
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {/* The way to the admin from here too (#793): an admin back
+                mid-setup looked for it on their account first. */}
+            {account.isAdmin && (
+              <a href="/admin" className={`${buttonClasses("ghost")} inline-flex min-h-11 items-center sm:min-h-0`}>
+                Admin portal
+              </a>
+            )}
+            {/* A full tap target on a phone (#793). */}
+            <button type="button" onClick={() => void signOut()} className={`${buttonClasses("ghost")} inline-flex min-h-11 items-center sm:min-h-0`}>
+              Sign out
+            </button>
+          </div>
         ) : (
           <a href="/login?next=/account" className={buttonClasses("primary")}>
             Sign in

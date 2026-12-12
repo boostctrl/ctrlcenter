@@ -29,9 +29,9 @@ export function GettingAround() {
         <P>
           On a phone, the <strong>bottom bar</strong> does the same work
           along the bottom edge: <strong>Home</strong>,{" "}
-          <strong>Boards</strong> (the boards and the pages, in a sheet that
-          rises from it, with <strong>Sign in</strong> at its end for a
-          visitor), <strong>Search</strong> (full screen),{" "}
+          <strong>Menu</strong> (the boards and the pages, in a sheet that
+          rises from it, with <strong>Sign in</strong> at its top for a
+          visitor and the <strong>Admin portal</strong> for an admin), <strong>Search</strong> (full screen),{" "}
           <strong>Status</strong> when the admin has it on, and{" "}
           <strong>My account</strong> (Settings for a visitor). The one
           you&apos;re on is marked, and every page ends above the bar.

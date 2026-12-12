@@ -109,13 +109,13 @@ describe("AdminShell", () => {
   it("opens the same list from the menu button on a narrow screen, and closes it on Escape or a choice", async () => {
     const user = userEvent.setup();
     render(frame());
-    const button = bar().getByRole("button", { name: "Menu" });
+    const button = bar().getByRole("button", { name: "Admin pages" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(bar().queryByRole("navigation")).toBeNull();
 
     await user.click(button);
     const menu = bar().getByRole("navigation", { name: "Admin" });
-    expect(bar().getByRole("button", { name: "Close menu" }).getAttribute("aria-expanded")).toBe("true");
+    expect(bar().getByRole("button", { name: "Close admin pages" }).getAttribute("aria-expanded")).toBe("true");
     expect(within(menu).getAllByRole("link").map((a) => a.textContent)).toEqual([
       ...ADMIN_PAGES.map((p) => p.label),
       "View dashboard",
@@ -128,9 +128,9 @@ describe("AdminShell", () => {
     within(menu).getByRole("link", { name: "Backup" }).focus();
     await user.keyboard("{Escape}");
     expect(bar().queryByRole("navigation")).toBeNull();
-    expect(document.activeElement).toBe(bar().getByRole("button", { name: "Menu" }));
+    expect(document.activeElement).toBe(bar().getByRole("button", { name: "Admin pages" }));
 
-    await user.click(bar().getByRole("button", { name: "Menu" }));
+    await user.click(bar().getByRole("button", { name: "Admin pages" }));
     const reopened = bar().getByRole("navigation", { name: "Admin" });
     // jsdom can't follow a link; the menu's own handler still runs.
     reopened.addEventListener("click", (e) => e.preventDefault());
@@ -312,7 +312,7 @@ describe("AdminShell under the site bar (#669)", () => {
     await user.keyboard("/");
     expect(document.activeElement).toBe(document.body);
     // The narrow screen's menu has the pages alone too.
-    await user.click(screen.getByRole("button", { name: "Menu" }));
+    await user.click(screen.getByRole("button", { name: "Admin pages" }));
     // No second banner under the site bar.
     expect(screen.queryByRole("banner")).toBeNull();
     const menu = within(document.querySelector<HTMLElement>("[data-admin-bar]")!).getByRole("navigation", { name: "Admin" });
