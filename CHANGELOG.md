@@ -93,6 +93,14 @@ here.
 
 ### Changed
 
+- **Nine palettes have new names**, each for its colours rather than
+  another project's theme: Gruvbox is now **Harvest**, Everforest **Moss**,
+  Monokai **Neon Night**, Solarized **Shoal**, Nord **Fjord**, Tokyo
+  **Midnight**, Dracula **Nightshade**, Catppuccin **Pastel** and Rosé
+  **Blush**. All but Blush have had their colours moved a little too,
+  keeping their character and contrast in light and dark. A look you made
+  from one keeps its colours as they were; pick the palette again on the
+  theme editor's **Colors** tab to take its new ones. (#919)
 - **An *arr warning that stops downloads is worth a look.** An indexer or a
   download client that's unavailable, or a root folder that's missing, shows
   amber on the Integrations deck and the Overview, and Sonarr's and Radarr's

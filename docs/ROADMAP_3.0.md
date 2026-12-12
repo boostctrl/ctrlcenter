@@ -254,7 +254,7 @@ Admin overrides of the built-in packs survive renames (3.0 migration).
 
 | Finding | Issue |
 |---|---|
-| The ink on accent buttons is picked from the *average* of both gradient stops, but the button paints only the first. 29 of 66 built-in palette/theme modes land under 4.5:1 (Monokai dark 1.6:1, Forest dark 1.9:1). Picking per painted stop fixes all but one. | #321 |
+| The ink on accent buttons is picked from the *average* of both gradient stops, but the button paints only the first. 29 of 66 built-in palette/theme modes land under 4.5:1 (Neon Night dark 1.6:1, Forest dark 1.9:1). Picking per painted stop fixes all but one. | #321 |
 | `text-ink-NN` lifts opacity by one constant per mode, tuned for the default colors. On the other palettes, `text-ink-40` is under 4.5:1 in 28 of 66 modes and `text-ink-50` in 6. The smoke audit only renders the default theme, so it never sees this. | #322 |
 | Console, Sketch, Minimal and Outline look alike in light mode. | #308 |
 

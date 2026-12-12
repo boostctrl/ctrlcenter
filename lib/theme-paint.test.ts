@@ -130,7 +130,7 @@ const blend = (bg: string, fg: string, alpha: number) => {
 describe("built-in inks", () => {
   it("clear 4.5:1 at full opacity on a 10% card fill, every look, both modes", () => {
     // The lift can't help full-opacity text; the palette itself has to. The
-    // smoke run's theme matrix found Everforest light at 4.1:1 this way.
+    // smoke run's theme matrix found Moss light at 4.1:1 this way.
     const under = LOOKS.filter(
       (l) => themePaint.contrast(blend(l.background, l.foreground, 0.1), l.foreground) < 4.5
     ).map((l) => l.name);
@@ -161,7 +161,7 @@ describe("inkLift (#322)", () => {
     expect(under).toEqual([]);
   });
 
-  it("raises Everforest light, which the floor left under 3:1", () => {
+  it("raises a pale sand page with grey-green ink (Moss light as #322 found it), which the floor left under 3:1", () => {
     const lift = themePaint.inkLift("#f3ead3", "#4a575e", false);
     expect(lift).toBeGreaterThan(0.4);
     expect(ink40("#f3ead3", "#4a575e", 0.4)).toBeLessThan(4.5);

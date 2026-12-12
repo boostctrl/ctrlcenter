@@ -215,7 +215,7 @@ describe("sanitizeCustomTheme scene effects (#327)", () => {
 
 describe("theme codes (#329)", () => {
   const theme = sanitizeCustomTheme({
-    name: "Rosé nuit",
+    name: "Pêche nuit",
     dark: valid,
     light: { ...valid, background: "#eceef3", foreground: "#181b24" },
     design: "cyber",
@@ -240,7 +240,7 @@ describe("theme codes (#329)", () => {
 
   it("accepts a link and surrounding whitespace, and rejects anything else", () => {
     const code = encodeThemeCode(theme);
-    expect(decodeThemeCode(`  https://home.lan/settings#theme=${code}\n`)?.name).toBe("Rosé nuit");
+    expect(decodeThemeCode(`  https://home.lan/settings#theme=${code}\n`)?.name).toBe("Pêche nuit");
     expect(decodeThemeCode("ctc1.not base64!!")).toBeNull();
     expect(decodeThemeCode("hello")).toBeNull();
     expect(decodeThemeCode("ctc1." + Buffer.from("{\"name\":1}").toString("base64url"))).toBeNull();

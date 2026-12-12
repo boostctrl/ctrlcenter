@@ -192,9 +192,11 @@ export const BASE_THEMES: PresetTheme[] = [
     light: { background: "#f4ecdf", foreground: "#2b2418", accentFrom: "#b45309", accentTo: "#d97706" },
   },
   {
-    name: "Gruvbox",
-    dark: { background: "#1d2021", foreground: "#ebdbb2", accentFrom: "#fabd2f", accentTo: "#fe8019" },
-    light: { background: "#fbf1c7", foreground: "#3c3836", accentFrom: "#d65d0e", accentTo: "#b57614" },
+    name: "Harvest",
+    // Warm parchment and charcoal, with corn-yellow and pumpkin accents.
+    // Its colours are its own (#919).
+    dark: { background: "#201e1b", foreground: "#eed9a8", accentFrom: "#f5b729", accentTo: "#f7782a" },
+    light: { background: "#f8eecb", foreground: "#3d3530", accentFrom: "#c9580f", accentTo: "#a86f1a" },
   },
   {
     name: "Citrus",
@@ -207,21 +209,27 @@ export const BASE_THEMES: PresetTheme[] = [
     light: { background: "#eef4ee", foreground: "#14241b", accentFrom: "#059669", accentTo: "#047857" },
   },
   {
-    name: "Everforest",
-    dark: { background: "#2d353b", foreground: "#d3c6aa", accentFrom: "#a7c080", accentTo: "#83c092" },
-    // The light ink is a step deeper than Everforest's own #5c6a72, which sat
-    // at 4.1:1 on a card's fill (#322).
-    light: { background: "#f3ead3", foreground: "#4a575e", accentFrom: "#8da101", accentTo: "#35a77c" },
+    name: "Moss",
+    // Muted grey-green and pale sand, with leaf and sage-teal accents.
+    // Its colours are its own (#919).
+    // The light ink sits a step deeper than a sand page usually gets, so it
+    // clears 4.5:1 on a card's fill (#322).
+    dark: { background: "#2a3337", foreground: "#d8cbab", accentFrom: "#a0c476", accentTo: "#78be9b" },
+    light: { background: "#efe9d2", foreground: "#45545a", accentFrom: "#849e12", accentTo: "#2f9f7a" },
   },
   {
-    name: "Monokai",
-    dark: { background: "#1f1f1c", foreground: "#f8f8f2", accentFrom: "#a6e22e", accentTo: "#f92672" },
-    light: { background: "#f5f5ef", foreground: "#272822", accentFrom: "#669900", accentTo: "#e6186c" },
+    name: "Neon Night",
+    // Near-black and off-white, with acid-green and hot-pink accents.
+    // Its colours are its own (#919).
+    dark: { background: "#1c1d1f", foreground: "#f3f4ee", accentFrom: "#9cde44", accentTo: "#f3377f" },
+    light: { background: "#f1f2ee", foreground: "#24252a", accentFrom: "#5e940c", accentTo: "#dc1f6e" },
   },
   {
-    name: "Solarized",
-    dark: { background: "#002b36", foreground: "#eee8d5", accentFrom: "#2aa198", accentTo: "#b58900" },
-    light: { background: "#fdf6e3", foreground: "#073642", accentFrom: "#268bd2", accentTo: "#2aa198" },
+    name: "Shoal",
+    // Deep sea teal and cream, with lagoon-teal and ochre accents.
+    // Its colours are its own (#919).
+    dark: { background: "#062832", foreground: "#e9e4d6", accentFrom: "#2fa69c", accentTo: "#bd8f12" },
+    light: { background: "#faf4e7", foreground: "#0a333d", accentFrom: "#2484c8", accentTo: "#23998f" },
   },
   {
     name: "Aqua",
@@ -234,14 +242,18 @@ export const BASE_THEMES: PresetTheme[] = [
     light: { background: "#e8f0f9", foreground: "#0e2038", accentFrom: "#1d4ed8", accentTo: "#0e7490" },
   },
   {
-    name: "Nord",
-    dark: { background: "#2e3440", foreground: "#e5e9f0", accentFrom: "#88c0d0", accentTo: "#81a1c1" },
-    light: { background: "#eceff4", foreground: "#2e3440", accentFrom: "#5e81ac", accentTo: "#81a1c1" },
+    name: "Fjord",
+    // Slate blue-grey and snow, with glacier-blue accents.
+    // Its colours are its own (#919).
+    dark: { background: "#2b323e", foreground: "#dfe6ee", accentFrom: "#84c6cd", accentTo: "#7a9cc7" },
+    light: { background: "#e7edf2", foreground: "#29303d", accentFrom: "#5579a6", accentTo: "#7a9cc7" },
   },
   {
-    name: "Tokyo",
-    dark: { background: "#1a1b26", foreground: "#c0caf5", accentFrom: "#7aa2f7", accentTo: "#2ac3de" },
-    light: { background: "#e1e2e7", foreground: "#343b58", accentFrom: "#3760bf", accentTo: "#0d9bb5" },
+    name: "Midnight",
+    // Ink-blue night and periwinkle, with cornflower and cyan accents.
+    // Its colours are its own (#919).
+    dark: { background: "#171929", foreground: "#c6cdf0", accentFrom: "#80a8f3", accentTo: "#36bce0" },
+    light: { background: "#e4e5ec", foreground: "#313954", accentFrom: "#3c5ec8", accentTo: "#1593b3" },
   },
   {
     name: "Indigo",
@@ -254,17 +266,23 @@ export const BASE_THEMES: PresetTheme[] = [
     light: { background: "#f2ecfb", foreground: "#241634", accentFrom: "#9333ea", accentTo: "#7c3aed" },
   },
   {
-    name: "Dracula",
-    dark: { background: "#1e1f29", foreground: "#f8f8f2", accentFrom: "#bd93f9", accentTo: "#ff79c6" },
-    light: { background: "#f5f3fb", foreground: "#282a36", accentFrom: "#9a59e0", accentTo: "#e0539f" },
+    name: "Nightshade",
+    // Violet-black and white, with lavender and orchid-pink accents.
+    // Its colours are its own (#919).
+    dark: { background: "#1d1c29", foreground: "#f5f3f4", accentFrom: "#b48bf2", accentTo: "#f67dbb" },
+    light: { background: "#f3f0fa", foreground: "#282535", accentFrom: "#9454db", accentTo: "#d9549c" },
   },
   {
-    name: "Catppuccin",
-    dark: { background: "#1e1e2e", foreground: "#cdd6f4", accentFrom: "#cba6f7", accentTo: "#f5c2e7" },
-    light: { background: "#eff1f5", foreground: "#4c4f69", accentFrom: "#8839ef", accentTo: "#ea76cb" },
+    name: "Pastel",
+    // Soft navy and lilac-white, with pastel mauve and pink accents.
+    // Its colours are its own (#919).
+    dark: { background: "#1b1c2b", foreground: "#d2d8ef", accentFrom: "#c5a0f2", accentTo: "#efbbdf" },
+    light: { background: "#f2f1f8", foreground: "#484b64", accentFrom: "#8236e6", accentTo: "#e173c6" },
   },
   {
-    name: "Rosé",
+    name: "Blush",
+    // Plum-black and blush-white, with rose and pink accents; its colours are
+    // its own (#919).
     dark: { background: "#1a1016", foreground: "#f5e9f0", accentFrom: "#fb7185", accentTo: "#f472b6" },
     light: { background: "#f8eef3", foreground: "#2a121f", accentFrom: "#e11d48", accentTo: "#db2777" },
   },
