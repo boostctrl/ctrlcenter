@@ -125,6 +125,9 @@ export function TextArea({
 // text while it's being edited, so "0.8", "-5" and "30" can be typed in full.
 // A keystroke that leaves a valid number stores it at once; one that leaves
 // the value out of range says what the field takes instead of clamping it.
+// The one exception to the rule above (#921): a number already over the
+// maximum, which more digits only push further out, stops at the maximum as
+// it's typed.
 // Leaving the field (or Enter) settles it: an out-of-range number moves to
 // the nearest limit, a blank or unreadable one goes back to the stored value.
 type NumberSpec = {
@@ -134,6 +137,8 @@ type NumberSpec = {
   decimal?: boolean;
   // Greater than 0, with no lower limit to settle on (a gauge's "full").
   positive?: boolean;
+  // Stop a value above the maximum at that maximum as it is typed.
+  clampOnInput?: boolean;
 };
 
 // A required field holds a number; an optional one (an API widget's
@@ -178,11 +183,20 @@ function settle(n: number, { min, max, decimal, positive }: NumberSpec): number 
 }
 
 function useNumberInput(props: NumberProps) {
-  const { value, min, max, decimal = false, positive = false, optional = false } = props;
+  const {
+    value,
+    min,
+    max,
+    decimal = false,
+    positive = false,
+    clampOnInput = false,
+    optional = false,
+  } = props;
   const spec: NumberSpec = { min, max, decimal, positive };
   // Only an optional field is ever handed null.
   const emit = props.onChange as (value: number | null) => void;
   const id = useId();
+  const [announcement, setAnnouncement] = useState("");
   // The raw text while the admin types, with the stored value it belongs to:
   // when the value changes under it (a city search sets the coordinates), the
   // text is dropped for the new value.
@@ -194,6 +208,7 @@ function useNumberInput(props: NumberProps) {
     typed !== null && (Number.isNaN(typed) || !accepts(typed, spec)) ? rangeMessage(spec) : null;
 
   const onInput = (raw: string) => {
+    setAnnouncement("");
     const n = readNumber(raw);
     if (n === null && optional) {
       setDraft({ text: raw, value: null });
@@ -201,6 +216,11 @@ function useNumberInput(props: NumberProps) {
     } else if (n !== null && !Number.isNaN(n) && accepts(n, spec)) {
       setDraft({ text: raw, value: n });
       if (n !== value) emit(n);
+    } else if (clampOnInput && n !== null && max !== undefined && n > max && n > 0) {
+      // Over the top, where more digits only take it further: stop at the top.
+      setDraft({ text: String(max), value: max });
+      setAnnouncement(`At most ${max}.`);
+      if (max !== value) emit(max);
     } else {
       setDraft({ text: raw, value });
     }
@@ -211,6 +231,7 @@ function useNumberInput(props: NumberProps) {
       const settled = n === null || Number.isNaN(n) ? null : settle(n, spec);
       if (settled !== null && settled !== value) emit(settled);
     }
+    setAnnouncement("");
     setDraft(null);
   };
 
@@ -228,7 +249,7 @@ function useNumberInput(props: NumberProps) {
     },
     "aria-invalid": error ? true : undefined,
   };
-  return { id, errorId: `${id}-error`, hintId: `${id}-hint`, error, input };
+  return { id, errorId: `${id}-error`, hintId: `${id}-hint`, error, announcement, input };
 }
 
 const describedBy = (...ids: (string | false | null | undefined)[]) =>
@@ -245,7 +266,7 @@ export function NumberField({
   hint?: ReactNode;
   placeholder?: string;
 }) {
-  const { id, errorId, hintId, error, input } = useNumberInput(props);
+  const { id, errorId, hintId, error, announcement, input } = useNumberInput(props);
   return (
     <div className="flex flex-col gap-1.5 text-sm">
       <label htmlFor={id} className={fieldLabelClasses}>
@@ -267,6 +288,9 @@ export function NumberField({
           {hint}
         </p>
       )}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
     </div>
   );
 }
@@ -281,7 +305,7 @@ export function NumberRow({
   label: ReactNode;
   hint?: ReactNode;
 }) {
-  const { id, errorId, error, input } = useNumberInput(props);
+  const { id, errorId, error, announcement, input } = useNumberInput(props);
   return (
     <div className="flex flex-col gap-1 text-sm">
       <div className="flex items-center justify-between gap-4">
@@ -300,6 +324,9 @@ export function NumberRow({
           {error}
         </p>
       )}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
     </div>
   );
 }

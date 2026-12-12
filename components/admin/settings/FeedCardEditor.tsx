@@ -78,6 +78,7 @@ export function FeedCardEditor({
         label="Entries to show"
         min={1}
         max={15}
+        clampOnInput
         value={feed.count}
         onChange={(count) => onChange({ count })}
       />
