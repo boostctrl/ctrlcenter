@@ -93,6 +93,12 @@ here.
 
 ### Changed
 
+- **On a phone, the bottom bar's Boards is now Menu**, named for what it
+  holds: Sign in or the admin portal first, then the boards and pages, and
+  Help. It takes the keyboard's focus while it's open, and a long board name
+  shows whole. An admin's account page has a way to the **Admin portal**
+  too, and the admin's own button for its pages on a phone is now called
+  **Admin pages**. (#793)
 - **Nine palettes have new names**, each for its colours rather than
   another project's theme: Gruvbox is now **Harvest**, Everforest **Moss**,
   Monokai **Neon Night**, Solarized **Shoal**, Nord **Fjord**, Tokyo

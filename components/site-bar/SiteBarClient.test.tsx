@@ -56,6 +56,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 const field = () => screen.getByRole("combobox", { name: "Search apps, bookmarks, boards and pages" });
 
+// The site bar's Menu, not the bottom bar's of the same name (#793), which
+// CSS hides on a wide screen and jsdom doesn't.
+const siteMenu = () =>
+  screen.getAllByRole("button", { name: /^Menu/ }).find((b) => !b.closest('nav[aria-label="Main"]'))!;
+
 describe("the site bar's search", () => {
   it("lists what matches under the field, and Enter opens the first", async () => {
     const user = userEvent.setup();
@@ -402,7 +407,7 @@ describe("the site bar's menu", () => {
   it("offers a visitor Settings and Sign in, back to this page", async () => {
     const user = userEvent.setup();
     render(<SiteBarClient {...base} you={null} here="/status" />);
-    await user.click(screen.getByRole("button", { name: "Menu" }));
+    await user.click(siteMenu());
     const menu = screen.getByRole("navigation", { name: "Site menu" });
     expect(within(menu).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/account");
     expect(within(menu).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=%2Fstatus");
@@ -411,7 +416,7 @@ describe("the site bar's menu", () => {
   it("marks My board as only theirs (#643)", async () => {
     const user = userEvent.setup();
     render(<SiteBarClient {...base} boards={[...base.boards, { id: "@mine", name: "My board", href: "/mine", glyph: "board", current: false, note: "Only you" }]} />);
-    await user.click(screen.getByRole("button", { name: /^Menu/ }));
+    await user.click(siteMenu());
     expect(screen.getByRole("link", { name: /^My board, ?Only you$/ }).getAttribute("href")).toBe("/mine");
   });
 
@@ -424,7 +429,7 @@ describe("the site bar's menu", () => {
         <Shown />
       </CustomizeProvider>
     );
-    await user.click(screen.getByRole("button", { name: /^Menu/ }));
+    await user.click(siteMenu());
     // A visitor's too: pinning needs no account.
     await user.click(screen.getByRole("button", { name: "Customize" }));
     screen.getByText("Customizing");

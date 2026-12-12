@@ -785,7 +785,7 @@ async function adminNarrow(scheme, run) {
       if (!seen.h1) failures.push(`/admin/apps editor at ${width}px: the page has lost its heading`);
     });
     await run(ctx, "/admin/apps", `admin-menu-${name}-${scheme}`, async (page) => {
-      await page.getByRole("button", { name: "Menu", exact: true }).click();
+      await page.getByRole("button", { name: "Admin pages", exact: true }).click();
       const menu = page.getByRole("navigation", { name: "Admin" });
       await menu.getByRole("link", { name: "Backup" }).waitFor({ timeout: 5_000 });
       const box = await menu.boundingBox();
@@ -3426,15 +3426,15 @@ async function phonePhase(run) {
           const name = address === "/" ? "home" : address.startsWith("/invite/") ? "invite" : address.slice(1).replace(/[^a-z0-9]+/gi, "-");
           await run(ctx, address, `phone-${name}-${who}-${scheme}`, (page) => sideways(page, address));
         }
-        // The bottom bar, then the sheet its Boards tab opens (#641).
+        // The bottom bar, then the sheet its Menu tab opens (#641, #793).
         await run(ctx, "/", `phone-menu-${who}-${scheme}`, async (page) => {
           const tabs = await small(page, 'nav[aria-label="Main"] a, nav[aria-label="Main"] button');
           if (tabs.length) failures.push(`the bottom bar at 390px (${who}): tap targets under 44px: ${tabs.join(", ")}`);
-          await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Boards" }).click();
-          const sheet = page.getByRole("dialog", { name: "Boards and pages" });
+          await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Menu" }).click();
+          const sheet = page.getByRole("dialog", { name: "Menu" });
           await sheet.waitFor({ timeout: 5_000 });
-          const items = await small(page, '[role="dialog"][aria-label="Boards and pages"] a, [role="dialog"][aria-label="Boards and pages"] button');
-          if (items.length) failures.push(`the Boards sheet at 390px (${who}): tap targets under 44px: ${items.join(", ")}`);
+          const items = await small(page, '[role="dialog"][aria-label="Menu"] a, [role="dialog"][aria-label="Menu"] button');
+          if (items.length) failures.push(`the Menu sheet at 390px (${who}): tap targets under 44px: ${items.join(", ")}`);
         });
         // Customize's pins (#642), on the apps a phone shows.
         await run(ctx, "/", `phone-customize-${who}-${scheme}`, async (page) => {

@@ -35,7 +35,7 @@ export function AdminPortal() {
           (Themes, Site look), <strong>People</strong> (Accounts &amp;
           groups, Sign-in methods, API tokens) and <strong>System</strong>{" "}
           (General, Security, Backup); on a narrow screen the list sits
-          behind a menu button. A page with something to look at carries a
+          behind the <strong>Admin pages</strong> button. A page with something to look at carries a
           count beside its name (<em>1 down</em> beside Monitors, say), the
           same ones the Overview lists, so a problem shows from whichever
           page you are on. Above it all is the <strong>site bar</strong>{" "}
@@ -293,7 +293,7 @@ export function Boards() {
         </P>
         <P>
           With more than one board, the site bar&apos;s menu (the bottom
-          bar&apos;s <strong>Boards</strong> on a phone) lists them under{" "}
+          bar&apos;s <strong>Menu</strong> on a phone) lists them under{" "}
           <strong>Boards</strong>, and
           the keyboard switches between them: <Kbd>1</Kbd>–<Kbd>9</Kbd> open
           a board by its place in the list, and <Kbd>[</Kbd> and{" "}
