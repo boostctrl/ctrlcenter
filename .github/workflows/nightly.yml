@@ -11,7 +11,7 @@ name: Nightly
 # next day's tag or none. The cron stays as a backup for a day develop
 # doesn't move.
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] nothing from the triggering run is checked out or run; see the job's checks
     workflows: [CI]
     types: [completed]
     branches: [develop]
@@ -19,10 +19,8 @@ on:
     - cron: "0 8 * * *" # 08:00 UTC: 2 a.m. in the US's Central time
   workflow_dispatch:
 
-permissions:
-  contents: read
-  packages: write
-  actions: read
+# Each job is given only what it needs: only the build pushes images.
+permissions: {}
 
 concurrency:
   group: nightly
@@ -38,6 +36,9 @@ jobs:
         github.event.workflow_run.head_sha == github.sha &&
         github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
+    permissions:
+      actions: read # find CI's run on the commit
+      packages: read # read the current nightly's label
     outputs:
       build: ${{ steps.decide.outputs.build }}
       label: ${{ steps.decide.outputs.label }}
@@ -85,7 +86,10 @@ jobs:
   image:
     needs: check
     if: needs.check.outputs.build == 'true'
-    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml # zizmor: ignore[self-repository]
     with:
       tags: |
         type=raw,value=nightly
