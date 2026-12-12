@@ -20,7 +20,7 @@ export default async function Notifications() {
   return (
     <>
       <SiteBar site={pub} current="notifications" here="/notifications" />
-      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-4 pt-10 pb-24 sm:px-8 md:pt-7">
+      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-4 pt-10 pb-24 sm:px-8 md:pt-7">
         <NotificationsFeed feed={n.feed} readAt={n.readAt} following={n.apps.length} />
       </main>
     </>

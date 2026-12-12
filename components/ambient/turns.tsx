@@ -257,9 +257,15 @@ const TurnsContext = createContext<Turns>({ turn: 0, cycle: 1, report: () => {} 
 // Which of its `pages` something is on, `turn` ticks in, beside others the
 // longest of which has `cycle`. They turn together and start again
 // together (#892: each went round by itself, so a short list slid back to
-// its start while its neighbour went on): one with fewer pages rests on
-// its last until the longest has been through.
-export const pageAt = (turn: number, pages: number, cycle: number): number => (pages > 1 ? Math.min(turn % Math.max(cycle, pages), pages - 1) : 0);
+// its start while its neighbour went on): one with fewer pages shares the
+// longest's time out between its own, each on for as long as the next
+// (#947: Coming up's first page was on for one turn of five, its second
+// for four).
+export const pageAt = (turn: number, pages: number, cycle: number): number => {
+  if (pages <= 1) return 0;
+  const all = Math.max(cycle, pages);
+  return Math.min(pages - 1, Math.floor(((turn % all) * pages) / all));
+};
 
 // The ticks since what this is in came on show, for something with `pages`
 // of its own to turn through: the stage keeps it on show until it has.
@@ -937,8 +943,10 @@ export function Hold({ ghost = false }: { ghost?: boolean }) {
   const face = `${buttonClasses(held && !ghost ? "primary" : "ghost", "wall")} min-w-[clamp(7rem,17vmin,11rem)] gap-[0.55em]`;
   const inside = (
     <>
+      {/* Its bars whether held or not: the button filled is what says it
+          holds (#947: "Held" beside a play mark read as two things). */}
       <svg aria-hidden viewBox="0 0 12 12" className="size-[0.72em] shrink-0 fill-current">
-        {held && !ghost ? <path d="M2.5 1.2v9.6L10.5 6z" /> : <path d="M2 1.5h3v9H2zM7 1.5h3v9H7z" />}
+        <path d="M2 1.5h3v9H2zM7 1.5h3v9H7z" />
       </svg>
       {/* The button's name says what it does; its state is aria-pressed. */}
       <span aria-hidden>{held && !ghost ? "Held" : "Hold"}</span>

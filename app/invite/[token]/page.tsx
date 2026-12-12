@@ -21,7 +21,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const pending = await findInvite(token);
   const account = pending ? findAccount((await readConfigInternal()).auth, pending.account) : null;
   return (
-    <main id="main-content" className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
+    <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
       {pending && account?.enabled ? (
         <InviteForm
           token={token}

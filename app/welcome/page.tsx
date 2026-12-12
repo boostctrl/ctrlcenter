@@ -19,7 +19,7 @@ export default async function Welcome() {
   const account = viewer.account;
   if (!account.welcome) redirect("/");
   return (
-    <main id="main-content" className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
+    <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
       <WelcomeFlow
         name={account.name || account.id}
         choosePassword={account.mustChangePassword && !usesEnvPassword(account)}

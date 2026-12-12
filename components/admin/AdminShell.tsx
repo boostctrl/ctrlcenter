@@ -639,7 +639,7 @@ function Frame({
           )}
         </aside>
 
-        <main id="main-content" className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-5 pb-24 sm:px-6 min-[900px]:px-0 min-[900px]:pt-1">
+        <main id="main-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-5 pb-24 sm:px-6 min-[900px]:px-0 min-[900px]:pt-1">
           {upgradeNotice && <UpgradeBanner notice={upgradeNotice} />}
           {children}
         </main>

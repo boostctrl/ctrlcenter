@@ -260,9 +260,11 @@ function View({ data: latest, apps }: { data: AmbientData; apps: AppItem[] }) {
                   {date}
                 </p>
                 {/* As large as the date: it's what the screen has to say
-                    about the week (#892: it was small print under it). */}
+                    about the week (#892: it was small print under it). And
+                    no louder (#947: darker and bolder, it read as the
+                    headline over the date). */}
                 {quiet && (
-                  <p className="mt-[calc(0.8*var(--amb-cu))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),calc(2rem*var(--amb-most)))] leading-tight font-medium text-ink-90">
+                  <p className="mt-[calc(0.8*var(--amb-cu))] text-[length:clamp(1.25rem,calc(3.5*var(--amb-cu)),calc(2rem*var(--amb-most)))] leading-tight text-ink-70">
                     Nothing on this week
                   </p>
                 )}

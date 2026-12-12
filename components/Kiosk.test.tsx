@@ -85,16 +85,18 @@ describe("the kiosk (#548)", () => {
     const [topLeft, , , bottomRight] = screen.getAllByRole("button", { name: "Hold for three seconds to leave the kiosk" });
     expect(topLeft.className.split(" ")).toEqual(expect.arrayContaining(["items-start", "justify-start"]));
     expect(bottomRight.className.split(" ")).toEqual(expect.arrayContaining(["items-end", "justify-end"]));
-    expect(topLeft.querySelector("svg")?.getAttribute("class")).toContain("size-7");
+    expect(topLeft.querySelector("svg")?.getAttribute("class")).toContain("size-9");
     // Drawn to be seen where the keyboard rests on it (#905: it was a faint
     // grey circle), and a faint track under a finger.
-    const track = topLeft.querySelector("circle")!;
+    // #947: whole and thick, on a disc of the page's colour.
+    const [disc, track] = topLeft.querySelectorAll("circle");
+    expect(disc.getAttribute("class")).toContain("group-focus-visible:fill-[var(--background)]");
     expect(track.getAttribute("stroke-opacity")).toBe("0.25");
-    expect(track.getAttribute("class")).toContain("group-focus-visible:[stroke-opacity:0.8]");
+    expect(track.getAttribute("class")).toContain("group-focus-visible:[stroke-opacity:1]");
     expect(topLeft.className.split(" ")).toContain("group");
     fireEvent.pointerDown(window, { clientX: 10, clientY: 10, pointerId: 1 });
     expect(topLeft.className.split(" ")).toEqual(expect.arrayContaining(["items-center", "justify-center"]));
-    expect(topLeft.querySelector("svg")?.getAttribute("class")).not.toContain("size-7");
+    expect(topLeft.querySelector("svg")?.getAttribute("class")).not.toContain("size-9");
     fireEvent.pointerUp(window, { pointerId: 1 });
   });
 

@@ -20,7 +20,7 @@ export default async function WeatherPage() {
   return (
     <>
       <SiteBar site={pub} current="weather" here="/weather" />
-      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
+      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div>
           <h1 className="mt-3 text-3xl font-bold">Weather</h1>
         </div>
