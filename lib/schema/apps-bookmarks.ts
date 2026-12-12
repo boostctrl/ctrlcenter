@@ -48,13 +48,14 @@ export const appItemSchema = z.object({
   // setting it adds the certificate watch alongside.
   certWarnDays: z.number().int().min(1).max(365).optional().catch(undefined),
   // The push check's secret (#294): its URL is /api/push/<token>. Generated
-  // server-side when the app is switched to push, never taken from input, and
-  // redacted from public reads like any credential.
+  // server-side when the app is switched to push, never taken from input,
+  // redacted from public reads like any credential, and encrypted in
+  // config.yaml (#889).
   pushToken: z
     .string()
     .catch("")
     .default("")
-    .register(secretFields, { redact: "blank" }),
+    .register(secretFields, { redact: "blank", atRest: true }),
   // Whether this app gets status checks at all (#296). Off = no dot, no
   // status-page row, no alerts; its history is kept for when it's back on.
   monitor: z.boolean().catch(true).default(true),

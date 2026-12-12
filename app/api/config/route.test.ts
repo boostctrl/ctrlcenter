@@ -103,8 +103,12 @@ describe("/api/config", () => {
     const { readConfigInternal } = await import("@/lib/config");
     expect((await readConfigInternal()).integrations[0].password).toBe("hunter2");
     expect(onDisk.integrations[1].apiKey).toBe("${SONARR_KEY}");
-    expect(onDisk.apps[0].pushToken).toBe("tok-123");
-    expect(onDisk.widgets.find((w) => w.id === "cal")?.url).toBe("https://cal.test/private-abc/basic.ics");
+    // A push token and a calendar's address too (#889).
+    expect(onDisk.apps[0].pushToken).toMatch(/^enc:v1:/);
+    expect(onDisk.widgets.find((w) => w.id === "cal")?.url).toMatch(/^enc:v1:/);
+    const read = await readConfigInternal();
+    expect(read.apps[0].pushToken).toBe("tok-123");
+    expect(read.widgets.find((w) => w.id === "cal")).toMatchObject({ url: "https://cal.test/private-abc/basic.ics" });
   });
 
   it("imports a valid file, replacing the config", async () => {

@@ -31,10 +31,16 @@ export const mergeRules = z.registry<{ merge: "replace" }>();
 // with SECRET_PLACEHOLDER, and restoreAdminSecrets puts the stored value back
 // when the placeholder is saved, so a stolen session can read the forms
 // without reading the secrets, and the admin clears one by emptying the field.
+//
+// `atRest` marks a secret that config.yaml holds encrypted, as it does a
+// credential (lib/config-crypto.ts), but that the admin's forms still show:
+// a push check's token, which its address is made of, and a calendar's
+// address, which is all a "secret address" needs to be read (#889).
 export const secretFields = z.registry<{
   redact: "blank" | "all";
   exportOnly?: true;
   credential?: true;
+  atRest?: true;
 }>();
 
 // What the admin's forms show in place of a stored credential (#382).
@@ -245,7 +251,8 @@ export function restoreAdminSecrets<T>(schema: z.ZodType, incoming: T, stored: u
 export function mapCredentials<T>(schema: z.ZodType, value: T, fn: (v: string) => string): T {
   const stack = layers(schema);
   for (const s of stack) {
-    if (secretFields.get(s)?.credential) return (typeof value === "string" ? fn(value) : value) as T;
+    const rule = secretFields.get(s);
+    if (rule?.credential || rule?.atRest) return (typeof value === "string" ? fn(value) : value) as T;
   }
   const base = stack[stack.length - 1];
   if (base instanceof z.ZodUnion) {

@@ -13,6 +13,9 @@ import {
   forgetConfigKeys,
   keyFilePath,
 } from "./config-crypto";
+import { secretFields } from "./schema/meta";
+import { appItemSchema } from "./schema/apps-bookmarks";
+import { calendarSchema } from "./schema/widgets";
 
 // Stored credentials encrypted at rest (#370).
 describe("encryptValue and decryptValue", () => {
@@ -120,6 +123,36 @@ describe("config.yaml at rest", () => {
     const widgets = Object.fromEntries(read.widgets.map((w) => [w.id, w]));
     expect(widgets.cal).toMatchObject({ password: "cal-pw" });
     expect(widgets.api).toMatchObject({ headers: [{ name: "Authorization", value: "Bearer abc" }] });
+  });
+
+  it("encrypts a push check's token and a calendar's address, which the admin still sees (#889)", async () => {
+    const calendar = "https://calendar.google.com/calendar/ical/me%40gmail.com/private-0123abcd/basic.ics";
+    await fs.writeFile(
+      configPath,
+      YAML.dump({
+        apps: [
+          { id: "nas", name: "NAS", url: "http://nas.lan", checkType: "push", pushToken: "push-tok-1234" },
+          { id: "web", name: "Web", url: "http://web.lan" },
+        ],
+        widgets: [{ id: "cal", type: "calendar", url: calendar }],
+      })
+    );
+    expect(await credentialStatus(await config.readConfigOnDisk())).toMatchObject({ plaintext: 2 });
+    await config.resaveConfig();
+    const text = await fs.readFile(configPath, "utf8");
+    for (const secret of ["push-tok-1234", "private-0123abcd"]) expect(text).not.toContain(secret);
+    // An app's own address isn't a secret.
+    expect(text).toContain("http://nas.lan");
+    expect(await credentialStatus(await config.readConfigOnDisk())).toMatchObject({ plaintext: 0, encrypted: 2 });
+    forgetConfigKeys();
+    const read = await config.readConfigInternal();
+    expect(read.apps.map((a) => a.pushToken)).toEqual(["push-tok-1234", ""]);
+    expect(read.widgets.find((w) => w.id === "cal")).toMatchObject({ url: calendar });
+    // Encrypted in the file, not hidden from the admin: the push address and
+    // the calendar's are shown in their forms.
+    expect(secretFields.get(appItemSchema.shape.pushToken)).toMatchObject({ atRest: true });
+    expect(secretFields.get(appItemSchema.shape.pushToken)?.credential).toBeUndefined();
+    expect(secretFields.get(calendarSchema.shape.url)?.credential).toBeUndefined();
   });
 
   describe("two-factor secrets (#886)", () => {
