@@ -375,7 +375,9 @@ export function Boards() {
             is set as large as fills it, so a short note is larger than a
             long list, and never smaller than reads from across a room:
             what doesn&apos;t fit at that size turns pages, which on a small
-            panel can be a headline at a time. What room a list has left
+            panel can be a headline at a time. One that misses a single
+            page by a little is set a little smaller instead, so a second
+            page doesn&apos;t hold a line alone. What room a list has left
             over is shared out between its items, and a wide panel sets
             them side by side.
           </li>

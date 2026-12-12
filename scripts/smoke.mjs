@@ -1826,11 +1826,14 @@ async function ambientPhase(run) {
         }
         // A panel's text is never under what a wall is read at (#883: it
         // followed its box down to 14px whenever the top of the screen
-        // grew). The stylesheet's --amb-text.
+        // grew). The stylesheet's --amb-text; a little under it (0.85 of
+        // it, NEAR_LEAST) only where that keeps the panel to one page, so
+        // with no dots beside its heading (#947).
         const least = Math.max(0.025 * Math.min(innerWidth, innerHeight), 17);
         for (const body of document.querySelectorAll('[data-ambient-page="on"] .ambient-panel-body')) {
           const size = parseFloat(getComputedStyle(body).fontSize);
-          if (size < least - 0.5) wrong.push(`a panel's text is ${size}px, under the ${least}px a wall is read at`);
+          const paged = body.closest("[data-ambient-panel]").querySelector("[data-on]") !== null;
+          if (size < least - 0.5 && (paged || size < 0.85 * least - 0.5)) wrong.push(`a panel's text is ${size}px, under the ${least}px a wall is read at`);
         }
         return wrong;
       });

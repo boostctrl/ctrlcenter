@@ -179,7 +179,8 @@ here.
     lists side by side turn together. Dots say which page is on: under the
     panels, beside a panel's heading, and under the favorites. Text stays
     at a size to read across a room (a very long headline or event name is
-    shortened), and a short note is set large enough to fill its panel.
+    shortened), or a little under it where that keeps a panel to one page,
+    and a short note is set large enough to fill its panel.
     What room a list has left over is shared out between its items, and a
     wide panel sets them side by side, so no panel is a list at the top of
     an empty box. On a tablet on its side the clock, the world clocks, the
