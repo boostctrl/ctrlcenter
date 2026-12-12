@@ -4,6 +4,7 @@
 import type { AppItem, BookmarkItem, Group, Audience } from "../schema";
 import { cleanTags } from "../schema";
 import { newPushToken } from "../push";
+import { isSealed } from "../config-crypto";
 import { mutate, readConfigInternal, NotFoundError } from "./store";
 import { resolveGroupName } from "./groups";
 
@@ -28,9 +29,10 @@ export async function listApps(): Promise<AppItem[]> {
 
 // A push-checked app needs its secret URL token (#294); mint one the first
 // time it's set to push, and keep it after (so a cron job's URL survives
-// edits and switching away and back).
+// edits and switching away and back). One the key can't open (#889) is
+// replaced when the app is saved: it accepts no reports, and can't be typed.
 function withPushToken(app: AppItem): AppItem {
-  return app.checkType === "push" && !app.pushToken ? { ...app, pushToken: newPushToken() } : app;
+  return app.checkType === "push" && (!app.pushToken || isSealed(app.pushToken)) ? { ...app, pushToken: newPushToken() } : app;
 }
 
 export type AppInput = Omit<AppItem, "id" | "pushToken" | "group" | "audience"> & {

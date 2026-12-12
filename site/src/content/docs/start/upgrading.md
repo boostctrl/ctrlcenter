@@ -29,7 +29,7 @@ Back up the `config` folder first if you'd want to go back. [What's in it](/refe
 
 An older version may not open a newer version's `config.yaml`, which is why you need the copy. Anything you changed since is lost.
 
-From 3.7 to 3.6, some things don't carry back if you keep 3.7's `config.yaml`. 3.7 encrypts two-factor secrets, push checks' tokens and calendars' addresses, and it keeps the inbound webhooks with each Sonarr, Radarr and Seerr. Putting back the copy you made before upgrading brings all of these back as they were. Without one, turn two-factor off before going back. In 3.6, set the webhooks up again, enter each calendar's address again, and copy each push check's address from its page again into whatever reports to it.
+From 3.7 to 3.6, some things don't carry back if you keep 3.7's `config.yaml`. 3.7 encrypts two-factor secrets, push checks' tokens and calendars' addresses, and it keeps the inbound webhooks with each Sonarr, Radarr and Seerr. Putting back the copy you made before upgrading brings all of these back as they were. Without one, turn two-factor off before going back. In 3.6, set the webhooks up again and enter each calendar's address again. Push checks get no reports in 3.6, and work again with their old addresses once you're back on 3.7.
 
 ## From 2.x to 3.0
 

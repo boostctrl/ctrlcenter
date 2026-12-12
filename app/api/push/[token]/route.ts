@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { readConfigInternal } from "@/lib/config";
+import { isSealed } from "@/lib/config-crypto";
 import { recordPush } from "@/lib/push";
 import { rateLimit, pruneRateLimit, clientKey } from "@/lib/rate-limit";
 
@@ -18,8 +19,10 @@ const MAX_PER_WINDOW = 30;
 const WINDOW_MS = 60 * 1000;
 
 // Constant-time comparison; the token is random, so its length isn't secret.
+// A token still encrypted is one the key couldn't open (#889): its ciphertext
+// is in config.yaml for anyone with a copy to read, so it opens nothing.
 function tokenMatches(provided: string, expected: string): boolean {
-  if (!expected) return false;
+  if (!expected || isSealed(expected)) return false;
   const a = Buffer.from(provided);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);

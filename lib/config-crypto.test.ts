@@ -155,6 +155,24 @@ describe("config.yaml at rest", () => {
     expect(secretFields.get(calendarSchema.shape.url)?.credential).toBeUndefined();
   });
 
+  it("gives a push check a new token when the key can't open its old one (#889)", async () => {
+    await fs.writeFile(
+      configPath,
+      YAML.dump({ apps: [{ id: "nas", name: "NAS", url: "http://nas.lan", checkType: "push", pushToken: "push-tok-1234" }] })
+    );
+    await config.resaveConfig();
+    // The key is lost: the stored token stays as its ciphertext.
+    await fs.writeFile(keyFilePath(), randomBytes(32).toString("base64url"));
+    forgetConfigKeys();
+    const later = new Date(Date.now() + 5000);
+    await fs.utimes(configPath, later, later);
+    expect((await config.readConfigInternal()).apps[0].pushToken.startsWith(ENC_PREFIX)).toBe(true);
+    const saved = await config.updateApp("nas", { name: "NAS box" });
+    expect(saved.pushToken).not.toBe("");
+    expect(saved.pushToken.startsWith(ENC_PREFIX)).toBe(false);
+    expect((await config.readConfigInternal()).apps[0].pushToken).toBe(saved.pushToken);
+  });
+
   describe("two-factor secrets (#886)", () => {
     const SECRET = "JBSWY3DPEHPK3PXP";
     const PENDING = "KRSXG5CTMVRXEZLU";
