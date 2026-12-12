@@ -64,6 +64,9 @@ export type WidgetRenderContext = {
   customizing: boolean;
   hiddenApps: ReadonlySet<string>;
   hiddenGroups: ReadonlySet<string>;
+  // A member's board seen with View as (#786), where their own choices
+  // are left out.
+  viewAs?: boolean;
 };
 
 type Renderer = (widget: LayoutWidget, ctx: WidgetRenderContext) => ReactNode;
@@ -223,9 +226,18 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
 
   // On a larger screen the pinned apps as cards; on a phone four across as
   // icons, first, with Customize to pin more (#642), even before any are.
-  favorites: (widget, { favoriteApps, hasApps }) => {
+  favorites: (widget, { favoriteApps, hasApps, viewAs }) => {
     // With no apps on the boards there's nothing to pin yet (#726).
     if (favoriteApps.length === 0 && !hasApps) return null;
+    // View as (#786): the card keeps its place, and says whose pins aren't
+    // shown, rather than show none as if they had none.
+    if (viewAs)
+      return (
+        <section className="@container" aria-label="Favorites">
+          {!widget.hideLabel && <SectionTitle>Favorites</SectionTitle>}
+          <p className="glass-card px-5 py-4 text-sm text-ink-70">Their favorites go here. What they pinned is theirs, so View as leaves it out.</p>
+        </section>
+      );
     return (
       <section className="@container" aria-label="Favorites">
         <PhoneFavorites apps={favoriteApps} showTitle={!widget.hideLabel} />

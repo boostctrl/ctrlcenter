@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import BoardPage from "@/components/BoardPage";
-import ViewAsFrame from "@/components/ViewAsFrame";
+import ViewAsFrame, { NotTheirs } from "@/components/ViewAsFrame";
 import CalendarPage from "@/components/site-pages/CalendarPage";
 import StatusDetailPage from "@/components/site-pages/StatusDetailPage";
 import StatusRoutePage from "@/components/site-pages/StatusRoutePage";
@@ -15,9 +15,12 @@ export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ account: string; path?: string[] }> };
 
+// Named as the page names them (#786's try-out), for an admin only.
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { account } = await params;
-  return { title: `Viewing as ${account}` };
+  const as = await readConfigAs(account);
+  const who = as?.viewer?.account;
+  return { title: `Viewing as ${who ? who.name || who.id : account}` };
 }
 
 // View as (#786): a member's pages as they see them, for the admin alone and
@@ -30,9 +33,8 @@ export default async function ViewAs({ params }: Props) {
   const sitePath = `/${path.join("/")}`;
   await requireAdminPage(viewAsHref(account, sitePath));
   const [page, id, ...rest] = path;
-  if (rest.length > 0) notFound();
   if (page === undefined) return <BoardPage boardId={null} edit={false} viewAs={account} />;
-  if (page === "b" && id) return <BoardPage boardId={id} edit={false} viewAs={account} />;
+  if (page === "b" && id && rest.length === 0) return <BoardPage boardId={id} edit={false} viewAs={account} />;
   const pub = await readConfigAs(account);
   if (!pub) notFound();
   const frame = (children: ReactNode) => (
@@ -42,6 +44,7 @@ export default async function ViewAs({ params }: Props) {
   );
   // Each page draws its bar where the site bar goes; View as's frame holds
   // the page whole, so it's there already.
+  if (rest.length > 0) return <NotTheirs pub={pub} current={sitePath} />;
   if (id === undefined) {
     if (page === "calendar") return frame(<CalendarPage pub={pub} bar={null} />);
     if (page === "weather") return frame(<WeatherPage pub={pub} bar={null} />);
@@ -50,5 +53,5 @@ export default async function ViewAs({ params }: Props) {
     const app = monitoredApps(pub.config.apps).find((a) => a.id === id);
     if (app) return frame(<StatusDetailPage pub={pub} app={app} bar={null} />);
   }
-  notFound();
+  return <NotTheirs pub={pub} current={sitePath} />;
 }

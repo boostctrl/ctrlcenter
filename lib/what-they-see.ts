@@ -6,7 +6,7 @@
 import { boardApps, boardName, type Board } from "./schema";
 import { visibleTo, type Viewing } from "./visibility";
 
-type Item = { group: string; private: boolean; audience?: Board["audience"]; onBoards?: boolean };
+type Item = { name: string; group: string; private: boolean; audience?: Board["audience"]; onBoards?: boolean };
 type Source = {
   boards: readonly Pick<Board, "id" | "name" | "visibility" | "audience">[];
   apps: readonly Item[];
@@ -15,7 +15,8 @@ type Source = {
 };
 
 // One group's share: how many of its items they get, of how many.
-export type GroupShare = { id: string; name: string; shown: number; total: number };
+// `hidden` names the ones they don't get.
+export type GroupShare = { id: string; name: string; shown: number; total: number; hidden: string[] };
 export type Share = { shown: number; total: number; groups: GroupShare[] };
 export type WhatTheySee =
   | { admin: true }
@@ -44,7 +45,8 @@ function share(items: readonly Item[], groups: Source["groups"], viewer: Viewing
   const rows = order
     .map((id) => {
       const mine = items.filter((i) => i.group === id);
-      return { id, name: named.get(id) ?? (id || "Ungrouped"), shown: mine.filter((i) => seen.has(i)).length, total: mine.length };
+      const hidden = mine.filter((i) => !seen.has(i)).map((i) => i.name);
+      return { id, name: named.get(id) ?? (id || "Ungrouped"), shown: mine.length - hidden.length, total: mine.length, hidden };
     })
     .filter((g) => g.total > 0);
   return { shown: seen.size, total: items.length, groups: rows };

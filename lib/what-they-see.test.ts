@@ -8,17 +8,17 @@ const source = {
     { id: "family", name: "", visibility: "private" as const, audience: { groups: ["family"] } },
   ],
   apps: [
-    { group: "media", private: false },
-    { group: "media", private: true, audience: { users: ["jordan"] } },
-    { group: "infra", private: true },
-    { group: "infra", private: true },
+    { name: "i1", group: "media", private: false },
+    { name: "i2", group: "media", private: true, audience: { users: ["jordan"] } },
+    { name: "i3", group: "infra", private: true },
+    { name: "i4", group: "infra", private: true },
     // Kept off the boards: nobody sees it there.
-    { group: "infra", private: false, onBoards: false },
-    { group: "gone", private: false },
+    { name: "i5", group: "infra", private: false, onBoards: false },
+    { name: "i6", group: "gone", private: false },
   ],
   bookmarks: [
-    { group: "media", private: true, audience: { members: true } },
-    { group: "infra", private: true, audience: { groups: ["ops"] } },
+    { name: "i7", group: "media", private: true, audience: { members: true } },
+    { name: "i8", group: "infra", private: true, audience: { groups: ["ops"] } },
   ],
   groups: [
     { id: "infra", name: "Infrastructure" },
@@ -40,17 +40,17 @@ describe("what an account sees (#786)", () => {
         shown: 3,
         total: 5,
         groups: [
-          { id: "infra", name: "Infrastructure", shown: 0, total: 2 },
-          { id: "media", name: "Media", shown: 2, total: 2 },
-          { id: "gone", name: "gone", shown: 1, total: 1 },
+          { id: "infra", name: "Infrastructure", shown: 0, total: 2, hidden: ["i3", "i4"] },
+          { id: "media", name: "Media", shown: 2, total: 2, hidden: [] },
+          { id: "gone", name: "gone", shown: 1, total: 1, hidden: [] },
         ],
       },
       bookmarks: {
         shown: 1,
         total: 2,
         groups: [
-          { id: "infra", name: "Infrastructure", shown: 0, total: 1 },
-          { id: "media", name: "Media", shown: 1, total: 1 },
+          { id: "infra", name: "Infrastructure", shown: 0, total: 1, hidden: ["i8"] },
+          { id: "media", name: "Media", shown: 1, total: 1, hidden: [] },
         ],
       },
     });

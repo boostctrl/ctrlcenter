@@ -25,7 +25,7 @@ import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
 import { setupWaiting } from "@/lib/setup";
 import { viewAsHref } from "@/lib/what-they-see";
-import ViewAsFrame from "@/components/ViewAsFrame";
+import ViewAsFrame, { NotTheirs } from "@/components/ViewAsFrame";
 
 // One board, server-rendered (#298): the home page (`boardId` null, the first
 // board this visitor can open) or /b/<id>. A private board is a 404 for
@@ -82,7 +82,10 @@ export default async function BoardPage({
     const pick = pickBoard(config.boards, boardId, viewer, start);
     if (pick.kind === "signIn") redirect("/login");
     if (pick.kind === "nothing") return viewing ? <NothingSharedAs site={pub} /> : <NothingShared site={pub} />;
-    if (pick.kind === "notFound") notFound();
+    if (pick.kind === "notFound") {
+      if (viewing) return <NotTheirs pub={pub} current={`/b/${boardId}`} />;
+      notFound();
+    }
     if (pick.kind === "home") redirect(viewing ? viewAsHref(viewing.id) : kiosk ? "/?kiosk" : edit && isAdmin ? "/?edit=1" : "/");
     board = pick.board;
   }

@@ -129,7 +129,7 @@ export default function Dashboard({
   const trayRef = useRef<HTMLDivElement>(null);
   const { favorites } = useFavorites();
   const { editing, setEditing } = useEditMode();
-  const { on: customizing } = useCustomize();
+  const { on: customizing, locked } = useCustomize();
   const { hiddenApps, hiddenGroups } = useMyDashboard();
 
   const {
@@ -231,6 +231,7 @@ export default function Dashboard({
     customizing: customizing && !editing,
     hiddenApps,
     hiddenGroups,
+    viewAs: locked === true,
   };
   // What's hidden, for the line under the page (#643): the apps this member
   // can see, and this board's groups.

@@ -176,7 +176,7 @@ describe("Accounts: an account's editor (#590)", () => {
     await waitFor(() =>
       expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual([
         "ProfileMember · family",
-        "What they see1 of 1 board",
+        "What they see1/1 board",
         "Sign-in1 passkey · required",
         "Sessions & tokens2 sessions · 1 token",
       ])
@@ -294,7 +294,7 @@ describe("Accounts: adding one (#579, #590)", () => {
     mount();
     await user.click(await screen.findByRole("button", { name: "Add account" }));
     const editor = editorOf("New account");
-    expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual(["ProfileMember · no groups", "AccessInvite link"]);
+    expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual(["ProfileMember · no groups", "What they see1/1 board", "AccessInvite link"]);
     // Nothing is sent until it has a sign-in name that can be one.
     await user.click(within(editor).getByRole("button", { name: "Add account" }));
     within(editor).getByText("It needs a sign-in name.");

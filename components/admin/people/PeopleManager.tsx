@@ -306,6 +306,7 @@ export default function PeopleManager({
 
   function renderNew(d: NewAccount) {
     const summaries = newAccountSummaries(d);
+    const newSeen = whatTheySee(seenSource, { id: d.id.trim().toLowerCase(), role: d.role, groups: d.groups });
     return (
       <InPlaceEditor
         label="New account"
@@ -343,6 +344,14 @@ export default function PeopleManager({
                 {profile(d, "the new account", false)}
               </>
             ),
+          },
+          // Before they're added too (#786's try-out), from the role and
+          // groups chosen.
+          {
+            id: "sees",
+            label: "What they see",
+            summary: seesSummary(newSeen),
+            content: <WhatTheySeeSection account={null} seen={newSeen} enabled heldForTwoFactor={false} saved={false} />,
           },
           {
             id: "access",

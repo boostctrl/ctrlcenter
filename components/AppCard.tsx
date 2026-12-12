@@ -11,7 +11,7 @@ import type { AppItem } from "@/lib/schema";
 // (#643): an apps group's cards; the favorites' have their star for that.
 export default function AppCard({ app, top = false, hideable = false }: { app: AppItem; top?: boolean; hideable?: boolean }) {
   const { favorites, toggleFavorite } = useFavorites();
-  const { on: customizing } = useCustomize();
+  const { on: customizing, locked } = useCustomize();
   const { canHide, hiddenApps, hideApp, showApp } = useMyDashboard();
   const favorited = favorites.includes(app.id);
   // Only Customize shows a hidden app (#643), faded, to show it again.
@@ -65,7 +65,7 @@ export default function AppCard({ app, top = false, hideable = false }: { app: A
           rel="noreferrer"
           aria-keyshortcuts="P"
           onKeyDown={(e) => {
-            if ((e.key === "p" || e.key === "P") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            if ((e.key === "p" || e.key === "P") && !locked && !e.ctrlKey && !e.metaKey && !e.altKey) {
               e.preventDefault();
               toggleFavorite(app.id);
             }
@@ -78,7 +78,8 @@ export default function AppCard({ app, top = false, hideable = false }: { app: A
           <p className="truncate text-sm text-ink-55 max-md:hidden">{app.subtitle}</p>
         )}
       </div>
-      {!hidden && (
+      {/* Nothing to pin in a read-only View as (#786). */}
+      {!hidden && !locked && (
         <button
           type="button"
           // Out of the Tab order on the dashboard, where P pins the focused
