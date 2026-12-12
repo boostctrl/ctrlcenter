@@ -6,7 +6,7 @@ name: Dependabot merge
 # the Actions group still wait for a person. GitHub runs this from the
 # default branch's copy (develop), so a change here takes effect as it lands.
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] nothing from the triggering run is checked out or run; see the job's checks
     workflows: [CI]
     types: [completed]
 

@@ -4,9 +4,9 @@ on:
   push:
     tags: ["v*"]
 
-permissions:
-  contents: read
-  packages: write
+# Each job is given only what it needs: the image pushes, the last job
+# publishes the release.
+permissions: {}
 
 env:
   IMAGE: ghcr.io/boostctrl/ctrlcenter
@@ -16,12 +16,18 @@ jobs:
   # never ship untested code, even if the tag is cut from an un-CI'd commit.
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No npm cache: a release installs from the registry rather than from
+      # a cache another workflow could have written.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
+          package-manager-cache: false
 
       # Fail fast if the tag was cut from the wrong commit: the tagged commit
       # must carry the matching version in package.json AND package-lock.json
@@ -61,7 +67,7 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: npm run smoke
       - if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smoke-screenshots
           path: smoke-screenshots/
@@ -71,7 +77,10 @@ jobs:
   # non-prerelease tag) latest, metadata-action's default.
   image:
     needs: test
-    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml # zizmor: ignore[self-repository]
     with:
       tags: |
         type=semver,pattern={{version}}
@@ -85,7 +94,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Extract changelog section
         run: |

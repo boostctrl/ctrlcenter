@@ -18,9 +18,8 @@ on:
         type: boolean
         default: false
 
-permissions:
-  actions: write # delete caches
-  packages: write # delete image versions
+# Each job is given only what it deletes.
+permissions: {}
 
 concurrency:
   group: cleanup
@@ -28,6 +27,8 @@ concurrency:
 jobs:
   caches:
     runs-on: ubuntu-latest
+    permissions:
+      actions: write # delete caches
     steps:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -52,6 +53,8 @@ jobs:
 
   images:
     runs-on: ubuntu-latest
+    permissions:
+      packages: write # delete image versions
     steps:
       - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
