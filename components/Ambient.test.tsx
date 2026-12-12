@@ -899,10 +899,12 @@ describe("Ambient: more panels than fit take turns (#847)", () => {
 // start while its neighbour went on, and a group that came back was
 // somewhere in the middle.
 describe("Ambient: lists beside each other turn together", () => {
-  it("rests one with fewer pages on its last until the longest has been through, then starts all again", () => {
+  it("shares the longest's time out between a shorter one's pages, then starts all again", () => {
     const through = (pages: number, cycle: number) => Array.from({ length: 8 }, (_, turn) => pageAt(turn, pages, cycle));
     expect(through(4, 4)).toEqual([0, 1, 2, 3, 0, 1, 2, 3]);
-    expect(through(2, 4)).toEqual([0, 1, 1, 1, 0, 1, 1, 1]);
+    // #947: it rested on its last, one turn on its first and the rest on that.
+    expect(through(2, 4)).toEqual([0, 0, 1, 1, 0, 0, 1, 1]);
+    expect(Array.from({ length: 5 }, (_, turn) => pageAt(turn, 2, 5))).toEqual([0, 0, 0, 1, 1]);
     expect(through(1, 4)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
     // Before it's told how long the longest is, by its own.
     expect(through(3, 1)).toEqual([0, 1, 2, 0, 1, 2, 0, 1]);
