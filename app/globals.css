@@ -1638,8 +1638,11 @@ html[data-pins="none"] .ambient {
      second or more on a tablet). That's the week over a row of panels
      (data-ambient-early: how many panels there are in that row) on a
      tablet on its side, where the stylesheet sizes the week's box; upright
-     it's as tall as its days, which the script fits. Two panels across fit
-     on any wall; three on one at least 1000px wide. */
+     it's as tall as its days, which the script fits. And on one at least
+     720px tall: on a shorter one, with a row of favorites or a line that
+     can't be read, the week may not have room over the panels, and takes
+     its turn with them. Two panels across fit on any wall; three on one at
+     least 1000px wide. */
   .ambient [data-ambient-stage] .glass-card > * {
     transition: opacity 300ms ease;
   }
@@ -1649,7 +1652,7 @@ html[data-pins="none"] .ambient {
     animation: ambient-unready 0s linear 5s forwards;
   }
 }
-@media (min-width: 768px) and (min-height: 480px) and (min-aspect-ratio: 5/4) {
+@media (min-width: 768px) and (min-height: 720px) and (min-aspect-ratio: 5/4) {
   .ambient:not([data-ambient-ready]) [data-ambient-stage]:is([data-ambient-early="1"], [data-ambient-early="2"]) {
     opacity: 1;
   }
@@ -1657,7 +1660,7 @@ html[data-pins="none"] .ambient {
     visibility: visible;
   }
 }
-@media (min-width: 1000px) and (min-height: 480px) and (min-aspect-ratio: 5/4) {
+@media (min-width: 1000px) and (min-height: 720px) and (min-aspect-ratio: 5/4) {
   .ambient:not([data-ambient-ready]) [data-ambient-stage][data-ambient-early="3"] {
     opacity: 1;
   }
