@@ -6,13 +6,16 @@
 import { timingSafeEqual } from "node:crypto";
 import { integrationLink, webhookServiceOf, type Config, type Integration, type WebhookService } from "./schema";
 import { expandEnvRefs } from "./secrets";
+import { isSealed } from "./config-crypto";
 import { SERVICE_LABELS, integrationLabels } from "./services/ids";
 
 // Constant-time token comparison. Length is checked first (a length mismatch
 // can't be constant-time anyway, and the token is a random secret, so its length
 // isn't sensitive); equal-length buffers then go through timingSafeEqual.
+// A token still encrypted is one the key couldn't open: its ciphertext is in
+// config.yaml for anyone with a copy to read, so it opens nothing.
 export function tokenMatches(provided: string, expected: string): boolean {
-  if (!expected) return false;
+  if (!expected || isSealed(expected)) return false;
   const a = Buffer.from(provided);
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;

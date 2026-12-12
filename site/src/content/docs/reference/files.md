@@ -28,7 +28,7 @@ To restore it, stop CtrlCenter, put the folder back, and start it again.
 | File | What it holds |
 | --- | --- |
 | `config.yaml` | Your settings, apps, boards and accounts. [All of its settings](/reference/config/). |
-| `config.yaml.bak` | Your settings from just before the last import, or before an older file was rewritten for this version. One from an older version can hold two-factor secrets that aren't encrypted. |
+| `config.yaml.bak` | Your settings from just before the last import, or before an older file was rewritten for this version. One from an older version can hold two-factor secrets, push checks' tokens and calendars' addresses that aren't encrypted. |
 | `config.v2.bak.yaml` | Your settings as they were before an upgrade from 2.x, kept in case you go back. It holds keys and passwords that aren't encrypted, your password's hash and two-factor secrets, so delete it once you're settled on 3.x. |
 | `config.key` | The key that encrypts stored keys, passwords, push tokens, calendar addresses and two-factor secrets. Without it, you'd have to enter the keys and passwords again, and sign in with a recovery code. |
 | `session-secret` | Signs people's sessions. Without it, everyone signs in again. |

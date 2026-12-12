@@ -98,7 +98,7 @@ function readDatabase(bytes: Uint8Array, uploads: Map<string, Buffer> | null, to
     // Nor a generated column, whose expression runs on every row read: one
     // can ask for a gigabyte, or for minutes of work. Flame has none.
     const generated = tables.some((t) => (db!.prepare(`PRAGMA table_xinfo(${t.name})`).all() as { hidden: number }[]).some((c) => c.hidden === 2 || c.hidden === 3));
-    if (generated) return { error: "It's a SQLite database, but not Flame's: it has no apps, categories or bookmarks." };
+    if (generated) return { error: "It's a SQLite database, but not Flame's: its tables have columns Flame never makes." };
     const columns = (t: string) => new Set((db!.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name));
     const ordered = (t: string) => (columns(t).has("orderId") ? `${t}.orderId IS NULL, ${t}.orderId, ${t}.rowid` : `${t}.rowid`);
     const rows = (t: Table, max: number): { rows: Row[]; total: number } => {

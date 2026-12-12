@@ -23,6 +23,12 @@ describe("findWebhookSource", () => {
     expect(findWebhookSource(config(two.integrations, { enabled: false }), "sonarr", "one")).toBeNull();
   });
 
+  it("takes no token the key couldn't open, though its ciphertext is in the file (#889)", () => {
+    const sealed = "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    const lost = config([{ id: "sonarr", type: "sonarr", webhook: { enabled: true, token: sealed } }]);
+    expect(findWebhookSource(lost, "sonarr", sealed)).toBeNull();
+  });
+
   it("leaves an unnamed one's name to the event, with its numbered label standing in", () => {
     vi.stubEnv("SONARR2_URL", "http://sonarr2.lan");
     expect(findWebhookSource(two, "sonarr", "one")).toMatchObject({ id: "sonarr", name: undefined, label: undefined });
