@@ -235,7 +235,8 @@ here.
 ### Fixed
 
 - **A feed card's “Entries to show” field stops at 15 as it is typed**, rather
-  than accepting a larger number and silently saving 15. (#921)
+  than accepting a larger number and silently saving 15. (#921) Thanks,
+  @bugs0000.
 - **A service's status detail shows the port its DNS or TCP check contacts.**
   DNS no longer shows the web interface's port, and its configured port is
   listed alongside the target. TCP follows its configured port, the URL's

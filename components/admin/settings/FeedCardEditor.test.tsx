@@ -30,7 +30,22 @@ describe("feed entry count", () => {
 
     expect(count.value).toBe("15");
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("At most 15.");
     await user.tab();
     expect(count.value).toBe("15");
+  });
+
+  it("lets a number under 1 wait for the next digit, so 10 can become 8", async () => {
+    const user = setup();
+    const count = screen.getByLabelText("Entries to show") as HTMLInputElement;
+
+    await user.clear(count);
+    await user.type(count, "0");
+
+    expect(count.value).toBe("0");
+    expect(screen.getByRole("alert").textContent).toBe("Enter a whole number from 1 to 15.");
+    await user.type(count, "8");
+    await user.tab();
+    expect(count.value).toBe("8");
   });
 });
