@@ -287,3 +287,96 @@ describe("POST /api/config/import", () => {
     expect(after.widgets).toHaveLength(before.widgets.length);
   });
 });
+
+// Flame (#756): its database, or a zip of its data folder with the icons
+// uploaded to it, which come in as uploaded icons here.
+describe("a Flame import (#756)", () => {
+  it("previews a zip of Flame's folder, and stores the icons the picked items use", async () => {
+    const { PNG, sample, zip } = await import("@/lib/testing/flame");
+    const data = zip({ "data/db.sqlite": sample(), "data/uploads/1638000000000--sonarr.png": PNG }).toString("base64");
+    const res = await preview(request("/api/config/import/preview", { method: "POST", body: { files: [{ name: "flame.zip", data }] }, session: admin }));
+    expect(res.status).toBe(200);
+    const p = (await res.json()) as ImportPreview;
+    expect(p.files[0].as).toBe("Flame, with its uploads");
+    const sonarr = p.apps.find((a) => a.name === "Sonarr")!;
+    expect(Object.keys(p.icons)).toEqual([sonarr.icon.slice("imported:".length)]);
+    const added = await add({ apps: [sonarr], icons: p.icons }, admin);
+    expect(added.status).toBe(200);
+    const { readConfigInternal } = await import("@/lib/config");
+    const stored = (await readConfigInternal()).apps.filter((a) => a.name === "Sonarr").at(-1)!;
+    expect(stored.icon).toMatch(/^\/api\/icons\/sonarr-[0-9a-f]{8}\.png$/);
+    expect(stored.private).toBe(true);
+    const { readIcon } = await import("@/lib/uploads");
+    expect((await readIcon(stored.icon.split("/").pop()!))?.type).toBe("image/png");
+  });
+
+  it("leaves an item without an icon whose image isn't one, and refuses a second binary file", async () => {
+    const res = await add(
+      {
+        apps: [{ name: "Fake", url: "https://fake.lan", icon: "imported:0123456789abcdef", group: "", check: { monitor: false, checkType: "http" } }],
+        icons: { "0123456789abcdef": "data:image/png;base64,PHNjcmlwdD4=" },
+      },
+      admin
+    );
+    expect(res.status).toBe(200);
+    const { readConfigInternal } = await import("@/lib/config");
+    expect((await readConfigInternal()).apps.find((a) => a.name === "Fake")?.icon).toBe("");
+    const big = "A".repeat(4 * 1024 * 1024);
+    const two = await preview(
+      request("/api/config/import/preview", { method: "POST", body: { files: [{ name: "a.zip", data: big }, { name: "b.zip", data: big }] }, session: admin })
+    );
+    expect(two.status).toBe(400);
+  });
+});
+
+describe("icons from a Flame import and the library's cap (#756)", () => {
+  it("uses an icon already in the library rather than storing it twice", async () => {
+    const { PNG, sample, zip } = await import("@/lib/testing/flame");
+    const { listIcons } = await import("@/lib/uploads");
+    const data = zip({ "data/db.sqlite": sample(), "data/uploads/1638000000000--sonarr.png": PNG }).toString("base64");
+    const p = (await (
+      await preview(request("/api/config/import/preview", { method: "POST", body: { files: [{ name: "flame.zip", data }] }, session: admin }))
+    ).json()) as ImportPreview;
+    const before = (await listIcons()).length;
+    const sonarr = p.apps.find((a) => a.name === "Sonarr")!;
+    expect((await add({ apps: [{ ...sonarr, name: "Sonarr again" }], icons: p.icons }, admin)).status).toBe(200);
+    expect((await listIcons()).length).toBe(before);
+  });
+});
+
+describe("Flame's apps on the home page, and what it showed to everyone (#756)", () => {
+  it("adds a card for Flame's apps when the home page doesn't show them, and keeps public what Flame had public when asked", async () => {
+    const { sample } = await import("@/lib/testing/flame");
+    const { readConfigInternal } = await import("@/lib/config");
+    const { mutate } = await import("@/lib/config/store");
+    // A home page of per-group cards only, none for Apps.
+    await mutate((c) => {
+      const ids = new Set(c.widgets.filter((w) => w.type === "apps" && !w.filter.group).map((w) => w.id));
+      c.boards[0].layout.sections = c.boards[0].layout.sections.filter((r) => !ids.has(r.widget));
+    });
+    const data = sample().toString("base64");
+    const p = (await (
+      await preview(request("/api/config/import/preview", { method: "POST", body: { files: [{ name: "db.sqlite", data }] }, session: admin }))
+    ).json()) as ImportPreview;
+    expect(p.cardFor).toBe("Apps");
+    const router = p.apps.find((a) => a.name === "Router")!;
+    const hn = p.bookmarks.find((b) => b.name === "Hacker News")!;
+    const res = await add({ apps: [router], bookmarks: [hn], card: p.cardFor, everyone: true }, admin);
+    expect(await res.json()).toMatchObject({ apps: 1, bookmarks: 1, cards: 1 });
+    const config = await readConfigInternal();
+    const apps = config.groups.find((g) => g.name === "Apps")!;
+    const card = config.widgets.find((w) => w.type === "apps" && w.filter.group === apps.id)!;
+    expect(config.boards[0].layout.sections.at(-1)?.widget).toBe(card.id);
+    expect(config.apps.filter((a) => a.name === "Router").at(-1)?.private).toBe(false);
+    expect(config.bookmarks.filter((b) => b.name === "Hacker News").at(-1)?.private).toBe(false);
+    // Shown now: the next preview makes no offer, and a second card isn't added.
+    const again = (await (
+      await preview(request("/api/config/import/preview", { method: "POST", body: { files: [{ name: "db.sqlite", data }] }, session: admin }))
+    ).json()) as ImportPreview;
+    expect(again.cardFor).toBeUndefined();
+    const plex = again.apps.find((a) => a.name === "Plex")!;
+    expect(await (await add({ apps: [plex], card: "Apps" }, admin)).json()).toMatchObject({ cards: 0 });
+    // Without `everyone`, members only, whatever Flame had.
+    expect((await readConfigInternal()).apps.filter((a) => a.name === "Plex").at(-1)?.private).toBe(true);
+  });
+});

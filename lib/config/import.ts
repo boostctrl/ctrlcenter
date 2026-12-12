@@ -32,11 +32,15 @@ export type ImportMerge = {
   channels: Omit<AlertChannel, "id">[];
   // An Applications card per group on the home board (#778).
   layout?: boolean;
+  // An Applications card on the home board for this group (#756), unless
+  // the home board shows it already.
+  card?: string;
 };
 
 // `cards`: the Applications cards put on the home board (#778).
 // `layoutNote`: why the home page was left as it was, when asked to change.
-export type ImportCounts = { apps: number; bookmarks: number; integrations: number; channels: number; cards: number; layoutNote?: string };
+// `iconNote`: why some icons that came with the files didn't (#756).
+export type ImportCounts = { apps: number; bookmarks: number; integrations: number; channels: number; cards: number; layoutNote?: string; iconNote?: string };
 
 // A new integration's id: its type's while that's free, else the type and a
 // short suffix, as the Integrations page names one.
@@ -86,7 +90,11 @@ export async function mergeImport(picks: ImportMerge): Promise<ImportCounts> {
     for (const c of picks.channels) {
       config.settings.alerts.channels.push(alertChannelSchema.parse({ ...c, id: randomUUID() }));
     }
-    const laid = picks.layout ? layOutByGroup(config, cardGroups(picks.apps.map((a) => ({ group: a.groupName, onBoards: a.onBoards })))) : { cards: 0 };
+    const laid = picks.layout
+      ? layOutByGroup(config, cardGroups(picks.apps.map((a) => ({ group: a.groupName, onBoards: a.onBoards }))))
+      : picks.card
+        ? cardForGroup(config, picks.card)
+        : { cards: 0 };
     return {
       cards: laid.cards,
       ...(laid.note ? { layoutNote: laid.note } : {}),
@@ -181,4 +189,39 @@ function layOutByGroup(config: Config, groupNames: string[]): LayoutResult {
   });
   rows.splice(at, replace, ...added);
   return { cards: added.length };
+}
+
+// Whether the home board shows a group's apps (#756): an Applications card
+// showing every group, or one for that group, not hidden.
+export function homeShowsGroup(config: Config, groupName: string): boolean {
+  const board = config.boards[0];
+  if (!board) return true;
+  const group = config.groups.find((g) => g.name.trim().toLowerCase() === groupName.trim().toLowerCase())?.id;
+  const byId = new Map(config.widgets.map((w) => [w.id, w]));
+  return board.layout.sections.some((row) => {
+    const w = byId.get(row.widget);
+    return !row.hidden && w?.type === "apps" && !w.filter.tag && w.filter.private !== "only" && (!w.filter.group || (!!group && w.filter.group === group));
+  });
+}
+
+// An Applications card for one group at the end of the home board (#756),
+// for an import whose apps would otherwise be on no card there: Flame's.
+// A card for the group already made elsewhere is used again.
+function cardForGroup(config: Config, groupName: string): LayoutResult {
+  const board = config.boards[0];
+  if (!board || homeShowsGroup(config, groupName)) return { cards: 0 };
+  const group = resolveGroupName(config, groupName);
+  if (!group) return { cards: 0 };
+  const rows = board.layout.sections;
+  if (rows.length >= MAX_BOARD_ROWS) return { cards: 0, note: `The home page stays as it was: it holds ${MAX_BOARD_ROWS} cards already.` };
+  let w = config.widgets.find((x) => x.type === "apps" && x.filter.group === group && !x.filter.tag && x.filter.private === "any");
+  if (!w) {
+    if (config.widgets.length >= MAX_WIDGET_INSTANCES) return { cards: 0, note: `The home page stays as it was: CtrlCenter keeps ${MAX_WIDGET_INSTANCES} widgets.` };
+    const name = config.groups.find((g) => g.id === group)?.name ?? groupName;
+    const id = slugId(`apps-${name}`, config.widgets.map((x) => x.id), "apps");
+    w = { ...newInstance("apps", id), title: name, filter: { group, tag: "", private: "any" } } as (typeof config.widgets)[number];
+    config.widgets.push(w);
+  }
+  rows.push({ widget: w.id } as LayoutSection);
+  return { cards: 1 };
 }

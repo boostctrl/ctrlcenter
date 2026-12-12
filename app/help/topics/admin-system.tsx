@@ -293,6 +293,22 @@ export function Backup() {
             its title.
           </li>
           <li>
+            <strong>Flame</strong>: it has no export, so choose its database,{" "}
+            <Code>db.sqlite</Code> in its <Code>data</Code> folder, or a zip
+            of the whole folder to bring the icons you uploaded to it too.
+            Apps come in, in Flame&apos;s order, in a group called{" "}
+            <em>Apps</em>, with their descriptions as subtitles, and each
+            category becomes a group with its bookmarks in it. When the home
+            page doesn&apos;t show that group, the preview offers an
+            Applications card for it. An address Flame kept without{" "}
+            <Code>http://</Code> gets it. Flame&apos;s own icons are Material
+            Design&apos;s, so they&apos;re matched by each item&apos;s name
+            instead. Everything comes in for members, as every import does,
+            unless you tick <strong>Show them to everyone</strong>: then what
+            Flame showed to everyone is shown to everyone here too. Flame&apos;s
+            settings (weather, search, theme) stay behind.
+          </li>
+          <li>
             <strong>A browser&apos;s bookmarks</strong>: the HTML file
             Chrome, Firefox, Safari or Edge exports. Each web link comes in
             under the folder it was in, up to 1,000 at a time.

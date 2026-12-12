@@ -7,9 +7,10 @@ import { readHomepage, readHomepageDocker } from "./homepage";
 import { readDashy, readHeimdall, readHomer } from "./dashboards";
 import { readBookmarksHtml } from "./bookmarks-html";
 import { readUptimeKuma } from "./uptime-kuma";
+import { FLAME_APPS, openFlame, readFlame } from "./flame";
 import { MAX_GROUPS } from "../schema/groups";
 import { MAX_INTEGRATIONS } from "../schema/integrations";
-import { sameAddress, type ReadContext } from "./common";
+import { hostOf, sameAddress, type ReadContext } from "./common";
 import { SERVICE_META } from "../services/ids";
 import { CHECK_TYPES } from "../status";
 import {
@@ -19,7 +20,10 @@ import {
   MAX_IMPORT_INTEGRATIONS,
   emptyItems,
   cardGroups,
+  IMPORTED_ICON,
+  MAX_IMPORT_BINARY_BYTES,
   type ImportFile,
+  type ImportFileRead,
   type ImportCheck,
   type ImportedApp,
   type ImportItems,
@@ -91,7 +95,34 @@ const channelKey = (c: { type: string; url?: string; token?: string; chatId?: st
 export function readImport(files: ImportFile[], ctx: ReadContext, have: Existing): ImportPreview {
   const all = emptyItems();
   const homepageApps = new Set<ImportedApp>();
-  const read = files.map((f) => {
+  const icons: Record<string, string> = {};
+  // Flame's apps' group, for the offer of a card on the home page (#756).
+  let cardFor: string | undefined;
+  const add = (items: ImportItems) => {
+    all.apps.push(...items.apps);
+    all.bookmarks.push(...items.bookmarks);
+    all.integrations.push(...items.integrations);
+    all.channels.push(...items.channels);
+    all.skipped.push(...items.skipped);
+  };
+  const read = files.map((f): ImportFileRead => {
+    // A file that isn't text: a Flame database, or a zip of its folder (#756).
+    if (f.data !== undefined) {
+      const bytes = Buffer.from(f.data, "base64");
+      if (bytes.length > MAX_IMPORT_BINARY_BYTES) return { name: f.name, as: null, error: `It's too big to import: ${MAX_IMPORT_BINARY_BYTES / 1024 / 1024} MB at most.` };
+      const opened = openFlame(bytes);
+      if (!opened) return { name: f.name, as: null, error: "It isn't a file CtrlCenter can import." };
+      if ("error" in opened) return { name: f.name, as: null, error: opened.error };
+      try {
+        const r = readFlame(opened.data, ctx);
+        add(r.items);
+        Object.assign(icons, r.icons);
+        if (r.items.apps.length > 0) cardFor = FLAME_APPS;
+        return { name: f.name, as: r.as, ...(r.notes.length ? { notes: r.notes } : {}) };
+      } catch {
+        return { name: f.name, as: null, error: "Something in it couldn't be read." };
+      }
+    }
     const doc = parse(f.text);
     if (doc === undefined) return { name: f.name, as: null, error: "It isn't JSON, YAML or a bookmark file." };
     if (doc === EMPTY) return { name: f.name, as: null, error: "There's nothing in it to bring in: it's empty, or only comments." };
@@ -106,12 +137,8 @@ export function readImport(files: ImportFile[], ctx: ReadContext, have: Existing
         return { name: f.name, as: null, error: "Something in it couldn't be read." };
       }
       if (!r) continue;
-      all.apps.push(...r.items.apps);
+      add(r.items);
       if (r.as === "Homepage services") r.items.apps.forEach((a) => homepageApps.add(a));
-      all.bookmarks.push(...r.items.bookmarks);
-      all.integrations.push(...r.items.integrations);
-      all.channels.push(...r.items.channels);
-      all.skipped.push(...r.items.skipped);
       return { name: f.name, as: r.as };
     }
     return { name: f.name, as: null, error: "It isn't a file CtrlCenter can import." };
@@ -124,7 +151,17 @@ export function readImport(files: ImportFile[], ctx: ReadContext, have: Existing
     ...items,
     integrationRoom: Math.max(0, MAX_INTEGRATIONS - have.integrations.length),
     layoutGroups: cardGroups(homepage),
+    icons: usedIcons(icons, items),
+    ...(cardFor ? { cardFor } : {}),
   };
+}
+
+// Only the icons the items left in the preview use.
+function usedIcons(icons: Record<string, string>, items: ImportItems): Record<string, string> {
+  const used = new Set(
+    [...items.apps, ...items.bookmarks].filter((i) => i.icon.startsWith(IMPORTED_ICON)).map((i) => i.icon.slice(IMPORTED_ICON.length))
+  );
+  return Object.fromEntries(Object.entries(icons).filter(([k]) => used.has(k)));
 }
 
 
@@ -276,7 +313,12 @@ function mark(items: ImportItems, have: Existing): ImportItems {
         // A DNS check is the same only for the same name (#780).
         (a.check.checkType !== "dns" || (here.dnsName ?? "").trim().toLowerCase() === (a.check.dnsName ?? "").toLowerCase());
       const lost = a.check.monitor && !same ? `It's here as ${here.name}, so its ${checkLabel(a.check)} isn't brought in: set it on that app's Monitoring section.` : undefined;
-      return { ...a, note: lost, ref: `app:${i}`, exists: true as const };
+      // The same name at another address (#756): it may be another app.
+      const elsewhere = !sameAddress(here.url, a.url) && !sameAddress(here.url, checkedAddress(a))
+        ? `${here.name} here is at ${hostOf(here.url) || "another address"}: tick it to add this one as well.`
+        : undefined;
+      const note = [lost, elsewhere].filter(Boolean).join(" ") || undefined;
+      return { ...a, note, ref: `app:${i}`, exists: true as const };
     }),
     bookmarks: items.bookmarks.map((b, i) => ({
       ...b,

@@ -417,8 +417,8 @@ function AppsStep({ onSave, onImport, saving }: StepProps) {
           to the importer from here. */}
       <div className="flex flex-col items-start gap-2 border-t border-fg/10 pt-4">
         <p className="text-sm text-ink-60">
-          Moving from Homepage, Dashy, Homer, Heimdall or Uptime Kuma? Bring in their apps, bookmarks, checks and alert
-          channels from their files instead.
+          Moving from Homepage, Dashy, Homer, Heimdall, Flame or Uptime Kuma? Bring in their apps, bookmarks, checks and
+          alert channels from their files instead.
         </p>
         <Button variant="ghost" type="button" disabled={saving} onClick={onImport}>
           Finish setup and open the importer
