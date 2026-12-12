@@ -197,15 +197,19 @@ here.
     middle of the screen where they're all there is, and otherwise over a
     week of weather that takes the rest of it, each day with its sky in
     words and its high and low.
-  - **It doesn't wait for what's slow.** The clock is up at once, and the
-    week, the panels and the favorites a moment later, once they've been
-    laid out for the tablet's screen, so they're first shown as they'll
-    stay. A calendar, feed or service slower than a second joins the screen
-    when it answers. A calendar or a feed keeps its place until then and
-    says it's being read: the week stands as tall as an ordinary week, and
-    the favorites have their room from the start, so little moves when the
-    events arrive, or when the status ring or the favorites do. A week that turns out much fuller or emptier than most
-    takes its own room when the pages next turn, not while you're reading.
+  - **It doesn't wait for what's slow.** The clock is up at once, with
+    the week's and the panels' cards in their places on a tablet on its
+    side, and what's in them, and the favorites, a moment later, once
+    they've been laid out for the tablet's screen, so they're first shown
+    as they'll stay. A calendar, feed or service slower than a second
+    joins the screen when it answers. A calendar or a feed keeps its place
+    until then and says it's being read, in the size of what will take its
+    place: the week stands as tall as an ordinary week and stays that tall
+    once its events arrive, its days turning through what doesn't fit, and
+    the favorites have their room from the start, so nothing under the
+    clock moves when the events arrive, or when the status ring or the
+    favorites do. A week that turns out to have nothing on takes its own
+    room when the pages next turn, not while you're reading. (#926)
   - **It says when something's wrong**: "Can't read the calendar" in place
     of a quiet week, and the same for a feed.
   - **On every kiosk, a corner reached with the keyboard shows its ring in
