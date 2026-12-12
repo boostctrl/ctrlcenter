@@ -243,8 +243,8 @@ export default function Week({
   // be, and stands as tall as an ordinary week (#904: it kept the most a
   // week could take, half the screen, with one small line in it).
   reading?: boolean;
-  // Its events are in, and until the next turn its box is as tall as it
-  // stood without them: it's fitted again when that's let go.
+  // Its events are in, and its box is as tall as it stood without them
+  // (#926): it's fitted to that, and again if that's let go.
   held?: boolean;
   // A week of weather with the whole stage: its days fill it.
   fill?: boolean;

@@ -421,18 +421,20 @@ export function Boards() {
           and a <em>!</em> for an integration, an API card or the system
           stats. A feed with nothing in it yet isn&apos;t one that
           can&apos;t be read: it has no panel until it has a headline.
-          The clock is on the screen at once. The week, the panels and the
-          favorites follow a moment later, once they&apos;ve been laid out
-          for the tablet&apos;s screen, so they&apos;re first shown as
-          they&apos;ll stay. Nothing waits for a calendar, a feed or a
-          service that&apos;s slow to answer: after a second the screen is
-          drawn without it. A calendar or a feed keeps its place meanwhile,
-          saying{" "}
+          The clock is on the screen at once, and on a tablet on its side
+          so are the week&apos;s and the panels&apos; cards, in their places.
+          What&apos;s in them, and the favorites, follow a moment later,
+          once they&apos;ve been laid out for the tablet&apos;s screen, so
+          they&apos;re first shown as they&apos;ll stay. Nothing waits for a
+          calendar, a feed or a service that&apos;s slow to answer: after a
+          second the screen is drawn without it. A calendar or a feed keeps
+          its place meanwhile, saying{" "}
           <em>Reading the calendar…</em>: the week stands as tall as an
-          ordinary week, so little else moves when its events arrive. One
-          that turns out much fuller or emptier takes its own room when the
-          pages next turn, and <strong>Coming up</strong> leaves then if
-          nothing is. A board left with little on it is laid out for that,
+          ordinary week, and stays that tall when its events arrive, its
+          days turning through what doesn&apos;t fit, so nothing under it
+          moves. One that turns out to have nothing on takes its own room
+          when the pages next turn, and <strong>Coming up</strong> leaves
+          then if nothing is. A board left with little on it is laid out for that,
           its clock larger, at that turn too. Where nothing takes turns
           there&apos;s no turn to wait for, and all of this happens as the
           answer arrives. The foot of the screen has its room from the start

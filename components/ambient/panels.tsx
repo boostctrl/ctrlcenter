@@ -41,7 +41,7 @@ export function NewsPanel({
   pending?: boolean;
 }) {
   return (
-    <Panel id={id} title={title} label={label} columns="18em">
+    <Panel id={id} title={title} label={label} columns="18em" pending={pending && items.length === 0}>
       {pending && items.length === 0 && reading("the news")}
       {items.map((headline, i) => (
         <li key={i} className={item}>
@@ -58,7 +58,7 @@ export function NewsPanel({
 // turn after (#904), and says which.
 export function ComingUpPanel({ id, label, items, pending = false }: { id: string; label: string; items: ComingUp[]; pending?: boolean }) {
   return (
-    <Panel id={id} title="Coming up" label={label} columns="12em">
+    <Panel id={id} title="Coming up" label={label} columns="12em" pending={pending && items.length === 0}>
       {/* On a phone, the room of two things coming up, each with its date
           under it (#904: the panels under it moved when they came). */}
       {items.length === 0 && (pending ? reading("the calendar", "min-h-[5.75em] wall:min-h-0") : <li className={`${item} leading-snug text-ink-60`}>Nothing after this week</li>)}

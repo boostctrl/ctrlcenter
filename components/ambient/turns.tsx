@@ -442,6 +442,11 @@ function fit(body: HTMLElement, list: HTMLElement): number {
   };
   const px = () => parseFloat(getComputedStyle(body).fontSize);
   let pages = at("var(--amb-text)");
+  // A panel whose source is still being read says so in a line, set at the
+  // least size and where the first of what comes will stand (#926: set to
+  // fill its box, "Reading the news…" stood twice the size of the headlines
+  // that took its place).
+  if (body.hasAttribute("data-pending")) return pages;
   const items = list.tagName === "UL";
   // An item too tall for its box even at that size was cut through, its
   // last line alone on a page of its own (#892: a headline clipped
@@ -532,6 +537,7 @@ export function Panel({
   label,
   columns = "1",
   list = true,
+  pending = false,
   children,
 }: {
   id: string;
@@ -542,6 +548,8 @@ export function Panel({
   columns?: string;
   // A list of items (the default), or blocks of text.
   list?: boolean;
+  // Its source hasn't answered yet: it says so, and nothing else.
+  pending?: boolean;
   children: ReactNode;
 }) {
   const { body, list: ref, pages, at } = usePages(id);
@@ -553,7 +561,7 @@ export function Panel({
       data-ambient-panel={id}
       className="ambient-panel glass-card min-w-0 p-[2vmin] [--surface-lift:0px] wall:min-h-0"
     >
-      <div ref={body} data-prose={list ? undefined : ""} className="ambient-panel-body flex flex-col gap-[1.1vmin] wall:h-full wall:min-h-0">
+      <div ref={body} data-prose={list ? undefined : ""} data-pending={pending ? "" : undefined} className="ambient-panel-body flex flex-col gap-[1.1vmin] wall:h-full wall:min-h-0">
         {title && (
           // The same size on every card, whatever size its text is set at.
           // It stops short of the dots beside it, where its list has pages.
@@ -654,9 +662,10 @@ export type StagePanel = { id: string; node: ReactNode; leaving?: boolean };
 // `weekKey` changes with what's on the week, and `weekBusiest` is the most
 // events any of its days has. `reserve` while its calendar is still being
 // read: the week then stands as tall as an ordinary one (it draws that
-// room itself), and what it stood at is kept until the next turn after its
-// events come, so the panels under it move neither then nor, for a week
-// like most, at all (#892, #904). `fill` on a board with little on it,
+// room itself), and what it stood at is kept once its events come, so the
+// panels under it don't move for them, then or at a turn (#892, #904,
+// #926); only a week that turns out to have nothing on is let go, at the
+// next turn. `fill` on a board with little on it,
 // where a week of weather takes the whole stage.
 export function Stage({
   week,
@@ -690,6 +699,7 @@ export function Stage({
   const panels = kept ? all : all.filter((p) => !p.leaving);
   const hasWeek = week !== null;
   const hasPanels = panels.length > 0;
+  const alone = !hasPanels;
   const room = useRoom(stage, { panel: panelRuler, least: leastRuler, week: weekRuler }, quiet);
   const clock = useContext(ClockContext);
 
@@ -751,7 +761,9 @@ export function Stage({
     const el = weekBox.current;
     if (!reserve || !el) return;
     const measure = () => {
-      const next = { box: el.offsetHeight, width: stage.current?.clientWidth ?? 0, height: stage.current?.clientHeight ?? 0 };
+      // To the fraction of a pixel: held at a rounded one, the panels under
+      // it moved by that much when its events came (#926).
+      const next = { box: el.getBoundingClientRect().height, width: stage.current?.clientWidth ?? 0, height: stage.current?.clientHeight ?? 0 };
       setStood((was) => (was.box === next.box && was.width === next.width && was.height === next.height ? was : next));
     };
     measure();
@@ -761,6 +773,13 @@ export function Stage({
     return () => observer.disconnect();
   }, [reserve, pinned, room.width, room.height]);
   const stands = stood.box > 0 && Math.abs(stood.width - room.width) <= STOOD_SLACK && Math.abs(stood.height - room.height) <= STOOD_SLACK;
+  // A week whose events came after the page stays at that height, on this
+  // stage, after the next turn too (#926: it grew at the turn, or the moment
+  // they came where nothing turns, and the panels under it moved down): its
+  // days turn pages through what doesn't fit, as they do in any week's box.
+  // Not one that turned out to have nothing on: the stage is laid out anew
+  // for that at the turn, as it was.
+  const stays = !reserve && !fill && !alone && stands && (held || !quiet);
 
   // The clock's tick reads the pages as they are when it comes.
   const latest = useRef({ pages: pages.length, stay });
@@ -783,7 +802,6 @@ export function Stage({
     return () => el.removeEventListener("click", tap);
   }, [clock.turning, toggle]);
 
-  const alone = !hasPanels;
   // A week of weather on a board with little else has the whole stage, on
   // a phone too (#904: it was a strip across the middle of a blank screen).
   const filled = fill && alone;
@@ -797,12 +815,25 @@ export function Stage({
   // that gives it. Its room while its calendar is read is the same, so
   // nothing moves for it when the events come.
   const share = "max(var(--amb-week), calc(100% - var(--amb-panel) - var(--amb-gap)))";
+  // Until the view is measured, its cards' frames are shown where they're
+  // known to stand, empty (#926: the screen under the clock was blank for a
+  // second or more on a tablet, while the page's script came in). That's
+  // where the week is over a row of panels on a tablet on its side: the
+  // stylesheet sizes the week's box, and the panels share the row under it,
+  // as many as fit across. Two fit on any wall, three on one wide enough
+  // (the stylesheet says which, and where).
+  // Not a week so full it may yet take the stage in its turn (weekCrowded:
+  // a day's pages are never more than its events). Without both, the parts'
+  // sizes are the script's to find, from the screen's shape, and nothing's
+  // shown early.
+  const early = hasWeek && hasPanels && pinned && rows === 1 && weekBusiest <= WEEK_PAGES_MOST ? Math.min(3, pages[0]?.rows?.[0]?.length ?? 0) : null;
   const least = quiet ? "" : "wall-wide:min-h-[min(var(--amb-week-share),var(--share))]";
   return (
     <div
       ref={stage}
       data-ambient-stage
       data-held={clock.held ? "" : undefined}
+      data-ambient-early={early ?? undefined}
       className={`relative flex flex-col gap-[var(--amb-gap)] wall:min-h-0 wall:flex-1 ${filled ? "flex-1" : alone ? "wall:justify-center" : ""}`}
     >
       <div ref={panelRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel)] w-[var(--amb-panel-width)] wall:block" />
@@ -811,12 +842,12 @@ export function Stage({
       {week && pinned && (
         <div
           ref={weekBox}
-          data-ambient-week-box={reserve ? "reading" : held ? "held" : undefined}
-          style={{ "--share": share, ...(held && !alone && stands ? { height: stood.box } : {}) } as CSSProperties}
+          data-ambient-week-box={reserve ? "reading" : held || stays ? "held" : undefined}
+          style={{ "--share": share, ...(stays ? { height: stood.box } : {}) } as CSSProperties}
           className={`flex flex-col wall:min-h-0 ${filled ? "flex-1" : alone ? "wall:max-h-full" : `wall:max-h-(--share) wall:shrink-0 ${least}`}`}
         >
           {/* Always on show, so its days turn by the clock itself. */}
-          <TurnsContext value={{ turn: turn.tick, cycle: counts.get(WEEK_ID) ?? 1, report }}>{week(alone, held)}</TurnsContext>
+          <TurnsContext value={{ turn: turn.tick, cycle: counts.get(WEEK_ID) ?? 1, report }}>{week(alone, held || stays)}</TurnsContext>
         </div>
       )}
       {pages.length > 0 && (

@@ -203,6 +203,45 @@ describe("Ambient: the stage and the foot are first shown as they'll stay (#905)
   });
 });
 
+// #926: until the view is measured, the screen under the clock was blank
+// for a second or more on a tablet. Where the first render puts the cards
+// where they'll stand, the stylesheet shows their frames from the first.
+describe("Ambient: the cards' frames are there from the first (#926)", () => {
+  const early = () => document.querySelector("[data-ambient-stage]")?.getAttribute("data-ambient-early") ?? null;
+  const note = (id: string) => ({ kind: "note" as const, id, title: id, content: "Bins on Monday." });
+
+  it("says how many panels share the row under the week", () => {
+    render(<Ambient data={data({ panels: [note("a"), note("b")] })} apps={APPS} />);
+    expect(early()).toBe("2");
+    cleanup();
+    render(<Ambient data={data({ panels: [note("a"), note("b"), note("c")] })} apps={APPS} />);
+    expect(early()).toBe("3");
+    cleanup();
+    // Four are two pages of two, on any wall.
+    render(<Ambient data={data({ panels: [note("a"), note("b"), note("c"), note("d")] })} apps={APPS} />);
+    expect(early()).toBe("2");
+    cleanup();
+    // While the calendar is read too.
+    render(<Ambient data={data({ events: null, eventsPending: true, panels: [note("a")] })} apps={APPS} />);
+    expect(early()).toBe("1");
+  });
+
+  it("says nothing where the parts' sizes are the script's to find", () => {
+    // No week: how the panels go into rows is the screen's shape to say.
+    render(<Ambient data={bare({ panels: [note("a"), note("b")] })} apps={APPS} />);
+    expect(early()).toBeNull();
+    cleanup();
+    // A week alone.
+    render(<Ambient data={data({ panels: [], countdowns: [] })} apps={APPS} />);
+    expect(early()).toBeNull();
+    cleanup();
+    // A week so full it may yet take the stage in its turn.
+    const busy = Array.from({ length: 4 }, (_, n) => ({ summary: `Event ${n + 1}`, start: Date.parse(`2026-12-05T${18 + n}:00:00Z`), allDay: false }));
+    render(<Ambient data={data({ events: busy, panels: [note("a")] })} apps={APPS} />);
+    expect(early()).toBeNull();
+  });
+});
+
 // #905: on a board with only a note, the clock's row was the clock in one
 // corner of it.
 describe("Ambient: the date stands across from a clock with nothing beside it (#905)", () => {
@@ -550,8 +589,15 @@ describe("Ambient: the rest of the board (#847)", () => {
   });
 
   it("keeps a feed's panel while it's still being read", () => {
-    render(<Ambient data={bare({ panels: [{ kind: "news", id: "late", title: "Late news", items: [], pending: true }] })} apps={APPS} />);
+    const late = { kind: "news" as const, id: "late", title: "Late news", items: [], pending: true };
+    const { rerender } = render(<Ambient data={bare({ panels: [late] })} apps={APPS} />);
     expect(within(screen.getByRole("region", { name: "Late news" })).getByText("Reading the news…")).toBeTruthy();
+    // Said at the least size, not set to fill the box (#926: twice the size
+    // of the headlines that came after it).
+    const body = () => screen.getByRole("region", { name: "Late news" }).querySelector(".ambient-panel-body")!;
+    expect(body().hasAttribute("data-pending")).toBe(true);
+    rerender(<Ambient data={bare({ panels: [{ ...late, pending: false, items: [{ title: "Bridge reopens", at: NOW }] }] })} apps={APPS} />);
+    expect(body().hasAttribute("data-pending")).toBe(false);
   });
 
   it("tells a screen reader apart two cards that share a title", () => {
@@ -1052,6 +1098,15 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     });
   };
   const box = () => document.querySelector<HTMLElement>("[data-ambient-week]")!.parentElement!;
+  // How tall the week's box stands while its calendar is read, as the stage
+  // measures it: to the fraction of a pixel (#926).
+  const stoodAt = (px: number) => {
+    const own = HTMLElement.prototype.getBoundingClientRect;
+    return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (!this.hasAttribute("data-ambient-week-box")) return own.call(this);
+      return { x: 0, y: 0, top: 0, left: 0, width: 0, right: 0, height: px, bottom: px, toJSON: () => ({}) } as DOMRect;
+    });
+  };
   const view = () => document.querySelector<HTMLElement>(".ambient")!;
   const foot = () => document.querySelector<HTMLElement>("[data-ambient-foot]");
   const days = () => [...document.querySelectorAll<HTMLElement>("[data-ambient-week] [data-day]")];
@@ -1094,10 +1149,8 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     }
   });
 
-  it("keeps the week as tall as it stood when its events come, and lets go at the next turn", () => {
-    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return this.hasAttribute("data-ambient-week-box") ? 182 : 0;
-    });
+  it("keeps the week as tall as it stood when its events come, at the next turn too (#926)", () => {
+    const tall = stoodAt(182.4);
     try {
       const { rerender } = render(<Ambient data={four(stillRead)} apps={APPS} />);
       expect(box().style.height).toBe("");
@@ -1105,11 +1158,13 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
       expect(screen.queryByText("Reading the calendar…")).toBeNull();
       expect(within(days()[0]).getByText("Lunch")).toBeTruthy();
       expect(box().getAttribute("data-ambient-week-box")).toBe("held");
-      expect(box().style.height).toBe("182px");
+      // Not a pixel off: held at a rounded one, the panels moved by that.
+      expect(box().style.height).toBe("182.4px");
       for (const day of days()) expect(day.className).not.toContain("py-[1.31em]");
+      // It used to grow to what its events take here, and move the panels.
       tick(TICK_MS);
-      expect(box().hasAttribute("data-ambient-week-box")).toBe(false);
-      expect(box().style.height).toBe("");
+      expect(box().getAttribute("data-ambient-week-box")).toBe("held");
+      expect(box().style.height).toBe("182.4px");
     } finally {
       tall.mockRestore();
     }
@@ -1123,9 +1178,7 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
   // when it's let go, and what waits for a turn waits for the first one
   // after that. (A hold lets go by itself, so nothing is kept for good.)
   it("keeps everything on show under a hold: what comes waits for it to be let go, and for the turn after", () => {
-    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return this.hasAttribute("data-ambient-week-box") ? 182 : 0;
-    });
+    const tall = stoodAt(182);
     try {
       const five = [news, comingUp, note, numbers, { ...note, id: "more", title: "More rules" }];
       const none = { countdowns: [], events: data().events!.slice(0, 2), panels: five };
@@ -1145,15 +1198,14 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
         expect(document.querySelector("[data-ambient-stage]")!.hasAttribute("data-held")).toBe(true);
       }
       // Let go, its events are on the week, which is kept as tall as it
-      // stood, with Coming up beside it, until the next turn.
+      // stood, with Coming up beside it until the next turn.
       fireEvent.click(hold);
       expect(within(days()[0]).getByText("Lunch")).toBeTruthy();
       expect(box().getAttribute("data-ambient-week-box")).toBe("held");
       expect(box().style.height).toBe("182px");
       expect(screen.getByRole("region", { name: "Coming up" })).toBeTruthy();
       tick(TICK_MS);
-      expect(box().hasAttribute("data-ambient-week-box")).toBe(false);
-      expect(box().style.height).toBe("");
+      expect(box().style.height).toBe("182px");
       expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
     } finally {
       tall.mockRestore();
@@ -1161,13 +1213,12 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
   });
 
   it("doesn't let go under a hold of what waits for a turn, nor close the foot's room", async () => {
-    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return this.hasAttribute("data-ambient-week-box") ? 182 : 0;
-    });
+    const tall = stoodAt(182);
     try {
-      // Its events came before the hold: the week is kept until a turn.
+      // The calendar answered before the hold, with nothing on: the week is
+      // kept until a turn.
       const { rerender } = render(<Ambient data={four(stillRead)} apps={APPS} />);
-      rerender(<Ambient data={four()} apps={APPS} />);
+      rerender(<Ambient data={four({ events: [] })} apps={APPS} />);
       expect(box().style.height).toBe("182px");
       fireEvent.click(screen.getByRole("button", { name: "Hold what's on show" }));
       tick(5 * TICK_MS);
@@ -1203,6 +1254,7 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     const measure = (el: HTMLElement) =>
       el.hasAttribute("data-ambient-week-box") ? 182 : el.className.includes("--amb-panel-least") ? 120 : el.className.includes("--amb-panel)") ? 150 : el.className.includes("h-[var(--amb-week)]") ? 160 : 0;
     const spies = [
+      stoodAt(182),
       vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
         return measure(this);
       }),
@@ -1233,11 +1285,17 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     }
   });
 
-  it("lets the week go at once where nothing takes turns", () => {
-    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(182);
+  it("keeps the week where nothing takes turns too, and lets one with nothing on go at once", () => {
+    const tall = stoodAt(182);
     try {
+      // #926: with no turn to wait for, it grew the moment its events came.
       const { rerender } = render(<Ambient data={three(stillRead)} apps={APPS} />);
       rerender(<Ambient data={three()} apps={APPS} />);
+      expect(box().getAttribute("data-ambient-week-box")).toBe("held");
+      expect(box().style.height).toBe("182px");
+      cleanup();
+      const again = render(<Ambient data={three(stillRead)} apps={APPS} />);
+      again.rerender(<Ambient data={three({ events: [] })} apps={APPS} />);
       expect(box().hasAttribute("data-ambient-week-box")).toBe(false);
       expect(box().style.height).toBe("");
     } finally {
@@ -1268,6 +1326,7 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
       }
     );
     const spies = [
+      stoodAt(182),
       vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
         return measure(this);
       }),
