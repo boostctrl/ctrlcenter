@@ -10,12 +10,30 @@ import {
   securityLogPersisted, eventAccount } from "./security-events";
 
 let dir: string;
+let lastDir: string | undefined;
 beforeEach(() => {
+  lastDir = dir;
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrl-audit-"));
   vi.stubEnv("CONFIG_PATH", path.join(dir, "config.yaml"));
 });
-afterEach(() => {
+afterEach(async () => {
+  // A test that overran its 5 s budget leaves its recordSecurityEvent chain
+  // running after Vitest has moved on, and storePath() resolves CONFIG_PATH
+  // lazily, so a straggler would land in the next test's log or (in the gap
+  // between tests) beside the shared file-scratch config. Wait for every
+  // store's load and write chain to settle while the stub still points at
+  // this test's dir, then remove the dir.
+  for (let i = 0; i < 10; i++) {
+    const pending = [...stores().values()].flatMap((s) => [s.loaded, s.writes]);
+    await Promise.all(pending);
+    // A recordSecurityEvent suspended at its first await resumes on the next
+    // microtask and extends the write chain; settle once and compare.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const after = [...stores().values()].flatMap((s) => [s.loaded, s.writes]);
+    if (pending.length === after.length && pending.every((p, j) => p === after[j])) break;
+  }
   vi.unstubAllEnvs();
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 const MIN = 60_000;
@@ -23,9 +41,12 @@ const DAY = 24 * 60 * MIN;
 const here = { ip: "203.0.113.9", userAgent: "Mozilla/5.0 (test)" };
 const there = { ip: "198.51.100.4", userAgent: "curl" };
 
+type StoreShape = { loaded: Promise<void> | null; writes: Promise<void> };
+function stores(): Map<string, StoreShape> {
+  return (globalThis as Record<string, unknown>).__ctrlcenterSecurityEvents as Map<string, StoreShape>;
+}
 function forgetStore() {
-  const stores = (globalThis as Record<string, unknown>).__ctrlcenterSecurityEvents as Map<string, unknown>;
-  stores.delete(path.join(dir, "security-events.jsonl"));
+  stores().delete(path.join(dir, "security-events.jsonl"));
 }
 
 describe("security events (#368)", () => {
@@ -216,5 +237,27 @@ describe("the account on an entry (#423)", () => {
     const events = await listSecurityEvents(50, t + 30_000);
     expect(events).toHaveLength(20);
     expect(events[0]).toMatchObject({ account: "user19", count: 11, manyAccounts: true });
+  });
+});
+
+// A test that overran its budget keeps running after Vitest has moved on;
+// the afterEach above must contain the stragglers and remove the temp dir.
+describe("test isolation (#930)", () => {
+  it("starts a record it never awaits, like a test that overran its budget", () => {
+    // Fire without awaiting: the chain is still mid-flight when the test
+    // returns and only the afterEach can drain it.
+    void recordSecurityEvent("signin.ok", here);
+  });
+
+  it("drains the previous test's stragglers into its own log and removes its dir", async () => {
+    const t = Date.now();
+    await recordSecurityEvent("signout", here, undefined, t);
+    // The previous test's temp dir is gone — the straggler's signin.ok died
+    // with it instead of leaking into this test's log or the shared scratch.
+    expect(lastDir).toBeTruthy();
+    expect(fs.existsSync(lastDir as string)).toBe(false);
+    const own = fs.readFileSync(path.join(dir, "security-events.jsonl"), "utf8");
+    expect(own).toContain("signout");
+    expect(own).not.toContain("signin.ok");
   });
 });
