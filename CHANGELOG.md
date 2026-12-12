@@ -206,9 +206,10 @@ here.
     until then and says it's being read, in the size of what will take its
     place: the week stands as tall as an ordinary week and stays that tall
     once its events arrive, its days turning through what doesn't fit, and
-    the favorites have their room from the start, so nothing under the
-    clock moves when the events arrive, or when the status ring or the
-    favorites do. A week that turns out to have nothing on takes its own
+    the favorites have their room from the start, so the week's card, the
+    panels and the favorites stay where they are when the events arrive,
+    or when the status ring or the favorites do (only the days inside the
+    week make room for what came). A week that turns out to have nothing on takes its own
     room when the pages next turn, not while you're reading. (#926)
   - **It says when something's wrong**: "Can't read the calendar" in place
     of a quiet week, and the same for a feed.
