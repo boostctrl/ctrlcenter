@@ -4,6 +4,7 @@ import Link from "next/link";
 import { STATE_DOT, type ServiceState } from "./state";
 import type { GlanceVisual } from "./glances";
 import { DayStrip, SegmentBar, Sparkline } from "./kit/charts";
+import { TONE_DOT } from "./kit/tone";
 
 // One service's complication on the Monitor face (#208, #223, #226): a compact
 // clickable tile with a headline on the left — a ring gauge where a real
@@ -25,6 +26,7 @@ export default function Complication({
   ring,
   alert,
   calm,
+  warn,
   lines,
   visual,
 }: {
@@ -47,10 +49,17 @@ export default function Complication({
   // An alert whose headline is the good number, so it isn't drawn red
   // (#755).
   calm?: boolean;
+  // Its trouble is all amber, worth a look (#804): an amber dot that says so.
+  warn?: boolean;
   lines: string[];
   visual?: GlanceVisual;
 }) {
   const dim = state === "disabled" || state === "unconfigured";
+  // Worth a look reads as stale does, amber; red and stale say it first.
+  const amber = warn && !alert && state === "live";
+  // A red tile's dot is red too, so what needs fixing never looks calmer
+  // than what's worth a look (#804).
+  const red = !!alert && !calm && state === "live";
   // In-use tiles flow up to three per row on wide screens (two on tablets, one
   // on phones) and grow to fill, so a group of five lays out as a clean 3 + 2.
   // An off / not-set-up tile stays a compact chip that doesn't grow, so a
@@ -77,7 +86,7 @@ export default function Complication({
         <span className="flex items-center gap-1.5">
           <span
             aria-hidden
-            className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATE_DOT[state]}`}
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${red ? TONE_DOT.down : amber ? TONE_DOT.warn : STATE_DOT[state]}`}
           />
           <span className="truncate text-[11px] font-medium tracking-wide text-ink-40 uppercase">
             {label}
@@ -86,6 +95,11 @@ export default function Complication({
           {state === "stale" && (
             <span className="shrink-0 text-[11px] font-medium tracking-wide text-status-warning uppercase">
               · Stale
+            </span>
+          )}
+          {amber && (
+            <span className="shrink-0 text-[11px] font-medium tracking-wide text-status-warning uppercase">
+              · Worth a look
             </span>
           )}
         </span>

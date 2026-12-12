@@ -93,6 +93,17 @@ here.
 
 ### Changed
 
+- **An *arr warning that stops downloads is worth a look.** An indexer or a
+  download client that's unavailable, or a root folder that's missing, shows
+  amber on the Integrations deck and the Overview, and Sonarr's and Radarr's
+  cards count their warnings even when something landed
+  recently. Routine warnings, such as an update, stay quiet. A service whose
+  only trouble is worth a look (this, a torrent in error in qBittorrent, a TrueNAS
+  warning) now has an amber dot on its card and on a board tile only you see, an amber arc
+  on the deck's ring and a place on the deck's list under the red, shows
+  under **Problems**, and is counted apart from the healthy ones on the
+  Overview. One that needs fixing has a red dot on its card, where it was
+  green. (#804)
 - **Each Sonarr, Radarr and Seerr has its own inbound webhook.** With two
   Sonarrs, such as one for 4K, each now has its own address on **Inbound
   webhooks**, with its own token: its reports carry its name ("Sonarr 4K

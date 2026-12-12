@@ -63,7 +63,9 @@ const FOLDS: Partial<
     title: (n, rows) =>
       rows.every((r) => r.action === "Configure")
         ? `${n} more ${n === 1 ? "integration isn't" : "integrations aren't"} working`
-        : `${n} more ${n === 1 ? "integration needs" : "integrations need"} attention`,
+        : rows.every((r) => r.level === "warn")
+          ? `${n} more ${n === 1 ? "integration is" : "integrations are"} worth a look`
+          : `${n} more ${n === 1 ? "integration needs" : "integrations need"} attention`,
     where: "Integrations",
     action: "Open Integrations",
     href: "/admin/integrations",
@@ -80,31 +82,38 @@ function namesLine(names: string[]): string {
   return `${names.slice(0, 4).join(", ")} and ${names.length - 4} more`;
 }
 
+// A kind is an area at a level: what is worth a look isn't folded in with
+// what needs fixing (#804).
 export function foldAttention(items: AttentionItem[], names: ReadonlyMap<string, string>): AttentionItem[] {
-  const counts = new Map<OverviewArea, number>();
-  for (const a of items) counts.set(a.area, (counts.get(a.area) ?? 0) + 1);
-  const seen = new Map<OverviewArea, number>();
-  const folds = new Map<OverviewArea, AttentionItem>();
+  const kind = (a: AttentionItem) => `${a.area}:${a.level}`;
+  const counts = new Map<string, number>();
+  for (const a of items) counts.set(kind(a), (counts.get(kind(a)) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const folds = new Map<string, AttentionItem>();
   const out: AttentionItem[] = [];
   for (const a of items) {
     const fold = FOLDS[a.area];
-    const total = counts.get(a.area) ?? 0;
-    const n = (seen.get(a.area) ?? 0) + 1;
-    seen.set(a.area, n);
-    if (!fold || total <= FOLD_KEEP + 1 || n <= FOLD_KEEP) {
+    const total = counts.get(kind(a)) ?? 0;
+    const n = (seen.get(kind(a)) ?? 0) + 1;
+    seen.set(kind(a), n);
+    // What's worth a look keeps no rows of its own beside red in its area,
+    // so it never takes more room than what needs fixing (#804).
+    const keep = a.level === "warn" && items.some((x) => x.area === a.area && x.level === "bad") ? 0 : FOLD_KEEP;
+    if (!fold || (keep > 0 && total <= keep + 1) || total <= 1 || n <= keep) {
       out.push(a);
       continue;
     }
-    let row = folds.get(a.area);
+    let row = folds.get(kind(a));
     if (!row) {
       // Titled once it holds its rows, below.
       const { where, action, href } = fold;
-      row = { id: `${a.area}:more`, level: a.level, area: a.area, title: "", detail: "", where, action, href, folded: [] };
-      folds.set(a.area, row);
+      // An id per level that never moves to another row (#804): what needs
+      // fixing is "<area>:more", what's worth a look "<area>:warn:more".
+      row = { id: a.level === "warn" ? `${a.area}:warn:more` : `${a.area}:more`, level: a.level, area: a.area, title: "", detail: "", where, action, href, folded: [] };
+      folds.set(kind(a), row);
       out.push(row);
     }
     row.folded!.push(a);
-    if (ORDER[a.level] < ORDER[row.level]) row.level = a.level;
   }
   for (const row of folds.values()) {
     row.title = FOLDS[row.area]!.title(row.folded!.length, row.folded!);
@@ -352,6 +361,9 @@ export function buildOverview(f: OverviewFacts): Overview {
     });
   }
   const unhealthy = failing.length + troubled.filter((i) => i.level === "bad").length;
+  // Worth a look isn't healthy either, as the deck's ring is amber for it
+  // (#804): healthy, red and amber add up to the whole.
+  const amber = troubled.length - (unhealthy - failing.length);
 
   // Alert channels whose alerts aren't getting through (#753): one that
   // can't send for want of a field, or whose latest try failed. Without
@@ -512,7 +524,7 @@ export function buildOverview(f: OverviewFacts): Overview {
         ? "Checking"
         : connected.length === 0
           ? "None connected"
-          : `${connected.length - unhealthy} of ${connected.length} healthy`,
+          : `${connected.length - unhealthy - amber} of ${connected.length} healthy`,
       detail: !f.integrations
         ? "Waiting on the services to answer."
         : connected.length === 0
@@ -524,13 +536,11 @@ export function buildOverview(f: OverviewFacts): Overview {
               : failing.length + troubled.length === 1
                 ? `${troubled[0].label}: ${troubled[0].trouble?.[0]?.message}`
                 : failing.length + troubled.length > 1
-                  ? // Red and amber apart (#757): the red ones are those the
-                    // value doesn't count as healthy, and the sidebar's and
-                    // the Problems filter's count; amber ones are healthy
-                    // with something to note, so the counts add up.
+                  ? // Red and amber apart (#757), each left out of the
+                    // value's healthy, so the counts add up (#804).
                     [
                       unhealthy > 0 && `${unhealthy} ${unhealthy === 1 ? "needs" : "need"} attention`,
-                      unhealthy < failing.length + troubled.length && `${failing.length + troubled.length - unhealthy} worth a look`,
+                      amber > 0 && `${amber} worth a look`,
                     ]
                       .filter(Boolean)
                       .join(", ")
@@ -578,11 +588,10 @@ export function buildOverview(f: OverviewFacts): Overview {
       text: plural(failing.length, "error"),
       level: "bad",
     };
-  // The red ones, as Integrations' Problems filter counts them; amber
-  // only when nothing is red.
+  // Red and amber, as Integrations' Problems filter counts them (#804);
+  // red when any is.
   else if (troubled.length > 0)
-    badges.integrations =
-      unhealthy > 0 ? { text: plural(unhealthy, "problem"), level: "bad" } : { text: plural(troubled.length, "problem"), level: "warn" };
+    badges.integrations = { text: plural(failing.length + troubled.length, "problem"), level: unhealthy > 0 ? "bad" : "warn" };
   const channelsWorst = worst(channelsOut.map((a) => a.level));
   if (channelsWorst) badges.alerts = { text: String(channelsOut.length), level: channelsWorst };
   if (found.length > 0) badges.apps = { text: `${found.length} new`, level: "info" };

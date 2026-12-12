@@ -423,17 +423,24 @@ function dockerGlance(d: ServiceSnapshotMap["docker"]): Glance {
   };
 }
 
+// Its health in a line: the errors, else the warnings, and a notice as
+// neither (#491).
+function arrHealthLine(d: ServiceSnapshotMap["sonarr"]): string[] {
+  const errors = d.health.filter((h) => h.type === "error").length;
+  const warnings = d.health.filter((h) => h.type === "warning").length;
+  return errors > 0 ? [plural(errors, "error")] : warnings > 0 ? [plural(warnings, "warning")] : [];
+}
+
 // Sonarr and Radarr share a glance oriented around what actually landed: recent
 // grabs/imports over the last week (a "calendar" of upcoming releases isn't much
 // use when you don't grab everything it lists). The headline is this week's
 // activity count, the lines are the latest grab, and the strip is the daily
 // cadence over the last seven days.
 function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone?: string): Glance {
-  // Only a health *error* alarms; a warning (a stale branch, an unmapped root
-  // folder) is routine and shouldn't read as a failure. Each is counted as
-  // what it is, and a notice as neither (#491).
+  // Only a health *error* alarms red; a warning (a stale branch, an update)
+  // is routine and shouldn't read as a failure, and one that stops
+  // downloads is amber, from trouble.ts (#491, #804).
   const errors = d.health.filter((h) => h.type === "error").length;
-  const warnings = d.health.filter((h) => h.type === "warning").length;
 
   // The week's grabs and imports by day (index 0 = six days ago … index 6 =
   // today). Before the client mounts `now` is null, so every bar is empty —
@@ -452,6 +459,8 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
       lines: [
         line(latest.title),
         line([latest.event, ago].filter(Boolean).join(" · ")) || latest.event,
+        // Its health, whether or not something landed (#804).
+        ...arrHealthLine(d),
       ],
       visual,
     };
@@ -464,11 +473,7 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
     trouble: arrTrouble(d),
     lines: [
       d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "No recent activity",
-      ...(errors > 0
-        ? [plural(errors, "error")]
-        : warnings > 0
-          ? [plural(warnings, "warning")]
-          : []),
+      ...arrHealthLine(d),
     ],
     visual,
   };
@@ -668,7 +673,9 @@ export const PUBLIC_GLANCES: {
 
 // A tile's whole content: its state and glance, ready to render. Built on
 // the server for board tiles (#301), so a board never ships the snapshot.
-export type TileContent = Glance & { state: ServiceState };
+// `warn`: its trouble is all amber, worth a look (#804); set by whoever
+// builds the tile, from trouble.ts's worthALook.
+export type TileContent = Glance & { state: ServiceState; warn?: boolean };
 
 // One integration's tile for an audience: "admin" gets the Monitor's glance
 // (and an error message when it can't connect), "public" the type's public

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
-import { deckTrouble, vitalsOf } from "./CommandDeck";
+import { deckTrouble, listedProblems, vitalsOf } from "./CommandDeck";
 import { shadowedTautullis } from "@/lib/streams";
 import { STREAMS_PATH } from "@/lib/admin-nav";
 
@@ -149,6 +149,71 @@ describe("the deck's red tiles", () => {
     const t = deckTrouble([off]);
     expect(t.problems).toHaveLength(1);
     expect(t.problems[0].message).toMatch(/ECONNREFUSED$/);
+  });
+});
+
+// #804: an *arr that can't fetch read "1 warning" in grey, and the list
+// folded it into "and 12 more" behind the red.
+describe("the deck's amber", () => {
+  const sonarr = (id: string, message: string): MonitorEntry =>
+    ({
+      id,
+      type: "sonarr",
+      label: id,
+      ...status,
+      data: { upcoming: [], recent: [], health: [{ type: "warning", message }] },
+    }) as unknown as MonitorEntry;
+
+  it("is running degraded for an indexer that's unavailable, and lists it", () => {
+    const t = deckTrouble([sonarr("Sonarr", "Indexer Nyaa is unavailable due to failures for more than 6 hours")]);
+    expect(t).toMatchObject({ attention: false, degraded: true });
+    expect(t.problems.map((p) => [p.tone, p.source])).toEqual([["warn", "Sonarr"]]);
+    expect(deckTrouble([sonarr("Sonarr", "New update is available")])).toMatchObject({ degraded: false, problems: [] });
+  });
+
+  it("doesn't list a red integration's amber: it's red, and says why", () => {
+    const both = {
+      ...sonarr("Radarr", "Missing root folder: /movies"),
+      data: {
+        upcoming: [],
+        recent: [],
+        health: [
+          { type: "error", message: "All download clients are unavailable due to failures" },
+          { type: "warning", message: "Missing root folder: /movies" },
+        ],
+      },
+    } as unknown as MonitorEntry;
+    const t = deckTrouble([both]);
+    expect(t.attention).toBe(true);
+    expect(t.problems.every((p) => p.tone === "down")).toBe(true);
+  });
+
+  it("shows what's worth a look under the red, and only once every red one is shown", () => {
+    const red = (n: number) => ({ tone: "down" as const, message: `Red ${n}`, source: `R${n}`, href: "/r" });
+    const amber = (n: number) => ({ tone: "warn" as const, message: `Amber ${n}`, source: `A${n}`, href: "/a" });
+    const many = listedProblems([...[1, 2, 3, 4, 5, 6, 7].map(red), ...[1, 2, 3, 4].map(amber)]);
+    expect(many.shown.map((p) => p.message)).toEqual(["Red 1", "Red 2", "Red 3", "Red 4", "Red 5"]);
+    expect(many.rest.map((p) => p.source)).toEqual(["R6", "R7", "A1", "A2", "A3", "A4"]);
+    // Five red: all shown, and three amber under them.
+    expect(listedProblems([...[1, 2, 3, 4, 5].map(red), ...[1, 2, 3, 4].map(amber)]).shown.map((p) => p.message)).toEqual([
+      "Red 1",
+      "Red 2",
+      "Red 3",
+      "Red 4",
+      "Red 5",
+      "Amber 1",
+      "Amber 2",
+      "Amber 3",
+    ]);
+    // With little or nothing red, the five as before.
+    expect(listedProblems([...[1, 2, 3, 4, 5, 6].map(amber)]).shown).toHaveLength(5);
+    expect(listedProblems([red(1), ...[1, 2, 3, 4, 5, 6].map(amber)]).shown.map((p) => p.message)).toEqual([
+      "Red 1",
+      "Amber 1",
+      "Amber 2",
+      "Amber 3",
+      "Amber 4",
+    ]);
   });
 });
 

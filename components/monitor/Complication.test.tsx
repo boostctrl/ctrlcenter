@@ -19,4 +19,18 @@ describe("Complication", () => {
     tile("stale");
     expect(screen.getByRole("link").textContent).toBe("Sonarr· StaleSeverance14this week");
   });
+
+  // #804: amber, and said in words as stale is; red says it first.
+  it("says when its trouble is worth a look", () => {
+    const { container } = render(<Complication label="Sonarr" state="live" warn center="14" caption="this week" lines={["1 warning"]} />);
+    expect(container.textContent).toBe("Sonarr· Worth a look1 warning14this week");
+    expect(container.querySelector(".bg-status-warning")).not.toBeNull();
+  });
+
+  it("doesn't say it of a red tile, whose dot is red", () => {
+    const { container } = render(<Complication label="Sonarr" state="live" warn alert center="14" caption="this week" lines={["1 error"]} />);
+    expect(container.textContent).not.toContain("Worth a look");
+    expect(container.querySelector(".bg-status-down")).not.toBeNull();
+    expect(container.querySelector(".bg-status-warning")).toBeNull();
+  });
 });

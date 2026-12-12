@@ -13,7 +13,7 @@ import { guardVerdict } from "@/lib/vpn-guard";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
 import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
-import { integrationTrouble, TROUBLE_ORDER, type TroubleKind } from "./trouble";
+import { integrationTrouble, TROUBLE_ORDER, worthALook, type TroubleKind } from "./trouble";
 import { useViewerZone } from "@/components/PrefsProvider";
 
 // The Monitor's command deck (#520, after the health bar of #208 and #509):
@@ -50,7 +50,7 @@ function StatusCore({
   online,
   tone,
 }: {
-  entries: { label: string; state: ServiceState; alert: boolean }[];
+  entries: { label: string; state: ServiceState; alert: boolean; warn: boolean }[];
   online: number;
   tone: Tone;
 }) {
@@ -94,8 +94,9 @@ function StatusCore({
                 strokeWidth="7"
                 strokeDasharray={`${(slot - gap).toFixed(2)} ${(C - slot + gap).toFixed(2)}`}
                 strokeDashoffset={(-(i * slot) - gap / 2).toFixed(2)}
-                // Red where its tile's gauge is: answering, but with trouble.
-                className={`chart-motion ${e.alert ? "text-status-down" : STATE_ARC[e.state]}`}
+                // Red where its tile's gauge is: answering, but with trouble;
+                // amber where its trouble is all worth a look (#804).
+                className={`chart-motion ${e.alert ? "text-status-down" : e.warn ? TONE_TEXT.warn : STATE_ARC[e.state]}`}
               />
             ))
           )}
@@ -345,6 +346,20 @@ function hiddenFrom(rest: Problem[]): string {
   return `, from ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}`;
 }
 
+// The few problems the list shows (#804): the red first, up to five, and
+// only when every red one is shown, up to three worth a look after them, so
+// amber never takes the place of something that needs fixing. The rest are
+// named under them. Exported for the unit tests.
+const PROBLEM_CAP = 5;
+const AMBER_ROOM = 3;
+export function listedProblems(problems: Problem[]): { shown: Problem[]; rest: Problem[] } {
+  const allRed = problems.filter((p) => p.tone === "down");
+  const red = allRed.slice(0, PROBLEM_CAP);
+  const amber = allRed.length > PROBLEM_CAP ? [] : problems.filter((p) => p.tone === "warn").slice(0, Math.max(AMBER_ROOM, PROBLEM_CAP - red.length));
+  const shown = [...red, ...amber];
+  return { shown, rest: problems.filter((p) => !shown.includes(p)) };
+}
+
 // What the deck says is wrong, each linking to the page that shows it: a
 // VPN guard tripped, the TrueNAS alerts, any integration that can't be
 // reached (#509) or that answered and refused its key (#704), whatever
@@ -352,7 +367,8 @@ function hiddenFrom(rest: Problem[]): string {
 // torrents (#722). The judgement is integrationTrouble's, which the
 // Overview reads too. `attention` is the deck's red: anything red on the
 // list, so the ring, the verdict and the list agree. `degraded` is its
-// amber: an integration answering with old data, or torrents in error.
+// amber: an integration answering with old data, or anything amber on the
+// list (torrents in error, an *arr that can't fetch, #804).
 // Exported for the unit tests.
 export function deckTrouble(
   snapshot: MonitorSnapshot,
@@ -364,7 +380,12 @@ export function deckTrouble(
   problems: Problem[];
 } {
   const stale = snapshot.filter((e) => serviceState(e) === "stale").length;
-  const found = snapshot.flatMap((e) => integrationTrouble(e, now).map((t) => ({ ...t, entry: e })));
+  // A red integration's amber trouble isn't listed: it's red, and says why.
+  const found = snapshot.flatMap((e) => {
+    const all = integrationTrouble(e, now);
+    const isRed = all.some((t) => t.tone === "down");
+    return all.filter((t) => !isRed || t.tone === "down").map((t) => ({ ...t, entry: e }));
+  });
   const rank = (k: TroubleKind) => TROUBLE_ORDER.indexOf(k);
   // Red first, as only the first few show: then by kind, each kind in the
   // integrations' order.
@@ -377,7 +398,7 @@ export function deckTrouble(
   return {
     counts,
     attention: found.some((t) => t.tone === "down"),
-    degraded: stale > 0 || counts.errored > 0,
+    degraded: stale > 0 || found.some((t) => t.tone === "warn"),
     problems: sorted.map((t) => ({ tone: t.tone, message: t.message, source: t.entry.label, href: page(t.entry.id) })),
   };
 }
@@ -387,6 +408,8 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
     label: e.label,
     state: serviceState(e),
     alert: tileContent(e, now, "admin").alert === true,
+    warn: worthALook(e, now),
+    red: integrationTrouble(e, now).some((t) => t.tone === "down"),
   }));
   const n = (s: ServiceState) => entries.filter((x) => x.state === s).length;
   const live = n("live");
@@ -405,7 +428,7 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
         ? "All systems normal"
         : "No integrations connected";
   const showProblems = (attention || degraded) && problems.length > 0;
-  const PROBLEM_CAP = 5;
+  const listed = listedProblems(problems);
   const summary = attention
     ? [
         offline ? `${offline} offline` : null,
@@ -422,8 +445,12 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
   const trends = useTrends(snapshot);
   const { timezone } = useViewerZone();
   const vitals = vitalsOf(snapshot, now, trends, timezone);
+  // Live and worth a look counted apart, as the ring draws them (#804).
+  // Answering, but red or worth a look: counted apart from the live ones.
+  const red = entries.filter((x) => x.state === "live" && x.red).length;
+  const amber = entries.filter((x) => x.state === "live" && x.warn && !x.red).length;
   const legend: [ServiceState, number][] = [
-    ["live", live],
+    ["live", live - red - amber],
     ["stale", stale],
     ["unreachable", offline],
     ["disabled", disabled],
@@ -456,6 +483,18 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
                       </span>
                     </li>
                   )
+              )}
+              {red > 0 && (
+                <li className="inline-flex items-center gap-1.5">
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-status-down" />
+                  <span className="tabular-nums">{red} need fixing</span>
+                </li>
+              )}
+              {amber > 0 && (
+                <li className="inline-flex items-center gap-1.5">
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-status-warning" />
+                  <span className="tabular-nums">{amber} worth a look</span>
+                </li>
               )}
             </ul>
           </div>
@@ -494,7 +533,7 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
 
       {showProblems && (
         <ul className="divide-y divide-fg/[0.07] border-t border-fg/[0.07]">
-          {problems.slice(0, PROBLEM_CAP).map((p, i) => (
+          {listed.shown.map((p, i) => (
             <li key={`${p.href}-${i}`}>
               <Link href={p.href} className="flex items-center gap-3 px-6 py-3 transition-colors hover:bg-fg/[0.03] lg:px-8">
                 <span className={`shrink-0 ${TONE_TEXT[p.tone]}`}>
@@ -514,9 +553,9 @@ export default function CommandDeck({ snapshot, now }: { snapshot: MonitorSnapsh
               </Link>
             </li>
           ))}
-          {problems.length > PROBLEM_CAP && (
+          {listed.rest.length > 0 && (
             <li className="px-6 py-2.5 text-xs text-ink-50 lg:px-8">
-              and {problems.length - PROBLEM_CAP} more{hiddenFrom(problems.slice(PROBLEM_CAP))}
+              and {listed.rest.length} more{hiddenFrom(listed.rest)}
             </li>
           )}
         </ul>
