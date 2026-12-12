@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import localFont from "next/font/local";
 import { getSettings } from "@/lib/config";
-import { readPublicConfig } from "@/lib/api-auth";
+import { readConfigAs, readPublicConfig } from "@/lib/api-auth";
 import { DEFAULT_UI_SCALE } from "@/lib/layout";
 import { resolveIconUrl } from "@/lib/icons";
 import { serializeForScript } from "@/lib/serialize";
@@ -25,7 +25,7 @@ import { accountPrefsScript } from "@/lib/account-prefs-keys";
 import { PINS_SCRIPT } from "@/lib/prefs";
 import { readAccountPrefs, startBoardOf } from "@/lib/account-prefs";
 import { scheduleState, themeWithPack } from "@/lib/theme-schedule";
-import { boardDefaultTheme, boardForPath } from "@/lib/board-theme";
+import { boardDefaultTheme, boardForPath, viewAsPath } from "@/lib/board-theme";
 import type { ScheduleProps } from "@/components/prefs/useScheduledTheme";
 import { FONT_IDS } from "@/lib/fonts";
 import { PrefsProvider } from "@/components/PrefsProvider";
@@ -204,7 +204,14 @@ export default async function RootLayout({
   // layout doesn't re-render on a client-side move and the pin then stayed
   // on every page after it (#385).
   // `/` is a member's start board when they chose one (#643).
-  const board = boardForPath(requestHeaders.get("x-pathname"), config.boards, viewer, await startBoardOf(viewer));
+  // View as (#786) is a member's board, picked as they'd see it.
+  const pathname = requestHeaders.get("x-pathname");
+  const viewAs = isAdmin ? viewAsPath(pathname) : null;
+  const as = viewAs ? await readConfigAs(viewAs.account) : null;
+  const board =
+    viewAs && as
+      ? boardForPath(viewAs.path, as.config.boards, as.viewer, null)
+      : boardForPath(pathname, config.boards, viewer, await startBoardOf(viewer));
   const pinned = board?.theme ? boardDefaultTheme(settings.theme, board, gallery) : null;
 
   // Apply the effective theme before first paint — imperatively, so React never

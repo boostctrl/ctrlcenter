@@ -59,3 +59,16 @@ export function boardDefaultTheme<
   const pack = packByRef(gallery, board.theme);
   return pack ? themeWithPack(theme, pack) : theme;
 }
+
+// View as (#786): its address as the path to the board it shows, as
+// boardForPath reads one with the member's visibility, or null for any
+// other address. /admin/view-as/<account> is their home board, `/`.
+export function viewAsPath(pathname: string | null | undefined): { account: string; path: string } | null {
+  const m = pathname ? /^\/admin\/view-as\/([^/]+)(?:\/([^/]+))?\/?$/.exec(pathname) : null;
+  if (!m) return null;
+  try {
+    return { account: decodeURIComponent(m[1]), path: m[2] ? `/b/${m[2]}` : "/" };
+  } catch {
+    return null;
+  }
+}

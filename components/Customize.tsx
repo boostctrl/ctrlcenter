@@ -8,13 +8,17 @@ import { useMyDashboard } from "./PrefsProvider";
 // a signed-in member a way to hide apps and whole groups (#643), and any
 // other card on their home board (#716). Not the admin's layout editor,
 // which changes the board for everyone.
-const CustomizeContext = createContext<{ on: boolean; set: (on: boolean) => void }>({ on: false, set: () => {} });
+// `locked`: a board seen read-only (View as, #786), where nothing is
+// customized and nothing offers to.
+const CustomizeContext = createContext<{ on: boolean; set: (on: boolean) => void; locked?: boolean }>({ on: false, set: () => {} });
 
 export const useCustomize = () => useContext(CustomizeContext);
 
-export function CustomizeProvider({ children }: { children: ReactNode }) {
+const LOCKED = { on: false, set: () => {}, locked: true };
+
+export function CustomizeProvider({ locked = false, children }: { locked?: boolean; children: ReactNode }) {
   const [on, set] = useState(false);
-  return <CustomizeContext.Provider value={{ on, set }}>{children}</CustomizeContext.Provider>;
+  return <CustomizeContext.Provider value={locked ? LOCKED : { on, set }}>{children}</CustomizeContext.Provider>;
 }
 
 // Says Customize is on, and ends it. `cards`: on the account's home board,

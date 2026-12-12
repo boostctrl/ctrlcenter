@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { boardDefaultTheme, boardForPath } from "./board-theme";
+import { boardDefaultTheme, boardForPath, viewAsPath } from "./board-theme";
 import { THEME_PACKS, resolveThemeGallery } from "./theme";
 import { settingsSchema } from "./schema";
 import { ADMIN_VIEW } from "./visibility";
@@ -71,5 +71,15 @@ describe("boardDefaultTheme (#337)", () => {
     // A pack of the admin's own by key, and by its name from an older config.
     expect(boardDefaultTheme(theme, { theme: "custom-ab12cd34" }, gallery).design).toBe("paper");
     expect(boardDefaultTheme(theme, { theme: "Mine" }, gallery).preset).toBe("custom-ab12cd34");
+  });
+});
+
+describe("View as's board (#786)", () => {
+  it("reads its address as the board's path", () => {
+    expect(viewAsPath("/admin/view-as/jordan")).toEqual({ account: "jordan", path: "/" });
+    expect(viewAsPath("/admin/view-as/jordan/family/")).toEqual({ account: "jordan", path: "/b/family" });
+    expect(viewAsPath("/admin/people")).toBeNull();
+    expect(viewAsPath("/admin/view-as/jordan/a/b")).toBeNull();
+    expect(viewAsPath(null)).toBeNull();
   });
 });

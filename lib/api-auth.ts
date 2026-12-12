@@ -224,6 +224,39 @@ export async function readPublicConfig(request?: NextRequest, opts: { held?: boo
 }> {
   const config = await readConfigInternal();
   const viewer = opts.visitor ? null : request ? await viewerOf(request, config.auth) : await viewerFromCookies(config.auth, opts);
+  return publicConfigFor(config, viewer);
+}
+
+export type PublicConfig = Awaited<ReturnType<typeof readPublicConfig>>;
+
+// View as (#786): the public config as a member would read it, for the
+// signed-in admin to look at their board read-only. Null for anyone but
+// an admin, and for an account that isn't there or is an admin itself (an
+// admin sees everything already). The viewer it hands back stands in for
+// the member with no session of theirs: nothing reads it but the page's
+// visibility rules, and nothing of theirs (their preferences, their
+// notifications) is read for it.
+export async function readConfigAs(accountId: string): Promise<PublicConfig | null> {
+  const config = await readConfigInternal();
+  const admin = await viewerFromCookies(config.auth);
+  if (!admin?.isAdmin) return null;
+  const account = findAccount(config.auth, accountId);
+  if (!account || account.role === "admin") return null;
+  const session: SessionRecord = {
+    id: `view-as:${account.id}`,
+    createdAt: 0,
+    lastSeenAt: 0,
+    ip: null,
+    userAgent: "",
+    https: false,
+    forwarded: null,
+    reauthAt: 0,
+    account: account.id,
+  };
+  return publicConfigFor(config, { session, account, isAdmin: false });
+}
+
+function publicConfigFor(config: Config, viewer: Viewer | null) {
   const isAdmin = viewer?.isAdmin === true;
   const safe = stripSecrets(stripAuth(config));
   const apps = visibleTo(safe.apps, viewer);

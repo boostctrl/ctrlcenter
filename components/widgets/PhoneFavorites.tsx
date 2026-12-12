@@ -8,6 +8,7 @@ import type { AppItem } from "@/lib/schema";
 // with Customize beside the title, which puts a pin on every app (#633).
 // There even before anything is pinned, since that is where pinning starts.
 export default function PhoneFavorites({ apps, showTitle }: { apps: AppItem[]; showTitle: boolean }) {
+  const { locked } = useCustomize();
   return (
     <div className="md:hidden">
       <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
@@ -15,7 +16,7 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: AppItem[]; s
         <CustomizeToggle />
       </div>
       {apps.length === 0 ? (
-        <p className="text-sm text-ink-60">Nothing pinned yet. Press Customize, then the star on an app.</p>
+        <p className="text-sm text-ink-60">{locked ? "Nothing pinned." : "Nothing pinned yet. Press Customize, then the star on an app."}</p>
       ) : (
         <ul className="grid grid-cols-4 gap-1">
           {apps.map((app) => (
@@ -37,7 +38,8 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: AppItem[]; s
 // Customize, beside the Favorites title: on a phone here, on a larger
 // screen in the title's place for an action (#643).
 export function CustomizeToggle() {
-  const { on, set } = useCustomize();
+  const { on, set, locked } = useCustomize();
+  if (locked) return null;
   return (
     <button
       type="button"
