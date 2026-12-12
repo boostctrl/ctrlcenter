@@ -196,7 +196,7 @@ function useNumberInput(props: NumberProps) {
   // Only an optional field is ever handed null.
   const emit = props.onChange as (value: number | null) => void;
   const id = useId();
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<{ text: string; seq: number } | null>(null);
   // The raw text while the admin types, with the stored value it belongs to:
   // when the value changes under it (a city search sets the coordinates), the
   // text is dropped for the new value.
@@ -208,7 +208,7 @@ function useNumberInput(props: NumberProps) {
     typed !== null && (Number.isNaN(typed) || !accepts(typed, spec)) ? rangeMessage(spec) : null;
 
   const onInput = (raw: string) => {
-    setAnnouncement("");
+    setAnnouncement(null);
     const n = readNumber(raw);
     if (n === null && optional) {
       setDraft({ text: raw, value: null });
@@ -219,7 +219,7 @@ function useNumberInput(props: NumberProps) {
     } else if (clampOnInput && n !== null && max !== undefined && n > max && n > 0) {
       // Over the top, where more digits only take it further: stop at the top.
       setDraft({ text: String(max), value: max });
-      setAnnouncement(`At most ${max}.`);
+      setAnnouncement((prev) => ({ text: `At most ${max}.`, seq: (prev?.seq ?? 0) + 1 }));
       if (max !== value) emit(max);
     } else {
       setDraft({ text: raw, value });
@@ -231,7 +231,7 @@ function useNumberInput(props: NumberProps) {
       const settled = n === null || Number.isNaN(n) ? null : settle(n, spec);
       if (settled !== null && settled !== value) emit(settled);
     }
-    setAnnouncement("");
+    setAnnouncement(null);
     setDraft(null);
   };
 
@@ -249,7 +249,7 @@ function useNumberInput(props: NumberProps) {
     },
     "aria-invalid": error ? true : undefined,
   };
-  return { id, errorId: `${id}-error`, hintId: `${id}-hint`, error, announcement, input };
+  return { id, errorId: `${id}-error`, hintId: `${id}-hint`, error, announcement: clampOnInput ? announcement : null, input };
 }
 
 const describedBy = (...ids: (string | false | null | undefined)[]) =>
@@ -288,9 +288,7 @@ export function NumberField({
           {hint}
         </p>
       )}
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
+      {announcement && (<p key={announcement.seq} role="status" className="sr-only">{announcement.text}</p>)}
     </div>
   );
 }
@@ -324,9 +322,7 @@ export function NumberRow({
           {error}
         </p>
       )}
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
+      {announcement && (<p key={announcement.seq} role="status" className="sr-only">{announcement.text}</p>)}
     </div>
   );
 }
