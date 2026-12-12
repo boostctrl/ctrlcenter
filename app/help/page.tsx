@@ -38,7 +38,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <SiteBar site={pub} current="help" here="/help" />
-      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-10 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
+      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-10 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div className="flex flex-col gap-5">
           <div>
             <h1 className="text-4xl font-bold tracking-tight">Help</h1>

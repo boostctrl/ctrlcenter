@@ -230,11 +230,23 @@ function Corner({ place, exit, pointerHeld }: { place: Place; exit: string; poin
       onContextMenu={(e) => e.preventDefault()}
       className={`group pointer-events-none fixed z-50 flex h-20 w-20 p-1.5 opacity-0 outline-none select-none focus-visible:opacity-100 ${place} ${pointerHeld ? "items-center justify-center" : TUCKED[place]} ${holding ? "opacity-100" : ""}`}
     >
-      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden className={`-rotate-90 ${pointerHeld ? "" : "size-7"}`}>
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden className={`-rotate-90 ${pointerHeld ? "" : "size-9"}`}>
         {/* The ring a keyboard rests on is all there is to say where it is,
-            so it's drawn to be seen (#905: a faint grey circle); under a
-            finger, which knows where it is, it stays a faint track. */}
-        <circle cx="22" cy="22" r="18" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="4" className="group-focus-visible:[stroke-opacity:0.8]" />
+            so it's drawn to be seen (#905: a faint grey circle; #947: a
+            thin one, still easy to miss), in the text's own colour, whole
+            and thick, on a disc of the page's; under a finger, which knows
+            where it is, it stays a faint track. */}
+        <circle cx="22" cy="22" r="20" className="fill-transparent group-focus-visible:fill-[var(--background)]" />
+        <circle
+          cx="22"
+          cy="22"
+          r="18"
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity="0.25"
+          strokeWidth="4"
+          className="group-focus-visible:[stroke-opacity:1] group-focus-visible:[stroke-width:5.5]"
+        />
         <circle
           cx="22"
           cy="22"

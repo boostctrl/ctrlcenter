@@ -144,7 +144,7 @@ export default function SetupWizard({
   const props: StepProps = { settings, onSave, saving, onImport: () => void finish(IMPORTER) };
 
   return (
-    <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-6 px-6 pt-12 pb-24">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-6 px-6 pt-12 pb-24">
       <ReauthDialog />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

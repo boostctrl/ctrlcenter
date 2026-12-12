@@ -1410,6 +1410,12 @@ html[data-kiosk][data-idle] * {
    whatever the board has there (#905: the first digit of the ambient
    view's clock, as the corner's ring had). It's tucked into the corner
    itself, small, in the margin every board keeps. */
+/* Skip to content moves the focus to the page's <main> (tabIndex -1, #947:
+   it stayed on the page's body, so the next Tab started over). Reached so,
+   it draws no ring of its own: what's in it is what's focused next. */
+#main-content:focus {
+  outline: none;
+}
 html[data-kiosk] .skip-link:focus {
   top: 2px;
   left: 2px;

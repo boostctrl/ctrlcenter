@@ -274,6 +274,10 @@ here.
 
 ### Fixed
 
+- **Skip to content takes the focus to the page's content**, so the next
+  Tab goes on from there; it stayed at the top of the page. On a kiosk, a
+  corner's ring for the keyboard is larger and darker, and "Nothing on this
+  week" is no louder than the date over it. (#947)
 - **An app's name shows on a phone in Admin → Apps** when it's private and
   not monitored, as an imported one is: the two labels pushed the name out
   of sight, and now go under it. (#756)
