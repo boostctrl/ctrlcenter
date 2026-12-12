@@ -2,12 +2,17 @@
 # critical Next.js advisory. Updates target develop (main only moves at
 # release time) and go through the same CI gate as any change.
 version: 2
+# Each update waits a week after its release (cooldown) before Dependabot
+# proposes it, so a hijacked release is usually caught and pulled before it
+# reaches us. Security updates don't wait.
 updates:
   - package-ecosystem: npm
     directory: /
     target-branch: develop
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       # Routine bumps in one PR, merged once CI passes on it
@@ -35,6 +40,8 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -44,6 +51,8 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -55,6 +64,8 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: node
         update-types: [version-update:semver-major]
