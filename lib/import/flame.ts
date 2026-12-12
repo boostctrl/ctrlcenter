@@ -6,7 +6,7 @@
 // their own and have no counterpart here.
 //
 // The database is untrusted: it's opened read-only from a temporary copy,
-// only Flame's three tables are read, with fixed queries and no more rows
+// with its schema untrusted, only Flame's three plain tables are read, with fixed queries and no more rows
 // than one import brings in, and every name and address is checked as the
 // other readers check theirs. Server-only.
 import fs from "node:fs";
@@ -83,6 +83,10 @@ function readDatabase(bytes: Uint8Array, uploads: Map<string, Buffer> | null, to
     const file = path.join(dir, "db.sqlite");
     fs.writeFileSync(file, bytes, { mode: 0o600 });
     db = new DatabaseSync(file, { readOnly: true });
+    // A schema from someone else is given no trust: its functions don't run
+    // on reading, and it can't rewrite itself.
+    db.exec("PRAGMA trusted_schema = OFF");
+    db.enableDefensive(true);
     // Flame's three, as plain tables: not a view, nor a virtual table,
     // whose module would run on reading.
     const tables = db
@@ -91,6 +95,10 @@ function readDatabase(bytes: Uint8Array, uploads: Map<string, Buffer> | null, to
     if (tables.length !== 3 || tables.some((t) => /^\s*create\s+virtual/i.test(t.sql ?? ""))) {
       return { error: "It's a SQLite database, but not Flame's: it has no apps, categories or bookmarks." };
     }
+    // Nor a generated column, whose expression runs on every row read: one
+    // can ask for a gigabyte, or for minutes of work. Flame has none.
+    const generated = tables.some((t) => (db!.prepare(`PRAGMA table_xinfo(${t.name})`).all() as { hidden: number }[]).some((c) => c.hidden === 2 || c.hidden === 3));
+    if (generated) return { error: "It's a SQLite database, but not Flame's: it has no apps, categories or bookmarks." };
     const columns = (t: string) => new Set((db!.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name));
     const ordered = (t: string) => (columns(t).has("orderId") ? `${t}.orderId IS NULL, ${t}.orderId, ${t}.rowid` : `${t}.rowid`);
     const rows = (t: Table, max: number): { rows: Row[]; total: number } => {

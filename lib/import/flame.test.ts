@@ -87,7 +87,7 @@ describe("Flame's database (#756)", () => {
     expect(p.cardFor).toBeUndefined();
   });
 
-  it("refuses a SQLite file that isn't Flame's, one with a view in a table's place, and a broken one", () => {
+  it("refuses a SQLite file that isn't Flame's, one with a view in a table's place or a generated column, and a broken one", () => {
     const other = database(() => {}, "CREATE TABLE things (id INTEGER);");
     expect(preview("other.db", other).files[0].error).toMatch(/not Flame's/);
     const viewed = database(
@@ -95,6 +95,14 @@ describe("Flame's database (#756)", () => {
       SCHEMA.replace(/CREATE TABLE bookmarks[\s\S]*$/, "CREATE TABLE b (x); CREATE VIEW bookmarks AS SELECT * FROM b;")
     );
     expect(preview("view.db", viewed).files[0].error).toMatch(/not Flame's/);
+    // A generated column runs its expression on every read. This one is
+    // cheap, but a crafted database can ask for a gigabyte with the same
+    // printf.
+    const generated = database(
+      (db) => app(db, { name: "Sonarr", url: "http://sonarr.lan" }),
+      SCHEMA.replace(/CREATE TABLE apps \(/, "CREATE TABLE apps (big AS (length(printf('%.*c', 10, 'x'))), ")
+    );
+    expect(preview("generated.db", generated).files[0].error).toMatch(/not Flame's/);
     const broken = Buffer.concat([sample().subarray(0, 100), Buffer.alloc(2000, 7)]);
     expect(preview("broken.db", broken).files[0].as).toBeNull();
     expect(preview("random.db", Buffer.from("not a database at all")).files[0].error).toBe("It isn't a file CtrlCenter can import.");
