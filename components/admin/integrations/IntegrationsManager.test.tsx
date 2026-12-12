@@ -140,6 +140,27 @@ describe("Integrations: the cards (#586)", () => {
     expect(cards()).toEqual(["Sonarr 4K"]);
   });
 
+  // #804: an *arr that can't fetch was grey with a green dot, and left out
+  // of Problems.
+  it("shows an integration whose trouble is all amber as worth a look, under Problems", async () => {
+    const user = userEvent.setup();
+    const hd = integrationSchema.parse({ id: "sonarr", type: "sonarr", name: "Sonarr", url: "http://sonarr.lan:8989", apiKey: SECRET_PLACEHOLDER });
+    const warning = {
+      ...base,
+      id: "sonarr",
+      type: "sonarr",
+      label: "Sonarr",
+      data: { upcoming: [], recent: [], health: [{ type: "warning", message: "Indexer Nyaa is unavailable due to failures for more than 6 hours" }] },
+    } as unknown as MonitorEntry;
+    mount([sonarr, nas, hd], <IntegrationsPage snapshot={[...SNAPSHOT, warning]} />);
+    const card = document.querySelector<HTMLElement>('[data-card][aria-label="Sonarr"]')!;
+    expect(card.textContent).toContain("· Worth a look");
+    expect(card.textContent).toContain("1 warning");
+    expect(document.querySelector<HTMLElement>('[data-card][aria-label="NAS"]')!.textContent).not.toContain("Worth a look");
+    await user.click(screen.getByRole("button", { name: "Problems 2" }));
+    expect([...cards()].sort()).toEqual(["Sonarr", "Sonarr 4K"]);
+  });
+
   it("opens the integration an old card link named", async () => {
     window.history.replaceState(null, "", "/admin/integrations#settings-card-sonarr-4k");
     mount();

@@ -28,6 +28,7 @@ import { useViewerZone } from "@/components/PrefsProvider";
 import CommandDeck from "@/components/monitor/CommandDeck";
 import Complication from "@/components/monitor/Complication";
 import { tileContent } from "@/components/monitor/glances";
+import { worthALook } from "@/components/monitor/trouble";
 import { LiveDot } from "@/components/monitor/kit";
 import { sinceLabel } from "@/components/monitor/state";
 import { useAdmin } from "../AdminContext";
@@ -297,8 +298,14 @@ export default function IntegrationsManager({
   const ordered = orderIntegrations(integrations, moving ?? settings.settings.integrationOrder);
   const cards = ordered.map((i) => {
     const entry = byId.get(i.id);
-    const content = entry ? tileContent(entry, now, "admin", timezone) : null;
-    return { integration: i, entry, content, problem: !!content && (content.state === "unreachable" || content.state === "stale" || content.alert === true) };
+    // Amber when its trouble is all worth a look (#804), and a problem too.
+    const content = entry ? { ...tileContent(entry, now, "admin", timezone), warn: worthALook(entry, now) } : null;
+    return {
+      integration: i,
+      entry,
+      content,
+      problem: !!content && (content.state === "unreachable" || content.state === "stale" || content.alert === true || content.warn),
+    };
   });
   const problems = cards.filter((c) => c.problem).length;
   const [view, setView] = useState<"all" | "problems">("all");
@@ -737,7 +744,12 @@ export default function IntegrationsManager({
             "It gets a card once connected."
           ) : (
             <>
-              {content && <LiveDot state={content.state === "stale" ? "stale" : content.state === "live" ? "live" : "unreachable"} />}
+              {content && (
+                <LiveDot
+                  state={content.state === "stale" ? "stale" : content.state === "live" ? "live" : "unreachable"}
+                  warn={!!entry && worthALook(entry, now)}
+                />
+              )}
               <span className="truncate">
                 {label === meta.label ? meta.tagline : `${meta.label} · ${meta.tagline}`}
                 {hostOf(draft.url) ? ` · ${hostOf(draft.url)}` : ""}

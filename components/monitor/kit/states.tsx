@@ -66,13 +66,15 @@ export function StaleNotice({ error, since }: { error: string | null; since: str
 
 // The status dot, pulsing while data is flowing so the page reads as live
 // (stilled with the rest of the app's motion).
-export function LiveDot({ state }: { state: ServiceState }) {
+// `warn`: live, but worth a look (#804): amber, and still.
+export function LiveDot({ state, warn = false }: { state: ServiceState; warn?: boolean }) {
+  const amber = warn && state === "live";
   return (
     <span aria-hidden className="relative flex h-2 w-2">
-      {state === "live" && (
+      {state === "live" && !amber && (
         <span className={`absolute inline-flex h-full w-full rounded-full opacity-60 motion-safe:animate-ping ${STATE_DOT[state]}`} />
       )}
-      <span className={`relative inline-flex h-2 w-2 rounded-full ${STATE_DOT[state]}`} />
+      <span className={`relative inline-flex h-2 w-2 rounded-full ${amber ? "bg-status-warning" : STATE_DOT[state]}`} />
     </span>
   );
 }

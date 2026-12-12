@@ -144,17 +144,20 @@ export function Integrations() {
           glance. <strong>Connect a service</strong> asks for its address
           and its key or login, with a test-connection button. A command
           deck at the top reads the whole system at once: a ring
-          with one arc per service, green when it&apos;s fine and red when
-          it needs a look, beside the totals across your services and a
-          list of what needs attention, each linking to the page that
-          explains it. Under it sits a card per service, with{" "}
+          with one arc per service, green when it&apos;s fine, amber when
+          something is worth a look (a Sonarr whose indexer is unavailable,
+          a torrent in error) and red when it needs fixing, beside the
+          totals across your services and a list of what needs attention,
+          each linking to the page that explains it. A card&apos;s dot goes
+          amber the same way, and says <em>Worth a look</em>. Under it
+          sits a card per service, with{" "}
           <strong>Open</strong> for its own page and{" "}
           <strong>Configure</strong>, which opens its settings right under
           its row: its connection, the alerts it can send, and whether
           actions are allowed. Changes there save as you make them, and a
           stored key or password is never shown again: leave the field blank
           to keep it, or type to replace it. <strong>Problems</strong>{" "}
-          narrows the cards to the ones that need a look. The cards start
+          narrows the cards to the red and amber ones. The cards start
           out by kind (network, then storage and containers, then media, then
           downloads);
           drag one by the grip at the bottom left of its card to put it

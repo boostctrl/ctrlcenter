@@ -8,6 +8,7 @@ import type { InstanceOf, Integration } from "../schema";
 import { getMonitorSnapshot } from "../monitor";
 import { integrationLabels } from "../services/ids";
 import { tileContent, type TileContent } from "@/components/monitor/glances";
+import { worthALook } from "@/components/monitor/trouble";
 
 export type IntegrationTile = TileContent & {
   // The integration's name, as the Monitor and admin call it.
@@ -40,6 +41,10 @@ export async function integrationTiles(
     if (!entry) continue;
     out[w.id] = {
       ...tileContent(entry, now, w.visibility === "public" ? "public" : "admin", timeZone),
+      // Amber as the admin's card is (#804). Not on a public tile: what a
+      // signed-out visitor learns of a service's health is the maintainer's
+      // call (asked on #804).
+      ...(w.visibility !== "public" && worthALook(entry, now) ? { warn: true } : {}),
       label: labels[entry.id],
       ...(isAdmin ? { href: integrationPath(entry.id) } : {}),
     };

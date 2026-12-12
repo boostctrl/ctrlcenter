@@ -205,6 +205,21 @@ describe("integrationTiles", () => {
     expect(JSON.stringify(out.pub)).not.toContain("LEAK");
   });
 
+  // #804: the board's Sonarr tile showed a green dot with an indexer down.
+  it("marks a signed-in tile whose trouble is all amber, and leaves a public one as it was", async () => {
+    const warning = { upcoming: [], recent: [], health: [{ type: "warning", message: L("Indexer Nyaa is unavailable") }] };
+    getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map((i) => ({ ...entry(i), data: warning })));
+    const out = await integrationTiles([tile("pub", "sonarr", "public"), tile("priv", "sonarr", "admin")], [sonarr], { isAdmin: true, now: NOW });
+    expect(out.pub.warn).toBeUndefined();
+    expect(out.pub.lines).not.toContain("1 warning");
+    expect(JSON.stringify(out.pub)).not.toContain("LEAK");
+    expect(out.priv.warn).toBe(true);
+    // The fixtures' Sonarr has a health error: red, not amber.
+    getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map(entry));
+    const red = await integrationTiles([tile("pub", "sonarr", "public")], [sonarr], { isAdmin: false, now: NOW });
+    expect(red.pub.warn).toBeUndefined();
+  });
+
   it("skips a tile with no integration picked, or a gone one, without polling", async () => {
     const out = await integrationTiles([tile("a", "", "public"), tile("b", "gone", "public")], [sonarr], {
       isAdmin: true,
