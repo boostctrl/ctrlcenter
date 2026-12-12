@@ -1,6 +1,6 @@
 ---
 title: Move from another dashboard
-description: Bring your apps, checks and alerts into CtrlCenter from Homepage, Dashy, Homer, Heimdall, Uptime Kuma or your browser.
+description: Bring your apps, checks and alerts into CtrlCenter from Homepage, Dashy, Homer, Heimdall, Flame, Uptime Kuma or your browser.
 ---
 
 CtrlCenter reads other dashboards' own files. Nothing you already have is replaced, and you choose what comes in.
@@ -16,12 +16,14 @@ CtrlCenter reads other dashboards' own files. Nothing you already have is replac
 | **Dashy** | `conf.yml` | Apps by section, with their checks |
 | **Homer** | `config.yml` | Apps, the top links as bookmarks, and some integrations |
 | **Heimdall** | `HeimdallExport.json`, from its settings | Apps, grouped by their first tag |
+| **Flame** | `db.sqlite` from its `data` folder, or a zip of the whole folder | Apps in Flame's order, in a group called Apps, with a card for them on the home page if you like, and bookmarks grouped by category. The zip brings the icons you uploaded to Flame too. |
 | **Uptime Kuma** | The JSON from **Settings → Backup** | Checks, and the notifications CtrlCenter can send too |
 | **A browser** | The HTML file its bookmarks export to | Bookmarks, by folder |
 
 ## After importing
 
 - **Check who sees them.** Imported apps are only for people who sign in. To show them to everyone, press **Select** in **Admin → Apps**, tick them, and use **Who sees them**.
+- **Flame's public items.** Flame showed most things to everyone; here they come in for members, like every import, unless you tick **Show them to everyone** in the preview.
 - **Homepage's variables.** A key written `{{HOMEPAGE_VAR_NAME}}` comes in as `${HOMEPAGE_VAR_NAME}`. Give CtrlCenter's container the same variable, in the `environment:` list of its Compose file (in `.env` alone, it isn't passed on).
 - **Uptime Kuma's checks** come in without a tile on the dashboard. Turn on **On boards** for any you want there.
 - **Uptime Kuma's push monitors** have to be added by hand, as the address to call is a new one.

@@ -86,7 +86,7 @@ const SETTINGS: Row[] = [
   ["Recent activity", "security", "Recent activity", "security log audit sign-ins"],
   ["Export the configuration", "backup", "Export", "download backup json secrets"],
   ["Import a configuration", "backup", "Import", "restore upload"],
-  ["Bring in from another dashboard", "backup", "Bring in from another dashboard", "import migrate move from homepage dashy homer heimdall uptime kuma browser bookmarks"],
+  ["Bring in from another dashboard", "backup", "Bring in from another dashboard", "import migrate move from homepage dashy homer heimdall flame uptime kuma browser bookmarks"],
   ["Your password", "account", null, "change password"],
   ["Two-factor authentication", "account", null, "2fa totp authenticator app codes"],
   ["Passkeys", "account", null, "webauthn fingerprint face security key"],

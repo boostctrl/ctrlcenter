@@ -8,7 +8,7 @@ import { SERVICE_META } from "@/lib/services/ids";
 import { CHANNEL_LABELS } from "@/lib/alert-channels";
 import type { CheckType } from "@/lib/status";
 import type { AlertType } from "@/lib/schema/alerts";
-import { MAX_IMPORT_FILES, type ImportFile, type ImportPreview } from "@/lib/import/types";
+import { BINARY_IMPORT, IMPORTED_ICON, MAX_IMPORT_BINARY_BYTES, MAX_IMPORT_FILES, type ImportFile, type ImportPreview } from "@/lib/import/types";
 import { MAX_INTEGRATIONS } from "@/lib/schema/integrations";
 import { Button, Card, TextArea, subCardClasses } from "./ui";
 import { useToast } from "./Toast";
@@ -87,8 +87,20 @@ function detail(kind: Kind, item: ImportPreview[Kind][number]): string {
   return [label, (c.url ? host(c.url) : "") || c.smtp?.to || ""].filter(Boolean).join(" · ");
 }
 
-const iconOf = (kind: Kind, item: ImportPreview[Kind][number]): string =>
-  kind === "integrations" ? SERVICE_META[(item as ImportPreview["integrations"][number]).type].icon : ((item as { icon?: string }).icon ?? "");
+// An icon that came with the files (#756) shows from the preview's copy.
+const iconOf = (kind: Kind, item: ImportPreview[Kind][number], icons: Record<string, string>): string => {
+  if (kind === "integrations") return SERVICE_META[(item as ImportPreview["integrations"][number]).type].icon;
+  const icon = (item as { icon?: string }).icon ?? "";
+  return icon.startsWith(IMPORTED_ICON) ? (icons[icon.slice(IMPORTED_ICON.length)] ?? "") : icon;
+};
+
+// A file's bytes as base64, for a Flame database or a zip of its folder.
+async function base64Of(f: File): Promise<string> {
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(out);
+}
 
 const labelOf = (kind: Kind, item: ImportPreview[Kind][number]): string =>
   item.name || (kind === "integrations" ? SERVICE_META[(item as ImportPreview["integrations"][number]).type].label : "Unnamed");
@@ -98,7 +110,8 @@ const labelOf = (kind: Kind, item: ImportPreview[Kind][number]): string =>
 const ADDED_KEY = "ctrlcenter:imported";
 // `cards`: Applications cards put on the home board (#778).
 // `layoutNote`: why the home page was left as it was, when asked (#778).
-type AddedCounts = Record<Kind, number> & { cards?: number; layoutNote?: string };
+// `iconNote`: icons that came with the files and didn't fit (#756).
+type AddedCounts = Record<Kind, number> & { cards?: number; layoutNote?: string; iconNote?: string };
 
 function readAdded(): AddedCounts | null {
   try {
@@ -106,7 +119,7 @@ function readAdded(): AddedCounts | null {
     sessionStorage.removeItem(ADDED_KEY);
     const v = raw ? (JSON.parse(raw) as Partial<AddedCounts>) : null;
     if (!v) return null;
-    return { apps: v.apps ?? 0, bookmarks: v.bookmarks ?? 0, integrations: v.integrations ?? 0, channels: v.channels ?? 0, cards: v.cards ?? 0, layoutNote: v.layoutNote };
+    return { apps: v.apps ?? 0, bookmarks: v.bookmarks ?? 0, integrations: v.integrations ?? 0, channels: v.channels ?? 0, cards: v.cards ?? 0, layoutNote: v.layoutNote, iconNote: v.iconNote };
   } catch {
     return null;
   }
@@ -138,6 +151,7 @@ function AddedNote({ counts, checksOn, alertsOn }: { counts: AddedCounts; checks
     <div ref={ref} tabIndex={-1} role="status" className={`${subCardClasses} flex flex-col gap-2 p-4 text-sm outline-none`}>
       <p className="font-medium text-ink-90">Added {addedLine(counts)}.</p>
       {counts.layoutNote && <p className="text-ink-70">{counts.layoutNote}</p>}
+      {counts.iconNote && <p className="text-ink-70">{counts.iconNote}</p>}
       {(places.length > 0 || !!counts.cards) && (
         <p className="flex flex-wrap gap-x-4 gap-y-1">
           {!!counts.cards && (
@@ -195,12 +209,30 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
   const [picked, setPicked] = useState<Set<string>>(new Set());
   // Homepage's layout on the home board, a card per group (#778).
   const [layout, setLayout] = useState(false);
+  // A card on the home page for Flame's apps (#756), and keeping what Flame
+  // showed to everyone so.
+  const [card, setCard] = useState(true);
+  const [everyone, setEveryone] = useState(false);
 
   async function choose(e: ChangeEvent<HTMLInputElement>) {
     const chosen = [...(e.target.files ?? [])];
     e.target.value = "";
-    const read = await Promise.all(chosen.map(async (f) => ({ name: f.name, text: await f.text() })));
-    setFiles((now) => [...now.filter((f) => !read.some((r) => r.name === f.name)), ...read].slice(0, MAX_IMPORT_FILES));
+    // A database or a zip goes as its bytes (#756), one at a time.
+    const binary = chosen.filter((f) => BINARY_IMPORT.test(f.name));
+    const big = binary.filter((f) => f.size > MAX_IMPORT_BINARY_BYTES);
+    if (big.length > 0) toast(`${big[0].name} is too big to import: ${MAX_IMPORT_BINARY_BYTES / 1024 / 1024} MB at most.`, "error");
+    const keep = binary.filter((f) => !big.includes(f)).at(-1);
+    if (binary.length - big.length > 1 || (keep && files.some((f) => f.data !== undefined && f.name !== keep.name))) {
+      toast(`One database or zip at a time: reading ${keep?.name} in its place.`, "error");
+    }
+    const read: ImportFile[] = await Promise.all(
+      chosen
+        .filter((f) => !BINARY_IMPORT.test(f.name) || f === keep)
+        .map(async (f) => (f === keep ? { name: f.name, text: "", data: await base64Of(f) } : { name: f.name, text: await f.text() }))
+    );
+    setFiles((now) =>
+      [...now.filter((f) => !read.some((r) => r.name === f.name) && !(keep && f.data !== undefined)), ...read].slice(0, MAX_IMPORT_FILES)
+    );
   }
 
   async function read() {
@@ -227,6 +259,8 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
       setPreview(p);
       // What isn't here yet starts picked.
       setLayout(false);
+      setCard(true);
+      setEveryone(false);
       setPicked(new Set(KINDS.flatMap(({ kind }) => p[kind].filter((i) => !i.exists).map((i) => i.ref))));
     } catch {
       toast("Couldn't read those files", "error");
@@ -244,9 +278,20 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
 
   async function add() {
     if (!preview) return;
+    const chosen = Object.fromEntries(KINDS.map(({ kind }) => [kind, preview[kind].filter((i) => picked.has(i.ref))]));
+    // The icons that came with the files, for the picked items using them.
+    const used = new Set(
+      [...chosen.apps, ...chosen.bookmarks]
+        .map((i) => (i as { icon: string }).icon)
+        .filter((icon) => icon.startsWith(IMPORTED_ICON))
+        .map((icon) => icon.slice(IMPORTED_ICON.length))
+    );
     const body = {
-      ...Object.fromEntries(KINDS.map(({ kind }) => [kind, preview[kind].filter((i) => picked.has(i.ref))])),
+      ...chosen,
       layout: layout && layoutGroups.length > 1,
+      ...(card && cardOffered ? { card: preview.cardFor } : {}),
+      everyone: everyone && shownToAll > 0,
+      icons: Object.fromEntries(Object.entries(preview.icons ?? {}).filter(([k]) => used.has(k))),
     };
     setAdding(true);
     try {
@@ -295,6 +340,13 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
   const pickedOnBoards = preview ? preview.apps.filter((a) => picked.has(a.ref) && a.onBoards !== false) : [];
   const pickedGroups = new Set(pickedOnBoards.map((a) => a.group.trim().toLowerCase()));
   // An app picked in no group would have no card: no offer then.
+  // Flame's apps' group, when picked apps are in it and the home page
+  // doesn't show it (#756).
+  const cardOffered = !!preview?.cardFor && pickedGroups.has(preview.cardFor.trim().toLowerCase());
+  // Picked items the source showed to everyone (#756).
+  const shownToAll = preview
+    ? [...preview.apps, ...preview.bookmarks].filter((i) => picked.has(i.ref) && (i as { everyone?: boolean }).everyone).length
+    : 0;
   const layoutGroups = pickedGroups.has("")
     ? []
     : (preview?.layoutGroups ?? []).filter((g) => pickedGroups.has(g.trim().toLowerCase()));
@@ -302,7 +354,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
   return (
     <Card
       title="Bring in from another dashboard"
-      intro="Homepage, Dashy, Homer or Heimdall, a browser's exported bookmarks, or an Uptime Kuma backup: their apps, bookmarks, integrations, checks and alert channels. You choose what to add before anything is saved, and nothing here is replaced."
+      intro="Homepage, Dashy, Homer, Heimdall or Flame, a browser's exported bookmarks, or an Uptime Kuma backup: their apps, bookmarks, integrations, checks and alert channels. You choose what to add before anything is saved, and nothing here is replaced."
     >
       {done && !preview && <AddedNote counts={done} checksOn={checksOn} alertsOn={alertsOn} />}
       {!preview ? (
@@ -315,7 +367,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
               ref={fileRef}
               type="file"
               multiple
-              accept=".yaml,.yml,.json,.html,.htm,.txt"
+              accept=".yaml,.yml,.json,.html,.htm,.txt,.sqlite,.sqlite3,.db,.zip"
               onChange={choose}
               aria-label="Files to bring in"
               className="hidden"
@@ -334,6 +386,9 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
               </span>
             ))}
           </div>
+          <p className="-mt-2 text-xs text-ink-55">
+            From Flame, choose its <code>db.sqlite</code>, or a zip of its whole <code>data</code> folder to bring its uploaded icons too.
+          </p>
           <TextArea
             label="Or paste a file"
             mono
@@ -354,6 +409,13 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
             {preview.files.map((f) => (
               <li key={f.name} className={f.as ? "text-ink-70" : "text-status-down"}>
                 <span className="font-medium">{f.name}</span>: {f.as ?? f.error}
+                {f.notes && f.notes.length > 0 && (
+                  <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-xs text-ink-70">
+                    {f.notes.map((n) => (
+                      <li key={n}>{n}</li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
@@ -405,7 +467,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
                           checked={picked.has(item.ref)}
                           onChange={(e) => toggle([item.ref], e.target.checked)}
                         />
-                        {kind !== "channels" && <Icon icon={iconOf(kind, item)} name={labelOf(kind, item)} size={20} />}
+                        {kind !== "channels" && <Icon icon={iconOf(kind, item, preview.icons ?? {})} name={labelOf(kind, item)} size={20} />}
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
                             {labelOf(kind, item)}
@@ -435,6 +497,30 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
                   An Applications card for each group ({layoutGroups.slice(0, 5).join(", ")}
                   {layoutGroups.length > 5 ? ` and ${layoutGroups.length - 5} more` : ""}), where the card showing every group is, or at the
                   end. Your other groups get a card too. The rest of the page stays as it is.
+                </span>
+              </span>
+            </label>
+          )}
+          {cardOffered && (
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input type="checkbox" className="accent-focus mt-1 h-4 w-4 shrink-0" checked={card} onChange={(e) => setCard(e.target.checked)} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">Put a card for the apps on the home page</span>
+                <span className="block text-xs text-ink-55 [overflow-wrap:anywhere]">
+                  An Applications card for {preview.cardFor}, at the end of the home page. The home page doesn&apos;t show that group yet, so
+                  without it the apps are on no board.
+                </span>
+              </span>
+            </label>
+          )}
+          {shownToAll > 0 && (
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input type="checkbox" className="accent-focus mt-1 h-4 w-4 shrink-0" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">Show them to everyone</span>
+                <span className="block text-xs text-ink-55 [overflow-wrap:anywhere]">
+                  The {plural(shownToAll, "item")} picked that Flame showed to everyone come in for everyone, signed-out visitors too, as in
+                  Flame. Otherwise everything comes in for members.
                 </span>
               </span>
             </label>

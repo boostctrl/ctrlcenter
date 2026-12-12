@@ -31,6 +31,9 @@ export type ImportCheck = {
 type Item = { ref: string; exists?: boolean; note?: string };
 
 export type ImportedApp = Item & {
+  // Shown to everyone where it came from (Flame's public items, #756): the
+  // preview can offer to keep it so.
+  everyone?: boolean;
   name: string;
   subtitle: string;
   url: string;
@@ -41,7 +44,7 @@ export type ImportedApp = Item & {
   onBoards?: boolean;
 };
 
-export type ImportedBookmark = Item & { name: string; url: string; icon: string; group: string };
+export type ImportedBookmark = Item & { name: string; url: string; icon: string; group: string; everyone?: boolean };
 
 export type ImportedIntegration = Item & {
   type: ServiceId;
@@ -67,7 +70,8 @@ export type ImportedChannel = Item & {
 export type ImportSkip = { what: string; why: string };
 
 // What a file was read as ("Homepage services"), or why it couldn't be.
-export type ImportFileRead = { name: string; as: string | null; error?: string };
+// `notes`: what the admin should know about how it came in (Flame's, #756).
+export type ImportFileRead = { name: string; as: string | null; error?: string; notes?: string[] };
 
 export type ImportItems = {
   apps: ImportedApp[];
@@ -82,13 +86,31 @@ export type ImportItems = {
 // `layoutGroups`: a Homepage file's groups, in its order, when it has more
 // than one, so the preview can offer to lay the home board out as Homepage
 // had it, a card per group (#778); empty otherwise.
-export type ImportPreview = ImportItems & { files: ImportFileRead[]; integrationRoom: number; layoutGroups: string[] };
+// `icons`: the images that came with the files (a Flame zip's uploads,
+// #756), by the key an item's icon names them by (`imported:<key>`), each as
+// a data address. Only those an item uses.
+export type ImportPreview = ImportItems & {
+  files: ImportFileRead[];
+  integrationRoom: number;
+  layoutGroups: string[];
+  icons: Record<string, string>;
+  // A group whose apps the preview offers a card for on the home page
+  // (Flame's apps, #756), when the home page doesn't show them already.
+  cardFor?: string;
+};
 
-// A file to read: its name and its text.
-export type ImportFile = { name: string; text: string };
+// A file to read: its name and its text, or for a file that isn't text (a
+// Flame database or a zip of its folder, #756), its bytes in base64.
+export type ImportFile = { name: string; text: string; data?: string };
 
 export const MAX_IMPORT_FILES = 10;
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+// A database or a zip: a Flame data folder with its icons fits.
+export const MAX_IMPORT_BINARY_BYTES = 5 * 1024 * 1024;
+// The extensions read as bytes rather than text.
+export const BINARY_IMPORT = /\.(sqlite3?|db|zip)$/i;
+// An item's icon that came with the files: `imported:<key>`.
+export const IMPORTED_ICON = "imported:";
 
 // The most one import brings in of each (#657): the preview lists no more,
 // and the server takes no more. Integrations are capped by the config's own

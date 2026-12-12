@@ -33,8 +33,8 @@ what's up, and find out what needs you.
 - **Is a file or a form.** Set it up in the admin or in `config.yaml`,
   whichever you prefer, and switch whenever you like.
 
-Moving from Homepage, Dashy, Homer, Heimdall or Uptime Kuma? [Bring your setup
-with you](https://boostctrl.github.io/ctrlcenter/start/moving-in/).
+Moving from Homepage, Dashy, Homer, Heimdall, Flame or Uptime Kuma? [Bring your
+setup with you](https://boostctrl.github.io/ctrlcenter/start/moving-in/).
 
 ## Quick start
 

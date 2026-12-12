@@ -22,6 +22,7 @@ const PREVIEW: ImportPreview = {
   skipped: [{ what: "Grafana", why: "Its address is a Homepage variable." }],
   integrationRoom: 10,
   layoutGroups: [],
+  icons: {},
 };
 let previewed: ImportPreview = PREVIEW;
 
@@ -80,6 +81,8 @@ describe("Bring in from another dashboard (#544)", () => {
       integrations: PREVIEW.integrations,
       channels: [],
       layout: false,
+      everyone: false,
+      icons: {},
     });
     await screen.findByText("Added 1 app and 1 integration. Reloading…");
     // Added, and the page about to reload: no second press (#657).
@@ -223,5 +226,57 @@ describe("Bring in Uptime Kuma's checks (#662)", () => {
     await user.click(within(screen.getByRole("group", { name: /Apps/ })).getByRole("checkbox", { name: /Grafana/ }));
     await user.click(screen.getByRole("button", { name: "Add 2 items" }));
     expect(sent.at(-1)?.body).toMatchObject({ layout: true });
+  });
+
+  // Flame (#756): a database or a zip goes as its bytes, and an icon that
+  // came with it shows in the preview and goes back with the picks.
+  it("sends a Flame database as its bytes, and its notes and icons come back", async () => {
+    const user = userEvent.setup();
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    previewed = {
+      ...PREVIEW,
+      files: [{ name: "db.sqlite", as: "Flame", notes: ["Flame showed 1 app to everyone."] }],
+      apps: [{ ...PREVIEW.apps[0], icon: "imported:0123456789abcdef" }],
+      integrations: [],
+      icons: { "0123456789abcdef": png, fedcba9876543210: png },
+    };
+    render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    await user.upload(screen.getByLabelText("Files to bring in"), new File([new Uint8Array([83, 81, 76])], "db.sqlite"));
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    expect(sent[0].body).toEqual({ files: [{ name: "db.sqlite", text: "", data: "U1FM" }] });
+    await screen.findByText("Flame showed 1 app to everyone.");
+    await user.click(screen.getByRole("button", { name: "Add 1 item" }));
+    expect((sent[1].body as { icons: unknown }).icons).toEqual({ "0123456789abcdef": png });
+  });
+
+  // #756: the offers of a card for Flame's apps (ticked) and of keeping
+  // public what Flame showed to everyone (not).
+  it("offers a card for Flame's apps and to show its public items to everyone", async () => {
+    const user = userEvent.setup();
+    previewed = {
+      ...PREVIEW,
+      files: [{ name: "db.sqlite", as: "Flame" }],
+      apps: [{ ...PREVIEW.apps[0], group: "Apps", everyone: true }],
+      integrations: [],
+      cardFor: "Apps",
+    };
+    render(
+      <ToastProvider>
+        <ImportFrom />
+      </ToastProvider>
+    );
+    await user.type(screen.getByLabelText("Or paste a file"), "x");
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    const card = (await screen.findByRole("checkbox", { name: /Put a card for the apps on the home page/ })) as HTMLInputElement;
+    const all = screen.getByRole("checkbox", { name: /Show them to everyone/ }) as HTMLInputElement;
+    expect(card.checked).toBe(true);
+    expect(all.checked).toBe(false);
+    await user.click(all);
+    await user.click(screen.getByRole("button", { name: /^Add/ }));
+    expect(sent[1].body).toMatchObject({ card: "Apps", everyone: true });
   });
 });

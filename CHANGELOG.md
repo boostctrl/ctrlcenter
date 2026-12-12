@@ -14,6 +14,16 @@ here.
 
 ### Added
 
+- **Bring in your setup from Flame.** Flame has no export, so the
+  importer on **Admin → Backup** (and in setup's apps step) reads its
+  database instead: choose `db.sqlite` from Flame's `data` folder, or a zip
+  of the whole folder to bring the icons you uploaded to it too. Apps come
+  in, in Flame's order, in a group of their own, with a card for it on the
+  home page when it doesn't show them already, and each category becomes a group with its bookmarks.
+  Everything comes in for members, as every import does, unless you tick
+  **Show them to everyone**, which keeps what Flame showed to everyone
+  public here too. An app with the name of one you have, at another
+  address, now says so in any import's preview. (#756)
 - **Thirteen more services on the Integrations page.** Pi-hole, Uptime
   Kuma, Speedtest Tracker, Glances, Beszel, Scrutiny, Immich,
   Audiobookshelf, Lidarr, Readarr, Prowlarr, Transmission and Deluge

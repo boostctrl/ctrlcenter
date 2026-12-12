@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { viewerOf } from "@/lib/api-auth";
 import { ImportRoomError, mergeImport, readConfigInternal } from "@/lib/config";
-import { mergeOf, picksSchema } from "@/lib/import/server";
+import { forgetImportedIcons, mergeOf, picksSchema, storeImportedIcons } from "@/lib/import/server";
 import { requireRecentAuth } from "@/lib/reauth";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
+import { MAX_BUNDLED_ICONS } from "@/lib/uploads";
 
 // Bring in what the admin picked from an import's preview (#544), merged
 // into the config: nothing there is replaced. Integrations and alert
@@ -23,13 +24,20 @@ export async function POST(request: NextRequest) {
     const recent = await requireRecentAuth(request, auth);
     if (!recent.ok) return recent.response;
   }
+  // Icons that came with the files (#756), stored before the merge so the
+  // items point at them, and removed again when it doesn't go through.
+  const icons = await storeImportedIcons(merge, parsed.data.icons);
   let counts;
   try {
     counts = await mergeImport(merge);
   } catch (e) {
+    await forgetImportedIcons(icons.names);
     if (e instanceof ImportRoomError) return NextResponse.json({ error: e.message }, { status: 400 });
     throw e;
   }
   if (sensitive) await recordSecurityEvent("integration.changed", eventMeta(request, viewer.account.id), "imported");
+  if (icons.left > 0) {
+    counts.iconNote = `${icons.left === 1 ? "One icon" : `${icons.left} icons`} didn't come in: the icon library keeps ${MAX_BUNDLED_ICONS}, so a backup can restore it. Delete some from Your icons, in any icon picker, then pick icons for those items.`;
+  }
   return NextResponse.json(counts);
 }

@@ -4,11 +4,15 @@
 import { z } from "zod";
 import { alertChannelSchema, appInputSchema, bookmarkInputSchema, integrationSchema } from "../schema";
 import { readConfigInternal } from "../config";
-import type { ImportMerge } from "../config/import";
+import { homeShowsGroup, type ImportMerge } from "../config/import";
 import { iconSetIndex } from "../discovery-server";
 import { readImport } from "./read";
+import { MAX_BUNDLED_ICONS, deleteIcon, listIcons, readIcon, saveIcon } from "../uploads";
+import { MAX_IMPORT_ICONS, fromDataAddress, iconKey } from "./icons";
 import {
+  IMPORTED_ICON,
   MAX_IMPORT_APPS,
+  MAX_IMPORT_BINARY_BYTES,
   MAX_IMPORT_BOOKMARKS,
   MAX_IMPORT_BYTES,
   MAX_IMPORT_CHANNELS,
@@ -19,23 +23,30 @@ import {
 
 export const filesSchema = z.object({
   files: z
-    .array(z.object({ name: z.string().max(200), text: z.string() }))
+    .array(z.object({ name: z.string().max(200), text: z.string().default(""), data: z.string().optional() }))
     .min(1)
     .max(MAX_IMPORT_FILES, { message: `${MAX_IMPORT_FILES} files at most, pasted text counting as one.` })
     .refine((files) => files.reduce((n, f) => n + f.text.length, 0) <= MAX_IMPORT_BYTES, {
       message: "Those files are too big to import: 2 MB at most.",
+    })
+    // A Flame database or a zip of its folder (#756), one at a time.
+    .refine((files) => files.reduce((n, f) => n + (f.data?.length ?? 0), 0) <= Math.ceil((MAX_IMPORT_BINARY_BYTES * 4) / 3) + 4, {
+      message: `A database or a zip is ${MAX_IMPORT_BINARY_BYTES / 1024 / 1024} MB at most, and one import reads one.`,
     }),
 });
 
 export async function previewImport(files: z.infer<typeof filesSchema>["files"]): Promise<ImportPreview> {
   const [config, icons] = await Promise.all([readConfigInternal(), iconSetIndex()]);
-  return readImport(files, { icons }, {
+  const p = readImport(files, { icons }, {
     groups: config.groups.map((g) => g.name),
     apps: config.apps,
     bookmarks: config.bookmarks,
     integrations: config.integrations,
     channels: config.settings.alerts.channels,
   });
+  // No offer of a card for a group the home page shows already (#756).
+  if (p.cardFor && homeShowsGroup(config, p.cardFor)) delete p.cardFor;
+  return p;
 }
 
 // What the admin picked, as the preview gave it: no more of each than the
@@ -53,6 +64,18 @@ export const picksSchema = z.object({
   // Lay the home board out with an Applications card per group the picked
   // apps are in (#778), as the preview offered for a Homepage file.
   layout: z.boolean().default(false),
+  // An Applications card on the home page for this group, as the preview
+  // offered for Flame's apps (#756), unless it shows them already.
+  card: z.string().trim().max(60).optional(),
+  // Keep what the source showed to everyone so (#756): the picked items
+  // marked `everyone` come in for everyone, not only members.
+  everyone: z.boolean().default(false),
+  // The icons that came with the files (#756), as the preview gave them,
+  // for the picked items that use them.
+  icons: z
+    .record(z.string().regex(/^[0-9a-f]{16}$/), z.string())
+    .refine((v) => Object.keys(v).length <= MAX_IMPORT_ICONS, { message: `One import brings in ${MAX_IMPORT_ICONS} icons at most.` })
+    .default({}),
 });
 type Picks = z.infer<typeof picksSchema>;
 
@@ -61,9 +84,12 @@ type Picks = z.infer<typeof picksSchema>;
 // (#710), and a keyword check then passed on an error page holding its word.
 const UP_OK = "200-399";
 
-const appOf = (a: Record<string, unknown>) => {
+// `everyone`: the admin asked to keep what the source showed to everyone so.
+const shownToAll = (v: Record<string, unknown>, everyone: boolean) => (everyone && v.everyone === true ? { private: false } : {});
+const appOf = (a: Record<string, unknown>, everyone = false) => {
   const check = (a.check ?? {}) as Record<string, unknown>;
   return appInputSchema.safeParse({
+    ...shownToAll(a, everyone),
     name: a.name,
     subtitle: a.subtitle,
     url: a.url,
@@ -83,8 +109,8 @@ const appOf = (a: Record<string, unknown>) => {
     certWarnDays: check.certWarnDays,
   });
 };
-const bookmarkOf = (b: Record<string, unknown>) =>
-  bookmarkInputSchema.safeParse({ name: b.name, url: b.url, icon: b.icon, groupName: b.group });
+const bookmarkOf = (b: Record<string, unknown>, everyone = false) =>
+  bookmarkInputSchema.safeParse({ ...shownToAll(b, everyone), name: b.name, url: b.url, icon: b.icon, groupName: b.group });
 const integrationOf = (i: Record<string, unknown>) =>
   integrationSchema.omit({ id: true }).safeParse({
     type: i.type,
@@ -110,7 +136,7 @@ const channelOf = (c: Record<string, unknown>) =>
 // The picks as the config stores them, or what's wrong with the first that
 // won't be.
 export function mergeOf(picks: Picks): { ok: true; merge: ImportMerge } | { ok: false; error: string } {
-  const out: ImportMerge = { apps: [], bookmarks: [], integrations: [], channels: [], layout: picks.layout };
+  const out: ImportMerge = { apps: [], bookmarks: [], integrations: [], channels: [], layout: picks.layout, ...(picks.card ? { card: picks.card } : {}) };
   const each = <T,>(
     list: Record<string, unknown>[],
     noun: string,
@@ -129,9 +155,72 @@ export function mergeOf(picks: Picks): { ok: true; merge: ImportMerge } | { ok: 
     return null;
   };
   const error =
-    each(picks.apps, "app", appOf, (d) => out.apps.push(d)) ??
-    each(picks.bookmarks, "bookmark", bookmarkOf, (d) => out.bookmarks.push(d)) ??
+    each(picks.apps, "app", (v) => appOf(v, picks.everyone), (d) => out.apps.push(d)) ??
+    each(picks.bookmarks, "bookmark", (v) => bookmarkOf(v, picks.everyone), (d) => out.bookmarks.push(d)) ??
     each(picks.integrations, "integration", integrationOf, (d) => out.integrations.push(d)) ??
     each(picks.channels, "alert channel", channelOf, (d) => out.channels.push(d));
   return error ? { ok: false, error } : { ok: true, merge: out };
+}
+
+// The icons the picked apps and bookmarks use that came with the files
+// (#756), stored as uploaded icons, each once, named for the first item using
+// it; the items then point at them. One the library has already, byte for
+// byte, is used as it is, so importing a zip twice stores nothing twice. The
+// library stays within what a backup can restore (MAX_BUNDLED_ICONS): past
+// it, an item comes in with no icon, and `left` counts those icons. One that
+// isn't an image an icon may be leaves its items with none. `names`: what
+// was stored, to remove again when the import doesn't go through.
+export async function storeImportedIcons(
+  merge: ImportMerge,
+  icons: Record<string, string>
+): Promise<{ names: string[]; left: number }> {
+  const stored = new Map<string, string>();
+  const names: string[] = [];
+  let left = 0;
+  const wanted = new Set(
+    [...merge.apps, ...merge.bookmarks].filter((i) => i.icon.startsWith(IMPORTED_ICON)).map((i) => i.icon.slice(IMPORTED_ICON.length))
+  );
+  // What the library has, by its bytes' key, only when something's wanted.
+  const library = new Map<string, string>();
+  let room = MAX_BUNDLED_ICONS;
+  if (wanted.size > 0) {
+    const have = await listIcons();
+    room -= have.length;
+    for (const { name, url } of have) {
+      const icon = await readIcon(name);
+      if (icon) library.set(iconKey(new Uint8Array(icon.data)), url);
+    }
+  }
+  const resolve = async (icon: string, name: string): Promise<string> => {
+    if (!icon.startsWith(IMPORTED_ICON)) return icon;
+    const key = icon.slice(IMPORTED_ICON.length);
+    const known = stored.get(key);
+    if (known !== undefined) return known;
+    const raw = Object.hasOwn(icons, key) ? icons[key] : undefined;
+    const image = raw ? fromDataAddress(raw) : null;
+    let url = "";
+    if (image) {
+      const same = library.get(iconKey(image.bytes));
+      if (same) url = same;
+      else if (names.length < room) {
+        const saved = await saveIcon(name, image.type, image.bytes);
+        names.push(saved.name);
+        url = saved.url;
+      } else left++;
+    }
+    stored.set(key, url);
+    return url;
+  };
+  try {
+    for (const a of merge.apps) a.icon = await resolve(a.icon, a.name);
+    for (const b of merge.bookmarks) b.icon = await resolve(b.icon, b.name);
+  } catch (e) {
+    await forgetImportedIcons(names);
+    throw e;
+  }
+  return { names, left };
+}
+
+export async function forgetImportedIcons(names: string[]): Promise<void> {
+  await Promise.all(names.map((n) => deleteIcon(n)));
 }
