@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
   type RefObject,
@@ -57,6 +58,11 @@ const WEEK_PAGES_SPARE = 1;
 // stood in for the week still to be held at that height: a pixel of
 // rounding isn't a tablet turned round.
 const STOOD_SLACK = 2;
+const NOT_STOOD = { box: 0, width: 0, height: 0 };
+// Whether the page's script has drawn it: not in what the server sends.
+const NEVER = () => () => {};
+const ALWAYS = () => true;
+const NOT_YET = () => false;
 // Whether a week whose fullest day has `busiest` events, and takes `pages`
 // turns where it shares the stage, is to take the stage in its turn.
 export const weekCrowded = (pages: number, busiest: number): boolean =>
@@ -691,7 +697,8 @@ export function Stage({
   const weekRuler = useRef<HTMLDivElement>(null);
   // What stood while a calendar was being read is let go at the next turn,
   // not the moment its events come (useKept). Until then the week is `held`
-  // at the height it stood at, and a panel that's leaving stays.
+  // at the height it stood at, and a panel that's leaving stays. A week
+  // with something on stays at that height after it too (`stays`, below).
   // Nothing is kept on a board with little on it: there the week has the
   // stage, and it's laid out so at a turn already (useAtTurn).
   const kept = useKept(reserve) && !fill;
@@ -702,6 +709,7 @@ export function Stage({
   const alone = !hasPanels;
   const room = useRoom(stage, { panel: panelRuler, least: leastRuler, week: weekRuler }, quiet);
   const clock = useContext(ClockContext);
+  const scripted = useSyncExternalStore(NEVER, ALWAYS, NOT_YET);
 
   const [turn, setTurn] = useState<Turn>({ tick: 0, page: 0, since: 0 });
   const [counts, setCounts] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -723,14 +731,13 @@ export function Stage({
   // four pages however much room it's given, and keeps its place on a
   // stage where it has them, or one more. Found once for a week on a stage
   // of this size: with the stage to itself it has fewer pages, which isn't
-  // to bring it back. Not while it's held at what it stood at without its
-  // events, which says nothing of the room it's about to have.
+  // to bring it back. Not while it's held or stays at what it stood at
+  // without its events (below), which says nothing of the room it has.
   const wall = useWall();
   const size = `${weekKey}|${room.width}x${room.height}`;
   const [crowded, setCrowded] = useState<string | null>(null);
   const shares = wall && hasWeek && hasPanels && room.fits;
   const weekPages = counts.get(WEEK_ID) ?? 1;
-  if (shares && !held && crowded !== size && weekCrowded(weekPages, weekBusiest)) setCrowded(size);
   const pinned = !hasWeek || !hasPanels || (room.fits && crowded !== size);
   // Under the week there's one row of panels.
   const rows = hasWeek && pinned ? 1 : room.down;
@@ -756,7 +763,7 @@ export function Stage({
   // tablet turned round, a window resized) that height says nothing, and
   // the week takes what it needs there.
   const weekBox = useRef<HTMLDivElement>(null);
-  const [stood, setStood] = useState({ box: 0, width: 0, height: 0 });
+  const [stood, setStood] = useState(NOT_STOOD);
   useLayoutEffect(() => {
     const el = weekBox.current;
     if (!reserve || !el) return;
@@ -780,6 +787,14 @@ export function Stage({
   // Not one that turned out to have nothing on: the stage is laid out anew
   // for that at the turn, as it was.
   const stays = !reserve && !fill && !alone && stands && (held || !quiet);
+  // Let go for good once its turn has come, so it never comes back at a
+  // height from before (a refresh bringing a quiet week events): one that
+  // turned out to have nothing on; one on a stage of another size; and one
+  // too full for the room it stood in, which then has what it needs, and
+  // may take the stage in its turn (weekCrowded) as any week may.
+  const tooFull = stays && !held && shares && weekCrowded(weekPages, weekBusiest);
+  if (stood.box > 0 && !reserve && !held && (!stays || tooFull)) setStood(NOT_STOOD);
+  if (shares && !held && !stays && crowded !== size && weekCrowded(weekPages, weekBusiest)) setCrowded(size);
 
   // The clock's tick reads the pages as they are when it comes.
   const latest = useRef({ pages: pages.length, stay });
@@ -822,11 +837,14 @@ export function Stage({
   // stylesheet sizes the week's box, and the panels share the row under it,
   // as many as fit across. Two fit on any wall, three on one wide enough
   // (the stylesheet says which, and where).
-  // Not a week so full it may yet take the stage in its turn (weekCrowded:
-  // a day's pages are never more than its events). Without both, the parts'
-  // sizes are the script's to find, from the screen's shape, and nothing's
-  // shown early.
-  const early = hasWeek && hasPanels && pinned && rows === 1 && weekBusiest <= WEEK_PAGES_MOST ? Math.min(3, pages[0]?.rows?.[0]?.length ?? 0) : null;
+  // Not a week with nothing on, which is as tall as its days, nor one so
+  // full it may yet take the stage in its turn (weekCrowded: a day's pages
+  // are never more than its events). Without both, the parts' sizes are the
+  // script's to find, from the screen's shape or the week's days, and
+  // nothing's shown early. Nor is it on a screen so short that the week and
+  // a row of panels may not both fit (the stylesheet's to say). Until it's
+  // drawn by the page's script, a screen reader isn't given the empty cards.
+  const early = hasWeek && hasPanels && pinned && !quiet && rows === 1 && weekBusiest <= WEEK_PAGES_MOST ? Math.min(3, pages[0]?.rows?.[0]?.length ?? 0) : null;
   const least = quiet ? "" : "wall-wide:min-h-[min(var(--amb-week-share),var(--share))]";
   return (
     <div
@@ -834,6 +852,7 @@ export function Stage({
       data-ambient-stage
       data-held={clock.held ? "" : undefined}
       data-ambient-early={early ?? undefined}
+      aria-hidden={early !== null && !scripted ? true : undefined}
       className={`relative flex flex-col gap-[var(--amb-gap)] wall:min-h-0 wall:flex-1 ${filled ? "flex-1" : alone ? "wall:justify-center" : ""}`}
     >
       <div ref={panelRuler} aria-hidden className="pointer-events-none invisible absolute hidden h-[var(--amb-panel)] w-[var(--amb-panel-width)] wall:block" />

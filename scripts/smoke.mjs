@@ -2350,9 +2350,21 @@ async function ambientPhase(run) {
               await page.evaluate(() => document.fonts.ready);
               drawn = await places(page);
               // Laid out, and kept out of sight until the page's script
-              // has measured it (#905): the clock is all that's shown.
+              // has measured it (#905): the clock is all that's shown, and
+              // where the cards are drawn where they'll stand (the week
+              // over a row of panels, on a tablet on its side), their
+              // frames with nothing in them (#926).
               const seen = await page.evaluate(() => ["[data-ambient-clock]", "[data-ambient-stage]", "[data-ambient-foot]"].map((part) => getComputedStyle(document.querySelector(part)).opacity).join(" "));
-              if (seen !== "1 0 0") failures.push(`${where}: before the page's script has run, the clock, the stage and the foot are shown at ${seen}`);
+              const early = await page.evaluate(() => document.querySelector("[data-ambient-stage]").hasAttribute("data-ambient-early"));
+              if (!early) failures.push(`${where}: the server didn't draw the week and the panels where they'll stand`);
+              if (seen !== (early ? "1 1 0" : "1 0 0")) failures.push(`${where}: before the page's script has run, the clock, the stage and the foot are shown at ${seen}`);
+              if (early) {
+                const frames = await page.evaluate(() =>
+                  [...document.querySelectorAll('[data-ambient-stage] .glass-card')].filter((c) => !c.closest('[data-ambient-page="off"]')).map((card) => ({ card: getComputedStyle(card).visibility, inside: [...card.children].map((c) => getComputedStyle(c).visibility).join(" ") }))
+                );
+                if (frames.length === 0 || frames.some((f) => f.card !== "visible")) failures.push(`${where}: before the page's script has run, the cards' frames aren't all shown`);
+                if (frames.some((f) => f.inside.split(" ").some((v) => v !== "hidden"))) failures.push(`${where}: before the page's script has run, what's in the cards is shown`);
+              }
               await page.screenshot({ path: path.join(OUT, `ambient-late-${width}x${height}-drawn.png`) });
             } finally {
               await still.close();
@@ -2405,20 +2417,20 @@ async function ambientPhase(run) {
               if ((await print()) !== held.print) failures.push(`${where}: while held, the panels' text went from ${held.print} to ${await print()}`);
               await hold.click();
             }
-            // Let go at the next turn (the news turns its pages), or at once
-            // where nothing does.
-            await page.locator("[data-ambient-week-box]").waitFor({ state: "detached", timeout: 20_000 });
-            await page.waitForTimeout(1_000);
+            // Past the next turn (the news turns its pages), or a while on
+            // where nothing turns. The week stays as tall as it stood
+            // (#926: it grew then, and the panels under it moved).
+            await page.waitForTimeout(11_000);
             const settled = await places(page);
+            if ((await page.locator("[data-ambient-week-box]").getAttribute("data-ambient-week-box")) !== "held") failures.push(`${where}: the week is let go of the height it stood at, past the turn after its events came`);
             await page.screenshot({ path: path.join(OUT, `ambient-late-${width}x${height}-settled.png`) });
-            // An ordinary week takes what was kept for it, give or take a
-            // line's rounding. The foot lets go then what it kept and
+            // The week keeps what was kept for it. The foot lets go then what it kept and
             // didn't need (a second line of names, where its favorites'
             // take one), and the panels have that: nothing else changes.
             const freed = arrived.foot[1] - settled.foot[1];
             if (freed < -4) failures.push(`${where}: the foot grew ${-freed}px at the turn after its events came`);
             const due = { ...arrived, foot: settled.foot, panels: arrived.panels.map(([top, tall, left, wide]) => [top, tall + freed, left, wide]) };
-            for (const what of moved(due, settled, 4)) failures.push(`${where}: at the turn after its events came, ${what}`);
+            for (const what of moved(due, settled, 1)) failures.push(`${where}: at the turn after its events came, ${what}`);
             for (const problem of await always(page)) failures.push(`${where}: ${problem}`);
           } catch (e) {
             await page.screenshot({ path: path.join(OUT, `ambient-late-${width}x${height}-failed.png`) }).catch(() => {});

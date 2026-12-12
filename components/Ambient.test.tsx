@@ -1170,6 +1170,24 @@ describe("Ambient: nothing moves when what's slow arrives (#904)", () => {
     }
   });
 
+  it("never brings back the height a week stood at once it's let go", () => {
+    const tall = stoodAt(182);
+    try {
+      // It answered with nothing on, and was let go at the turn; a refresh
+      // then brings it an event, which is drawn in the room it has now.
+      const { rerender } = render(<Ambient data={four(stillRead)} apps={APPS} />);
+      rerender(<Ambient data={four({ events: [] })} apps={APPS} />);
+      expect(box().style.height).toBe("182px");
+      tick(TICK_MS);
+      expect(box().style.height).toBe("");
+      rerender(<Ambient data={four()} apps={APPS} />);
+      expect(box().hasAttribute("data-ambient-week-box")).toBe(false);
+      expect(box().style.height).toBe("");
+    } finally {
+      tall.mockRestore();
+    }
+  });
+
   // #905: "keeps what's on show" wasn't quite true. Under a hold the clock
   // went on counting, so what waits for a turn was let go at the next tick
   // all the same: the panels grew, a list lost a page, a note was set
