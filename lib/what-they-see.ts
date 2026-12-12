@@ -50,8 +50,27 @@ function share(items: readonly Item[], groups: Source["groups"], viewer: Viewing
   return { shown: seen.size, total: items.length, groups: rows };
 }
 
-// The address of View as (#786): their home board, or another they can open.
-export function viewAsHref(account: string, board?: string): string {
-  const base = `/admin/view-as/${encodeURIComponent(account)}`;
-  return board ? `${base}/${encodeURIComponent(board)}` : base;
+// View as (#786) keeps the site's own addresses under its own: their home
+// board at /admin/view-as/<account>, another at …/b/<id>, and the
+// calendar, weather and status pages (#948) at …/calendar and so on.
+const VIEW_AS = "/admin/view-as/";
+
+export function viewAsHref(account: string, path = "/"): string {
+  const base = `${VIEW_AS}${encodeURIComponent(account)}`;
+  return path === "/" ? base : `${base}${path}`;
+}
+
+// The site's address a View as address stands for, and whose it is; null
+// for any other address.
+export function viewAsPath(pathname: string | null | undefined): { account: string; path: string } | null {
+  if (!pathname?.startsWith(VIEW_AS)) return null;
+  const rest = pathname.slice(VIEW_AS.length).replace(/\/+$/, "");
+  const slash = rest.indexOf("/");
+  const account = slash === -1 ? rest : rest.slice(0, slash);
+  if (!account) return null;
+  try {
+    return { account: decodeURIComponent(account), path: slash === -1 ? "/" : rest.slice(slash) };
+  } catch {
+    return null;
+  }
 }

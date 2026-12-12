@@ -25,8 +25,7 @@ import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
 import { setupWaiting } from "@/lib/setup";
 import { viewAsHref } from "@/lib/what-they-see";
-import ViewAsBar from "@/components/ViewAsBar";
-import { NoPrefsOfTheirs } from "@/components/PrefsProvider";
+import ViewAsFrame from "@/components/ViewAsFrame";
 
 // One board, server-rendered (#298): the home page (`boardId` null, the first
 // board this visitor can open) or /b/<id>. A private board is a 404 for
@@ -107,10 +106,11 @@ export default async function BoardPage({
   const editable = isAdmin && !mine && !kiosk;
   const waiting = isAdmin ? setupWaiting(config) : null;
   const nav = navPages(config, viewer, start, Boolean(dashboard?.mine));
-  const atHome = board.id === homeBoard(config.boards, viewer, start)?.id;
-  const here = mine ? MY_BOARD_HREF : viewing ? viewAsHref(viewing.id, atHome ? undefined : board.id) : atHome ? "/" : `/b/${board.id}`;
+  // The site's address of this board; under View as, at its own (#948).
+  const sitePath = mine ? MY_BOARD_HREF : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
+  const here = viewing ? viewAsHref(viewing.id, sitePath) : sitePath;
   // Their boards, at View as's addresses, so moving between them stays there.
-  const boardLinks = viewing ? nav.boards.map((b) => ({ ...b, href: viewAsHref(viewing.id, b.href === "/" ? undefined : b.id) })) : nav.boards;
+  const boardLinks = viewing ? nav.boards.map((b) => ({ ...b, href: viewAsHref(viewing.id, b.href) })) : nav.boards;
   // The greeting is the page's heading; a board without one still names
   // itself to screen readers.
   const hasGreeting = widgets.some((w) => w.type === "greeting" && !w.hidden);
@@ -224,10 +224,9 @@ export default async function BoardPage({
           ) : viewing ? (
             // In place of their site bar, whose search, bell and account
             // menu would be the admin's own (#786).
-            <NoPrefsOfTheirs name={viewing.name}>
-              <ViewAsBar account={{ id: viewing.id, name: viewing.name }} boards={boardLinks} current={here} />
+            <ViewAsFrame pub={pub} current={sitePath}>
               {main}
-            </NoPrefsOfTheirs>
+            </ViewAsFrame>
           ) : (
             <>
               {/* Flush with the top edge, above the board's own top gap (#640). */}
@@ -243,10 +242,8 @@ export default async function BoardPage({
 
 // View as (#786) for an account that can open no board: what they'd be told.
 function NothingSharedAs({ site }: { site: PublicConfig }) {
-  const account = site.viewer!.account;
   return (
-    <NoPrefsOfTheirs name={account.name}>
-      <ViewAsBar account={{ id: account.id, name: account.name }} boards={[]} current="" />
+    <ViewAsFrame pub={site} current="/">
       <main id="main-content" className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
         <div role="status" className="glass-card flex w-full max-w-sm flex-col gap-3 p-8">
           <h1 className="text-2xl font-bold">Nothing to show yet</h1>
@@ -255,7 +252,7 @@ function NothingSharedAs({ site }: { site: PublicConfig }) {
           </p>
         </div>
       </main>
-    </NoPrefsOfTheirs>
+    </ViewAsFrame>
   );
 }
 

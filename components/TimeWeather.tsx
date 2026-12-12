@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { SiteLink } from "./SiteHref";
 import { useLocalePrefs } from "./PrefsProvider";
 import { useLiveWeather } from "./useLiveWeather";
 import { shortDate, timeString } from "@/lib/datetime";
@@ -138,13 +138,13 @@ export default function TimeWeather({
     paired ? "@min-[16rem]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]" : "@min-[16rem]:justify-items-center"
   }`;
   return weatherEnabled ? (
-    <Link
+    <SiteLink
       href="/weather"
       title="View forecast"
       className={`${row} transition-colors hover:bg-fg/[0.03]`}
     >
       {inner}
-    </Link>
+    </SiteLink>
   ) : (
     <div className={row}>{inner}</div>
   );

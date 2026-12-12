@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { viewAsHref, whatTheySee } from "./what-they-see";
+import { viewAsHref, viewAsPath, whatTheySee } from "./what-they-see";
 
 const source = {
   boards: [
@@ -68,8 +68,15 @@ describe("what an account sees (#786)", () => {
     expect(whatTheySee(source, { id: "kim", role: "admin", groups: [] })).toEqual({ admin: true });
   });
 
-  it("makes View as's address", () => {
+  it("keeps the site's addresses under View as's, and reads them back (#948)", () => {
     expect(viewAsHref("jordan")).toBe("/admin/view-as/jordan");
-    expect(viewAsHref("jordan.p", "infra")).toBe("/admin/view-as/jordan.p/infra");
+    expect(viewAsHref("jordan.p", "/b/infra")).toBe("/admin/view-as/jordan.p/b/infra");
+    expect(viewAsHref("jordan", "/status/plex")).toBe("/admin/view-as/jordan/status/plex");
+    expect(viewAsPath("/admin/view-as/jordan")).toEqual({ account: "jordan", path: "/" });
+    expect(viewAsPath("/admin/view-as/jordan/b/family/")).toEqual({ account: "jordan", path: "/b/family" });
+    expect(viewAsPath("/admin/view-as/jordan/calendar")).toEqual({ account: "jordan", path: "/calendar" });
+    expect(viewAsPath("/admin/people")).toBeNull();
+    expect(viewAsPath("/admin/view-as/")).toBeNull();
+    expect(viewAsPath(null)).toBeNull();
   });
 });

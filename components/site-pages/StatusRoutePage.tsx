@@ -1,0 +1,78 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { PublicConfig } from "@/lib/api-auth";
+import StatusPage from "@/components/StatusPage";
+import StatusAnnouncements from "@/components/StatusAnnouncements";
+import { monitoredApps } from "@/lib/schema";
+import { groupName } from "@/lib/groups";
+
+// `bar` is the site bar, or View as's (#948) with `pub` read as the member.
+export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig; bar: ReactNode }) {
+  // readPublicConfig already filtered private apps out of the server-rendered
+  // list for guests — same visibility rule as the home page.
+  const { config, viewer } = pub;
+  const { settings } = config;
+  // Only the apps that get checks have a row (#296); a phone lists them by
+  // group (#645).
+  const items = monitoredApps(config.apps).map((a) => ({
+    id: a.id,
+    name: a.name,
+    icon: a.icon,
+    subtitle: a.subtitle,
+    url: a.url,
+    group: groupName(config.groups, a.group),
+  }));
+
+  return (
+    <>
+      {bar}
+      <main id="main-content" className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
+        <div>
+          <h1 className="mt-3 text-3xl font-bold">Status</h1>
+        </div>
+
+        {settings.statusChecks ? (
+          // Announcements render inside StatusPage, between its summary banner
+          // and the per-app rows (the Statuspage pattern, per #118).
+          <StatusPage
+            apps={items}
+            defaultRange={settings.statusDefaultRange}
+            groups={config.groups.map((g) => g.name)}
+            announcements={settings.statusAnnouncements}
+            isAdmin={pub.isAdmin}
+          />
+        ) : (
+          <>
+            {/* With checks off there's no summary banner to slot under, but a
+                maintenance notice is content in its own right — it renders
+                above the "turned off" note. */}
+            <StatusAnnouncements announcements={settings.statusAnnouncements} />
+            {/* Turning checks on is an admin's to do; a visitor is told only
+                that they're off (#632). */}
+            <p className="text-ink-60">
+              Status checks aren&apos;t turned on.
+              {viewer?.isAdmin && (
+                <>
+                  {" "}
+                  Turn them on in{" "}
+                  <Link href="/admin/checks" className="underline hover:text-ink-80">
+                    Admin → Monitors
+                  </Link>
+                  .
+                </>
+              )}
+            </p>
+          </>
+        )}
+
+        <p className="text-sm text-ink-50">
+          Get outages and announcements in a feed reader:{" "}
+          <a href="/status/feed.xml" className="underline hover:text-ink-80">
+            subscribe to the status feed
+          </a>
+          .
+        </p>
+      </main>
+    </>
+  );
+}

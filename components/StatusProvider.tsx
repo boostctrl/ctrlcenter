@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SiteLink } from "./SiteHref";
 import {
   createContext,
   useCallback,
@@ -158,7 +158,7 @@ export function StatusSummary({
   const incident = allUp && incidents.length > 0;
 
   return (
-    <Link
+    <SiteLink
       href="/status"
       title={message}
       // No aria-label: the visible text ("All systems operational · Uptime &
@@ -189,6 +189,6 @@ export function StatusSummary({
       <span className="ml-auto hidden text-xs text-ink-40 transition-colors group-hover:text-ink-75 group-focus-visible:text-ink-75 sm:inline">
         Uptime & outages
       </span>
-    </Link>
+    </SiteLink>
   );
 }

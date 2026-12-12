@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink } from "./SiteHref";
 import AgendaList from "./AgendaList";
 import { MiniMonth } from "./CalendarMonth";
 import SectionTitle from "./SectionTitle";
@@ -34,12 +34,12 @@ export default function CalendarWidget({
     return (
       <section>
         {showTitle && <SectionTitle>Calendar</SectionTitle>}
-        <Link
+        <SiteLink
           href="/calendar"
           className="glass-card block p-6 transition-colors hover:bg-fg/[0.03]"
         >
           <MiniMonth events={events} now={now} />
-        </Link>
+        </SiteLink>
       </section>
     );
   }
@@ -49,12 +49,12 @@ export default function CalendarWidget({
       {showTitle && (
         <SectionTitle
           action={
-            <Link
+            <SiteLink
               href="/calendar"
               className="text-xs text-ink-45 transition-colors hover:text-ink-80"
             >
               View calendar
-            </Link>
+            </SiteLink>
           }
         >
           Upcoming

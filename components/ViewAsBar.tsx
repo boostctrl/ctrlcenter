@@ -1,19 +1,16 @@
 import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
-import type { NavBoard } from "@/lib/nav";
 
 // View as (#786): in place of the site bar while the admin looks at a
 // member's board, saying whose it is, that nothing here is theirs to
-// change, and the way back. Their boards are links that stay in View as.
+// change, and the way back. Their boards and pages are links that stay in
+// View as (#948).
 export default function ViewAsBar({
   account,
-  boards,
-  current,
+  places,
 }: {
   account: { id: string; name: string };
-  boards: NavBoard[];
-  // The address of the board on show.
-  current: string;
+  places: { id: string; name: string; href: string; current: boolean }[];
 }) {
   const label = account.name || account.id;
   return (
@@ -34,18 +31,18 @@ export default function ViewAsBar({
           )}
           <span className="text-ink-60">. Read-only: what they see, without the apps they pinned or hid.</span>
         </p>
-        {boards.length > 1 && (
-          <nav aria-label={`${label}'s boards`} className="flex flex-wrap gap-1">
-            {boards.map((b) => (
+        {places.length > 1 && (
+          <nav aria-label={`${label}'s pages`} className="flex flex-wrap gap-1">
+            {places.map((p) => (
               <Link
-                key={b.id}
-                href={b.href}
-                aria-current={b.href === current ? "page" : undefined}
+                key={p.id}
+                href={p.href}
+                aria-current={p.current ? "page" : undefined}
                 className={`inline-flex min-h-11 items-center rounded-[var(--control-radius)] px-3 text-sm ${
-                  b.href === current ? "bg-fg/10 font-semibold text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
+                  p.current ? "bg-fg/10 font-semibold text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
                 }`}
               >
-                {b.name}
+                {p.name}
               </Link>
             ))}
           </nav>
