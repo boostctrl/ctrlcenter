@@ -255,6 +255,9 @@ here.
 
 ### Fixed
 
+- **An app's name shows on a phone in Admin → Apps** when it's private and
+  not monitored, as an imported one is: the two labels pushed the name out
+  of sight, and now go under it. (#756)
 - **A feed card's “Entries to show” field stops at 15 as it is typed**, rather
   than accepting a larger number and silently saving 15. (#921) Thanks,
   @bugs0000.

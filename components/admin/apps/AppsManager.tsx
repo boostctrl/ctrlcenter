@@ -537,7 +537,9 @@ export default function AppsManager({
               <div className="relative flex min-w-0 flex-1 items-center gap-3 py-1">
                 <Icon icon={app.icon} name={app.name} size={24} />
                 <span className="min-w-0">
-                  <span className="flex items-center gap-2 font-medium">
+                  {/* Wraps, so on a phone the chips go under the name rather
+                      than squeezing it out of sight. */}
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
                     {/* min-w-0: a flex item won't shrink below its content,
                         so truncate can't clip without it */}
                     <button
@@ -548,7 +550,7 @@ export default function AppsManager({
                       onClick={(e) =>
                         selecting ? bulk.toggle(app.id) : open({ kind: "item", id: app.id }, e.currentTarget.closest("[data-row]"))
                       }
-                      className="row-open min-w-0 truncate text-left font-medium"
+                      className="row-open max-w-full min-w-0 truncate text-left font-medium"
                     >
                       {app.name}
                     </button>
