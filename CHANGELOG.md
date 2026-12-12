@@ -346,6 +346,12 @@ here.
 
 ### Security
 
+- **Push check tokens and calendar addresses are encrypted in `config.yaml`.**
+  Anyone with a push check's token can send it false reports, and a Google or
+  iCloud calendar's secret address is all it takes to read the calendar. Like
+  your stored passwords, both are now encrypted the next time a change is saved,
+  and the admin still shows them as before. Before going back to an older
+  version, see [Upgrading](https://boostctrl.github.io/ctrlcenter/start/upgrading/). (#889)
 - **Two-factor secrets are encrypted in `config.yaml`.** They were in plain
   text, so anyone who could read the file, in a git repository or a backup,
   could make your sign-in codes. They're now encrypted like your stored

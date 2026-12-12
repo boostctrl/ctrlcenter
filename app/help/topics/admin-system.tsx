@@ -131,7 +131,8 @@ export function Security() {
         <P>
           <strong>Stored credentials</strong> — the passwords, keys and
           tokens kept for integrations, alert channels, inbound webhooks,
-          API widgets and calendars, and each account&apos;s two-factor
+          API widgets and calendars, each push check&apos;s token, each
+          calendar&apos;s address, and each account&apos;s two-factor
           secret — are
           encrypted in <Code>config.yaml</Code>, so a copy of the file on its
           own gives none of them away. The key is <Code>CONFIG_KEY</Code> when

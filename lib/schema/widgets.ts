@@ -39,8 +39,9 @@ export function weatherPlace(w: { latitude: number; longitude: number; place?: s
 export const calendarSchema = z.object({
   // A Google "secret address" or a share link is a credential itself (#380):
   // a backup without secrets blanks it, and a restore takes it back from the
-  // instance. A visitor's page never carries it (lib/widgets/public.ts).
-  url: z.string().default("").register(secretFields, { redact: "blank", exportOnly: true }),
+  // instance. A visitor's page never carries it (lib/widgets/public.ts), and
+  // config.yaml holds it encrypted (#889).
+  url: z.string().default("").register(secretFields, { redact: "blank", exportOnly: true, atRest: true }),
   count: z.number().int().min(1).max(20).default(5),
   // The home-page widget's default view: the upcoming-events agenda (default) or a
   // compact month grid that links through to /calendar. The /calendar page itself
