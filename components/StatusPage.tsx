@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import Link from "next/link";
+import { SiteLink } from "./SiteHref";
 import Icon from "./Icon";
 import StatusAnnouncements from "./StatusAnnouncements";
 import { ChipGroup } from "./ChipGroup";
@@ -348,7 +348,7 @@ export default function StatusPage({
                               underlines from the link's own hover — which the
                               overlay extends to the whole card — not the card's,
                               so it stays quiet while a visitor works the strip. */}
-                          <Link
+                          <SiteLink
                             href={`/status/${app.id}`}
                             aria-label={`${app.name} — uptime details`}
                             className="group/name accent-focus rounded-sm outline-none after:absolute after:inset-0"
@@ -356,7 +356,7 @@ export default function StatusPage({
                             <p className="truncate font-semibold text-ink-90 underline-offset-4 group-hover/name:underline group-focus-visible/name:underline">
                               {app.name}
                             </p>
-                          </Link>
+                          </SiteLink>
                           <p className="truncate text-sm text-ink-55">
                             {app.subtitle
                               ? `${app.subtitle} · ${host(app.url)}`
@@ -482,7 +482,7 @@ function PhoneList({
                       : "text-ink-60";
               return (
                 <li key={app.id}>
-                  <Link
+                  <SiteLink
                     href={`/status/${app.id}`}
                     className="accent-focus flex min-h-13 items-center gap-3 px-4 py-2 outline-none hover:bg-fg/[0.04]"
                   >
@@ -501,7 +501,7 @@ function PhoneList({
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="-mr-1 shrink-0 text-ink-40">
                       <path d="M9 18l6-6-6-6" />
                     </svg>
-                  </Link>
+                  </SiteLink>
                 </li>
               );
             })}

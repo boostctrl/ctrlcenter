@@ -146,3 +146,19 @@ describe("the dashboard on a phone (#642)", () => {
     screen.getByRole("heading", { name: "Tools" });
   });
 });
+
+describe("a member's board in View as (#786)", () => {
+  it("keeps Favorites in its place without their pins, and offers nothing to pin", () => {
+    favorites = ["plex"];
+    render(
+      <CustomizeProvider locked>
+        {WIDGET_RENDERERS.favorites(widget("favorites", "favorites"), { ...ctx(), viewAs: true })}
+        {WIDGET_RENDERERS.apps(widget("media", "apps"), { ...ctx(), viewAs: true })}
+      </CustomizeProvider>
+    );
+    screen.getByText(/Their favorites go here/);
+    expect(screen.queryByText(/Nothing pinned/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Customize" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Pin / })).toBeNull();
+  });
+});

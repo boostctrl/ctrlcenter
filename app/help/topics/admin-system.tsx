@@ -29,12 +29,28 @@ export function Accounts() {
           work. A second factor you require comes before them. Press an
           account and it opens in place:{" "}
           <strong>Profile</strong> for its name, role and groups;{" "}
+          <strong>What they see</strong> for the boards it can open and the
+          apps and bookmarks it gets under each heading, naming the ones
+          hidden from it;{" "}
           <strong>Sign-in</strong> to send a reset link, require two-factor,
           turn off a lost authenticator or remove a lost passkey; and{" "}
           <strong>Sessions &amp; tokens</strong> to sign it out or revoke a
           token. Every account, admins included, keeps its own display name,
           password, second factor, passkeys, sessions and tokens under{" "}
           <strong>My account</strong> (in the menus).
+        </P>
+        <P>
+          <strong>View as</strong>, under a member&apos;s{" "}
+          <strong>What they see</strong> or in its row&apos;s menu, opens
+          their home board as they see it, with a bar across the top naming
+          them, their other boards and pages, and <strong>Done</strong> to
+          come back. Their status, weather and calendar pages, and the links
+          to them on a board, stay in View as too.
+          It is read-only and only for you: nothing there can be changed,
+          and it leaves out what is theirs alone: the start board, My board,
+          their favorites (the card says so in its place) and the apps and
+          cards they hid. The look, and the time and the
+          weather&apos;s place, are your own browser&apos;s.
         </P>
         <P>
           Under <strong>Groups</strong> on the same page you keep the list of

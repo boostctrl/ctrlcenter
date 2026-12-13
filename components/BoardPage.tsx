@@ -4,7 +4,7 @@ import BoardKeys from "@/components/BoardKeys";
 import { StatusProvider } from "@/components/StatusProvider";
 import { EditModeProvider } from "@/components/EditMode";
 import { resolveLayout, smallScreenTopGap } from "@/lib/layout";
-import { readPublicConfig } from "@/lib/api-auth";
+import { readConfigAs, readPublicConfig, type PublicConfig } from "@/lib/api-auth";
 import { emptyNote } from "@/lib/visibility";
 import { homeBoard, navPages, pickBoard } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
@@ -24,6 +24,8 @@ import SetupDone from "@/components/SetupDone";
 import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
 import { setupWaiting } from "@/lib/setup";
+import { viewAsHref } from "@/lib/what-they-see";
+import ViewAsFrame, { NotTheirs } from "@/components/ViewAsFrame";
 
 // One board, server-rendered (#298): the home page (`boardId` null, the first
 // board this visitor can open) or /b/<id>. A private board is a 404 for
@@ -36,6 +38,7 @@ export default async function BoardPage({
   mine = false,
   kiosk = false,
   setupDone = false,
+  viewAs,
 }: {
   boardId: string | null;
   // ?edit=1, the deep link from Admin → Boards & widgets (admins only).
@@ -46,18 +49,24 @@ export default async function BoardPage({
   kiosk?: boolean;
   // ?setup=done: the admin, just through setup, lands here (#687).
   setupDone?: boolean;
+  // View as (#786): the board as this member account sees it, for the
+  // signed-in admin, read-only: their boards, apps and bookmarks, without
+  // their own preferences (start board, My board, pins, what they hid).
+  viewAs?: string;
 }) {
   // readPublicConfig already dropped private apps/bookmarks for guests, and
   // everything derived from the lists (search matches, per-app bangs, group
   // headings) follows from the filtered arrays for free. `isAdmin` also
   // unlocks the layout-editor UI (saves go through the gated API).
-  const pub = await readPublicConfig(undefined, { visitor: kiosk });
+  const pub = viewAs !== undefined ? await readConfigAs(viewAs) : await readPublicConfig(undefined, { visitor: kiosk });
+  if (!pub) notFound();
   const { config, isAdmin, viewer } = pub;
+  const viewing = viewAs !== undefined && viewer ? viewer.account : null;
   const { settings, apps, bookmarks } = config;
 
   // A member's own dashboard (#643): their start board opens at `/` in
   // place of the first, and My board is theirs alone.
-  const dashboard = await dashboardOf(viewer);
+  const dashboard = viewing ? null : await dashboardOf(viewer);
   const start = dashboard?.start ?? null;
   let board: Board;
   if (mine) {
@@ -72,9 +81,12 @@ export default async function BoardPage({
   } else {
     const pick = pickBoard(config.boards, boardId, viewer, start);
     if (pick.kind === "signIn") redirect("/login");
-    if (pick.kind === "nothing") return <NothingShared site={pub} />;
-    if (pick.kind === "notFound") notFound();
-    if (pick.kind === "home") redirect(kiosk ? "/?kiosk" : edit && isAdmin ? "/?edit=1" : "/");
+    if (pick.kind === "nothing") return viewing ? <NothingSharedAs site={pub} /> : <NothingShared site={pub} />;
+    if (pick.kind === "notFound") {
+      if (viewing) return <NotTheirs pub={pub} current={`/b/${boardId}`} />;
+      notFound();
+    }
+    if (pick.kind === "home") redirect(viewing ? viewAsHref(viewing.id) : kiosk ? "/?kiosk" : edit && isAdmin ? "/?edit=1" : "/");
     board = pick.board;
   }
 
@@ -97,7 +109,11 @@ export default async function BoardPage({
   const editable = isAdmin && !mine && !kiosk;
   const waiting = isAdmin ? setupWaiting(config) : null;
   const nav = navPages(config, viewer, start, Boolean(dashboard?.mine));
-  const here = mine ? MY_BOARD_HREF : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
+  // The site's address of this board; under View as, at its own (#948).
+  const sitePath = mine ? MY_BOARD_HREF : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
+  const here = viewing ? viewAsHref(viewing.id, sitePath) : sitePath;
+  // Their boards, at View as's addresses, so moving between them stays there.
+  const boardLinks = viewing ? nav.boards.map((b) => ({ ...b, href: viewAsHref(viewing.id, b.href) })) : nav.boards;
   // The greeting is the page's heading; a board without one still names
   // itself to screen readers.
   const hasGreeting = widgets.some((w) => w.type === "greeting" && !w.hidden);
@@ -183,7 +199,7 @@ export default async function BoardPage({
         here={here}
         boardId={board.id}
         isHome={!mine && board.id === config.boards[0].id}
-        ownHome={here === "/"}
+        ownHome={!viewing && here === "/"}
         boardName={boardName(board)}
         widgets={widgets}
         scale={scale}
@@ -195,7 +211,7 @@ export default async function BoardPage({
         packs={editable ? gallery.map((p) => ({ key: packKey(p), name: p.name })) : []}
       />
       {/* A kiosk has no keyboard to jump between boards with. */}
-      {!kiosk && <BoardKeys boards={nav.boards} />}
+      {!kiosk && <BoardKeys boards={boardLinks} />}
     </main>
   );
 
@@ -204,10 +220,16 @@ export default async function BoardPage({
       <EditModeProvider isAdmin={editable} initialEditing={editable && edit}>
         {/* Your own changes to the board, which only you see (#642): its
             menus turn Customize on too (#643). */}
-        <CustomizeProvider>
+        <CustomizeProvider locked={Boolean(viewing)}>
           {kiosk ? (
             // No site bar or bottom bar, no editing (#548).
             <Kiosk exit={here}>{main}</Kiosk>
+          ) : viewing ? (
+            // In place of their site bar, whose search, bell and account
+            // menu would be the admin's own (#786).
+            <ViewAsFrame pub={pub} current={sitePath}>
+              {main}
+            </ViewAsFrame>
           ) : (
             <>
               {/* Flush with the top edge, above the board's own top gap (#640). */}
@@ -221,9 +243,25 @@ export default async function BoardPage({
   );
 }
 
+// View as (#786) for an account that can open no board: what they'd be told.
+function NothingSharedAs({ site }: { site: PublicConfig }) {
+  return (
+    <ViewAsFrame pub={site} current="/">
+      <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col items-center justify-center gap-6 px-6">
+        <div role="status" className="glass-card flex w-full max-w-sm flex-col gap-3 p-8">
+          <h1 className="text-2xl font-bold">Nothing to show yet</h1>
+          <p className="text-sm text-ink-80">
+            No board is shared with this account, so this is what they see when they sign in. Share a board with them, or with a group they are in, from Boards &amp; widgets.
+          </p>
+        </div>
+      </main>
+    </ViewAsFrame>
+  );
+}
+
 // A signed-in member who can open no board yet (#423): say so, with the
 // site bar for the pages they can reach and their Sign out.
-function NothingShared({ site }: { site: Awaited<ReturnType<typeof readPublicConfig>> }) {
+function NothingShared({ site }: { site: PublicConfig }) {
   return (
     <>
       <SiteBar site={site} current={null} here="/" />

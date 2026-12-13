@@ -49,7 +49,7 @@ Open the home page, then choose **Edit this dashboard** from the menu. Drag card
 
 ### 6. Invite your household
 
-People don't need an account to open the dashboard, only to see what's shared with them. To add someone, open **Admin → Accounts & groups**, press **Add account**, and send them the link. [More about accounts](/guide/accounts/).
+People don't need an account to open the dashboard, only to see what's shared with them. To add someone, open **Admin → Accounts & groups**, press **Add account**, and send them the link. To check what they get, open their account and press **View as**. [More about accounts](/guide/accounts/).
 
 ## Find things quickly
 

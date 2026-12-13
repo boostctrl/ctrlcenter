@@ -14,6 +14,17 @@ here.
 
 ### Added
 
+- **See what a member sees.** An account in **Admin → Accounts &
+  groups** has a **What they see** section: the boards it can open, and
+  its apps and bookmarks under each heading they have on the boards, naming
+  any hidden from it. It follows a change of role or groups as you make it,
+  and shows before a new account is added. **View as**, there
+  or in the account's menu, opens their board as they see it, read-only and
+  for you alone, with a bar that stays at the top naming them and their
+  other boards and pages.
+  Their status, weather and calendar pages are there too, as they see them.
+  What's theirs alone, such as their favorites and what they hid, stays
+  out of it. (#786, #948)
 - **Bring in your setup from Flame.** Flame has no export, so the
   importer on **Admin → Backup** (and in setup's apps step) reads its
   database instead: choose `db.sqlite` from Flame's `data` folder, or a zip
