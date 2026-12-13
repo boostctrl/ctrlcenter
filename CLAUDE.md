@@ -59,6 +59,11 @@ kept from going stale while it waits. CONTRIBUTING.md tells them this.
 - **Taking an issue.** A run assigns `boostctrl` to an issue when it
   starts it, and unassigns it if it stops unfinished, so `/assign` says
   it's taken. An issue a contributor has claimed is theirs (see Issues).
+  An outside pull request that closes an issue claims it too (#999): the
+  Assign workflow assigns its author where GitHub allows it (only someone
+  who opened the issue or has commented on it), `/assign` from anyone else
+  says it's taken, and a search for what's free adds `-linked:pr` to
+  `no:assignee`.
 - **Claims expire.** After 7 days with no pull request of theirs and no
   word from them, the Claims workflow asks whether they're still on it.
   Seven days after that, it frees the issue with thanks, and they can

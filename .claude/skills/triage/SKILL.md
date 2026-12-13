@@ -108,6 +108,12 @@ page), a request for detail, or a contributor who's stuck on how to
 contribute (CONTRIBUTING.md says how; link the part). A contributor saying
 they're still on their claim needs no answer.
 
+Someone saying in words that they're taking an issue nobody has ("I'd like
+to pick this up") is claiming it, so assign them as `/assign` would, and
+say so in a line. GitHub allows it, since they've commented. If someone
+else's open pull request closes it already, say it's taken instead
+(CLAUDE.md, Outside contributors).
+
 When the answer needs the maintainer (a repository setting, a decision,
 anything under CLAUDE.md's "Asks first"), say in the comment that it's
 been passed on, label the issue `needs-maintainer`, and put the question
@@ -121,8 +127,9 @@ pull request GitHub refuses, is always this: it's a setting.
   If someone else claimed its issue first (`/assign`, a comment saying
   they're on it, or a pull request of theirs that closes it), the first
   claim's goes in (CLAUDE.md, Outside contributors): thank them, say so,
-  point them to the open `good first issue`s nobody has claimed, and close
-  it, without starting its CI. Otherwise:
+  point them to the
+  [open `good first issue`s nobody has claimed](https://github.com/boostctrl/ctrlcenter/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee+-linked%3Apr),
+  and close it, without starting its CI. Otherwise:
   1. **Its CI.** GitHub holds a first-time contributor's CI until a
      maintainer starts it: its runs show the conclusion `action_required`.
      Read the whole diff at `head.sha`. Start the runs (Commands) only if

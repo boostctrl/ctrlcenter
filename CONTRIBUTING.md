@@ -5,17 +5,22 @@ CtrlCenter locally, and what a pull request needs before it can be merged.
 
 ## Picking something to work on
 
-- **An existing issue:** comment `/assign` on an open issue nobody is assigned
-  to, and it's yours. (One assigned to `boostctrl` is already being worked
-  on.) Comment `/unassign` if you can't get to it, so someone else can. If a
-  week goes by with no pull request or word from you, we'll ask whether
-  you're still on it; after two weeks it's freed for someone else, and you
-  can always `/assign` it again. Claim an issue before you start on it: when
-  two pull requests take on the same issue, the one whose author claimed it
-  first goes in, and the other is closed with thanks. Issues labelled
+- **An existing issue:** comment `/assign` on an open issue that nobody is
+  assigned to and no open pull request closes, and it's yours. (One assigned
+  to `boostctrl` is already being worked on.) Comment `/unassign` if you
+  can't get to it, so someone else can. If a week goes by with no pull
+  request or word from you, we'll ask whether you're still on it; after two
+  weeks it's freed for someone else, and you can always `/assign` it again.
+  Claim an issue with `/assign` before you start on it: when two pull
+  requests take on the same issue, the one whose author claimed it first
+  goes in, and the other is closed with thanks. Opening a pull request that
+  closes an issue claims it too, but GitHub can put your name on the issue
+  only once you've commented there. Issues labelled
   [`good first issue`](https://github.com/boostctrl/ctrlcenter/labels/good%20first%20issue)
   or [`help wanted`](https://github.com/boostctrl/ctrlcenter/labels/help%20wanted)
-  are good places to start.
+  are good places to start, and
+  [these](https://github.com/boostctrl/ctrlcenter/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee+-linked%3Apr)
+  are the good first issues nobody has claimed yet.
 - **Something new:** open an issue first (a bug report or a feature request)
   and say how you'd go about it, so we can agree on the approach before you
   spend time on it.

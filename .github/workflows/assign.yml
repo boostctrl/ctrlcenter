@@ -1,23 +1,32 @@
 name: Assign
 
 # Claiming an issue (#811): comment `/assign` on an open issue nobody has,
-# and it's yours; `/unassign` gives it back. Pull requests and bots are left
-# alone. The comment reaches the script only as an environment variable,
-# never as part of it, and nothing from the repository is checked out.
+# and it's yours; `/unassign` gives it back. An open pull request that closes
+# an issue claims it too (#999): `/assign` says so, and the pull request's
+# author is assigned wherever GitHub allows it, which is only someone who
+# opened the issue or has commented on it. Bots are left alone, and so are
+# the project's own pull requests. What people wrote reaches the scripts only
+# as environment variables, never as part of them, and nothing from the
+# repository is checked out.
 on:
   issue_comment: # zizmor: ignore[dangerous-triggers] the comment reaches the script only through env, and nothing is checked out
     types: [created]
+  pull_request_target: # zizmor: ignore[dangerous-triggers] nothing is checked out, and only the pull request's number and author are read
+    types: [opened, reopened, edited]
 
-permissions:
-  issues: write
+permissions: {}
 
 jobs:
   assign:
     if: >-
+      github.event_name == 'issue_comment' &&
       !github.event.issue.pull_request &&
       github.event.comment.user.type != 'Bot' &&
       (startsWith(github.event.comment.body, '/assign') || startsWith(github.event.comment.body, '/unassign'))
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: read
     concurrency:
       group: assign-${{ github.event.issue.number }}
     steps:
@@ -39,6 +48,30 @@ jobs:
           read -r state assignees < <(gh issue view "$ISSUE" --json state,assignees \
             --jq '[.state, ([.assignees[].login] | join(","))] | join(" ")')
           has() { [[ ",$assignees," == *",$1,"* ]]; }
+          # Someone else's open pull requests that close the issue (#999), as
+          # "#12 by name", named rather than mentioned. A lookup that fails
+          # doesn't stand in the way of a claim.
+          claiming() {
+            local found
+            # shellcheck disable=SC2016 # the $s are GraphQL's and jq's own
+            if found=$(gh api graphql -f owner="${GH_REPO%/*}" -f name="${GH_REPO#*/}" -F issue="$ISSUE" -f query='
+              query($owner: String!, $name: String!, $issue: Int!) {
+                repository(owner: $owner, name: $name) {
+                  issue(number: $issue) {
+                    closedByPullRequestsReferences(first: 20, includeClosedPrs: false) {
+                      nodes { number author { login } baseRepository { nameWithOwner } }
+                    }
+                  }
+                }
+              }' --jq '[.data.repository.issue.closedByPullRequestsReferences.nodes[]
+                | select(.baseRepository.nameWithOwner == env.GH_REPO)
+                | (.author.login // "someone") as $by | select($by != env.AUTHOR)
+                | "#\(.number) by \($by)"] | join(", ")' 2> /dev/null); then
+              printf '%s' "$found"
+            else
+              echo "::warning::Couldn't look up the pull requests that close #$ISSUE" >&2
+            fi
+          }
 
           if [ "$command" = /assign ]; then
             if [ "$state" != OPEN ]; then
@@ -52,6 +85,8 @@ jobs:
               # Named, not mentioned: the holder isn't pinged each time someone asks.
               verb=has; [[ "$assignees" == *,* ]] && verb=have
               reply "@$AUTHOR, this one is taken: ${assignees//,/, } $verb it. A claim with no pull request or word for a week gets a check-in, and it's freed a week after that if nobody answers."
+            elif prs=$(claiming) && [ -n "$prs" ]; then
+              reply "@$AUTHOR, this one is taken: a pull request for it is open already ($prs). If it's set aside, the issue is free again."
             else
               gh api -X POST "repos/$GH_REPO/issues/$ISSUE/assignees" -f "assignees[]=$AUTHOR" > /dev/null
               # GitHub drops an assignee it won't accept instead of failing.
@@ -68,3 +103,65 @@ jobs:
               reply "Unassigned, @$AUTHOR: it's open for anyone again. Thanks for letting us know."
             fi
           fi
+
+  # An outside pull request claims the open issues it closes that nobody has
+  # (#999). GitHub links them when the pull request's text names them with a
+  # closing keyword and it goes into the default branch, so a pull request
+  # whose base moves there, or whose text gains a keyword, is looked at again.
+  claim:
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.state == 'open' &&
+      github.event.pull_request.user.type != 'Bot' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: read
+    concurrency:
+      group: claim-${{ github.event.pull_request.number }}
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          # The open issues here that it closes, nobody has, and no one else's
+          # open pull request closes too: that one came first (#1000).
+          # shellcheck disable=SC2016 # the $s are GraphQL's own
+          issues=$(gh api graphql -f owner="${GH_REPO%/*}" -f name="${GH_REPO#*/}" -F pr="$PR" -f query='
+            query($owner: String!, $name: String!, $pr: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  closingIssuesReferences(first: 20) {
+                    nodes {
+                      number state repository { nameWithOwner } assignees(first: 1) { totalCount }
+                      closedByPullRequestsReferences(first: 20, includeClosedPrs: false) {
+                        nodes { author { login } baseRepository { nameWithOwner } }
+                      }
+                    }
+                  }
+                }
+              }
+            }' --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[]
+              | select(.repository.nameWithOwner == env.GH_REPO and .state == "OPEN" and .assignees.totalCount == 0)
+              | select([.closedByPullRequestsReferences.nodes[]
+                  | select(.baseRepository.nameWithOwner == env.GH_REPO and .author.login != env.AUTHOR)] | length == 0)
+              | .number')
+          if [ -z "$issues" ]; then
+            echo "#$PR closes no open issue here that nobody has."
+            exit 0
+          fi
+          for issue in $issues; do
+            # GitHub assigns only someone who opened the issue, has commented
+            # on it or can push here. Otherwise the pull request is the claim,
+            # and /assign says so.
+            if ! gh api "repos/$GH_REPO/issues/$issue/assignees/$AUTHOR" --silent 2> /dev/null; then
+              echo "#$issue: GitHub won't assign $AUTHOR, who hasn't commented on it; #$PR is the claim."
+              continue
+            fi
+            gh api -X POST "repos/$GH_REPO/issues/$issue/assignees" -f "assignees[]=$AUTHOR" > /dev/null
+            echo "#$issue: assigned to $AUTHOR, whose #$PR closes it."
+          done
