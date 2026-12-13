@@ -415,10 +415,11 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
           }
   );
 
-  // What anyone who reaches the site sees (#785), said whether or not it's
-  // a worry: a household's apps are often meant for everyone. A worry once a
-  // session has signed in from outside the private ranges, which says the
-  // site is reached from the internet.
+  // What anyone who reaches the site sees (#785), said here for whoever asks,
+  // but never a worry (#1008): what's for everyone is the admin's own choice,
+  // and an amber row would stay on the Overview for as long as they keep it.
+  // A session signed in from outside the private ranges says the site is
+  // reached from the internet, so the row says that too.
   if (f.everyone) {
     const { apps, bookmarks, boards } = f.everyone;
     const parts = [
@@ -432,7 +433,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
         ? { id: "everyone", level: "ok", title: "Signed-out visitors", detail: "See no apps, bookmarks or boards: everything is for members." }
         : {
             id: "everyone",
-            level: outside && apps + bookmarks > 0 ? "warn" : "ok",
+            level: "ok",
             title: "Signed-out visitors",
             detail: `${capitalize(parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`)} ${
               apps + bookmarks + boards.length === 1 ? "is" : "are"

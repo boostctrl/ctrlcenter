@@ -12,6 +12,14 @@ here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The Security checklist's Signed-out visitors row is information, not a
+  warning.** It still says what visitors see, and that someone has signed in
+  from outside your network, but it no longer asks for a look or stays on
+  the Overview: showing some things to visitors is your choice to make.
+  (#1008)
+
 ## [3.7.0-rc.1] - 2026-12-13
 
 Before going back to 3.6 from here, see

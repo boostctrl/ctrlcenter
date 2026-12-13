@@ -347,13 +347,14 @@ describe("securityChecklist: signed-out visitors (#785)", () => {
     expect(row({ everyone: { apps: 0, bookmarks: 0, boards: [] } }, "everyone")).toMatchObject({ level: "ok", detail: expect.stringContaining("everything is for members") });
   });
 
-  it("counts what is, and is a worry only once someone signed in from outside", () => {
+  it("counts what is, and is never a worry, even once someone signed in from outside (#1008)", () => {
     const everyone = { apps: 7, bookmarks: 1, boards: ["Home"] };
     const inside = row({ everyone, sessions: [{ ip: "192.168.1.5", https: true, forwarded: false }] }, "everyone");
     expect(inside.level).toBe("ok");
     expect(inside.detail).toMatch(/^7 apps, 1 bookmark and the Home board are for everyone/);
+    expect(inside.detail).not.toContain("from outside your network");
     const outside = row({ everyone, sessions: [{ ip: "203.0.113.9", https: true, forwarded: true }] }, "everyone");
-    expect(outside.level).toBe("warn");
+    expect(outside.level).toBe("ok");
     expect(outside.detail).toContain("from outside your network");
   });
 
