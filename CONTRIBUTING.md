@@ -10,7 +10,9 @@ CtrlCenter locally, and what a pull request needs before it can be merged.
   on.) Comment `/unassign` if you can't get to it, so someone else can. If a
   week goes by with no pull request or word from you, we'll ask whether
   you're still on it; after two weeks it's freed for someone else, and you
-  can always `/assign` it again. Issues labelled
+  can always `/assign` it again. Claim an issue before you start on it: when
+  two pull requests take on the same issue, the one whose author claimed it
+  first goes in, and the other is closed with thanks. Issues labelled
   [`good first issue`](https://github.com/boostctrl/ctrlcenter/labels/good%20first%20issue)
   or [`help wanted`](https://github.com/boostctrl/ctrlcenter/labels/help%20wanted)
   are good places to start.

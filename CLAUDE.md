@@ -63,6 +63,14 @@ kept from going stale while it waits. CONTRIBUTING.md tells them this.
   word from them, the Claims workflow asks whether they're still on it.
   Seven days after that, it frees the issue with thanks, and they can
   claim it again.
+- **One issue, the first claim's pull request** (agreed 2026-12-13,
+  #1000). When two pull requests take on the same issue, the one whose
+  author claimed it first goes in: with `/assign`, by saying on the issue
+  they're on it, or with a pull request that closes it, for as long as the
+  claim lasts. The later one is closed with thanks and a pointer to the
+  open `good first issue`s, and can be reopened if the first is set aside.
+  If it has something the first lacks, such as a test, the first one's
+  review suggests it there, saying whose it was.
 - **What to offer them.** `good first issue` marks small, self-contained
   work that needs little of the codebase (a script, a help page, a test).
   `help wanted` marks work we'd welcome a hand with that isn't planned
@@ -233,10 +241,10 @@ alone, which publishes what `main` has.
 - Never link a claude.ai artifact or design canvas, or a path on someone's
   machine (a screenshot, a scratch file), from an issue, a pull request or
   a comment.
-- An issue an outside contributor has claimed (with `/assign`, or by saying
-  they're on it) is theirs: don't fix it, even when it's in the week's
-  milestone. If their change isn't in by the release, move the issue to the
-  next milestone.
+- An issue an outside contributor has claimed (with `/assign`, by saying
+  they're on it, or with a pull request that closes it) is theirs: don't
+  fix it, even when it's in the week's milestone. If their change isn't in
+  by the release, move the issue to the next milestone.
 
 ## Verification
 

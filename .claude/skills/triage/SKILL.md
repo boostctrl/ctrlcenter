@@ -118,6 +118,11 @@ pull request GitHub refuses, is always this: it's a setting.
 
 - **Dependabot's**: leave it to the daily run.
 - **An outside contributor's**: a first look, so they hear back quickly.
+  If someone else claimed its issue first (`/assign`, a comment saying
+  they're on it, or a pull request of theirs that closes it), the first
+  claim's goes in (CLAUDE.md, Outside contributors): thank them, say so,
+  point them to the open `good first issue`s nobody has claimed, and close
+  it, without starting its CI. Otherwise:
   1. **Its CI.** GitHub holds a first-time contributor's CI until a
      maintainer starts it: its runs show the conclusion `action_required`.
      Read the whole diff at `head.sha`. Start the runs (Commands) only if
