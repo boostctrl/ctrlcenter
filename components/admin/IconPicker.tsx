@@ -40,6 +40,10 @@ export function uploadedIconLabels(names: readonly string[]): Record<string, str
   return out;
 }
 
+// CtrlCenter's own logo, and the words that find it.
+const OWN_ICON = "/icon.svg";
+const OWN_ICON_WORDS = ["ctrlcenter", "ctrl", "control", "dashboard"];
+
 // Searchable browser for the dashboard-icons set plus the admin's own uploaded
 // icons, so admins can pick a slug (or a custom image) instead of memorizing it.
 // Clicking an icon fills the field with its slug or served URL; an image
@@ -149,6 +153,9 @@ export default function IconPicker({
   const labels = uploadedIconLabels(uploaded.map((u) => u.name));
 
   const shown = results.slice(0, MAX_RESULTS);
+  // CtrlCenter's own logo, served with the app (#962): its card in a
+  // dashboard of dashboards kept a letter, since the set doesn't have it.
+  const own = !q || OWN_ICON_WORDS.some((w) => w.includes(q) || q.includes(w));
   // An image address typed into the search, offered as the icon itself.
   const typedUrl = /^https?:\/\/\S+$/i.test(query.trim()) ? query.trim() : "";
 
@@ -296,7 +303,7 @@ export default function IconPicker({
             </p>
           ) : !slugs ? (
             <p className="text-sm text-ink-50">Loading icons…</p>
-          ) : results.length === 0 && shownUploaded.length === 0 ? (
+          ) : results.length === 0 && shownUploaded.length === 0 && !own ? (
             <p className="text-sm text-ink-50">No icons match “{query}”.</p>
           ) : (
             <div className="flex flex-col gap-2">
@@ -306,6 +313,20 @@ export default function IconPicker({
                 </span>
               )}
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+                {own && (
+                  <button
+                    type="button"
+                    title="CtrlCenter"
+                    onClick={() => {
+                      onPick(OWN_ICON);
+                      onClose();
+                    }}
+                    className="flex flex-col items-center gap-1 rounded-lg border border-fg/10 bg-fg/[0.03] p-2 transition-colors hover:border-fg/30 hover:bg-fg/[0.06]"
+                  >
+                    <Icon icon={OWN_ICON} name="CtrlCenter" size={28} className="size-7 shrink-0" />
+                    <span className="w-full truncate text-center text-[10px] text-ink-50">CtrlCenter</span>
+                  </button>
+                )}
                 {shown.map((slug) => (
                   <button
                     key={slug}

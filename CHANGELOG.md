@@ -14,6 +14,9 @@ here.
 
 ### Fixed
 
+- **The icon picker offers CtrlCenter's own logo**: searching for "ctrl" or
+  "CtrlCenter" found nothing, so an app card for CtrlCenter itself kept a
+  letter. Its logo is now among the choices. (#962)
 - **The theme in use shows its Default badge beside its tick**: when the
   site's own theme was also yours, its **Default** badge ran under the tick in
   the tile's corner. (#864)

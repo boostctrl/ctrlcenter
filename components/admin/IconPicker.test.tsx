@@ -55,4 +55,16 @@ describe("an uploaded icon's name", () => {
     // Each tile's image is drawn on a square, whatever its shape (#913).
     expect(tile.querySelector("img")?.getAttribute("class")).toContain("size-7");
   });
+
+  // #962: the set has no CtrlCenter, so its own card kept a letter.
+  it("offers CtrlCenter's own logo, found by its name", async () => {
+    const picked: string[] = [];
+    render(<IconPicker onPick={(v) => picked.push(v)} onClose={() => {}} />);
+    await screen.findByTitle("plex");
+    const search = screen.getByRole("textbox");
+    const user = (await import("@testing-library/user-event")).default.setup();
+    await user.type(search, "ctrl");
+    await user.click(screen.getByTitle("CtrlCenter"));
+    expect(picked).toEqual(["/icon.svg"]);
+  });
 });
