@@ -117,6 +117,9 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
           // describes it.
           save: state.save === "error" || state.save === "saved" ? "idle" : state.save,
           error: null,
+          // Back to what's stored, there's nothing left to lose, and so
+          // nothing to ask about leaving (#975's Put back the key before).
+          asking: event.dirty ? state.asking : null,
         },
         [],
       ];
@@ -128,7 +131,11 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
     case "saveSucceeded": {
       if (!state.open) return [state, []];
       const next: EditorState = { ...state, save: "saved", error: null, dirty: event.dirty, changed: true };
-      if (!state.pending) return [next, []];
+      // Saved while a question about leaving was up (#975's Save it
+      // anyway): what it asked about is stored, so it goes. The editor
+      // stays, as the admin answered by saving, not by leaving; its Discard
+      // would have seemed to undo the save.
+      if (!state.pending) return [event.dirty ? next : { ...next, asking: null }, []];
       // The draft moved on while the save was out: store that too before going.
       if (event.dirty && !state.invalid) return [{ ...next, save: "idle" }, [{ type: "flush" }]];
       if (event.dirty && state.invalid)

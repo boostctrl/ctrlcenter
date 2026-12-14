@@ -169,6 +169,25 @@ describe("the in-place editor's rules (#585)", () => {
     expect(saveLine(added.state).text).toBe("");
   });
 
+  // #975's review: Save it anyway, pressed while the editor asked about
+  // leaving, saved the key but left the question up, and its Discard then
+  // closed as if it had been undone.
+  it("takes the question about leaving down once nothing is left to lose", () => {
+    const asked = run([leave(open(item("a"))), edited(), leave(CLOSE), { type: "saveStarted" }, { type: "saveFailed", message: "Invalid API key" }]);
+    expect(asked.state.asking).toEqual({ leave: CLOSE, reason: "Invalid API key" });
+    // Saved all the same: the editor stays, without the question.
+    const saved = run([{ type: "saveStarted" }, { type: "saveSucceeded", dirty: false }], asked.state);
+    expect(saved.state).toMatchObject({ open: item("a"), asking: null, save: "saved" });
+    expect(performed(saved.effects)).toEqual([]);
+    // Saved, but changed meanwhile: still something to lose.
+    expect(run([{ type: "saveStarted" }, { type: "saveSucceeded", dirty: true }], asked.state).state.asking).not.toBeNull();
+    // Put back as stored.
+    const back = run([{ type: "edited", dirty: false, invalid: null }], asked.state);
+    expect(back.state).toMatchObject({ open: item("a"), asking: null, dirty: false });
+    // Changed again, but not back: the question stays.
+    expect(run([edited()], asked.state).state.asking).not.toBeNull();
+  });
+
   it("says in one line what the save is doing or what is stopping it", () => {
     const at = (events: EditorEvent[]) => saveLine(run([leave(open(item("a"))), ...events]).state).text;
     expect(at([])).toBe("Changes save as you make them");

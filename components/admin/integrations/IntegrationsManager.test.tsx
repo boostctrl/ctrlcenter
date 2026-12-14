@@ -354,6 +354,27 @@ describe("Integrations: configuring (#586)", () => {
       expect(checks).toHaveLength(asked);
     });
 
+    // Save it anyway, pressed while Close's question was up, saved the key
+    // but left the question, whose Discard then seemed to undo it.
+    it("takes Close's question down once the key is saved all the same", async () => {
+      const user = userEvent.setup();
+      turnDown("typo-key");
+      mount();
+      await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+      const editor = editorOf("Configure NAS");
+      await user.type(within(editor).getByLabelText<HTMLInputElement>(/^API key/), "typo-key");
+      await within(editor).findByRole("button", { name: "Save it anyway" }, { timeout: 2000 });
+      await user.click(within(editor).getAllByRole("button", { name: "Close" }).at(-1)!);
+      const question = await within(editor).findByRole("group", { name: "Changes that can't be saved" });
+      expect(question.textContent).toContain("NAS refused the new key (Invalid API key)");
+      await user.click(within(editor).getByRole("button", { name: "Save it anyway" }));
+      await waitFor(() => expect(saves).toHaveLength(1));
+      expect(saves[0].upsert![0]).toMatchObject({ id: "nas", apiKey: "typo-key" });
+      await waitFor(() => expect(within(editor).queryByRole("group", { name: "Changes that can't be saved" })).toBeNull());
+      expect(screen.getByRole("region", { name: "Configure NAS" })).toBe(editor);
+      within(editor).getByText("Saved");
+    });
+
     // A slow refusal of a part-typed key landed beside the whole one: the
     // footer said "Couldn't save", and nothing saved the key now typed.
     it("saves the key typed on while a part of it was being checked", async () => {
