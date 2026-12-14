@@ -114,6 +114,9 @@ here.
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
   match**, **The answer isn't JSON** or **The page is too large to search**,
   ahead of the code it expected. (#1071)
+- **On a phone, Menu is marked on every page it leads to**: on Weather,
+  Calendar, Help, your notifications and the admin portal, which live in
+  Menu's sheet, the bottom bar marked no tab as where you are. (#1074)
 - **A Homepage file of empty groups says there's nothing in it to bring
   in**: a `services.yaml` whose groups had nothing under them was read as
   Homepage widgets, each group listed as "The Media widget" that couldn't

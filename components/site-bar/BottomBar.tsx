@@ -148,15 +148,22 @@ export default function BottomBar({
   // Home is the board at `/`: the first, or a member's start board (#643).
   const home = boards.find((b) => b.href === "/") ?? boards[0];
   const status = pages.find((p) => p.id === "status");
-  // Menu is "where you are" on any other board, and on a visitor's
-  // Settings, which are in its sheet now that their tab is Sign in (#940).
-  const onOtherBoard = boards.some((b) => b !== home && b.current);
-  const inMenu = onOtherBoard || (!you && !viewAs && current === "account");
   // The sheet leaves out what a tab already offers under the same name:
   // Status, and the home board when it's called Home (#940). A home board
   // with a name of its own stays, as nothing else names it.
   const sheetBoards = boards.filter((b) => b !== home || b.name.trim().toLowerCase() !== "home");
   const sheetPages = pages.filter((p) => p !== status);
+  // Menu is "where you are" on anything its sheet alone leads to: any other
+  // board, a visitor's Settings, which are in it now that their tab is Sign
+  // in (#940), and Weather, Calendar, Help, the notifications and the admin
+  // portal, which marked no tab at all (#1074).
+  const onOtherBoard = boards.some((b) => b !== home && b.current);
+  const inMenu =
+    onOtherBoard ||
+    sheetPages.some((p) => p.current) ||
+    (!you && !viewAs && current === "account") ||
+    (unread !== null && current === "notifications") ||
+    (admin && current === "admin");
 
   // Either overlay closes on Escape, back to the tab that opened it.
   useEffect(() => {

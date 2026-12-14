@@ -134,6 +134,26 @@ describe("the bottom bar (#641)", () => {
     expect(menu.className).toContain("text-fg");
   });
 
+  // #1074: Weather, Calendar and Help live in the sheet, and on them no tab
+  // was marked.
+  it("marks Menu on a page its sheet alone leads to", () => {
+    const off = props.boards.map((b) => ({ ...b, current: false }));
+    const weather = { id: "weather", name: "Weather", href: "/weather", glyph: "weather" as const, current: true };
+    const { unmount } = render(<SiteBarClient {...props} boards={off} pages={[...props.pages, weather]} current="weather" />);
+    const menu = () => within(bar()).getByRole("button", { name: "Menu" });
+    expect(menu().getAttribute("aria-current")).toBe("page");
+    expect(menu().className).toContain("text-fg");
+    unmount();
+    // On Status, its own tab is where you are, not Menu.
+    const onStatus = render(<SiteBarClient {...props} boards={off} pages={props.pages.map((p) => ({ ...p, current: p.id === "status" }))} current="status" />);
+    expect(menu().hasAttribute("aria-current")).toBe(false);
+    expect(within(bar()).getByRole("link", { name: "Status" }).getAttribute("aria-current")).toBe("page");
+    onStatus.unmount();
+    // The notifications, with the bell on, are in the sheet too.
+    render(<SiteBarClient {...props} boards={off} unread={2} current="notifications" />);
+    expect(menu().getAttribute("aria-current")).toBe("page");
+  });
+
   // #940: a member's sheet had no account entry; signing out was on their
   // account page alone.
   it("offers Sign out in the sheet, under their name", async () => {
@@ -244,10 +264,12 @@ describe("the bottom bar (#641)", () => {
 // #940: in the admin, Menu's Admin portal is where you are.
 describe("the bottom bar in the admin (#940)", () => {
   it("marks Admin portal as where you are", async () => {
-    render(<SiteBarClient {...props} admin current="admin" />);
+    render(<SiteBarClient {...props} admin current="admin" boards={props.boards.map((b) => ({ ...b, current: false }))} />);
     await userEvent.click(within(bar()).getByRole("button", { name: "Menu" }));
     const sheet = screen.getByRole("dialog", { name: "Menu" });
     expect(within(sheet).getByRole("link", { name: "Admin portal" }).getAttribute("aria-current")).toBe("page");
+    // And Menu, which leads to it, marked no tab (#1074).
+    expect(within(bar()).getByRole("button", { name: "Menu" }).getAttribute("aria-current")).toBe("page");
   });
 });
 
