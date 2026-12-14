@@ -141,27 +141,45 @@ export function useDisplayName(id: string, initial: string, { refresh = true }: 
     return done;
   }, []);
 
-  return { name, setName: edit, line, trouble, status, settle, unsent: unsent ?? (status === "saving" ? quiet : null), saveNow, canSaveNow };
+  return {
+    name,
+    setName: edit,
+    line,
+    trouble,
+    status,
+    settle,
+    unsent: unsent ?? (status === "saving" ? quiet : null),
+    // On its way, as its line says (#1074): not a try in the background.
+    saving: status === "saving" && !quiet,
+    saveNow,
+    canSaveNow,
+  };
 }
 
 // An account's own profile (#581): the name it is shown by, which is its own
 // to change, and the name it signs in with, which is fixed. The display name
 // saves as it is typed, with Save now beside it, like the admin's pages.
 // `onUnsent` hears whether a name is waiting to reach the account, and why,
-// for the badge by the name at the top of the page (#1052).
+// for the badge by the name at the top of the page (#1052); `onSaving`,
+// whether one is on its way (#1074).
 export default function ProfileCard({
   id,
   name: initial,
   onUnsent,
+  onSaving,
 }: {
   id: string;
   name: string;
   onUnsent?: (why: string | null) => void;
+  onSaving?: (saving: boolean) => void;
 }) {
-  const { name, setName, line, trouble, unsent, saveNow, canSaveNow } = useDisplayName(id, initial);
+  const { name, setName, line, trouble, unsent, saving, saveNow, canSaveNow } = useDisplayName(id, initial);
   useEffect(() => {
     onUnsent?.(unsent);
   }, [onUnsent, unsent]);
+  useEffect(() => {
+    onSaving?.(saving);
+  }, [onSaving, saving]);
   return (
     <>
       <TextField

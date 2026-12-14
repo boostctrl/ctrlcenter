@@ -114,6 +114,9 @@ here.
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
   match**, **The answer isn't JSON** or **The page is too large to search**,
   ahead of the code it expected. (#1071)
+- **My account's badge says "Saving…" while your display name is on its
+  way**: it said "Saved to your account" before the name had arrived. It
+  already said "Saving…" for a preference. (#1074)
 - **Boards & widgets' board tabs are a finger's size on a phone**: each
   board's name above the list was 32px tall, under the 44 a tap needs.
   (#1074)

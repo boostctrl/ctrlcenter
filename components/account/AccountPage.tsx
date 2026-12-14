@@ -110,10 +110,12 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
   const synced = Boolean(account) && !ownHere;
   // The badge was drawn with the page: until the page knows, it's as drawn.
   // A display name still to reach the account is a change waiting too
-  // (#1052): the badge said "Saved to your account" beside it.
+  // (#1052): the badge said "Saved to your account" beside it. And one on
+  // its way is saving, as a preference is (#1074).
   const [nameUnsent, setNameUnsent] = useState<string | null>(null);
+  const [nameSaving, setNameSaving] = useState(false);
   const prefsState = ((s) => (s === "checking" ? "saved" : s))(useAccountSyncStatus().state);
-  const syncState: AccountSyncState = prefsState === "saved" && nameUnsent ? "unsent" : prefsState;
+  const syncState: AccountSyncState = prefsState !== "saved" ? prefsState : nameUnsent ? "unsent" : nameSaving ? "saving" : "saved";
   const badgeOffline = syncState === "unsent" && (offline() || (prefsState === "saved" && nameUnsent === NAME_OFFLINE));
 
   // The look summed up from what this browser holds, once it's there.
@@ -202,7 +204,7 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
             body: (
               <>
                 <div className="flex flex-col gap-4 pb-5">
-                  <ProfileCard id={account.id} name={account.name} onUnsent={setNameUnsent} />
+                  <ProfileCard id={account.id} name={account.name} onUnsent={setNameUnsent} onSaving={setNameSaving} />
                 </div>
                 <Row label="Role and groups" hint="Set by an admin.">
                   <div className="flex flex-wrap gap-1.5">

@@ -662,6 +662,18 @@ describe("My account: a display name that can't reach the account", () => {
     expect(localStorage.getItem("ctrlcenter:pending-name:sam")).toBeNull();
   });
 
+  // #1074: on its way, the badge still said "Saved to your account".
+  it("says Saving… on the badge while a name is on its way", async () => {
+    const user = userEvent.setup();
+    mount({ name: "Sam" });
+    screen.getByText("Saved to your account");
+    await user.type(within(panel("Profile")).getByRole("textbox", { name: /^Display name/ }), " P");
+    await screen.findByText("Saving…");
+    expect(screen.queryByText("Saved to your account")).toBeNull();
+    await waitFor(() => expect(sent.filter((r) => r.url === "/api/account").at(-1)?.body).toEqual({ name: "Sam P" }), { timeout: 2000 });
+    await screen.findByText("Saved to your account");
+  });
+
   it("sends a name left unsent when the page opens again", async () => {
     localStorage.setItem("ctrlcenter:pending-name:sam", JSON.stringify({ name: "Sam P", from: "Sam" }));
     mount({ name: "Sam" });
