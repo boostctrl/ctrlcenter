@@ -540,7 +540,9 @@ export function Boards() {
             phone, press and hold it first. The page shows where everything
             lands before you let go, scrolls when you reach the edge, and{" "}
             <Kbd>Esc</Kbd> cancels. The move arrows and the arrow keys on a
-            selected card do the same one step at a time.
+            selected card do the same one step at a time: <Kbd>←</Kbd>{" "}
+            and <Kbd>→</Kbd> one place along, <Kbd>↑</Kbd> and{" "}
+            <Kbd>↓</Kbd> to where the card above or below it is.
           </li>
           <li>
             <strong>Add a widget.</strong> <strong>Add widget</strong> in the
@@ -576,7 +578,9 @@ export function Boards() {
             corner for both. Heights snap to 20px steps, and back to
             automatic when you drag near the content&apos;s own height. The
             steppers do the same in exact steps,
-            and so do <Kbd>Shift</Kbd>+arrow keys on a selected card.
+            and so do <Kbd>Shift</Kbd>+arrow keys on a selected card, as if
+            moving its right and bottom edges: <Kbd>Shift</Kbd>+
+            <Kbd>→</Kbd> wider, <Kbd>Shift</Kbd>+<Kbd>↓</Kbd> taller.
             A <strong>Fill</strong> button widens a card to close the gap
             when it doesn&apos;t reach the end of its row.
           </li>

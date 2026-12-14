@@ -226,6 +226,11 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **Up and Down move a card in the layout editor up and down**: on a larger
+  screen, where cards sit side by side, Down moved a selected card one place
+  along, often sideways, and Shift+Down made it shorter. Up and Down now move
+  it to where the card above or below it is, and Shift+Down makes it taller,
+  as Shift+Right makes it wider. (#796)
 - **The layout editor's toolbar is tabbed through in the order it's drawn**:
   on a larger screen Done is drawn at the end, but Tab reached it third,
   before the board menu, Add widget and the size steppers. Tab now goes

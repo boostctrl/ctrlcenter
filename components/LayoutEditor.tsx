@@ -257,6 +257,34 @@ export function useIsLarge(): boolean {
 // bottom editor bar (EditToolbar renders it).
 export const SELECTION_SLOT_ID = "layout-selection-slot";
 
+
+// Where a card moved up or down a row lands (#796): the place of the card
+// drawn above or below it, overlapping it across, the nearest; failing
+// that, the nearest one that way at all. Below lg the grid is one column,
+// and that's the card before or after. Without a layout to read (a test's
+// document), one place in the order.
+export function cardAcross(frame: HTMLElement, index: number, dir: 1 | -1): number | undefined {
+  const cards = frame.parentElement ? [...frame.parentElement.querySelectorAll<HTMLElement>(":scope > [data-widget-id]")] : [];
+  const r = frame.getBoundingClientRect();
+  if (r.width === 0 && r.height === 0) return index + dir;
+  let best: { at: number; gap: number; across: number; overlaps: boolean } | undefined;
+  cards.forEach((card, at) => {
+    if (card === frame) return;
+    const b = card.getBoundingClientRect();
+    // Wholly above or below this one.
+    const gap = dir > 0 ? b.top - r.bottom : r.top - b.bottom;
+    if (gap < -1) return;
+    const overlaps = Math.min(b.right, r.right) - Math.max(b.left, r.left) > 0;
+    const across = Math.abs(b.left + b.width / 2 - (r.left + r.width / 2));
+    const better =
+      !best ||
+      (overlaps && !best.overlaps) ||
+      (overlaps === best.overlaps && (gap < best.gap - 1 || (Math.abs(gap - best.gap) <= 1 && across < best.across)));
+    if (better) best = { at, gap, across, overlaps };
+  });
+  return best?.at;
+}
+
 // One widget cell in the editor (#313). Unselected it is the live card plus a
 // thin outline and a small name tag floating over its top-right corner —
 // nothing in the flow changes, so the editor packs exactly like the live
@@ -394,8 +422,12 @@ export function WidgetFrame({
     if (dir === 0) return;
     e.preventDefault();
     if (!e.shiftKey) {
-      const to = index + dir;
-      if (to < 0 || to >= count) return;
+      // Left and Right go one place in the order; Up and Down to the place
+      // of the card drawn above or below (#796), where Down had moved it one
+      // place along, often sideways.
+      const vertical = e.key === "ArrowUp" || e.key === "ArrowDown";
+      const to = vertical && frameRef.current ? cardAcross(frameRef.current, index, dir) : index + dir;
+      if (to === undefined || to < 0 || to >= count || to === index) return;
       refocus.current = true;
       onMove(index, to);
       return;
@@ -409,8 +441,10 @@ export function WidgetFrame({
       onSpan(key, next);
       onAnnounce(`${label} width ${next} of ${GRID_COLUMNS} columns`);
     } else {
-      // Up is taller, as on the height handle.
-      const next = clampHeight(currentHeight() - dir * WIDGET_HEIGHT_STEP);
+      // Down is taller: the bottom edge moves down, as Right moves the right
+      // edge out (#796). The height handle, a slider, keeps the slider's
+      // Up for more.
+      const next = clampHeight(currentHeight() + dir * WIDGET_HEIGHT_STEP);
       gesture.group(`height:${key}`);
       onHeight(key, next);
       onAnnounce(`${label} height ${next} pixels`);
