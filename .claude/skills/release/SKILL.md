@@ -40,6 +40,9 @@ release of fixes alone (agreed 2026-12-13, #1010).
    changed one, and `release.sh` refuses while any is marked ✋ (CLAUDE.md,
    Releases; #848).
    - *Not tried yet*: try it with the **try-out** skill.
+   - *#N was added to it after its last try-out*: what #N changed hasn't
+     been tried (#961). Try the entry again, or #N's change alone, and
+     leave the result on #N.
    - *Landed in the last 24 hours*: it isn't in this release. Revert it on
      `develop`, reopen its issue in the next week's milestone, and land it
      again once the release is out. Or, if the release can wait, wait.

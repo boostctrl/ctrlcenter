@@ -6,7 +6,8 @@
 //   changelog's Unreleased) has been tried, by an agent given only its release
 //   note and the running app. The try-out skill leaves the result on the
 //   entry's issue, as the maintainer's account, in a comment that opens
-//   "Tried";
+//   "Tried". An issue added to an entry later is a change of its own, tried
+//   since it was added (#961);
 // - none landed in the 24 hours before the release. Fixes may. Only the
 //   maintainer can set this aside, for one week's release: SUSPENDED below.
 //
@@ -46,6 +47,38 @@ export function late(now, then) {
 export const isResult = (comment, since) =>
   comment.user === OWNER && Date.parse(comment.at) > since && /^\W*Tried\b/.test(comment.body);
 
+// When each issue an entry names was added to it (#961), from `history`,
+// the changelog's features after each commit since the last release, oldest
+// first. The issues it named when it was first written count from the last
+// release, `since`; one added later, from when the commit that added it was
+// written, as `{ at, sha }`. The entry is found in each by its name, or else
+// by the issues they share, as a reworded one is.
+export function joined(entry, history, since) {
+  const when = new Map();
+  let first = true;
+  for (const { at, sha, features: then } of history) {
+    const named = then.filter((f) => f.name === entry.name);
+    const same = named.length > 0 ? named : then.filter((f) => f.issues.some((n) => entry.issues.includes(n)));
+    if (same.length === 0) continue;
+    for (const n of same.flatMap((f) => f.issues)) {
+      if (entry.issues.includes(n) && !when.has(n)) when.set(n, first ? { at: since, sha: "" } : { at, sha });
+    }
+    first = false;
+  }
+  // Not in any commit yet: as written now.
+  for (const n of entry.issues) if (!when.has(n)) when.set(n, first ? { at: since, sha: "" } : { at: Infinity, sha: "" });
+  return when;
+}
+
+// The issues an entry names that its try-outs don't cover (#961). Each needs
+// a result of its own, or one on any of the entry's issues from after it was
+// added to it: a result from before covers only what the entry said then.
+// `results` holds the times of each issue's results.
+export function untried(entry, results, added) {
+  const all = entry.issues.flatMap((n) => results.get(n) ?? []);
+  return entry.issues.filter((n) => !(results.get(n)?.length > 0) && !all.some((t) => t > (added.get(n)?.at ?? 0)));
+}
+
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
 
 function comments(issue) {
@@ -76,7 +109,17 @@ function main(args) {
   const tooLate = new Set(suspended ? [] : late(now, commit ? features(git("show", `${commit}:CHANGELOG.md`), { candidates: true }) : []));
   // Since the last release that wasn't a candidate, nor only fixes: one of
   // those is merged into develop, so it isn't a first parent (#853).
-  const since = Date.parse(git("log", "-1", "--format=%cI", git("describe", "--first-parent", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "*-*")));
+  const last = git("describe", "--first-parent", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "*-*");
+  const since = Date.parse(git("log", "-1", "--format=%cI", last));
+  // The changelog after each commit since then, to tell when each issue was
+  // added to its entry (#961).
+  const history = git("log", "--reverse", "--topo-order", "--format=%H %aI", `${last}..HEAD`, "--", "CHANGELOG.md")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [sha, at] = line.split(" ");
+      return { sha, at: Date.parse(at), features: features(git("show", `${sha}:CHANGELOG.md`), { candidates: true }) };
+    });
 
   let missing = 0;
   if (suspended) console.log(`The 24-hour rule is set aside for this release (${suspended}).`);
@@ -86,10 +129,15 @@ function main(args) {
     if (tooLate.has(f)) problems.push("landed in the last 24 hours before the release");
     if (f.issues.length === 0) problems.push("names no issue, so there's nowhere to look for its try-out");
     else {
-      let found = false;
       try {
-        found = f.issues.some((n) => comments(n).some((c) => isResult(c, since)));
-        if (!found) problems.push("not tried yet (the try-out skill)");
+        const results = new Map(f.issues.map((n) => [n, comments(n).filter((c) => isResult(c, since)).map((c) => Date.parse(c.at))]));
+        const added = joined(f, history, since);
+        if (![...results.values()].some((r) => r.length > 0)) problems.push("not tried yet (the try-out skill)");
+        else
+          for (const n of untried(f, results, added)) {
+            const { sha } = added.get(n);
+            problems.push(`#${n} was added to it${sha ? ` in ${sha.slice(0, 7)}` : ""} after its last try-out: not tried since (the try-out skill)`);
+          }
       } catch {
         problems.push("couldn't ask GitHub whether it's been tried");
       }

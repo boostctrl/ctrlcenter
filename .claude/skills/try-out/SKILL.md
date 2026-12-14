@@ -53,7 +53,9 @@ nothing does.
    > "nothing">.
 
    Only leave it once it's true. A feature changed much since it was tried
-   is tried again.
+   is tried again. An issue added to an entry that was already tried is a
+   change of its own: it needs a result on that issue, or the entry tried
+   again after it was added (#961).
 
 ## The prompt
 

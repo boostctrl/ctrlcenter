@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { features } from "../scripts/changelog.mjs";
-import { isResult, late, suspension } from "../scripts/release-checks.mjs";
+import { isResult, joined, late, suspension, untried } from "../scripts/release-checks.mjs";
 
 // What a release asks of the features in it (#848): scripts/release-checks.mjs.
 const CHANGELOG = `# Changelog
@@ -100,5 +100,57 @@ describe("a try-out's result (#848)", () => {
     expect(isResult({ ...comment, at: "2026-12-05T08:00:00Z" }, since)).toBe(false);
     expect(isResult({ ...comment, body: "I tried it and it broke." }, since)).toBe(false);
     expect(isResult({ ...comment, body: "Tries hard." }, since)).toBe(false);
+  });
+});
+
+// #961: View as's entry named #786 and #948 and passed on #786's result,
+// though #953 was added to it after that result, and hadn't been tried.
+describe("an entry tried before an issue was added to it (#961)", () => {
+  const since = Date.parse("2026-12-06T19:35:00-05:00");
+  const t = (day: number) => Date.parse(`2026-12-${String(day).padStart(2, "0")}T12:00:00Z`);
+  const entry = { name: "See what a member sees", issues: [786, 948, 953] };
+  const history = [
+    { sha: "a1", at: t(10), features: [{ name: "Thirteen more services", issues: [755] }] },
+    { sha: "b2", at: t(11), features: [{ name: "See what a member sees", issues: [786, 948] }] },
+    { sha: "c3", at: t(13), features: [{ name: "See what a member sees", issues: [786, 948, 953] }] },
+  ];
+  const added = joined(entry, history, since);
+  const results = (r: Record<number, number[]>) => new Map(Object.entries(r).map(([n, at]) => [Number(n), at]));
+
+  it("knows when each issue was added: the first ones with the entry, as of the last release", () => {
+    expect(Object.fromEntries(added)).toEqual({ 786: { at: since, sha: "" }, 948: { at: since, sha: "" }, 953: { at: t(13), sha: "c3" } });
+  });
+
+  it("holds the entry until what was added is tried", () => {
+    expect(untried(entry, results({ 786: [t(12)] }), added)).toEqual([953]);
+  });
+
+  it("passes it on a result for the added issue, or a later one for the entry", () => {
+    expect(untried(entry, results({ 786: [t(12)], 953: [t(13)] }), added)).toEqual([]);
+    expect(untried(entry, results({ 786: [t(12), t(14)] }), added)).toEqual([]);
+    // A try-out left before the commit that added it, on its own issue.
+    expect(untried(entry, results({ 786: [t(12)], 953: [t(12)] }), added)).toEqual([]);
+  });
+
+  it("asks nothing more of an entry that named its issues from the start", () => {
+    const first = joined({ name: "Setup's apps step", issues: [788, 805] }, [{ sha: "d4", at: t(8), features: [{ name: "Setup's apps step", issues: [788, 805] }] }], since);
+    expect(untried({ name: "Setup's apps step", issues: [788, 805] }, results({ 788: [t(7)] }), first)).toEqual([]);
+  });
+
+  it("follows an entry that was reworded, or that took in another", () => {
+    const folded = joined({ name: "Signed-out visitors", issues: [785, 1008] }, [
+      { sha: "e5", at: t(7), features: [{ name: "What signed-out visitors see", issues: [785] }] },
+      { sha: "f6", at: t(12), features: [{ name: "What signed-out visitors see", issues: [785] }, { name: "The row is information", issues: [1008] }] },
+      { sha: "a7", at: t(13), features: [{ name: "Signed-out visitors", issues: [785, 1008] }] },
+    ], since);
+    expect(folded.get(785)).toEqual({ at: since, sha: "" });
+    expect(folded.get(1008)).toEqual({ at: t(12), sha: "f6" });
+  });
+
+  it("takes an issue added and not yet committed as untried until it has a result", () => {
+    const now = { ...entry, issues: [...entry.issues, 999] };
+    const added = joined(now, history, since);
+    expect(untried(now, results({ 786: [t(14)], 953: [t(14)] }), added)).toEqual([999]);
+    expect(joined({ name: "New", issues: [1] }, history, since).get(1)).toEqual({ at: since, sha: "" });
   });
 });
