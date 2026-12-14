@@ -44,7 +44,7 @@ import { Hint, NumberRow, SelectField, TextField, ToggleRow, fieldLabelClasses }
 import { reorder } from "../useReorder";
 import InPlaceEditor, { type EditorSection } from "../editor/InPlaceEditor";
 import { useItemEditor } from "../editor/useItemEditor";
-import type { Target } from "../editor/editorMachine";
+import { NOT_ADDED, type Target } from "../editor/editorMachine";
 import {
   asStored,
   blankIntegration,
@@ -152,6 +152,9 @@ async function signInRefused(i: Integration): Promise<string | null> {
   }
 }
 
+// Which service a new one's check asked, and as whom (#1083).
+const askedOf = (d: IntegrationDraft) => JSON.stringify([d.type, d.url.trim(), d.username]);
+
 // A service found on a server (#543) whose integration the admin chose to
 // set up: its type, address and name, to start a new one from.
 export type FoundConnection = { type: ServiceId; url: string; name: string };
@@ -243,11 +246,19 @@ export default function IntegrationsManager({
   // integration down. It isn't stored; the editor says so, loudly, and
   // offers the one before back. `sent` is what each integration's last
   // save sent of its credentials, so one already taken isn't checked again,
-  // and `accepted` one the admin chose to save all the same.
-  const [refused, setRefused] = useState<{ id: string; field: SecretKey; value: string; error: string } | null>(null);
+  // and `accepted` one the admin chose to save all the same. A new one,
+  // filled in by hand, is asked the same before it's added (#1083), under
+  // its draft's blank id, and its refusal is said while the form still
+  // asks the same service with it.
+  const [refused, setRefused] = useState<{ id: string; field: SecretKey; value: string; error: string; asked?: string } | null>(null);
   const sent = useRef<Record<string, Partial<Record<SecretKey, string>>>>({});
   const accepted = useRef<{ id: string; field: SecretKey; value: string } | null>(null);
   const secretInput = useRef<HTMLInputElement>(null);
+  // Once a new one is added, what was said of it is done with.
+  const forgetNew = () => {
+    setRefused((r) => (r?.id === "" ? null : r));
+    if (accepted.current?.id === "") accepted.current = null;
+  };
 
   const editor = useItemEditor<IntegrationDraft>({
     basePath: "/admin/integrations",
@@ -294,19 +305,35 @@ export default function IntegrationsManager({
       void refresh();
     },
     add: async (d) => {
+      const typed = integrationPayload(d);
       // One started from a service found (#543) is kept only once it
       // answers: its address was guessed, and its key is what's typed.
       if (checkFirst.current) {
         const problem = await connectionProblem(d);
         if (problem) throw new Error(problem);
+      } else {
+        // One filled in by hand is asked about its key or password as a
+        // changed one is (#1083): one the service turns down isn't added
+        // unless the admin says so, and one that can't be reached yet is.
+        const field = SECRET_KEYS.find((k) => typedIn(typed[k]));
+        const taken = accepted.current?.id === d.id && accepted.current.field === field && accepted.current.value === typed[field];
+        if (field && !taken) {
+          const error = await signInRefused(typed);
+          if (error) {
+            setRefused({ id: d.id, field, value: typed[field], error, asked: askedOf(d) });
+            const name = typed.name || SERVICE_META[d.type].label;
+            throw new Error(`${name} refused the ${secretWord(d.type, field)} (${error})`);
+          }
+        }
       }
       const id = newIntegrationId(
         d.type,
         integrations.map((i) => i.id),
         newThemeId().slice(0, 6)
       );
-      const next = { ...integrationPayload(d), id };
+      const next = { ...typed, id };
       await saveIntegrations({ upsert: [next] });
+      forgetNew();
       adoptIntegrations((list) => [...list, asStored(next)]);
       void refresh();
       toast(`${next.name || SERVICE_META[next.type].label} connected`);
@@ -514,9 +541,15 @@ export default function IntegrationsManager({
     const place = ordered.findIndex((i) => i.id === draft.id);
     const swap = (by: number) => void move(place, place + by);
     // The key or password the service turned down, while it's still the
-    // one in the field (#975), and what was stored before it.
-    const turnedDown = !isNew && refused?.id === draft.id && draft[refused.field] === refused.value ? refused : null;
-    const before = turnedDown ? (stored?.[turnedDown.field] ?? "") : "";
+    // one in the field (#975), and what was stored before it. A new one's
+    // (#1083), while the form asks the same service with it.
+    const turnedDown =
+      refused?.id === draft.id &&
+      draft[refused.field] === refused.value &&
+      (refused.asked === undefined || refused.asked === askedOf(draft))
+        ? refused
+        : null;
+    const before = turnedDown && !isNew ? (stored?.[turnedDown.field] ?? "") : "";
 
     const sections: EditorSection[] = [
       {
@@ -685,14 +718,23 @@ export default function IntegrationsManager({
             )}
             {turnedDown && (
               // Said where the key was typed, and at once (#975): the
-              // footer's "Couldn't save" was easy to miss beside it.
+              // footer's "Couldn't save" was easy to miss beside it. A new
+              // one's the same (#1083), with "Couldn't add".
               <div role="alert" className="rounded-lg border border-status-down/30 bg-status-down/10 px-3 py-2.5 text-sm text-ink-90">
                 <p className="[overflow-wrap:anywhere]">
                   <strong className="font-semibold">
-                    {label} refused the new {secretWord(draft.type, turnedDown.field)}
+                    {label} refused the {isNew ? "" : "new "}
+                    {secretWord(draft.type, turnedDown.field)}
                   </strong>
-                  : {turnedDown.error.replace(/\.$/, "")}. It isn&apos;t saved
-                  {before !== "" ? `, so ${label} is still read with the ${secretWord(draft.type, turnedDown.field)} before` : ""}.
+                  : {turnedDown.error.replace(/\.$/, "")}.{" "}
+                  {isNew ? (
+                    NOT_ADDED
+                  ) : (
+                    <>
+                      It isn&apos;t saved
+                      {before !== "" ? `, so ${label} is still read with the ${secretWord(draft.type, turnedDown.field)} before` : ""}.
+                    </>
+                  )}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {before !== "" && (
@@ -711,12 +753,19 @@ export default function IntegrationsManager({
                     type="button"
                     onClick={() => {
                       accepted.current = { id: draft.id, field: turnedDown.field, value: turnedDown.value };
+                      // Once added, the editor closes and the new card
+                      // takes the keyboard; once saved, the alert goes,
+                      // so the field takes it.
+                      if (isNew) {
+                        void editor.addNow();
+                        return;
+                      }
                       editor.saveNow();
                       secretInput.current?.focus();
                     }}
                     className={`${buttonClasses("ghost", "sm")} min-h-11 md:min-h-0`}
                   >
-                    Save it anyway
+                    {isNew ? "Add it anyway" : "Save it anyway"}
                   </button>
                 </div>
               </div>

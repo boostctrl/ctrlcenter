@@ -166,7 +166,10 @@ export function Integrations() {
           </li>
           <li>
             Press <strong>Test connection</strong>, then{" "}
-            <strong>Connect</strong>.
+            <strong>Connect</strong>. With a key or password filled in,
+            Connect asks the service first: if it turns that down, the form
+            says so, and <strong>Add it anyway</strong> adds it all the
+            same. A service that can&apos;t be reached yet is added.
           </li>
         </ol>
         <P>

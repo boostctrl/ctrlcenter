@@ -714,7 +714,7 @@ describe("Integrations: connecting a service found on a server (#543)", () => {
     expect(saves).toHaveLength(0);
   });
 
-  it("checks nothing first for one started by hand", async () => {
+  it("checks nothing first for one started by hand with no key", async () => {
     const user = userEvent.setup();
     mount();
     await user.click(screen.getByRole("button", { name: "+ Portainer" }));
@@ -723,5 +723,100 @@ describe("Integrations: connecting a service found on a server (#543)", () => {
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
     await screen.findByText("Portainer connected");
     expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/monitor/test")).toBe(false);
+  });
+});
+
+// #1083: Connect a service, filled in by hand, added whatever key was typed,
+// and the card then sat red until someone worked out why.
+describe("Integrations: a key typed into a new one by hand", () => {
+  let checks: Record<string, unknown>[];
+  // The service's answer to each key: turned down, not reached, or taken.
+  const answering = (answer: (body: { apiKey?: string; password?: string }) => Record<string, unknown>) => {
+    checks = [];
+    const fetchMock = vi.mocked(fetch);
+    const old = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url === "/api/monitor/test") {
+        const body = JSON.parse(String(init?.body));
+        checks.push(body);
+        return Response.json(answer(body));
+      }
+      return old(url, init);
+    });
+  };
+  const fillIn = async (user: ReturnType<typeof userEvent.setup>, key: string) => {
+    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    const editor = editorOf("Connect a service");
+    await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan:9443");
+    await user.type(within(editor).getByLabelText(/^API key/), key);
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    return editor;
+  };
+
+  it("isn't added when the service turns it down, says so under the field, and adds it when asked to anyway", async () => {
+    const user = userEvent.setup();
+    answering((b) => (b.apiKey === "typo" ? { ok: false, error: "Invalid API key" } : { ok: true }));
+    mount();
+    const editor = await fillIn(user, "typo");
+    const alert = await within(editor).findByRole("alert");
+    expect(alert.textContent).toBe("Portainer refused the key: Invalid API key. It hasn't been added yet.Add it anyway");
+    // Under the field it was typed in.
+    const field = within(editor).getByLabelText(/^API key/);
+    expect(field.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    within(editor).getByText("Couldn't add: Portainer refused the key (Invalid API key)");
+    expect(checks).toEqual([expect.objectContaining({ service: "portainer", url: "https://portainer.lan:9443", apiKey: "typo" })]);
+    expect(saves).toEqual([]);
+
+    await user.click(within(alert).getByRole("button", { name: "Add it anyway" }));
+    await screen.findByText("Portainer connected");
+    // Not asked again: the admin has answered for it.
+    expect(checks).toHaveLength(1);
+    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", apiKey: "typo" })] }]);
+    expect(screen.queryByRole("region", { name: "Connect a service" })).toBeNull();
+  });
+
+  it("stops saying so once the key is changed, and adds one the service takes", async () => {
+    const user = userEvent.setup();
+    answering((b) => (b.apiKey === "typo" ? { ok: false, error: "Invalid API key" } : { ok: true, detail: "Portainer 2.21" }));
+    mount();
+    const editor = await fillIn(user, "typo");
+    await within(editor).findByRole("alert");
+    const field = within(editor).getByLabelText(/^API key/);
+    await user.clear(field);
+    await user.type(field, "ptr_123");
+    expect(within(editor).queryByRole("alert")).toBeNull();
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await screen.findByText("Portainer connected");
+    expect(checks.map((c) => c.apiKey)).toEqual(["typo", "ptr_123"]);
+    expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", apiKey: "ptr_123" })] }]);
+  });
+
+  it("adds one whose service can't be reached", async () => {
+    const user = userEvent.setup();
+    answering(() => ({ ok: false, error: "Couldn't connect" }));
+    mount();
+    await fillIn(user, "ptr_123");
+    await screen.findByText("Portainer connected");
+    expect(checks).toHaveLength(1);
+    expect(saves).toHaveLength(1);
+  });
+
+  it("asks a password's service too, and says it's the password", async () => {
+    const user = userEvent.setup();
+    answering(() => ({ ok: false, error: "Login failed" }));
+    mount();
+    await user.click(screen.getByRole("button", { name: "+ qBittorrent" }));
+    const editor = editorOf("Connect a service");
+    await user.type(within(editor).getByLabelText("WebUI URL"), "http://qb.lan:8080");
+    await user.type(within(editor).getByLabelText("Username"), "admin");
+    await user.type(within(editor).getByLabelText("Password"), "hunter2");
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    const alert = await within(editor).findByRole("alert");
+    expect(alert.textContent).toBe("qBittorrent refused the password: Login failed. It hasn't been added yet.Add it anyway");
+    expect(checks).toEqual([expect.objectContaining({ service: "qbittorrent", username: "admin", password: "hunter2" })]);
+    // Signing in as someone else is another question: the alert goes.
+    await user.type(within(editor).getByLabelText("Username"), "2");
+    expect(within(editor).queryByRole("alert")).toBeNull();
+    expect(saves).toEqual([]);
   });
 });

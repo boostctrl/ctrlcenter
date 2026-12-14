@@ -61,6 +61,12 @@ here.
   checked with the service first: one it refuses isn't saved, the editor
   says so where it was typed, and offers to put back the one before or save
   the new one anyway. (#975)
+- **A service connected by hand is asked about its key first**: **Connect a
+  service** added whatever key or password was typed, so a typo left a new
+  card red until someone worked out why. Connect now checks it with the
+  service first: one it refuses isn't added, the form says so under the
+  field, and **Add it anyway** adds it all the same. A service that can't be
+  reached yet is still added. (#1083)
 - **A short section of an item's settings leaves no empty stretch under
   it**: on a wider screen each section was held to a set height, so one with
   little in it, such as an integration's Alerts, sat over some 200px of
