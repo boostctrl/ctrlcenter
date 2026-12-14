@@ -108,6 +108,8 @@ The reason is on the app's status page, and in **Admin → Monitors**:
 | **Certificate not trusted** | It's self-signed. Check it over http, or use a TCP or TLS check. |
 | **Certificate expired** | Renew the app's certificate. |
 | **Port not allowed for HTTP** | Use a TCP check. |
+| **Keyword not found**, **The JSON query didn't match** | The app answered, but not with what the check looks for. Open the address in a browser: a sign-in page or an error page has the right code but not the word. Check the keyword's spelling, or the query against what the endpoint returns. |
+| **The answer isn't JSON**, **The page is too large to search** | The address isn't the JSON endpoint, or the page is over 2 MB: point the check at the endpoint or a smaller page. |
 | **A code such as 401 or 403** | The app wants a sign-in. In **Admin → Apps**, open it, go to **Monitoring**, and set **Counts as up when** to **2xx & 3xx + sign-in**. |
 | **No ping yet**, **Ping overdue** (a push check) | The job hasn't called its push URL within its interval. Check the job ran, and that it can reach CtrlCenter at that address; if it runs less often, give the check a longer interval under **Advanced check settings**. |
 

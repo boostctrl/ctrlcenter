@@ -324,8 +324,9 @@ export default function StatusDetail({
       const plain = inPlainWords(live);
       return dur && since ? `${plain} since ${since}, for ${dur}` : plain;
     }
-    // The list's words (#803): down, and why.
-    const why = live.status ? ` · HTTP ${live.status}` : live.reason ? ` · ${live.reason}` : "";
+    // The list's words (#803): down, and why. A keyword or JSON check's
+    // miss says so over the code it expected (#1071).
+    const why = live.reason ? ` · ${live.reason}` : live.status ? ` · HTTP ${live.status}` : "";
     return dur && since ? `Down since ${since}, for ${dur}${why}` : `Down${why}`;
   })();
   const rangeLabel = STATUS_RANGES.find((r) => r.key === range)!.label;

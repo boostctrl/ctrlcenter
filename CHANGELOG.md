@@ -71,6 +71,12 @@ here.
   under the figure called the ones not yet sent for download "Approved", so
   the two could disagree. Those rows now say Processing too, and a 4K
   request goes by its 4K copy, as Seerr counts it. (#1072)
+- **A keyword or JSON check says why it's down**: one whose word wasn't on
+  the page, or whose query didn't match, read "Down · HTTP 200" on Admin →
+  Monitors, the status page and the Overview, and its outage log and alert
+  gave no reason. It now says **Keyword not found**, **The JSON query didn't
+  match**, **The answer isn't JSON** or **The page is too large to search**,
+  ahead of the code it expected. (#1071)
 - **Connect a service opens by its button, and gives the keyboard back**: its
   form opened below every card, some 2,500px down on a full page, and closing
   it left the page down there with focus on nothing. It now opens under the

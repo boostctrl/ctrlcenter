@@ -87,6 +87,9 @@ describe("the Overview (#591)", () => {
     const job = { ...app("job", "Backups"), checkType: "push" as const };
     const late = buildOverview(facts({ apps: [{ app: job, status: { up: false, status: null, ms: 0, untimed: true, reason: "Ping overdue" } }] }));
     expect(late.attention[0].detail).toBe("Ping overdue.");
+    // #1071: a keyword check that got its code but not its word says so.
+    const miss = buildOverview(facts({ apps: [{ app: app("nas", "NAS"), status: { up: false, status: 200, ms: 0, reason: "Keyword not found" } }] }));
+    expect(miss.attention[0].detail).toBe("Its last check got HTTP 200: keyword not found.");
   });
 
   it("leaves out an app that is down for maintenance, one never checked, and every app while checks are off", () => {

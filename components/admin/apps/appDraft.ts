@@ -297,12 +297,15 @@ export function stateWord(status: AppStatus | undefined, loaded: boolean): strin
 
 // What the last check got, beside the word: the HTTP code, up or down, so
 // it's clear which "counts as up" choice an app needs (#569), or why it got
-// no answer (#666), and the time a check that got through took.
+// no answer (#666), and the time a check that got through took. A keyword
+// or JSON check that got the code it expected but not what it looks for
+// says that first (#1071): "Keyword not found · HTTP 200".
 export function stateDetail(status: AppStatus | undefined): string {
   if (!status) return "";
-  const got = status.status != null ? `HTTP ${status.status}` : !status.up ? (status.reason ?? null) : null;
+  const why = !status.up ? (status.reason ?? null) : null;
+  const code = status.status != null ? `HTTP ${status.status}` : null;
   // A push check times nothing (#766): no "0 ms".
-  return [got, status.up && status.ms != null && !status.untimed ? `${status.ms} ms` : null]
+  return [why, code, status.up && status.ms != null && !status.untimed ? `${status.ms} ms` : null]
     .filter(Boolean)
     .join(" · ");
 }

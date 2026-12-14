@@ -290,7 +290,10 @@ export function buildOverview(f: OverviewFacts): Overview {
       title: `${app.name} is down`,
       detail: `${lasted}${
         status?.status
-          ? `Its last check got HTTP ${status.status}.`
+          ? // A keyword or JSON check's miss says what was missing (#1071).
+            status.reason
+            ? `Its last check got HTTP ${status.status}: ${reasonInSentence(status.reason)}.`
+            : `Its last check got HTTP ${status.status}.`
           : status?.reason
             ? // A push check asks nothing: its reason is the whole story (#873).
               app.checkType === "push"

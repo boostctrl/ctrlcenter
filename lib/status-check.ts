@@ -4,7 +4,7 @@ import dns from "node:dns/promises";
 import { execFile } from "node:child_process";
 import { DNS_PROBE_NAME, gatewayWarning, isDnsName, matchesStatus, passingOnGateway, type AppStatus } from "./status";
 import { readCapped, timeoutSignal } from "./fetch-body";
-import { DNS_NAME_REASONS, PING_REASONS, PUSH_REASONS, failureReason } from "./check-failure";
+import { CONTENT_REASONS, DNS_NAME_REASONS, PING_REASONS, PUSH_REASONS, failureReason } from "./check-failure";
 import { evaluateJsonQuery, parseJsonQuery } from "./json-query";
 import { firstCheckedAt, lastPushAt, pingedSinceStart } from "./push";
 import { hasHistory } from "./status-history";
@@ -227,11 +227,14 @@ async function checkHttp(app: CheckInput, keyword: string): Promise<AppStatus> {
       // An over-cap (or unreadable) body reads as null: the keyword couldn't be
       // verified, so treat it like a keyword miss.
       const body = await readCapped(res, KEYWORD_MAX_BYTES);
-      const up =
-        matchesStatus(res.status, app.expectStatus ?? "") &&
-        body !== null &&
-        body.toLowerCase().includes(keyword.toLowerCase());
-      return { up, status: res.status, ms: Date.now() - start };
+      const ms = Date.now() - start;
+      // A code it didn't expect is the clue on its own; one it did says
+      // what the page lacked (#1071), where it read "HTTP 200" alone.
+      if (!matchesStatus(res.status, app.expectStatus ?? "")) return { up: false, status: res.status, ms };
+      if (body === null) return { up: false, status: res.status, ms, reason: CONTENT_REASONS.tooLarge };
+      return body.toLowerCase().includes(keyword.toLowerCase())
+        ? { up: true, status: res.status, ms }
+        : { up: false, status: res.status, ms, reason: CONTENT_REASONS.keyword };
     }
 
     let res: Response | null = null;
@@ -278,7 +281,8 @@ async function checkHttp(app: CheckInput, keyword: string): Promise<AppStatus> {
 // JSON query (#294): GET the URL, parse the body as JSON, and require the
 // query (`$.status == "ok"`) to hold — plus the status code, when
 // `expectStatus` restricts it. A body that isn't JSON, or a query that doesn't
-// parse, counts as down: the check can't vouch for the service.
+// parse, counts as down: the check can't vouch for the service. With the
+// code it expected, a down check says which of these it was (#1071).
 async function checkJson(app: CheckInput): Promise<AppStatus> {
   const start = Date.now();
   const query = parseJsonQuery(app.jsonQuery ?? "");
@@ -290,18 +294,18 @@ async function checkJson(app: CheckInput): Promise<AppStatus> {
       signal: timeoutSignal(timeoutOf(app)),
     });
     const body = await readCapped(res, KEYWORD_MAX_BYTES);
+    const ms = Date.now() - start;
+    if (!matchesStatus(res.status, app.expectStatus ?? "")) return { up: false, status: res.status, ms };
+    const down = (reason: string): AppStatus => ({ up: false, status: res.status, ms, reason });
+    if ("error" in query) return down(CONTENT_REASONS.badQuery);
+    if (body === null) return down(CONTENT_REASONS.tooLarge);
     let data: unknown;
     try {
-      data = body === null ? undefined : JSON.parse(body);
+      data = JSON.parse(body);
     } catch {
-      data = undefined;
+      return down(CONTENT_REASONS.notJson);
     }
-    const up =
-      matchesStatus(res.status, app.expectStatus ?? "") &&
-      data !== undefined &&
-      !("error" in query) &&
-      evaluateJsonQuery(query, data);
-    return { up, status: res.status, ms: Date.now() - start };
+    return evaluateJsonQuery(query, data) ? { up: true, status: res.status, ms } : down(CONTENT_REASONS.jsonNoMatch);
   } catch (e) {
     return { up: false, status: null, ms: Date.now() - start, ...reasonOf(e, app) };
   }

@@ -206,6 +206,10 @@ describe("describeAlert", () => {
   // #666: why its check got no answer, inside the sentence.
   it("says why a down app's check got no answer", () => {
     expect(describeAlert({ id: "a", type: "down", reason: "Name not found" }, app).title).toBe("Plex is down: name not found");
+    // #1071: a keyword or JSON check's miss, in the same words.
+    expect(describeAlert({ id: "a", type: "down", reason: "The JSON query didn't match" }, app).title).toBe(
+      "Plex is down: the JSON query didn't match"
+    );
     expect(describeAlert({ id: "a", type: "down", reason: "TLS handshake failed" }, app).title).toBe("Plex is down: TLS handshake failed");
     expect(describeAlert({ id: "a", type: "down", reason: "DNS server didn't answer" }, app).title).toBe("Plex is down: DNS server didn't answer");
     // #875: a channel's test says it's one, in every format.

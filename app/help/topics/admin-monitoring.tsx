@@ -135,6 +135,12 @@ export function Checks() {
           TLS or TCP check, which don&apos;t judge trust.{" "}
           <strong>Port not allowed for HTTP</strong> is one of the ports web
           requests refuse, such as a camera&apos;s 554: use a TCP check.
+          A keyword or JSON query check that gets an answer, but not what
+          it looks for, says that over the code: <strong>Keyword not
+          found</strong>, <strong>The JSON query didn&apos;t match</strong>,{" "}
+          <strong>The answer isn&apos;t JSON</strong>, or{" "}
+          <strong>The page is too large to search</strong> (it reads the
+          first 2 MB).
         </P>
       </Part>
     </>

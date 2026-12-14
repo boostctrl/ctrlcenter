@@ -32,6 +32,18 @@ export const PUSH_REASONS = {
   late: "Ping overdue",
 } as const;
 
+// Why a keyword or JSON check is down although it got the code it expected
+// (#1071): what it read wasn't what it looks for. Only these say so beside
+// an HTTP code, so the admin's words put them before it. The keyword and
+// the query themselves stay out, as every reason's words do.
+export const CONTENT_REASONS = {
+  keyword: "Keyword not found",
+  jsonNoMatch: "The JSON query didn't match",
+  notJson: "The answer isn't JSON",
+  badQuery: "The JSON query isn't valid",
+  tooLarge: "The page is too large to search",
+} as const;
+
 // A name that didn't resolve, or a DNS server that didn't answer: the app's
 // page then points to the documentation on split-horizon DNS.
 export const DNS_REASONS: ReadonlySet<string> = new Set(["Name not found", "DNS server didn't answer"]);

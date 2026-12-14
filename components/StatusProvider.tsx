@@ -84,7 +84,7 @@ export function StatusDot({ id }: { id: string }) {
       : `${words}${status.status ? ` · HTTP ${status.status}` : ""}${status.untimed ? "" : ` · ${status.ms}ms`}`
     : status.maintenance
       ? words
-      : `${words}${status.status ? ` · HTTP ${status.status}` : status.reason ? ` · ${status.reason}` : ""}`;
+      : `${words}${status.reason ? ` · ${status.reason}` : status.status ? ` · HTTP ${status.status}` : ""}`;
   // Up with a warning (a certificate near expiry, #294) shows amber; down for
   // maintenance (#293) a sky ring.
   const warn = status.up && Boolean(status.warning);

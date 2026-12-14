@@ -56,6 +56,8 @@ describe("lastAnswer", () => {
     // #666: why a check got no answer, inside the line.
     expect(lastAnswer({ up: false, status: null, ms: 1, reason: "Connection refused" })).toBe("Down · Connection refused");
     expect(lastAnswer({ up: false, status: null, ms: 1, reason: "TLS handshake failed" })).toBe("Down · TLS handshake failed");
+    // #1071: a keyword or JSON check's miss over the code it expected.
+    expect(lastAnswer({ up: false, status: 200, ms: 1, reason: "Keyword not found" })).toBe("Down · Keyword not found");
   });
 });
 

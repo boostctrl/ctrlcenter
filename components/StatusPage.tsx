@@ -425,9 +425,11 @@ export function lastAnswer(s: AppStatus | undefined): string {
   if (s.pending) return WAITING_WORDS;
   if (s.maintenance) return "Under maintenance";
   const state = s.up ? "Up" : "Down";
-  // A check that got no answer says why, when it knows (#666), in the
-  // desktop's words (#803).
-  return s.status ? `${state} · HTTP ${s.status}` : !s.up && s.reason ? `${state} · ${s.reason}` : state;
+  // A down check says why when it knows, in the desktop's words (#803): it
+  // got no answer (#666), or got the code it expected but not what it looks
+  // for (#1071), where it read "Down · HTTP 200".
+  if (!s.up && s.reason) return `${state} · ${s.reason}`;
+  return s.status ? `${state} · HTTP ${s.status}` : state;
 }
 
 // The apps by group (#645, #782): the groups in the site's order, then any
