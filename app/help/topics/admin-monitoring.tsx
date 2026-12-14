@@ -1,7 +1,7 @@
 // The admin guide: monitoring. Moved from the one long
 // help page (#277) into its topics; each Part is a section with its own
 // heading and anchor (app/help/ui.tsx).
-import { A, Code, Kbd, LIST_CLASS, P, Part } from "../ui";
+import { A, Code, Kbd, LIST_CLASS, P, Part, STEPS_CLASS } from "../ui";
 import { ISSUES } from "../HelpChrome";
 import { DOCS_PLACES } from "@/lib/docs-site";
 import { LITE_CATALOG, LITE_IDS } from "@/lib/services/catalog";
@@ -151,6 +151,21 @@ export function Integrations() {
   return (
     <>
       <Part title="Connecting a service">
+        <ol className={STEPS_CLASS}>
+          <li>
+            On <strong>Admin → Integrations</strong>, press{" "}
+            <strong>Connect a service</strong>.
+          </li>
+          <li>
+            Choose its <strong>Service</strong>, give it a{" "}
+            <strong>Name</strong>, and fill in its address and its key or
+            login.
+          </li>
+          <li>
+            Press <strong>Test connection</strong>, then{" "}
+            <strong>Connect</strong>.
+          </li>
+        </ol>
         <P>
           Connect TrueNAS, UniFi, Docker, Portainer, AdGuard Home, Nginx
           Proxy Manager, Plex, Jellyfin, Tautulli, Seerr, Sonarr, Radarr,
@@ -158,8 +173,7 @@ export function Integrations() {
           <A href="/admin/integrations">Integrations</A> page (
           <strong>Admin → Integrations</strong>) — as many of each as you
           run, each with its own name — and the same page shows them at a
-          glance. <strong>Connect a service</strong> asks for its address
-          and its key or login, with a test-connection button. A command
+          glance. A command
           deck at the top reads the whole system at once: a ring
           with one arc per service, green when it&apos;s fine, amber when
           something is worth a look (a Sonarr whose indexer is unavailable,
@@ -168,7 +182,10 @@ export function Integrations() {
           each linking to the page that explains it. A total that adds up
           more than one service (Library, with two Sonarrs and a Radarr)
           shows just their cards. A card&apos;s dot goes
-          amber the same way, and says <em>Worth a look</em>. Under it
+          amber the same way, and says <em>Worth a look</em>.
+        </P>
+        <P>
+          Under the deck
           sits a card per service, with{" "}
           <strong>Open</strong> for its own page and{" "}
           <strong>Configure</strong>, which opens its settings right under
@@ -188,6 +205,8 @@ export function Integrations() {
           <strong>Page and tile</strong> section (<strong>Tile</strong> for a
           lighter one, which has no page).
           Services you haven&apos;t connected wait in one row below the cards.
+        </P>
+        <P>
           Everything updates live while the tab is open: every few
           seconds for the busiest services (Plex, Jellyfin, Tautulli,
           qBittorrent), up to
@@ -277,23 +296,44 @@ export function Integrations() {
         </P>
       </Part>
       <Part title="TrueNAS">
+        <ol className={STEPS_CLASS}>
+          <li>
+            In TrueNAS, add an API key: your user menu (top right) →{" "}
+            <strong>My API Keys</strong> → <strong>Add</strong>.
+          </li>
+          <li>
+            Connect <strong>TrueNAS</strong> at its https address, with the
+            key, and set <strong>Key&apos;s user</strong> beside the API key
+            to the TrueNAS user the key belongs to, such as{" "}
+            <code>truenas_admin</code>.
+          </li>
+          <li>
+            Press <strong>Test connection</strong>.
+          </li>
+          <li>
+            Behind a reverse proxy, check that the proxy reaches TrueNAS
+            over https, passes WebSockets on, and lets CtrlCenter&apos;s own
+            address through its access list.
+          </li>
+        </ol>
         <P>
-          Give TrueNAS its https address: TrueNAS 25.04 and later revoke an
+          The address has to be https: TrueNAS 25.04 and later revoke an
           API key the first time it arrives over plain http, and it stays
           unusable until you reset it in TrueNAS. The card warns when the
           address is http.
         </P>
         <P>
           CtrlCenter reads TrueNAS 25.04 and later over its WebSocket API,
-          which replaces the REST API TrueNAS 27 removes. Set{" "}
-          <strong>Key&apos;s user</strong> beside the API key to the TrueNAS
-          user the key belongs to, such as <code>truenas_admin</code>:
-          that is how TrueNAS wants a key signed in, and TrueNAS 28 will
+          which replaces the REST API TrueNAS 27 removes. The key&apos;s
+          user is how TrueNAS wants a key signed in, and TrueNAS 28 will
           need it. <strong>Test connection</strong> names the user when
           the field is empty. A TrueNAS older than 25.04, one behind a
           reverse proxy that doesn&apos;t pass WebSockets on, and one at a
           plain http address are read over REST as before, and Test
-          connection says so. TrueNAS revokes a key that reaches its
+          connection says so.
+        </P>
+        <P>
+          TrueNAS revokes a key that reaches its
           WebSocket API without https, so a reverse proxy in front of
           TrueNAS has to reach it over https too. A proxy&apos;s access
           list has to let CtrlCenter&apos;s own address through: to the
@@ -302,6 +342,18 @@ export function Integrations() {
         </P>
       </Part>
       <Part title="Who can see it">
+        <ol className={STEPS_CLASS}>
+          <li>
+            To show a service on a board, press <strong>Add widget</strong>{" "}
+            on <strong>Admin → Boards &amp; widgets</strong> and choose{" "}
+            <strong>Integration</strong>.
+          </li>
+          <li>
+            In its settings, pick the service under{" "}
+            <strong>Integration</strong>, and set <strong>Who sees it</strong>{" "}
+            to <strong>Everyone</strong> for visitors to see it too.
+          </li>
+        </ol>
         <P>
           Admins only: the page, the data it polls and the stored
           credentials all sit behind your sign-in. The one exception is
@@ -318,13 +370,27 @@ export function Integrations() {
         </P>
       </Part>
       <Part title="A Docker host without Portainer">
+        <ol className={STEPS_CLASS}>
+          <li>
+            On that host, run a Docker socket proxy, such as{" "}
+            <Code>lscr.io/linuxserver/socket-proxy</Code>, with{" "}
+            <Code>CONTAINERS=1</Code>.
+          </li>
+          <li>
+            Publish its port only where CtrlCenter can reach it, or put the
+            two on one Docker network.
+          </li>
+          <li>
+            Connect <strong>Docker</strong> with the proxy&apos;s address as
+            its <strong>Socket proxy URL</strong> (
+            <Code>http://192.168.1.10:2375</Code>, or the proxy&apos;s name
+            on a shared network).
+          </li>
+        </ol>
         <P>
           A host whose stacks run with plain <Code>docker compose</Code>,
-          Dockge or Komodo is read through a Docker socket proxy, such as{" "}
-          <Code>lscr.io/linuxserver/socket-proxy</Code>, on that host. Give
-          the proxy <Code>CONTAINERS=1</Code>, and connect{" "}
-          <strong>Docker</strong> at its address (
-          <Code>http://192.168.1.10:2375</Code>). It asks for no key: whoever
+          Dockge or Komodo is read through a Docker socket proxy on that
+          host. It asks for no key: whoever
           reaches the proxy can do what it allows, so publish its port only
           where CtrlCenter can reach it, or put the two on one Docker
           network and use the proxy&apos;s name. Its page then lists the
@@ -351,6 +417,18 @@ export function Integrations() {
         </P>
       </Part>
       <Part title="Actions from the page">
+        <ol className={STEPS_CLASS}>
+          <li>
+            Turn on two-factor sign-in for your account, under{" "}
+            <A href="/account?section=sign-in">My account → Sign-in</A>.
+          </li>
+          <li>
+            On <strong>Admin → Integrations</strong>, press{" "}
+            <strong>Configure</strong> on the service&apos;s card, and turn
+            on <strong>Allow actions from the dashboard</strong> under{" "}
+            <strong>Page and tile</strong>.
+          </li>
+        </ol>
         <P>
           Connections are read-only by default. For{" "}
           <strong>Portainer</strong>, <strong>Docker</strong>,{" "}
@@ -367,6 +445,25 @@ export function Integrations() {
         </P>
       </Part>
       <Part title="Gluetun, the VPN guard">
+        <ol className={STEPS_CLASS}>
+          <li>
+            In Gluetun&apos;s auth config, give CtrlCenter an{" "}
+            <Code>apikey</Code> role with the routes{" "}
+            <Code>GET /v1/vpn/status</Code>,{" "}
+            <Code>GET /v1/publicip/ip</Code> and{" "}
+            <Code>GET /v1/portforward</Code>.
+          </li>
+          <li>
+            Connect <strong>Gluetun</strong> with its{" "}
+            <strong>Control server URL</strong> (port 8000), and paste the
+            key into the integration.
+          </li>
+          <li>
+            Under <strong>qBittorrent behind it</strong>, choose which
+            qBittorrent runs behind it (the first one, unless you say
+            otherwise, or none).
+          </li>
+        </ol>
         <P>
           <strong>Gluetun</strong> is the VPN container qBittorrent is
           often run behind, and connecting it adds a guard. Its card and
@@ -377,15 +474,12 @@ export function Integrations() {
           VPN&apos;s. The comparison needs qBittorrent 5.1 or later, which
           reports the address it last saw itself at; that address trails a
           change of VPN server by a few minutes, so a difference only
-          counts while data is moving. Its settings choose which
-          qBittorrent runs behind it (the first one, unless you say
-          otherwise, or none). Gluetun&apos;s control server listens on
+          counts while data is moving.
+        </P>
+        <P>
+          Gluetun&apos;s control server listens on
           port 8000 and, since 3.40, answers only to a role in its auth
-          config: give CtrlCenter an <Code>apikey</Code> role with the
-          routes <Code>GET /v1/vpn/status</Code>,{" "}
-          <Code>GET /v1/publicip/ip</Code> and{" "}
-          <Code>GET /v1/portforward</Code>, and paste the key into the
-          integration. CtrlCenter only reads; it never pauses a torrent or
+          config. CtrlCenter only reads; it never pauses a torrent or
           restarts the VPN.
         </P>
       </Part>

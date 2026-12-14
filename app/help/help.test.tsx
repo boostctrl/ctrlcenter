@@ -82,6 +82,14 @@ describe("the inbound webhooks topic", () => {
 describe("the long topics", () => {
   const STEPS_FIRST: Record<string, string[]> = {
     boards: ["boards", "a-board-as-a-kiosk", "home-page-components"],
+    integrations: [
+      "connecting-a-service",
+      "truenas",
+      "who-can-see-it",
+      "a-docker-host-without-portainer",
+      "actions-from-the-page",
+      "gluetun-the-vpn-guard",
+    ],
   };
 
   it.each(Object.entries(STEPS_FIRST))("open each section of %s with its steps", (topic, sections) => {
