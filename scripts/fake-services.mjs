@@ -801,11 +801,13 @@ function portainer(path) {
 // the page's error names the setting. No credentials, as a proxy has none.
 
 // Name, state, status, image, compose project, published ports, labels.
+// Nothing here is also one of TrueNAS's apps (#1074): an Immich on both was
+// found twice, each offered "Connect Immich", which read as a fault.
 const DOCKER_HOST = [
-  ["/immich_server", "running", "Up 6 days (healthy)", "ghcr.io/immich-app/immich-server:release", "immich", [[2283, 2283]], {}],
-  ["/immich_machine_learning", "running", "Up 6 days (healthy)", "ghcr.io/immich-app/immich-machine-learning:release", "immich", [], {}],
-  ["/immich_postgres", "running", "Up 6 days (healthy)", "ghcr.io/immich-app/postgres:14-vectorchord0.4.3", "immich", [], {}],
-  ["/immich_redis", "running", "Up 6 days (healthy)", "docker.io/valkey/valkey:8-bookworm", "immich", [], {}],
+  ["/authentik_server", "running", "Up 6 days (healthy)", "ghcr.io/goauthentik/server:2025.6", "authentik", [[9000, 9000]], {}],
+  ["/authentik_worker", "running", "Up 6 days (healthy)", "ghcr.io/goauthentik/server:2025.6", "authentik", [], {}],
+  ["/authentik_postgresql", "running", "Up 6 days (healthy)", "docker.io/library/postgres:16-alpine", "authentik", [], {}],
+  ["/authentik_redis", "running", "Up 6 days (healthy)", "docker.io/library/redis:alpine", "authentik", [], {}],
   ["/homeassistant", "running", "Up 2 days", "ghcr.io/home-assistant/home-assistant:stable", "home", [[8123, 8123]], { "homepage.name": "Home Assistant", "homepage.group": "Home" }],
   ["/mosquitto", "running", "Up 2 days", "eclipse-mosquitto:2", "home", [[1883, 1883]], {}],
   ["/zigbee2mqtt", "running", "Up 40 minutes (unhealthy)", "koenkk/zigbee2mqtt:latest", "home", [], {}],
@@ -889,7 +891,8 @@ function truenas(path) {
     return [
       app("immich", "RUNNING", ["server", "machine-learning", "redis", "postgres"], { upgrade: true, web: 30041, title: "Immich" }),
       app("nextcloud", "RUNNING", ["nextcloud", "cron", "postgres"], { web: 30027, title: "Nextcloud" }),
-      app("home-assistant", "RUNNING", ["home-assistant"], { web: 30103, title: "Home Assistant" }),
+      // Not Home Assistant, which the compose box runs (#1074).
+      app("frigate", "RUNNING", ["frigate"], { web: 30193, title: "Frigate" }),
       app("syncthing", "RUNNING", ["syncthing"], { upgrade: true, web: 20910, title: "Syncthing" }),
       app("minio", "STOPPED", ["minio"], { web: 30001, ports: [30000], title: "MinIO" }),
       app("paperless-ngx-with-a-long-application-name", "DEPLOYING", ["web", "broker"], { web: 30070, title: "Paperless-ngx", catalog: "paperless-ngx" }),

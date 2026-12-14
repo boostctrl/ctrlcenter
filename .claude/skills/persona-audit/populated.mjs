@@ -29,13 +29,14 @@ export function populatedConfig(base) {
   const sonarr = integrations.find((i) => i.type === "sonarr");
   config.integrations = [...integrations, { ...sonarr, id: "sonarr-4k", name: "Sonarr 4K" }];
   // Something that is always down, wherever this runs: the sample apps
-  // point at public sites, which are up from a networked machine.
+  // point at public sites, which are up from a networked machine. Its icon
+  // reads at a row's size: Synology's is its wordmark (#1074).
   config.apps.push({
     id: "old-nas",
     name: "Old NAS",
     subtitle: "Backups",
     url: "http://127.0.0.1:9",
-    icon: "synology",
+    icon: "openmediavault",
     group: "infrastructure",
   });
 
