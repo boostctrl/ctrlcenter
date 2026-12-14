@@ -226,6 +226,11 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **A segmented choice is one Tab stop, and the arrow keys move along it**:
+  each option of a choice such as Mode, Density or "Counts as up when" was a
+  Tab stop of its own, and the arrow keys did nothing or scrolled the page.
+  Tab now stops once, on the option chosen, the arrow keys move between the
+  options, and Enter or Space picks one. (#795)
 - **Connect a service opens by its button, and gives the keyboard back**: its
   form opened below every card, some 2,500px down on a full page, and closing
   it left the page down there with focus on nothing. It now opens under the

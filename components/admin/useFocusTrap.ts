@@ -2,8 +2,19 @@
 
 import { useEffect, useRef } from "react";
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+// What Tab stops on: not what's taken out of the Tab order, such as the
+// choices of a group with one Tab stop (useRovingFocus, #795), where the
+// last of them is no Tab stop and Tab went on out of the dialog.
+const FOCUSABLE = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[tabindex]",
+]
+  .map((s) => `${s}:not([tabindex="-1"])`)
+  .join(", ");
 
 // Keep Tab / Shift+Tab cycling inside an open dialog, and put focus back on
 // the element that opened it when it closes. Overlays here are plain fixed

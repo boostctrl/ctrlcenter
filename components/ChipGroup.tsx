@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useRovingFocus } from "./useRovingFocus";
 
 export type ChipOption<T extends string | number> = {
   value: T;
@@ -31,6 +32,11 @@ const CHIP_SIZE: Record<ChipSize, string> = {
 // as a trailing read-only chip, so the control never reads as "nothing
 // selected" (#117). It's a span, not a button: a readout of the current value,
 // not a choice, so it isn't a keyboard trap. It vanishes once a preset is picked.
+//
+// One Tab stop for the row, on the chosen chip, and the arrow keys move
+// between the chips (#795), which Enter or Space then picks: each chip was a
+// Tab stop of its own. The group's description says so, as toggle buttons
+// don't promise arrows the way radios do.
 export function ChipGroup<T extends string | number>({
   label,
   options,
@@ -66,18 +72,22 @@ export function ChipGroup<T extends string | number>({
     CHIP_SIZE[size]
   }${equal ? " flex-1" : ""}${capitalize ? " capitalize" : ""}`;
   const isOff = !options.some((o) => o.value === value);
+  const rove = useRovingFocus();
   return (
     <div
       role="group"
       aria-label={label}
+      {...rove.props}
       className={`flex overflow-hidden border border-fg/10 ${
         rounded === "md" ? "rounded-md" : "rounded-lg"
       }${fit ? " w-fit" : ""}${shrink ? " shrink-0" : ""}`}
     >
+      {rove.hint}
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
+          data-rove-item
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={`${chip} ${
