@@ -14,6 +14,12 @@ here.
 
 ### Fixed
 
+- **An editor's question about leaving takes the keyboard**: pressing
+  **Close** or **Cancel** in an editor with a change that can't be saved,
+  such as an app with no name, put **Keep editing** and **Discard changes**
+  where the button was, and the focus fell to the page, so the next Tab
+  started again from the top. It now goes to **Keep editing**, and back to
+  **Close** or **Cancel** once you keep editing. (#794)
 - **Allow actions from the dashboard says whose two-factor it waits for.**
   While it was greyed out, its hint told whoever read it to turn on
   two-factor under My account → Sign-in, but it waits for the founding

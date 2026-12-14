@@ -285,6 +285,29 @@ describe("Apps: editing in place (#585)", () => {
     expect(puts()).toHaveLength(0);
   });
 
+  // #794: the question took Close's place, and the keyboard fell to the
+  // page with it.
+  it("rule 3: the question takes the keyboard from Close, and gives it back", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Edit Plex" }));
+    const editor = editorOf("Edit Plex");
+    await user.clear(within(editor).getByLabelText("Name"));
+    close(editor).focus();
+    await user.keyboard("{Enter}");
+    const ask = screen.getByRole("group", { name: "Changes that can't be saved" });
+    expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Keep editing" }));
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("group", { name: "Changes that can't be saved" })).toBeNull();
+    expect(document.activeElement).toBe(close(editor));
+    // Escape in a field asks too, and leaves the keyboard in the field.
+    const name = within(editor).getByLabelText("Name");
+    await user.click(name);
+    await user.keyboard("{Escape}");
+    screen.getByRole("group", { name: "Changes that can't be saved" });
+    expect(document.activeElement).toBe(name);
+  });
+
   it("rule 3: a save the server turns down asks, with what it said", async () => {
     const user = userEvent.setup();
     respond = () => Response.json({ error: "That name is taken" }, { status: 400 });

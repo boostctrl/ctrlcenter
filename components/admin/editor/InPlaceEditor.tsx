@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { saveLine, type EditorState } from "./editorMachine";
 
@@ -89,6 +89,27 @@ export default function InPlaceEditor({
   const isNew = state.open?.kind === "new";
   const current = sections.find((s) => s.id === section) ?? sections[0];
   const line = saveLine(state);
+
+  // The question about leaving takes the footer's place, and with it the
+  // Close or Cancel just pressed: the keyboard fell to the page, and the
+  // next Tab started again from the top (#794). It goes to the question's
+  // first button, and once that's answered by keeping on, back to the
+  // button that asked to leave. Only when it fell: Escape in a field, or
+  // the header's Close, leaves it where it is.
+  const asking = state.asking !== null;
+  const bar = useRef<HTMLDivElement>(null);
+  const footer = useRef<HTMLDivElement>(null);
+  const wasAsking = useRef(asking);
+  useLayoutEffect(() => {
+    if (wasAsking.current === asking) return;
+    wasAsking.current = asking;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const to = asking
+      ? bar.current?.querySelector<HTMLElement>("button")
+      : footer.current?.querySelector<HTMLElement>("[data-editor-leave]");
+    to?.focus();
+  }, [asking]);
 
   function onKeyDown(e: KeyboardEvent) {
     // A dialog opened from in here (the icon picker) is rendered elsewhere
@@ -207,6 +228,7 @@ export default function InPlaceEditor({
 
       {state.asking ? (
         <div
+          ref={bar}
           role="group"
           aria-label="Changes that can't be saved"
           className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-[var(--surface-radius)] border-t border-status-warning/40 bg-status-warning/10 px-4 py-3 sm:px-5"
@@ -222,7 +244,7 @@ export default function InPlaceEditor({
           </button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fg/10 px-4 py-3 sm:px-5">
+        <div ref={footer} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fg/10 px-4 py-3 sm:px-5">
           {onDelete && (
             <button type="button" onClick={onDelete} className={`${buttonClasses("danger", "sm")}`}>
               {deleteLabel}
@@ -236,7 +258,7 @@ export default function InPlaceEditor({
             // Together, Add after Cancel, when the line wraps on a phone,
             // where Add went to the left of the next line (#881).
             <span className="ml-auto flex shrink-0 gap-2">
-              <button type="button" onClick={onClose} className={buttonClasses("ghost", "sm")}>
+              <button type="button" data-editor-leave onClick={onClose} className={buttonClasses("ghost", "sm")}>
                 Cancel
               </button>
               <button type="button" onClick={onAdd} disabled={adding} className={buttonClasses("primary", "sm")}>
@@ -253,7 +275,7 @@ export default function InPlaceEditor({
               >
                 Save now
               </button>
-              <button type="button" onClick={onClose} className={buttonClasses("primary", "sm")}>
+              <button type="button" data-editor-leave onClick={onClose} className={buttonClasses("primary", "sm")}>
                 Close
               </button>
             </>

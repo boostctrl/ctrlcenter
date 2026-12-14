@@ -381,6 +381,31 @@ describe("Integrations: configuring (#586)", () => {
       within(editor).getByText("Saved");
     });
 
+    // The try-out of #975: Close, with a refused key in the field, left the
+    // keyboard on the page once the question took the footer's place.
+    it("gives Close's question the keyboard, by mouse or Enter", async () => {
+      const user = userEvent.setup();
+      turnDown("typo-key");
+      mount();
+      await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+      const editor = editorOf("Configure NAS");
+      await user.type(within(editor).getByLabelText<HTMLInputElement>(/^API key/), "typo-key");
+      await within(editor).findByRole("button", { name: "Save it anyway" }, { timeout: 2000 });
+      for (const press of ["mouse", "Enter"]) {
+        const close = within(editor).getAllByRole("button", { name: "Close" }).at(-1)!;
+        if (press === "mouse") await user.click(close);
+        else {
+          close.focus();
+          await user.keyboard("{Enter}");
+        }
+        const question = await within(editor).findByRole("group", { name: "Changes that can't be saved" });
+        await waitFor(() => expect(document.activeElement).toBe(within(question).getByRole("button", { name: "Keep editing" })));
+        await user.keyboard("{Enter}");
+        expect(document.activeElement).toBe(within(editor).getAllByRole("button", { name: "Close" }).at(-1));
+      }
+      expect(saves).toEqual([]);
+    });
+
     // Each autosave and Close asked the service again about a key it had
     // turned down, another failed sign-in each time, and leaving for another
     // page dropped the rename typed beside it.
