@@ -6,6 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fold } from "../scripts/changelog.mjs";
 import { migrates, needsCandidate, plan, planned, unmentioned } from "../scripts/release-checks.mjs";
 
+// Every character a regular expression treats as its own, backslashes too.
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 // Each week's release, cut from the plan in DIRECTION.md (#1010):
 // scripts/release.sh, with scripts/changelog.mjs and release-checks.mjs.
 const URL = "https://github.com/boostctrl/ctrlcenter/compare";
@@ -302,7 +305,7 @@ describe("release.sh (#1010, #810)", () => {
     git("push", "--quiet", "--atomic", "origin", "develop", "main", "v3.7.0");
 
     const notes = read("v3.7.0", "CHANGELOG.md");
-    expect(notes).toMatch(new RegExp(`^## \\[Unreleased\\]\\n\\n## \\[3\\.7\\.0\\] - \\d{4}-\\d\\d-\\d\\d\\n\\n${NOTE}\\n\\n### Fixed\\n\\n${BACKUPS.replace(/[.*()[\]]/g, "\\$&")}\\n${MENU.replace(/[.*()[\]]/g, "\\$&")}\\n\\n## \\[3\\.6\\.0\\]`, "m"));
+    expect(notes).toMatch(new RegExp(`^## \\[Unreleased\\]\\n\\n## \\[3\\.7\\.0\\] - \\d{4}-\\d\\d-\\d\\d\\n\\n${NOTE}\\n\\n### Fixed\\n\\n${escapeRegExp(BACKUPS)}\\n${escapeRegExp(MENU)}\\n\\n## \\[3\\.6\\.0\\]`, "m"));
     expect(notes).not.toContain("3.7.0-rc.1");
     expect(notes).toContain(`[Unreleased]: ${URL}/v3.7.0...HEAD\n[3.7.0]: ${URL}/v3.6.0...v3.7.0\n[3.6.0]: `);
     expect(out("v3.7.0")).toEqual(Array(3).fill(git("rev-parse", "v3.7.0")));
