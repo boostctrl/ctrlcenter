@@ -64,4 +64,25 @@ describe("ToastProvider", () => {
     // Nothing left to fire into a tree that is gone.
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  // #1074: bottom right, a toast sat over the rows it reported on, and on a
+  // phone over the bottom bar's tabs.
+  it("sits above a phone's bottom bar and at the top right on a larger screen, letting a press through", () => {
+    render(
+      <ToastProvider>
+        <Trigger />
+        <Trigger onUndo={() => {}} />
+      </ToastProvider>
+    );
+    const [plain, undoable] = screen.getAllByText("go");
+    fireEvent.click(plain);
+    fireEvent.click(undoable);
+    const list = document.querySelector<HTMLElement>("[data-toasts]")!;
+    expect(list.className).toContain("bottom-[calc(4.5rem+env(safe-area-inset-bottom))]");
+    expect(list.className).toContain("md:top-16");
+    expect(list.className).toContain("md:bottom-auto");
+    const [said, withUndo] = [...list.children] as HTMLElement[];
+    expect(said.className).not.toContain("pointer-events-auto");
+    expect(withUndo.className).toContain("pointer-events-auto");
+  });
 });

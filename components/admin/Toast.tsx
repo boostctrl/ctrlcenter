@@ -28,7 +28,14 @@ const DURATION_MS = 3500;
 const ACTION_DURATION_MS = 8000;
 
 // Minimal toast system: a provider holds the queue and renders a stacked
-// bottom-right list; `useToast()` returns a `push(message, type)` function.
+// list; `useToast()` returns a `push(message, type)` function.
+//
+// Where the list sits (#1074): bottom right, it sat over the rows a change
+// was made on ("Changed who sees 3 bookmarks" over the first row's
+// "Everyone"), and on a phone over the bottom bar's tabs. On a phone it's
+// now above the bottom bar, and on a larger screen at the top right, under
+// the site bar. A toast with nothing to press lets a press through to what's
+// under it.
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
@@ -70,12 +77,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col gap-2"
+        data-toasts
+        className="pointer-events-none fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2 md:inset-x-auto md:top-16 md:right-6 md:bottom-auto"
       >
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto rounded-lg border px-4 py-2.5 text-sm text-white shadow-lg backdrop-blur-xl ${
+            className={`${t.action ? "pointer-events-auto" : ""} max-w-md rounded-lg border px-4 py-2.5 text-sm text-white shadow-lg backdrop-blur-xl ${
               t.type === "error"
                 ? "border-red-500/40 bg-red-600/90"
                 : "border-emerald-500/40 bg-emerald-700/95"

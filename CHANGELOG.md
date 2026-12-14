@@ -114,6 +114,13 @@ here.
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
   match**, **The answer isn't JSON** or **The page is too large to search**,
   ahead of the code it expected. (#1071)
+- **The admin's messages no longer sit over what you're working on**: a
+  message such as "Changed who sees 3 bookmarks" came up in the bottom right
+  corner for a few seconds, over the rows it was about, and on a phone over
+  the bottom bar's tabs. It now comes up above the bottom bar on a phone and
+  at the top right, under the site bar, on a larger screen, and a message
+  with nothing to press lets a click through to what's under it. The same on
+  My account and in the setup. (#1074)
 - **My account's badge says "Saving…" while your display name is on its
   way**: it said "Saved to your account" before the name had arrived. It
   already said "Saving…" for a preference. (#1074)
