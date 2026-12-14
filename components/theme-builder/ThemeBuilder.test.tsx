@@ -89,6 +89,44 @@ describe("ThemeBuilder (#639)", () => {
     expect(JSON.parse(localStorage.getItem(THEMES_KEY)!).map((t: { name: string }) => t.name)).toEqual(["My Mariana"]);
   });
 
+  // #1032: the name was cut at 40 as it was typed, mid-word, and so was
+  // "My <theme>" for a theme with a long name.
+  it("cuts a long name between words when it's saved, not as it's typed", async () => {
+    const user = userEvent.setup();
+    const [base] = THEME_PACKS;
+    const long = {
+      ...base,
+      key: "harbor",
+      name: "Harbour lights over the old north pier",
+      dark: { ...base.dark, background: "#101820" },
+      light: { ...base.light, background: "#f4efe6" },
+    };
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+        <ConfirmProvider>
+          <ThemeBuilder packs={[...THEME_PACKS, long]} policy="all" />
+        </ConfirmProvider>
+      </PrefsProvider>
+    );
+    await user.click(within(site()).getByRole("button", { name: /^Harbour lights/ }));
+    await user.click(screen.getByRole("button", { name: `Edit ${long.name}` }));
+    let editor = screen.getByRole("region", { name: `Editing ${long.name}` });
+    const name = within(editor).getByRole("textbox", { name: "Name for your theme" }) as HTMLInputElement;
+    expect(name.value).toBe("My Harbour lights over the old north…");
+    await user.clear(name);
+    await user.type(name, "Harbour lights for the kitchen wall tablet by the door");
+    expect(name.value).toBe("Harbour lights for the kitchen wall tablet by the door");
+    await user.click(within(editor).getByRole("button", { name: "Save as my theme" }));
+    editor = screen.getByRole("region", { name: "Editing Harbour lights for the kitchen wall…" });
+    expect(JSON.parse(localStorage.getItem(THEMES_KEY)!).map((t: { name: string }) => t.name)).toEqual(["Harbour lights for the kitchen wall…"]);
+    // Renamed, the same.
+    await user.click(within(editor).getByRole("button", { name: "Rename" }));
+    const field = within(editor).getByRole("textbox", { name: /^Rename / });
+    await user.clear(field);
+    await user.type(field, "Harbour lights on the landing by the window seat{Enter}");
+    screen.getByRole("region", { name: "Editing Harbour lights on the landing by the…" });
+  });
+
   it("renames and deletes one of yours from its editor", async () => {
     const user = userEvent.setup();
     localStorage.setItem(THEMES_KEY, JSON.stringify([SAVED]));

@@ -5,7 +5,7 @@ import { ChipGroup } from "../ChipGroup";
 import { RenameField } from "../InlineRename";
 import { buttonClasses } from "@/lib/buttons";
 import type { ThemePack } from "@/lib/theme";
-import type { CustomTheme } from "@/lib/prefs";
+import { themeName, type CustomTheme } from "@/lib/prefs";
 import type { Mode } from "../prefs/themeApply";
 import { TABS } from "./constants";
 import type { ThemeDraft } from "./useThemeDraft";
@@ -92,7 +92,8 @@ export default function ThemeEditor({
   // (#760), to be saved as a theme.
   const own = !pack && !theme;
   const [tab, setTab] = useState<EditTab>("colors");
-  const [saveName, setSaveName] = useState(() => (pack ? `My ${pack.name}`.slice(0, 40) : own ? "My look" : ""));
+  // Cut as a saved theme's name is, between words (#1032).
+  const [saveName, setSaveName] = useState(() => (pack ? themeName(`My ${pack.name}`) : own ? "My look" : ""));
   const [renaming, setRenaming] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const name = theme?.name ?? pack?.name ?? "your own look";
@@ -105,7 +106,9 @@ export default function ThemeEditor({
   }
 
   async function saveAsMine() {
-    const n = saveName.trim();
+    // The name as it's kept: one too long is cut between words here, not
+    // mid-word as it's typed (#1032).
+    const n = themeName(saveName);
     if (!n) return;
     // A name you already use updates that theme, once confirmed, rather
     // than adding a second under the same name.
@@ -157,7 +160,6 @@ export default function ThemeEditor({
           {renaming && theme ? (
             <RenameField
               initialValue={theme.name}
-              maxLength={40}
               label={`Rename ${theme.name}`}
               onCommit={(v) => {
                 if (v) setSaveFailed(!d.renameNamedTheme(theme.id, v));
@@ -241,7 +243,7 @@ export default function ThemeEditor({
             </p>
             <input
               value={saveName}
-              onChange={(e) => setSaveName(e.target.value.slice(0, 40))}
+              onChange={(e) => setSaveName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void saveAsMine();
               }}
