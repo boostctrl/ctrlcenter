@@ -262,7 +262,11 @@ export function YourSettings() {
           saves as you change it. As a visitor, it&apos;s saved in this
           browser only. Signed in, it&apos;s kept with your account too, so
           your look, favorites and settings follow you to every device and
-          are there from the first moment a page appears. The line under
+          are there from the first moment a page appears. A page left open
+          picks up what you change on another device when you come back to
+          it, and every few minutes while it&apos;s in sight, as on a wall
+          tablet: it loads again once nothing has been pressed on it for a
+          minute, never where something has been typed. The line under
           each section says whether your account has a change yet: saving,
           saved, or not saved yet, kept in this browser and tried again; <em>Save now</em> sends a change at once.
           A change that waited is only sent if your account still holds what

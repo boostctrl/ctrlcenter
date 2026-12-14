@@ -164,6 +164,14 @@ here.
   a Kuma backup, to add them by hand. Flame's says that only its first 1,000
   apps or 2,000 bookmarks are read, each time, so importing it again brings
   the same ones. (#1073)
+- **A page left open picks up what you change on another device**: a page
+  that stayed open, a wall tablet above all, went on showing what it loaded
+  with, °F a minute after a phone set °C, under "Saved to your account". It
+  now asks your account for its copy when you come back to it, and every few
+  minutes while it's in sight, and loads again to show a change once nothing
+  has been pressed on it for a minute. A change of its own still on its way
+  is kept, and a page where something has been typed is left as it is.
+  (#1057)
 - **Connect a service opens by its button, and gives the keyboard back**: its
   form opened below every card, some 2,500px down on a full page, and closing
   it left the page down there with focus on nothing. It now opens under the

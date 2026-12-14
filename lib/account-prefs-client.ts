@@ -165,6 +165,29 @@ export async function sendPrefs(
   }
 }
 
+// The account's copy as it is now (#1057), for a page left open to see what
+// other devices changed: null when it keeps nothing, undefined when it
+// couldn't be read (offline, signed out, or an answer that isn't the
+// account's).
+export async function readAccountCopy(): Promise<AccountPrefs | null | undefined> {
+  try {
+    const res = await fetch("/api/account/prefs", { cache: "no-store" });
+    if (!res.ok || res.redirected) return undefined;
+    const body = (await res.json().catch(() => null)) as { values?: unknown } | null;
+    if (!body || !("values" in body)) return undefined;
+    if (body.values === null) return null;
+    if (typeof body.values !== "object") return undefined;
+    const out: AccountPrefs = {};
+    for (const k of ACCOUNT_PREF_KEYS) {
+      const v = (body.values as Record<string, unknown>)[k];
+      if (typeof v === "string") out[k] = v;
+    }
+    return out;
+  } catch {
+    return undefined;
+  }
+}
+
 // What the account held for each of `keys` when it was changed here, where
 // that's known (#1024).
 export function pendingBase(id: string, keys: string[]): Record<string, string | null> {

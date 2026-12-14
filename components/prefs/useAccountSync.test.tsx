@@ -575,3 +575,113 @@ describe("in step with the account, whatever the page does (#654)", () => {
   });
 
 });
+
+// #1057: a desktop page left open still showed °F a minute after a phone
+// set °C, under "Saved to your account".
+describe("a page left open, picking up other devices' changes (#1057)", () => {
+  let reload: ReturnType<typeof vi.fn>;
+  let theirs: Record<string, string> | null;
+  let gets: number;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    theirs = { "ctrlcenter:theme": "dark" };
+    gets = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (!init?.method || init.method === "GET") {
+          gets++;
+          return Response.json({ values: theirs });
+        }
+        sent.push({ method: init.method, values: JSON.parse(String(init.body)).values });
+        return Response.json({ ok: true });
+      })
+    );
+    localStorage.setItem("ctrlcenter:theme", "dark");
+    boot({ values: { "ctrlcenter:theme": "dark" } });
+  });
+  const comeBack = () =>
+    act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+
+  it("loads again when it's come back to and the account has a change from elsewhere", async () => {
+    renderHook(() => useAccountSync("sam"));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    // Nothing new: nothing happens.
+    await comeBack();
+    expect(gets).toBe(1);
+    expect(reload).not.toHaveBeenCalled();
+    // The phone set something.
+    theirs = { "ctrlcenter:theme": "light" };
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    await comeBack();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks now and then while in sight, as a wall tablet is", async () => {
+    renderHook(() => useAccountSync("sam"));
+    theirs = { "ctrlcenter:theme": "dark", "ctrlcenter:favorites": '["plex"]' };
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 + 10));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't count its own change still on its way, nor ask again within seconds", async () => {
+    const { result } = renderHook(() => useAccountSync("sam"));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    // A change here, not sent yet; the account's copy is still the old one.
+    localStorage.setItem("ctrlcenter:theme", "light");
+    act(() => result.current.changed());
+    await comeBack();
+    expect(reload).not.toHaveBeenCalled();
+    await comeBack();
+    expect(gets).toBe(1);
+    // Once sent, what the account holds is what this page sent.
+    theirs = { "ctrlcenter:theme": "light" };
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    await comeBack();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("waits until nobody's pressing anything, and never loads again over something typed", async () => {
+    renderHook(() => useAccountSync("sam"));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    theirs = { "ctrlcenter:theme": "light" };
+    // Clicked into the window: the click is someone's.
+    document.dispatchEvent(new Event("pointerdown"));
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(reload).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("never loads again where something has been typed", async () => {
+    renderHook(() => useAccountSync("sam"));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    theirs = { "ctrlcenter:theme": "light" };
+    document.dispatchEvent(new Event("input"));
+    await comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("only minds the dashboard in a browser that keeps its own look (#1020)", async () => {
+    localStorage.setItem(OWN_PREFS_KEY, "sam");
+    boot({ state: "own", values: { "ctrlcenter:theme": "dark" } });
+    renderHook(() => useAccountSync("sam"));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    theirs = { "ctrlcenter:theme": "light" };
+    await comeBack();
+    expect(reload).not.toHaveBeenCalled();
+    theirs = { "ctrlcenter:theme": "light", "ctrlcenter:favorites": '["plex"]' };
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    await comeBack();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+});

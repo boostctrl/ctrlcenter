@@ -10,6 +10,7 @@ import {
   readRefused,
   writeRefused,
   prefsDiff,
+  readAccountCopy,
   readLocalPrefs,
   readPending,
   registerPrefsFlush,
@@ -29,6 +30,16 @@ const KEEPALIVE_MAX = 60_000;
 // How long after a send that failed it's tried again, the page left open
 // (#1022).
 const RETRY_AFTER_MS = 30_000;
+// A page left open asks the account for its copy again (#1057): when it's
+// come back to, and now and then while it's in sight, for a wall tablet
+// nobody switches away from; never twice within a few seconds.
+const REFRESH_EVERY_MS = 5 * 60_000;
+const REFRESH_GAP_MS = 15_000;
+// The account had a change from another device: the page loads again to
+// show it, as a load would, once nobody's hands are on it: out of sight, or
+// once nothing has been pressed for a minute. Never where something has
+// been typed.
+const IDLE_MS = 60_000;
 
 // `from` with the sent changes made.
 const applied = (from: AccountPrefs, diff: Record<string, string | null>): AccountPrefs => {
@@ -296,6 +307,78 @@ export function useAccountSync(accountId: string | null) {
       clearTimeout(timer.current);
     };
   }, [syncing, send]);
+
+  // A page left open picks up what other devices changed (#1057): it still
+  // said °F and "Saved to your account" a minute after a phone set °C. It
+  // asks the account for its copy when it's come back to, and now and then
+  // while in sight; when that holds something this page doesn't know of,
+  // beyond a change of its own still to go, it loads again, which brings
+  // the account's as any load does and keeps a change waiting here.
+  useEffect(() => {
+    if (!syncing || !accountId) return;
+    let stale = false;
+    let typed = false;
+    let lastPress = 0;
+    let lastCheck = Date.now();
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const reload = () => {
+      if (!typed) window.location.reload();
+    };
+    const reloadWhenFree = () => {
+      if (typed) return;
+      const since = Date.now() - lastPress;
+      if (document.hidden || since >= IDLE_MS) return reload();
+      stale = true;
+      clearTimeout(idle);
+      idle = setTimeout(reloadWhenFree, IDLE_MS - since);
+    };
+    const check = async () => {
+      if (stale || typed || Date.now() - lastCheck < REFRESH_GAP_MS) return;
+      lastCheck = Date.now();
+      // After any send in line, so what this page sent is what it holds.
+      await line.current;
+      const was = held.current;
+      if (was === null) return;
+      const theirs = await readAccountCopy();
+      // Unread, or a send of this page's landed meanwhile: the next look
+      // tells.
+      if (theirs === undefined || held.current !== was) return;
+      const waiting = new Set([...readPending(accountId), ...Object.keys(setAside.current)]);
+      const news = Object.keys(prefsDiff(scoped(was), scoped(theirs ?? {}))).filter((k) => !waiting.has(k));
+      if (news.length > 0) reloadWhenFree();
+    };
+    const onPress = () => {
+      lastPress = Date.now();
+    };
+    const onInput = () => {
+      typed = true;
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (stale) reload();
+        // Coming back, nothing has been pressed yet.
+        lastPress = 0;
+      } else void check();
+    };
+    const onFocus = () => void check();
+    const every = setInterval(() => {
+      if (!document.hidden) void check();
+    }, REFRESH_EVERY_MS);
+    document.addEventListener("pointerdown", onPress, true);
+    document.addEventListener("keydown", onPress, true);
+    document.addEventListener("input", onInput, true);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(every);
+      clearTimeout(idle);
+      document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("keydown", onPress, true);
+      document.removeEventListener("input", onInput, true);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [syncing, accountId, scoped]);
 
   const changed = useCallback(() => {
     if (held.current === null || !accountId) return;
