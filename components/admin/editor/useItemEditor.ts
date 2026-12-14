@@ -215,7 +215,19 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
           timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
         }
       },
-      (e: unknown) => settle({ type: "saveFailed", message: e instanceof Error ? e.message : "try again" })
+      (e: unknown) => {
+        // Typed on while the save was out: that's saved after its own
+        // pause, as after a success, unless a leave is waiting (the
+        // machine asks for it at once). The failure was the draft before's.
+        const now = draftRef.current;
+        const dirty = now !== null && keyOf(now) !== key;
+        const waiting = stateRef.current.pending !== null;
+        settle({ type: "saveFailed", message: e instanceof Error ? e.message : "try again", dirty });
+        if (dirty && !waiting && mounted.current && sameTarget(stateRef.current.open, target)) {
+          if (timer.current) clearTimeout(timer.current);
+          timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
+        }
+      }
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch]);
@@ -286,10 +298,15 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       }
     } catch (e) {
       inFlight.current = false;
-      if (mounted.current) dispatch({ type: "saveFailed", message: e instanceof Error ? e.message : "try again" });
+      // Changed while it was being added: the failure was the draft before's.
+      const now = draftRef.current;
+      const dirty = now !== null && keyOf(now) !== keyOf(d);
+      if (mounted.current) dispatch({ type: "saveFailed", message: e instanceof Error ? e.message : "try again", dirty });
     } finally {
       if (mounted.current) setAdding(false);
     }
+    // keyOf and the refs are stable in effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, flash]);
 
   const keepEditing = useCallback(() => {

@@ -42,7 +42,8 @@ export type EditorEvent =
   | { type: "saveStarted" }
   // `dirty` is whether the draft moved on while the save was out.
   | { type: "saveSucceeded"; dirty: boolean }
-  | { type: "saveFailed"; message: string }
+  // `dirty` as for saveSucceeded: a failure of a draft since changed.
+  | { type: "saveFailed"; message: string; dirty?: boolean }
   // A new item was added and its editor is done.
   | { type: "added" }
   | { type: "keepEditing" }
@@ -136,6 +137,18 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
     }
     case "saveFailed": {
       if (!state.open) return [state, []];
+      if (event.dirty) {
+        // The draft moved on while the save was out: the failure was the
+        // draft before's, and says nothing of this one, which is saved in
+        // its turn, before a waiting leave too, as after a success. A
+        // password refused while the rest of it was typed (#975) stood
+        // beside the right one, and nothing saved it.
+        const next: EditorState = { ...state, save: "idle", error: null };
+        const leave = state.pending;
+        if (!leave) return [next, []];
+        if (state.open.kind === "item" && !state.invalid) return [next, [{ type: "flush" }]];
+        return [{ ...next, pending: null, asking: { leave, reason: state.invalid ?? NOT_ADDED } }, []];
+      }
       const next: EditorState = { ...state, save: "error", error: event.message, pending: null };
       return state.pending ? [{ ...next, asking: { leave: state.pending, reason: event.message } }, []] : [next, []];
     }

@@ -353,6 +353,39 @@ describe("Integrations: configuring (#586)", () => {
       await waitFor(() => expect(saves).toHaveLength(saved + 1), { timeout: 2000 });
       expect(checks).toHaveLength(asked);
     });
+
+    // A slow refusal of a part-typed key landed beside the whole one: the
+    // footer said "Couldn't save", and nothing saved the key now typed.
+    it("saves the key typed on while a part of it was being checked", async () => {
+      const user = userEvent.setup();
+      checks = [];
+      let answerFirst: (r: Response) => void = () => {};
+      const fetchMock = vi.mocked(fetch);
+      const old = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (url, init) => {
+        if (url === "/api/monitor/test") {
+          const body = JSON.parse(String(init?.body));
+          checks.push(body);
+          if (checks.length === 1) return new Promise<Response>((r) => (answerFirst = r));
+          return Response.json({ ok: true });
+        }
+        return old(url, init);
+      });
+      mount();
+      await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+      const editor = editorOf("Configure NAS");
+      const key = within(editor).getByLabelText<HTMLInputElement>(/^API key/);
+      await user.type(key, "half");
+      await waitFor(() => expect(checks).toHaveLength(1), { timeout: 2000 });
+      await user.type(key, "-and-the-rest");
+      // Its own pause passes while the first check is still out.
+      await new Promise((r) => setTimeout(r, 700));
+      answerFirst(Response.json({ ok: false, error: "Invalid API key" }));
+      await waitFor(() => expect(saves.at(-1)?.upsert?.[0]).toMatchObject({ id: "nas", apiKey: "half-and-the-rest" }), { timeout: 2000 });
+      expect(checks.map((c) => c.apiKey)).toEqual(["half", "half-and-the-rest"]);
+      expect(within(editor).queryByText(/Couldn't save/)).toBeNull();
+      expect(within(editor).queryByRole("alert")).toBeNull();
+    });
   });
 
   // #916: renaming the first of two Audiobookshelfs made the second

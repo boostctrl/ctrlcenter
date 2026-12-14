@@ -147,6 +147,28 @@ describe("the in-place editor's rules (#585)", () => {
     expect(retyped.state.error).toBeNull();
   });
 
+  // #975's review: a password refused while the rest of it was typed said
+  // "Couldn't save" beside the right one, and nothing saved it.
+  it("says nothing of a failed save of a draft since changed, and saves the draft now before a waiting leave", () => {
+    const out = run([leave(open(item("a"))), edited(), { type: "saveStarted" }, edited()]);
+    const quiet = run([{ type: "saveFailed", message: "Invalid API key", dirty: true }], out.state);
+    expect(quiet.state).toMatchObject({ save: "idle", error: null, asking: null });
+    expect(quiet.effects).toEqual([]);
+    expect(saveLine(quiet.state).text).toBe("Saving…");
+
+    const leaving = run([leave(CLOSE), { type: "saveFailed", message: "Invalid API key", dirty: true }], out.state);
+    expect(leaving.state).toMatchObject({ open: item("a"), pending: CLOSE, asking: null, error: null });
+    expect(leaving.effects).toEqual([{ type: "flush" }]);
+
+    // One that can't be saved as it is now asks, with why.
+    const invalid = run([edited("Name is required."), leave(CLOSE), { type: "saveFailed", message: "Offline", dirty: true }], out.state);
+    expect(invalid.state.asking).toEqual({ leave: CLOSE, reason: "Name is required." });
+    // A new one's asks as it does for any change not added.
+    const added = run([leave(open(NEW)), edited(), { type: "saveStarted" }, edited(), leave(CLOSE), { type: "saveFailed", message: "Offline", dirty: true }]);
+    expect(added.state.asking).toEqual({ leave: CLOSE, reason: NOT_ADDED });
+    expect(saveLine(added.state).text).toBe("");
+  });
+
   it("says in one line what the save is doing or what is stopping it", () => {
     const at = (events: EditorEvent[]) => saveLine(run([leave(open(item("a"))), ...events]).state).text;
     expect(at([])).toBe("Changes save as you make them");
