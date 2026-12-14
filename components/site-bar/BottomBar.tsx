@@ -149,7 +149,16 @@ export default function BottomBar({
   const listId = useId();
   const search = useSiteSearchState(
     index,
-    () => setSearching(false),
+    (r) => {
+      setSearching(false);
+      // A result opened in a new tab leaves this one where it was: the
+      // keyboard goes back to what opened the search, as Close does, not
+      // to nothing with the field (#794).
+      if (r.newTab) {
+        (opener.current ?? searchButton.current)?.focus();
+        opener.current = null;
+      }
+    },
     () => inputRef.current?.focus()
   );
 

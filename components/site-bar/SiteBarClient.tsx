@@ -83,7 +83,12 @@ export default function SiteBarClient(props: SiteBarProps) {
 
   const search = useSiteSearchState(
     index,
-    () => inputRef.current?.blur(),
+    // A result opened in a new tab leaves the keyboard in the field, its
+    // results closed with it emptied: blurred, it was on nothing when this
+    // tab was come back to (#794).
+    (r) => {
+      if (!r.newTab) inputRef.current?.blur();
+    },
     () => inputRef.current?.focus()
   );
   const { query, setQuery, groups, results, activeResult, setActive, go, confirming, notice } = search;

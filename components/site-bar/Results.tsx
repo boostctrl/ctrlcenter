@@ -23,8 +23,10 @@ const ACTIONS_FRESH_MS = 30_000;
 // Enter, and a destructive one only on a second Enter.
 // `refocus` brings the field back once an action is done: a "Confirm it's
 // you" dialog takes the focus, which closes the results, and with them the
-// action's outcome (#656).
-export function useSiteSearchState(index: SearchIndex, done: () => void, refocus?: () => void) {
+// action's outcome (#656). `done` closes the search once a result is gone
+// to; one opened in a new tab leaves this one where it was, the keyboard
+// with it, which `done` is told (#794).
+export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) => void, refocus?: () => void) {
   const router = useRouter();
   const navigate = useSiteNavigate();
   const [query, setQueryState] = useState("");
@@ -128,7 +130,7 @@ export function useSiteSearchState(index: SearchIndex, done: () => void, refocus
       return;
     }
     setQuery("");
-    done();
+    done(r);
     if (r.newTab) window.open(r.href, "_blank", "noopener,noreferrer");
     else if (navigate) {
       if (navigate(r.href, r.card)) router.push(r.href);

@@ -226,6 +226,10 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **A search result opened in a new tab leaves the keyboard where it was**:
+  coming back to CtrlCenter's tab, the focus was on nothing, and the next Tab
+  started again from the top. It's now back in the search field, emptied, or
+  on a phone on the Search tab. (#794)
 - **Apps has a way past what was found on your servers**: Skip to content
   landed above **Found on your servers**, whose rows are two or three Tab
   stops each, so your own list and New app were still some 22 presses away.

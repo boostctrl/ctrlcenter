@@ -83,6 +83,10 @@ describe("the site bar's search", () => {
     await user.keyboard("{Enter}");
     expect(opened).toEqual(["https://plex.example"]);
     expect((field() as HTMLInputElement).value).toBe("");
+    // This tab is left where it was, the keyboard in the field (#794): it
+    // was on nothing when the tab was come back to.
+    expect(document.activeElement).toBe(field());
+    expect(field().getAttribute("aria-expanded")).toBe("false");
   });
 
   it("moves through the results with the arrows, and goes to a page in this tab", async () => {

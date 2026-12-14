@@ -248,6 +248,8 @@ describe("the bottom bar (#641)", () => {
     await user.keyboard("{Enter}");
     expect(opened).toEqual(["https://plex.example"]);
     expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
+    // The keyboard back on Search, not on nothing (#794).
+    expect(document.activeElement).toBe(searchTab);
 
     await user.click(searchTab);
     await user.click(within(screen.getByRole("dialog", { name: "Search" })).getByRole("button", { name: "Cancel" }));
