@@ -24,12 +24,12 @@ describe("/api/account/prefs", () => {
   });
 
   it("keeps each account's own, replaced whole or changed a key at a time", async () => {
-    expect(await (await call("GET", sam)).json()).toEqual({ values: null });
+    expect(await (await call("GET", sam)).json()).toEqual({ values: null, changed: {} });
     expect((await call("PUT", sam, { values: { "ctrlcenter:theme": "dark", "ctrlcenter:favorites": '["plex"]' } })).status).toBe(200);
     expect((await call("PATCH", sam, { values: { "ctrlcenter:theme": "light", "ctrlcenter:favorites": null } })).status).toBe(200);
-    expect(await (await call("GET", sam)).json()).toEqual({ values: { "ctrlcenter:theme": "light" } });
+    expect((await (await call("GET", sam)).json()).values).toEqual({ "ctrlcenter:theme": "light" });
     // The admin's are the admin's.
-    expect(await (await call("GET", admin)).json()).toEqual({ values: null });
+    expect(await (await call("GET", admin)).json()).toEqual({ values: null, changed: {} });
   });
 
   it("takes only its own keys, as strings", async () => {
@@ -50,13 +50,48 @@ describe("/api/account/prefs", () => {
       base: { "ctrlcenter:theme": "light", "ctrlcenter:font": "inter" },
     });
     expect((await res.json()).conflicts).toEqual({ "ctrlcenter:theme": "dawn" });
-    expect(await (await call("GET", sam)).json()).toEqual({ values: { "ctrlcenter:theme": "dawn", "ctrlcenter:font": "mono" } });
+    expect((await (await call("GET", sam)).json()).values).toEqual({ "ctrlcenter:theme": "dawn", "ctrlcenter:font": "mono" });
     // Already as sent is no conflict; with no base, it's made as before.
     expect((await (await call("PATCH", sam, { values: { "ctrlcenter:font": "mono" }, base: { "ctrlcenter:font": "inter" } })).json()).conflicts).toEqual({});
     await call("PATCH", sam, { values: { "ctrlcenter:theme": "dark" } });
     expect((await (await call("GET", sam)).json()).values["ctrlcenter:theme"]).toBe("dark");
     // As the tests after it found it.
     await call("PUT", sam, { values: { "ctrlcenter:theme": "light" } });
+  });
+
+  // #1055: Motion set back on the phone (Reduced, As themed, Reduced) was
+  // overwritten by the laptop's older change.
+  it("says when each key last changed, to the account alone, and refuses a waiting change older than the key's time", async () => {
+    await call("PUT", sam, { values: { "ctrlcenter:motion": "reduced", "ctrlcenter:theme": "light" } });
+    const read = await (await call("GET", sam)).json();
+    const seen: number = read.changed["ctrlcenter:motion"];
+    expect(seen).toBeGreaterThan(0);
+    // The theme was light already: it keeps the time it had.
+    expect(read.changed["ctrlcenter:theme"]).toBeLessThan(seen);
+    // Nobody else's: the admin's account has its own, none yet.
+    expect(await (await call("GET", admin)).json()).toEqual({ values: null, changed: {} });
+    // The phone: As themed, then Reduced again. Each answer has the times.
+    const themed = await (await call("PATCH", sam, { values: { "ctrlcenter:motion": "themed" } })).json();
+    expect(themed.changed["ctrlcenter:motion"]).toBeGreaterThan(seen);
+    await call("PATCH", sam, { values: { "ctrlcenter:motion": "reduced" } });
+    // The laptop's change, made from Reduced before all that.
+    const late = await (
+      await call("PATCH", sam, { values: { "ctrlcenter:motion": "full" }, base: { "ctrlcenter:motion": "reduced" }, at: { "ctrlcenter:motion": seen } })
+    ).json();
+    expect(late.conflicts).toEqual({ "ctrlcenter:motion": "reduced" });
+    expect((await (await call("GET", sam)).json()).values["ctrlcenter:motion"]).toBe("reduced");
+    // A page of 3.7.0 left open sends no time, and is judged as it was.
+    const old = await (await call("PATCH", sam, { values: { "ctrlcenter:motion": "full" }, base: { "ctrlcenter:motion": "reduced" } })).json();
+    expect(old.conflicts).toEqual({});
+    // A whole replace says the times too.
+    expect((await (await call("PUT", sam, { values: { "ctrlcenter:theme": "light" } })).json()).changed["ctrlcenter:theme"]).toBeGreaterThan(0);
+  });
+
+  it("takes only whole times, for its own keys", async () => {
+    expect((await call("PATCH", sam, { values: { "ctrlcenter:theme": "dark" }, at: { "ctrlcenter:theme": -1 } })).status).toBe(400);
+    expect((await call("PATCH", sam, { values: { "ctrlcenter:theme": "dark" }, at: { "ctrlcenter:theme": "5" } })).status).toBe(400);
+    expect((await call("PATCH", sam, { values: { "ctrlcenter:theme": "dark" }, at: { "ctrlcenter:signin-name": 5 } })).status).toBe(400);
+    expect((await call("PATCH", sam, { values: { "ctrlcenter:theme": "light" }, at: { "ctrlcenter:theme": 5 } })).status).toBe(200);
   });
 
   // #1023: one value past the limit was refused as "Not a set of
@@ -71,6 +106,6 @@ describe("/api/account/prefs", () => {
     const res = await call("PATCH", sam, { values: { "ctrlcenter:themes": "x".repeat(200_000), "ctrlcenter:wallpaper": "y".repeat(100_000) } });
     expect(res.status).toBe(413);
     expect((await res.json()).error).toMatch(/come to 294 KB, more than the 256 KB an account keeps/);
-    expect(await (await call("GET", sam)).json()).toEqual({ values: { "ctrlcenter:theme": "light" } });
+    expect((await (await call("GET", sam)).json()).values).toEqual({ "ctrlcenter:theme": "light" });
   });
 });

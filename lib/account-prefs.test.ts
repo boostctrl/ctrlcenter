@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
@@ -6,11 +6,14 @@ import {
   PrefsUnreadableError,
   pruneAccountPrefs,
   cleanPrefs,
+  cleanTimes,
   exportAccountPrefs,
   importAccountPrefs,
   parseBundledPrefs,
   patchAccountPrefs,
+  patchAccountPrefsFrom,
   readAccountPrefs,
+  readStoredPrefs,
   removeAccountPrefs,
   replaceAccountPrefs,
   resetAccountPrefsCache,
@@ -163,5 +166,173 @@ describe("never losing what an account keeps (#654)", () => {
     const { userSchema } = await import("./schema/auth");
     await addAccount(userSchema.parse({ id: "newbie", role: "member", passwordHash: "h", passwordSalt: "s" }));
     expect(await readAccountPrefs("newbie")).toBeNull();
+  });
+});
+
+// #1055: a change set back on another device (Reduced, As themed, Reduced)
+// left the account holding what a waiting change was made from, so the
+// older change was made over the newest choice.
+describe("when each key last changed (#1055)", () => {
+  const MOTION = "ctrlcenter:motion";
+  const UNITS = "ctrlcenter:prefs";
+  const file = (id: string) => path.join(dir(), `${id}.json`);
+  const onDisk = async (id: string) => JSON.parse(await fs.readFile(file(id), "utf8"));
+  let clock: number;
+  beforeEach(() => {
+    clock = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => clock);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("keeps the server's time for each key as its value changes, beside the values an older version reads", async () => {
+    await replaceAccountPrefs("sam", { [MOTION]: "reduced", [UNITS]: '{"units":"metric"}' });
+    expect(await onDisk("sam")).toEqual({
+      version: 1,
+      values: { [MOTION]: "reduced", [UNITS]: '{"units":"metric"}' },
+      changed: { [MOTION]: 1_000_000, [UNITS]: 1_000_000 },
+    });
+    // Only what changes gets a new time; the same value sent again, none.
+    clock = 2_000_000;
+    await patchAccountPrefs("sam", { [MOTION]: "full", [UNITS]: '{"units":"metric"}' });
+    expect((await readStoredPrefs("sam"))!.changed).toEqual({ [MOTION]: 2_000_000, [UNITS]: 1_000_000 });
+    // A key removed keeps its time: its removal is the newest change to it.
+    clock = 3_000_000;
+    await patchAccountPrefs("sam", { [MOTION]: null });
+    resetAccountPrefsCache();
+    expect(await readStoredPrefs("sam")).toEqual({ values: { [UNITS]: '{"units":"metric"}' }, changed: { [MOTION]: 3_000_000, [UNITS]: 1_000_000 } });
+    // So does one a whole replace leaves out.
+    clock = 4_000_000;
+    await replaceAccountPrefs("sam", {});
+    expect((await readStoredPrefs("sam"))!.changed).toEqual({ [MOTION]: 3_000_000, [UNITS]: 4_000_000 });
+  });
+
+  it("only goes up, though the clock is set back between restarts, or two writes land in the same moment", async () => {
+    await patchAccountPrefs("sam", { [MOTION]: "reduced" });
+    // Restarted, with the clock an hour behind.
+    resetAccountPrefsCache();
+    clock -= 3_600_000;
+    await patchAccountPrefs("sam", { [UNITS]: "a" });
+    expect((await readStoredPrefs("sam"))!.changed).toEqual({ [MOTION]: 1_000_000, [UNITS]: 1_000_001 });
+    await Promise.all([patchAccountPrefs("sam", { [MOTION]: "full" }), patchAccountPrefs("sam", { [UNITS]: "b" })]);
+    expect((await readStoredPrefs("sam"))!.changed).toEqual({ [MOTION]: 1_000_002, [UNITS]: 1_000_003 });
+  });
+
+  it("refuses a waiting change once the key has changed since, even back to what it was changed from", async () => {
+    await replaceAccountPrefs("sam", { [MOTION]: "reduced" });
+    const seen = (await readStoredPrefs("sam"))!.changed[MOTION]!;
+    // The laptop, offline, sets Full from Reduced. Meanwhile the phone sets
+    // As themed, then Reduced again.
+    clock += 1000;
+    await patchAccountPrefs("sam", { [MOTION]: "themed" });
+    clock += 1000;
+    await patchAccountPrefs("sam", { [MOTION]: "reduced" });
+    // The laptop's change arrives: older than the phone's newest.
+    clock += 1000;
+    const late = await patchAccountPrefsFrom("sam", { [MOTION]: "full" }, { [MOTION]: "reduced" }, { [MOTION]: seen });
+    expect(late.conflicts).toEqual({ [MOTION]: "reduced" });
+    expect(late.values[MOTION]).toBe("reduced");
+    // Judged by what it was changed from alone, as before, it got through.
+    // A page of an older version, sending no time, is judged so still.
+    const old = await patchAccountPrefsFrom("sam", { [MOTION]: "full" }, { [MOTION]: "reduced" });
+    expect(old.conflicts).toEqual({});
+    expect(old.values[MOTION]).toBe("full");
+  });
+
+  it("makes a waiting change when nothing changed the key since, or the account holds what's sent", async () => {
+    await replaceAccountPrefs("sam", { [MOTION]: "reduced", [UNITS]: "a" });
+    const seen = (await readStoredPrefs("sam"))!.changed;
+    clock += 1000;
+    // Units changed elsewhere since; Motion didn't.
+    await patchAccountPrefs("sam", { [UNITS]: "b" });
+    const res = await patchAccountPrefsFrom(
+      "sam",
+      { [MOTION]: "full", [UNITS]: "b" },
+      { [MOTION]: "reduced", [UNITS]: "a" },
+      { [MOTION]: seen[MOTION]!, [UNITS]: seen[UNITS]! }
+    );
+    expect(res.conflicts).toEqual({});
+    expect(res.values).toEqual({ [MOTION]: "full", [UNITS]: "b" });
+  });
+
+  it("judges a key without a time by what it was changed from, as in a file an older version wrote", async () => {
+    await fs.mkdir(dir(), { recursive: true });
+    // 3.7.0 writes the values alone.
+    await fs.writeFile(file("sam"), JSON.stringify({ version: 1, values: { [MOTION]: "reduced", [UNITS]: "a" } }));
+    expect(await readStoredPrefs("sam")).toEqual({ values: { [MOTION]: "reduced", [UNITS]: "a" }, changed: {} });
+    // A time sent for a key the file has none for: judged by its base.
+    const res = await patchAccountPrefsFrom("sam", { [MOTION]: "full", [UNITS]: "c" }, { [MOTION]: "reduced", [UNITS]: "b" }, { [MOTION]: 0, [UNITS]: 0 });
+    expect(res.conflicts).toEqual({ [UNITS]: "a" });
+    // What changed gets a time from then on; the rest has none yet.
+    expect(res.changed).toEqual({ [MOTION]: 1_000_000 });
+    // And 3.7.0, reading it back, finds its values where they were.
+    expect((await onDisk("sam")).values).toEqual({ [MOTION]: "full", [UNITS]: "a" });
+    expect((await onDisk("sam")).version).toBe(1);
+  });
+
+  it("drops what isn't a time for a known key", () => {
+    expect(cleanTimes({ [MOTION]: 5, [UNITS]: "5", "ctrlcenter:not-ours": 5, "ctrlcenter:theme": -1, "ctrlcenter:font": 1.5 })).toEqual({ [MOTION]: 5 });
+    expect(cleanTimes(null)).toEqual({});
+  });
+
+  it("stamps a backup's keys with the time it's put back, so a change waiting from before is older", async () => {
+    await replaceAccountPrefs("sam", { [MOTION]: "reduced", [UNITS]: "a" });
+    const seen = (await readStoredPrefs("sam"))!.changed;
+    const bundle = await exportAccountPrefs(["sam"]);
+    // The backup holds no times.
+    expect(bundle).toEqual({ sam: { [MOTION]: "reduced", [UNITS]: "a" } });
+    clock = 5_000_000;
+    await importAccountPrefs(parseBundledPrefs(bundle)!, ["sam"]);
+    // Every key the backup brings, changed or not.
+    expect((await readStoredPrefs("sam"))!.changed).toEqual({ [MOTION]: 5_000_000, [UNITS]: 5_000_000 });
+    const late = await patchAccountPrefsFrom("sam", { [MOTION]: "full" }, { [MOTION]: "reduced" }, { [MOTION]: seen[MOTION]! });
+    expect(late.conflicts).toEqual({ [MOTION]: "reduced" });
+  });
+
+  it("starts an empty file afresh, and times what's written over it", async () => {
+    await fs.mkdir(dir(), { recursive: true });
+    await fs.writeFile(file("sam"), "");
+    expect(await readStoredPrefs("sam")).toBeNull();
+    expect(await patchAccountPrefs("sam", { [MOTION]: "reduced" })).toEqual({ [MOTION]: "reduced" });
+    expect((await onDisk("sam")).changed).toEqual({ [MOTION]: 1_000_000 });
+    // A file with nothing in it but braces holds nothing, and no times.
+    resetAccountPrefsCache();
+    await fs.writeFile(file("kim"), "{}");
+    expect(await readStoredPrefs("kim")).toEqual({ values: {}, changed: {} });
+  });
+
+  it("times nothing for a write past what an account keeps, and reads a file already past it with its times", async () => {
+    await replaceAccountPrefs("sam", { [MOTION]: "reduced" });
+    clock += 1000;
+    const huge = "x".repeat(MAX_ACCOUNT_PREFS_BYTES);
+    await expect(patchAccountPrefs("sam", { "ctrlcenter:themes": huge })).rejects.toBeInstanceOf(PrefsTooLargeError);
+    expect(await onDisk("sam")).toEqual({ version: 1, values: { [MOTION]: "reduced" }, changed: { [MOTION]: 1_000_000 } });
+    // A file over it (written by hand): read with its times; a change that
+    // leaves it over is refused, one that brings it under is made.
+    await fs.writeFile(file("sam"), JSON.stringify({ version: 1, values: { "ctrlcenter:themes": huge }, changed: { "ctrlcenter:themes": 7 } }));
+    resetAccountPrefsCache();
+    expect((await readStoredPrefs("sam"))!.changed).toEqual({ "ctrlcenter:themes": 7 });
+    await expect(patchAccountPrefs("sam", { [MOTION]: "full" })).rejects.toBeInstanceOf(PrefsTooLargeError);
+    await patchAccountPrefs("sam", { "ctrlcenter:themes": null, [MOTION]: "full" });
+    expect((await readStoredPrefs("sam"))!.changed).toEqual({ "ctrlcenter:themes": 1_001_000, [MOTION]: 1_001_000 });
+  });
+
+  it("makes only the first of two waiting changes to a key that race, from the same time", async () => {
+    await replaceAccountPrefs("sam", { [MOTION]: "reduced" });
+    const seen = (await readStoredPrefs("sam"))!.changed[MOTION]!;
+    const [first, second] = await Promise.all([
+      patchAccountPrefsFrom("sam", { [MOTION]: "full" }, { [MOTION]: "reduced" }, { [MOTION]: seen }),
+      patchAccountPrefsFrom("sam", { [MOTION]: "themed" }, { [MOTION]: "reduced" }, { [MOTION]: seen }),
+    ]);
+    expect(first.conflicts).toEqual({});
+    expect(second.conflicts).toEqual({ [MOTION]: "full" });
+    expect(await readAccountPrefs("sam")).toEqual({ [MOTION]: "full" });
+  });
+
+  it("keeps each account's times in its own file", async () => {
+    await replaceAccountPrefs("sam", { [MOTION]: "reduced" });
+    clock += 1000;
+    await replaceAccountPrefs("kim", { [UNITS]: "a" });
+    expect((await readStoredPrefs("sam"))!.changed).toEqual({ [MOTION]: 1_000_000 });
+    expect((await readStoredPrefs("kim"))!.changed).toEqual({ [UNITS]: 1_001_000 });
   });
 });

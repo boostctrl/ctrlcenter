@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { accountPrefsScript, ACCOUNT_MARK_KEY, OWN_PREFS_KEY, PENDING_KEY, VISITOR_KEY, type AccountPrefs } from "@/lib/account-prefs-keys";
+import { accountPrefsScript, ACCOUNT_MARK_KEY, OWN_PREFS_KEY, PENDING_KEY, VISITOR_KEY, type AccountPrefs, type PrefTimes } from "@/lib/account-prefs-keys";
 import { serializeForScript } from "@/lib/serialize";
 
 // The inline script that brings an account's preferences into the browser
 // before the first paint (#637), run as the page runs it.
-function load(id: string | null, values: AccountPrefs | null = null, extra: { unavailable?: boolean } = {}) {
+function load(id: string | null, values: AccountPrefs | null = null, extra: { unavailable?: boolean; changed?: PrefTimes } = {}) {
   delete window.__ccAccountPrefs;
   new Function(accountPrefsScript(serializeForScript({ id, values, ...extra })))();
   return window.__ccAccountPrefs;
@@ -181,7 +181,7 @@ describe("bringing an account's preferences in (#637)", () => {
     expect(load("sam", { "ctrlcenter:theme": "dark", "ctrlcenter:font": "inter" })).toMatchObject({ state: "ok", replaced: false });
     expect(localStorage.getItem("ctrlcenter:theme")).toBe("light");
     expect(localStorage.getItem("ctrlcenter:font")).toBe("inter");
-    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toEqual({ id: "sam", keys: ["ctrlcenter:theme"], base: { "ctrlcenter:theme": "dark" } });
+    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toEqual({ id: "sam", keys: ["ctrlcenter:theme"], base: { "ctrlcenter:theme": "dark" }, at: {} });
 
     // Unless the account had a newer one meanwhile, which it keeps, and says.
     localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: ["ctrlcenter:theme"], base: { "ctrlcenter:theme": "dark" } }));
@@ -212,7 +212,7 @@ describe("bringing an account's preferences in (#637)", () => {
     load("sam", { "ctrlcenter:theme": "dawn", "ctrlcenter:font": '{"dark":"inter"}' });
     expect(localStorage.getItem("ctrlcenter:theme")).toBe("dawn");
     expect(localStorage.getItem("ctrlcenter:font")).toBe('{"dark":"mono"}');
-    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toEqual({ id: "sam", keys: ["ctrlcenter:font"], base: { "ctrlcenter:font": '{"dark":"inter"}' } });
+    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toEqual({ id: "sam", keys: ["ctrlcenter:font"], base: { "ctrlcenter:font": '{"dark":"inter"}' }, at: {} });
     // Removed elsewhere counts as changed.
     localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: ["ctrlcenter:font"], base: { "ctrlcenter:font": '{"dark":"inter"}' } }));
     load("sam", { "ctrlcenter:theme": "dawn" });
@@ -231,7 +231,7 @@ describe("bringing an account's preferences in (#637)", () => {
     );
     expect(load("sam", { "ctrlcenter:theme": "light", "ctrlcenter:font": '{"dark":"inter"}' })).toMatchObject({ state: "ok", replaced: false });
     expect(localStorage.getItem("ctrlcenter:theme")).toBe("light");
-    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toEqual({ id: "sam", keys: ["ctrlcenter:font"], base: { "ctrlcenter:font": '{"dark":"inter"}' } });
+    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toEqual({ id: "sam", keys: ["ctrlcenter:font"], base: { "ctrlcenter:font": '{"dark":"inter"}' }, at: {} });
     // All of it there: nothing is left to send.
     localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: ["ctrlcenter:theme"], base: { "ctrlcenter:theme": "dark" } }));
     expect(load("sam", { "ctrlcenter:theme": "light" })).toMatchObject({ replaced: false });
@@ -242,6 +242,54 @@ describe("bringing an account's preferences in (#637)", () => {
     localStorage.removeItem(ACCOUNT_MARK_KEY);
     expect(load("sam", { "ctrlcenter:theme": "dawn" })).toMatchObject({ replaced: false });
     expect(localStorage.getItem("ctrlcenter:theme")).toBe("dawn");
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+  });
+
+  // #1055: Motion set back on the phone (Reduced, As themed, Reduced) was
+  // overwritten by a change a closed tab on the laptop had left waiting.
+  it("lets the account's newer value win when the key has changed since, even back to what it was", () => {
+    const MOTION = "ctrlcenter:motion";
+    localStorage.setItem(ACCOUNT_MARK_KEY, "sam");
+    localStorage.setItem(MOTION, "full");
+    localStorage.setItem("ctrlcenter:font", "mono");
+    const waiting = { id: "sam", keys: [MOTION, "ctrlcenter:font"], base: { [MOTION]: "reduced", "ctrlcenter:font": "inter" }, at: { [MOTION]: 100, "ctrlcenter:font": 100 } };
+    localStorage.setItem(PENDING_KEY, JSON.stringify(waiting));
+    // Motion holds what it was changed from, but changed twice since; the font didn't.
+    const account = { [MOTION]: "reduced", "ctrlcenter:font": "inter" };
+    expect(load("sam", account, { changed: { [MOTION]: 300, "ctrlcenter:font": 100 } })).toMatchObject({
+      state: "ok",
+      replaced: true,
+      changed: { [MOTION]: 300, "ctrlcenter:font": 100 },
+    });
+    expect(localStorage.getItem(MOTION)).toBe("reduced");
+    expect(localStorage.getItem("ctrlcenter:font")).toBe("mono");
+    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toEqual({ id: "sam", keys: ["ctrlcenter:font"], base: { "ctrlcenter:font": "inter" }, at: { "ctrlcenter:font": 100 } });
+
+    // Judged by its base alone, it would have been sent: as it still is
+    // where there's no time to go by, a record an older version's page left…
+    localStorage.setItem(MOTION, "full");
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ ...waiting, keys: [MOTION], at: {} }));
+    expect(load("sam", account, { changed: { [MOTION]: 300 } })).toMatchObject({ replaced: false });
+    expect(localStorage.getItem(MOTION)).toBe("full");
+    // …or a key the account's file has no time for, one an older version wrote.
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ ...waiting, keys: [MOTION] }));
+    expect(load("sam", account, { changed: {} })).toMatchObject({ replaced: false });
+    expect(localStorage.getItem(MOTION)).toBe("full");
+    // There, something else held is newer, as before.
+    expect(load("sam", { [MOTION]: "themed" }, { changed: {} })).toMatchObject({ replaced: true });
+    expect(localStorage.getItem(MOTION)).toBe("themed");
+  });
+
+  it("keeps a change's time with it through a sign-out (#1055)", () => {
+    localStorage.setItem("ctrlcenter:theme", "dark");
+    load("sam", { "ctrlcenter:theme": "dark" }, { changed: { "ctrlcenter:theme": 100 } });
+    localStorage.setItem("ctrlcenter:theme", "light");
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: ["ctrlcenter:theme"], base: { "ctrlcenter:theme": "dark" }, at: { "ctrlcenter:theme": 100 } }));
+    load(null);
+    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toMatchObject({ at: { "ctrlcenter:theme": 100 }, values: { "ctrlcenter:theme": "light" } });
+    // Signing in again after the account set it to light and back: newer.
+    expect(load("sam", { "ctrlcenter:theme": "dark" }, { changed: { "ctrlcenter:theme": 200 } })).toMatchObject({ replaced: true });
+    expect(localStorage.getItem("ctrlcenter:theme")).toBe("dark");
     expect(localStorage.getItem(PENDING_KEY)).toBeNull();
   });
 

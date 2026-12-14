@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ACCOUNT_PREF_KEYS, type AccountPrefs } from "@/lib/account-prefs-keys";
+import { ACCOUNT_PREF_KEYS, type AccountPrefs, type PrefTimes } from "@/lib/account-prefs-keys";
 import {
   addPending,
   dashboardOf,
-  pendingBase,
+  pendingFrom,
   fingerprint,
   readRefused,
   writeRefused,
@@ -78,6 +78,10 @@ export function useAccountSync(accountId: string | null) {
   // What the server holds, as far as this page knows; null while not
   // syncing (a visitor, or storage refused).
   const held = useRef<AccountPrefs | null>(null);
+  // When each of those last changed, by the account's clock (#1055), kept
+  // in step with them, so a change made here records the time of what it
+  // was changed from; null where the page wasn't told.
+  const times = useRef<PrefTimes | null>(null);
   // Whether this browser kept its own look and settings for the account
   // when the page loaded, so only the dashboard is synced (#1020).
   const keepsOwn = useRef(false);
@@ -136,16 +140,17 @@ export function useAccountSync(accountId: string | null) {
       // A retry of what couldn't be sent says nothing new until it goes
       // (#1059): a screen reader heard it twice a minute.
       setState((was) => (was === "unsent" || was === "signed-out" ? was : "saving"));
-      addPending(accountId, Object.keys(diff), base);
+      addPending(accountId, Object.keys(diff), base, times.current);
       const big = JSON.stringify({ values: diff }).length > KEEPALIVE_MAX;
-      // With what each was changed from, so one changed since on another
-      // device isn't undone (#1024).
+      // With what each was changed from, and the account's time for it
+      // then, so one changed since on another device isn't undone (#1024,
+      // #1055).
       const from = (d: Record<string, string | null>) =>
-        pendingBase(
+        pendingFrom(
           accountId,
           Object.keys(d).filter((k) => k in waited.current && waited.current[k] === d[k])
         );
-      let { result, message, conflicts } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, base: from(diff) });
+      let { result, message, conflicts, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) });
       if (result === "too-large") {
         // The largest change stays here; the others are sent without it.
         const largest = Object.keys(diff).sort((a, b) => (diff[b]?.length ?? 0) - (diff[a]?.length ?? 0))[0];
@@ -164,18 +169,26 @@ export function useAccountSync(accountId: string | null) {
           setState("too-large");
           return "too-large";
         }
-        ({ result, message, conflicts } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, base: from(diff) }));
+        ({ result, message, conflicts, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) }));
       }
       if (result === "ok") {
         // A key the account had a newer change to (#1024) wasn't made: it
         // stays pending, and the page loads again, which brings the
         // account's and says so. One the account already holds as it is
-        // here was made, as good as.
+        // here was made, as good as, as what the account holds.
         const local = readLocalPrefs();
         const newer = Object.keys(conflicts ?? {}).filter((k) => (conflicts?.[k] ?? undefined) !== local[k as keyof AccountPrefs]);
-        const made = Object.fromEntries(Object.entries(diff).filter(([k]) => !newer.includes(k)));
+        const made = Object.fromEntries(
+          Object.entries(diff)
+            .filter(([k]) => !newer.includes(k))
+            .map(([k, v]) => [k, conflicts && k in conflicts ? conflicts[k] : v])
+        );
         held.current = applied(base, made);
-        settlePending(accountId, made);
+        // With the account's times for them; an answer without any is from
+        // a version that keeps none, and the page stops counting on them.
+        if (!changed) times.current = null;
+        else if (times.current) for (const k of Object.keys(made)) times.current[k as keyof PrefTimes] = changed[k as keyof PrefTimes] ?? 0;
+        settlePending(accountId, made, times.current);
         for (const k of Object.keys(made)) delete waited.current[k];
         if (newer.length > 0 && !keepalive && !quiet) {
           window.location.reload();
@@ -248,6 +261,7 @@ export function useAccountSync(accountId: string | null) {
         setState("too-large");
       } else writeRefused(null);
     }
+    times.current = b.changed ? { ...b.changed } : null;
     if (b.state === "own") {
       // This browser keeps its own look and settings for this account
       // (#1020): only the dashboard is synced.
@@ -263,11 +277,12 @@ export function useAccountSync(accountId: string | null) {
       const mine = readLocalPrefs();
       held.current = {};
       setState("saving");
-      const put = sendPrefs("PUT", mine).then(({ result }) => {
+      const put = sendPrefs("PUT", mine).then(({ result, changed }) => {
         if (result === "ok") {
           held.current = mine;
+          times.current = changed ?? null;
           // What changed while the PUT was out stays pending.
-          settlePending(accountId, Object.fromEntries(ACCOUNT_PREF_KEYS.map((k) => [k, mine[k] ?? null])));
+          settlePending(accountId, Object.fromEntries(ACCOUNT_PREF_KEYS.map((k) => [k, mine[k] ?? null])), times.current);
           setState(readPending(accountId).length > 0 ? "saving" : "saved");
         } else if (result === "too-large") {
           // All at once is too much: sent again key by key, which keeps the
@@ -351,12 +366,20 @@ export function useAccountSync(accountId: string | null) {
       await line.current;
       const was = held.current;
       if (was === null) return;
-      const theirs = await readAccountCopy();
+      const copy = await readAccountCopy();
       // Unread, or a send of this page's landed meanwhile: the next look
       // tells.
-      if (theirs === undefined || held.current !== was) return;
+      if (copy === undefined || held.current !== was) return;
+      const theirs = copy.values ?? {};
+      // A key the account holds as this page does may have changed and come
+      // back meanwhile (#1055): its time now is what a change made here
+      // is made from.
+      const now = times.current;
+      if (now && copy.changed) {
+        for (const k of ACCOUNT_PREF_KEYS) if (was[k] === theirs[k]) now[k] = copy.changed[k] ?? 0;
+      }
       const waiting = new Set([...readPending(accountId), ...Object.keys(setAside.current)]);
-      const news = Object.keys(prefsDiff(scoped(was), scoped(theirs ?? {}))).filter((k) => !waiting.has(k));
+      const news = Object.keys(prefsDiff(scoped(was), scoped(theirs))).filter((k) => !waiting.has(k));
       if (news.length > 0) reloadWhenFree();
     };
     // Someone using the page: a press, a key, or scrolling with a wheel,
@@ -400,7 +423,7 @@ export function useAccountSync(accountId: string | null) {
     if (held.current === null || !accountId) return;
     // Marked pending at once, so a reload before the send keeps it (#654).
     const keys = Object.keys(prefsDiff(scoped(held.current), scoped(readLocalPrefs())));
-    addPending(accountId, keys, held.current);
+    addPending(accountId, keys, held.current, times.current);
     if (keys.some((k) => !(k in setAside.current))) setState("saving");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void send(), SEND_AFTER_MS);

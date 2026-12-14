@@ -273,10 +273,12 @@ export function YourSettings() {
           A section with a change not saved yet is marked in the list, and
           so is your avatar, in the site bar and the bottom bar, wherever
           the change was made.
-          A change that waited is only sent if your account still holds what
-          it was changed from: one made since on another device is newer,
-          and stays, and the page says so. One waiting when you&apos;re
-          signed out from elsewhere is sent when you sign in there again.
+          A change that waited is only sent if nothing has changed that
+          setting in your account since it was made: one made since on
+          another device is newer, and stays, and the page says so, even
+          when it was set back to what it was before. One waiting when
+          you&apos;re signed out from elsewhere is sent when you sign in
+          there again.
         </P>
         <P>
           Signed in, your account&apos;s choices come first: a browser you

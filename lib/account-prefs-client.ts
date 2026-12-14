@@ -11,6 +11,7 @@ import {
   VISITOR_KEY,
   type AccountPrefs,
   type AccountPrefsBoot,
+  type PrefTimes,
 } from "./account-prefs-keys";
 
 declare global {
@@ -46,14 +47,15 @@ export function writeLocalPrefs(values: AccountPrefs): void {
 
 // The keys this browser changed for `id` that the account hasn't confirmed
 // (#654), kept across a reload, with what the account held for each when it
-// was changed here (#1024): if the account holds something else by the next
-// load, that's newer, from elsewhere, and it wins.
-type PendingRecord = { keys: string[]; base: Record<string, string | null> };
+// was changed here (#1024) and the account's time for it then (#1055): if
+// the account's time is later by the next load (or, without one, it holds
+// something else), that's newer, from elsewhere, and it wins.
+type PendingRecord = { keys: string[]; base: Record<string, string | null>; at: Record<string, number> };
 
 function readPendingRecord(id: string): PendingRecord {
   try {
-    const p = JSON.parse(window.localStorage.getItem(PENDING_KEY) ?? "null") as { id?: unknown; keys?: unknown; base?: unknown } | null;
-    if (!p || p.id !== id || !Array.isArray(p.keys)) return { keys: [], base: {} };
+    const p = JSON.parse(window.localStorage.getItem(PENDING_KEY) ?? "null") as { id?: unknown; keys?: unknown; base?: unknown; at?: unknown } | null;
+    if (!p || p.id !== id || !Array.isArray(p.keys)) return { keys: [], base: {}, at: {} };
     const keys = p.keys.filter((k): k is string => typeof k === "string");
     const base: Record<string, string | null> = {};
     if (p.base && typeof p.base === "object") {
@@ -61,9 +63,15 @@ function readPendingRecord(id: string): PendingRecord {
         if (keys.includes(k) && (typeof v === "string" || v === null)) base[k] = v;
       }
     }
-    return { keys, base };
+    const at: Record<string, number> = {};
+    if (p.at && typeof p.at === "object") {
+      for (const [k, v] of Object.entries(p.at as Record<string, unknown>)) {
+        if (keys.includes(k) && Number.isSafeInteger(v) && (v as number) >= 0) at[k] = v as number;
+      }
+    }
+    return { keys, base, at };
   } catch {
-    return { keys: [], base: {} };
+    return { keys: [], base: {}, at: {} };
   }
 }
 
@@ -71,43 +79,59 @@ export function readPending(id: string): string[] {
   return readPendingRecord(id).keys;
 }
 
-function writePending(id: string, keys: string[], base: Record<string, string | null> = readPendingRecord(id).base): void {
+function writePending(id: string, keys: string[], from: Omit<PendingRecord, "keys"> = readPendingRecord(id)): void {
   try {
     if (keys.length === 0) window.localStorage.removeItem(PENDING_KEY);
     else {
-      const kept = Object.fromEntries(Object.entries(base).filter(([k]) => keys.includes(k)));
-      window.localStorage.setItem(PENDING_KEY, JSON.stringify({ id, keys, base: kept }));
+      const only = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => keys.includes(k)));
+      window.localStorage.setItem(PENDING_KEY, JSON.stringify({ id, keys, base: only(from.base), at: only(from.at) }));
     }
   } catch {
     // ignore
   }
 }
 
+// The account's time for `k` as this page knows it (#1055): none yet is 0,
+// earlier than any; unknown (`times` null, a page told none) leaves it to
+// what it was changed from.
+function timeOf(times: PrefTimes | null, k: string, into: Record<string, number>): void {
+  if (times) into[k] = times[k as keyof PrefTimes] ?? 0;
+  else delete into[k];
+}
+
 // `keys` changed here, from what the account held as far as this page knew
-// (`held`). A key already waiting keeps what it was first changed from.
-export function addPending(id: string, keys: string[], held: AccountPrefs): void {
+// (`held`, with its times). A key already waiting keeps what it was first
+// changed from.
+export function addPending(id: string, keys: string[], held: AccountPrefs, times: PrefTimes | null = null): void {
   if (keys.length === 0) return;
   const p = readPendingRecord(id);
   const base = { ...p.base };
+  const at = { ...p.at };
   for (const k of keys) {
-    if (!p.keys.includes(k)) base[k] = held[k as keyof AccountPrefs] ?? null;
+    if (p.keys.includes(k)) continue;
+    base[k] = held[k as keyof AccountPrefs] ?? null;
+    timeOf(times, k, at);
   }
-  writePending(id, [...new Set([...p.keys, ...keys])], base);
+  writePending(id, [...new Set([...p.keys, ...keys])], { base, at });
 }
 
 // The keys the account now holds as this browser has them: confirmed, unless
 // they changed again while the send was out, when what was sent is what the
-// account holds now.
-export function settlePending(id: string, sent: Record<string, string | null>): void {
+// account holds now, as of its time in `times`.
+export function settlePending(id: string, sent: Record<string, string | null>, times: PrefTimes | null = null): void {
   const now = readLocalPrefs();
   const confirmed = (k: string) => k in sent && (sent[k] ?? undefined) === now[k as keyof AccountPrefs];
   const p = readPendingRecord(id);
   const base = { ...p.base };
-  for (const k of Object.keys(sent)) base[k] = sent[k];
+  const at = { ...p.at };
+  for (const k of Object.keys(sent)) {
+    base[k] = sent[k];
+    timeOf(times, k, at);
+  }
   writePending(
     id,
     p.keys.filter((k) => !confirmed(k)),
-    base
+    { base, at }
   );
 }
 
@@ -132,25 +156,42 @@ export function prefsDiff(from: AccountPrefs, to: AccountPrefs): Record<string, 
 // until the account signs in again.
 export type SendResult = "ok" | "too-large" | "failed" | "signed-out";
 
+// The times in an answer (#1055), or null for none: one from a version that
+// doesn't keep them.
+function timesIn(input: unknown): PrefTimes | null {
+  if (!input || typeof input !== "object") return null;
+  const out: PrefTimes = {};
+  for (const k of ACCOUNT_PREF_KEYS) {
+    const v = (input as Record<string, unknown>)[k];
+    if (Number.isSafeInteger(v) && (v as number) >= 0) out[k] = v as number;
+  }
+  return out;
+}
+
 export async function sendPrefs(
   method: "PUT" | "PATCH",
   values: Record<string, string | null>,
-  opts: { keepalive?: boolean; base?: Record<string, string | null> } = {}
-): Promise<{ result: SendResult; message?: string; conflicts?: Record<string, string | null> }> {
+  opts: { keepalive?: boolean; base?: Record<string, string | null>; at?: Record<string, number> } = {}
+): Promise<{ result: SendResult; message?: string; conflicts?: Record<string, string | null>; changed?: PrefTimes | null }> {
   try {
     const base = opts.base && Object.keys(opts.base).length > 0 ? opts.base : undefined;
+    const at = opts.at && Object.keys(opts.at).length > 0 ? opts.at : undefined;
     const res = await fetch("/api/account/prefs", {
       method,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(base ? { values, base } : { values }),
+      body: JSON.stringify({ values, ...(base ? { base } : {}), ...(at ? { at } : {}) }),
       keepalive: opts.keepalive,
     });
     if (res.ok) {
       // Saved only when the account says so: a sign-in proxy whose session
       // lapsed answers with its own page, which isn't (#1022).
-      const body = (await res.json().catch(() => null)) as { ok?: unknown; conflicts?: Record<string, string | null> } | null;
+      const body = (await res.json().catch(() => null)) as { ok?: unknown; conflicts?: Record<string, string | null>; changed?: unknown } | null;
       if (res.redirected || body?.ok !== true) return { result: "failed" };
-      return { result: "ok", conflicts: body.conflicts && typeof body.conflicts === "object" ? body.conflicts : undefined };
+      return {
+        result: "ok",
+        conflicts: body.conflicts && typeof body.conflicts === "object" ? body.conflicts : undefined,
+        changed: timesIn(body.changed),
+      };
     }
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     // A 413 the account didn't send is a proxy's own limit on a request
@@ -166,33 +207,36 @@ export async function sendPrefs(
 }
 
 // The account's copy as it is now (#1057), for a page left open to see what
-// other devices changed: null when it keeps nothing, undefined when it
-// couldn't be read (offline, signed out, or an answer that isn't the
+// other devices changed: `values` null when it keeps nothing, with when each
+// key last changed (#1055; null from a version that doesn't say); undefined
+// when it couldn't be read (offline, signed out, or an answer that isn't the
 // account's).
-export async function readAccountCopy(): Promise<AccountPrefs | null | undefined> {
+export async function readAccountCopy(): Promise<{ values: AccountPrefs | null; changed: PrefTimes | null } | undefined> {
   try {
     const res = await fetch("/api/account/prefs", { cache: "no-store" });
     if (!res.ok || res.redirected) return undefined;
-    const body = (await res.json().catch(() => null)) as { values?: unknown } | null;
+    const body = (await res.json().catch(() => null)) as { values?: unknown; changed?: unknown } | null;
     if (!body || !("values" in body)) return undefined;
-    if (body.values === null) return null;
+    const changed = timesIn(body.changed);
+    if (body.values === null) return { values: null, changed };
     if (typeof body.values !== "object") return undefined;
     const out: AccountPrefs = {};
     for (const k of ACCOUNT_PREF_KEYS) {
       const v = (body.values as Record<string, unknown>)[k];
       if (typeof v === "string") out[k] = v;
     }
-    return out;
+    return { values: out, changed };
   } catch {
     return undefined;
   }
 }
 
-// What the account held for each of `keys` when it was changed here, where
-// that's known (#1024).
-export function pendingBase(id: string, keys: string[]): Record<string, string | null> {
-  const { base } = readPendingRecord(id);
-  return Object.fromEntries(Object.entries(base).filter(([k]) => keys.includes(k)));
+// What the account held for each of `keys` when it was changed here, and
+// its time for each then, where those are known (#1024, #1055).
+export function pendingFrom(id: string, keys: string[]): { base: Record<string, string | null>; at: Record<string, number> } {
+  const { base, at } = readPendingRecord(id);
+  const only = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => keys.includes(k)));
+  return { base: only(base), at: only(at) };
 }
 
 // A value the account refused as more than it keeps (#1023), remembered by

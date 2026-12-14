@@ -57,6 +57,8 @@ export const ACCOUNT_PREF_KEYS = [
 ] as const;
 export type AccountPrefKey = (typeof ACCOUNT_PREF_KEYS)[number];
 export type AccountPrefs = Partial<Record<AccountPrefKey, string>>;
+// When each key's value last changed, by the server's clock in ms (#1055).
+export type PrefTimes = Partial<Record<AccountPrefKey, number>>;
 
 export const isAccountPrefKey = (k: string): k is AccountPrefKey => (ACCOUNT_PREF_KEYS as readonly string[]).includes(k);
 
@@ -67,7 +69,10 @@ export const VISITOR_KEY = "ctrlcenter:visitor";
 // The keys this browser changed that the account hasn't confirmed yet, and
 // whose they are: { id, keys } (#654). The page-load script leaves them as
 // this browser has them, and the page sends them again, so a change made
-// just before a reload, or sent out of order, isn't undone.
+// just before a reload, or sent out of order, isn't undone. With each, what
+// the account held for it when it was changed here (`base`, #1024) and the
+// account's time for it then (`at`, #1055), so one changed since elsewhere
+// is known to be newer.
 export const PENDING_KEY = "ctrlcenter:prefs-pending";
 // The account, by id, for which this browser keeps its own look and
 // settings instead of following the account's (#1020): the same ones it
@@ -90,8 +95,15 @@ export const MAX_ACCOUNT_PREFS_BYTES = 256 * 1024;
 // browser's choices become its), or "own" (this browser keeps its own look
 // and settings for this account, so only the dashboard is synced, #1020).
 // `replaced`: a change made here was left for a newer one the account had
-// from another device (#1024), so the page can say so.
-export type AccountPrefsBoot = { id: string; values: AccountPrefs | null; state: "ok" | "upload" | "own"; replaced?: boolean };
+// from another device (#1024), so the page can say so. `changed`: when each
+// of the account's keys last changed (#1055), where the page was told.
+export type AccountPrefsBoot = {
+  id: string;
+  values: AccountPrefs | null;
+  changed?: PrefTimes;
+  state: "ok" | "upload" | "own";
+  replaced?: boolean;
+};
 
 // The script that runs before the theme script on every page load, with
 // the account's stored values (or { id: null } for a visitor), so the first
@@ -99,7 +111,7 @@ export type AccountPrefsBoot = { id: string; values: AccountPrefs | null; state:
 // (serializeForScript). Kept as a function whose source is the script, so
 // it can be tested as code.
 export function mirrorAccountPrefs(
-  data: { id: string | null; values: AccountPrefs | null; unavailable?: boolean },
+  data: { id: string | null; values: AccountPrefs | null; changed?: PrefTimes; unavailable?: boolean },
   keys: readonly string[],
   markKey: string,
   visitorKey: string,
@@ -161,11 +173,11 @@ export function mirrorAccountPrefs(
       if (mark !== null) {
         // A change the account never got, its session ended from
         // elsewhere (#1022), is kept for when it signs in here again.
-        const was = parse(store.getItem(pendingKey)) as { id?: unknown; keys?: unknown; base?: unknown } | null;
+        const was = parse(store.getItem(pendingKey)) as { id?: unknown; keys?: unknown; base?: unknown; at?: unknown } | null;
         if (was && was.id === mark && Array.isArray(was.keys) && was.keys.length) {
           const values: Record<string, string | null> = {};
           for (const k of was.keys as string[]) values[k] = store.getItem(k);
-          store.setItem(pendingKey, JSON.stringify({ id: mark, keys: was.keys, base: was.base || {}, values }));
+          store.setItem(pendingKey, JSON.stringify({ id: mark, keys: was.keys, base: was.base || {}, at: was.at || {}, values }));
         } else store.removeItem(pendingKey);
         const visitor = parse(store.getItem(visitorKey));
         if (store.getItem(ownKey) === mark) writeDashboard(visitor, []);
@@ -190,21 +202,26 @@ export function mirrorAccountPrefs(
       (window as unknown as { __ccAccountPrefs: AccountPrefsBoot }).__ccAccountPrefs = {
         id: data.id as string,
         values: data.values,
+        changed: data.changed,
         state,
         replaced,
       };
     };
     // What this account changed here that its copy may not have yet.
-    const pending = parse(store.getItem(pendingKey)) as { id?: unknown; keys?: unknown; base?: unknown; values?: unknown } | null;
+    const pending = parse(store.getItem(pendingKey)) as { id?: unknown; keys?: unknown; base?: unknown; at?: unknown; values?: unknown } | null;
     let unsent = pending && pending.id === data.id && Array.isArray(pending.keys) ? (pending.keys as string[]) : [];
     if (pending && pending.id !== data.id) store.removeItem(pendingKey);
     // A change whose key the account has changed since, from elsewhere, is
     // older than what the account holds: the account's wins, and it isn't
-    // sent (#1024). Known by what the account held when it was made here.
+    // sent (#1024). Known by the key's time, later than the account's when
+    // it was made here (#1055), so a change set back counts; without both
+    // times, by what the account held then: something else now.
     // One the account already holds as this browser has it got there,
     // though its answer didn't (sent as the page went): it's settled, and
     // nothing was replaced.
     const base = pending && pending.base && typeof pending.base === "object" ? (pending.base as Record<string, unknown>) : {};
+    const at = pending && pending.at && typeof pending.at === "object" ? (pending.at as Record<string, unknown>) : {};
+    const times = data.changed && typeof data.changed === "object" ? (data.changed as Record<string, unknown>) : {};
     const waiting = pending && pending.values && typeof pending.values === "object" ? (pending.values as Record<string, unknown>) : null;
     if (unsent.length && data.values) {
       const held = (k: string) => {
@@ -213,11 +230,18 @@ export function mirrorAccountPrefs(
       };
       const here = (k: string) => (waiting && k in waiting ? waiting[k] : store.getItem(k));
       const settled = (k: string) => held(k) === here(k);
-      const fresh = unsent.filter((k) => !settled(k) && (!(k in base) || base[k] === held(k)));
+      const newer = (k: string) =>
+        typeof times[k] === "number" && typeof at[k] === "number" ? (times[k] as number) > (at[k] as number) : k in base && base[k] !== held(k);
+      const fresh = unsent.filter((k) => !settled(k) && !newer(k));
       if (fresh.length < unsent.length) {
         const keptBase: Record<string, unknown> = {};
-        for (const k of fresh) if (k in base) keptBase[k] = base[k];
-        if (fresh.length) store.setItem(pendingKey, JSON.stringify({ id: data.id, keys: fresh, base: keptBase, values: pending && pending.values }));
+        const keptAt: Record<string, unknown> = {};
+        for (const k of fresh) {
+          if (k in base) keptBase[k] = base[k];
+          if (k in at) keptAt[k] = at[k];
+        }
+        if (fresh.length)
+          store.setItem(pendingKey, JSON.stringify({ id: data.id, keys: fresh, base: keptBase, at: keptAt, values: pending && pending.values }));
         else store.removeItem(pendingKey);
         if (unsent.some((k) => !settled(k) && fresh.indexOf(k) < 0)) replaced = true;
         unsent = fresh;

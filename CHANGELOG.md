@@ -23,6 +23,14 @@ here.
   a long list of results kept still while the arrows moved past its bottom,
   so the result Enter would open was out of sight. The list now scrolls to
   it, and a screen reader knows the list is reached from the search field.
+- **A setting changed and set back on another device isn't overwritten by
+  an older change**: a change that waited to reach your account, made
+  offline or on a page closed before it went, was saved over a newer one
+  whenever the other device had set the setting back to what it was, such
+  as Motion from Reduced to As themed and back to Reduced, and the page
+  said "Saved". Your account now keeps when each setting last changed, so
+  the newer choice stays, and the page says a newer change was kept.
+  (#1055)
 - **My account's Notifications says how it saves.** It showed the line
   meant for your look and preferences, "Saved to your account" and Save now,
   whatever its own changes did. It now says each change is saved as you

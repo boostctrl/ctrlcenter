@@ -506,7 +506,7 @@ describe("in step with the account, whatever the page does (#654)", () => {
     act(() => result.current.changed());
     // Before its send: a reload now keeps it.
     // With what the account held when it was changed here (#1024).
-    expect(pending()).toEqual({ id: "sam", keys: ["ctrlcenter:theme"], base: { "ctrlcenter:theme": "dark" } });
+    expect(pending()).toEqual({ id: "sam", keys: ["ctrlcenter:theme"], base: { "ctrlcenter:theme": "dark" }, at: {} });
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(sent).toEqual([{ method: "PATCH", values: { "ctrlcenter:theme": "light" } }]);
     expect(pending()).toBeNull();
@@ -746,5 +746,116 @@ describe("a page left open, picking up other devices' changes (#1057)", () => {
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     await comeBack();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+// #1055: Units changed on an open page while offline was sent over the
+// phone's newer choice, which had been set back to what it was.
+describe("a change's time, by the account's clock (#1055)", () => {
+  const UNITS = "ctrlcenter:prefs";
+  type Body = { method: string; values: Record<string, string | null>; base?: Record<string, string | null>; at?: Record<string, number> };
+  let bodies: Body[];
+  let answer: (b: Body) => Response;
+  let theirs: { values: Record<string, string> | null; changed?: Record<string, number> };
+  const pending = () => JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null");
+  beforeEach(() => {
+    bodies = [];
+    theirs = { values: null };
+    vi.stubGlobal("location", { ...window.location, reload: vi.fn() });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (!init?.method || init.method === "GET") return Response.json(theirs);
+        const b = { method: init.method, ...JSON.parse(String(init.body)) } as Body;
+        bodies.push(b);
+        return answer(b);
+      })
+    );
+  });
+
+  it("records the account's time for what a change was made from, and sends it with a change that waited", async () => {
+    answer = () => Response.json({ error: "down" }, { status: 503 });
+    localStorage.setItem(UNITS, '{"units":"metric"}');
+    boot({ values: { [UNITS]: '{"units":"metric"}' }, changed: { [UNITS]: 100 } });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    localStorage.setItem(UNITS, '{"units":"imperial"}');
+    act(() => result.current.changed());
+    expect(pending()).toEqual({ id: "sam", keys: [UNITS], base: { [UNITS]: '{"units":"metric"}' }, at: { [UNITS]: 100 } });
+    await act(() => flushAccountPrefs());
+    // Fresh, it goes without; it failed, so it waited, and goes with both.
+    expect(bodies[0].at).toBeUndefined();
+    answer = () => Response.json({ ok: true, conflicts: { [UNITS]: '{"units":"metric"}' }, changed: { [UNITS]: 300 } });
+    // Back online.
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(bodies[1]).toMatchObject({ base: { [UNITS]: '{"units":"metric"}' }, at: { [UNITS]: 100 } });
+    // The account's newer one stays; the page loads again to show it.
+    expect(window.location.reload).toHaveBeenCalled();
+  });
+
+  it("takes the time of what it sent from the answer, so its next change is made from that", async () => {
+    answer = () => Response.json({ ok: true, conflicts: {}, changed: { [UNITS]: 500, "ctrlcenter:theme": 400 } });
+    localStorage.setItem(UNITS, "a");
+    localStorage.setItem("ctrlcenter:theme", "dark");
+    boot({ values: { [UNITS]: "a", "ctrlcenter:theme": "dark" }, changed: { [UNITS]: 100, "ctrlcenter:theme": 100 } });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    localStorage.setItem(UNITS, "b");
+    act(() => result.current.changed());
+    await act(() => flushAccountPrefs());
+    expect(pending()).toBeNull();
+    localStorage.setItem(UNITS, "c");
+    localStorage.setItem("ctrlcenter:theme", "light");
+    act(() => result.current.changed());
+    // The theme keeps the time this page had for it: its value here is
+    // still the one that went with that time, whatever the account's now.
+    expect(pending().at).toEqual({ [UNITS]: 500, "ctrlcenter:theme": 100 });
+  });
+
+  it("takes a time the account has for a key it holds as this page does, when it looks again", async () => {
+    vi.useFakeTimers();
+    answer = () => Response.json({ ok: true });
+    localStorage.setItem(UNITS, "a");
+    boot({ values: { [UNITS]: "a" }, changed: { [UNITS]: 100 } });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    // Changed on the phone and back: nothing new to show, but a later time.
+    theirs = { values: { [UNITS]: "a" }, changed: { [UNITS]: 300 } };
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(window.location.reload).not.toHaveBeenCalled();
+    localStorage.setItem(UNITS, "b");
+    act(() => result.current.changed());
+    expect(pending().at).toEqual({ [UNITS]: 300 });
+  });
+
+  it("takes the times of what it gave an account that had nothing kept", async () => {
+    answer = (b) => Response.json({ ok: true, changed: b.method === "PUT" ? { "ctrlcenter:theme": 700, "ctrlcenter:font": 700 } : {} });
+    localStorage.setItem("ctrlcenter:theme", "dark");
+    localStorage.setItem("ctrlcenter:font", "inter");
+    boot({ state: "upload", changed: { "ctrlcenter:font": 50 } });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    // Changed while the PUT is out: made from what the PUT gave, at its time.
+    localStorage.setItem("ctrlcenter:font", "mono");
+    act(() => result.current.changed());
+    await vi.waitFor(() => expect(bodies[0]?.method).toBe("PUT"));
+    await act(() => Promise.resolve());
+    expect(pending()).toEqual({ id: "sam", keys: ["ctrlcenter:font"], base: { "ctrlcenter:font": "inter" }, at: { "ctrlcenter:font": 700 } });
+  });
+
+  it("records no time where the account gave none, as a version that keeps none", async () => {
+    answer = () => Response.json({ ok: true });
+    localStorage.setItem(UNITS, "a");
+    boot({ values: { [UNITS]: "a" }, changed: { [UNITS]: 100 } });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    localStorage.setItem(UNITS, "b");
+    act(() => result.current.changed());
+    await act(() => flushAccountPrefs());
+    localStorage.setItem(UNITS, "c");
+    act(() => result.current.changed());
+    expect(pending()).toEqual({ id: "sam", keys: [UNITS], base: { [UNITS]: "b" }, at: {} });
   });
 });

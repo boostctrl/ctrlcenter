@@ -5,6 +5,12 @@
 // as the strings the browser stores; the browser's loaders sanitize them,
 // as they do what any visitor's browser holds.
 //
+// Beside the values, `changed`: the server's time when each key's value last
+// changed (#1055), so a change that waited can tell it's older than what the
+// account holds, not only different. An older version reads `values` alone,
+// and writes the file without `changed`: a key without a time is judged by
+// what it was changed from (#1024), as before.
+//
 // Read on every page load for the signed-in, so each file is cached once
 // read; written atomically and 0600, one write per account at a time.
 import fs from "node:fs/promises";
@@ -13,15 +19,18 @@ import { writeFileAtomic } from "./config/files";
 import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 import { USER_ID_PATTERN } from "./schema/auth";
-import { MAX_ACCOUNT_PREFS_BYTES, isAccountPrefKey, type AccountPrefs } from "./account-prefs-keys";
+import { MAX_ACCOUNT_PREFS_BYTES, isAccountPrefKey, type AccountPrefs, type PrefTimes } from "./account-prefs-keys";
 import { DASHBOARD_KEY, sanitizeDashboard, type DashboardPrefs } from "./prefs";
 
 const DIR_NAME = "prefs";
 const FILE_VERSION = 1;
 
+// What the file keeps: the values, and when each key last changed.
+export type StoredPrefs = { values: AccountPrefs; changed: PrefTimes };
+
 type State = {
-  // Each account's values as last read or written; null for none stored.
-  cache: Map<string, AccountPrefs | null>;
+  // Each account's copy as last read or written; null for none stored.
+  cache: Map<string, StoredPrefs | null>;
   // The write in flight per account, so writes land in order.
   writing: Map<string, Promise<unknown>>;
 };
@@ -54,12 +63,42 @@ export function cleanPrefs(input: unknown): AccountPrefs {
   return out;
 }
 
+// Only the known keys, each a time a server could have given (#1055).
+export function cleanTimes(input: unknown): PrefTimes {
+  const out: PrefTimes = {};
+  if (!input || typeof input !== "object") return out;
+  for (const [k, v] of Object.entries(input)) if (isAccountPrefKey(k) && Number.isSafeInteger(v) && (v as number) >= 0) out[k] = v as number;
+  return out;
+}
+
 export const prefsSize = (values: AccountPrefs): number => Buffer.byteLength(JSON.stringify(values), "utf8");
+
+// The time for a write (#1055): the server's clock, never a device's, and
+// later than any the file holds, so a time only goes up, even when the
+// clock has been set back between restarts.
+function nextTime(changed: PrefTimes): number {
+  let highest = 0;
+  for (const t of Object.values(changed)) if (typeof t === "number" && t > highest) highest = t;
+  return Math.max(Date.now(), highest + 1);
+}
+
+// `changed` with this write's time for each key whose value it changes, and
+// for each of `also`. A key removed keeps its time: its removal is the
+// change a waiting one is older than.
+function stamp(was: StoredPrefs, values: AccountPrefs, also: readonly string[] = []): PrefTimes {
+  const keys = new Set([...Object.keys(was.values), ...Object.keys(values), ...also].filter(isAccountPrefKey));
+  const touched = [...keys].filter((k) => also.includes(k) || was.values[k] !== values[k]);
+  if (touched.length === 0) return was.changed;
+  const at = nextTime(was.changed);
+  const out: PrefTimes = { ...was.changed };
+  for (const k of touched) out[k] = at;
+  return out;
+}
 
 // The file as it is: null when there's none, or when what's there isn't
 // JSON (nothing in it can be kept). Any other failure to read it (EACCES,
 // EMFILE) throws, and isn't remembered, so the next read tries again.
-async function readFromDisk(id: string): Promise<AccountPrefs | null> {
+async function readFromDisk(id: string): Promise<StoredPrefs | null> {
   const file = fileOf(id);
   let text: string;
   try {
@@ -70,7 +109,8 @@ async function readFromDisk(id: string): Promise<AccountPrefs | null> {
     throw new PrefsUnreadableError(`couldn't read the preferences of ${id}`);
   }
   try {
-    return cleanPrefs((JSON.parse(text) as { values?: unknown } | null)?.values);
+    const file = JSON.parse(text) as { values?: unknown; changed?: unknown } | null;
+    return { values: cleanPrefs(file?.values), changed: cleanTimes(file?.changed) };
   } catch {
     log.warn(`the preferences of ${id} aren't readable JSON; they start afresh`);
     return null;
@@ -78,19 +118,25 @@ async function readFromDisk(id: string): Promise<AccountPrefs | null> {
 }
 
 // Inside an account's queue: what's cached, else the file.
-async function load(id: string): Promise<AccountPrefs | null> {
+async function load(id: string): Promise<StoredPrefs | null> {
   if (state.cache.has(id)) return state.cache.get(id) ?? null;
-  const values = await readFromDisk(id);
-  state.cache.set(id, values);
-  return values;
+  const stored = await readFromDisk(id);
+  state.cache.set(id, stored);
+  return stored;
 }
+
+const NOTHING_STORED: StoredPrefs = { values: {}, changed: {} };
 
 // A first read waits behind the account's writes in progress, so it can't
 // cache what a write has already replaced (#654). Throws
 // PrefsUnreadableError when the file is there but couldn't be read.
-export async function readAccountPrefs(id: string): Promise<AccountPrefs | null> {
+export async function readStoredPrefs(id: string): Promise<StoredPrefs | null> {
   if (state.cache.has(id)) return state.cache.get(id) ?? null;
   return queue(id, () => load(id));
+}
+
+export async function readAccountPrefs(id: string): Promise<AccountPrefs | null> {
+  return (await readStoredPrefs(id))?.values ?? null;
 }
 
 // One account's writes, in order; each sees the one before it.
@@ -106,7 +152,9 @@ function queue<T>(id: string, task: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function store(id: string, values: AccountPrefs): Promise<void> {
+// The cap is on the values alone, as before `changed` (#1055), which holds a
+// number for each key at most.
+async function store(id: string, values: AccountPrefs, changed: PrefTimes): Promise<void> {
   const size = prefsSize(values);
   if (size > MAX_ACCOUNT_PREFS_BYTES) {
     throw new PrefsTooLargeError(
@@ -114,19 +162,22 @@ async function store(id: string, values: AccountPrefs): Promise<void> {
     );
   }
   await fs.mkdir(prefsDir(), { recursive: true, mode: 0o700 });
-  await writeFileAtomic(fileOf(id), JSON.stringify({ version: FILE_VERSION, values }));
-  state.cache.set(id, values);
+  await writeFileAtomic(fileOf(id), JSON.stringify({ version: FILE_VERSION, values, changed }));
+  state.cache.set(id, { values, changed });
 }
 
 // Replace everything kept for the account (a browser's choices, used
-// everywhere).
-export function replaceAccountPrefs(id: string, values: AccountPrefs): Promise<AccountPrefs> {
+// everywhere). `stampAll`: every key it keeps gets this write's time, changed
+// or not, as a backup's do when it's put back (#1055), so a change that
+// waited from before it is older.
+export function replaceAccountPrefs(id: string, values: AccountPrefs, { stampAll = false } = {}): Promise<StoredPrefs> {
   return queue(id, async () => {
     // A file that's there but can't be read isn't replaced blind.
-    await load(id);
+    const was = (await load(id)) ?? NOTHING_STORED;
     const clean = cleanPrefs(values);
-    await store(id, clean);
-    return clean;
+    const changed = stamp(was, clean, stampAll ? Object.keys(clean) : []);
+    await store(id, clean, changed);
+    return { values: clean, changed };
   });
 }
 
@@ -136,29 +187,41 @@ export async function patchAccountPrefs(id: string, changes: Record<string, stri
   return (await patchAccountPrefsFrom(id, changes, {})).values;
 }
 
-// The same, for a browser that says what it changed each key from (#1024):
-// a key the account holds something else for by now was changed since, on
-// another device, so it's newer, and this change to it isn't made. Those
-// come back as conflicts, with what the account holds.
+// The same, for a browser that says, for a change that waited, what it
+// changed each key from (#1024) and the account's time for the key then
+// (#1055). A key the account has changed since, on another device, is
+// newer, and this change to it isn't made, unless the account holds what's
+// sent already. Since: the key's time is later than the one sent, which
+// catches a change set back (Reduced, As themed, Reduced). Where a time is
+// missing on either side (a file an older version wrote, a page of one),
+// it's judged by what the account holds: something else than it was
+// changed from. Those come back as conflicts, with what the account holds.
 export function patchAccountPrefsFrom(
   id: string,
   changes: Record<string, string | null>,
-  base: Record<string, string | null>
-): Promise<{ values: AccountPrefs; conflicts: Record<string, string | null> }> {
+  base: Record<string, string | null>,
+  at: Record<string, number> = {}
+): Promise<StoredPrefs & { conflicts: Record<string, string | null> }> {
   return queue(id, async () => {
-    const next: AccountPrefs = { ...((await load(id)) ?? {}) };
+    const was = (await load(id)) ?? NOTHING_STORED;
+    const next: AccountPrefs = { ...was.values };
     const conflicts: Record<string, string | null> = {};
     for (const [k, v] of Object.entries(changes)) {
       if (!isAccountPrefKey(k)) continue;
-      if (k in base && (next[k] ?? null) !== base[k] && (next[k] ?? null) !== v) {
-        conflicts[k] = next[k] ?? null;
+      const held = next[k] ?? null;
+      if (held === v) continue;
+      const time = was.changed[k];
+      const newer = typeof time === "number" && typeof at[k] === "number" ? time > at[k] : k in base && held !== base[k];
+      if (newer) {
+        conflicts[k] = held;
         continue;
       }
       if (typeof v === "string") next[k] = v;
       else delete next[k];
     }
-    await store(id, next);
-    return { values: next, conflicts };
+    const changed = stamp(was, next);
+    await store(id, next, changed);
+    return { values: next, changed, conflicts };
   });
 }
 
@@ -216,7 +279,9 @@ export function parseBundledPrefs(input: unknown): Record<string, AccountPrefs> 
 
 export async function importAccountPrefs(bundle: Record<string, AccountPrefs>, ids: string[]): Promise<void> {
   const known = new Set(ids);
-  for (const [id, values] of Object.entries(bundle)) if (known.has(id)) await replaceAccountPrefs(id, values);
+  // Stamped with the time it's put back (#1055): what a page waited to send
+  // from before is older.
+  for (const [id, values] of Object.entries(bundle)) if (known.has(id)) await replaceAccountPrefs(id, values, { stampAll: true });
 }
 
 // For tests: forget what was read.
