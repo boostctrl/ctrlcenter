@@ -2,10 +2,10 @@
 // box, the list of topics, the line that tells a non-admin where the admin
 // guide is, and the project's own links.
 import Link from "next/link";
-import { DOCS } from "@/lib/docs-site";
+import { DOCS, ISSUES } from "@/lib/docs-site";
 import { HELP_GROUPS, helpHref, visibleTopics } from "@/lib/help-topics";
 
-export const ISSUES = "https://github.com/boostctrl/ctrlcenter/issues";
+export { ISSUES };
 
 // A plain form: the results are the landing page's, rendered on the
 // server, so it works without a script and the address can be shared.

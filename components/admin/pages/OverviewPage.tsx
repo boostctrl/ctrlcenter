@@ -4,6 +4,7 @@ import type { AppVersion } from "@/lib/version";
 import { useState } from "react";
 import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
+import { bugReportHref } from "@/lib/docs-site";
 import type { AttentionItem, Overview, OverviewLevel, OverviewStat } from "@/lib/admin-overview";
 import type { SecurityEvent } from "@/lib/security-events";
 import { useNow } from "@/components/useNow";
@@ -122,9 +123,46 @@ function AttentionRow({ item: a, nested = false }: { item: AttentionItem; nested
 // Which build is running (#815), the way a bug report asks for it: a
 // release's version, or the nightly's tag and commit and the release it
 // follows.
-function versionLine({ version, build }: AppVersion): string {
-  if (!build) return `CtrlCenter ${version}`;
-  return `CtrlCenter ${build.tag}${build.commit ? ` (${build.commit})` : ""}, after ${version}`;
+function versionOf({ version, build }: AppVersion): string {
+  if (!build) return version;
+  return `${build.tag}${build.commit ? ` (${build.commit})` : ""}, after ${version}`;
+}
+
+// The version at the page's foot, with a Copy and the bug report form beside
+// it (#915): on a phone it was at the end of a long page, with nothing to do
+// with it but select it by hand.
+function VersionLine({ version }: { version: AppVersion }) {
+  const line = `CtrlCenter ${versionOf(version)}`;
+  const [said, setSaid] = useState<string | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(line);
+      setSaid("Copied");
+    } catch {
+      setSaid("Couldn't copy it: select it instead");
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-50">
+      <p data-version className="select-all">
+        {line}
+      </p>
+      <button type="button" aria-label="Copy the version" onClick={() => void copy()} className={`${buttonClasses("ghost", "sm")} min-h-11 md:min-h-0`}>
+        Copy
+      </button>
+      <a
+        href={bugReportHref(versionOf(version))}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-11 items-center font-medium text-ink-60 underline underline-offset-2 hover:text-ink-90 md:min-h-0"
+      >
+        Report a bug<span className="sr-only"> (opens in a new tab)</span>
+      </a>
+      <span role="status" className="text-ink-60">
+        {said}
+      </span>
+    </div>
+  );
 }
 
 export default function OverviewPage({
@@ -269,9 +307,7 @@ export default function OverviewPage({
           )}
         </Panel>
       </div>
-      <p data-version className="text-xs text-ink-50">
-        {versionLine(version)}
-      </p>
+      <VersionLine version={version} />
     </AdminPageFrame>
   );
 }

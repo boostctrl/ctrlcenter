@@ -399,7 +399,9 @@ export function Upgrading() {
         <P>
           The foot of the admin&apos;s Overview says it: the release, such as
           3.7.0, or for a nightly image its build and the release it follows.
-          A bug report asks for it.
+          A bug report asks for it: <strong>Copy</strong> beside it copies
+          it, and <strong>Report a bug</strong> opens the bug report form
+          with it filled in.
         </P>
         <P>
           CtrlCenter is under the MIT licence. The packages and fonts it

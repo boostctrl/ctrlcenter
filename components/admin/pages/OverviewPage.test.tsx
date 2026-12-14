@@ -95,6 +95,18 @@ describe("OverviewPage", () => {
     expect(main().getByText("CtrlCenter nightly-20261208 (1a2b3c4), after 3.6.0")).toBeTruthy();
   });
 
+  // #915: on a phone it was at the end of a long page, with nothing beside it.
+  it("copies the version, and opens the bug report form with it filled in", async () => {
+    const user = userEvent.setup();
+    open(buildOverview(facts({})));
+    await user.click(main().getByRole("button", { name: "Copy the version" }));
+    expect(await main().findByText("Copied")).toBeTruthy();
+    expect(await navigator.clipboard.readText()).toBe("CtrlCenter 3.6.0");
+    const report = main().getByRole("link", { name: /^Report a bug/ });
+    expect(report.getAttribute("href")).toBe("https://github.com/boostctrl/ctrlcenter/issues/new?template=bug.yml&version=3.6.0");
+    expect(report.getAttribute("target")).toBe("_blank");
+  });
+
   // #747: the site's zone is UTC here; an admin in Berlin reads Berlin's
   // times, named.
   it("words what's coming up in the admin's own zone, and names it", () => {

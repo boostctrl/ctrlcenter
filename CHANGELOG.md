@@ -114,6 +114,10 @@ here.
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
   match**, **The answer isn't JSON** or **The page is too large to search**,
   ahead of the code it expected. (#1071)
+- **The version on the Overview can be copied, or sent with a bug
+  report**: at the foot of the page, which on a phone is a long way down,
+  it could only be selected by hand. **Copy** beside it now copies it, and
+  **Report a bug** opens the bug report form with it filled in. (#915)
 - **The Security checklist's Signed-out visitors row leads to what it
   counts, and says how to keep things for members**: its title was the
   checklist's only one that led nowhere, and its advice named only an app's
