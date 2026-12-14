@@ -230,9 +230,10 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   the `develop` commit being released (`--gate` runs it anyway); the tag's
   workflow re-runs the gate regardless.
 - **The `v*` tag push _is_ the release.** CI re-runs the quality gate, builds
-  the multi-arch image to GHCR, and publishes the GitHub release with notes
-  extracted from the matching `CHANGELOG.md` section. Never run
-  `gh release create` or build/push images by hand.
+  the multi-arch image to GHCR, publishes the GitHub release with notes
+  extracted from the matching `CHANGELOG.md` section, and closes the
+  version's milestone (#810). Never run `gh release create` or build/push
+  images by hand.
 - The tag must point at the `Release X.Y.Z` commit itself. Do not land
   commits between the release commit and the tag — v1.2.2 shipped three
   commits its changelog never mentioned that way. The script makes this

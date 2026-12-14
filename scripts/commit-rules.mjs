@@ -59,6 +59,10 @@ const NAMED = new RegExp(String.raw`${KEYWORD}:?\s+#(\d+)`, "gi");
 const REFERENCE = String.raw`(?:${KEYWORD}|refs?|references?|see(?: also)?|part of|related to)`;
 const LEADING = new RegExp(String.raw`^\s*(?:[-*]\s+)?(?:${REFERENCE}:?\s+#\d+\s*(?:,|and|&)?\s*)*$`, "i");
 
+// The issues a message closes when it lands, as GitHub reads it: each
+// keyword's issue, wherever it stands.
+export const closes = (message) => [...message.matchAll(NAMED)].map((m) => Number(m[1]));
+
 // `added` is what the commit adds under Added and Changed in the changelog;
 // `closing` is the text GitHub reads closing keywords from, the message
 // itself unless told otherwise.

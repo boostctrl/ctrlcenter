@@ -135,3 +135,44 @@ jobs:
             gh release delete "$tag" --yes
             echo "Removed the $tag release; the tag stays."
           done
+
+  # The version's milestone closes once its release is out (#810): the open
+  # one named for it, "3.8.0" or "3.7.1: the bug backlog". Not a candidate's.
+  # One with issues still open stays open, with a warning, until they're
+  # moved on. Nothing here fails the release, which is out already.
+  close-milestone:
+    needs: publish-release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write # close the milestone
+    steps:
+      - name: Close the version's milestone
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          later="close it by hand once it's done (release skill, After)"
+          if ! gh api --paginate "repos/$GITHUB_REPOSITORY/milestones?state=open&per_page=100" \
+            | jq -s --arg v "$version" '[.[][] | select(.title == $v or (.title | startswith($v + ":")))]' > found.json; then
+            echo "::warning::Couldn't list the open milestones: $later."
+            exit 0
+          fi
+          case $(jq length found.json) in
+            0) echo "No open milestone is named for $version."; exit 0 ;;
+            1) ;;
+            *) echo "::warning::More than one open milestone is named for $version: $later."; exit 0 ;;
+          esac
+          number=$(jq '.[0].number' found.json)
+          title=$(jq -r '.[0].title' found.json)
+          open=$(jq '.[0].open_issues' found.json)
+          if [ "$open" != 0 ]; then
+            echo "::warning::$title still has $open open issues: move them to the next week's milestone, then $later."
+            exit 0
+          fi
+          if gh api --method PATCH "repos/$GITHUB_REPOSITORY/milestones/$number" -f state=closed --silent; then
+            echo "Closed the $title milestone."
+          else
+            echo "::warning::Couldn't close $title: $later."
+          fi

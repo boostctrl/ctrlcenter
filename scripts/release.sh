@@ -27,6 +27,8 @@
 #
 # Unless it's a release candidate, every new or changed feature in it must have
 # been tried, and have landed over 24 hours before (#848, release-checks.mjs).
+# The plan lists the issues closed since the last release that the changelog
+# doesn't name (#810).
 #
 #   --dry-run   validate everything and print the plan; change nothing
 #   --no-push   do everything locally but stop before pushing
@@ -49,7 +51,7 @@ for arg in "$@"; do
     --dry-run) dry_run=1 ;;
     --no-push) no_push=1 ;;
     --gate) force_gate=1 ;;
-    -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,39p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) die "Unknown flag: $arg" ;;
     *) [ -z "$version" ] || die "Unexpected argument: $arg"; version="$arg" ;;
   esac
@@ -153,6 +155,8 @@ echo "$unreleased" | sed 's/^/  | /'
 echo "  Quality gate: $gate_plan"
 echo "  Then: commit 'Release $version' on develop, ff main, tag, push (all or none)."
 echo "  ${plan:-DIRECTION.md's plan couldn't be read.}"
+# What the notes might have missed (#810): it says, and never stops a release.
+node scripts/release-checks.mjs --closed | sed 's/^/  /' || true
 
 # --- Its candidate, and have its features been tried and had a day? ---------
 # A final whose candidate had to go out first (#1010), and its features

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fold } from "../scripts/changelog.mjs";
-import { migrates, needsCandidate, plan, planned } from "../scripts/release-checks.mjs";
+import { migrates, needsCandidate, plan, planned, unmentioned } from "../scripts/release-checks.mjs";
 
 // Each week's release, cut from the plan in DIRECTION.md (#1010):
 // scripts/release.sh, with scripts/changelog.mjs and release-checks.mjs.
@@ -165,7 +165,23 @@ describe("a candidate first (#1010)", () => {
   });
 });
 
-describe("release.sh (#1010)", () => {
+describe("issues closed since the last release (#810)", () => {
+  it("are listed when a commit's closing keyword names one the changelog doesn't", () => {
+    const commits = [
+      { sha: "a1", subject: "Raise the menu", message: "Raise the menu\n\nCloses #845" },
+      { sha: "b2", subject: "Steady a test", message: "Steady a test\n\nFixes #901, Closes #902" },
+      { sha: "c3", subject: "Steady it again", message: "Steady it again\n\nCloses #901" },
+      { sha: "d4", subject: "Mention one", message: "Mention one: #903 and #904\n\nRefs #904" },
+    ];
+    const changelog = "## [Unreleased]\n\n### Fixed\n\n- **The menu opens over the others.** (#845)\n";
+    expect(unmentioned(commits, changelog).map((m) => [m.issue, m.sha])).toEqual([
+      [901, "b2"],
+      [902, "b2"],
+    ]);
+  });
+});
+
+describe("release.sh (#1010, #810)", () => {
   let dir = "";
   let repo = "";
   let env: NodeJS.ProcessEnv = { ...process.env };
@@ -252,7 +268,8 @@ describe("release.sh (#1010)", () => {
   });
 
   it("won't push without a terminal what the plan doesn't have it cut, and changes nothing", { timeout: 60_000 }, () => {
-    commit("Raise the menu", {
+    commit("Steady a test\n\nCloses #901", { "test.txt": "steady\n" });
+    commit("Raise the menu\n\nCloses #845", {
       "CHANGELOG.md": read("HEAD", "CHANGELOG.md").replace("## [Unreleased]\n", `## [Unreleased]\n\n### Fixed\n\n${MENU}\n`),
       "docs/DIRECTION.md": direction(`candidate 3.7.0-rc.1, ${today} (out); final 3.7.0, ${today}, by hand`),
     });
@@ -263,6 +280,8 @@ describe("release.sh (#1010)", () => {
     const plan = release("3.7.0", "--dry-run", "--no-push");
     expect(plan).toContain("(with its candidates' sections folded into it: 3.7.0-rc.1)");
     expect(plan).toContain("Its candidate went out first: v3.7.0-rc.1.");
+    // What the notes might have missed (#810).
+    expect(plan).toMatch(/Issues closed since v3\.6\.0 that the changelog doesn't name \(1\)[^]*#901 {2}\w{7} Steady a test {2}\(no change to the app\)/);
     expect([git("for-each-ref"), atOrigin(), git("status", "--porcelain")]).toEqual([before, there, ""]);
   });
 

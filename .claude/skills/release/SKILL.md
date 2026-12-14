@@ -26,6 +26,10 @@ release of fixes alone (agreed 2026-12-13, #1010).
    change since the last release, written for end users, with issue refs.
    Cross-check against `git log v<last>..develop --oneline` — anything
    user-visible missing from the changelog gets added *before* releasing.
+   The dry run lists the issues the commits since the last release close
+   that the changelog doesn't name (#810;
+   `node scripts/release-checks.mjs --closed`): one marked "no change to the
+   app" (a script, a test, a workflow) usually needs no line.
 3. Pick the version from the Unreleased content (SemVer): breaking → major,
    any new feature → minor, fixes/tweaks only → patch. Planned milestones are
    named for their theme, not a number, so the number follows the content.
@@ -64,6 +68,9 @@ release of fixes alone (agreed 2026-12-13, #1010).
    only the candidate had reads better folded into its feature's entry, by
    hand on `develop` before the cut (its issue added to that entry then
    needs a try-out, #961).
+8. **Its milestone**: rename the week's to `X.Y.Z`, keeping its theme in its
+   description, and move what's still open in it to the next week's. The
+   Release workflow closes it once the release is out (#810).
 
 ## Cut
 
@@ -80,8 +87,8 @@ fast-forwards `main`, tags that exact commit, and pushes all three at once
 
 **Without a terminal it pushes only what the plan has** (#1010): the
 release DIRECTION.md's weeks table has the release run cut that day in New
-York, not a `hold` and not one marked `by hand`. The dry run's last plan line
-says what the table has (`--at` checks another day). A session the
+York, not a `hold` and not one marked `by hand`. The dry run's plan says
+what the table has (`--at` checks another day). A session the
 maintainer asks to cut a release by hand has no terminal either: cut it with
 `--no-push`, and push what that prints (`git push --atomic origin develop
 main vX.Y.Z`) once they've said so there. At a terminal, the push asks first.
@@ -151,6 +158,9 @@ there are no features to try.
 - The gate failing often means a fix leans on a commit that wasn't copied.
   Add that one (`--with <commit>`) if it isn't a feature, or leave the fix out
   (`--without <commit>`).
+- Its milestone, if it has one ("3.7.1: the bug backlog"), closes with the
+  release once nothing in it is still open: move what's left to the week's
+  milestone before the cut (#810).
 - It only runs on the maintainer's machine: the cloud runs can't push `main`.
 
 ## After — hands off
@@ -169,9 +179,12 @@ gh run watch <id> --exit-status
 gh release view vX.Y.Z
 ```
 
-Then rename the release's milestone to `X.Y.Z` (keeping the theme in its
-description), close it, and close its tracker issue. A release of fixes alone
-has no milestone: the week's stays open.
+Its last job closes the version's milestone (#810): the open one named
+`X.Y.Z`, or `X.Y.Z: …` ("3.7.1: the bug backlog"). One with issues still
+open stays open, with a warning in the run: move them to the next week's
+milestone and close it by hand. A candidate's tag closes nothing, and a
+release of fixes alone closes only its own: the week's stays open. Then close
+the week's tracker issue.
 
 If the workflow fails **before** the image is published, fix on `develop` and
 cut the next patch version — don't force-move or delete tags; a pushed tag may

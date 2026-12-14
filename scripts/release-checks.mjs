@@ -26,11 +26,19 @@
 // says what DIRECTION.md's weeks table plans for that day in New York, and
 // exits 0 only when it's this release, for the release run to cut: not a
 // hold, not by hand, not out already (#1010). Without a terminal,
-// scripts/release.sh pushes only then. It runs both.
+// scripts/release.sh pushes only then.
+//
+//   node scripts/release-checks.mjs --closed
+//
+// lists the issues closed since the last release, by the closing keywords
+// of the commits since, that the changelog doesn't name (#810): each is
+// either missing from the notes, or needed no line (a script, a test). It
+// exits 0 either way. scripts/release.sh runs all three.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 import { features, unreleasedNote } from "./changelog.mjs";
+import { closes, isApp } from "./commit-rules.mjs";
 
 const REPO = "boostctrl/ctrlcenter";
 const OWNER = REPO.split("/")[0];
@@ -179,6 +187,17 @@ export function untried(entry, results, added) {
   return entry.issues.filter((n) => !(results.get(n)?.length > 0) && !all.some((t) => t > (added.get(n)?.at ?? 0)));
 }
 
+// The issues these commits close that the changelog doesn't name (#810),
+// each with the first commit that closes it. `changelog` is what's been
+// written since the last release: Unreleased and the sections above that
+// release's.
+export function unmentioned(commits, changelog) {
+  const named = new Set([...changelog.matchAll(/#(\d+)\b/g)].map((m) => Number(m[1])));
+  const out = new Map();
+  for (const commit of commits) for (const n of closes(commit.message)) if (!named.has(n) && !out.has(n)) out.set(n, commit);
+  return [...out].map(([issue, commit]) => ({ issue, ...commit }));
+}
+
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
 const fileAt = (rev, file) => {
   try {
@@ -240,16 +259,44 @@ function checkCandidate(version, at, changelog) {
   return 1;
 }
 
+// The issues closed since the last release that the changelog doesn't name
+// (#810).
+function checkClosed() {
+  // The last release that wasn't a candidate, nor only fixes, as for the
+  // features below: a release of fixes alone's are in its own section.
+  const last = git("describe", "--first-parent", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "*-*");
+  const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
+  const from = changelog.indexOf("## [Unreleased]");
+  const to = changelog.indexOf(`\n## [${last.slice(1)}]`);
+  const commits = git("log", "--no-merges", "--format=%H%x1f%s%x1f%B%x1e", `${last}..HEAD`)
+    .split("\x1e")
+    .map((c) => c.trim().split("\x1f"))
+    .filter(([sha]) => sha)
+    .map(([sha, subject, message]) => ({ sha, subject, message }));
+  const missing = unmentioned(commits, changelog.slice(from, to < 0 ? undefined : to));
+  if (missing.length === 0) {
+    console.log(`Issues closed since ${last}: the changelog names each one.`);
+    return 0;
+  }
+  console.log(`Issues closed since ${last} that the changelog doesn't name (${missing.length}): add a line for each people will notice.`);
+  // Those whose commit changed the app first: the rest are the project's own.
+  const listed = missing.map((m) => ({ ...m, app: git("diff-tree", "--no-commit-id", "--name-only", "-r", m.sha).split("\n").some(isApp) }));
+  for (const { issue, sha, subject, app } of [...listed.filter((m) => m.app), ...listed.filter((m) => !m.app)])
+    console.log(`  #${issue}  ${sha.slice(0, 7)} ${subject}${app ? "" : "  (no change to the app)"}`);
+  return 0;
+}
+
 function main(args) {
   let at = Date.now();
   let version = "";
   let onlyPlan = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--at") at = Date.parse(args[++i] ?? "");
+    else if (args[i] === "--closed" && args.length === 1) return checkClosed();
     else if (args[i] === "--plan") onlyPlan = true;
     else if (/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(args[i]) && !version) version = args[i];
     else {
-      console.error("Usage: node scripts/release-checks.mjs [X.Y.Z] [--at <when>] | --plan X.Y.Z [--at <when>]");
+      console.error("Usage: node scripts/release-checks.mjs [X.Y.Z] [--at <when>] | --plan X.Y.Z [--at <when>] | --closed");
       return 2;
     }
   }
