@@ -4,7 +4,10 @@ import userEvent from "@testing-library/user-event";
 import IconPicker, { uploadedIconLabel, uploadedIconLabels } from "./IconPicker";
 
 vi.mock("@/components/PrefsProvider", () => ({ useLookPrefs: () => ({ surfaceIsLight: false }) }));
-vi.mock("@/lib/icons", async (real) => ({ ...(await real<typeof import("@/lib/icons")>()), fetchIconSlugs: async () => ["plex", "radarr", "sonarr"] }));
+// The icon set's list, from jsDelivr: as a test asks.
+const LIST = async (): Promise<string[]> => ["plex", "radarr", "sonarr"];
+const iconList = vi.hoisted(() => ({ load: null as null | (() => Promise<string[]>) }));
+vi.mock("@/lib/icons", async (real) => ({ ...(await real<typeof import("@/lib/icons")>()), fetchIconSlugs: () => (iconList.load ?? LIST)() }));
 
 // jsdom has no decode(): each image loads.
 beforeEach(() => {
@@ -22,6 +25,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  iconList.load = null;
   cleanup();
   delete (HTMLImageElement.prototype as { decode?: unknown }).decode;
   vi.unstubAllGlobals();
@@ -96,6 +100,27 @@ describe("CtrlCenter's own logo in the icon picker", () => {
     expect(await shown("dashboards")).toBe(false);
   });
 
+  // /icon.svg is served with the app, but the tile waited for jsDelivr's
+  // list, which an install offline never gets.
+  it("is offered while the icon set's list loads, and when it can't be had", async () => {
+    iconList.load = () => new Promise(() => {});
+    const { unmount } = render(<IconPicker onPick={() => {}} onClose={() => {}} />);
+    screen.getByText("Loading icons…");
+    expect(within(screen.getByRole("group", { name: "Icon library" })).getByTitle("CtrlCenter")).toBeTruthy();
+    unmount();
+
+    iconList.load = async () => {
+      throw new Error("offline");
+    };
+    const picked: string[] = [];
+    const user = userEvent.setup();
+    render(<IconPicker onPick={(v) => picked.push(v)} onClose={() => {}} />);
+    await screen.findByText(/^Couldn.t load the icon list/);
+    await user.type(screen.getByRole("textbox"), "ctrl");
+    await user.click(screen.getByTitle("CtrlCenter"));
+    expect(picked).toEqual(["/icon.svg"]);
+  });
+
   it("isn't offered for an image address, though it holds one of its words", async () => {
     const user = userEvent.setup();
     render(<IconPicker onPick={() => {}} onClose={() => {}} />);
@@ -112,7 +137,9 @@ describe("the icon picker's results", () => {
     const onPick = vi.fn();
     const user = userEvent.setup();
     render(<IconPicker onPick={onPick} onClose={() => {}} />);
-    const library = await screen.findByRole("group", { name: "Icon library" });
+    // Once the list is in: CtrlCenter's own is there before.
+    await screen.findByTitle("plex");
+    const library = screen.getByRole("group", { name: "Icon library" });
     // CtrlCenter's own logo first (#962), then the library's.
     const icons = within(library).getAllByRole("button");
     expect(icons.map((b) => b.title)).toEqual(["CtrlCenter", "plex", "radarr", "sonarr"]);

@@ -176,6 +176,25 @@ export default function IconPicker({
   // so did a pasted …/dashboard-icons/svg/plex.svg.
   const ownQuery = q.replace(/\s+/g, "");
   const own = !typedUrl && (!q || (ownQuery.length >= 3 && OWN_ICON_WORDS.some((w) => w.startsWith(ownQuery))));
+  const ownTile = own && (
+    <button
+      type="button"
+      data-rove-item
+      title="CtrlCenter"
+      onClick={() => {
+        onPick(OWN_ICON);
+        onClose();
+      }}
+      className="flex flex-col items-center gap-1 rounded-lg border border-fg/10 bg-fg/[0.03] p-2 transition-colors hover:border-fg/30 hover:bg-fg/[0.06]"
+    >
+      <Icon icon={OWN_ICON} name="CtrlCenter" size={28} className="size-7 shrink-0" />
+      <span className="w-full truncate text-center text-[10px] text-ink-50">CtrlCenter</span>
+    </button>
+  );
+  // Named apart from your own icons, when they're shown above.
+  const libraryHeading = shownUploaded.length > 0 && (
+    <span className="text-xs font-medium tracking-wide text-ink-45 uppercase">Icon library</span>
+  );
 
   // Portaled to <body> so the overlay escapes the admin settings card's stacking
   // context: a .glass-card's backdrop-filter creates one (and a containing block
@@ -327,38 +346,32 @@ export default function IconPicker({
             </div>
           )}
 
-          {error ? (
-            <p className="text-sm text-ink-50">
-              Couldn&apos;t load the icon list. You can still type a slug or image
-              URL directly, or upload an image above.
-            </p>
-          ) : !slugs ? (
-            <p className="text-sm text-ink-50">Loading icons…</p>
+          {error || !slugs ? (
+            // CtrlCenter's own logo is served with the app, so it's offered
+            // while the list loads, and on an install that can't reach it.
+            <div className="flex flex-col gap-2">
+              {ownTile && (
+                <>
+                  {libraryHeading}
+                  <IconGrid label="Icon library">{ownTile}</IconGrid>
+                </>
+              )}
+              {error ? (
+                <p className="text-sm text-ink-50">
+                  Couldn&apos;t load the icon list. You can still type a slug or image
+                  URL directly, or upload an image above.
+                </p>
+              ) : (
+                <p className="text-sm text-ink-50">Loading icons…</p>
+              )}
+            </div>
           ) : results.length === 0 && shownUploaded.length === 0 && !own ? (
             <p className="text-sm text-ink-50">No icons match “{query}”.</p>
           ) : (
             <div className="flex flex-col gap-2">
-              {shownUploaded.length > 0 && (
-                <span className="text-xs font-medium tracking-wide text-ink-45 uppercase">
-                  Icon library
-                </span>
-              )}
+              {libraryHeading}
               <IconGrid label="Icon library">
-                {own && (
-                  <button
-                    type="button"
-                    data-rove-item
-                    title="CtrlCenter"
-                    onClick={() => {
-                      onPick(OWN_ICON);
-                      onClose();
-                    }}
-                    className="flex flex-col items-center gap-1 rounded-lg border border-fg/10 bg-fg/[0.03] p-2 transition-colors hover:border-fg/30 hover:bg-fg/[0.06]"
-                  >
-                    <Icon icon={OWN_ICON} name="CtrlCenter" size={28} className="size-7 shrink-0" />
-                    <span className="w-full truncate text-center text-[10px] text-ink-50">CtrlCenter</span>
-                  </button>
-                )}
+                {ownTile}
                 {shown.map((slug) => (
                   <button
                     key={slug}
