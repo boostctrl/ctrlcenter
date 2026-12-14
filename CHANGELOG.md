@@ -71,6 +71,10 @@ here.
   under the figure called the ones not yet sent for download "Approved", so
   the two could disagree. Those rows now say Processing too, and a 4K
   request goes by its 4K copy, as Seerr counts it. (#1072)
+- **Setup's Status and alerts step says where the alerts are**: it showed
+  one switch, off on a new install, and the fields for where alerts go came
+  only once it was on, with nothing to say so. Its hint now says that turning
+  checks on lets you choose where alerts go. (#963)
 - **Searching the admin for an incident offers posting one**: "incident"
   found the notes on past outages, which open the status page, where
   nothing can be posted. **Post an incident** now opens a new announcement

@@ -189,6 +189,19 @@ describe("SetupWizard", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Status and alerts");
   });
 
+  // #963: the step is "Status and alerts", but its one switch said nothing
+  // of the alert fields it shows once on.
+  it("says turning checks on offers where alerts go", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    render(<SetupWizard settings={{ ...settings, setupStep: 2, statusChecks: false }} packs={[]} twoFactorEnabled={false} />);
+    const toggle = screen.getByRole("switch", { name: "Status checks" });
+    expect(screen.getByText(/choose where alerts go/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Webhook URL/)).toBeNull();
+    await user.click(toggle);
+    expect(screen.getByLabelText(/^Webhook URL/)).toBeTruthy();
+  });
+
   // #871, #910: a skipped step was listed as "(done)".
   it("lists a skipped step as skipped, and a saved one as done", async () => {
     const user = userEvent.setup();

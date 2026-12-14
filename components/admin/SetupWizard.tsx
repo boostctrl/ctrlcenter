@@ -496,9 +496,11 @@ function AlertsStep({ settings, onSave }: StepProps) {
         )
       }
     >
+      {/* The alert fields show once checks are on: the hint says so, as
+          the step's name promises alerts (#963). */}
       <ToggleRow
         label="Status checks"
-        hint="The server checks each app's address and shows whether it's up. Leave off if your apps aren't reachable from it."
+        hint="The server checks each app's address and shows whether it's up. Turn them on to choose where alerts go when one goes down, too. Leave off if your apps aren't reachable from it."
         checked={statusChecks}
         onChange={setStatusChecks}
       />
