@@ -215,11 +215,12 @@ export default function IconPicker({
             >
               {uploading ? "Uploading…" : "Upload image"}
             </button>
+            {/* A 44px target on a phone, as the icons' Delete (#1074). */}
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="text-ink-50 transition-colors hover:text-fg"
+              className={`${buttonClasses("plain", "icon")} md:h-8 md:w-8`}
             >
               ✕
             </button>
@@ -264,7 +265,7 @@ export default function IconPicker({
               </span>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
                 {shownUploaded.map((u) => (
-                  <div key={u.name} className="group relative">
+                  <div key={u.name} className="relative">
                     <button
                       type="button"
                       title={u.name}
@@ -282,13 +283,22 @@ export default function IconPicker({
                         {labels[u.name]}
                       </span>
                     </button>
+                    {/* Always shown, and 44px tall on a phone, its ✕ small
+                        in the tile's corner and clear of the icon: it was a
+                        20px target, and on a larger screen showed only on
+                        hover (#1074). */}
                     <button
                       type="button"
                       onClick={() => handleDelete(u.name)}
                       aria-label={`Delete ${labels[u.name]}`}
-                      className="absolute top-1 right-1 rounded-md bg-background/70 px-1.5 py-0.5 text-xs text-ink-50 opacity-0 transition-opacity hover:text-status-down group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                      className="group/delete absolute top-0 right-0 flex h-11 w-9 items-start justify-end rounded-lg p-1 md:size-8"
                     >
-                      ✕
+                      <span
+                        aria-hidden
+                        className="rounded-md bg-background/70 px-1.5 py-0.5 text-xs text-ink-50 transition-colors group-hover/delete:text-status-down"
+                      >
+                        ✕
+                      </span>
                     </button>
                   </div>
                 ))}

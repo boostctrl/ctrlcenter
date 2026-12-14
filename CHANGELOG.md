@@ -114,6 +114,11 @@ here.
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
   match**, **The answer isn't JSON** or **The page is too large to search**,
   ahead of the code it expected. (#1071)
+- **Your icons' Delete can be found and reached**: in the icon picker, the ✕
+  on an icon you uploaded showed on a larger screen only while pointed at,
+  and on a phone it, and the picker's own Close, were far smaller than a
+  finger. They're now always shown, and a full-size target on a phone.
+  (#1074)
 - **On a phone, Menu is marked on every page it leads to**: on Weather,
   Calendar, Help, your notifications and the admin portal, which live in
   Menu's sheet, the bottom bar marked no tab as where you are. (#1074)

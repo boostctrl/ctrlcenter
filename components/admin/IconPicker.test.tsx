@@ -51,7 +51,10 @@ describe("an uploaded icon's name", () => {
     render(<IconPicker onPick={() => {}} onClose={() => {}} />);
     const tile = await screen.findByTitle("wide-a5565051.png");
     expect(tile.textContent).toBe("wide.png");
-    expect(screen.getByRole("button", { name: "Delete logo.svg" })).toBeTruthy();
+    // Shown without a hover, and a 44px target on a phone (#1074).
+    const del = screen.getByRole("button", { name: "Delete logo.svg" });
+    expect(del.className).not.toMatch(/opacity-0/);
+    expect(del.className).toContain("h-11");
     // Each tile's image is drawn on a square, whatever its shape (#913).
     expect(tile.querySelector("img")?.getAttribute("class")).toContain("size-7");
   });
