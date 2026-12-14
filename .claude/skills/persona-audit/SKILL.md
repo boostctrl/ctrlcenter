@@ -58,12 +58,19 @@ a card happens to cross it: the try-out skill does that (#848).
 
    It starts the seven a full run needs (two fresh for the installer, one
    fresh for the migrator, four populated) in the background, waits until
-   each is healthy, and writes `$RUN/instances.json`: each one's address,
-   accounts and PID, by persona run. Name some to start only those
-   (`… start "$RUN" admin media`). Each instance's own `instance.json`
-   (address, accounts, fixture files, the site's time zone) is in
-   `$RUN/<name>/`; `start.mjs fresh|populated <dir>` still starts one by
-   hand. `fresh` is a new install, waiting at the
+   each is healthy (a few seconds), and writes `$RUN/instances.json`: each
+   one's address, accounts and process group, by persona run. The runs
+   are named for the cards: `installer`,
+   `installer-phone` (the installer's phone run), `migrator`,
+   `phone-member`, `keyboard`, `admin` and `media-stack`. Name some to
+   start only those (`… start "$RUN" admin media-stack`). Another start in
+   the same `$RUN` adds to its manifest, and refuses a run that's still
+   going: stop that one first (`… stop "$RUN" admin`). If one exits or
+   isn't healthy in 3 minutes, or the command is interrupted, it stops all
+   it started and shows the end of that run's log (`$RUN/<name>.log`).
+   Each instance's own `instance.json` (address, accounts, fixture files,
+   the site's time zone) is in `$RUN/<name>/`; `start.mjs fresh|populated
+   <dir>` still starts one by hand. `fresh` is a new install, waiting at the
    setup. `populated` is a home lab in use (`populated.mjs`): the README
    screenshots' configuration, every kind of widget, every integration
    answering from the sample services (two Sonarrs among them), an app that
@@ -83,7 +90,9 @@ a card happens to cross it: the try-out skill does that (#848).
 
 5. **Write the drafts and file them** (see Filing).
 
-6. **Stop the instances**: `node .claude/skills/persona-audit/instances.mjs stop "$RUN"`.
+6. **Stop the instances**: `node .claude/skills/persona-audit/instances.mjs stop "$RUN"`
+   (or name some). It stops each only once it has checked it's still the
+   instance started there, and keeps in the manifest any it couldn't stop.
 
 ## The persona prompt
 

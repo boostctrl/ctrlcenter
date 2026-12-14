@@ -192,6 +192,9 @@ const instance = {
   configPath,
   serverLog: path.join(outDir, "server.log"),
 };
-fs.writeFileSync(path.join(outDir, "instance.json"), JSON.stringify(instance, null, 2));
+// Whole or not at all: instances.mjs reads it the moment it's there.
+const instanceFile = path.join(outDir, "instance.json");
+fs.writeFileSync(`${instanceFile}.tmp`, JSON.stringify(instance, null, 2));
+fs.renameSync(`${instanceFile}.tmp`, instanceFile);
 console.log(JSON.stringify(instance, null, 2));
 console.log(`Ready. Stop with: kill ${process.pid}`);
