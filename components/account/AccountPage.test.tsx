@@ -421,7 +421,7 @@ describe("My account: one page for your own settings (#638)", () => {
     await waitFor(() => within(line()).getByText(/Not saved to your account yet: a change to Preferences/), { timeout: 3000 });
     // Waiting: in sight as the page scrolls, and nothing shows through it.
     expect(line().className).toMatch(/\bsticky\b/);
-    expect(line().className).toContain("bg-[color:var(--background)]");
+    expect(line().className).toContain("glass-card-solid");
     expect(line().className).not.toMatch(/backdrop-blur|_88%/);
     // Its words wrap evenly.
     expect(within(line()).getByRole("status").className).toContain("text-balance");

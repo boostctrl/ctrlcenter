@@ -855,6 +855,25 @@ select optgroup {
     background-color: color-mix(in srgb, var(--surface-bg-hover) calc(100% * var(--fill-share)), transparent);
     box-shadow: var(--surface-shadow-hover);
   }
+  /* A band of a card that stays in sight over what scrolls under it (My
+     account's save line, stuck to the foot of the screen): the card's own
+     layers, its fill at the card's opacity, its texture and its solid
+     under-layer, over the page's color where the card has the backdrop,
+     so nothing shows through it. It follows the card's hover, and leaves
+     the card's edges to it: a design's rule down the edge (Console's) is
+     drawn inside the card, under what's in it, and would stop at the band. */
+  .glass-card-solid {
+    clip-path: inset(0 4px);
+    background-color: var(--background);
+    background-image: var(--surface-bg-image), linear-gradient(var(--surface-under), var(--surface-under)),
+      linear-gradient(
+        color-mix(in srgb, var(--surface-bg) calc(100% * var(--fill-share)), transparent),
+        color-mix(in srgb, var(--surface-bg) calc(100% * var(--fill-share)), transparent)
+      );
+  }
+  .glass-card:hover > .glass-card-solid {
+    --surface-bg: var(--surface-bg-hover);
+  }
   /* Each card is a layer of its own (its frost makes it one), drawn over the
      cards before it. One with a row's menu open in it (RowMenu) comes forward,
      or the menu would be behind the next card (#845). */

@@ -670,11 +670,9 @@ function SaveBar({ signedIn, ownHere }: { signedIn: boolean; ownHere: boolean })
     <div
       ref={bar}
       className={`-mx-5 flex min-h-14 flex-wrap items-center justify-between gap-3 rounded-b-[var(--surface-radius)] border-t border-fg/10 px-5 py-3 text-sm sm:-mx-7 sm:px-7 ${
-        // Opaque, in the card's tint over the page's color: what's under it
-        // showed through, its text over the line's.
-        sticks
-          ? "sticky bottom-0 z-10 bg-[color:var(--background)] bg-[image:linear-gradient(var(--surface-bg),var(--surface-bg))] max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))]"
-          : ""
+        // Opaque, the card's own surface over the page's color: what's under
+        // it showed through, its text over the line's.
+        sticks ? "glass-card-solid sticky bottom-0 z-10 max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))]" : ""
       }`}
     >
       {/* Wrapped evenly: the error's line left "be" alone on a second line. */}
