@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PrefsProvider, type DefaultTheme } from "@/components/PrefsProvider";
 import type { AccountView } from "./AccountPage";
+import type { NotificationChoices } from "./NotificationsSection";
 import { readLocalPrefs } from "@/lib/account-prefs-client";
 
 // Your own settings in one place (#638), with the account page's tests
@@ -41,6 +42,7 @@ type Options = Partial<AccountView> & {
   visitor?: boolean;
   // The tokens /api/tokens lists.
   tokenList?: { id: string; name: string }[];
+  notifications?: NotificationChoices;
 };
 let sent: { url: string; method: string; body: unknown }[];
 
@@ -56,7 +58,7 @@ afterEach(() => {
   delete window.__ccAccountPrefs;
 });
 
-const mount = ({ passkeys = [], section, visitor, tokenList = [], ...over }: Options = {}) => {
+const mount = ({ passkeys = [], section, visitor, tokenList = [], notifications, ...over }: Options = {}) => {
   sent = [];
   vi.stubGlobal(
     "fetch",
@@ -107,6 +109,7 @@ const mount = ({ passkeys = [], section, visitor, tokenList = [], ...over }: Opt
         boards={visitor ? [] : BOARDS}
         groups={visitor ? [] : GROUPS}
         widgets={visitor ? [] : WIDGETS}
+        notifications={notifications ?? null}
         theme={{ packs: [], policy: "all" }}
       />
     </PrefsProvider>
@@ -124,6 +127,7 @@ const IDS: Record<string, string> = {
   "Sign-in": "sign-in",
   Sessions: "sessions",
   "API tokens": "tokens",
+  Notifications: "notifications",
 };
 const panel = (title: string) => {
   const el = document.getElementById(`you-panel-${IDS[title]}`) as HTMLElement;
@@ -186,6 +190,27 @@ describe("My account: one page for your own settings (#638)", () => {
     expect(tokens.textContent).toContain("only an admin can make one");
     await within(tokens).findByRole("button", { name: "Revoke" });
     expect(within(tokens).queryByRole("button", { name: "Make token" })).toBeNull();
+  });
+
+  it("leaves the synced preferences' save line off Notifications, which saves on its own", () => {
+    mount({
+      section: "notifications",
+      notifications: {
+        apps: [{ id: "plex", name: "Plex" }],
+        following: [],
+        announcements: false,
+        checks: true,
+        emailOffered: false,
+        email: { address: "", confirmed: false, on: false, pending: false },
+        quiet: { enabled: false, start: "22:00", end: "07:00" },
+        zone: "UTC",
+        ownZone: true,
+      },
+    });
+    const notifications = panel("Notifications");
+    expect(notifications.textContent).toContain("each change is saved as you make it");
+    expect(within(notifications).queryByRole("button", { name: "Save now" })).toBeNull();
+    expect(notifications.textContent).not.toContain("Saved to your account");
   });
 
   it("shows a visitor Settings: the look, preferences and favorites, kept in this browser, and a way to sign in", () => {

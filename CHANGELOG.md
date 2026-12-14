@@ -14,6 +14,10 @@ here.
 
 ### Fixed
 
+- **My account's Notifications says how it saves.** It showed the line
+  meant for your look and preferences, "Saved to your account" and Save now,
+  whatever its own changes did. It now says each change is saved as you
+  make it, and still says so when one couldn't be.
 - **No "a newer change was kept" when there wasn't one.** A change made just
   before leaving a page, such as picking a theme and pressing Home, got to
   the account, but the next page said a newer change from another device

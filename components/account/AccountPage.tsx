@@ -263,8 +263,10 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
             label: "Notifications",
             summary: following === 0 ? "No apps followed" : following === 1 ? "1 app followed" : `${following} apps followed`,
             title: "Notifications",
-            blurb: "What your bell tells you about. Only you see these.",
-            saves: true,
+            // Saved straight to the server, each change as it's made, with
+            // a word only when one fails: not the look's save line, which
+            // says where the synced preferences stand.
+            blurb: "What your bell tells you about. Only you see these, and each change is saved as you make it.",
             body: <NotificationsSection initial={notifications} onCount={setFollowing} />,
           },
         ]
