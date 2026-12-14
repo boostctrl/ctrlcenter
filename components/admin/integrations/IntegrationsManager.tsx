@@ -844,7 +844,8 @@ export default function IntegrationsManager({
                   ? "Off by default: its page stays read-only. When on, admins can act on this service from its page. Every action is logged."
                   : (
                       <>
-                        Needs two-factor authentication: turn it on under{" "}
+                        Needs two-factor authentication on the founding account, <strong>admin</strong>: signed in as it, turn it on
+                        under{" "}
                         <Link href="/account?section=sign-in" className="underline underline-offset-2 hover:text-fg">
                           My account → Sign-in
                         </Link>{" "}

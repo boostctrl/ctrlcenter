@@ -14,6 +14,11 @@ here.
 
 ### Fixed
 
+- **Allow actions from the dashboard says whose two-factor it waits for.**
+  While it was greyed out, its hint told whoever read it to turn on
+  two-factor under My account → Sign-in, but it waits for the founding
+  account's, **admin**, so another admin turning on their own changed
+  nothing. It now names that account. (#1089)
 - **The search's results follow the arrow keys.** In the site bar's search,
   a long list of results kept still while the arrows moved past its bottom,
   so the result Enter would open was out of sight. The list now scrolls to

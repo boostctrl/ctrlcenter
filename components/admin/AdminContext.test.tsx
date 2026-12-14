@@ -172,7 +172,11 @@ describe("two-factor authentication and the admin (#384, #578)", () => {
     // #698: and the page is a link.
     const link = screen.getByRole("link", { name: "My account → Sign-in" });
     expect(link.getAttribute("href")).toBe("/account?section=sign-in");
-    expect(link.parentElement!.textContent).toMatch(/^Needs two-factor authentication: turn it on under My account → Sign-in first\./);
+    // #1089: the gate reads the founding admin's second factor, so the
+    // hint names that account rather than the one reading it.
+    expect(link.parentElement!.textContent).toMatch(
+      /^Needs two-factor authentication on the founding account, admin: signed in as it, turn it on under My account → Sign-in first\./
+    );
   });
 
   it("keeps Security to what is about the site, with a pointer to your own sign-in", () => {
