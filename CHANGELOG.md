@@ -226,6 +226,10 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **The icon picker's results are one Tab stop**: each of up to 120 icons
+  was a Tab stop of its own. Tab now stops once in the library's icons and
+  once in yours; the arrow keys move between them, up and down by the rows on
+  screen, and Enter picks one. (#795)
 - **Theme, scene and palette tiles are one Tab stop a set**: each theme,
   scene, palette, design, font and wallpaper pattern was a Tab stop of its
   own, so getting past the 25 scenes took 25 presses, and the arrow keys

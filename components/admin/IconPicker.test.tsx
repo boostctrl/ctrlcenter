@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import IconPicker, { uploadedIconLabel, uploadedIconLabels } from "./IconPicker";
 
 vi.mock("@/components/PrefsProvider", () => ({ useLookPrefs: () => ({ surfaceIsLight: false }) }));
-vi.mock("@/lib/icons", async (real) => ({ ...(await real<typeof import("@/lib/icons")>()), fetchIconSlugs: async () => ["plex"] }));
+vi.mock("@/lib/icons", async (real) => ({ ...(await real<typeof import("@/lib/icons")>()), fetchIconSlugs: async () => ["plex", "radarr", "sonarr"] }));
 
 // jsdom has no decode(): each image loads.
 beforeEach(() => {
@@ -69,5 +70,71 @@ describe("an uploaded icon's name", () => {
     await user.type(search, "ctrl");
     await user.click(screen.getByTitle("CtrlCenter"));
     expect(picked).toEqual(["/icon.svg"]);
+  });
+});
+
+// #795: each of up to 120 icons was a Tab stop of its own.
+describe("the icon picker's results", () => {
+  it("are one Tab stop a grid, with the arrows inside it", async () => {
+    const onPick = vi.fn();
+    const user = userEvent.setup();
+    render(<IconPicker onPick={onPick} onClose={() => {}} />);
+    const library = await screen.findByRole("group", { name: "Icon library" });
+    // CtrlCenter's own logo first (#962), then the library's.
+    const icons = within(library).getAllByRole("button");
+    expect(icons.map((b) => b.title)).toEqual(["CtrlCenter", "plex", "radarr", "sonarr"]);
+    expect(icons.map((b) => b.tabIndex)).toEqual([0, -1, -1, -1]);
+    const mine = screen.getByRole("group", { name: "Your icons" });
+    // An uploaded icon's Delete is in its grid too.
+    expect(within(mine).getAllByRole("button").filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    // From the search, Tab reaches each grid once.
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: /^Search icons/ }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByTitle("wide-a5565051.png"));
+    await user.tab();
+    expect(document.activeElement).toBe(icons[0]);
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
+    expect(document.activeElement).toBe(icons[3]);
+    await user.keyboard("{Enter}");
+    expect(onPick).toHaveBeenCalledWith("sonarr");
+  });
+});
+
+// An uploaded icon's Delete sits a little lower in its tile than the icon:
+// Up from an icon took it for the nearer row and landed on the Delete above.
+describe("your icons' grid", () => {
+  it("goes up and down from icon to icon, and Delete to Delete", async () => {
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url) === "/api/icons"
+        ? Response.json(["a", "b", "c", "d"].map((n) => ({ name: `${n}-0f1e2d3c.png`, url: `/api/icons/${n}-0f1e2d3c.png` })))
+        : Response.json({})
+    );
+    const user = userEvent.setup();
+    render(<IconPicker onPick={() => {}} onClose={() => {}} />);
+    const mine = await screen.findByRole("group", { name: "Your icons" });
+    await within(mine).findByTitle("d-0f1e2d3c.png");
+    const box = (el: HTMLElement, left: number, top: number, width: number, height: number) => {
+      el.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} });
+    };
+    // Two across: a b over c d, each tile 100 by 80, its Delete 4px down
+    // in its corner.
+    const icons = ["a", "b", "c", "d"].map((n) => within(mine).getByTitle(`${n}-0f1e2d3c.png`));
+    const deletes = ["a", "b", "c", "d"].map((n) => within(mine).getByRole("button", { name: `Delete ${n}.png` }));
+    icons.forEach((icon, i) => {
+      const left = (i % 2) * 110;
+      const top = Math.floor(i / 2) * 90;
+      box(icon, left, top, 100, 80);
+      box(deletes[i], left + 76, top + 4, 20, 20);
+    });
+    icons[3].focus();
+    await user.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(icons[1]);
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(icons[3]);
+    deletes[3].focus();
+    await user.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(deletes[1]);
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(deletes[3]);
   });
 });

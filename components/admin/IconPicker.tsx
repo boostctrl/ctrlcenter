@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@/components/Icon";
 import { fetchIconSlugs } from "@/lib/icons";
@@ -10,6 +10,7 @@ import { controlClasses } from "./ui";
 import { buttonClasses } from "@/lib/buttons";
 import { squareIcon } from "./squareIcon";
 import { MAX_ICON_BYTES, uploadSizeProblem } from "@/lib/upload-limits";
+import { useRovingFocus } from "@/components/useRovingFocus";
 
 const MAX_RESULTS = 120;
 
@@ -43,6 +44,19 @@ export function uploadedIconLabels(names: readonly string[]): Record<string, str
 // CtrlCenter's own logo, and the words that find it.
 const OWN_ICON = "/icon.svg";
 const OWN_ICON_WORDS = ["ctrlcenter", "ctrl", "control", "dashboard"];
+
+// A grid of icons, one Tab stop for the lot (#795): the arrow keys move
+// between them, Up and Down by the rows on screen, and Enter picks one.
+// Each of up to 120 icons was a Tab stop of its own.
+function IconGrid({ label, children }: { label: string; children: ReactNode }) {
+  const rove = useRovingFocus({ grid: true });
+  return (
+    <div role="group" aria-label={label} {...rove.props} className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+      {rove.hint}
+      {children}
+    </div>
+  );
+}
 
 // Searchable browser for the dashboard-icons set plus the admin's own uploaded
 // icons, so admins can pick a slug (or a custom image) instead of memorizing it.
@@ -263,11 +277,13 @@ export default function IconPicker({
               <span className="text-xs font-medium tracking-wide text-ink-45 uppercase">
                 Your icons
               </span>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+              {/* A tile's Delete is in the grid too, after its icon. */}
+              <IconGrid label="Your icons">
                 {shownUploaded.map((u) => (
                   <div key={u.name} className="relative">
                     <button
                       type="button"
+                      data-rove-item
                       title={u.name}
                       onClick={() => {
                         onPick(u.url);
@@ -289,6 +305,7 @@ export default function IconPicker({
                         hover (#1074). */}
                     <button
                       type="button"
+                      data-rove-item
                       onClick={() => handleDelete(u.name)}
                       aria-label={`Delete ${labels[u.name]}`}
                       className="group/delete absolute top-0 right-0 flex h-11 w-9 items-start justify-end rounded-lg p-1 md:size-8"
@@ -302,7 +319,7 @@ export default function IconPicker({
                     </button>
                   </div>
                 ))}
-              </div>
+              </IconGrid>
             </div>
           )}
 
@@ -322,10 +339,11 @@ export default function IconPicker({
                   Icon library
                 </span>
               )}
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+              <IconGrid label="Icon library">
                 {own && (
                   <button
                     type="button"
+                    data-rove-item
                     title="CtrlCenter"
                     onClick={() => {
                       onPick(OWN_ICON);
@@ -341,6 +359,7 @@ export default function IconPicker({
                   <button
                     key={slug}
                     type="button"
+                    data-rove-item
                     title={slug}
                     onClick={() => {
                       onPick(slug);
@@ -354,7 +373,7 @@ export default function IconPicker({
                     </span>
                   </button>
                 ))}
-              </div>
+              </IconGrid>
               <p className="text-xs text-ink-40">
                 Showing {shown.length} of {results.length}
                 {results.length > MAX_RESULTS
