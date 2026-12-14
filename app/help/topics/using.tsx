@@ -276,9 +276,13 @@ export function YourSettings() {
           A change that waited is only sent if nothing has changed that
           setting in your account since it was made: one made since on
           another device is newer, and stays, and the page says so, even
-          when it was set back to what it was before. One waiting when
-          you&apos;re signed out from elsewhere is sent when you sign in
-          there again.
+          when it was set back to what it was before. Your favorites and
+          what you hide are merged instead: what each device pinned,
+          unpinned, hid or showed is kept, in your account&apos;s order
+          with what was pinned here after it, and favorites merged this way
+          leave out an app that&apos;s hidden; where both chose a start
+          board, or changed My board, the newer one stays. One waiting when you&apos;re signed out from
+          elsewhere is sent when you sign in there again.
         </P>
         <P>
           Signed in, your account&apos;s choices come first: a browser you

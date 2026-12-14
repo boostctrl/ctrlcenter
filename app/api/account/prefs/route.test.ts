@@ -87,6 +87,24 @@ describe("/api/account/prefs", () => {
     expect((await (await call("PUT", sam, { values: { "ctrlcenter:theme": "light" } })).json()).changed["ctrlcenter:theme"]).toBeGreaterThan(0);
   });
 
+  // #1056: favorites pinned on two devices weren't merged.
+  it("merges a waiting change to favorites with a newer one, and says what the account holds now", async () => {
+    await call("PUT", sam, { values: { "ctrlcenter:favorites": '["plex"]', "ctrlcenter:theme": "light" } });
+    const seen: number = (await (await call("GET", sam)).json()).changed["ctrlcenter:favorites"];
+    await call("PATCH", sam, { values: { "ctrlcenter:favorites": '["plex","mealie"]' } });
+    const res = await (
+      await call("PATCH", sam, {
+        values: { "ctrlcenter:favorites": '["plex","jellyfin"]' },
+        base: { "ctrlcenter:favorites": '["plex"]' },
+        at: { "ctrlcenter:favorites": seen },
+      })
+    ).json();
+    expect(res).toMatchObject({ ok: true, conflicts: {}, merged: { "ctrlcenter:favorites": '["plex","mealie","jellyfin"]' } });
+    expect((await (await call("GET", sam)).json()).values["ctrlcenter:favorites"]).toBe('["plex","mealie","jellyfin"]');
+    // As the tests after it found it.
+    await call("PUT", sam, { values: { "ctrlcenter:theme": "light" } });
+  });
+
   it("takes only whole times, for its own keys", async () => {
     expect((await call("PATCH", sam, { values: { "ctrlcenter:theme": "dark" }, at: { "ctrlcenter:theme": -1 } })).status).toBe(400);
     expect((await call("PATCH", sam, { values: { "ctrlcenter:theme": "dark" }, at: { "ctrlcenter:theme": "5" } })).status).toBe(400);

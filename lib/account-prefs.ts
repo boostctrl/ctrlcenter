@@ -19,8 +19,9 @@ import { writeFileAtomic } from "./config/files";
 import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 import { USER_ID_PATTERN } from "./schema/auth";
-import { MAX_ACCOUNT_PREFS_BYTES, isAccountPrefKey, type AccountPrefs, type PrefTimes } from "./account-prefs-keys";
-import { DASHBOARD_KEY, sanitizeDashboard, type DashboardPrefs } from "./prefs";
+import { MAX_ACCOUNT_PREFS_BYTES, isAccountPrefKey, type AccountPrefKey, type AccountPrefs, type PrefTimes } from "./account-prefs-keys";
+import { mergeDashboardPref } from "./account-prefs-merge";
+import { DASHBOARD_KEY, FAVORITES_KEY, sanitizeDashboard, type DashboardPrefs } from "./prefs";
 
 const DIR_NAME = "prefs";
 const FILE_VERSION = 1;
@@ -196,32 +197,42 @@ export async function patchAccountPrefs(id: string, changes: Record<string, stri
 // missing on either side (a file an older version wrote, a page of one),
 // it's judged by what the account holds: something else than it was
 // changed from. Those come back as conflicts, with what the account holds.
+// But a change to favorites or the rest of the dashboard the times say is
+// older is merged with the newer one (#1056), and comes back in `merged`.
 export function patchAccountPrefsFrom(
   id: string,
   changes: Record<string, string | null>,
   base: Record<string, string | null>,
   at: Record<string, number> = {}
-): Promise<StoredPrefs & { conflicts: Record<string, string | null> }> {
+): Promise<StoredPrefs & { conflicts: Record<string, string | null>; merged: Record<string, string | null> }> {
   return queue(id, async () => {
     const was = (await load(id)) ?? NOTHING_STORED;
     const next: AccountPrefs = { ...was.values };
     const conflicts: Record<string, string | null> = {};
-    for (const [k, v] of Object.entries(changes)) {
+    const merged: Record<string, string | null> = {};
+    const set = (k: AccountPrefKey, v: string | null) => {
+      if (typeof v === "string") next[k] = v;
+      else delete next[k];
+    };
+    // The dashboard before favorites, which leave out what it comes to hide.
+    const keys = Object.keys(changes).sort((a, b) => Number(a === FAVORITES_KEY) - Number(b === FAVORITES_KEY));
+    for (const k of keys) {
       if (!isAccountPrefKey(k)) continue;
+      const v = changes[k];
       const held = next[k] ?? null;
       if (held === v) continue;
       const time = was.changed[k];
-      const newer = typeof time === "number" && typeof at[k] === "number" ? time > at[k] : k in base && held !== base[k];
-      if (newer) {
-        conflicts[k] = held;
-        continue;
-      }
-      if (typeof v === "string") next[k] = v;
-      else delete next[k];
+      const timed = typeof time === "number" && typeof at[k] === "number";
+      const newer = timed ? time > at[k] : k in base && held !== base[k];
+      if (newer && timed && k in base && (k === FAVORITES_KEY || k === DASHBOARD_KEY)) {
+        merged[k] = mergeDashboardPref(k === FAVORITES_KEY, base[k], v, held, next[DASHBOARD_KEY] ?? null);
+        set(k, merged[k]);
+      } else if (newer) conflicts[k] = held;
+      else set(k, v);
     }
     const changed = stamp(was, next);
     await store(id, next, changed);
-    return { values: next, changed, conflicts };
+    return { values: next, changed, conflicts, merged };
   });
 }
 

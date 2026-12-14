@@ -7,6 +7,7 @@ import {
   dashboardOf,
   pendingFrom,
   fingerprint,
+  mergedPending,
   readRefused,
   writeRefused,
   prefsDiff,
@@ -115,6 +116,13 @@ export function useAccountSync(accountId: string | null) {
   // changed from, so a newer one made elsewhere meanwhile isn't undone. A
   // change made since is fresh, and goes as one: the latest made wins.
   const waited = useRef<Record<string, string | null>>({});
+  // Favorites or the dashboard, whose change that waited the account merged
+  // with a newer one (#1056) while this page stays as it was: until it
+  // loads again, each send of the key goes as one that waited, from what
+  // was sent, so the account merges it again rather than taking this
+  // page's list over the merge; and the page loads again once it's free,
+  // as for any change from elsewhere (#1057).
+  const merging = useRef<Set<string>>(new Set());
 
   // `quiet`: sent for someone waiting on it (sign-out, Save now, a switch),
   // so the page isn't loaded again under them.
@@ -148,9 +156,9 @@ export function useAccountSync(accountId: string | null) {
       const from = (d: Record<string, string | null>) =>
         pendingFrom(
           accountId,
-          Object.keys(d).filter((k) => k in waited.current && waited.current[k] === d[k])
+          Object.keys(d).filter((k) => (k in waited.current && waited.current[k] === d[k]) || merging.current.has(k))
         );
-      let { result, message, conflicts, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) });
+      let { result, message, conflicts, merged, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) });
       if (result === "too-large") {
         // The largest change stays here; the others are sent without it.
         const largest = Object.keys(diff).sort((a, b) => (diff[b]?.length ?? 0) - (diff[a]?.length ?? 0))[0];
@@ -169,28 +177,43 @@ export function useAccountSync(accountId: string | null) {
           setState("too-large");
           return "too-large";
         }
-        ({ result, message, conflicts, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) }));
+        ({ result, message, conflicts, merged, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) }));
       }
       if (result === "ok") {
         // A key the account had a newer change to (#1024) wasn't made: it
         // stays pending, and the page loads again, which brings the
-        // account's and says so. One the account already holds as it is
-        // here was made, as good as, as what the account holds.
+        // account's and says so. One to favorites or the dashboard was
+        // merged with the newer one (#1056): it stays pending too, as a
+        // change from what was sent, and the page loads again to show the
+        // merge. One the account already holds as it is here was made, as
+        // good as, as what the account holds.
         const local = readLocalPrefs();
         const newer = Object.keys(conflicts ?? {}).filter((k) => (conflicts?.[k] ?? undefined) !== local[k as keyof AccountPrefs]);
+        const mixed = Object.keys(merged ?? {}).filter((k) => (merged?.[k] ?? undefined) !== local[k as keyof AccountPrefs]);
+        const left = [...newer, ...mixed];
         const made = Object.fromEntries(
           Object.entries(diff)
-            .filter(([k]) => !newer.includes(k))
-            .map(([k, v]) => [k, conflicts && k in conflicts ? conflicts[k] : v])
+            .filter(([k]) => !left.includes(k))
+            .map(([k, v]) => [k, merged && k in merged ? merged[k] : conflicts && k in conflicts ? conflicts[k] : v])
         );
-        held.current = applied(base, made);
+        // A merged one, what the account holds now: whatever this page has
+        // that isn't that goes again, to be merged again.
+        const mergedIn = Object.fromEntries(mixed.map((k) => [k, merged?.[k] ?? null]));
+        held.current = applied(applied(base, made), mergedIn);
         // With the account's times for them; an answer without any is from
         // a version that keeps none, and the page stops counting on them.
         if (!changed) times.current = null;
-        else if (times.current) for (const k of Object.keys(made)) times.current[k as keyof PrefTimes] = changed[k as keyof PrefTimes] ?? 0;
+        else if (times.current) {
+          for (const k of [...Object.keys(made), ...mixed]) times.current[k as keyof PrefTimes] = changed[k as keyof PrefTimes] ?? 0;
+        }
         settlePending(accountId, made, times.current);
-        for (const k of Object.keys(made)) delete waited.current[k];
-        if (newer.length > 0 && !keepalive && !quiet) {
+        mergedPending(accountId, Object.fromEntries(mixed.map((k) => [k, diff[k]])));
+        for (const k of mixed) merging.current.add(k);
+        for (const k of Object.keys(made)) {
+          delete waited.current[k];
+          merging.current.delete(k);
+        }
+        if (left.length > 0 && !keepalive && !quiet) {
           window.location.reload();
           return "ok";
         }
@@ -199,8 +222,8 @@ export function useAccountSync(accountId: string | null) {
           writeRefused(null);
         }
         // Still pending: changed again while this was out, and on its way
-        // (one left for a newer one is settled on the next load).
-        const waiting = readPending(accountId).some((k) => !(k in setAside.current) && !newer.includes(k));
+        // (one left for a newer one, or merged, is settled on the next load).
+        const waiting = readPending(accountId).some((k) => !(k in setAside.current) && !left.includes(k));
         setState(keptHere() ? "too-large" : waiting ? "saving" : "saved");
       } else if (result === "too-large") setState("too-large");
       else {
@@ -380,7 +403,11 @@ export function useAccountSync(accountId: string | null) {
       }
       const waiting = new Set([...readPending(accountId), ...Object.keys(setAside.current)]);
       const news = Object.keys(prefsDiff(scoped(was), scoped(theirs))).filter((k) => !waiting.has(k));
-      if (news.length > 0) reloadWhenFree();
+      // A change of this page's the account merged with another's (#1056),
+      // the page staying as it was: the merge is still to show here.
+      const local = readLocalPrefs();
+      const unshown = [...merging.current].filter((k) => local[k as keyof AccountPrefs] !== theirs[k as keyof AccountPrefs]);
+      if (news.length > 0 || unshown.length > 0) reloadWhenFree();
     };
     // Someone using the page: a press, a key, or scrolling with a wheel,
     // a trackpad or a finger, which presses nothing.

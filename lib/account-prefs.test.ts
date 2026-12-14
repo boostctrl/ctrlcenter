@@ -336,3 +336,81 @@ describe("when each key last changed (#1055)", () => {
     expect((await readStoredPrefs("kim"))!.changed).toEqual({ [UNITS]: 1_001_000 });
   });
 });
+
+// #1056: Jellyfin pinned on a laptop offline, Mealie on the phone: the
+// laptop's change, older, lost to the phone's list, and Jellyfin went.
+describe("merging a waiting change to your dashboard (#1056)", () => {
+  const FAV = "ctrlcenter:favorites";
+  const DASH = "ctrlcenter:dashboard";
+  const list = (...ids: string[]) => JSON.stringify(ids);
+  let clock: number;
+  beforeEach(() => {
+    clock = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => ++clock);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("merges favorites pinned on two devices, and keeps the merge", async () => {
+    await replaceAccountPrefs("sam", { [FAV]: list("plex") });
+    const seen = (await readStoredPrefs("sam"))!.changed[FAV]!;
+    await patchAccountPrefs("sam", { [FAV]: list("plex", "mealie") });
+    const res = await patchAccountPrefsFrom("sam", { [FAV]: list("plex", "jellyfin") }, { [FAV]: list("plex") }, { [FAV]: seen });
+    expect(res.conflicts).toEqual({});
+    expect(res.merged).toEqual({ [FAV]: list("plex", "mealie", "jellyfin") });
+    resetAccountPrefsCache();
+    expect(await readAccountPrefs("sam")).toEqual({ [FAV]: list("plex", "mealie", "jellyfin") });
+    // A time of its own, so a change waiting from before it is older too.
+    expect((await readStoredPrefs("sam"))!.changed[FAV]).toBe(res.changed[FAV]);
+    expect(res.changed[FAV]).toBeGreaterThan(seen);
+  });
+
+  it("merges only where the key's time is later than the change's", async () => {
+    await replaceAccountPrefs("sam", { [FAV]: list("plex"), [DASH]: JSON.stringify({ hiddenApps: [], hiddenGroups: [], start: "home" }) });
+    const seen = (await readStoredPrefs("sam"))!.changed;
+    // Nothing changed since: made as sent, a reorder and all.
+    const res = await patchAccountPrefsFrom("sam", { [FAV]: list("nas", "plex") }, { [FAV]: list("plex") }, { [FAV]: seen[FAV]! });
+    expect(res.merged).toEqual({});
+    expect(res.values[FAV]).toBe(list("nas", "plex"));
+    // No time to go by (a page of 3.7.0): the newer one stays, unmerged, as before.
+    const old = await patchAccountPrefsFrom("sam", { [FAV]: list("plex", "jellyfin") }, { [FAV]: list("plex") });
+    expect(old).toMatchObject({ conflicts: { [FAV]: list("nas", "plex") }, merged: {} });
+    // Nor a file 3.7.0 wrote, without times.
+    await fs.writeFile(path.join(dir(), "sam.json"), JSON.stringify({ version: 1, values: { [FAV]: list("mealie") } }));
+    resetAccountPrefsCache();
+    const unstamped = await patchAccountPrefsFrom("sam", { [FAV]: list("plex", "jellyfin") }, { [FAV]: list("plex") }, { [FAV]: 0 });
+    expect(unstamped).toMatchObject({ conflicts: { [FAV]: list("mealie") }, merged: {} });
+  });
+
+  it("merges the rest of the dashboard, and leaves out of merged favorites what it comes to hide", async () => {
+    const board = (d: Record<string, unknown>) => JSON.stringify({ hiddenApps: [], hiddenGroups: [], ...d });
+    await replaceAccountPrefs("sam", { [FAV]: list("plex"), [DASH]: board({ start: "home" }) });
+    const seen = (await readStoredPrefs("sam"))!.changed;
+    // The phone pins Mealie, hides the Media group, and starts on Kitchen.
+    await patchAccountPrefs("sam", { [FAV]: list("plex", "mealie"), [DASH]: board({ hiddenGroups: ["media"], start: "kitchen" }) });
+    // The laptop, offline, had pinned the NAS, hidden Mealie and the
+    // Network group, and started on Media.
+    const res = await patchAccountPrefsFrom(
+      "sam",
+      { [FAV]: list("plex", "nas"), [DASH]: board({ hiddenApps: ["mealie"], hiddenGroups: ["network"], start: "media" }) },
+      { [FAV]: list("plex"), [DASH]: board({ start: "home" }) },
+      { [FAV]: seen[FAV]!, [DASH]: seen[DASH]! }
+    );
+    expect(JSON.parse(res.values[DASH]!)).toEqual({ hiddenApps: ["mealie"], hiddenGroups: ["media", "network"], start: "kitchen" });
+    // Mealie, hidden, is unpinned.
+    expect(res.values[FAV]).toBe(list("plex", "nas"));
+    expect(Object.keys(res.merged).sort()).toEqual([DASH, FAV]);
+  });
+
+  it("keeps the pins of two waiting changes that race from the same time", async () => {
+    await replaceAccountPrefs("sam", { [FAV]: list("plex") });
+    const seen = (await readStoredPrefs("sam"))!.changed[FAV]!;
+    const [laptop, tablet] = await Promise.all([
+      patchAccountPrefsFrom("sam", { [FAV]: list("plex", "jellyfin") }, { [FAV]: list("plex") }, { [FAV]: seen }),
+      patchAccountPrefsFrom("sam", { [FAV]: list("mealie") }, { [FAV]: list("plex") }, { [FAV]: seen }),
+    ]);
+    expect(laptop.merged).toEqual({});
+    // The tablet unpinned Plex and pinned Mealie, after the laptop's pin.
+    expect(tablet.merged).toEqual({ [FAV]: list("jellyfin", "mealie") });
+    expect(await readAccountPrefs("sam")).toEqual({ [FAV]: list("jellyfin", "mealie") });
+  });
+});

@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { useAccountSync } from "./useAccountSync";
 import { ACCOUNT_MARK_KEY, OWN_PREFS_KEY, PENDING_KEY, VISITOR_KEY, type AccountPrefsBoot } from "@/lib/account-prefs-keys";
 import { flushAccountPrefs, followAccountPrefs, keepOwnPrefsHere, keepsOwnPrefs, sendPrefs } from "@/lib/account-prefs-client";
+import { mergeDashboardPref } from "@/lib/account-prefs-merge";
 
 // Sending a signed-in account's preferences back as they change (#637).
 let sent: { method: string; values: Record<string, string | null> }[];
@@ -857,5 +858,124 @@ describe("a change's time, by the account's clock (#1055)", () => {
     localStorage.setItem(UNITS, "c");
     act(() => result.current.changed());
     expect(pending()).toEqual({ id: "sam", keys: [UNITS], base: { [UNITS]: "b" }, at: {} });
+  });
+});
+
+// #1056: a page left open on the laptop sent its waiting pin over the
+// phone's newer list.
+describe("a waiting change to your dashboard, merged (#1056)", () => {
+  const FAV = "ctrlcenter:favorites";
+  const list = (...ids: string[]) => JSON.stringify(ids);
+  type Body = { values: Record<string, string | null>; base?: Record<string, string | null>; at?: Record<string, number> };
+  let bodies: Body[];
+  let answer: (b: Body) => Response;
+  let reload: ReturnType<typeof vi.fn>;
+  const pending = () => JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null");
+  const online = () =>
+    act(async () => {
+      window.dispatchEvent(new Event("online"));
+      await new Promise((r) => setTimeout(r, 10));
+    });
+  beforeEach(() => {
+    bodies = [];
+    reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const b = JSON.parse(String(init!.body)) as Body;
+        bodies.push(b);
+        return answer(b);
+      })
+    );
+    localStorage.setItem(FAV, list("plex"));
+    boot({ values: { [FAV]: list("plex") }, changed: { [FAV]: 100 } });
+  });
+  const offlinePin = async (sync: { current: ReturnType<typeof useAccountSync> }) => {
+    answer = () => Response.json({ error: "down" }, { status: 503 });
+    localStorage.setItem(FAV, list("plex", "jellyfin"));
+    act(() => sync.current.changed());
+    await act(() => flushAccountPrefs());
+  };
+
+  it("loads again to show the merge, the change left waiting as one from what was sent", async () => {
+    const { result } = renderHook(() => useAccountSync("sam"));
+    await offlinePin(result);
+    answer = () => Response.json({ ok: true, conflicts: {}, merged: { [FAV]: list("plex", "mealie", "jellyfin") }, changed: { [FAV]: 300 } });
+    await online();
+    expect(bodies.at(-1)).toMatchObject({ base: { [FAV]: list("plex") }, at: { [FAV]: 100 } });
+    expect(reload).toHaveBeenCalled();
+    // The next load settles it against the account's merge, which has what
+    // was sent; the time from before it, so it's merged again.
+    expect(pending()).toEqual({ id: "sam", keys: [FAV], base: { [FAV]: list("plex", "jellyfin") }, at: { [FAV]: 100 } });
+    expect(result.current.state).not.toBe("replaced");
+  });
+
+  it("keeps merging a pin made after, while someone waiting on a send keeps the page as it is", async () => {
+    const { result } = renderHook(() => useAccountSync("sam"));
+    await offlinePin(result);
+    answer = () => Response.json({ ok: true, conflicts: {}, merged: { [FAV]: list("plex", "mealie", "jellyfin") }, changed: { [FAV]: 300 } });
+    // Save now, or sign-out: no load under them.
+    expect(await act(() => flushAccountPrefs())).toBe("ok");
+    expect(reload).not.toHaveBeenCalled();
+    expect(result.current.state).toBe("saved");
+    // Pinned again here: fresh, yet it goes as one that waited, so the
+    // account merges it rather than taking this page's list over Mealie.
+    localStorage.setItem(FAV, list("plex", "jellyfin", "nas"));
+    act(() => result.current.changed());
+    await act(() => flushAccountPrefs());
+    const pin = bodies.at(-1)!;
+    expect(pin).toEqual({ values: { [FAV]: list("plex", "jellyfin", "nas") }, base: { [FAV]: list("plex", "jellyfin") }, at: { [FAV]: 100 } });
+    // As the account merges it: the pin, with Mealie kept.
+    expect(mergeDashboardPref(true, pin.base![FAV], pin.values[FAV], list("plex", "mealie", "jellyfin"), null)).toBe(
+      list("plex", "mealie", "jellyfin", "nas")
+    );
+    // Unpinned here after: the account takes it out too.
+    localStorage.setItem(FAV, list("plex"));
+    act(() => result.current.changed());
+    await act(() => flushAccountPrefs());
+    const unpin = bodies.at(-1)!;
+    expect(mergeDashboardPref(true, unpin.base![FAV], unpin.values[FAV], list("plex", "mealie", "jellyfin"), null)).toBe(list("plex", "mealie"));
+  });
+
+  it("loads again once free when a merge it didn't load for is still to show", async () => {
+    vi.useFakeTimers();
+    let theirs = { values: { [FAV]: list("plex") }, changed: { [FAV]: 100 } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (!init?.method || init.method === "GET") return Response.json(theirs);
+        const b = JSON.parse(String(init.body)) as Body;
+        bodies.push(b);
+        return answer(b);
+      })
+    );
+    const { result } = renderHook(() => useAccountSync("sam"));
+    await offlinePin(result);
+    answer = () => Response.json({ ok: true, conflicts: {}, merged: { [FAV]: list("plex", "mealie", "jellyfin") }, changed: { [FAV]: 300 } });
+    theirs = { values: { [FAV]: list("plex", "mealie", "jellyfin") }, changed: { [FAV]: 300 } };
+    await act(() => flushAccountPrefs());
+    expect(reload).not.toHaveBeenCalled();
+    // Come back to later: the merge is news to this page.
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("settles a merge that's just what this page has", async () => {
+    const { result } = renderHook(() => useAccountSync("sam"));
+    await offlinePin(result);
+    answer = () => Response.json({ ok: true, conflicts: {}, merged: { [FAV]: list("plex", "jellyfin") }, changed: { [FAV]: 300 } });
+    await online();
+    expect(reload).not.toHaveBeenCalled();
+    expect(pending()).toBeNull();
+    expect(result.current.state).toBe("saved");
+    // And what it's made from next is the merge, at its time.
+    localStorage.setItem(FAV, list("jellyfin"));
+    act(() => result.current.changed());
+    expect(pending()).toEqual({ id: "sam", keys: [FAV], base: { [FAV]: list("plex", "jellyfin") }, at: { [FAV]: 300 } });
   });
 });

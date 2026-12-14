@@ -293,6 +293,85 @@ describe("bringing an account's preferences in (#637)", () => {
     expect(localStorage.getItem(PENDING_KEY)).toBeNull();
   });
 
+  // #1056: Jellyfin pinned on the laptop, in a tab closed before it went,
+  // disappeared when the phone had pinned Mealie meanwhile.
+  describe("merging a waiting change to your dashboard (#1056)", () => {
+    const FAV = "ctrlcenter:favorites";
+    const DASH = "ctrlcenter:dashboard";
+    const list = (...ids: string[]) => JSON.stringify(ids);
+    const board = (d: Record<string, unknown>) => JSON.stringify({ hiddenApps: [], hiddenGroups: [], ...d });
+    const waiting = (keys: string[], base: Record<string, string>, at: Record<string, number>, values?: Record<string, string>) =>
+      localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys, base, at, ...(values ? { values } : {}) }));
+    beforeEach(() => localStorage.setItem(ACCOUNT_MARK_KEY, "sam"));
+
+    it("shows the merge, and leaves it to send, from what the account holds now", () => {
+      localStorage.setItem(FAV, list("plex", "jellyfin"));
+      waiting([FAV], { [FAV]: list("plex") }, { [FAV]: 100 });
+      const account = { [FAV]: list("plex", "mealie"), "ctrlcenter:theme": "dark" };
+      expect(load("sam", account, { changed: { [FAV]: 200, "ctrlcenter:theme": 50 } })).toMatchObject({ state: "ok", replaced: false });
+      expect(localStorage.getItem(FAV)).toBe(list("plex", "mealie", "jellyfin"));
+      expect(localStorage.getItem("ctrlcenter:theme")).toBe("dark");
+      expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toEqual({ id: "sam", keys: [FAV], base: { [FAV]: list("plex", "mealie") }, at: { [FAV]: 200 } });
+    });
+
+    it("settles one the account has all of, and merges only where the times say it's older", () => {
+      localStorage.setItem(FAV, list("plex", "jellyfin"));
+      waiting([FAV], { [FAV]: list("plex") }, { [FAV]: 100 });
+      expect(load("sam", { [FAV]: list("jellyfin", "plex") }, { changed: { [FAV]: 200 } })).toMatchObject({ replaced: false });
+      expect(localStorage.getItem(FAV)).toBe(list("jellyfin", "plex"));
+      expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+      // Not changed since: sent as it is.
+      localStorage.setItem(FAV, list("nas"));
+      waiting([FAV], { [FAV]: list("plex") }, { [FAV]: 200 });
+      load("sam", { [FAV]: list("plex") }, { changed: { [FAV]: 200 } });
+      expect(localStorage.getItem(FAV)).toBe(list("nas"));
+      // No time to go by: the newer one stays, as before.
+      waiting([FAV], { [FAV]: list("plex") }, {});
+      expect(load("sam", { [FAV]: list("mealie") }, { changed: { [FAV]: 300 } })).toMatchObject({ replaced: true });
+      expect(localStorage.getItem(FAV)).toBe(list("mealie"));
+    });
+
+    it("merges the dashboard first, so merged favorites leave out what it comes to hide", () => {
+      localStorage.setItem(FAV, list("plex", "nas"));
+      localStorage.setItem(DASH, board({ hiddenApps: ["mealie"], start: "media" }));
+      waiting([FAV, DASH], { [FAV]: list("plex"), [DASH]: board({ start: "home" }) }, { [FAV]: 100, [DASH]: 100 });
+      const account = { [FAV]: list("plex", "mealie"), [DASH]: board({ hiddenGroups: ["media"], start: "kitchen" }) };
+      load("sam", account, { changed: { [FAV]: 200, [DASH]: 200 } });
+      expect(JSON.parse(localStorage.getItem(DASH)!)).toEqual({ hiddenApps: ["mealie"], hiddenGroups: ["media"], start: "kitchen" });
+      expect(localStorage.getItem(FAV)).toBe(list("plex", "nas"));
+      expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toMatchObject({ keys: [FAV, DASH], at: { [FAV]: 200, [DASH]: 200 } });
+    });
+
+    it("settles one the account merged while a page stayed open, and takes an unpin made there since", () => {
+      // The open page sent [plex, jellyfin]; the account merged in Mealie.
+      localStorage.setItem(FAV, list("plex", "jellyfin"));
+      waiting([FAV], { [FAV]: list("plex", "jellyfin") }, { [FAV]: 100 });
+      const account = { [FAV]: list("plex", "mealie", "jellyfin") };
+      expect(load("sam", account, { changed: { [FAV]: 300 } })).toMatchObject({ replaced: false });
+      expect(localStorage.getItem(FAV)).toBe(list("plex", "mealie", "jellyfin"));
+      expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+      // Jellyfin unpinned on that page before it went: taken out of the merge.
+      localStorage.setItem(FAV, list("plex"));
+      waiting([FAV], { [FAV]: list("plex", "jellyfin") }, { [FAV]: 100 });
+      load("sam", account, { changed: { [FAV]: 300 } });
+      expect(localStorage.getItem(FAV)).toBe(list("plex", "mealie"));
+    });
+
+    it("merges one kept through a sign-out, and in a browser that keeps its own look", () => {
+      localStorage.removeItem(ACCOUNT_MARK_KEY);
+      localStorage.setItem(FAV, list("visitor"));
+      waiting([FAV], { [FAV]: list("plex") }, { [FAV]: 100 }, { [FAV]: list("plex", "jellyfin") });
+      load("sam", { [FAV]: list("plex", "mealie") }, { changed: { [FAV]: 200 } });
+      expect(localStorage.getItem(FAV)).toBe(list("plex", "mealie", "jellyfin"));
+      // The dashboard follows the account there too (#1020).
+      localStorage.setItem(OWN_PREFS_KEY, "sam");
+      localStorage.setItem(FAV, list("plex", "nas"));
+      waiting([FAV], { [FAV]: list("plex") }, { [FAV]: 100 });
+      expect(load("sam", { [FAV]: list("plex", "mealie") }, { changed: { [FAV]: 200 } })).toMatchObject({ state: "own" });
+      expect(localStorage.getItem(FAV)).toBe(list("plex", "mealie", "nas"));
+    });
+  });
+
   it("leaves an account's greeting name out of what it takes from a browser (#1029)", () => {
     localStorage.setItem("ctrlcenter:prefs", JSON.stringify({ greetingName: "Kitchen", units: "metric" }));
     expect(load("tess", null)).toMatchObject({ state: "upload" });

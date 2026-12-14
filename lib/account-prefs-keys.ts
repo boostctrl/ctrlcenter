@@ -25,6 +25,7 @@ import {
   TUNE_KEY,
   WALLPAPER_KEY,
 } from "./prefs";
+import { mergeDashboardPref } from "./account-prefs-merge";
 
 // The light/dark/system choice; its constant lives with the look's hook
 // (components/prefs/useLook.ts), which a test holds this to.
@@ -109,7 +110,8 @@ export type AccountPrefsBoot = {
 // the account's stored values (or { id: null } for a visitor), so the first
 // paint is already the account's. Its argument is spliced in by the layout
 // (serializeForScript). Kept as a function whose source is the script, so
-// it can be tested as code.
+// it can be tested as code; so is `merge` (mergeDashboardPref, #1056),
+// whose source is spliced in as its argument.
 export function mirrorAccountPrefs(
   data: { id: string | null; values: AccountPrefs | null; changed?: PrefTimes; unavailable?: boolean },
   keys: readonly string[],
@@ -118,7 +120,10 @@ export function mirrorAccountPrefs(
   pendingKey: string,
   ownKey: string,
   dashboardKeys: readonly string[],
-  prefsKey: string
+  prefsKey: string,
+  favoritesKey: string,
+  dashboardKey: string,
+  merge: typeof mergeDashboardPref
 ): void {
   // The account's copy couldn't be read (#654): this page neither brings it
   // nor syncs, and the browser keeps what it has.
@@ -219,34 +224,63 @@ export function mirrorAccountPrefs(
     // One the account already holds as this browser has it got there,
     // though its answer didn't (sent as the page went): it's settled, and
     // nothing was replaced.
+    // But one to favorites or the rest of the dashboard that the times say
+    // is older is merged with the account's (#1056): pins and unpins from
+    // both are kept, and the merge is what's shown here and sent, as a
+    // change from what the account holds now.
     const base = pending && pending.base && typeof pending.base === "object" ? (pending.base as Record<string, unknown>) : {};
     const at = pending && pending.at && typeof pending.at === "object" ? (pending.at as Record<string, unknown>) : {};
     const times = data.changed && typeof data.changed === "object" ? (data.changed as Record<string, unknown>) : {};
     const waiting = pending && pending.values && typeof pending.values === "object" ? (pending.values as Record<string, unknown>) : null;
+    const merged: Record<string, string | null> = {};
     if (unsent.length && data.values) {
       const held = (k: string) => {
         const v = data.values ? data.values[k as keyof AccountPrefs] : undefined;
         return typeof v === "string" ? v : null;
       };
-      const here = (k: string) => (waiting && k in waiting ? waiting[k] : store.getItem(k));
+      const text = (v: unknown) => (typeof v === "string" ? v : null);
+      const here = (k: string) => text(waiting && k in waiting ? waiting[k] : store.getItem(k));
       const settled = (k: string) => held(k) === here(k);
-      const newer = (k: string) =>
-        typeof times[k] === "number" && typeof at[k] === "number" ? (times[k] as number) > (at[k] as number) : k in base && base[k] !== held(k);
-      const fresh = unsent.filter((k) => !settled(k) && !newer(k));
-      if (fresh.length < unsent.length) {
+      const timed = (k: string) => typeof times[k] === "number" && typeof at[k] === "number";
+      const newer = (k: string) => (timed(k) ? (times[k] as number) > (at[k] as number) : k in base && base[k] !== held(k));
+      // What's left to send, from what and when.
+      const left: Record<string, { base?: unknown; at?: unknown }> = {};
+      // What this browser will hold for the dashboard, whose hidden apps
+      // merged favorites leave out: so the dashboard goes first.
+      const dashboardHere = () => (dashboardKey in merged ? merged[dashboardKey] : dashboardKey in left ? here(dashboardKey) : held(dashboardKey));
+      const order = unsent.filter((k) => k !== favoritesKey).concat(unsent.filter((k) => k === favoritesKey));
+      for (const k of order) {
+        if (settled(k)) continue;
+        if (!newer(k)) left[k] = { base: base[k], at: at[k] };
+        else if (timed(k) && k in base && (k === favoritesKey || k === dashboardKey)) {
+          const m = merge(k === favoritesKey, text(base[k]), here(k), held(k), dashboardHere());
+          // All of it the account has already: settled.
+          if (m === held(k)) continue;
+          merged[k] = m;
+          left[k] = { base: held(k), at: times[k] };
+        } else replaced = true;
+      }
+      const fresh = unsent.filter((k) => k in left);
+      if (fresh.length < unsent.length || Object.keys(merged).length) {
         const keptBase: Record<string, unknown> = {};
         const keptAt: Record<string, unknown> = {};
         for (const k of fresh) {
-          if (k in base) keptBase[k] = base[k];
-          if (k in at) keptAt[k] = at[k];
+          if (left[k].base !== undefined) keptBase[k] = left[k].base;
+          if (left[k].at !== undefined) keptAt[k] = left[k].at;
         }
         if (fresh.length)
           store.setItem(pendingKey, JSON.stringify({ id: data.id, keys: fresh, base: keptBase, at: keptAt, values: pending && pending.values }));
         else store.removeItem(pendingKey);
-        if (unsent.some((k) => !settled(k) && fresh.indexOf(k) < 0)) replaced = true;
         unsent = fresh;
       }
     }
+    const putMerged = () => {
+      for (const k in merged) {
+        const v = merged[k];
+        if (typeof v === "string") store.setItem(k, v);
+        else store.removeItem(k);
+      }
+    };
     // Changes kept from before this account was signed out here (#1022):
     // put back once its copy is in, and sent.
     const held = pending && pending.id === data.id && pending.values && typeof pending.values === "object" ? (pending.values as Record<string, unknown>) : null;
@@ -276,6 +310,7 @@ export function mirrorAccountPrefs(
       }
       if (data.values) writeDashboard(data.values as Record<string, string>, unsent);
       putBack();
+      putMerged();
       boot("own");
       return;
     }
@@ -288,6 +323,7 @@ export function mirrorAccountPrefs(
           else store.removeItem(k);
         }
       }
+      putMerged();
       // Signed in, never a greeting name: one an account took from a
       // browser before (#1029) leaves its copy with the next change.
       withoutGreetingName();
@@ -316,6 +352,7 @@ export function mirrorAccountPrefs(
     const kept = data.values && Object.keys(data.values).length > 0 ? data.values : null;
     write(kept || own);
     putBack();
+    putMerged();
     store.setItem(markKey, data.id);
     withoutGreetingName();
     boot(kept ? "ok" : "upload");
@@ -327,5 +364,7 @@ export function mirrorAccountPrefs(
 export function accountPrefsScript(serializedData: string): string {
   return `(${mirrorAccountPrefs.toString()})(${serializedData},${JSON.stringify(ACCOUNT_PREF_KEYS)},${JSON.stringify(
     ACCOUNT_MARK_KEY
-  )},${JSON.stringify(VISITOR_KEY)},${JSON.stringify(PENDING_KEY)},${JSON.stringify(OWN_PREFS_KEY)},${JSON.stringify(DASHBOARD_KEYS)},${JSON.stringify(PREFS_KEY)})`;
+  )},${JSON.stringify(VISITOR_KEY)},${JSON.stringify(PENDING_KEY)},${JSON.stringify(OWN_PREFS_KEY)},${JSON.stringify(DASHBOARD_KEYS)},${JSON.stringify(
+    PREFS_KEY
+  )},${JSON.stringify(FAVORITES_KEY)},${JSON.stringify(DASHBOARD_KEY)},${mergeDashboardPref.toString()})`;
 }

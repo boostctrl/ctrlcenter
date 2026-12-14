@@ -23,6 +23,12 @@ here.
   a long list of results kept still while the arrows moved past its bottom,
   so the result Enter would open was out of sight. The list now scrolls to
   it, and a screen reader knows the list is reached from the search field.
+- **Favorites pinned on two devices are both kept**: an app pinned on one
+  device while it was offline, or on a page closed before it went,
+  disappeared from Favorites when another device had pinned a different
+  one meanwhile, as the newer list was kept whole. Pins and unpins from
+  both are now merged, and so are the apps and groups you hide; where both
+  chose a start board, or changed My board, the newer one stays. (#1056)
 - **A setting changed and set back on another device isn't overwritten by
   an older change**: a change that waited to reach your account, made
   offline or on a page closed before it went, was saved over a newer one

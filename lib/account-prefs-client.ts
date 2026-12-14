@@ -135,6 +135,18 @@ export function settlePending(id: string, sent: Record<string, string | null>, t
   );
 }
 
+// Keys whose change the account merged with a newer one (#1056) while this
+// page stays as it was: what was sent is in the account's merge now, so a
+// change made here since is a change from that. The time stays the one
+// from before the merge, so the account merges each send of the key until
+// the page loads again with its copy.
+export function mergedPending(id: string, sent: Record<string, string | null>): void {
+  const p = readPendingRecord(id);
+  const base = { ...p.base };
+  for (const k of Object.keys(sent)) if (p.keys.includes(k)) base[k] = sent[k];
+  writePending(id, p.keys, { base, at: p.at });
+}
+
 export function clearPending(): void {
   try {
     window.localStorage.removeItem(PENDING_KEY);
@@ -172,7 +184,13 @@ export async function sendPrefs(
   method: "PUT" | "PATCH",
   values: Record<string, string | null>,
   opts: { keepalive?: boolean; base?: Record<string, string | null>; at?: Record<string, number> } = {}
-): Promise<{ result: SendResult; message?: string; conflicts?: Record<string, string | null>; changed?: PrefTimes | null }> {
+): Promise<{
+  result: SendResult;
+  message?: string;
+  conflicts?: Record<string, string | null>;
+  merged?: Record<string, string | null>;
+  changed?: PrefTimes | null;
+}> {
   try {
     const base = opts.base && Object.keys(opts.base).length > 0 ? opts.base : undefined;
     const at = opts.at && Object.keys(opts.at).length > 0 ? opts.at : undefined;
@@ -185,11 +203,17 @@ export async function sendPrefs(
     if (res.ok) {
       // Saved only when the account says so: a sign-in proxy whose session
       // lapsed answers with its own page, which isn't (#1022).
-      const body = (await res.json().catch(() => null)) as { ok?: unknown; conflicts?: Record<string, string | null>; changed?: unknown } | null;
+      const body = (await res.json().catch(() => null)) as {
+        ok?: unknown;
+        conflicts?: Record<string, string | null>;
+        merged?: Record<string, string | null>;
+        changed?: unknown;
+      } | null;
       if (res.redirected || body?.ok !== true) return { result: "failed" };
       return {
         result: "ok",
         conflicts: body.conflicts && typeof body.conflicts === "object" ? body.conflicts : undefined,
+        merged: body.merged && typeof body.merged === "object" ? body.merged : undefined,
         changed: timesIn(body.changed),
       };
     }
