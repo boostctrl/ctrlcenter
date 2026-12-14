@@ -77,6 +77,19 @@ describe("Complication", () => {
     expect(line.className).toContain("[overflow-wrap:anywhere]");
   });
 
+  // #916: signed out, eight tiles side by side were one run of text.
+  it("is a group under its name where it's no link", () => {
+    render(<Complication label="Uptime Kuma" state="live" alert calm center="7" caption="up" lines={["1 monitor is down"]} />);
+    expect(screen.getByRole("group", { name: "Uptime Kuma" }).textContent).toContain("1 monitor is down");
+  });
+
+  it("is no group as a link, or framed bare by its card", () => {
+    tile("live");
+    expect(screen.queryByRole("group")).toBeNull();
+    render(<Complication bare label="Sonarr" state="live" center="14" caption="this week" lines={["Severance"]} />);
+    expect(screen.queryByRole("group")).toBeNull();
+  });
+
   it("still keeps a live tile's lines to their room", () => {
     render(<Complication label="Sonarr" state="live" center="14" caption="this week" lines={["Severance"]} />);
     expect(screen.getByText("Severance").className).toMatch(/\bsm:truncate\b/);

@@ -34,6 +34,10 @@ here.
 - **A visitor's Favorites say so once**: signed out, My account's Favorites
   section had a group headed Favorites again right under its title. That
   group is now "Pinned apps". (#1066)
+- **A screen reader meets a board's integration tiles one by one**: signed
+  out, where a tile is no link, the tiles side by side were read as one run
+  of text, with nothing to say where one ended. Each is now a group under
+  its service's name. (#916)
 - **An integration's card says whole why it can't be reached**: the reason
   was cut to a line ("Use a status page's address, …/st…"), with the rest
   only in a tooltip that a phone or the keyboard can't reach. It now wraps

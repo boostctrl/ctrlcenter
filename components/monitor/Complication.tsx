@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useId } from "react";
 import { STATE_DOT, type ServiceState } from "./state";
 import type { GlanceVisual } from "./glances";
 import { DayStrip, SegmentBar, Sparkline } from "./kit/charts";
@@ -55,6 +56,7 @@ export default function Complication({
   visual?: GlanceVisual;
 }) {
   const dim = state === "disabled" || state === "unconfigured";
+  const labelId = useId();
   // Worth a look reads as stale does, amber; red and stale say it first.
   const amber = warn && !alert && state === "live";
   // A red tile's dot is red too, so what needs fixing never looks calmer
@@ -93,7 +95,7 @@ export default function Complication({
             aria-hidden
             className={`h-1.5 w-1.5 shrink-0 rounded-full ${red ? TONE_DOT.down : amber ? TONE_DOT.warn : STATE_DOT[state]}`}
           />
-          <span className="truncate text-[11px] font-medium tracking-wide text-ink-40 uppercase">
+          <span id={labelId} className="truncate text-[11px] font-medium tracking-wide text-ink-40 uppercase">
             {label}
           </span>
           {/* The dot's amber alone doesn't say it (#518). */}
@@ -134,12 +136,20 @@ export default function Complication({
       </span>
     </>
   );
+  // A plain tile (a board's, signed out) is a group under its name, so a
+  // screen reader meets each one apart (#916: eight tiles side by side were
+  // one run of text). A link is one already, and a bare one is framed by
+  // its card.
   return href ? (
     <Link href={href} className={className}>
       {body}
     </Link>
-  ) : (
+  ) : bare ? (
     <div className={className}>{body}</div>
+  ) : (
+    <div role="group" aria-labelledby={labelId} className={className}>
+      {body}
+    </div>
   );
 }
 
