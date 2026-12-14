@@ -7,14 +7,18 @@
 // version kept, has no known reason, rather than the wrong one.
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
+import path from "node:path";
 import { errorReason, log } from "../log";
 import { writeFileAtomic } from "./files";
 
 export type KeptBefore = "import" | "upgrade" | "save";
 const REASONS: readonly KeptBefore[] = ["import", "upgrade", "save"];
 
-// The note's name, beside the copy.
-export const keptNoteFile = (bak: string) => `${bak}.json`;
+// The note's name, beside the copy. turbopackIgnore: a runtime path, not a
+// build input; written as a bare `${bak}.json`, Next's file tracing took it
+// for any .json in the project and copied the project into the build.
+export const keptNoteFile = (bak: string) =>
+  path.join(/* turbopackIgnore: true */ path.dirname(bak), `${path.basename(bak)}.json`);
 
 const fingerprint = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
