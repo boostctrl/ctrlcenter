@@ -118,7 +118,7 @@ describe("Flame's database (#756)", () => {
     if (!opened || "error" in opened) throw new Error("not read");
     expect(opened.data.apps).toHaveLength(MAX_IMPORT_APPS);
     const read = readFlame(opened.data, { icons: null });
-    expect(read.items.skipped).toContainEqual(expect.objectContaining({ what: "5 more apps", why: expect.stringMatching(/^One import brings in 1,000 at most, so these stay behind/) }));
+    expect(read.items.skipped).toContainEqual(expect.objectContaining({ what: "5 more apps", why: "One import brings in 1,000 at most: Flame's first 1,000 apps, in its order, each time it's read. Add these by hand, or remove some from Flame first." }));
   });
 
   it("leaves no temporary copy behind", () => {

@@ -68,6 +68,6 @@ export function readBookmarksHtml(raw: string, ctx: ReadContext): { as: string; 
     }
   }
   if (other > 0) out.skipped.push({ what: `${other} link${other === 1 ? "" : "s"}`, why: "Not web addresses: a bookmarklet, a browser page or a file." });
-  if (over > 0) out.skipped.push({ what: `${over} more bookmark${over === 1 ? "" : "s"}`, why: `One import brings in ${MAX_HTML_BOOKMARKS.toLocaleString("en-US")} at most, the first in the file: to bring in the rest, export the others from your browser on their own.` });
+  if (over > 0) out.skipped.push({ what: `${over} more bookmark${over === 1 ? "" : "s"}`, why: `One import brings in ${MAX_HTML_BOOKMARKS.toLocaleString("en-US")} at most, the first in the file: to bring in the rest, copy them into a file of their own and import that next.` });
   return { as: "Browser bookmarks", items: out };
 }

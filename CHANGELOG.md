@@ -114,6 +114,15 @@ here.
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
   match**, **The answer isn't JSON** or **The page is too large to search**,
   ahead of the code it expected. (#1071)
+- **An import past its limits says how to bring in the rest, as the file
+  allows**: past what one import takes, the note said to read the rest "from
+  a file of their own", which can't be done with an Uptime Kuma backup, and
+  a browser's bookmarks said to export the others on their own, which no
+  browser does. It now says to import the files one at a time when together
+  they're too many, to copy the rest of a file into one of its own, or, for
+  a Kuma backup, to add them by hand. Flame's says that only its first 1,000
+  apps or 2,000 bookmarks are read, each time, so importing it again brings
+  the same ones. (#1073)
 - **Connect a service opens by its button, and gives the keyboard back**: its
   form opened below every card, some 2,500px down on a full page, and closing
   it left the page down there with focus on nothing. It now opens under the

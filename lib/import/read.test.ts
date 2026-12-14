@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import * as YAML from "js-yaml";
 import { MAX_GROUPS } from "../schema/groups";
 import { readImport, type Existing } from "./read";
-import { MAX_IMPORT_BOOKMARKS } from "./types";
+import { MAX_IMPORT_BOOKMARKS, MAX_IMPORT_CHANNELS, MAX_IMPORT_INTEGRATIONS } from "./types";
 
 // What readImport does across the readers (#657): telling channels apart,
 // keeping within the config's limits, and one file's trouble staying its own.
@@ -64,10 +64,53 @@ describe("readImport (#657)", () => {
     }));
     const p = readImport(files, { icons: null }, nothing);
     expect(p.bookmarks).toHaveLength(MAX_IMPORT_BOOKMARKS);
+    // Each file fits on its own (#1073).
     expect(p.skipped).toContainEqual({
       what: "1000 more bookmarks",
-      why: `One import brings in ${MAX_IMPORT_BOOKMARKS.toLocaleString("en-US")} at most, the first in the file: to bring in the rest, read them from a file of their own.`,
+      why: `One import brings in ${MAX_IMPORT_BOOKMARKS.toLocaleString("en-US")} at most, the first read: to bring in the rest, import the files one at a time.`,
     });
+  });
+
+  // #1073: "read them from a file of their own" can't be done with a backup.
+  it("says how to bring in the rest as each file allows", () => {
+    const pushover = (n: number) => Array.from({ length: n }, (_, i) => ({ type: "pushover", pushoverapptoken: "app", pushoveruserkey: `u${i}` }));
+    const backup = readImport([{ name: "kuma.json", text: kuma(pushover(MAX_IMPORT_CHANNELS + 2)) }], { icons: null }, nothing);
+    expect(backup.channels).toHaveLength(MAX_IMPORT_CHANNELS);
+    expect(backup.skipped).toEqual([
+      {
+        what: "2 more alert channels",
+        why: `One import brings in ${MAX_IMPORT_CHANNELS} at most, the first in the backup: to bring in the rest, add them by hand, or remove some from Uptime Kuma and import a new backup.`,
+      },
+    ]);
+    // A file of text can be cut.
+    const hosts = (n: number) => Array.from({ length: n }, (_, i) => `host${i}:\n  host: 10.0.0.${i}\n  port: 2375\n`).join("");
+    const docker = readImport([{ name: "docker.yaml", text: hosts(MAX_IMPORT_INTEGRATIONS + 1) }], { icons: null }, nothing);
+    expect(docker.skipped).toEqual([
+      {
+        what: "1 more integration",
+        why: `One import brings in ${MAX_IMPORT_INTEGRATIONS} at most, the first in the file: to bring in the rest, copy them into a file of their own and import that next.`,
+      },
+    ]);
+    // So can a browser's, which no browser exports in parts.
+    const browser = readImport([{ name: "b.html", text: html(1001) }], { icons: null }, nothing);
+    expect(browser.skipped).toEqual([
+      { what: "1 more bookmark", why: "One import brings in 1,000 at most, the first in the file: to bring in the rest, copy them into a file of their own and import that next." },
+    ]);
+    // With another file, both.
+    const both = readImport(
+      [
+        { name: "docker.yaml", text: hosts(MAX_IMPORT_INTEGRATIONS + 1) },
+        { name: "services.yaml", text: "- Media:\n    - Sonarr:\n        href: http://sonarr.lan\n        widget:\n          type: sonarr\n          url: http://sonarr:8989\n" },
+      ],
+      { icons: null },
+      nothing
+    );
+    expect(both.skipped).toEqual([
+      {
+        what: "2 more integrations",
+        why: `One import brings in ${MAX_IMPORT_INTEGRATIONS} at most, the first read: to bring in the rest, import the files one at a time, and for those past the first ${MAX_IMPORT_INTEGRATIONS} in docker.yaml, copy them into a file of their own and import that next.`,
+      },
+    ]);
   });
 
   it("keeps the groups it adds within the config's, the rest under one, saying so", () => {
