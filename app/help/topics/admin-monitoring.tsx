@@ -491,10 +491,24 @@ export function Alerts() {
   return (
     <>
       <Part title="Channels">
+        <ol className={STEPS_CLASS}>
+          <li>
+            On <strong>Admin → Alerts</strong>, turn on the master{" "}
+            <strong>Alerts</strong> switch.
+          </li>
+          <li>
+            Press <strong>New channel</strong>, choose its{" "}
+            <strong>Service</strong>, fill in where it goes, and press{" "}
+            <strong>Add channel</strong>.
+          </li>
+          <li>
+            Open the channel from the list and press{" "}
+            <strong>Send test</strong>.
+          </li>
+        </ol>
         <P>
           Get notified when a monitored service goes down and when it
-          recovers. On <strong>Admin → Alerts</strong>, turn on the master{" "}
-          <strong>Alerts</strong> switch and add as
+          recovers. Add as
           many <strong>channels</strong> as you like: a webhook (Discord,
           Slack, ntfy or a generic JSON endpoint), email through your SMTP
           server, <strong>Telegram</strong>, <strong>Gotify</strong>,{" "}
@@ -503,17 +517,28 @@ export function Alerts() {
         </P>
       </Part>
       <Part title="What a channel hears">
+        <ol className={STEPS_CLASS}>
+          <li>
+            Press a channel in the list: it opens in place, with{" "}
+            <strong>Where it goes</strong>, <strong>What it hears</strong>{" "}
+            and <strong>Quiet hours</strong>, saved as you change it.
+          </li>
+          <li>
+            Under <strong>What it hears</strong>, choose what it sends and
+            for which apps.
+          </li>
+          <li>
+            Press <strong>Send test</strong> in its editor to fire a sample
+            alert through it straight away.
+          </li>
+        </ol>
         <P>
           Each channel chooses what it sends (downs, recoveries, warnings
           such as a certificate near expiry, inbound webhook events) and for
           which apps, so the outage of something
           critical can go to your phone while everything else goes to a chat
-          room. The channels are a list: press one and it opens in place,
-          with <strong>Where it goes</strong>,{" "}
-          <strong>What it hears</strong> and <strong>Quiet hours</strong>,
-          saved as you change it. A channel&apos;s switch in the list turns
-          it off without losing its settings, and <strong>Send test</strong>{" "}
-          in its editor fires a sample alert through it straight away.
+          room. A channel&apos;s switch in the list turns
+          it off without losing its settings.
         </P>
         <P>
           When a channel stays quiet, its <strong>Recent deliveries</strong>{" "}
@@ -536,6 +561,22 @@ export function Alerts() {
         </P>
       </Part>
       <Part title="Quiet hours">
+        <ol className={STEPS_CLASS}>
+          <li>
+            Open the channel, and under <strong>Quiet hours</strong> turn on
+            its switch.
+          </li>
+          <li>
+            Set <strong>From</strong> and <strong>Until</strong>.
+          </li>
+          <li>
+            Under <strong>Hold back</strong>, choose which events wait.
+          </li>
+          <li>
+            Under <strong>When quiet hours end</strong>, choose{" "}
+            <strong>Send a summary</strong> or <strong>Send nothing</strong>.
+          </li>
+        </ol>
         <P>
           <strong>Quiet hours</strong> hold some of a channel&apos;s events
           back during a daily window, by the site&apos;s time zone: say no
@@ -569,6 +610,20 @@ export function Alerts() {
         </P>
       </Part>
       <Part title="Members' notifications">
+        <ol className={STEPS_CLASS}>
+          <li>
+            On <strong>Admin → Alerts</strong>, turn on{" "}
+            <strong>Members&apos; notifications</strong>.
+          </li>
+          <li>
+            To offer email too, pick an email channel under{" "}
+            <strong>Their email goes through</strong>.
+          </li>
+          <li>
+            Each person then chooses what they hear about under{" "}
+            <strong>My account → Notifications</strong>.
+          </li>
+        </ol>
         <P>
           <strong>Members&apos; notifications</strong> on{" "}
           <strong>Admin → Alerts</strong> gives everyone who signs in a bell
@@ -599,22 +654,45 @@ export function Alerts() {
         </P>
       </Part>
       <Part title="API widgets">
+        <ol className={STEPS_CLASS}>
+          <li>
+            In the API widget&apos;s settings, on{" "}
+            <strong>Admin → Boards &amp; widgets</strong>, set its{" "}
+            <strong>Warn at</strong> and <strong>Critical at</strong>{" "}
+            thresholds.
+          </li>
+          <li>
+            Turn on its <strong>Send alerts</strong> switch.
+          </li>
+          <li>
+            Set the <strong>Site address</strong> in Admin → General, so its
+            alerts link to the widget&apos;s board.
+          </li>
+        </ol>
         <P>
-          An <strong>API widget</strong> can alert too: turn on its{" "}
-          <strong>Send alerts</strong> switch and its number going past the
+          An <strong>API widget</strong> can alert too: with its{" "}
+          <strong>Send alerts</strong> switch on, its number going past the
           warn threshold sends a warning, past critical a down alert, and
           coming back a recovery, checked on the server whether or not a
           page is open. It takes as many readings in a row as an outage
           takes failed checks. A channel narrowed to some apps lists these
-          widgets beside them. Set the <strong>Site address</strong> in
-          Admin → General and such an alert links to the widget&apos;s board.
+          widgets beside them.
         </P>
       </Part>
       <Part title="Integrations' health">
+        <ol className={STEPS_CLASS}>
+          <li>
+            On <strong>Admin → Integrations</strong>, press{" "}
+            <strong>Configure</strong> on a service&apos;s card.
+          </li>
+          <li>
+            Under <strong>Alerts</strong>, turn on the switch for each thing
+            you want to hear about.
+          </li>
+        </ol>
         <P>
           Your <strong>integrations</strong> can alert on their health.
-          Open one in Admin → Integrations with{" "}
-          <strong>Configure</strong>, and its <strong>Alerts</strong>{" "}
+          Each one&apos;s <strong>Alerts</strong>{" "}
           section has a switch for each thing it can tell you about:
         </P>
         <ul className={LIST_CLASS}>

@@ -90,6 +90,7 @@ describe("the long topics", () => {
       "actions-from-the-page",
       "gluetun-the-vpn-guard",
     ],
+    alerts: ["channels", "what-a-channel-hears", "quiet-hours", "members-notifications", "api-widgets", "integrations-health"],
   };
 
   it.each(Object.entries(STEPS_FIRST))("open each section of %s with its steps", (topic, sections) => {
