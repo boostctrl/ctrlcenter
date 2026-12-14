@@ -14,6 +14,10 @@ here.
 
 ### Fixed
 
+- **A long theme name is cut between words**: a saved or imported theme's
+  name past 40 characters was cut mid-word and could leave a space before
+  the ellipsis ("…wall tablet …"). It's now cut at a word's end where it can
+  be, with the ellipsis right after it. (#1032)
 - **A skipped welcome's last screen fits it**: after **Skip the rest**, the
   welcome ended on "Everything you chose here, and more, is on the My account
   page", though nothing had been chosen. It now says what you skipped is

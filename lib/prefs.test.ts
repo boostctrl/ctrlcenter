@@ -5,6 +5,7 @@ import {
   sanitizeColors,
   sanitizeModeColors,
   sanitizeCustomTheme,
+  themeName,
   siteThemeFromCustomTheme,
   packFromCustomTheme,
   encodeThemeCode,
@@ -170,6 +171,16 @@ describe("siteThemeFromCustomTheme", () => {
       .filter((k) => !omittedOnPurpose.includes(k))
       .sort();
     expect(mapped).toEqual(schemaKeys);
+  });
+});
+
+describe("a saved theme's name (#1032)", () => {
+  it("is cut between words with an ellipsis, and no space before it", () => {
+    expect(themeName("  Kitchen  ")).toBe("Kitchen");
+    expect(themeName("The quiet one for the hallway wall tablet and the den")).toBe("The quiet one for the hallway wall…");
+    expect(themeName("The quiet one for the hallway walls     tablet")).toBe("The quiet one for the hallway walls…");
+    expect(themeName("x".repeat(40))).toBe("x".repeat(40));
+    expect(themeName("x".repeat(50))).toBe(`${"x".repeat(39)}…`);
   });
 });
 

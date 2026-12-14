@@ -306,6 +306,17 @@ export function sanitizeColors(input: unknown): ColorSet | null {
 // Parse a light+dark pair. Back-compat: a value saved before looks were
 // mode-aware is a single color set — wrap it as both modes so the look still
 // applies (it just looks the same in light and dark until re-saved).
+// A saved theme's name, at most 40 characters: one longer is cut between
+// words where it can be, and ends with an ellipsis with no space before it
+// ("…hallway wall…", not "…wall tabl …", #1032).
+export function themeName(name: string): string {
+  const t = name.trim();
+  if (t.length <= 40) return t;
+  const head = t.slice(0, 39);
+  const at = /\s/.test(t[39]) ? 39 : head.lastIndexOf(" ");
+  return `${(at > 20 ? head.slice(0, at) : head).trimEnd()}…`;
+}
+
 export function sanitizeModeColors(input: unknown): ModeColors | null {
   if (!input || typeof input !== "object") return null;
   const c = input as Record<string, unknown>;
@@ -436,7 +447,7 @@ export function sanitizeCustomTheme(input: unknown): CustomTheme | null {
   const densityLight = isDensity(t.densityLight) && t.densityLight !== "comfortable" ? t.densityLight : undefined;
   return {
     id: typeof t.id === "string" ? t.id : newThemeId(),
-    name: t.name.slice(0, 40),
+    name: themeName(t.name),
     design,
     scene,
     font,
