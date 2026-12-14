@@ -182,6 +182,30 @@ describe("a saved theme's name (#1032)", () => {
     expect(themeName("x".repeat(40))).toBe("x".repeat(40));
     expect(themeName("x".repeat(50))).toBe(`${"x".repeat(39)}…`);
   });
+
+  // #1032's review: only an ASCII space was a place to cut, and the cut
+  // could fall between an emoji's two halves.
+  it("is cut at any space, a no-break one too", () => {
+    const nbsp = "The quiet one for the hallway wall tablet and the den".replaceAll(" ", "\u00a0");
+    expect(themeName(nbsp)).toBe("The quiet one for the hallway wall…".replaceAll(" ", "\u00a0"));
+    expect(themeName("The quiet one for the hallway wall\ttablet")).toBe("The quiet one for the hallway wall…");
+  });
+
+  it("never cuts a character in two, and fits in 40 as the gallery counts", () => {
+    // 38 letters, then an emoji's two halves across the 39th and 40th.
+    const name = `${"x".repeat(38)}🌙🌙`;
+    const cut = themeName(name);
+    expect(cut).toBe(`${"x".repeat(38)}…`);
+    expect(cut.length).toBeLessThanOrEqual(40);
+    expect(cut.isWellFormed()).toBe(true);
+    for (const n of ["🌙 ".repeat(20), "Night 🌙🌙🌙🌙🌙🌙 over the 🌊 harbour lights 🌉🌉", "🌙".repeat(30)]) {
+      const kept = themeName(n);
+      expect(kept.isWellFormed(), n).toBe(true);
+      expect(kept.length, n).toBeLessThanOrEqual(40);
+      expect(kept.endsWith("…"), n).toBe(true);
+      expect(kept, n).not.toMatch(/\s…$/);
+    }
+  });
 });
 
 describe("sanitizeCustomTheme tune (#326)", () => {

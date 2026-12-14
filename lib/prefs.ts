@@ -332,13 +332,26 @@ export function sanitizeColors(input: unknown): ColorSet | null {
 
 // A saved theme's name, at most 40 characters: one longer is cut between
 // words where it can be, and ends with an ellipsis with no space before it
-// ("…hallway wall…", not "…wall tabl …", #1032).
+// ("…hallway wall…", not "…wall tabl …", #1032). Between words is at any
+// space, a no-break one too; and a character is never cut in two, as an
+// emoji's two halves were. 40 as the gallery and a look's name count them
+// (UTF-16), so a name kept here fits there whole.
 export function themeName(name: string): string {
   const t = name.trim();
   if (t.length <= 40) return t;
-  const head = t.slice(0, 39);
-  const at = /\s/.test(t[39]) ? 39 : head.lastIndexOf(" ");
-  return `${(at > 20 ? head.slice(0, at) : head).trimEnd()}…`;
+  // Whole characters to 39, leaving the ellipsis its one.
+  const head: string[] = [];
+  let length = 0;
+  for (const c of t) {
+    if (length + c.length > 39) break;
+    head.push(c);
+    length += c.length;
+  }
+  // A word that ends with them is whole; otherwise, cut at the last space.
+  // (A space is one UTF-16 unit, never half an emoji.)
+  const space = (c: string) => /\s/.test(c);
+  const at = space(t[length]) ? head.length : head.findLastIndex(space);
+  return `${(at > 20 ? head.slice(0, at) : head).join("").trimEnd()}…`;
 }
 
 // Parse a light+dark pair. Back-compat: a value saved before looks were
