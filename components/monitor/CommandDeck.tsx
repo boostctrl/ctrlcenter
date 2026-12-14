@@ -379,12 +379,28 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
 
 type Problem = { tone: "down" | "warn"; message: string; source: string; href: string };
 
+// Names in a sentence: "Radarr", "Radarr and TrueNAS", "Radarr, TrueNAS
+// and qBittorrent".
+const namesSaid = (names: readonly string[]): string =>
+  names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
 // Where the problems past the list's few are, so none goes unnamed (#743):
 // ", from Radarr, TrueNAS and qBittorrent".
 function hiddenFrom(rest: Problem[]): string {
   const names = [...new Set(rest.map((p) => p.source))];
   if (names.length === 0) return "";
-  return `, from ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}`;
+  return `, from ${namesSaid(names)}`;
+}
+
+// The verdict's word on the integrations whose tiles are red for trouble of
+// their own (#1072): "2 problems" named nothing, where the list under it
+// does. Whose they are, the first few by name: "Prowlarr and Scrutiny need
+// fixing", "Prowlarr, Scrutiny and 2 more need fixing".
+const FIXING_NAMED = 3;
+export function needFixing(names: readonly string[]): string | null {
+  if (names.length === 0) return null;
+  const shown = names.length > FIXING_NAMED ? [...names.slice(0, FIXING_NAMED - 1), `${names.length - FIXING_NAMED + 1} more`] : names;
+  return `${namesSaid(shown)} ${names.length === 1 ? "needs" : "need"} fixing`;
 }
 
 // The few problems the list shows (#804): the red first, up to five, and
@@ -416,6 +432,8 @@ export function deckTrouble(
   now: number | null = null
 ): {
   counts: Record<TroubleKind, number>;
+  // The integrations whose own trouble turned their tile red, in order.
+  fixing: string[];
   attention: boolean;
   degraded: boolean;
   problems: Problem[];
@@ -438,6 +456,7 @@ export function deckTrouble(
   const counts = Object.fromEntries(TROUBLE_ORDER.map((k) => [k, found.filter((t) => t.kind === k).length])) as Record<TroubleKind, number>;
   return {
     counts,
+    fixing: [...new Set(found.filter((t) => t.kind === "tile").map((t) => t.entry.label))],
     attention: found.some((t) => t.tone === "down"),
     degraded: stale > 0 || found.some((t) => t.tone === "warn"),
     problems: sorted.map((t) => ({ tone: t.tone, message: t.message, source: t.entry.label, href: page(t.entry.id) })),
@@ -469,7 +488,7 @@ export default function CommandDeck({
   const disabled = n("disabled");
   const connected = live + stale + offline;
 
-  const { counts, attention, degraded, problems } = deckTrouble(snapshot, now);
+  const { counts, fixing, attention, degraded, problems } = deckTrouble(snapshot, now);
   const tone: Tone = attention ? "down" : degraded ? "warn" : connected > 0 ? "up" : "muted";
   const verdict = attention
     ? "Attention needed"
@@ -487,8 +506,8 @@ export default function CommandDeck({
         // TrueNAS's own alerts, the only ones counted here, said as whose
         // they are: "2 alerts" didn't say (#936).
         counts.alert ? `${counts.alert} TrueNAS alert${counts.alert === 1 ? "" : "s"}` : null,
-        // A red tile for another reason (#743).
-        counts.tile ? `${counts.tile} ${counts.tile === 1 ? "problem" : "problems"}` : null,
+        // A red tile for another reason (#743), said whose (#1072).
+        needFixing(fixing),
       ]
         .filter(Boolean)
         .join(" · ")

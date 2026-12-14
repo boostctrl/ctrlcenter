@@ -83,4 +83,18 @@ describe("the deck's verdict", () => {
     render(<CommandDeck snapshot={[truenas]} now={0} />);
     expect(screen.getByText("2 TrueNAS alerts")).toBeTruthy();
   });
+
+  // #1072: "1 problem" didn't say whose.
+  it("names a tile that's red for its own trouble", () => {
+    const portainer = {
+      ...offline(1),
+      id: "portainer",
+      type: "portainer",
+      label: "Portainer",
+      error: null,
+      data: { totals: { running: 8, stopped: 0, unhealthy: 1, total: 9 }, endpoints: [], containers: [] },
+    } as unknown as MonitorEntry;
+    render(<CommandDeck snapshot={[portainer, offline(2)]} now={0} />);
+    expect(screen.getByText("1 offline · Portainer needs fixing")).toBeTruthy();
+  });
 });

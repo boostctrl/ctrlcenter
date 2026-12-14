@@ -34,6 +34,10 @@ here.
 - **A visitor's Favorites say so once**: signed out, My account's Favorites
   section had a group headed Favorites again right under its title. That
   group is now "Pinned apps". (#1066)
+- **The Integrations deck says whose tiles need fixing**: beside
+  "Attention needed" it said "3 problems" for the services whose tiles were
+  red for trouble of their own, naming none of them. It now names them, the
+  first few by name: "Prowlarr, Scrutiny and 2 more need fixing". (#1072)
 - **Seerr's requests say what its Processing figure counts**: Seerr counts
   every approved request as processing until it's available, while the list
   under the figure called the ones not yet sent for download "Approved", so

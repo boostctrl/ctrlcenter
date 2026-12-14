@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
-import { deckTrouble, listedProblems, vitalsOf } from "./CommandDeck";
+import { deckTrouble, listedProblems, needFixing, vitalsOf } from "./CommandDeck";
 import { shadowedTautullis } from "@/lib/streams";
 import { STREAMS_PATH } from "@/lib/admin-nav";
 import { LITE_CATALOG } from "@/lib/services/catalog";
@@ -120,11 +120,21 @@ describe("the deck's red tiles", () => {
     const t = deckTrouble([adguard(false), npm(2, 1), portainer(1)]);
     expect(t.attention).toBe(true);
     expect(t.counts.tile).toBe(3);
+    expect(t.fixing).toEqual(["AdGuard Home", "Proxy", "Portainer"]);
     expect(t.problems.map((p) => [p.tone, p.source, p.message])).toEqual([
       ["down", "AdGuard Home", "Protection is off, so nothing is being blocked"],
       ["down", "Proxy", "2 certificates have expired, and a proxy host is offline"],
       ["down", "Portainer", "A container is unhealthy"],
     ]);
+  });
+
+  // #1072: "3 problems" named nothing.
+  it("says whose tiles need fixing, the first few by name", () => {
+    expect(needFixing([])).toBeNull();
+    expect(needFixing(["Prowlarr"])).toBe("Prowlarr needs fixing");
+    expect(needFixing(["Prowlarr", "Scrutiny"])).toBe("Prowlarr and Scrutiny need fixing");
+    expect(needFixing(["Prowlarr", "Scrutiny", "Deluge"])).toBe("Prowlarr, Scrutiny and Deluge need fixing");
+    expect(needFixing(["Prowlarr", "Scrutiny", "Deluge", "Proxy"])).toBe("Prowlarr, Scrutiny and 2 more need fixing");
   });
 
   it("has nothing to say of a tile that isn't red", () => {
