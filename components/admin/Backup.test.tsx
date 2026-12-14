@@ -43,4 +43,20 @@ describe("Backup", () => {
     expect(backupName(at, "UTC")).toBe("ctrlcenter-config-2026-12-07.json");
     expect(backupName(at, "America/Chicago")).toBe("ctrlcenter-config-2026-12-06.json");
   });
+
+  // #960: the question said the config is saved as config.yaml.bak, not that
+  // it takes the place of the copy the Security checklist may be about.
+  it("says an import's copy takes the place of the one there", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <Backup />
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+    await user.upload(screen.getByLabelText("Import configuration file"), new File([JSON.stringify({ apps: [] })], "c.json", { type: "application/json" }));
+    expect((await screen.findByRole("alertdialog")).textContent).toContain("as config.yaml.bak, in place of any copy kept there before");
+  });
 });

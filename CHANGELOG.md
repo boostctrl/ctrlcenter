@@ -71,6 +71,13 @@ here.
   under the figure called the ones not yet sent for download "Approved", so
   the two could disagree. Those rows now say Processing too, and a 4K
   request goes by its 4K copy, as Seerr counts it. (#1072)
+- **An old copy of the config's row says which copy it is, and how to go
+  back to it**: on the Security checklist, `config.yaml.bak` was kept "from
+  before an import or a format change", without saying which; the copies'
+  names weren't links, as the other rows' are; and an import's question
+  didn't say that its copy takes the place of the one the row is about. The
+  row now says which it was, its name leads to how to go back to the copy,
+  and the import says it replaces the copy kept before. (#960)
 - **The Overview's Open checklist goes to the row it's about**: it opened
   Security at its top, and on a phone an old copy of the config's row was
   more than a screen further down. It now scrolls to that row and marks it.

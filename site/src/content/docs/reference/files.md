@@ -46,6 +46,24 @@ To restore it, stop CtrlCenter, put the folder back, and start it again.
 
 Only CtrlCenter's own user can read `config.yaml`, so use `sudo` to open it on the server.
 
+## Go back to an old copy
+
+CtrlCenter keeps a copy of the config whenever something replaces it whole:
+
+- `config.yaml.bak`, from before the last import, or before an upgrade rewrote the file in a newer format. **Admin → Security**'s checklist says which, when it lists the copy.
+- `config.v2.bak.yaml`, from before the upgrade from 2.x to 3.0. [From 2.x to 3.0](/start/upgrading/#from-2x-to-30) says how to go back to 2.x with it.
+
+To go back to `config.yaml.bak`, stop CtrlCenter, put it in place of `config.yaml`, and start it again. Anything changed since it was kept is lost, so keep the current file too:
+
+```bash
+docker compose stop
+sudo cp config/config.yaml config/config.yaml.current
+sudo cp config/config.yaml.bak config/config.yaml
+docker compose start
+```
+
+A copy kept before an upgrade is in the older version's format. That version reads it as it was; this one rewrites it again the next time it starts. To go back to the older version as well, see [Going back](/start/upgrading/#going-back).
+
 ## Keep it in git
 
 `config.yaml` is an ordinary text file, and CtrlCenter keeps your comments when it saves. If you put it in git:

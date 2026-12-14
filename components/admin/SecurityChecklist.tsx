@@ -50,11 +50,16 @@ const ROW_LINK: Record<string, { href: string; external?: boolean }> = {
 };
 const LINK = "font-medium text-ink-90 underline decoration-fg/30 underline-offset-2 hover:decoration-fg/70";
 
-// What each old copy is, for the question before it's deleted (#888).
-const copyMessage = (file: string) =>
+// What each old copy is, for the question before it's deleted (#888), and
+// which config.yaml.bak is, where that's known (#960).
+const copyMessage = (file: string, from?: ChecklistRow["fileFrom"]) =>
   file.startsWith("config.v2.bak")
     ? `It's the 2.x config, kept from the upgrade to go back to 2.x with. Once it's deleted, going back to 2.x needs a backup of your own. CtrlCenter goes on reading config.yaml as before.`
-    : `It's the copy of config.yaml from before the last import or format change, kept to go back to. The next import makes a new one, with the credentials encrypted. CtrlCenter goes on reading config.yaml as before.`;
+    : `It's the copy of config.yaml from before the last ${from === "import" ? "import" : from === "upgrade" ? "upgrade that rewrote it" : "import or upgrade"}, kept to go back to. The next import makes a new one, with the credentials encrypted. CtrlCenter goes on reading config.yaml as before.`;
+
+// Where an old copy's row leads (#960): how to go back to it, as the other
+// rows lead to where they're fixed.
+const copyLink = (file: string) => ({ href: file.startsWith("config.v2.bak") ? DOCS_PLACES.upgradeTo3 : DOCS_PLACES.oldCopies, external: true });
 
 // `onChange`: a copy was deleted, for the page to read what follows from it
 // again (Recent activity, the sidebar's counts).
@@ -73,8 +78,8 @@ export default function SecurityChecklist({ version, onChange }: { version: numb
     requestAnimationFrame(() => summaryRef.current?.focus());
   };
 
-  async function deleteCopy(file: string) {
-    const ok = await confirm({ title: `Delete ${file}?`, message: copyMessage(file), confirmLabel: "Delete", danger: true });
+  async function deleteCopy(file: string, from?: ChecklistRow["fileFrom"]) {
+    const ok = await confirm({ title: `Delete ${file}?`, message: copyMessage(file, from), confirmLabel: "Delete", danger: true });
     if (!ok) return;
     setDeleting(file);
     try {
@@ -143,7 +148,7 @@ export default function SecurityChecklist({ version, onChange }: { version: numb
       </p>
       <ul className="flex flex-col gap-2">
         {rows.map((r) => {
-          const link = ROW_LINK[r.id];
+          const link = ROW_LINK[r.id] ?? (r.file ? copyLink(r.file) : undefined);
           return (
           // Its id is where the Overview's item for it lands (#960).
           <li key={r.id} id={checklistRowId(r.id)} className="flex items-start gap-3 text-sm">
@@ -177,7 +182,7 @@ export default function SecurityChecklist({ version, onChange }: { version: numb
                   // while "Confirm it's you" was still asking.
                   disabled={deleting === r.file}
                   aria-label={`Delete ${r.file}`}
-                  onClick={() => void deleteCopy(r.file!)}
+                  onClick={() => void deleteCopy(r.file!, r.fileFrom)}
                 >
                   Delete
                 </Button>

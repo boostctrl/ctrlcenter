@@ -32,8 +32,10 @@ export type ChecklistRow = {
   // What the row is about, and the state with the fix when there is one.
   title: string;
   detail: string;
-  // An old copy of the config the row offers to delete (#888), by name.
+  // An old copy of the config the row offers to delete (#888), by name, and
+  // for config.yaml.bak what it was kept before (#960).
   file?: string;
+  fileFrom?: "import" | "upgrade";
 };
 
 // `forwarded` is null when the app couldn't tell how the sign-in arrived (#383).
@@ -362,9 +364,16 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
   for (const copy of f.oldCopies ?? []) {
     const v2 = copy.name.startsWith("config.v2.bak");
     const on = new Date(copy.modified).toISOString().slice(0, 10);
+    // Which of the two config.yaml.bak was kept before, where it can be
+    // told (#960): "an import or a format change" left the admin to guess.
     const what = v2
       ? `The 2.x config, kept on ${on} from the upgrade to 3.0 to go back to,`
-      : `The copy of config.yaml kept on ${on} from before an import or a format change,`;
+      : copy.from === "import"
+        ? `The copy of config.yaml kept on ${on} from before an import,`
+        : copy.from === "upgrade"
+          ? `The copy of config.yaml kept on ${on} from before an upgrade rewrote it in a newer format,`
+          : `The copy of config.yaml kept on ${on} from before an import or an upgrade,`;
+    const from = copy.from ? { fileFrom: copy.from } : {};
     const keep = v2 ? "Delete it if you won't go back to 2.x." : "Delete it if you won't go back to that copy; the next import makes a new one.";
     if (copy.plaintext === null) {
       rows.push({
@@ -372,6 +381,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
         level: "warn",
         title: `${copy.name} can't be read`,
         file: copy.name,
+        ...from,
         detail: `${what} isn't a config CtrlCenter can read, so it can't tell whether it holds passwords or keys in plain text. Open it to see. ${keep}`,
       });
       continue;
@@ -387,6 +397,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
       level: "warn",
       title: `${copy.name} holds credentials in plain text`,
       file: copy.name,
+      ...from,
       detail: `${what} holds ${n(k)} in plain text, from before ${k === 1 ? "it was" : "they were"} encrypted, and a copy of the config folder carries ${them}.${twoFactor} ${keep}`,
     });
   }

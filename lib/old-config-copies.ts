@@ -13,13 +13,21 @@
 // the admin presses its button: never on its own.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { configFromText } from "./config";
+import { configFromText, parseConfigYaml } from "./config";
 import { plaintextCredentials } from "./config-crypto";
+import { migrateConfig } from "./config-migrate";
 
 // `plaintext` is null for a copy that can't be read as a config: there's no
 // telling what it holds, so it's said too (#888's try-out). `modified` is
-// when it was written, which tells two 2.x copies apart.
-export type OldCopy = { name: string; plaintext: number | null; twoFactor: number; modified: number };
+// when it was written, which tells two 2.x copies apart. `from`, for
+// config.yaml.bak, is which of the two it was kept before (#960): an
+// upgrade that rewrote the file in a newer format, or an import.
+export type OldCopy = { name: string; plaintext: number | null; twoFactor: number; modified: number; from?: "import" | "upgrade" };
+
+// Which config.yaml.bak is: the file an upgrade rewrote is one the upgrade
+// would change again, as it was kept unchanged; an import's is the config
+// as this version had already written it.
+const keptBefore = (text: string): "import" | "upgrade" => (migrateConfig(parseConfigYaml(text)).changed ? "upgrade" : "import");
 
 // Resolved when asked, as tests point CONFIG_PATH at a scratch folder.
 // turbopackIgnore: a runtime path, not a build input.
@@ -53,7 +61,7 @@ export async function oldConfigCopies(): Promise<OldCopy[]> {
     }
     try {
       const { all, twoFactor } = plaintextCredentials(configFromText(text));
-      if (all > 0) out.push({ name, plaintext: all, twoFactor, modified });
+      if (all > 0) out.push({ name, plaintext: all, twoFactor, modified, ...(V2_COPY.test(name) ? {} : { from: keptBefore(text) }) });
     } catch {
       out.push({ name, plaintext: null, twoFactor: 0, modified });
     }

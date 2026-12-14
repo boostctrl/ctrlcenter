@@ -9,4 +9,5 @@ export const DOCS_PLACES = {
   splitDns: `${DOCS}start/troubleshooting/#every-app-is-down-at-once`,
   ping: `${DOCS}start/troubleshooting/#a-ping-check-is-down`,
   upgradeTo3: `${DOCS}start/upgrading/#from-2x-to-30`,
+  oldCopies: `${DOCS}reference/files/#go-back-to-an-old-copy`,
 } as const;

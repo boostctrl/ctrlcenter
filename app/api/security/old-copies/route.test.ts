@@ -72,6 +72,28 @@ describe("old copies of the config (#888)", () => {
     expect(rows[1].detail).toMatch(/kept on \d{4}-\d{2}-\d{2} from the upgrade to 3\.0/);
   });
 
+  // #960: "from before an import or a format change" left which to guess.
+  it("says which config.yaml.bak is: from before an upgrade, or an import", async () => {
+    const { readConfigInternal } = await import("@/lib/config");
+    const bak = async () => {
+      const facts = await checklist.collectSecurityFacts(await readConfigInternal(), { sessions: false });
+      return checklist.securityChecklist(facts).find((r) => r.file === "config.yaml.bak")!;
+    };
+    // A file an upgrade rewrote: the older format, which it would change again.
+    expect((await copies.oldConfigCopies()).find((c) => c.name === "config.yaml.bak")?.from).toBe("upgrade");
+    expect(await bak()).toMatchObject({ fileFrom: "upgrade", detail: expect.stringMatching(/from before an upgrade rewrote it in a newer format,/) });
+    // A file this version wrote, as an import keeps it.
+    await put(
+      "config.yaml.bak",
+      YAML.dump({ schemaVersion: 3, integrations: [{ id: "s", type: "sonarr", name: "Sonarr", url: "http://sonarr.lan", apiKey: "abc123" }] })
+    );
+    expect((await copies.oldConfigCopies()).find((c) => c.name === "config.yaml.bak")?.from).toBe("import");
+    expect(await bak()).toMatchObject({ fileFrom: "import", detail: expect.stringMatching(/from before an import,/) });
+    // The 2.x copies are what they are.
+    expect((await copies.oldConfigCopies()).find((c) => c.name === "config.v2.bak.yaml")?.from).toBeUndefined();
+    await put("config.yaml.bak", OLD);
+  });
+
   it("is for an admin who has just confirmed it's them", async () => {
     const member = await memberSession("sam");
     expect((await remove("config.yaml.bak", member)).status).toBe(401);

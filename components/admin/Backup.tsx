@@ -92,7 +92,9 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
         "replaces your entire configuration: apps, bookmarks, boards, " +
         "settings, announcements and themes. The accounts here stay as they are, and any it has that " +
         "aren't here are added. Your current configuration is first saved beside " +
-        "the config file as config.yaml.bak, so you can restore it." +
+        // It replaces the copy the Security checklist may be warning about
+        // (#960), which the question didn't say.
+        "the config file as config.yaml.bak, in place of any copy kept there before, so you can restore it." +
         notesClause,
       confirmLabel: "Replace configuration",
       danger: true,
@@ -161,7 +163,7 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
 
       <Card
         title="Import"
-        intro="Replace the whole configuration with an exported file. What you have now is first saved beside the config file as config.yaml.bak."
+        intro="Replace the whole configuration with an exported file. What you have now is first saved beside the config file as config.yaml.bak, in place of any copy kept there before."
       >
         <div>
           <Button variant="ghost" type="button" onClick={() => fileRef.current?.click()}>
