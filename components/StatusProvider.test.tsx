@@ -37,3 +37,42 @@ describe("an app tile's status dot", () => {
     expect(screen.queryByRole("img", { name: /Online|Offline/ })).toBeNull();
   });
 });
+
+// #1071 put a keyword or JSON check's miss in the dot's tooltip, over the
+// code, for everyone: what the household sees there is #1075's question.
+describe("a down dot's tooltip", () => {
+  const stub = () =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          checkedAt: Date.now(),
+          results: [
+            { id: "wiki", up: false, status: 200, ms: 30, reason: "Keyword not found" },
+            { id: "nas", up: false, status: null, ms: 3, reason: "Connection refused" },
+          ],
+        })
+      )
+    );
+  const dots = (isAdmin?: boolean) =>
+    render(
+      <StatusProvider isAdmin={isAdmin}>
+        <StatusDot id="wiki" />
+        <StatusDot id="nas" />
+      </StatusProvider>
+    );
+
+  it("gives an admin the reason over the code", async () => {
+    stub();
+    dots(true);
+    expect((await screen.findByRole("img", { name: "Not working" })).getAttribute("title")).toBe("Not working · Keyword not found");
+    expect(screen.getByRole("img", { name: "Unreachable" }).getAttribute("title")).toBe("Unreachable · Connection refused");
+  });
+
+  it("gives anyone else what it gave before: the code, or the reason without one", async () => {
+    stub();
+    dots();
+    expect((await screen.findByRole("img", { name: "Not working" })).getAttribute("title")).toBe("Not working · HTTP 200");
+    expect(screen.getByRole("img", { name: "Unreachable" }).getAttribute("title")).toBe("Unreachable · Connection refused");
+  });
+});

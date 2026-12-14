@@ -15,6 +15,8 @@ import { useNow } from "./useNow";
 import { usePolling } from "./usePolling";
 
 const StatusContext = createContext<Map<string, AppStatus> | null>(null);
+// Whether the viewer is an admin, for how much a dot's tooltip says.
+const AdminContext = createContext(false);
 // The site's incident announcements (#767), for the summaries to name one
 // in force.
 const IncidentsContext = createContext<readonly StatusAnnouncement[]>([]);
@@ -31,14 +33,16 @@ const POLL_MS = 60_000;
 // Polls /api/status and exposes the latest results by app id. Wraps the whole
 // page (header status row + per-app dots) so a single fetch backs every
 // indicator; pass enabled={false} to skip polling when status checks are off or
-// there are no apps to monitor.
+// there are no apps to monitor. `isAdmin`: the viewer is one (StatusDot).
 export function StatusProvider({
   enabled = true,
   incidents = [],
+  isAdmin = false,
   children,
 }: {
   enabled?: boolean;
   incidents?: readonly StatusAnnouncement[];
+  isAdmin?: boolean;
   children: ReactNode;
 }) {
   const [statuses, setStatuses] = useState<Map<string, AppStatus>>(new Map());
@@ -57,7 +61,9 @@ export function StatusProvider({
 
   return (
     <StatusContext.Provider value={statuses}>
-      <IncidentsContext.Provider value={incidents}>{children}</IncidentsContext.Provider>
+      <AdminContext.Provider value={isAdmin}>
+        <IncidentsContext.Provider value={incidents}>{children}</IncidentsContext.Provider>
+      </AdminContext.Provider>
     </StatusContext.Provider>
   );
 }
@@ -74,17 +80,24 @@ export function useStatuses(): Map<string, AppStatus> | null {
 // and "Offline".
 export function StatusDot({ id }: { id: string }) {
   const statuses = useContext(StatusContext);
+  const isAdmin = useContext(AdminContext);
   const status = statuses?.get(id);
   if (!status) return null;
 
   const words = inPlainWords(status);
+  // Why it's down: an admin reads a keyword or JSON check's miss over the
+  // code it got (#1071). Everyone else reads what they did before, the code
+  // first, while what the household sees here is the maintainer's to say
+  // (#1075).
+  const why =
+    status.reason && (isAdmin || !status.status) ? ` · ${status.reason}` : status.status ? ` · HTTP ${status.status}` : "";
   const title = status.up
     ? status.warning
       ? `${words} · ${status.warning}`
       : `${words}${status.status ? ` · HTTP ${status.status}` : ""}${status.untimed ? "" : ` · ${status.ms}ms`}`
     : status.maintenance
       ? words
-      : `${words}${status.reason ? ` · ${status.reason}` : status.status ? ` · HTTP ${status.status}` : ""}`;
+      : `${words}${why}`;
   // Up with a warning (a certificate near expiry, #294) shows amber; down for
   // maintenance (#293) a sky ring.
   const warn = status.up && Boolean(status.warning);
