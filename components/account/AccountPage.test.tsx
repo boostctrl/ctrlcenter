@@ -389,6 +389,59 @@ describe("My account: one page for your own settings (#638)", () => {
     onLine.mockRestore();
   });
 
+  // The try-out of #1043: the line stood over the page whatever it said,
+  // see-through, 106px over a phone's bottom bar and over half of Make my
+  // board; and Save now said nothing when the account answered an error.
+  it("stays in sight only while there's something to see, opaque, and says when Save now couldn't save", async () => {
+    const user = userEvent.setup();
+    mount({ section: "preferences" });
+    const line = () => within(document.getElementById("you-panel-preferences")!).getByRole("status").parentElement!;
+    // In step: at the section's foot, covering nothing.
+    expect(line().className).not.toMatch(/\bsticky\b/);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "down" }, { status: 503 })));
+    await user.type(within(panel("Preferences")).getByRole("combobox", { name: "Time zone" }), "Asia/Tokyo");
+    await waitFor(() => within(line()).getByText(/Not saved to your account yet: a change to Preferences/), { timeout: 3000 });
+    // Waiting: in sight as the page scrolls, and nothing shows through it.
+    expect(line().className).toMatch(/\bsticky\b/);
+    expect(line().className).toContain("bg-[color:var(--background)]");
+    expect(line().className).not.toMatch(/backdrop-blur|_88%/);
+    // Its words wrap evenly.
+    expect(within(line()).getByRole("status").className).toContain("text-balance");
+    // Save now, while the account answers with an error, says so.
+    await user.click(within(line()).getByRole("button", { name: "Save now" }));
+    await waitFor(() =>
+      expect(within(line()).getByRole("status").textContent).toBe(
+        "Couldn't save just now: a change to Preferences is kept in this browser, and sent when it can be"
+      )
+    );
+    // Once it's saved, a moment's word, and back to the foot.
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));
+    await user.click(within(line()).getByRole("button", { name: "Save now" }));
+    await waitFor(() => expect(within(line()).getByRole("status").textContent).toBe("Saved to your account just now"));
+    expect(line().className).toMatch(/\bsticky\b/);
+    await waitFor(() => expect(line().className).not.toMatch(/\bsticky\b/), { timeout: 6000 });
+    expect(within(line()).getByRole("status").textContent).toBe("Saved to your account · follows you to every device");
+  }, 15_000);
+
+  // WCAG 2.4.11: on Your dashboard, 14 of 53 Tab stops ended partly under
+  // the line, and 6 entirely.
+  it("keeps what the keyboard reaches clear of the line while it's in sight", async () => {
+    const user = userEvent.setup();
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return { height: this.hidden || this.closest("[hidden]") ? 0 : 60 } as DOMRect;
+    });
+    mount({ section: "preferences" });
+    expect(document.documentElement.style.scrollPaddingBottom).toBe("");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "down" }, { status: 503 })));
+    await user.type(within(panel("Preferences")).getByRole("combobox", { name: "Time zone" }), "Asia/Tokyo");
+    await waitFor(() => expect(document.documentElement.style.scrollPaddingBottom).toBe("68px"), { timeout: 3000 });
+    // Saved, the line goes back to the section's foot, and so does the room kept for it.
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(document.documentElement.style.scrollPaddingBottom).toBe(""), { timeout: 6000 });
+    rect.mockRestore();
+  }, 15_000);
+
   it("says it's signed out when the session ended elsewhere, not that it'll send", async () => {
     const user = userEvent.setup();
     mount({ section: "preferences" });

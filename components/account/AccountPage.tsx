@@ -448,7 +448,10 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
               id={`you-panel-${s.id}`}
               aria-labelledby={`you-title-${s.id}`}
               hidden={s.id !== active}
-              className="glass-card flex flex-col px-5 pt-6 hover:transform-none sm:px-7 sm:pt-7"
+              // It doesn't lift under the pointer: hover:transform-none lost
+              // to .glass-card:hover, and a save line stuck to the foot of
+              // the screen rose 2px off it, the rows under it showing below.
+              className="glass-card flex flex-col px-5 pt-6 [--surface-lift:0px] sm:px-7 sm:pt-7"
             >
               <button
                 type="button"
@@ -570,33 +573,113 @@ function changeTo(ids: SyncedSection[]): { words: string; many: boolean } {
   return { words: `changes to ${names.slice(0, -1).join(", ")} and ${names.at(-1)}`, many: true };
 }
 
+// The save lines that stick, each with the room it takes at the foot of the
+// screen: its height, and above a phone's bottom bar, that too. The page's
+// scroll padding is the most of them, so a control the keyboard reaches is
+// scrolled clear of the line, not left under it (WCAG 2.4.11): on Your
+// dashboard, 14 of 53 Tab stops ended partly under it, and 6 entirely.
+const stuckBars = new Map<HTMLElement, number>();
+function padForStuckBars() {
+  const room = Math.max(0, ...stuckBars.values());
+  const root = document.documentElement.style;
+  if (room > 0) root.setProperty("scroll-padding-bottom", `${Math.ceil(room) + 8}px`);
+  else root.removeProperty("scroll-padding-bottom");
+}
+function useClearOfFocus(ref: { current: HTMLElement | null }, sticks: boolean) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !sticks) return;
+    // A section out of sight has a line of no height.
+    const measure = () => {
+      const height = el.getBoundingClientRect().height;
+      stuckBars.set(el, height > 0 ? height + (parseFloat(getComputedStyle(el).bottom) || 0) : 0);
+      padForStuckBars();
+    };
+    measure();
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    watch?.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      watch?.disconnect();
+      window.removeEventListener("resize", measure);
+      stuckBars.delete(el);
+      padForStuckBars();
+    };
+  }, [ref, sticks]);
+}
+
+// How long "Saved" stays in sight once a change has reached the account,
+// and Save now's word on what it did.
+const SETTLED_MS = 4000;
+
 // One line for the page, in sight wherever the open section is scrolled to
 // (#1043): it was at the foot of each section, some 1,300px down Look, and
 // said the same under each, a Look change offline making Preferences "not
-// saved" too. It names the sections a change is waiting in.
+// saved" too. It names the sections a change is waiting in. It stays in
+// sight only while there's something to see, a change on its way, kept
+// here, or not kept, and a moment after it's saved; in step, it sits at the
+// foot of the section, where it covers nothing: on a phone it stood some
+// 106px over the bottom bar, and at the top of Your dashboard it covered
+// half of Make my board.
 function SaveBar({ signedIn, ownHere }: { signedIn: boolean; ownHere: boolean }) {
   const { state, tooLarge, waiting: left, replaced } = useAccountSyncStatus();
   const pending = changeTo(sectionsOf(left.keys.filter((k) => !left.kept.includes(k))));
   const kept = changeTo(sectionsOf(left.kept));
-  // A moment's word that Save now did what it says.
-  const [justSaved, setJustSaved] = useState(false);
+  // A moment's word on what Save now did: saved, or not just now (it said
+  // nothing when the account answered with an error).
+  const [said, setSaid] = useState<"saved" | "failed" | null>(null);
   const clear = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(clear.current), []);
-  const trouble = signedIn && !ownHere && troubled(state);
+  // A change just saved: the line says so a moment before it goes back to
+  // the section's foot.
+  const [settled, setSettled] = useState(false);
+  const was = useRef(state);
+  useEffect(() => {
+    const from = was.current;
+    was.current = state;
+    if (state !== "saved" || (from !== "saving" && from !== "unsent")) return;
+    setSettled(true);
+    const t = setTimeout(() => setSettled(false), SETTLED_MS);
+    return () => {
+      clearTimeout(t);
+      setSettled(false);
+    };
+  }, [state]);
+  const synced = signedIn && !ownHere;
+  const failed = said === "failed" && state === "unsent";
+  const trouble = synced && (troubled(state) || (failed && !offline()));
   // Offered only with a change to send (#1049). Held with aria-disabled,
   // not disabled, so focus stays on it once what it sent is saved.
   const waiting = state === "unsent" || state === "saving";
+  const sticks = synced && ((state !== "saved" && state !== "checking") || said !== null || settled);
+  const bar = useRef<HTMLDivElement>(null);
+  useClearOfFocus(bar, sticks);
+  const isAre = pending.many ? "are" : "is";
   return (
-    <div className="sticky bottom-0 z-10 -mx-5 flex min-h-14 flex-wrap items-center justify-between gap-3 rounded-b-[var(--surface-radius)] border-t border-fg/10 bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-5 py-3 text-sm backdrop-blur-md max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:-mx-7 sm:px-7">
-      <span className={trouble ? "text-status-down" : "text-ink-60"} role="status">
+    <div
+      ref={bar}
+      className={`-mx-5 flex min-h-14 flex-wrap items-center justify-between gap-3 rounded-b-[var(--surface-radius)] border-t border-fg/10 px-5 py-3 text-sm sm:-mx-7 sm:px-7 ${
+        // Opaque, in the card's tint over the page's color: what's under it
+        // showed through, its text over the line's.
+        sticks
+          ? "sticky bottom-0 z-10 bg-[color:var(--background)] bg-[image:linear-gradient(var(--surface-bg),var(--surface-bg))] max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))]"
+          : ""
+      }`}
+    >
+      {/* Wrapped evenly: the error's line left "be" alone on a second line. */}
+      <span className={`text-balance ${trouble ? "text-status-down" : "text-ink-60"}`} role="status">
         {signedIn && ownHere
           ? "Saved in this browser only · it keeps its own settings"
           : signedIn
-            ? justSaved && state === "saved"
+            ? said === "saved" && state === "saved"
               ? "Saved to your account just now"
+              : failed
+                ? offline()
+                  ? `Couldn't save just now, as you're offline: ${left.keys.length ? `${pending.words} ${isAre}` : "it's"} kept in this browser, and sent when you're back`
+                  : `Couldn't save just now: ${left.keys.length ? `${pending.words} ${isAre}` : "it's"} kept in this browser, and sent when it can be`
               : state === "unsent" && offline()
                 ? left.keys.length
-                  ? `You're offline: ${pending.words} ${pending.many ? "are" : "is"} kept in this browser, and sent when you're back`
+                  ? `You're offline: ${pending.words} ${isAre} kept in this browser, and sent when you're back`
                   : "You're offline: kept in this browser, and sent when you're back"
                 : state === "unsent" && left.keys.length
                   ? `Not saved to your account yet: ${pending.words}, kept in this browser, and sent when it can be`
@@ -627,8 +710,8 @@ function SaveBar({ signedIn, ownHere }: { signedIn: boolean; ownHere: boolean })
             if (!waiting) return;
             const done = await flushAccountPrefs();
             clearTimeout(clear.current);
-            setJustSaved(done === "ok");
-            clear.current = setTimeout(() => setJustSaved(false), 4000);
+            setSaid(done === "ok" ? "saved" : done === "failed" ? "failed" : null);
+            clear.current = setTimeout(() => setSaid(null), SETTLED_MS);
           }}
           className={`${buttonClasses("ghost", "sm")} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
         >
