@@ -167,25 +167,28 @@ describe("Integrations: the cards (#586)", () => {
     // jsdom draws nothing, so it has nothing to scroll.
     Element.prototype.scrollIntoView = () => {};
     const hd = integrationSchema.parse({ id: "sonarr", type: "sonarr", name: "Sonarr", url: "http://sonarr.lan:8989", apiKey: SECRET_PLACEHOLDER });
+    // A third, turned off, which the total doesn't add up.
+    const old = integrationSchema.parse({ id: "sonarr-old", type: "sonarr", name: "Old Sonarr", url: "http://old.lan:8989", enabled: false });
     const arr = (id: string, label: string) =>
       ({ ...base, id, type: "sonarr", label, data: { upcoming: [], recent: [], health: [] } }) as unknown as MonitorEntry;
-    mount([sonarr, nas, hd], <IntegrationsPage snapshot={[arr("sonarr-4k", "Sonarr 4K"), SNAPSHOT[1], arr("sonarr", "Sonarr")]} />);
-    expect(cards()).toHaveLength(3);
+    const off = { ...base, id: "sonarr-old", type: "sonarr", label: "Old Sonarr", enabled: false, data: null } as unknown as MonitorEntry;
+    mount([sonarr, nas, hd, old], <IntegrationsPage snapshot={[arr("sonarr-4k", "Sonarr 4K"), SNAPSHOT[1], arr("sonarr", "Sonarr"), off]} />);
+    expect(cards()).toHaveLength(4);
     await user.click(screen.getByRole("button", { name: /^Library/ }));
     expect([...cards()].sort()).toEqual(["Sonarr", "Sonarr 4K"]);
     expect(screen.getByRole("button", { name: "Library 2" }).getAttribute("aria-pressed")).toBe("true");
     // Drawn as the one chosen, and All not.
     expect(screen.getByRole("button", { name: "Library 2" }).className).toContain("bg-fg/10");
-    expect(screen.getByRole("button", { name: "All 3" }).className).not.toContain("bg-fg/10");
+    expect(screen.getByRole("button", { name: "All 4" }).className).not.toContain("bg-fg/10");
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Library" })));
     // Its chip holds the row's one Tab stop, and the arrows reach it (#1087).
     const row = screen.getByRole("group", { name: "Show" });
     expect(within(row).getAllByRole("button").filter((b) => b.tabIndex === 0).map((b) => b.textContent)).toEqual(["Library 2"]);
-    within(row).getByRole("button", { name: "All 3" }).focus();
+    within(row).getByRole("button", { name: "All 4" }).focus();
     await user.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Library 2" }));
-    await user.click(screen.getByRole("button", { name: "All 3" }));
-    expect(cards()).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "All 4" }));
+    expect(cards()).toHaveLength(4);
     expect(screen.queryByRole("button", { name: "Library 2" })).toBeNull();
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });

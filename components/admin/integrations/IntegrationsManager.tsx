@@ -440,12 +440,12 @@ export default function IntegrationsManager({
     };
   });
   const problems = cards.filter((c) => c.problem).length;
-  // Every card, the red and amber ones, or the kinds a deck total adds up
+  // Every card, the red and amber ones, or the ones a deck total adds up
   // (#797), under that total's name.
-  type View = "all" | "problems" | { label: string; kinds: readonly ServiceId[] };
+  type View = "all" | "problems" | { label: string; ids: readonly string[] };
   const [view, setView] = useState<View>("all");
   const inView = (c: (typeof cards)[number]) =>
-    view === "all" ? true : view === "problems" ? c.problem : view.kinds.includes(c.integration.type);
+    view === "all" ? true : view === "problems" ? c.problem : view.ids.includes(c.integration.id);
   // Opened at ?show=problems, from the Overview's rows (#936): Problems on.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- once, from the address it opened at
@@ -467,7 +467,7 @@ export default function IntegrationsManager({
   // and the arrows within them (#1087), as ChipGroup's.
   const viewRove = useRovingFocus();
   const showProblems = () => showView("problems");
-  const showKinds = (label: string, kinds: readonly ServiceId[]) => showView({ label, kinds });
+  const showSums = (label: string, ids: readonly string[]) => showView({ label, ids });
   // The card last opened stays whatever the view (rule 5 of #585).
   const [pinned, setPinned] = useState<string | null>(null);
   const shown = cards.filter((c) => inView(c) || c.integration.id === openId || c.integration.id === pinned);
@@ -1045,9 +1045,9 @@ export default function IntegrationsManager({
               [
                 ["all", "all", `All ${cards.length}`],
                 ["problems", "problems", `Problems ${problems}`],
-                // A deck total's kinds, while they're shown (#797).
+                // The ones a deck total adds up, while they're shown (#797).
                 ...(typeof view === "object"
-                  ? [["kinds", view, `${view.label} ${cards.filter((c) => view.kinds.includes(c.integration.type)).length}`] as const]
+                  ? [["sums", view, `${view.label} ${cards.filter((c) => view.ids.includes(c.integration.id)).length}`] as const]
                   : []),
               ] as const
             ).map(([id, to, text]) => (
@@ -1083,7 +1083,7 @@ export default function IntegrationsManager({
       {target?.kind === "new" && !target.at && editorNode}
 
       <div data-steps-aside>
-        <CommandDeck snapshot={live} now={now} onShowProblems={showProblems} onShowKinds={showKinds} />
+        <CommandDeck snapshot={live} now={now} onShowProblems={showProblems} onShowSums={showSums} />
       </div>
 
       {/* The cards, up to three across (the admin's own width allows no

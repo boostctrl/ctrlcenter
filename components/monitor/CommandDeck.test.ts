@@ -301,6 +301,14 @@ describe("the totals with the lighter integrations", () => {
     });
   });
 
+  // #797's review: two Pi-holes, one not saying its queries, and an
+  // AdGuard read "DNS queries 3" over the two it added up.
+  it("opens the cards of the ones it adds up, not every one of their kinds", () => {
+    const main = { ...lite("pihole", { "Queries today": 3000, Blocked: 30 }), id: "pihole-main" } as MonitorEntry;
+    const quiet = { ...lite("pihole", {}), id: "pihole-garage" } as MonitorEntry;
+    expect(vital([adguard(1000, 0.1), main, quiet], "DNS queries")).toMatchObject({ value: "4000", sums: ["adguard", "pihole-main"] });
+  });
+
   it("shows DNS queries for a Pi-hole alone, and says when its blocking is off", () => {
     expect(vital([lite("pihole", { "Queries today": 500, Blocked: 12 })], "DNS queries")).toMatchObject({ value: "500", sub: "12% blocked", href: "/admin/integrations/pihole" });
     expect(vital([lite("pihole", { "Queries today": 500, Blocked: 0 }, ["Blocking is off"])], "DNS queries")).toMatchObject({ sub: "Protection off", tone: "down" });
@@ -309,7 +317,7 @@ describe("the totals with the lighter integrations", () => {
   it("adds Transmission's and Deluge's speeds to qBittorrent's", () => {
     const deluge = lite("deluge", { Down: 2_000_000, Up: 500_000, Downloading: 2 });
     const both = vital([qbit(1_000_000, 500_000, 1), deluge], "Downloads");
-    expect(both).toMatchObject({ value: `↓ ${vital([qbit(3_000_000, 0, 0)], "Downloads")!.value.slice(2)}`, sums: ["qbittorrent", "transmission", "deluge"] });
+    expect(both).toMatchObject({ value: `↓ ${vital([qbit(3_000_000, 0, 0)], "Downloads")!.value.slice(2)}`, sums: ["qbittorrent", "deluge"] });
     expect(both!.sub).toMatch(/ · 3 downloading$/);
     // Its trend is qBittorrent's alone, which would end somewhere else.
     expect(both!.trend).toBeUndefined();
@@ -339,10 +347,13 @@ describe("where a total leads", () => {
     });
   });
 
-  it("says the kinds it adds up, two or more of them, rather than the first's page", () => {
+  it("says the ones it adds up, two or more of them, rather than the first's page", () => {
     expect(library([arr("sonarr", "sonarr"), arr("sonarr-4k", "sonarr"), arr("radarr", "radarr")])).toMatchObject({
       href: "/admin/integrations",
-      sums: ["sonarr", "radarr"],
+      sums: ["sonarr", "sonarr-4k", "radarr"],
     });
+    // One not answering, or turned off, isn't among them (#797's review).
+    const off = { ...arr("sonarr-old", "sonarr"), data: null, enabled: false } as MonitorEntry;
+    expect(library([arr("sonarr", "sonarr"), off, arr("radarr", "radarr")])!.sums).toEqual(["sonarr", "radarr"]);
   });
 });

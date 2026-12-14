@@ -106,17 +106,18 @@ describe("a total of several", () => {
 
   it("shows their cards when pressed, by mouse or keyboard", async () => {
     const show = vi.fn();
-    render(<CommandDeck snapshot={[arr("Sonarr"), arr("Sonarr 4K")]} now={0} onShowKinds={show} />);
+    render(<CommandDeck snapshot={[arr("Sonarr"), arr("Sonarr 4K")]} now={0} onShowSums={show} />);
     const total = screen.getByRole("button", { name: /^Library/ });
     await userEvent.click(total);
-    expect(show).toHaveBeenCalledWith("Library", ["sonarr", "radarr"]);
+    // The ones it adds up, by id.
+    expect(show).toHaveBeenCalledWith("Library", ["Sonarr", "Sonarr 4K"]);
     total.focus();
     await userEvent.keyboard("{Enter}");
     expect(show).toHaveBeenCalledTimes(2);
   });
 
   it("links one service's total to its page", () => {
-    render(<CommandDeck snapshot={[arr("sonarr")]} now={0} onShowKinds={() => {}} />);
+    render(<CommandDeck snapshot={[arr("sonarr")]} now={0} onShowSums={() => {}} />);
     expect(screen.getByRole("link", { name: /^Library/ }).getAttribute("href")).toBe("/admin/integrations/sonarr");
   });
 });
