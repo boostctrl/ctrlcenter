@@ -6,7 +6,7 @@ import type { CustomTheme } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
 import { DESIGN_NAMES } from "./theme-builder/constants";
 import { useThemeDraft, type ThemeDraft } from "./theme-builder/useThemeDraft";
-import { OptionCard } from "./theme-builder/OptionCard";
+import { OptionCard, OptionGrid } from "./theme-builder/OptionCard";
 import { ThemeTile } from "./theme-builder/ThemeTile";
 import ThemeEditor, { ModeSwitch } from "./theme-builder/ThemeEditor";
 import type { Mode } from "./prefs/themeApply";
@@ -207,7 +207,7 @@ export default function ThemeBuilder({
         </span>
         {/* A named group around a plain list: the group's role on the list
             itself would leave its items orphaned. */}
-        <div role="group" aria-labelledby={packsLabel}>
+        <OptionGrid labelledBy={packsLabel}>
         <ul className={grid}>
           {packs.map((p) => {
             const o: Open = { kind: "pack", key: packKey(p) };
@@ -234,7 +234,7 @@ export default function ThemeBuilder({
             );
           })}
         </ul>
-        </div>
+        </OptionGrid>
       </div>
 
       {!packsOnly && <YourThemes d={d} labelId={savedLabel} grid={grid} isOpen={isOpen} press={press} editorFor={editorFor} />}
@@ -315,7 +315,7 @@ function YourThemes({
           None yet. Change a theme above and save it as yours, paste a code, or import a file from another browser.
         </p>
       ) : (
-        <div role="group" aria-labelledby={labelId}>
+        <OptionGrid labelledBy={labelId}>
         <ul className={grid}>
           {customThemes.map((t: CustomTheme) => {
             const o: Open = { kind: "saved", id: t.id };
@@ -341,7 +341,7 @@ function YourThemes({
             );
           })}
         </ul>
-        </div>
+        </OptionGrid>
       )}
       {/* Two of your themes can share a name (an import keeps any that
           differ); Save overwrites by id, so it's only a nudge (#144). */}

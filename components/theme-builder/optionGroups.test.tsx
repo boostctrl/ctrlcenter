@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { PrefsProvider, type DefaultTheme } from "@/components/PrefsProvider";
 import { BASE_THEMES, BUNDLED_BACKGROUNDS, DESIGNS, THEME_PACKS } from "@/lib/theme";
@@ -12,6 +13,7 @@ import DesignTab from "./DesignTab";
 import FontTab from "./FontTab";
 import SceneTab from "./SceneTab";
 import ThemeBuilder from "../ThemeBuilder";
+import { OptionCard, OptionGrid } from "./OptionCard";
 
 // Every grid of option tiles is a named group (#350), so a screen reader
 // hears the heading that names the set before its buttons: the Scene tab's
@@ -125,5 +127,90 @@ describe("the theme builder's option grids are named groups (#350)", () => {
     const patterns = screen.getByRole("group", { name: "Pattern" });
     expect(tiles(patterns)).toHaveLength(BUNDLED_BACKGROUNDS.length + 1);
     expect(within(patterns).getByRole("button", { name: /^None/ })).toBeTruthy();
+  });
+});
+
+// #795: each tile was a Tab stop of its own, and the arrows did nothing.
+describe("an option grid is one Tab stop, with the arrows inside it", () => {
+  it("puts the stop on the chosen tile and moves with the arrows", async () => {
+    const user = userEvent.setup();
+    renderTab((d) => <DesignTab d={d} />);
+    const group = screen.getByRole("group", {
+      name: "How cards & panels are drawn — the surface style of your dark theme.",
+    });
+    const all = tiles(group);
+    const chosen = all.find((b) => b.getAttribute("aria-pressed") === "true")!;
+    expect(all.filter((b) => b.tabIndex === 0)).toEqual([chosen]);
+    expect(document.getElementById(group.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Arrow keys move between them."
+    );
+    chosen.focus();
+    const at = all.indexOf(chosen);
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(all[at + 1]);
+    expect(all[at + 1].tabIndex).toBe(0);
+    expect(chosen.tabIndex).toBe(-1);
+    // Moving doesn't choose: Enter does.
+    expect(all[at + 1].getAttribute("aria-pressed")).toBe("false");
+    await user.keyboard("{End}");
+    expect(document.activeElement).toBe(all[all.length - 1]);
+    // A grid stops at its end rather than going round.
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(all[all.length - 1]);
+    await user.keyboard("{Enter}");
+    expect(all[all.length - 1].getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("goes up and down by the rows on screen", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <span id="grid-name">Six</span>
+        <OptionGrid labelledBy="grid-name">
+          {["a", "b", "c", "d", "e", "f"].map((n) => (
+            <OptionCard key={n} name={n} onClick={() => {}}>
+              <span />
+            </OptionCard>
+          ))}
+        </OptionGrid>
+      </>
+    );
+    // Three across: a b c over d e f, 100px squares. Actions rather than
+    // choices, as palettes are: no pressed state.
+    const all = within(screen.getByRole("group", { name: "Six" })).getAllByRole("button");
+    all.forEach((b, i) => {
+      const left = (i % 3) * 110;
+      const top = Math.floor(i / 3) * 110;
+      b.getBoundingClientRect = () => ({ left, top, width: 100, height: 100, right: left + 100, bottom: top + 100, x: left, y: top, toJSON() {} });
+    });
+    all[1].focus();
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(all[4]);
+    // Nothing below the last row.
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(all[4]);
+    await user.keyboard("{ArrowLeft}{ArrowUp}");
+    expect(document.activeElement).toBe(all[0]);
+  });
+
+  it("leaves a theme's editor open in the gallery to its own grids", async () => {
+    const user = userEvent.setup();
+    renderTab(() => <ThemeBuilder packs={THEME_PACKS} />);
+    const packs = () => screen.getByRole("group", { name: "The site's themes" });
+    await user.click(within(packs()).getByRole("button", { name: /^Mariana/ }));
+    await user.click(screen.getByRole("button", { name: "Edit Mariana" }));
+    const editor = screen.getByRole("region", { name: "Editing Mariana" });
+    await user.click(within(editor).getByRole("tab", { name: "Scene" }));
+    // The gallery keeps one stop among its own tiles, the editor's aside.
+    const own = tiles(packs()).filter((b) => !editor.contains(b));
+    expect(own).toHaveLength(THEME_PACKS.length);
+    expect(own.filter((b) => b.tabIndex === 0)).toEqual([within(packs()).getByRole("button", { name: /^Mariana/ })]);
+    // An arrow in one of the editor's grids moves there, and only there.
+    const row = within(editor).getByRole("group", { name: SCENE_ROWS[0].name });
+    const scenes = tiles(row);
+    scenes[0].focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(scenes[1]);
+    expect(own.filter((b) => b.tabIndex === 0)).toHaveLength(1);
   });
 });

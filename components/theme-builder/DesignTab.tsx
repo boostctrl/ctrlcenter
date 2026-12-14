@@ -1,7 +1,7 @@
 "use client";
 
 import { DESIGNS } from "@/lib/theme";
-import { OptionCard } from "./OptionCard";
+import { OptionCard, OptionGrid } from "./OptionCard";
 import type { ThemeDraft } from "./useThemeDraft";
 
 export default function DesignTab({ d }: { d: ThemeDraft }) {
@@ -24,11 +24,7 @@ export default function DesignTab({ d }: { d: ThemeDraft }) {
         How cards &amp; panels are drawn — the surface style of your{" "}
         {editMode} theme.
       </p>
-      <div
-        role="group"
-        aria-labelledby="tb-design-pick"
-        className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
-      >
+      <OptionGrid labelledBy="tb-design-pick" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {DESIGNS.map((d) => (
           <OptionCard
             key={d.id}
@@ -53,7 +49,7 @@ export default function DesignTab({ d }: { d: ThemeDraft }) {
             </span>
           </OptionCard>
         ))}
-      </div>
+      </OptionGrid>
     </div>
   );
 }

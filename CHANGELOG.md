@@ -226,6 +226,12 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **Theme, scene and palette tiles are one Tab stop a set**: each theme,
+  scene, palette, design, font and wallpaper pattern was a Tab stop of its
+  own, so getting past the 25 scenes took 25 presses, and the arrow keys
+  scrolled the page. Tab now stops once in each set, on the one chosen; the
+  arrow keys move between the tiles, up and down by the rows on screen, and
+  Enter or Space picks one. (#795)
 - **A segmented choice is one Tab stop, and the arrow keys move along it**:
   each option of a choice such as Mode, Density or "Counts as up when" was a
   Tab stop of its own, and the arrow keys did nothing or scrolled the page.

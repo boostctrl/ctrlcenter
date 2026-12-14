@@ -10,7 +10,7 @@ import {
 } from "@/lib/theme";
 import { ChipGroup } from "../ChipGroup";
 import { buttonClasses } from "@/lib/buttons";
-import { OptionCard } from "./OptionCard";
+import { OptionCard, OptionGrid } from "./OptionCard";
 import { SectionHeading } from "./SectionHeading";
 import { SCENE_ROWS } from "./sceneFamilies";
 import { scenePreview } from "./scenePreview";
@@ -163,11 +163,7 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
                 </span>
                 <span className="text-[10px] text-ink-40">{row.description}</span>
               </div>
-              <div
-                role="group"
-                aria-labelledby={labelId}
-                className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
-              >
+              <OptionGrid labelledBy={labelId} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                 {row.scenes.map((s) => (
                   <OptionCard
                     key={s.id}
@@ -181,7 +177,7 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
                     {swatch(s.id)}
                   </OptionCard>
                 ))}
-              </div>
+              </OptionGrid>
             </div>
           );
         })}

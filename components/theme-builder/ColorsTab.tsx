@@ -5,7 +5,7 @@ import { BASE_THEMES, DEFAULT_SEMANTIC, SEMANTIC_FIELDS } from "@/lib/theme";
 import type { ModeColors } from "@/lib/theme";
 import { buttonClasses } from "@/lib/buttons";
 import { BASE_FIELDS } from "./constants";
-import { OptionCard } from "./OptionCard";
+import { OptionCard, OptionGrid } from "./OptionCard";
 import type { ThemeDraft } from "./useThemeDraft";
 
 // Palettes recolor BOTH modes at once, so their swatch shows both halves —
@@ -84,11 +84,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
         </div>
         {/* A named group, so a screen reader hears "Palettes" before the
             tiles (#350). */}
-        <div
-          role="group"
-          aria-labelledby="tb-colors-palettes"
-          className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7"
-        >
+        <OptionGrid labelledBy="tb-colors-palettes" className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
           {BASE_THEMES.map((t) => (
             <OptionCard
               key={t.name}
@@ -100,7 +96,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
               <PaletteSwatch look={t} />
             </OptionCard>
           ))}
-        </div>
+        </OptionGrid>
       </div>
 
       <div className="space-y-3 border-t border-fg/10 pt-4">
