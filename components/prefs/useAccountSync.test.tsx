@@ -583,6 +583,105 @@ describe("a change that lost, loading again only once the page is free", () => {
   });
 });
 
+// A review of the try-out's fixes: the notice the page-load script gave
+// went to "Saved" as the merge it made was sent; and after a send's merge
+// left a start board out, the next change said "Saved".
+describe("saying a change made here wasn't kept, until something is changed here", () => {
+  const DASH = "ctrlcenter:dashboard";
+  const board = (d: Record<string, unknown>) => JSON.stringify({ hiddenApps: [], hiddenGroups: [], ...d });
+  type Body = { values: Record<string, string | null>; base?: Record<string, string | null>; at?: Record<string, number> };
+  let bodies: Body[];
+  let answer: (b: Body) => Response;
+  beforeEach(() => {
+    bodies = [];
+    vi.stubGlobal("location", { ...window.location, reload: vi.fn() });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (!init?.method || init.method === "GET") return Response.json({ values: {} });
+        const b = JSON.parse(String(init.body)) as Body;
+        bodies.push(b);
+        return answer(b);
+      })
+    );
+    answer = () => Response.json({ ok: true, changed: {} });
+  });
+
+  it("keeps the load's notice through the send of what it merged, and ends it with a change made here", async () => {
+    // A closed tab hid the NAS and started on Media offline; a phone chose
+    // Kitchen. The load merged them, kept Kitchen, and said so.
+    const merged = board({ hiddenApps: ["nas"], start: "kitchen" });
+    localStorage.setItem(DASH, merged);
+    localStorage.setItem("ctrlcenter:density", "comfortable");
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: [DASH], base: { [DASH]: board({ start: "kitchen" }) }, at: { [DASH]: 200 } }));
+    boot({ values: { [DASH]: board({ start: "kitchen" }), "ctrlcenter:density": "comfortable" }, changed: { [DASH]: 200 }, replaced: true, replacedKeys: [DASH] });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    await vi.waitFor(() => expect(bodies).toHaveLength(1));
+    await act(() => Promise.resolve());
+    expect(bodies[0].values).toEqual({ [DASH]: merged });
+    expect(result.current.state).toBe("replaced");
+    expect(result.current.replaced).toEqual([DASH]);
+    // A send as the page settles, with nothing in it, doesn't end it either.
+    await act(() => flushAccountPrefs());
+    expect(result.current.state).toBe("replaced");
+    // A change made here does.
+    localStorage.setItem("ctrlcenter:density", "compact");
+    act(() => result.current.changed());
+    expect(result.current.state).toBe("saving");
+    await act(() => flushAccountPrefs());
+    expect(result.current.state).toBe("saved");
+    expect(result.current.replaced).toEqual([]);
+  });
+
+  it("names each change that wasn't kept, one found as the page loaded and one as what waited was sent", async () => {
+    const MOTION = "ctrlcenter:motion";
+    localStorage.setItem(MOTION, "reduce");
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: [MOTION], base: { [MOTION]: "theme" }, at: {} }));
+    answer = () => Response.json({ ok: true, conflicts: { [MOTION]: "full" }, changed: {} });
+    boot({ values: { [MOTION]: "theme" }, replaced: true, replacedKeys: ["ctrlcenter:density"] });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    await vi.waitFor(() => expect(bodies).toHaveLength(1));
+    await act(() => Promise.resolve());
+    expect(result.current.state).toBe("replaced");
+    expect(result.current.replaced).toEqual(["ctrlcenter:density", MOTION]);
+  });
+
+  it("keeps saying a start board a merge left out wasn't kept, through other changes, until it's changed here", async () => {
+    localStorage.setItem(DASH, board({ start: "home" }));
+    localStorage.setItem("ctrlcenter:density", "comfortable");
+    boot({ values: { [DASH]: board({ start: "home" }), "ctrlcenter:density": "comfortable" }, changed: { [DASH]: 100, "ctrlcenter:density": 100 } });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    // Media chosen offline; the phone chose Kitchen meanwhile.
+    answer = () => Response.json({ error: "down" }, { status: 503 });
+    localStorage.setItem(DASH, board({ start: "media" }));
+    act(() => result.current.changed());
+    await act(() => flushAccountPrefs());
+    const kitchen = board({ start: "kitchen" });
+    answer = (b) =>
+      DASH in b.values
+        ? Response.json({ ok: true, conflicts: {}, merged: { [DASH]: kitchen }, replaced: b.base?.[DASH] === board({ start: "home" }) ? [DASH] : [], changed: { [DASH]: 300 } })
+        : Response.json({ ok: true, changed: {} });
+    document.dispatchEvent(new Event("pointerdown"));
+    await act(() => flushAccountPrefs());
+    expect(result.current.state).toBe("replaced");
+    // Density changed here: the start board here is still Media, and the
+    // page still waits to load again. Its send merges the start board again,
+    // from what was sent, which can't tell it was left out.
+    localStorage.setItem("ctrlcenter:density", "compact");
+    act(() => result.current.changed());
+    await act(() => flushAccountPrefs());
+    expect(bodies.at(-1)!.values).toMatchObject({ "ctrlcenter:density": "compact", [DASH]: board({ start: "media" }) });
+    expect(result.current.state).toBe("replaced");
+    expect(result.current.replaced).toEqual([DASH]);
+    // The start board changed here to the account's: nothing more to say.
+    answer = () => Response.json({ ok: true, conflicts: {}, merged: { [DASH]: kitchen }, replaced: [], changed: { [DASH]: 300 } });
+    localStorage.setItem(DASH, kitchen);
+    act(() => result.current.changed());
+    await act(() => flushAccountPrefs());
+    expect(result.current.state).toBe("saved");
+  });
+});
+
 describe("in step with the account, whatever the page does (#654)", () => {
   const pending = () => JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null");
 

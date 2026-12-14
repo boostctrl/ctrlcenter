@@ -126,6 +126,38 @@ export function useAccountSync(accountId: string | null) {
   // as for any change from elsewhere (#1057).
   const merging = useRef<Set<string>>(new Set());
 
+  // A change made here the account didn't keep (#1024, #1056), said until
+  // something is changed here: the send of what was still waiting as the
+  // page loaded, or any later send, doesn't end it (the notice a load gave
+  // went to "Saved" as the merge it made was sent). Each key with what this
+  // browser held for it then, and `lost` for a start board or My board a
+  // merge left out as the page sent it: the sends after that go from what
+  // was sent, so the account can't tell again, and it stays said until the
+  // page loads again or that key is changed here. `at`: this browser's copy
+  // as it was then, to know a change made since.
+  const notKept = useRef<{ keys: Map<string, { value: string | null; lost: boolean }>; at: AccountPrefs } | null>(null);
+  const markNotKept = useCallback((keys: readonly string[], lost = false) => {
+    const local = readLocalPrefs();
+    const was = notKept.current?.keys ?? new Map<string, { value: string | null; lost: boolean }>();
+    for (const k of keys) was.set(k, { value: local[k as keyof AccountPrefs] ?? null, lost: lost || (was.get(k)?.lost ?? false) });
+    notKept.current = { keys: was, at: local };
+    setReplacedKeys([...was.keys()]);
+  }, []);
+  // Something changed here since: the notice ends, but for a start board or
+  // My board a merge left out, still as it was here, while the page waits
+  // to load again.
+  const changedSinceNotKept = useCallback(() => {
+    const was = notKept.current;
+    if (!was) return;
+    const local = readLocalPrefs();
+    if (Object.keys(prefsDiff(was.at, local)).length === 0) return;
+    for (const [k, e] of was.keys) {
+      if (!(e.lost && merging.current.has(k) && (local[k as keyof AccountPrefs] ?? null) === e.value)) was.keys.delete(k);
+    }
+    notKept.current = was.keys.size > 0 ? { keys: was.keys, at: local } : null;
+    setReplacedKeys([...was.keys.keys()]);
+  }, []);
+
   // Loads the page again once nobody's using it, to show what the account
   // holds: the one way it loads again on its own, whatever asks.
   const freeReload = useRef<FreeReload | null>(null);
@@ -156,12 +188,12 @@ export function useAccountSync(accountId: string | null) {
       if (Object.keys(diff).length === 0) {
         // Nothing to send: another device's change kept over one made here
         // stays said until the next change (#1024).
-        setState((was) => (keptHere() ? "too-large" : was === "replaced" ? "replaced" : "saved"));
+        setState(keptHere() ? "too-large" : notKept.current ? "replaced" : "saved");
         return "ok";
       }
       // A retry of what couldn't be sent says nothing new until it goes
       // (#1059): a screen reader heard it twice a minute.
-      setState((was) => (was === "unsent" || was === "signed-out" ? was : "saving"));
+      setState((was) => (was === "unsent" || was === "signed-out" ? was : notKept.current ? "replaced" : "saving"));
       addPending(accountId, Object.keys(diff), base, times.current);
       const big = JSON.stringify({ values: diff }).length > KEEPALIVE_MAX;
       // With what each was changed from, and the account's time for it
@@ -230,6 +262,13 @@ export function useAccountSync(accountId: string | null) {
         for (const k of Object.keys(made)) {
           delete waited.current[k];
           merging.current.delete(k);
+          // What a merge left out, once the account holds what's here: the
+          // last of them gone, nothing more to say.
+          const was = notKept.current;
+          if (was?.keys.get(k)?.lost) {
+            was.keys.delete(k);
+            if (was.keys.size === 0) notKept.current = null;
+          }
         }
         // Never under someone's hands (#1057's rule): the try-out saw a load
         // over an open dialog, and over text being typed, seconds after the
@@ -242,8 +281,10 @@ export function useAccountSync(accountId: string | null) {
         // Still pending: changed again while this was out, and on its way
         // (one left for another change, or merged, is settled on the next load).
         const waiting = readPending(accountId).some((k) => !(k in setAside.current) && !left.includes(k));
-        if (newer.length > 0 || lost.length > 0) setReplacedKeys([...newer, ...lost]);
-        setState(keptHere() ? "too-large" : newer.length > 0 || lost.length > 0 ? "replaced" : waiting ? "saving" : "saved");
+        if (newer.length > 0) markNotKept(newer);
+        if (lost.length > 0) markNotKept(lost, true);
+        setReplacedKeys(notKept.current ? [...notKept.current.keys.keys()] : []);
+        setState(keptHere() ? "too-large" : notKept.current ? "replaced" : waiting ? "saving" : "saved");
       } else if (result === "too-large") setState("too-large");
       else {
         Object.assign(waited.current, diff);
@@ -255,7 +296,7 @@ export function useAccountSync(accountId: string | null) {
       }
       return result;
     },
-    [accountId, scoped, retry, reloadWhenFree]
+    [accountId, scoped, retry, reloadWhenFree, markNotKept]
   );
 
   const send = useCallback(
@@ -293,8 +334,8 @@ export function useAccountSync(accountId: string | null) {
     // A change made here was left, on loading, for one another device
     // saved meanwhile (#1024).
     if (b.replaced) {
+      markNotKept(b.replacedKeys ?? []);
       setState("replaced");
-      setReplacedKeys(b.replacedKeys ?? []);
     }
     // A value refused as too big on an earlier page, still as it was: not
     // sent again, and said on My account, without the message again.
@@ -354,7 +395,7 @@ export function useAccountSync(accountId: string | null) {
     }
     setSyncing(true);
     // `send` and `retry` change only with the account: this runs once per account.
-  }, [accountId, send, retry]);
+  }, [accountId, send, retry, markNotKept]);
 
   // While in step: sign-out waits for a change still to send, and one made
   // just before the page goes is sent as it goes.
@@ -431,12 +472,13 @@ export function useAccountSync(accountId: string | null) {
   const changed = useCallback(() => {
     if (held.current === null || !accountId) return;
     // Marked pending at once, so a reload before the send keeps it (#654).
+    changedSinceNotKept();
     const keys = Object.keys(prefsDiff(scoped(held.current), scoped(readLocalPrefs())));
     addPending(accountId, keys, held.current, times.current);
-    if (keys.some((k) => !(k in setAside.current))) setState("saving");
+    if (keys.some((k) => !(k in setAside.current))) setState(notKept.current ? "replaced" : "saving");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void send(), SEND_AFTER_MS);
-  }, [send, accountId, scoped]);
+  }, [send, accountId, scoped, changedSinceNotKept]);
 
   // The keys a change made here is waiting on, and those of them kept here
   // as too big (#1043), so My account can say which of its sections has
