@@ -14,6 +14,9 @@ here.
 
 ### Fixed
 
+- **The sun's glow on the Weather page is round at either end of its arc**:
+  near sunrise or sunset it was cut square at the edge of its drawing, a pale
+  box beside the sun, most of all in light mode. (#863)
 - **A long theme name is cut between words**: a saved or imported theme's
   name past 40 characters was cut mid-word and could leave a space before
   the ellipsis ("…wall tablet …"). It's now cut at a word's end where it can

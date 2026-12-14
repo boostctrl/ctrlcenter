@@ -125,7 +125,9 @@ function SunArc({
       <span className="mb-2 text-xs font-semibold tracking-[0.18em] text-ink-50 uppercase">
         Sun
       </span>
-      <svg viewBox="0 0 200 92" className="w-full" aria-hidden>
+      {/* Drawn past its box: the sun's glow at either end of the arc was cut
+          square at the SVG's edge (#863); the card's padding has room. */}
+      <svg viewBox="0 0 200 92" className="w-full overflow-visible" aria-hidden>
         <path
           d="M10,80 A90,70 0 0 1 190,80"
           fill="none"
