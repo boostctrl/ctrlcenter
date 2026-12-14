@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { useEffect, useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
@@ -353,6 +354,39 @@ describe("AdminShell under the site bar (#669)", () => {
     const menu = within(document.querySelector<HTMLElement>("[data-admin-bar]")!).getByRole("navigation", { name: "Admin" });
     expect(within(menu).queryByRole("combobox")).toBeNull();
     expect(within(menu).queryByRole("link", { name: "View dashboard" })).toBeNull();
+  });
+
+  // #960: the Overview's "Open checklist" opened Security at its top, an old
+  // copy's row some 1,100px down a phone's page.
+  it("lands on the checklist row the address names, once the page has read it in", async () => {
+    pathname = "/admin/security";
+    window.history.replaceState(null, "", "/admin/security#checklist-row-copy-config-yaml-bak");
+    const shown = vi.fn();
+    Element.prototype.scrollIntoView = shown;
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+    function Later() {
+      const [on, setOn] = useState(false);
+      useEffect(() => {
+        const t = setTimeout(() => setOn(true), 50);
+        return () => clearTimeout(t);
+      }, []);
+      return on ? <ul><li id="checklist-row-copy-config-yaml-bak">config.yaml.bak</li></ul> : null;
+    }
+    try {
+      render(
+        <AdminShell
+          initial={{ apps: [], bookmarks: [], settings: config.settings, widgets: config.widgets, boards: config.boards, groups: [], integrations: [], themes: [], twoFactorEnabled: false }}
+          account={{ id: "sam", name: "Sam Okafor" }}
+        >
+          <Later />
+        </AdminShell>
+      );
+      await waitFor(() => expect(document.activeElement?.id).toBe("checklist-row-copy-config-yaml-bak"));
+      expect(shown).toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, "", "/");
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 
   it("keeps Jump to a setting when the site bar shows no search field", () => {

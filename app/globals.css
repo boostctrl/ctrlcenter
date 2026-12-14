@@ -1353,7 +1353,8 @@ select optgroup {
 }
 /* The card takes the keyboard on landing, so Tab carries on from it; its
    mark is the ring below, not a focus ring that would stay. */
-[id^="settings-card-"]:focus {
+[id^="settings-card-"]:focus,
+[id^="checklist-row-"]:focus {
   outline: none;
 }
 @keyframes jump-landed {
@@ -1365,10 +1366,15 @@ select optgroup {
     outline-color: transparent;
   }
 }
-[id^="settings-card-"][data-jump-landed] {
+[id^="settings-card-"][data-jump-landed],
+[id^="checklist-row-"][data-jump-landed] {
   outline: 2px solid var(--accent-to);
   outline-offset: 3px;
   animation: jump-landed 2s ease forwards;
+}
+/* A checklist row the Overview led to (#960). */
+[id^="checklist-row-"][data-jump-landed] {
+  border-radius: 6px;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-jump-landed] {

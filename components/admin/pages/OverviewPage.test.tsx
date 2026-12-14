@@ -159,7 +159,7 @@ describe("OverviewPage", () => {
     // sign-in method on its page, the rest on Security.
     expect(item("security:totp").getByRole("link", { name: /^Set up/ }).getAttribute("href")).toBe("/account?section=sign-in");
     expect(item("security:provider").getByRole("link", { name: /^Open/ }).getAttribute("href")).toBe("/admin/sign-in");
-    expect(item("security:secret").getByRole("link", { name: /^Open checklist/ }).getAttribute("href")).toBe("/admin/security");
+    expect(item("security:secret").getByRole("link", { name: /^Open checklist/ }).getAttribute("href")).toBe("/admin/security#checklist-row-secret");
     // A screen reader hears how bad each is, which the dot only shows.
     item("app:nas").getByText("Needs fixing:");
     item("account:sam").getByText("Worth a look:");

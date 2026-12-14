@@ -7,6 +7,7 @@ import { ADMIN_NAV, ADMIN_OVERVIEW, adminPageAt, type AdminPage } from "@/lib/ad
 import { JUMP_TARGETS, jumpMatches, jumpWhy, ownTargets, type JumpTarget } from "@/lib/admin-search";
 import type { NavBadge, Overview } from "@/lib/admin-overview";
 import { buttonClasses } from "@/lib/buttons";
+import { landsOn } from "@/lib/nav";
 import { signOut } from "@/lib/sign-out";
 import type { UpgradeSummary } from "@/lib/config/upgrade";
 import { ToastProvider } from "./Toast";
@@ -396,7 +397,8 @@ function Frame({
     const attempt = () => {
       const el = document.getElementById(card);
       if (!el) {
-        if (tries++ < 60) requestAnimationFrame(attempt);
+        // A checklist row comes once the page has read the checklist in.
+        if (tries++ < 180) requestAnimationFrame(attempt);
         return;
       }
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
@@ -452,11 +454,13 @@ function Frame({
     land(due.card);
   }, [pathname, land]);
   // A setting the site search found from outside the admin names its card
-  // in the address (#669).
+  // in the address (#669), and the Overview's item for a checklist row its
+  // row (#960): looked for on each page the frame arrives at, as a link
+  // from the Overview stays in the frame.
   useEffect(() => {
     const card = decodeURIComponent(window.location.hash.slice(1));
-    if (card.startsWith("settings-card-")) land(card);
-  }, [land]);
+    if (landsOn(card)) land(card);
+  }, [land, pathname]);
   // The site search goes through the frame (#669): the page's leave guard
   // is asked, as for a link, and a setting's card is landed on.
   const navigate = useCallback<SiteNavigate>(

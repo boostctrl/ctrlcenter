@@ -288,7 +288,8 @@ describe("the Overview (#591)", () => {
       })
     );
     expect(o.attention.map((a) => [a.id, a.level, a.where, a.href])).toEqual([
-      ["security:https", "bad", "Security", "/admin/security"],
+      // At its row (#960).
+      ["security:https", "bad", "Security", "/admin/security#checklist-row-https"],
       ["security:totp", "warn", "My account → Sign-in", "/account?section=sign-in"],
     ]);
     expect(o.badges.security).toEqual({ text: "2", level: "bad" });

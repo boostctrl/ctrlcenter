@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button, Hint } from "./ui";
 import { DOCS_PLACES } from "@/lib/docs-site";
 import { helpHref } from "@/lib/help-topics";
-import { settingsCardId } from "@/lib/nav";
+import { checklistRowId, settingsCardId } from "@/lib/nav";
 import { useToast } from "./Toast";
 import { useConfirm } from "./Confirm";
 import { apiErrorMessage } from "./apiError";
@@ -145,7 +145,8 @@ export default function SecurityChecklist({ version, onChange }: { version: numb
         {rows.map((r) => {
           const link = ROW_LINK[r.id];
           return (
-          <li key={r.id} className="flex items-start gap-3 text-sm">
+          // Its id is where the Overview's item for it lands (#960).
+          <li key={r.id} id={checklistRowId(r.id)} className="flex items-start gap-3 text-sm">
             <span
               aria-hidden
               className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[r.level]}`}

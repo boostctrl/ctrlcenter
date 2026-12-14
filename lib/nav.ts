@@ -137,3 +137,20 @@ export function settingsCardId(title: string): string {
       .replace(/(^-|-$)/g, "")
   );
 }
+
+// The id of a row of the Security checklist, by the row's id: where the
+// Overview's item for it lands (#960), as the copy of the config it names
+// was some 1,100px down a phone's page from the checklist's top.
+export function checklistRowId(rowId: string): string {
+  return (
+    "checklist-row-" +
+    rowId
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "")
+  );
+}
+
+// An address's #part the admin's frame lands on once the page is up: a
+// settings card, or a checklist row, which the page reads in after it.
+export const landsOn = (hash: string): boolean => hash.startsWith("settings-card-") || hash.startsWith("checklist-row-");

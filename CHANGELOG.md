@@ -71,6 +71,10 @@ here.
   under the figure called the ones not yet sent for download "Approved", so
   the two could disagree. Those rows now say Processing too, and a 4K
   request goes by its 4K copy, as Seerr counts it. (#1072)
+- **The Overview's Open checklist goes to the row it's about**: it opened
+  Security at its top, and on a phone an old copy of the config's row was
+  more than a screen further down. It now scrolls to that row and marks it.
+  (#960)
 - **Setup's theme step shows the preview by the theme you tapped on a
   phone**: the dark and light preview sat above all sixteen themes, two
   screens up from a tile near the end, so neither it nor the tile was in view
