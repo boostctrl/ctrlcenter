@@ -117,12 +117,14 @@ today=$(date +%Y-%m-%d)
 # --- Has CI already passed on this commit? -----------------------------------
 # develop is in sync with origin (checked above), so the push of HEAD started
 # a CI run, or, when Dependabot's group merged itself, the run its workflow
-# started by hand (#812). The latest attempt decides; anything but a finished, green run
+# started by hand (#812). Asked of CI's own runs: the first twenty of every
+# workflow on develop's tip can all be the Assign workflow's, which issue
+# comments start there, and CI's run wasn't among them. The latest attempt decides; anything but a finished, green run
 # (still running, failed, no gh, no network) means the gate runs here.
 sha=$(git rev-parse HEAD)
 ci_state="unknown (gh not installed)"
 if command -v gh >/dev/null 2>&1; then
-  ci_state=$(gh api "repos/${REPO_URL#https://github.com/}/actions/runs?head_sha=$sha&branch=develop&per_page=20" \
+  ci_state=$(gh api "repos/${REPO_URL#https://github.com/}/actions/workflows/ci.yml/runs?head_sha=$sha&branch=develop&per_page=20" \
     --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and (.event == "push" or .event == "workflow_dispatch"))][0] | if . == null then "not found" else "\(.status) \(.conclusion // "") \(.html_url)" end' \
     2>/dev/null) || ci_state="unknown (couldn't ask GitHub)"
 fi
