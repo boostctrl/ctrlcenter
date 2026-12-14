@@ -85,6 +85,22 @@ describe("EditToolbar", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
   });
 
+  // #796: from lg up, CSS order drew Done last but left it third in Tab
+  // order, before the board menu and the steppers.
+  it("tabs through its controls in the order they're drawn, Done last", () => {
+    const { toolbar } = setup({ canUndo: true, canRedo: true, leading: <button type="button">Add widget</button> });
+    const buttons = within(toolbar).getAllByRole("button");
+    const names = buttons.map((b) => b.textContent?.replace(/[↶↷]/g, "").trim());
+    expect(names[0]).toBe("Add widget");
+    expect(names.slice(-5)).toEqual(["Revert", "Reset", "Undo", "Redo", "Done"]);
+    // Nothing that takes the focus is moved by CSS order, at any width.
+    for (const b of buttons) {
+      for (let el: HTMLElement | null = b; el && el !== toolbar; el = el.parentElement) {
+        expect(el.className).not.toMatch(/(^|\s)([a-z0-9-]+:)*order-/);
+      }
+    }
+  });
+
   it("resets only after the confirm dialog is accepted", async () => {
     const user = userEvent.setup();
     const { props } = setup();

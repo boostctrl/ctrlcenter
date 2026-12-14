@@ -933,11 +933,14 @@ function PageSteppers({ buttonClass, children }: { buttonClass: string; children
 //
 // Large screens get one floating pill. Small screens get a full-width bar
 // pinned to the bottom edge (#271): a centered pill that wraps turned into a
-// tall circle running off-screen, hiding Done. There, row one keeps the
-// essentials (status, Undo, Done) always in reach and row two scrolls
-// sideways. The rows are `lg:contents`, so on large screens their children
-// flow into the single pill row: the label and steppers keep source order
-// (order 0) and `lg:order-*` puts status, Undo, Revert, Reset and Done after.
+// tall circle running off-screen, hiding Done. There, a row that scrolls
+// sideways holds the board, the steppers, Revert and Reset, and the row
+// under it, at the screen's edge, the essentials (status, Undo, Done),
+// always in reach. The rows are `lg:contents`, so on large screens their
+// children flow into the single pill row in the same order, Done last: the
+// Tab order is the order on screen at every width (#796), where `lg:order-*`
+// had drawn Done last but left it third in Tab order. Only the label, which
+// takes no focus, is moved to the front.
 // `lg:w-max`: centered with left-1/2, a fixed box's shrink-to-fit width is
 // capped at the right half of the screen, which wrapped the pill in two.
 // Between lg and xl the three steppers don't fit the pill beside everything
@@ -996,47 +999,6 @@ export function EditToolbar({
     >
       {/* Where the selected card's controls dock on small screens (#313). */}
       <div id={SELECTION_SLOT_ID} className="empty:hidden lg:hidden" />
-      <div className="flex items-center gap-2 lg:contents">
-        {/* Left out of the pill below 2xl (#738): at 1280px it pushed Done
-            onto a row of its own once "Saved" showed. The toolbar's own
-            name says it. */}
-        <span className="text-sm font-medium whitespace-nowrap text-ink-80 lg:max-2xl:hidden">Editing layout</span>
-        <span className="lg:order-5">
-          <SaveStatus status={status} error={error} />
-        </span>
-        <span className="flex-1 lg:hidden" aria-hidden />
-        <button
-          type="button"
-          disabled={!canUndo}
-          onClick={onUndo}
-          title="Undo the last change (Ctrl+Z)"
-          className={`${ghostBtn} lg:order-6`}
-        >
-          <span aria-hidden className="lg:hidden">
-            ↶
-          </span>
-          <span className="max-lg:sr-only">Undo</span>
-        </button>
-        <button
-          type="button"
-          disabled={!canRedo}
-          onClick={onRedo}
-          title="Redo what you undid (Ctrl+Shift+Z)"
-          className={`${ghostBtn} lg:order-6`}
-        >
-          <span aria-hidden className="lg:hidden">
-            ↷
-          </span>
-          <span className="max-lg:sr-only">Redo</span>
-        </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className="btn-accent shrink-0 rounded-full px-4 py-1.5 text-sm font-medium lg:order-9"
-        >
-          Done
-        </button>
-      </div>
       <div className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-0.5 lg:contents">
         {leading}
         <span className="shrink-0 text-xs text-ink-60 lg:hidden">
@@ -1081,7 +1043,7 @@ export function EditToolbar({
           type="button"
           onClick={onRevert}
           title="Go back to how the layout was when you started editing"
-          className={`${ghostBtn} lg:order-7`}
+          className={ghostBtn}
         >
           Revert
         </button>
@@ -1099,9 +1061,50 @@ export function EditToolbar({
             if (ok) onReset();
           }}
           title={resetsToEmpty ? "Move every widget to the tray" : "Restore the stock arrangement"}
-          className={`${ghostBtn} lg:order-8`}
+          className={ghostBtn}
         >
           Reset
+        </button>
+      </div>
+      <div className="flex items-center gap-2 lg:contents">
+        {/* Left out of the pill below 2xl (#738): at 1280px it pushed Done
+            onto a row of its own once "Saved" showed. The toolbar's own
+            name says it. */}
+        <span className="text-sm font-medium whitespace-nowrap text-ink-80 lg:order-first lg:max-2xl:hidden">Editing layout</span>
+        <span>
+          <SaveStatus status={status} error={error} />
+        </span>
+        <span className="flex-1 lg:hidden" aria-hidden />
+        <button
+          type="button"
+          disabled={!canUndo}
+          onClick={onUndo}
+          title="Undo the last change (Ctrl+Z)"
+          className={ghostBtn}
+        >
+          <span aria-hidden className="lg:hidden">
+            ↶
+          </span>
+          <span className="max-lg:sr-only">Undo</span>
+        </button>
+        <button
+          type="button"
+          disabled={!canRedo}
+          onClick={onRedo}
+          title="Redo what you undid (Ctrl+Shift+Z)"
+          className={ghostBtn}
+        >
+          <span aria-hidden className="lg:hidden">
+            ↷
+          </span>
+          <span className="max-lg:sr-only">Redo</span>
+        </button>
+        <button
+          type="button"
+          onClick={onDone}
+          className="btn-accent shrink-0 rounded-full px-4 py-1.5 text-sm font-medium"
+        >
+          Done
         </button>
       </div>
     </div>

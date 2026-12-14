@@ -226,6 +226,12 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **The layout editor's toolbar is tabbed through in the order it's drawn**:
+  on a larger screen Done is drawn at the end, but Tab reached it third,
+  before the board menu, Add widget and the size steppers. Tab now goes
+  through the toolbar as it's drawn, Done last. Revert and Reset move to
+  before Undo to make that so, and on a phone the row with Undo and Done is
+  now the one at the screen's bottom edge. (#796)
 - **Setup's themes answer the arrow keys**: they're read out as radio
   buttons, which promises that the arrow keys choose among them, but each was
   a Tab stop of its own and the arrows did nothing. Tab now stops once, on the
