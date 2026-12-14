@@ -174,6 +174,9 @@ describe("Integrations: the cards (#586)", () => {
     await user.click(screen.getByRole("button", { name: /^Library/ }));
     expect([...cards()].sort()).toEqual(["Sonarr", "Sonarr 4K"]);
     expect(screen.getByRole("button", { name: "Library 2" }).getAttribute("aria-pressed")).toBe("true");
+    // Drawn as the one chosen, and All not.
+    expect(screen.getByRole("button", { name: "Library 2" }).className).toContain("bg-fg/10");
+    expect(screen.getByRole("button", { name: "All 3" }).className).not.toContain("bg-fg/10");
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Library" })));
     // Its chip holds the row's one Tab stop, and the arrows reach it (#1087).
     const row = screen.getByRole("group", { name: "Show" });
