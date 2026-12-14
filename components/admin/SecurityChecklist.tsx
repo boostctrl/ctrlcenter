@@ -45,8 +45,6 @@ const ROW_LINK: Record<string, { href: string; external?: boolean }> = {
   actions: { href: "/admin/integrations" },
   truenas: { href: "/admin/integrations" },
   credentials: { href: `/admin/security#${settingsCardId("Stored credentials")}` },
-  // Several old copies of the config, in one row (#960).
-  copies: { href: DOCS_PLACES.oldCopies, external: true },
   sessions: { href: `/admin/security#${settingsCardId("Sessions")}` },
   idle: { href: `/admin/security#${settingsCardId("Sessions")}` },
 };
@@ -68,8 +66,14 @@ const copyMessage = (file: string, from?: ChecklistRow["fileFrom"]) =>
     : `It's the copy of config.yaml from before the last ${KEPT_BEFORE[from ?? "either"]}, kept to go back to. The next import makes a new one, with the credentials encrypted. CtrlCenter goes on reading config.yaml as before.`;
 
 // Where an old copy's row leads (#960): how to go back to it, as the other
-// rows lead to where they're fixed.
-const copyLink = (file: string) => ({ href: file.startsWith("config.v2.bak") ? DOCS_PLACES.upgradeTo3 : DOCS_PLACES.oldCopies, external: true });
+// rows lead to where they're fixed. Several in one row lead to going back
+// to 2.x when that's what they all are.
+const isV2 = (file: string) => file.startsWith("config.v2.bak");
+const copyLink = (file: string) => ({ href: isV2(file) ? DOCS_PLACES.upgradeTo3 : DOCS_PLACES.oldCopies, external: true });
+const copiesLink = (files: readonly { name: string }[]) => ({
+  href: files.every((f) => isV2(f.name)) ? DOCS_PLACES.upgradeTo3 : DOCS_PLACES.oldCopies,
+  external: true,
+});
 
 // `onChange`: a copy was deleted, for the page to read what follows from it
 // again (Recent activity, the sidebar's counts).
@@ -158,7 +162,9 @@ export default function SecurityChecklist({ version, onChange }: { version: numb
       </p>
       <ul className="flex flex-col gap-2">
         {rows.map((r) => {
-          const link = r.href ? { href: r.href, external: false } : (ROW_LINK[r.id] ?? (r.file ? copyLink(r.file) : undefined));
+          const link = r.href
+            ? { href: r.href, external: false }
+            : (ROW_LINK[r.id] ?? (r.file ? copyLink(r.file) : r.files?.length ? copiesLink(r.files) : undefined));
           return (
           // Its id is where the Overview's item for it lands (#960).
           <li key={r.id} id={checklistRowId(r.id)} className="flex items-start gap-3 text-sm">

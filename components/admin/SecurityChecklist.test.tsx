@@ -111,6 +111,26 @@ describe("SecurityChecklist's old copies' rows", () => {
     expect((await screen.findByRole("alertdialog")).textContent).toContain("from before the last import, kept to go back to");
   });
 
+  // Every one a 2.x copy: the row led to going back to config.yaml.bak.
+  it("leads a row of 2.x copies alone to going back to 2.x", async () => {
+    const rows = [
+      { id: "copies", level: "warn", title: "2 old copies of the config hold credentials in plain text", detail: "", files: [
+        { name: "config.v2.bak.2026-01-02.yaml", detail: "" },
+        { name: "config.v2.bak.yaml", detail: "" },
+      ] },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ rows })));
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <SecurityChecklist version={0} />
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+    const title = await screen.findByRole("link", { name: /^2 old copies of the config/ });
+    expect(title.getAttribute("href")).toBe("https://boostctrl.github.io/ctrlcenter/start/upgrading/#from-2x-to-30");
+  });
+
   // A copy kept before a save that couldn't keep what wasn't read was said
   // to be an import's.
   it("says a copy was kept before a save, where that was noted", async () => {
