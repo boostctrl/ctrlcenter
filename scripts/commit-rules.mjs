@@ -13,6 +13,10 @@
 //   so it's refused; "Closes #12, Closes #34" passes.
 // - A closing keyword starts its line. GitHub reads one anywhere, so "after
 //   #991 fixed #978" in a sentence closes #978 (#1006).
+// - CHANGELOG.md's [Unreleased] keeps the shape the release scripts write
+//   back (#1001): a note, then each heading with its entries together under
+//   it, no blank line between them. A release of fixes alone moves entries
+//   out of it by writing it out again, and would lose anything else.
 //
 // Three ways in, one set of rules:
 //
@@ -30,7 +34,7 @@
 // Exits 1 with what to change when a rule is broken.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { features } from "./changelog.mjs";
+import { features, unreleased, withUnreleased } from "./changelog.mjs";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
 
@@ -100,6 +104,58 @@ export function problems(message, files, added = [], closing = message) {
     }
   }
   return out;
+}
+
+// Where CHANGELOG.md isn't in the shape the release scripts keep (#1001),
+// named by its first line they'd write differently, and what to do. They
+// read Unreleased's note, headings and entries, and write them back; the
+// round trip leaves a changelog in this shape as it was.
+export function changelogProblems(changelog) {
+  let kept;
+  try {
+    kept = withUnreleased(changelog, unreleased(changelog));
+  } catch (e) {
+    return [e.message];
+  }
+  if (kept === changelog) return [];
+  const was = changelog.split("\n");
+  const now = kept.split("\n");
+  const at = (i) => `CHANGELOG.md, line ${i + 1}`;
+  const quote = (line) => `"${line.length > 60 ? `${line.slice(0, 57)}...` : line}"`;
+  // A heading twice: its entries are written back under the first.
+  const top = was.indexOf("## [Unreleased]");
+  const seen = new Set();
+  for (let i = top + 1; i < was.length && !was[i].startsWith("## "); i++) {
+    if (!was[i].startsWith("### ")) continue;
+    if (seen.has(was[i].trim())) return [`${at(i)}: a second ${quote(was[i].trim())} under [Unreleased]. A heading's entries go together under it: move these up to the first.`];
+    seen.add(was[i].trim());
+  }
+  let i = 0;
+  while (was[i] === now[i]) i++;
+  const line = was[i];
+  const before = was.slice(0, i).findLast((l) => l.trim() !== "") ?? "";
+  if (line === "" && now[i]?.startsWith("- ") && !before.startsWith("#"))
+    return [`${at(i)} is a blank line between two entries. Entries under a heading sit together, with no blank line between them: remove it.`];
+  if (line.trim() === "") return [`${at(i)} is a blank line too many. One blank line goes above and below a heading, and none between entries: remove it.`];
+  if (now[i] === "") return [`${at(i)}, ${quote(line)}, needs a blank line above it: one goes above and below a heading.`];
+  if (line.trimEnd() === now[i]) return [`${at(i)} ends in spaces: remove them.`];
+  if (line.startsWith("### ")) return [`${at(i)}: ${quote(line)} has no entries under it. Remove it, or add its entries.`];
+  if (!line.startsWith("- ") && !line.startsWith(" "))
+    return [
+      `${at(i)}, ${quote(line)}, isn't part of an entry, so a release would drop it. Under a heading, each entry starts with "- " and its ` +
+        `later lines are indented; a word for everyone upgrading goes at the top of [Unreleased], above its first heading.`,
+    ];
+  return [`${at(i)}, ${quote(line)}: a release would write ${quote(now[i] ?? "")} there. Under [Unreleased], a heading has a blank line above and below, and its entries sit together under it.`];
+}
+
+// The changelog's shape as a commit leaves it, if it changes the changelog.
+function shapeAt(rev, files) {
+  if (!files.includes("CHANGELOG.md")) return [];
+  try {
+    return changelogProblems(git("show", `${rev}:CHANGELOG.md`));
+  } catch {
+    return []; // the commit took the changelog away: nothing to keep in shape
+  }
 }
 
 // The entries under Added and Changed that one version of the changelog has
@@ -176,7 +232,8 @@ function main(args) {
       }
     });
     const staged = git("diff", "--cached", "--name-only", base).split("\n").filter(Boolean);
-    const bad = report("This commit breaks CLAUDE.md's rules", problems(message, staged, newFeatures(`${base}:CHANGELOG.md`, ":CHANGELOG.md")));
+    const found = [...problems(message, staged, newFeatures(`${base}:CHANGELOG.md`, ":CHANGELOG.md")), ...shapeAt("", staged)];
+    const bad = report("This commit breaks CLAUDE.md's rules", found);
     if (bad) console.error('   (git commit --no-verify skips this, for a real exception.)');
     return bad;
   }
@@ -204,7 +261,8 @@ function main(args) {
       .filter(Boolean)
       .map((sha) => git("log", "-1", "--format=%B", sha));
     const added = newFeatures(`${base}:CHANGELOG.md`, "HEAD:CHANGELOG.md");
-    const bad = report(`The pull request "${title}", as it would land`, pullRequestProblems({ title, body: process.env.PR_BODY ?? "", commits, files, added }));
+    const found = [...pullRequestProblems({ title, body: process.env.PR_BODY ?? "", commits, files, added }), ...shapeAt("HEAD", files)];
+    const bad = report(`The pull request "${title}", as it would land`, found);
     if (!bad) console.log("ok    the pull request, as it would land, keeps CLAUDE.md's commit rules");
     return bad;
   }
@@ -240,7 +298,8 @@ function commitsInRange(base, head) {
     if (/dependabot\[bot\]@users\.noreply\.github\.com$/.test(git("log", "-1", "--format=%ae", sha).trim())) continue;
     const message = git("log", "-1", "--format=%B", sha);
     const files = git("diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha).split("\n").filter(Boolean);
-    bad |= report(`${sha.slice(0, 7)} ${message.split("\n")[0]}`, problems(message, files, newFeatures(`${sha}^:CHANGELOG.md`, `${sha}:CHANGELOG.md`)));
+    const found = [...problems(message, files, newFeatures(`${sha}^:CHANGELOG.md`, `${sha}:CHANGELOG.md`)), ...shapeAt(sha, files)];
+    bad |= report(`${sha.slice(0, 7)} ${message.split("\n")[0]}`, found);
   }
   if (!bad) console.log(`ok    ${commits.length} commit${commits.length === 1 ? " keeps" : "s keep"} CLAUDE.md's commit rules`);
   return bad;

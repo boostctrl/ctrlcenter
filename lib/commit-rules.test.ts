@@ -1,5 +1,6 @@
+import fs from "node:fs";
 import { describe, it, expect } from "vitest";
-import { commitBase, problems, pullRequestProblems } from "../scripts/commit-rules.mjs";
+import { changelogProblems, commitBase, problems, pullRequestProblems } from "../scripts/commit-rules.mjs";
 
 const feature = [{ name: "Wall clocks", issues: [1] }];
 const app = ["components/Clock.tsx", "CHANGELOG.md"];
@@ -86,5 +87,63 @@ describe("what the hook compares a commit with", () => {
     expect(commitBase("git -c user.name=t commit -q --amend --no-edit")).toBe("HEAD~1");
     expect(commitBase("git commit --amend", () => false)).toBe("4b825dc642cb6eb9a060e54bf8d69288fbee4904");
     expect(commitBase("git commit --amend-ish")).toBe("HEAD");
+  });
+});
+
+// #1001: a release of fixes alone writes [Unreleased] out again from its
+// entries, so the commit rules name a line it wouldn't keep, and say what to
+// do, rather than a test failing on the whole file.
+describe("the changelog's shape", () => {
+  const changelog = (unreleased: string) => `# Changelog
+
+## [Unreleased]
+${unreleased}
+## [3.7.0] - 2026-12-13
+
+### Added
+
+- **Old.** (#1)
+
+- **Older, apart.** (#2)
+
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.7.0...HEAD
+`;
+  const good = changelog(`
+Going back to 3.6 needs a step.
+
+### Added
+
+- **A clock.** It keeps
+  time. (#3)
+- **A calendar.** (#4)
+
+### Fixed
+
+- **The clock is right.** (#5)
+`);
+
+  it("passes a changelog the release scripts keep as it is, and what's released untouched", () => {
+    expect(changelogProblems(good)).toEqual([]);
+    // As release.sh leaves it.
+    expect(changelogProblems(changelog(""))).toEqual([]);
+    expect(changelogProblems(fs.readFileSync("CHANGELOG.md", "utf8"))).toEqual([]);
+  });
+
+  it("names a blank line between two entries, and says to remove it", () => {
+    const apart = good.replace("time. (#3)\n", "time. (#3)\n\n");
+    expect(changelogProblems(apart)).toEqual([
+      "CHANGELOG.md, line 11 is a blank line between two entries. Entries under a heading sit together, with no blank line between them: remove it.",
+    ]);
+  });
+
+  it("names whatever else a release wouldn't keep, by its line", () => {
+    const at = (text: string) => changelogProblems(text)[0] ?? "";
+    expect(at(good.replace("### Fixed\n", "### Fixed\n\n"))).toMatch(/^CHANGELOG.md, line 15 is a blank line too many/);
+    expect(at(good.replace("\n### Fixed", "### Fixed"))).toMatch(/^CHANGELOG.md, line 12, "### Fixed", needs a blank line above it/);
+    expect(at(good.replace("### Fixed\n\n", "### Fixed\n\nSee the Help.\n"))).toMatch(/^CHANGELOG.md, line 15, "See the Help.", isn't part of an entry/);
+    expect(at(good.replace("### Fixed", "### Added"))).toMatch(/^CHANGELOG.md, line 13: a second "### Added" under \[Unreleased\]/);
+    expect(at(good.replace("(#5)", "(#5)  "))).toBe("CHANGELOG.md, line 15 ends in spaces: remove them.");
+    expect(at(good.replace("### Fixed", "### Removed\n\n### Fixed"))).toMatch(/^CHANGELOG.md, line 13: "### Removed" has no entries under it/);
+    expect(at("# Changelog\n")).toMatch(/no \[Unreleased\]/);
   });
 });

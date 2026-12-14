@@ -1,7 +1,8 @@
 #!/bin/sh
 # CLAUDE.md's commit rules (#809): a changelog line with a change to the app
-# (or a "Changelog: none" trailer saying why not), and one closing keyword
-# per issue. The rules live in scripts/commit-rules.mjs, which CI runs too.
+# (or a "Changelog: none" trailer saying why not), one closing keyword per
+# issue, and a changelog in the shape the release scripts keep (#1001). The
+# rules live in scripts/commit-rules.mjs, which CI runs too.
 #
 # Override for a genuine exception:  git commit --no-verify
 

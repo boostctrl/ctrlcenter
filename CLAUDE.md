@@ -247,6 +247,10 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   `CHANGELOG.md` is refused by the commit-msg hook and by CI (#809). When
   the people running it won't notice (a refactor, a comment), say so in a
   trailer: `Changelog: none (a refactor)`.
+- Under `## [Unreleased]`, a heading's entries sit together, with no blank
+  line between them, and every line under it belongs to an entry. The
+  release scripts write it back from its entries, so the hook and CI name
+  a line they wouldn't keep, and what to do (#1001).
 
 ## Documentation
 
