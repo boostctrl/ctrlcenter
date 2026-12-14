@@ -28,6 +28,7 @@ import { settingsCardId } from "@/lib/nav";
 const SETUP_DONE = "/?setup=done";
 import { NO_ZONES, getBrowserZones, subscribeZonesNever } from "./settings/zones";
 import { UP_OK } from "./apps/appDraft";
+import { useRovingFocus } from "@/components/useRovingFocus";
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -560,6 +561,9 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
   });
   const [chosen, setChosen] = useState(current);
   const picked = chosen ? packByRef(packs, chosen) : null;
+  // The radio pattern its role promises (#795): one Tab stop, on the theme
+  // chosen, and the arrow keys choose the next or the one before.
+  const radios = useRovingFocus({ select: true, hint: false });
   // On a phone the preview sits under the picked tile's row, two tiles to a
   // row, where it's seen after a tap (#792): above the grid, it was two
   // screens up from a tile near the end. Wider, it's above the grid, as the
@@ -569,7 +573,7 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
   // The tile pressed, held where it was as the preview moves from a row
   // above it to its own, and the preview brought up when it's below the
   // screen.
-  const grid = useRef<HTMLDivElement>(null);
+  const grid = radios.props.ref;
   const pressed = useRef<{ key: string; top: number } | null>(null);
   useLayoutEffect(() => {
     const held = pressed.current;
@@ -584,7 +588,7 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
       const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       window.scrollBy({ top: Math.min(below, tile.getBoundingClientRect().top - 8), behavior: smooth ? "smooth" : "auto" });
     }
-  }, [chosen]);
+  }, [chosen, grid]);
   return (
     <StepForm
       onSubmit={() => {
@@ -635,7 +639,7 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
     >
       <Hint>The look everyone sees. Visitors can still pick their own in their settings.</Hint>
       {!picked && <p className="text-sm text-ink-60">Pick one to see it, dark and light.</p>}
-      <div ref={grid} role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div role="radiogroup" aria-label="Theme" {...radios.props} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {/* The chosen theme as the dashboard would wear it (#686): its
             design, scene, colors and fonts, dark and light. First in the
             grid, and placed by its order: after the picked tile's row on a
@@ -654,6 +658,7 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
           <button
             key={packKey(p)}
             type="button"
+            data-rove-item
             role="radio"
             aria-checked={chosen === packKey(p)}
             data-pack={packKey(p)}

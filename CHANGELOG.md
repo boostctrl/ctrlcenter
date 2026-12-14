@@ -226,6 +226,10 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **Setup's themes answer the arrow keys**: they're read out as radio
+  buttons, which promises that the arrow keys choose among them, but each was
+  a Tab stop of its own and the arrows did nothing. Tab now stops once, on the
+  theme chosen, and the arrow keys choose the next or the one before. (#795)
 - **The icon picker's results are one Tab stop**: each of up to 120 icons
   was a Tab stop of its own. Tab now stops once in the library's icons and
   once in yours; the arrow keys move between them, up and down by the rows on

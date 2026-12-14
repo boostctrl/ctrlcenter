@@ -169,6 +169,30 @@ describe("SetupWizard", () => {
     expect(saved.some((b) => "theme" in b)).toBe(false);
   });
 
+  // #795: the theme grid is a radio group, which promises the arrow keys,
+  // but had none: each theme was a Tab stop and the arrows did nothing.
+  it("chooses a theme with the arrow keys, from one Tab stop", async () => {
+    const user = userEvent.setup();
+    const { resolveThemeGallery } = await import("@/lib/theme");
+    const packs = resolveThemeGallery([]).map((r) => r.pack);
+    render(<SetupWizard settings={{ ...settings, setupStep: 4 }} packs={packs} twoFactorEnabled={false} />);
+    const radios = screen.getAllByRole("radio");
+    const at = radios.findIndex((r) => r.getAttribute("aria-checked") === "true");
+    expect(radios.filter((r) => r.tabIndex === 0)).toEqual([radios[at]]);
+    radios[at].focus();
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(radios[at + 1]);
+    expect(radios[at + 1].getAttribute("aria-checked")).toBe("true");
+    expect(radios[at].getAttribute("aria-checked")).toBe("false");
+    await user.keyboard("{ArrowLeft}");
+    expect(radios[at].getAttribute("aria-checked")).toBe("true");
+    // Round from the first to the last.
+    await user.keyboard("{Home}{ArrowUp}");
+    expect(document.activeElement).toBe(radios[radios.length - 1]);
+    expect(radios[radios.length - 1].getAttribute("aria-checked")).toBe("true");
+    expect(radios.filter((r) => r.tabIndex === 0)).toEqual([radios[radios.length - 1]]);
+  });
+
   // #725: what's previewed is what's stored, the light accent too.
   it("stores the picked theme's light accent", async () => {
     const user = userEvent.setup();
