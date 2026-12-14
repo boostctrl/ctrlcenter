@@ -129,8 +129,9 @@ here.
   the page, or whose query didn't match, read "Down · HTTP 200" on Admin →
   Monitors, the status page and the Overview, and its outage log and alert
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
-  match**, **The answer isn't JSON** or **The page is too large to search**,
-  ahead of the code it expected. (#1071)
+  match**, **The answer isn't JSON**, **The JSON query isn't valid** or
+  **The page is too large to search**, ahead of the code it expected.
+  (#1071)
 - **The version on the Overview can be copied, or sent with a bug
   report**: at the foot of the page, which on a phone is a long way down,
   it could only be selected by hand. **Copy** beside it now copies it, and

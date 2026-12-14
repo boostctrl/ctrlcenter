@@ -140,7 +140,10 @@ export function Checks() {
           found</strong>, <strong>The JSON query didn&apos;t match</strong>,{" "}
           <strong>The answer isn&apos;t JSON</strong>, or{" "}
           <strong>The page is too large to search</strong> (it reads the
-          first 2 MB).
+          first 2 MB). <strong>The JSON query isn&apos;t valid</strong>{" "}
+          means the check has no query it can read: fix its{" "}
+          <strong>JSON query</strong> in the app&apos;s{" "}
+          <strong>Monitoring</strong> section.
         </P>
       </Part>
     </>
