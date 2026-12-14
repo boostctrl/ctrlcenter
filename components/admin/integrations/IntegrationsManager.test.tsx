@@ -911,6 +911,30 @@ describe("Integrations: a key typed into a new one by hand", () => {
     expect(saves).toEqual([]);
   });
 
+  // The try-out of #1083: after Connect, the focus fell to the page, and
+  // the next Tab went past the form and its Add it anyway to the deck.
+  it("puts the keyboard on the field turned down, with Add it anyway after it", async () => {
+    const user = userEvent.setup();
+    answering(() => ({ ok: false, error: "Invalid API key" }));
+    mount();
+    // Pressed with the mouse.
+    const editor = await fillIn(user, "typo");
+    await within(editor).findByRole("alert");
+    const field = within(editor).getByLabelText(/^API key/);
+    expect(document.activeElement).toBe(field);
+    // Enter on Connect, asked again or not.
+    for (const asked of [1, 2]) {
+      within(editor).getByRole("button", { name: "Connect" }).focus();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(document.activeElement).toBe(field));
+      expect(checks).toHaveLength(asked);
+      if (asked === 1) await user.type(within(editor).getByLabelText("URL"), "/");
+    }
+    // Tab goes on to the alert's button, not out of the form.
+    for (let i = 0; i < 4 && document.activeElement?.textContent !== "Add it anyway"; i++) await user.tab();
+    expect(document.activeElement).toBe(within(editor).getByRole("button", { name: "Add it anyway" }));
+  });
+
   it("stops saying so once the key is changed, and adds one the service takes", async () => {
     const user = userEvent.setup();
     answering((b) => (b.apiKey === "typo" ? { ok: false, error: "Invalid API key" } : { ok: true, detail: "Portainer 2.21" }));

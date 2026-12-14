@@ -363,6 +363,11 @@ export default function IntegrationsManager({
           const error = known ?? refusalOf(heard);
           if (error) {
             setRefused({ id: d.id, field, value: typed[field], error, asked: askedOf(d) });
+            // The keyboard to the field, the alert under it, as with a key
+            // changed on one already added (#975): Connect, pressed, was
+            // held off while the service was asked, and the focus fell to
+            // the page, its next Tab past the form to the deck.
+            secretInput.current?.focus();
             throw new Error(`${name} refused the ${secretWord(d.type, field)} (${error})`);
           }
           said =
