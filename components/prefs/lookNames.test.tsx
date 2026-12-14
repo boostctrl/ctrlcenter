@@ -27,6 +27,9 @@ function Picker() {
       <button onClick={() => look.setDesign("sketch", "dark")}>sketch</button>
       <button onClick={() => look.applyPack(PLAIN, "light")}>plain</button>
       <button onClick={() => look.setBaseColors("#000000", "#ffffff", true)}>base</button>
+      <button onClick={() => look.setAccentOverride({ from: "#ff0000", to: "#00ff00" }, "dark")}>accent</button>
+      <button onClick={() => look.renameNamedTheme("t1", "Harbour")}>rename</button>
+      <button onClick={() => look.deleteNamedTheme("t1")}>delete</button>
     </>
   );
 }
@@ -73,5 +76,26 @@ describe("a look carrying its theme's name (#1051)", () => {
     localStorage.setItem(ACTIVE_THEME_KEY, JSON.stringify({ ...colors, names: { dark: "Harbor" } }));
     mount();
     expect(names()).toEqual({ dark: "Harbor" });
+  });
+});
+
+describe("the look's name following its theme (#1051)", () => {
+  it("forgets a mode's name when its accent is changed by hand", () => {
+    mount();
+    act(() => screen.getByText("harbor").click());
+    act(() => screen.getByText("accent").click());
+    expect(names()).toEqual({ light: "Harbor" });
+    expect(stored().names).toEqual({ light: "Harbor" });
+  });
+
+  it("follows the theme when it's renamed here, and forgets it when it's deleted", () => {
+    mount();
+    act(() => screen.getByText("harbor").click());
+    act(() => screen.getByText("rename").click());
+    expect(names()).toEqual({ dark: "Harbour", light: "Harbour" });
+    expect(stored().names).toEqual({ dark: "Harbour", light: "Harbour" });
+    act(() => screen.getByText("delete").click());
+    expect(names()).toEqual({});
+    expect(stored()).toEqual(colors);
   });
 });

@@ -856,9 +856,30 @@ export function useLook(
         accentOverride: { ...s.accentOverride, [mode]: next },
       }));
       saveAccentOverride(accentOverride);
+      forgetName(mode);
       paintLook();
     },
-    [update, paintLook]
+    [update, paintLook, forgetName]
+  );
+
+  // A saved theme renamed, deleted or saved over here: the look named
+  // after it follows (#1051).
+  const renameLook = useCallback(
+    (from: string, to: string | null) => {
+      const s = latest();
+      const lookNames = { ...s.lookNames };
+      let changed = false;
+      for (const m of ["dark", "light"] as const) {
+        if (lookNames[m] !== from) continue;
+        if (to) lookNames[m] = to;
+        else delete lookNames[m];
+        changed = true;
+      }
+      if (!changed) return;
+      update({ lookNames });
+      saveActiveTheme(s.activeLook, lookNames);
+    },
+    [latest, update]
   );
 
   const {
@@ -884,6 +905,7 @@ export function useLook(
     applyThemeColors,
     update,
     paintChrome,
+    renameLook,
     resolveHeading,
     resolveDensity,
     resolveStatus,
