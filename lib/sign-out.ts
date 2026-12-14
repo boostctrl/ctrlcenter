@@ -3,10 +3,13 @@
 // full page load as a visitor — or, when the session came from a provider
 // set to sign out there too (#504), on to the provider's sign-out page,
 // which brings the browser back here.
-import { flushAccountPrefs } from "./account-prefs-client";
+import { flushAccountPrefs, leavePage } from "./account-prefs-client";
 
 export async function signOut(): Promise<void> {
   let next = "/";
+  // The page goes once signed out: until then it doesn't load again on its
+  // own, which would cut the sign-out short.
+  leavePage();
   // A change still to reach the account (#637) goes first, while the
   // session that may send it still exists.
   await flushAccountPrefs();

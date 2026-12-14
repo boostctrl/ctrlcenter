@@ -6,7 +6,11 @@
 // over an open "Reset all settings?", over half a search, and mid-word in
 // Display name. So it waits until nobody's using the page: out of sight, or
 // nothing pressed, typed or scrolled for a minute; and never while a text
-// field typed into still holds its text, or a modal dialog is open.
+// field typed into still holds its text, or a modal dialog is open, or the
+// page is about to go or load again by itself (sign-out, a switch under On
+// this browser), which a load would cut short.
+import { pageIsLeaving } from "@/lib/account-prefs-client";
+
 const IDLE_MS = 60_000;
 // Typing, pressing and scrolling with a wheel, a trackpad or a finger, which
 // presses nothing.
@@ -34,7 +38,7 @@ export function watchForUse(): FreeReload {
     (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value !== "" : (el.textContent ?? "") !== "");
   const busy = () => {
     for (const el of typedIn) if (!holdsText(el)) typedIn.delete(el);
-    return typedIn.size > 0 || document.querySelector('dialog[open], [aria-modal="true"]') !== null;
+    return typedIn.size > 0 || document.querySelector('dialog[open], [aria-modal="true"]') !== null || pageIsLeaving();
   };
   const request = () => {
     const since = Date.now() - lastPress;

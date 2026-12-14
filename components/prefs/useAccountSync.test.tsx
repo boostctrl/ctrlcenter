@@ -180,6 +180,34 @@ describe("a browser keeping its own look and settings (#1020)", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  // A review of the try-out's fixes: a conflict or a merge in the send
+  // before the switch asked for a load, at once on a page out of sight,
+  // before the switch was written.
+  it("doesn't load the page again on its own before the switch is written, out of sight or not", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const switched: (string | null)[] = [];
+    reload.mockImplementation(() => switched.push(localStorage.getItem(OWN_PREFS_KEY)));
+    localStorage.setItem("ctrlcenter:theme", "light");
+    localStorage.setItem(ACCOUNT_MARK_KEY, "sam");
+    boot({ values: { "ctrlcenter:theme": "light" } });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, conflicts: { "ctrlcenter:density": "cozy" } })));
+    localStorage.setItem("ctrlcenter:density", "compact");
+    act(() => result.current.changed());
+    expect(await keepOwnPrefsHere("sam")).toBe("ok");
+    // Once, as the switch loads it, with the switch written.
+    expect(switched).toEqual(["sam"]);
+    // A switch that couldn't be made leaves the page to load again on its own.
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "down" }, { status: 503 })));
+    localStorage.setItem("ctrlcenter:favorites", '["plex"]');
+    act(() => result.current.changed());
+    expect(await followAccountPrefs()).toBe("failed");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, conflicts: { "ctrlcenter:favorites": "[]" } })));
+    await act(() => flushAccountPrefs());
+    expect(switched).toEqual(["sam", "sam"]);
+    hidden.mockRestore();
+  });
+
   it("follows the account again, keeping this browser's look as it is now for signing out", async () => {
     localStorage.setItem(OWN_PREFS_KEY, "sam");
     localStorage.setItem(ACCOUNT_MARK_KEY, "sam");

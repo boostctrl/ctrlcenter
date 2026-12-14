@@ -320,6 +320,25 @@ export function writeRefused(r: Refused | null): void {
 // account's question unanswered).
 export type FlushResult = SendResult | "inactive";
 
+// The page is about to go, or load again, by itself: sign-out, and the
+// switch under On this browser, once what's waiting is sent. Until then it
+// doesn't load again on its own to show the account's copy
+// (components/prefs/reloadWhenFree.ts): a load as sign-out's request was
+// out lost the provider's sign-out (#504) and could come back signed in,
+// and one before the switch was written lost the switch. The function
+// given back ends it, for a switch that couldn't be made.
+let leaving = 0;
+export function leavePage(): () => void {
+  leaving++;
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    leaving--;
+  };
+}
+export const pageIsLeaving = (): boolean => leaving > 0;
+
 // What sign-out and Save now wait on: the sync's pending send, if a page
 // has one.
 let flusher: (() => Promise<SendResult>) | null = null;
@@ -373,8 +392,12 @@ function readStash(): AccountPrefs {
 // look to the account. Answers "failed" and changes nothing when the
 // account couldn't be reached, so nothing made here is lost.
 export async function keepOwnPrefsHere(accountId: string): Promise<"ok" | "failed"> {
+  const stay = leavePage();
   const sent = await flushAccountPrefs();
-  if (sent === "failed" || sent === "signed-out") return "failed";
+  if (sent === "failed" || sent === "signed-out") {
+    stay();
+    return "failed";
+  }
   try {
     const store = window.localStorage;
     // Only a copy marked as the account's is put away: unmarked (the
@@ -395,9 +418,12 @@ export async function keepOwnPrefsHere(accountId: string): Promise<"ok" | "faile
       readPending(accountId).filter((k) => (DASHBOARD_KEYS as readonly string[]).includes(k))
     );
   } catch {
+    stay();
     return "failed";
   }
   window.location.reload();
+  // Loading again already: a second ask is the same load.
+  stay();
   return "ok";
 }
 
@@ -406,8 +432,12 @@ export async function keepOwnPrefsHere(accountId: string): Promise<"ok" | "faile
 // aside for when it signs out, with its own dashboard; and on the next load
 // the account's come back (or, with none kept, this browser's become its).
 export async function followAccountPrefs(): Promise<"ok" | "failed"> {
+  const stay = leavePage();
   const sent = await flushAccountPrefs();
-  if (sent === "failed" || sent === "signed-out") return "failed";
+  if (sent === "failed" || sent === "signed-out") {
+    stay();
+    return "failed";
+  }
   try {
     const store = window.localStorage;
     const own = readLocalPrefs();
@@ -415,8 +445,11 @@ export async function followAccountPrefs(): Promise<"ok" | "failed"> {
     store.setItem(VISITOR_KEY, JSON.stringify({ ...own, ...dashboardOf(readStash()) }));
     store.removeItem(OWN_PREFS_KEY);
   } catch {
+    stay();
     return "failed";
   }
   window.location.reload();
+  // Loading again already: a second ask is the same load.
+  stay();
   return "ok";
 }
