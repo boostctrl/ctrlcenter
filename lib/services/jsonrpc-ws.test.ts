@@ -28,8 +28,8 @@ const answer = (ws: Ws, id: number, result: unknown) => ws.send(JSON.stringify({
 // isn't set yet: touching `WebSocket` sets it, as in Node.
 const DISPATCHER = Symbol.for("undici.globalDispatcher.1");
 // Whether this Node's client takes a limit of its own: 24.17 (undici 7.28)
-// and later do; 24.15 and 24.16, which package.json still allows, don't,
-// and there the handler's check stands alone (#906).
+// and later do, and package.json asks for one of them (#1070); 24.15 and
+// 24.16 don't, and there the handler's check stands alone (#906).
 const CLIENT_LIMIT = (() => {
   void WebSocket;
   const g = (globalThis as unknown as Record<PropertyKey, { constructor: new (o: unknown) => { webSocketOptions?: { maxPayloadSize?: number } } }>)[DISPATCHER];

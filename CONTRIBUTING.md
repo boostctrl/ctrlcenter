@@ -46,7 +46,7 @@ changelog line, as a suggestion you can accept.
 
 ## Running it locally
 
-You need **Node.js 24.15** or newer.
+You need **Node.js 24.17** or newer.
 
 ```bash
 git clone https://github.com/<you>/ctrlcenter.git

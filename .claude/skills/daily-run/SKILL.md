@@ -35,7 +35,7 @@ the repository and on GitHub: issues, labels, milestones, comments.
 
 ## 1. Set up
 
-- Node 24.15 or later (`node -v`; if older, `nvm install 24` or the
+- Node 24.17 or later (`node -v`; if older, `nvm install 24` or the
   environment's equivalent), then `npm ci`, which also wires the git hooks
   that check each commit message.
 - Chromium for the smoke tests: `npx playwright-core install chromium`, or

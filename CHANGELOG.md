@@ -896,6 +896,15 @@ here.
   and s…" beside the three 44px buttons; it now wraps to a second line before it
   is cut. (#984) Thanks, @Beehtrix.
 
+### Security
+
+- **Running from source needs Node.js 24.17 or later.** On Node 24.15 and
+  24.16, a large or compressed message from a service's WebSocket (TrueNAS)
+  was taken whole into memory before CtrlCenter's size limit could refuse
+  it. 24.17 stops it as it arrives. `npm install` now warns on an older Node,
+  or refuses it where `engine-strict` is set. The Docker image already runs a
+  newer Node, so it isn't affected. (#1070)
+
 ## [3.7.0] - 2026-12-13
 
 Before going back to 3.6 from here, see
