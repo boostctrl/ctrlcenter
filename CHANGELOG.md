@@ -14,6 +14,10 @@ here.
 
 ### Fixed
 
+- **No "a newer change was kept" when there wasn't one.** A change made just
+  before leaving a page, such as picking a theme and pressing Home, got to
+  the account, but the next page said a newer change from another device
+  had been kept over it. It now says so only when one was.
 - **A JSON check asks for its query**: one saved without a query could never
   pass, and read as down. The app's editor now asks for one, such as
   `$.status == "ok"`, before it's saved. (#1071)

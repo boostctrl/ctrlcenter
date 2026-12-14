@@ -201,20 +201,26 @@ export function mirrorAccountPrefs(
     // A change whose key the account has changed since, from elsewhere, is
     // older than what the account holds: the account's wins, and it isn't
     // sent (#1024). Known by what the account held when it was made here.
-    const base = pending && pending.base && typeof pending.base === "object" ? (pending.base as Record<string, unknown>) : null;
-    if (base && unsent.length && data.values) {
+    // One the account already holds as this browser has it got there,
+    // though its answer didn't (sent as the page went): it's settled, and
+    // nothing was replaced.
+    const base = pending && pending.base && typeof pending.base === "object" ? (pending.base as Record<string, unknown>) : {};
+    const waiting = pending && pending.values && typeof pending.values === "object" ? (pending.values as Record<string, unknown>) : null;
+    if (unsent.length && data.values) {
       const held = (k: string) => {
         const v = data.values ? data.values[k as keyof AccountPrefs] : undefined;
         return typeof v === "string" ? v : null;
       };
-      const fresh = unsent.filter((k) => !(k in base) || base[k] === held(k));
+      const here = (k: string) => (waiting && k in waiting ? waiting[k] : store.getItem(k));
+      const settled = (k: string) => held(k) === here(k);
+      const fresh = unsent.filter((k) => !settled(k) && (!(k in base) || base[k] === held(k)));
       if (fresh.length < unsent.length) {
         const keptBase: Record<string, unknown> = {};
         for (const k of fresh) if (k in base) keptBase[k] = base[k];
         if (fresh.length) store.setItem(pendingKey, JSON.stringify({ id: data.id, keys: fresh, base: keptBase, values: pending && pending.values }));
         else store.removeItem(pendingKey);
+        if (unsent.some((k) => !settled(k) && fresh.indexOf(k) < 0)) replaced = true;
         unsent = fresh;
-        replaced = true;
       }
     }
     // Changes kept from before this account was signed out here (#1022):

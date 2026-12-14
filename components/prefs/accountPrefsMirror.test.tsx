@@ -220,6 +220,31 @@ describe("bringing an account's preferences in (#637)", () => {
     expect(localStorage.getItem(PENDING_KEY)).toBeNull();
   });
 
+  it("counts a change the account already holds as settled, not replaced", () => {
+    localStorage.setItem(ACCOUNT_MARK_KEY, "sam");
+    localStorage.setItem("ctrlcenter:theme", "light");
+    localStorage.setItem("ctrlcenter:font", '{"dark":"mono"}');
+    // Sent as the page went, so its answer never came: the account has it.
+    localStorage.setItem(
+      PENDING_KEY,
+      JSON.stringify({ id: "sam", keys: ["ctrlcenter:theme", "ctrlcenter:font"], base: { "ctrlcenter:theme": "dark", "ctrlcenter:font": '{"dark":"inter"}' } })
+    );
+    expect(load("sam", { "ctrlcenter:theme": "light", "ctrlcenter:font": '{"dark":"inter"}' })).toMatchObject({ state: "ok", replaced: false });
+    expect(localStorage.getItem("ctrlcenter:theme")).toBe("light");
+    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toEqual({ id: "sam", keys: ["ctrlcenter:font"], base: { "ctrlcenter:font": '{"dark":"inter"}' } });
+    // All of it there: nothing is left to send.
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: ["ctrlcenter:theme"], base: { "ctrlcenter:theme": "dark" } }));
+    expect(load("sam", { "ctrlcenter:theme": "light" })).toMatchObject({ replaced: false });
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+    // A change kept through a sign-out is compared as it was kept.
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: ["ctrlcenter:theme"], base: { "ctrlcenter:theme": "dark" }, values: { "ctrlcenter:theme": "dawn" } }));
+    localStorage.setItem("ctrlcenter:theme", "visitor");
+    localStorage.removeItem(ACCOUNT_MARK_KEY);
+    expect(load("sam", { "ctrlcenter:theme": "dawn" })).toMatchObject({ replaced: false });
+    expect(localStorage.getItem("ctrlcenter:theme")).toBe("dawn");
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+  });
+
   it("leaves an account's greeting name out of what it takes from a browser (#1029)", () => {
     localStorage.setItem("ctrlcenter:prefs", JSON.stringify({ greetingName: "Kitchen", units: "metric" }));
     expect(load("tess", null)).toMatchObject({ state: "upload" });
