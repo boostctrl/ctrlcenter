@@ -17,6 +17,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
+import { features } from "./changelog.mjs";
 
 const REPO = "boostctrl/ctrlcenter";
 const OWNER = REPO.split("/")[0];
@@ -32,39 +33,6 @@ export const SUSPENDED = new Map([
 // Why the 24-hour rule doesn't hold for a release going out at `at`, if it doesn't.
 export function suspension(at, suspended = SUSPENDED) {
   return suspended.get(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(at));
-}
-
-// The entries under Added and Changed in what isn't released yet: Unreleased,
-// and, with `candidates`, the release candidates under it, whose entries are
-// folded back into it before the release.
-export function features(changelog, { candidates = false } = {}) {
-  const entries = [];
-  let heading = "";
-  let entry = null;
-  for (const line of changelog.split("\n")) {
-    if (line.startsWith("## ")) {
-      const version = /^## \[([^\]]+)\]/.exec(line)?.[1] ?? "";
-      if (version !== "Unreleased" && !(candidates && version.includes("-"))) {
-        if (entries.length > 0 || version !== "") break;
-      }
-      heading = "";
-      entry = null;
-    } else if (line.startsWith("### ")) {
-      heading = line.slice(4).trim();
-      entry = null;
-    } else if (heading === "Added" || heading === "Changed") {
-      if (line.startsWith("- ")) entries.push((entry = { text: line.slice(2).trim() }));
-      else if (entry && line.startsWith("  ")) entry.text += ` ${line.trim()}`;
-      else entry = null;
-    }
-  }
-  return entries.map(({ text }) => ({ name: nameOf(text), issues: [...text.matchAll(/#(\d+)\b/g)].map((m) => Number(m[1])) }));
-}
-
-// An entry's own words for itself: its bold opening, or its first sentence.
-export function nameOf(text) {
-  const bold = /^\*\*(.+?)\*\*/.exec(text)?.[1];
-  return (bold ?? text.split(/(?<=[.:])\s/)[0]).replace(/[.,:]+$/, "");
 }
 
 // The features that weren't in the changelog at the cutoff: by their issues,

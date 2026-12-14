@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fixesOf, released, unreleased, withUnreleased } from "../scripts/release-fixes.mjs";
+import { released, unreleased, withUnreleased } from "../scripts/changelog.mjs";
+import { fixesOf } from "../scripts/release-fixes.mjs";
 
 // A release of fixes alone (#853): scripts/release-fixes.mjs.
 const LINKS = `[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.6.0...HEAD

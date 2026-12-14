@@ -30,7 +30,7 @@
 // Exits 1 with what to change when a rule is broken.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { features } from "./release-checks.mjs";
+import { features } from "./changelog.mjs";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { features, isResult, late, suspension } from "../scripts/release-checks.mjs";
+import { features } from "../scripts/changelog.mjs";
+import { isResult, late, suspension } from "../scripts/release-checks.mjs";
 
 // What a release asks of the features in it (#848): scripts/release-checks.mjs.
 const CHANGELOG = `# Changelog
