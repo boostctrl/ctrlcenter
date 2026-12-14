@@ -160,6 +160,8 @@ describe("an app's draft", () => {
     expect(validateApp(draft({ timeout: "90" }))).toBe("Timeout must be a whole number from 1 to 60.");
     expect(validateApp(draft({ checkType: "push", timeout: "90", retries: "2.5" }))).toBeNull();
     expect(validateApp(draft({ checkType: "json", jsonQuery: "status ==" }))).toMatch(/^JSON query: /);
+    // Without one it could never pass (#1071's review).
+    expect(validateApp(draft({ checkType: "json", jsonQuery: "  " }))).toMatch(/^It needs a JSON query/);
     // What the chosen method doesn't use, and an app that isn't checked, can't hold it up.
     expect(validateApp(draft({ checkType: "http", port: "99999" }))).toBeNull();
     expect(validateApp(draft({ monitor: false, interval: "0" }))).toBeNull();

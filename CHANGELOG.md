@@ -14,6 +14,9 @@ here.
 
 ### Fixed
 
+- **A JSON check asks for its query**: one saved without a query could never
+  pass, and read as down. The app's editor now asks for one, such as
+  `$.status == "ok"`, before it's saved. (#1071)
 - **The icon picker offers CtrlCenter's own logo**: searching for "ctrl" or
   "CtrlCenter" found nothing, so an app card for CtrlCenter itself kept a
   letter. Its logo is now among the choices. (#962)

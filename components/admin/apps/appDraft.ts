@@ -258,7 +258,10 @@ export function validateApp(d: AppDraft): string | null {
       const problem = dnsNameProblem(d.dnsName.trim());
       if (problem) return `Name to look up: ${problem}`;
     }
-    if (d.checkType === "json" && d.jsonQuery.trim()) {
+    if (d.checkType === "json") {
+      // Without one, the check could never pass: it read as down, "The
+      // JSON query isn't valid".
+      if (!d.jsonQuery.trim()) return 'It needs a JSON query, such as $.status == "ok".';
       const parsed = parseJsonQuery(d.jsonQuery);
       if ("error" in parsed) return `JSON query: ${parsed.error}`;
     }
