@@ -436,6 +436,39 @@ describe("AdminShell under the site bar (#669)", () => {
     }
   });
 
+  // Counted in frames, the wait ran out in 1.5 s on a 120 Hz screen, before
+  // the checklist had come.
+  it("waits for the row by the clock, not by frames drawn", async () => {
+    pathname = "/admin/security";
+    window.history.replaceState(null, "", "/admin/security#checklist-row-copies");
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+    // A fast screen's frames: some 200 of them before the row comes.
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 2));
+    function Later() {
+      const [on, setOn] = useState(false);
+      useEffect(() => {
+        const t = setTimeout(() => setOn(true), 600);
+        return () => clearTimeout(t);
+      }, []);
+      return on ? <ul><li id="checklist-row-copies">Old copies</li></ul> : null;
+    }
+    try {
+      render(
+        <AdminShell
+          initial={{ apps: [], bookmarks: [], settings: config.settings, widgets: config.widgets, boards: config.boards, groups: [], integrations: [], themes: [], twoFactorEnabled: false }}
+          account={{ id: "sam", name: "Sam Okafor" }}
+        >
+          <Later />
+        </AdminShell>
+      );
+      await waitFor(() => expect(document.activeElement?.id).toBe("checklist-row-copies"), { timeout: 3000 });
+    } finally {
+      window.history.replaceState(null, "", "/");
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it("keeps Jump to a setting when the site bar shows no search field", () => {
     render(inSite(false));
     sidebar().getByRole("combobox", { name: "Jump to a page or setting" });

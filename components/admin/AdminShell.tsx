@@ -340,6 +340,10 @@ function AccountLinks({ roomy = false, onNavigate }: { roomy?: boolean; onNaviga
   );
 }
 
+// How long a card or row named in the address is looked for, as the page
+// it's on fills in.
+const LANDING_WAIT_MS = 5000;
+
 function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   return (words.length > 1 ? words[0][0] + words[1][0] : name.trim().slice(0, 2)).toUpperCase();
@@ -407,12 +411,14 @@ function Frame({
   // to and marked for a moment, once the page it is on is up.
   const landing = useRef<{ path: string; card: string } | null>(null);
   const land = useCallback((card: string) => {
-    let tries = 0;
+    // A checklist row comes once the page has read the checklist in, which
+    // can be a while on a slow server: it's looked for by the clock, where
+    // 180 frames ran out in 1.5 s on a 120 Hz screen.
+    const until = performance.now() + LANDING_WAIT_MS;
     const attempt = () => {
       const el = document.getElementById(card);
       if (!el) {
-        // A checklist row comes once the page has read the checklist in.
-        if (tries++ < 180) requestAnimationFrame(attempt);
+        if (performance.now() < until) requestAnimationFrame(attempt);
         return;
       }
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
