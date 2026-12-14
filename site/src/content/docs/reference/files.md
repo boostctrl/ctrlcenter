@@ -28,7 +28,8 @@ To restore it, stop CtrlCenter, put the folder back, and start it again.
 | File | What it holds |
 | --- | --- |
 | `config.yaml` | Your settings, apps, boards and accounts. [All of its settings](/reference/config/). |
-| `config.yaml.bak` | Your settings from just before the last import, or before an older file was rewritten for this version. One from an older version can hold two-factor secrets, push checks' tokens and calendars' addresses that aren't encrypted: **Admin → Security**'s checklist says so, and deletes it when you press **Delete**. |
+| `config.yaml.bak` | Your settings from just before the last import, or before an older file was rewritten for this version, or before a save that had to leave out what CtrlCenter couldn't read in the file. One from an older version can hold two-factor secrets, push checks' tokens and calendars' addresses that aren't encrypted: **Admin → Security**'s checklist says so, and deletes it when you press **Delete**. |
+| `config.yaml.bak.json` | Which of those `config.yaml.bak` was kept before, for the checklist to say. It goes when the checklist deletes the copy. |
 | `config.v2.bak.yaml` | Your settings as they were before an upgrade from 2.x, kept in case you go back. It holds keys and passwords that aren't encrypted, your password's hash and two-factor secrets, so delete it once you're settled on 3.x: **Admin → Security**'s checklist offers to. |
 | `config.key` | The key that encrypts stored keys, passwords, push tokens, calendar addresses and two-factor secrets. Without it, you'd have to enter the keys and passwords again, and sign in with a recovery code. |
 | `session-secret` | Signs people's sessions. Without it, everyone signs in again. |
@@ -50,7 +51,7 @@ Only CtrlCenter's own user can read `config.yaml`, so use `sudo` to open it on t
 
 CtrlCenter keeps a copy of the config whenever something replaces it whole:
 
-- `config.yaml.bak`, from before the last import, or before an upgrade rewrote the file in a newer format. **Admin → Security**'s checklist says which, when it lists the copy.
+- `config.yaml.bak`, from before the last import, before an upgrade rewrote the file in a newer format, or before a save that had to leave out what CtrlCenter couldn't read in it. **Admin → Security**'s checklist says which, when it lists the copy, unless an older version kept it.
 - `config.v2.bak.yaml`, from before the upgrade from 2.x to 3.0. [From 2.x to 3.0](/start/upgrading/#from-2x-to-30) says how to go back to 2.x with it.
 
 To go back to `config.yaml.bak`, stop CtrlCenter, put it in place of `config.yaml`, and start it again. Anything changed since it was kept is lost, so keep the current file too:

@@ -11,6 +11,7 @@ import { updateYamlText } from "../config-yaml";
 import { log, errorReason } from "../log";
 import { recordUpgrade } from "./upgrade";
 import { writeFileAtomic } from "./files";
+import { noteKeptBefore, type KeptBefore } from "./kept-before";
 import { restoreImportSecrets, mergeImportedAccounts } from "./redact";
 import { withGroups } from "../account-groups";
 import { beginKeyRotation, decryptConfig, encryptConfig, finishKeyRotation } from "../config-crypto";
@@ -126,9 +127,12 @@ const isBlankYaml = (raw: string) =>
 // holds nothing (#386). An empty config.yaml is as likely a crash's leftover
 // as a new install's placeholder, and copying it would overwrite the last
 // real snapshot, the one recovery copy, with nothing: the previous .bak stays.
-async function snapshotBak(raw: string): Promise<void> {
+// What it was kept before is noted beside it, for the Security checklist to
+// say (#960).
+async function snapshotBak(raw: string, before: KeptBefore): Promise<void> {
   if (isBlankYaml(raw)) return;
   await writeFileAtomic(CONFIG_BAK, raw);
+  await noteKeptBefore(CONFIG_BAK, raw, before);
 }
 
 // Read + migrate + leniently parse the on-disk file. The pre-2.0 shape
@@ -260,7 +264,7 @@ function persistShapeMigration(): Promise<void> {
       const before = parseConfigYaml(raw);
       const { value, changed } = migrateConfig(before);
       if (!changed) return;
-      await snapshotBak(raw);
+      await snapshotBak(raw, "upgrade");
       // Out of 2.x (#306): the write-once rollback copy, a summary line, the
       // admin's notice.
       await recordUpgrade(raw, before, value);
@@ -332,7 +336,7 @@ async function writeConfig(config: Config, previous?: { raw: string; changed?: b
         log.warn(
           `config.yaml was saved without what CtrlCenter couldn't read in it: ${read.unread.map(unreadLine).join("; ")}. The copy before the save is in ${path.basename(CONFIG_BAK)}.`
         );
-        await snapshotBak(previous.raw);
+        await snapshotBak(previous.raw, "save");
       }
     }
   }
@@ -363,7 +367,7 @@ export async function mutate<T>(fn: (config: Config) => T): Promise<T> {
     // write before any page read triggered persistShapeMigration), so the
     // backup can't be left only to the read path.
     if (changed) {
-      await snapshotBak(raw);
+      await snapshotBak(raw, "upgrade");
       const original = parseConfigYaml(raw);
       await recordUpgrade(raw, original, migrateConfig(original).value);
     }
@@ -421,7 +425,7 @@ export async function replaceConfig(input: unknown): Promise<Config> {
     // queue, written atomically (tmp+rename) like the live file — this .bak is
     // the only thing standing between a bad import and lost state, so a crash
     // mid-write must not leave it torn.
-    await snapshotBak(raw);
+    await snapshotBak(raw, "import");
     // The instance's own accounts stay (the admin's credential among them);
     // the file may add accounts it lacks (#423), and groups (#505).
     validated.auth = {

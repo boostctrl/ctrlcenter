@@ -16,6 +16,7 @@ import { TRUSTED_PROXIES, TRUSTED_PROXY_HOPS, isCloudflareAddress, productionEnt
 import { NO_PASSWORD_MESSAGE } from "./auth";
 import { credentialStatus, type CredentialStatus } from "./config-crypto";
 import { oldConfigCopies, type OldCopy } from "./old-config-copies";
+import type { KeptBefore } from "./config/kept-before";
 import { readConfigOnDisk } from "./config";
 import { expandEnvRefs } from "./secrets";
 import { isPlainHttp } from "./urls";
@@ -35,7 +36,7 @@ export type ChecklistRow = {
   // An old copy of the config the row offers to delete (#888), by name, and
   // for config.yaml.bak what it was kept before (#960).
   file?: string;
-  fileFrom?: "import" | "upgrade";
+  fileFrom?: KeptBefore;
   // Several, in one row (#960), each with a line of its own: a row each
   // took a paragraph, three of them a screen and a half of a phone's page,
   // and an item each on the Overview.
@@ -44,7 +45,7 @@ export type ChecklistRow = {
   href?: string;
 };
 
-export type OldCopyLine = { name: string; from?: "import" | "upgrade"; detail: string };
+export type OldCopyLine = { name: string; from?: KeptBefore; detail: string };
 
 // `forwarded` is null when the app couldn't tell how the sign-in arrived (#383).
 export type SessionFact = { ip: string | null; https: boolean; forwarded: boolean | null };
@@ -474,8 +475,8 @@ function oldCopyRow(copies: OldCopy[], n: (k: number) => string): ChecklistRow |
   if (copies.length === 0) return null;
   const v2 = (c: OldCopy) => c.name.startsWith("config.v2.bak");
   const on = (c: OldCopy) => new Date(c.modified).toISOString().slice(0, 10);
-  // Which of the two config.yaml.bak was kept before, where it can be told
-  // (#960): "an import or a format change" left the admin to guess.
+  // What config.yaml.bak was kept before, where it was noted (#960): "an
+  // import or a format change" left the admin to guess.
   const kept = (c: OldCopy) =>
     v2(c)
       ? `kept on ${on(c)} from the upgrade to 3.0 to go back to`
@@ -483,7 +484,9 @@ function oldCopyRow(copies: OldCopy[], n: (k: number) => string): ChecklistRow |
         ? `kept on ${on(c)} from before an import`
         : c.from === "upgrade"
           ? `kept on ${on(c)} from before an upgrade rewrote it in a newer format`
-          : `kept on ${on(c)} from before an import or an upgrade`;
+          : c.from === "save"
+            ? `kept on ${on(c)} from before a save that left out what CtrlCenter couldn't read in it`
+            : `kept on ${on(c)} from before an import or an upgrade`;
   const from = (c: OldCopy) => (c.from ? { fileFrom: c.from } : {});
   const accounts = (k: number) => (k === 1 ? "that account's" : "those accounts'");
 

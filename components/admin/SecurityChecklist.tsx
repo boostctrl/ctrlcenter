@@ -52,12 +52,20 @@ const ROW_LINK: Record<string, { href: string; external?: boolean }> = {
 };
 const LINK = "font-medium text-ink-90 underline decoration-fg/30 underline-offset-2 hover:decoration-fg/70";
 
+// What config.yaml.bak was kept before, where that was noted (#960).
+const KEPT_BEFORE: Record<NonNullable<ChecklistRow["fileFrom"]> | "either", string> = {
+  import: "import",
+  upgrade: "upgrade that rewrote it",
+  save: "save that left out what CtrlCenter couldn't read in it",
+  either: "import or upgrade",
+};
+
 // What each old copy is, for the question before it's deleted (#888), and
 // which config.yaml.bak is, where that's known (#960).
 const copyMessage = (file: string, from?: ChecklistRow["fileFrom"]) =>
   file.startsWith("config.v2.bak")
     ? `It's the 2.x config, kept from the upgrade to go back to 2.x with. Once it's deleted, going back to 2.x needs a backup of your own. CtrlCenter goes on reading config.yaml as before.`
-    : `It's the copy of config.yaml from before the last ${from === "import" ? "import" : from === "upgrade" ? "upgrade that rewrote it" : "import or upgrade"}, kept to go back to. The next import makes a new one, with the credentials encrypted. CtrlCenter goes on reading config.yaml as before.`;
+    : `It's the copy of config.yaml from before the last ${KEPT_BEFORE[from ?? "either"]}, kept to go back to. The next import makes a new one, with the credentials encrypted. CtrlCenter goes on reading config.yaml as before.`;
 
 // Where an old copy's row leads (#960): how to go back to it, as the other
 // rows lead to where they're fixed.

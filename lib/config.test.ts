@@ -48,6 +48,7 @@ beforeEach(async () => {
   // Start each test from a clean slate; readConfigInternal recreates defaults on miss.
   await fs.rm(configPath, { force: true });
   await fs.rm(`${configPath}.bak`, { force: true });
+  await fs.rm(`${configPath}.bak.json`, { force: true });
   await fs.rm(path.join(path.dirname(configPath), "upgrade-notice.json"), { force: true });
   // The 2.x backups, dated ones included, and any temp file (#386).
   const dir = path.dirname(configPath);
@@ -756,6 +757,31 @@ describe("updateSettings partial merge", () => {
     expect("feed" in onDisk.settings).toBe(false);
     expect(onDisk.widgets.find((w) => w.type === "feed")?.urls).toEqual(["https://old.example/rss"]);
     expect(onDisk.apps.map((a) => a.name)).toEqual(["First"]);
+  });
+
+  // #960: the Security checklist says what the copy was kept before, which
+  // what's in it can't tell.
+  it("notes beside the .bak what it was kept before", async () => {
+    const { keptBefore } = await import("./config/kept-before");
+    const bak = `${configPath}.bak`;
+    const why = async () => keptBefore(bak, await fs.readFile(bak, "utf8"));
+    const legacy = YAML.dump({ settings: { feed: { enabled: true, url: "https://old.example/rss" } } });
+    // An upgrade on the first read…
+    await fs.writeFile(configPath, legacy, "utf8");
+    await config.readConfigInternal();
+    expect(await why()).toBe("upgrade");
+    // …or on the first write.
+    await fs.writeFile(configPath, legacy.replace("old.example", "older.example"), "utf8");
+    await config.createApp(appInput({ name: "First", subtitle: "", url: "https://first.example.com", icon: "" }));
+    expect(await fs.readFile(bak, "utf8")).toContain("older.example");
+    expect(await why()).toBe("upgrade");
+    // An import.
+    await config.replaceConfig({ settings: { title: "Imported" } });
+    expect(await fs.readFile(bak, "utf8")).toContain("First");
+    expect(await why()).toBe("import");
+    // The note is about that copy alone: one put there another way has none.
+    await fs.writeFile(bak, legacy, "utf8");
+    expect(await why()).toBeUndefined();
   });
 
   it("does not write a spurious .bak when mutating a current-shape config", async () => {

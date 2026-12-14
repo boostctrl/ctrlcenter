@@ -111,6 +111,29 @@ describe("SecurityChecklist's old copies' rows", () => {
     expect((await screen.findByRole("alertdialog")).textContent).toContain("from before the last import, kept to go back to");
   });
 
+  // A copy kept before a save that couldn't keep what wasn't read was said
+  // to be an import's.
+  it("says a copy was kept before a save, where that was noted", async () => {
+    const rows = [
+      { id: "copies", level: "warn", title: "2 old copies of the config hold credentials in plain text", detail: "", files: [
+        { name: "config.yaml.bak", from: "save", detail: "" },
+        { name: "config.v2.bak.yaml", detail: "" },
+      ] },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ rows })));
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <SecurityChecklist version={0} />
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Delete config.yaml.bak" }));
+    expect((await screen.findByRole("alertdialog")).textContent).toContain(
+      "from before the last save that left out what CtrlCenter couldn't read in it, kept to go back to"
+    );
+  });
+
   it("puts several in one row, a line and a Delete each", async () => {
     const copies = {
       id: "copies",

@@ -213,7 +213,8 @@ export function Security() {
           An old copy of the config beside it that still holds credentials
           in plain text gets a row, and several share one with a line each:{" "}
           <Code>config.yaml.bak</Code>,
-          kept from before the last import or an upgrade that rewrote it, or{" "}
+          kept from before the last import, an upgrade that rewrote it, or a
+          save that left out what CtrlCenter couldn&apos;t read in it, or{" "}
           <Code>config.v2.bak.yaml</Code>, kept from the upgrade to 3.0.
           Encrypting the stored credentials covers <Code>config.yaml</Code>{" "}
           alone, and a copy of the config folder carries the others. The row
