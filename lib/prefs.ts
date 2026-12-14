@@ -337,11 +337,48 @@ export function loadActiveTheme(): ModeColors | null {
   }
 }
 
-export function saveActiveTheme(colors: ModeColors | null): void {
+// The saved theme each mode's look was put on from, by name (#1051), kept
+// beside the colors: a device that doesn't have the theme, one a browser
+// keeps beyond what an account holds (#1023), still names the look. An older
+// version reads the colors and leaves the names, and any change to a mode's
+// look forgets its name.
+export type LookNames = { dark?: string; light?: string };
+
+export function lookNamesOf(input: unknown): LookNames {
+  const n = input && typeof input === "object" ? (input as { names?: unknown }).names : null;
+  if (!n || typeof n !== "object") return {};
+  const out: LookNames = {};
+  for (const m of ["dark", "light"] as const) {
+    const v = (n as Record<string, unknown>)[m];
+    if (typeof v === "string" && v.trim()) out[m] = v.slice(0, 40);
+  }
+  return out;
+}
+
+// The theme a mode's look was put on from, where no theme of that name is
+// kept in this browser (#1051); one that is, is named by matching it.
+export function nameFromElsewhere(names: LookNames, mode: "dark" | "light", saved: readonly { name: string }[]): string | null {
+  const name = names[mode];
+  return name && !saved.some((t) => t.name === name) ? name : null;
+}
+
+export function loadActiveThemeNames(): LookNames {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_THEME_KEY);
+    return raw ? lookNamesOf(JSON.parse(raw)) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveActiveTheme(colors: ModeColors | null, names: LookNames = {}): void {
   if (typeof window === "undefined") return;
   try {
     if (colors) {
-      window.localStorage.setItem(ACTIVE_THEME_KEY, JSON.stringify(colors));
+      const kept = lookNamesOf({ names });
+      const value = Object.keys(kept).length ? { dark: colors.dark, light: colors.light, names: kept } : { dark: colors.dark, light: colors.light };
+      window.localStorage.setItem(ACTIVE_THEME_KEY, JSON.stringify(value));
     } else {
       window.localStorage.removeItem(ACTIVE_THEME_KEY);
     }

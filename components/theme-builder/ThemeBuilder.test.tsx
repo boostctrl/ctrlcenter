@@ -166,6 +166,22 @@ describe("ThemeBuilder: your own look (#760)", () => {
     expect(mariana.getAttribute("aria-pressed")).toBe("true");
   });
 
+  // #1051: a look from a theme only another browser keeps arrived as
+  // "your own look".
+  it("names a look by a theme another browser keeps, and says where it is before replacing it", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      "ctrlcenter:activeTheme",
+      JSON.stringify({ dark: SAVED.dark, light: SAVED.light, names: { dark: "Lagoon", light: "Lagoon" } })
+    );
+    localStorage.setItem("ctrlcenter:design", JSON.stringify({ dark: "flat", light: "flat" }));
+    mount();
+    await screen.findByText(/^Dark: Lagoon · Light: Lagoon\./);
+    await user.click(within(site()).getByRole("button", { name: /^Mariana/ }));
+    const ask = await screen.findByRole("alertdialog");
+    within(ask).getByText(/Lagoon, a theme saved in another browser, not this one/);
+  });
+
   it("doesn't ask when the look is a theme's", async () => {
     const user = userEvent.setup();
     mount();

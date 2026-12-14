@@ -164,6 +164,13 @@ here.
   a Kuma backup, to add them by hand. Flame's says that only its first 1,000
   apps or 2,000 bookmarks are read, each time, so importing it again brings
   the same ones. (#1073)
+- **A look made from a theme kept in another browser keeps its name**: when a
+  browser has more saved themes than an account keeps, they stay in that
+  browser, and a look made from one of them reached your other devices as
+  "Your own colors" and "your own look". It now carries the theme's name
+  there, on My account and in the Look tab, and before another theme goes on
+  over it the Look tab says it's saved in another browser. Once that look is
+  changed by hand, it's your own colors again. (#1051)
 - **A page left open picks up what you change on another device**: a page
   that stayed open, a wall tablet above all, went on showing what it loaded
   with, °F a minute after a phone set °C, under "Saved to your account". It

@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   loadActiveTheme,
+  loadActiveThemeNames,
   saveActiveTheme,
   loadThemes,
   loadAccentOverride,
@@ -53,6 +54,7 @@ import {
   type CustomTheme,
   type AccentColors,
   type AccentOverrides,
+  type LookNames,
   type ModePair,
 } from "@/lib/prefs";
 import { colorSetsEqual, packByRef, packDesign, packKey, packScene } from "@/lib/theme";
@@ -193,6 +195,9 @@ export type LookValue = {
   // The active look's full light+dark pair, and the color set resolved for the
   // current mode (what the builder's pickers show).
   activeLook: ModeColors | null;
+  // The saved theme each mode's colors were put on from, by name, where that
+  // theme may be kept only in another browser (#1051).
+  lookNames: LookNames;
   activeColors: ColorSet | null;
   // Per-mode standalone accent overrides, and the accent resolved for the
   // current display mode.
@@ -220,7 +225,7 @@ export type LookValue = {
   // admin default), or null (not chosen).
   setWallpaper: (wallpaper: WallpaperChoice | null, mode: Mode) => void;
   applyPack: (pack: ThemePack, mode: Mode) => void;
-  applyThemeColors: (colors: ModeColors, mode?: Mode) => void;
+  applyThemeColors: (colors: ModeColors, mode?: Mode, name?: string) => void;
   setBaseColors: (
     background: string,
     foreground: string,
@@ -416,6 +421,7 @@ export function useLook(
     statuses,
     wallpapers,
     activeLook,
+    lookNames,
     accentOverride,
     followSchedule,
   } = state;
@@ -596,24 +602,40 @@ export function useLook(
     [update, paintLook, paintChrome]
   );
 
+  // A mode's look changed by hand is no longer the saved theme it was put
+  // on from, so it forgets that theme's name (#1051).
+  const forgetName = useCallback(
+    (mode: Mode) => {
+      const s = latest();
+      if (!s.lookNames[mode]) return;
+      const lookNames = { ...s.lookNames };
+      delete lookNames[mode];
+      update({ lookNames });
+      saveActiveTheme(s.activeLook, lookNames);
+    },
+    [latest, update]
+  );
+
   // Set one mode's design/scene/font. Persists the per-mode pair and applies the
   // class immediately only when that mode is the one currently displayed.
   const setDesign = useCallback(
     (next: DesignId, mode: Mode) => {
+      forgetName(mode);
       const { designs } = update((s) => ({ designs: { ...s.designs, [mode]: next } }));
       saveDesign(designs);
       if (onScreen(mode)) paintChrome();
     },
-    [update, onScreen, paintChrome]
+    [forgetName, update, onScreen, paintChrome]
   );
 
   const setScene = useCallback(
     (next: SceneId, mode: Mode) => {
+      forgetName(mode);
       const { scenes } = update((s) => ({ scenes: { ...s.scenes, [mode]: next } }));
       saveScene(scenes);
       if (onScreen(mode)) paintChrome();
     },
-    [update, onScreen, paintChrome]
+    [forgetName, update, onScreen, paintChrome]
   );
 
   // Set one mode's font, or null to fall back to the site default (a theme
@@ -621,11 +643,12 @@ export function useLook(
   // screen.
   const setFont = useCallback(
     (next: FontId | null, mode: Mode) => {
+      forgetName(mode);
       const { fonts } = update((s) => ({ fonts: { ...s.fonts, [mode]: next } }));
       saveFont(fonts);
       if (onScreen(mode)) paintChrome();
     },
-    [update, onScreen, paintChrome]
+    [forgetName, update, onScreen, paintChrome]
   );
 
   // Apply (and persist) custom colors. With a `mode`, only that mode's colorset
@@ -633,9 +656,11 @@ export function useLook(
   // how a preset fills just the mode being edited. Without a `mode`, both modes
   // are replaced (restoring a complete saved theme). The colorset carries its own
   // accent, so the standalone accent override of each mode filled is dropped in
-  // favor of it; the other mode keeps its own (#477).
+  // favor of it; the other mode keeps its own (#477). `name`: the saved theme
+  // the colors come from, kept with them (#1051); a mode filled without one
+  // forgets the name it had.
   const applyThemeColors = useCallback(
-    (colors: ModeColors, mode?: Mode) => {
+    (colors: ModeColors, mode?: Mode, name?: string) => {
       const s = latest();
       const look: ModeColors = mode
         ? { ...(s.activeLook ?? seedLook()), [mode]: colors[mode] }
@@ -643,8 +668,13 @@ export function useLook(
       const accentOverride: AccentOverrides = mode
         ? { ...s.accentOverride, [mode]: null }
         : NO_ACCENT_OVERRIDES;
-      update({ activeLook: look, accentOverride });
-      saveActiveTheme(look);
+      const lookNames: LookNames = mode ? { ...s.lookNames } : {};
+      for (const m of mode ? [mode] : (["dark", "light"] as const)) {
+        if (name) lookNames[m] = name;
+        else delete lookNames[m];
+      }
+      update({ activeLook: look, lookNames, accentOverride });
+      saveActiveTheme(look, lookNames);
       saveAccentOverride(accentOverride);
       paintLook();
     },
@@ -656,64 +686,70 @@ export function useLook(
   // when that mode is the one on screen.
   const setTune = useCallback(
     (next: TuneChoice | null, mode: Mode) => {
+      forgetName(mode);
       const { tunes } = update((s) => ({ tunes: { ...s.tunes, [mode]: next } }));
       saveTune(tunes);
       if (onScreen(mode)) paintLook();
     },
-    [update, onScreen, paintLook]
+    [forgetName, update, onScreen, paintLook]
   );
 
   // Set one mode's heading font (a face, "body", or null to fall back to the
   // admin default); the class swaps only when that mode is on screen.
   const setHeadingFont = useCallback(
     (next: HeadingChoice | null, mode: Mode) => {
+      forgetName(mode);
       const { headings } = update((s) => ({ headings: { ...s.headings, [mode]: next } }));
       saveHeadingFont(headings);
       if (onScreen(mode)) paintChrome();
     },
-    [update, onScreen, paintChrome]
+    [forgetName, update, onScreen, paintChrome]
   );
 
   // Set (or clear) one mode's density, painting its factor when on screen.
   const setDensity = useCallback(
     (next: Density | null, mode: Mode) => {
+      forgetName(mode);
       const { densities } = update((s) => ({ densities: { ...s.densities, [mode]: next } }));
       saveDensity(densities);
       if (onScreen(mode)) paintLook();
     },
-    [update, onScreen, paintLook]
+    [forgetName, update, onScreen, paintLook]
   );
 
   // Set one mode's semantic colors, like setTune ("none" = the standard
   // colors).
   const setStatusColors = useCallback(
     (next: StatusChoice | null, mode: Mode) => {
+      forgetName(mode);
       const { statuses } = update((s) => ({ statuses: { ...s.statuses, [mode]: next } }));
       saveStatusColors(statuses);
       if (onScreen(mode)) paintLook();
     },
-    [update, onScreen, paintLook]
+    [forgetName, update, onScreen, paintLook]
   );
 
   // Set (or clear) one mode's wallpaper, like setTune; "none" hides an
   // admin default wallpaper too.
   const setWallpaper = useCallback(
     (next: WallpaperChoice | null, mode: Mode) => {
+      forgetName(mode);
       const { wallpapers } = update((s) => ({ wallpapers: { ...s.wallpapers, [mode]: next } }));
       saveWallpaper(wallpapers);
       if (onScreen(mode)) paintLook();
     },
-    [update, onScreen, paintLook]
+    [forgetName, update, onScreen, paintLook]
   );
 
   // Set one mode's scene effects, like setTune ("none" = as designed).
   const setSceneFx = useCallback(
     (next: SceneFxChoice | null, mode: Mode) => {
+      forgetName(mode);
       const { sceneFxs } = update((s) => ({ sceneFxs: { ...s.sceneFxs, [mode]: next } }));
       saveSceneFx(sceneFxs);
       if (onScreen(mode)) paintLook();
     },
-    [update, onScreen, paintLook]
+    [forgetName, update, onScreen, paintLook]
   );
 
   // The Reduce motion switch: a preference, not a theme part, so it survives
@@ -801,8 +837,10 @@ export function useLook(
       // mode never overwrites the other.
       const base = s.activeLook ?? seedLook();
       const next: ModeColors = dark ? { ...base, dark: cs } : { ...base, light: cs };
-      update({ activeLook: next });
-      saveActiveTheme(next);
+      const lookNames = { ...s.lookNames };
+      delete lookNames[dark ? "dark" : "light"];
+      update({ activeLook: next, lookNames });
+      saveActiveTheme(next, lookNames);
       // Display follows the on-screen mode (the saved `theme`, or a live builder
       // preview), so editing the previewed mode shows immediately.
       paintLook();
@@ -853,7 +891,7 @@ export function useLook(
   });
 
   const clearCustomTheme = useCallback(() => {
-    update({ activeLook: null, accentOverride: NO_ACCENT_OVERRIDES });
+    update({ activeLook: null, lookNames: {}, accentOverride: NO_ACCENT_OVERRIDES });
     saveActiveTheme(null);
     saveAccentOverride(null);
     paintLook();
@@ -864,6 +902,7 @@ export function useLook(
   const clearParts = useCallback(() => {
     update({
       activeLook: null,
+      lookNames: {},
       accentOverride: NO_ACCENT_OVERRIDES,
       designs: NO_CHOICE,
       scenes: NO_CHOICE,
@@ -1024,6 +1063,7 @@ export function useLook(
       statuses: storedStatuses,
       wallpapers: storedWallpapers,
       activeLook: active,
+      lookNames: gated ? {} : loadActiveThemeNames(),
       accentOverride: overrideAccent,
     });
     /* eslint-disable react-hooks/set-state-in-effect */
@@ -1133,6 +1173,7 @@ export function useLook(
       surfaceIsLight,
       customThemes,
       activeLook,
+      lookNames,
       activeColors,
       accentOverride,
       activeAccent: resolveAccent(
@@ -1197,6 +1238,7 @@ export function useLook(
     systemDark,
     customThemes,
     activeLook,
+    lookNames,
     accentOverride,
     setTheme,
     setPreviewMode,

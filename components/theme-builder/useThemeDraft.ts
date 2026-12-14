@@ -22,6 +22,7 @@ import type { ModeColors, ThemePack } from "@/lib/theme";
 import {
   decodeThemeCode,
   encodeThemeCode,
+  nameFromElsewhere,
   newThemeId,
   packFromCustomTheme,
   parseThemesExport,
@@ -68,6 +69,7 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
     applyPack,
     customThemes,
     activeLook,
+    lookNames,
     activeAccent,
     applyThemeColors,
     setBaseColors,
@@ -556,6 +558,8 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
     renameNamedTheme,
     packActive,
     savedActive,
+    // The saved theme a mode wears that another browser keeps (#1051).
+    nameFromElsewhere: (mode: Mode) => nameFromElsewhere(lookNames, mode, customThemes),
     paletteActive,
     appliedName,
     modified,

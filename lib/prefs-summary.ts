@@ -10,6 +10,8 @@ import {
   PREFS_KEY,
   SCENE_KEY,
   THEMES_KEY,
+  lookNamesOf,
+  nameFromElsewhere,
   sanitizeCustomTheme,
   sanitizeModeColors,
   sanitizePrefs,
@@ -69,8 +71,12 @@ export function summarizePrefs(
     ? pack.name
     : colors
       ? (opts.packs.find((p) => wears(p[m], packDesign(p, dark), packScene(p, dark))) ??
-          saved.find((t) => wears(t[m], dark ? t.design : t.designLight, dark ? t.scene : t.sceneLight)) ??
-          BASE_THEMES.find((t) => colorSetsEqual(colors[m], t[m])))?.name ?? "Your own colors"
+          saved.find((t) => wears(t[m], dark ? t.design : t.designLight, dark ? t.scene : t.sceneLight)))?.name ??
+        // A theme another browser keeps (#1051), by the name the look
+        // carries.
+        nameFromElsewhere(lookNamesOf(json(values[ACTIVE_THEME_KEY])), m, saved) ??
+        BASE_THEMES.find((t) => colorSetsEqual(colors[m], t[m]))?.name ??
+        "Your own colors"
       : "The site's theme";
   const modeWord = mode === "light" || mode === "dark" ? mode : mode === "system" ? "following the device" : null;
   const shown = pack ?? colors;

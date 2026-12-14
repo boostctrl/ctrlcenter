@@ -11,6 +11,7 @@ import {
   NO_ACCENT_OVERRIDES,
   type AccentOverrides,
   type HeadingChoice,
+  type LookNames,
   type ModePair,
   type SceneFxChoice,
   type StatusChoice,
@@ -40,6 +41,8 @@ export type LookState = {
   statuses: ModePair<StatusChoice | null>;
   wallpapers: ModePair<WallpaperChoice | null>;
   activeLook: ModeColors | null;
+  // The saved theme each mode's colors came from, by name (#1051).
+  lookNames: LookNames;
   accentOverride: AccentOverrides;
   followSchedule: boolean;
 };
@@ -63,6 +66,7 @@ export function initialLookState(mode: Theme): LookState {
     statuses: NO_CHOICE,
     wallpapers: NO_CHOICE,
     activeLook: null,
+    lookNames: {},
     accentOverride: NO_ACCENT_OVERRIDES,
     followSchedule: true,
   };

@@ -99,7 +99,7 @@ export function useSavedThemes({
   resolveFont: (dark: boolean) => FontId;
   resolveTune: (dark: boolean) => Tune | null;
   resolveSceneFx: (dark: boolean) => SceneFx | null;
-  applyThemeColors: (colors: ModeColors, mode?: Mode) => void;
+  applyThemeColors: (colors: ModeColors, mode?: Mode, name?: string) => void;
   // The look state's writer and the chrome paint (see useLook): both work
   // from the latest state, so a restore's parts are what they paint.
   update: UpdateLook;
@@ -254,7 +254,8 @@ export function useSavedThemes({
       saveDensity(densities);
       saveStatusColors(statuses);
       saveWallpaper(wallpapers);
-      applyThemeColors({ dark: t.dark, light: t.light });
+      // With its name, for a device it isn't kept on (#1051).
+      applyThemeColors({ dark: t.dark, light: t.light }, undefined, t.name);
       paintChrome();
     },
     [update, applyThemeColors, paintChrome]
