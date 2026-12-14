@@ -34,6 +34,11 @@ here.
 - **A visitor's Favorites say so once**: signed out, My account's Favorites
   section had a group headed Favorites again right under its title. That
   group is now "Pinned apps". (#1066)
+- **Seerr's requests say what its Processing figure counts**: Seerr counts
+  every approved request as processing until it's available, while the list
+  under the figure called the ones not yet sent for download "Approved", so
+  the two could disagree. Those rows now say Processing too, and a 4K
+  request goes by its 4K copy, as Seerr counts it. (#1072)
 - **Connect a service opens by its button, and gives the keyboard back**: its
   form opened below every card, some 2,500px down on a full page, and closing
   it left the page down there with focus on nothing. It now opens under the

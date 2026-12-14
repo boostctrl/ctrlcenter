@@ -86,8 +86,10 @@ type RawRequest = {
   media?: {
     tmdbId?: number;
     mediaType?: string;
-    // 2 = pending, 3 = processing, 4 = partially available, 5 = available.
+    // 2 = pending, 3 = processing, 4 = partially available, 5 = available;
+    // `status4k` the same of its 4K copy.
     status?: number;
+    status4k?: number;
   };
   requestedBy?: {
     displayName?: string;
@@ -107,13 +109,20 @@ const toMs = (s?: string): number | null => {
 // Combine the request's approval state with the media's availability into the
 // single status the card shows: a declined/pending request reads as such; an
 // approved one reflects how far the download has progressed.
+//
+// Approved and not yet available is what Seerr itself counts as processing
+// (its request count, and its Processing filter), whether or not the
+// download has started (#1072): rows that said "Approved" for some of them
+// stood under a Processing figure that counted them. A 4K request goes by
+// its 4K copy, as Seerr counts it: the HD one being there doesn't make it
+// available.
 export function requestStatus(raw: RawRequest): SeerrRequestStatus {
   if (raw.status === 3) return "declined";
   if (raw.status === 1) return "pending";
-  // Approved (or an unexpected code): defer to the media's progress.
-  const media = raw.media?.status;
+  const media = raw.is4k === true ? (raw.media?.status4k ?? raw.media?.status) : raw.media?.status;
   if (media === 5) return "available";
-  if (media === 4 || media === 3) return "processing";
+  if (raw.status === 2 || media === 4 || media === 3) return "processing";
+  // An unexpected code: the media's progress said nothing either.
   return "approved";
 }
 

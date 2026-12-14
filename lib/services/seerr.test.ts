@@ -163,7 +163,21 @@ describe("requestStatus", () => {
     expect(requestStatus({ status: 1 })).toBe("pending");
     expect(requestStatus({ status: 2, media: { status: 5 } })).toBe("available");
     expect(requestStatus({ status: 2, media: { status: 3 } })).toBe("processing");
-    expect(requestStatus({ status: 2, media: { status: 2 } })).toBe("approved");
+  });
+
+  // #1072: Seerr's count calls every approved request processing until its
+  // media is there; the rows called those not yet sent "Approved".
+  it("calls an approved request processing until it's available, as Seerr counts it", () => {
+    expect(requestStatus({ status: 2, media: { status: 2 } })).toBe("processing");
+    expect(requestStatus({ status: 2, media: { status: 1 } })).toBe("processing");
+    expect(requestStatus({ status: 2 })).toBe("processing");
+    expect(requestStatus({ status: 2, media: { status: 4 } })).toBe("processing");
+  });
+
+  it("reads a 4K request by its 4K copy", () => {
+    expect(requestStatus({ status: 2, is4k: true, media: { status: 5, status4k: 3 } })).toBe("processing");
+    expect(requestStatus({ status: 2, is4k: true, media: { status: 3, status4k: 5 } })).toBe("available");
+    expect(requestStatus({ status: 2, media: { status: 5, status4k: 3 } })).toBe("available");
   });
 });
 
