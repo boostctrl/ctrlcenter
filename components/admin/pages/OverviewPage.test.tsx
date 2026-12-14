@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { AppVersion } from "@/lib/version";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema } from "@/lib/schema";
 import { buildOverview, type Overview, type OverviewFacts } from "@/lib/admin-overview";
@@ -105,6 +105,10 @@ describe("OverviewPage", () => {
     const report = main().getByRole("link", { name: /^Report a bug/ });
     expect(report.getAttribute("href")).toBe("https://github.com/boostctrl/ctrlcenter/issues/new?template=bug.yml&version=3.6.0");
     expect(report.getAttribute("target")).toBe("_blank");
+    // Said for a moment, then cleared, so a second Copy is said again.
+    await waitFor(() => expect(main().queryByText("Copied")).toBeNull(), { timeout: 5000 });
+    await user.click(main().getByRole("button", { name: "Copy the version" }));
+    expect(await main().findByText("Copied")).toBeTruthy();
   });
 
   // #747: the site's zone is UTC here; an admin in Berlin reads Berlin's

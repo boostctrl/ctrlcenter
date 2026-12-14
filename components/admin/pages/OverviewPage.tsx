@@ -1,7 +1,7 @@
 "use client";
 
 import type { AppVersion } from "@/lib/version";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buttonClasses } from "@/lib/buttons";
 import { bugReportHref } from "@/lib/docs-site";
@@ -134,13 +134,19 @@ function versionOf({ version, build }: AppVersion): string {
 function VersionLine({ version }: { version: AppVersion }) {
   const line = `CtrlCenter ${versionOf(version)}`;
   const [said, setSaid] = useState<string | null>(null);
+  // A moment's word, cleared again, so a second Copy is said again too.
+  const clear = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(clear.current), []);
   const copy = async () => {
+    clearTimeout(clear.current);
+    setSaid(null);
     try {
       await navigator.clipboard.writeText(line);
       setSaid("Copied");
     } catch {
       setSaid("Couldn't copy it: select it instead");
     }
+    clear.current = setTimeout(() => setSaid(null), 4000);
   };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-50">
