@@ -24,11 +24,13 @@ export function Accounts() {
           </li>
         </ol>
         <P>
-          The <Code>ADMIN_PASSWORD</Code> from your <Code>.env</Code> file is
-          only a starting point. Set your own password under{" "}
+          The <Code>ADMIN_PASSWORD</Code> from your <Code>.env</Code> file
+          signs in the founding admin, and is only a starting point. Set
+          your own password under{" "}
           <A href="/account?section=sign-in">My account → Sign-in</A>: it is
           stored with the app and can be changed there without a restart,
           and from then on <Code>ADMIN_PASSWORD</Code> no longer signs you in.
+          Changing a password signs out that account&apos;s other sessions.
         </P>
       </Part>
       <Part title="Accounts and groups">
@@ -186,14 +188,6 @@ export function Accounts() {
           sign-out address when you set one; otherwise the headers
           don&apos;t sign anyone back in until they choose{" "}
           <strong>Continue as &hellip;</strong> on the sign-in page.
-        </P>
-        <P>
-          Change your password under{" "}
-          <A href="/account?section=sign-in">My account → Sign-in</A>. Until the founding
-          admin has set one there, its sign-in falls back to the{" "}
-          <Code>ADMIN_PASSWORD</Code> environment
-          variable. Changing a password signs out that account&apos;s other
-          sessions.
         </P>
       </Part>
     </>

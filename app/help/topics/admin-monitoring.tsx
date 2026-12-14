@@ -552,12 +552,13 @@ export function Alerts() {
         </P>
         <P>
           A channel whose latest alert failed, or is being tried again, is
-          listed on the Overview under <strong>Needs attention</strong>, and
-          Alerts carries a count in the sidebar, until a delivery gets
+          listed on the Overview under <strong>Needs attention</strong>. So
+          is a channel that&apos;s switched on but missing what it needs to
+          send, such as a chat ID. Alerts carries a count of them in the
+          sidebar. One whose alert failed stays there until a delivery gets
           through: once it&apos;s fixed, <strong>Send test</strong> clears
           it, and a test that gets through sends what was waiting for the
-          channel within a minute. So is a channel that&apos;s switched on
-          but missing what it needs to send, such as a chat ID.
+          channel within a minute.
         </P>
       </Part>
       <Part title="Quiet hours">
