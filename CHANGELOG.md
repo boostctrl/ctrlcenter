@@ -32,17 +32,19 @@ here.
 - **Favorites pinned on two devices are both kept**: an app pinned on one
   device while it was offline, or on a page closed before it went,
   disappeared from Favorites when another device had pinned a different
-  one meanwhile, as the newer list was kept whole. Pins and unpins from
+  one meanwhile, as your account's list was kept whole. Pins and unpins from
   both are now merged, and so are the apps and groups you hide; where both
-  chose a start board, or changed My board, the newer one stays. (#1056)
+  chose a start board, or changed My board, the one your account had first
+  is kept, and the page says the one made here wasn't. (#1056)
 - **A setting changed and set back on another device isn't overwritten by
-  an older change**: a change that waited to reach your account, made
-  offline or on a page closed before it went, was saved over a newer one
-  whenever the other device had set the setting back to what it was, such
-  as Motion from Reduced to As themed and back to Reduced, and the page
-  said "Saved". Your account now keeps when each setting last changed, so
-  the newer choice stays, and the page says a newer change was kept.
-  (#1055)
+  a change that waited**: a change that waited to reach your account, made
+  offline or on a page closed before it went, was saved over one another
+  device had saved meanwhile whenever that device had set the setting back
+  to what it was, such as Motion from Reduced to As themed and back to
+  Reduced, and the page said "Saved". Your account now keeps when each
+  setting last changed, so the other device's change stays, as it reached
+  your account first, and the page says which change made here wasn't
+  kept. (#1055)
 - **My account's Notifications says how it saves.** It showed the line
   meant for your look and preferences, "Saved to your account" and Save now,
   whatever its own changes did. It now says each change is saved as you
@@ -50,7 +52,8 @@ here.
 - **No "a newer change was kept" when there wasn't one.** A change made just
   before leaving a page, such as picking a theme and pressing Home, got to
   the account, but the next page said a newer change from another device
-  had been kept over it. It now says so only when one was.
+  had been kept over it. It now says another device's change was kept only
+  when one was.
 - **A JSON check asks for its query**: one saved without a query could never
   pass, and read as down. The app's editor now asks for one, such as
   `$.status == "ok"`, before it's saved. (#1071)

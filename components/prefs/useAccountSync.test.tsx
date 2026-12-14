@@ -380,12 +380,14 @@ describe("saying where its changes stand (#1022)", () => {
     expect(result.current.waiting).toEqual({ keys: ["ctrlcenter:themes"], kept: ["ctrlcenter:themes"] });
   });
 
-  it("says a change made here was left for a newer one, after loading, until the next change", async () => {
+  it("says a change made here was left for another device's, after loading, until the next change", async () => {
     vi.useFakeTimers();
-    boot({ values: {}, replaced: true });
+    boot({ values: {}, replaced: true, replacedKeys: ["ctrlcenter:density"] });
     const { result } = renderHook(() => useAccountSync("sam"));
     await act(() => vi.advanceTimersByTimeAsync(10));
     expect(result.current.state).toBe("replaced");
+    // Which, for the page to name it.
+    expect(result.current.replaced).toEqual(["ctrlcenter:density"]);
     // A send with nothing in it, as the page settles, doesn't end it.
     act(() => result.current.changed());
     await act(() => vi.advanceTimersByTimeAsync(1000));
@@ -541,6 +543,7 @@ describe("a change that lost, loading again only once the page is free", () => {
       await vi.advanceTimersByTimeAsync(10);
     });
     expect(result.current.state).toBe("replaced");
+    expect(result.current.replaced).toEqual(["ctrlcenter:density"]);
   };
 
   it("waits while a text field holds what was typed in it, and loads once it's empty and a minute has passed", async () => {
@@ -1071,6 +1074,7 @@ describe("a waiting change to your dashboard, merged (#1056)", () => {
     document.dispatchEvent(new Event("pointerdown"));
     await act(() => flushAccountPrefs());
     expect(result.current.state).toBe("replaced");
+    expect(result.current.replaced).toEqual([DASH]);
     expect(pending()).toMatchObject({ keys: [DASH], replaced: [DASH] });
     // Only what was hidden, merged: nothing to say.
     answer = () => Response.json({ ok: true, conflicts: {}, merged: { [DASH]: kitchen }, replaced: [], changed: { [DASH]: 300 } });

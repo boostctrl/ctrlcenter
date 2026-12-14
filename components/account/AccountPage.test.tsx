@@ -43,6 +43,8 @@ type Options = Partial<AccountView> & {
   // The tokens /api/tokens lists.
   tokenList?: { id: string; name: string }[];
   notifications?: NotificationChoices;
+  // The keys the page-load script found a change made here wasn't kept for.
+  replaced?: string[];
 };
 let sent: { url: string; method: string; body: unknown }[];
 
@@ -58,7 +60,7 @@ afterEach(() => {
   delete window.__ccAccountPrefs;
 });
 
-const mount = ({ passkeys = [], section, visitor, tokenList = [], notifications, ...over }: Options = {}) => {
+const mount = ({ passkeys = [], section, visitor, tokenList = [], notifications, replaced, ...over }: Options = {}) => {
   sent = [];
   vi.stubGlobal(
     "fetch",
@@ -94,7 +96,9 @@ const mount = ({ passkeys = [], section, visitor, tokenList = [], notifications,
   };
   // The page-load script's word that this browser holds the account's
   // copy (#637), so the page syncs.
-  if (!visitor) window.__ccAccountPrefs = { id: account.id, values: readLocalPrefs(), state: "ok" };
+  if (!visitor) {
+    window.__ccAccountPrefs = { id: account.id, values: readLocalPrefs(), state: "ok", ...(replaced ? { replaced: true, replacedKeys: replaced } : {}) };
+  }
   return render(
     <PrefsProvider
       defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }}
@@ -396,6 +400,41 @@ describe("My account: one page for your own settings (#638)", () => {
     });
     expect(bar.getByRole("link", { name: "Sign in again" }).getAttribute("href")).toBe("/login");
     screen.getByText("Signed out");
+  });
+
+  // The try-out: Density set offline on a desktop 3.5 s after a phone set it
+  // stayed the phone's, as the phone's reached the account first, but the
+  // page said "a newer change from another device was kept".
+  it("names what another device changed while a change made here waited, without calling it newer", async () => {
+    mount({ section: "look", replaced: ["ctrlcenter:density"] });
+    const bar = within(document.getElementById("you-panel-look")!);
+    await waitFor(() =>
+      expect(bar.getByRole("status").textContent).toBe(
+        "Saved to your account · a change to Density from another device, saved while the one made here waited, was kept instead"
+      )
+    );
+    screen.getByText("Saved · another device's change was kept");
+    expect(document.body.textContent).not.toMatch(/newer/);
+  });
+
+  it("names the parts of the page when several changes weren't kept, and says what it can when it can't name one", async () => {
+    mount({ section: "dashboard", replaced: ["ctrlcenter:accent", "ctrlcenter:dashboard", "ctrlcenter:motion", "ctrlcenter:design"] });
+    const bar = within(document.getElementById("you-panel-dashboard")!);
+    await waitFor(() =>
+      expect(bar.getByRole("status").textContent).toBe(
+        "Saved to your account · changes to Motion, your theme and your dashboard from another device, saved while the ones made here waited, were kept instead"
+      )
+    );
+  });
+
+  it("says a change from another device was kept where the load couldn't say which", async () => {
+    mount({ section: "look", replaced: [] });
+    const bar = within(document.getElementById("you-panel-look")!);
+    await waitFor(() =>
+      expect(bar.getByRole("status").textContent).toBe(
+        "Saved to your account · a change from another device, saved while the one made here waited, was kept instead"
+      )
+    );
   });
 
   it("orders, unpins and adds favorites", async () => {

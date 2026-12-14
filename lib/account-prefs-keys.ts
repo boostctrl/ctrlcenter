@@ -95,15 +95,17 @@ export const MAX_ACCOUNT_PREFS_BYTES = 256 * 1024;
 // "ok" (in step), "upload" (the account had nothing stored, so this
 // browser's choices become its), or "own" (this browser keeps its own look
 // and settings for this account, so only the dashboard is synced, #1020).
-// `replaced`: a change made here was left for a newer one the account had
-// from another device (#1024), so the page can say so. `changed`: when each
-// of the account's keys last changed (#1055), where the page was told.
+// `replaced`: a change made here that waited was left for one another
+// device saved to the account meanwhile (#1024), so the page can say so,
+// and `replacedKeys` which. `changed`: when each of the account's keys last
+// changed (#1055), where the page was told.
 export type AccountPrefsBoot = {
   id: string;
   values: AccountPrefs | null;
   changed?: PrefTimes;
   state: "ok" | "upload" | "own";
   replaced?: boolean;
+  replacedKeys?: string[];
 };
 
 // The script that runs before the theme script on every page load, with
@@ -203,14 +205,15 @@ export function mirrorAccountPrefs(
       if (Object.keys(prefs).length) store.setItem(prefsKey, JSON.stringify(prefs));
       else store.removeItem(prefsKey);
     };
-    let replaced = false;
+    const replaced: string[] = [];
     const boot = (state: AccountPrefsBoot["state"]) => {
       (window as unknown as { __ccAccountPrefs: AccountPrefsBoot }).__ccAccountPrefs = {
         id: data.id as string,
         values: data.values,
         changed: data.changed,
         state,
-        replaced,
+        replaced: replaced.length > 0,
+        replacedKeys: replaced,
       };
     };
     // What this account changed here that its copy may not have yet.
@@ -261,17 +264,17 @@ export function mirrorAccountPrefs(
       const dashboardHere = () => (dashboardKey in merged ? merged[dashboardKey] : dashboardKey in left ? here(dashboardKey) : held(dashboardKey));
       const order = unsent.filter((k) => k !== favoritesKey).concat(unsent.filter((k) => k === favoritesKey));
       for (const k of order) {
-        if (lost.indexOf(k) >= 0) replaced = true;
+        if (lost.indexOf(k) >= 0) replaced.push(k);
         if (settled(k)) continue;
         if (!newer(k)) left[k] = { base: base[k], at: at[k] };
         else if (timed(k) && k in base && (k === favoritesKey || k === dashboardKey)) {
           const m = merge(k === favoritesKey, text(base[k]), here(k), held(k), dashboardHere());
-          if (k === dashboardKey && dropped(text(base[k]), here(k), m)) replaced = true;
+          if (k === dashboardKey && dropped(text(base[k]), here(k), m) && replaced.indexOf(k) < 0) replaced.push(k);
           // All of it the account has already: settled.
           if (m === held(k)) continue;
           merged[k] = m;
           left[k] = { base: held(k), at: times[k] };
-        } else replaced = true;
+        } else if (replaced.indexOf(k) < 0) replaced.push(k);
       }
       const fresh = unsent.filter((k) => k in left);
       if (fresh.length < unsent.length || Object.keys(merged).length) {

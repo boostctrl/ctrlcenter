@@ -259,6 +259,8 @@ describe("bringing an account's preferences in (#637)", () => {
     expect(load("sam", account, { changed: { [MOTION]: 300, "ctrlcenter:font": 100 } })).toMatchObject({
       state: "ok",
       replaced: true,
+      // Which, for the page to name it.
+      replacedKeys: [MOTION],
       changed: { [MOTION]: 300, "ctrlcenter:font": 100 },
     });
     expect(localStorage.getItem(MOTION)).toBe("reduced");
@@ -362,7 +364,7 @@ describe("bringing an account's preferences in (#637)", () => {
     it("says a start board or My board chosen here wasn't kept, where the account's stayed", () => {
       localStorage.setItem(DASH, board({ hiddenApps: ["nas"], start: "media" }));
       waiting([DASH], { [DASH]: board({ start: "home" }) }, { [DASH]: 100 });
-      expect(load("sam", { [DASH]: board({ start: "kitchen" }) }, { changed: { [DASH]: 200 } })).toMatchObject({ replaced: true });
+      expect(load("sam", { [DASH]: board({ start: "kitchen" }) }, { changed: { [DASH]: 200 } })).toMatchObject({ replaced: true, replacedKeys: [DASH] });
       expect(JSON.parse(localStorage.getItem(DASH)!)).toEqual({ hiddenApps: ["nas"], hiddenGroups: [], start: "kitchen" });
       // Only My board, and the account's kept: settled, and still said.
       localStorage.setItem(DASH, board({ mine: ["clock"] }));
@@ -380,7 +382,7 @@ describe("bringing an account's preferences in (#637)", () => {
       localStorage.setItem(DASH, board({ start: "media" }));
       localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: [DASH], base: { [DASH]: board({ start: "media" }) }, at: { [DASH]: 100 }, replaced: [DASH] }));
       const account = { [DASH]: board({ start: "kitchen" }) };
-      expect(load("sam", account, { changed: { [DASH]: 300 } })).toMatchObject({ replaced: true });
+      expect(load("sam", account, { changed: { [DASH]: 300 } })).toMatchObject({ replaced: true, replacedKeys: [DASH] });
       expect(JSON.parse(localStorage.getItem(DASH)!)).toMatchObject({ start: "kitchen" });
       expect(localStorage.getItem(PENDING_KEY)).toBeNull();
       expect(load("sam", account, { changed: { [DASH]: 300 } })).toMatchObject({ replaced: false });

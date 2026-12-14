@@ -273,15 +273,19 @@ export function YourSettings() {
           A section with a change not saved yet is marked in the list, and
           so is your avatar, in the site bar and the bottom bar, wherever
           the change was made.
-          A change that waited is only sent if nothing has changed that
-          setting in your account since it was made: one made since on
-          another device is newer, and stays, and the page says so, even
-          when it was set back to what it was before. Your favorites and
+          A change that waited, made offline or on a page closed before it
+          went, is only saved if nothing has changed that setting in your
+          account since it was made. A change another device saved to your
+          account while it waited is kept instead, and the page says so,
+          even when the one here was made later, or the other device set it
+          back to what it was: your account goes by what reached it first,
+          as a device&apos;s clock can&apos;t be trusted. Your favorites and
           what you hide are merged instead: what each device pinned,
           unpinned, hid or showed is kept, in your account&apos;s order
           with what was pinned here after it, and favorites merged this way
           leave out an app that&apos;s hidden; where both chose a start
-          board, or changed My board, the newer one stays. One waiting when you&apos;re signed out from
+          board, or changed My board, the one your account had first is
+          kept, and the page says so. One waiting when you&apos;re signed out from
           elsewhere is sent when you sign in there again.
         </P>
         <P>

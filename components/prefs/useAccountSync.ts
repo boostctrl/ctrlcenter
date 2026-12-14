@@ -97,6 +97,9 @@ export function useAccountSync(accountId: string | null) {
   // still says it (#1023).
   const [tooLargeSeen, setTooLargeSeen] = useState(false);
   const [state, setState] = useState<AccountSyncState>("checking");
+  // While "replaced": the keys whose change made here wasn't kept, where
+  // known, so the page can name the setting.
+  const [replacedKeys, setReplacedKeys] = useState<readonly string[]>([]);
 
   // Sends wait their turn, so they reach the server in the order they were
   // made (#654).
@@ -151,8 +154,8 @@ export function useAccountSync(accountId: string | null) {
       }
       const keptHere = () => Object.keys(setAside.current).length > 0;
       if (Object.keys(diff).length === 0) {
-        // Nothing to send: a newer change kept over one made here stays
-        // said until the next change (#1024).
+        // Nothing to send: another device's change kept over one made here
+        // stays said until the next change (#1024).
         setState((was) => (keptHere() ? "too-large" : was === "replaced" ? "replaced" : "saved"));
         return "ok";
       }
@@ -239,6 +242,7 @@ export function useAccountSync(accountId: string | null) {
         // Still pending: changed again while this was out, and on its way
         // (one left for another change, or merged, is settled on the next load).
         const waiting = readPending(accountId).some((k) => !(k in setAside.current) && !left.includes(k));
+        if (newer.length > 0 || lost.length > 0) setReplacedKeys([...newer, ...lost]);
         setState(keptHere() ? "too-large" : newer.length > 0 || lost.length > 0 ? "replaced" : waiting ? "saving" : "saved");
       } else if (result === "too-large") setState("too-large");
       else {
@@ -286,8 +290,12 @@ export function useAccountSync(accountId: string | null) {
     }
     // In step, unless what follows says otherwise.
     setState("saved");
-    // A change made here was left for a newer one on loading (#1024).
-    if (b.replaced) setState("replaced");
+    // A change made here was left, on loading, for one another device
+    // saved meanwhile (#1024).
+    if (b.replaced) {
+      setState("replaced");
+      setReplacedKeys(b.replacedKeys ?? []);
+    }
     // A value refused as too big on an earlier page, still as it was: not
     // sent again, and said on My account, without the message again.
     const refused = readRefused(accountId);
@@ -448,5 +456,6 @@ export function useAccountSync(accountId: string | null) {
     dismissTooLarge: () => setTooLargeSeen(true),
     state,
     waiting,
+    replaced: replacedKeys,
   };
 }

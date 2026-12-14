@@ -13,8 +13,8 @@ import { buttonClasses } from "@/lib/buttons";
 import { signOut } from "@/lib/sign-out";
 import { secondFactorSummary } from "@/lib/sign-in-summary";
 import { flushAccountPrefs, keepsOwnPrefs, readLocalPrefs } from "@/lib/account-prefs-client";
-import { DASHBOARD_KEYS } from "@/lib/account-prefs-keys";
-import { PREFS_KEY } from "@/lib/prefs";
+import { DASHBOARD_KEYS, MODE_KEY } from "@/lib/account-prefs-keys";
+import { DASHBOARD_KEY, DENSITY_KEY, FAVORITES_KEY, MOTION_KEY, PREFS_KEY, SCHEDULE_KEY, THEMES_KEY } from "@/lib/prefs";
 import { summarizePrefs } from "@/lib/prefs-summary";
 import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import LookSection from "./LookSection";
@@ -488,6 +488,36 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
   );
 }
 
+// What a change made here that wasn't kept was to (#1024, #1055, #1056): a
+// setting by its name where one key is one, else the part of the page, in
+// the page's order. The rest of the look's keys are the theme's.
+const THEME_NAME = "your theme";
+const REPLACED_NAMES: [string | null, string][] = [
+  [MODE_KEY, "Mode"],
+  [MOTION_KEY, "Motion"],
+  [SCHEDULE_KEY, "Day and night"],
+  [DENSITY_KEY, "Density"],
+  [null, THEME_NAME],
+  [THEMES_KEY, "your saved themes"],
+  [PREFS_KEY, "Preferences"],
+  [FAVORITES_KEY, "your favorites"],
+  [DASHBOARD_KEY, "your dashboard"],
+];
+const replacedName = (key: string) => REPLACED_NAMES.find(([k]) => k === key)?.[1] ?? THEME_NAME;
+
+// The account can't know when a change made offline was made, as a
+// device's clock isn't trusted: one saved from another device while this
+// one waited is kept, even when this one was made later. So that's what
+// the line says, not that the other was newer: "a change to Density from
+// another device, saved while the one made here waited, was kept instead".
+function replacedWords(keys: readonly string[]): string {
+  const names = REPLACED_NAMES.map(([, name]) => name).filter((name) => keys.some((k) => replacedName(k) === name));
+  const what = names.length === 0 ? "" : ` to ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}`;
+  return names.length > 1
+    ? `changes${what} from another device, saved while the ones made here waited, were kept instead`
+    : `a change${what} from another device, saved while the one made here waited, was kept instead`;
+}
+
 // Under the sections that save as they change: where they're kept, and for
 // an account a Save now that sends a change still waiting (#637). For an
 // account, it says where its changes stand (#1022): "saved" only once the
@@ -500,7 +530,7 @@ const SYNC_SAID: Record<AccountSyncState, string> = {
   "too-large": "Some of it is more than an account keeps, so it stays in this browser",
   off: "Not syncing with your account on this page: load it again to try once more",
   "signed-out": "Not saved: you've been signed out here. Sign in again, and it's sent",
-  replaced: "Saved to your account · a newer change from another device was kept over one made here",
+  replaced: `Saved to your account · ${replacedWords([])}`,
 };
 // The badge by the name says the same, shorter.
 const SYNC_BADGE: Record<Exclude<AccountSyncState, "saved" | "checking"> | "offline", string> = {
@@ -510,7 +540,7 @@ const SYNC_BADGE: Record<Exclude<AccountSyncState, "saved" | "checking"> | "offl
   "too-large": "Partly kept in this browser",
   off: "Not syncing on this page",
   "signed-out": "Signed out",
-  replaced: "Saved · a newer change was kept",
+  replaced: "Saved · another device's change was kept",
 };
 // Offline, a change waiting is no trouble: it goes once the browser's back.
 const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
@@ -545,7 +575,7 @@ function changeTo(ids: SyncedSection[]): { words: string; many: boolean } {
 // said the same under each, a Look change offline making Preferences "not
 // saved" too. It names the sections a change is waiting in.
 function SaveBar({ signedIn, ownHere }: { signedIn: boolean; ownHere: boolean }) {
-  const { state, tooLarge, waiting: left } = useAccountSyncStatus();
+  const { state, tooLarge, waiting: left, replaced } = useAccountSyncStatus();
   const pending = changeTo(sectionsOf(left.keys.filter((k) => !left.kept.includes(k))));
   const kept = changeTo(sectionsOf(left.kept));
   // A moment's word that Save now did what it says.
@@ -584,7 +614,9 @@ function SaveBar({ signedIn, ownHere }: { signedIn: boolean; ownHere: boolean })
                           , and it&apos;s sent
                         </>
                       )
-                    : SYNC_SAID[state]
+                    : state === "replaced"
+                      ? `Saved to your account · ${replacedWords(replaced)}`
+                      : SYNC_SAID[state]
             : "Saved in this browser"}
       </span>
       {signedIn && !ownHere && (
