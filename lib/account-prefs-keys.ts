@@ -25,7 +25,7 @@ import {
   TUNE_KEY,
   WALLPAPER_KEY,
 } from "./prefs";
-import { mergeDashboardPref } from "./account-prefs-merge";
+import { droppedChoice, mergeDashboardPref } from "./account-prefs-merge";
 
 // The light/dark/system choice; its constant lives with the look's hook
 // (components/prefs/useLook.ts), which a test holds this to.
@@ -110,8 +110,8 @@ export type AccountPrefsBoot = {
 // the account's stored values (or { id: null } for a visitor), so the first
 // paint is already the account's. Its argument is spliced in by the layout
 // (serializeForScript). Kept as a function whose source is the script, so
-// it can be tested as code; so is `merge` (mergeDashboardPref, #1056),
-// whose source is spliced in as its argument.
+// it can be tested as code; so are `merge` (mergeDashboardPref, #1056) and
+// `dropped` (droppedChoice), whose sources are spliced in as arguments.
 export function mirrorAccountPrefs(
   data: { id: string | null; values: AccountPrefs | null; changed?: PrefTimes; unavailable?: boolean },
   keys: readonly string[],
@@ -123,7 +123,8 @@ export function mirrorAccountPrefs(
   prefsKey: string,
   favoritesKey: string,
   dashboardKey: string,
-  merge: typeof mergeDashboardPref
+  merge: typeof mergeDashboardPref,
+  dropped: typeof droppedChoice
 ): void {
   // The account's copy couldn't be read (#654): this page neither brings it
   // nor syncs, and the browser keeps what it has.
@@ -213,7 +214,14 @@ export function mirrorAccountPrefs(
       };
     };
     // What this account changed here that its copy may not have yet.
-    const pending = parse(store.getItem(pendingKey)) as { id?: unknown; keys?: unknown; base?: unknown; at?: unknown; values?: unknown } | null;
+    const pending = parse(store.getItem(pendingKey)) as {
+      id?: unknown;
+      keys?: unknown;
+      base?: unknown;
+      at?: unknown;
+      values?: unknown;
+      replaced?: unknown;
+    } | null;
     let unsent = pending && pending.id === data.id && Array.isArray(pending.keys) ? (pending.keys as string[]) : [];
     if (pending && pending.id !== data.id) store.removeItem(pendingKey);
     // A change whose key the account has changed since, from elsewhere, is
@@ -227,11 +235,14 @@ export function mirrorAccountPrefs(
     // But one to favorites or the rest of the dashboard that the times say
     // is older is merged with the account's (#1056): pins and unpins from
     // both are kept, and the merge is what's shown here and sent, as a
-    // change from what the account holds now.
+    // change from what the account holds now. Where both chose a start
+    // board or My board, the account's stays, and that's a change made here
+    // replaced too; so is one an open page was told of as it merged it.
     const base = pending && pending.base && typeof pending.base === "object" ? (pending.base as Record<string, unknown>) : {};
     const at = pending && pending.at && typeof pending.at === "object" ? (pending.at as Record<string, unknown>) : {};
     const times = data.changed && typeof data.changed === "object" ? (data.changed as Record<string, unknown>) : {};
     const waiting = pending && pending.values && typeof pending.values === "object" ? (pending.values as Record<string, unknown>) : null;
+    const lost = pending && Array.isArray(pending.replaced) ? (pending.replaced as unknown[]) : [];
     const merged: Record<string, string | null> = {};
     if (unsent.length && data.values) {
       const held = (k: string) => {
@@ -250,10 +261,12 @@ export function mirrorAccountPrefs(
       const dashboardHere = () => (dashboardKey in merged ? merged[dashboardKey] : dashboardKey in left ? here(dashboardKey) : held(dashboardKey));
       const order = unsent.filter((k) => k !== favoritesKey).concat(unsent.filter((k) => k === favoritesKey));
       for (const k of order) {
+        if (lost.indexOf(k) >= 0) replaced = true;
         if (settled(k)) continue;
         if (!newer(k)) left[k] = { base: base[k], at: at[k] };
         else if (timed(k) && k in base && (k === favoritesKey || k === dashboardKey)) {
           const m = merge(k === favoritesKey, text(base[k]), here(k), held(k), dashboardHere());
+          if (k === dashboardKey && dropped(text(base[k]), here(k), m)) replaced = true;
           // All of it the account has already: settled.
           if (m === held(k)) continue;
           merged[k] = m;
@@ -366,5 +379,5 @@ export function accountPrefsScript(serializedData: string): string {
     ACCOUNT_MARK_KEY
   )},${JSON.stringify(VISITOR_KEY)},${JSON.stringify(PENDING_KEY)},${JSON.stringify(OWN_PREFS_KEY)},${JSON.stringify(DASHBOARD_KEYS)},${JSON.stringify(
     PREFS_KEY
-  )},${JSON.stringify(FAVORITES_KEY)},${JSON.stringify(DASHBOARD_KEY)},${mergeDashboardPref.toString()})`;
+  )},${JSON.stringify(FAVORITES_KEY)},${JSON.stringify(DASHBOARD_KEY)},${mergeDashboardPref.toString()},${droppedChoice.toString()})`;
 }

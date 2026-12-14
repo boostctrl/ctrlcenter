@@ -1054,6 +1054,34 @@ describe("a waiting change to your dashboard, merged (#1056)", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  // The try-out of #1056: a start board chosen offline lost to the phone's,
+  // and the page said only "Saved to your account".
+  it("says a start board chosen here wasn't kept, where the merge kept the account's, and leaves the next load to say so too", async () => {
+    const DASH = "ctrlcenter:dashboard";
+    const board = (d: Record<string, unknown>) => JSON.stringify({ hiddenApps: [], hiddenGroups: [], ...d });
+    localStorage.setItem(DASH, board({ start: "home" }));
+    boot({ values: { [FAV]: list("plex"), [DASH]: board({ start: "home" }) }, changed: { [FAV]: 100, [DASH]: 100 } });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    answer = () => Response.json({ error: "down" }, { status: 503 });
+    localStorage.setItem(DASH, board({ start: "media", hiddenApps: ["nas"] }));
+    act(() => result.current.changed());
+    await act(() => flushAccountPrefs());
+    const kitchen = board({ start: "kitchen", hiddenApps: ["nas"] });
+    answer = () => Response.json({ ok: true, conflicts: {}, merged: { [DASH]: kitchen }, replaced: [DASH], changed: { [DASH]: 300 } });
+    document.dispatchEvent(new Event("pointerdown"));
+    await act(() => flushAccountPrefs());
+    expect(result.current.state).toBe("replaced");
+    expect(pending()).toMatchObject({ keys: [DASH], replaced: [DASH] });
+    // Only what was hidden, merged: nothing to say.
+    answer = () => Response.json({ ok: true, conflicts: {}, merged: { [DASH]: kitchen }, replaced: [], changed: { [DASH]: 300 } });
+    localStorage.setItem(DASH, board({ start: "kitchen", hiddenApps: ["nas", "wiki"] }));
+    act(() => result.current.changed());
+    await act(() => flushAccountPrefs());
+    expect(result.current.state).toBe("saved");
+    // What the next load is told stays till then.
+    expect(pending()).toMatchObject({ replaced: [DASH] });
+  });
+
   it("settles a merge that's just what this page has", async () => {
     const { result } = renderHook(() => useAccountSync("sam"));
     await offlinePin(result);

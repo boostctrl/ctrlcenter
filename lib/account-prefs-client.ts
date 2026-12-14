@@ -49,12 +49,20 @@ export function writeLocalPrefs(values: AccountPrefs): void {
 // (#654), kept across a reload, with what the account held for each when it
 // was changed here (#1024) and the account's time for it then (#1055): if
 // the account's time is later by the next load (or, without one, it holds
-// something else), that's newer, from elsewhere, and it wins.
-type PendingRecord = { keys: string[]; base: Record<string, string | null>; at: Record<string, number> };
+// something else), that's newer, from elsewhere, and it wins. `replaced`:
+// those the account merged leaving out a single choice made here (#1056),
+// for the next load to say so, as it says a conflict.
+type PendingRecord = { keys: string[]; base: Record<string, string | null>; at: Record<string, number>; replaced?: string[] };
 
 function readPendingRecord(id: string): PendingRecord {
   try {
-    const p = JSON.parse(window.localStorage.getItem(PENDING_KEY) ?? "null") as { id?: unknown; keys?: unknown; base?: unknown; at?: unknown } | null;
+    const p = JSON.parse(window.localStorage.getItem(PENDING_KEY) ?? "null") as {
+      id?: unknown;
+      keys?: unknown;
+      base?: unknown;
+      at?: unknown;
+      replaced?: unknown;
+    } | null;
     if (!p || p.id !== id || !Array.isArray(p.keys)) return { keys: [], base: {}, at: {} };
     const keys = p.keys.filter((k): k is string => typeof k === "string");
     const base: Record<string, string | null> = {};
@@ -69,7 +77,8 @@ function readPendingRecord(id: string): PendingRecord {
         if (keys.includes(k) && Number.isSafeInteger(v) && (v as number) >= 0) at[k] = v as number;
       }
     }
-    return { keys, base, at };
+    const replaced = Array.isArray(p.replaced) ? p.replaced.filter((k): k is string => typeof k === "string" && keys.includes(k)) : [];
+    return { keys, base, at, ...(replaced.length ? { replaced } : {}) };
   } catch {
     return { keys: [], base: {}, at: {} };
   }
@@ -84,7 +93,11 @@ function writePending(id: string, keys: string[], from: Omit<PendingRecord, "key
     if (keys.length === 0) window.localStorage.removeItem(PENDING_KEY);
     else {
       const only = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => keys.includes(k)));
-      window.localStorage.setItem(PENDING_KEY, JSON.stringify({ id, keys, base: only(from.base), at: only(from.at) }));
+      const replaced = (from.replaced ?? []).filter((k) => keys.includes(k));
+      window.localStorage.setItem(
+        PENDING_KEY,
+        JSON.stringify({ id, keys, base: only(from.base), at: only(from.at), ...(replaced.length ? { replaced } : {}) })
+      );
     }
   } catch {
     // ignore
@@ -112,7 +125,7 @@ export function addPending(id: string, keys: string[], held: AccountPrefs, times
     base[k] = held[k as keyof AccountPrefs] ?? null;
     timeOf(times, k, at);
   }
-  writePending(id, [...new Set([...p.keys, ...keys])], { base, at });
+  writePending(id, [...new Set([...p.keys, ...keys])], { base, at, replaced: p.replaced });
 }
 
 // The keys the account now holds as this browser has them: confirmed, unless
@@ -131,7 +144,7 @@ export function settlePending(id: string, sent: Record<string, string | null>, t
   writePending(
     id,
     p.keys.filter((k) => !confirmed(k)),
-    { base, at }
+    { base, at, replaced: p.replaced }
   );
 }
 
@@ -139,12 +152,13 @@ export function settlePending(id: string, sent: Record<string, string | null>, t
 // page stays as it was: what was sent is in the account's merge now, so a
 // change made here since is a change from that. The time stays the one
 // from before the merge, so the account merges each send of the key until
-// the page loads again with its copy.
-export function mergedPending(id: string, sent: Record<string, string | null>): void {
+// the page loads again with its copy. `replaced`: those of them whose merge
+// left out a start board or My board chosen here, which the next load says.
+export function mergedPending(id: string, sent: Record<string, string | null>, replaced: readonly string[] = []): void {
   const p = readPendingRecord(id);
   const base = { ...p.base };
   for (const k of Object.keys(sent)) if (p.keys.includes(k)) base[k] = sent[k];
-  writePending(id, p.keys, { base, at: p.at });
+  writePending(id, p.keys, { base, at: p.at, replaced: [...new Set([...(p.replaced ?? []), ...replaced])] });
 }
 
 export function clearPending(): void {
@@ -189,6 +203,8 @@ export async function sendPrefs(
   message?: string;
   conflicts?: Record<string, string | null>;
   merged?: Record<string, string | null>;
+  // Merged keys whose start board or My board chosen here wasn't kept.
+  replaced?: string[];
   changed?: PrefTimes | null;
 }> {
   try {
@@ -207,6 +223,7 @@ export async function sendPrefs(
         ok?: unknown;
         conflicts?: Record<string, string | null>;
         merged?: Record<string, string | null>;
+        replaced?: unknown;
         changed?: unknown;
       } | null;
       if (res.redirected || body?.ok !== true) return { result: "failed" };
@@ -214,6 +231,7 @@ export async function sendPrefs(
         result: "ok",
         conflicts: body.conflicts && typeof body.conflicts === "object" ? body.conflicts : undefined,
         merged: body.merged && typeof body.merged === "object" ? body.merged : undefined,
+        replaced: Array.isArray(body.replaced) ? body.replaced.filter((k): k is string => typeof k === "string") : undefined,
         changed: timesIn(body.changed),
       };
     }

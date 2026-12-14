@@ -82,3 +82,33 @@ export function mergeDashboardPref(
   const groups = out.hiddenGroups as string[];
   return hidden.length === 0 && groups.length === 0 && !("start" in out) && !("mine" in out) ? null : JSON.stringify(out);
 }
+
+// Whether a single choice of the dashboard's changed here, the start board
+// or My board, isn't what the merge kept: both changed it, and the
+// account's stayed. The page says a change made here wasn't kept, as for a
+// conflict (#1024): it said only "Saved to your account". From what the
+// account held when it was changed here (`base`), what it was changed to
+// here (`mine`) and the merge, each as stored. Plain, self-contained
+// script, as mergeDashboardPref is, for the page-load script too.
+export function droppedChoice(base: string | null, mine: string | null, merged: string | null): boolean {
+  const fields = (s: string | null): Record<string, unknown> => {
+    try {
+      const v: unknown = s ? JSON.parse(s) : null;
+      return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  };
+  // Each choice as the merge keeps it: a start board's id, My board's ids
+  // each once, or none.
+  const chosen = (o: Record<string, unknown>): string[] => {
+    const board: string[] = [];
+    if (Array.isArray(o.mine)) for (const x of o.mine) if (typeof x === "string" && x && board.indexOf(x) < 0) board.push(x);
+    return [typeof o.start === "string" && o.start ? o.start : "", Array.isArray(o.mine) ? JSON.stringify(board) : ""];
+  };
+  const was = chosen(fields(base));
+  const here = chosen(fields(mine));
+  const kept = chosen(fields(merged));
+  for (let i = 0; i < here.length; i++) if (here[i] !== was[i] && here[i] !== kept[i]) return true;
+  return false;
+}

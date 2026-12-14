@@ -169,7 +169,7 @@ export function useAccountSync(accountId: string | null) {
           accountId,
           Object.keys(d).filter((k) => (k in waited.current && waited.current[k] === d[k]) || merging.current.has(k))
         );
-      let { result, message, conflicts, merged, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) });
+      let { result, message, conflicts, merged, replaced, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) });
       if (result === "too-large") {
         // The largest change stays here; the others are sent without it.
         const largest = Object.keys(diff).sort((a, b) => (diff[b]?.length ?? 0) - (diff[a]?.length ?? 0))[0];
@@ -188,7 +188,7 @@ export function useAccountSync(accountId: string | null) {
           setState("too-large");
           return "too-large";
         }
-        ({ result, message, conflicts, merged, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) }));
+        ({ result, message, conflicts, merged, replaced, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) }));
       }
       if (result === "ok") {
         // A key the account had another change to since (#1024) wasn't
@@ -196,11 +196,15 @@ export function useAccountSync(accountId: string | null) {
         // it's free, which brings the account's. One to favorites or the
         // dashboard was merged with the other (#1056): it stays pending
         // too, as a change from what was sent, and the page loads again to
-        // show the merge. One the account already holds as it is here was
-        // made, as good as, as what the account holds.
+        // show the merge; where the merge kept the account's start board or
+        // My board over one chosen here, the page says so, as for a
+        // conflict, and so does the next load. One the account already
+        // holds as it is here was made, as good as, as what the account
+        // holds.
         const local = readLocalPrefs();
         const newer = Object.keys(conflicts ?? {}).filter((k) => (conflicts?.[k] ?? undefined) !== local[k as keyof AccountPrefs]);
         const mixed = Object.keys(merged ?? {}).filter((k) => (merged?.[k] ?? undefined) !== local[k as keyof AccountPrefs]);
+        const lost = mixed.filter((k) => replaced?.includes(k));
         const left = [...newer, ...mixed];
         const made = Object.fromEntries(
           Object.entries(diff)
@@ -218,7 +222,7 @@ export function useAccountSync(accountId: string | null) {
           for (const k of [...Object.keys(made), ...mixed]) times.current[k as keyof PrefTimes] = changed[k as keyof PrefTimes] ?? 0;
         }
         settlePending(accountId, made, times.current);
-        mergedPending(accountId, Object.fromEntries(mixed.map((k) => [k, diff[k]])));
+        mergedPending(accountId, Object.fromEntries(mixed.map((k) => [k, diff[k]])), lost);
         for (const k of mixed) merging.current.add(k);
         for (const k of Object.keys(made)) {
           delete waited.current[k];
@@ -235,7 +239,7 @@ export function useAccountSync(accountId: string | null) {
         // Still pending: changed again while this was out, and on its way
         // (one left for another change, or merged, is settled on the next load).
         const waiting = readPending(accountId).some((k) => !(k in setAside.current) && !left.includes(k));
-        setState(keptHere() ? "too-large" : newer.length > 0 ? "replaced" : waiting ? "saving" : "saved");
+        setState(keptHere() ? "too-large" : newer.length > 0 || lost.length > 0 ? "replaced" : waiting ? "saving" : "saved");
       } else if (result === "too-large") setState("too-large");
       else {
         Object.assign(waited.current, diff);

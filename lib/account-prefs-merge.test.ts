@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mergeDashboardPref } from "./account-prefs-merge";
+import { droppedChoice, mergeDashboardPref } from "./account-prefs-merge";
 
 // #1056: Jellyfin pinned on a laptop offline, then Mealie on the phone: the
 // laptop's change, older, lost to the phone's list, and Jellyfin went.
@@ -96,5 +96,39 @@ describe("merging the rest of the dashboard (#1056)", () => {
   it("runs as script on its own, with nothing from outside it", () => {
     const run = new Function(`return (${mergeDashboardPref.toString()})(true, '["a"]', '["a","b"]', '["c","a"]', null)`);
     expect(run()).toBe(list("c", "a", "b"));
+  });
+});
+
+// The try-out of #1056: a start board chosen offline lost to the phone's,
+// and the page said only "Saved to your account".
+describe("knowing a single choice made here wasn't kept", () => {
+  const base = board({ start: "home", mine: ["clock"] });
+  const merged = (mine: string, theirs: string) => mergeDashboardPref(false, base, mine, theirs, null);
+
+  it("says so when both changed the start board or My board, and the account's stayed", () => {
+    const mine = board({ start: "media" });
+    expect(droppedChoice(base, mine, merged(mine, board({ start: "kitchen", mine: ["clock"] })))).toBe(true);
+    const mine2 = board({ start: "home", mine: ["weather"] });
+    expect(droppedChoice(base, mine2, merged(mine2, board({ start: "home", mine: ["calendar"] })))).toBe(true);
+    // Taken away here, and changed there.
+    const none = board({ mine: ["clock"] });
+    expect(droppedChoice(base, none, merged(none, board({ start: "kitchen", mine: ["clock"] })))).toBe(true);
+  });
+
+  it("doesn't when only one side changed it, both chose the same, or only what's hidden changed", () => {
+    const mine = board({ start: "media", mine: ["clock"] });
+    expect(droppedChoice(base, mine, merged(mine, base))).toBe(false);
+    expect(droppedChoice(base, mine, merged(mine, board({ start: "media", mine: ["clock"], hiddenApps: ["x"] })))).toBe(false);
+    expect(droppedChoice(base, base, merged(base, board({ start: "kitchen" })))).toBe(false);
+    const hid = board({ start: "home", mine: ["clock"], hiddenApps: ["a"] });
+    expect(droppedChoice(base, hid, merged(hid, board({ start: "kitchen", mine: ["clock"] })))).toBe(false);
+    // My board's ids as the merge keeps them, each once.
+    expect(droppedChoice(base, board({ start: "home", mine: ["clock", "w", "w"] }), board({ start: "home", mine: ["clock", "w"] }))).toBe(false);
+    expect(droppedChoice(null, null, null)).toBe(false);
+  });
+
+  it("runs as script on its own, with nothing from outside it", () => {
+    const run = new Function(`return (${droppedChoice.toString()})('{"start":"a"}', '{"start":"b"}', '{"start":"c"}')`);
+    expect(run()).toBe(true);
   });
 });

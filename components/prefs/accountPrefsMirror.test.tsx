@@ -357,6 +357,35 @@ describe("bringing an account's preferences in (#637)", () => {
       expect(localStorage.getItem(FAV)).toBe(list("plex", "mealie"));
     });
 
+    // The try-out of #1056: a start board chosen offline lost to the
+    // phone's, and the page said only "Saved to your account".
+    it("says a start board or My board chosen here wasn't kept, where the account's stayed", () => {
+      localStorage.setItem(DASH, board({ hiddenApps: ["nas"], start: "media" }));
+      waiting([DASH], { [DASH]: board({ start: "home" }) }, { [DASH]: 100 });
+      expect(load("sam", { [DASH]: board({ start: "kitchen" }) }, { changed: { [DASH]: 200 } })).toMatchObject({ replaced: true });
+      expect(JSON.parse(localStorage.getItem(DASH)!)).toEqual({ hiddenApps: ["nas"], hiddenGroups: [], start: "kitchen" });
+      // Only My board, and the account's kept: settled, and still said.
+      localStorage.setItem(DASH, board({ mine: ["clock"] }));
+      waiting([DASH], { [DASH]: board({}) }, { [DASH]: 100 });
+      expect(load("sam", { [DASH]: board({ mine: ["weather"] }) }, { changed: { [DASH]: 200 } })).toMatchObject({ replaced: true });
+      expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+      // Hiding alone, merged, loses nothing.
+      localStorage.setItem(DASH, board({ hiddenApps: ["nas"], start: "kitchen" }));
+      waiting([DASH], { [DASH]: board({ start: "kitchen" }) }, { [DASH]: 100 });
+      expect(load("sam", { [DASH]: board({ hiddenApps: ["wiki"], start: "kitchen" }) }, { changed: { [DASH]: 200 } })).toMatchObject({ replaced: false });
+    });
+
+    it("says so once for one an open page was told the account didn't keep as it merged it", () => {
+      // The open page sent Media as the start board; the account kept Kitchen.
+      localStorage.setItem(DASH, board({ start: "media" }));
+      localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: [DASH], base: { [DASH]: board({ start: "media" }) }, at: { [DASH]: 100 }, replaced: [DASH] }));
+      const account = { [DASH]: board({ start: "kitchen" }) };
+      expect(load("sam", account, { changed: { [DASH]: 300 } })).toMatchObject({ replaced: true });
+      expect(JSON.parse(localStorage.getItem(DASH)!)).toMatchObject({ start: "kitchen" });
+      expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+      expect(load("sam", account, { changed: { [DASH]: 300 } })).toMatchObject({ replaced: false });
+    });
+
     it("merges one kept through a sign-out, and in a browser that keeps its own look", () => {
       localStorage.removeItem(ACCOUNT_MARK_KEY);
       localStorage.setItem(FAV, list("visitor"));

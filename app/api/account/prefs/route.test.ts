@@ -105,6 +105,35 @@ describe("/api/account/prefs", () => {
     await call("PUT", sam, { values: { "ctrlcenter:theme": "light" } });
   });
 
+  // The try-out of #1056: a start board chosen offline lost to the phone's,
+  // and the page said only "Saved to your account".
+  it("says when a start board or My board chosen with a waiting change wasn't kept", async () => {
+    const DASH = "ctrlcenter:dashboard";
+    const board = (d: Record<string, unknown>) => JSON.stringify({ hiddenApps: [], hiddenGroups: [], ...d });
+    await call("PUT", sam, { values: { [DASH]: board({ start: "home" }), "ctrlcenter:theme": "light" } });
+    const seen: number = (await (await call("GET", sam)).json()).changed[DASH];
+    await call("PATCH", sam, { values: { [DASH]: board({ start: "kitchen" }) } });
+    const lost = await (
+      await call("PATCH", sam, { values: { [DASH]: board({ start: "media", hiddenApps: ["nas"] }) }, base: { [DASH]: board({ start: "home" }) }, at: { [DASH]: seen } })
+    ).json();
+    // What was hidden here is merged in; the start board is the phone's.
+    expect(lost).toMatchObject({ ok: true, conflicts: {}, replaced: [DASH] });
+    expect(JSON.parse(lost.merged[DASH])).toEqual({ hiddenApps: ["nas"], hiddenGroups: [], start: "kitchen" });
+    // Hiding alone loses nothing.
+    const now: number = (await (await call("GET", sam)).json()).changed[DASH];
+    await call("PATCH", sam, { values: { [DASH]: board({ start: "kitchen", hiddenApps: ["nas", "wiki"] }) } });
+    const kept = await (
+      await call("PATCH", sam, {
+        values: { [DASH]: board({ start: "kitchen", hiddenApps: ["nas", "plex"] }) },
+        base: { [DASH]: lost.merged[DASH] },
+        at: { [DASH]: now },
+      })
+    ).json();
+    expect(kept).toMatchObject({ ok: true, replaced: [] });
+    // As the tests after it found it.
+    await call("PUT", sam, { values: { "ctrlcenter:theme": "light" } });
+  });
+
   it("takes only whole times, for its own keys", async () => {
     expect((await call("PATCH", sam, { values: { "ctrlcenter:theme": "dark" }, at: { "ctrlcenter:theme": -1 } })).status).toBe(400);
     expect((await call("PATCH", sam, { values: { "ctrlcenter:theme": "dark" }, at: { "ctrlcenter:theme": "5" } })).status).toBe(400);

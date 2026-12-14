@@ -22,8 +22,9 @@ const keyed = <T extends z.ZodType>(v: T) => z.partialRecord(z.enum(ACCOUNT_PREF
 // (#1024) and the account's time for it then (#1055): one the account has
 // changed since isn't made, and comes back in `conflicts`, but for one to
 // favorites or the dashboard, merged with the newer one and in `merged`
-// (#1056). Each answer says when the account's keys last changed
-// (`changed`), for the account alone, as its values are.
+// (#1056), and in `replaced` where the merge kept the account's start board
+// or My board over one chosen with it. Each answer says when the account's
+// keys last changed (`changed`), for the account alone, as its values are.
 const replaceSchema = z.object({ values: keyed(value) });
 const patchSchema = z.object({
   values: keyed(value.nullable()),
@@ -62,13 +63,13 @@ async function write(request: NextRequest, id: string, replace: boolean) {
     }
     const base = "base" in parsed.data ? (parsed.data.base ?? {}) : {};
     const at = "at" in parsed.data ? (parsed.data.at ?? {}) : {};
-    const { values, changed, conflicts, merged } = await patchAccountPrefsFrom(
+    const { values, changed, conflicts, merged, replaced } = await patchAccountPrefsFrom(
       id,
       parsed.data.values,
       base as Record<string, string | null>,
       at as Record<string, number>
     );
-    return NextResponse.json({ ok: true, size: JSON.stringify(values).length, conflicts, merged, changed });
+    return NextResponse.json({ ok: true, size: JSON.stringify(values).length, conflicts, merged, replaced, changed });
   } catch (e) {
     if (e instanceof PrefsTooLargeError) return NextResponse.json({ error: e.message }, { status: 413 });
     if (e instanceof PrefsUnreadableError) return unreadable();

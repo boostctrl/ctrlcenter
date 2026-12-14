@@ -399,6 +399,8 @@ describe("merging a waiting change to your dashboard (#1056)", () => {
     // Mealie, hidden, is unpinned.
     expect(res.values[FAV]).toBe(list("plex", "nas"));
     expect(Object.keys(res.merged).sort()).toEqual([DASH, FAV]);
+    // The laptop's start board wasn't kept, and the answer says so.
+    expect(res.replaced).toEqual([DASH]);
   });
 
   it("keeps the pins of two waiting changes that race from the same time", async () => {
@@ -411,6 +413,8 @@ describe("merging a waiting change to your dashboard (#1056)", () => {
     expect(laptop.merged).toEqual({});
     // The tablet unpinned Plex and pinned Mealie, after the laptop's pin.
     expect(tablet.merged).toEqual({ [FAV]: list("jellyfin", "mealie") });
+    // Nothing of either was left out.
+    expect([...laptop.replaced, ...tablet.replaced]).toEqual([]);
     expect(await readAccountPrefs("sam")).toEqual({ [FAV]: list("jellyfin", "mealie") });
   });
 });

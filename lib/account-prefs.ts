@@ -20,7 +20,7 @@ import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 import { USER_ID_PATTERN } from "./schema/auth";
 import { MAX_ACCOUNT_PREFS_BYTES, isAccountPrefKey, type AccountPrefKey, type AccountPrefs, type PrefTimes } from "./account-prefs-keys";
-import { mergeDashboardPref } from "./account-prefs-merge";
+import { droppedChoice, mergeDashboardPref } from "./account-prefs-merge";
 import { DASHBOARD_KEY, FAVORITES_KEY, sanitizeDashboard, type DashboardPrefs } from "./prefs";
 
 const DIR_NAME = "prefs";
@@ -198,18 +198,21 @@ export async function patchAccountPrefs(id: string, changes: Record<string, stri
 // it's judged by what the account holds: something else than it was
 // changed from. Those come back as conflicts, with what the account holds.
 // But a change to favorites or the rest of the dashboard the times say is
-// older is merged with the newer one (#1056), and comes back in `merged`.
+// older is merged with the newer one (#1056), and comes back in `merged`;
+// and in `replaced` too where a single choice made with it, the start board
+// or My board, wasn't kept, as the account's other change to it stayed.
 export function patchAccountPrefsFrom(
   id: string,
   changes: Record<string, string | null>,
   base: Record<string, string | null>,
   at: Record<string, number> = {}
-): Promise<StoredPrefs & { conflicts: Record<string, string | null>; merged: Record<string, string | null> }> {
+): Promise<StoredPrefs & { conflicts: Record<string, string | null>; merged: Record<string, string | null>; replaced: string[] }> {
   return queue(id, async () => {
     const was = (await load(id)) ?? NOTHING_STORED;
     const next: AccountPrefs = { ...was.values };
     const conflicts: Record<string, string | null> = {};
     const merged: Record<string, string | null> = {};
+    const replaced: string[] = [];
     const set = (k: AccountPrefKey, v: string | null) => {
       if (typeof v === "string") next[k] = v;
       else delete next[k];
@@ -226,13 +229,14 @@ export function patchAccountPrefsFrom(
       const newer = timed ? time > at[k] : k in base && held !== base[k];
       if (newer && timed && k in base && (k === FAVORITES_KEY || k === DASHBOARD_KEY)) {
         merged[k] = mergeDashboardPref(k === FAVORITES_KEY, base[k], v, held, next[DASHBOARD_KEY] ?? null);
+        if (k === DASHBOARD_KEY && droppedChoice(base[k], v, merged[k])) replaced.push(k);
         set(k, merged[k]);
       } else if (newer) conflicts[k] = held;
       else set(k, v);
     }
     const changed = stamp(was, next);
     await store(id, next, changed);
-    return { values: next, changed, conflicts, merged };
+    return { values: next, changed, conflicts, merged, replaced };
   });
 }
 
