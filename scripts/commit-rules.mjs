@@ -121,19 +121,28 @@ export function changelogProblems(changelog) {
   } catch (e) {
     return [e.message];
   }
-  if (kept === changelog) return [];
   const was = changelog.split("\n");
   const now = kept.split("\n");
   const at = (i) => `CHANGELOG.md, line ${i + 1}`;
   const quote = (line) => `"${line.length > 60 ? `${line.slice(0, 57)}...` : line}"`;
-  // A heading twice: its entries are written back under the first.
+  const stray = (i) =>
+    `${at(i)}, ${quote(was[i])}, isn't part of an entry, so a release would drop it or take it for the entry above. Under a heading, each entry starts ` +
+    `with "- " and its later lines are indented; a word for everyone upgrading goes at the top of [Unreleased], above its first heading.`;
+  // What the round trip keeps but reads another way, or would mistake.
   const top = was.indexOf("## [Unreleased]");
   const seen = new Set();
   for (let i = top + 1; i < was.length && !was[i].startsWith("## "); i++) {
-    if (!was[i].startsWith("### ")) continue;
-    if (seen.has(was[i].trim())) return [`${at(i)}: a second ${quote(was[i].trim())} under [Unreleased]. A heading's entries go together under it: move these up to the first.`];
-    seen.add(was[i].trim());
+    const line = was[i];
+    if (line.startsWith("### ")) {
+      // A heading twice: its entries are written back under the first.
+      if (seen.has(line.trim())) return [`${at(i)}: a second ${quote(line.trim())} under [Unreleased]. A heading's entries go together under it: move these up to the first.`];
+      seen.add(line.trim());
+    } else if (line.startsWith("#")) return [`${at(i)}, ${quote(line)}: only "### " headings go under [Unreleased] ("### Added", "### Fixed", …).`];
+    else if (line.startsWith("- ") && seen.size === 0)
+      return [`${at(i)}, ${quote(line)}, is an entry above [Unreleased]'s first heading: move it under its heading ("### Added", "### Fixed", …).`];
+    else if (seen.size > 0 && line.trim() !== "" && !line.startsWith("- ") && !/^\s/.test(line)) return [stray(i)];
   }
+  if (kept === changelog) return [];
   let i = 0;
   while (was[i] === now[i]) i++;
   const line = was[i];
@@ -144,11 +153,7 @@ export function changelogProblems(changelog) {
   if (now[i] === "") return [`${at(i)}, ${quote(line)}, needs a blank line above it: one goes above and below a heading.`];
   if (line.trimEnd() === now[i]) return [`${at(i)} ends in spaces: remove them.`];
   if (line.startsWith("### ")) return [`${at(i)}: ${quote(line)} has no entries under it. Remove it, or add its entries.`];
-  if (!line.startsWith("- ") && !line.startsWith(" "))
-    return [
-      `${at(i)}, ${quote(line)}, isn't part of an entry, so a release would drop it. Under a heading, each entry starts with "- " and its ` +
-        `later lines are indented; a word for everyone upgrading goes at the top of [Unreleased], above its first heading.`,
-    ];
+  if (!line.startsWith("- ") && !line.startsWith(" ")) return [stray(i)];
   return [`${at(i)}, ${quote(line)}: a release would write ${quote(now[i] ?? "")} there. Under [Unreleased], a heading has a blank line above and below, and its entries sit together under it.`];
 }
 

@@ -117,17 +117,31 @@ export function planned(releases, version, at) {
 
 // --- A candidate first (#1010) --------------------------------------------------
 
-// The config's migration steps (lib/config-migrate.ts's MIGRATIONS, by the
-// function each runs) and its schema version (lib/schema/config.ts).
-const stepsOf = (source) =>
-  [...(/export const MIGRATIONS\b[^=]*=\s*\[([^]*?)\n\];/.exec(source.replace(/\/\/.*$/gm, ""))?.[1] ?? "").matchAll(/\brun:\s*([\w.]+)/g)].map((m) => m[1]);
+// The config's migration steps, each `{ to, appliesTo, run }` in
+// lib/config-migrate.ts's MIGRATIONS as its text, and its schema version
+// (lib/schema/config.ts).
+function stepsOf(source) {
+  const list = /export const MIGRATIONS\b[^=]*=\s*\[([^]*?)\n\];/.exec(source.replace(/\/\/.*$/gm, ""))?.[1] ?? "";
+  const steps = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === "{" && depth++ === 0) from = i;
+    else if (list[i] === "}" && --depth === 0) steps.push(list.slice(from, i + 1).replace(/\s+/g, " "));
+  }
+  return steps;
+}
 const schemaOf = (source) => Number(/CONFIG_SCHEMA_VERSION\s*=\s*(\d+)/.exec(source)?.[1] ?? 0);
 
 // How the config migrates between two releases, given each one's
-// lib/config-migrate.ts and lib/schema/config.ts: the steps added, and a
-// new schema version.
+// lib/config-migrate.ts and lib/schema/config.ts: the steps added, by the
+// function each runs (or its text, for one written in place), and a new
+// schema version. A step changed counts as one added.
 export function migrates(before, after) {
-  const out = stepsOf(after.migrate).filter((s) => !stepsOf(before.migrate).includes(s));
+  const had = stepsOf(before.migrate);
+  const out = stepsOf(after.migrate)
+    .filter((step) => !had.includes(step))
+    .map((step) => /\brun:\s*([\w.]+)\s*,?\s*\}$/.exec(step)?.[1] ?? step);
   if (schemaOf(after.schema) !== schemaOf(before.schema)) out.push(`schema ${schemaOf(before.schema)} to ${schemaOf(after.schema)}`);
   return out;
 }
@@ -157,25 +171,34 @@ export const isResult = (comment, since) =>
 
 // When each issue an entry names was added to it (#961), from `history`,
 // the changelog's features after each commit since the last release, oldest
-// first. The issues it named when it was first written count from the last
-// release, `since`; one added later, from when the commit that added it was
-// written, as `{ at, sha }`. The entry is found in each by its name, or else
-// by the issues they share, as a reworded one is.
-export function joined(entry, history, since) {
-  const when = new Map();
-  let first = true;
-  for (const { at, sha, features: then } of history) {
-    const named = then.filter((f) => f.name === entry.name);
-    const same = named.length > 0 ? named : then.filter((f) => f.issues.some((n) => entry.issues.includes(n)));
-    if (same.length === 0) continue;
-    for (const n of same.flatMap((f) => f.issues)) {
-      if (entry.issues.includes(n) && !when.has(n)) when.set(n, first ? { at: since, sha: "" } : { at, sha });
-    }
-    first = false;
-  }
-  // Not in any commit yet: as written now.
-  for (const n of entry.issues) if (!when.has(n)) when.set(n, first ? { at: since, sha: "" } : { at: Infinity, sha: "" });
-  return when;
+// first, and `now`, the changelog's features as they are. Each entry is
+// followed from commit to commit: by its name, or, when it was reworded, as
+// the entry whose name went with that commit and shared the most issues
+// with it, or by its name again after a commit that took it out (a release
+// undone, as 3.7.0's first was). The issues it named when it was first written count from the
+// last release, `since`; one added later, from when the commit that added it
+// was written, as `{ at, sha }`, or Infinity if no commit has it yet. Another
+// entry that shares an issue with it, as many share the engine's (#755),
+// isn't it.
+export function joined(entry, history, since, now = [entry]) {
+  let entries = [];
+  const seen = new Map();
+  const next = (features, at, sha) => {
+    const names = new Set(features.map((f) => f.name));
+    const gone = entries.filter((e) => !names.has(e.name));
+    return features.map((f) => {
+      const shared = (e) => e.issues.filter((n) => f.issues.includes(n)).length;
+      const was = entries.find((e) => e.name === f.name) ?? gone.filter((e) => shared(e) > 0).sort((a, b) => shared(b) - shared(a))[0] ?? seen.get(f.name);
+      const added = new Map([...(was?.added ?? [])].filter(([n]) => f.issues.includes(n)));
+      for (const n of f.issues) if (!added.has(n)) added.set(n, was ? { at, sha } : { at: since, sha: "" });
+      const now = { name: f.name, issues: f.issues, added };
+      seen.set(f.name, now);
+      return now;
+    });
+  };
+  for (const { at, sha, features } of history) entries = next(features, at, sha);
+  const all = now.some((f) => f.name === entry.name) ? now : [...now, entry];
+  return next(all, Infinity, "").find((e) => e.name === entry.name)?.added ?? new Map();
 }
 
 // The issues an entry names that its try-outs don't cover (#961). Each needs
@@ -350,7 +373,7 @@ function checkFeatures(changelog, at) {
     else {
       try {
         const results = new Map(f.issues.map((n) => [n, comments(n).filter((c) => isResult(c, since)).map((c) => Date.parse(c.at))]));
-        const added = joined(f, history, since);
+        const added = joined(f, history, since, now);
         if (![...results.values()].some((r) => r.length > 0)) problems.push("not tried yet (the try-out skill)");
         else
           for (const n of untried(f, results, added)) {

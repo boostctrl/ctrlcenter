@@ -88,7 +88,8 @@ fast-forwards `main`, tags that exact commit, and pushes all three at once
 **Without a terminal it pushes only what the plan has** (#1010): the
 release DIRECTION.md's weeks table has the release run cut that day in New
 York, not a `hold` and not one marked `by hand`. The dry run's plan says
-what the table has (`--at` checks another day). A session the
+what the table has (`--at` checks another day), with a ✋ when that means
+it won't push. A session the
 maintainer asks to cut a release by hand has no terminal either: cut it with
 `--no-push`, and push what that prints (`git push --atomic origin develop
 main vX.Y.Z`) once they've said so there. At a terminal, the push asks first.

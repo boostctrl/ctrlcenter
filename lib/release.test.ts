@@ -152,6 +152,10 @@ describe("a candidate first (#1010)", () => {
     expect(migrates(config(["a", "b"]), config(["a", "b"]))).toEqual([]);
     expect(migrates(config(["a", "b"]), config(["a", "b", "adoptLegacyWebhooks"]))).toEqual(["adoptLegacyWebhooks"]);
     expect(migrates(config(["a"]), config(["a"], 4))).toEqual(["schema 3 to 4"]);
+    // A step written in place, with its own braces.
+    expect(migrates(config(["a"]), config(["a", "(raw) => { return dropOldKey(raw); }"]))).toEqual([
+      "{ to: 3, appliesTo: (v) => v <= 3, run: (raw) => { return dropOldKey(raw); } }",
+    ]);
     // The config's own, as lib/config-migrate.ts has them.
     const own = { migrate: fs.readFileSync("lib/config-migrate.ts", "utf8"), schema: fs.readFileSync("lib/schema/config.ts", "utf8") };
     expect(migrates(config([], 0), own)).toEqual(expect.arrayContaining(["migrateV2toV3", "adoptLegacyWebhooks", "schema 0 to 3"]));
@@ -275,7 +279,8 @@ describe("release.sh (#1010, #810)", () => {
     });
     const [before, there] = [git("for-each-ref"), atOrigin()];
     expect(() => release("3.7.0")).toThrow(/"final 3\.7\.0, \w+ \w+ \d+, by hand": the maintainer cuts it\. Without a terminal it pushes only/);
-    expect(() => release("3.7.0", "--dry-run")).toThrow(/Without a terminal it pushes only what DIRECTION\.md plans for today/);
+    // The dry run says so, and goes on.
+    expect(release("3.7.0", "--dry-run")).toMatch(/: the maintainer cuts it\.\n {2}✋ So it won't push this\. Without a terminal it pushes only what DIRECTION\.md plans for today/);
     // --no-push asks nothing of the plan.
     const plan = release("3.7.0", "--dry-run", "--no-push");
     expect(plan).toContain("(with its candidates' sections folded into it: 3.7.0-rc.1)");

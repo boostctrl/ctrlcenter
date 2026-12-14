@@ -144,7 +144,30 @@ describe("an entry tried before an issue was added to it (#961)", () => {
       { sha: "a7", at: t(13), features: [{ name: "Signed-out visitors", issues: [785, 1008] }] },
     ], since);
     expect(folded.get(785)).toEqual({ at: since, sha: "" });
-    expect(folded.get(1008)).toEqual({ at: t(12), sha: "f6" });
+    expect(folded.get(1008)).toEqual({ at: t(13), sha: "a7" });
+    // Reworded and given an issue in the same commit.
+    const reworded = joined(entry, [
+      { sha: "b2", at: t(11), features: [{ name: "View as", issues: [786, 948] }] },
+      { sha: "c3", at: t(13), features: [{ name: "See what a member sees", issues: [786, 948, 953] }] },
+    ], since);
+    expect(reworded.get(953)).toEqual({ at: t(13), sha: "c3" });
+    // Through a release that was undone, as 3.7.0's first was.
+    const undone = joined(entry, [...history.slice(0, 2), { sha: "r9", at: t(12), features: [] }, ...history.slice(2)], since);
+    expect(undone.get(953)).toEqual({ at: t(13), sha: "c3" });
+  });
+
+  it("doesn't take another entry that shares an issue for this one", () => {
+    const pihole = { name: "Pi-hole", issues: [755, 900] };
+    const engine = { name: "Integrations as data", issues: [755] };
+    const history = [
+      { sha: "a1", at: t(9), features: [{ ...engine, name: "The engine" }] },
+      { sha: "b2", at: t(10), features: [engine] },
+      { sha: "c3", at: t(11), features: [engine, pihole] },
+    ];
+    const added = joined(pihole, history, since, [engine, pihole]);
+    expect(Object.fromEntries(added)).toEqual({ 755: { at: since, sha: "" }, 900: { at: since, sha: "" } });
+    // Tried before it was pushed, on the engine's issue.
+    expect(untried(pihole, results({ 755: [t(10)] }), added)).toEqual([]);
   });
 
   it("takes an issue added and not yet committed as untried until it has a result", () => {

@@ -145,5 +145,9 @@ Going back to 3.6 needs a step.
     expect(at(good.replace("(#5)", "(#5)  "))).toBe("CHANGELOG.md, line 15 ends in spaces: remove them.");
     expect(at(good.replace("### Fixed", "### Removed\n\n### Fixed"))).toMatch(/^CHANGELOG.md, line 13: "### Removed" has no entries under it/);
     expect(at("# Changelog\n")).toMatch(/no \[Unreleased\]/);
+    // Kept by the round trip, but read another way.
+    expect(at(good.replace("(#5)\n", "(#5)\n\nGoing back needs a step.\n"))).toMatch(/^CHANGELOG.md, line 17, "Going back needs a step.", isn't part of an entry/);
+    expect(at(good.replace("Going back to 3.6 needs a step.", "- **A stray.** (#6)"))).toMatch(/^CHANGELOG.md, line 5, .* is an entry above \[Unreleased\]'s first heading/);
+    expect(at(good.replace("### Fixed\n\n", "### Fixed\n\n#### Small\n\n"))).toMatch(/^CHANGELOG.md, line 15, "#### Small": only "### " headings/);
   });
 });

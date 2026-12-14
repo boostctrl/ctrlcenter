@@ -138,13 +138,15 @@ fi
 
 # --- What the plan says (#1010) ----------------------------------------------
 # Nobody at a terminal is the release run: it pushes only what DIRECTION.md
-# plans for today. Checked before anything changes.
+# plans for today, and refuses anything else before it changes anything. The
+# dry run says so, and goes on.
 planned=1
 plan=$(node scripts/release-checks.mjs --plan "$version" ${at:+--at "$at"}) || planned=0
+plan=${plan:-DIRECTION.md's plan couldn't be read.}
 unplanned=""
 if [ "$planned" = 0 ] && [ ! -t 0 ] && [ "$no_push" = 0 ]; then
   unplanned="Without a terminal it pushes only what DIRECTION.md plans for today (#1010). From a terminal, the push asks first; --no-push stops before it."
-  [ "$dry_run" = 1 ] || die "${plan:-DIRECTION.md's plan couldn't be read.} $unplanned"
+  [ "$dry_run" = 1 ] || die "$plan $unplanned"
 fi
 
 echo "Release plan:"
@@ -154,7 +156,8 @@ echo "  CHANGELOG [Unreleased] -> [$version] - $today:"
 echo "$unreleased" | sed 's/^/  | /'
 echo "  Quality gate: $gate_plan"
 echo "  Then: commit 'Release $version' on develop, ff main, tag, push (all or none)."
-echo "  ${plan:-DIRECTION.md's plan couldn't be read.}"
+echo "  $plan"
+[ -z "$unplanned" ] || echo "  ✋ So it won't push this. $unplanned"
 # What the notes might have missed (#810): it says, and never stops a release.
 node scripts/release-checks.mjs --closed | sed 's/^/  /' || true
 
@@ -167,7 +170,6 @@ if [[ $version != *-* ]]; then
 fi
 
 if [ "$dry_run" = 1 ]; then
-  [ -z "$unplanned" ] || die "$unplanned"
   echo "Dry run — no changes made."
   exit 0
 fi
