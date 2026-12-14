@@ -6,8 +6,19 @@
 # From `develop`, this finalizes the CHANGELOG (Unreleased -> [X.Y.Z] - date,
 # with refreshed compare links), bumps package.json + package-lock.json in
 # lockstep, commits "Release X.Y.Z", fast-forwards `main`, tags vX.Y.Z on that
-# exact commit, and pushes develop + main + the tag. The tag push triggers the
-# Release workflow (re-test, multi-arch image, GitHub release).
+# exact commit, and pushes develop + main + the tag, all or none (--atomic).
+# The tag push triggers the Release workflow (re-test, multi-arch image,
+# GitHub release).
+#
+# A final takes in its candidates (#1010): their changelog sections fold back
+# into its own, for someone coming from the last final release
+# (scripts/changelog.mjs), and, when going back needs a step, the config
+# migrates or the plan asks for one, a candidate must have gone out first.
+#
+# Without a terminal, as the release run on the maintainer's machine has it,
+# it pushes only the release DIRECTION.md's weeks table plans for today
+# (#1010): not a hold, and not one marked by hand. At a terminal, the push
+# asks first.
 #
 # The quality gate runs locally only when it has to (#689): if CI already
 # passed on the develop commit being released, that run stands in for it.
@@ -20,7 +31,8 @@
 #   --dry-run   validate everything and print the plan; change nothing
 #   --no-push   do everything locally but stop before pushing
 #   --gate      run the local quality gate even when CI already passed
-#   --at <when> with --dry-run: check the features as of a release cut then
+#   --at <when> with --dry-run: check the plan and the features as of a release
+#               cut then
 #
 # For a fix that can't wait for that: scripts/release-fixes.mjs (#853).
 set -euo pipefail
@@ -37,7 +49,7 @@ for arg in "$@"; do
     --dry-run) dry_run=1 ;;
     --no-push) no_push=1 ;;
     --gate) force_gate=1 ;;
-    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) die "Unknown flag: $arg" ;;
     *) [ -z "$version" ] || die "Unexpected argument: $arg"; version="$arg" ;;
   esac
@@ -73,14 +85,29 @@ current=$(node -p "require('./package.json').version")
 git merge-base --is-ancestor main HEAD \
   || die "'main' has commits not on 'develop' — reconcile before releasing."
 
-unreleased=$(awk '/^## \[Unreleased\]/{flag=1;next} flag && /^## /{exit} flag{print}' CHANGELOG.md)
+# --- A final takes in its candidates (#1010) ---------------------------------
+# What's released is the changelog with their sections folded back into
+# Unreleased, as 7afc417c and ba33544e did by hand: the plan shows it, and
+# the release commits it.
+changelog_next=$(mktemp "${TMPDIR:-/tmp}/changelog.XXXXXX")
+trap 'rm -f "$changelog_next"' EXIT
+candidates=""
+if [[ $version == *-* ]]; then
+  cat CHANGELOG.md > "$changelog_next"
+else
+  candidates=$(awk -v v="## [$version-" 'index($0, v) == 1 { sub(/^## \[/, ""); sub(/\].*/, ""); printf "%s ", $0 }' CHANGELOG.md)
+  node scripts/changelog.mjs fold "$version" > "$changelog_next" \
+    || die "Couldn't fold its candidates' sections into $version's: see above."
+fi
+
+unreleased=$(awk '/^## \[Unreleased\]/{flag=1;next} flag && /^## /{exit} flag{print}' "$changelog_next")
 # A shell pattern, not `echo | grep -q`: under pipefail, grep -q exiting at its
 # first match breaks the pipe under an echo still writing notes longer than the
 # pipe buffer (16 KiB on macOS), and the check failed with notes to release (#415).
 [[ $unreleased == *[![:space:]]* ]] \
   || die "CHANGELOG.md has no entries under [Unreleased] — nothing to release."
 
-prev=$(sed -n 's#^\[Unreleased\]: .*/compare/v\(.*\)\.\.\.HEAD$#\1#p' CHANGELOG.md)
+prev=$(sed -n 's#^\[Unreleased\]: .*/compare/v\(.*\)\.\.\.HEAD$#\1#p' "$changelog_next")
 [ -n "$prev" ] || die "Couldn't parse the [Unreleased] compare link in CHANGELOG.md."
 
 today=$(date +%Y-%m-%d)
@@ -107,21 +134,36 @@ else
   gate_plan="run locally: CI on ${sha:0:7} is ${ci_state:-not found}"
 fi
 
+# --- What the plan says (#1010) ----------------------------------------------
+# Nobody at a terminal is the release run: it pushes only what DIRECTION.md
+# plans for today. Checked before anything changes.
+planned=1
+plan=$(node scripts/release-checks.mjs --plan "$version" ${at:+--at "$at"}) || planned=0
+unplanned=""
+if [ "$planned" = 0 ] && [ ! -t 0 ] && [ "$no_push" = 0 ]; then
+  unplanned="Without a terminal it pushes only what DIRECTION.md plans for today (#1010). From a terminal, the push asks first; --no-push stops before it."
+  [ "$dry_run" = 1 ] || die "${plan:-DIRECTION.md's plan couldn't be read.} $unplanned"
+fi
+
 echo "Release plan:"
 echo "  $current -> $version (tag $tag, previous release v$prev)"
 echo "  CHANGELOG [Unreleased] -> [$version] - $today:"
+[ -z "$candidates" ] || echo "  (with its candidates' sections folded into it: ${candidates% })"
 echo "$unreleased" | sed 's/^/  | /'
 echo "  Quality gate: $gate_plan"
-echo "  Then: commit 'Release $version' on develop, ff main, tag, push."
+echo "  Then: commit 'Release $version' on develop, ff main, tag, push (all or none)."
+echo "  ${plan:-DIRECTION.md's plan couldn't be read.}"
 
-# --- Have its features been tried, and had a day? (#848) ---------------------
-# A candidate is how they get tried.
+# --- Its candidate, and have its features been tried and had a day? ---------
+# A final whose candidate had to go out first (#1010), and its features
+# (#848). A candidate is how they get tried.
 if [[ $version != *-* ]]; then
-  node scripts/release-checks.mjs ${at:+--at "$at"} \
-    || die "Not ready to release: see the features marked ✋ above."
+  node scripts/release-checks.mjs "$version" ${at:+--at "$at"} \
+    || die "Not ready to release: see what's marked ✋ above."
 fi
 
 if [ "$dry_run" = 1 ]; then
+  [ -z "$unplanned" ] || die "$unplanned"
   echo "Dry run — no changes made."
   exit 0
 fi
@@ -146,6 +188,7 @@ fi
 # POSIX awk into a temp file rather than `sed -i`, whose syntax differs between
 # GNU and BSD (macOS) sed, as does a newline in a replacement (#415). Copied
 # back with cat so CHANGELOG.md keeps its own mode.
+# From the changelog with its candidates folded in (above).
 changelog_tmp=$(mktemp "${TMPDIR:-/tmp}/changelog.XXXXXX")
 awk -v version="$version" -v today="$today" -v tag="$tag" -v prev="$prev" -v url="$REPO_URL" '
   $0 == "## [Unreleased]" { print; print ""; print "## [" version "] - " today; next }
@@ -155,7 +198,7 @@ awk -v version="$version" -v today="$today" -v tag="$tag" -v prev="$prev" -v url
     next
   }
   { print }
-' CHANGELOG.md > "$changelog_tmp"
+' "$changelog_next" > "$changelog_tmp"
 cat "$changelog_tmp" > CHANGELOG.md
 rm -f "$changelog_tmp"
 
@@ -173,8 +216,10 @@ git merge --ff-only develop
 git tag "$tag"
 git checkout develop
 
+# All or none: a tag without its branches, or main without its tag, would
+# leave a release half out.
 if [ "$no_push" = 1 ]; then
-  echo "Done locally (--no-push). To publish:  git push origin develop main $tag"
+  echo "Done locally (--no-push). To publish:  git push --atomic origin develop main $tag"
   exit 0
 fi
 
@@ -182,9 +227,9 @@ if [ -t 0 ]; then
   printf "Push develop, main and %s to origin (this publishes the release)? [y/N] " "$tag"
   read -r answer
   case "$answer" in y|Y|yes|YES) ;; *) \
-    echo "Not pushed. To publish:  git push origin develop main $tag"; exit 0 ;; esac
+    echo "Not pushed. To publish:  git push --atomic origin develop main $tag"; exit 0 ;; esac
 fi
 
-git push origin develop main "$tag"
+git push --atomic origin develop main "$tag"
 echo "✅ $tag pushed — the Release workflow takes it from here:"
 echo "   $REPO_URL/actions"

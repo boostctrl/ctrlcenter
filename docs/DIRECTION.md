@@ -92,11 +92,12 @@ the next.
 
 The Release column is the plan the release run follows (#1010): each
 release as its kind (`candidate`, `final` or `hold`), its version and its
-day, and `by hand` when the maintainer cuts it. On that day, at 10:23 in
-New York, the release run cuts exactly that; on a Sunday with no line, or
-one by hand, it cuts nothing and says so. A final whose notes say
-going back needs a manual step, or that migrates the config, needs its
-candidate out first (CLAUDE.md, Releases). To change a week's release,
+day, and `by hand` when the maintainer cuts it, written as the lines below
+are (`final 3.8.0, Sun Dec 20`), since `scripts/release.sh` reads them. On
+that day, at 10:23 in New York, the release run cuts exactly that; on a
+Sunday with no line, or one by hand, it cuts nothing and says so. A final
+whose notes say going back needs a manual step, or that migrates the
+config, needs its candidate out first (CLAUDE.md, Releases). To change a week's release,
 change its line here.
 
 | Week of | Release | What's in it |

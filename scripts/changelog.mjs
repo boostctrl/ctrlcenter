@@ -2,6 +2,13 @@
 // each heading, the note above them, and what isn't released yet. Shared by
 // release-checks.mjs, release-fixes.mjs and commit-rules.mjs, so that what
 // one writes the others read the same way.
+//
+//   node scripts/changelog.mjs fold X.Y.Z
+//
+// prints CHANGELOG.md with the final X.Y.Z's candidates folded back into
+// Unreleased (#1010), as release.sh cuts it from. Unchanged without any.
+import fs from "node:fs";
+import { pathToFileURL } from "node:url";
 
 const REPO_URL = "https://github.com/boostctrl/ctrlcenter";
 
@@ -96,6 +103,9 @@ function render(entries, note = "") {
   );
 }
 
+// The note at the top of Unreleased.
+export const unreleasedNote = (changelog) => noteOf(split(changelog).body);
+
 // The changelog with these entries in Unreleased, its note kept, and nothing
 // else.
 export function withUnreleased(changelog, entries) {
@@ -114,4 +124,63 @@ export function released(changelog, entries, { version, prev, today }) {
   const kept = all.filter((e) => !entries.some((r) => r.text === e.text));
   const links = `[Unreleased]: ${REPO_URL}/compare/v${version}...HEAD\n[${version}]: ${REPO_URL}/compare/v${prev}...v${version}`;
   return `${head}${render(kept, note)}## [${version}] - ${today}\n${render(entries)}${rest.replace(/^\[Unreleased\]: .*$/m, links)}`;
+}
+
+// --- A final and its candidates (#1010) ----------------------------------------
+
+// Keep a Changelog's headings, in its order; any other after them.
+const HEADINGS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"];
+const rank = (heading) => (HEADINGS.includes(heading) ? HEADINGS.indexOf(heading) : HEADINGS.length);
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// The changelog with a final's candidates folded back into Unreleased, as
+// 7afc417c and ba33544e did by hand, so the final's notes are its whole
+// section, for someone coming from the last final release: the candidates'
+// notes, then under each heading their entries, oldest first, and
+// Unreleased's after them. The compare link starts from the release before
+// the first candidate. Without a candidate, the changelog as it is.
+export function fold(changelog, version) {
+  const { head, body, rest } = split(changelog);
+  const parts = rest.split(/^(?=## )/m);
+  const isCandidate = (part) => part.startsWith(`## [${version}-`);
+  const candidates = parts.filter(isCandidate).reverse();
+  if (candidates.length === 0) return changelog;
+  const notes = [];
+  const entries = [];
+  // What's folded is re-rendered, so anything that isn't an entry, or the
+  // note above them, would be lost. Blank lines and spaces may move.
+  const words = (text) => text.replace(/\s+/g, " ").trim();
+  const take = (name, text) => {
+    const note = noteOf(text);
+    const these = entriesOf(text);
+    if (words(render(these, note)) !== words(text)) throw new Error(`CHANGELOG.md's ${name} has something in it besides a note, headings and entries: fold it by hand.`);
+    if (note && !notes.includes(note)) notes.push(note);
+    entries.push(...these);
+  };
+  for (const part of candidates) take(part.slice(3, part.indexOf("]") + 1), part.slice(part.indexOf("\n") + 1));
+  take("[Unreleased]", body);
+  const first = candidates[0].slice(4, candidates[0].indexOf("]"));
+  const kept = parts.filter((part) => !isCandidate(part)).join("");
+  const from = new RegExp(`^\\[${literal(first)}\\]: \\S*/compare/v(\\S+?)\\.\\.\\.v${literal(first)}$`, "m").exec(kept)?.[1];
+  if (!from) throw new Error(`CHANGELOG.md has no compare link for ${first} to say which release came before it.`);
+  const links = kept
+    .replace(new RegExp(`^\\[${literal(version)}-[^\\]]+\\]: .*\\n`, "gm"), "")
+    .replace(/^(\[Unreleased\]: \S*\/compare\/)v\S+?(\.\.\.HEAD)$/m, `$1v${from}$2`);
+  const sorted = entries.map((e, i) => ({ e, i })).sort((a, b) => rank(a.e.heading) - rank(b.e.heading) || a.i - b.i).map(({ e }) => e);
+  return head + render(sorted, notes.join("\n\n")) + links;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const [command, version] = process.argv.slice(2);
+  if (command !== "fold" || !/^\d+\.\d+\.\d+$/.test(version ?? "")) {
+    console.error("Usage: node scripts/changelog.mjs fold X.Y.Z");
+    process.exitCode = 2;
+  } else {
+    try {
+      process.stdout.write(fold(fs.readFileSync("CHANGELOG.md", "utf8"), version));
+    } catch (e) {
+      console.error(`✋ ${e.message}`);
+      process.exitCode = 1;
+    }
+  }
 }

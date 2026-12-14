@@ -206,7 +206,10 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   skill, by an agent with only the release note and the running app. No
   result, no release.
 - `scripts/release.sh` refuses a release that breaks either rule, release
-  candidates aside.
+  candidates aside, and a final that needed a candidate before it and had
+  none (`scripts/release-checks.mjs`). Without a terminal, as the release
+  run has it, it pushes only the release DIRECTION.md's weeks table plans
+  for that day: not a hold, and not one cut by hand (#1010).
 - **A fix that matters doesn't wait for the week** (agreed 2026-12-07, #853):
   `node scripts/release-fixes.mjs` ships a patch of the last release plus
   every fix that's ready, and the features wait for Sunday. It copies onto
@@ -219,11 +222,13 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   builds the day's first green `develop` (by UTC), so a later commit that day
   waits for the next night's. It never moves `latest` or a version's tags.
 - One command cuts a release: `scripts/release.sh X.Y.Z`. It finalizes the
-  changelog, bumps `package.json` **and** `package-lock.json`, commits
+  changelog, folding a final's candidates' sections back into its own,
+  bumps `package.json` **and** `package-lock.json`, commits
   `Release X.Y.Z`, fast-forwards `main`, tags `vX.Y.Z` on that commit, and
-  pushes. Run it with `--dry-run` first to see the plan. It skips its local
-  quality gate when CI already passed on the `develop` commit being released
-  (`--gate` runs it anyway); the tag's workflow re-runs the gate regardless.
+  pushes all three or none (`--atomic`). Run it with `--dry-run` first to
+  see the plan. It skips its local quality gate when CI already passed on
+  the `develop` commit being released (`--gate` runs it anyway); the tag's
+  workflow re-runs the gate regardless.
 - **The `v*` tag push _is_ the release.** CI re-runs the quality gate, builds
   the multi-arch image to GHCR, and publishes the GitHub release with notes
   extracted from the matching `CHANGELOG.md` section. Never run

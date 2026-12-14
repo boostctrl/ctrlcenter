@@ -50,13 +50,20 @@ release of fixes alone (agreed 2026-12-13, #1010).
      anything: it stops and reports.
 6. A release candidate (`X.Y.Z-rc.N`) comes first when going back needs a
    manual step (the notes say so above their first heading) or the release
-   migrates the config, and whenever the plan asks for one (#1010).
-   Otherwise the week's nightly is its candidate.
-7. **After a candidate**, fold its changelog section back into
-   `[Unreleased]` before the final, written for someone coming from the last
-   final release, with the compare link from it (as 7afc417c did for 3.6.0
-   and ba33544e for 3.7.0). The final's notes are its whole section, and the
-   Release workflow takes the candidates' releases off the Releases page.
+   migrates the config (a new step in `lib/config-migrate.ts`), and whenever
+   the plan asks for one (#1010). Otherwise the week's nightly is its
+   candidate. `release-checks.mjs X.Y.Z` checks it for a final, and
+   `release.sh` refuses one that needed a candidate and had none.
+7. **After a candidate**, `release.sh` folds its changelog section back
+   into the final's (#1010), as 7afc417c did for 3.6.0 and ba33544e for
+   3.7.0: its note and its entries, oldest first under each heading, then
+   the ones since, with the compare link from the last final release. The
+   final's notes are its whole section, written for someone coming from that
+   release, and the Release workflow takes the candidates' releases off the
+   Releases page. Read the folded notes in the dry run: a fix for something
+   only the candidate had reads better folded into its feature's entry, by
+   hand on `develop` before the cut (its issue added to that entry then
+   needs a try-out, #961).
 
 ## Cut
 
@@ -66,9 +73,18 @@ scripts/release.sh X.Y.Z             # the real thing
 ```
 
 The script validates preconditions, runs the quality gate if it must,
-finalizes the changelog, bumps `package.json` + `package-lock.json` together,
-commits `Release X.Y.Z`, fast-forwards `main`, tags that exact commit, and
-pushes.
+finalizes the changelog (a final's candidates folded in), bumps
+`package.json` + `package-lock.json` together, commits `Release X.Y.Z`,
+fast-forwards `main`, tags that exact commit, and pushes all three at once
+(`--atomic`): if one is refused, none goes out.
+
+**Without a terminal it pushes only what the plan has** (#1010): the
+release DIRECTION.md's weeks table has the release run cut that day in New
+York, not a `hold` and not one marked `by hand`. The dry run's last plan line
+says what the table has (`--at` checks another day). A session the
+maintainer asks to cut a release by hand has no terminal either: cut it with
+`--no-push`, and push what that prints (`git push --atomic origin develop
+main vX.Y.Z`) once they've said so there. At a terminal, the push asks first.
 
 The local gate takes about 7 minutes on a 20-core machine, smoke in four
 shards most of it (#807), and longer with fewer cores, so the script skips
@@ -90,15 +106,14 @@ the table doesn't say:
 1. **Today's line**: the Release column's entry for today's date in New
    York. With none, with `hold`, or with one marked `by hand` (the
    maintainer cuts that one), cut nothing: report that nothing was planned,
-   or that it holds or waits for the maintainer, and stop.
+   or that it holds or waits for the maintainer, and stop. `release.sh`
+   won't push anything else without a terminal (#1010), and the run never
+   pushes a release itself.
 2. **`candidate X.Y.Z-rc.N`**: the checklist above, then cut it.
-3. **`final X.Y.Z`**:
-   - with a candidate of it out (a `vX.Y.Z-rc.N` tag), fold the
-     candidate's section back first (Before, step 7), push it to
-     `develop`, and wait for CI to pass on that commit;
-   - if going back needs a manual step, or the config migrates, and no
-     candidate of it went out: hold, and report that it needs one first;
-   - the checklist above, then cut it.
+3. **`final X.Y.Z`**: the checklist above, then cut it. `release.sh` folds
+   a candidate's section back in (Before, step 7), and holds a final that
+   needed a candidate and had none: going back needs a manual step, the
+   config migrates, or the plan had one.
 4. **Anything marked ✋**, a dry run that doesn't match the line, or a
    step that fails: hold, and report what stopped it. It can't try or
    revert anything.

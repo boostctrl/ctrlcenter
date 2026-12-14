@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// What a release asks of the features in it (#848), agreed with the
-// maintainer on 2026-12-07 after two shipped that nobody had really tried:
+// What a release asks before it goes out. Of the features in it (#848),
+// agreed with the maintainer on 2026-12-07 after two shipped that nobody had
+// really tried:
 //
 // - each new or changed feature (an entry under Added or Changed in the
 //   changelog's Unreleased) has been tried, by an agent given only its release
@@ -11,14 +12,25 @@
 // - none landed in the 24 hours before the release. Fixes may. Only the
 //   maintainer can set this aside, for one week's release: SUSPENDED below.
 //
-//   node scripts/release-checks.mjs [--at <when>]
+//   node scripts/release-checks.mjs [X.Y.Z] [--at <when>]
 //
 // lists them and says what's missing, exiting 1 if anything is. --at is when
-// the release goes out, if not now. scripts/release.sh runs it.
+// the release goes out, if not now. With a final's version, it first checks
+// that a candidate of it went out, if it needs one (#1010): when its notes
+// start with a word for whoever goes back (going back needs a step), when it
+// migrates the config, or when DIRECTION.md's plan has a candidate of it.
+// The features include a candidate's, which a final takes in.
+//
+//   node scripts/release-checks.mjs --plan X.Y.Z [--at <when>]
+//
+// says what DIRECTION.md's weeks table plans for that day in New York, and
+// exits 0 only when it's this release, for the release run to cut: not a
+// hold, not by hand, not out already (#1010). Without a terminal,
+// scripts/release.sh pushes only then. It runs both.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
-import { features } from "./changelog.mjs";
+import { features, unreleasedNote } from "./changelog.mjs";
 
 const REPO = "boostctrl/ctrlcenter";
 const OWNER = REPO.split("/")[0];
@@ -31,9 +43,97 @@ export const SUSPENDED = new Map([
   ["2026-12-13", "the maintainer, 2026-12-12: 3.7.0 keeps everything that landed, View as (#786) among it"],
 ]);
 
+// The day a time falls on in New York, as 2026-12-20.
+const dayIn = (at) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(at);
+
 // Why the 24-hour rule doesn't hold for a release going out at `at`, if it doesn't.
 export function suspension(at, suspended = SUSPENDED) {
-  return suspended.get(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(at));
+  return suspended.get(dayIn(at));
+}
+
+// --- The plan (#1010) ------------------------------------------------------------
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const RELEASE = new RegExp(String.raw`^(candidate|final|hold)\b\s*([^\s,]*)\s*,\s*(${WEEKDAYS.join("|")})[a-z]*\s+(${MONTHS.join("|")})[a-z]*\s+(\d{1,2})\b(.*)$`);
+
+// The releases DIRECTION.md's weeks table plans, from its Release column:
+// each as its kind, version and day, then what's said of it, a semicolon
+// between two ("final 3.7.1, Wed Dec 16, by hand, fixes alone (…); final
+// 3.8.0, Sun Dec 20"). The year is the one, near `at`, whose date falls on
+// that weekday. A release written any other way isn't read: it plans nothing.
+export function plan(direction, at) {
+  const releases = [];
+  let column = null;
+  for (const line of direction.split("\n")) {
+    if (!line.trimStart().startsWith("|")) {
+      column = null;
+      continue;
+    }
+    const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+    if (column === null) {
+      column = cells.indexOf("Release");
+      continue;
+    }
+    for (const item of (cells[column] ?? "").split(";").map((i) => i.trim())) {
+      const m = RELEASE.exec(item);
+      if (column < 0 || !m) continue;
+      const [, kind, version, weekday, month, date, said] = m;
+      const year = Number(dayIn(at).slice(0, 4));
+      const days = [year - 1, year, year + 1]
+        .map((y) => new Date(Date.UTC(y, MONTHS.indexOf(month), Number(date), 12)))
+        .filter((d) => d.getUTCDate() === Number(date) && WEEKDAYS[d.getUTCDay()] === weekday)
+        .sort((a, b) => Math.abs(a.getTime() - at) - Math.abs(b.getTime() - at));
+      if (days.length === 0) continue;
+      releases.push({ kind, version, day: days[0].toISOString().slice(0, 10), byHand: /\bby hand\b/.test(said), out: /\(out\b/.test(said), text: item });
+    }
+  }
+  return releases;
+}
+
+// Whether the plan has the release run cut `version` on the day `at` falls
+// on in New York, and what it says of that day.
+export function planned(releases, version, at) {
+  const day = dayIn(at);
+  const today = releases.filter((r) => r.day === day);
+  const quote = (r) => `"${r.text}"`;
+  const held = today.find((r) => r.kind === "hold" && (r.version === "" || r.version === version));
+  if (held) return { go: false, why: `it holds: ${quote(held)}` };
+  const mine = today.find((r) => r.version === version && r.kind !== "hold");
+  if (!mine) return { go: false, why: today.length > 0 ? `it plans ${today.map(quote).join(" and ")}, not ${version}` : "it plans no release that day" };
+  if ((mine.kind === "candidate") !== version.includes("-")) return { go: false, why: `${quote(mine)} isn't a ${version.includes("-") ? "candidate" : "final"}` };
+  if (mine.out) return { go: false, why: `${quote(mine)} is out already` };
+  if (mine.byHand) return { go: false, why: `${quote(mine)}: the maintainer cuts it` };
+  return { go: true, why: quote(mine) };
+}
+
+// --- A candidate first (#1010) --------------------------------------------------
+
+// The config's migration steps (lib/config-migrate.ts's MIGRATIONS, by the
+// function each runs) and its schema version (lib/schema/config.ts).
+const stepsOf = (source) =>
+  [...(/export const MIGRATIONS\b[^=]*=\s*\[([^]*?)\n\];/.exec(source.replace(/\/\/.*$/gm, ""))?.[1] ?? "").matchAll(/\brun:\s*([\w.]+)/g)].map((m) => m[1]);
+const schemaOf = (source) => Number(/CONFIG_SCHEMA_VERSION\s*=\s*(\d+)/.exec(source)?.[1] ?? 0);
+
+// How the config migrates between two releases, given each one's
+// lib/config-migrate.ts and lib/schema/config.ts: the steps added, and a
+// new schema version.
+export function migrates(before, after) {
+  const out = stepsOf(after.migrate).filter((s) => !stepsOf(before.migrate).includes(s));
+  if (schemaOf(after.schema) !== schemaOf(before.schema)) out.push(`schema ${schemaOf(before.schema)} to ${schemaOf(after.schema)}`);
+  return out;
+}
+
+// Why a final needs a candidate out before it, if it does: going back from
+// it needs a step (its notes start with a word on it, above their first
+// heading), the config migrates, or the plan has a candidate of it.
+/** @param {{ note?: string, migrations?: string[], planned?: string[] }} release */
+export function needsCandidate({ note = "", migrations = [], planned = [] }) {
+  const why = [];
+  if (note) why.push(`its notes start with a word for whoever goes back: "${note.replace(/\s+/g, " ").slice(0, 70)}…"`);
+  if (migrations.length > 0) why.push(`it migrates the config: ${migrations.join(", ")} (lib/config-migrate.ts)`);
+  for (const p of planned) why.push(`the plan has one: "${p}"`);
+  return why;
 }
 
 // The features that weren't in the changelog at the cutoff: by their issues,
@@ -80,6 +180,18 @@ export function untried(entry, results, added) {
 }
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
+const fileAt = (rev, file) => {
+  try {
+    return execFileSync("git", ["show", `${rev}:${file}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return "";
+  }
+};
+const readPlan = (at) => plan(fs.existsSync("docs/DIRECTION.md") ? fs.readFileSync("docs/DIRECTION.md", "utf8") : "", at);
+const byVersion = (a, b) => {
+  const [x, y] = [a, b].map((v) => v.slice(1).split(".").map(Number));
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+};
 
 function comments(issue) {
   const out = execFileSync(
@@ -90,14 +202,74 @@ function comments(issue) {
   return out.split("\n").filter(Boolean).map((line) => JSON.parse(line));
 }
 
+// Whether the plan has the release run cut this release on the day (#1010).
+function checkPlan(version, at) {
+  const { go, why } = planned(readPlan(at), version, at);
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }).format(at);
+  console.log(go ? `DIRECTION.md plans it for ${day}: ${why}.` : `DIRECTION.md doesn't plan it for ${day}: ${why}.`);
+  return go ? 0 : 1;
+}
+
+// Whether a final that needs a candidate out first has had one (#1010).
+function checkCandidate(version, at, changelog) {
+  const out = git("tag", "--merged", "HEAD", "--list", `v${version}-*`).split("\n").filter(Boolean);
+  if (out.length > 0) {
+    console.log(`Its candidate went out first: ${out.join(", ")}.`);
+    return 0;
+  }
+  // The config as the last release people run has it.
+  const last = git("tag", "--merged", "HEAD", "--list", "v*")
+    .split("\n")
+    .filter((t) => /^v\d+\.\d+\.\d+$/.test(t))
+    .sort(byVersion)
+    .at(-1);
+  const files = (rev) => ({ migrate: fileAt(rev, "lib/config-migrate.ts"), schema: fileAt(rev, "lib/schema/config.ts") });
+  const why = needsCandidate({
+    note: unreleasedNote(changelog),
+    migrations: last ? migrates(files(last), files("HEAD")) : [],
+    planned: readPlan(at)
+      .filter((r) => r.kind === "candidate" && r.version.startsWith(`${version}-`))
+      .map((r) => r.text),
+  });
+  if (why.length === 0) {
+    console.log("It needs no candidate first: going back needs no step, the config doesn't migrate, and the plan has none.");
+    return 0;
+  }
+  console.log(`✋ It needs a candidate out first, and no v${version}-rc.N has gone out (CLAUDE.md, Releases):`);
+  for (const w of why) console.log(`      ${w}`);
+  return 1;
+}
+
 function main(args) {
-  const flag = args.indexOf("--at");
-  const at = flag < 0 ? Date.now() : Date.parse(args[flag + 1] ?? "");
+  let at = Date.now();
+  let version = "";
+  let onlyPlan = false;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--at") at = Date.parse(args[++i] ?? "");
+    else if (args[i] === "--plan") onlyPlan = true;
+    else if (/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(args[i]) && !version) version = args[i];
+    else {
+      console.error("Usage: node scripts/release-checks.mjs [X.Y.Z] [--at <when>] | --plan X.Y.Z [--at <when>]");
+      return 2;
+    }
+  }
   if (Number.isNaN(at)) {
     console.error("--at needs a time, such as 2026-12-13T10:23-05:00.");
     return 2;
   }
-  const now = features(fs.readFileSync("CHANGELOG.md", "utf8"));
+  if (onlyPlan) {
+    if (version) return checkPlan(version, at);
+    console.error("--plan needs the version, such as --plan 3.8.0.");
+    return 2;
+  }
+  const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
+  const first = version && !version.includes("-") ? checkCandidate(version, at, changelog) : 0;
+  return checkFeatures(changelog, at) | first;
+}
+
+// Whether each feature has been tried, and had a day (#848).
+function checkFeatures(changelog, at) {
+  const now = features(changelog, { candidates: true });
   if (now.length === 0) {
     console.log("Features to check: none.");
     return 0;

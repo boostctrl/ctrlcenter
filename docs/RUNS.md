@@ -38,6 +38,10 @@ This is CtrlCenter's daily review run on boostctrl/ctrlcenter. You are the proje
 
 ## Release
 
+It cuts exactly what DIRECTION.md's weeks table plans for the day, and
+`scripts/release.sh` holds it to that: without a terminal, it pushes no
+other release, and none marked `by hand` (#1010).
+
 ```text
 This is CtrlCenter's release run, on the maintainer's machine. You are the project's primary developer, and nobody is watching. Read CLAUDE.md and docs/DIRECTION.md, then follow the release skill's "The release run" section (.claude/skills/release/SKILL.md). Your last message is the report it describes.
 ```
