@@ -103,15 +103,27 @@ function NavItem({
   roomy,
   badge,
   onNavigate,
+  onFollow,
 }: {
   page: AdminPage;
   current: boolean;
   roomy: boolean;
   badge?: NavBadge;
   onNavigate?: () => void;
+  // The page's link was followed, for the frame to take the keyboard to it.
+  onFollow: (href: string) => void;
 }) {
   return (
-    <Link href={page.href} aria-current={current ? "page" : undefined} onClick={onNavigate} className={itemClasses(current, roomy)}>
+    <Link
+      href={page.href}
+      aria-current={current ? "page" : undefined}
+      onClick={(e) => {
+        // Not into a new tab or window, which leaves this page be.
+        if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onFollow(page.href);
+        onNavigate?.();
+      }}
+      className={itemClasses(current, roomy)}
+    >
       <Glyph d={page.icon} />
       <span className="min-w-0 flex-1">{page.label}</span>
       {badge && (
@@ -146,6 +158,7 @@ function NavList({
   field = true,
   inputRef,
   onNavigate,
+  onFollow,
   onJump,
 }: {
   current: AdminPage | null;
@@ -156,6 +169,7 @@ function NavList({
   field?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
   onNavigate?: () => void;
+  onFollow: (href: string) => void;
   // A result was chosen: the frame lands on its card once the page is up.
   onJump: (target: JumpTarget) => void;
 }) {
@@ -282,13 +296,13 @@ function NavList({
         ) : (
           <>
             <div className="flex flex-col gap-px">
-              <NavItem page={ADMIN_OVERVIEW} current={current?.id === "overview"} roomy={roomy} badge={badges.overview} onNavigate={onNavigate} />
+              <NavItem page={ADMIN_OVERVIEW} current={current?.id === "overview"} roomy={roomy} badge={badges.overview} onNavigate={onNavigate} onFollow={onFollow} />
             </div>
             {ADMIN_NAV.map((group) => (
               <div key={group.title} className="flex flex-col gap-px">
                 <p className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-ink-50 uppercase">{group.title}</p>
                 {group.pages.map((p) => (
-                  <NavItem key={p.id} page={p} current={current?.id === p.id} roomy={roomy} badge={badges[p.id]} onNavigate={onNavigate} />
+                  <NavItem key={p.id} page={p} current={current?.id === p.id} roomy={roomy} badge={badges[p.id]} onNavigate={onNavigate} onFollow={onFollow} />
                 ))}
               </div>
             ))}
@@ -447,6 +461,33 @@ function Frame({
     [land]
   );
   const onJump = useCallback((target: JumpTarget) => jumpTo(target.href, target.card), [jumpTo]);
+  // A page followed from the list (#794): the keyboard goes to its heading,
+  // where the page starts, as Skip to content takes it to the page. Left on
+  // the link, the next Tab went on down the list, and Apps' New app was
+  // some 37 presses away. Once the page is up; for the page that's already
+  // open, once the narrow screen's menu has given the keyboard back to its
+  // button as it closes. The heading draws no ring, as the page doesn't
+  // after Skip to content (globals.css): the next Tab goes on from it. A
+  // move by any other route forgets it.
+  const toHeading = useRef<string | null>(null);
+  const headingFocus = useCallback(() => {
+    const heading = document.querySelector<HTMLElement>("#main-content h1");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }, []);
+  const onFollow = useCallback(
+    (href: string) => {
+      if (href === pathname) requestAnimationFrame(headingFocus);
+      else toHeading.current = href;
+    },
+    [pathname, headingFocus]
+  );
+  useEffect(() => {
+    const want = toHeading.current;
+    toHeading.current = null;
+    if (want === pathname) headingFocus();
+  }, [pathname, headingFocus]);
   useEffect(() => {
     const due = landing.current;
     if (!due || due.path !== pathname) return;
@@ -612,7 +653,7 @@ function Frame({
               aria-label="Admin"
               className="absolute top-full left-2 mt-1.5 flex max-h-[calc(100vh-5rem)] w-[min(20rem,calc(100vw-1rem))] flex-col gap-1 overflow-y-auto rounded-2xl border border-fg/10 bg-[var(--background)] p-2 shadow-lg"
             >
-              <NavList current={current} overview={overview} roomy field={field} inputRef={menuJumpRef} onNavigate={closeNav} onJump={onJump} />
+              <NavList current={current} overview={overview} roomy field={field} inputRef={menuJumpRef} onNavigate={closeNav} onFollow={onFollow} onJump={onJump} />
               {/* Under the site bar its menu, or the bottom bar's tabs, have these. */}
               {!inSite && (
                 <div className="mt-1 flex flex-col gap-px border-t border-fg/10 pt-2">
@@ -646,7 +687,7 @@ function Frame({
             <p className="text-xs text-ink-50">Admin</p>
           </div>
           <nav aria-label="Admin" className="flex min-h-0 flex-1 flex-col gap-1">
-            <NavList current={current} overview={overview} field={field} inputRef={jumpRef} onJump={onJump} />
+            <NavList current={current} overview={overview} field={field} inputRef={jumpRef} onFollow={onFollow} onJump={onJump} />
           </nav>
           {!inSite && (
             <div className="mt-1 flex flex-col gap-px border-t border-fg/10 pt-2">

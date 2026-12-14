@@ -226,6 +226,10 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **A page opened from the admin's list starts the keyboard at its heading**:
+  the focus stayed on the link in the list, so the next Tab went on down the
+  list, and Apps' New app was some 37 presses away. It now goes to the new
+  page's heading, and Tab carries on into the page. (#794)
 - **Opening and closing the layout editor or Customize keeps your place on
   the keyboard**: after Menu → Edit this dashboard, the editor's Done or
   Escape, Menu → Customize or Customize's Done, the focus fell to the page

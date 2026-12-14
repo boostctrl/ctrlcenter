@@ -139,6 +139,53 @@ describe("AdminShell", () => {
     expect(bar().queryByRole("navigation")).toBeNull();
   });
 
+  // #794: a page followed from the list left the keyboard on its link, so
+  // the next Tab went on down the list.
+  it("takes the keyboard to the page's heading once a page followed from the list is up", async () => {
+    const user = userEvent.setup();
+    const view = render(frame());
+    const nav = sidebar().getByRole("navigation", { name: "Admin" });
+    // jsdom can't follow a link; the list's own handler still runs.
+    nav.addEventListener("click", (e) => e.preventDefault());
+    const themes = within(nav).getByRole("link", { name: "Themes" });
+    await user.click(themes);
+    expect(document.activeElement).toBe(themes);
+    pathname = "/admin/themes";
+    view.rerender(frame());
+    const heading = screen.getByRole("heading", { level: 1, name: "Page" });
+    expect(document.activeElement).toBe(heading);
+    expect(heading.tabIndex).toBe(-1);
+    // The page already open: there too.
+    await user.click(within(nav).getByRole("link", { name: "Themes" }));
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    // A move by any other way leaves the keyboard be.
+    sidebar().getByRole("link", { name: "Backup" }).focus();
+    pathname = "/admin/backup";
+    view.rerender(frame());
+    expect(document.activeElement).toBe(sidebar().getByRole("link", { name: "Backup" }));
+    // So does a page opened in a new tab, though this one reaches it later.
+    await user.keyboard("{Control>}");
+    await user.click(within(nav).getByRole("link", { name: "Apps" }));
+    await user.keyboard("{/Control}");
+    const apps = within(nav).getByRole("link", { name: "Apps" });
+    pathname = "/admin/apps";
+    view.rerender(frame());
+    expect(document.activeElement).toBe(apps);
+  });
+
+  // On a narrow screen the menu gives the keyboard back to its button as it
+  // closes, which took it from the page already open.
+  it("takes the keyboard to the heading of the page already open from the narrow screen's menu", async () => {
+    const user = userEvent.setup();
+    render(frame());
+    await user.click(bar().getByRole("button", { name: "Admin pages" }));
+    const menu = bar().getByRole("navigation", { name: "Admin" });
+    menu.addEventListener("click", (e) => e.preventDefault());
+    await user.click(within(menu).getByRole("link", { name: "Apps" }));
+    expect(bar().queryByRole("navigation")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Page" })));
+  });
+
   // #940: the list on a phone took no focus, and stayed open under the
   // bottom bar's Menu sheet.
   it("takes the focus into the narrow screen's list, and closes it at a press outside", async () => {
