@@ -55,7 +55,12 @@ describe("TwoFactor setup", () => {
     await user.click(screen.getByRole("button", { name: "Enable" }));
     await user.type(await screen.findByLabelText("6-digit code"), "123456");
     await user.click(screen.getByRole("button", { name: "Activate" }));
-    await screen.findByText("Save your recovery codes");
+    // The focus goes to them, not to the page, saying what they are (#915).
+    const heading = await screen.findByRole("heading", { name: "Save your recovery codes" });
+    expect(document.activeElement).toBe(heading);
+    expect(heading.getAttribute("aria-describedby")).toBeTruthy();
+    expect(document.getElementById(heading.getAttribute("aria-describedby")!)?.textContent).toMatch(/won't be\s+shown again\. There are 2, listed below\./);
+    expect(screen.getByRole("list", { name: "Your 2 recovery codes" }).children).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "Copy all" }));
     const copied = await navigator.clipboard.readText();
     expect(copied).toContain("aaaa-1111\nbbbb-2222\n");

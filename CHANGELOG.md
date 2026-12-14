@@ -114,6 +114,11 @@ here.
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
   match**, **The answer isn't JSON** or **The page is too large to search**,
   ahead of the code it expected. (#1071)
+- **Turning on two-factor puts you on your recovery codes**: after
+  **Activate**, the keyboard's place fell back to the page behind the
+  dialog, and a screen reader wasn't told the codes had appeared. It now
+  starts at "Save your recovery codes", which says how many there are.
+  (#915)
 - **The admin's messages no longer sit over what you're working on**: a
   message such as "Changed who sees 3 bookmarks" came up in the bottom right
   corner for a few seconds, over the rows it was about, and on a phone over

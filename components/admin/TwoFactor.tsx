@@ -1,7 +1,7 @@
 "use client";
 
 import { downloadText } from "@/lib/download";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { TextField, Button } from "./ui";
 import { buttonClasses } from "@/lib/buttons";
@@ -54,6 +54,14 @@ export default function TwoFactor({
   const toast = useToast();
   const open = step !== null;
   const trapRef = useFocusTrap<HTMLDivElement>(open);
+  // After Activate the form goes, and the focus with it, to the page
+  // (#915): it goes to the codes' heading, which says what they are, so a
+  // screen reader is told they've appeared.
+  const codesHeading = useRef<HTMLHeadingElement>(null);
+  const codesId = useId();
+  useEffect(() => {
+    if (step === "recovery") codesHeading.current?.focus();
+  }, [step]);
 
   useEffect(() => {
     if (!open) return;
@@ -306,13 +314,18 @@ export default function TwoFactor({
 
             {step === "recovery" && (
               <div className="flex flex-col gap-4">
-                <h3 className="font-semibold">Save your recovery codes</h3>
-                <p className="text-sm text-ink-60">
+                <h3 ref={codesHeading} tabIndex={-1} aria-describedby={`${codesId}-about`} className="font-semibold outline-none">
+                  Save your recovery codes
+                </h3>
+                <p id={`${codesId}-about`} className="text-sm text-ink-60">
                   Each code works once, to sign in if you lose your
                   authenticator. Store them somewhere safe — they won&apos;t be
-                  shown again.
+                  shown again. There are {recoveryCodes.length}, listed below.
                 </p>
-                <ul className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg border border-fg/10 bg-fg/5 p-4 font-mono text-sm">
+                <ul
+                  aria-label={`Your ${recoveryCodes.length} recovery codes`}
+                  className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg border border-fg/10 bg-fg/5 p-4 font-mono text-sm"
+                >
                   {recoveryCodes.map((rc) => (
                     <li key={rc} className="select-all tabular-nums">
                       {rc}
