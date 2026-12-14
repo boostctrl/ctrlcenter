@@ -114,6 +114,9 @@ here.
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
   match**, **The answer isn't JSON** or **The page is too large to search**,
   ahead of the code it expected. (#1071)
+- **Boards & widgets' board tabs are a finger's size on a phone**: each
+  board's name above the list was 32px tall, under the 44 a tap needs.
+  (#1074)
 - **Your icons' Delete can be found and reached**: in the icon picker, the ✕
   on an icon you uploaded showed on a larger screen only while pointed at,
   and on a phone it, and the picker's own Close, were far smaller than a

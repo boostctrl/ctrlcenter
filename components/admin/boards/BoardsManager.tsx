@@ -350,7 +350,8 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
               role="tab"
               aria-selected={b.id === board.id}
               onClick={() => switchBoard(b.id)}
-              className={`rounded-lg px-3 py-1.5 text-sm transition-colors ${
+              // 44px tall on a phone, where they were 32 (#1074).
+              className={`min-h-11 rounded-lg px-3 py-1.5 text-sm transition-colors md:min-h-0 ${
                 b.id === board.id ? "bg-fg/10 font-semibold text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
               }`}
             >

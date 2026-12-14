@@ -109,6 +109,8 @@ describe("Boards & widgets: one board at a time (#588)", () => {
       ["Home", "true"],
       ["Media", "false"],
     ]);
+    // A finger's size on a phone (#1074).
+    expect(screen.getAllByRole("tab").every((t) => t.className.includes("min-h-11"))).toBe(true);
     expect(rows().slice(0, 4)).toEqual(["greeting", "favorites", "apps", "notes"]);
     // The picture of the layout holds what is shown, each at its width.
     expect(blocks()).toEqual(["greeting", "favorites", "apps", "notes"]);
