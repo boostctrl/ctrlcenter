@@ -73,6 +73,39 @@ describe("an uploaded icon's name", () => {
   });
 });
 
+// #962's review: any letters of "dashboard" or "control" found it, and so
+// did any query holding "dashboard", such as a pasted address.
+describe("CtrlCenter's own logo in the icon picker", () => {
+  it("is found by the start of one of its words, three letters or more", async () => {
+    const user = userEvent.setup();
+    render(<IconPicker onPick={() => {}} onClose={() => {}} />);
+    await screen.findByTitle("plex");
+    const search = screen.getByRole("textbox");
+    const shown = async (q: string) => {
+      await user.clear(search);
+      await user.type(search, q);
+      return screen.queryByTitle("CtrlCenter") !== null;
+    };
+    expect(await shown("ctr")).toBe(true);
+    expect(await shown("Dash")).toBe(true);
+    expect(await shown("Ctrl Center")).toBe(true);
+    expect(await shown("cont")).toBe(true);
+    expect(await shown("a")).toBe(false);
+    expect(await shown("ar")).toBe(false);
+    expect(await shown("board")).toBe(false);
+    expect(await shown("dashboards")).toBe(false);
+  });
+
+  it("isn't offered for an image address, though it holds one of its words", async () => {
+    const user = userEvent.setup();
+    render(<IconPicker onPick={() => {}} onClose={() => {}} />);
+    await screen.findByTitle("plex");
+    await user.type(screen.getByRole("textbox"), "https://cdn.example.com/dashboard-icons/svg/plex.svg");
+    screen.getByRole("button", { name: "Use this image address" });
+    expect(screen.queryByTitle("CtrlCenter")).toBeNull();
+  });
+});
+
 // #795: each of up to 120 icons was a Tab stop of its own.
 describe("the icon picker's results", () => {
   it("are one Tab stop a grid, with the arrows inside it", async () => {

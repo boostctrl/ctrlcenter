@@ -167,11 +167,15 @@ export default function IconPicker({
   const labels = uploadedIconLabels(uploaded.map((u) => u.name));
 
   const shown = results.slice(0, MAX_RESULTS);
-  // CtrlCenter's own logo, served with the app (#962): its card in a
-  // dashboard of dashboards kept a letter, since the set doesn't have it.
-  const own = !q || OWN_ICON_WORDS.some((w) => w.includes(q) || q.includes(w));
   // An image address typed into the search, offered as the icon itself.
   const typedUrl = /^https?:\/\/\S+$/i.test(query.trim()) ? query.trim() : "";
+  // CtrlCenter's own logo, served with the app (#962): its card in a
+  // dashboard of dashboards kept a letter, since the set doesn't have it.
+  // Found by the start of one of its words, three letters or more ("Ctrl
+  // Center" too): any letters of them found it, "a" and "ar" among them, and
+  // so did a pasted …/dashboard-icons/svg/plex.svg.
+  const ownQuery = q.replace(/\s+/g, "");
+  const own = !typedUrl && (!q || (ownQuery.length >= 3 && OWN_ICON_WORDS.some((w) => w.startsWith(ownQuery))));
 
   // Portaled to <body> so the overlay escapes the admin settings card's stacking
   // context: a .glass-card's backdrop-filter creates one (and a containing block
