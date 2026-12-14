@@ -169,4 +169,4 @@ If you use Cloudflare, those are probably its servers. [Tell CtrlCenter about th
 
 ## Still stuck?
 
-[Open a bug report](https://github.com/boostctrl/ctrlcenter/issues/new/choose). Say which version you run (it's at the foot of **Admin → Overview**), what you did, and what happened. Remove any keys and addresses from what you paste.
+Open a bug report: **Report a bug**, at the foot of **Admin → Overview**, opens the form with the version you run filled in. From elsewhere, [open the form here](https://github.com/boostctrl/ctrlcenter/issues/new?template=bug.yml) and give the version (**Copy** beside it on the Overview). Say what you did and what happened. Remove any keys and addresses from what you paste.

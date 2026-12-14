@@ -111,6 +111,23 @@ describe("OverviewPage", () => {
     expect(await main().findByText("Copied")).toBeTruthy();
   });
 
+  // Over plain http a browser gives the page no clipboard: the version is
+  // selected for Ctrl+C instead, and the page says so.
+  it("selects the version when there's no clipboard to copy it to", async () => {
+    const user = userEvent.setup();
+    open(buildOverview(facts({})));
+    const was = Object.getOwnPropertyDescriptor(window.navigator, "clipboard");
+    Object.defineProperty(window.navigator, "clipboard", { value: undefined, configurable: true });
+    try {
+      await user.click(main().getByRole("button", { name: "Copy the version" }));
+      expect(await main().findByText(/^Selected: copy it with Ctrl\+C/)).toBeTruthy();
+      expect(window.getSelection()?.toString()).toBe("CtrlCenter 3.6.0");
+    } finally {
+      if (was) Object.defineProperty(window.navigator, "clipboard", was);
+      else delete (window.navigator as { clipboard?: unknown }).clipboard;
+    }
+  });
+
   // #747: the site's zone is UTC here; an admin in Berlin reads Berlin's
   // times, named.
   it("words what's coming up in the admin's own zone, and names it", () => {

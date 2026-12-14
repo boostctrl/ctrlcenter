@@ -167,15 +167,18 @@ here.
   (#1071)
 - **The version on the Overview can be copied, or sent with a bug
   report**: at the foot of the page, which on a phone is a long way down,
-  it could only be selected by hand. **Copy** beside it now copies it, and
-  **Report a bug** opens the bug report form with it filled in. (#915)
+  it could only be selected by hand. **Copy** beside it now copies it, or,
+  where the browser keeps the clipboard from a page reached over plain
+  http, selects it for Ctrl+C. **Report a bug** opens the bug report form
+  with it filled in. (#915)
 - **The Security checklist's Signed-out visitors row leads to what it
   counts, and says how to keep things for members**: its title was the
   checklist's only one that led nowhere, and its advice named only an app's
   or a bookmark's editor, and nothing for a board. Its title now opens the
-  apps, bookmarks or boards it counts, and it says to use Select and **Who
-  sees them** on Apps or Bookmarks, and a board's **Who can open it** under
-  Board settings. (#915)
+  page of what it counts: Apps, or Bookmarks, or Boards & widgets when only
+  boards are open to everyone. It says to use Select and **Who sees them**
+  on Apps or Bookmarks, and a board's **Who can open it** under Board
+  settings. (#915)
 - **Turning on two-factor puts you on your recovery codes**: after
   **Activate**, the keyboard's place fell back to the page behind the
   dialog, and a screen reader wasn't told the codes had appeared. It now

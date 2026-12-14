@@ -137,25 +137,40 @@ function VersionLine({ version }: { version: AppVersion }) {
   // A moment's word, cleared again, so a second Copy is said again too.
   const clear = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(clear.current), []);
+  const text = useRef<HTMLParagraphElement>(null);
   const copy = async () => {
     clearTimeout(clear.current);
     setSaid(null);
     try {
+      if (!navigator.clipboard) throw new Error("no clipboard");
       await navigator.clipboard.writeText(line);
       setSaid("Copied");
     } catch {
-      setSaid("Couldn't copy it: select it instead");
+      // A browser gives a page reached over plain http no clipboard, as
+      // many homes reach it: the version is selected for Ctrl+C instead.
+      const range = document.createRange();
+      const selection = window.getSelection();
+      if (text.current && selection) {
+        range.selectNodeContents(text.current);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        setSaid("Selected: copy it with Ctrl+C or ⌘C");
+      } else setSaid("Couldn't copy it: select it instead");
     }
     clear.current = setTimeout(() => setSaid(null), 4000);
   };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-50">
-      <p data-version className="select-all">
+      <p ref={text} data-version className="select-all">
         {line}
       </p>
       <button type="button" aria-label="Copy the version" onClick={() => void copy()} className={`${buttonClasses("ghost", "sm")} min-h-11 md:min-h-0`}>
         Copy
       </button>
+      {/* Beside Copy, whose word it is, not after the link. */}
+      <span role="status" className="text-ink-60 empty:hidden">
+        {said}
+      </span>
       <a
         href={bugReportHref(versionOf(version))}
         target="_blank"
@@ -164,9 +179,6 @@ function VersionLine({ version }: { version: AppVersion }) {
       >
         Report a bug<span className="sr-only"> (opens in a new tab)</span>
       </a>
-      <span role="status" className="text-ink-60">
-        {said}
-      </span>
     </div>
   );
 }
