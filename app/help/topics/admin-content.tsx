@@ -353,10 +353,12 @@ export function Boards() {
             leaving it lands on the board as whoever is signed in.
           </li>
           <li>
-            On the tablet, add <Code>?kiosk</Code> to the board&apos;s
-            address (<Code>/?kiosk</Code> for the first board,{" "}
-            <Code>/b/kitchen?kiosk</Code> for another), or press{" "}
-            <strong>Open as a kiosk</strong> on Admin → Boards &amp; widgets.
+            On the tablet, open the board&apos;s address with{" "}
+            <Code>?kiosk</Code> added: <Code>/?kiosk</Code> for the first
+            board, <Code>/b/kitchen?kiosk</Code> for another.{" "}
+            <strong>Open as a kiosk</strong>, on Admin → Boards &amp;
+            widgets, opens the same address in a new tab, to try it or copy
+            it.
           </li>
           <li>To leave, hold any corner for three seconds.</li>
         </ol>
@@ -371,11 +373,10 @@ export function Boards() {
           and then, and the screen dims from 22:00 to 07:00.
         </P>
         <P>
-          A board&apos;s settings choose how it looks as a kiosk, under{" "}
-          <strong>On a kiosk</strong>. <strong>As laid out</strong> is the
-          board as you arranged it. <strong>Ambient</strong> is made to read
-          from across a room, and fills the screen with what the board
-          shows, each part in a form to read from there:
+          <strong>As laid out</strong> is the board as you arranged it.{" "}
+          <strong>Ambient</strong> is made to read from across a room, and
+          fills the screen with what the board shows, each part in a form to
+          read from there:
         </P>
         <ul className={LIST_CLASS}>
           <li>

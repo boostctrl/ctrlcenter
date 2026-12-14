@@ -302,18 +302,21 @@ export function Integrations() {
             <strong>My API Keys</strong> → <strong>Add</strong>.
           </li>
           <li>
-            Connect <strong>TrueNAS</strong> at its https address, with the
-            key, and set <strong>Key&apos;s user</strong> beside the API key
-            to the TrueNAS user the key belongs to, such as{" "}
+            Behind a reverse proxy, check first that the proxy reaches
+            TrueNAS over https, passes WebSockets on, and lets
+            CtrlCenter&apos;s own address through its access list.
+          </li>
+          <li>
+            On <strong>Admin → Integrations</strong>, press{" "}
+            <strong>Connect a service</strong>, choose{" "}
+            <strong>TrueNAS</strong>, and fill in its https address and the
+            key. Set <strong>Key&apos;s user</strong>, beside the API key, to
+            the TrueNAS user the key belongs to, such as{" "}
             <code>truenas_admin</code>.
           </li>
           <li>
-            Press <strong>Test connection</strong>.
-          </li>
-          <li>
-            Behind a reverse proxy, check that the proxy reaches TrueNAS
-            over https, passes WebSockets on, and lets CtrlCenter&apos;s own
-            address through its access list.
+            Press <strong>Test connection</strong>, then{" "}
+            <strong>Connect</strong>.
           </li>
         </ol>
         <P>
@@ -419,7 +422,8 @@ export function Integrations() {
       <Part title="Actions from the page">
         <ol className={STEPS_CLASS}>
           <li>
-            Turn on two-factor sign-in for your account, under{" "}
+            Turn on two-factor sign-in for the founding admin account,{" "}
+            <strong>admin</strong>: signed in as it, under{" "}
             <A href="/account?section=sign-in">My account → Sign-in</A>.
           </li>
           <li>
@@ -438,10 +442,10 @@ export function Integrations() {
           there while they&apos;re off),
           to control them from the page — start, stop, or restart containers and
           read their logs; approve or decline requests; pause, resume, recheck or
-          delete torrents. Actions stay off until you enable them, need
-          two-factor sign-in turned on, ask before anything destructive, and
-          are logged on the server. Leave the switch off and the dashboard
-          can look but never touch.
+          delete torrents. Actions stay off until you enable them, need the
+          founding admin&apos;s two-factor sign-in on, ask before anything
+          destructive, and are logged on the server. Leave the switch off
+          and the dashboard can look but never touch.
         </P>
       </Part>
       <Part title="Gluetun, the VPN guard">
@@ -658,9 +662,9 @@ export function Alerts() {
         <ol className={STEPS_CLASS}>
           <li>
             In the API widget&apos;s settings, on{" "}
-            <strong>Admin → Boards &amp; widgets</strong>, set its{" "}
-            <strong>Warn at</strong> and <strong>Critical at</strong>{" "}
-            thresholds.
+            <strong>Admin → Boards &amp; widgets</strong>, with{" "}
+            <strong>Show it as</strong> set to a number or a gauge, set{" "}
+            <strong>Warn at</strong>, <strong>Critical at</strong>, or both.
           </li>
           <li>
             Turn on its <strong>Send alerts</strong> switch.

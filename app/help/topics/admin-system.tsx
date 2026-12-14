@@ -25,12 +25,11 @@ export function Accounts() {
         </ol>
         <P>
           The <Code>ADMIN_PASSWORD</Code> from your <Code>.env</Code> file
-          signs in the founding admin, and is only a starting point. Set
-          your own password under{" "}
-          <A href="/account?section=sign-in">My account → Sign-in</A>: it is
-          stored with the app and can be changed there without a restart,
-          and from then on <Code>ADMIN_PASSWORD</Code> no longer signs you in.
-          Changing a password signs out that account&apos;s other sessions.
+          signs in the founding admin, and is only a starting point. Your
+          own password is stored with the app, so it can be changed without
+          a restart, and from then on <Code>ADMIN_PASSWORD</Code> no longer
+          signs you in. Changing a password signs out that account&apos;s
+          other sessions.
         </P>
       </Part>
       <Part title="Accounts and groups">
@@ -156,9 +155,11 @@ export function Accounts() {
       <Part title="Signing in through the reverse proxy">
         <ol className={STEPS_CLASS}>
           <li>
-            Have the proxy set or remove the <Code>Remote-User</Code> and{" "}
-            <Code>Remote-Groups</Code> headers on every request it passes
-            on, paths it lets through without signing in included.
+            Have the proxy set or remove the user and groups headers
+            (<Code>Remote-User</Code> and <Code>Remote-Groups</Code> unless
+            changed under <strong>User header</strong> and{" "}
+            <strong>Groups header</strong>) on every request it passes on,
+            paths it lets through without signing in included.
           </li>
           <li>
             On <strong>Admin → Sign-in methods</strong>, under{" "}
