@@ -198,6 +198,11 @@ here.
   has been pressed on it for a minute. A change of its own still on its way
   is kept, and a page where something has been typed is left as it is.
   (#1057)
+- **The Help's Accounts and sign-in topic starts with what to do**: signing
+  in, adding an account and signing in with a provider or through a reverse
+  proxy were described in long paragraphs, there and in the documentation
+  site's Guide. Each now opens with numbered steps, naming the controls as the
+  app labels them, and the details follow. (#861)
 - **The Help's Alerts topic starts with what to do**: adding a channel,
   choosing what it hears, quiet hours, members' notifications and the alerts
   of API widgets and integrations were described in long paragraphs, there

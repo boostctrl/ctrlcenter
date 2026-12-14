@@ -1,19 +1,28 @@
 // The admin guide: people and the system. Moved from the one long
 // help page (#277) into its topics; each Part is a section with its own
 // heading and anchor (app/help/ui.tsx).
-import { A, Code, LIST_CLASS, P, Part } from "../ui";
+import { A, Code, LIST_CLASS, P, Part, STEPS_CLASS } from "../ui";
 import { DOCS, DOCS_PLACES } from "@/lib/docs-site";
 
 export function Accounts() {
   return (
     <>
       <Part title="Signing in">
-        <P>
-          <strong>Sign in</strong>, in the site bar&apos;s menu or on the{" "}
-          <strong>Settings</strong> page, opens the form (at{" "}
-          <strong>/login</strong>): the username <strong>admin</strong> and
-          the password, or an account&apos;s own name.
-        </P>
+        <ol className={STEPS_CLASS}>
+          <li>
+            Choose <strong>Sign in</strong>, in the site bar&apos;s menu or
+            on the <strong>Settings</strong> page, to open the form (at{" "}
+            <strong>/login</strong>).
+          </li>
+          <li>
+            Enter the username <strong>admin</strong> and the password, or
+            an account&apos;s own name and password.
+          </li>
+          <li>
+            Set your own password under{" "}
+            <A href="/account?section=sign-in">My account → Sign-in</A>.
+          </li>
+        </ol>
         <P>
           The <Code>ADMIN_PASSWORD</Code> from your <Code>.env</Code> file is
           only a starting point. Set your own password under{" "}
@@ -23,6 +32,27 @@ export function Accounts() {
         </P>
       </Part>
       <Part title="Accounts and groups">
+        <ol className={STEPS_CLASS}>
+          <li>
+            On <strong>Admin → Accounts &amp; groups</strong>, press{" "}
+            <strong>New account</strong>.
+          </li>
+          <li>
+            Under <strong>Profile</strong>, give it a{" "}
+            <strong>Sign-in name</strong>, a <strong>Role</strong> and its
+            groups; under <strong>Access</strong>, choose{" "}
+            <strong>Send an invite link</strong> or{" "}
+            <strong>Set a first password</strong>.
+          </li>
+          <li>
+            Press <strong>Add account</strong>, and pass on the invite link
+            it shows you (or the password you set).
+          </li>
+          <li>
+            To see what a member gets, open their account and press{" "}
+            <strong>View as</strong> under <strong>What they see</strong>.
+          </li>
+        </ol>
         <P>
           <strong>Admin → Accounts &amp; groups</strong> adds more accounts: an{" "}
           <em>admin</em> runs this portal, a <em>member</em> signs in to see the boards, apps
@@ -30,11 +60,17 @@ export function Accounts() {
           makes an <strong>invite link</strong> by default: you pass it on,
           and the person chooses their own password from it. It works once,
           for 72 hours, and is shown once. (You can set a first password to
-          hand over instead.) A new account&apos;s first sign-in leads it
+          hand over instead.)
+        </P>
+        <P>
+          A new account&apos;s first sign-in leads it
           through a few quick steps: its own password, when you set the
           first one; a look; the apps it uses; and a passkey, where one can
           work. One you gave no display name is asked for one at the end,
-          for its greeting. A second factor you require comes before them. Press an
+          for its greeting. A second factor you require comes before them.
+        </P>
+        <P>
+          Press an
           account and it opens in place:{" "}
           <strong>Profile</strong> for its name, role and groups;{" "}
           <strong>What they see</strong> for the boards it can open and the
@@ -73,21 +109,40 @@ export function Accounts() {
         </P>
       </Part>
       <Part title="Signing in with a provider">
+        <ol className={STEPS_CLASS}>
+          <li>
+            In your provider, register CtrlCenter as a client with the
+            redirect address the <strong>Sign in with a provider</strong>{" "}
+            card shows, on <strong>Admin → Sign-in methods</strong>.
+          </li>
+          <li>
+            On that card, turn on{" "}
+            <strong>Offer sign-in through the provider</strong>, fill in the{" "}
+            <strong>Issuer</strong> (for Nextcloud, its own address), the{" "}
+            <strong>Client ID</strong> and the <strong>Client secret</strong>,
+            press <strong>Save</strong>, then{" "}
+            <strong>Check the provider</strong>.
+          </li>
+          <li>
+            Each person then connects their account once, from its account
+            page (<A href="/account?section=sign-in">My account → Sign-in</A>).
+          </li>
+        </ol>
         <P>
           <strong>Sign in with a provider</strong>, in{" "}
           <strong>Admin → Sign-in methods</strong>, puts a &ldquo;Sign in
           with &hellip;&rdquo; button on the sign-in page through an OpenID
           Connect provider — Nextcloud&apos;s
           OIDC Identity Provider app, Authentik, Authelia, Pocket ID.
-          Register CtrlCenter there as a client with the redirect address
-          the card shows, then fill in the issuer (for Nextcloud, its own
-          address), the client ID and the secret. Each person then connects
-          their account once, from its account page, and the button signs
+          The button signs
           in to the account connected to that provider account, never to
           one that merely shares its username. A provider account connected
           to nothing is refused, unless you let it make a member account for
           a new name that isn&apos;t taken here. The provider&apos;s
-          groups that are on the groups list count for that sign-in. An
+          groups that are on the groups list count for that sign-in.
+        </P>
+        <P>
+          An
           account with its own second factor still enters its code, unless
           the provider says it used one or you tell CtrlCenter the provider
           requires one. &ldquo;Confirm it&apos;s you&rdquo; can go through
@@ -97,6 +152,24 @@ export function Accounts() {
         </P>
       </Part>
       <Part title="Signing in through the reverse proxy">
+        <ol className={STEPS_CLASS}>
+          <li>
+            Have the proxy set or remove the <Code>Remote-User</Code> and{" "}
+            <Code>Remote-Groups</Code> headers on every request it passes
+            on, paths it lets through without signing in included.
+          </li>
+          <li>
+            On <strong>Admin → Sign-in methods</strong>, under{" "}
+            <strong>Sign in through the reverse proxy</strong>, turn on{" "}
+            <strong>Sign in from the proxy&apos;s headers</strong> and add
+            the proxy&apos;s own address under{" "}
+            <strong>Proxy addresses</strong>.
+          </li>
+          <li>
+            Set its <strong>Sign-out address</strong>, if it has one, and
+            press <strong>Save</strong>.
+          </li>
+        </ol>
         <P>
           <strong>Sign in through the reverse proxy</strong>, on the same
           page, is for a proxy that signs people in itself — Authelia, Authentik,
@@ -113,6 +186,8 @@ export function Accounts() {
           sign-out address when you set one; otherwise the headers
           don&apos;t sign anyone back in until they choose{" "}
           <strong>Continue as &hellip;</strong> on the sign-in page.
+        </P>
+        <P>
           Change your password under{" "}
           <A href="/account?section=sign-in">My account → Sign-in</A>. Until the founding
           admin has set one there, its sign-in falls back to the{" "}

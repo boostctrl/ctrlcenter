@@ -91,6 +91,7 @@ describe("the long topics", () => {
       "gluetun-the-vpn-guard",
     ],
     alerts: ["channels", "what-a-channel-hears", "quiet-hours", "members-notifications", "api-widgets", "integrations-health"],
+    accounts: ["signing-in", "accounts-and-groups", "signing-in-with-a-provider", "signing-in-through-the-reverse-proxy"],
   };
 
   it.each(Object.entries(STEPS_FIRST))("open each section of %s with its steps", (topic, sections) => {
