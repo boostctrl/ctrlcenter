@@ -43,6 +43,11 @@ const MAX_CDN_ICON_BYTES = 512 * 1024;
 const MAX_METADATA_BYTES = 8 * 1024 * 1024;
 
 const FETCH_TIMEOUT_MS = 5_000;
+// How long to wait before asking again for an icon the CDN refused with a 403
+// or a 5xx (#1084). jsDelivr sometimes turns down a less-used file of the set
+// ("Package size exceeded the configured limit of 50 MB") and serves it a
+// moment later; a popular one, already in its cache, is served at once.
+const RETRY_PAUSE_MS = 1_000;
 // How long a failed slug is remembered before the CDN is asked again — keeps
 // an offline install (or a typo'd slug on every render) from re-fetching per
 // request, while recovering reasonably fast once connectivity returns.
@@ -261,10 +266,11 @@ function touchOnServe(slug: string, file: string): void {
   fs.utimes(file, when, when).catch(() => {});
 }
 
-// Fetch one icon from the CDN, validate it, store it, return its bytes — or
-// null (with the slug negative-cached) when the upstream says no or the
-// response doesn't look like the SVG it must be.
-async function fetchAndStore(slug: string, file: string): Promise<Uint8Array | null> {
+// One try at the CDN for an icon: validated and stored, its bytes; "again"
+// for a refusal worth one more try after a pause (a 403 or a 5xx, #1084); or
+// null when the upstream says no for good, or the response doesn't look like
+// the SVG it must be.
+async function fetchOnce(slug: string, file: string): Promise<Uint8Array | "again" | null> {
   const url = `${CDN_SVG_BASE}/${slug}.svg`;
   try {
     const res = await fetch(url, {
@@ -272,8 +278,9 @@ async function fetchAndStore(slug: string, file: string): Promise<Uint8Array | n
       redirect: "error",
     });
     if (!res.ok) {
-      rememberNegative(slug);
-      return null;
+      // Its error page isn't wanted: let the connection go.
+      await res.body?.cancel().catch(() => undefined);
+      return res.status === 403 || res.status >= 500 ? "again" : null;
     }
     // Size + shape sanity: every icon in the set is a small SVG document. A
     // CDN error page or truncated body must not be cached as an icon. The
@@ -286,19 +293,33 @@ async function fetchAndStore(slug: string, file: string): Promise<Uint8Array | n
       bytes.byteLength === 0 ||
       !(head.startsWith("<svg") || head.startsWith("<?xml"))
     ) {
-      rememberNegative(slug);
       return null;
     }
     await writeFileAtomic(file, bytes);
     await accountForWrite(bytes.byteLength);
     return bytes;
   } catch (e) {
-    // Network failure (offline, timeout): negative-cache and degrade — the
-    // client's letter-avatar fallback takes over.
-    rememberNegative(slug);
+    // Network failure (offline, timeout): degrade — the client's
+    // letter-avatar fallback takes over.
     log.debug("icon fetch failed", { host: hostOf(url), slug, reason: errorReason(e) });
     return null;
   }
+}
+
+// Fetch one icon from the CDN, store it, return its bytes — or null, with the
+// slug negative-cached. A refusal is asked once more after a pause, with the
+// upstream slot let go meanwhile. Only a good copy is ever written, so a
+// refusal never touches an icon already stored; and one stored is served from
+// disk without asking the CDN again (getCdnIcon).
+async function fetchAndStore(slug: string, file: string): Promise<Uint8Array | null> {
+  let got = await withUpstreamSlot(() => fetchOnce(slug, file));
+  if (got === "again") {
+    await new Promise((resolve) => setTimeout(resolve, RETRY_PAUSE_MS));
+    got = await withUpstreamSlot(() => fetchOnce(slug, file));
+  }
+  if (got && got !== "again") return got;
+  rememberNegative(slug);
+  return null;
 }
 
 // One CDN icon's SVG bytes: from the disk cache when present, fetched-and-
@@ -317,9 +338,7 @@ export async function getCdnIcon(slug: string): Promise<Uint8Array | null> {
   if (Date.now() < (state.negativeUntil.get(slug) ?? 0)) return null;
   let pending = state.inflight.get(slug);
   if (!pending) {
-    pending = withUpstreamSlot(() => fetchAndStore(slug, file)).finally(() =>
-      state.inflight.delete(slug)
-    );
+    pending = fetchAndStore(slug, file).finally(() => state.inflight.delete(slug));
     state.inflight.set(slug, pending);
   }
   return pending;

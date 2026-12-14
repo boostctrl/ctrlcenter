@@ -71,7 +71,7 @@ New apps are only for people who sign in. In **Admin → Apps**, press **Select*
 
 ### An icon is missing
 
-CtrlCenter fetches each icon once from `cdn.jsdelivr.net`, so it needs the internet the first time. Otherwise, **Upload image** in the icon picker.
+CtrlCenter fetches each icon once from `cdn.jsdelivr.net` and keeps it, so it needs the internet the first time. jsDelivr sometimes turns down a less-used icon for a while: CtrlCenter asks again a second later, and if it's still turned down, shows the app's first letter and asks again when the page is reloaded a few minutes later. Otherwise, **Upload image** in the icon picker.
 
 ### The weather is for the wrong place
 

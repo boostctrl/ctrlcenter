@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
@@ -171,6 +171,80 @@ describe("getCdnIcon", () => {
     // The most recent failures are the ones kept (oldest were evicted).
     expect(negativeUntil.has("missing-4999")).toBe(true);
     expect(negativeUntil.has("missing-0")).toBe(false);
+  });
+
+  // #1084: jsDelivr sometimes refuses a less-used icon with a 403 ("Package
+  // size exceeded the configured limit of 50 MB") and serves it a moment later.
+  describe("a refusal", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    // Until the pause before a second try has begun. Not vi.waitFor, which
+    // moves the faked clock on as it waits.
+    const paused = async () => {
+      while (vi.getTimerCount() === 0) await new Promise((r) => setImmediate(r));
+    };
+    // Ask for an icon, and let the pause before a second try pass.
+    const ask = async (slug: string) => {
+      const got = cache.getCdnIcon(slug);
+      await paused();
+      await vi.advanceTimersByTimeAsync(1_000);
+      return got;
+    };
+
+    it.each([403, 500, 503])("of %i is asked once more after a pause, and stored when it's served", async (status) => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response("Package size exceeded the configured limit of 50 MB.", { status }))
+        .mockResolvedValueOnce(okSvg());
+      vi.stubGlobal("fetch", fetchMock);
+      const got = cache.getCdnIcon("synology-dsm");
+      await paused();
+      // Not before the pause is over.
+      await vi.advanceTimersByTimeAsync(999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      const bytes = await got;
+      expect(bytes && new TextDecoder().decode(bytes)).toBe(SVG);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(await fs.readFile(path.join(iconsDir, "synology-dsm.svg"), "utf8")).toBe(SVG);
+    });
+
+    it("is asked only once more, then remembered as a miss", async () => {
+      const fetchMock = vi.fn(async () => new Response("Package size exceeded", { status: 403 }));
+      vi.stubGlobal("fetch", fetchMock);
+      expect(await ask("synology-drive")).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(await cache.getCdnIcon("synology-drive")).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("of an icon the set doesn't have (404) isn't asked again", async () => {
+      const fetchMock = vi.fn(async () => new Response("nope", { status: 404 }));
+      vi.stubGlobal("fetch", fetchMock);
+      expect(await cache.getCdnIcon("no-such-icon")).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("never costs an icon already stored", async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(okSvg())
+        .mockResolvedValue(new Response("Package size exceeded", { status: 403 }));
+      vi.stubGlobal("fetch", fetchMock);
+      expect(await cache.getCdnIcon("synology-dsm")).not.toBeNull();
+      // Even once the server has forgotten all it knew in memory.
+      g.__ctrlcenterIconCache!.negativeUntil.clear();
+      g.__ctrlcenterIconCache!.lastServed.clear();
+      const again = await cache.getCdnIcon("synology-dsm");
+      expect(again && new TextDecoder().decode(again)).toBe(SVG);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(await fs.readFile(path.join(iconsDir, "synology-dsm.svg"), "utf8")).toBe(SVG);
+    });
   });
 
   it("deduplicates concurrent requests for the same slug into one fetch", async () => {

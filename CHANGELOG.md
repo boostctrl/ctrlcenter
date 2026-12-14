@@ -67,6 +67,12 @@ here.
   service first: one it refuses isn't added, the form says so under the
   field, and **Add it anyway** adds it all the same. A service that can't be
   reached yet is still added. (#1083)
+- **An icon the icon set's server turns down is asked for again**: jsDelivr,
+  which serves the dashboard-icons set, sometimes refuses a less-used icon
+  for a moment, such as Synology DSM's, so an app given it could show its
+  first letter instead. CtrlCenter now asks once more a second later before
+  giving up. An icon it has fetched stays stored, whatever the server says
+  later. (#1084)
 - **A short section of an item's settings leaves no empty stretch under
   it**: on a wider screen each section was held to a set height, so one with
   little in it, such as an integration's Alerts, sat over some 200px of
