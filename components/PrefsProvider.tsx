@@ -21,6 +21,7 @@ import {
   DASHBOARD_KEY,
   EMPTY_DASHBOARD,
   type DashboardPrefs,
+  type FirstPrefs,
   type Units,
   type VisitorPrefs,
 } from "@/lib/prefs";
@@ -70,6 +71,8 @@ export type LocaleValue = {
   chosenTimezone: string;
   browserTimezone: string;
   siteTimezone: string;
+  // The site's units, which the server's weather reading is in (#1030).
+  siteUnits: Units;
   // The name put beside a time shown in `timezone` where that isn't the
   // site's ("Berlin"), else "" (#747): see withZone in lib/datetime.
   zoneTag: string;
@@ -200,6 +203,7 @@ export function PrefsProvider({
   packs = [],
   schedule = null,
   account = null,
+  first = null,
   children,
 }: {
   defaults: Defaults;
@@ -224,17 +228,22 @@ export function PrefsProvider({
   // The signed-in account (#637), whose preferences are kept with it: the
   // page brought its copy, and changes are sent back.
   account?: { id: string; name: string } | null;
+  // For a signed-in account, its own time zone, units and dashboard from
+  // the copy the server read (#1030), which the first render shows.
+  first?: FirstPrefs | null;
   children: ReactNode;
 }) {
-  // Start empty so the first client render matches the server (which only knows
-  // the admin defaults); detection/overrides are applied after mount.
-  const [prefs, setPrefs] = useState<VisitorPrefs>({});
+  // Start as the server drew the page, so the first client render matches
+  // it: the site's defaults, or a signed-in account's own from its copy
+  // (#1030: the page was drawn with °F and no favorites, then jumped).
+  // This browser's, and detection, are applied after mount.
+  const [prefs, setPrefs] = useState<VisitorPrefs>(() => first?.prefs ?? {});
   const [detectedTz, setDetectedTz] = useState<string | undefined>();
-  // Pinned app IDs (starts empty to match SSR; hydrated from localStorage on mount).
-  const [favorites, setFavorites] = useState<string[]>([]);
+  // Pinned app IDs (as the server drew them; read from localStorage on mount).
+  const [favorites, setFavorites] = useState<string[]>(() => first?.favorites ?? []);
   const [favoritesLoaded, setFavoritesLoaded] = useState(false);
   // What a signed-in member hid from their dashboard (#643), the same way.
-  const [dashboard, setDashboard] = useState<DashboardPrefs>(EMPTY_DASHBOARD);
+  const [dashboard, setDashboard] = useState<DashboardPrefs>(() => first?.dashboard ?? EMPTY_DASHBOARD);
   // Under a schedule the site default is the current phase's theme, flipped
   // live at each switch; the visitor's own choices still win over it, and
   // their switch (held by the look, #395) puts the site's usual theme in its
@@ -422,6 +431,7 @@ export function PrefsProvider({
       chosenTimezone: prefs.timezone ?? "",
       browserTimezone: detectedTz ?? "",
       siteTimezone: defaults.timezone,
+      siteUnits: defaults.units,
       units: prefs.units || defaults.units,
       location,
       detecting,

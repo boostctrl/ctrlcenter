@@ -12,6 +12,7 @@ vi.mock("./PrefsProvider", () => ({
     timezone: "America/Chicago",
     location: { latitude: 41.9, longitude: -87.6, label: "Chicago, Illinois, US" },
     units: "imperial",
+    siteUnits: "imperial",
   }),
   useFavorites: () => ({ favorites: prefs.favorites, loaded: prefs.loaded }),
 }));

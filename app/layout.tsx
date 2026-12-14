@@ -22,7 +22,7 @@ import type { Settings } from "@/lib/schema";
 import { weatherPlace } from "@/lib/schema/widgets";
 import { inlineThemeScript } from "@/lib/theme-paint";
 import { accountPrefsScript } from "@/lib/account-prefs-keys";
-import { PINS_SCRIPT } from "@/lib/prefs";
+import { PINS_SCRIPT, firstPrefsOf } from "@/lib/prefs";
 import { readAccountPrefs, startBoardOf } from "@/lib/account-prefs";
 import { scheduleState, themeWithPack } from "@/lib/theme-schedule";
 import { boardDefaultTheme, boardForPath } from "@/lib/board-theme";
@@ -258,6 +258,10 @@ export default async function RootLayout({
   const prefsScript = accountPrefsScript(
     serializeForScript({ id: account?.id ?? null, values: stored ?? null, ...(stored === undefined ? { unavailable: true } : {}) })
   );
+  // And drawn with them (#1030): the page was first drawn with the site's
+  // units and no favorites, then jumped to the account's. Only from a copy
+  // the browser will take: one with nothing kept takes the browser's own.
+  const first = account && stored && Object.keys(stored).length > 0 ? firstPrefsOf(stored) : null;
 
   // suppressHydrationWarning on <html>: the inline theme script below mutates its
   // classes/inline styles (theme-light, design-*, scene-*, font-*, color vars)
@@ -303,6 +307,7 @@ export default async function RootLayout({
           packs={packs}
           schedule={schedule}
           account={account}
+          first={first}
           defaults={{
             timezone: settings.timezone || "UTC",
             latitude: weather.latitude,

@@ -164,6 +164,15 @@ here.
   a Kuma backup, to add them by hand. Flame's says that only its first 1,000
   apps or 2,000 bookmarks are read, each time, so importing it again brings
   the same ones. (#1073)
+- **Signed in, a page is drawn with your own units and favorites from the
+  start**: right after signing in, or on a device whose account had changed
+  since it last loaded, the home page first showed the site's units and
+  "Nothing pinned yet", then jumped to yours a moment later, the favorites
+  pushing the cards down. It's now drawn with your account's units, time
+  zone, favorites and hidden cards from the first moment. The temperature
+  the page arrives with, read in the site's units, is shown in yours until
+  your own reading comes, where one frame read "54°C"; and the Weather page
+  shows its first figures in the units they were read in. (#1030)
 - **A look made from a theme kept in another browser keeps its name**: when a
   browser has more saved themes than an account keeps, they stay in that
   browser, and a look made from one of them reached your other devices as

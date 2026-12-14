@@ -221,6 +221,33 @@ export function saveDashboard(d: DashboardPrefs): void {
   }
 }
 
+// What the first render shows of a signed-in account's own choices
+// (#1030), from the account's copy the server read for the page: its time
+// zone and units, its favorites and the rest of its dashboard, so the page
+// is first drawn with them rather than the site's, then jumps. The browser's
+// copy, read after mount, is the same but for a change still on its way
+// here, or a browser keeping its own look and settings (#1020), whose time
+// zone and units are its own. Not the weather's place: the server's reading
+// of the weather is for the site's, and the two go together.
+export type FirstPrefs = { prefs: VisitorPrefs; favorites: string[]; dashboard: DashboardPrefs };
+
+export function firstPrefsOf(values: Readonly<Record<string, string | undefined>>): FirstPrefs {
+  const json = (s: string | undefined): unknown => {
+    try {
+      return s ? JSON.parse(s) : null;
+    } catch {
+      return null;
+    }
+  };
+  const { timezone, units } = sanitizePrefs(json(values[PREFS_KEY]));
+  const favorites = json(values[FAVORITES_KEY]);
+  return {
+    prefs: { ...(timezone ? { timezone } : {}), ...(units ? { units } : {}) },
+    favorites: Array.isArray(favorites) ? favorites.filter((x): x is string => typeof x === "string") : [],
+    dashboard: values[DASHBOARD_KEY] ? sanitizeDashboard(json(values[DASHBOARD_KEY])) : EMPTY_DASHBOARD,
+  };
+}
+
 export function detectTimezone(): string | undefined {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;

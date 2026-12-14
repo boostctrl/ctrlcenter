@@ -7,12 +7,13 @@ import TimeWeather from "./TimeWeather";
 vi.mock("./usePolling", () => ({ usePolling: () => {} }));
 const place = vi.hoisted(() => {
   const chicago = { latitude: 41.88, longitude: -87.63, label: "Chicago, Illinois, US" } as { latitude: number; longitude: number; label?: string; guessed?: boolean };
-  return { chicago, value: chicago };
+  return { chicago, value: chicago, units: "imperial" };
 });
 vi.mock("./PrefsProvider", () => ({
   useLocalePrefs: () => ({
     timezone: "America/Chicago",
-    units: "fahrenheit",
+    units: place.units,
+    siteUnits: "imperial",
     location: place.value,
   }),
 }));
@@ -68,5 +69,22 @@ describe("TimeWeather's guessed place", () => {
     } finally {
       place.value = place.chicago;
     }
+  });
+});
+
+// #1030: a signed-in account's own units are there from the first paint,
+// and the server's reading, in the site's units, was shown with them: "54°C".
+describe("TimeWeather's units", () => {
+  it("shows the server's reading in the viewer's units until their own comes", () => {
+    place.units = "metric";
+    try {
+      const { container } = render(<TimeWeather initialDate="Wed, Dec 2" weatherEnabled initial={{ ...weather, temperature: 54 }} />);
+      expect(container.textContent).toContain("12°C");
+      expect(container.textContent).not.toContain("54");
+    } finally {
+      place.units = "imperial";
+    }
+    const { container } = render(<TimeWeather initialDate="Wed, Dec 2" weatherEnabled initial={{ ...weather, temperature: 54 }} />);
+    expect(container.textContent).toContain("54°F");
   });
 });

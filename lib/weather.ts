@@ -243,6 +243,14 @@ export async function fetchForecast(
   }
 }
 
+// A temperature read in one system of units, in another (#1030): the
+// server reads the weather in the site's units, and a viewer with their own
+// sees it in theirs until a reading of their own comes.
+export function temperatureIn(t: number, from: Units, to: Units): number {
+  if (from === to) return t;
+  return to === "metric" ? ((t - 32) * 5) / 9 : (t * 9) / 5 + 32;
+}
+
 export function unitSymbol(units: Units): string {
   return units === "metric" ? "°C" : "°F";
 }
