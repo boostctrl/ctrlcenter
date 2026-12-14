@@ -29,6 +29,7 @@ import {
   type Tone,
 } from "../kit";
 import { HistoryCharts } from "../kit/timeline";
+import { useRovingFocus } from "@/components/useRovingFocus";
 
 // qBittorrent's page (#513), on the page kit (#508): transfer speeds and
 // totals, then every torrent with its progress, sortable, with pause,
@@ -288,6 +289,9 @@ export default function QbittorrentDetail({
   const { busy, error: actionError, failed, run } = useMonitorAction(onActed);
   const [pendingDelete, setPendingDelete] = useState<QbittorrentTorrent | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>("activity");
+  // One Tab stop for the sort, on the one in use, and the arrows within it
+  // (#1087), as ChipGroup's.
+  const sortRove = useRovingFocus();
   const [all, setAll] = useState(false);
 
   // Actions render only when the integration's opt-in is on (#201).
@@ -411,11 +415,13 @@ export default function QbittorrentDetail({
         }
         actions={
           data.torrents.length > 1 && (
-            <div role="group" aria-label="Sort torrents" className="flex items-center gap-1 text-xs">
+            <div role="group" aria-label="Sort torrents" {...sortRove.props} className="flex items-center gap-1 text-xs">
+              {sortRove.hint}
               {SORT_OPTIONS.map((opt) => (
                 <button
                   key={opt.key}
                   type="button"
+                  data-rove-item
                   aria-pressed={sortBy === opt.key}
                   onClick={() => setSortBy(opt.key)}
                   className={`rounded-full px-2.5 py-1 transition-colors ${

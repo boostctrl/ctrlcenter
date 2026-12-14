@@ -32,6 +32,7 @@ import Complication from "@/components/monitor/Complication";
 import { tileContent } from "@/components/monitor/glances";
 import { worthALook } from "@/components/monitor/trouble";
 import { LiveDot } from "@/components/monitor/kit";
+import { useRovingFocus } from "@/components/useRovingFocus";
 import { sinceLabel } from "@/components/monitor/state";
 import { useAdmin } from "../AdminContext";
 import { useConfirm } from "../Confirm";
@@ -438,6 +439,9 @@ export default function IntegrationsManager({
       cardsHeading.current?.focus({ preventScroll: true });
     });
   };
+  // One Tab stop for All, Problems and a total's chip, on the one shown,
+  // and the arrows within them (#1087), as ChipGroup's.
+  const viewRove = useRovingFocus();
   const showProblems = () => showView("problems");
   const showKinds = (label: string, kinds: readonly ServiceId[]) => showView({ label, kinds });
   // The card last opened stays whatever the view (rule 5 of #585).
@@ -1015,7 +1019,8 @@ export default function IntegrationsManager({
         )}
         <span className="flex-1" />
         {cards.length > 0 && (
-          <div role="group" aria-label="Show" className="flex flex-wrap gap-1">
+          <div role="group" aria-label="Show" {...viewRove.props} className="flex flex-wrap gap-1">
+            {viewRove.hint}
             {(
               [
                 ["all", "all", `All ${cards.length}`],
@@ -1029,6 +1034,7 @@ export default function IntegrationsManager({
               <button
                 key={id}
                 type="button"
+                data-rove-item
                 aria-pressed={view === to}
                 onClick={() => {
                   setView(to);

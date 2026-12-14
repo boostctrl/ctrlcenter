@@ -120,6 +120,28 @@ describe("Apps: the list's words", () => {
     checksOn = false;
   });
 
+  // #1087: each group was a Tab stop of its own, with no arrow keys.
+  it("makes Show one group one Tab stop, on the group shown, with the arrows between them", async () => {
+    const user = userEvent.setup();
+    groupsThere = [{ id: "media", name: "Media" }];
+    mount([app({ id: "plex", name: "Plex", group: "media" }), nas]);
+    const row = screen.getByRole("group", { name: "Show one group" });
+    const stops = () => within(row).getAllByRole("button").filter((b) => b.tabIndex === 0).map((b) => b.textContent);
+    expect(stops()).toEqual(["All 2"]);
+    within(row).getByRole("button", { name: "All 2" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Media 1" }));
+    await user.keyboard("{End}");
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "No group 1" }));
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "All 2" }));
+    // Moving doesn't filter; Enter does, and the stop follows it.
+    expect(rowNames()).toHaveLength(2);
+    await user.keyboard("{ArrowLeft}{Enter}");
+    expect(rowNames()).toEqual(["NAS"]);
+    expect(stops()).toEqual(["No group 1"]);
+  });
+
   it("names an app in no group as the filter does", () => {
     groupsThere = [{ id: "media", name: "Media" }];
     mount([app({ id: "plex", name: "Plex", group: "media" }), nas]);

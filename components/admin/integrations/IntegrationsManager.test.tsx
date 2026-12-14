@@ -175,10 +175,34 @@ describe("Integrations: the cards (#586)", () => {
     expect([...cards()].sort()).toEqual(["Sonarr", "Sonarr 4K"]);
     expect(screen.getByRole("button", { name: "Library 2" }).getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Library" })));
+    // Its chip holds the row's one Tab stop, and the arrows reach it (#1087).
+    const row = screen.getByRole("group", { name: "Show" });
+    expect(within(row).getAllByRole("button").filter((b) => b.tabIndex === 0).map((b) => b.textContent)).toEqual(["Library 2"]);
+    within(row).getByRole("button", { name: "All 3" }).focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Library 2" }));
     await user.click(screen.getByRole("button", { name: "All 3" }));
     expect(cards()).toHaveLength(3);
     expect(screen.queryByRole("button", { name: "Library 2" })).toBeNull();
     delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  // #1087: All and Problems were a Tab stop each, with no arrow keys.
+  it("makes All and Problems one Tab stop, on the one shown, with the arrows between them", async () => {
+    const user = userEvent.setup();
+    mount();
+    const row = screen.getByRole("group", { name: "Show" });
+    const stops = () => within(row).getAllByRole("button").filter((b) => b.tabIndex === 0).map((b) => b.textContent);
+    expect(stops()).toEqual(["All 2"]);
+    within(row).getByRole("button", { name: "All 2" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Problems 1" }));
+    expect(cards()).toHaveLength(2);
+    await user.keyboard("{Home}");
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "All 2" }));
+    await user.keyboard("{End}{Enter}");
+    expect(cards()).toEqual(["Sonarr 4K"]);
+    expect(stops()).toEqual(["Problems 1"]);
   });
 
   it("opens the integration an old card link named", async () => {

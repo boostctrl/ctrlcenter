@@ -109,6 +109,12 @@ export function ChipGroup<T extends string | number>({
 // The multi-select sibling of ChipGroup: each chip toggles on its own
 // (aria-pressed), for picking any number of things, like which events or apps
 // an alert channel takes. Wraps, so a long list stays inside its container.
+//
+// Each chip keeps a Tab stop of its own, where ChipGroup's row has one
+// (#1087). These are toggles, each on or off by itself as a checkbox in a
+// group is, not one choice among them: there's no chosen chip to hold a
+// single stop when several are on, or none, and Tab reaching each one, with
+// Space or Enter to flip it, is what a set of checkboxes does.
 export function ChipToggles<T extends string>({
   label,
   options,

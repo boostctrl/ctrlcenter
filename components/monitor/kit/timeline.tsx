@@ -13,6 +13,7 @@ import { chartColor, type ChartColor } from "./charts";
 import { Section } from "./layout";
 import { clock } from "./time";
 import { useViewerZone } from "@/components/PrefsProvider";
+import { useRovingFocus } from "@/components/useRovingFocus";
 
 // `now`: the figure the page shows beside the chart, where it has one. The
 // legend says it rather than the last reading recorded, which is up to a
@@ -252,17 +253,22 @@ export function HistoryCharts({ charts, title = "Over time" }: { charts: History
     [integration, range]
   );
   usePolling(load, 60_000);
+  // One Tab stop for Hour and 24 hours, on the one shown, and the arrows
+  // between them (#1087), as ChipGroup's.
+  const rangeRove = useRovingFocus();
 
   return (
     <Section
       title={title}
       description={range === "hour" ? "The last hour, a reading a minute." : "The last 24 hours, in 15-minute steps."}
       actions={
-        <div role="group" aria-label="Time range" className="flex items-center gap-1 text-xs">
+        <div role="group" aria-label="Time range" {...rangeRove.props} className="flex items-center gap-1 text-xs">
+          {rangeRove.hint}
           {(["hour", "day"] as const).map((r) => (
             <button
               key={r}
               type="button"
+              data-rove-item
               aria-pressed={range === r}
               onClick={() => setRange(r)}
               className={`rounded-full px-2.5 py-1 transition-colors ${

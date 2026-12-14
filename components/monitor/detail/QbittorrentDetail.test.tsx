@@ -121,3 +121,29 @@ describe("QbittorrentDetail with actions off", () => {
     );
   });
 });
+
+// #1087: each sort was a Tab stop of its own, with no arrow keys.
+describe("QbittorrentDetail's sort", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is one Tab stop, on the sort in use, and the arrows move between them", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    mount();
+    const row = screen.getByRole("group", { name: "Sort torrents" });
+    const stops = () => within(row).getAllByRole("button").filter((b) => b.tabIndex === 0).map((b) => b.textContent);
+    expect(stops()).toEqual(["Activity"]);
+    within(row).getByRole("button", { name: "Activity" }).focus();
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Name" }));
+    // Moving doesn't sort; Enter does.
+    expect(within(row).getByRole("button", { name: "Activity" }).getAttribute("aria-pressed")).toBe("true");
+    await user.keyboard("{Enter}");
+    expect(within(row).getByRole("button", { name: "Name" }).getAttribute("aria-pressed")).toBe("true");
+    expect(stops()).toEqual(["Name"]);
+    await user.keyboard("{End}");
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Progress" }));
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Activity" }));
+  });
+});

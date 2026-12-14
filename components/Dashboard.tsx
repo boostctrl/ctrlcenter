@@ -47,6 +47,10 @@ import type { EmptyNote } from "@/lib/visibility";
 
 
 
+// How long the layout editor's "Left the layout editor." stays in its live
+// region once said (#1087).
+const ANNOUNCED_MS = 5_000;
+
 // How many of the 24 columns each widget spans. Complete, static class strings
 // (no interpolation) so Tailwind's extractor keeps every variant.
 const COL_SPAN: Record<number, string> = {
@@ -438,6 +442,13 @@ export default function Dashboard({
     setWasEditing(editing);
     if (!editing) announce("Left the layout editor.");
   }
+  // Said, then gone (#1087): it stayed at the end of the board until the
+  // page reloaded, for a screen reader reading down the page to come upon.
+  useEffect(() => {
+    if (editing || !announcement.text) return;
+    const timer = setTimeout(() => setAnnouncement((a) => ({ ...a, text: "" })), ANNOUNCED_MS);
+    return () => clearTimeout(timer);
+  }, [editing, announcement]);
   // Where the keyboard goes as the editor opens and closes (#794): the menu
   // item that opened it went with the menu, and Done and Escape went with
   // the editor, so the focus fell to the page with no ring anywhere. Opened,

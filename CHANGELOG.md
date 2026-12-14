@@ -73,6 +73,13 @@ here.
   first letter instead. CtrlCenter now asks once more a second later before
   giving up. An icon it has fetched stays stored, whatever the server says
   later. (#1084)
+- **The last rows of choices are one Tab stop too**: Apps' **Show one
+  group**, Integrations' **All** and **Problems**, qBittorrent's torrent sort
+  and a service page's **Hour** and **24 hours** were still a Tab stop for
+  each option, with no arrow keys. Each is now one Tab stop, on the option
+  shown, the arrow keys move between the options, and Enter or Space picks
+  one, as with every other row of choices. A screen reader's "Left the layout
+  editor." no longer stays at the end of the board after it's said. (#1087)
 - **A short section of an item's settings leaves no empty stretch under
   it**: on a wider screen each section was held to a set height, so one with
   little in it, such as an integration's Alerts, sat over some 200px of

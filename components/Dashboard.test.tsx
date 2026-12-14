@@ -119,6 +119,25 @@ describe("Dashboard's layout editor", () => {
     expect(document.querySelector("[aria-live='polite']")?.textContent).toBe("Left the layout editor.");
   });
 
+  // #1087: it stayed at the end of the board until the page reloaded.
+  it("takes back its closing words a few seconds after saying them", async () => {
+    const user = userEvent.setup();
+    mount();
+    await choose(user, "Edit this dashboard");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      escape();
+      const live = () => document.querySelector("[aria-live='polite']")?.textContent;
+      expect(live()).toBe("Left the layout editor.");
+      act(() => vi.advanceTimersByTime(4_000));
+      expect(live()).toBe("Left the layout editor.");
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(live()).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // #794: the menu item that opened it went with the menu, and Done went
   // with the editor: the focus fell to the page each time.
   it("takes the keyboard to the first card as it opens, and back to Menu as it closes", async () => {

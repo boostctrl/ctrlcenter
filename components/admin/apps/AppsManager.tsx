@@ -28,6 +28,7 @@ import type { Target } from "../editor/editorMachine";
 import { AppDetails, AppMonitoring, AppWake } from "./AppPanes";
 import { BLANK_APP, appPayload, appSummaries, draftOfApp, draftOfFound, host, stateWord, validateApp, type AppDraft } from "./appDraft";
 import FoundCard from "./FoundCard";
+import { useRovingFocus } from "@/components/useRovingFocus";
 import { isAdded, type FoundService } from "@/lib/discovery";
 
 // The Apps page (#585): the list, and the editor a row opens into, in place.
@@ -282,6 +283,9 @@ export default function AppsManager({
     return counts;
   }, [apps]);
   const usedGroups = groups.filter((g) => groupCounts.has(g.id));
+  // One Tab stop for the groups' row, on the one shown, and the arrows
+  // within it (#1087), as ChipGroup's: each group was a stop of its own.
+  const groupRove = useRovingFocus();
 
   const [managingGroups, setManagingGroups] = useState(false);
   // Rows can be dragged when the list is whole and nothing is being edited.
@@ -438,7 +442,8 @@ export default function AppsManager({
       {(usedGroups.length > 0 || statusChecksEnabled) && (
         <div data-steps-aside className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {usedGroups.length > 0 && (
-            <div role="group" aria-label="Show one group" className="flex flex-wrap gap-1">
+            <div role="group" aria-label="Show one group" {...groupRove.props} className="flex flex-wrap gap-1">
+              {groupRove.hint}
               {[
                 { id: null as string | null, label: "All", count: apps.length },
                 ...usedGroups.map((g) => ({ id: g.id as string | null, label: g.name, count: groupCounts.get(g.id) ?? 0 })),
@@ -447,6 +452,7 @@ export default function AppsManager({
                 <button
                   key={f.id ?? "all"}
                   type="button"
+                  data-rove-item
                   aria-pressed={groupFilter === f.id}
                   onClick={() => {
                     setGroupFilter(f.id);

@@ -1,11 +1,13 @@
-import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MonitorIntegrationContext } from "../actions";
 
 // The viewer's zone (#752): UTC, unnamed, unless a test sets another.
 const zone = vi.hoisted(() => ({ value: { timezone: "UTC", zoneTag: "" } }));
 vi.mock("@/components/PrefsProvider", () => ({ useViewerZone: () => zone.value }));
 
-const { LineChart } = await import("./timeline");
+const { HistoryCharts, LineChart } = await import("./timeline");
 
 // The line chart of recorded readings (#530).
 const at = [0, 60_000, 120_000, 180_000];
@@ -76,5 +78,39 @@ describe("LineChart's times", () => {
     } finally {
       zone.value = { timezone: "UTC", zoneTag: "" };
     }
+  });
+});
+
+// #1087: Hour and 24 hours were a Tab stop each, with no arrow keys.
+describe("HistoryCharts' time range", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is one Tab stop, on the range shown, and the arrows move between them", async () => {
+    const user = userEvent.setup();
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        asked.push(url);
+        return Response.json({ range: url.endsWith("day") ? "day" : "hour", at: [], series: {} });
+      })
+    );
+    render(
+      <MonitorIntegrationContext.Provider value="qb">
+        <HistoryCharts charts={[{ title: "Speed", metrics: [{ key: "down", label: "Download", color: 1 }], format: String }]} />
+      </MonitorIntegrationContext.Provider>
+    );
+    const row = screen.getByRole("group", { name: "Time range" });
+    const stops = () => within(row).getAllByRole("button").filter((b) => b.tabIndex === 0).map((b) => b.textContent);
+    expect(stops()).toEqual(["Hour"]);
+    within(row).getByRole("button", { name: "Hour" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "24 hours" }));
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Hour" }));
+    await user.keyboard("{End}{Enter}");
+    expect(within(row).getByRole("button", { name: "24 hours" }).getAttribute("aria-pressed")).toBe("true");
+    expect(stops()).toEqual(["24 hours"]);
+    await waitFor(() => expect(asked.at(-1)).toBe("/api/monitor/qb/history?range=day"));
   });
 });
