@@ -11,6 +11,7 @@ import { formatBytes, formatSpeed } from "@/lib/format";
 import { INTEGRATIONS_PATH, integrationPath, STREAMS_PATH } from "@/lib/admin-nav";
 import { shadowedTautullis } from "@/lib/streams";
 import { guardVerdict } from "@/lib/vpn-guard";
+import { isLiteType } from "@/lib/services/ids";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
 import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
@@ -137,8 +138,10 @@ function StatusCore({
 // `sums`: the integrations a total adds up, when it's two or more (#797). It
 // opens their cards, where it linked to the first's page, which said a part
 // of it. The ones it adds up, by id: not every one of their kinds, as one
-// not reporting the figure, or turned off, isn't in it.
-type Vital = { label: string; value: string; sub?: string; tone?: Tone; href: string; sums?: string[]; trend?: number[] };
+// not reporting the figure, or turned off, isn't in it. `newTab`: one
+// lighter service's, whose address is the service's own (#755), opens in a
+// tab of its own, as its card's Open does.
+type Vital = { label: string; value: string; sub?: string; tone?: Tone; href: string; sums?: string[]; newTab?: true; trend?: number[] };
 
 // The reading each total's trend line follows over the last hour (#530),
 // summed across the integrations of its type (the fullest pool for TrueNAS).
@@ -232,9 +235,12 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     snapshot.filter((e): e is Extract<MonitorEntry, { type: K }> => e.type === type && e.data !== null);
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
   // Where a total leads: the page of the one it reads, or the cards of the
-  // ones it adds up when it's several.
-  const opens = (entries: readonly MonitorEntry[]): Pick<Vital, "href" | "sums"> =>
-    entries.length > 1 ? { href: INTEGRATIONS_PATH, sums: entries.map((e) => e.id) } : { href: page(entries[0].id) };
+  // ones it adds up when it's several. A lighter one has no page: its
+  // address leads to the service, in a new tab.
+  const opens = (entries: readonly MonitorEntry[]): Pick<Vital, "href" | "sums" | "newTab"> =>
+    entries.length > 1
+      ? { href: INTEGRATIONS_PATH, sums: entries.map((e) => e.id) }
+      : { href: page(entries[0].id), ...(isLiteType(entries[0].type) ? { newTab: true as const } : {}) };
   const out: Vital[] = [];
 
   // Plex's streams, read directly (#664) or through Tautulli, and
@@ -620,8 +626,10 @@ export default function CommandDeck({
                         {body}
                       </button>
                     ) : (
-                      <Link href={v.href} className={look}>
+                      // A lighter service's own address: a new tab, said so.
+                      <Link href={v.href} className={look} {...(v.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                         {body}
+                        {v.newTab && <span className="sr-only"> (opens in a new tab)</span>}
                       </Link>
                     )}
                   </li>

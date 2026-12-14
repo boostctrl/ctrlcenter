@@ -310,7 +310,14 @@ describe("the totals with the lighter integrations", () => {
   });
 
   it("shows DNS queries for a Pi-hole alone, and says when its blocking is off", () => {
-    expect(vital([lite("pihole", { "Queries today": 500, Blocked: 12 })], "DNS queries")).toMatchObject({ value: "500", sub: "12% blocked", href: "/admin/integrations/pihole" });
+    expect(vital([lite("pihole", { "Queries today": 500, Blocked: 12 })], "DNS queries")).toMatchObject({
+      value: "500",
+      sub: "12% blocked",
+      href: "/admin/integrations/pihole",
+      // Its address is Pi-hole's own: a tab of its own, as its card's Open
+      // (the try-out of #797).
+      newTab: true,
+    });
     expect(vital([lite("pihole", { "Queries today": 500, Blocked: 0 }, ["Blocking is off"])], "DNS queries")).toMatchObject({ sub: "Protection off", tone: "down" });
   });
 
@@ -327,7 +334,7 @@ describe("the totals with the lighter integrations", () => {
   it("leaves the count out with a Transmission, which counts seeding as active", () => {
     const sub = vital([qbit(1_000_000, 0, 1), lite("transmission", { Down: 1_000_000, Up: 0, Active: 5 })], "Downloads")!.sub;
     expect(sub).not.toContain("downloading");
-    expect(vital([lite("deluge", { Down: 0, Up: 0, Downloading: 0 })], "Downloads")).toMatchObject({ href: "/admin/integrations/deluge" });
+    expect(vital([lite("deluge", { Down: 0, Up: 0, Downloading: 0 })], "Downloads")).toMatchObject({ href: "/admin/integrations/deluge", newTab: true });
   });
 });
 
@@ -341,6 +348,8 @@ describe("where a total leads", () => {
   it("opens the page of the one it reads", () => {
     expect(library([arr("sonarr", "sonarr")])).toMatchObject({ href: "/admin/integrations/sonarr" });
     expect(library([arr("sonarr", "sonarr")])!.sums).toBeUndefined();
+    // A page of CtrlCenter's own, in the same tab.
+    expect(library([arr("sonarr", "sonarr")])!.newTab).toBeUndefined();
     // One answering, one not: it reads the one.
     expect(library([arr("sonarr", "sonarr"), { ...arr("radarr", "radarr"), data: null, error: "Couldn't connect" } as MonitorEntry])).toMatchObject({
       href: "/admin/integrations/sonarr",

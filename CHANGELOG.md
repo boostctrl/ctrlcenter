@@ -119,8 +119,10 @@ here.
   only its part ("This week 20" under a total of 51), and Downloads,
   DNS queries, Requests, Storage, Network and Containers did the same with
   two or more services. A total of several now shows just their cards, under
-  its name beside All and Problems; a total of one still opens its page.
-  (#797)
+  its name beside All and Problems; a total of one still opens its page. One
+  of a lighter service alone, such as DNS queries with only Pi-hole, opened
+  the service itself in the same tab; it now opens it in a new one, as its
+  card's **Open** does. (#797)
 - **The Integrations deck says whose tiles need fixing**: beside
   "Attention needed" it said "3 problems" for the services whose tiles were
   red for trouble of their own, naming none of them. It now names them, the

@@ -118,6 +118,34 @@ describe("a total of several", () => {
 
   it("links one service's total to its page", () => {
     render(<CommandDeck snapshot={[arr("sonarr")]} now={0} onShowSums={() => {}} />);
-    expect(screen.getByRole("link", { name: /^Library/ }).getAttribute("href")).toBe("/admin/integrations/sonarr");
+    const total = screen.getByRole("link", { name: /^Library/ });
+    expect(total.getAttribute("href")).toBe("/admin/integrations/sonarr");
+    expect(total.getAttribute("target")).toBeNull();
+    expect(total.textContent).not.toContain("new tab");
+  });
+
+  // The try-out of #797: a lighter service's address is its own, which
+  // opened in this tab, where its card's Open opens a new one.
+  it("opens a lighter service's own address in a new tab, and says so", () => {
+    const pihole = {
+      ...offline(1),
+      id: "pihole",
+      type: "pihole",
+      label: "Pi-hole",
+      error: null,
+      data: {
+        fields: [
+          { label: "Queries today", value: "500", number: 500 },
+          { label: "Blocked", value: "12", number: 12 },
+        ],
+        share: null,
+        trouble: [],
+      },
+    } as unknown as MonitorEntry;
+    render(<CommandDeck snapshot={[pihole]} now={0} onShowSums={() => {}} />);
+    const total = screen.getByRole("link", { name: /^DNS queries.*\(opens in a new tab\)$/ });
+    expect(total.getAttribute("href")).toBe("/admin/integrations/pihole");
+    expect(total.getAttribute("target")).toBe("_blank");
+    expect(total.getAttribute("rel")).toBe("noopener noreferrer");
   });
 });
