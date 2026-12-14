@@ -275,6 +275,16 @@ describe("Homepage's files (#544)", () => {
     expect(p.apps.map((a) => [a.name, a.group])).toEqual([["Plex", "Media"]]);
   });
 
+  // #1073: a file of empty groups read as widgets ("The Media widget").
+  it("says a file of empty groups has nothing to bring in, and still knows an information widget", () => {
+    const p = read([{ name: "services.yaml", text: "- Media:\n- Infra: []\n" }]);
+    expect(p.files).toEqual([{ name: "services.yaml", as: "Homepage services", notes: ["There's nothing in it to bring in."] }]);
+    expect(p.skipped).toEqual([]);
+    const w = read([{ name: "widgets.yaml", text: "- datetime:\n- logo:\n" }]);
+    expect(w.files).toEqual([{ name: "widgets.yaml", as: "Homepage widgets" }]);
+    expect(w.skipped.map((s) => s.what)).toEqual(["The datetime widget", "The logo widget"]);
+  });
+
   // #900: the inner group came in ahead of its parent.
   it("brings nested groups in the file's order, the outer first", () => {
     const yaml = `

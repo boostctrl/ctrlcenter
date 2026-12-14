@@ -114,6 +114,10 @@ here.
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
   match**, **The answer isn't JSON** or **The page is too large to search**,
   ahead of the code it expected. (#1071)
+- **A Homepage file of empty groups says there's nothing in it to bring
+  in**: a `services.yaml` whose groups had nothing under them was read as
+  Homepage widgets, each group listed as "The Media widget" that couldn't
+  come in. (#1073)
 - **An import past its limits says how to bring in the rest, as the file
   allows**: past what one import takes, the note said to read the rest "from
   a file of their own", which can't be done with an Uptime Kuma backup, and

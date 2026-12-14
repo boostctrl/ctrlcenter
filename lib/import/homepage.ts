@@ -76,12 +76,35 @@ const entryOf = (v: unknown): Entry | null => {
 // A bookmark's value: a list holding one map with its address.
 const isBookmark = (v: unknown) => Array.isArray(v) && isObject(v[0]) && ("href" in v[0] || "abbr" in v[0]);
 
+// Homepage's information widgets (widgets.yaml), by the name each is
+// listed under.
+const INFO_WIDGETS = new Set([
+  "datetime",
+  "glances",
+  "greeting",
+  "kubernetes",
+  "logo",
+  "longhorn",
+  "openmeteo",
+  "openweathermap",
+  "resources",
+  "search",
+  "stocks",
+  "unifi_console",
+  "weatherapi",
+]);
+
 // Which of Homepage's files this is, by its shape, or null for none of them.
 export function homepageKind(doc: unknown): "services" | "bookmarks" | "widgets" | null {
   if (!Array.isArray(doc) || doc.length === 0) return null;
   const entries = doc.map(entryOf);
   if (entries.some((e) => e === null)) return null;
   const values = (entries as Entry[]).map(([, v]) => v);
+  // Names with nothing under any of them are a services.yaml's empty
+  // groups, unless one is an information widget's (#1073): they read as
+  // widgets ("The Media widget") where there's nothing to bring in.
+  const bare = values.every((v) => v === null || (Array.isArray(v) && v.length === 0));
+  if (bare) return (entries as Entry[]).some(([k]) => INFO_WIDGETS.has(k.toLowerCase())) ? "widgets" : "services";
   if (values.every((v) => isObject(v) || v === null)) return "widgets";
   // A group with nothing under it (`- Empty group:`) has nothing to bring
   // in, and leaves the rest to come in (#900).
