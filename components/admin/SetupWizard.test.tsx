@@ -114,6 +114,38 @@ describe("SetupWizard", () => {
     expect(screen.getByLabelText("Preview of the light theme")).toBeTruthy();
   });
 
+  // #792: on a phone the preview was two screens above a tile near the end.
+  it("places the preview after the picked tile's row, and holds the tile still", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const { resolveThemeGallery } = await import("@/lib/theme");
+    const packs = resolveThemeGallery([]).map((r) => r.pack);
+    render(<SetupWizard settings={{ ...settings, setupStep: 4 }} packs={packs} twoFactorEnabled={false} />);
+    const order = (el: Element) => Number((el as HTMLElement).style.getPropertyValue("--o"));
+    const preview = () => document.querySelector("[data-setup-preview]")!;
+    const tiles = screen.getAllByRole("radio");
+    // Default, first: after the first row of two.
+    expect(order(preview())).toBe(3);
+    // The tile pressed was 600px down; with the preview gone from above it,
+    // it would be 80px down: the page follows it back.
+    const tile = tiles[5];
+    // Read once as it's pressed, then where the new layout puts it.
+    const tops = [600];
+    vi.spyOn(tile, "getBoundingClientRect").mockImplementation(() => {
+      const top = tops.shift() ?? 80;
+      return { top, bottom: top + 100 } as DOMRect;
+    });
+    const scrolled: unknown[] = [];
+    vi.spyOn(window, "scrollBy").mockImplementation(((x: unknown, y?: number) => {
+      scrolled.push(y ?? x);
+    }) as typeof window.scrollBy);
+    await user.click(tile);
+    expect(order(tiles[4])).toBeLessThan(order(preview()));
+    expect(order(tiles[5])).toBeLessThan(order(preview()));
+    expect(order(tiles[6])).toBeGreaterThan(order(preview()));
+    expect(scrolled[0]).toBe(-520);
+  });
+
   // #964: a fresh install names no theme, though it wears Default; finishing
   // without a change still changes nothing.
   it("starts with Default chosen on a fresh install, and saves no theme unchanged", async () => {

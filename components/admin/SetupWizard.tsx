@@ -8,7 +8,7 @@
 // (settings.setupStep), so a reload or a sign-out resumes there (#681).
 // Finishing or skipping records settings.setupComplete and the setup never
 // shows again.
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
 import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
@@ -560,6 +560,31 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
   });
   const [chosen, setChosen] = useState(current);
   const picked = chosen ? packByRef(packs, chosen) : null;
+  // On a phone the preview sits under the picked tile's row, two tiles to a
+  // row, where it's seen after a tap (#792): above the grid, it was two
+  // screens up from a tile near the end. Wider, it's above the grid, as the
+  // whole grid fits beside it on the screen.
+  const at = packs.findIndex((p) => packKey(p) === chosen);
+  const rowEnd = Math.min(packs.length - 1, at - (at % 2) + 1);
+  // The tile pressed, held where it was as the preview moves from a row
+  // above it to its own, and the preview brought up when it's below the
+  // screen.
+  const grid = useRef<HTMLDivElement>(null);
+  const pressed = useRef<{ key: string; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const held = pressed.current;
+    pressed.current = null;
+    const tile = held && grid.current?.querySelector<HTMLElement>(`[data-pack="${CSS.escape(held.key)}"]`);
+    if (!held || !tile) return;
+    const moved = tile.getBoundingClientRect().top - held.top;
+    if (moved) window.scrollBy(0, moved);
+    const preview = grid.current?.querySelector<HTMLElement>("[data-setup-preview]");
+    const below = preview ? preview.getBoundingClientRect().bottom - window.innerHeight : 0;
+    if (below > 0) {
+      const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      window.scrollBy({ top: Math.min(below, tile.getBoundingClientRect().top - 8), behavior: smooth ? "smooth" : "auto" });
+    }
+  }, [chosen]);
   return (
     <StepForm
       onSubmit={() => {
@@ -609,25 +634,35 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
       }}
     >
       <Hint>The look everyone sees. Visitors can still pick their own in their settings.</Hint>
-      {/* The chosen theme as the dashboard would wear it (#686): its design,
-          scene, colors and fonts, dark and light. */}
-      {picked ? (
-        <div className="grid gap-2 sm:grid-cols-2" data-setup-preview>
-          <PackPreview pack={picked} mode="dark" />
-          <PackPreview pack={picked} mode="light" />
-        </div>
-      ) : (
-        <p className="text-sm text-ink-60">Pick one to see it, dark and light.</p>
-      )}
-      <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {packs.map((p) => (
+      {!picked && <p className="text-sm text-ink-60">Pick one to see it, dark and light.</p>}
+      <div ref={grid} role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {/* The chosen theme as the dashboard would wear it (#686): its
+            design, scene, colors and fonts, dark and light. First in the
+            grid, and placed by its order: after the picked tile's row on a
+            phone, first when wider. */}
+        {picked && (
+          <div
+            data-setup-preview
+            style={{ "--o": rowEnd * 2 + 1 } as CSSProperties}
+            className="order-(--o) col-span-2 grid gap-2 sm:order-first sm:col-span-3 sm:mb-2 sm:grid-cols-2"
+          >
+            <PackPreview pack={picked} mode="dark" />
+            <PackPreview pack={picked} mode="light" />
+          </div>
+        )}
+        {packs.map((p, i) => (
           <button
             key={packKey(p)}
             type="button"
             role="radio"
             aria-checked={chosen === packKey(p)}
-            onClick={() => setChosen(packKey(p))}
-            className={`flex flex-col gap-2 rounded-xl border p-2 text-left text-sm transition-colors ${
+            data-pack={packKey(p)}
+            onClick={(e) => {
+              pressed.current = { key: packKey(p), top: e.currentTarget.getBoundingClientRect().top };
+              setChosen(packKey(p));
+            }}
+            style={{ "--o": i * 2 } as CSSProperties}
+            className={`order-(--o) flex flex-col gap-2 rounded-xl border p-2 text-left text-sm transition-colors sm:order-none ${
               chosen === packKey(p) ? "border-[var(--accent-from)] ring-2 ring-[var(--accent-from)]/40" : "border-fg/10 hover:border-fg/30"
             }`}
           >

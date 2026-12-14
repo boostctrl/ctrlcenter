@@ -71,6 +71,11 @@ here.
   under the figure called the ones not yet sent for download "Approved", so
   the two could disagree. Those rows now say Processing too, and a 4K
   request goes by its 4K copy, as Seerr counts it. (#1072)
+- **Setup's theme step shows the preview by the theme you tapped on a
+  phone**: the dark and light preview sat above all sixteen themes, two
+  screens up from a tile near the end, so neither it nor the tile was in view
+  after a tap. On a phone it now opens under the tapped theme's row, which
+  stays where it was. (#792)
 - **Setup's Status and alerts step says where the alerts are**: it showed
   one switch, off on a new install, and the fields for where alerts go came
   only once it was on, with nothing to say so. Its hint now says that turning
