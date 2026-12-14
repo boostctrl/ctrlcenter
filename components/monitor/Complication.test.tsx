@@ -66,4 +66,19 @@ describe("Complication", () => {
     expect(container.querySelector(".bg-status-down")).not.toBeNull();
     expect(container.querySelector(".text-status-down")).toBeNull();
   });
+
+  // #916: "Use a status page's address, …/st…", with the rest only in a
+  // tooltip a phone or the keyboard can't reach.
+  it("says why it can't be reached whole, wrapped rather than cut", () => {
+    const error = "Use a status page's address, …/status/<name>";
+    render(<Complication bare label="Uptime Kuma" state="unreachable" alert center="!" caption="offline" lines={[error]} />);
+    const line = screen.getByText(error);
+    expect(line.className).not.toMatch(/\btruncate\b|line-clamp/);
+    expect(line.className).toContain("[overflow-wrap:anywhere]");
+  });
+
+  it("still keeps a live tile's lines to their room", () => {
+    render(<Complication label="Sonarr" state="live" center="14" caption="this week" lines={["Severance"]} />);
+    expect(screen.getByText("Severance").className).toMatch(/\bsm:truncate\b/);
+  });
 });

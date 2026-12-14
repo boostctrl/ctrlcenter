@@ -34,6 +34,11 @@ here.
 - **A visitor's Favorites say so once**: signed out, My account's Favorites
   section had a group headed Favorites again right under its title. That
   group is now "Pinned apps". (#1066)
+- **An integration's card says whole why it can't be reached**: the reason
+  was cut to a line ("Use a status page's address, …/st…"), with the rest
+  only in a tooltip that a phone or the keyboard can't reach. It now wraps
+  onto as many lines as it takes, on the Integrations page and on a board's
+  tile. (#916)
 - **A total on the Integrations deck opens what it adds up**: Library added
   up every Sonarr and Radarr but opened the first one's page, which said
   only its part ("This week 20" under a total of 51), and Downloads,

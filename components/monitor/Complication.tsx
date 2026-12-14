@@ -111,10 +111,13 @@ export default function Complication({
         {lines.map((text, i) => (
           <span
             key={i}
-            // Two lines on a phone rather than one cut short (#772).
-            className={`max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] sm:truncate ${
-              i === 0 ? "text-sm font-semibold text-ink-90" : "text-xs text-ink-45"
-            }`}
+            // Two lines on a phone rather than one cut short (#772). Why it
+            // can't be reached is said whole, at any width (#916: "Use a
+            // status page's address, …/st…" ended there, with the rest only
+            // in a tooltip).
+            className={`${
+              state === "unreachable" ? "[overflow-wrap:anywhere]" : "max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] sm:truncate"
+            } ${i === 0 ? "text-sm font-semibold text-ink-90" : "text-xs text-ink-45"}`}
             title={text}
           >
             {text}
