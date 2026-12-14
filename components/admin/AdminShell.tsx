@@ -505,7 +505,14 @@ function Frame({
   // row (#960): looked for on each page the frame arrives at, as a link
   // from the Overview stays in the frame.
   useEffect(() => {
-    const card = decodeURIComponent(window.location.hash.slice(1));
+    let card: string;
+    try {
+      card = decodeURIComponent(window.location.hash.slice(1));
+    } catch {
+      // Not a card's, and not even an escape ("#50%"): it threw, and took
+      // the admin down with it.
+      return;
+    }
     if (landsOn(card)) land(card);
   }, [land, pathname]);
   // The site search goes through the frame (#669): the page's leave guard

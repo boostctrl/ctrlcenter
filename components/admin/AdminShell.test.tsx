@@ -469,6 +469,25 @@ describe("AdminShell under the site bar (#669)", () => {
     }
   });
 
+  // decodeURIComponent threw on it, and the admin was an error page.
+  it("leaves an address whose # part can't be decoded alone", () => {
+    pathname = "/admin/apps";
+    window.history.replaceState(null, "", "/admin/apps#50%");
+    try {
+      render(
+        <AdminShell
+          initial={{ apps: [], bookmarks: [], settings: config.settings, widgets: config.widgets, boards: config.boards, groups: [], integrations: [], themes: [], twoFactorEnabled: false }}
+          account={{ id: "sam", name: "Sam Okafor" }}
+        >
+          <p>Apps</p>
+        </AdminShell>
+      );
+      screen.getByText("Apps", { selector: "p" });
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("keeps Jump to a setting when the site bar shows no search field", () => {
     render(inSite(false));
     sidebar().getByRole("combobox", { name: "Jump to a page or setting" });

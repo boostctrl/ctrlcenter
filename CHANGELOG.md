@@ -167,6 +167,10 @@ here.
   dialog, and a screen reader wasn't told the codes had appeared. It now
   starts at "Save your recovery codes", which says how many there are.
   (#915)
+- **An admin page opens whatever follows `#` in its address**: one ending in
+  a stray `%`, such as `/admin/apps#50%`, showed an error in place of the
+  admin. The part after `#` is now left alone when it isn't a setting's or a
+  checklist row's.
 - **The admin's messages no longer sit over what you're working on**: a
   message such as "Changed who sees 3 bookmarks" came up in the bottom right
   corner for a few seconds, over the rows it was about, and on a phone over
