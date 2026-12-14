@@ -326,7 +326,7 @@ describe("Integrations: configuring (#586)", () => {
       expect(alert.textContent).toBe("NAS refused the new key: Invalid API key. It isn't saved, so NAS is still read with the key before.Put back the key beforeSave it anyway");
       expect(checks.at(-1)).toMatchObject({ integration: "nas", apiKey: "typo-key" });
       expect(saves).toEqual([]);
-      within(editor).getByText("Couldn't save: NAS refused the new key (Invalid API key)");
+      within(editor).getByText("Couldn't save: It refused the new key (Invalid API key).");
       await user.click(within(alert).getByRole("button", { name: "Put back the key before" }));
       expect(key.value).toBe("");
       expect(key.placeholder).toBe("Stored. Type to replace it");
@@ -372,7 +372,10 @@ describe("Integrations: configuring (#586)", () => {
       await within(editor).findByRole("button", { name: "Save it anyway" }, { timeout: 2000 });
       await user.click(within(editor).getAllByRole("button", { name: "Close" }).at(-1)!);
       const question = await within(editor).findByRole("group", { name: "Changes that can't be saved" });
-      expect(question.textContent).toContain("NAS refused the new key (Invalid API key)");
+      // The service named once (the try-out of #975).
+      expect(within(question).getByRole("alert").textContent).toBe(
+        "NAS has changes that can't be saved. It refused the new key (Invalid API key)."
+      );
       await user.click(within(editor).getByRole("button", { name: "Save it anyway" }));
       await waitFor(() => expect(saves).toHaveLength(1));
       expect(saves[0].upsert![0]).toMatchObject({ id: "nas", apiKey: "typo-key" });
@@ -419,7 +422,7 @@ describe("Integrations: configuring (#586)", () => {
       await within(editor).findByRole("button", { name: "Save it anyway" }, { timeout: 2000 });
       expect(checks).toHaveLength(1);
       await user.type(within(editor).getByLabelText("Name"), " 2");
-      await within(editor).findByText("Couldn't save: NAS refused the new key (Invalid API key)", {}, { timeout: 2000 });
+      await within(editor).findByText("Couldn't save: It refused the new key (Invalid API key).", {}, { timeout: 2000 });
       expect(checks).toHaveLength(1);
       expect(saves).toEqual([]);
       // Asked about another service, it's asked again.
@@ -905,7 +908,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     // Under the field it was typed in.
     const field = within(editor).getByLabelText(/^API key/);
     expect(field.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    within(editor).getByText("Couldn't add: Portainer refused the key (Invalid API key)");
+    within(editor).getByText("Couldn't add: It refused the key (Invalid API key).");
     expect(checks).toEqual([expect.objectContaining({ service: "portainer", url: "https://portainer.lan:9443", apiKey: "typo" })]);
     expect(saves).toEqual([]);
 
@@ -926,7 +929,7 @@ describe("Integrations: a key typed into a new one by hand", () => {
     const editor = await fillIn(user, "typo");
     await within(editor).findByRole("button", { name: "Add it anyway" });
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
-    await within(editor).findByText("Couldn't add: Portainer refused the key (Invalid API key)");
+    await within(editor).findByText("Couldn't add: It refused the key (Invalid API key).");
     expect(checks).toHaveLength(1);
     // Another address is another question.
     await user.type(within(editor).getByLabelText("URL"), "/");

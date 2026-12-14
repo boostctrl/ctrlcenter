@@ -159,6 +159,13 @@ async function askSignIn(i: Integration): Promise<SignIn> {
 }
 const refusalOf = (s: SignIn) => (s?.answer === "refused" ? s.error : null);
 
+// A refusal as the footer and the question about leaving say it: "It
+// refused the new key (Invalid API key)." The question leads with the
+// service's name ("Sonarr has changes that can't be saved."), and named it
+// again here (#975's try-out).
+const refusedLine = (type: ServiceId, field: SecretKey, error: string, isNew: boolean) =>
+  `It refused the ${isNew ? "" : "new "}${secretWord(type, field)} (${error.replace(/\.$/, "")}).`;
+
 // Which service a check asked, and as whom (#1083): a refusal stands for
 // that sign-in alone.
 const askedOf = (d: Pick<Integration, "type" | "url" | "username">) => JSON.stringify([d.type, d.url.trim(), d.username]);
@@ -321,8 +328,7 @@ export default function IntegrationsManager({
             next = { ...next, [field]: integrations.find((i) => i.id === id)?.[field] ?? "" };
           } else {
             setRefused({ id, field, value: next[field], error, asked: askedOf(next) });
-            const name = labels[id] ?? SERVICE_META[d.type].label;
-            throw new Error(`${name} refused the new ${secretWord(d.type, field)} (${error})`);
+            throw new Error(refusedLine(d.type, field, error, false));
           }
         }
       }
@@ -368,7 +374,7 @@ export default function IntegrationsManager({
             // held off while the service was asked, and the focus fell to
             // the page, its next Tab past the form to the deck.
             secretInput.current?.focus();
-            throw new Error(`${name} refused the ${secretWord(d.type, field)} (${error})`);
+            throw new Error(refusedLine(d.type, field, error, true));
           }
           said =
             heard?.answer === "taken" ? `${name} connected` : heard?.answer === "unreachable" ? `${name} added; it can't be reached yet` : null;
