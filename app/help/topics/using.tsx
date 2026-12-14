@@ -265,8 +265,8 @@ export function YourSettings() {
           are there from the first moment a page appears. A page left open
           picks up what you change on another device when you come back to
           it, and every few minutes while it&apos;s in sight, as on a wall
-          tablet: it loads again once nothing has been pressed on it for a
-          minute, never where something has been typed. The line at the
+          tablet: it loads again once it hasn&apos;t been used for a minute,
+          never over text you&apos;re typing or an open dialog. The line at the
           foot of a section, in sight as you scroll, says whether your
           account has a change yet: saving, saved, or not saved yet, kept in
           this browser and tried again, naming the section it was made in; <em>Save now</em> sends a change at once.

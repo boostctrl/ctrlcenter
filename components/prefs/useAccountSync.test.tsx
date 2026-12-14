@@ -685,14 +685,53 @@ describe("a page left open, picking up other devices' changes (#1057)", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("never loads again where something has been typed", async () => {
+  it("never loads again over text typed into a field, but does once it's gone", async () => {
     renderHook(() => useAccountSync("sam"));
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     theirs = { "ctrlcenter:theme": "light" };
-    document.dispatchEvent(new Event("input"));
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.value = "half a sentence";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
     await comeBack();
     await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
     expect(reload).not.toHaveBeenCalled();
+    // A search cleared, once it's gone: the page follows the account again.
+    field.value = "";
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(reload).toHaveBeenCalledTimes(1);
+    field.remove();
+  });
+
+  it("goes on checking after a search was typed, and a switch flipped holds nothing", async () => {
+    renderHook(() => useAccountSync("sam"));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    document.body.append(box);
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    theirs = { "ctrlcenter:theme": "light" };
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 + 10));
+    expect(reload).toHaveBeenCalledTimes(1);
+    box.remove();
+  });
+
+  it("counts scrolling as using the page, and waits for an open dialog", async () => {
+    renderHook(() => useAccountSync("sam"));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    theirs = { "ctrlcenter:theme": "light" };
+    document.dispatchEvent(new Event("wheel"));
+    await comeBack();
+    expect(reload).not.toHaveBeenCalled();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+    expect(reload).not.toHaveBeenCalled();
+    dialog.remove();
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("only minds the dashboard in a browser that keeps its own look (#1020)", async () => {

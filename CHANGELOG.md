@@ -206,10 +206,9 @@ here.
   that stayed open, a wall tablet above all, went on showing what it loaded
   with, °F a minute after a phone set °C, under "Saved to your account". It
   now asks your account for its copy when you come back to it, and every few
-  minutes while it's in sight, and loads again to show a change once nothing
-  has been pressed on it for a minute. A change of its own still on its way
-  is kept, and a page where something has been typed is left as it is.
-  (#1057)
+  minutes while it's in sight, and loads again to show a change once it
+  hasn't been used for a minute. A change of its own still on its way is
+  kept, and it never loads over text being typed or an open dialog. (#1057)
 - **The Help's Accounts and sign-in topic starts with what to do**: signing
   in, adding an account and signing in with a provider or through a reverse
   proxy were described in long paragraphs, there and in the documentation

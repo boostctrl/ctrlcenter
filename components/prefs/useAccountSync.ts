@@ -322,23 +322,30 @@ export function useAccountSync(accountId: string | null) {
   useEffect(() => {
     if (!syncing || !accountId) return;
     let stale = false;
-    let typed = false;
     let lastPress = 0;
     let lastCheck = Date.now();
     let idle: ReturnType<typeof setTimeout> | undefined;
-    const reload = () => {
-      if (!typed) window.location.reload();
+    // What would be lost to a reload: text typed into a field that still
+    // holds it (a search cleared, or a sheet closed, holds nothing), or a
+    // dialog open. Only the reload waits for it; the checks go on, so one
+    // search typed on a wall tablet doesn't stop it following the account.
+    const typedIn = new Set<HTMLElement>();
+    const holdsText = (el: HTMLElement) =>
+      el.isConnected &&
+      (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value !== "" : (el.textContent ?? "") !== "");
+    const busy = () => {
+      for (const el of typedIn) if (!holdsText(el)) typedIn.delete(el);
+      return typedIn.size > 0 || document.querySelector('dialog[open], [aria-modal="true"]') !== null;
     };
     const reloadWhenFree = () => {
-      if (typed) return;
       const since = Date.now() - lastPress;
-      if (document.hidden || since >= IDLE_MS) return reload();
+      if (!busy() && (document.hidden || since >= IDLE_MS)) return window.location.reload();
       stale = true;
       clearTimeout(idle);
-      idle = setTimeout(reloadWhenFree, IDLE_MS - since);
+      idle = setTimeout(reloadWhenFree, Math.max(IDLE_MS - since, 1000));
     };
     const check = async () => {
-      if (stale || typed || Date.now() - lastCheck < REFRESH_GAP_MS) return;
+      if (stale || Date.now() - lastCheck < REFRESH_GAP_MS) return;
       lastCheck = Date.now();
       // After any send in line, so what this page sent is what it holds.
       await line.current;
@@ -352,15 +359,20 @@ export function useAccountSync(accountId: string | null) {
       const news = Object.keys(prefsDiff(scoped(was), scoped(theirs ?? {}))).filter((k) => !waiting.has(k));
       if (news.length > 0) reloadWhenFree();
     };
+    // Someone using the page: a press, a key, or scrolling with a wheel,
+    // a trackpad or a finger, which presses nothing.
     const onPress = () => {
       lastPress = Date.now();
     };
-    const onInput = () => {
-      typed = true;
+    // Typed text, not a switch or a choice, which saves as it's made.
+    const onInput = (e: Event) => {
+      const el = e.target;
+      if (el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable)) typedIn.add(el);
+      else if (el instanceof HTMLInputElement && !/^(checkbox|radio|range|color|file|button|submit|reset)$/.test(el.type)) typedIn.add(el);
     };
     const onVisibility = () => {
       if (document.hidden) {
-        if (stale) reload();
+        if (stale) reloadWhenFree();
         // Coming back, nothing has been pressed yet.
         lastPress = 0;
       } else void check();
@@ -369,16 +381,15 @@ export function useAccountSync(accountId: string | null) {
     const every = setInterval(() => {
       if (!document.hidden) void check();
     }, REFRESH_EVERY_MS);
-    document.addEventListener("pointerdown", onPress, true);
-    document.addEventListener("keydown", onPress, true);
+    const ACTIVITY = ["pointerdown", "keydown", "wheel", "touchmove", "scroll"] as const;
+    for (const type of ACTIVITY) document.addEventListener(type, onPress, { capture: true, passive: true });
     document.addEventListener("input", onInput, true);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onFocus);
     return () => {
       clearInterval(every);
       clearTimeout(idle);
-      document.removeEventListener("pointerdown", onPress, true);
-      document.removeEventListener("keydown", onPress, true);
+      for (const type of ACTIVITY) document.removeEventListener(type, onPress, true);
       document.removeEventListener("input", onInput, true);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
