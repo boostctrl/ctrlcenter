@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { problems, pullRequestProblems } from "../scripts/commit-rules.mjs";
+import { commitBase, problems, pullRequestProblems } from "../scripts/commit-rules.mjs";
 
 const feature = [{ name: "Wall clocks", issues: [1] }];
 const app = ["components/Clock.tsx", "CHANGELOG.md"];
@@ -71,5 +71,20 @@ describe("the commit rules on a pull request", () => {
     expect(pr({ body: "It builds on #3, which fixes #12.", files: [] })).toHaveLength(1);
     // A commit's own message doesn't land: we write the squash's.
     expect(pr({ commits: ["Fix\n\nCloses #12, #34"], files: [] })).toEqual([]);
+  });
+});
+
+// #1086: an amend is judged by the whole commit it makes, not by what's
+// staged alone.
+describe("what the hook compares a commit with", () => {
+  it("is HEAD for a new commit", () => {
+    expect(commitBase("git commit -m Fix")).toBe("HEAD");
+    expect(commitBase("git commit -C HEAD")).toBe("HEAD");
+    expect(commitBase("")).toBe("HEAD");
+  });
+  it("is the commit before for an amend, or nothing when it's the first", () => {
+    expect(commitBase("git -c user.name=t commit -q --amend --no-edit")).toBe("HEAD~1");
+    expect(commitBase("git commit --amend", () => false)).toBe("4b825dc642cb6eb9a060e54bf8d69288fbee4904");
+    expect(commitBase("git commit --amend-ish")).toBe("HEAD");
   });
 });

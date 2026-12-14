@@ -18,7 +18,7 @@
 //
 //   node scripts/commit-rules.mjs --message-file <file>
 //       the commit-msg hook (.githooks/commit-msg): the message about to be
-//       used, and the files staged for it
+//       used, and the files staged for it (with an amend's earlier change)
 //   node scripts/commit-rules.mjs <base>..<head>
 //       CI on a push: every commit in the range, merges aside
 //   node scripts/commit-rules.mjs --pull-request
@@ -129,6 +129,30 @@ export function pullRequestProblems({ title = "", body = "", commits = [], files
   return problems(said, files, added, `${title}\n\n${body}`);
 }
 
+// What the commit about to be made is a change from (#1086): HEAD, or for
+// `git commit --amend` the commit before it, since an amend makes one
+// commit of that one and what's staged. git doesn't tell a hook it's
+// amending, so it's read from the command that ran the hook; amending the
+// first commit compares with nothing at all (the empty tree).
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+/**
+ * @param {string} args the git command's own arguments, as ps shows them
+ * @param {(rev: string) => boolean} [exists] whether a commit is there
+ */
+export function commitBase(args, exists = () => true) {
+  if (!args.split(/\s+/).includes("--amend")) return "HEAD";
+  return exists("HEAD~1") ? "HEAD~1" : EMPTY_TREE;
+}
+// The hook's node replaces its shell (exec), so its parent is the git
+// command. Where ps can't say, it's judged as a new commit, as before.
+function parentArgs() {
+  try {
+    return execFileSync("ps", ["-o", "args=", "-p", String(process.ppid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return "";
+  }
+}
+
 function report(where, found) {
   if (found.length === 0) return 0;
   console.error(`✋ ${where}:`);
@@ -143,8 +167,16 @@ function main(args) {
     const gitDir = git("rev-parse", "--git-dir").trim();
     if (fs.existsSync(`${gitDir}/MERGE_HEAD`)) return 0;
     const message = fs.readFileSync(args[fileFlag + 1], "utf8");
-    const staged = git("diff", "--cached", "--name-only").split("\n").filter(Boolean);
-    const bad = report("This commit breaks CLAUDE.md's rules", problems(message, staged, newFeatures("HEAD:CHANGELOG.md", ":CHANGELOG.md")));
+    const base = commitBase(parentArgs(), (rev) => {
+      try {
+        execFileSync("git", ["rev-parse", "--verify", "--quiet", rev], { stdio: "ignore" });
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    const staged = git("diff", "--cached", "--name-only", base).split("\n").filter(Boolean);
+    const bad = report("This commit breaks CLAUDE.md's rules", problems(message, staged, newFeatures(`${base}:CHANGELOG.md`, ":CHANGELOG.md")));
     if (bad) console.error('   (git commit --no-verify skips this, for a real exception.)');
     return bad;
   }
