@@ -34,6 +34,13 @@ here.
 - **A visitor's Favorites say so once**: signed out, My account's Favorites
   section had a group headed Favorites again right under its title. That
   group is now "Pinned apps". (#1066)
+- **A total on the Integrations deck opens what it adds up**: Library added
+  up every Sonarr and Radarr but opened the first one's page, which said
+  only its part ("This week 20" under a total of 51), and Downloads,
+  DNS queries, Requests, Storage, Network and Containers did the same with
+  two or more services. A total of several now shows just their cards, under
+  its name beside All and Problems; a total of one still opens its page.
+  (#797)
 - **The Integrations deck says whose tiles need fixing**: beside
   "Attention needed" it said "3 problems" for the services whose tiles were
   red for trouble of their own, naming none of them. It now names them, the

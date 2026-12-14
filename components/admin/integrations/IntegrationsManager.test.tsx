@@ -161,6 +161,26 @@ describe("Integrations: the cards (#586)", () => {
     expect([...cards()].sort()).toEqual(["Sonarr", "Sonarr 4K"]);
   });
 
+  // #797: Library added up both Sonarrs and opened the first one's page.
+  it("shows the cards a total of several adds up, under its name, until All", async () => {
+    const user = userEvent.setup();
+    // jsdom draws nothing, so it has nothing to scroll.
+    Element.prototype.scrollIntoView = () => {};
+    const hd = integrationSchema.parse({ id: "sonarr", type: "sonarr", name: "Sonarr", url: "http://sonarr.lan:8989", apiKey: SECRET_PLACEHOLDER });
+    const arr = (id: string, label: string) =>
+      ({ ...base, id, type: "sonarr", label, data: { upcoming: [], recent: [], health: [] } }) as unknown as MonitorEntry;
+    mount([sonarr, nas, hd], <IntegrationsPage snapshot={[arr("sonarr-4k", "Sonarr 4K"), SNAPSHOT[1], arr("sonarr", "Sonarr")]} />);
+    expect(cards()).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: /^Library/ }));
+    expect([...cards()].sort()).toEqual(["Sonarr", "Sonarr 4K"]);
+    expect(screen.getByRole("button", { name: "Library 2" }).getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Library" })));
+    await user.click(screen.getByRole("button", { name: "All 3" }));
+    expect(cards()).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: "Library 2" })).toBeNull();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
   it("opens the integration an old card link named", async () => {
     window.history.replaceState(null, "", "/admin/integrations#settings-card-sonarr-4k");
     mount();

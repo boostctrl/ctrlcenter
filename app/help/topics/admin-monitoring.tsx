@@ -159,7 +159,9 @@ export function Integrations() {
           something is worth a look (a Sonarr whose indexer is unavailable,
           a torrent in error) and red when it needs fixing, beside the
           totals across your services and a list of what needs attention,
-          each linking to the page that explains it. A card&apos;s dot goes
+          each linking to the page that explains it. A total that adds up
+          more than one service (Library, with two Sonarrs and a Radarr)
+          shows just their cards. A card&apos;s dot goes
           amber the same way, and says <em>Worth a look</em>. Under it
           sits a card per service, with{" "}
           <strong>Open</strong> for its own page and{" "}

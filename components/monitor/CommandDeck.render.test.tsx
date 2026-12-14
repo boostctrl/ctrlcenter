@@ -98,3 +98,25 @@ describe("the deck's verdict", () => {
     expect(screen.getByText("1 offline · Portainer needs fixing")).toBeTruthy();
   });
 });
+
+// #797: a total of several opened the first one's page.
+describe("a total of several", () => {
+  const arr = (id: string) =>
+    ({ ...offline(1), id, label: id, error: null, data: { upcoming: [], recent: [], health: [] } }) as unknown as MonitorEntry;
+
+  it("shows their cards when pressed, by mouse or keyboard", async () => {
+    const show = vi.fn();
+    render(<CommandDeck snapshot={[arr("Sonarr"), arr("Sonarr 4K")]} now={0} onShowKinds={show} />);
+    const total = screen.getByRole("button", { name: /^Library/ });
+    await userEvent.click(total);
+    expect(show).toHaveBeenCalledWith("Library", ["sonarr", "radarr"]);
+    total.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(show).toHaveBeenCalledTimes(2);
+  });
+
+  it("links one service's total to its page", () => {
+    render(<CommandDeck snapshot={[arr("sonarr")]} now={0} onShowKinds={() => {}} />);
+    expect(screen.getByRole("link", { name: /^Library/ }).getAttribute("href")).toBe("/admin/integrations/sonarr");
+  });
+});

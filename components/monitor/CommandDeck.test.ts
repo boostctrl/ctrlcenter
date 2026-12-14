@@ -296,7 +296,8 @@ describe("the totals with the lighter integrations", () => {
     expect(vital([adguard(1000, 0.1), lite("pihole", { "Queries today": 3000, Blocked: 30 })], "DNS queries")).toMatchObject({
       value: "4000",
       sub: "25% blocked",
-      href: "/admin/integrations/adguard",
+      // Both, not AdGuard's page alone (#797).
+      sums: ["adguard", "pihole"],
     });
   });
 
@@ -308,7 +309,7 @@ describe("the totals with the lighter integrations", () => {
   it("adds Transmission's and Deluge's speeds to qBittorrent's", () => {
     const deluge = lite("deluge", { Down: 2_000_000, Up: 500_000, Downloading: 2 });
     const both = vital([qbit(1_000_000, 500_000, 1), deluge], "Downloads");
-    expect(both).toMatchObject({ value: `↓ ${vital([qbit(3_000_000, 0, 0)], "Downloads")!.value.slice(2)}`, href: "/admin/integrations/qbittorrent" });
+    expect(both).toMatchObject({ value: `↓ ${vital([qbit(3_000_000, 0, 0)], "Downloads")!.value.slice(2)}`, sums: ["qbittorrent", "transmission", "deluge"] });
     expect(both!.sub).toMatch(/ · 3 downloading$/);
     // Its trend is qBittorrent's alone, which would end somewhere else.
     expect(both!.trend).toBeUndefined();
@@ -319,5 +320,29 @@ describe("the totals with the lighter integrations", () => {
     const sub = vital([qbit(1_000_000, 0, 1), lite("transmission", { Down: 1_000_000, Up: 0, Active: 5 })], "Downloads")!.sub;
     expect(sub).not.toContain("downloading");
     expect(vital([lite("deluge", { Down: 0, Up: 0, Downloading: 0 })], "Downloads")).toMatchObject({ href: "/admin/integrations/deluge" });
+  });
+});
+
+// #797: Library added up every Sonarr and Radarr and opened the first, whose
+// page said a part of it.
+describe("where a total leads", () => {
+  const arr = (id: string, type: "sonarr" | "radarr"): MonitorEntry =>
+    ({ id, type, label: id, ...status, data: { upcoming: [], recent: [], health: [] } }) as unknown as MonitorEntry;
+  const library = (snapshot: MonitorSnapshot) => vitalsOf(snapshot, 0).find((v) => v.label === "Library");
+
+  it("opens the page of the one it reads", () => {
+    expect(library([arr("sonarr", "sonarr")])).toMatchObject({ href: "/admin/integrations/sonarr" });
+    expect(library([arr("sonarr", "sonarr")])!.sums).toBeUndefined();
+    // One answering, one not: it reads the one.
+    expect(library([arr("sonarr", "sonarr"), { ...arr("radarr", "radarr"), data: null, error: "Couldn't connect" } as MonitorEntry])).toMatchObject({
+      href: "/admin/integrations/sonarr",
+    });
+  });
+
+  it("says the kinds it adds up, two or more of them, rather than the first's page", () => {
+    expect(library([arr("sonarr", "sonarr"), arr("sonarr-4k", "sonarr"), arr("radarr", "radarr")])).toMatchObject({
+      href: "/admin/integrations",
+      sums: ["sonarr", "radarr"],
+    });
   });
 });

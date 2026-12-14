@@ -8,7 +8,7 @@ import { usePolling } from "@/components/usePolling";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import type { LiteSnapshot } from "@/lib/services/registry";
 import { formatBytes, formatSpeed } from "@/lib/format";
-import { integrationPath, STREAMS_PATH } from "@/lib/admin-nav";
+import { INTEGRATIONS_PATH, integrationPath, STREAMS_PATH } from "@/lib/admin-nav";
 import { shadowedTautullis } from "@/lib/streams";
 import { guardVerdict } from "@/lib/vpn-guard";
 import { serviceState, STATE_DOT, type ServiceState } from "./state";
@@ -134,7 +134,9 @@ function StatusCore({
   );
 }
 
-type Vital = { label: string; value: string; sub?: string; tone?: Tone; href: string; trend?: number[] };
+// `sums`: the kinds a total adds up two or more of (#797). It opens their
+// cards, where it linked to the first's page, which said a part of it.
+type Vital = { label: string; value: string; sub?: string; tone?: Tone; href: string; sums?: MonitorEntry["type"][]; trend?: number[] };
 
 // The reading each total's trend line follows over the last hour (#530),
 // summed across the integrations of its type (the fullest pool for TrueNAS).
@@ -219,13 +221,18 @@ function useTrends(snapshot: MonitorSnapshot): Trends {
 }
 
 // The totals across every integration of a type (#300), for the types that
-// have answered; each links to the first of its type.
+// have answered. One of a kind links to its page; two or more say what they
+// sum (`sums`), and open their cards (#797).
 // Exported for the unit tests.
 // `timeZone` sets the days of an *arr's week: the viewer's (#752).
 export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: Trends = {}, timeZone?: string): Vital[] {
   const ofType = <K extends MonitorEntry["type"]>(type: K) =>
     snapshot.filter((e): e is Extract<MonitorEntry, { type: K }> => e.type === type && e.data !== null);
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  // Where a total leads: the page of the one it reads, or the cards of
+  // every one of its kinds when it adds up several.
+  const opens = (entries: readonly MonitorEntry[], kinds: MonitorEntry["type"][]): Pick<Vital, "href" | "sums"> =>
+    entries.length > 1 ? { href: INTEGRATIONS_PATH, sums: kinds } : { href: page(entries[0].id) };
   const out: Vital[] = [];
 
   // Plex's streams, read directly (#664) or through Tautulli, and
@@ -264,7 +271,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       value: formatCount(queries),
       sub: off ? "Protection off" : `${queries > 0 ? Math.round((blocked / queries) * 100) : 0}% blocked`,
       tone: off ? "down" : undefined,
-      href: page((ag[0] ?? ph[0]).id),
+      ...opens([...ag, ...ph], ["adguard", "pihole"]),
     });
   }
   const un = ofType("unifi");
@@ -277,7 +284,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       value: `${sum(un.map((e) => e.data!.clients.total))} clients`,
       sub: down ? "Internet down" : lost > 0 ? `${lost} device${lost === 1 ? "" : "s"} down` : "Internet up",
       tone: down ? "down" : lost > 0 ? "warn" : undefined,
-      href: page(un[0].id),
+      ...opens(un, ["unifi"]),
       trend: trends.unifi,
     });
   }
@@ -309,7 +316,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       value: `${formatBytes(sum(pools.map((p) => p.free ?? 0)))} free`,
       sub: fullest !== null ? `Fullest pool ${Math.round(fullest * 100)}%` : undefined,
       tone: fullest !== null && fullest >= 0.9 ? "down" : fullest !== null && fullest >= 0.8 ? "warn" : undefined,
-      href: page(tn[0].id),
+      ...opens(tn, ["truenas"]),
       trend: trends.truenas,
     });
   }
@@ -324,7 +331,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       value: `${running}/${total}`,
       sub: unhealthy > 0 ? `${unhealthy} unhealthy` : "running",
       tone: unhealthy > 0 ? "down" : undefined,
-      href: page(pt[0].id),
+      ...opens(pt, ["portainer", "docker"]),
       trend: trends.portainer,
     });
   }
@@ -335,7 +342,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       label: "Requests",
       value: `${pending} waiting`,
       sub: `${sum(sr.map((e) => e.data!.processing))} processing`,
-      href: page(sr[0].id),
+      ...opens(sr, ["seerr"]),
       trend: trends.seerr,
     });
   }
@@ -346,7 +353,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       // Empty until mounted: the week is counted in the viewer's zone.
       value: now === null ? "–" : String(sum(arrs.map((e) => arrWeek(e.data!, now, timeZone).thisWeek))),
       sub: "grabbed or imported this week",
-      href: page(arrs[0].id),
+      ...opens(arrs, ["sonarr", "radarr"]),
     });
   }
   // Last, as downloads are among the cards (#876). qBittorrent's,
@@ -368,7 +375,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       label: "Downloads",
       value: `↓ ${formatSpeed(sum(qb.map((e) => e.data!.downSpeed)) + rate("Down"))}`,
       sub: `↑ ${formatSpeed(sum(qb.map((e) => e.data!.upSpeed)) + rate("Up"))}${downloading === null ? "" : ` · ${downloading} downloading`}`,
-      href: page((qb[0] ?? lite[0]).id),
+      ...opens([...qb, ...lite], ["qbittorrent", "transmission", "deluge"]),
       // The trend is qBittorrent's history alone: with another client in
       // the total, it would end somewhere else.
       trend: lite.length ? undefined : trends.qbittorrent,
@@ -464,15 +471,18 @@ export function deckTrouble(
 }
 
 // `onShowProblems` makes the list's "and N more" a button that shows the
-// rest (#936): the Integrations page's Problems filter.
+// rest (#936): the Integrations page's Problems filter. `onShowKinds` does
+// the same for a total of several services (#797): their cards, by kind.
 export default function CommandDeck({
   snapshot,
   now,
   onShowProblems,
+  onShowKinds,
 }: {
   snapshot: MonitorSnapshot;
   now: number | null;
   onShowProblems?: () => void;
+  onShowKinds?: (label: string, kinds: MonitorEntry["type"][]) => void;
 }) {
   const entries = snapshot.map((e) => ({
     label: e.label,
@@ -573,12 +583,11 @@ export default function CommandDeck({
 
           {vitals.length > 0 && (
             <ul className="col-span-2 grid grid-cols-2 gap-2.5 sm:col-span-1 sm:grid-cols-3 xl:grid-cols-4">
-              {vitals.map((v) => (
-                <li key={v.label} className="min-w-0">
-                  <Link
-                    href={v.href}
-                    className="block h-full rounded-[var(--control-radius)] border-l-2 border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-fg/[0.04] px-3.5 py-2.5 transition-colors hover:bg-fg/[0.08]"
-                  >
+              {vitals.map((v) => {
+                const look =
+                  "block h-full w-full rounded-[var(--control-radius)] border-l-2 border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-fg/[0.04] px-3.5 py-2.5 text-left transition-colors hover:bg-fg/[0.08]";
+                const body = (
+                  <>
                     <span className="block truncate text-[10px] font-semibold tracking-[0.14em] text-ink-50 uppercase">
                       {v.label}
                     </span>
@@ -596,9 +605,25 @@ export default function CommandDeck({
                     )}
                     {/* The last hour, when there's a line to draw (#530). */}
                     {v.trend && <Sparkline data={v.trend} points={60} area className="mt-1.5 h-5 w-full" />}
-                  </Link>
-                </li>
-              ))}
+                  </>
+                );
+                const kinds = v.sums;
+                return (
+                  <li key={v.label} className="min-w-0">
+                    {/* A total of several shows their cards, here on the
+                        page, where it opened the first one's (#797). */}
+                    {kinds && onShowKinds ? (
+                      <button type="button" onClick={() => onShowKinds(v.label, kinds)} className={look}>
+                        {body}
+                      </button>
+                    ) : (
+                      <Link href={v.href} className={look}>
+                        {body}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

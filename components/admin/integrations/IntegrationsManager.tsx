@@ -314,26 +314,34 @@ export default function IntegrationsManager({
     };
   });
   const problems = cards.filter((c) => c.problem).length;
-  const [view, setView] = useState<"all" | "problems">("all");
+  // Every card, the red and amber ones, or the kinds a deck total adds up
+  // (#797), under that total's name.
+  type View = "all" | "problems" | { label: string; kinds: readonly ServiceId[] };
+  const [view, setView] = useState<View>("all");
+  const inView = (c: (typeof cards)[number]) =>
+    view === "all" ? true : view === "problems" ? c.problem : view.kinds.includes(c.integration.type);
   // Opened at ?show=problems, from the Overview's rows (#936): Problems on.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- once, from the address it opened at
     if (new URLSearchParams(window.location.search).get("show") === "problems") setView("problems");
   }, []);
   // The deck's "and N more" (#936): the Problems filter, and the reader
-  // taken to it, keyboard focus and all.
+  // taken to it, keyboard focus and all. A total of several does the same
+  // with the cards it adds up (#797).
   const cardsHeading = useRef<HTMLHeadingElement>(null);
-  const showProblems = () => {
-    setView("problems");
+  const showView = (next: View) => {
+    setView(next);
     setPinned(null);
     requestAnimationFrame(() => {
       cardsHeading.current?.closest("section")?.scrollIntoView({ block: "start" });
       cardsHeading.current?.focus({ preventScroll: true });
     });
   };
+  const showProblems = () => showView("problems");
+  const showKinds = (label: string, kinds: readonly ServiceId[]) => showView({ label, kinds });
   // The card last opened stays whatever the view (rule 5 of #585).
   const [pinned, setPinned] = useState<string | null>(null);
-  const shown = cards.filter((c) => view === "all" || c.problem || c.integration.id === openId || c.integration.id === pinned);
+  const shown = cards.filter((c) => inView(c) || c.integration.id === openId || c.integration.id === pinned);
   // The snapshot as the deck reads it: the integrations there are now, in
   // the cards' order.
   const live = ordered.flatMap((i) => byId.get(i.id) ?? []);
@@ -838,19 +846,23 @@ export default function IntegrationsManager({
         )}
         <span className="flex-1" />
         {cards.length > 0 && (
-          <div role="group" aria-label="Show" className="flex gap-1">
+          <div role="group" aria-label="Show" className="flex flex-wrap gap-1">
             {(
               [
-                ["all", `All ${cards.length}`],
-                ["problems", `Problems ${problems}`],
+                ["all", "all", `All ${cards.length}`],
+                ["problems", "problems", `Problems ${problems}`],
+                // A deck total's kinds, while they're shown (#797).
+                ...(typeof view === "object"
+                  ? [["kinds", view, `${view.label} ${cards.filter((c) => view.kinds.includes(c.integration.type)).length}`] as const]
+                  : []),
               ] as const
-            ).map(([id, text]) => (
+            ).map(([id, to, text]) => (
               <button
                 key={id}
                 type="button"
-                aria-pressed={view === id}
+                aria-pressed={view === to}
                 onClick={() => {
-                  setView(id);
+                  setView(to);
                   setPinned(null);
                 }}
                 className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
@@ -874,7 +886,7 @@ export default function IntegrationsManager({
       {target?.kind === "new" && !target.at && editorNode}
 
       <div data-steps-aside>
-        <CommandDeck snapshot={live} now={now} onShowProblems={showProblems} />
+        <CommandDeck snapshot={live} now={now} onShowProblems={showProblems} onShowKinds={showKinds} />
       </div>
 
       {/* The cards, up to three across (the admin's own width allows no
@@ -884,11 +896,11 @@ export default function IntegrationsManager({
           sits under that row, whatever the column count. */}
       <section aria-labelledby="integration-cards" className="@container scroll-mt-20">
         <h2 id="integration-cards" ref={cardsHeading} tabIndex={-1} className="sr-only outline-none">
-          {view === "problems" ? "Problems" : "Services"}
+          {view === "problems" ? "Problems" : view === "all" ? "Services" : view.label}
         </h2>
         {cards.length > 0 && shown.length === 0 && (
           <p className="rounded-[var(--surface-radius)] border border-dashed border-fg/15 px-5 py-6 text-sm text-ink-60">
-            Nothing needs attention.
+            {view === "problems" ? "Nothing needs attention." : "None of these is connected now."}
           </p>
         )}
         <div ref={gridRef} className="grid grid-flow-row-dense grid-cols-1 gap-3 @[40rem]:grid-cols-2 @[60rem]:grid-cols-3">
