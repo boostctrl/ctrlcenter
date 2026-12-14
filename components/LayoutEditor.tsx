@@ -651,6 +651,40 @@ export function WidgetFrame({
         <span aria-hidden>⠿</span>
         <span className="truncate">{label}</span>
       </span>
+      {/* What the keys do, in sight while the card has the keyboard (#796):
+          it was said only to a screen reader, which has it from the card's
+          description, so this one is hidden from it. Not for a press or a
+          tap, which focus-visible leaves out. */}
+      {!placeholder && (
+        <span
+          aria-hidden
+          data-key-hint
+          className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-violet-600 px-2 py-1 text-[11px] leading-4 text-white shadow-sm group-focus-visible/frame:flex"
+        >
+          {selected ? (
+            <>
+              <span>
+                <KeyCap>Arrows</KeyCap> move
+              </span>
+              <span>
+                <KeyCap>Shift</KeyCap>+<KeyCap>Arrows</KeyCap> resize
+              </span>
+              <span>
+                <KeyCap>Esc</KeyCap> deselects
+              </span>
+            </>
+          ) : (
+            <>
+              <span>
+                <KeyCap>Enter</KeyCap> selects
+              </span>
+              <span>
+                <KeyCap>Esc</KeyCap> leaves the editor
+              </span>
+            </>
+          )}
+        </span>
+      )}
       {selected && !moving && !placeholder && controls}
       {/* Drag-to-resize (#312): the right edge sets the width (lg+, where
           spans apply), the bottom edge the height, any corner both (#343). Shown on
@@ -740,6 +774,11 @@ export function WidgetFrame({
       {drag && <ResizeFeedback drag={drag} />}
     </div>
   );
+}
+
+// A key's name in the card's key hint.
+function KeyCap({ children }: { children: ReactNode }) {
+  return <kbd className="rounded border border-white/40 px-1 font-sans text-[10px]">{children}</kbd>;
 }
 
 // While a resize drag runs: the new value in a badge beside the pointer

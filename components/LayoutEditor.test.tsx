@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { cleanup as cleanupFrame, render, screen, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmProvider } from "./admin/Confirm";
 import { EditToolbar, WidgetFrame, cardAcross } from "./LayoutEditor";
@@ -215,6 +215,19 @@ describe("WidgetFrame", () => {
     fireEvent.keyDown(card, { key: "ArrowUp", shiftKey: true });
     expect(props.onHeight).toHaveBeenLastCalledWith("notes-1", 280);
     expect(props.onAnnounce).toHaveBeenLastCalledWith("Notes height 280 pixels");
+  });
+
+  // #796: what the keys do was said only to a screen reader.
+  it("shows what the keys do while the card has the keyboard", () => {
+    const { card } = frame();
+    const hint = card.querySelector<HTMLElement>("[data-key-hint]")!;
+    expect(hint.getAttribute("aria-hidden")).toBe("true");
+    expect(hint.className).toMatch(/(^|\s)hidden(\s|$)/);
+    expect(hint.className).toContain("group-focus-visible/frame:flex");
+    expect(hint.textContent).toBe("Enter selectsEsc leaves the editor");
+    cleanupFrame();
+    const selected = frame({ selected: true }).card.querySelector("[data-key-hint]")!;
+    expect(selected.textContent).toBe("Arrows moveShift+Arrows resizeEsc deselects");
   });
 
   it("sizes the preview exactly like the live cell (#353)", () => {

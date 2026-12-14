@@ -226,6 +226,12 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **The layout editor shows what its keys do, and says when Escape has left
+  it**: a card with the keyboard showed a ring and nothing more. What Enter,
+  the arrow keys, Shift and Escape do was said only to a screen reader, and
+  Escape with no card selected left the editor without a word. A card now
+  shows its keys while it has the keyboard, the unselected one saying that
+  Escape leaves the editor, and a screen reader hears that it has. (#796)
 - **Up and Down move a card in the layout editor up and down**: on a larger
   screen, where cards sit side by side, Down moved a selected card one place
   along, often sideways, and Shift+Down made it shorter. Up and Down now move

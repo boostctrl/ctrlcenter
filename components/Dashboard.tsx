@@ -430,6 +430,13 @@ export default function Dashboard({
   // loud. A repeat of the same words still re-announces (the key changes).
   const [announcement, setAnnouncement] = useState({ text: "", n: 0 });
   const announce = (text: string) => setAnnouncement((a) => ({ text, n: a.n + 1 }));
+  // Leaving the editor is said (#796): a second Escape left it without a
+  // word.
+  const [wasEditing, setWasEditing] = useState(editing);
+  if (wasEditing !== editing) {
+    setWasEditing(editing);
+    if (!editing) announce("Left the layout editor.");
+  }
   function selectCard(id: string) {
     if (id !== selectedId) announce(`${labelFor(layout.sections.find((w) => w.id === id)!)} selected`);
     select(id);
@@ -741,19 +748,23 @@ export default function Dashboard({
           pill wraps to more rows. */}
       {editing && <div aria-hidden className="h-40 sm:h-28" />}
 
-      {/* What the cards' descriptions point at, and the live region (#313). */}
+      {/* What the cards' descriptions point at (#313). */}
       {editing && (
         <div className="sr-only">
-          <p id="layout-card-help">Press Enter to select this widget.</p>
+          <p id="layout-card-help">Press Enter to select this widget, or Escape to leave the editor.</p>
           <p id="layout-selected-help">
             Selected. Arrow keys move it, Shift with the arrow keys resizes it,
             and Escape deselects it. Its controls follow.
           </p>
-          <p aria-live="polite" key={announcement.n}>
-            {announcement.text}
-          </p>
         </div>
       )}
+      {/* The editor's live region (#313), there after it closes too, to say
+          it has (#796). */}
+      <div className="sr-only">
+        <p aria-live="polite" key={announcement.n}>
+          {announcement.text}
+        </p>
+      </div>
 
       {editing && (
         <ConfirmProvider>
