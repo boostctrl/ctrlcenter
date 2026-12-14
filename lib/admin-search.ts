@@ -239,9 +239,11 @@ export function searchJump(query: string, limit = 8, targets: JumpTarget[] = JUM
 
 // Why a page answers `query`, when its name doesn't say (#875): what it's
 // for. "sonarr" lists Inbound webhooks, whose name holds no "sonarr", with
-// "Events pushed in by Sonarr, Radarr and Seerr…" under it.
+// "Events pushed in by Sonarr, Radarr and Seerr…" under it. A word of the
+// name says it when one typed starts it, and is three letters or more: the
+// "in" of "sonarr in" doesn't make "Inbound" say why it came up.
 export function jumpWhy(t: JumpTarget, query: string): string | undefined {
   if (!t.about) return undefined;
-  const label = fold(t.label);
-  return fold(query).split(" ").some((w) => w && label.includes(w)) ? undefined : t.about;
+  const label = ` ${fold(t.label)}`;
+  return fold(query).split(" ").some((w) => w.length > 2 && label.includes(` ${w}`)) ? undefined : t.about;
 }

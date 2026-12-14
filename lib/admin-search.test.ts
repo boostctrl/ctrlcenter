@@ -143,6 +143,16 @@ describe("why a page was found", () => {
     expect(jumpWhy(webhooks, "sonarr")).toMatch(/^Events pushed in by Sonarr/);
     expect(jumpWhy(page("inbound", "Inbound webhooks"), "inbound")).toBeUndefined();
     expect(jumpWhy(page("webhooks sonarr", "Inbound webhooks"), "webhooks sonarr")).toBeUndefined();
+    expect(jumpWhy(page("inb", "Inbound webhooks"), "inb")).toBeUndefined();
+  });
+
+  // Any letters of the name hid it: the "in" of "sonarr in" is in "Inbound".
+  it("is said unless what was typed starts a word of the name, three letters or more", () => {
+    const webhooks = page("sonarr", "Inbound webhooks");
+    expect(jumpWhy(webhooks, "sonarr in")).toMatch(/^Events pushed in by Sonarr/);
+    expect(jumpWhy(webhooks, "sonarr bound")).toMatch(/^Events pushed in by Sonarr/);
+    expect(jumpWhy(webhooks, "sonarr hooks")).toMatch(/^Events pushed in by Sonarr/);
+    expect(jumpWhy(webhooks, "sonarr web")).toBeUndefined();
   });
 
   it("is never said of a setting, whose other words aren't a sentence", () => {
