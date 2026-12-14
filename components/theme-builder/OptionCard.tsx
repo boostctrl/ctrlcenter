@@ -74,7 +74,11 @@ export function OptionCard({
         )}
       </span>
       {badge && (
-        <span className="absolute top-1 right-1 rounded bg-fg/15 px-1 text-[9px] font-medium tracking-wide text-ink-70 uppercase">
+        // Clear of the tick when the card is chosen too: the site's own
+        // theme in use had its Default under it (#864).
+        <span
+          className={`absolute top-1 ${selected ? "right-3.5" : "right-1"} rounded bg-fg/15 px-1 text-[9px] font-medium tracking-wide text-ink-70 uppercase`}
+        >
           {badge}
         </span>
       )}

@@ -14,6 +14,9 @@ here.
 
 ### Fixed
 
+- **The theme in use shows its Default badge beside its tick**: when the
+  site's own theme was also yours, its **Default** badge ran under the tick in
+  the tile's corner. (#864)
 - **The sun's glow on the Weather page is round at either end of its arc**:
   near sunrise or sunset it was cut square at the edge of its drawing, a pale
   box beside the sun, most of all in light mode. (#863)
