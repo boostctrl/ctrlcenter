@@ -176,18 +176,15 @@ export function Accounts() {
         <P>
           <strong>Sign in through the reverse proxy</strong>, on the same
           page, is for a proxy that signs people in itself — Authelia, Authentik,
-          oauth2-proxy — and passes who they are in headers
-          (<Code>Remote-User</Code>, <Code>Remote-Groups</Code>). A page
-          load then signs in to the account of that name. The headers are
+          oauth2-proxy — and passes who they are in headers. A page load
+          then signs in to the account of that name. The headers are
           believed only on a connection from the proxy&apos;s own address,
           which you add there (the card shows the address the page came
           from), so nobody reaching CtrlCenter another way can send them;
-          this needs the Docker image. The proxy must set or remove these
-          headers on every request it passes on, paths it lets through
-          without signing in included, or anyone could send their own
-          through it. Signing out goes to the proxy&apos;s
-          sign-out address when you set one; otherwise the headers
-          don&apos;t sign anyone back in until they choose{" "}
+          this needs the Docker image. Through the proxy itself, a header
+          it passed on untouched could come from anyone. Signing out goes
+          to the proxy&apos;s sign-out address when you set one; otherwise
+          the headers don&apos;t sign anyone back in until they choose{" "}
           <strong>Continue as &hellip;</strong> on the sign-in page.
         </P>
       </Part>

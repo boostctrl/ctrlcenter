@@ -275,7 +275,8 @@ export function Apps() {
           network only with host networking (<Code>network_mode: host</Code>),
           or through a relay that forwards it to the network&apos;s
           broadcast address. Like the integrations&apos; actions, Wake is an
-          admin&apos;s, and needs two-factor authentication on.
+          admin&apos;s, and needs the founding admin&apos;s two-factor
+          authentication on.
         </P>
       </Part>
     </>

@@ -323,8 +323,8 @@ export function Integrations() {
           </li>
         </ol>
         <P>
-          The address has to be https: TrueNAS 25.04 and later revoke an
-          API key the first time it arrives over plain http, and it stays
+          The address has to be https: TrueNAS 25.04 and later can revoke
+          an API key that reaches them over plain http, and it then stays
           unusable until you reset it in TrueNAS. The card warns when the
           address is http.
         </P>
@@ -339,12 +339,9 @@ export function Integrations() {
           connection says so.
         </P>
         <P>
-          TrueNAS revokes a key that reaches its
-          WebSocket API without https, so a reverse proxy in front of
-          TrueNAS has to reach it over https too. A proxy&apos;s access
-          list has to let CtrlCenter&apos;s own address through: to the
-          proxy it is one more client, often on a Docker network rather
-          than your LAN.
+          To a reverse proxy in front of TrueNAS, CtrlCenter is one more
+          client, often on a Docker network rather than your LAN, so an
+          access list made for your own devices may turn it away.
         </P>
       </Part>
       <Part title="Who can see it">
@@ -895,7 +892,7 @@ export function InboundWebhooks() {
           undone, and it waits to be pressed again, and for you to confirm
           it&apos;s you if you haven&apos;t lately. Like the
           integrations&apos; actions, buttons are an admin&apos;s, and need
-          two-factor authentication on.
+          the founding admin&apos;s two-factor authentication on.
         </P>
       </Part>
       <Part title="Bursts">
