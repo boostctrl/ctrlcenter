@@ -28,14 +28,18 @@ function label(r: Result): string {
 // A combobox (#683): the arrows move through the cities, Enter picks one,
 // Escape closes the list, and how many came back is announced. With `zone`
 // (#684), a city picked in another time zone than the one set offers its own.
+// `savedOnPick`: a pick is saved as it's made (My account), so the box then
+// holds nothing a load of the page would lose, unlike a form's (reloadWhenFree.ts).
 export default function CitySearch({
   label: name,
   onSelect,
   zone,
+  savedOnPick = false,
 }: {
   label: string;
   onSelect: (latitude: number, longitude: number, label: string, timezone?: string) => void;
   zone?: { current: string; onUse: (timezone: string) => void };
+  savedOnPick?: boolean;
 }) {
   const id = useId();
   const listId = `${id}-cities`;
@@ -51,6 +55,8 @@ export default function CitySearch({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [picked, setPicked] = useState<{ city: string; timezone: string } | null>(null);
+  // The box holds a city picked, not what was typed.
+  const [isPick, setIsPick] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -97,6 +103,7 @@ export default function CitySearch({
     setTerm(value);
     setActive(-1);
     setPicked(null);
+    setIsPick(false);
     setOpen(true);
     if (value.trim().length < 2) {
       setFound(null);
@@ -107,6 +114,7 @@ export default function CitySearch({
   function pick(r: Result) {
     onSelect(r.latitude, r.longitude, label(r), r.timezone);
     setQuery(label(r));
+    setIsPick(true);
     setOpen(false);
     setActive(-1);
     setPicked(r.timezone ? { city: r.name, timezone: r.timezone } : null);
@@ -149,6 +157,7 @@ export default function CitySearch({
         onChange={(e) => type(e.target.value)}
         onFocus={() => results.length > 0 && setOpen(true)}
         onKeyDown={onKeyDown}
+        data-text-kept={savedOnPick && isPick ? "true" : undefined}
         placeholder="Search a city…"
         className={`${controlClasses} w-full`}
       />

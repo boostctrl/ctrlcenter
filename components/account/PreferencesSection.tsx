@@ -175,6 +175,8 @@ export default function PreferencesSection({
             value={greetingName}
             onChange={(e) => setGreetingName(e.target.value)}
             onBlur={() => setGreetingName(greetingName.trim())}
+            // Kept as it's typed (reloadWhenFree.ts).
+            data-text-kept="true"
             placeholder="Your name"
             maxLength={60}
             className={FIELD}
@@ -195,6 +197,9 @@ export default function PreferencesSection({
             onChange={(e) => typeZone(e.target.value)}
             onBlur={() => zoneDraft !== null && zoneDraft.trim() === "" && setZoneDraft(null)}
             aria-invalid={zoneDraft !== null || undefined}
+            // A zone chosen is kept; a draft that isn't one yet isn't
+            // (reloadWhenFree.ts).
+            data-text-kept={zoneDraft === null ? "true" : undefined}
             aria-describedby={zoneDraft !== null ? "you-tz-draft" : undefined}
             className={FIELD}
           />
@@ -249,6 +254,7 @@ export default function PreferencesSection({
                 label="Weather location"
                 onSelect={(latitude, longitude, label) => setManualLocation(latitude, longitude, label)}
                 zone={{ current: timezone, onUse: setTimezone }}
+                savedOnPick
               />
               {locationError && <p className="text-xs text-status-down">{locationError}</p>}
             </div>

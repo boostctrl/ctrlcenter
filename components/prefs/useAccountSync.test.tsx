@@ -919,6 +919,28 @@ describe("a page left open, picking up other devices' changes (#1057)", () => {
     field.remove();
   });
 
+  // A review of the try-out's fixes: after Display name was edited, My
+  // account never loaded again for another device's change, as the field,
+  // in the page while it's open, held text.
+  it("lets a field whose text is kept as typed hold the load only while it has the keyboard", async () => {
+    renderHook(() => useAccountSync("sam"));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    theirs = { "ctrlcenter:theme": "light" };
+    const name = document.createElement("input");
+    name.setAttribute("data-text-kept", "true");
+    document.body.append(name);
+    name.focus();
+    name.value = "Sam P";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+    expect(reload).not.toHaveBeenCalled();
+    name.blur();
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(reload).toHaveBeenCalledTimes(1);
+    name.remove();
+  });
+
   it("goes on checking after a search was typed, and a switch flipped holds nothing", async () => {
     renderHook(() => useAccountSync("sam"));
     await act(() => vi.advanceTimersByTimeAsync(20_000));

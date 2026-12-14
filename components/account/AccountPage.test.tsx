@@ -265,6 +265,19 @@ describe("My account: one page for your own settings (#638)", () => {
   });
 
   // #1038: "Berlin", typed and not picked, showed in the summary as chosen.
+  // reloadWhenFree.ts: a field whose text is already kept holds a load of
+  // the page only while it has the keyboard; one with a draft holds it.
+  it("marks the fields whose text is kept as it's typed, and a time zone only once it's one", async () => {
+    const user = userEvent.setup();
+    mount({ section: "preferences" });
+    const zone = within(panel("Preferences")).getByRole("combobox", { name: "Time zone" });
+    await user.type(zone, "Asia/Tok");
+    expect(zone.hasAttribute("data-text-kept")).toBe(false);
+    await user.type(zone, "yo");
+    await waitFor(() => expect(zone.getAttribute("data-text-kept")).toBe("true"));
+    expect(within(panel("Profile")).getByRole("textbox", { name: /^Display name/, hidden: true }).getAttribute("data-text-kept")).toBe("true");
+  });
+
   it("keeps a time zone typed but not picked as a draft, and says which it may mean", async () => {
     const user = userEvent.setup();
     mount({ section: "preferences" });

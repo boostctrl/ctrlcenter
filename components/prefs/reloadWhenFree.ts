@@ -32,10 +32,17 @@ export function watchForUse(): FreeReload {
   let timer: ReturnType<typeof setTimeout> | undefined;
   // What a load would lose: text typed into a field that still holds it (a
   // search cleared, or a sheet closed, holds nothing), or a dialog open.
+  // A field whose text is already kept as it stands says so with
+  // data-text-kept (Display name and the greeting save as they're typed, a
+  // time zone once it is one, a city once it's picked): a load loses
+  // nothing of it, so it holds the load only while it has the keyboard.
+  // Counted always, they held My account's every load after one edit, as
+  // its sections all stay in the page.
   const typedIn = new Set<HTMLElement>();
   const holdsText = (el: HTMLElement) =>
     el.isConnected &&
-    (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value !== "" : (el.textContent ?? "") !== "");
+    (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value !== "" : (el.textContent ?? "") !== "") &&
+    (el.getAttribute("data-text-kept") !== "true" || el === document.activeElement);
   const busy = () => {
     for (const el of typedIn) if (!holdsText(el)) typedIn.delete(el);
     return typedIn.size > 0 || document.querySelector('dialog[open], [aria-modal="true"]') !== null || pageIsLeaving();

@@ -189,6 +189,9 @@ export default function ProfileCard({
         autoComplete="name"
         value={name}
         onChange={(e) => setName(e.target.value)}
+        // Saved as it's typed, and kept here till it's sent: a load of the
+        // page to show another device's change loses none of it.
+        data-text-kept="true"
         hint="Shown in place of your sign-in name. Leave it empty to show the sign-in name."
       />
       <div className="flex flex-col gap-1.5 text-sm">
