@@ -36,7 +36,13 @@ export type ChecklistRow = {
   // for config.yaml.bak what it was kept before (#960).
   file?: string;
   fileFrom?: "import" | "upgrade";
+  // Several, in one row (#960), each with a line of its own: a row each
+  // took a paragraph, three of them a screen and a half of a phone's page,
+  // and an item each on the Overview.
+  files?: OldCopyLine[];
 };
+
+export type OldCopyLine = { name: string; from?: "import" | "upgrade"; detail: string };
 
 // `forwarded` is null when the app couldn't tell how the sign-in arrived (#383).
 export type SessionFact = { ip: string | null; https: boolean; forwarded: boolean | null };
@@ -361,46 +367,9 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
   // An old copy still holding credentials in plain text, or one that can't
   // be read to tell (#888): said, with when it was written, which tells two
   // 2.x copies apart, and deleted only when the admin presses its button.
-  for (const copy of f.oldCopies ?? []) {
-    const v2 = copy.name.startsWith("config.v2.bak");
-    const on = new Date(copy.modified).toISOString().slice(0, 10);
-    // Which of the two config.yaml.bak was kept before, where it can be
-    // told (#960): "an import or a format change" left the admin to guess.
-    const what = v2
-      ? `The 2.x config, kept on ${on} from the upgrade to 3.0 to go back to,`
-      : copy.from === "import"
-        ? `The copy of config.yaml kept on ${on} from before an import,`
-        : copy.from === "upgrade"
-          ? `The copy of config.yaml kept on ${on} from before an upgrade rewrote it in a newer format,`
-          : `The copy of config.yaml kept on ${on} from before an import or an upgrade,`;
-    const from = copy.from ? { fileFrom: copy.from } : {};
-    const keep = v2 ? "Delete it if you won't go back to 2.x." : "Delete it if you won't go back to that copy; the next import makes a new one.";
-    if (copy.plaintext === null) {
-      rows.push({
-        id: `copy:${copy.name}`,
-        level: "warn",
-        title: `${copy.name} can't be read`,
-        file: copy.name,
-        ...from,
-        detail: `${what} isn't a config CtrlCenter can read, so it can't tell whether it holds passwords or keys in plain text. Open it to see. ${keep}`,
-      });
-      continue;
-    }
-    const k = copy.plaintext;
-    const them = k === 1 ? "it" : "them";
-    const twoFactor =
-      copy.twoFactor > 0
-        ? ` ${copy.twoFactor === 1 ? "One is a two-factor secret" : `${copy.twoFactor} are two-factor secrets`}: if anyone may have had a copy, turn ${copy.twoFactor === 1 ? "that account's" : "those accounts'"} two-factor off and on again for a new one, as deleting the file can't reach a copy already made.`
-        : "";
-    rows.push({
-      id: `copy:${copy.name}`,
-      level: "warn",
-      title: `${copy.name} holds credentials in plain text`,
-      file: copy.name,
-      ...from,
-      detail: `${what} holds ${n(k)} in plain text, from before ${k === 1 ? "it was" : "they were"} encrypted, and a copy of the config folder carries ${them}.${twoFactor} ${keep}`,
-    });
-  }
+  // Several are one row, a line each (#960).
+  const copyRow = oldCopyRow(f.oldCopies ?? [], n);
+  if (copyRow) rows.push(copyRow);
 
   rows.push(
     f.sessionsPersisted
@@ -493,6 +462,85 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
 
 // The TrueNAS integrations that are on and have an address, and those of
 // them on plain http, by their labels; a `${NAME}` address as it's used.
+// The row for the old copies of the config (#888), or none: one copy's whole
+// story in a row of its own, several in one row with a line each (#960).
+function oldCopyRow(copies: OldCopy[], n: (k: number) => string): ChecklistRow | null {
+  if (copies.length === 0) return null;
+  const v2 = (c: OldCopy) => c.name.startsWith("config.v2.bak");
+  const on = (c: OldCopy) => new Date(c.modified).toISOString().slice(0, 10);
+  // Which of the two config.yaml.bak was kept before, where it can be told
+  // (#960): "an import or a format change" left the admin to guess.
+  const kept = (c: OldCopy) =>
+    v2(c)
+      ? `kept on ${on(c)} from the upgrade to 3.0 to go back to`
+      : c.from === "import"
+        ? `kept on ${on(c)} from before an import`
+        : c.from === "upgrade"
+          ? `kept on ${on(c)} from before an upgrade rewrote it in a newer format`
+          : `kept on ${on(c)} from before an import or an upgrade`;
+  const from = (c: OldCopy) => (c.from ? { fileFrom: c.from } : {});
+  const accounts = (k: number) => (k === 1 ? "that account's" : "those accounts'");
+
+  if (copies.length === 1) {
+    const [copy] = copies;
+    const what = v2(copy) ? `The 2.x config, ${kept(copy)},` : `The copy of config.yaml ${kept(copy)},`;
+    const keep = v2(copy) ? "Delete it if you won't go back to 2.x." : "Delete it if you won't go back to that copy; the next import makes a new one.";
+    if (copy.plaintext === null) {
+      return {
+        id: `copy:${copy.name}`,
+        level: "warn",
+        title: `${copy.name} can't be read`,
+        file: copy.name,
+        ...from(copy),
+        detail: `${what} isn't a config CtrlCenter can read, so it can't tell whether it holds passwords or keys in plain text. Open it to see. ${keep}`,
+      };
+    }
+    const k = copy.plaintext;
+    const them = k === 1 ? "it" : "them";
+    const twoFactor =
+      copy.twoFactor > 0
+        ? ` ${copy.twoFactor === 1 ? "One is a two-factor secret" : `${copy.twoFactor} are two-factor secrets`}: if anyone may have had a copy, turn ${accounts(copy.twoFactor)} two-factor off and on again for a new one, as deleting the file can't reach a copy already made.`
+        : "";
+    return {
+      id: `copy:${copy.name}`,
+      level: "warn",
+      title: `${copy.name} holds credentials in plain text`,
+      file: copy.name,
+      ...from(copy),
+      detail: `${what} holds ${n(k)} in plain text, from before ${k === 1 ? "it was" : "they were"} encrypted, and a copy of the config folder carries ${them}.${twoFactor} ${keep}`,
+    };
+  }
+
+  const unreadable = copies.filter((c) => c.plaintext === null).length;
+  const twoFactor = copies.some((c) => c.twoFactor > 0);
+  const holds = (c: OldCopy) => {
+    if (c.plaintext === null) return "it can't be read as a config, so there's no telling what it holds";
+    const secrets =
+      c.twoFactor === 0 ? "" : c.plaintext === 1 ? ", a two-factor secret" : c.twoFactor === 1 ? ", one of them a two-factor secret" : `, ${c.twoFactor} of them two-factor secrets`;
+    return `${n(c.plaintext)} in plain text${secrets}`;
+  };
+  return {
+    id: "copies",
+    level: "warn",
+    title:
+      unreadable === 0
+        ? `${copies.length} old copies of the config hold credentials in plain text`
+        : unreadable === copies.length
+          ? `${copies.length} old copies of the config can't be read`
+          : `${copies.length} old copies of the config need a look`,
+    detail: `Encrypting the stored credentials covers config.yaml alone: the copies beside it keep what they were written with, and a copy of the config folder carries them.${
+      twoFactor
+        ? " Where one holds a two-factor secret and anyone may have had a copy, turn that account's two-factor off and on again for a new one, as deleting the file can't reach a copy already made."
+        : ""
+    }${unreadable > 0 ? ` ${unreadable === 1 ? "The one" : "Those"} that can't be read may hold passwords or keys: open ${unreadable === 1 ? "it" : "them"} to see.` : ""} Delete each one you won't go back to.`,
+    files: copies.map((c) => ({
+      name: c.name,
+      ...(c.from ? { from: c.from } : {}),
+      detail: `${v2(c) ? "The 2.x config, " : ""}${v2(c) ? kept(c) : capitalize(kept(c))}: ${holds(c)}.`,
+    })),
+  };
+}
+
 export function truenasFacts(integrations: Config["integrations"]): SecurityFacts["truenas"] {
   const labels = integrationLabels(integrations);
   const on = integrations.filter((i) => i.type === "truenas" && i.enabled && i.url.trim() !== "");

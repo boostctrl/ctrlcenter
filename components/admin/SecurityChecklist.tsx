@@ -45,6 +45,8 @@ const ROW_LINK: Record<string, { href: string; external?: boolean }> = {
   actions: { href: "/admin/integrations" },
   truenas: { href: "/admin/integrations" },
   credentials: { href: `/admin/security#${settingsCardId("Stored credentials")}` },
+  // Several old copies of the config, in one row (#960).
+  copies: { href: DOCS_PLACES.oldCopies, external: true },
   sessions: { href: `/admin/security#${settingsCardId("Sessions")}` },
   idle: { href: `/admin/security#${settingsCardId("Sessions")}` },
 };
@@ -186,6 +188,34 @@ export default function SecurityChecklist({ version, onChange }: { version: numb
                 >
                   Delete
                 </Button>
+              )}
+              {/* Several copies: a line each, its Delete beside it (#960),
+                  where each took a paragraph of its own. */}
+              {r.files && (
+                <ul className="mt-2 flex flex-col gap-2">
+                  {r.files.map((c) => (
+                    <li key={c.name} className="flex items-start justify-between gap-3 border-l-2 border-fg/10 pl-3">
+                      <div className="min-w-0 text-xs">
+                        <a href={copyLink(c.name).href} target="_blank" rel="noopener noreferrer" className={`${LINK} [overflow-wrap:anywhere]`}>
+                          {c.name}
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                        <p className="text-ink-50">{c.detail}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="shrink-0 pointer-coarse:min-h-11"
+                        disabled={deleting === c.name}
+                        aria-label={`Delete ${c.name}`}
+                        onClick={() => void deleteCopy(c.name, c.from)}
+                      >
+                        Delete
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           </li>

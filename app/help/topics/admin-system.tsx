@@ -144,7 +144,8 @@ export function Security() {
         </P>
         <P>
           An old copy of the config beside it that still holds credentials
-          in plain text gets a row of its own: <Code>config.yaml.bak</Code>,
+          in plain text gets a row, and several share one with a line each:{" "}
+          <Code>config.yaml.bak</Code>,
           kept from before the last import or an upgrade that rewrote it, or{" "}
           <Code>config.v2.bak.yaml</Code>, kept from the upgrade to 3.0.
           Encrypting the stored credentials covers <Code>config.yaml</Code>{" "}
@@ -152,9 +153,9 @@ export function Security() {
           says when the copy was kept and before what, and whether it holds a
           two-factor secret, which wants turning off and on again if anyone
           may have had a copy; its name leads to how to go back to it.{" "}
-          <strong>Delete</strong> on the row deletes that file, after
+          <strong>Delete</strong> beside a copy deletes that file, after
           asking, and confirming it&apos;s you if you haven&apos;t lately; a
-          copy that can&apos;t be read gets a row too. Nothing else deletes
+          copy that can&apos;t be read is listed too. Nothing else deletes
           one, though an import replaces <Code>config.yaml.bak</Code>. Keep
           it if you may go back to the version it came from.
         </P>

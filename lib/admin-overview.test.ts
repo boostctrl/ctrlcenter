@@ -298,6 +298,10 @@ describe("the Overview (#591)", () => {
     expect(red.stats[3]).toMatchObject({ value: "1 to fix", detail: "Served over plain HTTP", level: "bad" });
     const amber = buildOverview(facts({ checklist: [row("totp", "warn", "Two-factor authentication is off")] }));
     expect(amber.stats[3]).toMatchObject({ value: "1 worth a look", level: "warn" });
+    // #960: several old copies of the config are one row, so one item, which
+    // opens at the row.
+    const copies = buildOverview(facts({ checklist: [row("copies", "warn", "3 old copies of the config hold credentials in plain text")] }));
+    expect(copies.attention.map((a) => [a.id, a.href])).toEqual([["security:copies", "/admin/security#checklist-row-copies"]]);
     expect(amber.badges.security).toEqual({ text: "1", level: "warn" });
     // The .env password is set on your account page, where its item says (#791).
     const env = buildOverview(facts({ checklist: [row("password", "warn", "The admin password is still the one from ADMIN_PASSWORD")] }));

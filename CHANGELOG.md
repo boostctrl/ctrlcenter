@@ -71,6 +71,10 @@ here.
   under the figure called the ones not yet sent for download "Approved", so
   the two could disagree. Those rows now say Processing too, and a 4K
   request goes by its 4K copy, as Seerr counts it. (#1072)
+- **Several old copies of the config share one row**: on the Security
+  checklist each took a paragraph of its own, three of them a screen and a
+  half on a phone, and each was its own item on the Overview. They're now
+  one row, with a line and a **Delete** for each copy, and one item. (#960)
 - **An old copy of the config's row says which copy it is, and how to go
   back to it**: on the Security checklist, `config.yaml.bak` was kept "from
   before an import or a format change", without saying which; the copies'

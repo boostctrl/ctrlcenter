@@ -100,6 +100,42 @@ describe("SecurityChecklist's old copies' rows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete config.yaml.bak" }));
     expect((await screen.findByRole("alertdialog")).textContent).toContain("from before the last import, kept to go back to");
   });
+
+  it("puts several in one row, a line and a Delete each", async () => {
+    const copies = {
+      id: "copies",
+      level: "warn",
+      title: "2 old copies of the config hold credentials in plain text",
+      detail: "Encrypting the stored credentials covers config.yaml alone.",
+      files: [
+        { name: "config.v2.bak.yaml", detail: "The 2.x config, kept on 2026-01-03 from the upgrade to 3.0 to go back to: 12 stored credentials in plain text." },
+        { name: "config.yaml.bak", from: "upgrade", detail: "Kept on 2026-12-01 from before an upgrade rewrote it in a newer format: 1 stored credential in plain text." },
+      ],
+    };
+    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) =>
+      url === "/api/security/old-copies" ? Response.json({ ok: true }) : Response.json({ rows: [copies] })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <SecurityChecklist version={0} />
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+    const title = await screen.findByRole("link", { name: /^2 old copies of the config/ });
+    expect(title.getAttribute("href")).toBe("https://boostctrl.github.io/ctrlcenter/reference/files/#go-back-to-an-old-copy");
+    expect(title.closest("li")?.id).toBe("checklist-row-copies");
+    expect(screen.getByRole("link", { name: /^config\.v2\.bak\.yaml/ }).getAttribute("href")).toBe("https://boostctrl.github.io/ctrlcenter/start/upgrading/#from-2x-to-30");
+    screen.getByText(/^Kept on 2026-12-01 from before an upgrade/);
+    fireEvent.click(screen.getByRole("button", { name: "Delete config.yaml.bak" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("from before the last upgrade that rewrote it");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === "/api/security/old-copies")).toBe(true));
+    const call = fetchMock.mock.calls.find(([url]) => url === "/api/security/old-copies")!;
+    expect(JSON.parse(String(call[1]?.body))).toEqual({ file: "config.yaml.bak" });
+  });
 });
 
 // #888's try-out: cancelling "Confirm it's you" said it as an error, and a
