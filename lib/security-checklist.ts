@@ -467,8 +467,6 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
   return rows;
 }
 
-// The TrueNAS integrations that are on and have an address, and those of
-// them on plain http, by their labels; a `${NAME}` address as it's used.
 // The row for the old copies of the config (#888), or none: one copy's whole
 // story in a row of its own, several in one row with a line each (#960).
 function oldCopyRow(copies: OldCopy[], n: (k: number) => string): ChecklistRow | null {
@@ -550,6 +548,8 @@ function oldCopyRow(copies: OldCopy[], n: (k: number) => string): ChecklistRow |
   };
 }
 
+// The TrueNAS integrations that are on and have an address, and those of
+// them on plain http, by their labels; a `${NAME}` address as it's used.
 export function truenasFacts(integrations: Config["integrations"]): SecurityFacts["truenas"] {
   const labels = integrationLabels(integrations);
   const on = integrations.filter((i) => i.type === "truenas" && i.enabled && i.url.trim() !== "");
