@@ -40,6 +40,8 @@ export type ChecklistRow = {
   // took a paragraph, three of them a screen and a half of a phone's page,
   // and an item each on the Overview.
   files?: OldCopyLine[];
+  // Where its title leads, when that depends on what it found (#915).
+  href?: string;
 };
 
 export type OldCopyLine = { name: string; from?: "import" | "upgrade"; detail: string };
@@ -408,20 +410,24 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
       boards.length > 0 && `the ${list(boards)} ${boards.length === 1 ? "board" : "boards"}`,
     ].filter((p): p is string => Boolean(p));
     const outside = f.sessions.some((s) => !isPrivateIp(s.ip));
+    // Its title leads to what it counts, the first kind there is (#915): it
+    // was the checklist's one title that led nowhere.
+    const href = apps === 0 && bookmarks > 0 ? "/admin/bookmarks" : apps === 0 && boards.length > 0 ? "/admin/boards" : "/admin/apps";
     rows.push(
       parts.length === 0
-        ? { id: "everyone", level: "ok", title: "Signed-out visitors", detail: "See no apps, bookmarks or boards: everything is for members." }
+        ? { id: "everyone", level: "ok", title: "Signed-out visitors", href, detail: "See no apps, bookmarks or boards: everything is for members." }
         : {
             id: "everyone",
             level: "ok",
             title: "Signed-out visitors",
+            href,
             detail: `${capitalize(parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`)} ${
               apps + bookmarks + boards.length === 1 ? "is" : "are"
             } for everyone: anyone who reaches the site sees ${apps + bookmarks + boards.length === 1 ? "it" : "them"}${
               boards.length > 0 ? `, with every widget on ${boards.length === 1 ? "that board" : "those boards"} (a calendar, server stats, an integration's numbers)` : ""
             }, and the status page lists the apps it checks.${
               outside ? " Someone has signed in from outside your network, so that may include the internet." : ""
-            } Make an app or bookmark Members only in its editor, under Apps or Bookmarks.`,
+            } To keep some for members, choose Select on Apps or Bookmarks, tick them, and set Who sees them to Members; for a board, set Who can open it to Members under Board settings on Boards & widgets.`,
           }
     );
   }

@@ -14,7 +14,16 @@ describe("SecurityChecklist", () => {
       "fetch",
       vi.fn(async () =>
         Response.json({
-          rows: [row("https", "HTTPS"), row("proxy", "Reverse proxy"), row("secret", "Session secret"), row("totp", "Two-factor authentication"), row("credentials", "Stored credentials"), row("unknown", "Something new")],
+          rows: [
+            row("https", "HTTPS"),
+            row("proxy", "Reverse proxy"),
+            row("secret", "Session secret"),
+            row("totp", "Two-factor authentication"),
+            row("credentials", "Stored credentials"),
+            row("unknown", "Something new"),
+            // Where it leads is the row's own (#915).
+            { ...row("everyone", "Signed-out visitors"), href: "/admin/bookmarks" },
+          ],
         })
       )
     );
@@ -30,6 +39,7 @@ describe("SecurityChecklist", () => {
     expect(secret.getAttribute("target")).toBe("_blank");
     expect(screen.getByRole("link", { name: "Two-factor authentication" }).getAttribute("href")).toBe("/account?section=sign-in");
     expect(screen.getByRole("link", { name: "Stored credentials" }).getAttribute("href")).toBe("/admin/security#settings-card-stored-credentials");
+    expect(screen.getByRole("link", { name: "Signed-out visitors" }).getAttribute("href")).toBe("/admin/bookmarks");
     // A row it doesn't know stays plain text.
     expect(screen.queryByRole("link", { name: "Something new" })).toBeNull();
     screen.getByText("Something new");

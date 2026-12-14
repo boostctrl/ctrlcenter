@@ -150,7 +150,7 @@ export default function SecurityChecklist({ version, onChange }: { version: numb
       </p>
       <ul className="flex flex-col gap-2">
         {rows.map((r) => {
-          const link = ROW_LINK[r.id] ?? (r.file ? copyLink(r.file) : undefined);
+          const link = r.href ? { href: r.href, external: false } : (ROW_LINK[r.id] ?? (r.file ? copyLink(r.file) : undefined));
           return (
           // Its id is where the Overview's item for it lands (#960).
           <li key={r.id} id={checklistRowId(r.id)} className="flex items-start gap-3 text-sm">

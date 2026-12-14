@@ -358,6 +358,18 @@ describe("securityChecklist: signed-out visitors (#785)", () => {
     expect(outside.detail).toContain("from outside your network");
   });
 
+  // #915: its title led nowhere, and its advice named only an item's editor,
+  // and nothing for a board.
+  it("leads to what it counts, and says how to keep apps, bookmarks and boards for members", () => {
+    expect(row({ everyone: { apps: 3, bookmarks: 2, boards: ["Home"] } }, "everyone").href).toBe("/admin/apps");
+    expect(row({ everyone: { apps: 0, bookmarks: 2, boards: ["Home"] } }, "everyone").href).toBe("/admin/bookmarks");
+    expect(row({ everyone: { apps: 0, bookmarks: 0, boards: ["Home"] } }, "everyone").href).toBe("/admin/boards");
+    expect(row({ everyone: { apps: 0, bookmarks: 0, boards: [] } }, "everyone").href).toBe("/admin/apps");
+    expect(row({ everyone: { apps: 3, bookmarks: 0, boards: ["Home"] } }, "everyone").detail).toMatch(
+      /To keep some for members, choose Select on Apps or Bookmarks, tick them, and set Who sees them to Members; for a board, set Who can open it to Members under Board settings on Boards & widgets\.$/
+    );
+  });
+
   it("starts with a capital and says \"it\" for one thing", () => {
     expect(row({ everyone: { apps: 0, bookmarks: 0, boards: ["Home"] } }, "everyone").detail).toMatch(/^The Home board is for everyone: anyone who reaches the site sees it, with every widget on that board \(/);
   });

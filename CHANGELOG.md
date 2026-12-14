@@ -114,6 +114,13 @@ here.
   gave no reason. It now says **Keyword not found**, **The JSON query didn't
   match**, **The answer isn't JSON** or **The page is too large to search**,
   ahead of the code it expected. (#1071)
+- **The Security checklist's Signed-out visitors row leads to what it
+  counts, and says how to keep things for members**: its title was the
+  checklist's only one that led nowhere, and its advice named only an app's
+  or a bookmark's editor, and nothing for a board. Its title now opens the
+  apps, bookmarks or boards it counts, and it says to use Select and **Who
+  sees them** on Apps or Bookmarks, and a board's **Who can open it** under
+  Board settings. (#915)
 - **Turning on two-factor puts you on your recovery codes**: after
   **Activate**, the keyboard's place fell back to the page behind the
   dialog, and a screen reader wasn't told the codes had appeared. It now
