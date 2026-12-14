@@ -330,9 +330,6 @@ export function sanitizeColors(input: unknown): ColorSet | null {
   return null;
 }
 
-// Parse a light+dark pair. Back-compat: a value saved before looks were
-// mode-aware is a single color set — wrap it as both modes so the look still
-// applies (it just looks the same in light and dark until re-saved).
 // A saved theme's name, at most 40 characters: one longer is cut between
 // words where it can be, and ends with an ellipsis with no space before it
 // ("…hallway wall…", not "…wall tabl …", #1032).
@@ -344,6 +341,9 @@ export function themeName(name: string): string {
   return `${(at > 20 ? head.slice(0, at) : head).trimEnd()}…`;
 }
 
+// Parse a light+dark pair. Back-compat: a value saved before looks were
+// mode-aware is a single color set — wrap it as both modes so the look still
+// applies (it just looks the same in light and dark until re-saved).
 export function sanitizeModeColors(input: unknown): ModeColors | null {
   if (!input || typeof input !== "object") return null;
   const c = input as Record<string, unknown>;
