@@ -226,6 +226,12 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **Opening and closing the layout editor or Customize keeps your place on
+  the keyboard**: after Menu → Edit this dashboard, the editor's Done or
+  Escape, Menu → Customize or Customize's Done, the focus fell to the page
+  with no ring anywhere, and the next Tab started again from the top. The
+  editor now opens on its first card and Customize on its banner, and
+  closing either goes back to Menu. (#794)
 - **The layout editor shows what its keys do, and says when Escape has left
   it**: a card with the keyboard showed a ring and nothing more. What Enter,
   the arrow keys, Shift and Escape do was said only to a screen reader, and

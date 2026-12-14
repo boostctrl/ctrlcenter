@@ -19,6 +19,7 @@ import {
   type WidgetType,
 } from "@/lib/layout";
 import { useEditMode } from "./EditMode";
+import { focusSiteMenu, handFocus } from "./handFocus";
 import { CardHide, CustomizeBanner, HiddenLine, cardHideable, hiddenAppsOn, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
 import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
@@ -437,6 +438,25 @@ export default function Dashboard({
     setWasEditing(editing);
     if (!editing) announce("Left the layout editor.");
   }
+  // Where the keyboard goes as the editor opens and closes (#794): the menu
+  // item that opened it went with the menu, and Done and Escape went with
+  // the editor, so the focus fell to the page with no ring anywhere. Opened,
+  // it's on the first card (Add widget on an empty board); closed, on the
+  // site's Menu, where the editor is opened. Not on a page that opens with
+  // the editor (?edit=1).
+  const editedBefore = useRef(editing);
+  useEffect(() => {
+    if (editedBefore.current === editing) return;
+    editedBefore.current = editing;
+    if (!editing) {
+      focusSiteMenu();
+      return;
+    }
+    handFocus(
+      gridRef.current?.querySelector<HTMLElement>(":scope > [data-widget-id]") ??
+        document.querySelector<HTMLElement>("[data-widget-palette-button]")
+    );
+  }, [editing]);
   function selectCard(id: string) {
     if (id !== selectedId) announce(`${labelFor(layout.sections.find((w) => w.id === id)!)} selected`);
     select(id);

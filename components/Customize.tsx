@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useMyDashboard } from "./PrefsProvider";
 import { appMatches } from "@/lib/groups";
 import type { AppItem } from "@/lib/schema";
 import type { InstanceOf } from "@/lib/schema/instances";
+import { focusLost, focusSiteMenu, handFocus } from "./handFocus";
 
 // Customize (#642): your own changes to the dashboard, which only you see.
 // A 44px pin on every app, so favorites can be made by touch (#633), and for
@@ -26,14 +27,33 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
 
 // Says Customize is on, and ends it. `cards`: on the account's home board,
 // where any card can be hidden (#716).
+//
+// Turned on from the site's Menu, the keyboard goes to it, and turned off
+// with what went away (its Done, the menu's item), back to Menu, where
+// Customize is (#794): the menu item went with the menu, and Done with the
+// banner, and the focus fell to the page with no ring anywhere. A toggle
+// that stays (Favorites' Customize) keeps it.
 export function CustomizeBanner({ cards = false }: { cards?: boolean }) {
   const { on, set } = useCustomize();
   const { canHide } = useMyDashboard();
+  const ref = useRef<HTMLDivElement>(null);
+  const was = useRef(on);
+  useEffect(() => {
+    if (was.current === on) return;
+    was.current = on;
+    // The bottom bar's sheet gives the keyboard back to its Menu as it
+    // closes.
+    const fromMenu = focusLost() || !!document.activeElement?.closest("[data-site-menu]");
+    if (on && fromMenu) handFocus(ref.current);
+    else if (!on && focusLost()) focusSiteMenu();
+  }, [on]);
   if (!on) return null;
   return (
     <div
+      ref={ref}
+      tabIndex={-1}
       role="status"
-      className="flex items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--accent-from)_45%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)] py-2 pr-2 pl-4 text-sm"
+      className="flex items-center justify-between gap-3 rounded-2xl border outline-offset-2 focus-visible:outline-2 focus-visible:outline-[color:var(--scene-from)] border-[color-mix(in_srgb,var(--accent-from)_45%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)] py-2 pr-2 pl-4 text-sm"
     >
       <span>
         <strong>Customizing.</strong>{" "}

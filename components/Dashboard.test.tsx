@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { PrefsProvider, type DefaultTheme } from "./PrefsProvider";
 import { EditModeProvider, useEditMode } from "./EditMode";
-import { CustomizeProvider } from "./Customize";
+import { CustomizeProvider, useCustomize } from "./Customize";
+import { CustomizeToggle } from "./widgets/PhoneFavorites";
 import type { HomeData } from "@/lib/widgets/data";
 
 const router = vi.hoisted(() => ({ push: () => {}, refresh: () => {}, replace: () => {} }));
@@ -39,22 +42,51 @@ const DATA = {
   apiViews: {},
 } as unknown as HomeData;
 
-// The way into the editor, as the site bar's menu offers it.
-function Opener() {
+// The site's menu, as the site bar has it: a choice closes it, and goes
+// with it. Favorites' Customize toggle, which stays.
+function Menu() {
+  const [open, setOpen] = useState(false);
   const { setEditing } = useEditMode();
+  const customize = useCustomize();
   return (
-    <button type="button" onClick={() => setEditing(true)}>
-      Edit this dashboard
-    </button>
+    <>
+      <button type="button" data-site-menu aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        Menu
+      </button>
+      {open && (
+        <nav aria-label="Site menu" onClick={(e) => (e.target as HTMLElement).closest("button") && setOpen(false)}>
+          <button type="button" onClick={() => setEditing(true)}>
+            Edit this dashboard
+          </button>
+          <button type="button" aria-pressed={customize.on} onClick={() => customize.set(!customize.on)}>
+            Customize
+          </button>
+        </nav>
+      )}
+      <section aria-label="Favorites">
+        <CustomizeToggle />
+      </section>
+    </>
   );
 }
+
+// Choose from the menu, as a keyboard does.
+async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole("button", { name: "Menu" }));
+  await user.click(within(screen.getByRole("navigation", { name: "Site menu" })).getByRole("button", { name }));
+}
+
+const escape = () =>
+  act(() => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
 
 function mount() {
   return render(
     <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
       <EditModeProvider isAdmin>
         <CustomizeProvider>
-          <Opener />
+          <Menu />
           <main>
             <Dashboard boardId="home" isHome widgets={[{ id: "notes-1", type: "notes", span: 24, hidden: false }]} data={DATA} />
           </main>
@@ -78,13 +110,54 @@ afterEach(cleanup);
 
 describe("Dashboard's layout editor", () => {
   it("says it has closed (#796)", async () => {
+    const user = userEvent.setup();
     mount();
-    fireEvent.click(screen.getByRole("button", { name: "Edit this dashboard" }));
+    await choose(user, "Edit this dashboard");
     expect(screen.getByRole("toolbar", { name: "Layout editor" })).toBeTruthy();
-    act(() => {
-      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    });
+    escape();
     expect(screen.queryByRole("toolbar", { name: "Layout editor" })).toBeNull();
     expect(document.querySelector("[aria-live='polite']")?.textContent).toBe("Left the layout editor.");
+  });
+
+  // #794: the menu item that opened it went with the menu, and Done went
+  // with the editor: the focus fell to the page each time.
+  it("takes the keyboard to the first card as it opens, and back to Menu as it closes", async () => {
+    const user = userEvent.setup();
+    mount();
+    await choose(user, "Edit this dashboard");
+    expect(document.activeElement).toBe(screen.getByRole("group", { name: "House rules" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menu" }));
+    await choose(user, "Edit this dashboard");
+    escape();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menu" }));
+  });
+});
+
+describe("Customize (#794)", () => {
+  it("takes the keyboard to its banner from the menu, and back to Menu with Done", async () => {
+    const user = userEvent.setup();
+    mount();
+    await choose(user, "Customize");
+    const banner = screen.getByRole("status");
+    expect(banner.textContent).toMatch(/^Customizing\./);
+    expect(document.activeElement).toBe(banner);
+    await user.click(within(banner).getByRole("button", { name: "Done" }));
+    expect(screen.queryByText("Customizing.")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menu" }));
+  });
+
+  // Favorites' Customize stays where it was pressed: the keyboard stays on
+  // it, on and off.
+  it("leaves the keyboard on a toggle that stays", async () => {
+    const user = userEvent.setup();
+    mount();
+    const toggle = within(screen.getByRole("region", { name: "Favorites" })).getByRole("button", { name: "Customize" });
+    await user.click(toggle);
+    expect(screen.getByRole("status").textContent).toMatch(/^Customizing\./);
+    expect(document.activeElement).toBe(toggle);
+    await user.click(toggle);
+    expect(screen.queryByText("Customizing.")).toBeNull();
+    expect(document.activeElement).toBe(toggle);
   });
 });

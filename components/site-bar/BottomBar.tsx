@@ -408,6 +408,7 @@ export default function BottomBar({
         <button
           ref={boardsButton}
           type="button"
+          data-site-menu
           aria-expanded={sheet}
           aria-controls={sheet ? sheetId : undefined}
           aria-current={inMenu ? "page" : undefined}

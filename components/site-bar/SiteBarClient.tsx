@@ -252,6 +252,7 @@ export default function SiteBarClient(props: SiteBarProps) {
             <button
               ref={menuButtonRef}
               type="button"
+              data-site-menu
               aria-expanded={menuOpen}
               aria-controls={menuId}
               onClick={() => setMenuOpen((o) => !o)}
