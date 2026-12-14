@@ -89,6 +89,29 @@ describe("the site bar's search", () => {
     expect(field().getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("brings the result the arrows reach into sight, in a list that scrolls itself", async () => {
+    const seen: string[] = [];
+    const was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this.id);
+    };
+    try {
+      const user = userEvent.setup();
+      render(<SiteBarClient {...base} />);
+      await user.type(field(), "p");
+      const list = screen.getByRole("listbox", { name: "Results" });
+      // The field's popup scrolls, not a box around it (axe's
+      // scrollable-region-focusable).
+      expect(list.className).toContain("overflow-y-auto");
+      expect(list.parentElement!.className).not.toContain("overflow-y-auto");
+      await user.keyboard("{ArrowDown}{ArrowDown}");
+      const options = within(list).getAllByRole("option");
+      expect(seen.at(-1)).toBe(options[2].id);
+    } finally {
+      Element.prototype.scrollIntoView = was;
+    }
+  });
+
   it("moves through the results with the arrows, and goes to a page in this tab", async () => {
     const user = userEvent.setup();
     render(<SiteBarClient {...base} />);

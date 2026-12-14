@@ -399,7 +399,7 @@ export default function BottomBar({
                 go={search.go}
                 confirming={search.confirming}
                 notice={search.notice}
-                className="min-h-0 flex-1 overflow-y-auto p-2"
+                className="min-h-0 flex-1 p-2"
               />
             )}
           </div>

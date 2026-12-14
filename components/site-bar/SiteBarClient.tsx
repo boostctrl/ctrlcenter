@@ -297,7 +297,7 @@ export default function SiteBarClient(props: SiteBarProps) {
               go={go}
               confirming={confirming}
               notice={notice}
-              className={`${DROP} ${RESULTS_AT[searchAlign]} max-h-[27.5rem] w-[min(37.5rem,calc(100%-3rem))] overflow-y-auto`}
+              className={`${DROP} ${RESULTS_AT[searchAlign]} max-h-[27.5rem] w-[min(37.5rem,calc(100%-3rem))]`}
             />
           )}
 

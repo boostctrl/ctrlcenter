@@ -14,6 +14,10 @@ here.
 
 ### Fixed
 
+- **The search's results follow the arrow keys.** In the site bar's search,
+  a long list of results kept still while the arrows moved past its bottom,
+  so the result Enter would open was out of sight. The list now scrolls to
+  it, and a screen reader knows the list is reached from the search field.
 - **My account's Notifications says how it saves.** It showed the line
   meant for your look and preferences, "Saved to your account" and Save now,
   whatever its own changes did. It now says each change is saved as you

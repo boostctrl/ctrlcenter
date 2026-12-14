@@ -192,9 +192,20 @@ export function ResultsList({
   confirming?: string | null;
   notice?: SearchNotice | null;
 }) {
+  // The keyboard stays in the field and the arrows move the active result
+  // (aria-activedescendant), so the list brings it into sight itself: one
+  // past the bottom was chosen out of view.
+  const activeId = activeResult ? optionId(id, activeResult) : null;
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
+  }, [activeId]);
   return (
     // A result is picked with a press; the field keeps its focus till then.
-    <div onMouseDown={(e) => e.preventDefault()} className={className}>
+    // The listbox is what scrolls, not this box around it: it's the
+    // field's popup, which a screen reader and axe know is reached from the
+    // field (scrollable-region-focusable), where a box around it scrolling
+    // reads as content the keyboard can't reach.
+    <div onMouseDown={(e) => e.preventDefault()} className={`flex flex-col ${className}`}>
       {/* What an action did (#546), said where the eye is, outside the
           list, which holds results alone. */}
       <p
@@ -203,7 +214,7 @@ export function ResultsList({
       >
         {notice?.text ?? ""}
       </p>
-      <div id={id} role="listbox" aria-label="Results">
+      <div id={id} role="listbox" aria-label="Results" className="min-h-0 flex-1 overflow-y-auto">
       {groups.length === 0 ? (
         <p className="px-3 py-4 text-sm text-ink-60">Nothing here matches.</p>
       ) : (
