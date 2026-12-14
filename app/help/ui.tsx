@@ -42,6 +42,10 @@ export function A({ href, external, children }: { href: string; external?: boole
 // The bulleted lists in the topics.
 export const LIST_CLASS = "flex list-disc flex-col gap-2 pl-5 text-[0.95rem] leading-7 text-ink-75 marker:text-ink-30";
 
+// The numbered steps a section opens with: what to do, in order, before the
+// details (#861). The site's Guide reads them as a Markdown list.
+export const STEPS_CLASS = "flex list-decimal flex-col gap-2 pl-5 text-[0.95rem] leading-7 text-ink-75 marker:text-ink-50";
+
 // The anchor of a section, from its title, so "On this page" and anyone
 // sharing a link can point straight at it. Old /help#… links name the cards
 // these sections came from the same way (#277).

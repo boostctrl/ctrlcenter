@@ -198,6 +198,11 @@ here.
   has been pressed on it for a minute. A change of its own still on its way
   is kept, and a page where something has been typed is left as it is.
   (#1057)
+- **The Help's Boards and widgets topic starts with what to do**: adding
+  a board, opening one as a kiosk and laying one out were described in long
+  paragraphs, there and in the documentation site's Guide, where the steps
+  were hard to pick out. Each now opens with numbered steps, naming the
+  controls as the app labels them, and the details follow. (#861)
 - **Connect a service opens by its button, and gives the keyboard back**: its
   form opened below every card, some 2,500px down on a full page, and closing
   it left the page down there with focus on nothing. It now opens under the

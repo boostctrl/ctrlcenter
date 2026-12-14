@@ -76,6 +76,25 @@ describe("the inbound webhooks topic", () => {
   });
 });
 
+// #861: the long topics were paragraphs of everything a page can do, with the
+// steps hard to pick out. Their sections with something to do open with it,
+// as numbered steps, and the details follow.
+describe("the long topics", () => {
+  const STEPS_FIRST: Record<string, string[]> = {
+    boards: ["boards", "a-board-as-a-kiosk", "home-page-components"],
+  };
+
+  it.each(Object.entries(STEPS_FIRST))("open each section of %s with its steps", (topic, sections) => {
+    const { container } = render(<>{TOPIC_BODIES[topic]()}</>);
+    for (const id of sections) {
+      const first = container.querySelector(`section#${id} > h2 + *`);
+      expect(first?.tagName, id).toBe("OL");
+      expect(first!.querySelectorAll(":scope > li").length, id).toBeGreaterThan(1);
+      expect(first!.nextElementSibling, id).not.toBeNull();
+    }
+  });
+});
+
 describe("searching help", () => {
   it("finds a part by its words, and a visitor only in the topics it sees", () => {
     const quiet = searchHelp("quiet hours", true);

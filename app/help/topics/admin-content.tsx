@@ -1,7 +1,7 @@
 // The admin guide: the portal, content and appearance. Moved from the one long
 // help page (#277) into its topics; each Part is a section with its own
 // heading and anchor (app/help/ui.tsx).
-import { A, Code, Kbd, LIST_CLASS, P, Part } from "../ui";
+import { A, Code, Kbd, LIST_CLASS, P, Part, STEPS_CLASS } from "../ui";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { WIDGET_HELP } from "../widget-help";
 
@@ -286,17 +286,30 @@ export function Boards() {
   return (
     <>
       <Part title="Boards">
+        <ol className={STEPS_CLASS}>
+          <li>
+            On <strong>Admin → Boards &amp; widgets</strong>, press{" "}
+            <strong>New board</strong>, name it (a Media board, an Infra
+            board…) and press <strong>Add board</strong>.
+          </li>
+          <li>
+            Press <strong>Board settings</strong> to rename it, give it an
+            icon, choose <strong>Who can open it</strong>, pin one of the
+            site&apos;s themes on it, or move it earlier or later in the
+            list.
+          </li>
+          <li>
+            Press <strong>Arrange on the board</strong> to open it in the
+            layout editor.
+          </li>
+        </ol>
         <P>
           A board is one dashboard: its own arrangement of widgets. The
-          first board is the home page; add more with <strong>New board</strong> on{" "}
-          <strong>Admin → Boards &amp; widgets</strong> (a Media
-          board, an Infra board…), and each gets its own address, /b/ and the
-          board&apos;s id. <strong>Board settings</strong> there renames and
-          reorders them, gives one an icon
-          to show beside its name in the menus, and pins one of the site&apos;s
-          themes on it (an Infra board in Circuit while the home board
-          stays as it is; visitors&apos; own choices still apply over it);{" "}
-          <strong>Arrange on the board</strong> opens one in the layout editor.
+          first board is the home page, and each one you add gets its own
+          address, /b/ and the board&apos;s id. Its icon shows beside its
+          name in the menus. A theme pinned on a board is for that board
+          alone (an Infra board in Circuit while the home board stays as it
+          is); visitors&apos; own choices still apply over it.
         </P>
         <P>
           Set a board to <strong>Members</strong> and it&apos;s for every account that signs in; set it to{" "}
@@ -322,24 +335,40 @@ export function Boards() {
         </P>
       </Part>
       <Part title="A board as a kiosk">
+        <ol className={STEPS_CLASS}>
+          <li>
+            On <strong>Admin → Boards &amp; widgets</strong>, open the
+            board&apos;s <strong>Board settings</strong>, set{" "}
+            <strong>Who can open it</strong> to <strong>Everyone</strong>,
+            and choose how it looks under <strong>On a kiosk</strong>:{" "}
+            <strong>As laid out</strong> or <strong>Ambient</strong>.
+          </li>
+          <li>
+            Set the apps you want on it to <strong>Everyone</strong>, under{" "}
+            <strong>Visibility</strong> on Admin → Apps: a kiosk is signed
+            out.
+          </li>
+          <li>
+            Sign the tablet out: a kiosk shows what a visitor sees, but
+            leaving it lands on the board as whoever is signed in.
+          </li>
+          <li>
+            On the tablet, add <Code>?kiosk</Code> to the board&apos;s
+            address (<Code>/?kiosk</Code> for the first board,{" "}
+            <Code>/b/kitchen?kiosk</Code> for another), or press{" "}
+            <strong>Open as a kiosk</strong> on Admin → Boards &amp; widgets.
+          </li>
+          <li>To leave, hold any corner for three seconds.</li>
+        </ol>
         <P>
-          Any board for everyone opens on a wall tablet as a kiosk. A kiosk
-          is signed out, so first set the apps you want on it to{" "}
-          <strong>Everyone</strong>, under <strong>Visibility</strong> on
-          Admin → Apps. Then add{" "}
-          <Code>?kiosk</Code> to its address (<Code>/?kiosk</Code> for the
-          first board, <Code>/b/kitchen?kiosk</Code> for another), or press{" "}
-          <strong>Open as a kiosk</strong> on Admin → Boards &amp; widgets.
+          Any board for everyone opens on a wall tablet as a kiosk.
           It shows the board as a signed-out visitor sees it, with no site
           bar or bottom bar and no editing. The pointer hides while it
           rests, the screen is kept awake where the browser allows it,
           what the server drew (a calendar, a feed) is drawn again every ten
           minutes, and the page reloads itself after CtrlCenter is upgraded
           or restarted. Against burn-in, the layout drifts a few pixels now
-          and then, and the screen dims from 22:00 to 07:00. Hold any corner
-          for three seconds to leave. Sign the tablet out: a kiosk shows
-          what a visitor sees, but leaving it lands on the board as whoever
-          is signed in.
+          and then, and the screen dims from 22:00 to 07:00.
         </P>
         <P>
           A board&apos;s settings choose how it looks as a kiosk, under{" "}
@@ -438,6 +467,8 @@ export function Boards() {
           and a <em>!</em> for an integration, an API card or the system
           stats. A feed with nothing in it yet isn&apos;t one that
           can&apos;t be read: it has no panel until it has a headline.
+        </P>
+        <P>
           The clock is on the screen at once, and on a tablet on its side
           so are the week&apos;s and the panels&apos; cards, in their places.
           What&apos;s in them, and the favorites, follow a moment later,
@@ -461,6 +492,8 @@ export function Boards() {
           a calendar or a feed is still being read, the favorites&apos;
           room is a row whose names take two lines; where theirs take one,
           it closes up to them when the pages next turn.
+        </P>
+        <P>
           A kiosk is signed out, so an integration tile or an API card set
           to <strong>Only me</strong> isn&apos;t on it. With{" "}
           <strong>Ambient</strong> chosen, the board&apos;s settings list
@@ -469,26 +502,30 @@ export function Boards() {
         </P>
       </Part>
       <Part title="Home-page components">
+        <ol className={STEPS_CLASS}>
+          <li>
+            Open the board and choose <strong>Edit this dashboard</strong>{" "}
+            from the menu, or press <strong>Arrange on the board</strong> on{" "}
+            <strong>Admin → Boards &amp; widgets</strong>.
+          </li>
+          <li>
+            Click a card to select it, then drag it to move it, or drag its
+            edges to resize it.
+          </li>
+          <li>
+            Press <strong>Add widget</strong> in the editor bar for another
+            card, or <strong>Configure</strong> on a selected card for its
+            settings.
+          </li>
+          <li>
+            Press <strong>Done</strong>. What you change is saved as you go.
+          </li>
+        </ol>
         <P>
           The dashboard is a grid of widgets you arrange in place. Choose
           what appears — the greeting, clock, apps, bookmarks,
           the favorites row — then shape
           the layout directly on the page.
-        </P>
-        <P>
-          Any widget can appear more than once, each with its own content:
-          a notes card for the household and another for the homelab, a
-          calendar per person, a feed per topic.{" "}
-          <strong>Admin → Boards &amp; widgets</strong> shows one board at a
-          time: a small picture of its layout, then its widgets in page
-          order. <strong>Add widget</strong> puts another of a kind at the
-          end of that board and opens it; each widget&apos;s{" "}
-          <strong>Shown</strong> switch takes it off the board or puts it
-          back; press a widget (in the list or in the picture) and its
-          settings open in place, saved as you type, with its width under{" "}
-          <strong>Placement</strong>; drag the rows to reorder. A
-          widget&apos;s menu has <strong>Remove widget</strong>, which
-          takes it away from every board with its content.
         </P>
         <ul className={LIST_CLASS}>
           <li>
@@ -581,6 +618,21 @@ export function Boards() {
           The editor previews exactly what the live page shows, keeping cards
           in the order you place them. Weather and the status row have their
           own switches alongside their setup.
+        </P>
+        <P>
+          Any widget can appear more than once, each with its own content:
+          a notes card for the household and another for the homelab, a
+          calendar per person, a feed per topic.{" "}
+          <strong>Admin → Boards &amp; widgets</strong> shows one board at a
+          time: a small picture of its layout, then its widgets in page
+          order. <strong>Add widget</strong> puts another of a kind at the
+          end of that board and opens it; each widget&apos;s{" "}
+          <strong>Shown</strong> switch takes it off the board or puts it
+          back; press a widget (in the list or in the picture) and its
+          settings open in place, saved as you type, with its width under{" "}
+          <strong>Placement</strong>; drag the rows to reorder. A
+          widget&apos;s menu has <strong>Remove widget</strong>, which
+          takes it away from every board with its content.
         </P>
       </Part>
       {WIDGET_DEFS.flatMap(({ id }) => {
