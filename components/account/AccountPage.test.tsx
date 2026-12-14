@@ -486,6 +486,9 @@ describe("My account: one page for your own settings (#638)", () => {
     expect(favorites.queryByRole("button", { name: "Make my board" })).toBeNull();
     expect(favorites.queryByRole("combobox", { name: "Start board" })).toBeNull();
     expect(favorites.queryByText("Hidden")).toBeNull();
+    // Its section is Favorites, so its row isn't Favorites again (#1066).
+    expect(favorites.getByRole("group", { name: "Pinned apps" })).toBeTruthy();
+    expect(favorites.queryByRole("group", { name: "Favorites" })).toBeNull();
   });
 
   it("sends a new account on to its welcome once a required second factor is set up (#644)", () => {

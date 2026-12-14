@@ -14,6 +14,9 @@ here.
 
 ### Fixed
 
+- **A visitor's Favorites say so once**: signed out, My account's Favorites
+  section had a group headed Favorites again right under its title. That
+  group is now "Pinned apps". (#1066)
 - **Connect a service opens by its button, and gives the keyboard back**: its
   form opened below every card, some 2,500px down on a full page, and closing
   it left the page down there with focus on nothing. It now opens under the

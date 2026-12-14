@@ -247,7 +247,7 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
         ? "What your dashboard shows you. Only you see these changes."
         : "Apps you pin show in each board's Favorites card. Saved in this browser.",
       saves: true,
-      body: account ? <DashboardSection apps={apps} boards={boards} groups={groups} widgets={widgets} /> : <FavoritesSection apps={apps} />,
+      body: account ? <DashboardSection apps={apps} boards={boards} groups={groups} widgets={widgets} /> : <FavoritesSection apps={apps} label="Pinned apps" />,
     },
     ...(account && notifications
       ? [
