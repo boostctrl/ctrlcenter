@@ -390,9 +390,13 @@ export default function AppsManager({
           open({ kind: "new", at: f.key }, anchor, draftOfFound(f));
           if (added) fromFound.current = { f, added };
         }}
+        skipTo="your-apps"
       />
-      {/* Keeps the heading outline h1 → h2 → h3 for screen readers (#274). */}
-      <h2 className="sr-only">Your applications</h2>
+      {/* Keeps the heading outline h1 → h2 → h3 for screen readers (#274),
+          and where the found services' Skip to your apps lands (#794). */}
+      <h2 id="your-apps" tabIndex={-1} className="sr-only">
+        Your applications
+      </h2>
       <div data-steps-aside className="flex flex-wrap items-center gap-2">
         <label className="flex min-w-0 flex-1 basis-48 items-center sm:max-w-64">
           <span className="sr-only">Filter apps</span>

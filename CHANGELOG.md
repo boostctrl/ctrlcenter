@@ -226,6 +226,11 @@ here.
   paragraphs, there and in the documentation site's Guide, where the steps
   were hard to pick out. Each now opens with numbered steps, naming the
   controls as the app labels them, and the details follow. (#861)
+- **Apps has a way past what was found on your servers**: Skip to content
+  landed above **Found on your servers**, whose rows are two or three Tab
+  stops each, so your own list and New app were still some 22 presses away.
+  The card now starts with **Skip to your apps**, seen while it has the
+  keyboard, which goes on to your list. (#794)
 - **A page opened from the admin's list starts the keyboard at its heading**:
   the focus stayed on the link in the list, so the next Tab went on down the
   list, and Apps' New app was some 37 presses away. It now goes to the new

@@ -387,6 +387,18 @@ describe("Apps: adding (#585)", () => {
     within(rowOf("Jellyfin")).getByText("Saved");
   });
 
+  // #794: Escape on a new app's editor left the focus on nothing.
+  it("gives the keyboard back to New app when its editor closes unsaved", async () => {
+    const user = userEvent.setup();
+    mount();
+    const button = screen.getByRole("button", { name: "New app" });
+    await user.click(button);
+    expect(document.activeElement).toBe(within(editorOf("New app")).getByLabelText("Name"));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: "New app" })).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
   it("rule 5: keeps what was just added or closed in the list, whatever the filter says", async () => {
     const user = userEvent.setup();
     mount();
@@ -601,6 +613,23 @@ describe("Apps: found on your servers (#542)", () => {
       expect.stringContaining("Immichnas.lan:30041 · TrueNAS, by its web portal · HTTP check"),
       expect.stringContaining("Vaultwardennas.lan:30032 · TrueNAS, by a published port · port 30032 checked"),
     ]);
+  });
+
+  // #794: Skip to content landed above the found rows, two or three Tab
+  // stops each, some 22 presses from New app.
+  it("offers a way past its rows to your own apps", async () => {
+    const user = userEvent.setup();
+    mount();
+    const card = await screen.findByRole("region", { name: /Found on your servers/ });
+    await within(card).findByText("Immich");
+    const skip = within(card).getByRole("link", { name: "Skip to your apps" });
+    // The card's first Tab stop.
+    expect(card.querySelector("a[href], button")).toBe(skip);
+    skip.focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: "Your applications" }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Filter apps" }));
   });
 
   it("adds one as it was found, and it leaves the inbox for the list", async () => {
