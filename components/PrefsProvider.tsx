@@ -31,7 +31,7 @@ import { useLocationDetect } from "./prefs/useLocationDetect";
 import { useLook, type DefaultTheme, type LookValue } from "./prefs/useLook";
 import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import { useScheduledTheme, type ScheduleProps, type ThemeScheduleValue } from "./prefs/useScheduledTheme";
-import { useAccountSync, type AccountSyncState } from "./prefs/useAccountSync";
+import { NOTHING_WAITING, useAccountSync, type AccountSyncState, type Waiting } from "./prefs/useAccountSync";
 import { useOtherTabs } from "./prefs/useOtherTabs";
 import { PrefsTooLarge } from "./prefs/PrefsTooLarge";
 import { flushAccountPrefs, readLocalPrefs, sendPrefs } from "@/lib/account-prefs-client";
@@ -152,9 +152,10 @@ const LookContext = createContext<LookPrefs | null>(null);
 const FavoritesContext = createContext<FavoritesValue | null>(null);
 const MyDashboardContext = createContext<MyDashboardValue | null>(null);
 // Where a signed-in account's changes stand (#1022), for My account to say,
-// with what the account said of one too big to keep (#1023).
-type AccountSyncStatus = { state: AccountSyncState; tooLarge: string | null };
-const AccountSyncContext = createContext<AccountSyncStatus>({ state: "saved", tooLarge: null });
+// with what the account said of one too big to keep (#1023), and which keys
+// are still to reach it (#1043).
+type AccountSyncStatus = { state: AccountSyncState; tooLarge: string | null; waiting: Waiting };
+const AccountSyncContext = createContext<AccountSyncStatus>({ state: "saved", tooLarge: null, waiting: NOTHING_WAITING });
 export const useAccountSyncStatus = (): AccountSyncStatus => useContext(AccountSyncContext);
 
 function useRequired<T>(ctx: Context<T | null>, name: string): T {
@@ -503,7 +504,10 @@ export function PrefsProvider({
   // Any change to what's stored may need sending to the account (#637);
   // the sync reads the browser's copy once things settle.
   const { changed } = sync;
-  const syncStatus = useMemo(() => ({ state: sync.state, tooLarge: sync.tooLarge }), [sync.state, sync.tooLarge]);
+  const syncStatus = useMemo(
+    () => ({ state: sync.state, tooLarge: sync.tooLarge, waiting: sync.waiting }),
+    [sync.state, sync.tooLarge, sync.waiting]
+  );
   useEffect(() => changed(), [prefs, favorites, dashboard, look, changed]);
 
   return (

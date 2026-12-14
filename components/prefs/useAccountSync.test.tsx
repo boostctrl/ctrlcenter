@@ -349,6 +349,30 @@ describe("saying where its changes stand (#1022)", () => {
     expect(JSON.parse(localStorage.getItem(PENDING_KEY)!).keys).toEqual(["ctrlcenter:theme"]);
   });
 
+  // #1043: so My account can say which section a change is waiting in.
+  it("says which keys are still to reach the account, and which are kept here as too big", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const values = JSON.parse(String(init.body)).values;
+        if ("ctrlcenter:themes" in values) return Response.json({ error: "Too big to keep." }, { status: 413 });
+        return status === 200 ? Response.json({ ok: true }) : Response.json({ error: "down" }, { status });
+      })
+    );
+    boot({ values: {} });
+    const { result } = renderHook(() => useAccountSync("sam"));
+    expect(result.current.waiting).toEqual({ keys: [], kept: [] });
+    status = 503;
+    localStorage.setItem("ctrlcenter:favorites", '["plex"]');
+    await act(() => flushAccountPrefs());
+    expect(result.current.state).toBe("unsent");
+    expect(result.current.waiting).toEqual({ keys: ["ctrlcenter:favorites"], kept: [] });
+    status = 200;
+    localStorage.setItem("ctrlcenter:themes", "x".repeat(5000));
+    await act(() => flushAccountPrefs());
+    expect(result.current.waiting).toEqual({ keys: ["ctrlcenter:themes"], kept: ["ctrlcenter:themes"] });
+  });
+
   it("says a change made here was left for a newer one, after loading, until the next change", async () => {
     vi.useFakeTimers();
     boot({ values: {}, replaced: true });

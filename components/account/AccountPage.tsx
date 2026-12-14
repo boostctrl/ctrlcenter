@@ -13,6 +13,8 @@ import { buttonClasses } from "@/lib/buttons";
 import { signOut } from "@/lib/sign-out";
 import { secondFactorSummary } from "@/lib/sign-in-summary";
 import { flushAccountPrefs, keepsOwnPrefs, readLocalPrefs } from "@/lib/account-prefs-client";
+import { DASHBOARD_KEYS } from "@/lib/account-prefs-keys";
+import { PREFS_KEY } from "@/lib/prefs";
 import { summarizePrefs } from "@/lib/prefs-summary";
 import type { ThemePack, VisitorTheming } from "@/lib/theme";
 import LookSection from "./LookSection";
@@ -117,6 +119,9 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
   const prefsState = ((s) => (s === "checking" ? "saved" : s))(useAccountSyncStatus().state);
   const syncState: AccountSyncState = prefsState !== "saved" ? prefsState : nameUnsent ? "unsent" : nameSaving ? "saving" : "saved";
   const badgeOffline = syncState === "unsent" && (offline() || (prefsState === "saved" && nameUnsent === NAME_OFFLINE));
+  // Which sections have a change that hasn't reached the account (#1043):
+  // the list says so beside each, as the badge can't say where.
+  const notSaved = unsavedSections(useAccountSyncStatus());
 
   // The look summed up from what this browser holds, once it's there.
   const [lookLine, setLookLine] = useState("");
@@ -425,8 +430,9 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
             >
               <span>{s.label}</span>
               <span className="flex min-h-[1.25rem] items-center gap-1.5 text-[0.8125rem] font-normal text-ink-60">
-                {s.warn && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-status-warning-mark" />}
+                {(s.warn || notSaved.has(s.id)) && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-status-warning-mark" />}
                 {s.summary}
+                {notSaved.has(s.id) && <span className="sr-only">, a change not saved to your account yet</span>}
               </span>
             </button>
           ))}
@@ -509,8 +515,37 @@ const offline = () => typeof navigator !== "undefined" && navigator.onLine === f
 const troubled = (state: AccountSyncState) =>
   (state === "unsent" && !offline()) || state === "too-large" || state === "off" || state === "signed-out";
 
+// The section of My account a kept key is changed in (#1043).
+type SyncedSection = "look" | "preferences" | "dashboard";
+const SYNCED_ORDER: SyncedSection[] = ["look", "preferences", "dashboard"];
+const sectionOf = (key: string): SyncedSection =>
+  key === PREFS_KEY ? "preferences" : (DASHBOARD_KEYS as readonly string[]).includes(key) ? "dashboard" : "look";
+const sectionsOf = (keys: readonly string[]): SyncedSection[] => SYNCED_ORDER.filter((id) => keys.some((k) => sectionOf(k) === id));
+
+// The sections with a change that hasn't reached the account: one waiting
+// to be sent while it can't be, or kept here as too big.
+function unsavedSections({ state, waiting }: ReturnType<typeof useAccountSyncStatus>): Set<SectionId> {
+  const out = new Set<SectionId>(sectionsOf(waiting.kept));
+  if (state === "unsent" || state === "signed-out") for (const id of sectionsOf(waiting.keys)) out.add(id);
+  return out;
+}
+
+// "a change to Look", "changes to Look and your dashboard".
+const SECTION_WORDS: Record<SyncedSection, string> = { look: "Look", preferences: "Preferences", dashboard: "your dashboard" };
+function changeTo(ids: SyncedSection[]): { words: string; many: boolean } {
+  const names = ids.map((id) => SECTION_WORDS[id]);
+  if (names.length <= 1) return { words: `a change to ${names[0] ?? "your settings"}`, many: false };
+  return { words: `changes to ${names.slice(0, -1).join(", ")} and ${names.at(-1)}`, many: true };
+}
+
+// One line for the page, in sight wherever the open section is scrolled to
+// (#1043): it was at the foot of each section, some 1,300px down Look, and
+// said the same under each, a Look change offline making Preferences "not
+// saved" too. It names the sections a change is waiting in.
 function SaveBar({ signedIn, ownHere }: { signedIn: boolean; ownHere: boolean }) {
-  const { state, tooLarge } = useAccountSyncStatus();
+  const { state, tooLarge, waiting: left } = useAccountSyncStatus();
+  const pending = changeTo(sectionsOf(left.keys.filter((k) => !left.kept.includes(k))));
+  const kept = changeTo(sectionsOf(left.kept));
   // A moment's word that Save now did what it says.
   const [justSaved, setJustSaved] = useState(false);
   const clear = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -520,7 +555,7 @@ function SaveBar({ signedIn, ownHere }: { signedIn: boolean; ownHere: boolean })
   // not disabled, so focus stays on it once what it sent is saved.
   const waiting = state === "unsent" || state === "saving";
   return (
-    <div className="-mx-5 flex min-h-14 flex-wrap items-center justify-between gap-3 border-t border-fg/10 px-5 py-3 text-sm sm:-mx-7 sm:px-7">
+    <div className="sticky bottom-0 z-10 -mx-5 flex min-h-14 flex-wrap items-center justify-between gap-3 rounded-b-[var(--surface-radius)] border-t border-fg/10 bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-5 py-3 text-sm backdrop-blur-md max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:-mx-7 sm:px-7">
       <span className={trouble ? "text-status-down" : "text-ink-60"} role="status">
         {signedIn && ownHere
           ? "Saved in this browser only · it keeps its own settings"
@@ -528,9 +563,15 @@ function SaveBar({ signedIn, ownHere }: { signedIn: boolean; ownHere: boolean })
             ? justSaved && state === "saved"
               ? "Saved to your account just now"
               : state === "unsent" && offline()
-                ? "You're offline: kept in this browser, and sent when you're back"
-                : state === "too-large" && tooLarge
-                  ? `Saved to your account, all but what's too big, which stays in this browser. ${tooLarge}`
+                ? left.keys.length
+                  ? `You're offline: ${pending.words} ${pending.many ? "are" : "is"} kept in this browser, and sent when you're back`
+                  : "You're offline: kept in this browser, and sent when you're back"
+                : state === "unsent" && left.keys.length
+                  ? `Not saved to your account yet: ${pending.words}, kept in this browser, and sent when it can be`
+                  : state === "too-large" && tooLarge
+                  ? left.kept.length
+                    ? `Saved to your account, all but ${kept.words}, which ${kept.many ? "are" : "is"} too big and ${kept.many ? "stay" : "stays"} in this browser. ${tooLarge}`
+                    : `Saved to your account, all but what's too big, which stays in this browser. ${tooLarge}`
                   : state === "signed-out"
                     ? (
                         <>

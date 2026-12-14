@@ -63,6 +63,11 @@ const applied = (from: AccountPrefs, diff: Record<string, string | null>): Accou
 // saved with a change still waiting (#1044).
 export type AccountSyncState = "checking" | "saved" | "saving" | "unsent" | "too-large" | "off" | "signed-out" | "replaced";
 
+// Which keys are still to reach the account, and which of those are kept
+// in this browser as more than it holds (#1043).
+export type Waiting = { keys: readonly string[]; kept: readonly string[] };
+export const NOTHING_WAITING: Waiting = { keys: [], kept: [] };
+
 // Keeps a signed-in account's preferences in step with the server (#637).
 // The page arrived with the account's copy already in this browser
 // (mirrorAccountPrefs); from then on each change is sent shortly after it is
@@ -390,11 +395,23 @@ export function useAccountSync(accountId: string | null) {
     timer.current = setTimeout(() => void send(), SEND_AFTER_MS);
   }, [send, accountId, scoped]);
 
+  // The keys a change made here is waiting on, and those of them kept here
+  // as too big (#1043), so My account can say which of its sections has
+  // one: read again whenever where things stand changes.
+  const [waiting, setWaiting] = useState<Waiting>(NOTHING_WAITING);
+  useEffect(() => {
+    if (!accountId) return;
+    const keys = readPending(accountId);
+    const kept = Object.keys(setAside.current);
+    setWaiting((was) => (was.keys.join() === keys.join() && was.kept.join() === kept.join() ? was : { keys, kept }));
+  }, [state, accountId]);
+
   return {
     changed,
     tooLarge,
     showTooLarge: tooLarge !== null && !tooLargeSeen,
     dismissTooLarge: () => setTooLargeSeen(true),
     state,
+    waiting,
   };
 }

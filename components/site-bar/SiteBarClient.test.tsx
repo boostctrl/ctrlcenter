@@ -8,10 +8,13 @@ import { CustomizeProvider, useCustomize } from "@/components/Customize";
 
 // The site bar (#640): search in the middle, one menu on the right.
 const push = vi.fn();
+// Where the account's changes stand (#1043).
+const sync = vi.hoisted(() => ({ state: "saved" as string }));
 // An app's icon reads the look's surface.
 vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
   useLookPrefs: () => ({ surfaceIsLight: false }),
+  useAccountSyncStatus: () => ({ state: sync.state, tooLarge: null, waiting: { keys: [], kept: [] } }),
 }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -489,5 +492,33 @@ describe("the site bar's menu", () => {
     await user.click(screen.getByRole("button", { name: "Edit this dashboard" }));
     screen.getByText("Site bar · always shown");
     expect(screen.getByRole("link", { name: "Search settings" }).getAttribute("href")).toBe("/admin/general#settings-card-search");
+  });
+});
+
+// #1043: pinning a favorite offline said nothing outside My account.
+describe("a change that hasn't reached the account", () => {
+  afterEach(() => {
+    sync.state = "saved";
+  });
+
+  it("marks the avatar, quietly, in the site bar and the bottom bar, and says so to a screen reader", () => {
+    const { container, unmount } = render(<SiteBarClient {...base} />);
+    expect(container.querySelectorAll("[data-unsaved]")).toHaveLength(0);
+    unmount();
+    sync.state = "unsent";
+    const again = render(<SiteBarClient {...base} />);
+    expect(again.container.querySelectorAll("[data-unsaved]")).toHaveLength(2);
+    expect(siteMenu().textContent).toContain("a change not saved to your account yet");
+    expect(screen.getByRole("link", { name: /^My account/ }).textContent).toContain("a change not saved to your account yet");
+  });
+
+  it("isn't marked while a change is only on its way, nor for a visitor", () => {
+    sync.state = "saving";
+    const { container, unmount } = render(<SiteBarClient {...base} />);
+    expect(container.querySelectorAll("[data-unsaved]")).toHaveLength(0);
+    unmount();
+    sync.state = "unsent";
+    const visitor = render(<SiteBarClient {...base} you={null} />);
+    expect(visitor.container.querySelectorAll("[data-unsaved]")).toHaveLength(0);
   });
 });

@@ -266,9 +266,13 @@ export function YourSettings() {
           picks up what you change on another device when you come back to
           it, and every few minutes while it&apos;s in sight, as on a wall
           tablet: it loads again once nothing has been pressed on it for a
-          minute, never where something has been typed. The line under
-          each section says whether your account has a change yet: saving,
-          saved, or not saved yet, kept in this browser and tried again; <em>Save now</em> sends a change at once.
+          minute, never where something has been typed. The line at the
+          foot of a section, in sight as you scroll, says whether your
+          account has a change yet: saving, saved, or not saved yet, kept in
+          this browser and tried again, naming the section it was made in; <em>Save now</em> sends a change at once.
+          A section with a change not saved yet is marked in the list, and
+          so is your avatar, in the site bar and the bottom bar, wherever
+          the change was made.
           A change that waited is only sent if your account still holds what
           it was changed from: one made since on another device is newer,
           and stays, and the page says so. One waiting when you&apos;re

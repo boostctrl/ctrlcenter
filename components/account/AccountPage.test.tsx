@@ -343,14 +343,19 @@ describe("My account: one page for your own settings (#638)", () => {
     await user.type(within(panel("Preferences")).getByRole("combobox", { name: "Time zone" }), "Asia/Tokyo");
     // On its way, the badge says so too.
     await waitFor(() => screen.getByText("Saving…"));
-    await waitFor(() => bar.getByText(/Not saved to your account yet: kept in this browser/), { timeout: 3000 });
+    // Naming where the change is (#1043), and beside it in the list.
+    await waitFor(() => bar.getByText(/Not saved to your account yet: a change to Preferences, kept in this browser/), { timeout: 3000 });
     screen.getByText("Not saved to your account yet");
+    expect(tab(/^Preferences/).textContent).toContain(", a change not saved to your account yet");
+    expect(tab(/^Look/).textContent).not.toContain("not saved");
     // Offline, that's said plainly, not as a fault.
     const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     const zone = within(panel("Preferences")).getByRole("combobox", { name: "Time zone" });
     await user.clear(zone);
     await user.type(zone, "Europe/Berlin");
-    await waitFor(() => bar.getByText("You're offline: kept in this browser, and sent when you're back"), { timeout: 3000 });
+    await waitFor(() => bar.getByText("You're offline: a change to Preferences is kept in this browser, and sent when you're back"), {
+      timeout: 3000,
+    });
     screen.getByText("Offline · kept here for now");
     onLine.mockRestore();
   });

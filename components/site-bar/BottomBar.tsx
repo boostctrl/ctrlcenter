@@ -11,6 +11,7 @@ import { CURRENT, GROUP, GROUP_NAME, ITEM, ITEM_ICON } from "./styles";
 import type { MenuPlace, SiteBarProps } from "./SiteBarClient";
 import PlaceNote from "./PlaceNote";
 import { BellBadge, NotificationsItem, unreadWords } from "./Bell";
+import { UNSAVED_WORDS, UnsavedMark, useUnsaved } from "./Unsaved";
 import { useFocusTrap } from "@/components/admin/useFocusTrap";
 import { searchFieldName } from "@/lib/site-search";
 import { signOut } from "@/lib/sign-out";
@@ -58,6 +59,7 @@ function Tab({
   dim = false,
   avatar,
   unread = null,
+  unsaved = false,
 }: {
   href: string;
   label: string;
@@ -69,6 +71,8 @@ function Tab({
   avatar?: string;
   // The bell's count, on the account tab (#635).
   unread?: number | null;
+  // A change that hasn't reached the account (#1043).
+  unsaved?: boolean;
 }) {
   return (
     <Link href={href} aria-current={current ? "page" : undefined} className={`${TAB} ${current && !dim ? "text-fg" : "text-ink-60"}`}>
@@ -80,12 +84,14 @@ function Tab({
         >
           {avatar}
           <BellBadge unread={unread} />
+          <UnsavedMark on={unsaved} />
         </span>
       ) : (
         <Glyph name={glyph} size={22} />
       )}
       {label}
       {unread ? <span className="sr-only">, {unreadWords(unread)} notifications</span> : null}
+      {unsaved ? <span className="sr-only">{UNSAVED_WORDS}</span> : null}
     </Link>
   );
 }
@@ -121,6 +127,8 @@ export default function BottomBar({
   viewAs?: string;
 }) {
   const { index, searchField, boards, pages, you, admin, onBoard, current, here } = props;
+  // A change that hasn't reached the account (#1043), on its tab.
+  const unsaved = useUnsaved();
   const { setEditing, isAdmin: canEdit } = useEditMode();
   const customize = useCustomize();
   const [sheet, setSheet] = useState(false);
@@ -429,7 +437,16 @@ export default function BottomBar({
             Sign in was found on a second try, under Menu (#940). */}
         {!viewAs &&
           (you ? (
-            <Tab href="/account" label="My account" glyph="account" current={current === "account"} dim={sheet} avatar={you.initials} unread={unread} />
+            <Tab
+              href="/account"
+              label="My account"
+              glyph="account"
+              current={current === "account"}
+              dim={sheet}
+              avatar={you.initials}
+              unread={unread}
+              unsaved={unsaved}
+            />
           ) : (
             <Tab href={`/login?next=${encodeURIComponent(here)}`} label="Sign in" glyph="signIn" current={false} />
           ))}

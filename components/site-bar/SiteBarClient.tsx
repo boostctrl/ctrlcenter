@@ -13,6 +13,7 @@ import { ResultsList, optionId, useSiteSearchState } from "./Results";
 import { CURRENT, DROP, GROUP, GROUP_NAME, ITEM, ITEM_ICON } from "./styles";
 import BottomBar from "./BottomBar";
 import { BellBadge, NotificationsItem, unreadWords, useUnread } from "./Bell";
+import { UNSAVED_WORDS, UnsavedMark, useUnsaved } from "./Unsaved";
 import PlaceNote from "./PlaceNote";
 import ReauthDialog from "@/components/admin/ReauthDialog";
 
@@ -64,6 +65,8 @@ const RESULTS_AT: Record<SearchAlign, string> = {
 export default function SiteBarClient(props: SiteBarProps) {
   const { index, searchField, searchAlign = "center", backdrop, boards, pages, you, admin, onBoard, here } = props;
   const unread = useUnread(props.unread ?? null);
+  // A change that hasn't reached the account (#1043).
+  const unsaved = useUnsaved() && Boolean(you);
   // The board's editor is on offer (an admin's, never on My board, #643).
   const { editing, setEditing, isAdmin: canEdit } = useEditMode();
   const customize = useCustomize();
@@ -261,6 +264,7 @@ export default function SiteBarClient(props: SiteBarProps) {
               <span className="sr-only">
                 {you ? `Menu, ${you.name}` : "Menu"}
                 {unread ? `, ${unreadWords(unread)} notifications` : ""}
+                {unsaved ? UNSAVED_WORDS : ""}
               </span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
                 <path d="M4 7h16M4 12h16M4 17h16" />
@@ -271,6 +275,7 @@ export default function SiteBarClient(props: SiteBarProps) {
               >
                 {you ? you.initials : <Glyph name="account" size={14} />}
                 <BellBadge unread={unread} />
+                <UnsavedMark on={unsaved} />
               </span>
             </button>
             </div>

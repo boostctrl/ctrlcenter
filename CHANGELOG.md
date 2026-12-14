@@ -164,6 +164,16 @@ here.
   a Kuma backup, to add them by hand. Flame's says that only its first 1,000
   apps or 2,000 bookmarks are read, each time, so importing it again brings
   the same ones. (#1073)
+- **Where a change stands is in sight where it's made**: on My account, the
+  line saying whether your account has a change sat at the foot of Look,
+  Preferences and Your dashboard, some 1,300px down Look on a desktop and
+  out of sight in a phone's open section, and said the same under each: a
+  Look change made offline had Preferences say "Not saved to your account
+  yet" too. The line now stays in sight at the foot of the screen as you
+  scroll, names the section a change is waiting in, and the list marks that
+  section. Elsewhere, a quiet mark on your avatar, in the site bar and the
+  bottom bar, says a change hasn't reached your account yet, wherever it
+  was made: pinning a favorite offline said nothing. (#1043)
 - **Signed in, a page is drawn with your own units and favorites from the
   start**: right after signing in, or on a device whose account had changed
   since it last loaded, the home page first showed the site's units and
