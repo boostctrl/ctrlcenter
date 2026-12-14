@@ -241,9 +241,9 @@ here.
   Preferences and Your dashboard, some 1,300px down Look on a desktop and
   out of sight in a phone's open section, and said the same under each: a
   Look change made offline had Preferences say "Not saved to your account
-  yet" too. The line now stays in sight at the foot of the screen as you
-  scroll, names the section a change is waiting in, and the list marks that
-  section. Elsewhere, a quiet mark on your avatar, in the site bar and the
+  yet" too. While a change is waiting, the line now stays in sight at the
+  foot of the screen as you scroll, names the section it's waiting in, and
+  the list marks that section. Elsewhere, a quiet mark on your avatar, in the site bar and the
   bottom bar, says a change hasn't reached your account yet, wherever it
   was made: pinning a favorite offline said nothing. (#1043)
 - **Signed in, a page is drawn with your own units and favorites from the
