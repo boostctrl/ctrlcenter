@@ -126,11 +126,13 @@ const typedIn = (v: string) => v !== "" && v !== SECRET_PLACEHOLDER && !isEnvRef
 const secretWord = (type: ServiceId, field: SecretKey) =>
   field === "apiKey" && !/password/i.test(SERVICE_META[type].keyLabel ?? "") ? "key" : "password";
 
-// What the service says when it turns down the sign-in a save would store
-// (#975): its words ("Invalid API key"), or null when it took it, couldn't
-// be reached, or the check couldn't run, none of which says the key is
-// wrong.
-async function signInRefused(i: Integration): Promise<string | null> {
+// What the service said of the sign-in a save would store (#975): it took
+// it, it turned it down (in its words, "Invalid API key"), or it couldn't
+// be reached. Null when the check couldn't run, or the service's trouble
+// was another: none of which says the key is wrong. Only a refusal stops a
+// save; the rest is for what Connect says once it's added (#1083).
+type SignIn = { answer: "taken" } | { answer: "refused"; error: string } | { answer: "unreachable" } | null;
+async function askSignIn(i: Integration): Promise<SignIn> {
   try {
     const res = await fetch("/api/monitor/test", {
       method: "POST",
@@ -147,11 +149,15 @@ async function signInRefused(i: Integration): Promise<string | null> {
     });
     if (!res.ok) return null;
     const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: unknown } | null;
-    return body?.ok === false && typeof body.error === "string" && serviceTrouble(body.error) === "refused" ? body.error : null;
+    if (body?.ok === true) return { answer: "taken" };
+    if (body?.ok !== false || typeof body.error !== "string") return null;
+    const trouble = serviceTrouble(body.error);
+    return trouble === "refused" ? { answer: "refused", error: body.error } : trouble === "unreachable" ? { answer: "unreachable" } : null;
   } catch {
     return null;
   }
 }
+const refusalOf = (s: SignIn) => (s?.answer === "refused" ? s.error : null);
 
 // Which service a check asked, and as whom (#1083): a refusal stands for
 // that sign-in alone.
@@ -307,7 +313,7 @@ export default function IntegrationsManager({
       if (field && !taken(field)) {
         // Leaving the page, with no time to ask the service, one not asked
         // about yet is saved as typed.
-        const error = knownRefusal(id, field, next) ?? (opts?.keepalive ? null : await signInRefused(next));
+        const error = knownRefusal(id, field, next) ?? (opts?.keepalive ? null : refusalOf(await askSignIn(next)));
         if (error) {
           if (opts?.leaving || !present.current) {
             // The editor is gone and can't say so: the key before stays in
@@ -331,24 +337,36 @@ export default function IntegrationsManager({
     },
     add: async (d) => {
       const typed = integrationPayload(d);
+      const name = typed.name || SERVICE_META[d.type].label;
+      // What the service said, for what's said once it's added (#1083):
+      // "connected" only of one that answered. Nothing, when it wasn't
+      // asked (no key typed, or an environment variable's name).
+      let said: string | null = null;
       // One started from a service found (#543) is kept only once it
       // answers: its address was guessed, and its key is what's typed.
       if (checkFirst.current) {
         const problem = await connectionProblem(d);
         if (problem) throw new Error(problem);
+        said = `${name} connected`;
       } else {
         // One filled in by hand is asked about its key or password as a
         // changed one is (#1083): one the service turns down isn't added
         // unless the admin says so, and one that can't be reached yet is.
         const field = SECRET_KEYS.find((k) => typedIn(typed[k]));
         const taken = accepted.current?.id === d.id && accepted.current.field === field && accepted.current.value === typed[field];
-        if (field && !taken) {
-          const error = knownRefusal(d.id, field, typed) ?? (await signInRefused(typed));
+        if (field && taken) {
+          // Added anyway: only one it turned down is offered to be.
+          said = `${name} added, but it refused the ${secretWord(d.type, field)}`;
+        } else if (field) {
+          const known = knownRefusal(d.id, field, typed);
+          const heard = known ? null : await askSignIn(typed);
+          const error = known ?? refusalOf(heard);
           if (error) {
             setRefused({ id: d.id, field, value: typed[field], error, asked: askedOf(d) });
-            const name = typed.name || SERVICE_META[d.type].label;
             throw new Error(`${name} refused the ${secretWord(d.type, field)} (${error})`);
           }
+          said =
+            heard?.answer === "taken" ? `${name} connected` : heard?.answer === "unreachable" ? `${name} added; it can't be reached yet` : null;
         }
       }
       const id = newIntegrationId(
@@ -361,7 +379,7 @@ export default function IntegrationsManager({
       forgetNew();
       adoptIntegrations((list) => [...list, asStored(next)]);
       void refresh();
-      toast(`${next.name || SERVICE_META[next.type].label} connected`);
+      toast(said ?? `${name} added`);
       return { id };
     },
   });

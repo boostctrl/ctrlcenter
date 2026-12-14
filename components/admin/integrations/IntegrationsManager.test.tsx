@@ -837,7 +837,8 @@ describe("Integrations: connecting a service found on a server (#543)", () => {
     const editor = editorOf("Connect a service");
     await user.type(within(editor).getByLabelText("URL"), "https://portainer.lan:9443");
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
-    await screen.findByText("Portainer connected");
+    // Not asked, so not said to be connected (#1083).
+    await screen.findByText("Portainer added");
     expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/monitor/test")).toBe(false);
   });
 });
@@ -884,7 +885,9 @@ describe("Integrations: a key typed into a new one by hand", () => {
     expect(saves).toEqual([]);
 
     await user.click(within(alert).getByRole("button", { name: "Add it anyway" }));
-    await screen.findByText("Portainer connected");
+    // Added, and not said to be connected: it turned the key down.
+    await screen.findByText("Portainer added, but it refused the key");
+    expect(screen.queryByText("Portainer connected")).toBeNull();
     // Not asked again: the admin has answered for it.
     expect(checks).toHaveLength(1);
     expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", apiKey: "typo" })] }]);
@@ -924,14 +927,39 @@ describe("Integrations: a key typed into a new one by hand", () => {
     expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", apiKey: "ptr_123" })] }]);
   });
 
-  it("adds one whose service can't be reached", async () => {
+  it("adds one whose service can't be reached, and says it can't be", async () => {
     const user = userEvent.setup();
     answering(() => ({ ok: false, error: "Couldn't connect" }));
     mount();
     await fillIn(user, "ptr_123");
-    await screen.findByText("Portainer connected");
+    await screen.findByText("Portainer added; it can't be reached yet");
     expect(checks).toHaveLength(1);
     expect(saves).toHaveLength(1);
+  });
+
+  // The try-out of #1083: "connected" was said of a service that hadn't
+  // answered, or had turned the key down.
+  it("says connected only of a service that answered, by the name it's given", async () => {
+    const user = userEvent.setup();
+    answering((b) => (b.apiKey === "odd" ? { ok: false, error: "HTTP 500" } : { ok: true }));
+    mount();
+    await user.click(screen.getByRole("button", { name: "+ Portainer" }));
+    let editor = editorOf("Connect a service");
+    await user.type(within(editor).getByLabelText("Name"), "Portainer Lab");
+    await user.type(within(editor).getByLabelText("URL"), "https://lab.lan:9443");
+    await user.type(within(editor).getByLabelText(/^API key/), "ptr_123");
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await screen.findByText("Portainer Lab connected");
+
+    // An answer that says neither way isn't called connected.
+    await user.click(screen.getByRole("button", { name: "Connect a service" }));
+    editor = editorOf("Connect a service");
+    await user.selectOptions(within(editor).getByLabelText(/^Service/), "portainer");
+    await user.type(within(editor).getByLabelText("URL"), "https://odd.lan:9443");
+    await user.type(within(editor).getByLabelText(/^API key/), "odd");
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await screen.findByText("Portainer added");
+    expect(saves).toHaveLength(2);
   });
 
   it("asks a password's service too, and says it's the password", async () => {
