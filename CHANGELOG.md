@@ -37,8 +37,9 @@ here.
   disappeared from Favorites when another device had pinned a different
   one meanwhile, as your account's list was kept whole. Pins and unpins from
   both are now merged, and so are the apps and groups you hide; where both
-  chose a start board, or changed My board, the one your account had first
-  is kept, and the page says the one made here wasn't. (#1056)
+  chose a start board, or changed My board, the one that reached your
+  account first is kept, and the page says the one made here wasn't.
+  (#1056)
 - **A setting changed and set back on another device isn't overwritten by
   a change that waited**: a change that waited to reach your account, made
   offline or on a page closed before it went, was saved over one another

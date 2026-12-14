@@ -267,9 +267,13 @@ export function YourSettings() {
           it, and every few minutes while it&apos;s in sight, as on a wall
           tablet: it loads again once it hasn&apos;t been used for a minute,
           never over text you&apos;re typing or an open dialog. The line at the
-          foot of a section, in sight as you scroll, says whether your
-          account has a change yet: saving, saved, or not saved yet, kept in
-          this browser and tried again, naming the section it was made in; <em>Save now</em> sends a change at once.
+          foot of a section says whether your account has a change yet:
+          saving, saved, or not saved yet, kept in this browser and tried
+          again, naming the section it was made in; <em>Save now</em> sends a change at once.
+          While a change is on its way or waiting, or one made here
+          wasn&apos;t kept, the line stays in sight at the foot of the
+          screen as you scroll, and for a few seconds once a change is
+          saved.
           A section with a change not saved yet is marked in the list, and
           so is your avatar, in the site bar and the bottom bar, wherever
           the change was made.
@@ -284,8 +288,8 @@ export function YourSettings() {
           unpinned, hid or showed is kept, in your account&apos;s order
           with what was pinned here after it, and favorites merged this way
           leave out an app that&apos;s hidden; where both chose a start
-          board, or changed My board, the one your account had first is
-          kept, and the page says so. One waiting when you&apos;re signed out from
+          board, or changed My board, the one that reached your account
+          first is kept, and the page says so. One waiting when you&apos;re signed out from
           elsewhere is sent when you sign in there again.
         </P>
         <P>
