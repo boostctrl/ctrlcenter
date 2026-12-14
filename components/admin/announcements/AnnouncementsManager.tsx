@@ -63,10 +63,10 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
     basePath: "/admin/announcements",
     initialEdit,
     // ?add= (#735): a new announcement's editor opens; ?add=maintenance, a
-    // maintenance window's.
+    // maintenance window's, and ?add=incident an incident's (#968).
     initialAdd: initialAdd
-      ? initialAdd === "maintenance"
-        ? { seed: { kind: "status", value: { ...blankAnnouncement(newThemeId()), kind: "maintenance" } } }
+      ? initialAdd === "maintenance" || initialAdd === "incident"
+        ? { seed: { kind: "status", value: { ...blankAnnouncement(newThemeId()), kind: initialAdd } } }
         : {}
       : undefined,
     draftOf: (target) => {

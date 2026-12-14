@@ -217,6 +217,14 @@ describe("Announcements: one list (#589)", () => {
     expect(window.location.search).toBe("");
   });
 
+  // Jump to a setting's "Post an incident" (#968).
+  it("opens a new incident when the address asks for one", () => {
+    window.history.replaceState(null, "", "/admin/announcements?add=incident");
+    renderAnnouncements([], {}, undefined, "incident");
+    const editor = editorOf("New announcement");
+    expect(within(editor).getByRole("button", { name: "Incident" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("removes an announcement from its menu, after asking", async () => {
     const user = userEvent.setup();
     renderAnnouncements([

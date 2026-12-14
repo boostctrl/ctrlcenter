@@ -65,6 +65,9 @@ const SETTINGS: Row[] = [
   ["Confirmations before down", "alerts", "Alerts", "retries flapping failures threshold"],
   ["Site-wide banner", "announcements", null, "notice message top of page"],
   ["Maintenance windows", "announcements", null, "scheduled downtime mute alerts status page incident", "add=maintenance"],
+  // Posted as an announcement of its kind (#968): "incident note" found only
+  // the notes on past outages, on the status page, where none is posted.
+  ["Post an incident", "announcements", null, "outage down problem trouble note notice message announce tell visitors status page", "add=incident"],
   ["Coming up", "overview", null, "upcoming scheduled next maintenance certificates expiring soon"],
   ["Incident notes", "status", null, "outage outages note explain what happened downtime incident history"],
   ["Report", "webhooks", "Report", "inbound webhook events email apprise chat push poster facts synopsis subject prefix"],

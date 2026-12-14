@@ -71,6 +71,11 @@ here.
   under the figure called the ones not yet sent for download "Approved", so
   the two could disagree. Those rows now say Processing too, and a 4K
   request goes by its 4K copy, as Seerr counts it. (#1072)
+- **Searching the admin for an incident offers posting one**: "incident"
+  found the notes on past outages, which open the status page, where
+  nothing can be posted. **Post an incident** now opens a new announcement
+  with Incident chosen, as **Maintenance windows** does for maintenance.
+  (#968)
 - **The admin's search says why a page came up, and when there are more**:
   "sonarr" listed Inbound webhooks without a word about what it had to do
   with Sonarr, and "api key" listed six of 28 integrations as if they were

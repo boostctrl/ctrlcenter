@@ -65,6 +65,10 @@ describe("jump to a setting (#591)", () => {
     expect(searchJump("connect a service")[0]).toMatchObject({ href: "/admin/integrations?add=1" });
     expect(searchJump("add a theme")[0]).toMatchObject({ href: "/admin/themes?add=1" });
     expect(searchJump("maintenance windows")[0]).toMatchObject({ href: "/admin/announcements?add=maintenance" });
+    // #968: an incident is posted, where "incident note" found only the
+    // notes on past outages.
+    expect(searchJump("post an incident")[0]).toMatchObject({ where: "Announcements", href: "/admin/announcements?add=incident" });
+    for (const q of ["incident", "incident note", "outage"]) expect(labels(q), q).toContain("Post an incident");
     // A page is still the page.
     expect(searchJump("apps")[0]).toMatchObject({ label: "Apps", href: "/admin/apps" });
   });
