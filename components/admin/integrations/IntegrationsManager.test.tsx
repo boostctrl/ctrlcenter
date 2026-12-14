@@ -266,6 +266,71 @@ describe("Integrations: configuring (#586)", () => {
     expect(saves[1].upsert![0].apiKey).toBe(SECRET_PLACEHOLDER);
   });
 
+  // #975: a new key saved at once beside "✗ Invalid API key", so a typo took
+  // the integration down, with no way back to the key before.
+  describe("a new key the service turns down", () => {
+    let checks: { apiKey?: string; integration?: string }[];
+    const turnDown = (bad: string) => {
+      checks = [];
+      const fetchMock = vi.mocked(fetch);
+      const old = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (url, init) => {
+        if (url === "/api/monitor/test") {
+          const body = JSON.parse(String(init?.body));
+          checks.push(body);
+          return Response.json(body.apiKey === bad ? { ok: false, error: "Invalid API key" } : { ok: true, detail: "TrueNAS 25.04" });
+        }
+        return old(url, init);
+      });
+    };
+
+    it("isn't saved, says so loudly, and puts back the key before", async () => {
+      const user = userEvent.setup();
+      turnDown("typo-key");
+      mount();
+      await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+      const editor = editorOf("Configure NAS");
+      const key = within(editor).getByLabelText<HTMLInputElement>(/^API key/);
+      await user.type(key, "typo-key");
+      const alert = await within(editor).findByRole("alert", {}, { timeout: 2000 });
+      expect(alert.textContent).toBe("NAS refused the new key: Invalid API key. It isn't saved, so NAS is still read with the key before.Put back the key beforeSave it anyway");
+      expect(checks.at(-1)).toMatchObject({ integration: "nas", apiKey: "typo-key" });
+      expect(saves).toEqual([]);
+      within(editor).getByText("Couldn't save: NAS refused the new key (Invalid API key)");
+      await user.click(within(alert).getByRole("button", { name: "Put back the key before" }));
+      expect(key.value).toBe("");
+      expect(key.placeholder).toBe("Stored. Type to replace it");
+      expect(document.activeElement).toBe(key);
+      expect(within(editor).queryByRole("alert")).toBeNull();
+      await new Promise((r) => setTimeout(r, 800));
+      expect(saves).toEqual([]);
+    });
+
+    it("saves it when asked to all the same, and a key it takes at once", async () => {
+      const user = userEvent.setup();
+      turnDown("staged-key");
+      mount();
+      await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+      const editor = editorOf("Configure NAS");
+      const key = within(editor).getByLabelText<HTMLInputElement>(/^API key/);
+      await user.type(key, "staged-key");
+      const alert = await within(editor).findByRole("alert", {}, { timeout: 2000 });
+      await user.click(within(alert).getByRole("button", { name: "Save it anyway" }));
+      await waitFor(() => expect(saves).toHaveLength(1));
+      expect(saves[0].upsert![0]).toMatchObject({ id: "nas", apiKey: "staged-key" });
+      expect(within(editor).queryByRole("alert")).toBeNull();
+
+      await user.clear(key);
+      await user.type(key, "good-key");
+      await waitFor(() => expect(saves.at(-1)!.upsert![0]).toMatchObject({ apiKey: "good-key" }), { timeout: 2000 });
+      // A rename after it doesn't ask the service again.
+      const [asked, saved] = [checks.length, saves.length];
+      await user.type(within(editor).getByLabelText("Name"), " 2");
+      await waitFor(() => expect(saves).toHaveLength(saved + 1), { timeout: 2000 });
+      expect(checks).toHaveLength(asked);
+    });
+  });
+
   // #916: renaming the first of two Audiobookshelfs made the second
   // "Audiobookshelf", and a second rename meant for it hit the first.
   it("keeps another's numbered name when a rename would shift it", async () => {

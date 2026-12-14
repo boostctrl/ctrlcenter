@@ -34,6 +34,13 @@ here.
 - **A visitor's Favorites say so once**: signed out, My account's Favorites
   section had a group headed Favorites again right under its title. That
   group is now "Pinned apps". (#1066)
+- **A new key the service turns down isn't saved over the one that worked**:
+  an integration's settings saved a key as it was typed, so a typo in a new
+  one took the integration down, with "Saved" beside the test's "Invalid API
+  key" and no way back to the key before. A new key or password is now
+  checked with the service first: one it refuses isn't saved, the editor
+  says so where it was typed, and offers to put back the one before or save
+  the new one anyway. (#975)
 - **A short section of an item's settings leaves no empty stretch under
   it**: on a wider screen each section was held to a set height, so one with
   little in it, such as an integration's Alerts, sat over some 200px of

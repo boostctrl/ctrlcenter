@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type Ref } from "react";
 import type { MonitorSnapshot } from "@/lib/monitor";
-import { SECRET_PLACEHOLDER } from "@/lib/schema";
+import { SECRET_PLACEHOLDER, type Integration } from "@/lib/schema";
 import {
   GUARDS_NOTHING,
   SERVICE_META,
@@ -15,6 +15,7 @@ import {
   type ServiceId,
 } from "@/lib/services/ids";
 import { MAX_OFFLINE_ALLOWED } from "@/lib/services/unifi-devices";
+import { serviceTrouble } from "@/lib/service-errors";
 import { integrationPath } from "@/lib/admin-nav";
 import { moveIntegration, orderIntegrations } from "@/lib/integration-order";
 import { settingsCardId } from "@/lib/nav";
@@ -86,6 +87,7 @@ function SecretField({
   stored,
   hint,
   onChange,
+  ref,
 }: {
   label: string;
   value: string;
@@ -93,10 +95,12 @@ function SecretField({
   stored: boolean;
   hint?: string;
   onChange: (value: string) => void;
+  ref?: Ref<HTMLInputElement>;
 }) {
   const kept = value === SECRET_PLACEHOLDER;
   return (
     <TextField
+      ref={ref}
       label={label}
       // An environment reference is a name, not a secret: it reads as typed.
       type={isEnvReference(value) ? "text" : "password"}
@@ -107,6 +111,45 @@ function SecretField({
       hint={hint}
     />
   );
+}
+
+// The credentials a save may change, the ones a service can turn down.
+type SecretKey = "apiKey" | "password";
+const SECRET_KEYS: SecretKey[] = ["apiKey", "password"];
+// One typed in, as opposed to the stored one standing behind its
+// placeholder, nothing, or an environment variable's name.
+const typedIn = (v: string) => v !== "" && v !== SECRET_PLACEHOLDER && !isEnvReference(v);
+
+// What the form calls a credential: a key, or a password (as a key some
+// services call one).
+const secretWord = (type: ServiceId, field: SecretKey) =>
+  field === "apiKey" && !/password/i.test(SERVICE_META[type].keyLabel ?? "") ? "key" : "password";
+
+// What the service says when it turns down the sign-in a save would store
+// (#975): its words ("Invalid API key"), or null when it took it, couldn't
+// be reached, or the check couldn't run, none of which says the key is
+// wrong.
+async function signInRefused(i: Integration): Promise<string | null> {
+  try {
+    const res = await fetch("/api/monitor/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        service: i.type,
+        integration: i.id,
+        url: i.url,
+        username: i.username,
+        password: i.password,
+        apiKey: i.apiKey,
+        allowInsecureTls: i.allowInsecureTls,
+      }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: unknown } | null;
+    return body?.ok === false && typeof body.error === "string" && serviceTrouble(body.error) === "refused" ? body.error : null;
+  } catch {
+    return null;
+  }
 }
 
 // A service found on a server (#543) whose integration the admin chose to
@@ -195,6 +238,17 @@ export default function IntegrationsManager({
     .flatMap((g) => g.types)
     .filter((t) => !integrations.some((i) => i.type === t));
 
+  // A key or password the service turned down (#975): typed over the one
+  // stored, which autosave used to replace at once, so a typo took the
+  // integration down. It isn't stored; the editor says so, loudly, and
+  // offers the one before back. `sent` is what each integration's last
+  // save sent of its credentials, so one already taken isn't checked again,
+  // and `accepted` one the admin chose to save all the same.
+  const [refused, setRefused] = useState<{ id: string; field: SecretKey; value: string; error: string } | null>(null);
+  const sent = useRef<Record<string, Partial<Record<SecretKey, string>>>>({});
+  const accepted = useRef<{ id: string; field: SecretKey; value: string } | null>(null);
+  const secretInput = useRef<HTMLInputElement>(null);
+
   const editor = useItemEditor<IntegrationDraft>({
     basePath: "/admin/integrations",
     initialEdit,
@@ -211,8 +265,28 @@ export default function IntegrationsManager({
     untouched: (d) => JSON.stringify(integrationPayload(d)) === JSON.stringify(integrationPayload(blankIntegration(d.type))),
     validate: (d, target) => validateIntegration(d, target.kind === "new"),
     save: async (id, d, opts) => {
-      const next = integrationPayload(d);
+      let next = integrationPayload(d);
+      const field = SECRET_KEYS.find((k) => typedIn(next[k]) && next[k] !== sent.current[id]?.[k]);
+      const taken = (k: SecretKey) => accepted.current?.id === id && accepted.current.field === k && accepted.current.value === next[k];
+      if (field && !taken(field)) {
+        if (opts?.keepalive) {
+          // Leaving the page, with no time to ask the service: one it has
+          // turned down already stays out, and the rest is saved.
+          if (refused?.id === id && refused.field === field && refused.value === next[field]) {
+            next = { ...next, [field]: integrations.find((i) => i.id === id)?.[field] ?? "" };
+          }
+        } else {
+          const error = await signInRefused(next);
+          if (error) {
+            setRefused({ id, field, value: next[field], error });
+            const name = labels[id] ?? SERVICE_META[d.type].label;
+            throw new Error(`${name} refused the new ${secretWord(d.type, field)} (${error})`);
+          }
+        }
+      }
       await saveIntegrations({ upsert: [next] }, { keepalive: opts?.keepalive });
+      sent.current[id] = { apiKey: next.apiKey, password: next.password };
+      setRefused((r) => (r?.id === id ? null : r));
       // Another of its type named for it ("Audiobookshelf 2") keeps that
       // name when this rename would renumber it (#916). The server stores
       // it so, from what it holds; this copy follows suit.
@@ -439,6 +513,10 @@ export default function IntegrationsManager({
       (draft.type === "sonarr" || draft.type === "radarr") && inbound.enabled && inbound[draft.type].enabled;
     const place = ordered.findIndex((i) => i.id === draft.id);
     const swap = (by: number) => void move(place, place + by);
+    // The key or password the service turned down, while it's still the
+    // one in the field (#975), and what was stored before it.
+    const turnedDown = !isNew && refused?.id === draft.id && draft[refused.field] === refused.value ? refused : null;
+    const before = turnedDown ? (stored?.[turnedDown.field] ?? "") : "";
 
     const sections: EditorSection[] = [
       {
@@ -516,6 +594,7 @@ export default function IntegrationsManager({
                   onChange={(e) => set({ ...draft, username: e.target.value })}
                 />
                 <SecretField
+                  ref={secretInput}
                   label="Password"
                   value={draft.password}
                   stored={stored?.password === SECRET_PLACEHOLDER}
@@ -549,6 +628,7 @@ export default function IntegrationsManager({
               // The key and the user it belongs to (TrueNAS, #230).
               <div className="grid gap-4 @[520px]:grid-cols-2">
                 <SecretField
+                  ref={secretInput}
                   label={meta.keyLabel ?? "API key"}
                   value={draft.apiKey}
                   stored={stored?.apiKey === SECRET_PLACEHOLDER}
@@ -568,6 +648,7 @@ export default function IntegrationsManager({
               </div>
             ) : (
               <SecretField
+                ref={secretInput}
                 label={meta.keyLabel ?? "API key"}
                 value={draft.apiKey}
                 stored={stored?.apiKey === SECRET_PLACEHOLDER}
@@ -601,6 +682,44 @@ export default function IntegrationsManager({
                 checked={draft.allowInsecureTls}
                 onChange={(allowInsecureTls) => set({ ...draft, allowInsecureTls })}
               />
+            )}
+            {turnedDown && (
+              // Said where the key was typed, and at once (#975): the
+              // footer's "Couldn't save" was easy to miss beside it.
+              <div role="alert" className="rounded-lg border border-status-down/30 bg-status-down/10 px-3 py-2.5 text-sm text-ink-90">
+                <p className="[overflow-wrap:anywhere]">
+                  <strong className="font-semibold">
+                    {label} refused the new {secretWord(draft.type, turnedDown.field)}
+                  </strong>
+                  : {turnedDown.error.replace(/\.$/, "")}. It isn&apos;t saved
+                  {before !== "" ? `, so ${label} is still read with the ${secretWord(draft.type, turnedDown.field)} before` : ""}.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {before !== "" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        set({ ...draft, [turnedDown.field]: before });
+                        secretInput.current?.focus();
+                      }}
+                      className={`${buttonClasses("ghost", "sm")} min-h-11 md:min-h-0`}
+                    >
+                      Put back the {secretWord(draft.type, turnedDown.field)} before
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      accepted.current = { id: draft.id, field: turnedDown.field, value: turnedDown.value };
+                      editor.saveNow();
+                      secretInput.current?.focus();
+                    }}
+                    className={`${buttonClasses("ghost", "sm")} min-h-11 md:min-h-0`}
+                  >
+                    Save it anyway
+                  </button>
+                </div>
+              </div>
             )}
             <IntegrationTest
               service={draft.type}
