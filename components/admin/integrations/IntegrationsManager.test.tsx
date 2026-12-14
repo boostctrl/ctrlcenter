@@ -375,6 +375,38 @@ describe("Integrations: configuring (#586)", () => {
       within(editor).getByText("Saved");
     });
 
+    // Each autosave and Close asked the service again about a key it had
+    // turned down, another failed sign-in each time, and leaving for another
+    // page dropped the rename typed beside it.
+    it("doesn't ask again about a key turned down, and saves the rest when the page is left", async () => {
+      const user = userEvent.setup();
+      turnDown("typo-key");
+      const view = mount();
+      await user.click(screen.getByRole("button", { name: "Configure NAS" }));
+      const editor = editorOf("Configure NAS");
+      await user.type(within(editor).getByLabelText<HTMLInputElement>(/^API key/), "typo-key");
+      await within(editor).findByRole("button", { name: "Save it anyway" }, { timeout: 2000 });
+      expect(checks).toHaveLength(1);
+      await user.type(within(editor).getByLabelText("Name"), " 2");
+      await within(editor).findByText("Couldn't save: NAS refused the new key (Invalid API key)", {}, { timeout: 2000 });
+      expect(checks).toHaveLength(1);
+      expect(saves).toEqual([]);
+      // Asked about another service, it's asked again.
+      const url = within(editor).getByLabelText("URL");
+      await user.clear(url);
+      await user.type(url, "https://nas2.lan");
+      await waitFor(() => expect(checks).toHaveLength(2), { timeout: 2000 });
+      expect(checks[1]).toMatchObject({ url: "https://nas2.lan", apiKey: "typo-key" });
+      expect(within(editor).getByRole("button", { name: "Save it anyway" })).toBeTruthy();
+
+      // Back to another page: the rename and address are kept, the key
+      // before stays, and the service isn't asked again.
+      view.unmount();
+      await waitFor(() => expect(saves).toHaveLength(1));
+      expect(saves[0].upsert![0]).toMatchObject({ id: "nas", name: "NAS 2", url: "https://nas2.lan", apiKey: SECRET_PLACEHOLDER });
+      expect(checks).toHaveLength(2);
+    });
+
     // A slow refusal of a part-typed key landed beside the whole one: the
     // footer said "Couldn't save", and nothing saved the key now typed.
     it("saves the key typed on while a part of it was being checked", async () => {
@@ -851,6 +883,23 @@ describe("Integrations: a key typed into a new one by hand", () => {
     expect(checks).toHaveLength(1);
     expect(saves).toEqual([{ upsert: [expect.objectContaining({ id: "portainer", apiKey: "typo" })] }]);
     expect(screen.queryByRole("region", { name: "Connect a service" })).toBeNull();
+  });
+
+  it("doesn't ask again about a key turned down for the same service", async () => {
+    const user = userEvent.setup();
+    answering(() => ({ ok: false, error: "Invalid API key" }));
+    mount();
+    const editor = await fillIn(user, "typo");
+    await within(editor).findByRole("button", { name: "Add it anyway" });
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await within(editor).findByText("Couldn't add: Portainer refused the key (Invalid API key)");
+    expect(checks).toHaveLength(1);
+    // Another address is another question.
+    await user.type(within(editor).getByLabelText("URL"), "/");
+    await user.click(within(editor).getByRole("button", { name: "Connect" }));
+    await within(editor).findByRole("button", { name: "Add it anyway" });
+    expect(checks).toHaveLength(2);
+    expect(saves).toEqual([]);
   });
 
   it("stops saying so once the key is changed, and adds one the service takes", async () => {

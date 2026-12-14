@@ -153,8 +153,9 @@ async function signInRefused(i: Integration): Promise<string | null> {
   }
 }
 
-// Which service a new one's check asked, and as whom (#1083).
-const askedOf = (d: IntegrationDraft) => JSON.stringify([d.type, d.url.trim(), d.username]);
+// Which service a check asked, and as whom (#1083): a refusal stands for
+// that sign-in alone.
+const askedOf = (d: Pick<Integration, "type" | "url" | "username">) => JSON.stringify([d.type, d.url.trim(), d.username]);
 
 // A service found on a server (#543) whose integration the admin chose to
 // set up: its type, address and name, to start a new one from.
@@ -249,9 +250,32 @@ export default function IntegrationsManager({
   // save sent of its credentials, so one already taken isn't checked again,
   // and `accepted` one the admin chose to save all the same. A new one,
   // filled in by hand, is asked the same before it's added (#1083), under
-  // its draft's blank id, and its refusal is said while the form still
-  // asks the same service with it.
-  const [refused, setRefused] = useState<{ id: string; field: SecretKey; value: string; error: string; asked?: string } | null>(null);
+  // its draft's blank id. A refusal is said while the form still asks the
+  // same service with it, as whom it asked, and isn't asked again then:
+  // each ask is another failed sign-in, and qBittorrent shuts an address
+  // out after five. Kept in a ref too, for a save that runs before the next
+  // render (the page going away).
+  type Refusal = { id: string; field: SecretKey; value: string; error: string; asked: string };
+  const [refused, setRefusedState] = useState<Refusal | null>(null);
+  const refusedRef = useRef<Refusal | null>(null);
+  const setRefused = (next: Refusal | null | ((r: Refusal | null) => Refusal | null)) => {
+    refusedRef.current = typeof next === "function" ? next(refusedRef.current) : next;
+    setRefusedState(refusedRef.current);
+  };
+  // What the service already said of this sign-in, if it turned it down.
+  const knownRefusal = (id: string, field: SecretKey, i: Integration) => {
+    const r = refusedRef.current;
+    return r && r.id === id && r.field === field && r.value === i[field] && r.asked === askedOf(i) ? r.error : null;
+  };
+  // Whether the page is still here to say a refusal: a save can finish
+  // after it's gone (Back to another page).
+  const present = useRef(true);
+  useEffect(() => {
+    present.current = true;
+    return () => {
+      present.current = false;
+    };
+  }, []);
   const sent = useRef<Record<string, Partial<Record<SecretKey, string>>>>({});
   const accepted = useRef<{ id: string; field: SecretKey; value: string } | null>(null);
   const secretInput = useRef<HTMLInputElement>(null);
@@ -281,16 +305,16 @@ export default function IntegrationsManager({
       const field = SECRET_KEYS.find((k) => typedIn(next[k]) && next[k] !== sent.current[id]?.[k]);
       const taken = (k: SecretKey) => accepted.current?.id === id && accepted.current.field === k && accepted.current.value === next[k];
       if (field && !taken(field)) {
-        if (opts?.keepalive) {
-          // Leaving the page, with no time to ask the service: one it has
-          // turned down already stays out, and the rest is saved.
-          if (refused?.id === id && refused.field === field && refused.value === next[field]) {
+        // Leaving the page, with no time to ask the service, one not asked
+        // about yet is saved as typed.
+        const error = knownRefusal(id, field, next) ?? (opts?.keepalive ? null : await signInRefused(next));
+        if (error) {
+          if (opts?.leaving || !present.current) {
+            // The editor is gone and can't say so: the key before stays in
+            // use, and the rest is saved, a rename not lost with it.
             next = { ...next, [field]: integrations.find((i) => i.id === id)?.[field] ?? "" };
-          }
-        } else {
-          const error = await signInRefused(next);
-          if (error) {
-            setRefused({ id, field, value: next[field], error });
+          } else {
+            setRefused({ id, field, value: next[field], error, asked: askedOf(next) });
             const name = labels[id] ?? SERVICE_META[d.type].label;
             throw new Error(`${name} refused the new ${secretWord(d.type, field)} (${error})`);
           }
@@ -319,7 +343,7 @@ export default function IntegrationsManager({
         const field = SECRET_KEYS.find((k) => typedIn(typed[k]));
         const taken = accepted.current?.id === d.id && accepted.current.field === field && accepted.current.value === typed[field];
         if (field && !taken) {
-          const error = await signInRefused(typed);
+          const error = knownRefusal(d.id, field, typed) ?? (await signInRefused(typed));
           if (error) {
             setRefused({ id: d.id, field, value: typed[field], error, asked: askedOf(d) });
             const name = typed.name || SERVICE_META[d.type].label;
@@ -546,13 +570,9 @@ export default function IntegrationsManager({
     const swap = (by: number) => void move(place, place + by);
     // The key or password the service turned down, while it's still the
     // one in the field (#975), and what was stored before it. A new one's
-    // (#1083), while the form asks the same service with it.
+    // (#1083) too. Either while the form asks the same service with it.
     const turnedDown =
-      refused?.id === draft.id &&
-      draft[refused.field] === refused.value &&
-      (refused.asked === undefined || refused.asked === askedOf(draft))
-        ? refused
-        : null;
+      refused?.id === draft.id && draft[refused.field] === refused.value && refused.asked === askedOf(draft) ? refused : null;
     const before = turnedDown && !isNew ? (stored?.[turnedDown.field] ?? "") : "";
 
     const sections: EditorSection[] = [

@@ -45,7 +45,10 @@ export type ItemEditorOptions<D> = {
   // Why a draft can't be stored, or null.
   validate: (draft: D, target: Target) => string | null;
   // Store an existing item's draft. Rejects with a message to show.
-  save: (id: string, draft: D, opts?: { keepalive?: boolean }) => Promise<void>;
+  // `leaving`: the editor is gone (the page left), so nothing can be said
+  // to the admin and what can be stored is; `keepalive`: and the request
+  // has to outlive the page.
+  save: (id: string, draft: D, opts?: { keepalive?: boolean; leaving?: boolean }) => Promise<void>;
   // Add a new item; resolves with its id. `reopen` keeps its editor open on
   // the item as stored (a push check's address only exists once it is).
   add: (draft: D) => Promise<{ id: string; reopen?: { section?: string } }>;
@@ -410,7 +413,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     };
     const onPageHide = () => {
       const s = storable();
-      if (s) void opts.current.save(s.id, s.draft, { keepalive: true }).catch(() => undefined);
+      if (s) void opts.current.save(s.id, s.draft, { keepalive: true, leaving: true }).catch(() => undefined);
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     window.addEventListener("pagehide", onPageHide);
@@ -423,7 +426,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       // The page was left by a route the guard doesn't see (Back to another
       // page): what can be stored still is.
       const s = inFlight.current ? null : storable();
-      if (s) void opts.current.save(s.id, s.draft).catch(() => undefined);
+      if (s) void opts.current.save(s.id, s.draft, { leaving: true }).catch(() => undefined);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
