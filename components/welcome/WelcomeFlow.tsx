@@ -96,6 +96,8 @@ function Flow({
     "done",
   ].filter((s): s is StepId => Boolean(s));
   const [at, setAt] = useState<StepId>(steps[0]);
+  // Whether the steps were skipped, for the last screen's words (#1035).
+  const [skipped, setSkipped] = useState(false);
   const [passkeys, setPasskeys] = useState(0);
   const { favorites } = useFavorites();
   const index = steps.indexOf(at);
@@ -142,7 +144,7 @@ function Flow({
     heading.current?.focus();
   }, [at]);
 
-  if (at === "done") return <Done name={name} heading={heading} passkeys={passkeys} askName={askName} />;
+  if (at === "done") return <Done name={name} heading={heading} passkeys={passkeys} askName={askName} skipped={skipped} />;
 
   const frame = (title: string, blurb: ReactNode, body: ReactNode, footer: ReactNode) => (
     <section aria-labelledby="welcome-step" className="glass-card flex w-full max-w-2xl flex-col gap-6 p-6 sm:p-8">
@@ -162,7 +164,13 @@ function Flow({
         </span>
         {/* The password comes first and can't be skipped; the rest can. */}
         {at !== "password" && (
-          <button type="button" onClick={() => setAt("done")} className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-medium whitespace-nowrap text-ink-70 underline underline-offset-4 hover:text-fg md:min-h-0">
+          <button
+            type="button"
+            onClick={() => {
+              setSkipped(true);
+              setAt("done");
+            }}
+            className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-medium whitespace-nowrap text-ink-70 underline underline-offset-4 hover:text-fg md:min-h-0">
             Skip the rest
           </button>
         )}
@@ -350,12 +358,15 @@ function Done({
   heading,
   passkeys,
   askName,
+  skipped = false,
 }: {
   name: string;
   heading: React.RefObject<HTMLHeadingElement | null>;
   passkeys: number;
   // The account's id, when it has no display name to greet it by.
   askName: string | null;
+  // Reached by Skip the rest, where "everything you chose" was untrue.
+  skipped?: boolean;
 }) {
   const { favorites } = useFavorites();
   const router = useRouter();
@@ -394,7 +405,9 @@ function Done({
         <p className="text-sm leading-relaxed text-ink-70">
           {favorites.length > 0 ? `${favorites.length === 1 ? "1 favorite" : `${favorites.length} favorites`} pinned. ` : ""}
           {passkeys > 0 ? "Your passkey signs you in. " : ""}
-          Everything you chose here, and more, is on the My account page.
+          {skipped
+            ? "What you skipped, and more, is on the My account page, whenever you want it."
+            : "Everything you chose here, and more, is on the My account page."}
         </p>
       </div>
       {askName && <NameField id={askName} givenRef={nameGivenRef} />}

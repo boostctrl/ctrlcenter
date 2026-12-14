@@ -134,6 +134,9 @@ describe("the welcome (#644)", () => {
     await user.click(screen.getByRole("button", { name: "Skip the rest" }));
     expect(heading()).toBe("You're set, Sam");
     expect(sent.some((s) => s.url === "/api/account/welcome")).toBe(true);
+    // Nothing was chosen, so it doesn't say "everything you chose" (#1035).
+    expect(screen.getByText(/What you skipped, and more, is on the My account page/)).toBeTruthy();
+    expect(screen.queryByText(/Everything you chose here/)).toBeNull();
   });
 
   // #1062: signed in, the greeting uses the display name alone, and the

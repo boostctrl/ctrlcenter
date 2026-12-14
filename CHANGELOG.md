@@ -14,6 +14,10 @@ here.
 
 ### Fixed
 
+- **A skipped welcome's last screen fits it**: after **Skip the rest**, the
+  welcome ended on "Everything you chose here, and more, is on the My account
+  page", though nothing had been chosen. It now says what you skipped is
+  there, whenever you want it. (#1035)
 - **A visitor's Favorites say so once**: signed out, My account's Favorites
   section had a group headed Favorites again right under its title. That
   group is now "Pinned apps". (#1066)
