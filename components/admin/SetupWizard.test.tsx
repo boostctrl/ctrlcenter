@@ -121,11 +121,17 @@ describe("SetupWizard", () => {
     const { resolveThemeGallery } = await import("@/lib/theme");
     const packs = resolveThemeGallery([]).map((r) => r.pack);
     render(<SetupWizard settings={{ ...settings, setupStep: 4 }} packs={packs} twoFactorEnabled={false} />);
-    const order = (el: Element) => Number((el as HTMLElement).style.getPropertyValue("--o"));
+    // In the page's own order, not placed by CSS: a screen reader read it
+    // before all sixteen themes (WCAG 1.3.2).
     const preview = () => document.querySelector("[data-setup-preview]")!;
+    const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const tiles = screen.getAllByRole("radio");
     // Default, first: after the first row of two.
-    expect(order(preview())).toBe(3);
+    expect(before(tiles[1], preview())).toBe(true);
+    expect(before(preview(), tiles[2])).toBe(true);
+    // First on a wider screen, by its order alone.
+    expect(preview().className).toContain("sm:order-first");
+    expect(tiles.every((t) => !/(^|\s)(sm:)?order-/.test(t.className))).toBe(true);
     // The tile pressed was 600px down; with the preview gone from above it,
     // it would be 80px down: the page follows it back.
     const tile = tiles[5];
@@ -140,10 +146,26 @@ describe("SetupWizard", () => {
       scrolled.push(y ?? x);
     }) as typeof window.scrollBy);
     await user.click(tile);
-    expect(order(tiles[4])).toBeLessThan(order(preview()));
-    expect(order(tiles[5])).toBeLessThan(order(preview()));
-    expect(order(tiles[6])).toBeGreaterThan(order(preview()));
+    expect(before(tiles[4], preview())).toBe(true);
+    expect(before(tiles[5], preview())).toBe(true);
+    expect(before(preview(), tiles[6])).toBe(true);
+    // The same tiles, not drawn again.
+    expect(screen.getAllByRole("radio")).toEqual(tiles);
     expect(scrolled[0]).toBe(-520);
+  });
+
+  // A last tile alone in its row has the preview after it.
+  it("places the preview after a last tile alone in its row", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const { resolveThemeGallery } = await import("@/lib/theme");
+    const packs = resolveThemeGallery([]).map((r) => r.pack).slice(0, 5);
+    render(<SetupWizard settings={{ ...settings, setupStep: 4 }} packs={packs} twoFactorEnabled={false} />);
+    const radios = screen.getAllByRole("radio");
+    await user.click(radios[4]);
+    const group = screen.getByRole("radiogroup", { name: "Theme" });
+    expect(group.lastElementChild?.hasAttribute("data-setup-preview")).toBe(true);
+    expect(group.lastElementChild?.previousElementSibling).toBe(radios[4]);
   });
 
   // #964: a fresh install names no theme, though it wears Default; finishing

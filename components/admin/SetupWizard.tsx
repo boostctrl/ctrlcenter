@@ -8,7 +8,7 @@
 // (settings.setupStep), so a reload or a sign-out resumes there (#681).
 // Finishing or skipping records settings.setupComplete and the setup never
 // shows again.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
 import { alertChannelSchema, ALERT_TYPES, type AlertType } from "@/lib/schema";
@@ -567,7 +567,10 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
   // On a phone the preview sits under the picked tile's row, two tiles to a
   // row, where it's seen after a tap (#792): above the grid, it was two
   // screens up from a tile near the end. Wider, it's above the grid, as the
-  // whole grid fits beside it on the screen.
+  // whole grid fits beside it on the screen. It follows that row in the page
+  // too, after the row's last tile or a last tile alone in its row, so a
+  // screen reader reaches it after the theme it shows, not before all of
+  // them (WCAG 1.3.2).
   const at = packs.findIndex((p) => packKey(p) === chosen);
   const rowEnd = Math.min(packs.length - 1, at - (at % 2) + 1);
   // The tile pressed, held where it was as the preview moves from a row
@@ -640,46 +643,45 @@ function ThemeStep({ settings, onSave, packs }: StepProps & { packs: ThemePack[]
       <Hint>The look everyone sees. Visitors can still pick their own in their settings.</Hint>
       {!picked && <p className="text-sm text-ink-60">Pick one to see it, dark and light.</p>}
       <div role="radiogroup" aria-label="Theme" {...radios.props} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {/* The chosen theme as the dashboard would wear it (#686): its
-            design, scene, colors and fonts, dark and light. First in the
-            grid, and placed by its order: after the picked tile's row on a
-            phone, first when wider. */}
-        {picked && (
-          <div
-            data-setup-preview
-            style={{ "--o": rowEnd * 2 + 1 } as CSSProperties}
-            className="order-(--o) col-span-2 grid gap-2 sm:order-first sm:col-span-3 sm:mb-2 sm:grid-cols-2"
-          >
-            <PackPreview pack={picked} mode="dark" />
-            <PackPreview pack={picked} mode="light" />
-          </div>
-        )}
-        {packs.map((p, i) => (
-          <button
-            key={packKey(p)}
-            type="button"
-            data-rove-item
-            role="radio"
-            aria-checked={chosen === packKey(p)}
-            data-pack={packKey(p)}
-            onClick={(e) => {
-              pressed.current = { key: packKey(p), top: e.currentTarget.getBoundingClientRect().top };
-              setChosen(packKey(p));
-            }}
-            style={{ "--o": i * 2 } as CSSProperties}
-            className={`order-(--o) flex flex-col gap-2 rounded-xl border p-2 text-left text-sm transition-colors sm:order-none ${
-              chosen === packKey(p) ? "border-[var(--accent-from)] ring-2 ring-[var(--accent-from)]/40" : "border-fg/10 hover:border-fg/30"
-            }`}
-          >
-            {/* Each mode's card in its design over its scene, as the
-                admin's gallery shows them. */}
-            <span aria-hidden className="grid grid-cols-2 gap-1">
-              <ThemeTile design={packDesign(p, true)} scene={packScene(p, true)} colors={p.dark} mode="dark" />
-              <ThemeTile design={packDesign(p, false)} scene={packScene(p, false)} colors={p.light} mode="light" />
-            </span>
-            <span className="font-medium text-ink-80">{p.name}</span>
-          </button>
-        ))}
+        {packs.flatMap((p, i) => {
+          const tile = (
+            <button
+              key={packKey(p)}
+              type="button"
+              data-rove-item
+              role="radio"
+              aria-checked={chosen === packKey(p)}
+              data-pack={packKey(p)}
+              onClick={(e) => {
+                pressed.current = { key: packKey(p), top: e.currentTarget.getBoundingClientRect().top };
+                setChosen(packKey(p));
+              }}
+              className={`flex flex-col gap-2 rounded-xl border p-2 text-left text-sm transition-colors ${
+                chosen === packKey(p) ? "border-[var(--accent-from)] ring-2 ring-[var(--accent-from)]/40" : "border-fg/10 hover:border-fg/30"
+              }`}
+            >
+              {/* Each mode's card in its design over its scene, as the
+                  admin's gallery shows them. */}
+              <span aria-hidden className="grid grid-cols-2 gap-1">
+                <ThemeTile design={packDesign(p, true)} scene={packScene(p, true)} colors={p.dark} mode="dark" />
+                <ThemeTile design={packDesign(p, false)} scene={packScene(p, false)} colors={p.light} mode="light" />
+              </span>
+              <span className="font-medium text-ink-80">{p.name}</span>
+            </button>
+          );
+          if (!picked || i !== rowEnd) return [tile];
+          // The chosen theme as the dashboard would wear it (#686): its
+          // design, scene, colors and fonts, dark and light. Keyed the same
+          // after any row, so it's moved rather than drawn again; first when
+          // wider, by its order alone.
+          return [
+            tile,
+            <div key="preview" data-setup-preview className="col-span-2 grid gap-2 sm:order-first sm:col-span-3 sm:mb-2 sm:grid-cols-2">
+              <PackPreview pack={picked} mode="dark" />
+              <PackPreview pack={picked} mode="light" />
+            </div>,
+          ];
+        })}
       </div>
     </StepForm>
   );
