@@ -550,6 +550,9 @@ describe("Integrations: connecting (#586)", () => {
     expect(within(editor).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Connectionphotos.lan", "AlertsNone to set", "TileOn no board"]);
     await user.click(within(editor).getByRole("tab", { name: /^Alerts/ }));
     expect(within(editor).getByText(/Immich reports nothing here to alert on/)).toBeTruthy();
+    // As tall as its hint or the tabs beside it, not a set height over an
+    // empty stretch.
+    expect(within(editor).getByRole("tabpanel").className).not.toMatch(/min-h-/);
   });
 
   it("lists services by kind, downloads last, and opens on the first not connected (#876)", async () => {

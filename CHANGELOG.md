@@ -34,6 +34,11 @@ here.
 - **A visitor's Favorites say so once**: signed out, My account's Favorites
   section had a group headed Favorites again right under its title. That
   group is now "Pinned apps". (#1066)
+- **A short section of an item's settings leaves no empty stretch under
+  it**: on a wider screen each section was held to a set height, so one with
+  little in it, such as an integration's Alerts, sat over some 200px of
+  nothing above the Save line. A section is now as tall as what it holds, or
+  the list of sections beside it. (#916)
 - **A screen reader meets a board's integration tiles one by one**: signed
   out, where a tile is no link, the tiles side by side were read as one run
   of text, with nothing to say where one ended. Each is now a group under

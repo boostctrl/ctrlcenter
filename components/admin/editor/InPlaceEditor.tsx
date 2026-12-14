@@ -190,12 +190,15 @@ export default function InPlaceEditor({
             );
           })}
         </div>
+        {/* As tall as what it holds, or the sections beside it: a set
+            height left a short section over an empty stretch (#916: an
+            integration's Alerts, a hint over some 200px of nothing). */}
         <div
           id={`${uid}-pane`}
           role="tabpanel"
           aria-labelledby={`${uid}-tab-${current.id}`}
           data-editor-pane
-          className="flex min-w-0 flex-1 flex-col gap-4 @[680px]:min-h-[17rem]"
+          className="flex min-w-0 flex-1 flex-col gap-4"
         >
           {current.content}
         </div>
