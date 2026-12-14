@@ -537,6 +537,9 @@ describe("a change that hasn't reached the account", () => {
     expect(again.container.querySelectorAll("[data-unsaved]")).toHaveLength(2);
     expect(siteMenu().textContent).toContain("a change not saved to your account yet");
     expect(screen.getByRole("link", { name: /^My account/ }).textContent).toContain("a change not saved to your account yet");
+    // In one piece of text with the label: a part of its own in the tab's
+    // column was read "My account , a change not saved…".
+    expect(within(screen.getByRole("link", { name: /^My account/ })).getByText("My account, a change not saved to your account yet").className).toContain("sr-only");
   });
 
   it("isn't marked while a change is only on its way, nor for a visitor", () => {

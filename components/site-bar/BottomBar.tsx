@@ -89,9 +89,20 @@ function Tab({
       ) : (
         <Glyph name={glyph} size={22} />
       )}
-      {label}
-      {unread ? <span className="sr-only">, {unreadWords(unread)} notifications</span> : null}
-      {unsaved ? <span className="sr-only">{UNSAVED_WORDS}</span> : null}
+      {/* What a screen reader hears beyond the label goes in one piece of
+          text with it: a part of its own in this column of the tab is read
+          with a space before its comma ("My account , a change not
+          saved…"). */}
+      {unread || unsaved ? (
+        <>
+          <span aria-hidden="true">{label}</span>
+          <span className="sr-only">
+            {`${label}${unread ? `, ${unreadWords(unread)} notifications` : ""}${unsaved ? UNSAVED_WORDS : ""}`}
+          </span>
+        </>
+      ) : (
+        label
+      )}
     </Link>
   );
 }

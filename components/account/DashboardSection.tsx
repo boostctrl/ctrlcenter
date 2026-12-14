@@ -27,10 +27,11 @@ export type AccountWidget = { id: string; name: string };
 
 // What a change the account must have says when it didn't get there
 // (#654): it stays in this browser, and the server still draws the old.
-// A page in step with the account sends it again itself, as its save line
-// says (#1058); one that isn't can't.
+// A page in step with the account sends it again itself, and its save
+// line says so (#1058, #1043), so the row says nothing more: a second red
+// line offline, "Not saved to your account yet: it's kept here", repeated
+// the save line in more alarming words. One that isn't in step can't.
 const NOT_SAVED = "Couldn't save that to your account. Try again in a moment.";
-const NOT_SAVED_YET = "Not saved to your account yet: it's kept here and sent when it can be.";
 
 // A save's outcome, shown under its row until the next one, or until the
 // account has it after all (#1058).
@@ -43,7 +44,7 @@ function useSaveNote() {
   }, [state]);
   const track = (saved: Promise<boolean>) =>
     saved.then((ok) => {
-      setNote(ok ? "" : state === "off" ? NOT_SAVED : NOT_SAVED_YET);
+      setNote(ok || state !== "off" ? "" : NOT_SAVED);
       return ok;
     });
   return { note, track };

@@ -45,6 +45,8 @@ type Options = Partial<AccountView> & {
   notifications?: NotificationChoices;
   // The keys the page-load script found a change made here wasn't kept for.
   replaced?: string[];
+  // The account's copy didn't come with the page, so it doesn't sync.
+  unsynced?: boolean;
 };
 let sent: { url: string; method: string; body: unknown }[];
 
@@ -60,7 +62,7 @@ afterEach(() => {
   delete window.__ccAccountPrefs;
 });
 
-const mount = ({ passkeys = [], section, visitor, tokenList = [], notifications, replaced, ...over }: Options = {}) => {
+const mount = ({ passkeys = [], section, visitor, tokenList = [], notifications, replaced, unsynced, ...over }: Options = {}) => {
   sent = [];
   vi.stubGlobal(
     "fetch",
@@ -96,7 +98,7 @@ const mount = ({ passkeys = [], section, visitor, tokenList = [], notifications,
   };
   // The page-load script's word that this browser holds the account's
   // copy (#637), so the page syncs.
-  if (!visitor) {
+  if (!visitor && !unsynced) {
     window.__ccAccountPrefs = { id: account.id, values: readLocalPrefs(), state: "ok", ...(replaced ? { replaced: true, replacedKeys: replaced } : {}) };
   }
   return render(
@@ -376,6 +378,9 @@ describe("My account: one page for your own settings (#638)", () => {
     await waitFor(() => bar.getByText(/Not saved to your account yet: a change to Preferences, kept in this browser/), { timeout: 3000 });
     screen.getByText("Not saved to your account yet");
     expect(tab(/^Preferences/).textContent).toContain(", a change not saved to your account yet");
+    // In one piece of text with the summary, not a part of its own, which
+    // a browser read with a space before its comma.
+    expect(within(tab(/^Preferences/)).getByText(/^\S.*, a change not saved to your account yet$/).className).toContain("sr-only");
     expect(tab(/^Look/).textContent).not.toContain("not saved");
     // Offline, that's said plainly, not as a fault.
     const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
@@ -567,29 +572,39 @@ describe("My account: one page for your own settings (#638)", () => {
     dash.getByRole("button", { name: "Make my board" });
   });
 
-  it("sends My board to the account even when the page isn't syncing, and says when it couldn't (#654)", async () => {
+  it("sends My board to the account, and leaves a change that waits to the save line (#654, #1058)", async () => {
     const user = userEvent.setup();
     mount({ section: "dashboard" });
     const dash = within(panel("Your dashboard"));
-    // The page isn't syncing (no account copy came with it): the key goes
-    // on its own.
     await user.click(dash.getByRole("button", { name: "Make my board" }));
     expect(sent.at(-1)).toMatchObject({ url: "/api/account/prefs", method: "PATCH", body: { values: { "ctrlcenter:dashboard": expect.stringContaining('"mine":[]') } } });
     expect(dash.queryByRole("alert")).toBeNull();
-    // The account can't be reached: it says so.
+    // The account can't be reached: it's sent again with the rest, and the
+    // save line says so. The try-out found a second red line under the row
+    // saying the same in more alarming words.
     vi.mocked(fetch).mockImplementation(async () => Response.json({ error: "down" }, { status: 503 }));
     await user.selectOptions(dash.getByRole("combobox", { name: "Widget to add to My board" }), "Media");
     await user.click(dash.getAllByRole("button", { name: "Add" }).at(-1)!);
-    // It's sent again with the rest, as the save line says (#1058)…
-    expect(dash.getByRole("alert").textContent).toBe("Not saved to your account yet: it's kept here and sent when it can be.");
-    // …and the note goes once the account has it.
+    await waitFor(() =>
+      expect(dash.getByRole("status").textContent).toBe("Not saved to your account yet: a change to your dashboard, kept in this browser, and sent when it can be")
+    );
+    expect(dash.queryByRole("alert")).toBeNull();
     vi.mocked(fetch).mockImplementation(async () => Response.json({ ok: true }));
     const saveNow = within(document.getElementById("you-panel-dashboard")!).getByRole("button", { name: "Save now" });
     // Offered while a change waits, and held once it's sent (#1049).
     expect(saveNow.getAttribute("aria-disabled")).toBe("false");
     await user.click(saveNow);
-    await waitFor(() => expect(dash.queryByRole("alert")).toBeNull());
     await waitFor(() => expect(saveNow.getAttribute("aria-disabled")).toBe("true"));
+  });
+
+  it("sends My board on its own when the page isn't syncing, and says when it couldn't (#654)", async () => {
+    const user = userEvent.setup();
+    mount({ section: "dashboard", unsynced: true });
+    const dash = within(panel("Your dashboard"));
+    vi.mocked(fetch).mockImplementation(async () => Response.json({ error: "down" }, { status: 503 }));
+    await user.click(dash.getByRole("button", { name: "Make my board" }));
+    // Nothing sends it again from this page: the row says so.
+    await waitFor(() => expect(dash.getByRole("alert").textContent).toBe("Couldn't save that to your account. Try again in a moment."));
   });
 
   it("gives a favorite's description two lines on a phone (#984)", () => {

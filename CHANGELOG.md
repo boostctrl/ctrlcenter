@@ -29,6 +29,9 @@ here.
   a long list of results kept still while the arrows moved past its bottom,
   so the result Enter would open was out of sight. The list now scrolls to
   it, and a screen reader knows the list is reached from the search field.
+- **A screen reader reads the bottom bar's My account tab in one go**: with
+  notifications waiting, it heard "My account , 3 new notifications", a
+  stray pause before the comma. (#1043)
 - **Favorites pinned on two devices are both kept**: an app pinned on one
   device while it was offline, or on a page closed before it went,
   disappeared from Favorites when another device had pinned a different

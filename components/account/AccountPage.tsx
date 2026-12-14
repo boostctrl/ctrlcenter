@@ -9,6 +9,7 @@ import ReauthDialog from "@/components/admin/ReauthDialog";
 import Sessions from "@/components/admin/Sessions";
 import ApiTokens from "@/components/admin/ApiTokens";
 import ProfileCard, { NAME_OFFLINE } from "@/components/account/ProfileCard";
+import { UNSAVED_WORDS } from "@/components/site-bar/Unsaved";
 import { buttonClasses } from "@/lib/buttons";
 import { signOut } from "@/lib/sign-out";
 import { secondFactorSummary } from "@/lib/sign-in-summary";
@@ -433,8 +434,18 @@ function Account({ account, section: asked, apps, boards = [], groups = [], widg
               <span>{s.label}</span>
               <span className="flex min-h-[1.25rem] items-center gap-1.5 text-[0.8125rem] font-normal text-ink-60">
                 {(s.warn || notSaved.has(s.id)) && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-status-warning-mark" />}
-                {s.summary}
-                {notSaved.has(s.id) && <span className="sr-only">, a change not saved to your account yet</span>}
+                {/* One piece of text for a screen reader, the summary and
+                    what's not saved: a part of its own in this row was read
+                    with a space before its comma ("Look The site's theme ,
+                    a change…"). */}
+                {notSaved.has(s.id) ? (
+                  <>
+                    <span aria-hidden="true">{s.summary}</span>
+                    <span className="sr-only">{s.summary ? `${s.summary}${UNSAVED_WORDS}` : UNSAVED_WORDS.replace(/^, /, "")}</span>
+                  </>
+                ) : (
+                  s.summary
+                )}
               </span>
             </button>
           ))}
