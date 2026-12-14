@@ -71,6 +71,11 @@ here.
   under the figure called the ones not yet sent for download "Approved", so
   the two could disagree. Those rows now say Processing too, and a 4K
   request goes by its 4K copy, as Seerr counts it. (#1072)
+- **The admin's search says why a page came up, and when there are more**:
+  "sonarr" listed Inbound webhooks without a word about what it had to do
+  with Sonarr, and "api key" listed six of 28 integrations as if they were
+  all. A page found by what it's for now says that under its name, and a
+  list that stops short says how many more matched. (#875)
 - **A keyword or JSON check says why it's down**: one whose word wasn't on
   the page, or whose query didn't match, read "Down · HTTP 200" on Admin →
   Monitors, the status page and the Overview, and its outage log and alert

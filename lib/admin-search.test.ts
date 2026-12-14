@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { JUMP_TARGETS, ownTargets, searchJump } from "./admin-search";
+import { JUMP_TARGETS, jumpMatches, jumpWhy, ownTargets, searchJump } from "./admin-search";
 import { ADMIN_PAGES, adminPageAt } from "./admin-nav";
 
 const labels = (q: string) => searchJump(q).map((t) => t.label);
@@ -113,5 +113,36 @@ describe("the admin's own integrations and channels", () => {
   it("are where a service's key is changed", () => {
     expect(first("sonarr key")).toMatchObject({ where: "Integration" });
     expect(first("sonarr api")).toMatchObject({ where: "Integration" });
+  });
+
+  // #875: "api key" listed 6 of 28 with nothing to say there were more.
+  it("are all among the matches, for a list to say how many it leaves out", () => {
+    const many = [
+      ...JUMP_TARGETS,
+      ...ownTargets({
+        integrations: Array.from({ length: 28 }, (_, i) => ({ id: `s${i}`, type: "sonarr" as const, name: `Sonarr ${i}` })),
+        channels: [],
+      }),
+    ];
+    const all = jumpMatches("api key", many);
+    expect(all.filter((t) => t.where === "Integration")).toHaveLength(28);
+    expect(searchJump("api key", 8, many)).toEqual(all.slice(0, 8));
+  });
+});
+
+// #875: a page found by what it's for, not its name, says what it's for.
+describe("why a page was found", () => {
+  const page = (q: string, label: string) => jumpMatches(q).find((t) => t.label === label)!;
+
+  it("is what the page is for, when its name doesn't hold what was typed", () => {
+    const webhooks = page("sonarr", "Inbound webhooks");
+    expect(jumpWhy(webhooks, "sonarr")).toMatch(/^Events pushed in by Sonarr/);
+    expect(jumpWhy(page("inbound", "Inbound webhooks"), "inbound")).toBeUndefined();
+    expect(jumpWhy(page("webhooks sonarr", "Inbound webhooks"), "webhooks sonarr")).toBeUndefined();
+  });
+
+  it("is never said of a setting, whose other words aren't a sentence", () => {
+    const connect = page("sonarr", "Connect a service");
+    expect(jumpWhy(connect, "sonarr")).toBeUndefined();
   });
 });

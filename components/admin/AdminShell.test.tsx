@@ -248,6 +248,20 @@ describe("AdminShell", () => {
       sidebar().getByRole("link", { name: "Backup" });
     });
 
+    // #875: "sonarr" listed Inbound webhooks with no reason, and a long
+    // list left out what didn't fit without a word.
+    it("says why a page was found, and how many more matched than it lists", async () => {
+      const user = userEvent.setup();
+      render(frame());
+      await user.type(field(), "sonarr");
+      const webhooks = within(sidebar().getByRole("listbox")).getByRole("option", { name: /^Inbound webhooks/ });
+      expect(webhooks.textContent).toContain("Events pushed in by Sonarr");
+      await user.clear(field());
+      await user.type(field(), "a");
+      expect(sidebar().getAllByRole("option")).toHaveLength(8);
+      expect(sidebar().getByRole("status").textContent).toMatch(/^\d+ more\. Type more to narrow it down\.$/);
+    });
+
     it("takes the keyboard on /, but not from a field being typed in", async () => {
       const user = userEvent.setup();
       render(

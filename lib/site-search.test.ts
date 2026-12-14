@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { siteSearch, type SearchIndex } from "./site-search";
+import { ownTargets } from "./admin-search";
 
 // The site bar's search (#640).
 const index: SearchIndex = {
@@ -133,5 +134,28 @@ describe("siteSearch for an admin", () => {
 
   it("lists none for anyone else", () => {
     expect(names("time zone")).toEqual(["The web"]);
+  });
+
+  // #875: "sonarr" listed Inbound webhooks with nothing to say why.
+  it("says why a page was found, when its name doesn't", () => {
+    const [admin] = siteSearch("sonarr", { ...index, admin: { first: true } });
+    const webhooks = admin.results.find((r) => r.label === "Inbound webhooks");
+    expect(webhooks?.why).toMatch(/^Events pushed in by Sonarr/);
+    const [byName] = siteSearch("webhooks", { ...index, admin: { first: true } });
+    expect(byName.results.find((r) => r.label === "Inbound webhooks")?.why).toBeUndefined();
+  });
+
+  // #875: "api key" listed 6 of 28 integrations as if that were all.
+  it("says how many more matched than it lists", () => {
+    const own = ownTargets({
+      integrations: Array.from({ length: 28 }, (_, i) => ({ id: `s${i}`, type: "sonarr" as const, name: `Sonarr ${i}` })),
+      channels: [],
+    });
+    const [admin] = siteSearch("api key", { ...index, admin: { first: true, own } });
+    expect(admin.results).toHaveLength(6);
+    // The 28 and "Connect a service".
+    expect(admin.more).toBe(23);
+    const [few] = siteSearch("backup", { ...index, admin: { first: true } });
+    expect(few.more).toBeUndefined();
   });
 });

@@ -21,6 +21,9 @@ export type JumpTarget = {
   card?: string;
   // Other words people look for it by.
   words: string;
+  // What a page is for, in a sentence: said under its name when that's what
+  // it was found by (#875), so "sonarr" finding Inbound webhooks says why.
+  about?: string;
   kind: "page" | "setting";
   // An integration's service, by its logo (#875); an alert channel, a bell.
   icon?: string;
@@ -104,6 +107,7 @@ export const JUMP_TARGETS: JumpTarget[] = [
       where: "Page",
       href: p.href,
       words: p.blurb,
+      about: p.blurb,
       kind: "page",
     }),
   ),
@@ -114,6 +118,7 @@ export const JUMP_TARGETS: JumpTarget[] = [
     href: "/account",
     // "you": its name until 3.5.0 (#677).
     words: "you profile name password two-factor passkeys tokens sessions look theme preferences favorites",
+    about: "Your name, password, two-factor, passkeys, tokens, sessions and look.",
     kind: "page",
   },
   // Not an admin page, but where outages and their notes are (#734).
@@ -123,6 +128,7 @@ export const JUMP_TARGETS: JumpTarget[] = [
     where: "Page",
     href: "/status",
     words: "uptime history outages incidents what visitors see",
+    about: "Uptime and outages as visitors see them, with notes on past ones.",
     kind: "page",
   },
   ...SETTINGS.map(([label, page, card, words = "", query], i): JumpTarget => {
@@ -208,8 +214,10 @@ function score(t: JumpTarget, words: string[], whole: string): number {
   return total * 3 + (t.kind === "page" ? (named ? 1 : -1) : 0);
 }
 
-// The targets that answer `query`, best first; none for a blank query.
-export function searchJump(query: string, limit = 8, targets: JumpTarget[] = JUMP_TARGETS): JumpTarget[] {
+// Every target that answers `query`, best first; none for a blank query.
+// A list shows the first few and says how many more there are (#875):
+// "api key" listed 6 of 28 integrations as if they were all.
+export function jumpMatches(query: string, targets: JumpTarget[] = JUMP_TARGETS): JumpTarget[] {
   const whole = fold(query);
   if (!whole) return [];
   const words = whole.split(" ");
@@ -218,6 +226,19 @@ export function searchJump(query: string, limit = 8, targets: JumpTarget[] = JUM
     .filter((r) => r.s > 0)
     // Of two that answer equally, the plainer name is the likelier one.
     .sort((a, b) => b.s - a.s || a.t.label.length - b.t.label.length || a.i - b.i)
-    .slice(0, limit)
     .map((r) => r.t);
+}
+
+// The best `limit` of them.
+export function searchJump(query: string, limit = 8, targets: JumpTarget[] = JUMP_TARGETS): JumpTarget[] {
+  return jumpMatches(query, targets).slice(0, limit);
+}
+
+// Why a page answers `query`, when its name doesn't say (#875): what it's
+// for. "sonarr" lists Inbound webhooks, whose name holds no "sonarr", with
+// "Events pushed in by Sonarr, Radarr and Seerr…" under it.
+export function jumpWhy(t: JumpTarget, query: string): string | undefined {
+  if (!t.about) return undefined;
+  const label = fold(t.label);
+  return fold(query).split(" ").some((w) => w && label.includes(w)) ? undefined : t.about;
 }

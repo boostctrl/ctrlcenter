@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { ADMIN_NAV, ADMIN_OVERVIEW, adminPageAt, type AdminPage } from "@/lib/admin-nav";
-import { JUMP_TARGETS, ownTargets, searchJump, type JumpTarget } from "@/lib/admin-search";
+import { JUMP_TARGETS, jumpMatches, jumpWhy, ownTargets, type JumpTarget } from "@/lib/admin-search";
 import type { NavBadge, Overview } from "@/lib/admin-overview";
 import { buttonClasses } from "@/lib/buttons";
 import { signOut } from "@/lib/sign-out";
@@ -167,7 +167,10 @@ function NavList({
     () => [...JUMP_TARGETS, ...ownTargets({ integrations: draft.integrations, channels })],
     [draft.integrations, channels]
   );
-  const results = useMemo(() => searchJump(query, 8, targets), [query, targets]);
+  // The first eight, and how many more there are (#875).
+  const matches = useMemo(() => jumpMatches(query, targets), [query, targets]);
+  const results = matches.slice(0, 8);
+  const more = matches.length - results.length;
   const active = Math.min(picked, Math.max(0, results.length - 1));
   const listId = useId();
   const searching = query.trim() !== "";
@@ -243,25 +246,36 @@ function NavList({
         {searching ? (
           <>
             <div id={listId} role="listbox" aria-label="Pages and settings" className="flex flex-col gap-px pt-1">
-              {results.map((t, i) => (
-                <Link
-                  key={t.id}
-                  id={`${listId}-${i}`}
-                  role="option"
-                  aria-selected={i === active}
-                  tabIndex={-1}
-                  href={t.href}
-                  onClick={() => go(t)}
-                  onMouseMove={() => setPicked(i)}
-                  className={`${itemClasses(i === active, roomy)} justify-between`}
-                >
-                  <span className="min-w-0">{t.label}</span>
-                  <span className="shrink-0 text-xs font-normal text-ink-50">{t.where}</span>
-                </Link>
-              ))}
+              {results.map((t, i) => {
+                // Why a page was found, when its name doesn't say (#875).
+                const why = jumpWhy(t, query);
+                return (
+                  <Link
+                    key={t.id}
+                    id={`${listId}-${i}`}
+                    role="option"
+                    aria-selected={i === active}
+                    tabIndex={-1}
+                    href={t.href}
+                    onClick={() => go(t)}
+                    onMouseMove={() => setPicked(i)}
+                    className={`${itemClasses(i === active, roomy)} justify-between`}
+                  >
+                    <span className="min-w-0">
+                      {t.label}
+                      {why && <span className="line-clamp-2 text-xs font-normal text-ink-50">{why}</span>}
+                    </span>
+                    <span className="shrink-0 text-xs font-normal text-ink-50">{t.where}</span>
+                  </Link>
+                );
+              })}
             </div>
-            <p role="status" className={results.length === 0 ? "px-2.5 py-2 text-[13px] text-ink-50" : "sr-only"}>
-              {results.length === 0 ? "No page or setting by that name." : `${results.length} found. Enter opens the first.`}
+            <p role="status" className={results.length === 0 || more > 0 ? "px-2.5 py-2 text-[13px] text-ink-50" : "sr-only"}>
+              {results.length === 0
+                ? "No page or setting by that name."
+                : more > 0
+                  ? `${more} more. Type more to narrow it down.`
+                  : `${results.length} found. Enter opens the first.`}
             </p>
           </>
         ) : (

@@ -206,7 +206,9 @@ export function ResultsList({
         <p className="px-3 py-4 text-sm text-ink-60">Nothing here matches.</p>
       ) : (
         groups.map((g) => (
-          <div key={g.name} role="group" aria-label={g.name}>
+          // How many matched past those listed (#875), said to a screen
+          // reader by the group's name.
+          <div key={g.name} role="group" aria-label={g.more ? `${g.name}, ${g.more} more not listed` : g.name}>
             <div className={GROUP} aria-hidden>
               {g.name}
             </div>
@@ -244,7 +246,15 @@ export function ResultsList({
                       />
                     )}
                   </span>
-                  <span className="min-w-0 truncate">{asking ? `${r.label}?` : r.label}</span>
+                  {r.why ? (
+                    // Why it was found, when its name doesn't say (#875).
+                    <span className="min-w-0 py-1.5">
+                      <span className="block truncate">{asking ? `${r.label}?` : r.label}</span>
+                      <span className="line-clamp-2 text-[0.8125rem] text-ink-55">{r.why}</span>
+                    </span>
+                  ) : (
+                    <span className="min-w-0 truncate">{asking ? `${r.label}?` : r.label}</span>
+                  )}
                   {/* "Press": Enter, or a tap on a phone. */}
                   {asking ? (
                     <span className="ml-auto shrink-0 pl-3 text-[0.8125rem] font-semibold text-status-warning">Press again to confirm</span>
@@ -255,6 +265,11 @@ export function ResultsList({
                 </div>
               );
             })}
+            {g.more ? (
+              <p aria-hidden className="px-3 pt-0.5 pb-1.5 text-[0.8125rem] text-ink-55">
+                {g.more} more. Type more to narrow it down.
+              </p>
+            ) : null}
           </div>
         ))
       )}

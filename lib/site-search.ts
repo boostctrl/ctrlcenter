@@ -5,7 +5,7 @@
 // takes the place of the sidebar's "Jump to a setting". Pure, so the bar and
 // its tests share it.
 import { appBangMap, buildSearchUrl, engineLabel, parseBang, resolveBang, type SearchConfig } from "./search";
-import { JUMP_TARGETS, searchJump, type JumpTarget } from "./admin-search";
+import { JUMP_TARGETS, jumpMatches, jumpWhy, type JumpTarget } from "./admin-search";
 import type { PaletteAction } from "./palette";
 
 export type SearchApp = { id: string; name: string; subtitle: string; url: string; icon: string; tags: string[] };
@@ -39,6 +39,9 @@ export type SearchResult = {
   label: string;
   // A detail beside the name: an app's subtitle, a bang's key.
   meta?: string;
+  // Under the name, why it was found when the name doesn't say (#875): an
+  // admin page found by what it's for.
+  why?: string;
   href: string;
   // A setting's card on its admin page, landed on once it's open (#669).
   card?: string;
@@ -51,13 +54,19 @@ export type SearchResult = {
 };
 // `suggested`: actions the search didn't name, offered; Enter runs one only
 // once it's been chosen (#656).
-export type SearchGroup = { name: string; results: SearchResult[]; suggested?: boolean };
+// `more`: how many matched past those listed (#875), which went unsaid.
+export type SearchGroup = { name: string; results: SearchResult[]; suggested?: boolean; more?: number };
 
 // How many of each kind a search lists, so one list can't push the others
 // out of sight.
 const MAX_PER_GROUP = 6;
 
 const has = (q: string, ...fields: string[]) => fields.some((f) => f.toLowerCase().includes(q));
+
+// The first of a group's matches, and how many more there are.
+function firstOf<T>(all: T[]): { list: T[]; more?: number } {
+  return all.length > MAX_PER_GROUP ? { list: all.slice(0, MAX_PER_GROUP), more: all.length - MAX_PER_GROUP } : { list: all };
+}
 
 // The verbs an action starts with (lib/palette.ts): a search that starts
 // with one and names a target lists the actions first, so "restart plex"
@@ -101,15 +110,18 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
   }
 
   // The admin's pages and settings, as "Jump to a setting" finds them.
-  const adminGroup: SearchGroup | null = index.admin
+  const found = index.admin ? firstOf(jumpMatches(query, [...JUMP_TARGETS, ...(index.admin.own ?? [])])) : null;
+  const adminGroup: SearchGroup | null = found
     ? {
         name: "Admin",
-        results: searchJump(query, MAX_PER_GROUP, [...JUMP_TARGETS, ...(index.admin.own ?? [])]).map(
-          (t): SearchResult => ({
+        results: found.list.map((t): SearchResult => {
+          const why = jumpWhy(t, query);
+          return {
             id: `admin:${t.id}`,
             kind: "setting",
             label: t.label,
             meta: t.kind === "page" ? (t.href === "/account" ? "Your page" : "Admin page") : t.where,
+            ...(why ? { why } : {}),
             href: t.href,
             ...(t.card ? { card: t.card } : {}),
             // An integration by its service's logo, not the admin's shield
@@ -117,25 +129,28 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
             ...(t.icon ? { icon: t.icon } : {}),
             ...(t.channel ? { channel: true as const } : {}),
             newTab: false,
-          })
-        ),
+          };
+        }),
+        ...(found.more ? { more: found.more } : {}),
       }
     : null;
   const admin = adminGroup && adminGroup.results.length > 0 ? adminGroup : null;
   if (admin && index.admin?.first) groups.push(admin);
 
-  const apps = index.apps.filter((a) => has(q, a.name, a.subtitle, a.url, ...a.tags)).slice(0, MAX_PER_GROUP);
-  if (apps.length) {
+  const apps = firstOf(index.apps.filter((a) => has(q, a.name, a.subtitle, a.url, ...a.tags)));
+  if (apps.list.length) {
     groups.push({
       name: "Apps",
-      results: apps.map((a) => ({ id: `app:${a.id}`, kind: "app", label: a.name, meta: a.subtitle, href: a.url, icon: a.icon, newTab: true })),
+      results: apps.list.map((a) => ({ id: `app:${a.id}`, kind: "app", label: a.name, meta: a.subtitle, href: a.url, icon: a.icon, newTab: true })),
+      ...(apps.more ? { more: apps.more } : {}),
     });
   }
-  const bookmarks = index.bookmarks.filter((b) => has(q, b.name, b.group, b.url)).slice(0, MAX_PER_GROUP);
-  if (bookmarks.length) {
+  const bookmarks = firstOf(index.bookmarks.filter((b) => has(q, b.name, b.group, b.url)));
+  if (bookmarks.list.length) {
     groups.push({
       name: "Bookmarks",
-      results: bookmarks.map((b) => ({ id: `bookmark:${b.id}`, kind: "bookmark", label: b.name, meta: b.group, href: b.url, icon: b.icon, newTab: true })),
+      results: bookmarks.list.map((b) => ({ id: `bookmark:${b.id}`, kind: "bookmark", label: b.name, meta: b.group, href: b.url, icon: b.icon, newTab: true })),
+      ...(bookmarks.more ? { more: bookmarks.more } : {}),
     });
   }
   const places = [

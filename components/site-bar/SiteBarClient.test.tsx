@@ -209,6 +209,24 @@ describe("an admin's search (#669)", () => {
     expect(phone.querySelector("svg path")?.getAttribute("d")).toMatch(/^M6 8a6 6 0 0 1 12 0/);
   });
 
+  // #875: "sonarr" listed Inbound webhooks with no reason, and "api key" 6
+  // of 28 integrations with no "more".
+  it("says why a page was found, and how many more matched", async () => {
+    const user = userEvent.setup();
+    const own = Array.from({ length: 10 }, (_, i) => ({
+      id: `integration:b${i}`, label: `Box ${i}`, where: "Integration", href: `/admin/integrations?edit=b${i}`, words: "api key", kind: "setting" as const,
+    }));
+    render(<SiteBarClient {...base} admin index={{ ...base.index, admin: { first: true, own } }} current="admin" />);
+    await user.type(field(), "sonarr");
+    const webhooks = await screen.findByRole("option", { name: /^Inbound webhooks/ });
+    expect(webhooks.textContent).toContain("Events pushed in by Sonarr");
+    await user.clear(field());
+    await user.type(field(), "api key");
+    const admin = await screen.findByRole("group", { name: /^Admin, \d+ more not listed$/ });
+    expect(within(admin).getAllByRole("option")).toHaveLength(6);
+    expect(admin.textContent).toMatch(/\d+ more\. Type more to narrow it down\./);
+  });
+
   it("marks the Admin portal in the menu while in the admin", async () => {
     const user = userEvent.setup();
     render(<SiteBarClient {...base} admin index={adminIndex} current="admin" />);
