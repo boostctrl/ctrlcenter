@@ -326,7 +326,8 @@ describe("saying where its changes stand (#1022)", () => {
     expect(JSON.parse(localStorage.getItem(PENDING_KEY)!).keys).toEqual(["ctrlcenter:theme"]);
   });
 
-  it("doesn't load the page again under someone waiting on a send", async () => {
+  it("doesn't load the page again under someone who pressed Save now, but once they've left it", async () => {
+    vi.useFakeTimers();
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
     let down = true;
@@ -342,12 +343,17 @@ describe("saying where its changes stand (#1022)", () => {
     localStorage.setItem("ctrlcenter:theme", "light");
     act(() => result.current.changed());
     await act(() => flushAccountPrefs());
-    // Sign-out (or Save now) sends it, the account has a newer one: the
-    // page isn't loaded again under them; the next load settles it.
+    // Save now sends it, and the account kept another device's change:
+    // the page says so, and isn't loaded again under the hand that pressed.
     down = false;
+    document.dispatchEvent(new Event("pointerdown"));
     expect(await act(() => flushAccountPrefs())).toBe("ok");
     expect(reload).not.toHaveBeenCalled();
+    expect(result.current.state).toBe("replaced");
     expect(JSON.parse(localStorage.getItem(PENDING_KEY)!).keys).toEqual(["ctrlcenter:theme"]);
+    // Left alone for a minute, it loads again to show the account's.
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   // #1043: so My account can say which section a change is waiting in.
@@ -492,6 +498,85 @@ describe("saying where its changes stand (#1022)", () => {
     boot({ state: "upload" });
     const { result } = renderHook(() => useAccountSync("sam"));
     await vi.waitFor(() => expect(result.current.state).toBe("unsent"));
+  });
+});
+
+// The try-out of #1057: a change that waited offline lost to another
+// device's, and the page loaded again seconds after it came back online,
+// over an open "Reset all settings?", over half a search (wiped), and
+// mid-word in Display name.
+describe("a change that lost, loading again only once the page is free", () => {
+  let reload: ReturnType<typeof vi.fn>;
+  let down: boolean;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    down = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (!init?.method || init.method === "GET") return Response.json({ values: { "ctrlcenter:density": "compact" } });
+        return down ? Response.json({ error: "down" }, { status: 503 }) : Response.json({ ok: true, conflicts: { "ctrlcenter:density": "compact" } });
+      })
+    );
+    localStorage.setItem("ctrlcenter:density", "comfortable");
+    boot({ values: { "ctrlcenter:density": "comfortable" } });
+  });
+  // Density set offline here; meanwhile a phone set it too.
+  const offline = async () => {
+    const { result } = renderHook(() => useAccountSync("sam"));
+    localStorage.setItem("ctrlcenter:density", "cozy");
+    act(() => result.current.changed());
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(result.current.state).toBe("unsent");
+    return result;
+  };
+  // Back online, the account has the phone's.
+  const lose = async (sync?: { current: ReturnType<typeof useAccountSync> }) => {
+    const result = sync ?? (await offline());
+    down = false;
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(result.current.state).toBe("replaced");
+  };
+
+  it("waits while a text field holds what was typed in it, and loads once it's empty and a minute has passed", async () => {
+    const result = await offline();
+    const search = document.createElement("input");
+    search.type = "search";
+    document.body.append(search);
+    await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+    search.value = "jelly";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    document.dispatchEvent(new Event("keydown"));
+    await lose(result);
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(reload).not.toHaveBeenCalled();
+    search.value = "";
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(reload).toHaveBeenCalledTimes(1);
+    search.remove();
+  });
+
+  it("waits while a dialog is open, and loads once it's closed", async () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "alertdialog");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    await lose();
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(reload).not.toHaveBeenCalled();
+    dialog.remove();
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads at once when nobody has used the page, as a wall tablet's", async () => {
+    await lose();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -915,7 +1000,8 @@ describe("a waiting change to your dashboard, merged (#1056)", () => {
     const { result } = renderHook(() => useAccountSync("sam"));
     await offlinePin(result);
     answer = () => Response.json({ ok: true, conflicts: {}, merged: { [FAV]: list("plex", "mealie", "jellyfin") }, changed: { [FAV]: 300 } });
-    // Save now, or sign-out: no load under them.
+    // Save now: no load under the hand that pressed it.
+    document.dispatchEvent(new Event("pointerdown"));
     expect(await act(() => flushAccountPrefs())).toBe("ok");
     expect(reload).not.toHaveBeenCalled();
     expect(result.current.state).toBe("saved");
@@ -938,7 +1024,7 @@ describe("a waiting change to your dashboard, merged (#1056)", () => {
     expect(mergeDashboardPref(true, unpin.base![FAV], unpin.values[FAV], list("plex", "mealie", "jellyfin"), null)).toBe(list("plex", "mealie"));
   });
 
-  it("loads again once free when a merge it didn't load for is still to show", async () => {
+  it("loads again once free to show a merge that came while the page was in use", async () => {
     vi.useFakeTimers();
     let theirs = { values: { [FAV]: list("plex") }, changed: { [FAV]: 100 } };
     vi.stubGlobal(
@@ -954,15 +1040,18 @@ describe("a waiting change to your dashboard, merged (#1056)", () => {
     await offlinePin(result);
     answer = () => Response.json({ ok: true, conflicts: {}, merged: { [FAV]: list("plex", "mealie", "jellyfin") }, changed: { [FAV]: 300 } });
     theirs = { values: { [FAV]: list("plex", "mealie", "jellyfin") }, changed: { [FAV]: 300 } };
+    document.dispatchEvent(new Event("pointerdown"));
     await act(() => flushAccountPrefs());
     expect(reload).not.toHaveBeenCalled();
-    // Come back to later: the merge is news to this page.
+    // A look at the account meanwhile asks for no second load.
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));
       await vi.advanceTimersByTimeAsync(10);
     });
-    expect(reload).toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(41_000));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("settles a merge that's just what this page has", async () => {

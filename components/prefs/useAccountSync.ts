@@ -20,6 +20,7 @@ import {
   settlePending,
   type SendResult,
 } from "@/lib/account-prefs-client";
+import { watchForUse, type FreeReload } from "./reloadWhenFree";
 
 // How long after a change it's sent: a slider dragged or a theme tuned
 // sends once, when it settles.
@@ -33,14 +34,11 @@ const KEEPALIVE_MAX = 60_000;
 const RETRY_AFTER_MS = 30_000;
 // A page left open asks the account for its copy again (#1057): when it's
 // come back to, and now and then while it's in sight, for a wall tablet
-// nobody switches away from; never twice within a few seconds.
+// nobody switches away from; never twice within a few seconds. When the
+// account had a change from another device, the page loads again to show
+// it, as a load would, once nobody's using it (reloadWhenFree.ts).
 const REFRESH_EVERY_MS = 5 * 60_000;
 const REFRESH_GAP_MS = 15_000;
-// The account had a change from another device: the page loads again to
-// show it, as a load would, once nobody's hands are on it: out of sight, or
-// once nothing has been pressed for a minute. Never where something has
-// been typed.
-const IDLE_MS = 60_000;
 
 // `from` with the sent changes made.
 const applied = (from: AccountPrefs, diff: Record<string, string | null>): AccountPrefs => {
@@ -58,8 +56,9 @@ const applied = (from: AccountPrefs, diff: Record<string, string | null>): Accou
 // kept here because it's more than an account keeps ("too-large"), or not
 // syncing on this page, the account's copy unread ("off").
 // Also: this page's session is over, so nothing goes until the account
-// signs in again ("signed-out"), and, after loading, a change made here was
-// left for a newer one from another device ("replaced", #1024).
+// signs in again ("signed-out"), and a change made here that waited was
+// left for one the account had from another device meanwhile ("replaced",
+// #1024), as the page loaded or as it was sent.
 // Before the page knows ("checking"), it says nothing, so it doesn't say
 // saved with a change still waiting (#1044).
 export type AccountSyncState = "checking" | "saved" | "saving" | "unsent" | "too-large" | "off" | "signed-out" | "replaced";
@@ -124,10 +123,22 @@ export function useAccountSync(accountId: string | null) {
   // as for any change from elsewhere (#1057).
   const merging = useRef<Set<string>>(new Set());
 
-  // `quiet`: sent for someone waiting on it (sign-out, Save now, a switch),
-  // so the page isn't loaded again under them.
+  // Loads the page again once nobody's using it, to show what the account
+  // holds: the one way it loads again on its own, whatever asks.
+  const freeReload = useRef<FreeReload | null>(null);
+  const reloadWhenFree = useCallback(() => freeReload.current?.request(), []);
+  useEffect(() => {
+    if (!accountId) return;
+    const watch = watchForUse();
+    freeReload.current = watch;
+    return () => {
+      watch.stop();
+      if (freeReload.current === watch) freeReload.current = null;
+    };
+  }, [accountId]);
+
   const sendNow = useCallback(
-    async (keepalive: boolean, quiet = false): Promise<SendResult> => {
+    async (keepalive: boolean): Promise<SendResult> => {
       const base = held.current;
       if (base === null || !accountId) return "ok";
       let diff = prefsDiff(scoped(base), scoped(readLocalPrefs()));
@@ -180,13 +191,13 @@ export function useAccountSync(accountId: string | null) {
         ({ result, message, conflicts, merged, changed } = await sendPrefs("PATCH", diff, { keepalive: keepalive && !big, ...from(diff) }));
       }
       if (result === "ok") {
-        // A key the account had a newer change to (#1024) wasn't made: it
-        // stays pending, and the page loads again, which brings the
-        // account's and says so. One to favorites or the dashboard was
-        // merged with the newer one (#1056): it stays pending too, as a
-        // change from what was sent, and the page loads again to show the
-        // merge. One the account already holds as it is here was made, as
-        // good as, as what the account holds.
+        // A key the account had another change to since (#1024) wasn't
+        // made: it stays pending, the page says so, and it loads again once
+        // it's free, which brings the account's. One to favorites or the
+        // dashboard was merged with the other (#1056): it stays pending
+        // too, as a change from what was sent, and the page loads again to
+        // show the merge. One the account already holds as it is here was
+        // made, as good as, as what the account holds.
         const local = readLocalPrefs();
         const newer = Object.keys(conflicts ?? {}).filter((k) => (conflicts?.[k] ?? undefined) !== local[k as keyof AccountPrefs]);
         const mixed = Object.keys(merged ?? {}).filter((k) => (merged?.[k] ?? undefined) !== local[k as keyof AccountPrefs]);
@@ -213,18 +224,18 @@ export function useAccountSync(accountId: string | null) {
           delete waited.current[k];
           merging.current.delete(k);
         }
-        if (left.length > 0 && !keepalive && !quiet) {
-          window.location.reload();
-          return "ok";
-        }
+        // Never under someone's hands (#1057's rule): the try-out saw a load
+        // over an open dialog, and over text being typed, seconds after the
+        // page came back online. A page on its way out loads nothing.
+        if (left.length > 0 && !keepalive) reloadWhenFree();
         if (!keptHere()) {
           setTooLarge(null);
           writeRefused(null);
         }
         // Still pending: changed again while this was out, and on its way
-        // (one left for a newer one, or merged, is settled on the next load).
+        // (one left for another change, or merged, is settled on the next load).
         const waiting = readPending(accountId).some((k) => !(k in setAside.current) && !left.includes(k));
-        setState(keptHere() ? "too-large" : waiting ? "saving" : "saved");
+        setState(keptHere() ? "too-large" : newer.length > 0 ? "replaced" : waiting ? "saving" : "saved");
       } else if (result === "too-large") setState("too-large");
       else {
         Object.assign(waited.current, diff);
@@ -236,15 +247,15 @@ export function useAccountSync(accountId: string | null) {
       }
       return result;
     },
-    [accountId, scoped, retry]
+    [accountId, scoped, retry, reloadWhenFree]
   );
 
   const send = useCallback(
-    (keepalive = false, quiet = false): Promise<SendResult> => {
+    (keepalive = false): Promise<SendResult> => {
       clearTimeout(timer.current);
       // The page is going: there's no waiting in line.
       if (keepalive) return sendNow(true);
-      const next = line.current.then(() => sendNow(false, quiet));
+      const next = line.current.then(() => sendNow(false));
       line.current = next.catch(() => undefined);
       return next;
     },
@@ -337,7 +348,7 @@ export function useAccountSync(accountId: string | null) {
   // just before the page goes is sent as it goes.
   useEffect(() => {
     if (!syncing) return;
-    registerPrefsFlush(() => send(false, true));
+    registerPrefsFlush(() => send());
     const onHide = () => void send(true);
     // Back online: what couldn't be sent goes now.
     const onOnline = () => void send();
@@ -355,35 +366,15 @@ export function useAccountSync(accountId: string | null) {
   // said °F and "Saved to your account" a minute after a phone set °C. It
   // asks the account for its copy when it's come back to, and now and then
   // while in sight; when that holds something this page doesn't know of,
-  // beyond a change of its own still to go, it loads again, which brings
-  // the account's as any load does and keeps a change waiting here.
+  // beyond a change of its own still to go, it loads again once it's free,
+  // which brings the account's as any load does and keeps a change waiting
+  // here. Only the load waits for the page to be free; the checks go on, so
+  // one search typed on a wall tablet doesn't stop it following the account.
   useEffect(() => {
     if (!syncing || !accountId) return;
-    let stale = false;
-    let lastPress = 0;
     let lastCheck = Date.now();
-    let idle: ReturnType<typeof setTimeout> | undefined;
-    // What would be lost to a reload: text typed into a field that still
-    // holds it (a search cleared, or a sheet closed, holds nothing), or a
-    // dialog open. Only the reload waits for it; the checks go on, so one
-    // search typed on a wall tablet doesn't stop it following the account.
-    const typedIn = new Set<HTMLElement>();
-    const holdsText = (el: HTMLElement) =>
-      el.isConnected &&
-      (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value !== "" : (el.textContent ?? "") !== "");
-    const busy = () => {
-      for (const el of typedIn) if (!holdsText(el)) typedIn.delete(el);
-      return typedIn.size > 0 || document.querySelector('dialog[open], [aria-modal="true"]') !== null;
-    };
-    const reloadWhenFree = () => {
-      const since = Date.now() - lastPress;
-      if (!busy() && (document.hidden || since >= IDLE_MS)) return window.location.reload();
-      stale = true;
-      clearTimeout(idle);
-      idle = setTimeout(reloadWhenFree, Math.max(IDLE_MS - since, 1000));
-    };
     const check = async () => {
-      if (stale || Date.now() - lastCheck < REFRESH_GAP_MS) return;
+      if (freeReload.current?.waiting() || Date.now() - lastCheck < REFRESH_GAP_MS) return;
       lastCheck = Date.now();
       // After any send in line, so what this page sent is what it holds.
       await line.current;
@@ -409,42 +400,21 @@ export function useAccountSync(accountId: string | null) {
       const unshown = [...merging.current].filter((k) => local[k as keyof AccountPrefs] !== theirs[k as keyof AccountPrefs]);
       if (news.length > 0 || unshown.length > 0) reloadWhenFree();
     };
-    // Someone using the page: a press, a key, or scrolling with a wheel,
-    // a trackpad or a finger, which presses nothing.
-    const onPress = () => {
-      lastPress = Date.now();
-    };
-    // Typed text, not a switch or a choice, which saves as it's made.
-    const onInput = (e: Event) => {
-      const el = e.target;
-      if (el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable)) typedIn.add(el);
-      else if (el instanceof HTMLInputElement && !/^(checkbox|radio|range|color|file|button|submit|reset)$/.test(el.type)) typedIn.add(el);
-    };
     const onVisibility = () => {
-      if (document.hidden) {
-        if (stale) reloadWhenFree();
-        // Coming back, nothing has been pressed yet.
-        lastPress = 0;
-      } else void check();
+      if (!document.hidden) void check();
     };
     const onFocus = () => void check();
     const every = setInterval(() => {
       if (!document.hidden) void check();
     }, REFRESH_EVERY_MS);
-    const ACTIVITY = ["pointerdown", "keydown", "wheel", "touchmove", "scroll"] as const;
-    for (const type of ACTIVITY) document.addEventListener(type, onPress, { capture: true, passive: true });
-    document.addEventListener("input", onInput, true);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onFocus);
     return () => {
       clearInterval(every);
-      clearTimeout(idle);
-      for (const type of ACTIVITY) document.removeEventListener(type, onPress, true);
-      document.removeEventListener("input", onInput, true);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
     };
-  }, [syncing, accountId, scoped]);
+  }, [syncing, accountId, scoped, reloadWhenFree]);
 
   const changed = useCallback(() => {
     if (held.current === null || !accountId) return;
