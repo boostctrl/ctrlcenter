@@ -48,17 +48,22 @@ a card happens to cross it: the try-out skill does that (#848).
 1. **Build** the code under audit: `npm run build`, and the documentation's
    generated pages: `(cd site && npm ci && npm run generate)`.
 
-2. **Start the instances** each persona needs, as background tasks, one
+2. **Start the instances** each persona needs, in one command (#813), one
    directory per run in the scratchpad:
 
    ```bash
    RUN="$SCRATCH/persona-audit/$(date +%Y-%m-%d)"
-   node .claude/skills/persona-audit/start.mjs fresh "$RUN/fresh"
-   node .claude/skills/persona-audit/start.mjs populated "$RUN/populated"
+   node .claude/skills/persona-audit/instances.mjs start "$RUN"
    ```
 
-   Each writes `instance.json` (address, accounts, fixture files, the site's
-   time zone) once it's healthy. `fresh` is a new install, waiting at the
+   It starts the seven a full run needs (two fresh for the installer, one
+   fresh for the migrator, four populated) in the background, waits until
+   each is healthy, and writes `$RUN/instances.json`: each one's address,
+   accounts and PID, by persona run. Name some to start only those
+   (`… start "$RUN" admin media`). Each instance's own `instance.json`
+   (address, accounts, fixture files, the site's time zone) is in
+   `$RUN/<name>/`; `start.mjs fresh|populated <dir>` still starts one by
+   hand. `fresh` is a new install, waiting at the
    setup. `populated` is a home lab in use (`populated.mjs`): the README
    screenshots' configuration, every kind of widget, every integration
    answering from the sample services (two Sonarrs among them), an app that
@@ -78,7 +83,7 @@ a card happens to cross it: the try-out skill does that (#848).
 
 5. **Write the drafts and file them** (see Filing).
 
-6. **Stop the instances** (`kill <pid>`, printed by each start).
+6. **Stop the instances**: `node .claude/skills/persona-audit/instances.mjs stop "$RUN"`.
 
 ## The persona prompt
 
