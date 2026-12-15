@@ -7,9 +7,8 @@
 // Display name. So it waits until nobody's using the page: out of sight, or
 // nothing pressed, typed or scrolled for a minute; and never while text is
 // being typed, or a draft typed is still to be kept, or a modal dialog is
-// open, or the
-// page is about to go or load again by itself (sign-out, a switch under On
-// this browser), which a load would cut short.
+// open, or the page is about to go or load again by itself (sign-out, a
+// switch under On this browser), which a load would cut short.
 import { pageIsLeaving } from "@/lib/account-prefs-client";
 
 const IDLE_MS = 60_000;

@@ -452,6 +452,19 @@ describe("My account: one page for your own settings (#638)", () => {
     expect(within(line()).getByRole("status").textContent).toBe("Saved to your account · follows you to every device");
   }, 15_000);
 
+  // A re-review of the try-out's fixes: the band painted the design's
+  // texture across its own height, so Aero's gloss and Frost's sheen made a
+  // stripe of their own on it, and the card's fill at full strength.
+  it("paints the stuck line opaque, with the card's fill at its opacity and no texture of its own", async () => {
+    const fs = await import("node:fs/promises");
+    const css = await fs.readFile(`${process.cwd()}/app/globals.css`, "utf8");
+    const band = css.match(/\.glass-card-solid \{([^}]*)\}/)?.[1] ?? "";
+    expect(band).toContain("background-color: var(--background)");
+    expect(band).toContain("var(--surface-under)");
+    expect(band).toContain("calc(100% * var(--fill-share))");
+    expect(band).not.toContain("--surface-bg-image");
+  });
+
   // WCAG 2.4.11: on Your dashboard, 14 of 53 Tab stops ended partly under
   // the line, and 6 entirely.
   it("keeps what the keyboard reaches clear of the line while it's in sight", async () => {

@@ -857,15 +857,17 @@ select optgroup {
   }
   /* A band of a card that stays in sight over what scrolls under it (My
      account's save line, stuck to the foot of the screen): the card's own
-     layers, its fill at the card's opacity, its texture and its solid
-     under-layer, over the page's color where the card has the backdrop,
-     so nothing shows through it. It follows the card's hover, and leaves
-     the card's edges to it: a design's rule down the edge (Console's) is
-     drawn inside the card, under what's in it, and would stop at the band. */
+     fill at the card's opacity and its solid under-layer, over the page's
+     color where the card has the backdrop, so nothing shows through it.
+     Not the design's texture, drawn across the whole card: across the band
+     alone, Aero's gloss or Frost's sheen made a stripe of its own. It
+     follows the card's hover, and leaves the card's edges to it: a design's
+     rule down the edge (Console's) is drawn inside the card, under what's
+     in it, and would stop at the band. */
   .glass-card-solid {
     clip-path: inset(0 4px);
     background-color: var(--background);
-    background-image: var(--surface-bg-image), linear-gradient(var(--surface-under), var(--surface-under)),
+    background-image: linear-gradient(var(--surface-under), var(--surface-under)),
       linear-gradient(
         color-mix(in srgb, var(--surface-bg) calc(100% * var(--fill-share)), transparent),
         color-mix(in srgb, var(--surface-bg) calc(100% * var(--fill-share)), transparent)
