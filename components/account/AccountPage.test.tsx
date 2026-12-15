@@ -47,6 +47,10 @@ type Options = Partial<AccountView> & {
   replaced?: string[];
   // The account's copy didn't come with the page, so it doesn't sync.
   unsynced?: boolean;
+  // How the account answers a send of preferences, if not at once.
+  prefsAnswer?: () => Promise<Response>;
+  // What the account holds, if not what this browser does.
+  accountValues?: Record<string, string>;
 };
 let sent: { url: string; method: string; body: unknown }[];
 
@@ -62,12 +66,13 @@ afterEach(() => {
   delete window.__ccAccountPrefs;
 });
 
-const mount = ({ passkeys = [], section, visitor, tokenList = [], notifications, replaced, unsynced, ...over }: Options = {}) => {
+const mount = ({ passkeys = [], section, visitor, tokenList = [], notifications, replaced, unsynced, prefsAnswer, accountValues, ...over }: Options = {}) => {
   sent = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method && init.method !== "GET") sent.push({ url, method: init.method, body: init.body ? JSON.parse(String(init.body)) : null });
+      if (url === "/api/account/prefs" && prefsAnswer && init?.method && init.method !== "GET") return prefsAnswer();
       if (url === "/api/passkeys") {
         return Response.json({ host: "dash.test", passkeys: passkeys.map((p) => ({ ...p, rpId: "dash.test", createdAt: 1, lastUsedAt: null })) });
       }
@@ -99,7 +104,7 @@ const mount = ({ passkeys = [], section, visitor, tokenList = [], notifications,
   // The page-load script's word that this browser holds the account's
   // copy (#637), so the page syncs.
   if (!visitor && !unsynced) {
-    window.__ccAccountPrefs = { id: account.id, values: readLocalPrefs(), state: "ok", ...(replaced ? { replaced: true, replacedKeys: replaced } : {}) };
+    window.__ccAccountPrefs = { id: account.id, values: accountValues ?? readLocalPrefs(), state: "ok", ...(replaced ? { replaced: true, replacedKeys: replaced } : {}) };
   }
   return render(
     <PrefsProvider
@@ -486,6 +491,29 @@ describe("My account: one page for your own settings (#638)", () => {
     );
     screen.getByText("Saved · another device's change was kept");
     expect(document.body.textContent).not.toMatch(/newer/);
+  });
+
+  // A review of the try-out's fixes: with a change on its way, the line
+  // said "Saved to your account · …" and Save now was held.
+  it("says a change is on its way, and what wasn't kept with it, until it's saved", async () => {
+    let answered: (r: Response) => void = () => {};
+    localStorage.setItem("ctrlcenter:motion", "reduce");
+    localStorage.setItem("ctrlcenter:prefs-pending", JSON.stringify({ id: "sam", keys: ["ctrlcenter:motion"], base: { "ctrlcenter:motion": "theme" }, at: {} }));
+    // Motion changed here, still to go as the page loads.
+    mount({ section: "look", replaced: ["ctrlcenter:density"], accountValues: { "ctrlcenter:motion": "theme" }, prefsAnswer: () => new Promise((r) => (answered = r)) });
+    const bar = within(document.getElementById("you-panel-look")!);
+    await waitFor(() =>
+      expect(bar.getByRole("status").textContent).toBe(
+        "Saving to your account… · a change to Density from another device, saved while the one made here waited, was kept instead"
+      )
+    );
+    expect(bar.getByRole("button", { name: "Save now" }).getAttribute("aria-disabled")).toBe("false");
+    answered(Response.json({ ok: true }));
+    await waitFor(() =>
+      expect(bar.getByRole("status").textContent).toBe(
+        "Saved to your account · a change to Density from another device, saved while the one made here waited, was kept instead"
+      )
+    );
   });
 
   it("names the parts of the page when several changes weren't kept, and says what it can when it can't name one", async () => {

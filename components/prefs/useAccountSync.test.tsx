@@ -643,7 +643,20 @@ describe("saying a change made here wasn't kept, until something is changed here
     localStorage.setItem("ctrlcenter:density", "comfortable");
     localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: [DASH], base: { [DASH]: board({ start: "kitchen" }) }, at: { [DASH]: 200 } }));
     boot({ values: { [DASH]: board({ start: "kitchen" }), "ctrlcenter:density": "comfortable" }, changed: { [DASH]: 200 }, replaced: true, replacedKeys: [DASH] });
+    // The merge's send, held on its way.
+    let answered: () => void = () => {};
+    const out = new Promise<void>((r) => (answered = r));
+    vi.mocked(fetch).mockImplementationOnce(async (_url, init) => {
+      await out;
+      const b = JSON.parse(String(init!.body)) as Body;
+      bodies.push(b);
+      return answer(b);
+    });
     const { result } = renderHook(() => useAccountSync("sam"));
+    // On its way, it's saving, with what wasn't kept: not "Saved".
+    await vi.waitFor(() => expect(result.current.state).toBe("saving"));
+    expect(result.current.replaced).toEqual([DASH]);
+    answered();
     await vi.waitFor(() => expect(bodies).toHaveLength(1));
     await act(() => Promise.resolve());
     expect(bodies[0].values).toEqual({ [DASH]: merged });
@@ -658,7 +671,7 @@ describe("saying a change made here wasn't kept, until something is changed here
     expect(result.current.state).toBe("saving");
     await act(() => flushAccountPrefs());
     expect(result.current.state).toBe("saved");
-    expect(result.current.replaced).toEqual([]);
+    expect(result.current.replaced).toBeNull();
   });
 
   it("names each change that wasn't kept, one found as the page loaded and one as what waited was sent", async () => {
@@ -697,8 +710,32 @@ describe("saying a change made here wasn't kept, until something is changed here
     // from what was sent, which can't tell it was left out.
     localStorage.setItem("ctrlcenter:density", "compact");
     act(() => result.current.changed());
-    await act(() => flushAccountPrefs());
+    // On its way, it's saving, Save now and all, what wasn't kept still
+    // named: "replaced" read "Saved to your account" with nothing sent.
+    expect(result.current.state).toBe("saving");
+    expect(result.current.replaced).toEqual([DASH]);
+    // Held on its way, to see what it says meanwhile.
+    let answered: () => void = () => {};
+    const out = new Promise<void>((r) => (answered = r));
+    vi.mocked(fetch).mockImplementationOnce(async (_url, init) => {
+      await out;
+      const b = JSON.parse(String(init!.body)) as Body;
+      bodies.push(b);
+      return answer(b);
+    });
+    const sending = flushAccountPrefs();
+    await act(() => Promise.resolve());
+    expect(result.current.state).toBe("saving");
+    answered();
+    await act(() => sending);
     expect(bodies.at(-1)!.values).toMatchObject({ "ctrlcenter:density": "compact", [DASH]: board({ start: "media" }) });
+    expect(result.current.state).toBe("replaced");
+    expect(result.current.replaced).toEqual([DASH]);
+    // An app hidden here changes the dashboard, not its start board: still
+    // said.
+    localStorage.setItem(DASH, board({ start: "media", hiddenApps: ["nas"] }));
+    act(() => result.current.changed());
+    await act(() => flushAccountPrefs());
     expect(result.current.state).toBe("replaced");
     expect(result.current.replaced).toEqual([DASH]);
     // The start board changed here to the account's: nothing more to say.

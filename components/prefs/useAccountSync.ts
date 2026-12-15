@@ -20,6 +20,7 @@ import {
   settlePending,
   type SendResult,
 } from "@/lib/account-prefs-client";
+import { droppedChoice } from "@/lib/account-prefs-merge";
 import { watchForUse, type FreeReload } from "./reloadWhenFree";
 
 // How long after a change it's sent: a slider dragged or a theme tuned
@@ -97,9 +98,10 @@ export function useAccountSync(accountId: string | null) {
   // still says it (#1023).
   const [tooLargeSeen, setTooLargeSeen] = useState(false);
   const [state, setState] = useState<AccountSyncState>("checking");
-  // While "replaced": the keys whose change made here wasn't kept, where
-  // known, so the page can name the setting.
-  const [replacedKeys, setReplacedKeys] = useState<readonly string[]>([]);
+  // The keys whose change made here wasn't kept, where known, so the page
+  // can name the setting, while that's still to say ("replaced", or with
+  // a change on its way); null when there's nothing to say.
+  const [replacedKeys, setReplacedKeys] = useState<readonly string[] | null>(null);
 
   // Sends wait their turn, so they reach the server in the order they were
   // made (#654).
@@ -144,18 +146,24 @@ export function useAccountSync(accountId: string | null) {
     setReplacedKeys([...was.keys()]);
   }, []);
   // Something changed here since: the notice ends, but for a start board or
-  // My board a merge left out, still as it was here, while the page waits
-  // to load again.
+  // My board a merge left out, still chosen here as it was (hiding an app
+  // changes the same key, not the choice), while the page waits to load
+  // again.
   const changedSinceNotKept = useCallback(() => {
     const was = notKept.current;
     if (!was) return;
     const local = readLocalPrefs();
     if (Object.keys(prefsDiff(was.at, local)).length === 0) return;
     for (const [k, e] of was.keys) {
-      if (!(e.lost && merging.current.has(k) && (local[k as keyof AccountPrefs] ?? null) === e.value)) was.keys.delete(k);
+      const here = local[k as keyof AccountPrefs] ?? null;
+      // Whether this browser's start board or My board is another than it
+      // was: from the choice it had to the one it has, one "left out" of
+      // the choice it had.
+      const chosenAgain = droppedChoice(e.value, here, e.value);
+      if (!(e.lost && merging.current.has(k) && !chosenAgain)) was.keys.delete(k);
     }
     notKept.current = was.keys.size > 0 ? { keys: was.keys, at: local } : null;
-    setReplacedKeys([...was.keys.keys()]);
+    setReplacedKeys(notKept.current ? [...was.keys.keys()] : null);
   }, []);
 
   // Loads the page again once nobody's using it, to show what the account
@@ -193,7 +201,7 @@ export function useAccountSync(accountId: string | null) {
       }
       // A retry of what couldn't be sent says nothing new until it goes
       // (#1059): a screen reader heard it twice a minute.
-      setState((was) => (was === "unsent" || was === "signed-out" ? was : notKept.current ? "replaced" : "saving"));
+      setState((was) => (was === "unsent" || was === "signed-out" ? was : "saving"));
       addPending(accountId, Object.keys(diff), base, times.current);
       const big = JSON.stringify({ values: diff }).length > KEEPALIVE_MAX;
       // With what each was changed from, and the account's time for it
@@ -283,8 +291,10 @@ export function useAccountSync(accountId: string | null) {
         const waiting = readPending(accountId).some((k) => !(k in setAside.current) && !left.includes(k));
         if (newer.length > 0) markNotKept(newer);
         if (lost.length > 0) markNotKept(lost, true);
-        setReplacedKeys(notKept.current ? [...notKept.current.keys.keys()] : []);
-        setState(keptHere() ? "too-large" : notKept.current ? "replaced" : waiting ? "saving" : "saved");
+        setReplacedKeys(notKept.current ? [...notKept.current.keys.keys()] : null);
+        // Not kept is said in place of "saved", never of "saving": it read
+        // "Saved to your account" with a change on its way (#1044).
+        setState(keptHere() ? "too-large" : waiting ? "saving" : notKept.current ? "replaced" : "saved");
       } else if (result === "too-large") setState("too-large");
       else {
         Object.assign(waited.current, diff);
@@ -475,7 +485,7 @@ export function useAccountSync(accountId: string | null) {
     changedSinceNotKept();
     const keys = Object.keys(prefsDiff(scoped(held.current), scoped(readLocalPrefs())));
     addPending(accountId, keys, held.current, times.current);
-    if (keys.some((k) => !(k in setAside.current))) setState(notKept.current ? "replaced" : "saving");
+    if (keys.some((k) => !(k in setAside.current))) setState("saving");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void send(), SEND_AFTER_MS);
   }, [send, accountId, scoped, changedSinceNotKept]);

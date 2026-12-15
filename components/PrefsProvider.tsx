@@ -153,10 +153,10 @@ const FavoritesContext = createContext<FavoritesValue | null>(null);
 const MyDashboardContext = createContext<MyDashboardValue | null>(null);
 // Where a signed-in account's changes stand (#1022), for My account to say,
 // with what the account said of one too big to keep (#1023), which keys are
-// still to reach it (#1043), and, while "replaced", those whose change made
-// here wasn't kept.
-type AccountSyncStatus = { state: AccountSyncState; tooLarge: string | null; waiting: Waiting; replaced: readonly string[] };
-const AccountSyncContext = createContext<AccountSyncStatus>({ state: "saved", tooLarge: null, waiting: NOTHING_WAITING, replaced: [] });
+// still to reach it (#1043), and those whose change made here wasn't kept
+// while that's still to say (null: nothing to say).
+type AccountSyncStatus = { state: AccountSyncState; tooLarge: string | null; waiting: Waiting; replaced: readonly string[] | null };
+const AccountSyncContext = createContext<AccountSyncStatus>({ state: "saved", tooLarge: null, waiting: NOTHING_WAITING, replaced: null });
 export const useAccountSyncStatus = (): AccountSyncStatus => useContext(AccountSyncContext);
 
 function useRequired<T>(ctx: Context<T | null>, name: string): T {

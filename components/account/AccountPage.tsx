@@ -707,8 +707,11 @@ function SaveBar({ signedIn, ownHere }: { signedIn: boolean; ownHere: boolean })
                         </>
                       )
                     : state === "replaced"
-                      ? `Saved to your account · ${replacedWords(replaced)}`
-                      : SYNC_SAID[state]
+                      ? `Saved to your account · ${replacedWords(replaced ?? [])}`
+                      : // On its way, and what wasn't kept still said with it.
+                        state === "saving" && replaced
+                        ? `${SYNC_SAID.saving} · ${replacedWords(replaced)}`
+                        : SYNC_SAID[state]
             : "Saved in this browser"}
       </span>
       {signedIn && !ownHere && (
