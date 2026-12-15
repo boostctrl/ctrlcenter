@@ -71,21 +71,21 @@ describe("CitySearch (#683)", () => {
   // A review of the try-out's fixes: on My account, where a pick is saved as
   // it's made, the picked city held every load of the page to show another
   // device's change (reloadWhenFree.ts), as text still to be kept.
-  it("says the box holds nothing to keep once a pick is saved, where it is, and not while it holds what was typed", async () => {
+  it("says the box holds no draft once a pick is saved, where it is, and not while it holds what was typed", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<CitySearch label="Where you are" onSelect={() => {}} savedOnPick />);
     await user.type(box(), "chi");
-    expect(box().hasAttribute("data-text-kept")).toBe(false);
+    expect(box().hasAttribute("data-text-draft")).toBe(false);
     await user.click(await screen.findByRole("option", { name: "Chicago, Illinois, US" }));
-    expect(box().getAttribute("data-text-kept")).toBe("true");
+    expect(box().getAttribute("data-text-draft")).toBe("false");
     await user.type(box(), "x");
-    expect(box().hasAttribute("data-text-kept")).toBe(false);
+    expect(box().hasAttribute("data-text-draft")).toBe(false);
     // In a form saved later, a pick is still to be kept.
     rerender(<CitySearch label="Where you are" onSelect={() => {}} />);
     await user.clear(box());
     await user.type(box(), "chi");
     await user.click(await screen.findByRole("option", { name: "Chicago, Illinois, US" }));
-    expect(box().hasAttribute("data-text-kept")).toBe(false);
+    expect(box().hasAttribute("data-text-draft")).toBe(false);
   });
 
   it("closes on Escape, keeping what was typed", async () => {

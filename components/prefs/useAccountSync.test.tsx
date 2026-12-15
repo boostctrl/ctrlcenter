@@ -938,11 +938,12 @@ describe("a page left open, picking up other devices' changes (#1057)", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("never loads again over text typed into a field, but does once it's gone", async () => {
+  it("never loads again over a search typed into, but does once it's gone", async () => {
     renderHook(() => useAccountSync("sam"));
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     theirs = { "ctrlcenter:theme": "light" };
     const field = document.createElement("input");
+    field.type = "search";
     document.body.append(field);
     field.value = "half a sentence";
     field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -956,15 +957,14 @@ describe("a page left open, picking up other devices' changes (#1057)", () => {
     field.remove();
   });
 
-  // A review of the try-out's fixes: after Display name was edited, My
-  // account never loaded again for another device's change, as the field,
-  // in the page while it's open, held text.
-  it("lets a field whose text is kept as typed hold the load only while it has the keyboard", async () => {
+  // A review of the try-out's fixes: after Display name, or quiet hours,
+  // was changed, My account never loaded again for another device's change,
+  // as the field, in the page while it's open, held text.
+  it("lets a field that saves as it changes hold the load while it has the keyboard, and a minute after its last input", async () => {
     renderHook(() => useAccountSync("sam"));
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     theirs = { "ctrlcenter:theme": "light" };
     const name = document.createElement("input");
-    name.setAttribute("data-text-kept", "true");
     document.body.append(name);
     name.focus();
     name.value = "Sam P";
@@ -975,7 +975,52 @@ describe("a page left open, picking up other devices' changes (#1057)", () => {
     name.blur();
     await act(() => vi.advanceTimersByTimeAsync(2000));
     expect(reload).toHaveBeenCalledTimes(1);
+    // Quiet hours' Until, changed and left: a minute, then it loads.
+    const until = document.createElement("input");
+    until.type = "time";
+    document.body.append(until);
+    until.value = "07:30";
+    until.dispatchEvent(new Event("input", { bubbles: true }));
+    theirs = { "ctrlcenter:theme": "dawn" };
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    await comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(reload).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(12_000));
+    expect(reload).toHaveBeenCalledTimes(2);
     name.remove();
+    until.remove();
+  });
+
+  it("holds the load for a draft a load would lose, as long as it holds what was typed", async () => {
+    renderHook(() => useAccountSync("sam"));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    theirs = { "ctrlcenter:theme": "light" };
+    // A field of a form that's submitted, one not valid yet, and one marked.
+    const form = document.createElement("form");
+    const invite = document.createElement("input");
+    form.append(invite);
+    const zone = document.createElement("input");
+    zone.setAttribute("aria-invalid", "true");
+    const marked = document.createElement("input");
+    marked.setAttribute("data-text-draft", "true");
+    document.body.append(form, zone, marked);
+    for (const el of [invite, zone, marked]) {
+      el.value = "half";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    await comeBack();
+    for (const el of [invite, zone, marked]) {
+      await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+      expect(reload).not.toHaveBeenCalled();
+      if (el === zone) el.removeAttribute("aria-invalid");
+      else el.value = "";
+    }
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(reload).toHaveBeenCalledTimes(1);
+    form.remove();
+    zone.remove();
+    marked.remove();
   });
 
   it("goes on checking after a search was typed, and a switch flipped holds nothing", async () => {

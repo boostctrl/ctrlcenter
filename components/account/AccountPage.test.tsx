@@ -270,17 +270,23 @@ describe("My account: one page for your own settings (#638)", () => {
   });
 
   // #1038: "Berlin", typed and not picked, showed in the summary as chosen.
-  // reloadWhenFree.ts: a field whose text is already kept holds a load of
-  // the page only while it has the keyboard; one with a draft holds it.
-  it("marks the fields whose text is kept as it's typed, and a time zone only once it's one", async () => {
+  // reloadWhenFree.ts: past a minute after its last input, a field holds a
+  // load of the page only while it holds a draft a load would lose.
+  it("marks a time zone half typed, and a display name still to be saved, as drafts", async () => {
     const user = userEvent.setup();
-    mount({ section: "preferences" });
+    mount({ section: "profile" });
+    const name = within(panel("Profile")).getByRole("textbox", { name: /^Display name/ });
+    expect(name.hasAttribute("data-text-draft")).toBe(false);
+    await user.type(name, "!");
+    // Waiting out its pause, or on its way: a load would lose it.
+    expect(name.getAttribute("data-text-draft")).toBe("true");
+    await waitFor(() => expect(name.hasAttribute("data-text-draft")).toBe(false), { timeout: 3000 });
+    await user.click(tab(/^Preferences/));
     const zone = within(panel("Preferences")).getByRole("combobox", { name: "Time zone" });
     await user.type(zone, "Asia/Tok");
-    expect(zone.hasAttribute("data-text-kept")).toBe(false);
+    expect(zone.getAttribute("aria-invalid")).toBe("true");
     await user.type(zone, "yo");
-    await waitFor(() => expect(zone.getAttribute("data-text-kept")).toBe("true"));
-    expect(within(panel("Profile")).getByRole("textbox", { name: /^Display name/, hidden: true }).getAttribute("data-text-kept")).toBe("true");
+    await waitFor(() => expect(zone.hasAttribute("aria-invalid")).toBe(false));
   });
 
   it("keeps a time zone typed but not picked as a draft, and says which it may mean", async () => {

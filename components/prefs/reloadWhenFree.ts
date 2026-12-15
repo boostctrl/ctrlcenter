@@ -5,8 +5,9 @@
 // load under someone's hands loses what they're doing: the try-out saw one
 // over an open "Reset all settings?", over half a search, and mid-word in
 // Display name. So it waits until nobody's using the page: out of sight, or
-// nothing pressed, typed or scrolled for a minute; and never while a text
-// field typed into still holds its text, or a modal dialog is open, or the
+// nothing pressed, typed or scrolled for a minute; and never while text is
+// being typed, or a draft typed is still to be kept, or a modal dialog is
+// open, or the
 // page is about to go or load again by itself (sign-out, a switch under On
 // this browser), which a load would cut short.
 import { pageIsLeaving } from "@/lib/account-prefs-client";
@@ -30,21 +31,36 @@ export function watchForUse(): FreeReload {
   let waiting = false;
   let lastPress = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // What a load would lose: text typed into a field that still holds it (a
-  // search cleared, or a sheet closed, holds nothing), or a dialog open.
-  // A field whose text is already kept as it stands says so with
-  // data-text-kept (Display name and the greeting save as they're typed, a
-  // time zone once it is one, a city once it's picked): a load loses
-  // nothing of it, so it holds the load only while it has the keyboard.
-  // Counted always, they held My account's every load after one edit, as
-  // its sections all stay in the page.
-  const typedIn = new Set<HTMLElement>();
+  // What a load would lose: text being typed, or a draft typed and not yet
+  // kept, or a dialog open. A field typed into holds the load while it has
+  // the keyboard, and for a minute after its last input; past that, only
+  // while it holds a draft a load would lose: a search, a field of a form
+  // that's submitted, one marked not valid yet (a time zone half typed), or
+  // one marked data-text-draft="true". Most fields save as they change
+  // (Display name, quiet hours, the admin's settings), and holding the load
+  // for any text left My account, whose sections all stay in the page, never
+  // loading again after one edit. data-text-draft="false" says a field that
+  // looks like a draft isn't one (My account's city search, once a city is
+  // picked and so saved).
+  const typedIn = new Map<HTMLElement, number>();
   const holdsText = (el: HTMLElement) =>
-    el.isConnected &&
-    (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value !== "" : (el.textContent ?? "") !== "") &&
-    (el.getAttribute("data-text-kept") !== "true" || el === document.activeElement);
+    el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value !== "" : (el.textContent ?? "") !== "";
+  const draft = (el: HTMLElement) => {
+    const said = el.getAttribute("data-text-draft");
+    if (said === "true" || said === "false") return said === "true";
+    const role = el.getAttribute("role");
+    return (
+      el.closest("form") !== null ||
+      (el instanceof HTMLInputElement && el.type === "search") ||
+      role === "combobox" ||
+      role === "searchbox" ||
+      el.getAttribute("aria-invalid") === "true"
+    );
+  };
+  const holds = (el: HTMLElement, at: number) =>
+    el.isConnected && holdsText(el) && (el === document.activeElement || Date.now() - at < IDLE_MS || draft(el));
   const busy = () => {
-    for (const el of typedIn) if (!holdsText(el)) typedIn.delete(el);
+    for (const [el, at] of typedIn) if (!holds(el, at)) typedIn.delete(el);
     return typedIn.size > 0 || document.querySelector('dialog[open], [aria-modal="true"]') !== null || pageIsLeaving();
   };
   const request = () => {
@@ -64,8 +80,8 @@ export function watchForUse(): FreeReload {
   // Typed text, not a switch or a choice, which saves as it's made.
   const onInput = (e: Event) => {
     const el = e.target;
-    if (el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable)) typedIn.add(el);
-    else if (el instanceof HTMLInputElement && !/^(checkbox|radio|range|color|file|button|submit|reset)$/.test(el.type)) typedIn.add(el);
+    if (el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable)) typedIn.set(el, Date.now());
+    else if (el instanceof HTMLInputElement && !/^(checkbox|radio|range|color|file|button|submit|reset)$/.test(el.type)) typedIn.set(el, Date.now());
   };
   const onVisibility = () => {
     if (!document.hidden) return;

@@ -173,7 +173,7 @@ export default function ProfileCard({
   onUnsent?: (why: string | null) => void;
   onSaving?: (saving: boolean) => void;
 }) {
-  const { name, setName, line, trouble, unsent, saving, saveNow, canSaveNow } = useDisplayName(id, initial);
+  const { name, setName, line, trouble, unsent, saving, status, saveNow, canSaveNow } = useDisplayName(id, initial);
   useEffect(() => {
     onUnsent?.(unsent);
   }, [onUnsent, unsent]);
@@ -189,9 +189,10 @@ export default function ProfileCard({
         autoComplete="name"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        // Saved as it's typed, and kept here till it's sent: a load of the
-        // page to show another device's change loses none of it.
-        data-text-kept="true"
+        // Saved as it's typed, and kept here if it can't be sent: a draft a
+        // load would lose only while its save waits out its pause or is on
+        // its way (reloadWhenFree.ts).
+        data-text-draft={status === "saving" ? "true" : undefined}
         hint="Shown in place of your sign-in name. Leave it empty to show the sign-in name."
       />
       <div className="flex flex-col gap-1.5 text-sm">
