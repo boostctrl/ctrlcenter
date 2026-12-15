@@ -8,8 +8,15 @@ import { flushAccountPrefs, leavePage } from "./account-prefs-client";
 export async function signOut(): Promise<void> {
   let next = "/";
   // The page goes once signed out: until then it doesn't load again on its
-  // own, which would cut the sign-out short.
-  leavePage();
+  // own, which would cut the sign-out short. Brought back by Back from the
+  // browser's cache, as it was, it goes on as any page does.
+  const stay = leavePage();
+  const back = (e: PageTransitionEvent) => {
+    if (!e.persisted) return;
+    window.removeEventListener("pageshow", back);
+    stay();
+  };
+  window.addEventListener("pageshow", back);
   // A change still to reach the account (#637) goes first, while the
   // session that may send it still exists.
   await flushAccountPrefs();

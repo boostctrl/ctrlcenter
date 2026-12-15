@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { useAccountSync } from "./useAccountSync";
 import { signOut } from "@/lib/sign-out";
+import { pageIsLeaving } from "@/lib/account-prefs-client";
 
 // A review of the try-out's fixes: a merge or a conflict in the send that
 // sign-out waits on asked for a load, at once on a page out of sight, while
@@ -38,5 +39,12 @@ describe("signing out", () => {
     expect(calls).toEqual(["PATCH /api/account/prefs", "POST /api/logout"]);
     expect(reload).not.toHaveBeenCalled();
     expect(location.href).toBe("https://id.example/logout");
+    // Brought back from the browser's cache by Back, the page follows the
+    // account again, and may load again on its own.
+    expect(pageIsLeaving()).toBe(true);
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: false }));
+    expect(pageIsLeaving()).toBe(true);
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(pageIsLeaving()).toBe(false);
   });
 });
