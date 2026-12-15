@@ -14,6 +14,9 @@ here.
 
 ### Fixed
 
+- **A visitor sees Favorites once in My account**: the account section and
+  its pinned list were both titled Favorites, so the heading appeared twice;
+  signed in, the inner label is still meaningful. (#1066)
 - **My account offers Save now only with a change to send**: under Look,
   Preferences and Your dashboard it was always on, and pressed with nothing
   waiting, or with more than an account keeps, it did nothing you could

@@ -22,7 +22,9 @@ export function Glyph({ d }: { d: string }) {
 // Your favorites (#638): the apps you pinned, shown in each board's
 // Favorites card, wherever the board has it (#1041),
 // in this order. Pin one from its card on the dashboard, or add it here.
-export default function FavoritesSection({ apps }: { apps: AccountApp[] }) {
+// On the visitor's account page the section itself is titled Favorites, so
+// the group drops its own heading there (#1066).
+export default function FavoritesSection({ apps, heading = true }: { apps: AccountApp[]; heading?: boolean }) {
   const { favorites, toggleFavorite, orderFavorites } = useFavorites();
   const [adding, setAdding] = useState("");
   const byId = new Map(apps.map((a) => [a.id, a]));
@@ -40,7 +42,11 @@ export default function FavoritesSection({ apps }: { apps: AccountApp[] }) {
 
   return (
     <>
-      <Row label="Favorites" hint="Shown in this order in each board's Favorites card. Pin one from its card on your dashboard, or add it here." stacked>
+      <Row
+        label={heading ? "Favorites" : undefined}
+        hint="Shown in this order in each board's Favorites card. Pin one from its card on your dashboard, or add it here."
+        stacked
+      >
         {pinned.length === 0 ? (
           <p className="text-sm text-ink-60">Nothing pinned yet.</p>
         ) : (

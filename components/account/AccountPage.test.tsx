@@ -472,6 +472,13 @@ describe("My account: one page for your own settings (#638)", () => {
     expect(favorites.queryByText("Hidden")).toBeNull();
   });
 
+  it("gives a visitor one Favorites heading (#1066)", () => {
+    mount({ visitor: true, section: "dashboard" });
+    const favorites = within(panel("Favorites"));
+    // The panel already says Favorites; the pinned-apps group inside it repeats it.
+    expect(favorites.getAllByText("Favorites")).toHaveLength(1);
+  });
+
   it("sends a new account on to its welcome once a required second factor is set up (#644)", () => {
     mount({ welcomePending: true, section: "sign-in" });
     const signIn = within(panel("Sign-in"));

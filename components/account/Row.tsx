@@ -3,7 +3,7 @@ import { useId, type ReactNode } from "react";
 // One setting on My account (#638): its name and a line on what it does
 // beside the control, or above it (`stacked`) for one that needs the width.
 // Rows are ruled off from each other, as in the mockup. Without a label it
-// only rules off a control that names itself.
+// rules off a control that names itself, with the hint above it if given.
 export function Row({
   label,
   hint,
@@ -17,7 +17,13 @@ export function Row({
 }) {
   const id = useId();
   const rule = "border-t border-fg/10 py-5 first:border-t-0 first:pt-0";
-  if (!label) return <div className={rule}>{children}</div>;
+  if (!label)
+    return (
+      <div className={rule}>
+        {hint && <p className="pb-3 text-[0.8125rem] leading-relaxed text-ink-60">{hint}</p>}
+        {children}
+      </div>
+    );
   return (
     <div
       role="group"
