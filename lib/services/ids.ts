@@ -169,9 +169,17 @@ export function serviceOfImage(image: string): ServiceId | null {
 export const MONITOR_GROUPS = ["Network", "Storage & Containers", "Smart home", "Media", "Downloads", "Household"] as const;
 
 // The types of each group, as Connect a service lists them (#876): its full
-// integrations, then its lite ones.
+// integrations, then its lite ones, each by name (#1159), so one added
+// later doesn't land at the end.
 export function servicesByGroup(): { group: (typeof MONITOR_GROUPS)[number]; types: ServiceId[] }[] {
-  return MONITOR_GROUPS.map((group) => ({ group, types: SERVICE_IDS.filter((t) => SERVICE_META[t].group === group) }));
+  const byName = (a: ServiceId, b: ServiceId) =>
+    SERVICE_META[a].label.localeCompare(SERVICE_META[b].label, "en", { sensitivity: "base" });
+  return MONITOR_GROUPS.map((group) => {
+    const types = SERVICE_IDS.filter((t) => SERVICE_META[t].group === group);
+    const full = types.filter((t) => !SERVICE_META[t].lite).sort(byName);
+    const lite = types.filter((t) => SERVICE_META[t].lite).sort(byName);
+    return { group, types: [...full, ...lite] };
+  });
 }
 
 // The id an integration's `guards` holds for "nothing", where leaving it
@@ -762,11 +770,12 @@ export function integrationLabels(
 // whether its tile tells members what's playing (#1165), and whether it
 // counts its health problems for them (Sonarr's and Radarr's). Admin →
 // Boards & widgets and a board's own edit mode both list them so.
-export type TileChoice = { id: string; label: string; lite?: boolean; plays?: boolean; health?: boolean };
+export type TileChoice = { id: string; type: ServiceId; label: string; lite?: boolean; plays?: boolean; health?: boolean };
 export function tileChoices(integrations: readonly { id: string; type: ServiceId; name: string }[]): TileChoice[] {
   const labels = integrationLabels(integrations);
   return integrations.map((i) => ({
     id: i.id,
+    type: i.type,
     label: labels[i.id],
     lite: SERVICE_META[i.type].lite,
     plays: (PLAYING_IDS as readonly ServiceId[]).includes(i.type),

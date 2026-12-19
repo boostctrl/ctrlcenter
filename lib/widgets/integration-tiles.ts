@@ -9,7 +9,7 @@
 import { integrationPath } from "@/lib/admin-nav";
 import type { InstanceOf, Integration } from "../schema";
 import { getMonitorSnapshot } from "../monitor";
-import { integrationLabels } from "../services/ids";
+import { guardedBy, integrationLabels, SERVICE_META } from "../services/ids";
 import { tileContent, type TileContent } from "@/components/monitor/glances";
 import { amberCounts, worthALook } from "@/components/monitor/trouble";
 
@@ -18,6 +18,10 @@ export type IntegrationTile = TileContent & {
   label: string;
   // Its Monitor detail page, for the admin only.
   href?: string;
+  // Where href leads is the service itself, in a tab of its own: a
+  // lighter integration's, which has no page here (#755), as its card's
+  // Open does (#1169).
+  newTab?: true;
 };
 
 // Who's looking, and whether they may receive a tile: lib/visibility's, so
@@ -44,6 +48,17 @@ export async function integrationTiles(
   const isAdmin = who === "admin";
   const visible = widgets.filter((w) => tileShownTo(w, who));
   const wanted = new Set(visible.map((w) => w.integration));
+  // The admin's Gluetun tile says what the client it guards is doing, which
+  // the Monitor reads beside it: read with it, now that each of a board's
+  // tiles is read alone (#1171's review). Not for anyone else, whose
+  // Gluetun says only whether the tunnel's up, and who isn't to have a
+  // service they don't get a tile of read for them.
+  if (isAdmin) {
+    for (const i of integrations) {
+      const behind = wanted.has(i.id) ? guardedBy(i, integrations) : null;
+      if (behind) wanted.add(behind.id);
+    }
+  }
   const targets = integrations.filter((i) => wanted.has(i.id));
   if (targets.length === 0) return {};
   // Through the Monitor's shared cache, so a board and the Monitor cost the
@@ -58,6 +73,10 @@ export async function integrationTiles(
     if (!entry) continue;
     const view = viewOf(who);
     const content = tileContent(entry, now, view, timeZone);
+    // Turned off, or with no address yet, it's the admin's to see: anyone
+    // else got a dashed "Off · Turned off" tile they could do nothing
+    // with (#1169).
+    if (view !== "admin" && (content.state === "disabled" || content.state === "unconfigured")) continue;
     // Amber as the admin's card is (#804), for anyone signed in, so a line
     // that something's wrong doesn't sit beside a green dot (#1165's
     // try-out). Not for a visitor, whose view says nothing worth a look
@@ -72,6 +91,9 @@ export async function integrationTiles(
       ...(warn ? { warn: true } : {}),
       label: labels[entry.id],
       ...(isAdmin ? { href: integrationPath(entry.id) } : {}),
+      // Only while it has an address to lead to: without one its page sends
+      // the admin to its settings, here (#1169's review).
+      ...(isAdmin && entry.configured && SERVICE_META[entry.type].lite && !SERVICE_META[entry.type].noWebUi ? { newTab: true as const } : {}),
     };
   }
   return out;

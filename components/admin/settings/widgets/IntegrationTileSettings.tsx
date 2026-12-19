@@ -1,14 +1,21 @@
 "use client";
 
 import type { InstanceOf } from "@/lib/schema";
+import { SERVICE_META, servicesByGroup, type TileChoice } from "@/lib/services/ids";
 import { Hint, SelectField } from "../../ui";
-import type { InstanceEditorProps } from "./index";
+import { onEachBoard, type InstanceEditorProps } from "./index";
 
 // An integration tile's fields in its editor (Admin → Boards & widgets) (#301): which
 // integration, and who gets it. Each sees it at their level, whatever it's
 // set to (#1178): an admin the Monitor's tile, anyone signed in counts and
 // states with a few safe details (#1165), a visitor counts and states.
-export default function IntegrationTileSettings({ w, onChange, integrations }: InstanceEditorProps<"integration">) {
+// A renamed one says what it is: "Family recipes (Mealie)" (#1159).
+const named = (i: TileChoice) => {
+  const service = SERVICE_META[i.type].label;
+  return i.label.toLowerCase().startsWith(service.toLowerCase()) ? i.label : `${i.label} (${service})`;
+};
+
+export default function IntegrationTileSettings({ w, onChange, integrations, boards }: InstanceEditorProps<"integration">) {
   const tile: InstanceOf<"integration"> = w;
   const chosen = integrations.find((i) => i.id === tile.integration);
   const known = chosen !== undefined;
@@ -27,11 +34,20 @@ export default function IntegrationTileSettings({ w, onChange, integrations }: I
           onChange={(e) => onChange({ integration: e.target.value })}
         >
           <option value="">Choose one…</option>
-          {integrations.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.label}
-            </option>
-          ))}
+          {/* Grouped as Connect a service lists them, each service's in
+              the order they were connected (#1159: 53 in one list). */}
+          {servicesByGroup().map(({ group, types }) => {
+            const inGroup = types.flatMap((t) => integrations.filter((i) => i.type === t));
+            return inGroup.length === 0 ? null : (
+              <optgroup key={group} label={group}>
+                {inGroup.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {named(i)}
+                  </option>
+                ))}
+              </optgroup>
+            );
+          })}
           {tile.integration && !known && <option value={tile.integration}>{tile.integration} (gone)</option>}
         </SelectField>
         <SelectField
@@ -53,6 +69,7 @@ export default function IntegrationTileSettings({ w, onChange, integrations }: I
               chosen?.lite
               ? `Only admins, signed in, see this tile; it opens ${chosen.label} itself.`
               : "Only admins, signed in, see this tile; it opens the integration's page."}
+        {onEachBoard(boards)}
         {integrations.length === 0 && " Set up an integration under Admin → Integrations first."}
       </Hint>
     </>

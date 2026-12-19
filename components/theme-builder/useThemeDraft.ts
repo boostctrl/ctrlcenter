@@ -14,7 +14,6 @@ import {
   sceneFxEqual,
   semanticEqual,
   tunesEqual,
-  uniquePackName,
   wallpaperEqual,
 } from "@/lib/theme";
 import { derivePalette } from "@/lib/color";
@@ -28,6 +27,8 @@ import {
   parseThemesExport,
   sharedThemeHosts,
   siteThemeFromCustomTheme,
+  themeName,
+  galleryThemeName,
 } from "@/lib/prefs";
 import type { CustomTheme, ThemeColors } from "@/lib/prefs";
 import { saveSettingsPatch } from "../admin/settingsApi";
@@ -466,7 +467,10 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
         r.entry ? { ...r.entry, key: r.key, builtin: r.builtin } : { key: r.key, builtin: r.builtin }
       );
       const pack = packFromCustomTheme(t);
-      const name = uniquePackName(pack.name, gallery.map((r) => r.pack.name));
+      // A site theme's name is 40 characters at most, so a longer saved name
+      // is cut between words, as its card shows it (#1094).
+      const base = themeName(pack.name);
+      const name = galleryThemeName(pack.name, gallery.map((r) => r.pack.name));
       stored.push({ key: newThemeEntryKey(), ...pack, name });
       const put = await fetch("/api/themes", {
         method: "PUT",
@@ -478,7 +482,7 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
         throw new Error(apiErrorMessage(data, "Couldn't add it to the site's themes."));
       }
       setGalleryStatus(
-        name === pack.name
+        name === base
           ? `“${name}” is now one of the site's themes.`
           : `Added as “${name}” (a site theme already had that name).`
       );

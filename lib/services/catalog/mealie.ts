@@ -29,7 +29,7 @@ export const mealie = defineLite({
   },
   probe: { from: "stats", expect: "$.totalRecipes" },
   fields: [
-    { label: "Recipes", from: "stats", path: "$.totalRecipes", format: "compact" },
+    { label: "Recipes", one: "Recipe", from: "stats", path: "$.totalRecipes", format: "compact" },
     { label: "Categories", from: "stats", path: "$.totalCategories" },
     { label: "Tags", from: "stats", path: "$.totalTags" },
     { label: "Users", from: "stats", path: "$.totalUsers" },

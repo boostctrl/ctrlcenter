@@ -103,6 +103,16 @@ describe("siteSearch's actions (#546)", () => {
   it("has none without the actions to search", () => {
     expect(siteSearch("restart plex", index).map((g) => g.name)).not.toContain("Actions");
   });
+
+  // #1138: a container past the first six couldn't be reached, nor known to
+  // be there.
+  it("says how many more there are past the first few", () => {
+    const many = Array.from({ length: 9 }, (_, i) => action(`r${i}`, `Restart immich_${i}`, "Unraid · Up"));
+    const [first] = siteSearch("restart immich", index, many);
+    expect(first.name).toBe("Actions");
+    expect(first.more).toBe(9 - first.results.length);
+    expect(siteSearch("restart immich_8", index, many)[0].results.map((r) => r.label)).toEqual(["Restart immich_8"]);
+  });
 });
 
 // An admin's search finds the admin's pages and settings (#669), in place

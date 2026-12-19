@@ -121,8 +121,8 @@ describe("an integration's draft", () => {
     });
     expect(tilesOf("nas", config.widgets).map((w) => w.id)).toEqual(["tile"]);
     expect(tileBoards("nas", config.widgets, config.boards)).toEqual([
-      { id: "home", name: "Home", shown: true, who: "admin", wall: false },
-      { id: "infra", name: "Infra", shown: false, who: "admin", wall: false },
+      { id: "home", name: "Home", shown: true, who: "admin", wall: false, shared: false },
+      { id: "infra", name: "Infra", shown: false, who: "admin", wall: false, shared: false },
     ]);
     expect(boardsShowing("nas", config.widgets, config.boards)).toEqual(["Home"]);
   });
@@ -143,6 +143,9 @@ describe("an integration's draft", () => {
     expect(tileReach(kitchen.who, kitchen.wall)).toMatch(/wall screen is signed out, so it won't show there unless Who sees it is Everyone/);
     expect(tileReach("public", true)).toBe("Everyone sees it.");
     expect(tileReach("admin", false)).toBe("Only admins see it.");
+    // #1178's try-out: "Everyone sees it." on a private board.
+    expect(tileReach("public", false, true)).toBe("Those this board is shared with see it.");
+    expect(tileReach("admin", false, true)).toBe("Only admins see it.");
   });
 
   it("gives each section a line on what it holds", () => {
@@ -173,9 +176,12 @@ describe("the example variable a credential's hint gives", () => {
     expect(envVariableExample("Living-room Plex", "plex", "apiKey")).toBe("LIVING_ROOM_PLEX_KEY");
     expect(envVariableExample("Café NAS", "truenas", "apiKey")).toBe("TRUENAS_CAFE_NAS_KEY");
     expect(envVariableExample("📺", "jellyfin", "apiKey")).toBe("JELLYFIN_KEY");
+    // #1159: one integration's read alike connecting and configuring.
+    expect(envVariableExample("Node exporter", "nodeexporter", "userPass")).toBe("NODE_EXPORTER_PASSWORD");
+    expect(envVariableExample("pve2", "nodeexporter", "userPass")).toBe("NODE_EXPORTER_PVE2_PASSWORD");
   });
 
   it("never names one of the app's own, which a field can't read", () => {
-    expect(envVariableExample("Admin", "adguard", "userPass")).toBe("ADGUARD_ADMIN_PASSWORD");
+    expect(envVariableExample("Admin", "adguard", "userPass")).toBe("ADGUARD_HOME_ADMIN_PASSWORD");
   });
 });

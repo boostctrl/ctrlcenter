@@ -114,6 +114,18 @@ describe("the admin's own integrations and channels", () => {
     expect(first("phone")).toMatchObject({ label: "Phone", where: "Alert channel", href: "/admin/alerts?edit=c1" });
   });
 
+  // #1136: two SABnzbds both read "SABnzbd · Integration".
+  it("are told apart as their cards are, two of a kind numbered", () => {
+    const two = ownTargets({
+      integrations: [
+        { id: "sab", type: "sabnzbd", name: "" },
+        { id: "sab-2", type: "sabnzbd", name: "" },
+      ],
+      channels: [],
+    });
+    expect(two.map((t) => t.label)).toEqual(["SABnzbd", "SABnzbd 2"]);
+  });
+
   it("are where a service's key is changed", () => {
     expect(first("sonarr key")).toMatchObject({ where: "Integration" });
     expect(first("sonarr api")).toMatchObject({ where: "Integration" });

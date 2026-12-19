@@ -13,7 +13,7 @@ import {
   saveStatusColors,
   saveWallpaper,
   newThemeId,
-  themeName,
+  keptThemeName,
   type HeadingChoice,
   type WallpaperChoice,
   type TuneChoice,
@@ -149,7 +149,7 @@ export function useSavedThemes({
       };
       const entry: CustomTheme = {
         id,
-        name: themeName(name) || "Custom",
+        name: keptThemeName(name) || "Custom",
         design: resolveDesign(true),
         scene: resolveScene(true),
         font: resolveFont(true),
@@ -297,7 +297,7 @@ export function useSavedThemes({
   // Rename one saved theme in place, leaving the rest of its look untouched.
   const renameNamedTheme = useCallback(
     (id: string, name: string) => {
-      const trimmed = themeName(name);
+      const trimmed = keptThemeName(name);
       const was = customThemes.find((t) => t.id === id);
       if (!trimmed || !was) return false;
       const next = customThemes.map((t) => (t.id === id ? { ...t, name: trimmed } : t));

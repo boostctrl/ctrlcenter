@@ -10,6 +10,12 @@ import type { PaletteAction } from "@/lib/palette";
 import { Glyph } from "./glyphs";
 import { CURRENT, GROUP, ITEM, ITEM_ICON } from "./styles";
 
+// A destructive action asking to be pressed again, named with the
+// integration it goes through: "Stop sonarr?" didn't say on which of two
+// Unraids, and the line that would has "Press again to confirm" in its
+// place (#1138).
+const asked = (r: SearchResult) => (r.action?.on ? `${r.label} on ${r.action.on}?` : `${r.label}?`);
+
 // What the search says of an action it ran, or is running (#546).
 export type SearchNotice = { tone: "busy" | "ok" | "error"; text: string };
 
@@ -262,11 +268,11 @@ export function ResultsList({
                   {r.why ? (
                     // Why it was found, when its name doesn't say (#875).
                     <span className="min-w-0 py-1.5">
-                      <span className="block truncate">{asking ? `${r.label}?` : r.label}</span>
+                      <span className="block truncate">{asking ? asked(r) : r.label}</span>
                       <span className="line-clamp-2 text-[0.8125rem] text-ink-55">{r.why}</span>
                     </span>
                   ) : (
-                    <span className="min-w-0 truncate">{asking ? `${r.label}?` : r.label}</span>
+                    <span className="min-w-0 truncate">{asking ? asked(r) : r.label}</span>
                   )}
                   {/* "Press": Enter, or a tap on a phone. */}
                   {asking ? (

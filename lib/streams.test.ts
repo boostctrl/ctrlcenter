@@ -86,10 +86,16 @@ describe("combinedStreams", () => {
   });
 
   it("names a server it couldn't read, and leaves out the other integrations", () => {
-    const down: MonitorEntry = { ...(plex("p", "abc", []) as Extract<MonitorEntry, { type: "plex" }>), data: null, error: "ECONNREFUSED" };
+    const down: MonitorEntry = { ...(plex("p", "abc", []) as Extract<MonitorEntry, { type: "plex" }>), data: null, error: "Couldn't connect" };
     const qbit = { id: "q", type: "qbittorrent", label: "q", ...status, data: null } as MonitorEntry;
-    expect(combinedStreams([down, qbit])).toEqual({ streams: [], total: 0, transcoding: 0, unread: ["Plex p"], counted: [], any: true });
+    expect(combinedStreams([down, qbit])).toEqual({ streams: [], total: 0, transcoding: 0, unread: [{ label: "Plex p", trouble: "unreachable" }], counted: [], any: true });
     expect(combinedStreams([qbit]).any).toBe(false);
+    // And why (#1159): a refused key won't come right by itself.
+    const why = (error: string) => combinedStreams([{ ...down, error } as MonitorEntry]).unread[0]?.trouble;
+    expect(why("Invalid API key")).toBe("refused");
+    expect(why("HTTP 502")).toBe("wrong");
+    expect(why("Timed out")).toBe("unreachable");
+    expect(why("Not a Plex server")).toBe("other");
   });
 
   // #1116: Emby, a lighter integration, says how many and not what.
@@ -116,7 +122,7 @@ describe("combinedStreams", () => {
         error: streams === null ? "Couldn't connect" : null,
       }) as unknown as MonitorEntry;
     const view = combinedStreams([plex("p", "abc", [session("Ana")]), emby("a", 3, 1), emby("b", null)]);
-    expect(view).toMatchObject({ total: 4, transcoding: 1, unread: ["Emby b"], counted: [{ id: "a", label: "Emby a", streams: 3, transcoding: 1, paused: 1 }], any: true });
+    expect(view).toMatchObject({ total: 4, transcoding: 1, unread: [{ label: "Emby b", trouble: "unreachable" }], counted: [{ id: "a", label: "Emby a", streams: 3, transcoding: 1, paused: 1 }], any: true });
     expect(view.streams).toHaveLength(1);
     expect(combinedStreams([emby("a", 0)])).toMatchObject({ total: 0, any: true, counted: [{ id: "a", streams: 0 }] });
   });

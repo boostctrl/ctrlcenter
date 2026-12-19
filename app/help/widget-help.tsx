@@ -100,9 +100,13 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           A tile is for admins by default (<strong>Who sees it</strong>:{" "}
           <strong>Admins only</strong>): nobody else gets it at all, and for
           an admin it opens the integration&apos;s own page, or the service
-          itself for a lighter one, which has no page. Set it to{" "}
-          <strong>Members</strong> and anyone signed in gets it too; set it
-          to <strong>Everyone</strong> and visitors do as well.
+          itself, in a new tab, for a lighter one, which has no page. Set it
+          to <strong>Members</strong> and anyone signed in gets it too; set
+          it to <strong>Everyone</strong> and visitors do as well. It&apos;s
+          the tile&apos;s setting, not the board&apos;s: on a tile that&apos;s
+          on several boards, it changes who sees it on each, and its editor
+          names them. While its integration is turned off, only an admin
+          gets the tile.
         </P>
         <P>
           Each sees a tile at their own level, whatever it&apos;s set to. A

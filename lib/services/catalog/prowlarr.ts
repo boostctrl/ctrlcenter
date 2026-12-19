@@ -24,7 +24,7 @@ export const prowlarr = defineLite({
   },
   probe: { from: "status", expect: "$.version", version: "$.version" },
   fields: [
-    { label: "Indexers on", from: "indexers", path: "$[*].enable", reduce: "count", where: "== true" },
+    { label: "Indexers on", one: "Indexer on", from: "indexers", path: "$[*].enable", reduce: "count", where: "== true" },
     { label: "Failing", from: "failing", path: "$[*]", reduce: "count" },
     { label: "Warnings", from: "health", path: "$[*].type", reduce: "count", where: '!= "ok"' },
   ],

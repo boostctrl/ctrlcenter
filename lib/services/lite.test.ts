@@ -678,7 +678,7 @@ app_build_info{version="1.8.2"} 1
     try {
       expect(await probeLite("immich", cfg)).toMatchObject({ ok: true, detail: "Test 1.8.2" });
       answer = () => new Response("<html>a login page</html>", { headers: { "Content-Type": "text/html" } });
-      expect(await probeLite("immich", cfg)).toMatchObject({ ok: false, error: "Is the URL a Test?" });
+      expect(await probeLite("immich", cfg)).toMatchObject({ ok: false, error: "Is the URL a Test? Nothing there reads as metrics." });
     } finally {
       LITE_CATALOG.immich = saved;
     }
@@ -808,6 +808,17 @@ app_build_info{version="1.8.2"} 1
     expect(formatLiteValue(9_960, "perSecond")).toBe("10k/s");
     expect(formatLiteValue(48_211, "perSecond")).toBe("48k/s");
     expect(formatLiteValue(2_400_000, "perSecond")).toBe("2.4M/s");
+  });
+
+  // #1159: "✗ Is the URL a Traefik?" didn't say what it found instead.
+  it("says what answered instead of the metrics it looks for", async () => {
+    const metrics = (text: string) => () => new Response(text, { headers: { "Content-Type": "text/plain" } });
+    answer = metrics("# TYPE node_exporter_build_info gauge\nnode_exporter_build_info{version=\"1.8.2\"} 1\n");
+    expect(await probeLite("traefik", cfg)).toEqual({ ok: false, error: "Is the URL a Traefik? It reports a Node exporter's metrics." });
+    answer = metrics("go_goroutines 12\n");
+    expect(await probeLite("traefik", cfg)).toEqual({ ok: false, error: "Is the URL a Traefik? It reports metrics, but not a Traefik's." });
+    answer = () => new Response("<!doctype html><html><body>Sign in</body></html>", { headers: { "Content-Type": "text/html" } });
+    expect(await probeLite("caddy", cfg)).toEqual({ ok: false, error: "Is the URL a Caddy? Nothing there reads as metrics." });
   });
 
   it("says a metrics page that isn't there may be turned off", async () => {

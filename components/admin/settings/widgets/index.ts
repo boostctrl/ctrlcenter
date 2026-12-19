@@ -36,7 +36,19 @@ export type InstanceEditorProps<T extends WidgetType> = {
   tags: string[];
   // The integrations, for the integration tiles (#301).
   integrations: TileChoice[];
+  // The boards showing it, by name, for a Who sees it to say it changes on
+  // each (#1181: setting a tile to Members from Kitchen quietly took it from
+  // visitors on Everything).
+  boards?: string[];
 };
+
+// "It's on Home and Everything: who sees it changes on both", when a
+// widget is on more than one board, or nothing.
+export function onEachBoard(boards: string[] | undefined): string {
+  if (!boards || boards.length < 2) return "";
+  const list = `${boards.slice(0, -1).join(", ")} and ${boards.at(-1)}`;
+  return ` It's on ${list}: who sees it changes on ${boards.length === 2 ? "both" : "all of them"}.`;
+}
 
 export type InstanceGroup = {
   type: WidgetType;

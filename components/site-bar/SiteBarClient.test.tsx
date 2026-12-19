@@ -268,7 +268,7 @@ describe("an admin's search (#669)", () => {
 describe("the palette's actions (#546)", () => {
   const request = { integration: "portainer", service: "portainer", action: "restart", endpoint: 1, container: "c".repeat(12) };
   const ACTIONS = [
-    { id: "r", label: "Restart plex", meta: "Portainer · Up 2 hours", words: "restart plex portainer up 2 hours container", destructive: true, endpoint: "/api/monitor/action", request },
+    { id: "r", label: "Restart plex", meta: "Portainer · Up 2 hours", on: "Portainer", words: "restart plex portainer up 2 hours container", destructive: true, endpoint: "/api/monitor/action", request },
     { id: "s", label: "Start backup", meta: "Portainer · Exited", words: "start backup portainer exited container", destructive: false, endpoint: "/api/monitor/action", request: { ...request, action: "start" } },
   ];
   let posted: unknown[];
@@ -310,7 +310,8 @@ describe("the palette's actions (#546)", () => {
     await user.type(field(), "restart plex");
     await screen.findByRole("option", { name: /Restart plex/ });
     await user.keyboard("{Enter}");
-    screen.getByRole("option", { name: /Restart plex\?.*Press again to confirm/ });
+    // On which, as the line it replaces said (#1138).
+    screen.getByRole("option", { name: /Restart plex on Portainer\?.*Press again to confirm/ });
     expect(posted).toEqual([]);
     await user.keyboard("{Escape}");
     screen.getByRole("option", { name: /^Restart plexPortainer/ });

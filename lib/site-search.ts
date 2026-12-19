@@ -83,11 +83,15 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
   const groups: SearchGroup[] = [];
   // Every word of the search in the action's words, in any order.
   const words = q.split(/\s+/);
-  const acting = actions.filter((a) => words.every((w) => a.words.includes(w))).slice(0, MAX_PER_GROUP);
+  // Past the first few, how many more, as the other groups say: a
+  // container past six couldn't be reached, nor known to be there (#1138).
+  const matching = actions.filter((a) => words.every((w) => a.words.includes(w)));
+  const acting = matching.slice(0, MAX_PER_GROUP);
   const actionGroup: SearchGroup | null = acting.length
     ? {
         name: "Actions",
         results: acting.map((a) => ({ id: `action:${a.id}`, kind: "action", label: a.label, meta: a.meta, href: "", newTab: false, action: a })),
+        ...(matching.length > acting.length ? { more: matching.length - acting.length } : {}),
       }
     : null;
   const actionsFirst = actionGroup !== null && ACTION_VERBS.has(words[0]) && words.length > 1;

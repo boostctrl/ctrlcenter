@@ -20,6 +20,7 @@ export default function Complication({
   label,
   state,
   href,
+  newTab = false,
   fill = false,
   bare = false,
   center,
@@ -36,6 +37,8 @@ export default function Complication({
   // Where the tile leads; without one it's a plain tile (a public board tile,
   // #301).
   href?: string;
+  // href leads out, to the service itself, in a tab of its own.
+  newTab?: boolean;
   // Fill its container (a board's grid cell) instead of sizing itself for
   // the Monitor face's flex rows.
   fill?: boolean;
@@ -153,8 +156,9 @@ export default function Complication({
   // one run of text). A link is one already, and a bare one is framed by
   // its card.
   return href ? (
-    <Link href={href} className={className}>
+    <Link href={href} className={className} {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
       {body}
+      {newTab && <span className="sr-only"> (opens in a new tab)</span>}
     </Link>
   ) : bare ? (
     <div className={className}>{body}</div>

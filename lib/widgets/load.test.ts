@@ -229,3 +229,70 @@ describe("loadHomeData: a slow calendar or feed (#955)", () => {
     release();
   });
 });
+
+describe("loadHomeData: a slow integration's tile (#1171)", () => {
+  // An address of its own, so nothing has it cached.
+  const SLOW = "http://sonarr.slow.test";
+  let before: { widgets: WidgetInstance[]; integrations: import("@/lib/schema").Integration[] };
+  beforeAll(async () => {
+    const config = await import("@/lib/config");
+    const { integrationSchema } = await import("@/lib/schema");
+    const now = await config.readConfigInternal();
+    before = { widgets: now.widgets, integrations: now.integrations };
+    await config.replaceIntegrations([
+      ...now.integrations,
+      integrationSchema.parse({ id: "slowarr", type: "sonarr", name: "Den Sonarr", url: SLOW, apiKey: "k" }),
+    ]);
+    await config.replaceWidgets([
+      ...now.widgets,
+      { ...newInstance("integration", "slowtile"), integration: "slowarr", visibility: "public" },
+      { ...newInstance("integration", "admintile"), integration: "slowarr", visibility: "admin" },
+    ]);
+  });
+  afterAll(async () => {
+    const config = await import("@/lib/config");
+    await config.replaceWidgets(before.widgets);
+    await config.replaceIntegrations(before.integrations);
+  });
+
+  it("draws the board without it, its name in its place, and streams it in when it answers", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input instanceof Request ? input.url : input);
+        return url.startsWith(SLOW) ? gate.then(() => Response.json([])) : Response.json({});
+      })
+    );
+    const { stripSecrets, readConfigInternal } = await import("@/lib/config");
+    const config = stripSecrets(await readConfigInternal());
+    const started = Date.now();
+    const data = await loadHomeData({
+      settings: config.settings,
+      instances: config.widgets,
+      apps: [],
+      bookmarks: [],
+      groups: [],
+      widgets: [
+        { id: "slowtile", type: "integration", span: 8, hidden: false },
+        { id: "admintile", type: "integration", span: 8, hidden: false },
+      ],
+      isAdmin: false,
+      now: new Date(),
+    });
+    expect(Date.now() - started).toBeLessThan(3_000);
+    const late = data.nodes.slowtile as ReactElement<{ fallback: ReactElement<{ label: string }>; children: ReactElement<Record<string, unknown>> }>;
+    expect(late.type).toBe(Suspense);
+    expect(late.props.fallback.props.label).toBe("Den Sonarr");
+    expect(data.labels.slowtile).toBe("Den Sonarr");
+    expect(data.integrationTiles.slowtile).toBeUndefined();
+    // A tile the visitor doesn't get has no place kept for it either.
+    expect(data.nodes.admintile).toBeUndefined();
+    release();
+    const child = late.props.children;
+    const out = await (child.type as (p: unknown) => Promise<ReactElement<{ children: ReactElement<Record<string, unknown>> }>>)(child.props);
+    expect(out.props.children.props).toMatchObject({ label: "Den Sonarr", fill: true });
+    expect(typeof out.props.children.props.state).toBe("string");
+  });
+});

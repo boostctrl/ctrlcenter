@@ -23,6 +23,11 @@ const REFUSED = /^(Invalid API key|Invalid token|Login failed|NPM refused the si
 
 export type ServiceTrouble = "unreachable" | "refused" | "other";
 
+// Whether it's the service's own answer that was wrong, an error status or
+// a reply it couldn't read, rather than a check that couldn't be made ("No
+// URL set") or a setting it needs (#1138's review).
+export const answeredWrong = (error: string): boolean => /^HTTP \d{3}$/.test(error) || error === "Not a JSON response";
+
 export function serviceTrouble(error: string): ServiceTrouble {
   if (NO_ANSWER.has(error) || error.startsWith(CONNECTION_LOST) || isFailureReason(error)) return "unreachable";
   if (REFUSED.test(error)) return "refused";

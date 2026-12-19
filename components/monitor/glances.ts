@@ -14,6 +14,7 @@ import { LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
 import { lowerFirst } from "@/lib/services/catalog/schema";
 import type { MonitorEntry } from "@/lib/monitor";
 import { serviceState, type ServiceState } from "@/lib/monitor-state";
+import { sinceLabel } from "./state";
 import { formatBytes, formatEta, formatSpeed } from "@/lib/format";
 import { guardVerdict } from "@/lib/vpn-guard";
 import { serviceTrouble } from "@/lib/service-errors";
@@ -231,13 +232,15 @@ export const GLANCES: {
         : null;
     return {
       center: String(d.streamCount),
-      caption: "streams",
+      caption: d.streamCount === 1 ? "stream" : "streams",
       // The share of streams that are transcoding — the CPU-cost read.
       ring: d.transcodeCount / d.streamCount,
       alert: d.transcodeCount > 0 && d.transcodeCount === d.streamCount,
       trouble: d.transcodeCount > 0 && d.transcodeCount === d.streamCount ? allTranscoding(d.streamCount) : undefined,
       lines: [
-        top ? line(top.title) : `${plural(d.streamCount, "stream")} active`,
+        // Cut by the tile's width alone, with the whole in its tooltip
+        // (#1170, #1178's try-out: "A Series With A Rather Long Name …").
+        top ? top.title : `${plural(d.streamCount, "stream")} active`,
         // Three lines at most: the bandwidth joins the count when there is one.
         ...withLast(streamLines(d, top), bandwidth),
       ].filter(Boolean),
@@ -271,13 +274,15 @@ export const GLANCES: {
     const top = d.sessions[0];
     return {
       center: String(d.streamCount),
-      caption: "streams",
+      caption: d.streamCount === 1 ? "stream" : "streams",
       // The share of streams that are transcoding: the CPU-cost read.
       ring: d.transcodeCount / d.streamCount,
       alert: d.transcodeCount > 0 && d.transcodeCount === d.streamCount,
       trouble: d.transcodeCount > 0 && d.transcodeCount === d.streamCount ? allTranscoding(d.streamCount) : undefined,
       lines: [
-        top ? line(top.title) : `${plural(d.streamCount, "stream")} active`,
+        // Cut by the tile's width alone, with the whole in its tooltip
+        // (#1170, #1178's try-out: "A Series With A Rather Long Name …").
+        top ? top.title : `${plural(d.streamCount, "stream")} active`,
         ...streamLines(d, top),
       ].filter(Boolean),
     };
@@ -288,13 +293,15 @@ export const GLANCES: {
     const top = d.sessions[0];
     return {
       center: String(d.streamCount),
-      caption: "streams",
+      caption: d.streamCount === 1 ? "stream" : "streams",
       // The share of streams that are transcoding: the CPU-cost read.
       ring: d.transcodeCount / d.streamCount,
       alert: d.transcodeCount > 0 && d.transcodeCount === d.streamCount,
       trouble: d.transcodeCount > 0 && d.transcodeCount === d.streamCount ? allTranscoding(d.streamCount) : undefined,
       lines: [
-        top ? line(top.title) : `${plural(d.streamCount, "stream")} active`,
+        // Cut by the tile's width alone, with the whole in its tooltip
+        // (#1170, #1178's try-out: "A Series With A Rather Long Name …").
+        top ? top.title : `${plural(d.streamCount, "stream")} active`,
         ...streamLines(d, top),
       ].filter(Boolean),
     };
@@ -435,7 +442,15 @@ export function liteGlance(d: LiteSnapshot, amber = true): Glance {
         : `${red[0]}, and ${red.length - 1} more problems`;
   const lines = [
     ...d.trouble.filter((t) => amber || !t.warn).map((t) => line(t.text)),
-    ...rest.filter((f) => f.value !== null).map((f) => line(`${f.label} ${f.value}`)),
+    ...rest.flatMap((f) => {
+      if (f.value === null) return [];
+      if (!f.of) return [line(`${f.label} ${f.value}`)];
+      // A part of another field: "1 of 3 transcoding" (#1159), or nothing
+      // when there's nothing it could be a part of.
+      const whole = d.fields.find((w) => w.label === f.of);
+      if (!whole?.value || whole.number === 0) return [];
+      return [line(f.number === 0 ? `None ${lowerFirst(f.label)}` : `${f.value} of ${whole.value} ${lowerFirst(f.label)}`)];
+    }),
   ].slice(0, 3);
   // The headline's unit goes to its caption, so the number fits its badge:
   // "912 Mbps" reads 912 over "Mbps download", and "8.7k/s" 8.7k over
@@ -443,7 +458,8 @@ export function liteGlance(d: LiteSnapshot, amber = true): Glance {
   const [shown, ...unit] = (head?.value ?? "–").split(" ");
   const perSecond = unit.length === 0 && shown.endsWith("/s");
   const figure = perSecond ? shown.slice(0, -2) : shown;
-  const named = lowerFirst(head?.label ?? "");
+  // "1 stream", not "1 streams" (#1159).
+  const named = lowerFirst((head?.number === 1 && head.one) || (head?.label ?? ""));
   const caption = perSecond ? `${named} a second` : named;
   return {
     center: figure,
@@ -645,6 +661,9 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
       center: String(thisWeek),
       caption: "this week",
       alert: errors > 0,
+      // The week's count isn't the trouble: in red, "12 this week" read as
+      // twelve errors (#1169). The dot and "Needs fixing" say it.
+      calm: true,
       trouble: arrTrouble(d),
       lines: [
         line(latest.title),
@@ -660,6 +679,7 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
     center: "0",
     caption: "this week",
     alert: errors > 0,
+    calm: true,
     trouble: arrTrouble(d),
     lines: [
       d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "No recent activity",
@@ -721,6 +741,7 @@ const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
     center: String(thisWeek),
     caption: "this week",
     alert: d.health.some((h) => h.type === "error"),
+    calm: true,
     lines: [
       `${thisWeek} ${counts}`,
       d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "Nothing upcoming",
@@ -764,7 +785,7 @@ export const PUBLIC_GLANCES: {
       ? { center: "0", caption: "streams", lines: ["Nothing playing"] }
       : {
           center: String(d.streamCount),
-          caption: "streams",
+          caption: d.streamCount === 1 ? "stream" : "streams",
           ring: d.transcodeCount / d.streamCount,
           lines: [
             `${plural(d.streamCount, "stream")} active`,
@@ -785,7 +806,7 @@ export const PUBLIC_GLANCES: {
       ? { center: "0", caption: "streams", lines: ["Nothing playing"] }
       : {
           center: String(d.streamCount),
-          caption: "streams",
+          caption: d.streamCount === 1 ? "stream" : "streams",
           ring: d.transcodeCount / d.streamCount,
           lines: [
             `${plural(d.streamCount, "stream")} active`,
@@ -797,7 +818,7 @@ export const PUBLIC_GLANCES: {
       ? { center: "0", caption: "streams", lines: ["Nothing playing"] }
       : {
           center: String(d.streamCount),
-          caption: "streams",
+          caption: d.streamCount === 1 ? "stream" : "streams",
           ring: d.transcodeCount / d.streamCount,
           lines: [
             `${plural(d.streamCount, "stream")} active`,
@@ -912,7 +933,7 @@ export const PUBLIC_GLANCES: {
       // Restarting, its last counts stand, said as that.
       d.held ? HELD_CARD[d.held].lines[0] : null,
       d.integrations.failed > 0 ? `${counted(d.integrations.failed, "integration")} didn't set up` : null,
-      d.repairCounts.red > 0 ? `${counted(d.repairCounts.red, "repair")} to fix` : null,
+      d.repairCounts.red > 0 ? `${counted(d.repairCounts.red, "repair")} needed` : null,
       d.updateCount > 0 ? `${counted(d.updateCount, "update")} ready` : null,
       d.automations.total > 0 ? `${counted(d.automations.total, "automation")}` : null,
     ].filter((x): x is string => x !== null);
@@ -955,7 +976,7 @@ function memberStreams(d: { streamCount: number; transcodeCount: number; session
         : `${d.transcodeCount} of ${d.streamCount} transcoding`;
   return {
     center: String(d.streamCount),
-    caption: "streams",
+    caption: d.streamCount === 1 ? "stream" : "streams",
     ring: d.transcodeCount / d.streamCount,
     // Tautulli can count streams it lists none of: no "and 2 more" alone.
     lines:
@@ -1022,6 +1043,17 @@ export function tileContent(entry: MonitorEntry, now: number | null, audience: "
     now: number | null,
     timeZone?: string
   ) => Glance;
-  return { state, ...table(entry.data, now, timeZone) };
+  const glance = table(entry.data, now, timeZone);
+  // Its last reading while a refresh fails: the admin's card said only
+  // "Stale" beside it, never that the service can't be reached (#1138), so
+  // why comes first.
+  if (state === "stale" && audience === "admin" && entry.error !== null) {
+    const trouble = serviceTrouble(entry.error);
+    const why = trouble === "unreachable" ? "Can’t reach" : trouble === "refused" ? "Key refused" : "Not working";
+    // And how old it is (#1136: STALE never said since when), once mounted.
+    const age = entry.readAt != null && now !== null ? ` ${sinceLabel(now - entry.readAt)}` : "";
+    return { state, ...glance, lines: [`${why} · last reading${age}`, ...glance.lines].slice(0, 3) };
+  }
+  return { state, ...glance };
 }
 

@@ -8,18 +8,21 @@ const tile = (integration: string, visibility: InstanceOf<"integration">["visibi
   integration,
   visibility,
 });
-const show = (integration: string, visibility: InstanceOf<"integration">["visibility"] = "admin") =>
+const show = (integration: string, visibility: InstanceOf<"integration">["visibility"] = "admin", boards?: string[]) =>
   render(
     <IntegrationTileSettings
       w={tile(integration, visibility)}
+      boards={boards}
       label="Tile"
       onChange={() => {}}
       groups={[]}
       tags={[]}
       integrations={[
-        { id: "sonarr", label: "Sonarr", health: true },
-        { id: "immich", label: "Immich", lite: true },
-        { id: "plex", label: "Plex", plays: true },
+        { id: "sonarr", type: "sonarr", label: "Sonarr", health: true },
+        { id: "immich", type: "immich", label: "Immich", lite: true },
+        { id: "plex", type: "plex", label: "Plex", plays: true },
+        { id: "recipes", type: "mealie", label: "Family recipes" },
+        { id: "sonarr-2", type: "sonarr", label: "Sonarr 4K", health: true },
       ]}
     />
   );
@@ -27,6 +30,30 @@ const show = (integration: string, visibility: InstanceOf<"integration">["visibi
 // #916: a lighter integration's tile was said to open its page, which it
 // hasn't.
 describe("an integration tile's editor", () => {
+  // #1181: setting a tile to Members from Kitchen quietly took it from
+  // visitors on Everything.
+  it("says Who sees it changes on every board it's on", () => {
+    const { container, unmount } = show("sonarr", "members", ["Kitchen", "Everything"]);
+    expect(container.textContent).toContain("It's on Kitchen and Everything: who sees it changes on both.");
+    unmount();
+    const three = show("sonarr", "public", ["Home", "Kitchen", "Everything"]);
+    expect(three.container.textContent).toContain("It's on Home, Kitchen and Everything: who sees it changes on all of them.");
+    three.unmount();
+    const one = show("sonarr", "public", ["Kitchen"]);
+    expect(one.container.textContent).not.toContain("It's on");
+  });
+  // #1159: 53 names in the order they were connected, and "Family recipes"
+  // didn't say it's a Mealie.
+  it("lists them grouped as Connect a service does, a renamed one with its service", () => {
+    const { container } = show("sonarr");
+    const picker = screen.getByLabelText("Integration");
+    expect([...picker.querySelectorAll("optgroup")].map((g) => [g.label, [...g.querySelectorAll("option")].map((o) => o.textContent)])).toEqual([
+      ["Media", ["Plex", "Immich"]],
+      ["Downloads", ["Sonarr", "Sonarr 4K"]],
+      ["Household", ["Family recipes (Mealie)"]],
+    ]);
+    expect(container.querySelector("select")).toBe(picker);
+  });
   it("says a lighter one's tile opens the service itself", () => {
     show("immich");
     expect(screen.getByText("Only admins, signed in, see this tile; it opens Immich itself.")).toBeTruthy();

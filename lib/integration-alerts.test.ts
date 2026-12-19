@@ -112,6 +112,35 @@ describe("a lite integration's health", () => {
     expect(step([])).toEqual(["cleared resolved: 3 checks are down"]);
   });
 
+  // #1159: "resolved: Its last config reload failed; resolved: 1 upstream
+  // is down" under a "Cleared:" heading.
+  it("says resolved once, and what's still wrong once, when rules clear together", () => {
+    let state = new Map<string, HealthState>();
+    const step = (trouble: LiteSnapshot["trouble"]) => {
+      const { next, events } = evaluateHealth(state, [{ integration: "c", condition: "health", reading: read(snap({ trouble }), ctx)! }], 1);
+      state = next;
+      return mergeEvents(events);
+    };
+    const reload = { rule: 0, text: "Its last config reload failed" };
+    const upstream = { rule: 1, text: "1 upstream is down" };
+    const blocking = { rule: 2, text: "Blocking is off" };
+    step([reload, upstream, blocking]);
+    expect(step([blocking])).toEqual([
+      expect.objectContaining({
+        detail: "resolved: Its last config reload failed; 1 upstream is down, though blocking is off",
+        headline: "resolved: Its last config reload failed and 1 more, though blocking is off",
+        facts: [{ label: "Cleared", value: "Its last config reload failed\n1 upstream is down, though blocking is off" }],
+      }),
+    ]);
+    step([reload, upstream]);
+    expect(step([])).toEqual([
+      expect.objectContaining({
+        detail: "resolved: Its last config reload failed; 1 upstream is down",
+        facts: [{ label: "Cleared", value: "Its last config reload failed\n1 upstream is down" }],
+      }),
+    ]);
+  });
+
   it("keeps a warning on through a poll its rule couldn't read, and clears it after", () => {
     const step = (prev: Map<string, HealthState>, d: LiteSnapshot) => {
       const reading = read(d, ctx);

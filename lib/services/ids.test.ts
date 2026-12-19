@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { SERVICE_IDS, SERVICE_META, alertAfterMinutes, guardedBy, keepNumberedNames, tileChoices, type ServiceId } from "./ids";
+import { SERVICE_IDS, SERVICE_META, alertAfterMinutes, guardedBy, keepNumberedNames, servicesByGroup, tileChoices, type ServiceId } from "./ids";
 
 // The catalog's own rules (#205, #540).
 const of = (id: string, type: ServiceId) => ({ id, type });
@@ -74,10 +74,29 @@ describe("tileChoices", () => {
   it("says which is a lighter one, which tells members what's playing, and which counts its health", () => {
     const named = (id: string, type: ServiceId, name = "") => ({ id, type, name });
     expect(tileChoices([named("plex", "plex"), named("tv", "tautulli", "TV"), named("photos", "immich"), named("s", "sonarr")])).toEqual([
-      { id: "plex", label: "Plex", lite: undefined, plays: true, health: false },
-      { id: "tv", label: "TV", lite: undefined, plays: true, health: false },
-      { id: "photos", label: "Immich", lite: true, plays: false, health: false },
-      { id: "s", label: "Sonarr", lite: undefined, plays: false, health: true },
+      { id: "plex", type: "plex", label: "Plex", lite: undefined, plays: true, health: false },
+      { id: "tv", type: "tautulli", label: "TV", lite: undefined, plays: true, health: false },
+      { id: "photos", type: "immich", label: "Immich", lite: true, plays: false, health: false },
+      { id: "s", type: "sonarr", label: "Sonarr", lite: undefined, plays: false, health: true },
     ]);
+  });
+});
+
+describe("servicesByGroup (#876, #1159)", () => {
+  it("lists every type once, each group's full integrations first, then its lighter ones, each by name", () => {
+    const groups = servicesByGroup();
+    expect(groups.flatMap((g) => g.types).sort()).toEqual([...SERVICE_IDS].sort());
+    const named = (types: ServiceId[]) => types.map((t) => SERVICE_META[t].label);
+    const byName = (labels: string[]) =>
+      [...labels].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+    for (const { types } of groups) {
+      const full = types.filter((t) => !SERVICE_META[t].lite);
+      const lite = types.filter((t) => SERVICE_META[t].lite);
+      expect(types).toEqual([...full, ...lite]);
+      expect(named(full)).toEqual(byName(named(full)));
+      expect(named(lite)).toEqual(byName(named(lite)));
+    }
+    const downloads = groups.find((g) => g.group === "Downloads")!.types;
+    expect(downloads.indexOf("autobrr")).toBeLessThan(downloads.indexOf("bazarr"));
   });
 });

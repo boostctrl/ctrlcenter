@@ -55,7 +55,7 @@ const KEPT_BEFORE: Record<NonNullable<ChecklistRow["fileFrom"]> | "either", stri
   import: "import",
   upgrade: "upgrade that rewrote it",
   save: "save that left out what CtrlCenter couldn't read in it",
-  either: "import or upgrade",
+  either: "import, upgrade or save",
 };
 
 // What each old copy is, for the question before it's deleted (#888), and

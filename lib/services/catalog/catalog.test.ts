@@ -53,6 +53,10 @@ describe("the catalogue of lite integrations", () => {
     expect(liteDefinitionSchema.safeParse({ ...base, fields: [{ ...base.fields[0], from: "nope" }] }).success).toBe(false);
     expect(liteDefinitionSchema.safeParse({ ...base, credentials: "none" }).success).toBe(false);
     expect(liteDefinitionSchema.safeParse({ ...base, fields: [{ ...base.fields[0], format: "text" }] }).success).toBe(false);
+    // A part of a field it doesn't have, or of itself (#1159).
+    expect(liteDefinitionSchema.safeParse({ ...base, fields: [{ ...base.fields[0], of: "Nope" }] }).success).toBe(false);
+    expect(liteDefinitionSchema.safeParse({ ...base, fields: [{ ...base.fields[0], of: base.fields[0].label }] }).success).toBe(false);
+    expect(liteDefinitionSchema.safeParse(LITE_CATALOG.emby).success).toBe(true);
   });
 
   it("is listed in README, all of it and in order", () => {

@@ -5,10 +5,12 @@
 // admin-gated (the monitor cache, the test-connection route); nothing here
 // ever runs in the browser.
 
+import { lookup } from "node:dns/promises";
 import https from "node:https";
+import { isIP } from "node:net";
 import { readCapped, timeoutSignal } from "../fetch-body";
 import { log, hostOf, errorReason } from "../log";
-import { failureReason } from "../check-failure";
+import { DNS_REASONS, failureReason } from "../check-failure";
 import { COULDNT_CONNECT, TIMED_OUT } from "../service-errors";
 
 export const SERVICE_TIMEOUT_MS = 6000;
@@ -113,8 +115,10 @@ export async function serviceRequest(
   maxBytes: number = SERVICE_MAX_BYTES,
   timeoutMs: number = SERVICE_TIMEOUT_MS
 ): Promise<{ res: Response; text: string }> {
+  let answered = false;
   try {
     const res = await serviceFetch(url, init, timeoutMs);
+    answered = true;
     // Read the actual body and cap on its real size — do NOT reject on a
     // declared Content-Length that may not match (a service or a middlebox in
     // front of it can send a header far larger than the body, which used to
@@ -131,7 +135,52 @@ export async function serviceRequest(
     const aborted = e instanceof Error && e.name === "AbortError";
     // Why, in an app check's words, where it can tell (#916): a refused
     // port, a name that doesn't resolve, a port fetch won't use.
-    throw new ServiceError(aborted ? TIMED_OUT : (failureReason(e) ?? COULDNT_CONNECT));
+    if (aborted) throw new ServiceError(answered ? TIMED_OUT : await whyTimedOut(new URL(url).hostname));
+    throw new ServiceError(failureReason(e) ?? COULDNT_CONNECT);
+  }
+}
+
+// How long a request that timed out asks again for its host's address.
+const NAME_RECHECK_MS = 1500;
+
+// The lookups asked again, one per host while it's unanswered: a lookup
+// can't be called off, and a few that hang hold every thread Node looks
+// names up on, so many requests timing out at a name that hangs would hold
+// up every other integration's (#1159's review).
+const rechecks = new Map<string, Promise<unknown>>();
+function lookupOnce(host: string): Promise<unknown> {
+  let asked = rechecks.get(host);
+  if (!asked) {
+    asked = lookup(host).finally(() => rechecks.delete(host));
+    asked.catch(() => {});
+    rechecks.set(host, asked);
+  }
+  return asked;
+}
+
+// Why a request timed out before anything answered, where its host's name
+// is to blame (#1159). A name that doesn't exist can take longer to say so
+// than a request waits (fifteen seconds on some home networks), and "Timed
+// out" sent the admin looking at the service. So it's asked again, briefly:
+// a name the lookup now says doesn't exist is "Name not found", and one
+// still unanswered "DNS server didn't answer". One that resolves (an answer
+// the system kept comes back at once) leaves it the service's: "Timed out".
+export async function whyTimedOut(hostname: string, recheckMs = NAME_RECHECK_MS): Promise<string> {
+  const host = hostname.replace(/^\[|\]$/g, "");
+  if (isIP(host) !== 0 || host === "localhost") return TIMED_OUT;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), recheckMs);
+    timer.unref?.();
+  });
+  try {
+    const found = await Promise.race([lookupOnce(host).then(() => "found" as const), late]);
+    return found === "late" ? "DNS server didn't answer" : TIMED_OUT;
+  } catch (e) {
+    const reason = failureReason(e);
+    return reason !== null && DNS_REASONS.has(reason) ? reason : TIMED_OUT;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -169,6 +218,7 @@ export async function insecureHttpsRequest(
   }
   return new Promise<InsecureResponse>((resolve, reject) => {
     let settled = false;
+    let answered = false;
     const settle = (fn: () => void) => {
       if (settled) return;
       settled = true;
@@ -194,6 +244,7 @@ export async function insecureHttpsRequest(
         rejectUnauthorized: false,
       },
       (res) => {
+        answered = true;
         const chunks: Buffer[] = [];
         let size = 0;
         res.on("data", (chunk: Buffer) => {
@@ -231,8 +282,12 @@ export async function insecureHttpsRequest(
     // a body that dribbled a byte at a time reset it forever, and the swr
     // cache's in-flight entry never cleared (#402).
     const deadline = setTimeout(() => {
-      settle(() => reject(new ServiceError(TIMED_OUT)));
+      if (settled) return;
+      settled = true;
       req.destroy();
+      // Before anything answered, perhaps its name's lookup (#1159).
+      if (answered) reject(new ServiceError(TIMED_OUT));
+      else void whyTimedOut(target.hostname).then((why) => reject(new ServiceError(why)));
     }, timeoutMs);
     deadline.unref?.();
     req.on("error", fail);

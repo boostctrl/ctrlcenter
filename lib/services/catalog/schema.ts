@@ -122,6 +122,13 @@ const measure = {
 
 const field = z.object({
   label: z.string().min(1).max(24),
+  // The label for one of it, where that differs: a headline of 1 reads
+  // "1 stream" under it, not "1 streams" (#1159).
+  one: z.string().min(1).max(24).optional(),
+  // The label of the field it's a part of: its line reads "1 of 3
+  // transcoding", as a media server's card says it, not "Transcoding 1"
+  // (#1159).
+  of: z.string().min(1).max(24).optional(),
   ...measure,
   format: z.enum(LITE_FORMATS).default("number"),
   // Multiplied in before formatting (a kilobyte figure to bytes: 1024).
@@ -264,6 +271,11 @@ export const liteDefinitionSchema = z
     };
     check(d.probe.from, ["probe", "from"]);
     d.fields.forEach((f, i) => check(f.from, ["fields", i, "from"]));
+    d.fields.forEach((f, i) => {
+      if (f.of !== undefined && !d.fields.some((w) => w !== f && w.label === f.of)) {
+        ctx.addIssue({ code: "custom", message: `no other field labelled "${f.of}"`, path: ["fields", i, "of"] });
+      }
+    });
     d.health.forEach((h, i) => check(h.from, ["health", i, "from"]));
     // A path reads JSON and a metric reads Prometheus's format: each from a
     // request that answers in it.

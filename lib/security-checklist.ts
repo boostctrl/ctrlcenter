@@ -530,7 +530,7 @@ function oldCopyRow(copies: OldCopy[], n: (k: number) => string): ChecklistRow |
           ? `kept on ${on(c)} from before an upgrade rewrote it in a newer format`
           : c.from === "save"
             ? `kept on ${on(c)} from before a save that left out what CtrlCenter couldn't read in it`
-            : `kept on ${on(c)} from before an import or an upgrade`;
+            : `kept on ${on(c)} from before an import, an upgrade or a save`;
   const from = (c: OldCopy) => (c.from ? { fileFrom: c.from } : {});
   const accounts = (k: number) => (k === 1 ? "that account's" : "those accounts'");
 

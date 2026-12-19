@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import StreamsPage from "./StreamsPage";
+import StreamsPage, { unreadSaid } from "./StreamsPage";
 import type { StreamsView } from "@/lib/streams";
 
 // #1116: Emby, a lighter integration, says how many it plays and not what,
@@ -55,9 +55,26 @@ describe("the Streams page with Emby", () => {
     const { unmount } = render(<StreamsPage initial={view({ counted: [emby("emby", "Emby", 0)] })} />);
     screen.getByText("Nobody is watching right now.");
     unmount();
-    render(<StreamsPage initial={view({ unread: ["Den Emby"] })} />);
+    render(<StreamsPage initial={view({ unread: [{ label: "Den Emby", trouble: "refused" }] })} />);
     screen.getByText("Nothing playing on the servers that could be read.");
     screen.getByText("None that could be read");
     expect(screen.queryByText(/Nobody is watching/)).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Den Emby refused the sign-in, so its streams aren’t counted here.");
+  });
+
+  // #1159: "Couldn't read Den Emby just now" of a refused key, which won't
+  // come right by itself.
+  it("says why a server's streams aren't counted, and just now only of one out of reach", () => {
+    expect(
+      unreadSaid([
+        { label: "Plex", trouble: "unreachable" },
+        { label: "Den Emby", trouble: "refused" },
+        { label: "Jellyfin", trouble: "wrong" },
+        { label: "Tautulli", trouble: "wrong" },
+        { label: "Den Plex", trouble: "other" },
+      ]),
+    ).toBe(
+      "Couldn’t reach Plex just now, so its streams aren’t counted here. Den Emby refused the sign-in, so its streams aren’t counted here. Jellyfin and Tautulli didn’t answer as they should, so their streams aren’t counted here. Couldn’t read Den Plex, so its streams aren’t counted here.",
+    );
   });
 });

@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { DEFAULT_THEME_NAME, packDesign, packKey, packScene, type ThemePack, type VisitorTheming } from "@/lib/theme";
-import type { CustomTheme } from "@/lib/prefs";
+import { shownThemeNames, themeName, type CustomTheme } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
 import { DESIGN_NAMES } from "./theme-builder/constants";
 import { useThemeDraft, type ThemeDraft } from "./theme-builder/useThemeDraft";
@@ -45,9 +45,12 @@ function ForMode({ hydrated, mode, render }: { hydrated: boolean; mode: Mode; re
 // it's none of its themes.
 function wornName(d: ThemeDraft, packs: ThemePack[], mode: Mode): string {
   return (
-    packs.find((p) => d.packActive(p, mode))?.name ??
-    d.customThemes.find((t) => d.savedActive(t, mode))?.name ??
-    (d.chosenFor(mode) ? (d.nameFromElsewhere(mode) ?? "your own look") : "the site's look")
+    // Cut to fit, as a long saved name would run off a phone (#1094).
+    themeName(
+      packs.find((p) => d.packActive(p, mode))?.name ??
+        d.customThemes.find((t) => d.savedActive(t, mode))?.name ??
+        (d.chosenFor(mode) ? (d.nameFromElsewhere(mode) ?? "your own look") : "the site's look")
+    )
   );
 }
 
@@ -97,12 +100,15 @@ export default function ThemeBuilder({
   // What Edit is for: the theme whose editor is open, else the tile the
   // look being edited is wearing, else, colors of your own that no tile
   // holds, that look itself (#760), to save as a theme.
-  const nameOf = (o: Open) =>
-    o.kind === "pack"
-      ? packs.find((p) => packKey(p) === o.key)?.name
-      : o.kind === "saved"
-        ? customThemes.find((t) => t.id === o.id)?.name
-        : "your own look";
+  const nameOf = (o: Open) => {
+    const name =
+      o.kind === "pack"
+        ? packs.find((p) => packKey(p) === o.key)?.name
+        : o.kind === "saved"
+          ? customThemes.find((t) => t.id === o.id)?.name
+          : "your own look";
+    return name === undefined ? undefined : themeName(name);
+  };
   const wornPack = packs.find((p) => d.packActive(p, editMode));
   const wornSaved = wornPack ? undefined : customThemes.find((t) => d.savedActive(t, editMode));
   // A look of your own that no theme holds: once replaced it can't be
@@ -166,7 +172,7 @@ export default function ThemeBuilder({
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-[1_1_16rem] space-y-1">
           <h2 className="text-sm font-semibold text-ink-90">Theme</h2>
-          <p className="text-[0.8125rem] leading-relaxed text-ink-60">
+          <p className="text-[0.8125rem] leading-relaxed text-ink-60 [overflow-wrap:anywhere]">
             {line} {packsOnly ? `Press a theme to use it for your ${editMode} look.` : "Press a theme to use it, and Edit to change it."}
           </p>
         </div>
@@ -193,7 +199,7 @@ export default function ThemeBuilder({
             }}
             className={`${buttonClasses("ghost", "sm")} shrink-0`}
           >
-            Edit {worn.name}
+            Edit {themeName(worn.name)}
           </button>
         )}
       </div>
@@ -305,6 +311,8 @@ function YourThemes({
     galleryStatus,
   } = d;
   const statuses = [codeStatus, importStatus, promoteStatus, galleryStatus].filter(Boolean);
+  // Cut to fit, and told apart where they'd cut alike (#1094).
+  const shown = shownThemeNames(customThemes.map((t: CustomTheme) => t.name));
   return (
     <div className="flex flex-col gap-2">
       <span id={labelId} className="text-[10px] font-semibold tracking-[0.15em] text-ink-50 uppercase">
@@ -317,7 +325,7 @@ function YourThemes({
       ) : (
         <OptionGrid labelledBy={labelId}>
         <ul className={grid}>
-          {customThemes.map((t: CustomTheme) => {
+          {customThemes.map((t: CustomTheme, i: number) => {
             const o: Open = { kind: "saved", id: t.id };
             return (
               <Fragment key={t.id}>
@@ -325,7 +333,9 @@ function YourThemes({
                   <OptionCard
                     onClick={() => press(o, () => applyNamedTheme(t.id))}
                     selected={savedActive(t)}
-                    name={t.name}
+                    // Cut between words to fit, and whole on hover (#1094).
+                    name={shown[i]}
+                    fullName={t.name}
                     title={`${t.name} · ${DESIGN_NAMES[t.design]}`}
                   >
                     <ThemeTile

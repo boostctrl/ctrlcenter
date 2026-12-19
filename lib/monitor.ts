@@ -49,6 +49,9 @@ export type ServiceStatus<T> = {
   error: string | null;
   // When `data`/`error` was recorded (epoch ms); null when never fetched.
   at: number | null;
+  // When `data` was read (epoch ms): before `at` while a refresh fails, so
+  // a stale card can say how old its figures are (#1136). Null when never.
+  readAt?: number | null;
 };
 
 // One integration on the dashboard (#300): which one, its type, what to call
@@ -71,7 +74,7 @@ const MONITOR_TTL_MS = 30_000;
 // that produced the entry — so an edit invalidates immediately instead of serving the old
 // target's data for another TTL. The error rides beside the data, so a failed
 // refresh keeps serving the last good snapshot (stale-on-failure) and says why.
-type MonitorValue = { data: unknown; error: string | null };
+type MonitorValue = { data: unknown; error: string | null; readAt?: number | null };
 const snapshots = swrCache<MonitorValue>("monitor", MONITOR_TTL_MS);
 
 const servicePrefix = (id: string) => `${id}|`;
@@ -90,7 +93,7 @@ async function loadSnapshot(
   prev: SwrEntry<MonitorValue> | undefined
 ): Promise<MonitorValue> {
   try {
-    return { data: await fetcher(), error: null };
+    return { data: await fetcher(), error: null, readAt: Date.now() };
   } catch (e) {
     const reason = e instanceof ServiceError ? e.message : "Snapshot failed";
     if (!(e instanceof ServiceError)) {
@@ -98,7 +101,7 @@ async function loadSnapshot(
     }
     // `prev` is this same key, i.e. the same config, so its data is still
     // the right service's.
-    return { data: prev?.value.data ?? null, error: reason };
+    return { data: prev?.value.data ?? null, error: reason, readAt: prev?.value.data != null ? (prev.value.readAt ?? prev.at) : null };
   }
 }
 
@@ -136,6 +139,7 @@ async function serviceStatus<T>(
     data: (now?.data as T) ?? null,
     error: now?.error ?? null,
     at: snapshots.peek(cacheKey)?.at ?? null,
+    readAt: now?.readAt ?? null,
   };
 }
 

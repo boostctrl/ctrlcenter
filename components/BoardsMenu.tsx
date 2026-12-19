@@ -316,8 +316,9 @@ export default function BoardsMenu({
                 }
                 className={field}
               >
-                <option value="public">Everyone</option>
+                {/* Narrowest first, as every Who sees it runs (#1173). */}
                 <option value="private">Private</option>
+                <option value="public">Everyone</option>
               </select>
               {current.visibility === "private" && index === 0 && boards.length > 1 && (
                 <p className="text-xs text-ink-55">

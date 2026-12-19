@@ -329,6 +329,19 @@ describe("Boards & widgets: what a board shows (#588)", () => {
     // The server took its rows; nothing sends them again.
     expect(to("/api/boards")).toHaveLength(0);
   });
+
+  // #1159: "It isn't on any board right now… To take it off this board
+  // only, switch off Shown."
+  it("doesn't offer to switch off Shown for one on no board", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("switch", { name: "Show Notes on the Home board" }));
+    await user.click(screen.getByRole("button", { name: "More for Notes" }));
+    await user.click(screen.getByRole("menuitem", { name: "Remove widget" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog.textContent).toContain("It isn't on any board right now. Its settings and content go with it.");
+    expect(dialog.textContent).not.toContain("Shown");
+  });
 });
 
 describe("Boards & widgets: the boards (#588)", () => {
@@ -398,7 +411,7 @@ describe("Boards & widgets: the boards (#588)", () => {
     );
     // Every signed-in account (#720): private, for members, with no one to tick.
     const who = within(settings).getByRole("combobox", { name: "Who can open it" });
-    expect([...(who as HTMLSelectElement).options].map((o) => o.text)).toEqual(["Everyone", "Members", "Private"]);
+    expect([...(who as HTMLSelectElement).options].map((o) => o.text)).toEqual(["Private", "Members", "Everyone"]);
     await user.selectOptions(who, "members");
     expect(within(settings).queryByRole("group", { name: "Also visible to" })).toBeNull();
     await waitFor(

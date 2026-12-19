@@ -24,13 +24,13 @@ export const emby = defineLite({
   },
   probe: { from: "info", expect: "$.Version", version: "$.Version" },
   fields: [
-    { label: "Streams", from: "sessions", path: "$[*].NowPlayingItem", reduce: "count", where: "!= null" },
+    { label: "Streams", one: "Stream", from: "sessions", path: "$[*].NowPlayingItem", reduce: "count", where: "!= null" },
     // Of the streams: a session that stopped keeps its last PlayMethod.
-    { label: "Transcoding", from: "sessions", path: "$[*]", reduce: "count", where: [".NowPlayingItem != null", '.PlayState.PlayMethod == "Transcode"'] },
+    { label: "Transcoding", of: "Streams", from: "sessions", path: "$[*]", reduce: "count", where: [".NowPlayingItem != null", '.PlayState.PlayMethod == "Transcode"'] },
     { label: "Movies", from: "counts", path: "$.MovieCount", format: "compact" },
     { label: "Shows", from: "counts", path: "$.SeriesCount", format: "compact" },
     // For the Streams page's paused count (#1116's try-out), past the
     // three lines its card shows.
-    { label: "Paused", from: "sessions", path: "$[*]", reduce: "count", where: [".NowPlayingItem != null", ".PlayState.IsPaused == true"] },
+    { label: "Paused", of: "Streams", from: "sessions", path: "$[*]", reduce: "count", where: [".NowPlayingItem != null", ".PlayState.IsPaused == true"] },
   ],
 });

@@ -105,7 +105,7 @@ change its line here.
 | Dec 7 | 3.6.0 (out December 6); candidate 3.7.0-rc.1, Sun Dec 13 (out); final 3.7.0, Sun Dec 13, by hand (out) | **Integrations as data, and everything the audits found.** First, the kiosk's ambient view redone (#847), which the maintainer asked for on December 7. The engine (#755) and its first batch (Pi-hole, Beszel, Immich, Lidarr, Readarr, Prowlarr, Transmission, Deluge, Uptime Kuma, Glances, Scrutiny, Speedtest Tracker) with Audiobookshelf. Every open persona-audit finding (#806, and the six on Backlog). Moving in: Flame (#756) and Homepage's Docker hosts (#750). The version in the app (#815), and the open bugs (#748, #749, #754). |
 | Dec 14 | final 3.7.1, Tue Dec 15, by hand, from `develop` with `scripts/release.sh 3.7.1` (everything on it since 3.7.0 is a fix; the maintainer's call on December 15, a day ahead of the Wednesday first planned); final 3.8.0, Sun Dec 20 | **First, to Tuesday night: every bug that's ready** (milestone 3.7.1, 85 of them), the ones people see most first, each fix in a commit of its own so 3.7.1 can take it. Left out: good first issues and help wanted, ones someone has claimed or a pull request takes on, and ones needing a design decision (#1055, #1056). What isn't done by then goes back to this week's milestone. **Then, to Sunday: the long tail, and the home dashboard**, as much as the rest of the week holds; what isn't done moves to the next week. Home Assistant and Proxmox as full integrations (#651), and Unraid (#1133, added on December 16); another 15–20 services on the engine, from what home labs run most; a Prometheus `/metrics` reader (Traefik, Caddy, node-exporter); the home dashboard as the household meets it, signed out on a phone, and the pages it opens: a calendar page worth opening even with no events (#839), and pages for media (#840) and the feeds (#841). |
 | Dec 21 | final 3.9.0, Sun Dec 27 | **Theming and the board editor** (tracker #837): more of every part of a theme, fonts first (about 36, and how type is set); two or three looks for an office, with calm palettes and still backgrounds; board templates; and the editor's next round, from an audit of it: the phone view arranged on its own, a card's own look, sections, duplicating and moving several cards. |
-| Dec 28 | final 3.10.0, Sun Jan 3 | **What else the others have**: from a fresh comparison with Homepage, Homarr, Dashy and Glance, the gaps beyond integrations, the largest first. |
+| Dec 28 | candidate 3.10.0-rc.1, Wed Dec 30, by hand; final 3.10.0, Sun Jan 3 | **First, permission sets** (#1183, agreed December 19): Everyone, Members and Admins each with a set of its own, Admins' fixed, Everyone's and Members' put together from the safe permissions only, and custom groups given a set (never Admins'). The separate "who" settings move into the sets one at a time, each so nothing anyone sees changes on upgrade. The config migrates, so a candidate goes out first, cut by hand when the maintainer asks a session for it. **Then what else the others have**: from a fresh comparison with Homepage, Homarr, Dashy and Glance, the gaps beyond integrations, the largest first. |
 | Jan 4 | final 3.11.0, Sun Jan 10 | The rest of that comparison, and the next batch of services. |
 
 ## How we'll know it's working
@@ -205,3 +205,16 @@ maintainer agreed:
   that run it rather than TrueNAS. Synology and UGREEN's NAS wait, Unraid
   for now; a virtual Synology can't be run where it would be checked
   without breaching Synology's licence.
+
+On 2026-12-18 the maintainer set out who sees what: three groups, each
+with its own **permission set**. Everyone is a signed-out visitor, and
+sees the least; Members is anyone signed in, with a little more, and only
+what's very safe to share; Admins get everything. Ideally a set can be
+given to custom groups too. 3.8.0's integration tiles follow it (#1165,
+#1178). On 2026-12-19 the maintainer approved the design for the rest
+(#1183): Admins' set is fixed; Everyone's and Members' can be changed, but
+only from the safe permissions, so a host, an error message or a
+credential never goes to anyone but an admin; a custom group can be given
+any set but Admins'; the existing "who" settings become permissions one at
+a time, migrated so nothing anyone sees changes; and it's built in the
+week of December 28, with a candidate first.

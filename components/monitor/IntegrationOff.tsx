@@ -19,30 +19,10 @@ export default function IntegrationOff({
   // Turned off, rather than waiting for an address.
   off: boolean;
 }) {
-  const meta = SERVICE_META[service];
   const settingsHref = `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}`;
   return (
     <>
-      <div className="flex flex-col gap-5">
-        <nav aria-label="Breadcrumb" className="text-sm text-ink-50">
-          <Link href={INTEGRATIONS_PATH} className="transition-colors hover:text-ink-80">
-            Integrations
-          </Link>
-          <span aria-hidden className="mx-2 text-ink-30">/</span>
-          <span aria-current="page" className="text-ink-70">
-            {label}
-          </span>
-        </nav>
-        <div className="flex min-w-0 items-center gap-4">
-          <span className="glass-card flex h-14 w-14 shrink-0 items-center justify-center [--surface-lift:0px]">
-            <Icon icon={meta.icon} name={meta.label} size={30} />
-          </span>
-          <div className="min-w-0">
-            <h1 className="truncate text-3xl font-bold tracking-tight">{label}</h1>
-            <p className="text-sm text-ink-50">{label === meta.label ? meta.tagline : `${meta.label} · ${meta.tagline}`}</p>
-          </div>
-        </div>
-      </div>
+      <IntegrationHead label={label} service={service} />
       <div role="status" className="glass-card flex flex-col items-start gap-3 p-6">
         <p className="text-sm text-ink-80">
           {off
@@ -54,5 +34,47 @@ export default function IntegrationOff({
         </Link>
       </div>
     </>
+  );
+}
+
+// An integration's page while its service is still answering (#1138: a
+// slow one's page showed nothing for 3 to 6 seconds after Open): its
+// header at once, and that it's being read.
+export function IntegrationPending({ label, service }: { label: string; service: ServiceId }) {
+  return (
+    <>
+      <IntegrationHead label={label} service={service} />
+      <div aria-busy="true" className="glass-card p-6">
+        <p className="text-sm text-ink-60">Asking {label} for its details…</p>
+      </div>
+    </>
+  );
+}
+
+// The page's header, as MonitorDetail's: the way back, the service's icon
+// and its name.
+function IntegrationHead({ label, service }: { label: string; service: ServiceId }) {
+  const meta = SERVICE_META[service];
+  return (
+    <div className="flex flex-col gap-5">
+      <nav aria-label="Breadcrumb" className="text-sm text-ink-50">
+        <Link href={INTEGRATIONS_PATH} className="transition-colors hover:text-ink-80">
+          Integrations
+        </Link>
+        <span aria-hidden className="mx-2 text-ink-30">/</span>
+        <span aria-current="page" className="text-ink-70">
+          {label}
+        </span>
+      </nav>
+      <div className="flex min-w-0 items-center gap-4">
+        <span className="glass-card flex h-14 w-14 shrink-0 items-center justify-center [--surface-lift:0px]">
+          <Icon icon={meta.icon} name={meta.label} size={30} />
+        </span>
+        <div className="min-w-0">
+          <h1 className="truncate text-3xl font-bold tracking-tight">{label}</h1>
+          <p className="text-sm text-ink-50">{label === meta.label ? meta.tagline : `${meta.label} · ${meta.tagline}`}</p>
+        </div>
+      </div>
+    </div>
   );
 }

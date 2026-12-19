@@ -229,6 +229,13 @@ describe("getMonitorSnapshot", () => {
     const after = await getMonitorSnapshot(sonarrOn(), true);
     expect(upcoming(after)).toHaveLength(4); // stale-on-failure
     expect(at(after, "sonarr").error).toBe("HTTP 500");
+    // When it was read, not when the refresh failed (#1136), and so after
+    // another failure too.
+    expect(at(after, "sonarr").readAt).toBe(base);
+    now.mockReturnValue(base + 2 * TTL + 2);
+    await getMonitorSnapshot(sonarrOn(), true);
+    await settle();
+    expect(at(await getMonitorSnapshot(sonarrOn(), true), "sonarr").readAt).toBe(base);
   });
 
   it("treats a config edit as a cold cache instead of serving the old target", async () => {

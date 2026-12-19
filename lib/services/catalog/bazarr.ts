@@ -24,7 +24,7 @@ export const bazarr = defineLite({
   },
   probe: { from: "status", expect: "$.data.bazarr_version", version: "$.data.bazarr_version" },
   fields: [
-    { label: "Episodes to subtitle", from: "badges", path: "$.episodes", format: "compact" },
+    { label: "Episodes to subtitle", one: "Episode to subtitle", from: "badges", path: "$.episodes", format: "compact" },
     { label: "Films to subtitle", from: "badges", path: "$.movies", format: "compact" },
   ],
   health: [

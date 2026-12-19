@@ -203,6 +203,30 @@ describe("a lighter integration's tile", () => {
     expect(rated("8.7k/s")).toMatchObject({ center: "8.7k", caption: "requests a second" });
     expect(rated("4.2 MB/s")).toMatchObject({ center: "4.2", caption: "MB/s requests" });
   });
+  // #1159: "1 STREAMS" on an Emby playing one.
+  it("names one of its headline in the singular", () => {
+    const streams = (n: number) =>
+      liteGlance({ fields: [{ label: "Streams", one: "Stream", value: String(n), number: n }], share: null, trouble: [] });
+    expect(streams(1)).toMatchObject({ center: "1", caption: "stream" });
+    expect(streams(2)).toMatchObject({ center: "2", caption: "streams" });
+    expect(streams(0)).toMatchObject({ center: "0", caption: "streams" });
+  });
+  // #1159: Emby's "Transcoding 1", where Plex's card says "1 of 3 transcoding".
+  it("says a part of another field as a part of it", () => {
+    const emby = (streams: number, transcoding: number) =>
+      liteGlance({
+        fields: [
+          { label: "Streams", value: String(streams), number: streams },
+          { label: "Transcoding", of: "Streams", value: String(transcoding), number: transcoding },
+          { label: "Movies", value: "40", number: 40 },
+        ],
+        share: null,
+        trouble: [],
+      }).lines;
+    expect(emby(3, 1)).toEqual(["1 of 3 transcoding", "Movies 40"]);
+    expect(emby(3, 0)).toEqual(["None transcoding", "Movies 40"]);
+    expect(emby(0, 0)).toEqual(["Movies 40"]);
+  });
 });
 
 // #986: the transcode count was put beside the top stream's viewer, so

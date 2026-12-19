@@ -91,7 +91,9 @@ describe("ThemeBuilder (#639)", () => {
 
   // #1032: the name was cut at 40 as it was typed, mid-word, and so was
   // "My <theme>" for a theme with a long name.
-  it("cuts a long name between words when it's saved, not as it's typed", async () => {
+  // #1094: the whole name is kept, as it's typed, and cut between words
+  // only on its card, where hovering shows it whole (#1032).
+  it("keeps a long name whole, and cuts it between words only on its card", async () => {
     const user = userEvent.setup();
     const [base] = THEME_PACKS;
     const long = {
@@ -112,19 +114,25 @@ describe("ThemeBuilder (#639)", () => {
     await user.click(screen.getByRole("button", { name: `Edit ${long.name}` }));
     let editor = screen.getByRole("region", { name: `Editing ${long.name}` });
     const name = within(editor).getByRole("textbox", { name: "Name for your theme" }) as HTMLInputElement;
-    expect(name.value).toBe("My Harbour lights over the old north…");
+    expect(name.value).toBe("My Harbour lights over the old north pier");
     await user.clear(name);
-    await user.type(name, "Harbour lights for the kitchen wall tablet by the door");
-    expect(name.value).toBe("Harbour lights for the kitchen wall tablet by the door");
+    const typed = "Harbour lights for the kitchen wall tablet by the door";
+    await user.type(name, typed);
     await user.click(within(editor).getByRole("button", { name: "Save as my theme" }));
-    editor = screen.getByRole("region", { name: "Editing Harbour lights for the kitchen wall…" });
-    expect(JSON.parse(localStorage.getItem(THEMES_KEY)!).map((t: { name: string }) => t.name)).toEqual(["Harbour lights for the kitchen wall…"]);
+    editor = screen.getByRole("region", { name: `Editing ${typed}` });
+    expect(JSON.parse(localStorage.getItem(THEMES_KEY)!).map((t: { name: string }) => t.name)).toEqual([typed]);
+    // Its card: cut between words, whole on hover and to a screen reader;
+    // and the Edit button cut too, so it fits a phone.
+    const card = within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: typed });
+    within(card).getByText("Harbour lights for the kitchen wall…");
+    expect(card.getAttribute("title")).toMatch(new RegExp(`^${typed} · `));
+    screen.getByRole("button", { name: "Edit Harbour lights for the kitchen wall…" });
     // Renamed, the same.
     await user.click(within(editor).getByRole("button", { name: "Rename" }));
     const field = within(editor).getByRole("textbox", { name: /^Rename / });
     await user.clear(field);
     await user.type(field, "Harbour lights on the landing by the window seat{Enter}");
-    screen.getByRole("region", { name: "Editing Harbour lights on the landing by the…" });
+    screen.getByRole("region", { name: "Editing Harbour lights on the landing by the window seat" });
   });
 
   it("renames and deletes one of yours from its editor", async () => {

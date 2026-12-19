@@ -20,7 +20,7 @@ export const immich = defineLite({
   },
   probe: { from: "stats", expect: "$.photos" },
   fields: [
-    { label: "Photos", from: "stats", path: "$.photos", format: "compact" },
+    { label: "Photos", one: "Photo", from: "stats", path: "$.photos", format: "compact" },
     { label: "Videos", from: "stats", path: "$.videos", format: "compact" },
     { label: "Storage", from: "stats", path: "$.usage", format: "bytes" },
     { label: "Users", from: "stats", path: "$.usageByUser[*]", reduce: "count" },

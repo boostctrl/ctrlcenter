@@ -23,7 +23,7 @@ export const komga = defineLite({
   },
   probe: { from: "series", expect: "$.totalElements" },
   fields: [
-    { label: "Books", from: "books", path: "$.totalElements", format: "compact" },
+    { label: "Books", one: "Book", from: "books", path: "$.totalElements", format: "compact" },
     { label: "Series", from: "series", path: "$.totalElements", format: "compact" },
     { label: "Libraries", from: "libraries", path: "$[*]", reduce: "count" },
   ],

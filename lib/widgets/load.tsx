@@ -7,9 +7,10 @@
 // widget simply degrades or fills in client-side. Widgets are instances since
 // 3.0 (#297): a loader works through every instance of its type.
 //
-// A calendar or a feed that hasn't answered within BOARD_WAIT_MS doesn't hold
-// the board (#955): the page is drawn with its card saying it's loading, and
-// the card streams in when the source answers.
+// A calendar, a feed or an integration's tile that hasn't answered within
+// BOARD_WAIT_MS doesn't hold the board (#955, #1171): the page is drawn with
+// its card saying it's loading, and the card streams in when the source
+// answers.
 import { Suspense, type ReactNode } from "react";
 import CalendarWidget from "@/components/CalendarWidget";
 import FeedWidget from "@/components/widgets/FeedWidget";
@@ -20,7 +21,9 @@ import { fetchWeather } from "../weather";
 import { collectSystemStats, type SystemStats } from "../system-stats";
 import { greetingFor, hourIn, shortDate } from "../datetime";
 import { getCalendarAuth, getSiteConfig } from "../config";
-import { integrationTiles, type IntegrationTile, type Who } from "./integration-tiles";
+import { integrationTiles, tileShownTo, type IntegrationTile, type Who } from "./integration-tiles";
+import Complication from "@/components/monitor/Complication";
+import { integrationLabels } from "../services/ids";
 import { getApiView, type ApiResult } from "../api-widget";
 import {
   feedUrls,
@@ -221,7 +224,7 @@ const LOADERS: Loader[] = [
 
   loadSystemStats,
   loadApiViews,
-  loadIntegrationTiles,
+  loadBoardIntegrationTiles,
 ];
 
 // These three are also what a kiosk's ambient view reads its numbers with
@@ -278,6 +281,71 @@ export async function loadIntegrationTiles(ctx: NumbersContext): Promise<{ integ
   };
 }
 
+// A tile is the integration's own Complication, filling its cell, as the
+// board's registry draws one that came in time.
+const tileOf = (tile: IntegrationTile) => {
+  const { label, ...content } = tile;
+  return <Complication label={label} fill {...content} />;
+};
+
+// Its place while its service answers: the tile's name and size, saying
+// it's coming. Not role="status", as Pending isn't.
+function PendingTile({ label }: { label: string }) {
+  return (
+    <div role="group" aria-label={label} aria-busy="true" className="glass-card flex min-h-[7rem] w-full items-center gap-4 p-4">
+      <span aria-hidden className="h-16 w-16 shrink-0 rounded-full border-[2.5px] border-fg/10" />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-[11px] font-medium tracking-wide text-ink-40 uppercase">{label}</span>
+        <span className="text-sm text-ink-50">Loading…</span>
+      </span>
+    </div>
+  );
+}
+
+// The board's integration tiles, each as its service answers: in time,
+// with the board; a slow one streamed into its place after it, as a late
+// feed is (#1171: a service that didn't answer held every card on the
+// board for 3.6 seconds the first time, until the Monitor's cache held
+// its failure). Each is read alone, so one slow service holds only its
+// own tile; the cache shares the reads with the Monitor. The kiosk's
+// ambient view waits for them all (loadIntegrationTiles).
+async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Partial<HomeData>> {
+  const who = ctx.who ?? (ctx.isAdmin ? "admin" : "visitor");
+  const widgets = shownOf(ctx, "integration").filter((w) => tileShownTo(w, who));
+  if (widgets.length === 0) return {};
+  const { integrations } = await getSiteConfig();
+  const names = integrationLabels(integrations);
+  const opts = { who, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" };
+  const tiles: Record<string, IntegrationTile> = {};
+  const nodes: Record<string, ReactNode> = {};
+  const labels: Record<string, string> = {};
+  await Promise.all(
+    widgets.map(async (w) => {
+      // A read that throws loses its tile, not the board, as a feed's does.
+      const read = integrationTiles([w], integrations, opts)
+        .then((t) => t[w.id] ?? null)
+        .catch(() => null);
+      const answer = await within(read, BOARD_WAIT_MS);
+      if (!answer.late) {
+        if (answer.value) {
+          tiles[w.id] = answer.value;
+          labels[w.id] = answer.value.label;
+        }
+        return;
+      }
+      const label = names[w.integration];
+      if (label === undefined) return;
+      labels[w.id] = label;
+      nodes[w.id] = (
+        <Suspense fallback={<PendingTile label={label} />}>
+          <Arrives read={read}>{(tile) => (tile ? tileOf(tile) : null)}</Arrives>
+        </Suspense>
+      );
+    })
+  );
+  return { integrationTiles: tiles, nodes, labels };
+}
+
 export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
   const { settings, apps, bookmarks, instances, now } = ctx;
   // Server-computed seeds (admin default tz/location) so the SSR'd widgets
@@ -311,12 +379,13 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
   // Merge, combining the per-instance maps rather than letting one loader's
   // map replace another's.
   for (const part of parts) {
-    const { nodes, systemStats, ...rest } = part;
+    const { nodes, systemStats, labels, ...rest } = part;
     Object.assign(base, rest);
     if (nodes) Object.assign(base.nodes, nodes);
     if (systemStats) Object.assign(base.systemStats, systemStats);
+    // An integration tile goes by its integration's name in the editor,
+    // a late one too.
+    if (labels) Object.assign(base.labels, labels);
   }
-  // An integration tile goes by its integration's name in the editor.
-  for (const [id, tile] of Object.entries(base.integrationTiles)) base.labels[id] = tile.label;
   return base;
 }

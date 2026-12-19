@@ -35,6 +35,9 @@ export type PaletteAction = {
   meta: string;
   words: string;
   destructive: boolean;
+  // The integration it acts through, for its confirmation to name: "Stop
+  // sonarr?" didn't say on which of two Unraids (#1138).
+  on?: string;
 } & (
   | { endpoint: "/api/monitor/action"; request: ActionRequest }
   | { endpoint: "/api/monitor/button"; request: { id: string } }
@@ -98,8 +101,8 @@ export async function paletteActions(config: {
 async function actionsOf(i: Integration, label: string): Promise<PaletteAction[]> {
   const cfg = resolveIntegration(i);
   const out: PaletteAction[] = [];
-  const add = (a: Omit<Extract<PaletteAction, { endpoint: "/api/monitor/action" }>, "words" | "endpoint">, also: string) =>
-    out.push({ ...a, endpoint: "/api/monitor/action", words: `${a.label} ${a.meta} ${also}`.toLowerCase() });
+  const add = (a: Omit<Extract<PaletteAction, { endpoint: "/api/monitor/action" }>, "words" | "endpoint" | "on">, also: string) =>
+    out.push({ ...a, on: label, endpoint: "/api/monitor/action", words: `${a.label} ${a.meta} ${also}`.toLowerCase() });
   if (i.type === "seerr") {
     for (const r of (await getSeerrDetail(cfg)).waiting.filter((r) => r.status === "pending")) {
       const base = { integration: i.id, service: "seerr" as const, id: r.id };

@@ -199,6 +199,7 @@ function WidgetEditor({
         groups={context.groups}
         tags={context.tags}
         integrations={context.integrations}
+        boards={context.boards}
       />
       {/* The manual option beside the autosave, as on the admin's pages
           (#589). */}

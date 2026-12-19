@@ -195,13 +195,20 @@ here.
 
 ### Changed
 
+- **A saved theme keeps its whole name**: names up to 120 characters are
+  kept, where everything past 40 used to be left off. A theme's card still
+  shows 40 at most, cut between words, and its whole name on hover and at
+  the top of its editor. Two names that would cut alike show their ends
+  instead, so they can be told apart. Added to the site's themes, a long
+  name is cut between words, as its card shows it (#1094).
 - **A tile set to Everyone shows those signed in more**: each now sees a
   board's integration tile at their own level, so a tile already set to
   Everyone shows anyone signed in what Plex, Jellyfin or Tautulli is
   playing (never who's watching), how many problems Sonarr or Radarr has,
-  and amber when something wants a look, and shows an admin all of it. A
-  visitor sees what they did. To see a board as a member does, use View
-  as; as a visitor does, Open as a kiosk. (#1178)
+  and amber when something wants a look, and shows an admin the tile the
+  Integrations page has, which leads to all of it. A visitor sees what
+  they did. To see a board as a member does, use View as; as a visitor
+  does, Open as a kiosk. (#1178)
 - **Something down is the first thing the ambient wall screen says.** On a
   board shown on a wall as Ambient, with one app of seventeen down, the
   status ring was nearly all green and its words plain and small. Now the
@@ -258,6 +265,9 @@ here.
 - **Account removal confirms the name people recognise**: the toast now uses
   the account's display name when present, matching the confirmation dialog.
   (#1095)
+- An old copy of the config with no note of what it was kept before
+  said "an import or an upgrade", though 3.7.0 also kept one, rarely,
+  before a save. It now says any of the three (#1094).
 - **An integration opened from the admin's search starts on a field**:
   its settings opened with the keyboard on the Turned on switch, where a
   stray Space turned it off. They now open on its first field to type
@@ -281,13 +291,133 @@ here.
   "Show on the Kitchen board" without saying the tile was for members,
   so switched on for a wall screen, which is signed out, it showed
   nothing there and nothing said why. Each switch now says who sees the
-  tile, and on a board whose wall screen is ambient, that it won't show
-  there unless its Who sees it is Everyone. (#1181)
+  tile (on a private board, those it's shared with), and on a board
+  whose wall screen is ambient, that it won't show there unless its Who
+  sees it is Everyone. (#1181)
 - **A board's integration tiles stay current while it's open**: speeds,
   counts and what's playing stayed as they were when the page was opened,
   on a phone left open or a wall screen alike, until it was reloaded.
   They're now brought up to date every 30 seconds while the board is on
   screen, and at once when you come back to its tab. (#1171)
+- **A slow integration no longer holds up its board**: a service that
+  didn't answer kept a board with its tile from drawing at all for
+  several seconds the first time it was opened. The board is now drawn
+  at once, with that tile's name in its place saying it's loading until
+  the service answers, as a slow calendar or feed does. (#1171)
+- **A turned-off integration's tile is the admin's alone**: on a board,
+  a member or a visitor got a dashed "Off · Turned off" tile they could do
+  nothing with. It's now left off for them, and for an integration with
+  no address yet, until it's on again. (#1169)
+- **An admin's tile of a lighter integration opens it in a new tab**: a
+  Deluge tile on a board took the admin away from the board to Deluge
+  itself, where Open on the Integrations page opens a tab of its own. It
+  now does the same. (#1169)
+- **Integration tiles describe, rather than tell you what to do**: on a
+  board, anyone seeing Home Assistant's tile read "1 repair to fix", and
+  SABnzbd's "1 warning to read", on a tile that leads nowhere for them.
+  They now read "1 repair needed" and "1 warning". (#1169)
+- **Who sees it says which boards it changes on**: a tile's or an API
+  card's Who sees it belongs to the widget, not the board, so setting an
+  integration's tile to Members from the Kitchen board quietly took it
+  from visitors on Everything too. Where the widget is on more than one
+  board, its editor now names them: "It's on Kitchen and Everything: who
+  sees it changes on both." (#1181)
+- **A board's Who can see it runs the same way as a tile's**: a board
+  offered Everyone, Members, Private, where a tile's Who sees it offers
+  Admins only, Members, Everyone. A board's now lists Private first too,
+  from the fewest people to the most. (#1173)
+- **A slow integration's page shows at once**: Open on an integration
+  that's slow to answer showed nothing for 3 to 6 seconds. Its page now
+  opens with its name and icon straight away, saying it's asking the
+  service, and fills in as it answers. (#1138)
+- **Search tells two of the same service apart**: with two SABnzbds,
+  the admin's search listed "SABnzbd · Integration" twice. It now names
+  them as their cards do, "SABnzbd" and "SABnzbd 2". (#1136)
+- **The Integrations page's totals don't count a service that stopped
+  answering**: a SABnzbd that stopped answering kept adding its last
+  speed to Downloads, an Emby that was down was left out of Streams
+  without a word, and the ring said "49 of 49 services answering" beside
+  "7 stale". Streams and Downloads now count only the services that
+  answered, and say how many didn't ("· 1 not answering"), and the ring
+  counts a stale service as not answering. (#1136)
+- **A stale integration's card says why**: with a service that stopped
+  answering, its card on the Integrations page said only "Stale" beside
+  its last figures, never that it couldn't be reached. Its first line
+  now says so ("Can't reach · last reading", or that its key was refused,
+  or it isn't working), above the figures from before. (#1138)
+- **An integration's suggested variable reads the same everywhere**: a
+  node exporter's key field suggested `${NODE_EXPORTER_PASSWORD}` when
+  connecting it, and `${NODEEXPORTER_PVE2_PASSWORD}` once it was named
+  "pve2". A name that leaves out the service is now led by the
+  service's name as it's written: `${NODE_EXPORTER_PVE2_PASSWORD}`.
+  (#1159)
+- **Search's "Press again to confirm" says on which server**: with two
+  Unraids, stopping a container from search asked "Stop sonarr?", the
+  server's name gone from its line. It now asks "Stop sonarr on Tower?".
+  (#1138)
+- **Search says when there are more actions than it lists**: it shows
+  the first six, and said nothing of the rest, so a container past them
+  (`immich_server`, searching "immich") couldn't be reached or known to
+  be there. Like the other groups, it now says how many more there are,
+  and to type more to narrow it down. (#1138)
+- **Connect says when a new service answers, but not as it should**: one
+  answering with an error (a 502 from a proxy, say) was added with just
+  "… added", where one that timed out said it couldn't be reached yet.
+  It now says "… added; it answers, but not as it should yet". (#1138)
+- **Connect a service lists each group in order**: the services added
+  since the list was made sat at the end of their group, after the rest
+  (Healthchecks and Gatus after Caddy, autobrr last). Each group's full
+  integrations, then its lighter ones, are now listed by name. (#1159)
+- **A card says "1 stream"**, not "1 streams": a headline of one is named
+  in the singular, on the media servers' cards and the lighter ones (Emby's
+  streams, Immich's photos, Komga's books, Mealie's recipes, Grafana's
+  dashboards, Prowlarr's indexers, Bazarr's episodes and Technitium's
+  queries). (#1159)
+- **Emby's card says "1 of 3 transcoding"**, as the Plex and Jellyfin cards
+  beside it do, where it said "Transcoding 1", and leaves it out when
+  nothing is playing. (#1159)
+- **The Streams page says why a server's streams aren't counted**: it
+  said "Couldn't read Den Emby just now" of a key the server refused, which
+  won't come right by itself. It now says the server couldn't be reached
+  just now, refused the sign-in, or didn't answer as it should. (#1159)
+- **An integration on a host that doesn't exist says so**: where looking
+  up a name takes longer to fail than an integration waits, as on some home
+  networks, it said "Timed out", which pointed at the service. When nothing
+  answered in time, the name is now asked for again, and it says "Name not
+  found" or "DNS server didn't answer" when that was why. (#1159)
+- **Removing a widget on no board doesn't say to switch off Shown**: it
+  said "It isn't on any board right now", then to switch off Shown to take
+  it off this board only. That's now said only of one on a board. (#1159)
+- **Problems that clear together say "resolved" once**: a lighter
+  integration's, Sonarr's, Radarr's or TrueNAS's alert read
+  "resolved: Its last config reload failed; resolved: 1 upstream is down",
+  each line under "Cleared" saying it again. It now reads "resolved: Its
+  last config reload failed; 1 upstream is down", and what's still wrong
+  is said once at the end. (#1159)
+- **A second integration of a kind says what it's called**: a second
+  Mealie's Name field was blank under "Mealie", though its card read
+  "Mealie 2", and naming it "Mealie" saved with the card unchanged. The
+  field now shows "Mealie 2" until it's named, and says when a name
+  another integration has is why it's numbered. (#1159)
+- **A tile's Integration picker is grouped**: it listed every integration
+  in the order they were connected, and a renamed one ("Family recipes")
+  didn't say what it was. It's now grouped as Connect a service is, and
+  says "Family recipes (Mealie)". (#1159)
+- **Library says how many it couldn't count**: with three Radarrs down,
+  it counted the rest without a word. It now says "· 3 not answering", or
+  "Not answering" when none has been read. (#1100)
+- **A stale card says how old its figures are**: "Can't reach · last
+  reading 12m ago", where STALE never said since when. (#1136)
+- **A Sonarr or Radarr with an error isn't red to the number**: "13 this
+  week" in red read as 13 errors. The week's count keeps its colour, and
+  the red dot and "Needs fixing" say there's a problem. (#1169)
+- **The deck's Seerr total is "Media requests"**: named "Requests", it
+  read as the same thing as Traefik's and Caddy's requests a second on
+  their cards. (#1159)
+- **Test connection says what it found instead of metrics**: for Traefik,
+  Caddy or the node exporter, "Is the URL a Traefik?" now goes on to say
+  "It reports a Node exporter's metrics", "It reports metrics, but not a
+  Traefik's", or "Nothing there reads as metrics". (#1159)
 - **What's playing reads in full, and the same from Plex and Tautulli**:
   on a media server's tile for members, a long title was cut short before
   the tile was laid out, with room to spare, and on a phone its "…" sat
@@ -327,8 +457,9 @@ here.
   Ctrl/⌘+S) or Close, as the editor's footer says, and a key or password
   is tried against the service then, as does a change to Allow
   self-signed certificate or actions turned on, which ask the same.
-  Closing the tab before then asks first. Test connection asks on its
-  own, as before. (#1164, #1167)
+  Closing the tab before then asks first, and Back closes the editor
+  first, saving it there, even when it was opened from a link. Test
+  connection asks on its own, as before. (#1164, #1167, #1179)
 - **A lighter integration's tile says where it leads when edited on its
   board**: in a board's edit mode, its settings said a tile of Immich, say,
   opens the integration's page, which it hasn't; it opens the service
@@ -546,8 +677,9 @@ here.
 - **An integration's Name field says how long a name it takes**: it
   stopped at 60 characters, cutting a pasted name mid-word ("…4K
   Librar") before saying why. It now says the limit under the field from
-  the start, and that its tiles show the name to everyone who gets them.
-  (#1173)
+  the start, and that its tiles show the name to everyone who gets them,
+  and when a pasted name is cut at it, that anything past it was left
+  off. (#1159, #1173)
 
 ### Security
 

@@ -25,7 +25,7 @@ export const technitium = defineLite({
   },
   probe: { from: "session", expect: "$.info.version", version: "$.info.version" },
   fields: [
-    { label: "Queries in 24 hours", from: "stats", path: "$.response.stats.totalQueries", format: "compact" },
+    { label: "Queries in 24 hours", one: "Query in 24 hours", from: "stats", path: "$.response.stats.totalQueries", format: "compact" },
     { label: "Blocked", from: "stats", path: "$.response.stats.totalBlocked", format: "compact" },
     { label: "Clients", from: "stats", path: "$.response.stats.totalClients" },
     { label: "On the blocklists", from: "stats", path: "$.response.stats.blockListZones", format: "compact" },

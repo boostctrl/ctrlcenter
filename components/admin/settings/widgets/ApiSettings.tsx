@@ -24,7 +24,7 @@ import {
   ToggleRow,
   controlClasses,
 } from "../../ui";
-import type { InstanceEditorProps } from "./index";
+import { onEachBoard, type InstanceEditorProps } from "./index";
 import { fetchConfirming } from "@/components/admin/reauth";
 
 type Api = InstanceOf<"api">;
@@ -51,7 +51,7 @@ const addHeader = (prev: Api): Partial<Api> =>
 // An API widget's fields in its editor (Admin → Boards & widgets) (#302): where to fetch,
 // what to pick out with JSONPath, how to show it and who sees it — and a Test
 // button that shows the raw response beside what the paths pick.
-export default function ApiSettings({ w, onChange }: InstanceEditorProps<"api">) {
+export default function ApiSettings({ w, onChange, boards }: InstanceEditorProps<"api">) {
   const api: Api = w;
   const fields = api.fields.length > 0 ? api.fields : [{ label: "", path: "", unit: "" }];
   const setField = (i: number, patch: Partial<Field>) =>
@@ -281,6 +281,7 @@ export default function ApiSettings({ w, onChange }: InstanceEditorProps<"api">)
         {api.visibility === "public"
           ? "Everyone gets this card, visitors and wall screens too: the values it picks out, never the URL, the headers or the rest of the response."
           : "Only admins, signed in, see this card."}
+        {onEachBoard(boards)}
       </Hint>
       <NumberRow
         label="Refresh every (seconds)"

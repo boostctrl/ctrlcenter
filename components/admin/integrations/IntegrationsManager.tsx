@@ -20,7 +20,7 @@ import {
 } from "@/lib/services/ids";
 import { MAX_OFFLINE_ALLOWED } from "@/lib/services/unifi-devices";
 import { lowerFirst } from "@/lib/services/catalog/schema";
-import { serviceTrouble } from "@/lib/service-errors";
+import { answeredWrong, serviceTrouble } from "@/lib/service-errors";
 import { integrationPath } from "@/lib/admin-nav";
 import { moveIntegration, orderIntegrations } from "@/lib/integration-order";
 import { settingsCardId } from "@/lib/nav";
@@ -143,10 +143,12 @@ function connectWhat(meta: ServiceMeta, word: string): string {
 
 // What the service said of the sign-in a save would store (#975): it took
 // it, it turned it down (in its words, "Invalid API key"), or it couldn't
-// be reached. Null when the check couldn't run, or the service's trouble
-// was another: none of which says the key is wrong. Only a refusal stops a
-// save; the rest is for what Connect says once it's added (#1083).
-type SignIn = { answer: "taken" } | { answer: "refused"; error: string } | { answer: "unreachable" } | null;
+// be reached, or it answered but not as it should (a 502, a page it
+// couldn't read). Null when the check couldn't run: none of which says the
+// key is wrong. Only a refusal stops a save; the rest is for what Connect
+// says once it's added (#1083; #1138: a 502 was added with no word of it,
+// where a timeout said it couldn't be reached).
+type SignIn = { answer: "taken" } | { answer: "refused"; error: string } | { answer: "unreachable" } | { answer: "other" } | null;
 async function askSignIn(i: Integration): Promise<SignIn> {
   try {
     const res = await fetchConfirming("/api/monitor/test", {
@@ -167,7 +169,13 @@ async function askSignIn(i: Integration): Promise<SignIn> {
     if (body?.ok === true) return { answer: "taken" };
     if (body?.ok !== false || typeof body.error !== "string") return null;
     const trouble = serviceTrouble(body.error);
-    return trouble === "refused" ? { answer: "refused", error: body.error } : trouble === "unreachable" ? { answer: "unreachable" } : null;
+    return trouble === "refused"
+      ? { answer: "refused", error: body.error }
+      : trouble === "unreachable"
+        ? { answer: "unreachable" }
+        : answeredWrong(body.error)
+          ? { answer: "other" }
+          : null;
   } catch {
     return null;
   }
@@ -286,6 +294,10 @@ export default function IntegrationsManager({
   // render (the page going away).
   type Refusal = { id: string; field: SecretKey; value: string; error: string; asked: string };
   const [refused, setRefusedState] = useState<Refusal | null>(null);
+  // The draft whose name a paste didn't fit, cut at the limit (#1159), and
+  // whether the change under way is that paste's: the next edit forgets it.
+  const [nameCut, setNameCut] = useState<string | null>(null);
+  const pasting = useRef(false);
   const refusedRef = useRef<Refusal | null>(null);
   const setRefused = (next: Refusal | null | ((r: Refusal | null) => Refusal | null)) => {
     refusedRef.current = typeof next === "function" ? next(refusedRef.current) : next;
@@ -445,7 +457,13 @@ export default function IntegrationsManager({
             throw new Error(refusedLine(d.type, field, true));
           }
           said =
-            heard?.answer === "taken" ? `${name} connected` : heard?.answer === "unreachable" ? `${name} added; it can't be reached yet` : null;
+            heard?.answer === "taken"
+              ? `${name} connected`
+              : heard?.answer === "unreachable"
+                ? `${name} added; it can't be reached yet`
+                : heard?.answer === "other"
+                  ? `${name} added; it answers, but not as it should yet`
+                  : null;
         }
       }
       const next = { ...typed, id };
@@ -657,6 +675,15 @@ export default function IntegrationsManager({
     const isNew = target.kind === "new";
     const meta = SERVICE_META[draft.type];
     const label = isNew ? draft.name.trim() || meta.label : (labels[draft.id] ?? meta.label);
+    // What it's called with a name, as its card numbers it: a second
+    // "Mealie" is "Mealie 2", which the Name field says (#1159).
+    const calledWith = (name: string) => {
+      const id = isNew ? "\u0000new" : draft.id;
+      const list = isNew ? [...integrations, { id, type: draft.type, name }] : integrations.map((i) => (i.id === id ? { ...i, name } : i));
+      return integrationLabels(list)[id] ?? (name.trim() || meta.label);
+    };
+    const typedName = draft.name.trim();
+    const numbered = typedName && calledWith(draft.name) !== typedName ? calledWith(draft.name) : null;
     const entry = openId ? byId.get(openId) : undefined;
     const content = entry ? tileContent(entry, now, "admin", timezone) : null;
     const onBoards = isNew ? [] : boardsShowing(draft.id, settings.widgets, settings.boards);
@@ -764,13 +791,30 @@ export default function IntegrationsManager({
             <div className="grid gap-4 @[520px]:grid-cols-2">
               <TextField
                 label="Name"
-                placeholder={meta.label}
+                placeholder={calledWith("")}
                 value={draft.name}
                 maxLength={MAX_INTEGRATION_NAME}
                 // The limit said up front, not only once a pasted name is
-                // cut (#1173: "…4K Librar").
-                hint={`Up to ${MAX_INTEGRATION_NAME} characters. Its tiles show it to everyone who gets them.`}
-                onChange={(e) => set({ ...draft, name: e.target.value })}
+                // cut (#1173: "…4K Librar"), and that it was, at the limit
+                // (#1159: "…Raspberry Pi, t").
+                hint={
+                  nameCut === draft.id && draft.name.length >= MAX_INTEGRATION_NAME
+                    ? `${MAX_INTEGRATION_NAME} characters, the most a name takes: anything past them was left off.`
+                    : numbered
+                      ? `Another integration is called ${typedName}, so this one shows as ${numbered}.`
+                      : `Up to ${MAX_INTEGRATION_NAME} characters. Its tiles show it to everyone who gets them.`
+                }
+                onPaste={(e) => {
+                  const input = e.currentTarget;
+                  const kept = input.value.length - ((input.selectionEnd ?? 0) - (input.selectionStart ?? 0));
+                  pasting.current = true;
+                  setNameCut(kept + e.clipboardData.getData("text").length > MAX_INTEGRATION_NAME ? draft.id : null);
+                }}
+                onChange={(e) => {
+                  if (!pasting.current) setNameCut(null);
+                  pasting.current = false;
+                  set({ ...draft, name: e.target.value });
+                }}
               />
               <TextField
                 label={meta.urlLabel}
@@ -1113,16 +1157,16 @@ export default function IntegrationsManager({
                   <ToggleRow
                     key={b.id}
                     label={`Show on the ${b.name} board`}
-                    hint={tileReach(b.who, b.wall)}
+                    hint={tileReach(b.who, b.wall, b.shared)}
                     checked={b.shown}
                     onChange={(on) => void setTile(draft.id, b.id, on)}
                   />
                 ))}
                 <Hint>
                   {/* Its name too, to whoever gets it (#1165's try-outs: "Grandma's Plex on the old Dell" reached a visitor). */}
-                  A tile at the end of the board, as its card here, named as above. Set to Members or Everyone, others get it too, name and all, with less
-                  in it; that, and its
-                  width and place, are on{" "}
+                  A tile at the end of the board, as its card here, named as above. Set to Members or Everyone, others get it too, name and all, each
+                  at their level: a visitor counts and states, anyone signed in a few safe details besides (what&apos;s playing, how many problems).
+                  Who sees it, and its width and place, are on{" "}
                   <Link href="/admin/boards" className="underline underline-offset-2 hover:text-ink-80">
                     Boards &amp; widgets
                   </Link>

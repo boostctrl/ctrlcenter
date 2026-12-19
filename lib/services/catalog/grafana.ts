@@ -34,7 +34,7 @@ export const grafana = defineLite({
   },
   probe: { from: "org", expect: "$.id" },
   fields: [
-    { label: "Dashboards", from: "dashboards", path: "$[*]", reduce: "count" },
+    { label: "Dashboards", one: "Dashboard", from: "dashboards", path: "$[*]", reduce: "count" },
     { label: "Data sources", from: "datasources", path: "$[*]", reduce: "count" },
   ],
   health: [

@@ -15,6 +15,7 @@ import {
   sanitizeCustomTheme,
   sanitizeModeColors,
   sanitizePrefs,
+  themeName,
 } from "./prefs";
 import { BASE_THEMES, DENSITIES, colorSetsEqual, packByRef, packDesign, packScene, type ColorSet, type ThemePack } from "./theme";
 import { MODE_KEY, type AccountPrefKey, type AccountPrefs } from "./account-prefs-keys";
@@ -91,7 +92,8 @@ export function summarizePrefs(
 
   const favorites = json(values[FAVORITES_KEY]);
   return {
-    look: modeWord ? `${name}, ${modeWord}` : name,
+    // A saved theme's name cut to fit a summary, as its card is (#1094).
+    look: modeWord ? `${themeName(name)}, ${modeWord}` : themeName(name),
     setup: setup.length ? setup.join(" · ") : "The site's settings",
     favorites: Array.isArray(favorites) ? favorites.filter((f): f is string => typeof f === "string") : [],
     swatch: shown

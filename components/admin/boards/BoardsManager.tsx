@@ -157,7 +157,8 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       on.length === 0 ? "It isn't on any board right now." : `It comes off ${on.length === 1 ? `the ${on[0]} board` : `these boards: ${on.join(", ")}`}.`;
     const ok = await confirm({
       title: `Remove ${label}?`,
-      message: `${where} Its settings and content go with it. To take it off this board only, switch off Shown.`,
+      // Switching off Shown only where it's on a board (#1159).
+      message: `${where} Its settings and content go with it.${on.length > 0 ? " To take it off this board only, switch off Shown." : ""}`,
       confirmLabel: "Remove widget",
       danger: true,
     });
@@ -285,6 +286,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                   groups={groupsState.groups}
                   tags={allTags(items.apps)}
                   integrations={integrationOptions}
+                  boards={shownElsewhere(w.id, boards, "")}
                 />
               </>
             ) : w.type === "headerCard" ? (
@@ -481,9 +483,10 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                 }
                 className={controlClasses}
               >
-                <option value="public">Everyone</option>
-                <option value="members">Members</option>
+                {/* Narrowest first, as every Who sees it runs (#1173). */}
                 <option value="private">Private</option>
+                <option value="members">Members</option>
+                <option value="public">Everyone</option>
               </select>
             </label>
             {/* A pinned theme is stored by the pack's gallery key, so a

@@ -116,6 +116,70 @@ describe("useItemEditor, a held draft", () => {
     expect(calls).toEqual([{ draft: { name: "Plex 2" }, keepalive: true, leaving: true }]);
     hook.unmount();
   });
+
+  // #1179: opened straight from an address, Back left the page, and the held
+  // change went from the next one, or was lost.
+  it("makes Back close the editor here first, where it's saved, when opened from an address", async () => {
+    window.history.replaceState(null, "", "/admin/view-as/sam");
+    window.history.pushState(null, "", "/admin/apps?edit=plex");
+    const before = window.history.length;
+    const { hook, calls } = setup();
+    act(() => hook.result.current.update({ name: "Plex 2" }));
+    // Nothing held: Back still leaves at once (#958).
+    expect(window.history.length).toBe(before);
+    act(() => hook.result.current.update({ name: "New Plex" }));
+    expect(window.history.length).toBe(before + 1);
+    expect(window.location.search).toBe("?edit=plex");
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(window.location.pathname).toBe("/admin/apps");
+    expect(window.location.search).toBe("");
+    expect(hook.result.current.state.open).toBeNull();
+    expect(calls).toEqual([{ draft: { name: "New Plex" } }]);
+    hook.unmount();
+  });
+
+  // #1179's review: Back closed it, the save was called off, and the admin
+  // kept editing: the next Back left the page, the change still held.
+  it("closes it here again on the next Back once a close is called off", async () => {
+    window.history.replaceState(null, "", "/admin/view-as/sam");
+    window.history.pushState(null, "", "/admin/apps?edit=plex");
+    let refuse = true;
+    const sent: Draft[] = [];
+    const hook = renderHook(() =>
+      useItemEditor<Draft>({
+        basePath: "/admin/apps",
+        initialEdit: "plex",
+        draftOf: () => ({ name: "Plex" }),
+        stored: (d) => d,
+        validate: () => null,
+        hold: (d) => (d.name.startsWith("New") ? "Saves when you press Save now." : null),
+        save: async (_id, draft) => {
+          sent.push({ ...draft });
+          if (refuse) throw new Error("Cancelled");
+        },
+        add: async () => ({ id: "x" }),
+      })
+    );
+    act(() => hook.result.current.update({ name: "New Plex" }));
+    const back = async () =>
+      act(async () => {
+        window.history.back();
+        await new Promise((r) => setTimeout(r, 50));
+      });
+    await back();
+    expect(hook.result.current.state.asking).not.toBeNull();
+    act(() => hook.result.current.keepEditing());
+    expect(window.location.search).toBe("?edit=plex");
+    refuse = false;
+    await back();
+    expect(window.location.pathname).toBe("/admin/apps");
+    expect(hook.result.current.state.open).toBeNull();
+    expect(sent).toEqual([{ name: "New Plex" }, { name: "New Plex" }]);
+    hook.unmount();
+  });
 });
 
 // The review of #1164: a rename typed while a new address was being saved

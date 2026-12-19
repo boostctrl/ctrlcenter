@@ -6,7 +6,7 @@ import type { MonitorSnapshot } from "@/lib/monitor";
 import { INTEGRATIONS_PATH, integrationPath } from "@/lib/admin-nav";
 import { buttonClasses } from "@/lib/buttons";
 import { SERVICE_META } from "@/lib/services/ids";
-import { combinedStreams, COUNTED_STREAM_SERVICES, STREAM_SERVICES, type StreamsView } from "@/lib/streams";
+import { combinedStreams, COUNTED_STREAM_SERVICES, STREAM_SERVICES, type StreamsView, type UnreadTrouble } from "@/lib/streams";
 import { usePolling } from "@/components/usePolling";
 import { EmptyRow, Glyph, List, Section, Stat, StatGrid } from "./kit";
 import StreamRow from "./detail/StreamRow";
@@ -20,6 +20,25 @@ const LIVE_MS = Math.min(...[...STREAM_SERVICES, ...COUNTED_STREAM_SERVICES].map
 
 const and = (names: string[]) =>
   names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+// Why a server's streams aren't counted, by what kept them out: only one
+// out of reach may come back by itself; a refused key won't (#1159).
+const WHY: Record<UnreadTrouble, (names: string, one: boolean) => string> = {
+  unreachable: (names) => `Couldn’t reach ${names} just now`,
+  refused: (names) => `${names} refused the sign-in`,
+  wrong: (names, one) => `${names} didn’t answer as ${one ? "it" : "they"} should`,
+  other: (names) => `Couldn’t read ${names}`,
+};
+export function unreadSaid(unread: StreamsView["unread"]): string {
+  return (Object.keys(WHY) as UnreadTrouble[])
+    .flatMap((trouble) => {
+      const names = unread.filter((u) => u.trouble === trouble).map((u) => u.label);
+      if (names.length === 0) return [];
+      const one = names.length === 1;
+      return [`${WHY[trouble](and(names), one)}, so ${one ? "its" : "their"} streams aren’t counted here.`];
+    })
+    .join(" ");
+}
 
 export default function StreamsPage({ initial }: { initial: StreamsView }) {
   const [view, setView] = useState(initial);
@@ -86,10 +105,7 @@ export default function StreamsPage({ initial }: { initial: StreamsView }) {
               <span className="mt-0.5 shrink-0 text-status-warning">
                 <Glyph name="alert" />
               </span>
-              <span>
-                Couldn’t read {and(unread)} just now, so {unread.length === 1 ? "its" : "their"} streams aren’t counted
-                here.
-              </span>
+              <span>{unreadSaid(unread)}</span>
             </p>
           )}
           <StatGrid>

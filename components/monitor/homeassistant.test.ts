@@ -175,7 +175,7 @@ describe("Home Assistant's card", () => {
       caption: "entities",
       alert: true,
       calm: true,
-      lines: ["1 integration didn't set up", "1 repair to fix", "14 automations"],
+      lines: ["1 integration didn't set up", "1 repair needed", "14 automations"],
     });
     // A warning repair and a notification aren't counted for a visitor.
     const amber = snap({ repairs: [repair("warning", "X")], repairCounts: { red: 0, amber: 1 }, notifications: [notice("Y")], notificationCount: 1 });

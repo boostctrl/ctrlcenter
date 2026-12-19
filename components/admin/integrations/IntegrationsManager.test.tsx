@@ -609,8 +609,36 @@ describe("Integrations: configuring (#586)", () => {
     expect(saves[0].upsert).toEqual([expect.objectContaining({ id: "abs-a", name: "Books" })]);
     // Its limit is said before a long name is cut at it (#1173).
     const name = within(editorOf("Configure Books")).getByLabelText("Name");
-    expect(document.getElementById(name.getAttribute("aria-describedby")!.split(" ")[0])!.textContent).toMatch(/^Up to 60 characters\./);
+    const hint = () => document.getElementById(name.getAttribute("aria-describedby")!.split(" ")[0])!.textContent;
+    expect(hint()).toMatch(/^Up to 60 characters\./);
     expect(cards()).toEqual(["Books", "Audiobookshelf 2"]);
+    // And that a pasted one was cut at it (#1159).
+    await user.clear(name);
+    await user.click(name);
+    await user.paste("The audiobooks on the Raspberry Pi, the one in the hall cupboard");
+    expect((name as HTMLInputElement).value).toBe("The audiobooks on the Raspberry Pi, the one in the hall cupb");
+    expect(hint()).toBe("60 characters, the most a name takes: anything past them was left off.");
+    // Only of one that was: sixty typed are all there (the review).
+    await user.clear(name);
+    await user.type(name, "x".repeat(60));
+    expect(hint()).toMatch(/^Up to 60 characters\./);
+  });
+
+  // #1159: a second Mealie's Name field was blank under "Mealie", and
+  // typing "Mealie" saved with the card still reading "Mealie 2".
+  it("says what a second one is called, and why a name it shares is numbered", async () => {
+    const user = userEvent.setup();
+    const abs = (id: string) => integrationSchema.parse({ id, type: "audiobookshelf", url: `http://${id}.lan`, apiKey: SECRET_PLACEHOLDER });
+    mount([abs("abs-a"), abs("abs-b")], <IntegrationsPage snapshot={[]} />);
+    await user.click(screen.getByRole("button", { name: "Configure Audiobookshelf 2" }));
+    const name = within(editorOf("Configure Audiobookshelf 2")).getByLabelText("Name") as HTMLInputElement;
+    expect(name.placeholder).toBe("Audiobookshelf 2");
+    const hint = () => document.getElementById(name.getAttribute("aria-describedby")!.split(" ")[0])!.textContent;
+    await user.type(name, "Audiobookshelf");
+    expect(hint()).toBe("Another integration is called Audiobookshelf, so this one shows as Audiobookshelf 2.");
+    await user.clear(name);
+    await user.type(name, "Books");
+    expect(hint()).toMatch(/^Up to 60 characters\./);
   });
 
   it("saves a change by itself, and doesn't send an address that isn't one", async () => {
@@ -1393,6 +1421,25 @@ describe("Integrations: a key typed into a new one by hand", () => {
     expect(saves).toHaveLength(1);
   });
 
+  // #1138: one answering 502 was added with no word of it.
+  it("adds one that answers but not as it should, and says so", async () => {
+    const user = userEvent.setup();
+    answering(() => ({ ok: false, error: "HTTP 502" }));
+    mount();
+    await fillIn(user, "ptr_123");
+    await screen.findByText("Portainer added; it answers, but not as it should yet");
+    expect(saves).toHaveLength(1);
+  });
+
+  // The review: a check that couldn't be made isn't the service's answer.
+  it("says only that it's added when the check itself couldn't run", async () => {
+    const user = userEvent.setup();
+    answering(() => ({ ok: false, error: "Probe failed" }));
+    mount();
+    await fillIn(user, "ptr_123");
+    await screen.findByText("Portainer added");
+  });
+
   // The try-out of #1083: "connected" was said of a service that hadn't
   // answered, or had turned the key down.
   it("says connected only of a service that answered, by the name it's given", async () => {
@@ -1407,14 +1454,15 @@ describe("Integrations: a key typed into a new one by hand", () => {
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
     await screen.findByText("Portainer Lab connected");
 
-    // An answer that says neither way isn't called connected.
+    // An answer that says neither way isn't called connected, and is said
+    // (#1138).
     await user.click(screen.getByRole("button", { name: "Connect a service" }));
     editor = editorOf("Connect a service");
     await user.selectOptions(within(editor).getByLabelText(/^Service/), "portainer");
     await user.type(within(editor).getByLabelText("URL"), "https://odd.lan:9443");
     await user.type(within(editor).getByLabelText(/^API key/), "odd");
     await user.click(within(editor).getByRole("button", { name: "Connect" }));
-    await screen.findByText("Portainer added");
+    await screen.findByText("Portainer added; it answers, but not as it should yet");
     expect(saves).toHaveLength(2);
   });
 

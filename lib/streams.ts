@@ -5,6 +5,7 @@
 // listed: its card reads how many, not what (#1116).
 import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot } from "./services/lite";
+import { answeredWrong, serviceTrouble } from "./service-errors";
 import type { StreamMethod, StreamReason } from "./stream-method";
 
 export const STREAM_SERVICES = ["plex", "tautulli", "jellyfin"] as const;
@@ -61,13 +62,22 @@ export function streamSources(snapshot: MonitorSnapshot): Extract<MonitorEntry, 
 
 const STATE: Record<string, string> = { buffering: "Buffering" };
 
+// Out of reach, its key refused, answering wrong (an error status, a reply
+// that isn't its own), or another reason, said on its page.
+export type UnreadTrouble = "unreachable" | "refused" | "wrong" | "other";
+const unreadTrouble = (error: string): UnreadTrouble => {
+  const trouble = serviceTrouble(error);
+  return trouble === "other" && answeredWrong(error) ? "wrong" : trouble;
+};
+
 export type StreamsView = {
   streams: CombinedStream[];
   // Every stream, though each service lists only its first few.
   total: number;
   transcoding: number;
-  // The sources that couldn't be read, by label.
-  unread: string[];
+  // The sources that couldn't be read, by label, and why: a refused key
+  // won't come right by itself, as one out of reach may (#1159).
+  unread: { label: string; trouble: UnreadTrouble }[];
   // Those counted but not listed (Emby's), each with how many it plays,
   // transcodes and has paused.
   counted: { id: string; label: string; streams: number; transcoding: number; paused: number }[];
@@ -80,13 +90,13 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   const streams: CombinedStream[] = [];
   let total = 0;
   let transcoding = 0;
-  const unread: string[] = [];
+  const unread: StreamsView["unread"] = [];
   const counted: StreamsView["counted"] = [];
   const lighter = snapshot.filter((e) => (COUNTED_STREAM_SERVICES as readonly string[]).includes(e.type));
   for (const e of lighter) {
     const n = e.data ? liteStreams(e.data as LiteSnapshot) : null;
     if (n === null || n.streams === null) {
-      if (e.error) unread.push(e.label);
+      if (e.error) unread.push({ label: e.label, trouble: unreadTrouble(e.error) });
       continue;
     }
     total += n.streams;
@@ -95,7 +105,7 @@ export function combinedStreams(snapshot: MonitorSnapshot): StreamsView {
   }
   for (const e of sources) {
     if (!e.data) {
-      if (e.error) unread.push(e.label);
+      if (e.error) unread.push({ label: e.label, trouble: unreadTrouble(e.error) });
       continue;
     }
     const source = { id: e.id, label: e.label, type: e.type };

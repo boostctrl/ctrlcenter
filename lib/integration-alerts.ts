@@ -74,8 +74,10 @@ export type ConditionReading = {
   goneAfterMs?: number;
   goneFrom?: number;
   // What each of `gone`'s clearings opens with ("archived in Unraid: "),
-  // said once where several are merged into one message.
+  // and ends with (", though 2 checks are down"), each said once where
+  // several are merged into one message.
   goneLead?: string;
+  goneTail?: string;
   // For a condition about time (a download stalled): how long an item has
   // to stay past it before its warning, on top of the readings one takes.
   holdMs?: number;
@@ -111,6 +113,10 @@ type Reader<D> = (data: D, ctx?: ReaderContext) => ConditionReading | null;
 // null when the snapshot couldn't see that part this time.
 type Readers = { [K in ServiceId]?: Record<string, Reader<ServiceSnapshotMap[K]>> };
 
+// What a problem's clearing opens with, said once for several (#1159:
+// "resolved: Its last config reload failed; resolved: 1 upstream is down").
+const RESOLVED = "resolved: ";
+
 // Sonarr's and Radarr's failing health checks. They carry no id, so each is
 // known by its message; one that goes away has passed.
 const arrHealth: Reader<ServiceSnapshotMap["sonarr"]> = (d) =>
@@ -120,7 +126,8 @@ const arrHealth: Reader<ServiceSnapshotMap["sonarr"]> = (d) =>
         items: new Map(
           d.health.filter((h) => h.type === "error").map((h): [string, ItemReading] => [h.message, { bad: true, text: h.message }])
         ),
-        gone: (warned) => `resolved: ${warned}`,
+        gone: (warned) => `${RESOLVED}${warned}`,
+        goneLead: RESOLVED,
       };
 
 const STALLED = "download stalled: ";
@@ -154,12 +161,15 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
   const ruleCount = ctx ? (SERVICE_META[ctx.integration.type].lite ? LITE_CATALOG[ctx.integration.type as LiteServiceId].health.length : 0) : 0;
   const unread = new Set((d.unread ?? []).map((r) => `rule-${r}`));
   if (unread.size > 0 && unread.size >= ruleCount) return null;
+  // A rule that clears beside one still tripped says so: "resolved: 1
+  // check is late" alone read as all clear, of a check that had gone down
+  // (#1163).
+  const though = d.trouble.length > 0 ? `, though ${d.trouble.map((t) => lowerFirst(t.text)).join("; ")}` : "";
   return {
     items: new Map(d.trouble.map((t): [string, ItemReading] => [`rule-${t.rule}`, { bad: true, text: t.text, ...(t.level !== undefined ? { level: t.level } : {}) }])),
-    // A rule that clears beside one still tripped says so: "resolved: 1
-    // check is late" alone read as all clear, of a check that had gone down
-    // (#1163).
-    gone: (warned) => (d.trouble.length > 0 ? `resolved: ${warned}, though ${d.trouble.map((t) => lowerFirst(t.text)).join("; ")}` : `resolved: ${warned}`),
+    gone: (warned) => `${RESOLVED}${warned}${though}`,
+    goneLead: RESOLVED,
+    ...(though ? { goneTail: though } : {}),
     ...(unread.size > 0 ? { unread: (item: string) => unread.has(item) } : {}),
   };
 };
@@ -718,7 +728,8 @@ export const CONDITION_READERS: Readers = {
         ? null
         : {
             items: new Map(d.alerts.map((a): [string, ItemReading] => [a.id, { bad: true, text: a.message }])),
-            gone: (warned) => `resolved: ${warned}`,
+            gone: (warned) => `${RESOLVED}${warned}`,
+            goneLead: RESOLVED,
           },
     app: (d) =>
       d.unread?.includes("apps")
@@ -767,8 +778,10 @@ export type HealthEvent = {
   detail: string;
   facts?: ReportFact[];
   headline?: string;
-  // What its detail opens with, where its reading says (`goneLead`).
+  // What its detail opens and ends with, where its reading says
+  // (`goneLead`, `goneTail`).
   lead?: string;
+  tail?: string;
   // Its item's rank, the worst first in one message.
   rank?: number;
 };
@@ -832,7 +845,16 @@ export function evaluateHealth(
         }
       }
       const said = cur.warned && reading.gone ? reading.gone(cur.text, item) : null;
-      if (said) events.push({ key, integration, condition, type: "cleared", detail: said, ...(reading.goneLead && said.startsWith(reading.goneLead) ? { lead: reading.goneLead } : {}) });
+      if (said)
+        events.push({
+          key,
+          integration,
+          condition,
+          type: "cleared",
+          detail: said,
+          ...(reading.goneLead && said.startsWith(reading.goneLead) ? { lead: reading.goneLead } : {}),
+          ...(reading.goneTail && said.endsWith(reading.goneTail) ? { tail: reading.goneTail } : {}),
+        });
       next.delete(key);
     }
   }
@@ -860,7 +882,13 @@ export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
     // What every one of them opens with, said once: "archived in Unraid:
     // A; B", not before each.
     const lead = group.every((e) => e.lead && e.lead === group[0].lead && e.detail.startsWith(e.lead)) ? group[0].lead! : "";
-    const bare = (e: HealthEvent) => e.detail.slice(lead.length);
+    // And what every one ends with: "A; B, though C", not "A, though C; B,
+    // though C" (#1159).
+    const tail =
+      group.every((e) => e.tail && e.tail === group[0].tail && e.detail.length >= lead.length + e.tail.length && e.detail.endsWith(e.tail))
+        ? group[0].tail!
+        : "";
+    const bare = (e: HealthEvent) => e.detail.slice(lead.length, e.detail.length - tail.length);
     const named = group.slice(0, MERGE_NAMED).map(bare);
     const rest = group.length - named.length;
     // The report (#534): each item a row when every one has one, else what
@@ -872,16 +900,16 @@ export function mergeEvents(events: HealthEvent[]): HealthEvent[] {
       : [
           {
             label: group[0].type === "warning" ? "Problems" : "Cleared",
-            value: [...listed.map(bare), ...(unlisted > 0 ? [`and ${unlisted} more`] : [])].join("\n"),
+            value: [...listed.map(bare), ...(unlisted > 0 ? [`and ${unlisted} more`] : [])].join("\n") + tail,
           },
         ];
     return {
       ...group[0],
       key: healthKey(group[0].integration, group[0].condition, ""),
-      detail: lead + [...named, ...(rest > 0 ? [`and ${rest} more`] : [])].join("; "),
+      detail: lead + [...named, ...(rest > 0 ? [`and ${rest} more`] : [])].join("; ") + tail,
       facts,
       // A message that ends its own sentence (an alert's) doesn't end it twice.
-      headline: `${lead}${bare(group[0]).replace(/[\s.,;:!?]+$/, "")} and ${group.length - 1} more`,
+      headline: `${lead}${bare(group[0]).replace(/[\s.,;:!?]+$/, "")} and ${group.length - 1} more${tail}`,
     };
   });
 }

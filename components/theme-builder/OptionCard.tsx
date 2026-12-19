@@ -40,6 +40,7 @@ const CARD_SHELL = "flex w-full flex-col gap-1.5 rounded-lg border p-2";
 export function OptionCard({
   onClick,
   name,
+  fullName,
   selected,
   desc,
   title,
@@ -52,6 +53,9 @@ export function OptionCard({
 }: {
   onClick?: () => void;
   name: string;
+  // The whole name, when name is cut to fit (#1094): what a screen reader
+  // reads, as hover is no help to one.
+  fullName?: string;
   selected?: boolean;
   // A theme tile whose editor opens under its row (#639): whether it's open,
   // and the editor it opens.
@@ -93,7 +97,14 @@ export function OptionCard({
           }`}
           style={nameStyle}
         >
-          {name}
+          {fullName && fullName !== name ? (
+            <>
+              <span aria-hidden="true">{name}</span>
+              <span className="sr-only">{fullName}</span>
+            </>
+          ) : (
+            name
+          )}
         </span>
         {desc && (
           <span className="block truncate text-[10px] text-ink-40">{desc}</span>

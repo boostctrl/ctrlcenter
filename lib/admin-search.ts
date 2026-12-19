@@ -7,7 +7,7 @@
 // setting added to a page is added here, by its label.
 import { ADMIN_PAGES, adminPage, type AdminPageId } from "./admin-nav";
 import { settingsCardId } from "./nav";
-import { SERVICE_META, type ServiceId } from "./services/ids";
+import { integrationLabels, SERVICE_META, type ServiceId } from "./services/ids";
 import { CHANNEL_LABELS } from "./alert-channels";
 import type { ChannelType } from "./schema/alerts";
 
@@ -159,12 +159,15 @@ export function ownTargets(own: {
   channels: { id: string; type: ChannelType; name: string }[];
 }): JumpTarget[] {
   const edit = (page: string, id: string) => `/admin/${page}?edit=${encodeURIComponent(id)}`;
+  // Named as their cards are, so two SABnzbds read "SABnzbd" and "SABnzbd
+  // 2" here too (#1136: both read "SABnzbd · Integration").
+  const labels = integrationLabels(own.integrations.filter((i) => SERVICE_META[i.type]));
   return [
     ...own.integrations.map((i): JumpTarget => {
       const service = SERVICE_META[i.type]?.label ?? i.type;
       return {
         id: `integration:${i.id}`,
-        label: i.name.trim() || service,
+        label: labels[i.id] ?? (i.name.trim() || service),
         where: "Integration",
         href: edit("integrations", i.id),
         words: `${service} ${i.type} api key token password credentials rotate change connection`,

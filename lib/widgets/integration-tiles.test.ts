@@ -249,6 +249,30 @@ describe("members' views", () => {
     at: error ? null : NOW,
   }) as MonitorEntry;
 
+  // #1138: a stale card said only "Stale" beside its last figures.
+  it("says first why an admin's card shows its last reading", () => {
+    const fresh = tileContent(entry("sonarr", SNAPSHOTS.sonarr), NOW, "admin");
+    const stale = tileContent(entry("sonarr", SNAPSHOTS.sonarr, "Couldn't connect"), NOW, "admin");
+    expect(stale.state).toBe("stale");
+    expect(stale.lines).toEqual(["Can’t reach · last reading", ...fresh.lines].slice(0, 3));
+    expect(tileContent(entry("sonarr", SNAPSHOTS.sonarr, "HTTP 401"), NOW, "admin").lines[0]).toBe("Key refused · last reading");
+    // And how old it is, once mounted (#1136: STALE never said since when).
+    const read = { ...entry("sonarr", SNAPSHOTS.sonarr, "Couldn't connect"), readAt: NOW - 12 * 60_000 } as MonitorEntry;
+    expect(tileContent(read, NOW, "admin").lines[0]).toBe("Can’t reach · last reading 12m ago");
+    expect(tileContent(read, null, "admin").lines[0]).toBe("Can’t reach · last reading");
+    // Not for anyone else: no error, nor its kind, reaches them.
+    for (const view of ["member", "public"] as const) {
+      expect(tileContent(entry("sonarr", SNAPSHOTS.sonarr, "Couldn't connect"), NOW, view).lines[0]).not.toMatch(/last reading/);
+    }
+  });
+
+  // #1169: "13 THIS WEEK" in red read as 13 errors, for anyone.
+  it("leaves an *arr's week count its own colour when it has an error, for anyone", () => {
+    for (const view of ["admin", "member", "public"] as const) {
+      expect(tileContent(entry("sonarr", SNAPSHOTS.sonarr), NOW, view)).toMatchObject({ alert: true, calm: true });
+    }
+  });
+
   it.each(["plex", "jellyfin", "tautulli"] as const)("%s shows the titles playing, and no one watching them", (type) => {
     const view = JSON.stringify(tileContent(entry(type, SNAPSHOTS[type]), NOW, "member"));
     expect(view).toContain("LEAK-title");
@@ -374,6 +398,59 @@ describe("integrationTiles", () => {
     // An admin gets everything, a tile for everyone too.
     expect(out.pub).toMatchObject({ href: "/admin/integrations/sonarr" });
     expect(JSON.stringify(out.pub)).toContain("LEAK");
+    expect(out.pub.newTab).toBeUndefined();
+  });
+
+  // #1171's review: each of a board's tiles is read alone, and a Gluetun's
+  // read lost the client it guards, which its admin tile says.
+  it("reads what an admin's Gluetun guards with it, and not for anyone else", async () => {
+    const vpn = integrationSchema.parse({ id: "vpn", type: "gluetun", url: "http://g" });
+    getMonitorSnapshot.mockImplementation(async (list: (typeof qbit)[]) => list.map((i) => ({ ...entry(i), data: null, error: "Couldn't connect" })));
+    const tiles = [tile("g", "vpn", "public")];
+    await integrationTiles(tiles, [vpn, qbit], { who: "admin", now: NOW });
+    expect(getMonitorSnapshot.mock.lastCall![0].map((i: { id: string }) => i.id)).toEqual(["vpn", "qb"]);
+    const admin = await integrationTiles(tiles, [vpn, qbit], { who: "admin", now: NOW });
+    expect(Object.keys(admin)).toEqual(["g"]);
+    await integrationTiles(tiles, [vpn, qbit], { who: "visitor", now: NOW });
+    expect(getMonitorSnapshot.mock.lastCall![0].map((i: { id: string }) => i.id)).toEqual(["vpn"]);
+  });
+
+  // #1169: a member or a visitor got a dashed "Off · Turned off" tile they
+  // could do nothing with.
+  it("leaves a turned-off or unset integration's tile to the admin", async () => {
+    const off = integrationSchema.parse({ id: "off", type: "sonarr", url: "http://s", apiKey: "k", enabled: false });
+    const unset = integrationSchema.parse({ id: "unset", type: "qbittorrent", url: "" });
+    getMonitorSnapshot.mockImplementation(async (list: (typeof off)[]) =>
+      list.map((i) => ({ ...entry(i), configured: false, enabled: i.enabled, urlSet: i.url !== "", data: null }))
+    );
+    const tiles = [tile("o", "off", "public"), tile("u", "unset", "members")];
+    for (const who of ["visitor", "member"] as const) {
+      expect(await integrationTiles(tiles, [off, unset], { who, now: NOW })).toEqual({});
+    }
+    const admin = await integrationTiles(tiles, [off, unset], { who: "admin", now: NOW });
+    expect(admin.o).toMatchObject({ state: "disabled", lines: ["Turned off"] });
+    expect(admin.u).toMatchObject({ state: "unconfigured" });
+  });
+
+  // #1169: an admin's Deluge tile left the board for Deluge, in the same
+  // tab, where its card's Open opens a tab of its own.
+  it("sends the admin to a lighter integration in a tab of its own", async () => {
+    const deluge = integrationSchema.parse({ id: "deluge", type: "deluge", url: "http://d", password: "p" });
+    const exporter = integrationSchema.parse({ id: "node", type: "nodeexporter", url: "http://n" });
+    getMonitorSnapshot.mockImplementation(async (list: (typeof deluge)[]) =>
+      list.map((i) => ({ ...entry(i), data: null, error: "Couldn't connect" }))
+    );
+    const tiles = [tile("d", "deluge", "public"), tile("n", "node", "public")];
+    const admin = await integrationTiles(tiles, [deluge, exporter], { who: "admin", now: NOW });
+    expect(admin.d).toMatchObject({ href: "/admin/integrations/deluge", newTab: true });
+    // One with no page of its own goes to its settings, here.
+    expect(admin.n.newTab).toBeUndefined();
+    const guest = await integrationTiles(tiles, [deluge, exporter], { who: "visitor", now: NOW });
+    expect(guest.d.href).toBeUndefined();
+    expect(guest.d.newTab).toBeUndefined();
+    // One with no address yet goes to its settings too.
+    getMonitorSnapshot.mockImplementation(async (list: (typeof deluge)[]) => list.map((i) => ({ ...entry(i), configured: false, urlSet: false, data: null })));
+    expect((await integrationTiles(tiles, [deluge, exporter], { who: "admin", now: NOW })).d.newTab).toBeUndefined();
   });
 
   // #804: the board's Sonarr tile showed a green dot with an indexer down;

@@ -196,7 +196,13 @@ export function Integrations() {
           totals across your services and a list of what needs attention,
           each linking to the page that explains it. A total that adds up
           more than one service (Library, with two Sonarrs and a Radarr)
-          shows just their cards. A card&apos;s dot goes
+          shows just their cards. <strong>Streams</strong> and{" "}
+          <strong>Downloads</strong>, which say what&apos;s happening now,
+          count only the services that answered this time, and say how
+          many didn&apos;t. <strong>Library</strong> keeps a service&apos;s
+          last reading of the week, and says how many it has none from.
+          The ring counts a stale service as not answering. A card&apos;s
+          dot goes
           amber or red the same way, and says <em>Worth a look</em> or{" "}
           <em>Needs fixing</em>.
         </P>
@@ -313,7 +319,8 @@ export function Integrations() {
           qBittorrent.
           If a service stops
           answering, its page keeps showing the last data it had and says
-          how old it is.
+          how old it is, and its card says why and when it was read
+          (&ldquo;Can&rsquo;t reach · last reading 12m ago&rdquo;).
         </P>
       </Part>
       <Part title="Streams">

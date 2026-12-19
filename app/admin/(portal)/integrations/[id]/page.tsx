@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getSiteConfig, readConfigInternal } from "@/lib/config";
 import { requireAdminViewer } from "@/lib/api-auth";
@@ -7,8 +8,9 @@ import { integrationPath } from "@/lib/admin-nav";
 import { getServiceDetail, liteIntegrationTarget } from "@/lib/monitor-detail";
 import { integrationLabels } from "@/lib/services/ids";
 import MonitorDetail from "@/components/monitor/MonitorDetail";
-import IntegrationOff from "@/components/monitor/IntegrationOff";
+import IntegrationOff, { IntegrationPending } from "@/components/monitor/IntegrationOff";
 import { isServiceConfigured } from "@/lib/services/registry";
+import type { Integration } from "@/lib/schema";
 
 // One integration's own page (#208, by id since #300): the full lists, extra
 // fields, and actions its tile sheds. Gated as the Integrations page is, and
@@ -33,10 +35,21 @@ export default async function Page({ params }: Params) {
   // One turned off, or without an address, says so (#1138), where it
   // answered "Page not found"; an unknown id still does.
   const integration = site.integrations.find((i) => i.id === id);
-  if (integration && !isServiceConfigured(integration)) {
-    return <IntegrationOff id={id} label={integrationLabels(site.integrations)[id]} service={integration.type} off={!integration.enabled} />;
+  if (!integration) notFound();
+  const label = integrationLabels(site.integrations)[id];
+  if (!isServiceConfigured(integration)) {
+    return <IntegrationOff id={id} label={label} service={integration.type} off={!integration.enabled} />;
   }
-  const result = await getServiceDetail(id, site.integrations, mayRunActions(viewer.account, viewer.session));
+  // Its header at once, and the rest as the service answers (#1138).
+  return (
+    <Suspense fallback={<IntegrationPending label={label} service={integration.type} />}>
+      <Detail id={id} integrations={site.integrations} actions={mayRunActions(viewer.account, viewer.session)} />
+    </Suspense>
+  );
+}
+
+async function Detail({ id, integrations, actions }: { id: string; integrations: Integration[]; actions: boolean }) {
+  const result = await getServiceDetail(id, integrations, actions);
   if (!result) notFound();
   return <MonitorDetail initial={result} />;
 }

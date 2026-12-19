@@ -208,8 +208,11 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
   // An integration's tile (#301), built on the server (lib/widgets/
   // integration-tiles.ts): the same Complication the Monitor face shows,
   // filling its cell. Nothing when there's no tile (none picked, or a guest
-  // and the tile is admin-only).
+  // and the tile is admin-only). One whose service was slow to answer
+  // streams in after the board, in its place (#1171).
   integration: (widget, { data }) => {
+    const late = data.nodes[widget.id];
+    if (late) return late;
     const tile = data.integrationTiles[widget.id];
     if (!tile) return null;
     const { label, ...content } = tile;

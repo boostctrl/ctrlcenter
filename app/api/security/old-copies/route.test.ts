@@ -80,7 +80,7 @@ describe("old copies of the config (#888)", () => {
     // Put there by hand, as an older version kept one: what it was kept
     // before isn't known.
     expect(all.files![2].from).toBeUndefined();
-    expect(all.files![2].detail).toMatch(/^Kept on \d{4}-\d{2}-\d{2} from before an import or an upgrade: 1 stored credential in plain text, a two-factor secret\.$/);
+    expect(all.files![2].detail).toMatch(/^Kept on \d{4}-\d{2}-\d{2} from before an import, an upgrade or a save: 1 stored credential in plain text, a two-factor secret\.$/);
     expect(all.detail).toMatch(/turn that account's two-factor off and on again/);
     expect(all.detail).toMatch(/The one that can't be read may hold passwords or keys: open it to see\./);
   });
@@ -100,7 +100,7 @@ describe("old copies of the config (#888)", () => {
     const live = await fs.readFile(path.join(dir, "config.yaml"), "utf8");
     // One an older version kept, with no note: either.
     expect(await from()).toBeUndefined();
-    expect(await bak()).toMatchObject({ detail: expect.stringMatching(/from before an import or an upgrade,/) });
+    expect(await bak()).toMatchObject({ detail: expect.stringMatching(/from before an import, an upgrade or a save,/) });
     expect((await bak()).fileFrom).toBeUndefined();
 
     // A 3.4 file an upgrade rewrote, its search widget retired into the

@@ -26,22 +26,27 @@ export const isEnvReference = (v: string) => /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.te
 
 // The variable a credential's hint gives as its example (#704), named for
 // the integration: "Sonarr 4K" → SONARR_4K_KEY. A name that leaves out the
-// type is led by it, which also keeps it off the app's own variables a
-// field can't read (ADMIN_PASSWORD, SESSION_SECRET).
-export function envVariableExample(
-  label: string,
-  type: ServiceId,
-  credentials: "apiKey" | "userPass" | "none"
-): string {
-  const words = label
+// service is led by the service's name, in its words, so one integration's
+// reads alike connecting and configuring (#1159: NODE_EXPORTER_PASSWORD,
+// then NODEEXPORTER_PVE2_PASSWORD). That also keeps it off the app's own
+// variables a field can't read (ADMIN_PASSWORD, SESSION_SECRET).
+const variableWords = (s: string) =>
+  s
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toUpperCase()
     .split(/[^A-Z0-9]+/)
     .filter(Boolean);
-  const own = type.toUpperCase();
+export function envVariableExample(
+  label: string,
+  type: ServiceId,
+  credentials: "apiKey" | "userPass" | "none"
+): string {
+  const words = variableWords(label);
+  const service = variableWords(SERVICE_META[type]?.label ?? type);
+  const joined = words.join("");
   // "Pi-hole" is pihole, in two words.
-  const name = words.join("").includes(own) ? words : [own, ...words];
+  const name = joined.includes(type.toUpperCase()) || joined.includes(service.join("")) ? words : [...service, ...words];
   return `${name.join("_")}_${credentials === "apiKey" ? "KEY" : "PASSWORD"}`;
 }
 
@@ -140,7 +145,7 @@ export function tileBoards(
   id: string,
   widgets: readonly WidgetInstance[],
   boards: readonly Board[]
-): { id: string; name: string; shown: boolean; who: TileWho; wall: boolean }[] {
+): { id: string; name: string; shown: boolean; who: TileWho; wall: boolean; shared: boolean }[] {
   const mine = tilesOf(id, widgets);
   const whoOf = (w: WidgetInstance | undefined): TileWho => (w?.type === "integration" ? w.visibility : "admin");
   return boards.map((b) => {
@@ -151,15 +156,25 @@ export function tileBoards(
       shown: placed !== undefined,
       who: whoOf(placed ?? mine[0]),
       wall: b.kiosk === "ambient",
+      shared: b.visibility === "private",
     };
   });
 }
 
 // Who a tile reaches, as its switch says it, and why a wall screen won't
 // show one that isn't for everyone.
-export function tileReach(who: TileWho, wall: boolean): string {
-  const reach = who === "public" ? "Everyone sees it." : who === "members" ? "Members and admins see it." : "Only admins see it.";
-  return wall && who !== "public" ? `${reach} Its wall screen is signed out, so it won't show there unless Who sees it is Everyone.` : reach;
+// On a private board (`shared`), only those it's shared with open it at
+// all (#1178's try-out: "Everyone sees it." on the admins' own board).
+export function tileReach(who: TileWho, wall: boolean, shared = false): string {
+  const reach =
+    who === "admin"
+      ? "Only admins see it."
+      : shared
+        ? "Those this board is shared with see it."
+        : who === "public"
+          ? "Everyone sees it."
+          : "Members and admins see it.";
+  return wall && who !== "public" && !shared ? `${reach} Its wall screen is signed out, so it won't show there unless Who sees it is Everyone.` : reach;
 }
 
 // The boards that show this integration as a tile, by name.
