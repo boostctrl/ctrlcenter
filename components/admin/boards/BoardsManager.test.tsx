@@ -7,8 +7,9 @@ vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
   useLookPrefs: () => ({ surfaceIsLight: false }),
 }));
-// The logo decodes its image after mount, which jsdom can't.
-vi.mock("@/components/Icon", () => ({ default: () => null }));
+// The logo decodes its image after mount, which jsdom can't: a mark that
+// says which icon it is instead.
+vi.mock("@/components/Icon", () => ({ default: ({ icon }: { icon: string }) => <i data-icon={icon} /> }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
@@ -219,6 +220,35 @@ describe("Boards & widgets: a widget's editor (#588)", () => {
     expect(fromPage).toEqual(fromPanel);
     expect(fromPage).toEqual({ ...stock, title: "House rules", content: "- Bay 3 is ours." });
     page.unmount();
+  });
+
+  // #1173: an integration tile's editor showed "I", for Integration.
+  it("heads an integration tile's editor with its service's icon", () => {
+    const withTile = configSchema.parse({
+      integrations: [{ id: "sonarr", type: "sonarr", url: "http://sonarr.lan" }],
+      widgets: [{ id: "tile", type: "integration", integration: "sonarr" }],
+      boards: [{ id: "home", name: "Home", layout: { sections: [{ widget: "tile", span: 8 }] } }],
+    });
+    render(
+      <AdminShell
+        initial={{
+          apps: [],
+          bookmarks: [],
+          settings: withTile.settings,
+          widgets: withTile.widgets,
+          boards: withTile.boards,
+          groups: [],
+          integrations: withTile.integrations,
+          themes: [],
+          twoFactorEnabled: false,
+        }}
+        account={{ id: "admin", name: "Admin" }}
+      >
+        <BoardsPage edit="tile" />
+      </AdminShell>
+    );
+    const editor = editorOf("Edit Sonarr");
+    expect(editor.querySelector("[data-icon]")?.getAttribute("data-icon")).toBe("sonarr");
   });
 
   it("says where a widget with nothing of its own is set up", () => {

@@ -503,6 +503,9 @@ here.
 - **A red integration tile says so in words**: an amber tile says "Worth
   a look" beside its dot, but a red one had only the dot's colour. It
   now says "Needs fixing", as the integration's own page does. (#1173)
+- **An integration tile's editor shows its service's icon**: on Admin →
+  Boards & widgets, the tile's editor was headed by the letter "I" (for
+  Integration) where its service's icon belongs. (#1173)
 
 ### Security
 

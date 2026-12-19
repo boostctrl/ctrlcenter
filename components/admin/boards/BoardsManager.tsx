@@ -7,7 +7,8 @@ import { ambientPlan } from "@/lib/ambient";
 import { defaultSpanFor, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { instanceLabels } from "@/lib/widgets/labels";
-import { integrationLabels, tileChoices } from "@/lib/services/ids";
+import { SERVICE_META, integrationLabels, tileChoices } from "@/lib/services/ids";
+import Icon from "@/components/Icon";
 import { allTags } from "@/lib/groups";
 import { packByRef, packKey } from "@/lib/theme";
 import { buttonClasses } from "@/lib/buttons";
@@ -235,13 +236,20 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     // By the latest draft, so an editor's batched row changes compose (#163).
     const patch = (p: InstancePatch<WidgetInstance>) => editor.update((prev) => applyInstancePatch(prev, p));
     const custom = !WIDTHS.some((x) => x.span === row.span);
+    const service = w.type === "integration" ? d.integrations.find((i) => i.id === w.integration) : undefined;
     return (
       <InPlaceEditor
         label={`Edit ${label}`}
         icon={
-          <span aria-hidden className="text-sm font-bold text-ink-70">
-            {typeLabel(w.type).slice(0, 1)}
-          </span>
+          // An integration's tile by its service's icon, as on Admin →
+          // Integrations, not "I" for Integration (#1173).
+          service ? (
+            <Icon icon={SERVICE_META[service.type].icon} name={label} size={24} />
+          ) : (
+            <span aria-hidden className="text-sm font-bold text-ink-70">
+              {typeLabel(w.type).slice(0, 1)}
+            </span>
+          )
         }
         title={label}
         statusLine={lineOf(row)}
