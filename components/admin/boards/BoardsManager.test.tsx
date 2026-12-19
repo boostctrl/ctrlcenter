@@ -249,6 +249,8 @@ describe("Boards & widgets: a widget's editor (#588)", () => {
     );
     const editor = editorOf("Edit Sonarr");
     expect(editor.querySelector("[data-icon]")?.getAttribute("data-icon")).toBe("sonarr");
+    // Its line under the name wraps on a phone, where it stopped mid-list.
+    expect(within(editor).getByText("Integration · a third width").className).toContain("max-sm:line-clamp-2");
   });
 
   it("says where a widget with nothing of its own is set up", () => {

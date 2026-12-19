@@ -506,6 +506,11 @@ here.
 - **An integration tile's editor shows its service's icon**: on Admin →
   Boards & widgets, the tile's editor was headed by the letter "I" (for
   Integration) where its service's icon belongs. (#1173)
+- **An editor's line under its name isn't cut mid-list on a phone**: in
+  Boards & widgets and the other admin lists, the line under an open
+  editor's name stopped where the screen ended ("Integration · for
+  members · a third width ·"). On a phone it now takes a second line, and
+  on a wider screen it ends in "…" where it's cut. (#1173)
 
 ### Security
 
