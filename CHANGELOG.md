@@ -255,6 +255,9 @@ here.
 
 ### Fixed
 
+- **Account removal confirms the name people recognise**: the toast now uses
+  the account's display name when present, matching the confirmation dialog.
+  (#1095)
 - **An integration opened from the admin's search starts on a field**:
   its settings opened with the keyboard on the Turned on switch, where a
   stray Space turned it off. They now open on its first field to type

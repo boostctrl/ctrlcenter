@@ -266,7 +266,7 @@ export default function PeopleManager({
     }
     editor.dropIfOpen(a.id);
     if (link?.account === a.id) setLink(null);
-    toast(`Removed ${a.id}`);
+    toast(`Removed ${accountLabel(a)}`);
     await load();
   }
 
