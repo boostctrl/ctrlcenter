@@ -196,11 +196,13 @@ here.
 ### Changed
 
 - **A saved theme keeps its whole name**: names up to 120 characters are
-  kept, where everything past 40 used to be left off. A theme's card still
-  shows 40 at most, cut between words, and its whole name on hover and at
-  the top of its editor. Two names that would cut alike show their ends
-  instead, so they can be told apart. Added to the site's themes, a long
-  name is cut between words, as its card shows it (#1094).
+  kept, where everything past 40 used to be left off. A theme's card shows
+  40 at most, over two lines, cut between words, and its whole name on
+  hover and at the top of its editor. Two names that would cut alike show
+  their ends instead, so they can be told apart. A site theme's name,
+  which holds 40, now shows over two lines in Admin → Themes too, and a
+  long saved name added to the site's themes is cut between words, as the
+  question before it says (#1094).
 - **A tile set to Everyone shows those signed in more**: each now sees a
   board's integration tile at their own level, so a tile already set to
   Everyone shows anyone signed in what Plex, Jellyfin or Tautulli is
@@ -265,6 +267,20 @@ here.
 - **Account removal confirms the name people recognise**: the toast now uses
   the account's display name when present, matching the confirmation dialog.
   (#1095)
+- A sign-in whose address CtrlCenter can't tell, as when it runs outside
+  the Docker image with `TRUSTED_PROXY_HOPS=0`, read "Signed in (new
+  address)" in Recent activity and sent a Security channel a warning of a
+  sign-in from a new address it couldn't name. It's no longer called new.
+  Instead, the Security checklist says when sign-ins come with no address,
+  so no such warning can go out, and how to fix that; one with no address
+  among others that had one stays there for 30 days (#1069).
+- **A `config.yaml` CtrlCenter can't read shows a page that says so**:
+  every address answered a bare "Internal Server Error". A page now says
+  CtrlCenter couldn't load because `config.yaml` couldn't be read, and
+  that the log says where; the admin's pages don't open until it's fixed,
+  and the admin's API answers 503 (#264).
+- A theme brought in by a code or a file with an empty name got a card
+  with no name at all. It's called "Untitled theme" now, to rename.
 - An old copy of the config with no note of what it was kept before
   said "an import or an upgrade", though 3.7.0 also kept one, rarely,
   before a save. It now says any of the three (#1094).

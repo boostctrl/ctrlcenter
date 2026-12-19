@@ -22,6 +22,7 @@ import { readConfigOnDisk } from "./config";
 import { expandEnvRefs } from "./secrets";
 import { isPlainHttp } from "./urls";
 import { visibleTo } from "./visibility";
+import { signInAddresses, type SignInAddresses } from "./security-events";
 
 // A row's sentence starts with a capital: "The Home board is for everyone".
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -73,6 +74,10 @@ export type SecurityFacts = {
   // The live sessions' sign-in facts; empty at boot, when the rows that
   // need them are left out.
   sessions: SessionFact[];
+  // What the security log's sign-ins say of their addresses (#1069):
+  // whether the latest came with one, and when the latest that didn't was,
+  // in the last 30 days. Left out at boot.
+  signInAddresses?: SignInAddresses;
   // The labels of the integrations with "Allow actions from the dashboard" on.
   actionsOn: string[];
   idleHours: number;
@@ -238,6 +243,34 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
             : `Behind ${f.trustedProxyHops === 1 ? "a reverse proxy" : `${f.trustedProxyHops} proxies`}${f.trustedProxies.cloudflare ? " with Cloudflare in front" : ""}, and the login throttle counts each client by the address it reports.`,
       });
     }
+  }
+
+  // A sign-in with no address (#1069) can't be called new, so no warning
+  // of a sign-in from a new address can go out: said here instead of once
+  // per sign-in. While the latest has none, it's the setting; when one
+  // among others that had an address has none, it may have come past the
+  // proxy, so it stays in view for the 30 days a new address is judged
+  // over, rather than going with the admin's next sign-in.
+  const addresses = f.signInAddresses;
+  if (addresses?.lastKnown === false) {
+    rows.push({
+      id: "addresses",
+      level: "warn",
+      title: "Sign-in addresses",
+      detail: `${
+        f.productionEntry
+          ? `The last sign-in came with no address, so CtrlCenter can't warn of a sign-in from a new one: TRUSTED_PROXY_HOPS (now ${f.trustedProxyHops}) counts more proxies than it came through. Set it to the number of proxies in front.`
+          : `The last sign-in came with no address, so CtrlCenter can't warn of a sign-in from a new one. Run it from the Docker image, which can always tell; outside it, behind a proxy, set TRUSTED_PROXY_HOPS (now ${f.trustedProxyHops}) to the number of proxies in front.`
+      } Sign out and back in to check.`,
+    });
+  } else if (addresses?.lastUnknownAt != null) {
+    const on = new Date(addresses.lastUnknownAt).toISOString().slice(0, 10);
+    rows.push({
+      id: "addresses",
+      level: "warn",
+      title: "Sign-in addresses",
+      detail: `A sign-in on ${on} came with no address, though the latest had one, so no warning of a new address could go out for it. If Recent activity doesn't show it as someone you know, check how it reached CtrlCenter: one that comes past the proxy has no address. This goes 30 days after it.`,
+    });
   }
 
   if (f.trustedProxies.bad.length > 0) {
@@ -644,6 +677,7 @@ export async function collectSecurityFacts(
       opts.sessions === false
         ? []
         : (await listSessions()).map((s) => ({ ip: s.ip, https: s.https, forwarded: s.forwarded })),
+    signInAddresses: opts.sessions === false ? undefined : await signInAddresses(),
     actionsOn: config.integrations.filter((i) => i.allowActions).map((i) => labels[i.id]),
     idleHours: await getIdleHours(),
     credentials: await credentialStatus(await readConfigOnDisk()),

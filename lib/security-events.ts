@@ -286,14 +286,22 @@ export async function recordSecurityEvent(
     // says nothing about this one's (#423).
     // The same place counts as the same address: an IPv6 /64, and any of
     // Cloudflare's servers (#675).
-    const place = meta.ip === null ? null : addressPlace(meta.ip);
-    event.newAddress = !store.events.some(
-      (e) =>
-        e.kind === "signin.ok" &&
-        (e.ip === meta.ip || (place !== null && e.ip !== null && addressPlace(e.ip) === place)) &&
-        eventAccount(e) === eventAccount(event) &&
-        now - e.at < NEW_ADDRESS_MS
-    );
+    // A sign-in with no address is never new (#1069): there's no place to
+    // name, and the first of them read "(new address)" and sent an alert.
+    // The Security checklist says instead that addresses aren't known.
+    const ip = meta.ip;
+    if (ip === null) event.newAddress = false;
+    else {
+      const place = addressPlace(ip);
+      event.newAddress = !store.events.some(
+        (e) =>
+          e.kind === "signin.ok" &&
+          e.ip !== null &&
+          (e.ip === ip || addressPlace(e.ip) === place) &&
+          eventAccount(e) === eventAccount(event) &&
+          now - e.at < NEW_ADDRESS_MS
+      );
+    }
   }
   store.events.push(event);
   trim(store, now);
@@ -309,6 +317,30 @@ export async function listSecurityEvents(limit = 50, now = Date.now()): Promise<
     .filter((e) => e.at >= cutoff)
     .slice(-limit)
     .reverse();
+}
+
+// What the sign-ins say of their addresses (#1069), for the Security
+// checklist: whether the latest came with one (null with none kept to go
+// by), and when the latest that didn't was, within the 30 days a new
+// address is judged over. One with none can't be called new, so no warning
+// goes out for it; one among others that had an address may have come past
+// the proxy, and the checklist keeps it in view for those 30 days.
+export type SignInAddresses = { lastKnown: boolean | null; lastUnknownAt: number | null };
+export async function signInAddresses(now = Date.now()): Promise<SignInAddresses> {
+  const store = await ready();
+  let lastKnown: boolean | null = null;
+  let lastUnknownAt: number | null = null;
+  for (let i = store.events.length - 1; i >= 0; i--) {
+    const e = store.events[i];
+    if (e.at < now - NEW_ADDRESS_MS) break;
+    if (e.kind !== "signin.ok") continue;
+    if (lastKnown === null) lastKnown = e.ip !== null;
+    if (e.ip === null) {
+      lastUnknownAt = e.at;
+      break;
+    }
+  }
+  return { lastKnown, lastUnknownAt };
 }
 
 // Whether the volume is holding the log (false after a failed write).

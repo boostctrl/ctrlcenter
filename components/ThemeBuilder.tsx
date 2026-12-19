@@ -96,7 +96,9 @@ export default function ThemeBuilder({
         ? open.kind === "saved" && open.id === o.id
         : open.kind === "own");
 
-  const line = `Dark: ${wornName(d, packs, "dark")} · Light: ${wornName(d, packs, "light")}.`;
+  const light = wornName(d, packs, "light");
+  // No full stop after a cut name's "…" (#1094).
+  const line = `Dark: ${wornName(d, packs, "dark")} · Light: ${light}${light.endsWith("…") ? "" : "."}`;
   // What Edit is for: the theme whose editor is open, else the tile the
   // look being edited is wearing, else, colors of your own that no tile
   // holds, that look itself (#760), to save as a theme.
@@ -336,7 +338,8 @@ function YourThemes({
                     // Cut between words to fit, and whole on hover (#1094).
                     name={shown[i]}
                     fullName={t.name}
-                    title={`${t.name} · ${DESIGN_NAMES[t.design]}`}
+                    // The design of the look shown, as the site's cards name it (#1094).
+                    title={`${t.name} · ${DESIGN_NAMES[editMode === "dark" ? t.design : t.designLight]}`}
                   >
                     <ThemeTile
                       design={editMode === "dark" ? t.design : t.designLight}

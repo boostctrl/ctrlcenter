@@ -259,14 +259,23 @@ describe("a saved theme's whole name (#1094)", () => {
 });
 
 describe("a saved theme's name among the site's themes (#1094)", () => {
-  it("is cut between words, and numbered after the cut where it's taken", () => {
+  it("is cut between words with no ellipsis, and numbered after the cut where it's taken", () => {
     const long = "Harbour lights for the kitchen wall tablet by the door";
-    expect(galleryThemeName(long, [])).toBe("Harbour lights for the kitchen wall…");
-    expect(galleryThemeName(long, ["harbour lights for the kitchen wall…"])).toBe("Harbour lights for the kitchen wall… 2");
+    expect(galleryThemeName(long, [])).toBe("Harbour lights for the kitchen wall");
+    expect(galleryThemeName(long, ["harbour lights for the kitchen wall"])).toBe("Harbour lights for the kitchen wall 2");
     expect(galleryThemeName("Calm", ["Calm", "Calm 2"])).toBe("Calm 3");
     expect(galleryThemeName("  ", [])).toBe("Theme");
-    for (const n of [galleryThemeName(long, ["Harbour lights for the kitchen wall…"]), galleryThemeName("x".repeat(60), ["x".repeat(39) + "…"])]) {
+    for (const n of [galleryThemeName(long, ["Harbour lights for the kitchen wall"]), galleryThemeName("x".repeat(60), ["x".repeat(40)])]) {
       expect(n.length).toBeLessThanOrEqual(40);
+      expect(n).not.toContain("…");
+    }
+  });
+});
+
+describe("a saved theme with no name", () => {
+  it("comes in as Untitled theme, from a code or a file", () => {
+    for (const name of ["", "   "]) {
+      expect(sanitizeCustomTheme({ name, dark: valid, light: valid })?.name).toBe("Untitled theme");
     }
   });
 });

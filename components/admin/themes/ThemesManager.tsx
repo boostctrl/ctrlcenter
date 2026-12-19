@@ -485,8 +485,9 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
                       aria-label={isOpen ? `Close ${pack.name}` : `Edit ${pack.name}`}
                       aria-expanded={isOpen}
                       onClick={(e) => (isOpen ? editor.requestClose() : open({ kind: "item", id: r.key }, e.currentTarget.closest("[data-card]")))}
-                      className="row-open min-w-0 flex-1 truncate text-left text-sm font-medium"
+                      className="row-open line-clamp-2 min-w-0 flex-1 text-left text-sm font-medium [overflow-wrap:anywhere]"
                     >
+                      {/* Two lines: a name of 40 cut to one lost half of it (#1094). */}
                       {pack.name}
                     </button>
                     {isDefault(r.pack) && <span className={badge}>Site default</span>}

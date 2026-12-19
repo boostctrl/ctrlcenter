@@ -360,14 +360,16 @@ export function keptThemeName(name: string): string {
 // space, a no-break one too; and a character is never cut in two, as an
 // emoji's two halves were. 40 as the gallery and a look's name count them
 // (UTF-16), so a name kept here fits there whole.
-export function themeName(name: string, max = 40): string {
+// `mark` is what ends a cut name: a name stored cut, as a site theme's is,
+// is cut with none, so no "…" is kept in it.
+export function themeName(name: string, max = 40, mark = "…"): string {
   const t = name.trim();
   if (t.length <= max) return t;
-  // Whole characters to one short of it, leaving the ellipsis its one.
+  // Whole characters to the mark's length short of it, leaving it its room.
   const head: string[] = [];
   let length = 0;
   for (const c of t) {
-    if (length + c.length > max - 1) break;
+    if (length + c.length > max - mark.length) break;
     head.push(c);
     length += c.length;
   }
@@ -375,7 +377,7 @@ export function themeName(name: string, max = 40): string {
   // (A space is one UTF-16 unit, never half an emoji.)
   const space = (c: string) => /\s/.test(c);
   const at = space(t[length]) ? head.length : head.findLastIndex(space);
-  return `${(at > max / 2 ? head.slice(0, at) : head).join("").trimEnd()}…`;
+  return `${(at > max / 2 ? head.slice(0, at) : head).join("").trimEnd()}${mark}`;
 }
 
 // The names a list of saved themes shows (#1094): each cut to fit, as
@@ -411,13 +413,14 @@ export function shownThemeNames(names: readonly string[]): string[] {
 }
 
 // The name a saved theme takes among the site's themes (#1094), which hold
-// 40 characters: cut between words, as its card shows it, and with a number
-// after it where a site theme already has that name.
+// 40 characters: cut between words, with no "…", as it's stored so (a
+// site theme named "…the whole…" read as cut wherever it showed), and with
+// a number after it where a site theme already has that name.
 export function galleryThemeName(name: string, taken: Iterable<string>): string {
   const names = new Set([...taken].map((n) => n.trim().toLowerCase()));
   const root = name.trim() || "Theme";
-  let out = themeName(root);
-  for (let i = 2; names.has(out.toLowerCase()); i++) out = `${themeName(root, 40 - ` ${i}`.length)} ${i}`;
+  let out = themeName(root, 40, "");
+  for (let i = 2; names.has(out.toLowerCase()); i++) out = `${themeName(root, 40 - ` ${i}`.length, "")} ${i}`;
   return out;
 }
 
@@ -602,7 +605,9 @@ export function sanitizeCustomTheme(input: unknown): CustomTheme | null {
   const densityLight = isDensity(t.densityLight) && t.densityLight !== "comfortable" ? t.densityLight : undefined;
   return {
     id: typeof t.id === "string" ? t.id : newThemeId(),
-    name: keptThemeName(t.name),
+    // A code or file can bring a name that's empty or only spaces; a card
+    // with no name can't be told from the rest.
+    name: keptThemeName(t.name) || "Untitled theme",
     design,
     scene,
     font,

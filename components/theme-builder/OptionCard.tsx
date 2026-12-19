@@ -91,8 +91,11 @@ export function OptionCard({
     >
       {children}
       <span className="min-w-0">
+        {/* Two lines, as a card is about 160px wide and a theme's name runs
+            to 40 characters (#1094): cut to one line, it lost the words that
+            tell two themes apart. */}
         <span
-          className={`block truncate text-xs ${
+          className={`line-clamp-2 text-xs [overflow-wrap:anywhere] ${
             selected ? "text-ink-90" : "text-ink-60 group-hover:text-ink-90"
           }`}
           style={nameStyle}

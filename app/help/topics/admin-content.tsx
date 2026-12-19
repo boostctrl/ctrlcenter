@@ -818,7 +818,10 @@ export function Themes() {
           drag a tile by its handle, or use its menu, to reorder. The site
           default follows edits to the theme it was taken from. In your own
           theme builder, a saved theme
-          can be added to the gallery from its card. <em>Visitors can
+          can be added to the gallery from its card. A gallery theme&apos;s
+          name holds 40 characters, so a longer saved name is cut between
+          words when it&apos;s added, and the question before it says what
+          it will be. <em>Visitors can
           change</em> in Admin → Site look decides how much of this
           visitors get: the whole builder, the gallery and the light/dark
           mode only, or nothing at all (for kiosks and shared screens);

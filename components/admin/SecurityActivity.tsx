@@ -76,7 +76,9 @@ export function describeEvent(e: SecurityEvent): string {
   const spread = e.addresses && e.addresses > 1 ? ` from ${e.addresses} addresses` : "";
   const targets = e.manyAccounts ? " for several accounts" : "";
   const detail = e.detail ? `: ${e.detail}` : "";
-  const fresh = e.kind === "signin.ok" && e.newAddress ? " (new address)" : "";
+  // One with no address isn't new (#1069), though one kept from before 3.8.0
+  // was marked so.
+  const fresh = e.kind === "signin.ok" && e.newAddress && e.ip !== null ? " (new address)" : "";
   return `${base}${times}${spread}${targets}${detail}${fresh}`;
 }
 

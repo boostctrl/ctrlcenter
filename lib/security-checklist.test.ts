@@ -175,6 +175,32 @@ describe("securityChecklist (#367)", () => {
     });
   });
 
+  // #1069: a sign-in with no address can't be called new, so the warning
+  // of one from a new address can't go out; the checklist says so.
+  it("says when the last sign-in came with no address, and how to fix it", () => {
+    for (const signInAddresses of [undefined, { lastKnown: null, lastUnknownAt: null }, { lastKnown: true, lastUnknownAt: null }]) {
+      expect(securityChecklist({ ...GREEN, signInAddresses }).some((r) => r.id === "addresses")).toBe(false);
+    }
+    const lastSignInAddress = { lastKnown: false, lastUnknownAt: Date.UTC(2026, 11, 18) };
+    expect(row({ signInAddresses: lastSignInAddress, productionEntry: false, trustedProxyHops: 0 }, "addresses")).toMatchObject({
+      level: "warn",
+      title: "Sign-in addresses",
+      detail: expect.stringMatching(/^The last sign-in came with no address, so CtrlCenter can't warn of a sign-in from a new one\. Run it from the Docker image.*TRUSTED_PROXY_HOPS \(now 0\)/),
+    });
+    const detail = row({ signInAddresses: lastSignInAddress, productionEntry: true, trustedProxyHops: 3 }, "addresses").detail;
+    expect(detail).toContain("TRUSTED_PROXY_HOPS (now 3) counts more proxies than it came through");
+    expect(detail).toMatch(/Sign out and back in to check\.$/);
+  });
+
+  // #1069's review: one with no address among others that had one may have
+  // come past the proxy, and stays in view rather than going with the
+  // admin's next sign-in.
+  it("keeps a sign-in with no address in view when the latest had one", () => {
+    const detail = row({ signInAddresses: { lastKnown: true, lastUnknownAt: Date.UTC(2026, 11, 18, 9) } }, "addresses").detail;
+    expect(detail).toMatch(/^A sign-in on 2026-12-18 came with no address, though the latest had one/);
+    expect(detail).toContain("one that comes past the proxy has no address");
+  });
+
   it("flags a session secret derived from the password", () => {
     expect(row({ sessionSecret: "env" }, "secret").level).toBe("ok");
     expect(row({ sessionSecret: "password" }, "secret")).toMatchObject({

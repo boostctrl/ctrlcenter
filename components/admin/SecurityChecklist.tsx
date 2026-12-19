@@ -38,6 +38,7 @@ const ROW_LINK: Record<string, { href: string; external?: boolean }> = {
   https: { href: helpHref("security", "deployment") },
   proxy: { href: helpHref("security", "deployment") },
   "trusted-proxies": { href: helpHref("security", "deployment") },
+  addresses: { href: DOCS_PLACES.reverseProxy, external: true },
   secret: { href: DOCS_PLACES.environment, external: true },
   provider: { href: "/admin/sign-in" },
   forward: { href: "/admin/sign-in" },

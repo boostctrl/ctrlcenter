@@ -5,6 +5,7 @@ import path from "path";
 import {
   KEEP_MS,
   MAX_EVENTS,
+  signInAddresses,
   listSecurityEvents,
   recordSecurityEvent,
   securityLogPersisted, eventAccount } from "./security-events";
@@ -93,6 +94,31 @@ describe("security events (#368)", () => {
     expect((await recordSecurityEvent("signin.ok", here, undefined, t + DAY)).newAddress).toBe(false);
     expect((await recordSecurityEvent("signin.ok", there, undefined, t + DAY)).newAddress).toBe(true);
     expect((await recordSecurityEvent("signin.ok", here, undefined, t + 32 * DAY)).newAddress).toBe(true);
+  });
+
+  it("never calls a sign-in with no address new (#1069)", async () => {
+    const t = Date.now();
+    const nowhere = { ip: null, userAgent: "Firefox on Linux", account: "nowhere" };
+    expect((await recordSecurityEvent("signin.ok", nowhere, undefined, t)).newAddress).toBe(false);
+    expect((await recordSecurityEvent("signin.ok", nowhere, undefined, t + DAY)).newAddress).toBe(false);
+    // One with an address afterwards is new: an unknown one matched nothing.
+    const known = { ...nowhere, ip: "192.0.2.77" };
+    expect((await recordSecurityEvent("signin.ok", known, undefined, t + 2 * DAY)).newAddress).toBe(true);
+  });
+
+  it("says what the sign-ins say of their addresses (#1069)", async () => {
+    const t = Date.now();
+    expect(await signInAddresses(t)).toEqual({ lastKnown: null, lastUnknownAt: null });
+    await recordSecurityEvent("signin.ok", { ip: null, userAgent: "curl" }, undefined, t);
+    expect(await signInAddresses(t)).toEqual({ lastKnown: false, lastUnknownAt: t });
+    // A failure after it changes nothing; a sign-in with an address makes
+    // it the latest, and the one without stays in view.
+    await recordSecurityEvent("signin.fail", { ip: "192.0.2.5", userAgent: "curl" }, undefined, t + MIN);
+    expect(await signInAddresses(t + MIN)).toEqual({ lastKnown: false, lastUnknownAt: t });
+    await recordSecurityEvent("signin.ok", { ip: "192.0.2.5", userAgent: "curl" }, undefined, t + 2 * MIN);
+    expect(await signInAddresses(t + 2 * MIN)).toEqual({ lastKnown: true, lastUnknownAt: t });
+    // Until 30 days after it.
+    expect(await signInAddresses(t + 31 * DAY)).toEqual({ lastKnown: null, lastUnknownAt: null });
   });
 
   it("counts Cloudflare's servers as one address, and an IPv6 /64 as one (#675)", async () => {

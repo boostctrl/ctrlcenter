@@ -6,6 +6,7 @@ import { allowedBeforeTwoFactor, TWO_FACTOR_SETUP_PAGE } from "@/lib/two-factor-
 import { SIGNED_OUT_COOKIE, forwardIdentity, shouldSignInFromHeaders } from "@/lib/forward-auth";
 import { bearerOf, tokenAllowed } from "@/lib/token-routes";
 import { contentSecurityPolicy } from "@/lib/csp";
+import { log } from "@/lib/log";
 
 // Run on every routed request (HTML + API), excluding Next internals and the
 // static files in public/, so the per-request CSP nonce is applied
@@ -91,76 +92,161 @@ export async function proxy(request: NextRequest) {
     withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
 
   const { pathname } = request.nextUrl;
-  const token = sessionTokenFrom(request.cookies);
   const isApi = pathname.startsWith("/api/");
-  // An account an admin requires two-factor of, and that has none yet, is
-  // held to its own page until it sets one up (#449): any other page sends
-  // it there, and an admin API refuses it (the rest judge it as a visitor,
-  // lib/api-auth.ts). Only a request that carries a session is looked at,
-  // so a visitor's costs nothing more.
-  const held = async (auth: Awaited<ReturnType<typeof readConfigInternal>>["auth"]) => {
-    const live = await verifySession(token, auth);
-    return { live, held: !!live && sessionNeedsTwoFactor(live.account, live.session) && !allowedBeforeTwoFactor(pathname) };
-  };
-  const toSetup = () => {
-    if (isApi) {
-      return withCsp(
-        NextResponse.json({ error: "Set up two-factor authentication on your account page first" }, { status: 403 })
-      );
-    }
-    return withCsp(NextResponse.redirect(new URL(TWO_FACTOR_SETUP_PAGE, request.url)));
-  };
+  // A read of the config that fails below (a config.yaml it can't parse,
+  // in practice) is answered here, and lets nothing through (#264): a page
+  // that says what's wrong, or an API's JSON, never the route. Without it
+  // the request failed as a bare "Internal Server Error" on every address.
+  // A request the proxy passes without reading the config (a public API,
+  // or a page's POST with no session) meets the route's own failure.
+  try {
+    const token = sessionTokenFrom(request.cookies);
+    // An account an admin requires two-factor of, and that has none yet, is
+    // held to its own page until it sets one up (#449): any other page sends
+    // it there, and an admin API refuses it (the rest judge it as a visitor,
+    // lib/api-auth.ts). Only a request that carries a session is looked at,
+    // so a visitor's costs nothing more.
+    const held = async (auth: Awaited<ReturnType<typeof readConfigInternal>>["auth"]) => {
+      const live = await verifySession(token, auth);
+      return { live, held: !!live && sessionNeedsTwoFactor(live.account, live.session) && !allowedBeforeTwoFactor(pathname) };
+    };
+    const toSetup = () => {
+      if (isApi) {
+        return withCsp(
+          NextResponse.json({ error: "Set up two-factor authentication on your account page first" }, { status: 403 })
+        );
+      }
+      return withCsp(NextResponse.redirect(new URL(TWO_FACTOR_SETUP_PAGE, request.url)));
+    };
 
-  // Signing in from the reverse proxy's headers (#504): a page load whose
-  // headers name someone the browser isn't signed in as goes through
-  // /api/auth/forward first. Only with forward-auth on and the request from
-  // the proxy's own address (lib/forward-auth.ts).
-  if (request.method === "GET" && !isApi) {
-    const config = await readConfigInternal();
-    const identity = forwardIdentity(request.headers, config.settings.signIn.forwardAuth);
-    if (identity) {
-      const live = token ? await verifySession(token, config.auth) : null;
-      if (
-        shouldSignInFromHeaders({
-          method: request.method,
-          pathname,
-          headers: request.headers,
-          identity,
-          signedOut: request.cookies.has(SIGNED_OUT_COOKIE),
-          sessionAccount: live?.account.id ?? null,
-        })
-      ) {
-        const to = new URL("/api/auth/forward", request.url);
-        to.searchParams.set("next", pathname + request.nextUrl.search);
-        return withCsp(NextResponse.redirect(to));
+    // Signing in from the reverse proxy's headers (#504): a page load whose
+    // headers name someone the browser isn't signed in as goes through
+    // /api/auth/forward first. Only with forward-auth on and the request from
+    // the proxy's own address (lib/forward-auth.ts).
+    if (request.method === "GET" && !isApi) {
+      const config = await readConfig();
+      const identity = forwardIdentity(request.headers, config.settings.signIn.forwardAuth);
+      if (identity) {
+        const live = token ? await verifySession(token, config.auth) : null;
+        if (
+          shouldSignInFromHeaders({
+            method: request.method,
+            pathname,
+            headers: request.headers,
+            identity,
+            signedOut: request.cookies.has(SIGNED_OUT_COOKIE),
+            sessionAccount: live?.account.id ?? null,
+          })
+        ) {
+          const to = new URL("/api/auth/forward", request.url);
+          to.searchParams.set("next", pathname + request.nextUrl.search);
+          return withCsp(NextResponse.redirect(to));
+        }
       }
     }
+
+    if (!needsAuth(pathname)) {
+      if (!token || isApi || allowedBeforeTwoFactor(pathname)) return pass();
+      const { auth } = await readConfig();
+      return (await held(auth)).held ? toSetup() : pass();
+    }
+
+    // Verify against the accounts' current password hashes so a password
+    // change revokes that account's sessions (the proxy runs in the Node
+    // runtime, so it can read config).
+    const { auth } = await readConfig();
+    const check = await held(auth);
+    if (check.held) return toSetup();
+    if (check.live) return pass();
+    // A personal API token (#538) on a route tokens may use goes on to the
+    // route, which checks the token itself.
+    if (isApi && bearerOf(request.headers) && tokenAllowed(request.method, pathname)) return pass();
+
+    if (isApi) {
+      return withCsp(
+        NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      );
+    }
+
+    const loginUrl = new URL("/admin/login", request.url);
+    loginUrl.searchParams.set("next", pathname);
+    return withCsp(NextResponse.redirect(loginUrl));
+  } catch (e) {
+    // Anything else is no config problem, and isn't said to be one: it's
+    // thrown on, and still nothing gets through.
+    if (!(e instanceof UnreadableConfig)) throw e;
+    noteUnreadable(e.cause);
+    return withCsp(unreadable(isApi, nonce));
   }
+}
 
-  if (!needsAuth(pathname)) {
-    if (!token || isApi || allowedBeforeTwoFactor(pathname)) return pass();
-    const { auth } = await readConfigInternal();
-    return (await held(auth)).held ? toSetup() : pass();
+// A read of the config that failed (#264), told apart from anything else
+// the proxy's work throws, which the page about config.yaml would misname.
+class UnreadableConfig extends Error {}
+async function readConfig() {
+  try {
+    return await readConfigInternal();
+  } catch (e) {
+    throw new UnreadableConfig("config.yaml couldn't be read", { cause: e });
   }
+}
 
-  // Verify against the accounts' current password hashes so a password
-  // change revokes that account's sessions (the proxy runs in the Node
-  // runtime, so it can read config).
-  const { auth } = await readConfigInternal();
-  const check = await held(auth);
-  if (check.held) return toSetup();
-  if (check.live) return pass();
-  // A personal API token (#538) on a route tokens may use goes on to the
-  // route, which checks the token itself.
-  if (isApi && bearerOf(request.headers) && tokenAllowed(request.method, pathname)) return pass();
-
+// What the proxy answers while the config can't be read (#264): 503, as the
+// server is there but can't serve yet, and recovers as soon as the file is
+// fixed. The page stands alone: the app's layout and styles need the config
+// it can't read. Its style carries the request's nonce, under the same CSP.
+function unreadable(isApi: boolean, nonce: string): NextResponse {
+  const headers = { "cache-control": "no-store" };
   if (isApi) {
-    return withCsp(
-      NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    );
+    return NextResponse.json({ error: "The configuration couldn't be read" }, { status: 503, headers });
   }
+  return new NextResponse(unreadablePage(nonce), {
+    status: 503,
+    headers: { ...headers, "content-type": "text/html; charset=utf-8" },
+  });
+}
 
-  const loginUrl = new URL("/admin/login", request.url);
-  loginUrl.searchParams.set("next", pathname);
-  return withCsp(NextResponse.redirect(loginUrl));
+function unreadablePage(nonce: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CtrlCenter couldn't load</title>
+<style nonce="${nonce}">
+:root { color-scheme: light dark; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/1.5 system-ui, sans-serif; background: #f6f7f9; color: #1b1f27; }
+main { max-width: 32rem; padding: 2rem 1.5rem; }
+h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
+p { margin: 0 0 0.75rem; color: #3d4452; }
+code { font-size: 0.9em; }
+@media (prefers-color-scheme: dark) {
+  body { background: #11141a; color: #e8eaef; }
+  p { color: #b9bfcb; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>CtrlCenter couldn't load</h1>
+<p>Its configuration, <code>config.yaml</code>, couldn't be read. The server log says what's wrong in it, and where.</p>
+<p>Once it's fixed, reload this page.</p>
+</main>
+</body>
+</html>
+`;
+}
+
+// The reason, in the log once each time it changes and again each minute it
+// goes on: a page load is several requests, each failing the same way. Only
+// the message: an error's other fields can hold the file's text, secrets
+// included (#858).
+let lastNoted: { message: string; at: number } | null = null;
+function noteUnreadable(e: unknown) {
+  const message = e instanceof Error ? e.message : String(e);
+  const now = Date.now();
+  if (lastNoted && lastNoted.message === message && now - lastNoted.at < 60_000) return;
+  lastNoted = { message, at: now };
+  log.error(`CtrlCenter couldn't read its configuration, so it answers 503 until it can: ${message}`);
 }

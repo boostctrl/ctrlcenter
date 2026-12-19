@@ -201,7 +201,8 @@ export function Security() {
           opens with a <strong>checklist</strong> of
           what the app can see of your deployment — the second factor,
           where the password comes from, whether sign-ins arrive over
-          HTTPS and through the proxy you configured, the session secret,
+          HTTPS and through the proxy you configured, whether sign-ins
+          come with an address, the session secret,
           the stored credentials, dashboard actions, the idle timeout, a
           sign-in provider or TrueNAS reached over plain http, and whether
           an admin could still sign in with the provider or the proxy down —
@@ -237,7 +238,13 @@ export function Security() {
           channel, naming which, and dashboard actions, each with where it
           came from. Alert channels with <em>Security</em> on are told about a
           sign-in from a new address, a lockout, the second factor or
-          password changing, and actions turned on.
+          password changing, and actions turned on. A sign-in whose address
+          CtrlCenter can&apos;t tell (run outside the Docker image with{" "}
+          <Code>TRUSTED_PROXY_HOPS</Code> at 0, say) is never called new;
+          the checklist says instead that it can&apos;t warn of one, and how
+          to fix that. One with no address among others that had one, as
+          one that came past the proxy would, stays on the checklist for 30
+          days, with its date: Recent activity says whose it was.
         </P>
       </Part>
       <Part title="Stored credentials">
