@@ -511,6 +511,10 @@ here.
   editor's name stopped where the screen ended ("Integration · for
   members · a third width ·"). On a phone it now takes a second line, and
   on a wider screen it ends in "…" where it's cut. (#1173)
+- **An API card's Who sees it says what each choice shows**, as an
+  integration tile's does: only admins, or everyone, visitors and wall
+  screens too, who get the values it picks out and never its address,
+  headers or the rest of the response. (#1173)
 
 ### Security
 

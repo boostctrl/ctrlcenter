@@ -276,6 +276,12 @@ export default function ApiSettings({ w, onChange }: InstanceEditorProps<"api">)
           <option value="public">Everyone</option>
         </SelectField>
       </div>
+      {/* What each choice shows, as an integration tile's says (#1173). */}
+      <Hint>
+        {api.visibility === "public"
+          ? "Everyone gets this card, visitors and wall screens too: the values it picks out, never the URL, the headers or the rest of the response."
+          : "Only admins, signed in, see this card."}
+      </Hint>
       <NumberRow
         label="Refresh every (seconds)"
         min={MIN_API_REFRESH}

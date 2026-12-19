@@ -129,3 +129,14 @@ describe("API widget alerts (#539)", () => {
     expect(screen.queryByRole("switch", { name: "Send alerts" })).toBeNull();
   });
 });
+
+// #1173: an integration tile's Who sees it said what each choice shows;
+// the API card's said nothing.
+describe("API widget Who sees it", () => {
+  it("says what each choice shows", async () => {
+    const { user } = setup();
+    expect(screen.getByText("Only admins, signed in, see this card.")).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("Who sees it"), "public");
+    expect(screen.getByText(/never the URL, the headers or the rest of the response/)).toBeTruthy();
+  });
+});
