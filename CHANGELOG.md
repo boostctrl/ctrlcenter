@@ -515,6 +515,11 @@ here.
   integration tile's does: only admins, or everyone, visitors and wall
   screens too, who get the values it picks out and never its address,
   headers or the rest of the response. (#1173)
+- **An integration's Name field says how long a name it takes**: it
+  stopped at 60 characters, cutting a pasted name mid-word ("…4K
+  Librar") before saying why. It now says the limit under the field from
+  the start, and that its tiles show the name to everyone who gets them.
+  (#1173)
 
 ### Security
 

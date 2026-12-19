@@ -5,7 +5,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type Ref } from "re
 import { integrationDoc } from "@/lib/docs-site";
 import type { MonitorSnapshot } from "@/lib/monitor";
 import { SECRET_PLACEHOLDER, type Integration } from "@/lib/schema";
-import { INTEGRATIONS_FULL, MAX_INTEGRATIONS } from "@/lib/schema/integrations";
+import { INTEGRATIONS_FULL, MAX_INTEGRATIONS, MAX_INTEGRATION_NAME } from "@/lib/schema/integrations";
 import {
   GUARDS_NOTHING,
   SERVICE_META,
@@ -765,7 +765,10 @@ export default function IntegrationsManager({
                 label="Name"
                 placeholder={meta.label}
                 value={draft.name}
-                maxLength={60}
+                maxLength={MAX_INTEGRATION_NAME}
+                // The limit said up front, not only once a pasted name is
+                // cut (#1173: "…4K Librar").
+                hint={`Up to ${MAX_INTEGRATION_NAME} characters. Its tiles show it to everyone who gets them.`}
                 onChange={(e) => set({ ...draft, name: e.target.value })}
               />
               <TextField

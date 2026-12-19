@@ -89,6 +89,15 @@ describe("TextField with a limit", () => {
     expect(screen.getByRole("textbox", { name: "Name" }).getAttribute("aria-describedby")).toMatch(/^elsewhere \S+$/);
   });
 
+  // #1173: a hint that says the limit, read as the field's description
+  // rather than as part of its name.
+  it("names the field by its label alone, described by its hint too", () => {
+    render(<TextField label="Name" maxLength={5} hint="Up to 5 characters." value="" onChange={() => {}} />);
+    const field = screen.getByRole("textbox", { name: "Name" });
+    const described = field.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)!.textContent);
+    expect(described).toEqual(["Up to 5 characters.", ""]);
+  });
+
   it("is a plain labelled field without one", () => {
     const { container } = render(<TextField label="Name" value="" onChange={() => {}} />);
     expect(container.firstElementChild!.tagName).toBe("LABEL");

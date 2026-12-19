@@ -598,6 +598,9 @@ describe("Integrations: configuring (#586)", () => {
     // Only the one renamed is sent: the server keeps the other's name from
     // what it holds, not from this page's copy, which may be old.
     expect(saves[0].upsert).toEqual([expect.objectContaining({ id: "abs-a", name: "Books" })]);
+    // Its limit is said before a long name is cut at it (#1173).
+    const name = within(editorOf("Configure Books")).getByLabelText("Name");
+    expect(document.getElementById(name.getAttribute("aria-describedby")!.split(" ")[0])!.textContent).toMatch(/^Up to 60 characters\./);
     expect(cards()).toEqual(["Books", "Audiobookshelf 2"]);
   });
 

@@ -37,11 +37,14 @@ export const integrationWebhookSchema = z.object({
 });
 export type IntegrationWebhook = z.infer<typeof integrationWebhookSchema>;
 
+// The longest name an integration takes; its Name field says so (#1173).
+export const MAX_INTEGRATION_NAME = 60;
+
 export const integrationSchema = z.object({
   id: integrationId,
   type: z.enum(SERVICE_IDS),
   // What the admin calls it ("Sonarr 4K"); blank for the type's label.
-  name: z.string().max(60).catch("").default(""),
+  name: z.string().max(MAX_INTEGRATION_NAME).catch("").default(""),
   enabled: z.boolean().catch(true).default(true),
   url: z.string().catch("").default(""),
   username: z.string().catch("").default(""),

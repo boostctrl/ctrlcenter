@@ -67,6 +67,7 @@ export function TextField({
   ref?: Ref<HTMLInputElement>;
 } & InputHTMLAttributes<HTMLInputElement>) {
   const noteId = useId();
+  const hintId = useId();
   if (props.maxLength === undefined) {
     return (
       <label className="flex flex-col gap-1.5 text-sm">
@@ -77,18 +78,23 @@ export function TextField({
     );
   }
   // With a limit, its note sits beside the label, not in it, laid out as
-  // if it were (`contents`), and describes the field.
+  // if it were (`contents`), and describes the field; so does its hint,
+  // which often says the limit (#1173).
   return (
     <div className="flex flex-col gap-1.5 text-sm">
       <label className="contents">
         <span className={fieldLabelClasses}>{label}</span>
         <input
           {...props}
-          aria-describedby={[props["aria-describedby"], noteId].filter(Boolean).join(" ")}
+          aria-describedby={[props["aria-describedby"], hint ? hintId : null, noteId].filter(Boolean).join(" ")}
           className={controlClasses}
         />
-        {hint && <span className="text-xs text-ink-40">{hint}</span>}
       </label>
+      {hint && (
+        <span id={hintId} className="text-xs text-ink-40">
+          {hint}
+        </span>
+      )}
       <MaxLengthNote id={noteId} value={props.value} max={props.maxLength} />
     </div>
   );
