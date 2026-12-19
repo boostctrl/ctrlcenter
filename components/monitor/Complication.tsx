@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useId } from "react";
 import { STATE_DOT, type ServiceState } from "./state";
 import type { GlanceVisual } from "./glances";
-import { DayStrip, SegmentBar, Sparkline } from "./kit/charts";
+import { DayStrip, SegmentBar, SegmentKey, Sparkline } from "./kit/charts";
 import { TONE_DOT } from "./kit/tone";
 
 // One service's complication on the Monitor face (#208, #223, #226): a compact
@@ -256,5 +256,11 @@ function NumberBadge({
 function Visual({ visual }: { visual: GlanceVisual }) {
   if (visual.kind === "spark") return <Sparkline data={visual.values} className="mt-1.5 h-4 w-full" />;
   if (visual.kind === "days") return <DayStrip values={visual.values} className="mt-1.5 h-5 gap-1" />;
-  return <SegmentBar parts={visual.parts} className="mt-2 h-1.5" />;
+  // Its key under it, so its colours say what they are (#1173).
+  return (
+    <>
+      <SegmentBar parts={visual.parts} className="mt-2 h-1.5" />
+      <SegmentKey parts={visual.parts} label="Requests" className="mt-1" />
+    </>
+  );
 }

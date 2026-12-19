@@ -80,6 +80,18 @@ describe("Complication", () => {
     expect(caption.className).toContain("text-[10px]");
   });
 
+  // #1173: nothing said which colour was waiting, processing or available.
+  it("keys a split bar's colours in words", () => {
+    const parts = [
+      { value: 3, tone: "pending" as const },
+      { value: 0, tone: "processing" as const },
+      { value: 12, tone: "available" as const },
+    ];
+    render(<Complication label="Seerr" state="live" center="3" caption="waiting" lines={["Dune"]} visual={{ kind: "segments", parts }} />);
+    const key = screen.getByRole("list", { name: "Requests" });
+    expect([...key.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["3 waiting", "12 available"]);
+  });
+
   // #878: on the Integrations page a shorter card's Open and Configure sat
   // higher than its neighbour's, over an empty strip.
   it("fills its card's height when bare, so the card's buttons sit at its foot", () => {

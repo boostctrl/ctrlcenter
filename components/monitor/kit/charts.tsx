@@ -69,6 +69,39 @@ const SEGMENT_BG: Record<SegmentTone, string> = {
   available: "bg-status-up/70",
 };
 
+// What each of a split bar's colours is (#1173: nothing said which was
+// waiting, processing or available), with its count: drawn parts only, in
+// the bar's order. Words, so a screen reader has the bar's figures too.
+const SEGMENT_WORD: Record<SegmentTone, string> = {
+  pending: "waiting",
+  processing: "processing",
+  available: "available",
+};
+
+export function SegmentKey({
+  parts,
+  label,
+  className = "",
+}: {
+  parts: { value: number; tone: SegmentTone }[];
+  // What the parts are of, for a screen reader: "Requests".
+  label: string;
+  className?: string;
+}) {
+  const shown = parts.filter((p) => p.value > 0);
+  if (shown.length === 0) return null;
+  return (
+    <ul aria-label={label} className={`flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] leading-4 text-ink-45 ${className}`}>
+      {shown.map((p) => (
+        <li key={p.tone} className="flex items-center gap-1 whitespace-nowrap">
+          <span aria-hidden className={`h-2 w-2 shrink-0 rounded-[2px] ${SEGMENT_BG[p.tone]}`} />
+          {p.value.toLocaleString()} {SEGMENT_WORD[p.tone]}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // A bar split by share: requests pending, processing and available.
 export function SegmentBar({
   parts,

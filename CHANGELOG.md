@@ -491,6 +491,10 @@ here.
   under a tile's ring or number was set in capitals 7 pixels high, which
   turned a speed's unit into "MB/S DOWN" beside a line saying "Up 257
   KB/s". It's now larger and keeps its own case. (#1173)
+- **Seerr's coloured bar says what its colours are**: under the bar on
+  its tile and on its page, a key now gives each colour's count and what
+  it is (waiting, processing or available), which a screen reader reads
+  out too. (#1173)
 
 ### Security
 

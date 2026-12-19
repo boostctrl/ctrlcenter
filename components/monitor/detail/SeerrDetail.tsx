@@ -16,6 +16,7 @@ import {
   Row,
   Section,
   SegmentBar,
+  SegmentKey,
   Stat,
   StatGrid,
   actionsHref,
@@ -24,6 +25,7 @@ import {
   type Tone,
 } from "../kit";
 import { HistoryCharts } from "../kit/timeline";
+import type { SegmentTone } from "../glances";
 
 const count = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
@@ -105,6 +107,12 @@ export default function SeerrDetail({
     });
     if (ok) await decide(r, "decline");
   };
+  // Every request by where it is, for the bar and its key.
+  const split: { value: number; tone: SegmentTone }[] = [
+    { value: data.pending, tone: "pending" },
+    { value: data.processing, tone: "processing" },
+    { value: data.available, tone: "available" },
+  ];
   // The latest requests, less those already listed as waiting.
   const waitingIds = new Set(data.waiting.map((r) => r.id));
   const recent = data.requests.filter((r) => !waitingIds.has(r.id));
@@ -139,14 +147,12 @@ export default function SeerrDetail({
         <Stat
           label="All requests"
           value={data.totalRequests}
+          // With its key, as the tile's (#1173).
           visual={
-            <SegmentBar
-              parts={[
-                { value: data.pending, tone: "pending" },
-                { value: data.processing, tone: "processing" },
-                { value: data.available, tone: "available" },
-              ]}
-            />
+            <>
+              <SegmentBar parts={split} />
+              <SegmentKey parts={split} label="All requests" className="mt-2" />
+            </>
           }
         />
       </StatGrid>
