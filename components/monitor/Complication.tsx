@@ -90,13 +90,19 @@ export default function Complication({
   const body = (
     <>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className={`h-1.5 w-1.5 shrink-0 rounded-full ${red ? TONE_DOT.down : amber ? TONE_DOT.warn : STATE_DOT[state]}`}
-          />
-          <span id={labelId} className="truncate text-[11px] font-medium tracking-wide text-ink-40 uppercase">
-            {label}
+        {/* The state's word goes under the name when both don't fit,
+            rather than cutting the name short beside it ("SEEDBOX DELUGE
+            …", #1173), and a name still too long has its whole in a
+            tooltip. */}
+        <span className="flex flex-wrap items-center gap-x-1.5">
+          <span className="flex min-w-0 max-w-full items-center gap-1.5">
+            <span
+              aria-hidden
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${red ? TONE_DOT.down : amber ? TONE_DOT.warn : STATE_DOT[state]}`}
+            />
+            <span id={labelId} title={label} className="truncate text-[11px] font-medium tracking-wide text-ink-40 uppercase">
+              {label}
+            </span>
           </span>
           {/* The dot's amber alone doesn't say it (#518). */}
           {state === "stale" && (

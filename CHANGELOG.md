@@ -495,6 +495,11 @@ here.
   its tile and on its page, a key now gives each colour's count and what
   it is (waiting, processing or available), which a screen reader reads
   out too. (#1173)
+- **A long integration name isn't cut short by its tile's state**: on a
+  phone, "· Worth a look" beside a long name squeezed it to "SEEDBOX
+  DELUGE …" with no way to read the rest. The state's word now goes
+  under the name when both don't fit, and a name still too long shows
+  whole when you point at it. (#1173)
 
 ### Security
 

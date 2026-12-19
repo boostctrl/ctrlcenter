@@ -27,6 +27,15 @@ describe("Complication", () => {
     expect(container.querySelector(".bg-status-warning-mark")).not.toBeNull();
   });
 
+  // #1173: "SEEDBOX DELUGE …" beside "· Worth a look" on a phone, with
+  // no way to read the rest.
+  it("lets the state word wrap under a long name, and keeps the name whole in a tooltip", () => {
+    const name = "Seedbox Deluge in the garage";
+    const { container } = render(<Complication label={name} state="live" warn center="2" caption="downloading" lines={["1 errored torrent"]} />);
+    expect(screen.getByText(name).getAttribute("title")).toBe(name);
+    expect(container.querySelector(".flex-wrap")?.textContent).toBe(`${name}· Worth a look`);
+  });
+
   it("doesn't say it of a red tile, whose dot is red", () => {
     const { container } = render(<Complication label="Sonarr" state="live" warn alert center="14" caption="this week" lines={["1 error"]} />);
     expect(container.textContent).not.toContain("Worth a look");
