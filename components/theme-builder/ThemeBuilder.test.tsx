@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, within, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
@@ -135,6 +135,48 @@ describe("ThemeBuilder (#639)", () => {
     screen.getByRole("region", { name: "Editing Harbour lights on the landing by the window seat" });
   });
 
+  // The try-out of #1094: the question said one name, and a site theme
+  // already called that made it another.
+  it("says before adding to the site's themes the name it will be added as", async () => {
+    const user = userEvent.setup();
+    const whole = "The family room look for movie night with the kids, light version";
+    localStorage.setItem(THEMES_KEY, JSON.stringify([{ ...SAVED, name: whole }]));
+    const puts: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/themes" && init?.method === "PUT") {
+          puts.push(JSON.parse(String(init.body)));
+          return Response.json({ ok: true });
+        }
+        if (url === "/api/themes") return Response.json([{ key: "k1", name: "The family room look for movie night", design: "glass", scene: "none", dark: SAVED.dark, light: SAVED.light }]);
+        return Response.json({});
+      })
+    );
+    try {
+      render(
+        <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+          <ConfirmProvider>
+            <ThemeBuilder packs={THEME_PACKS} policy="all" promote={{ siteMode: "system" }} />
+          </ConfirmProvider>
+        </PrefsProvider>
+      );
+      await user.click(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: whole }));
+      await user.click(screen.getByRole("button", { name: /^Edit The family room/ }));
+      await user.click(screen.getByRole("button", { name: "Add to site themes" }));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog.textContent).toContain(
+        "A site theme's name holds 40 characters, and one already has “The family room look for movie night”, so it's added as “The family room look for movie night 2”."
+      );
+      await user.click(within(dialog).getByRole("button", { name: "Add to site themes" }));
+      await waitFor(() => expect(puts).toHaveLength(1));
+      expect((puts[0] as { name?: string }[]).map((e) => e.name)).toContain("The family room look for movie night 2");
+      await screen.findByText("“The family room look for movie night 2” is now one of the site's themes.");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("renames and deletes one of yours from its editor", async () => {
     const user = userEvent.setup();
     localStorage.setItem(THEMES_KEY, JSON.stringify([SAVED]));
@@ -222,7 +264,7 @@ describe("ThemeBuilder: your own look (#760)", () => {
     );
     localStorage.setItem("ctrlcenter:design", JSON.stringify({ dark: "flat", light: "flat" }));
     mount();
-    await screen.findByText(/^Dark: Lagoon · Light: Lagoon\./);
+    await screen.findByText(/^Dark and light: Lagoon\./);
     await user.click(within(site()).getByRole("button", { name: /^Mariana/ }));
     const ask = await screen.findByRole("alertdialog");
     within(ask).getByText(/Lagoon, a theme saved in another browser, not this one/);
@@ -260,7 +302,7 @@ describe("ThemeBuilder: what the review found (#660)", () => {
     await user.click(mariana);
     await user.click(within(look()).getByRole("button", { name: /light/i }));
     await user.click(mariana);
-    screen.getByText(/^Dark: Mariana · Light: Mariana\./);
+    screen.getByText(/^Dark and light: Mariana\./);
     expect(within(look()).getByRole("button", { name: /light/i }).getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -273,7 +315,7 @@ describe("ThemeBuilder: what the review found (#660)", () => {
     await user.click(within(look()).getByRole("button", { name: /light/i }));
     await user.click(mariana);
     screen.getByRole("region", { name: "Editing Mariana" });
-    screen.getByText(/^Dark: Mariana · Light: Mariana\./);
+    screen.getByText(/^Dark and light: Mariana\./);
     await user.click(mariana);
     screen.getByRole("region", { name: "Editing Mariana" });
     // Picking another while it's open moves the editor to it.
@@ -286,7 +328,7 @@ describe("ThemeBuilder: what the review found (#660)", () => {
     localStorage.setItem(THEMES_KEY, JSON.stringify([SAVED]));
     mount();
     await user.click(within(yours()).getByRole("button", { name: /^Lagoon/ }));
-    screen.getByText(/^Dark: Lagoon · Light: Lagoon\./);
+    screen.getByText(/^Dark and light: Lagoon\./);
     await user.click(within(look()).getByRole("button", { name: /light/i }));
     await user.click(within(site()).getByRole("button", { name: /^Mariana/ }));
     screen.getByText(/^Dark: Lagoon · Light: Mariana\./);

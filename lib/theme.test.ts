@@ -224,6 +224,21 @@ describe("the theme gallery (#334)", () => {
     expect(uniquePackName("   ", [])).toBe("Theme");
   });
 
+  it("cuts a long name between words, with no ellipsis, and numbers it after the cut (#1094)", () => {
+    const long = "Harbour lights for the kitchen wall tablet by the door";
+    expect(uniquePackName(long, [])).toBe("Harbour lights for the kitchen wall");
+    expect(uniquePackName(long, ["harbour lights for the kitchen wall"])).toBe("Harbour lights for the kitchen wall 2");
+    expect(uniquePackName("Granny's sitting room by the big window, copy", [])).toBe("Granny's sitting room by the big window,");
+    // Duplicated: room for " 2" is made at a space, not "…big windo 2".
+    expect(uniquePackName("Granny's sitting room by the big window,", ["Granny's sitting room by the big window,"])).toBe(
+      "Granny's sitting room by the big 2"
+    );
+    for (const n of [uniquePackName(long, ["Harbour lights for the kitchen wall"]), uniquePackName("x".repeat(60), ["x".repeat(40)])]) {
+      expect(n.length).toBeLessThanOrEqual(40);
+      expect(n).not.toContain("…");
+    }
+  });
+
   it("makes room for the number within 40 characters when a long name is taken (#458)", () => {
     const forty = "A".repeat(40);
     expect(uniquePackName(forty, [forty])).toBe(`${"A".repeat(38)} 2`);
@@ -231,10 +246,11 @@ describe("the theme gallery (#334)", () => {
     // 39 characters: the old cut left "AAA… " (a trailing space), the taken name again.
     const thirtyNine = "A".repeat(39);
     expect(uniquePackName(thirtyNine, [thirtyNine])).toBe(`${"A".repeat(38)} 2`);
-    // Duplicating a long-named pack twice: "<name> copy" is cut to 40 both times.
+    // Duplicating a long-named pack twice: "<name> copy" is cut to 40 both
+    // times, between words, so not "<name> cop" (#1094).
     const name = "B".repeat(36);
     const first = uniquePackName(`${name} copy`, [name]);
-    expect(first).toBe(`${name} cop`);
+    expect(first).toBe(`${name} 2`);
     const second = uniquePackName(`${name} copy`, [name, first]);
     expect(second.length).toBeLessThanOrEqual(40);
     expect([name, first]).not.toContain(second);

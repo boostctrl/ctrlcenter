@@ -14,6 +14,7 @@ import {
   sceneFxEqual,
   semanticEqual,
   tunesEqual,
+  uniquePackName,
   wallpaperEqual,
 } from "@/lib/theme";
 import { derivePalette } from "@/lib/color";
@@ -28,7 +29,6 @@ import {
   sharedThemeHosts,
   siteThemeFromCustomTheme,
   themeName,
-  galleryThemeName,
 } from "@/lib/prefs";
 import type { CustomTheme, ThemeColors } from "@/lib/prefs";
 import { saveSettingsPatch } from "../admin/settingsApi";
@@ -448,30 +448,40 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
   // does, with the name made unique among the packs.
   async function addToGallery(t: CustomTheme) {
     if (!promote || addingToGallery) return;
-    // A site theme's name holds 40 characters, so a longer one is cut
-    // between words, and says so before it's added (#1094).
-    const cut = themeName(t.name, 40, "");
-    const ok = await confirm({
-      title: `Add “${t.name}” to the site's themes?`,
-      message:
-        "Every visitor can then pick it in their theme builder, and it can be " +
-        "edited in Admin → Themes. It's a copy — later edits to this saved " +
-        "theme won't follow." +
-        (cut === t.name.trim() ? "" : ` A site theme's name holds 40 characters, so it's added as “${cut}”.`),
-      confirmLabel: "Add to site themes",
-    });
-    if (!ok) return;
     setAddingToGallery(true);
     try {
+      // Read first, so the question can say the name it will be added as
+      // (#1094): a site theme's name holds 40 characters, so a longer one is
+      // cut between words, and one a site theme has already gets a number.
       const res = await fetch("/api/themes");
       if (!res.ok) throw new Error("Couldn't read the site's themes.");
       const entries = (await res.json()) as ThemeEntryConfig[];
       const gallery = resolveThemeGallery(entries);
+      const pack = packFromCustomTheme(t);
+      const name = uniquePackName(pack.name, gallery.map((r) => r.pack.name));
+      const whole = t.name.trim();
+      const cut = themeName(whole, 40, "");
+      const why =
+        name === whole
+          ? ""
+          : name === cut
+            ? ` A site theme's name holds 40 characters, so it's added as “${name}”.`
+            : cut === whole
+              ? ` A site theme already has that name, so it's added as “${name}”.`
+              : ` A site theme's name holds 40 characters, and one already has “${cut}”, so it's added as “${name}”.`;
+      const ok = await confirm({
+        title: `Add “${t.name}” to the site's themes?`,
+        message:
+          "Every visitor can then pick it in their theme builder, and it can be " +
+          "edited in Admin → Themes. It's a copy — later edits to this saved " +
+          "theme won't follow." +
+          why,
+        confirmLabel: "Add to site themes",
+      });
+      if (!ok) return;
       const stored: ThemeEntryConfig[] = gallery.map((r) =>
         r.entry ? { ...r.entry, key: r.key, builtin: r.builtin } : { key: r.key, builtin: r.builtin }
       );
-      const pack = packFromCustomTheme(t);
-      const name = galleryThemeName(pack.name, gallery.map((r) => r.pack.name));
       stored.push({ key: newThemeEntryKey(), ...pack, name });
       const put = await fetch("/api/themes", {
         method: "PUT",
@@ -482,11 +492,7 @@ export function useThemeDraft(promote?: { siteMode: "system" | "light" | "dark" 
         const data = await put.json().catch(() => null);
         throw new Error(apiErrorMessage(data, "Couldn't add it to the site's themes."));
       }
-      setGalleryStatus(
-        name === cut
-          ? `“${name}” is now one of the site's themes.`
-          : `Added as “${name}” (a site theme already had that name).`
-      );
+      setGalleryStatus(`“${name}” is now one of the site's themes.`);
     } catch (e) {
       setGalleryStatus(e instanceof Error ? e.message : "Couldn't add it to the site's themes.");
     } finally {

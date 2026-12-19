@@ -7,7 +7,6 @@ import {
   sanitizeCustomTheme,
   themeName,
   shownThemeNames,
-  galleryThemeName,
   keptThemeName,
   THEME_NAME_KEPT,
   siteThemeFromCustomTheme,
@@ -255,20 +254,6 @@ describe("a saved theme's whole name (#1094)", () => {
   it("leaves names that cut differently as the card cuts them", () => {
     const a = "The quiet one for the hallway wall tablet and the den";
     expect(shownThemeNames([a, "Calm"])).toEqual([themeName(a), "Calm"]);
-  });
-});
-
-describe("a saved theme's name among the site's themes (#1094)", () => {
-  it("is cut between words with no ellipsis, and numbered after the cut where it's taken", () => {
-    const long = "Harbour lights for the kitchen wall tablet by the door";
-    expect(galleryThemeName(long, [])).toBe("Harbour lights for the kitchen wall");
-    expect(galleryThemeName(long, ["harbour lights for the kitchen wall"])).toBe("Harbour lights for the kitchen wall 2");
-    expect(galleryThemeName("Calm", ["Calm", "Calm 2"])).toBe("Calm 3");
-    expect(galleryThemeName("  ", [])).toBe("Theme");
-    for (const n of [galleryThemeName(long, ["Harbour lights for the kitchen wall"]), galleryThemeName("x".repeat(60), ["x".repeat(40)])]) {
-      expect(n.length).toBeLessThanOrEqual(40);
-      expect(n).not.toContain("…");
-    }
   });
 });
 

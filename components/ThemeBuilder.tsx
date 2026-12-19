@@ -43,15 +43,14 @@ function ForMode({ hydrated, mode, render }: { hydrated: boolean; mode: Mode; re
 // Which theme a mode is wearing: a site theme, one of yours (kept here, or
 // in another browser, #1051), your own colors, or the site's look where
 // it's none of its themes.
-function wornName(d: ThemeDraft, packs: ThemePack[], mode: Mode): string {
-  return (
-    // Cut to fit, as a long saved name would run off a phone (#1094).
-    themeName(
-      packs.find((p) => d.packActive(p, mode))?.name ??
-        d.customThemes.find((t) => d.savedActive(t, mode))?.name ??
-        (d.chosenFor(mode) ? (d.nameFromElsewhere(mode) ?? "your own look") : "the site's look")
-    )
-  );
+// One of yours is named as its card names it, so two alike are told apart
+// here too, and any other is cut to fit (#1094).
+function wornName(d: ThemeDraft, packs: ThemePack[], mode: Mode, savedName: (t: CustomTheme) => string): string {
+  const pack = packs.find((p) => d.packActive(p, mode));
+  if (pack) return pack.name;
+  const saved = d.customThemes.find((t) => d.savedActive(t, mode));
+  if (saved) return savedName(saved);
+  return themeName(d.chosenFor(mode) ? (d.nameFromElsewhere(mode) ?? "your own look") : "the site's look");
 }
 
 export default function ThemeBuilder({
@@ -96,9 +95,15 @@ export default function ThemeBuilder({
         ? open.kind === "saved" && open.id === o.id
         : open.kind === "own");
 
-  const light = wornName(d, packs, "light");
-  // No full stop after a cut name's "…" (#1094).
-  const line = `Dark: ${wornName(d, packs, "dark")} · Light: ${light}${light.endsWith("…") ? "" : "."}`;
+  // Your themes as their cards name them (#1094).
+  const shown = shownThemeNames(customThemes.map((t: CustomTheme) => t.name));
+  const shownOf = (t: CustomTheme) => shown[customThemes.indexOf(t)] ?? themeName(t.name);
+  const dark = wornName(d, packs, "dark", shownOf);
+  const light = wornName(d, packs, "light", shownOf);
+  // No full stop after a cut name's "…", and one theme worn for both named
+  // once (#1094).
+  const stop = light.endsWith("…") ? "" : ".";
+  const line = dark === light ? `Dark and light: ${light}${stop}` : `Dark: ${dark} · Light: ${light}${stop}`;
   // What Edit is for: the theme whose editor is open, else the tile the
   // look being edited is wearing, else, colors of your own that no tile
   // holds, that look itself (#760), to save as a theme.
@@ -107,9 +112,12 @@ export default function ThemeBuilder({
       o.kind === "pack"
         ? packs.find((p) => packKey(p) === o.key)?.name
         : o.kind === "saved"
-          ? customThemes.find((t) => t.id === o.id)?.name
+          ? (() => {
+              const t = customThemes.find((x) => x.id === o.id);
+              return t && shownOf(t);
+            })()
           : "your own look";
-    return name === undefined ? undefined : themeName(name);
+    return name;
   };
   const wornPack = packs.find((p) => d.packActive(p, editMode));
   const wornSaved = wornPack ? undefined : customThemes.find((t) => d.savedActive(t, editMode));
@@ -123,7 +131,7 @@ export default function ThemeBuilder({
       : wornPack
         ? { open: { kind: "pack", key: packKey(wornPack) }, name: wornPack.name }
         : wornSaved
-          ? { open: { kind: "saved", id: wornSaved.id }, name: wornSaved.name }
+          ? { open: { kind: "saved", id: wornSaved.id }, name: shownOf(wornSaved) }
           : ownLook
             ? { open: { kind: "own" }, name: "your own look" }
             : null;
@@ -201,7 +209,7 @@ export default function ThemeBuilder({
             }}
             className={`${buttonClasses("ghost", "sm")} shrink-0`}
           >
-            Edit {themeName(worn.name)}
+            Edit {worn.name}
           </button>
         )}
       </div>
@@ -312,9 +320,9 @@ function YourThemes({
     promoteStatus,
     galleryStatus,
   } = d;
+  const shown = shownThemeNames(customThemes.map((t: CustomTheme) => t.name));
   const statuses = [codeStatus, importStatus, promoteStatus, galleryStatus].filter(Boolean);
   // Cut to fit, and told apart where they'd cut alike (#1094).
-  const shown = shownThemeNames(customThemes.map((t: CustomTheme) => t.name));
   return (
     <div className="flex flex-col gap-2">
       <span id={labelId} className="text-[10px] font-semibold tracking-[0.15em] text-ink-50 uppercase">

@@ -22,6 +22,7 @@ import {
   type SceneId,
   type ThemePack,
   type Tune,
+  cutName,
 } from "./theme";
 import { DEFAULT_FONT, isFontId, type FontId } from "./fonts";
 import { isValidTimeZone } from "./datetime";
@@ -354,30 +355,11 @@ export function keptThemeName(name: string): string {
   return out.trimEnd();
 }
 
-// A saved theme's name as it's shown, at most 40 characters: one longer is
-// cut between words where it can be, and ends with an ellipsis with no space before it
-// ("…hallway wall…", not "…wall tabl …", #1032). Between words is at any
-// space, a no-break one too; and a character is never cut in two, as an
-// emoji's two halves were. 40 as the gallery and a look's name count them
-// (UTF-16), so a name kept here fits there whole.
-// `mark` is what ends a cut name: a name stored cut, as a site theme's is,
-// is cut with none, so no "…" is kept in it.
+// A saved theme's name as it's shown, at most 40 characters, cut between
+// words as cutName cuts it (lib/theme.ts): 40 as the gallery and a look's
+// name count them (UTF-16), so a name kept here fits there whole.
 export function themeName(name: string, max = 40, mark = "…"): string {
-  const t = name.trim();
-  if (t.length <= max) return t;
-  // Whole characters to the mark's length short of it, leaving it its room.
-  const head: string[] = [];
-  let length = 0;
-  for (const c of t) {
-    if (length + c.length > max - mark.length) break;
-    head.push(c);
-    length += c.length;
-  }
-  // A word that ends with them is whole; otherwise, cut at the last space.
-  // (A space is one UTF-16 unit, never half an emoji.)
-  const space = (c: string) => /\s/.test(c);
-  const at = space(t[length]) ? head.length : head.findLastIndex(space);
-  return `${(at > max / 2 ? head.slice(0, at) : head).join("").trimEnd()}${mark}`;
+  return cutName(name, max, mark);
 }
 
 // The names a list of saved themes shows (#1094): each cut to fit, as
@@ -410,18 +392,6 @@ export function shownThemeNames(names: readonly string[]): string[] {
     label.set(key, out);
     return out;
   });
-}
-
-// The name a saved theme takes among the site's themes (#1094), which hold
-// 40 characters: cut between words, with no "…", as it's stored so (a
-// site theme named "…the whole…" read as cut wherever it showed), and with
-// a number after it where a site theme already has that name.
-export function galleryThemeName(name: string, taken: Iterable<string>): string {
-  const names = new Set([...taken].map((n) => n.trim().toLowerCase()));
-  const root = name.trim() || "Theme";
-  let out = themeName(root, 40, "");
-  for (let i = 2; names.has(out.toLowerCase()); i++) out = `${themeName(root, 40 - ` ${i}`.length, "")} ${i}`;
-  return out;
 }
 
 // A long name cut in the middle, its last words kept: "Kitchen ember

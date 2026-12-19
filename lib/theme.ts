@@ -832,13 +832,41 @@ export function newThemeEntryKey(): string {
 // Within the 40-character cap, the root gives way to the number: cutting the
 // number off instead returned the root itself, so a long name that was taken
 // looped forever (#458).
+// A name cut to at most `max` characters, between words where it can be,
+// and ending with `mark` with no space before it ("…hallway wall…", not
+// "…wall tabl …", #1032). Between words is at any space, a no-break one
+// too; and a character is never cut in two, as an emoji's two halves were.
+// Characters are counted as the schemas count them (UTF-16). A name stored
+// cut, as a site theme's is, is cut with no mark, so no "…" is kept in it
+// (#1094).
+export function cutName(name: string, max: number, mark = "…"): string {
+  const t = name.trim();
+  if (t.length <= max) return t;
+  // Whole characters to the mark's length short of it, leaving it its room.
+  const head: string[] = [];
+  let length = 0;
+  for (const c of t) {
+    if (length + c.length > max - mark.length) break;
+    head.push(c);
+    length += c.length;
+  }
+  // A word that ends with them is whole; otherwise, cut at the last space.
+  // (A space is one UTF-16 unit, never half an emoji.)
+  const space = (c: string) => /\s/.test(c);
+  const at = space(t[length]) ? head.length : head.findLastIndex(space);
+  return `${(at > max / 2 ? head.slice(0, at) : head).join("").trimEnd()}${mark}`;
+}
+
 export function uniquePackName(base: string, taken: Iterable<string>): string {
   const names = new Set([...taken].map((n) => n.trim().toLowerCase()));
-  const root = base.trim().slice(0, 40).trimEnd() || "Theme";
-  if (!names.has(root.toLowerCase())) return root;
+  const root = base.trim() || "Theme";
+  // Cut between words, never mid-word ("…big windo 2", #1094), and with
+  // room made for the number.
+  const first = cutName(root, 40, "");
+  if (!names.has(first.toLowerCase())) return first;
   for (let i = 2; ; i++) {
     const suffix = ` ${i}`;
-    const candidate = root.slice(0, 40 - suffix.length).trimEnd() + suffix;
+    const candidate = cutName(root, 40 - suffix.length, "") + suffix;
     if (!names.has(candidate.toLowerCase())) return candidate;
   }
 }

@@ -29,7 +29,9 @@ export function OptionGrid({
 
 // The card box shared by every option tile and by its rename state, so a shell
 // restyle (padding, radius, gap) can't leave one behind (#144).
-const CARD_SHELL = "flex w-full flex-col gap-1.5 rounded-lg border p-2";
+// As tall as its row, so a one-line name's card isn't shorter than a
+// two-line one's beside it (#1094).
+const CARD_SHELL = "flex h-full w-full flex-col gap-1.5 rounded-lg border p-2";
 
 // The shared shape of every option tile: swatch on top (children), name +
 // optional description below, an optional corner badge, and an accent check
