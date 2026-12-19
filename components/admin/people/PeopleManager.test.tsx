@@ -164,6 +164,17 @@ describe("Accounts: the list (#590)", () => {
     await waitFor(() => expect(to("/api/accounts/sam", "PATCH")).toHaveLength(1));
     expect(to("/api/accounts/sam", "PATCH")[0].body).toEqual({ enabled: false });
   });
+
+  it("uses the display name in the removal toast", async () => {
+    const user = userEvent.setup();
+    listing.accounts.push(account({ id: "riley", name: "Riley" }));
+    mount();
+    await user.click(await screen.findByRole("button", { name: "More for Riley" }));
+    await user.click(screen.getByRole("menuitem", { name: "Remove account" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove account" }));
+    await waitFor(() => expect(to("/api/accounts/riley", "DELETE")).toHaveLength(1));
+    expect(await screen.findByText("Removed Riley")).toBeTruthy();
+  });
 });
 
 describe("Accounts: an account's editor (#590)", () => {

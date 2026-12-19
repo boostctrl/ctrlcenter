@@ -264,6 +264,9 @@ here.
 
 ### Fixed
 
+- **Account removal confirms the name people recognise**: the toast now uses
+  the account's display name when present, matching the confirmation dialog.
+  (#1095)
 - Duplicating a site theme with a long name, or adding one whose name
   was taken, cut the name mid-word to make room for its number ("…big
   windo 2"). It's cut between words now.
