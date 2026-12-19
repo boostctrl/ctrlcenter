@@ -487,6 +487,10 @@ here.
   calendar that couldn't be read is asked again once a minute, and
   meanwhile its card, and a kiosk's ambient view, say so straight away.
   (#839)
+- **An integration tile's caption can be read, units and all**: the word
+  under a tile's ring or number was set in capitals 7 pixels high, which
+  turned a speed's unit into "MB/S DOWN" beside a line saying "Up 257
+  KB/s". It's now larger and keeps its own case. (#1173)
 
 ### Security
 

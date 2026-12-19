@@ -72,6 +72,14 @@ describe("Complication", () => {
     expect(caption.className).toContain("max-w-full");
   });
 
+  // #1173: "MB/S DOWN" beside "Up 257 KB/s", in 7px capitals.
+  it("keeps a caption's own case, at a size that can be read", () => {
+    render(<Complication label="Glances" state="live" center="4.2" caption="MB/s down" ring={0.4} lines={["Up 257 KB/s"]} />);
+    const caption = screen.getByText("MB/s down");
+    expect(caption.className).not.toMatch(/\buppercase\b/);
+    expect(caption.className).toContain("text-[10px]");
+  });
+
   // #878: on the Integrations page a shorter card's Open and Configure sat
   // higher than its neighbour's, over an empty strip.
   it("fills its card's height when bare, so the card's buttons sit at its foot", () => {

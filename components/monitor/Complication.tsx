@@ -153,15 +153,15 @@ export default function Complication({
   );
 }
 
-// What a dial's figure counts, under it: a tiny uppercase caption that
-// wraps at its spaces rather than running past its column ("Mbps
-// download", #878), with room between its words so "in the queue" doesn't
-// read as one word.
-function Caption({ children, className = "" }: { children: string; className?: string }) {
+// What a dial's figure counts, under it: a caption that wraps at its
+// spaces rather than running past its column ("Mbps download", #878). In
+// its own case and at 10px (#1173): uppercased, a unit read "MB/S DOWN"
+// beside "Up 257 KB/s", and capitals fit the ring's 64px column only at
+// the 7px nobody could read ("DOWNLOADING" takes 73px at 9px, 57 in its
+// own case at 10).
+function Caption({ children }: { children: string }) {
   return (
-    <span
-      className={`line-clamp-2 max-w-full text-center leading-tight font-medium tracking-wide [word-spacing:0.2em] text-ink-40 uppercase ${className}`}
-    >
+    <span className="mt-1 line-clamp-2 max-w-full text-center text-[10px] leading-tight font-medium text-ink-45">
       {children}
     </span>
   );
@@ -221,7 +221,7 @@ function Gauge({
         </svg>
         <span className="relative max-w-[3.25rem] truncate text-[15px] leading-none font-bold text-ink-90">{center}</span>
       </span>
-      {caption && <Caption className="mt-1 text-[7px]">{caption}</Caption>}
+      {caption && <Caption>{caption}</Caption>}
     </span>
   );
 }
@@ -248,7 +248,7 @@ function NumberBadge({
       >
         {center}
       </span>
-      {caption && <Caption className="mt-1 text-[8px]">{caption}</Caption>}
+      {caption && <Caption>{caption}</Caption>}
     </span>
   );
 }
