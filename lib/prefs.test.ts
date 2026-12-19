@@ -6,9 +6,6 @@ import {
   sanitizeModeColors,
   sanitizeCustomTheme,
   themeName,
-  shownThemeNames,
-  keptThemeName,
-  THEME_NAME_KEPT,
   siteThemeFromCustomTheme,
   packFromCustomTheme,
   encodeThemeCode,
@@ -208,52 +205,6 @@ describe("a saved theme's name (#1032)", () => {
       expect(kept.endsWith("…"), n).toBe(true);
       expect(kept, n).not.toMatch(/\s…$/);
     }
-  });
-});
-
-describe("a saved theme's whole name (#1094)", () => {
-  it("is kept whole up to 120 characters, never splitting a character", () => {
-    const long = "Harbour lights for the kitchen wall tablet, the one by the window over the sink";
-    expect(keptThemeName(`  ${long}  `)).toBe(long);
-    const over = `${"x".repeat(THEME_NAME_KEPT - 1)}🌙🌙`;
-    const kept = keptThemeName(over);
-    expect(kept).toBe("x".repeat(THEME_NAME_KEPT - 1));
-    expect(kept.isWellFormed()).toBe(true);
-  });
-
-  it("shows names that cut alike apart by their ends", () => {
-    const one = "Kitchen ember variant for the wall tablet number 1";
-    const twelve = "Kitchen ember variant for the wall tablet number 12";
-    const shown = shownThemeNames([one, twelve, "Calm"]);
-    expect(shown[2]).toBe("Calm");
-    expect(shown[0]).not.toBe(shown[1]);
-    expect(shown[0].endsWith("1")).toBe(true);
-    expect(shown[1].endsWith("12")).toBe(true);
-    for (const s of shown) expect(s.length).toBeLessThanOrEqual(40);
-  });
-
-  it("numbers different names still alike, never as another theme shows", () => {
-    const red = "Kitchen ember variant for the wall tablet, red, in the evening number 1";
-    const blue = "Kitchen ember variant for the wall tablet, blue, in the evening number 1";
-    const [a, b] = shownThemeNames([red, blue]);
-    expect(a).toBe("Kitchen ember variant for the… number 1");
-    expect(b).toBe(`${a} (2)`);
-    // A theme already called that: the number after it is one that's free.
-    const short = ["Kitchen ember variant for the countertopmounted red wallplate-mark 1", "Kitchen ember variant for the countertopmounted blue wallplate-mark 1"];
-    const s = "Kitchen ember variant for the… 1";
-    expect(shownThemeNames([short[0], `${s} (2)`, short[1]])).toEqual([s, `${s} (2)`, `${s} (3)`]);
-    // The same whole name keeps the same label.
-    expect(shownThemeNames([red, blue, red, blue])).toEqual([a, b, a, b]);
-  });
-
-  it("leaves the same name twice alike, for the hint to say", () => {
-    expect(shownThemeNames(["Calm", "Calm (2)", "Calm"])).toEqual(["Calm", "Calm (2)", "Calm"]);
-    expect(shownThemeNames(["Calm", "calm "])).toEqual(["Calm", "calm"]);
-  });
-
-  it("leaves names that cut differently as the card cuts them", () => {
-    const a = "The quiet one for the hallway wall tablet and the den";
-    expect(shownThemeNames([a, "Calm"])).toEqual([themeName(a), "Calm"]);
   });
 });
 

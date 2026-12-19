@@ -376,10 +376,7 @@ export function YourSettings() {
           applies live, and the theme in use is marked. A site theme is kept
           as it is: change it and <em>Save as my theme</em> keeps your
           version among your own, where <em>Save</em> updates it, and{" "}
-          <em>Undo the changes</em> goes back to the theme as it was. A
-          name can run to 120 characters: its tile shows 40 at most, over
-          two lines, cut between words, and the whole name on hover and at
-          the top of its editor.
+          <em>Undo the changes</em> goes back to the theme as it was.
         </P>
         <ul className={LIST_CLASS}>
           <li>

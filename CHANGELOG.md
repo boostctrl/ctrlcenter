@@ -195,14 +195,6 @@ here.
 
 ### Changed
 
-- **A saved theme keeps its whole name**: names up to 120 characters are
-  kept, where everything past 40 used to be left off. A theme's card shows
-  40 at most, over two lines, cut between words, and its whole name on
-  hover and at the top of its editor. Two names that would cut alike show
-  their ends instead, so they can be told apart, and the line above your
-  themes names them so too. A site theme's name, which holds 40, now shows
-  whole in Admin → Themes, and a long saved name added to the site's
-  themes is cut between words, as the question before it says (#1094).
 - **A tile set to Everyone shows those signed in more**: each now sees a
   board's integration tile at their own level, so a tile already set to
   Everyone shows anyone signed in what Plex, Jellyfin or Tautulli is
@@ -267,6 +259,11 @@ here.
 - **Account removal confirms the name people recognise**: the toast now uses
   the account's display name when present, matching the confirmation dialog.
   (#1095)
+- Changing who sees the Media page from an admin tab opened before an
+  integration was removed sent back its old list of feeds, so a new
+  integration given the removed one's name went on the page without being
+  ticked. A change to the page's settings now sends only what changed
+  (#1148).
 - Duplicating a site theme with a long name, or adding one whose name
   was taken, cut the name mid-word to make room for its number ("…big
   windo 2"). It's cut between words now.

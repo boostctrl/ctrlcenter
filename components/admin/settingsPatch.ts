@@ -12,8 +12,25 @@ export function settingsPatch<T extends object = Settings>(prev: T, next: T): Pa
   const patch: Record<string, unknown> = {};
   for (const key of Object.keys(next) as (keyof T)[]) {
     if (JSON.stringify(prev[key]) !== JSON.stringify(next[key])) {
-      patch[key as string] = next[key];
+      patch[key as string] = BY_KEY.has(key as string) ? changedKeys(prev[key], next[key]) : next[key];
     }
   }
   return patch as Partial<T>;
+}
+
+// Sections sent by the keys in them that changed, which /api/settings merges
+// into the stored section (#1148). The Media page's: changing who sees it
+// from a tab opened before an integration was removed sent its whole list
+// of feeds back, the removed one's id with it, and a new integration given
+// that id went on a page others see without being ticked.
+const BY_KEY: ReadonlySet<string> = new Set(["media"]);
+
+function changedKeys(prev: unknown, next: unknown): unknown {
+  const plain = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  if (!plain(prev) || !plain(next)) return next;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(next)) {
+    if (JSON.stringify(prev[k]) !== JSON.stringify(next[k])) out[k] = next[k];
+  }
+  return out;
 }

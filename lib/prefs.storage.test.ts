@@ -352,14 +352,9 @@ describe("sanitizeCustomTheme", () => {
     expect(out?.name).toBe("Mine");
   });
 
-  // #1094: the whole name is kept, up to 120, and cut only where it's
-  // shown (themeName), so the full one is there on hover.
-  it("keeps a long name whole, up to 120 characters", () => {
-    const long = "The kitchen tablet by the back door, in the winter evenings";
-    expect(sanitizeCustomTheme({ ...validEntry, name: `  ${long}  ` })?.name).toBe(long);
-    expect(sanitizeCustomTheme({ ...validEntry, name: "x".repeat(200) })?.name).toHaveLength(120);
-    // Never half an emoji at the cut.
-    expect(sanitizeCustomTheme({ ...validEntry, name: `${"x".repeat(119)}🌙` })?.name).toBe("x".repeat(119));
+  it("slices an over-long name to 40 characters", () => {
+    const out = sanitizeCustomTheme({ ...validEntry, name: "x".repeat(60) });
+    expect(out?.name).toHaveLength(40);
   });
 });
 

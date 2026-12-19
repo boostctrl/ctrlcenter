@@ -29,9 +29,7 @@ export function OptionGrid({
 
 // The card box shared by every option tile and by its rename state, so a shell
 // restyle (padding, radius, gap) can't leave one behind (#144).
-// As tall as its row, so a one-line name's card isn't shorter than a
-// two-line one's beside it (#1094).
-const CARD_SHELL = "flex h-full w-full flex-col gap-1.5 rounded-lg border p-2";
+const CARD_SHELL = "flex w-full flex-col gap-1.5 rounded-lg border p-2";
 
 // The shared shape of every option tile: swatch on top (children), name +
 // optional description below, an optional corner badge, and an accent check
@@ -42,7 +40,6 @@ const CARD_SHELL = "flex h-full w-full flex-col gap-1.5 rounded-lg border p-2";
 export function OptionCard({
   onClick,
   name,
-  fullName,
   selected,
   desc,
   title,
@@ -55,9 +52,6 @@ export function OptionCard({
 }: {
   onClick?: () => void;
   name: string;
-  // The whole name, when name is cut to fit (#1094): what a screen reader
-  // reads, as hover is no help to one.
-  fullName?: string;
   selected?: boolean;
   // A theme tile whose editor opens under its row (#639): whether it's open,
   // and the editor it opens.
@@ -93,23 +87,13 @@ export function OptionCard({
     >
       {children}
       <span className="min-w-0">
-        {/* Two lines, as a card is about 160px wide and a theme's name runs
-            to 40 characters (#1094): cut to one line, it lost the words that
-            tell two themes apart. */}
         <span
-          className={`line-clamp-2 text-xs [overflow-wrap:anywhere] ${
+          className={`block truncate text-xs ${
             selected ? "text-ink-90" : "text-ink-60 group-hover:text-ink-90"
           }`}
           style={nameStyle}
         >
-          {fullName && fullName !== name ? (
-            <>
-              <span aria-hidden="true">{name}</span>
-              <span className="sr-only">{fullName}</span>
-            </>
-          ) : (
-            name
-          )}
+          {name}
         </span>
         {desc && (
           <span className="block truncate text-[10px] text-ink-40">{desc}</span>

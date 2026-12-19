@@ -14,6 +14,14 @@ describe("settingsPatch", () => {
     expect(settingsPatch(base, structuredClone(base))).toEqual({});
   });
 
+  // #1148: a tab opened before an integration was removed sent the Media
+  // page's whole list of feeds back with a change to who sees it.
+  it("sends the Media page's section by the keys that changed", () => {
+    const prev: typeof base = { ...base, media: { enabled: true, who: "members", integrations: ["plex"] } };
+    expect(settingsPatch(prev, { ...prev, media: { ...prev.media, who: "everyone" } })).toEqual({ media: { who: "everyone" } });
+    expect(settingsPatch(prev, { ...prev, media: { ...prev.media, integrations: [] } })).toEqual({ media: { integrations: [] } });
+  });
+
   it("leaves untouched sections (like the layout) out of the save", () => {
     const next = { ...base, alerts: { ...base.alerts, enabled: true } };
     expect(Object.keys(settingsPatch(base, next))).toEqual(["alerts"]);

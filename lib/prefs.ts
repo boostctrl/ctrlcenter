@@ -22,7 +22,6 @@ import {
   type SceneId,
   type ThemePack,
   type Tune,
-  cutName,
 } from "./theme";
 import { DEFAULT_FONT, isFontId, type FontId } from "./fonts";
 import { isValidTimeZone } from "./datetime";
@@ -338,71 +337,28 @@ export function sanitizeColors(input: unknown): ColorSet | null {
   return null;
 }
 
-// How much of a saved theme's name is kept (#1094): all of it, as it was
-// named or imported, up to this many characters; where it's shown, it's
-// cut at 40 (themeName), and the whole name is there on hover. An older
-// version cuts it at 40 when it reads it.
-export const THEME_NAME_KEPT = 120;
-export function keptThemeName(name: string): string {
+// A saved theme's name, at most 40 characters: one longer is cut between
+// words where it can be, and ends with an ellipsis with no space before it
+// ("…hallway wall…", not "…wall tabl …", #1032). Between words is at any
+// space, a no-break one too; and a character is never cut in two, as an
+// emoji's two halves were. 40 as the gallery and a look's name count them
+// (UTF-16), so a name kept here fits there whole.
+export function themeName(name: string): string {
   const t = name.trim();
-  if (t.length <= THEME_NAME_KEPT) return t;
-  // Whole characters, never half an emoji.
-  let out = "";
+  if (t.length <= 40) return t;
+  // Whole characters to 39, leaving the ellipsis its one.
+  const head: string[] = [];
+  let length = 0;
   for (const c of t) {
-    if (out.length + c.length > THEME_NAME_KEPT) break;
-    out += c;
+    if (length + c.length > 39) break;
+    head.push(c);
+    length += c.length;
   }
-  return out.trimEnd();
-}
-
-// A saved theme's name as it's shown, at most 40 characters, cut between
-// words as cutName cuts it (lib/theme.ts): 40 as the gallery and a look's
-// name count them (UTF-16), so a name kept here fits there whole.
-export function themeName(name: string, max = 40, mark = "…"): string {
-  return cutName(name, max, mark);
-}
-
-// The names a list of saved themes shows (#1094): each cut to fit, as
-// themeName cuts it. Hundreds imported can come out alike ("Kitchen ember
-// variant nu…"), so where two do, each keeps its end after the ellipsis
-// instead ("Kitchen ember variant… number 12"). Different names still alike
-// get a number after them, one no other theme shows. The same name twice is
-// left alike: the builder says so under the cards, to rename one.
-export function shownThemeNames(names: readonly string[]): string[] {
-  const cut = names.map((n) => themeName(n));
-  const alike = cut.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>());
-  const shown = names.map((n, i) => (alike.get(cut[i])! > 1 && n.trim().length > 40 ? endKept(n.trim()) : cut[i]));
-  const taken = new Set(shown);
-  // Each shown name's first whole name, and the label each whole name got.
-  const first = new Map<string, string>();
-  const label = new Map<string, string>();
-  return shown.map((s, i) => {
-    const whole = names[i].trim().toLowerCase();
-    const key = `${s}\u0000${whole}`;
-    const had = label.get(key);
-    if (had !== undefined) return had;
-    let out = s;
-    if (!first.has(s)) first.set(s, whole);
-    else if (first.get(s) !== whole) {
-      let k = 2;
-      while (taken.has(`${s} (${k})`)) k++;
-      out = `${s} (${k})`;
-      taken.add(out);
-    }
-    label.set(key, out);
-    return out;
-  });
-}
-
-// A long name cut in the middle, its last words kept: "Kitchen ember
-// variant… number 12", within 40.
-function endKept(name: string): string {
-  const chars = Array.from(name);
-  const last = chars.slice(-16).join("");
-  const space = last.search(/\s/);
-  const tail = space >= 0 && space < last.length - 1 ? last.slice(space + 1) : last;
-  const head = themeName(name.slice(0, name.length - tail.length), 40 - tail.length - 1);
-  return `${head.endsWith("…") ? head : `${head.trimEnd()}…`} ${tail}`;
+  // A word that ends with them is whole; otherwise, cut at the last space.
+  // (A space is one UTF-16 unit, never half an emoji.)
+  const space = (c: string) => /\s/.test(c);
+  const at = space(t[length]) ? head.length : head.findLastIndex(space);
+  return `${(at > 20 ? head.slice(0, at) : head).join("").trimEnd()}…`;
 }
 
 // Parse a light+dark pair. Back-compat: a value saved before looks were
@@ -441,7 +397,7 @@ export function lookNamesOf(input: unknown): LookNames {
   const out: LookNames = {};
   for (const m of ["dark", "light"] as const) {
     const v = (n as Record<string, unknown>)[m];
-    if (typeof v === "string" && v.trim()) out[m] = keptThemeName(v);
+    if (typeof v === "string" && v.trim()) out[m] = v.slice(0, 40);
   }
   return out;
 }
@@ -577,7 +533,7 @@ export function sanitizeCustomTheme(input: unknown): CustomTheme | null {
     id: typeof t.id === "string" ? t.id : newThemeId(),
     // A code or file can bring a name that's empty or only spaces; a card
     // with no name can't be told from the rest.
-    name: keptThemeName(t.name) || "Untitled theme",
+    name: themeName(t.name) || "Untitled theme",
     design,
     scene,
     font,

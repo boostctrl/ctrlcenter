@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, within, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
@@ -91,9 +91,7 @@ describe("ThemeBuilder (#639)", () => {
 
   // #1032: the name was cut at 40 as it was typed, mid-word, and so was
   // "My <theme>" for a theme with a long name.
-  // #1094: the whole name is kept, as it's typed, and cut between words
-  // only on its card, where hovering shows it whole (#1032).
-  it("keeps a long name whole, and cuts it between words only on its card", async () => {
+  it("cuts a long name between words when it's saved, not as it's typed", async () => {
     const user = userEvent.setup();
     const [base] = THEME_PACKS;
     const long = {
@@ -114,67 +112,19 @@ describe("ThemeBuilder (#639)", () => {
     await user.click(screen.getByRole("button", { name: `Edit ${long.name}` }));
     let editor = screen.getByRole("region", { name: `Editing ${long.name}` });
     const name = within(editor).getByRole("textbox", { name: "Name for your theme" }) as HTMLInputElement;
-    expect(name.value).toBe("My Harbour lights over the old north pier");
+    expect(name.value).toBe("My Harbour lights over the old north…");
     await user.clear(name);
-    const typed = "Harbour lights for the kitchen wall tablet by the door";
-    await user.type(name, typed);
+    await user.type(name, "Harbour lights for the kitchen wall tablet by the door");
+    expect(name.value).toBe("Harbour lights for the kitchen wall tablet by the door");
     await user.click(within(editor).getByRole("button", { name: "Save as my theme" }));
-    editor = screen.getByRole("region", { name: `Editing ${typed}` });
-    expect(JSON.parse(localStorage.getItem(THEMES_KEY)!).map((t: { name: string }) => t.name)).toEqual([typed]);
-    // Its card: cut between words, whole on hover and to a screen reader;
-    // and the Edit button cut too, so it fits a phone.
-    const card = within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: typed });
-    within(card).getByText("Harbour lights for the kitchen wall…");
-    expect(card.getAttribute("title")).toMatch(new RegExp(`^${typed} · `));
-    screen.getByRole("button", { name: "Edit Harbour lights for the kitchen wall…" });
+    editor = screen.getByRole("region", { name: "Editing Harbour lights for the kitchen wall…" });
+    expect(JSON.parse(localStorage.getItem(THEMES_KEY)!).map((t: { name: string }) => t.name)).toEqual(["Harbour lights for the kitchen wall…"]);
     // Renamed, the same.
     await user.click(within(editor).getByRole("button", { name: "Rename" }));
     const field = within(editor).getByRole("textbox", { name: /^Rename / });
     await user.clear(field);
     await user.type(field, "Harbour lights on the landing by the window seat{Enter}");
-    screen.getByRole("region", { name: "Editing Harbour lights on the landing by the window seat" });
-  });
-
-  // The try-out of #1094: the question said one name, and a site theme
-  // already called that made it another.
-  it("says before adding to the site's themes the name it will be added as", async () => {
-    const user = userEvent.setup();
-    const whole = "The family room look for movie night with the kids, light version";
-    localStorage.setItem(THEMES_KEY, JSON.stringify([{ ...SAVED, name: whole }]));
-    const puts: unknown[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string, init?: RequestInit) => {
-        if (url === "/api/themes" && init?.method === "PUT") {
-          puts.push(JSON.parse(String(init.body)));
-          return Response.json({ ok: true });
-        }
-        if (url === "/api/themes") return Response.json([{ key: "k1", name: "The family room look for movie night", design: "glass", scene: "none", dark: SAVED.dark, light: SAVED.light }]);
-        return Response.json({});
-      })
-    );
-    try {
-      render(
-        <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
-          <ConfirmProvider>
-            <ThemeBuilder packs={THEME_PACKS} policy="all" promote={{ siteMode: "system" }} />
-          </ConfirmProvider>
-        </PrefsProvider>
-      );
-      await user.click(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: whole }));
-      await user.click(screen.getByRole("button", { name: /^Edit The family room/ }));
-      await user.click(screen.getByRole("button", { name: "Add to site themes" }));
-      const dialog = await screen.findByRole("alertdialog");
-      expect(dialog.textContent).toContain(
-        "A site theme's name holds 40 characters, and one already has “The family room look for movie night”, so it's added as “The family room look for movie night 2”."
-      );
-      await user.click(within(dialog).getByRole("button", { name: "Add to site themes" }));
-      await waitFor(() => expect(puts).toHaveLength(1));
-      expect((puts[0] as { name?: string }[]).map((e) => e.name)).toContain("The family room look for movie night 2");
-      await screen.findByText("“The family room look for movie night 2” is now one of the site's themes.");
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    screen.getByRole("region", { name: "Editing Harbour lights on the landing by the…" });
   });
 
   it("renames and deletes one of yours from its editor", async () => {
@@ -264,7 +214,7 @@ describe("ThemeBuilder: your own look (#760)", () => {
     );
     localStorage.setItem("ctrlcenter:design", JSON.stringify({ dark: "flat", light: "flat" }));
     mount();
-    await screen.findByText(/^Dark and light: Lagoon\./);
+    await screen.findByText(/^Dark: Lagoon · Light: Lagoon\./);
     await user.click(within(site()).getByRole("button", { name: /^Mariana/ }));
     const ask = await screen.findByRole("alertdialog");
     within(ask).getByText(/Lagoon, a theme saved in another browser, not this one/);
@@ -302,7 +252,7 @@ describe("ThemeBuilder: what the review found (#660)", () => {
     await user.click(mariana);
     await user.click(within(look()).getByRole("button", { name: /light/i }));
     await user.click(mariana);
-    screen.getByText(/^Dark and light: Mariana\./);
+    screen.getByText(/^Dark: Mariana · Light: Mariana\./);
     expect(within(look()).getByRole("button", { name: /light/i }).getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -315,7 +265,7 @@ describe("ThemeBuilder: what the review found (#660)", () => {
     await user.click(within(look()).getByRole("button", { name: /light/i }));
     await user.click(mariana);
     screen.getByRole("region", { name: "Editing Mariana" });
-    screen.getByText(/^Dark and light: Mariana\./);
+    screen.getByText(/^Dark: Mariana · Light: Mariana\./);
     await user.click(mariana);
     screen.getByRole("region", { name: "Editing Mariana" });
     // Picking another while it's open moves the editor to it.
@@ -328,7 +278,7 @@ describe("ThemeBuilder: what the review found (#660)", () => {
     localStorage.setItem(THEMES_KEY, JSON.stringify([SAVED]));
     mount();
     await user.click(within(yours()).getByRole("button", { name: /^Lagoon/ }));
-    screen.getByText(/^Dark and light: Lagoon\./);
+    screen.getByText(/^Dark: Lagoon · Light: Lagoon\./);
     await user.click(within(look()).getByRole("button", { name: /light/i }));
     await user.click(within(site()).getByRole("button", { name: /^Mariana/ }));
     screen.getByText(/^Dark: Lagoon · Light: Mariana\./);

@@ -485,12 +485,8 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
                       aria-label={isOpen ? `Close ${pack.name}` : `Edit ${pack.name}`}
                       aria-expanded={isOpen}
                       onClick={(e) => (isOpen ? editor.requestClose() : open({ kind: "item", id: r.key }, e.currentTarget.closest("[data-card]")))}
-                      title={pack.name}
-                      className="row-open min-w-0 flex-1 text-left text-sm font-medium [overflow-wrap:anywhere]"
+                      className="row-open min-w-0 flex-1 truncate text-left text-sm font-medium"
                     >
-                      {/* Whole, over as many lines as it takes: a name holds
-                          40 characters, and cut to one line or two on a
-                          phone, two alike lost what told them apart (#1094). */}
                       {pack.name}
                     </button>
                     {isDefault(r.pack) && <span className={badge}>Site default</span>}
