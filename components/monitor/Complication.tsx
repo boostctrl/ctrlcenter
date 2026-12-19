@@ -115,6 +115,12 @@ export default function Complication({
               · Worth a look
             </span>
           )}
+          {/* Nor the red one, in the Monitor's word for it (#1173). */}
+          {red && (
+            <span className="shrink-0 text-[11px] font-medium tracking-wide text-status-down uppercase">
+              · Needs fixing
+            </span>
+          )}
         </span>
         {lines.map((text, i) => (
           <span

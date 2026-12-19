@@ -500,6 +500,9 @@ here.
   DELUGE …" with no way to read the rest. The state's word now goes
   under the name when both don't fit, and a name still too long shows
   whole when you point at it. (#1173)
+- **A red integration tile says so in words**: an amber tile says "Worth
+  a look" beside its dot, but a red one had only the dot's colour. It
+  now says "Needs fixing", as the integration's own page does. (#1173)
 
 ### Security
 

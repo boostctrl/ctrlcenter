@@ -197,7 +197,8 @@ export function Integrations() {
           each linking to the page that explains it. A total that adds up
           more than one service (Library, with two Sonarrs and a Radarr)
           shows just their cards. A card&apos;s dot goes
-          amber the same way, and says <em>Worth a look</em>.
+          amber or red the same way, and says <em>Worth a look</em> or{" "}
+          <em>Needs fixing</em>.
         </P>
         <P>
           Under the deck

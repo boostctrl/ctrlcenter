@@ -36,9 +36,11 @@ describe("Complication", () => {
     expect(container.querySelector(".flex-wrap")?.textContent).toBe(`${name}· Worth a look`);
   });
 
-  it("doesn't say it of a red tile, whose dot is red", () => {
+  // #1173: a red tile had only its dot to say so.
+  it("says a red tile needs fixing, and not that it's worth a look", () => {
     const { container } = render(<Complication label="Sonarr" state="live" warn alert center="14" caption="this week" lines={["1 error"]} />);
     expect(container.textContent).not.toContain("Worth a look");
+    expect(container.textContent).toBe("Sonarr· Needs fixing1 error14this week");
     expect(container.querySelector(".bg-status-down")).not.toBeNull();
     expect(container.querySelector(".bg-status-warning-mark")).toBeNull();
   });
@@ -113,7 +115,8 @@ describe("Complication", () => {
   it("draws a calm red tile's dot red, and leaves its number alone", () => {
     const { container } = render(<Complication label="Uptime Kuma" state="live" alert calm center="7" caption="up" lines={["1 monitor is down"]} />);
     expect(container.querySelector(".bg-status-down")).not.toBeNull();
-    expect(container.querySelector(".text-status-down")).toBeNull();
+    expect(screen.getByText("7").className).not.toContain("text-status-down");
+    expect(screen.getByText("· Needs fixing")).not.toBeNull();
   });
 
   // #916: "Use a status page's address, …/st…", with the rest only in a
