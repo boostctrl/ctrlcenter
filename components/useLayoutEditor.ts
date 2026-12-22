@@ -105,14 +105,16 @@ export function useLayoutEditor({
   // sees the layout as it was when the gesture began, so it saves once the
   // gesture ends rather than partway through (#312).
   const [gestureStart, setGestureStart] = useState<EditableLayout | null>(null);
-  // What the page loaded with: the page-level values go out only when they
-  // differ from these (#396).
+  // What the server has for the page-level values: they go out only when
+  // they differ from these (#396). Moved on with each save, so undoing a
+  // change back to what the page loaded with is sent too (#1204).
   const loadedRef = useRef(initial);
   const { status: saveStatus, error: saveError } = useAutosave(
     gestureStart ?? layout,
     async (value, opts) => {
       if (!dirtyRef.current) return;
       await saveLayout(boardId, loadedRef.current, value, opts);
+      loadedRef.current = { ...loadedRef.current, scale: value.scale, gap: value.gap, topGap: value.topGap };
     }
   );
 

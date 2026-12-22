@@ -267,6 +267,18 @@ describe("useLayoutEditor", () => {
     expect(saved?.sections.find((w) => w.widget === "apps-1")?.span).toBe(6);
   });
 
+  it("saves a spacing change undone back to what the page loaded with (#1204)", async () => {
+    vi.useFakeTimers();
+    const { result } = setup();
+    act(() => result.current.setGap(36));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(vi.mocked(saveBoardLayout).mock.lastCall?.[1].gap).toBe(36);
+    hotkey("z");
+    expect(result.current.layout.gap).toBe(32);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(vi.mocked(saveBoardLayout).mock.lastCall?.[1].gap).toBe(32);
+  });
+
   it("records no undo step for a change that changes nothing (#400)", () => {
     const { result } = setup();
     // End on a card already at 24 columns.
