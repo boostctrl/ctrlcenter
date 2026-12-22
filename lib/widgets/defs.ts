@@ -185,7 +185,7 @@ export const WIDGET_DEFS = [
     cards: true,
     titled: true,
     sized: true,
-    empty: "No pinned favorites yet.",
+    empty: "Nothing pinned yet. Shown once you pin an app; on a phone it offers Customize.",
   },
   {
     id: "apps",
