@@ -6,28 +6,44 @@ import { useEffect } from "react";
 // the Monitor's pace, whose cache answers within it (lib/monitor.ts), so
 // the services are asked no more often for it.
 export const LIVE_TILE_MS = 30_000;
+// How often a board whose cards read something on the server (the
+// weather, a calendar, a feed, the server's own figures) is drawn again:
+// each is cached there for longer, so this only shows what it already has
+// (#822: a wall tablet's board stayed as it was when it was opened).
+export const LIVE_CARD_MS = 60_000;
+
+const TILE_TYPES = new Set(["integration", "api"]);
+const CARD_TYPES = new Set(["weather", "headerCard", "calendar", "feed", "systemStats"]);
+
+// How often a board with these cards on it is drawn again, or null when
+// nothing on it changes on the server.
+export function livePace(types: readonly string[]): number | null {
+  if (types.some((t) => TILE_TYPES.has(t))) return LIVE_TILE_MS;
+  if (types.some((t) => CARD_TYPES.has(t))) return LIVE_CARD_MS;
+  return null;
+}
 
 // A board's integration tiles kept current while the page is open and
 // seen (#1171: a phone or a wall screen left open showed what was playing
 // when it was opened). Not while the tab is hidden; on coming back to it
 // after a while, at once.
-export function useLiveTiles(on: boolean, refresh: () => void): void {
+export function useLiveTiles(every: number | null, refresh: () => void): void {
   useEffect(() => {
-    if (!on) return;
+    if (!every) return;
     let last = Date.now();
     const draw = () => {
       if (document.visibilityState !== "visible") return;
       last = Date.now();
       refresh();
     };
-    const timer = setInterval(draw, LIVE_TILE_MS);
+    const timer = setInterval(draw, every);
     const back = () => {
-      if (Date.now() - last >= LIVE_TILE_MS) draw();
+      if (Date.now() - last >= every) draw();
     };
     document.addEventListener("visibilitychange", back);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", back);
     };
-  }, [on, refresh]);
+  }, [every, refresh]);
 }

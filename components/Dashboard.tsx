@@ -19,7 +19,7 @@ import {
   type WidgetType,
 } from "@/lib/layout";
 import { useEditMode } from "./EditMode";
-import { useLiveTiles } from "./useLiveTiles";
+import { livePace, useLiveTiles } from "./useLiveTiles";
 import { focusSiteMenu, handFocus } from "./handFocus";
 import { CardHide, CustomizeBanner, HiddenLine, appsOn, cardHideable, hiddenAppsOn, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
 import { ConfirmProvider } from "./admin/Confirm";
@@ -377,10 +377,11 @@ export default function Dashboard({
   // The widget settings panel (#303): which widget's content is open beside
   // the page. A save refreshes the page's data so the card shows it.
   const router = useRouter();
-  // Its integration tiles drawn again while it's open (#1171), but not
-  // under the admin's editor or while someone is customizing it.
+  // Its integration tiles and the cards that read something on the server
+  // drawn again while it's open (#1171, #822), but not under the admin's
+  // editor or while someone is customizing it.
   const redraw = useCallback(() => router.refresh(), [router]);
-  useLiveTiles(!editing && !customizing && layout.sections.some((w) => w.type === "integration" && !w.hidden), redraw);
+  useLiveTiles(editing || customizing ? null : livePace(layout.sections.filter((w) => !w.hidden).map((w) => w.type)), redraw);
   const [panelId, setPanelId] = useState<string | null>(null);
   const configure = (id: string) => {
     setPanelId(id);

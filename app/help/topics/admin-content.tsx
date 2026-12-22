@@ -394,8 +394,8 @@ export function Boards() {
           It shows the board as a signed-out visitor sees it, with no site
           bar or bottom bar and no editing. The pointer hides while it
           rests, the screen is kept awake where the browser allows it,
-          what the server drew (a calendar, a feed) is drawn again every ten
-          minutes, and the page reloads itself after CtrlCenter is upgraded
+          what the server drew (a calendar, a feed) is drawn again every
+          minute, as on any open board, and the page reloads itself after CtrlCenter is upgraded
           or restarted. Against burn-in, the layout drifts a few pixels now
           and then, and the screen dims from 22:00 to 07:00, saying{" "}
           <em>Dimmed for the night</em> at the top, with its paler text

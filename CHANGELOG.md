@@ -16,6 +16,10 @@ here.
 
 - **The calendar page fits the screen it's on** (#1150): a phone's agenda no longer lists today twice and folds the calendar chips under one button, a wide screen's agenda runs two days across, and a tablet's month shows titles on two lines.
 
+### Fixed
+
+- **A board left open keeps its cards current**: the weather, the calendar, a feed, the server's figures and API cards are drawn again every minute or so, not only when an integration tile is on it (#1203).
+
 ## [3.8.0] - 2026-12-20
 
 ### Added
