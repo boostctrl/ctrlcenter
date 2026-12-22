@@ -499,7 +499,7 @@ export function Pages() {
             month is one stop: the arrow keys move between its days and{" "}
             <Kbd>Enter</Kbd> picks one. Each calendar and each kind of date
             has a colour and a chip: press a chip to hide it or show it
-            again. Press an event for its details: its time in your own time
+            again (on a phone, the chips are under <strong>Calendars</strong>). Press an event for its details: its time in your own time
             zone, its place, its notes and which calendar it&apos;s from. The
             view and what you hid are remembered in this browser.
           </li>
