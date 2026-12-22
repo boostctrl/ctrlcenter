@@ -16,6 +16,7 @@ import type { NotificationChoices } from "@/components/account/NotificationsSect
 import { WIDGET_LABELS } from "@/lib/layout";
 import { myBoardChoices } from "@/lib/my-board";
 import { instanceLabels } from "@/lib/widgets/labels";
+import { integrationLabels } from "@/lib/services/ids";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,11 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   // what it can open. A group the admin hid for everyone isn't one it can
   // show again, so it isn't named or counted (#660).
   const labels = instanceLabels(config.widgets);
+  // My board's choices are only cards this account sees, so an integration's
+  // tile there is named for its integration, as its tile is ("Plex", not
+  // "Integration 2"; #1220). The cards it may hide keep the plain names: a
+  // tile set for others is among them.
+  const shownLabels = instanceLabels(config.widgets, integrationLabels(config.integrations));
   const boards = account ? visibleBoards(config.boards, viewer) : [];
   const groups = new Map<string, string>();
   for (const b of boards) {
@@ -118,7 +124,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             account
               ? // Held for two-factor, the boards show them what they'd show a visitor.
                 myBoardChoices(config, viewer, config.apps, isAdmin ? "admin" : viewer && !sessionNeedsTwoFactor(viewer.account, viewer.session) ? "member" : "visitor").map(
-                  (w) => ({ id: w.id, name: labels[w.id] ?? w.id })
+                  (w) => ({ id: w.id, name: shownLabels[w.id] ?? w.id })
                 )
               : []
           }
