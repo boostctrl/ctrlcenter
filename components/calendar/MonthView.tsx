@@ -53,10 +53,12 @@ export default function MonthView({ month, picked, onPick }: { month: string; pi
         tabIndex={-1}
         onClick={() => open(e)}
         title={e.title}
-        className="flex w-full min-w-0 items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-xs leading-tight text-ink-80 transition-colors hover:bg-fg/10"
+        className="flex w-full min-w-0 items-start gap-1.5 rounded px-1.5 py-0.5 text-left text-xs leading-tight text-ink-80 transition-colors hover:bg-fg/10"
       >
-        <SourceDot source={sources.get(e.source)} className="h-1.5 w-1.5" />
-        <span className="truncate">{e.title}</span>
+        {/* Two lines before a title is cut: a tablet's cells are a few
+            words wide (#1150). */}
+        <SourceDot source={sources.get(e.source)} className="mt-[0.3em] h-1.5 w-1.5" />
+        <span className="line-clamp-2 min-w-0 hyphens-auto [overflow-wrap:anywhere]">{e.title}</span>
       </button>
     </li>
   );

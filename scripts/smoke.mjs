@@ -4018,7 +4018,8 @@ async function calendarPhase(run) {
       });
       await run(ctx, "/calendar", `calendar-details-${scheme}`, async (page) => {
         await settled(page);
-        const row = page.locator("#calendar-views").getByRole("button", { name: /Bin day/ }).first();
+        // Today's header lists it; the agenda points up to it (#1150).
+        const row = page.locator("main").getByRole("button", { name: /Bin day/ }).first();
         await row.focus();
         await page.keyboard.press("Enter");
         const dialog = page.getByRole("dialog", { name: "Bin day" });
@@ -4066,7 +4067,7 @@ async function calendarPhase(run) {
           const tiny = await small(page);
           if (tiny.length) failures.push(`${where} at 390px, ${view}: tap targets under 44px: ${tiny.slice(0, 6).join(", ")}`);
           if (view !== "Agenda") return;
-          await page.locator("#calendar-views").getByRole("button", { name: /Bin day/ }).first().click();
+          await page.locator("main").getByRole("button", { name: /Bin day/ }).first().click();
           await page.getByRole("dialog", { name: "Bin day" }).waitFor({ timeout: 5_000 });
           const tinyThere = await small(page, '[role="dialog"]');
           if (tinyThere.length) failures.push(`${where} at 390px, an entry's details: tap targets under 44px: ${tinyThere.join(", ")}`);

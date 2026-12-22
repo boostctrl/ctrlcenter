@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { formatDay, relativeDay } from "@/lib/calendar-page";
 import { buttonClasses } from "@/lib/buttons";
 import { DayForecast, EntryRow, MoonMark, shownOnly, useCalendar } from "./parts";
+import { TODAY_LISTED } from "./TodayHeader";
 
 // How many days with something on the agenda lists, and how many more each
 // press of Show more adds.
@@ -35,12 +36,18 @@ export default function AgendaView({ from }: { from: string }) {
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-3">
-      <ol ref={list} className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
+      {/* Two days across a wide screen, read row by row, so the agenda
+          doesn't leave half the page empty (#1150). */}
+      <ol ref={list} className="grid gap-3 lg:grid-cols-2">
         {days.map((d) => {
           const entries = byDay.get(d) ?? [];
           const beside = relativeDay(d, today);
           const near = beside === "Today" || beside === "Tomorrow";
+          // Today's header at the top of the page lists today in full when
+          // it's short: the agenda says so rather than listing it again,
+          // which on a phone was today twice before anything else (#1150).
+          const above = d === today && entries.length > 0 && entries.length <= TODAY_LISTED;
           return (
             <li key={d} className="glass-card p-4" suppressHydrationWarning>
               <div className="flex items-baseline justify-between gap-3 px-2 pb-1">
@@ -59,7 +66,11 @@ export default function AgendaView({ from }: { from: string }) {
                   <DayForecast day={d} low />
                 </span>
               </div>
-              {entries.length > 0 ? (
+              {above ? (
+                <p className="px-2 pt-1 text-sm text-ink-60">
+                  {entries.length === 1 ? "One thing on today, at the top of the page." : `${entries.length} things on today, at the top of the page.`}
+                </p>
+              ) : entries.length > 0 ? (
                 <ul className="flex flex-col">
                   {entries.map((e) => (
                     <li key={e.id}>

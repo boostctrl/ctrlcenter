@@ -9,7 +9,7 @@ import MoonGlyph from "./MoonGlyph";
 import { EntryRow, PartHeading, shownOnly, sunTimes, useCalendar, useDegrees } from "./parts";
 
 // How many of today's entries the header lists before it counts the rest.
-const TODAY_LISTED = 4;
+export const TODAY_LISTED = 4;
 
 // The page's header for today (#839): the date set large, what's on, and
 // the sky over the site's place: the weather, the sun's rising and setting,
