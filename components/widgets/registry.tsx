@@ -230,7 +230,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
 
   // On a larger screen the pinned apps as cards; on a phone four across as
   // icons, first, with Customize to pin more (#642), even before any are.
-  favorites: (widget, { favoriteApps, hasApps, viewAs }) => {
+  favorites: (widget, { favoriteApps, hasApps, viewAs, editing }) => {
     // With no apps on the board there's nothing to pin here (#726, #819).
     if (favoriteApps.length === 0 && !hasApps) return null;
     // View as (#786): the card keeps its place, and says whose pins aren't
@@ -242,6 +242,9 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
           <p className="glass-card px-5 py-4 text-sm text-ink-70">Their favorites go here. What they pinned is theirs, so View as leaves it out.</p>
         </section>
       );
+    // In the editor, none pinned waits under "Not on the live page", saying
+    // why, rather than sit on the grid as an unseen 0×0 Tab stop (#1205).
+    if (editing && favoriteApps.length === 0) return null;
     // With none pinned, a larger screen shows nothing, so the region goes
     // with it rather than stay, empty and named, for a screen reader (#911).
     return (

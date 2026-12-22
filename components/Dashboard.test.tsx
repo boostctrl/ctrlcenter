@@ -242,3 +242,31 @@ describe("Dashboard's favorites", () => {
     }
   });
 });
+
+// #1205: with nothing pinned, Favorites sat on the editor's grid as an
+// unseen 0×0 Tab stop, neither a card nor under "Not on the live page".
+describe("Dashboard's editor with nothing pinned", () => {
+  it("lists Favorites under Not on the live page, saying why", () => {
+    const app = { id: "plex", name: "Plex", subtitle: "", url: "https://plex.lan", icon: "", onBoards: true, group: "media", tags: [] };
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+        <EditModeProvider isAdmin initialEditing>
+          <CustomizeProvider>
+            <Dashboard
+              boardId="home"
+              isHome
+              widgets={[
+                { id: "favorites", type: "favorites", span: 24, hidden: false },
+                { id: "apps-1", type: "apps", span: 24, hidden: false },
+              ]}
+              data={{ ...DATA, apps: [app], instances: { "apps-1": { type: "apps", title: "Apps", filter: {} } } } as unknown as HomeData}
+            />
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    );
+    expect(document.body.textContent).toContain("Plex");
+    expect(screen.queryByRole("region", { name: "Favorites" })).toBeNull();
+    expect(document.body.textContent).toContain("Nothing pinned yet; on a phone it offers Customize");
+  });
+});
