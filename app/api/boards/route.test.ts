@@ -182,9 +182,9 @@ describe("POST /api/boards (#827)", () => {
 
   it("refuses a template there's no room for, and stores none of it", async () => {
     const { mutate } = await import("@/lib/config/store");
-    const { newInstance } = await import("@/lib/schema");
+    const { MAX_WIDGET_INSTANCES, newInstance } = await import("@/lib/schema");
     await mutate((c) => {
-      while (c.widgets.length < 62) c.widgets.push(newInstance("notes", `filler-${c.widgets.length}`));
+      while (c.widgets.length < MAX_WIDGET_INSTANCES - 2) c.widgets.push(newInstance("notes", `filler-${c.widgets.length}`));
     });
     const before = await stored();
     const res = await post({ name: "Office", template: "office" });

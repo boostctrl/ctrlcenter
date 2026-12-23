@@ -247,7 +247,7 @@ export const widgetInstancesSchema = lenientArray(widgetInstanceSchema).default(
 // How many instances a config can hold in all, and how many feed cards: each
 // feed is MAX_FEED_URLS fetches per render, so the fan-out stays bounded. API
 // widgets are each a fetch per refresh window, so they're capped too (#302).
-export const MAX_WIDGET_INSTANCES = 64;
+export const MAX_WIDGET_INSTANCES = 100;
 export const MAX_API_WIDGETS = 20;
 
 // The caps on how many of one kind the list holds, as the saves state them:
@@ -270,7 +270,7 @@ export const WIDGET_TOTAL_CAP = { max: MAX_WIDGET_INSTANCES, label: "widgets" } 
 export function capReached(list: readonly { type: string }[], type: string): string | null {
   const cap = WIDGET_CAPS.find((c) => c.type === type);
   if (cap && list.filter((w) => w.type === type).length >= cap.max) return `All ${cap.max} ${cap.label} a site can have are in use.`;
-  if (list.length >= WIDGET_TOTAL_CAP.max) return `All ${WIDGET_TOTAL_CAP.max} ${WIDGET_TOTAL_CAP.label} a site can have are in use.`;
+  if (list.length >= WIDGET_TOTAL_CAP.max) return `All ${WIDGET_TOTAL_CAP.max} ${WIDGET_TOTAL_CAP.label} a site can have, on all its boards together, are in use.`;
   return null;
 }
 

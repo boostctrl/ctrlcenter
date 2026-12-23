@@ -404,12 +404,23 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     <div className="flex flex-col gap-4">
       <div data-steps-aside className="flex flex-wrap items-center gap-2">
         <div ref={tabsRef} role="tablist" aria-label="Boards" className="flex min-w-0 flex-wrap gap-1">
-          {boards.map((b) => (
+          {boards.map((b, at) => (
             <button
               key={b.id}
               type="button"
               role="tab"
               aria-selected={b.id === board.id}
+              // One Tab stop, and the arrows between them, as tabs do (#1174).
+              tabIndex={b.id === board.id ? 0 : -1}
+              onKeyDown={(e) => {
+                const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                const to = e.key === "Home" ? 0 : e.key === "End" ? boards.length - 1 : step ? (at + step + boards.length) % boards.length : -1;
+                if (to < 0) return;
+                e.preventDefault();
+                e.currentTarget.parentElement?.querySelectorAll<HTMLElement>("[role='tab']")[to]?.focus();
+                // An open editor may have something to ask first: Enter then.
+                if (!editing) switchBoard(boards[to].id);
+              }}
               onClick={() => switchBoard(b.id)}
               // 44px tall on a phone, where they were 32 (#1074).
               className={`min-h-11 rounded-lg px-3 py-1.5 text-sm transition-colors md:min-h-0 ${
