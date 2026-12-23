@@ -73,6 +73,11 @@ export function visibilityOf(w: WidgetInstance | undefined, media: MediaCardAudi
   return audience === "everyone" ? "public" : audience === "members" ? "members" : "nobody";
 }
 
+// The same for one widget, or nothing where there's nothing to choose, for
+// the layout editor's tray (#1182).
+export const forWhom = (w: { type: string; visibility?: string } | undefined): string | null =>
+  w && (w.type === "integration" || w.type === "api") ? (FOR[(w.visibility ?? "admin") as keyof typeof FOR] ?? "for admins") : null;
+
 // What a weather card has with the weather now (#1226), which tells two of
 // them apart: "next 12 hours".
 export function weatherAhead(w: WidgetInstance | undefined): string | null {
