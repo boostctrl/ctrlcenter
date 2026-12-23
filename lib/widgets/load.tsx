@@ -550,6 +550,8 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
       Object.assign(tiles, labels);
     }
   }
+  // Two tiles of one integration are numbered in the editor, as the rest are.
+  base.labels = instanceLabels(instances, Object.fromEntries(instances.flatMap((w) => (w.type === "integration" && tiles[w.id] ? [[w.integration, tiles[w.id]]] : []))));
   // Once the feeds are read, whose own titles head a card without one.
   base.names = cardNames(instances, {
     weather: settings.weather.enabled,

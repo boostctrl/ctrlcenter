@@ -3029,6 +3029,10 @@ async function editorTray(ctx) {
   const page = await ctx.newPage();
   try {
     await page.goto(`${base}/?edit=1`);
+    await page.locator("[data-widget-id]").first().waitFor({ timeout: 10_000 });
+    // Those on other boards are folded away (#1182).
+    const others = page.locator("summary", { hasText: /(on another board|on your other boards)$/ });
+    if (await others.count()) await others.click();
     await page.getByRole("button", { name: "Show Notes" }).click();
     await page.getByText("Shown when it has content").first().waitFor({ timeout: 5_000 });
     await page.getByRole("button", { name: "Hide Notes" }).click();

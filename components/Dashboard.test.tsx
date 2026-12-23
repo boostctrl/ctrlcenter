@@ -442,6 +442,39 @@ describe("Favorites in the layout editor", () => {
   });
 });
 
+// #1182: other boards' widgets read as hidden on this one.
+describe("Dashboard's editor, what's not on the live page", () => {
+  it("folds away what's on other boards, says which, and tells two tiles apart", () => {
+    const tile = (visibility: string) => ({ type: "integration", integration: "pihole", view: "glance", visibility });
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+        <EditModeProvider isAdmin initialEditing>
+          <CustomizeProvider>
+            <Dashboard
+              boardId="home"
+              isHome
+              elsewhere={{ "notes-1": ["Kitchen", "Hall"] }}
+              widgets={[
+                { id: "notes-1", type: "notes", span: 8, hidden: true },
+                { id: "t1", type: "integration", span: 8, hidden: true },
+                { id: "t2", type: "integration", span: 8, hidden: true },
+              ]}
+              data={{ ...DATA, instances: { ...DATA.instances, t1: tile("admin"), t2: tile("public") }, labels: { ...DATA.labels, t1: "Pi-hole", t2: "Pi-hole" } } as unknown as HomeData}
+            />
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    );
+    const folded = screen.getByText("1 widget on another board").closest("details")!;
+    expect(folded.open).toBe(false);
+    expect(folded.textContent).toContain("On Kitchen, Hall");
+    const entry = (id: string) => document.querySelector(`[data-widget-id="${id}"]`)!;
+    expect(folded.contains(entry("t1"))).toBe(false);
+    expect(entry("t1").textContent).toMatch(/^Pi-holefor adminsHidden/);
+    expect(entry("t2").textContent).toMatch(/^Pi-holefor everyoneHidden/);
+  });
+});
+
 // #830: several cards selected, and done to as one; and a card copied.
 describe("Dashboard's editor with several cards selected", () => {
   const ids = ["a", "b", "c", "d"];

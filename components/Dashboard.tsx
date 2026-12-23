@@ -33,6 +33,7 @@ import ViewAsVisitor from "./ViewAsVisitor";
 import { useViewingAs } from "./SiteHref";
 import { VISITOR_ID } from "@/lib/what-they-see";
 import { createWidget, deleteWidget, duplicateWidget } from "./admin/settingsApi";
+import { forWhom } from "./admin/boards/boardView";
 import { gatherAt, stepTogether } from "./moveTogether";
 
 // The widget settings panel (#303) loads only when the admin opens it, so
@@ -523,6 +524,8 @@ export default function Dashboard({
     setCopied(row.id);
     router.refresh();
   }
+  // Whether the widgets on other boards are unfolded, kept while there are none.
+  const [othersOpen, setOthersOpen] = useState(false);
   const [copying, setCopying] = useState(false);
   // The copies made here and not configured since: one that Undo or Revert
   // takes back is deleted, not left in every board's tray.
@@ -667,6 +670,8 @@ export default function Dashboard({
       gridRef.current?.querySelector<HTMLElement>(selector) ??
       trayRef.current?.querySelector<HTMLElement>(selector);
     if (target) {
+      const folded = target.closest("details");
+      if (folded) folded.open = true;
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       target.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
       target.focus({ preventScroll: true });
@@ -682,6 +687,62 @@ export default function Dashboard({
     setLanded({ id: copied, seq: landingSeq.current });
     setCopied(null);
   }, [copied, copyDrawn]);
+
+  // A widget not on the live page, in the tray. One that's only on another
+  // board says which (#1182): "Hidden" read as hidden here.
+  const trayEntry = ({ widget, node }: (typeof cells)[number]) => {
+    const label = labelFor(widget);
+    // A hidden widget with content can be dragged onto the page.
+    const draggable = widget.hidden && node !== null;
+    return (
+      <div
+        key={widget.id}
+        data-widget-id={widget.id}
+        tabIndex={-1}
+        onPointerDown={draggable ? (e) => pointer.begin(e, widget.id, null) : undefined}
+        onContextMenu={draggable ? (e) => e.preventDefault() : undefined}
+        className={`flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-fg/5 px-2.5 py-1.5 text-xs text-ink-60 outline-none transition-colors select-none sm:max-w-md ${
+          landed?.id === widget.id ? "border-violet-400 ring-2 ring-violet-400/60" : "border-fg/10"
+        } ${draggable ? "cursor-grab" : ""} ${cardDrag?.id === widget.id ? "opacity-40" : ""}`}
+      >
+        <span className="font-medium">{label}</span>
+          {/* Two tiles of one service, told apart as Boards & widgets does. */}
+          {forWhom(data.instances[widget.id]) && <span>{forWhom(data.instances[widget.id])}</span>}
+        <span className="rounded bg-fg/10 px-1.5 py-0.5 text-[10px] text-ink-60">
+          {!widget.hidden ? "Empty" : (elsewhere[widget.id]?.length ?? 0) > 0 ? `On ${elsewhere[widget.id].join(", ")}` : "Hidden"}
+        </span>
+        <span className="ml-auto flex gap-1">
+          <button
+            type="button"
+            onClick={() => configure(widget.id)}
+            aria-label={`Configure ${label}`}
+            className={buttonClasses("ghost", "sm")}
+          >
+            Configure
+          </button>
+          <button
+            type="button"
+            onClick={() => showOrHide(widget.id)}
+            aria-label={`${widget.hidden ? "Show" : "Hide"} ${label}`}
+            className={buttonClasses("ghost", "sm")}
+          >
+            {widget.hidden ? "Show" : "Hide"}
+          </button>
+        </span>
+        {/* An empty widget that's set to show appears once it has
+            content; say so, and what would give it some. Wraps
+            rather than truncating, so the hint stays readable. */}
+        {!widget.hidden && (
+          <span className="basis-full text-ink-55">
+            Shown when it has content. {emptyReason(widget.type)}
+          </span>
+        )}
+      </div>
+    );
+  };
+  const isElsewhere = (w: LayoutWidget) => w.hidden && (elsewhere[w.id]?.length ?? 0) > 0;
+  const trayHere = trayCells.filter(({ widget }) => !isElsewhere(widget));
+  const trayElsewhere = trayCells.filter(({ widget }) => isElsewhere(widget));
 
   return (
     <UndoGestureContext.Provider value={gesture}>
@@ -892,56 +953,15 @@ export default function Dashboard({
             above packs as your own page does. Show a hidden widget, or
             drag it into place.
           </p>
-          <div className="mt-3 flex flex-wrap items-start gap-2">
-            {trayCells.map(({ widget, node }) => {
-              const label = labelFor(widget);
-              // A hidden widget with content can be dragged onto the page.
-              const draggable = widget.hidden && node !== null;
-              return (
-                <div
-                  key={widget.id}
-                  data-widget-id={widget.id}
-                  tabIndex={-1}
-                  onPointerDown={draggable ? (e) => pointer.begin(e, widget.id, null) : undefined}
-                  onContextMenu={draggable ? (e) => e.preventDefault() : undefined}
-                  className={`flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-fg/5 px-2.5 py-1.5 text-xs text-ink-60 outline-none transition-colors select-none sm:max-w-md ${
-                    landed?.id === widget.id ? "border-violet-400 ring-2 ring-violet-400/60" : "border-fg/10"
-                  } ${draggable ? "cursor-grab" : ""} ${cardDrag?.id === widget.id ? "opacity-40" : ""}`}
-                >
-                  <span className="font-medium">{label}</span>
-                  <span className="rounded bg-fg/10 px-1.5 py-0.5 text-[10px] tracking-wide text-ink-60 uppercase">
-                    {widget.hidden ? "Hidden" : "Empty"}
-                  </span>
-                  <span className="ml-auto flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => configure(widget.id)}
-                      aria-label={`Configure ${label}`}
-                      className={buttonClasses("ghost", "sm")}
-                    >
-                      Configure
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => showOrHide(widget.id)}
-                      aria-label={`${widget.hidden ? "Show" : "Hide"} ${label}`}
-                      className={buttonClasses("ghost", "sm")}
-                    >
-                      {widget.hidden ? "Show" : "Hide"}
-                    </button>
-                  </span>
-                  {/* An empty widget that's set to show appears once it has
-                      content; say so, and what would give it some. Wraps
-                      rather than truncating, so the hint stays readable. */}
-                  {!widget.hidden && (
-                    <span className="basis-full text-ink-55">
-                      Shown when it has content. {emptyReason(widget.type)}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          {trayHere.length > 0 && <div className="mt-3 flex flex-wrap items-start gap-2">{trayHere.map(trayEntry)}</div>}
+          {trayElsewhere.length > 0 && (
+            <details className="mt-3" open={othersOpen} onToggle={(e) => setOthersOpen(e.currentTarget.open)}>
+              <summary className="cursor-pointer text-xs text-ink-70 hover:text-fg pointer-coarse:py-3">
+                {trayElsewhere.length === 1 ? "1 widget on another board" : `${trayElsewhere.length} widgets on your other boards`}
+              </summary>
+              <div className="mt-2 flex flex-wrap items-start gap-2">{trayElsewhere.map(trayEntry)}</div>
+            </details>
+          )}
         </div>
       )}
 
@@ -998,7 +1018,7 @@ export default function Dashboard({
           gets placed back. Reserve scroll room below the content while editing
           so the tray always clears the pill. Taller on small screens, where the
           pill wraps to more rows. */}
-      {editing && <div aria-hidden className="h-40 sm:h-28" />}
+      {editing && <div aria-hidden className={panelWidget ? "h-40 sm:h-56" : "h-40 sm:h-28"} />}
 
       {/* What the cards' descriptions point at (#313). */}
       {editing && (

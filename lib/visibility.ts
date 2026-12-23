@@ -72,7 +72,8 @@ export type EmptyNote = "add" | "signIn" | "members" | "plain";
 export type ForOthers = "signIn" | "kiosk" | "others" | null;
 
 export function forOthers(withheld: number, kiosk: boolean, membersSee: boolean): ForOthers {
-  if (withheld === 0) return null;
+  // Below none for an admin, who gets the hidden rows too.
+  if (withheld <= 0) return null;
   if (kiosk) return "kiosk";
   return membersSee ? "signIn" : "others";
 }
