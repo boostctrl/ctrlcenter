@@ -154,11 +154,12 @@ export async function deleteBoardAndCards(id: string): Promise<string[]> {
 }
 
 // Add a widget of a type, with its defaults (the palette, #303).
-export const createWidget = (type: string): Promise<WidgetInstance> => postWidget({ type }, "Couldn't add the widget");
+// `integration`: the one a tile is for (#1186).
+export const createWidget = (type: string, integration?: string): Promise<WidgetInstance> => postWidget({ type, ...(integration ? { integration } : {}) }, "Couldn't add the widget");
 // A copy of a widget, with everything it's set to (#830).
 export const duplicateWidget = (id: string): Promise<WidgetInstance> => postWidget({ copyOf: id }, "Couldn't copy the widget");
 
-async function postWidget(body: { type: string } | { copyOf: string }, fallback: string): Promise<WidgetInstance> {
+async function postWidget(body: { type: string; integration?: string } | { copyOf: string }, fallback: string): Promise<WidgetInstance> {
   let res: Response;
   try {
     res = await fetchWithReauth("/api/widgets", {

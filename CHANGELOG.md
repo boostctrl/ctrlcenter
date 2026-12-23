@@ -61,6 +61,7 @@ here.
 - **Trying a default theme that brings its own fonts no longer loses the site's**, and a long count in the admin's menu no longer covers a page's name (#823).
 - **The board editor says which board a widget is on**: those on your other boards are folded away and named by board, and two tiles of one service say who each is for. An empty board no longer tells an admin its cards are for others (#1182).
 - **A site can have 100 widgets, up from 64**, and Add widget says the limit is for all its boards together. On Boards & widgets, the arrow keys move between the boards' tabs (#1174).
+- **Switching an integration's tile onto a board no longer leaves nameless widgets**, however quickly the switches are pressed or the page is left (#1186).
 
 ## [3.8.0] - 2026-12-20
 

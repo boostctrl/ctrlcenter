@@ -44,7 +44,7 @@ import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import { apiErrorMessage } from "../apiError";
 import IntegrationTest from "../IntegrationTest";
-import { createWidget, saveIntegrations, saveWidget } from "../settingsApi";
+import { createWidget, saveIntegrations } from "../settingsApi";
 import { withShown } from "../boards/boardView";
 import { Hint, NumberRow, SelectField, TextField, ToggleRow, fieldLabelClasses } from "../ui";
 import { reorder } from "../useReorder";
@@ -644,28 +644,46 @@ export default function IntegrationsManager({
 
   // Show or hide the integration's tile on a board (#588). Its first tile
   // is made here; a board's rows save with the boards.
+  const making = useRef(new Map<string, Promise<string>>());
+  const wanted = useRef(new Set<string>());
+  const [makingTiles, setMaking] = useState<ReadonlySet<string>>(new Set());
   async function setTile(id: string, boardId: string, on: boolean) {
     const mine = tilesOf(id, settings.widgets);
+    const place = `${id} ${boardId}`;
     if (!on) {
+      // Off again while its first tile is being made: it stays off.
+      setMaking((s) => new Set([...s].filter((x) => x !== place)));
+      wanted.current.delete(place);
       settings.updateBoardRows(boardId, (rows) => rows.map((r) => (mine.some((w) => w.id === r.widget) ? { ...r, hidden: true } : r)));
       return;
     }
-    let tile = mine[0];
-    if (!tile) {
+    let tileId = mine[0]?.id;
+    if (!tileId) {
+      // Its first tile, made once however many boards are switched on
+      // meanwhile (#1186): the others wait for it. Their switches read on.
+      wanted.current.add(place);
+      setMaking((s) => new Set(s).add(place));
       try {
-        const fresh = await createWidget("integration");
-        if (fresh.type !== "integration") throw new Error("Couldn't make the tile");
-        const made = { ...fresh, integration: id };
-        await saveWidget(made);
-        settings.adoptWidgets((list) => [...list, made]);
-        tile = made;
+        let made = making.current.get(id);
+        if (!made) {
+          made = createWidget("integration", id).then((w) => {
+            settings.adoptWidgets((list) => [...list, w]);
+            return w.id;
+          });
+          making.current.set(id, made);
+        }
+        tileId = await made;
       } catch (e) {
         toast(e instanceof Error ? e.message : "Couldn't make the tile", "error");
         return;
+      } finally {
+        making.current.delete(id);
+        setMaking((s) => new Set([...s].filter((x) => x !== place)));
       }
     }
-    const tileId = tile.id;
-    settings.updateBoardRows(boardId, (rows) => withShown(rows, tileId, "integration", true));
+    if (mine.length === 0 && !wanted.current.delete(place)) return;
+    const shownId = tileId;
+    settings.updateBoardRows(boardId, (rows) => withShown(rows, shownId, "integration", true));
   }
   const stored = openId ? integrations.find((i) => i.id === openId) : undefined;
   const editorNode = target && draft ? renderEditor() : null;
@@ -1158,7 +1176,7 @@ export default function IntegrationsManager({
                     key={b.id}
                     label={`Show on the ${b.name} board`}
                     hint={tileReach(b.who, b.wall, b.shared)}
-                    checked={b.shown}
+                    checked={b.shown || makingTiles.has(`${draft.id} ${b.id}`)}
                     onChange={(on) => void setTile(draft.id, b.id, on)}
                   />
                 ))}

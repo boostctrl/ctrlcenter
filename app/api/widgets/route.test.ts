@@ -62,6 +62,14 @@ describe("POST /api/widgets", () => {
     expect(after.at(-1)?.id).toBe(created.id);
   });
 
+  it("makes a tile already set to its integration, and none for one that's gone (#1186)", async () => {
+    const { mutate } = await import("@/lib/config/store");
+    const { integrationSchema } = await import("@/lib/schema");
+    await mutate((c) => void c.integrations.push(integrationSchema.parse({ id: "plex", type: "plex" })));
+    expect(await (await post({ type: "integration", integration: "plex" })).json()).toMatchObject({ type: "integration", integration: "plex" });
+    expect((await post({ type: "integration", integration: "gone" })).status).toBe(400);
+  });
+
   it("copies a widget with all it's set to, credentials kept on the server and alerts off (#830)", async () => {
     const { readConfigInternal, replaceWidgets } = await import("@/lib/config");
     const kept = (await readConfigInternal()).widgets;

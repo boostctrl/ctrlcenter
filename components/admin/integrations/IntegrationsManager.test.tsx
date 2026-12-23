@@ -965,7 +965,7 @@ describe("Integrations: connecting (#586)", () => {
         if (method === "GET") return Response.json({});
         sent.push({ url, method, body: JSON.parse(String(init?.body ?? "{}")) });
         if (url === "/api/widgets" && method === "POST") {
-          return Response.json({ id: "integration-ab12cd34", type: "integration", integration: "", view: "glance", visibility: "admin" }, { status: 201 });
+          return Response.json({ id: "integration-ab12cd34", type: "integration", integration: "nas", view: "glance", visibility: "admin" }, { status: 201 });
         }
         return Response.json({ ok: true });
       })
@@ -977,10 +977,12 @@ describe("Integrations: connecting (#586)", () => {
     const onHome = within(editor).getByRole("switch", { name: "Show on the Home board" }) as HTMLInputElement;
     expect(onHome.checked).toBe(false);
     await user.click(onHome);
-    // A tile is made for it, pointed at this integration, and stored on its own.
-    await waitFor(() => expect(sent.filter((s) => s.url === "/api/widgets/integration-ab12cd34")).toHaveLength(1));
-    expect(sent.find((s) => s.url === "/api/widgets")?.body).toEqual({ type: "integration" });
-    expect(sent.find((s) => s.url === "/api/widgets/integration-ab12cd34")?.body).toMatchObject({ type: "integration", integration: "nas" });
+    // The switch reads on at once, and a second press of another board waits
+    // for the same tile. It's made for this integration in one request, so
+    // leaving the page never leaves one that's for none (#1186).
+    expect(onHome.checked).toBe(true);
+    await waitFor(() => expect(sent.find((s) => s.url === "/api/widgets")?.body).toEqual({ type: "integration", integration: "nas" }));
+    expect(sent.filter((s) => s.url.startsWith("/api/widgets/"))).toEqual([]);
     // Then it joins the end of the board, saved with the boards.
     await waitFor(() => expect(sent.filter((s) => s.url === "/api/boards")).toHaveLength(1), { timeout: 2000 });
     const board = (sent.find((s) => s.url === "/api/boards")!.body as { upsert: { id: string; layout: { sections: { widget: string; hidden?: boolean }[] } }[] }).upsert[0];
