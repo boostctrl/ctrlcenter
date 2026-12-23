@@ -2,10 +2,12 @@ import type { readPublicConfig } from "@/lib/api-auth";
 import { navPages } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
 import { groupName } from "@/lib/groups";
-import { boardApps } from "@/lib/schema";
+import { boardApps, boardName } from "@/lib/schema";
 import { readMemberNotifications, unreadCount } from "@/lib/member-notifications";
 import { readConfigInternal } from "@/lib/config";
 import { ownTargets } from "@/lib/admin-search";
+import WallScreen from "../WallScreen";
+import { visibleBoards } from "@/lib/nav";
 import SiteBarClient, { type MenuPlace } from "./SiteBarClient";
 
 // The admin's integrations and alert channels, by id, type and name only.
@@ -21,6 +23,9 @@ type Public = Awaited<ReturnType<typeof readPublicConfig>>;
 
 // Where the page is: a board by its id, or one of the pages.
 export type SiteBarCurrent = `board:${string}` | "status" | "weather" | "calendar" | "media" | "reading" | "help" | "account" | "notifications" | "admin" | null;
+
+// The pages a board's cards open, where a tablet may be left.
+const WALL_PAGES = new Set<string>(["status", "weather", "calendar", "media", "reading"]);
 
 const initials = (name: string) => {
   const words = name.trim().split(/[\s._-]+/).filter(Boolean);
@@ -71,7 +76,11 @@ export default async function SiteBar({
   const name = account ? account.name || account.id : "";
   // The bell (#635): only while an admin has members' notifications on.
   const unread = account && settings.alerts.members.enabled ? unreadCount(await readMemberNotifications(account.id)) : null;
+  // The way back to a wall screen (#819), on the pages its board links to as
+  // well (#1199), above their heading. A board has its own.
+  const wallBoards = !onBoard && !viewer && current !== null && WALL_PAGES.has(current) ? visibleBoards(config.boards, null).map((b) => ({ id: b.id, name: boardName(b), offered: [] })) : null;
   return (
+    <>
     <SiteBarClient
       index={{
         // A check alone (#662) isn't an app to open.
@@ -104,5 +113,11 @@ export default async function SiteBar({
       current={current}
       unread={unread}
     />
+    {wallBoards && (
+      <div className="mx-auto w-full max-w-8xl px-6 pt-6 empty:hidden sm:px-10">
+        <WallScreen boards={wallBoards} signedOut />
+      </div>
+    )}
+    </>
   );
 }

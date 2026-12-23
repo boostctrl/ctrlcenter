@@ -70,6 +70,27 @@ describe("the kiosk (#548)", () => {
     expect(wrapper.style.position).toBe("relative");
   });
 
+  it("remembers the wall when a link on it is followed, and not one that opens elsewhere (#1199)", () => {
+    const show = (wall?: string) =>
+      render(
+        <Kiosk exit="/" wall={wall}>
+          <a href="/weather" onClick={(e) => e.preventDefault()}><span>72°</span></a>
+          <a href="https://plex.lan" target="_blank" rel="noreferrer" onClick={(e) => e.preventDefault()}>Plex</a>
+        </Kiosk>
+      );
+    const { unmount } = show("kitchen");
+    fireEvent.click(screen.getByText("Plex"));
+    expect(localStorage.getItem(WALL_KEY)).toBeNull();
+    fireEvent.click(screen.getByText("72°"));
+    expect(localStorage.getItem(WALL_KEY)).toBe("kitchen");
+    unmount();
+    // Opened by someone signed in, to try it: nothing to remember.
+    localStorage.removeItem(WALL_KEY);
+    show();
+    fireEvent.click(screen.getByText("72°"));
+    expect(localStorage.getItem(WALL_KEY)).toBeNull();
+  });
+
   it("knows the corners", async () => {
     const { cornerAt } = await import("./Kiosk");
     expect(cornerAt(5, 5, 1000, 800)).toBe("top-0 left-0");

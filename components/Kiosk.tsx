@@ -26,7 +26,7 @@ export const LATE_MS = 3_000;
 // so a tap on what's there still reaches it (#656). `waiting` is when the
 // server drew a page that went without something slow (the ambient view's
 // sources have a deadline, #883), and undefined when it had everything.
-// Left by a corner, the browser remembers the board it showed this way,
+// Left by a corner, or by a link on it (#1199), the browser remembers the board it showed this way,
 // `wall`, for every board to offer the way back (WallScreen, #819). With
 // none, it remembers nothing: My board, and a kiosk opened by someone
 // signed in, to try it out on their own computer (the second try-out of
@@ -202,6 +202,9 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
       {/* --kiosk-clear: how far in from the screen's sides what can be
           pressed stands, clear of the corners (#819). */}
       <div
+        onClickCapture={(e) => {
+          if (leavesBy(e.nativeEvent)) remember(wall);
+        }}
         style={
           { position: "relative", left: dx, top: dy, transition: "left 60s linear, top 60s linear", "--kiosk-clear": `${CORNER_CLEAR_PX}px` } as CSSProperties
         }
@@ -239,19 +242,36 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
   );
 }
 
+// The board this browser's wall screen shows, for the way back (#819).
+function remember(wall: string | undefined) {
+  if (!wall) return;
+  try {
+    window.localStorage.setItem(WALL_KEY, wall);
+  } catch {
+    // Storage refused: nothing offers the way back.
+  }
+}
+
 // Out of the kiosk, to the board, which then offers the way back (#819).
 // Only on leaving: a kiosk opened to try it, its tab closed, isn't this
 // browser's wall screen.
 function leave(exit: string, wall: string | undefined) {
-  if (wall) {
-    try {
-      window.localStorage.setItem(WALL_KEY, wall);
-      window.sessionStorage.setItem(LEFT_WALL_KEY, "1");
-    } catch {
-      // Storage refused: the board offers nothing.
-    }
+  remember(wall);
+  try {
+    if (wall) window.sessionStorage.setItem(LEFT_WALL_KEY, "1");
+  } catch {
+    // As above.
   }
   window.location.assign(exit);
+}
+
+// A tap on the clock, the weather or what's down opens that page in the
+// wall's place, which is leaving too (#1199: it left the tablet there, with
+// no way back). Not a link that opens elsewhere, as an app's tile does.
+export function leavesBy(e: Pick<MouseEvent, "target" | "button" | "ctrlKey" | "metaKey" | "shiftKey">): boolean {
+  const link = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+  if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+  return (link.target === "" || link.target === "_self") && new URL(link.href, document.baseURI).origin === new URL(document.baseURI).origin;
 }
 
 const PLACES = ["top-0 left-0", "top-0 right-0", "bottom-0 left-0", "bottom-0 right-0"] as const;

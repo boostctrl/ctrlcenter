@@ -424,8 +424,9 @@ export function Boards() {
             it.
           </li>
           <li>
-            To leave, hold any corner for three seconds. Every board on
-            that tablet then says which is its wall screen, and offers{" "}
+            To leave, hold any corner for three seconds. A tap on what
+            opens a page, such as the weather or the calendar, leaves too.
+            Every board on that tablet, and each of those pages, then says which is its wall screen, and offers{" "}
             <strong>Back to the wall screen</strong>; with nobody signed in
             there, it goes back by itself after ten minutes untouched.{" "}
             <strong>Forget the wall screen</strong> stops it. A kiosk opened
