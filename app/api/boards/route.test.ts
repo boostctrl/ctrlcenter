@@ -119,3 +119,79 @@ describe("PUT /api/boards with a patch (#396)", () => {
     expect((await put({ upsert: "nope" })).status).toBe(400);
   });
 });
+
+describe("DELETE /api/boards/<id> (#827)", () => {
+  it("deletes the board, and only when asked the cards on no other one", async () => {
+    const { DELETE } = await import("./[id]/route");
+    const { mutate } = await import("@/lib/config/store");
+    const { newInstance, boardSchema } = await import("@/lib/schema");
+    const del = (id: string, query = "", auth = true) => DELETE(request(`/api/boards/${id}${query}`, { method: "DELETE", session: auth ? session : undefined }), params({ id }));
+    const board = (id: string, sections: unknown[]) => boardSchema.parse({ id, name: id, layout: { sections } });
+    const before = await stored();
+    await mutate((c) => {
+      for (const id of ["own", "shared", "off"]) c.widgets.push(newInstance("notes", id));
+      c.boards.push(
+        board("one", [{ widget: "own" }, { widget: "shared" }, { widget: "off", hidden: true }, { widget: "gone" }]),
+        board("two", [{ widget: "shared" }, { widget: "own", hidden: true }]),
+        board("three", [{ widget: "shared" }])
+      );
+    });
+    expect((await del("one", "", false)).status).toBe(401);
+    expect((await del("nope")).status).toBe(404);
+    expect(await (await del("one", "?cards=own")).json()).toEqual({ widgets: ["own"] });
+    let now = await stored();
+    expect(now.boards.map((b) => b.id)).toEqual([...before.boards.map((b) => b.id), "two", "three"]);
+    expect(now.widgets.slice(before.widgets.length).map((w) => w.id)).toEqual(["shared", "off"]);
+    expect(now.boards.find((b) => b.id === "two")!.layout.sections.map((r) => r.widget)).toEqual(["shared"]);
+    expect(await (await del("two")).json()).toEqual({ widgets: [] });
+    now = await stored();
+    expect(now.widgets.some((w) => w.id === "shared")).toBe(true);
+    await mutate((c) => {
+      c.widgets = before.widgets;
+      c.boards = before.boards.slice(0, 1);
+    });
+    expect((await del(before.boards[0].id, "?cards=own")).status).toBe(400);
+    await mutate((c) => void (c.boards = before.boards));
+  });
+});
+
+describe("POST /api/boards (#827)", () => {
+  const post = (body: unknown, auth = true) => route.POST(request("/api/boards", { method: "POST", body, session: auth ? session : undefined }));
+
+  it("requires a session, a name and a template it knows", async () => {
+    expect((await post({ name: "Lab", template: "lab" }, false)).status).toBe(401);
+    expect((await post({ name: "  " })).status).toBe(400);
+    expect((await post({ name: "Lab", template: "nope" })).status).toBe(400);
+  });
+
+  it("adds a board with cards of its own, and changes nothing already there", async () => {
+    const before = await stored();
+    const res = await post({ name: "Family", template: "family" });
+    expect(res.status).toBe(201);
+    const made = await res.json();
+    const after = await stored();
+    expect(after.boards.slice(0, -1)).toEqual(before.boards);
+    expect(after.widgets.slice(0, before.widgets.length)).toEqual(before.widgets);
+    expect(after.boards.at(-1)).toEqual(made.board);
+    const added = after.widgets.slice(before.widgets.length).map((w) => w.id);
+    expect(made.board.layout.sections.map((r: { widget: string }) => r.widget)).toEqual(added);
+    expect(new Set(after.widgets.map((w) => w.id)).size).toBe(after.widgets.length);
+    // The same name again is a board of its own.
+    expect((await (await post({ name: "Family" })).json()).board).toMatchObject({ id: "family-2", layout: { sections: [] } });
+  });
+
+  it("refuses a template there's no room for, and stores none of it", async () => {
+    const { mutate } = await import("@/lib/config/store");
+    const { newInstance } = await import("@/lib/schema");
+    await mutate((c) => {
+      while (c.widgets.length < 62) c.widgets.push(newInstance("notes", `filler-${c.widgets.length}`));
+    });
+    const before = await stored();
+    const res = await post({ name: "Office", template: "office" });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("adds 5 widgets, and there's room for 2");
+    expect((await stored()).boards).toEqual(before.boards);
+    expect((await stored()).widgets).toEqual(before.widgets);
+    expect((await post({ name: "Plain" })).status).toBe(201);
+  });
+});

@@ -15,7 +15,8 @@ import { instanceLabels } from "@/lib/widgets/labels";
 import { useConfirm } from "../Confirm";
 import { useAutosave, type SaveOptions, type SaveState } from "../useAutosave";
 import { settingsPatch } from "../settingsPatch";
-import { saveBoards, saveIntegrations, saveSettingsPatch } from "../settingsApi";
+import { deleteBoardAndCards, saveBoards, saveIntegrations, saveSettingsPatch } from "../settingsApi";
+import { alsoTheirCards, onlyOn } from "../boards/boardView";
 import { diffList } from "@/lib/list-patch";
 import { remapWidgetGroups } from "@/lib/groups";
 import type { GroupMerges } from "../useGroups";
@@ -229,9 +230,10 @@ export function useSettingsDraft(
   // saved from its editor, one added, one removed.
   const adoptWidgets = (change: (list: WidgetInstance[]) => WidgetInstance[]) => setWidgets(change);
   // Likewise for the boards, when the server changed their rows itself
-  // (removing a widget takes it off every board).
+  // (removing a widget takes it off every board), or made one (#827).
   const adoptBoards = (change: (list: Board[]) => Board[]) => {
     savedBoards.current = change(savedBoards.current);
+    setSavedBoardIds(new Set(savedBoards.current.map((b) => b.id)));
     setBoards(change);
   };
   // Change one board's placed widgets: their order, width, and whether each
@@ -274,16 +276,33 @@ export function useSettingsDraft(
       })
     );
   const moveBoard = (from: number, to: number) => setBoards((bs) => reorder(bs, from, to));
-  const removeBoard = async (id: string, label: string) => {
-    if (boards.length <= 1) return;
+  // Answers with the cards deleted with it.
+  const removeBoard = async (id: string, label: string): Promise<string[]> => {
+    if (boards.length <= 1) return [];
+    // Its own cards can go with it (#827): a template's few, left on no
+    // board, would still count toward how many a site can have.
+    const board = boards.find((b) => b.id === id);
+    const known = new Set(widgets.map((w) => w.id));
+    const own = board ? onlyOn(board, boards).filter((w) => known.has(w)) : [];
+    let cardsToo = false;
     const ok = await confirm({
       title: `Delete the ${label} board?`,
       message: "Its arrangement goes with it. The widgets on it stay, ready to place on another board.",
       confirmLabel: "Delete board",
       danger: true,
+      ...(own.length > 0 ? { also: { label: alsoTheirCards(own.length), set: (on: boolean) => (cardsToo = on) } } : {}),
     });
-    if (!ok) return;
+    if (!ok) return [];
+    if (cardsToo) {
+      const gone = new Set(await deleteBoardAndCards(id));
+      setWidgets((ws) => ws.filter((w) => !gone.has(w.id)));
+      adoptBoards((list) =>
+        list.filter((b) => b.id !== id).map((b) => ({ ...b, layout: { ...b.layout, sections: b.layout.sections.filter((r) => !gone.has(r.widget)) } }))
+      );
+      return [...gone];
+    }
     setBoards((bs) => bs.filter((b) => b.id !== id));
+    return [];
   };
 
   // What the admin calls each widget instance (#297).

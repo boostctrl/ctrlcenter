@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { isAdminRequest } from "@/lib/api-auth";
-import { readConfigInternal, replaceBoards } from "@/lib/config";
-import { boardsPatchSchema, boardsUpdateSchema } from "@/lib/schema";
+import { BOARD_TEMPLATE_IDS } from "@/lib/board-templates";
+import { CantAddBoardError, addBoard, readConfigInternal, replaceBoards, widgetForAdmin } from "@/lib/config";
+import { MAX_BOARD_NAME, boardsPatchSchema, boardsUpdateSchema } from "@/lib/schema";
 import { applyListPatch } from "@/lib/list-patch";
 
 // Admin-only: the board list (#298) — names, order and visibility. Settings →
@@ -38,4 +40,28 @@ export async function PUT(request: NextRequest) {
     );
   }
   return NextResponse.json(await replaceBoards(parsed.data));
+}
+
+// Admin-only: add one board, empty or from a template (#827). Answers with
+// the board and the widgets made for it.
+const addSchema = z.object({
+  name: z.string().trim().min(1, "Give the board a name").max(MAX_BOARD_NAME),
+  template: z.enum(BOARD_TEMPLATE_IDS).default("empty"),
+});
+
+export async function POST(request: NextRequest) {
+  if (!(await isAdminRequest(request))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const parsed = addSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid board" }, { status: 400 });
+  }
+  try {
+    const { board, widgets } = await addBoard(parsed.data.name, parsed.data.template);
+    return NextResponse.json({ board, widgets: widgets.map(widgetForAdmin) }, { status: 201 });
+  } catch (e) {
+    if (e instanceof CantAddBoardError) return NextResponse.json({ error: e.message }, { status: 400 });
+    throw e;
+  }
 }

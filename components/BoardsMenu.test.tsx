@@ -1,0 +1,82 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+const push = vi.fn();
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push, refresh: () => {}, replace: () => {} }),
+}));
+const { default: BoardsMenu } = await import("./BoardsMenu");
+const { ConfirmProvider } = await import("./admin/Confirm");
+
+let sent: { method?: string; url: string; body: unknown }[];
+let answer: () => Response;
+beforeEach(() => {
+  sent = [];
+  push.mockClear();
+  answer = () => Response.json({ board: { id: "lab" }, widgets: [] }, { status: 201 });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      sent.push({ method: init?.method, url, body: init?.body ? JSON.parse(String(init.body)) : null });
+      return answer();
+    })
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+async function start() {
+  const user = userEvent.setup();
+  render(
+    <ConfirmProvider>
+      <BoardsMenu boards={[{ id: "home", name: "Home", visibility: "public" }]} currentId="home" save="idle" />
+    </ConfirmProvider>
+  );
+  await user.click(screen.getByRole("button", { name: "Board: Home" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Start from" }), "Lab");
+  return user;
+}
+
+// A new board from the editor's Board menu, empty or from a template (#827).
+describe("BoardsMenu: a new board", () => {
+  it("says what the template puts on it, names it, and opens its editor", async () => {
+    const user = await start();
+    expect(screen.getByRole("combobox", { name: "Start from" }).getAttribute("aria-describedby")).toBe("editor-new-board-blurb");
+    expect(document.getElementById("editor-new-board-blurb")!.textContent).toContain("Private");
+    expect((screen.getByRole("textbox", { name: "New board's name" }) as HTMLInputElement).value).toBe("Lab");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/b/lab?edit=1"));
+    expect(sent).toEqual([{ method: "POST", url: "/api/boards", body: { name: "Lab", template: "lab" } }]);
+  });
+
+  it("says why when the server refuses it, and stays open", async () => {
+    answer = () => Response.json({ error: "This template adds 5 widgets, and there's room for 2." }, { status: 400 });
+    const user = await start();
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("room for 2");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("deletes the board's own cards with it only when that's ticked", async () => {
+    const boards = [
+      { id: "home", name: "Home", visibility: "public" as const },
+      { id: "lab", name: "Lab", visibility: "private" as const },
+    ];
+    const user = userEvent.setup();
+    render(
+      <ConfirmProvider>
+        <BoardsMenu boards={boards} currentId="lab" save="idle" own={["a", "b"]} />
+      </ConfirmProvider>
+    );
+    await user.click(screen.getByRole("button", { name: "Board: Lab" }));
+    await user.click(screen.getByRole("button", { name: "Delete this board" }));
+    const tick = screen.getByRole("checkbox", { name: "Also delete its 2 cards that are on no other board" }) as HTMLInputElement;
+    expect(tick.checked).toBe(false);
+    await user.click(tick);
+    await user.click(screen.getByRole("button", { name: "Delete board" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/b/home?edit=1"));
+    // One request, so nothing's half done.
+    expect(sent).toEqual([{ method: "DELETE", url: "/api/boards/lab?cards=own", body: null }]);
+  });
+});

@@ -309,7 +309,8 @@ export function Boards() {
           <li>
             On <strong>Admin → Boards &amp; widgets</strong>, press{" "}
             <strong>New board</strong>, name it (a Media board, an Infra
-            board…) and press <strong>Add board</strong>.
+            board…), choose what it starts from, and press{" "}
+            <strong>Add board</strong>.
           </li>
           <li>
             Press <strong>Board settings</strong> to rename it, give it an
@@ -348,9 +349,52 @@ export function Boards() {
         </P>
         <P>
           Widgets are shared between boards: the same notes card can sit on
-          two of them, and editing it changes both. A new board starts
-          empty, with every widget waiting in the editor&apos;s tray;
-          deleting a board keeps its widgets.
+          two of them, and editing it changes both. Deleting a board keeps
+          its widgets, unless you tick to delete the ones on no other board.
+        </P>
+      </Part>
+      <Part title="Start a board from a template">
+        <P>
+          Under <strong>Start from</strong>, a new board can be{" "}
+          <strong>Empty</strong>, with every widget waiting in the
+          editor&apos;s tray, or come with cards made for it from what your
+          site has:
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            <strong>Media</strong>: a tile for each of up to six media
+            servers and download clients from your integrations, the Media
+            page&apos;s rows when that page is on, and your media apps, when
+            a group or a tag holds them.
+          </li>
+          <li>
+            <strong>Lab</strong>: every checked app with its uptime, this
+            server&apos;s figures, up to six tiles for your storage,
+            containers, network and smart home, and the group or tag of apps
+            for them. It&apos;s private until you change <strong>Who can open it</strong>.
+          </li>
+          <li>
+            <strong>Family</strong>: the next days&apos; weather, a clock, a
+            calendar, a card for notes, favorites and your apps. When your
+            apps are in groups, the groups that are mostly the lab&apos;s are
+            left out.
+          </li>
+          <li>
+            <strong>Office</strong>: a card for announcements, a clock for
+            each office (three to change to yours), a calendar, whether
+            everything is up, and your bookmarks.
+          </li>
+        </ul>
+        <P>
+          It opens in the layout editor. All but Lab are open to everyone
+          until you change that. A card with nothing to show yet,
+          such as an empty note, waits under{" "}
+          <strong>Not on the live page</strong>, which says what it needs.
+          The cards are the new board&apos;s own, so changing one changes no
+          other board. A calendar that everyone can see already, and that
+          needs no sign-in, is used on Family and Office too.
+          Integrations&apos; tiles are for admins until you choose who sees
+          each one, in its settings.
         </P>
       </Part>
       <Part title="A board as a kiosk">
@@ -616,8 +660,8 @@ export function Boards() {
             <strong>Boards.</strong> The <strong>Board</strong> menu in the
             editor bar switches to another board&apos;s editor; renames,
             reorders or deletes this one, sets who can open it or pins a
-            theme on it; and starts a new board. Deleting a board keeps its
-            widgets. On a board open to everyone,{" "}
+            theme on it; and starts a new board, empty or from a template. Deleting a board keeps its
+            widgets, unless you tick to delete the ones on no other board. On a board open to everyone,{" "}
             <strong>View as a visitor</strong> there shows it as someone
             who isn&apos;t signed in gets it, read-only, with{" "}
             <strong>Done</strong> to come back.

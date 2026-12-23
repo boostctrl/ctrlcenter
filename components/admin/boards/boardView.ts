@@ -1,4 +1,5 @@
-import { boardName, type Board, type WidgetInstance } from "@/lib/schema";
+export { onlyOn, shownElsewhere } from "@/lib/board-widgets";
+import { type Board, type WidgetInstance } from "@/lib/schema";
 import { GRID_COLUMNS, WIDTH_PRESETS, defaultSpanFor, resolveLayout, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { NO_MEDIA_CARDS, isMediaCard, type MediaCardAudiences } from "@/lib/media-access";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
@@ -55,12 +56,8 @@ export function widthLabel(span: number): string {
 const defOf = (type: WidgetType) => WIDGET_DEFS.find((d) => d.id === type);
 export const typeLabel = (type: WidgetType): string => defOf(type)?.label ?? type;
 
-// The other boards that show a widget, by name.
-export function shownElsewhere(id: string, boards: readonly Board[], except: string): string[] {
-  return boards
-    .filter((b) => b.id !== except && b.layout.sections.some((r) => r.widget === id && !r.hidden))
-    .map((b) => boardName(b));
-}
+// The choice to delete them with it, in words.
+export const alsoTheirCards = (count: number) => (count === 1 ? "Also delete its one card that's on no other board" : `Also delete its ${count} cards that are on no other board`);
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

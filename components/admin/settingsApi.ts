@@ -4,7 +4,8 @@ import type {
   boardsUpdateSchema,
   settingsInputSchema,
 } from "@/lib/schema";
-import type { ThemeEntryConfig, WidgetInstance } from "@/lib/schema";
+import type { Board, ThemeEntryConfig, WidgetInstance } from "@/lib/schema";
+import type { BoardTemplateId } from "@/lib/board-templates";
 import type { WidgetEditContext } from "@/lib/config/widgets";
 import type { ListPatch } from "@/lib/list-patch";
 import { apiErrorMessage } from "./apiError";
@@ -65,6 +66,23 @@ export async function saveBoards(
   await putJson("/api/boards", patch, "Failed to save boards", keepalive);
 }
 
+// Add a board, empty or from a template with cards of its own (#827).
+export async function createBoard(name: string, template: BoardTemplateId): Promise<{ board: Board; widgets: WidgetInstance[] }> {
+  let res: Response;
+  try {
+    res = await fetchWithReauth("/api/boards", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, template }),
+    });
+  } catch {
+    throw new Error("Couldn't add the board");
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(res.status === 401 ? SIGNED_OUT : apiErrorMessage(data, "Couldn't add the board"));
+  return data as { board: Board; widgets: WidgetInstance[] };
+}
+
 // Save one board's arrangement from the layout editor, with the page-level
 // scale and spacing.
 export async function saveBoardLayout(
@@ -119,6 +137,20 @@ export async function deleteWidget(id: string): Promise<void> {
     const data = await res.json().catch(() => null);
     throw new Error(apiErrorMessage(data, "Couldn't remove the widget"));
   }
+}
+
+// Delete a board and the cards on no other one (#827), at once. Answers with
+// the ids of those that went.
+export async function deleteBoardAndCards(id: string): Promise<string[]> {
+  let res: Response;
+  try {
+    res = await fetchWithReauth(`/api/boards/${encodeURIComponent(id)}?cards=own`, { method: "DELETE" });
+  } catch {
+    throw new Error("Couldn't delete the board");
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(res.status === 401 ? SIGNED_OUT : apiErrorMessage(data, "Couldn't delete the board"));
+  return (data as { widgets: string[] }).widgets;
 }
 
 // Add a widget of a type, with its defaults (the palette, #303).

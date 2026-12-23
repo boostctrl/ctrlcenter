@@ -98,12 +98,15 @@ function SignInHere({ here, className }: { here: string; className: string }) {
   );
 }
 
+const NOWHERE: Record<string, string[]> = {};
+
 export default function Dashboard({
   boardId,
   isHome,
   ownHome = false,
   boardName = "",
   boards = [],
+  elsewhere = NOWHERE,
   packs = [],
   full,
   notOffered,
@@ -130,6 +133,8 @@ export default function Dashboard({
   boardName?: string;
   // Every board, for the editor's board menu (#303); empty for visitors.
   boards?: EditorBoard[];
+  // The other boards showing each widget, by name, for the editor.
+  elsewhere?: Record<string, string[]>;
   // The gallery's packs, for pinning a theme on the board there (#337).
   packs?: PackChoice[];
   // The kinds of widget the site has all it can of (#1241).
@@ -913,7 +918,7 @@ export default function Dashboard({
             onDone={doneEditing}
             leading={
               <>
-                {boards.length > 0 && <BoardsMenu boards={boards} currentId={boardId} packs={packs} save={saveStatus} saveNow={saveNow} onLeave={keepSession} />}
+                {boards.length > 0 && <BoardsMenu boards={boards} currentId={boardId} packs={packs} save={saveStatus} saveNow={saveNow} onLeave={keepSession} own={layout.sections.filter((w) => !w.hidden && !elsewhere[w.id]).map((w) => w.id)} />}
                 <WidgetPalette onAdd={addWidget} full={full} notOffered={notOffered} className="shrink-0" />
               </>
             }

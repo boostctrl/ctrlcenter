@@ -110,7 +110,7 @@ export const WIDGET_DEFS = [
     hidden: false,
     titled: true,
     sized: true,
-    empty: "No calendar address yet (add it in its settings), or nothing coming up.",
+    empty: "No calendar address yet: add it in its settings. With one, nothing’s coming up, and it’s set to hide then.",
   },
   // Ship dormant (hidden) so upgrades don't surprise existing dashboards; the
   // admin shows them from the layout editor or Admin → Boards & widgets.

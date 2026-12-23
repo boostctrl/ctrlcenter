@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { shownElsewhere } from "./admin/boards/boardView";
 import Dashboard from "@/components/Dashboard";
 import BoardKeys from "@/components/BoardKeys";
 import { StatusProvider } from "@/components/StatusProvider";
@@ -277,6 +278,7 @@ export default async function BoardPage({
         data={data}
         // The editor's board menu (#303); only the admin edits.
         boards={editable ? config.boards.map(({ id, name, visibility, theme }) => ({ id, name, visibility, theme })) : []}
+        elsewhere={editable ? Object.fromEntries(config.widgets.map((w) => [w.id, shownElsewhere(w.id, config.boards, board.id)] as const).filter(([, on]) => on.length > 0)) : undefined}
         full={editable ? Object.fromEntries(WIDGET_DEFS.map((d) => [d.id, capReached(config.widgets, d.id) ?? undefined])) : undefined}
         // The Media page's cards aren't offered while it's off (#1202), which
         // is the editor's to know.

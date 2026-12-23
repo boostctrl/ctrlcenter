@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardName, capReached, monitoredApps, newBoardId, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { ambientPlan } from "@/lib/ambient";
+import { BOARD_TEMPLATES, nameForTemplate, templateOf, type BoardTemplateId } from "@/lib/board-templates";
 import { defaultSpanFor, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { isMediaCard, mediaCardAudiences } from "@/lib/media-access";
@@ -20,7 +22,7 @@ import IconChooser from "../IconChooser";
 import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import { useFeedHealth } from "../FeedHealth";
-import { createWidget, deleteWidget, saveWidget } from "../settingsApi";
+import { createBoard as storeBoard, createWidget, deleteWidget, saveWidget } from "../settingsApi";
 import { DragGrip, Hint, MaxLengthNote, Switch, ToggleRow, controlClasses, fieldLabelClasses } from "../ui";
 import { useReorder, dropIndicatorClass } from "../useReorder";
 import { INSTANCE_GROUPS } from "../settings/widgets";
@@ -56,6 +58,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   const { boards, widgets, savedBoardIds, updateBoardRows, updateBoard, moveBoard, removeBoard, addBoard, adoptWidgets, adoptBoards } = d;
   const toast = useToast();
   const confirm = useConfirm();
+  const router = useRouter();
 
   // The board named in the address; else, for a link to one widget, the
   // first board that shows it; else the home board.
@@ -180,8 +183,13 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The name fields' limit notes, which describe them (MaxLengthNote).
   const newNameNote = useId();
+  const templateNote = useId();
   const nameNote = useId();
   const [newName, setNewName] = useState<string | null>(null);
+  const [template, setTemplate] = useState<BoardTemplateId>("empty");
+  const [making, setMaking] = useState(false);
+  // Why the last try was refused, in the form until the next.
+  const [makeError, setMakeError] = useState<string | null>(null);
   // A board just added: its tab takes the focus, which fell to the page as
   // Add board went with its form (#940).
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -191,9 +199,27 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
     focusTab.current = null;
     tabsRef.current?.querySelector<HTMLElement>("[aria-selected='true']")?.focus();
   }, [board.id]);
-  function createBoard() {
+  async function createBoard() {
     const typed = (newName ?? "").trim();
-    if (!typed) return;
+    if (!typed || making) return;
+    // From a template (#827) the server makes the board and its cards in one
+    // go, and it opens in the layout editor.
+    if (template !== "empty") {
+      setMaking(true);
+      setMakeError(null);
+      try {
+        const made = await storeBoard(typed, template);
+        adoptWidgets((list) => [...list, ...made.widgets]);
+        adoptBoards((list) => [...list, made.board]);
+        setNewName(null);
+        router.push(`/b/${encodeURIComponent(made.board.id)}?edit=1`);
+      } catch (e) {
+        setMakeError(e instanceof Error ? e.message : "Couldn't add the board");
+      } finally {
+        setMaking(false);
+      }
+      return;
+    }
     const id = newBoardId(
       typed,
       boards.map((b) => b.id)
@@ -395,7 +421,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           ))}
         </div>
         {boards.length < MAX_BOARDS && newName === null && (
-          <button type="button" onClick={() => setNewName("")} className={buttonClasses("ghost", "sm")}>
+          <button type="button" onClick={() => { setTemplate("empty"); setMakeError(null); setNewName(""); }} className={buttonClasses("ghost", "sm")}>
             New board
           </button>
         )}
@@ -431,9 +457,28 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           className="glass-card flex flex-wrap items-end gap-2 p-3 [--surface-lift:0px]"
           onSubmit={(e) => {
             e.preventDefault();
-            createBoard();
+            void createBoard();
           }}
         >
+          <label className="flex w-full flex-col gap-1.5 text-sm sm:w-40">
+            <span className={fieldLabelClasses}>Start from</span>
+            <select
+              value={template}
+              aria-describedby={templateNote}
+              onChange={(e) => {
+                const next = templateOf(e.target.value).id;
+                setNewName((n) => nameForTemplate(n ?? "", template, next, boards.map(boardName)));
+                setTemplate(next);
+              }}
+              className={controlClasses}
+            >
+              {BOARD_TEMPLATES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5 text-sm">
             <label className="contents">
               <span className={fieldLabelClasses}>New board&apos;s name</span>
@@ -449,15 +494,23 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
             </label>
             <MaxLengthNote id={newNameNote} value={newName} max={MAX_BOARD_NAME} />
           </div>
-          <button type="submit" disabled={!newName.trim()} className={buttonClasses("primary", "sm")}>
+          <button type="submit" aria-disabled={making || undefined} disabled={!newName.trim()} className={buttonClasses("primary", "sm")}>
             Add board
           </button>
-          <button type="button" onClick={() => setNewName(null)} className={buttonClasses("ghost", "sm")}>
+          <button type="button" disabled={making} onClick={() => setNewName(null)} className={buttonClasses("ghost", "sm")}>
             Cancel
           </button>
-          <p className="basis-full text-xs text-ink-50">
-            It starts empty: show widgets on it from the list below. Widgets are shared, so the same notes card can sit on two boards.
+          <p id={templateNote} className="basis-full text-xs text-ink-50">
+            {template === "empty"
+              ? "It starts empty: show widgets on it from the list below. Widgets are shared, so the same notes card can sit on two boards."
+              : `${templateOf(template).blurb} It opens in the layout editor. Its cards are its own, and your other boards stay as they are.`}
+            {(template === "media" || template === "lab") && d.integrations.length === 0 && " No service is connected yet, so its first tile waits for one (Integrations)."}
           </p>
+          {makeError && (
+            <p role="alert" className="basis-full text-sm text-status-down">
+              {makeError}
+            </p>
+          )}
         </form>
       )}
 
@@ -637,7 +690,14 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                   type="button"
                   onClick={() => {
                     const fallback = boards[boardIndex === 0 ? 1 : 0].id;
-                    void removeBoard(board.id, name).then(() => setBoardId((cur) => (cur === board.id ? fallback : cur)));
+                    removeBoard(board.id, name).then(
+                      (gone) => {
+                        // An editor open on one would save it back.
+                        for (const id of gone) editor.dropIfOpen(id);
+                        setBoardId((cur) => (cur === board.id ? fallback : cur));
+                      },
+                      (e: Error) => toast(e.message, "error")
+                    );
                   }}
                   className={buttonClasses("danger", "sm")}
                 >

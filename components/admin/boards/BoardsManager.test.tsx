@@ -10,9 +10,10 @@ vi.mock("@/components/PrefsProvider", async (original) => ({
 // The logo decodes its image after mount, which jsdom can't: a mark that
 // says which icon it is instead.
 vi.mock("@/components/Icon", () => ({ default: ({ icon }: { icon: string }) => <i data-icon={icon} /> }));
+const push = vi.fn();
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
+  useRouter: () => ({ push, refresh: () => {}, replace: () => {} }),
   usePathname: () => "/admin/boards",
 }));
 
@@ -385,6 +386,26 @@ describe("Boards & widgets: the boards (#588)", () => {
     expect((field as HTMLInputElement).value).toHaveLength(60);
     expect(note.textContent).toBe("It takes up to 60 characters.");
     expect(screen.getByRole("textbox", { name: "New board's name" })).toBe(field);
+  });
+
+  it("makes a board from a template on the server, and opens it in the layout editor (#827)", async () => {
+    const user = userEvent.setup();
+    respond = (url, method) =>
+      url === "/api/boards" && method === "POST"
+        ? Response.json({ board: { id: "family", name: "Family", visibility: "public", layout: { sections: [{ widget: "clock-1", span: 8, hidden: false }] } }, widgets: [newInstance("clock", "clock-1")] }, { status: 201 })
+        : Response.json({ ok: true });
+    mount();
+    await user.click(screen.getByRole("button", { name: "New board" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Start from" }), "Family");
+    // Named for it, until a name is typed.
+    expect((screen.getByRole("textbox", { name: "New board's name" }) as HTMLInputElement).value).toBe("Family");
+    await user.click(screen.getByRole("button", { name: "Add board" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/b/family?edit=1"));
+    expect(to("/api/boards", "POST").map((s) => s.body)).toEqual([{ name: "Family", template: "family" }]);
+    expect(screen.getByRole("tab", { name: "Family" })).toBeTruthy();
+    // What the server stored isn't sent back to it.
+    await new Promise((r) => setTimeout(r, 800));
+    expect(to("/api/boards")).toEqual([]);
   });
 
   it("makes a new board, which starts empty, and names it in its settings", async () => {
