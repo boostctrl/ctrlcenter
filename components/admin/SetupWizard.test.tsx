@@ -131,7 +131,7 @@ describe("SetupWizard", () => {
     const packs = resolveThemeGallery([]).map((r) => r.pack);
     render(<SetupWizard settings={{ ...settings, setupStep: 4 }} packs={packs} twoFactorEnabled={false} />, { wrapper: Page });
     // In the page's own order, not placed by CSS: a screen reader read it
-    // before all sixteen themes (WCAG 1.3.2).
+    // before every theme (WCAG 1.3.2).
     const preview = () => document.querySelector("[data-setup-preview]")!;
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const tiles = screen.getAllByRole("radio");

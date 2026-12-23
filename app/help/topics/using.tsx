@@ -446,6 +446,14 @@ export function YourSettings() {
           </li>
         </ul>
         <P>
+          Three of the themes that come with CtrlCenter are made for an
+          office: <em>Ledger</em>, <em>Letterhead</em> and{" "}
+          <em>Envelope</em>. Each is light first, with a dark side: quiet
+          colors, solid cards, a plain typeface, and a paper background
+          that never moves. For a tighter page under one, set Look&apos;s{" "}
+          <em>Density</em> to compact.
+        </P>
+        <P>
           Light and dark can carry wholly independent looks. Like the rest of
           your preferences, everything stays on your device, so each visitor
           gets their own, and a signed-in account keeps them with it. A
