@@ -159,10 +159,10 @@ describe("/api/config", () => {
     expect((await res.json()).error).toMatch(/At most 8 RSS feed cards/);
     expect(await fs.readFile(configPath, "utf8")).toContain("Before");
 
-    const many = Array.from({ length: 65 }, (_, n) => ({ id: `note-${n}`, type: "notes" }));
+    const many = Array.from({ length: 101 }, (_, n) => ({ id: `note-${n}`, type: "notes" }));
     const big = await importConfig({ settings: {}, widgets: many });
     expect(big.status).toBe(400);
-    expect((await big.json()).error).toMatch(/65 widgets; CtrlCenter holds at most 64/);
+    expect((await big.json()).error).toMatch(/101 widgets; CtrlCenter holds at most 100/);
 
     // Within every cap, a full 3.0 file imports as it did.
     const ok = await importConfig({

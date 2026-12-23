@@ -6,5 +6,5 @@ it("says when a site has all the widgets of a kind it can, or in all (#1241)", (
   expect(capReached(list(MAX_FEED_CARDS - 1, "feed"), "feed")).toBeNull();
   expect(capReached(list(MAX_FEED_CARDS, "feed"), "feed")).toBe("All 8 RSS feed cards a site can have are in use.");
   expect(capReached(list(MAX_FEED_CARDS, "feed"), "note")).toBeNull();
-  expect(capReached(list(MAX_WIDGET_INSTANCES, "note"), "feed")).toBe("All 64 widgets a site can have are in use.");
+  expect(capReached(list(MAX_WIDGET_INSTANCES, "note"), "feed")).toBe("All 100 widgets a site can have, on all its boards together, are in use.");
 });

@@ -388,6 +388,19 @@ describe("Boards & widgets: the boards (#588)", () => {
     expect(screen.getByRole("textbox", { name: "New board's name" })).toBe(field);
   });
 
+  it("moves between the boards' tabs with the arrow keys, one Tab stop for them all (#1174)", async () => {
+    const user = userEvent.setup();
+    mount();
+    const tab = (name: string) => screen.getByRole("tab", { name });
+    expect(screen.getAllByRole("tab").map((t) => t.tabIndex)).toEqual([0, -1]);
+    tab("Home").focus();
+    await user.keyboard("{ArrowRight}");
+    expect(tab("Media").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tab("Media"));
+    await user.keyboard("{ArrowRight}");
+    expect(tab("Home").getAttribute("aria-selected")).toBe("true");
+  });
+
   it("makes a board from a template on the server, and opens it in the layout editor (#827)", async () => {
     const user = userEvent.setup();
     respond = (url, method) =>
