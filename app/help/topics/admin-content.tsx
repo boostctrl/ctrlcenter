@@ -963,6 +963,17 @@ export function Themes() {
           which theme uses it, and deletes the ones you no longer need; the
           bundled patterns ship with the app, so they are not listed there.
         </P>
+        <P>
+          Three of the built-in themes are made for an office, and are
+          plainer than the rest: <em>Ledger</em> is squared paper in grey
+          and teal, <em>Letterhead</em> navy and brass with serif headings,
+          and <em>Envelope</em> a warm brown paper. Each is light first,
+          with a dark side: solid cards, a plain typeface and a background
+          that never moves. Make one the <em>Default theme</em> on Site
+          look, then set <em>Density</em> to <em>Compact</em> on the same
+          card to fit more on the screen. Or pin one on a board of its
+          own, such as one started from the Office template.
+        </P>
       </Part>
     </>
   );

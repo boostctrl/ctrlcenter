@@ -785,6 +785,13 @@ export function packLightAccents(pack: ThemePack): { accentFromLight?: string; a
 // badged in the builder).
 export const DEFAULT_THEME_NAME = "Default";
 
+// A palette's colors, for a theme built on one (#826): the two stay the same,
+// and the Colors tab marks the palette while the theme is worn.
+const paletteColors = (name: string): ModeColors => {
+  const p = BASE_THEMES.find((b) => b.name === name)!;
+  return { dark: p.dark, light: p.light };
+};
+
 export const THEME_PACKS: ThemePack[] = [
   {
     // The app's out-of-box look: Glass surface, Aurora scene, the default
@@ -929,6 +936,40 @@ export const THEME_PACKS: ThemePack[] = [
     font: "jetbrains",
     dark: { background: "#030805", foreground: "#c8f5d0", accentFrom: "#22c55e", accentTo: "#4ade80" },
     light: { background: "#e9f5ec", foreground: "#0b2a16", accentFrom: "#15803d", accentTo: "#166534" },
+  },
+  // Three looks for an office (#826), after the rest and never the default.
+  // Each is made for light first, with a dark side: a muted palette of #835
+  // on a solid card, over a still sheet of #836, in a plain face of #823.
+  // None carries a tune, so its tile shows the card it gives.
+  {
+    // A ledger's squared paper: pencil grey and white with quiet teal, Flat
+    // cards over Graph paper, in IBM Plex Sans, whose figures keep their
+    // columns.
+    name: "Ledger",
+    design: "flat",
+    scene: "graph",
+    font: "plex",
+    ...paletteColors("Pewter"),
+  },
+  {
+    // Headed paper: navy and brass on cool white, a rule across the top of
+    // each card (Stripe) on a sheet of Vellum, with headings in Source
+    // Serif 4 over Source Sans 3.
+    name: "Letterhead",
+    design: "stripe",
+    scene: "vellum",
+    font: "sourcesans",
+    headingFont: "sourceserif",
+    ...paletteColors("Navy"),
+  },
+  {
+    // A brown paper envelope: warm greige with mulberry, Flat cards on an
+    // even grain (Noise), in Inter.
+    name: "Envelope",
+    design: "flat",
+    scene: "noise",
+    font: "inter",
+    ...paletteColors("Taupe"),
   },
 ];
 

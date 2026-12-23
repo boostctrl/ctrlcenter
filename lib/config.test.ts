@@ -1,3 +1,4 @@
+import { THEME_PACKS } from "./theme";
 import { inspect } from "util";
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import fs from "fs/promises";
@@ -373,13 +374,14 @@ describe("what the read can't take (#885)", () => {
     await fs.writeFile(configPath, `${after}themes:\n  - { key: dusk, name: Dusk }\n`, "utf8");
     await config.updateSettings(settingsInput({ title: "Gallery" }));
     after = await fs.readFile(configPath, "utf8");
-    expect(after.trimEnd().endsWith("builtin: Terminal")).toBe(true);
+    const last = `builtin: ${THEME_PACKS.at(-1)!.name}`;
+    expect(after.trimEnd().endsWith(last)).toBe(true);
     await fs.writeFile(configPath, `${after}  - { key: mine, name: Mine, hidden: no }\n`, "utf8");
     expect((await config.unreadConfigEntries()).map((e) => e.what)).toContain('themes "mine"');
     await config.updateSettings(settingsInput({ title: "Again" }));
     after = await fs.readFile(configPath, "utf8");
     expect(after).toContain("title: Again");
-    expect(after).toContain("builtin: Terminal\n  - { key: mine, name: Mine, hidden: no }\n");
+    expect(after).toContain(`${last}\n  - { key: mine, name: Mine, hidden: no }\n`);
   });
 
   it("keeps rows alike sharing an id as they are, and a nested list's unread rows, through saves (#890)", async () => {
