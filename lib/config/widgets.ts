@@ -100,13 +100,17 @@ export async function saveWidget(widget: WidgetInstance): Promise<WidgetInstance
 // Create a widget of a type with a fresh id (the type, then a short random
 // suffix) and its defaults — the layout editor's add-widget palette (#303).
 // A feed card starts with one empty URL row to type into, as in Settings.
-export async function addWidget(type: WidgetType): Promise<WidgetInstance> {
+// `integration`: a tile already set to one, so a tile for none is never left
+// behind (#1186).
+export async function addWidget(type: WidgetType, integration?: string): Promise<WidgetInstance> {
   return mutate((config) => {
     let id = "";
     do id = `${type}-${randomUUID().slice(0, 8)}`;
     while (config.widgets.some((w) => w.id === id));
     const created = newInstance(type, id);
-    const widget = created.type === "feed" ? { ...created, urls: [""] } : created;
+    if (integration !== undefined && !config.integrations.some((i) => i.id === integration)) throw new InvalidWidgetsError("That integration isn't there any more");
+    const widget =
+      created.type === "feed" ? { ...created, urls: [""] } : created.type === "integration" && integration !== undefined ? { ...created, integration } : created;
     const parsed = widgetInstancesUpdateSchema.safeParse([...config.widgets, widget]);
     if (!parsed.success) throw new InvalidWidgetsError(parsed.error.issues[0]?.message ?? "Can't add that widget");
     config.widgets.push(widget);

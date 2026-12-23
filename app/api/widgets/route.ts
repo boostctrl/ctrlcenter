@@ -62,7 +62,7 @@ export async function PUT(request: NextRequest) {
 // the layout editor's palette (#303) — or a copy of one there is (#830,
 // `copyOf`, its id). Answers with the new instance; placing
 // it on a board is the editor's own layout save.
-const addSchema = z.object({ type: z.enum(WIDGET_IDS as unknown as [string, ...string[]]) });
+const addSchema = z.object({ type: z.enum(WIDGET_IDS as unknown as [string, ...string[]]), integration: z.string().min(1).max(64).optional() });
 const copySchema = z.object({ copyOf: z.string().min(1).max(64) });
 
 export async function POST(request: NextRequest) {
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(widgetForAdmin(made), { status: 201 });
     }
     if (!parsed.success) return NextResponse.json({ error: "Unknown widget type" }, { status: 400 });
-    return NextResponse.json(await addWidget(parsed.data.type as Parameters<typeof addWidget>[0]), { status: 201 });
+    return NextResponse.json(await addWidget(parsed.data.type as Parameters<typeof addWidget>[0], parsed.data.integration), { status: 201 });
   } catch (e) {
     if (e instanceof InvalidWidgetsError) return NextResponse.json({ error: e.message }, { status: 400 });
     throw e;
