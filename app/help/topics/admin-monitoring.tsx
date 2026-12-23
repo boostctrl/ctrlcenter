@@ -75,7 +75,9 @@ export function Checks() {
             calls, and down if a whole interval passes without it. A down
             one says why: <strong>No ping yet</strong> when none has come
             since CtrlCenter started, <strong>Ping overdue</strong> when the
-            last one is older than its interval and a minute.
+            last one is older than its interval and a minute. Monitors
+            and the app&apos;s own editor say when its last ping came and
+            when the next is due, to admins alone.
           </li>
           <li>
             <strong>TLS certificate.</strong> Reads the site&apos;s

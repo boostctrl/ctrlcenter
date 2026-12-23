@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type Group } from "@/lib/schema";
-import { CHECK_TYPES, DNS_PROBE_NAME, dnsNameProblem, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
+import { CHECK_TYPES, DNS_PROBE_NAME, dnsNameProblem, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType, pushWords } from "@/lib/status";
 import { DOCS_PLACES } from "@/lib/docs-site";
 import { DNS_REASONS, PING_REASONS, PORT_REFUSED } from "@/lib/check-failure";
 import { ChipGroup } from "@/components/ChipGroup";
@@ -16,6 +16,8 @@ import { Hint, SelectField, TextField, ToggleRow, controlClasses, fieldLabelClas
 import IconField from "../IconField";
 import { CopyUrlField, useOrigin } from "../CopyUrlField";
 import { AddressField, GroupField } from "../editor/fields";
+import { useNow } from "@/components/useNow";
+import { usePushReadings } from "./usePushReadings";
 import { expectForMode, isHttps, stateDetail, stateWord, watchesCert, type AppDraft } from "./appDraft";
 
 // The sections of an app's in-place editor (#585). Each edits the draft it
@@ -169,7 +171,9 @@ function pingNextStep(reason: string | undefined): string | null {
 // How the app stands now and how it has held up: the live state, and the
 // last 30 days as the status page draws them.
 function Uptime({ id, status, loaded, checkType }: { id: string; status: AppStatus | undefined; loaded: boolean; checkType: CheckType }) {
-  const { timezone, zoneTag } = useLocalePrefs();
+  const { timezone, zoneTag, timeFormat } = useLocalePrefs();
+  const ping = usePushReadings(checkType === "push")[id];
+  const now = useNow(60_000);
   const [history, setHistory] = useState<{ points: BarPoint[]; uptime: number | null; since: number | null } | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -206,6 +210,7 @@ function Uptime({ id, status, loaded, checkType }: { id: string; status: AppStat
           {history?.uptime != null ? `${history.uptime.toFixed(history.uptime === 100 ? 0 : 2)}% up over 30 days` : "Last 30 days"}
         </span>
       </div>
+      {ping && <p className="text-xs text-ink-60">{pushWords(ping, now, timezone, timeFormat)}</p>}
       {/* A name CtrlCenter's server can't resolve, though a browser may
           (#666). A DNS check's own failure is about the server it tests. */}
       {status && !status.up && status.reason && DNS_REASONS.has(status.reason) && checkType !== "dns" && (

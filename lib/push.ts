@@ -29,6 +29,23 @@ export function pingedSinceStart(appId: string): boolean {
   return state.last.has(appId);
 }
 
+// A push check's last ping, and when its job is to call next: its interval
+// after that. A minute past due it counts as down (lib/status-check.ts).
+export type PushReading = { last: number; due: number };
+
+// Those of the apps pinged since this process started, by id (#1192).
+export function pushReadings(
+  apps: readonly { id: string; monitor: boolean; checkType: string; interval?: number }[],
+  siteInterval: number
+): Record<string, PushReading> {
+  const out: Record<string, PushReading> = {};
+  for (const app of apps) {
+    const last = app.monitor && app.checkType === "push" ? state.last.get(app.id) : undefined;
+    if (last !== undefined) out[app.id] = { last, due: last + (app.interval ?? siteInterval) * 60_000 };
+  }
+  return out;
+}
+
 // When this process first checked an app: for one added while it runs,
 // about when it was added (#766).
 export function firstCheckedAt(appId: string, now = Date.now()): number {
