@@ -691,6 +691,29 @@ export function Boards() {
             when it doesn&apos;t reach the end of its row.
           </li>
           <li>
+            <strong>Several at once.</strong> Press more cards with{" "}
+            <Kbd>Shift</Kbd> or <Kbd>Ctrl</Kbd> held (<Kbd>Cmd</Kbd> on a
+            Mac), or <Kbd>Shift</Kbd>+<Kbd>Enter</Kbd> on each from the
+            keyboard. On a touch screen, select one, then{" "}
+            <strong>More → Select more</strong>, and press the others. Drag
+            one and they all land together, side by side in the order they
+            were in; a width like <strong>½</strong>, or an edge you drag, sets
+            them all the same, <strong>+</strong> and <strong>−</strong>{" "}
+            change each from its own size, and{" "}
+            <strong>Hide</strong> hides them all. <strong>Undo</strong> takes
+            it back in one go, and <Kbd>Esc</Kbd> deselects them.
+          </li>
+          <li>
+            <strong>Duplicate a card.</strong> <strong>More → Duplicate</strong>{" "}
+            puts a copy right after it, with the same settings and size: a
+            second calendar or notes card to change. The copy is a widget of
+            its own, so changing it leaves the first alone, and{" "}
+            <strong>Undo</strong> right after takes it away. Two calendars
+            on one board list a holiday or an announcement once between
+            them. A copied API
+            card doesn&apos;t send alerts until you turn them on.
+          </li>
+          <li>
             <strong>Explicit height.</strong> Making a card taller than its
             content gives it presence — the greeting and header card center
             in it, restoring the classic header — while a shorter height

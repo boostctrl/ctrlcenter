@@ -7,8 +7,8 @@ import type { CardDrag } from "./usePointerReorder";
 // The card being dragged (#312), floating under the pointer, slightly lifted:
 // a grid card at its own size (scaled down when it's big, so the preview
 // underneath stays visible), a tray widget as its chip. A portal, fixed to
-// the viewport; inert.
-export function DragGhost({ drag, label, node }: { drag: CardDrag; label: string; node: ReactNode }) {
+// the viewport; inert. `count`: how many go with it, itself among them (#830).
+export function DragGhost({ drag, label, count = 1, node }: { drag: CardDrag; label: string; count?: number; node: ReactNode }) {
   if (drag.from === null) {
     return createPortal(
       <div
@@ -34,6 +34,15 @@ export function DragGhost({ drag, label, node }: { drag: CardDrag; label: string
       }}
     >
       {node}
+      {count > 1 && (
+        <span
+          className="absolute bottom-full left-3 origin-bottom-left rounded-t-lg bg-violet-600 px-3 py-1 text-sm font-medium text-white"
+          // Read at any size the card is drawn at.
+          style={{ transform: `scale(${1 / scale})` }}
+        >
+          {count} cards
+        </span>
+      )}
     </div>,
     document.body
   );

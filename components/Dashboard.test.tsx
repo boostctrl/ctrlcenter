@@ -11,7 +11,7 @@ import type { HomeData } from "@/lib/widgets/data";
 
 const router = vi.hoisted(() => ({ push: () => {}, refresh: () => {}, replace: () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/" }));
-vi.mock("./admin/settingsApi", () => ({ saveBoardLayout: vi.fn(async () => {}), createWidget: vi.fn() }));
+vi.mock("./admin/settingsApi", () => ({ saveBoardLayout: vi.fn(async () => {}), createWidget: vi.fn(), duplicateWidget: vi.fn(), deleteWidget: vi.fn(async () => {}) }));
 
 const { default: Dashboard } = await import("./Dashboard");
 
@@ -439,5 +439,158 @@ describe("Favorites in the layout editor", () => {
     expect(link.textContent).toBe("Saving first…");
     // Before the save settles, and it leaves.
     cleanup();
+  });
+});
+
+// #830: several cards selected, and done to as one; and a card copied.
+describe("Dashboard's editor with several cards selected", () => {
+  const ids = ["a", "b", "c", "d"];
+  const data = {
+    ...DATA,
+    instances: Object.fromEntries(ids.map((id) => [id, { type: "notes", title: `Card ${id}`, content: id }])),
+    labels: Object.fromEntries(ids.map((id) => [id, `Card ${id}`])),
+  } as unknown as HomeData;
+  const rows = () => ids.map((id) => ({ id, type: "notes" as const, span: 6, hidden: false }));
+  const ui = (d: HomeData = data) => (
+    <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+      <EditModeProvider isAdmin initialEditing>
+        <CustomizeProvider>
+          <Dashboard boardId="home" isHome widgets={rows()} data={d} />
+        </CustomizeProvider>
+      </EditModeProvider>
+    </PrefsProvider>
+  );
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({ media: query, matches: query.includes("min-width"), addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+  });
+  // jsdom has no scrolling.
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = () => {};
+  });
+  const card = (id: string) => screen.getByRole("group", { name: `Card ${id}` });
+  const order = () => [...document.querySelectorAll("[data-widget-id]")].map((e) => e.getAttribute("data-widget-id")).join("");
+  const selected = () => [...document.querySelectorAll("[data-selected]")].map((e) => e.getAttribute("data-widget-id")).join("");
+  const spans = () => ids.map((id) => /lg:col-span-(\d+)/.exec(card(id).className)?.[1]);
+
+  it("adds with Shift, by mouse or keyboard, and moves them as one, one Undo for all", () => {
+    render(ui());
+    fireEvent.click(card("a"));
+    fireEvent.click(card("c"), { shiftKey: true });
+    expect(selected()).toBe("ac");
+    expect(screen.getAllByRole("toolbar", { name: "2 cards controls" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Move 2 cards later" }));
+    expect(order()).toBe("bdac");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(order()).toBe("abcd");
+    // The keyboard's way, and out again.
+    fireEvent.keyDown(card("d"), { key: "Enter", shiftKey: true });
+    expect(selected()).toBe("acd");
+    fireEvent.keyDown(card("d"), { key: "Enter", shiftKey: true });
+    expect(selected()).toBe("ac");
+    fireEvent.keyDown(card("a"), { key: "ArrowLeft" });
+    expect(order()).toBe("acbd");
+    // A plain press is one card again.
+    fireEvent.click(card("b"));
+    expect(selected()).toBe("b");
+  });
+
+  it("resizes and hides them together, each one Undo", () => {
+    render(ui());
+    fireEvent.click(card("a"));
+    fireEvent.click(card("b"), { metaKey: true });
+    fireEvent.click(screen.getByRole("button", { name: "Half" }));
+    expect(spans()).toEqual(["12", "12", "6", "6"]);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(spans()).toEqual(["6", "6", "6", "6"]);
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.getAllByRole("group", { name: /^Card/ })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getAllByRole("group", { name: /^Card/ })).toHaveLength(4);
+  });
+
+  it("selects several without a key to hold, from More", () => {
+    render(ui());
+    fireEvent.click(card("a"));
+    fireEvent.click(screen.getByRole("button", { name: "Select more" }));
+    fireEvent.click(card("b"));
+    fireEvent.click(card("d"));
+    expect(selected()).toBe("abd");
+    fireEvent.click(card("b"));
+    expect(selected()).toBe("ad");
+    fireEvent.click(screen.getByRole("button", { name: "Done selecting" }));
+    fireEvent.click(card("c"));
+    expect(selected()).toBe("c");
+  });
+
+  it("copies a card right after it, as large, and focuses the copy once it's drawn", async () => {
+    const { duplicateWidget } = await import("./admin/settingsApi");
+    vi.mocked(duplicateWidget).mockResolvedValue({ id: "e", type: "notes", title: "Card a", content: "a" });
+    const { rerender } = render(ui());
+    fireEvent.click(card("a"));
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    await act(async () => {});
+    expect(duplicateWidget).toHaveBeenCalledWith("a");
+    rerender(ui({ ...data, instances: { ...data.instances, e: { type: "notes", title: "Card a", content: "a" } }, labels: { ...data.labels, e: "Card a 2" } } as unknown as HomeData));
+    expect(order()).toBe("aebcd");
+    expect(selected()).toBe("e");
+    expect(document.activeElement?.getAttribute("data-widget-id")).toBe("e");
+  });
+
+  it("takes a copy away for good when it's undone, unless it's been configured", async () => {
+    const { duplicateWidget, deleteWidget } = await import("./admin/settingsApi");
+    vi.mocked(duplicateWidget).mockResolvedValue({ id: "e", type: "notes", title: "Card a", content: "a" });
+    vi.mocked(deleteWidget).mockClear();
+    render(ui({ ...data, instances: { ...data.instances, e: { type: "notes", title: "Card a", content: "a" } }, labels: { ...data.labels, e: "Card a 2" } } as unknown as HomeData));
+    fireEvent.click(card("a"));
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    await act(async () => {});
+    expect(order()).toBe("aebcd");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await act(async () => {});
+    expect(deleteWidget).toHaveBeenCalledExactlyOnceWith("e");
+    expect(order()).toBe("abcd");
+  });
+
+  it("steps each from its own size, sets them all the same by a width, and puts each back on Escape", () => {
+    render(ui());
+    fireEvent.click(card("a"));
+    fireEvent.click(screen.getByRole("button", { name: "Half" }));
+    fireEvent.click(card("b"), { shiftKey: true });
+    expect(screen.getByRole("toolbar", { name: "2 cards controls" }).textContent).toContain("Mixed");
+    fireEvent.click(screen.getByRole("button", { name: "Widen 2 cards" }));
+    expect(spans()).toEqual(["13", "7", "6", "6"]);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    // By the edge: one size for both, until Escape.
+    const edge = screen.getByRole("slider", { name: "2 cards width" });
+    fireEvent.pointerDown(edge, { button: 0, clientX: 0 });
+    fireEvent.pointerMove(edge, { clientX: 5 });
+    const [a, b] = spans();
+    expect(a).toBe(b);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(spans()).toEqual(["12", "6", "6", "6"]);
+    // b has the controls and is a quarter already: a is made one too.
+    fireEvent.click(screen.getByRole("button", { name: "A quarter" }));
+    expect(spans()).toEqual(["6", "6", "6", "6"]);
+  });
+
+  it("ends Select more with the selection", () => {
+    render(ui());
+    fireEvent.click(card("a"));
+    fireEvent.click(screen.getByRole("button", { name: "Select more" }));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(selected()).toBe("");
+    fireEvent.click(card("a"));
+    fireEvent.click(card("b"));
+    expect(selected()).toBe("b");
+  });
+
+  it("says why a card couldn't be copied", async () => {
+    const { duplicateWidget } = await import("./admin/settingsApi");
+    vi.mocked(duplicateWidget).mockRejectedValue(new Error("At most 64 widgets"));
+    render(ui());
+    fireEvent.click(card("a"));
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("At most 64 widgets");
+    expect(order()).toBe("abcd");
   });
 });

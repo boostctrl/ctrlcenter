@@ -154,19 +154,23 @@ export async function deleteBoardAndCards(id: string): Promise<string[]> {
 }
 
 // Add a widget of a type, with its defaults (the palette, #303).
-export async function createWidget(type: string): Promise<WidgetInstance> {
+export const createWidget = (type: string): Promise<WidgetInstance> => postWidget({ type }, "Couldn't add the widget");
+// A copy of a widget, with everything it's set to (#830).
+export const duplicateWidget = (id: string): Promise<WidgetInstance> => postWidget({ copyOf: id }, "Couldn't copy the widget");
+
+async function postWidget(body: { type: string } | { copyOf: string }, fallback: string): Promise<WidgetInstance> {
   let res: Response;
   try {
     res = await fetchWithReauth("/api/widgets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type }),
+      body: JSON.stringify(body),
     });
   } catch {
-    throw new Error("Couldn't add the widget");
+    throw new Error(fallback);
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(apiErrorMessage(data, "Couldn't add the widget"));
+  if (!res.ok) throw new Error(apiErrorMessage(data, fallback));
   return data as WidgetInstance;
 }
 

@@ -193,8 +193,9 @@ export function useUndoHistory<T>() {
 }
 
 // How a control deep in the editor brackets a pointer gesture so it lands as
-// one undo step. A no-op outside the editor.
-export type UndoGesture = { begin: () => void; end: () => void; group: (key: string) => void };
+// one undo step; `restore` puts back what there was as it began. A no-op
+// outside the editor.
+export type UndoGesture = { begin: () => void; end: () => void; group: (key: string) => void; restore?: () => void };
 const noop = () => {};
 export const UndoGestureContext = createContext<UndoGesture>({ begin: noop, end: noop, group: noop });
 export const useUndoGesture = () => useContext(UndoGestureContext);

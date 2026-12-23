@@ -9,6 +9,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { useRouter } from "next/navigation";
 import {
   GRID_COLUMNS,
+  MAX_WIDGET_HEIGHT,
+  MIN_WIDGET_HEIGHT,
+  WIDGET_HEIGHT_STEP,
   DEFAULT_UI_SCALE,
   DEFAULT_GRID_GAP,
   DEFAULT_TOP_GAP,
@@ -99,9 +102,14 @@ export function useLayoutEditor({
   // What Revert restores: the layout as it was when edit mode was entered (the
   // last-saved value would trail the debounced autosave by a beat).
   const entryRef = useRef(layout);
-  // The selected card (#313): only it shows its controls. Cleared on leaving
-  // edit mode.
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The selected cards (#313, several since #830), in the order they were
+  // picked: the last shows the controls, which are for them all. Cleared on
+  // leaving edit mode.
+  const [selection, setSelection] = useState<readonly string[]>([]);
+  const selectedId = selection.at(-1) ?? null;
+  const setSelectedId = useCallback((id: string | null) => setSelection(id === null ? [] : [id]), []);
+  // One more, or one fewer.
+  const toggleSelected = useCallback((id: string) => setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])), []);
   // Undo and redo. The stacks only grow through the editor's controls, so
   // clearing them when editing ends (see doneEditing — the mode's only exit)
   // is what keeps Ctrl+Z from reaching back into a finished session.
@@ -195,6 +203,11 @@ export function useLayoutEditor({
   // can reach those mid-drag (#432).
   const dragging = useRef(false);
   const { undo, redo } = history;
+  // Of several selected, one that's back in the tray is let go of: it would
+  // be sized and hidden with the others, unseen.
+  const keepShown = useCallback((l: EditableLayout) => {
+    setSelection((s) => (s.length > 1 ? s.filter((id) => l.sections.some((w) => w.id === id && !w.hidden)) : s));
+  }, []);
   const undoLast = useCallback(() => {
     if (dragging.current) return;
     const prev = undo(latestRef.current);
@@ -203,7 +216,8 @@ export function useLayoutEditor({
     dirtyRef.current = true;
     latestRef.current = prev;
     setLayout(prev);
-  }, [undo]);
+    keepShown(prev);
+  }, [undo, keepShown]);
   const redoLast = useCallback(() => {
     if (dragging.current) return;
     const next = redo(latestRef.current);
@@ -212,11 +226,13 @@ export function useLayoutEditor({
     dirtyRef.current = true;
     latestRef.current = next;
     setLayout(next);
-  }, [redo]);
+    keepShown(next);
+  }, [redo, keepShown]);
   // Revert and Reset are their own undo steps, so Ctrl+Z can take either
   // back.
   function revertLayout() {
     mutateLayout(entryRef.current);
+    keepShown(entryRef.current);
   }
   function resetLayout() {
     // The home board: the stock arrangement over the stock instances, with
@@ -249,14 +265,35 @@ export function useLayoutEditor({
     else delete rest[key];
     return rest;
   }
+  // A size, and Hide, go to every selected card when it's one of several
+  // (#830), as one change.
+  const editSelected = (key: string, edit: (w: LayoutWidget) => LayoutWidget) => {
+    const ids = selection.length > 1 && selection.includes(key) ? selection : [key];
+    mutateSections((sections) => sections.map((w) => (ids.includes(w.id) ? edit(w) : w)));
+  };
+  // Every selected card a step of its own up or down, so ones of different
+  // sizes stay different. `sizeOf` measures a card with no height set.
+  const stepSelected = (kind: "span" | "height", dir: 1 | -1, sizeOf: (id: string) => number) => {
+    const next = new Map(
+      selection.map((id) => {
+        const w = latestRef.current.sections.find((x) => x.id === id);
+        if (!w) return [id, {}];
+        if (kind === "span") return [id, { span: Math.min(GRID_COLUMNS, Math.max(1, w.span + dir)) }];
+        const from = (w.height ?? sizeOf(id)) / WIDGET_HEIGHT_STEP;
+        const to = (dir > 0 ? Math.floor(from + 0.01) + 1 : Math.ceil(from - 0.01) - 1) * WIDGET_HEIGHT_STEP;
+        return [id, { height: Math.min(MAX_WIDGET_HEIGHT, Math.max(MIN_WIDGET_HEIGHT, to)) }];
+      })
+    );
+    mutateSections((sections) => sections.map((w) => ({ ...w, ...next.get(w.id) })));
+  };
   const setWidgetSpan = (key: string, span: number) =>
-    editWidget(key, (w) => ({ ...w, span: Math.min(GRID_COLUMNS, Math.max(1, span)) }));
+    editSelected(key, (w) => ({ ...w, span: Math.min(GRID_COLUMNS, Math.max(1, span)) }));
   // Cards per row for the card-grid widgets; undefined returns to auto.
   const setWidgetCards = (key: string, cards: number | undefined) =>
     editWidget(key, (w) => withOptional(w, "cards", cards));
   // Explicit height (px) for any widget; undefined clears it back to auto.
   const setWidgetHeight = (key: string, height: number | undefined) =>
-    editWidget(key, (w) => withOptional(w, "height", height));
+    editSelected(key, (w) => withOptional(w, "height", height));
   // Extra space (px) on one side of a widget; undefined/0 clears that side. An
   // emptied `space` object is dropped so stored entries stay clean (like cards).
   const setWidgetSpace = (key: string, side: SpaceSide, value: number | undefined) =>
@@ -272,7 +309,10 @@ export function useLayoutEditor({
   const setScale = (next: number) => mutateLayout((prev) => ({ ...prev, scale: next }));
   const setGap = (next: number) => mutateLayout((prev) => ({ ...prev, gap: next }));
   const setTopGap = (next: number) => mutateLayout((prev) => ({ ...prev, topGap: next }));
-  const toggleWidgetHidden = (key: string) => editWidget(key, (w) => ({ ...w, hidden: !w.hidden }));
+  const toggleWidgetHidden = (key: string) => {
+    const hidden = !latestRef.current.sections.find((w) => w.id === key)?.hidden;
+    editSelected(key, (w) => ({ ...w, hidden }));
+  };
   // Toggle the section heading. Stored only when off (the key is dropped when
   // turning it back on) so entries stay clean, like `cards`.
   const toggleWidgetLabel = (key: string) =>
@@ -283,12 +323,20 @@ export function useLayoutEditor({
       return rest;
     });
   const { beginGesture, endGesture, group } = history;
+  const startRef = useRef<EditableLayout | null>(null);
   const gesture = useMemo(
     () => ({
       begin: () => {
         beginGesture();
         dragging.current = true;
+        startRef.current = latestRef.current;
         setGestureStart(latestRef.current);
+      },
+      restore: () => {
+        const start = startRef.current;
+        if (!start || latestRef.current === start) return;
+        latestRef.current = start;
+        setLayout(start);
       },
       end: () => {
         endGesture(latestRef.current);
@@ -319,7 +367,7 @@ export function useLayoutEditor({
       entryRef.current = without(entryRef.current);
       rewrite(without, next);
       setLayout(next);
-      setSelectedId((s) => (s === id ? null : s));
+      setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : s));
     },
     [rewrite]
   );
@@ -368,7 +416,7 @@ export function useLayoutEditor({
     // doesn't reopen the editor.
     if (window.location.search.includes("edit="))
       router.replace(window.location.pathname, { scroll: false });
-  }, [setEditing, router, clearHistory]);
+  }, [setEditing, router, clearHistory, setSelectedId]);
 
   // Editing hotkeys: Ctrl/Cmd+Z undoes the last layout change, and
   // Ctrl/Cmd+Shift+Z or Ctrl+Y redoes it — except in a text field, which
@@ -422,7 +470,7 @@ export function useLayoutEditor({
     }
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [editing, undoLast, redoLast, doneEditing, gridRef]);
+  }, [editing, undoLast, redoLast, doneEditing, gridRef, setSelectedId]);
 
   return {
     layout,
@@ -433,11 +481,14 @@ export function useLayoutEditor({
     gesture,
     dragging,
     selectedId,
+    selection,
     select: setSelectedId,
+    toggleSelected,
     doneEditing,
     revertLayout,
     resetLayout,
     mutateSections,
+    stepSelected,
     setWidgetSpan,
     setWidgetCards,
     setWidgetHeight,

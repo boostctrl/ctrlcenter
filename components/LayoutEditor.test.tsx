@@ -150,6 +150,8 @@ function frameProps(overrides: Partial<Parameters<typeof WidgetFrame>[0]> = {}) 
     previewClass: "",
     selected: false,
     onSelect: vi.fn(),
+    onAdding: vi.fn(),
+    onDuplicate: vi.fn(),
     onAnnounce: vi.fn(),
     onMove: vi.fn(),
     onSpan: vi.fn(),
@@ -348,7 +350,7 @@ describe("WidgetFrame", () => {
     expect(hint.getAttribute("aria-hidden")).toBe("true");
     expect(hint.className).toMatch(/(^|\s)hidden(\s|$)/);
     expect(hint.className).toContain("group-focus-visible/frame:flex");
-    expect(hint.textContent).toBe("Enter selectsEsc leaves the editor");
+    expect(hint.textContent).toBe("Enter selectsShift+Enter selects severalEsc leaves the editor");
     cleanup();
     const selected = frame({ selected: true }).card.querySelector("[data-key-hint]")!;
     expect(selected.textContent).toBe("Arrows moveShift+Arrows resizeEsc deselects");

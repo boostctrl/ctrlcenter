@@ -26,6 +26,15 @@ describe("describeChange", () => {
     expect(describeChange(base, at([...base.sections, w("todo")]), name)).toBe("Todo added");
     expect(describeChange(base, at(base.sections.slice(1)), name)).toBe("Clock removed");
   });
+  it("counts what was done to several at once (#830)", () => {
+    const four = at([w("a"), w("b"), w("c"), w("d")]);
+    expect(describeChange(four, at([w("a", { hidden: true }), w("b", { hidden: true }), w("c"), w("d")]), name)).toBe("2 cards hidden");
+    expect(describeChange(four, at([w("a", { span: 8 }), w("b", { span: 8 }), w("c"), w("d")]), name)).toBe("2 cards' width");
+    expect(describeChange(four, at([w("c"), w("d"), w("a"), w("b")]), name)).toBe("several cards' places");
+    // Three past one reads as the one's move, unless they're known to be selected.
+    expect(describeChange(four, at([w("b"), w("c"), w("d"), w("a")]), name)).toBe("A at position 4 of 4");
+    expect(describeChange(four, at([w("b"), w("c"), w("d"), w("a")]), name, undefined, ["b", "c", "d"])).toBe("3 cards' places");
+  });
   it("names a spacing or a scale, and says plainly what it can't name", () => {
     expect(describeChange(base, at(base.sections, { gap: 36 }), name)).toBe("card gap 36px");
     expect(describeChange(base, at(base.sections, { topGap: 48 }), name)).toBe("top gap 48px");

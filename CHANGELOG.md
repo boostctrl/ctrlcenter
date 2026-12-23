@@ -20,6 +20,7 @@ here.
 - **Times can read 21:00 rather than 9:00 PM** (#1225): choose a 24-hour clock for the site on General, and anyone can choose their own in Preferences. Every page, a kiosk and what's sent follow it. The clock cards can leave the seconds out. Nothing changes until you do.
 - **Fifteen more color palettes** (#835): quiet ones for an office, such as Steel and Navy, earthy ones such as Olive and Rust, and two in high contrast, Ink and Beacon. The builder's Colors tab sorts all 36 by kind. Small text is stronger in any pure black-and-white look.
 - **Start a board from a template** (#827): Media, Lab, Family or Office, with cards made and laid out from your own integrations, apps and bookmarks, ready to change in the layout editor. Your other boards stay as they are.
+- **Duplicate a card, and select several at once** (#830): in the layout editor, More has Duplicate, which puts a copy with the same settings right after a card. Shift-click others, or Select more on a touch screen, to move, resize or hide them together, undone in one go.
 
 ### Changed
 

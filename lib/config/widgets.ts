@@ -114,6 +114,28 @@ export async function addWidget(type: WidgetType): Promise<WidgetInstance> {
   });
 }
 
+// A copy of a widget under an id of its own (#830), with everything it's set
+// to, credentials included, which never leave the server for it. All but its
+// alerts: two of them on one address would each send every alert.
+export async function duplicateWidget(id: string): Promise<WidgetInstance | null> {
+  return mutate((config) => {
+    const from = config.widgets.find((w) => w.id === id);
+    if (!from) return null;
+    // Its password is the environment's, which that one alone may use.
+    if (from.type === "calendar" && from.id === ENV_CALENDAR_ID && from.username.trim() !== "" && from.password === "")
+      throw new InvalidWidgetsError("This calendar's password is in the environment (CTRLCENTER_CALDAV_PASS), which a copy can't use. Add a calendar, and give it its own.");
+    let fresh = "";
+    do fresh = `${from.type}-${randomUUID().slice(0, 8)}`;
+    while (config.widgets.some((w) => w.id === fresh));
+    const copy: WidgetInstance = { ...structuredClone(from), id: fresh };
+    if (copy.type === "api") delete copy.alerts;
+    const parsed = widgetInstancesUpdateSchemaFor(config.widgets).safeParse([...config.widgets, copy]);
+    if (!parsed.success) throw new InvalidWidgetsError(parsed.error.issues[0]?.message ?? "Can't copy that widget");
+    config.widgets.push(copy);
+    return copy;
+  });
+}
+
 // Where a calendar added by its address goes (#839): on the board asked
 // for, or with none asked for, the first board with a Calendar card waiting,
 // else the first board. On that board, a card waiting there takes it: one

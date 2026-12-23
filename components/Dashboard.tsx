@@ -32,7 +32,8 @@ import BoardsMenu, { type EditorBoard, type PackChoice } from "./BoardsMenu";
 import ViewAsVisitor from "./ViewAsVisitor";
 import { useViewingAs } from "./SiteHref";
 import { VISITOR_ID } from "@/lib/what-they-see";
-import { createWidget } from "./admin/settingsApi";
+import { createWidget, deleteWidget, duplicateWidget } from "./admin/settingsApi";
+import { gatherAt, stepTogether } from "./moveTogether";
 
 // The widget settings panel (#303) loads only when the admin opens it, so
 // visitors never download the editors.
@@ -182,11 +183,14 @@ export default function Dashboard({
     gesture,
     dragging,
     selectedId,
+    selection,
     select,
+    toggleSelected,
     doneEditing,
     revertLayout,
     resetLayout,
     mutateSections,
+    stepSelected,
     setWidgetSpan,
     setWidgetCards,
     setWidgetHeight,
@@ -212,7 +216,8 @@ export default function Dashboard({
     // What an Undo or Redo did, said as a move or a resize is (#1209).
     onHistory: (kind, before, after) => {
       hush();
-      announce(`${kind === "undo" ? "Undid" : "Redid"}: ${describeChange(before, after, labelFor, (w) => !w.hidden && !emptyIds.has(w.id))}`);
+      announce(`${kind === "undo" ? "Undid" : "Redid"}: ${describeChange(before, after, labelFor, (w) => !w.hidden && !emptyIds.has(w.id), selection)}`);
+      if (kind === "undo") dropCopies(after);
     },
   });
   // Moving cards by dragging them (#312): nothing changes until the drop.
@@ -221,8 +226,8 @@ export default function Dashboard({
     gridRef,
     trayRef,
     onMove: (id, from, to) => {
-      moveVisible(from, to);
-      select(id);
+      moveVisible(from, to, true);
+      if (!selection.includes(id)) select(id);
     },
     onHide: (id) => showOrHide(id),
     onPlace: (id, to) => placeFromTray(id, to),
@@ -327,11 +332,30 @@ export default function Dashboard({
   // visible indices. Tray widgets keep their slots in the stored order while
   // the visible ones permute through the remaining positions, so a one-step
   // move is always a visible change, never a silent swap with a tray widget.
-  function moveVisible(fromV: number, toV: number) {
+  // One of several selected takes the others with it (#830).
+  const isSelected = (w: LayoutWidget) => selection.includes(w.id);
+  const together = (w: LayoutWidget | undefined) => (w && isSelected(w) ? liveWidgets.filter(isSelected).length : 1);
+  // `dropped`: let go of there, and so there it goes, not a step along.
+  function moveVisible(fromV: number, toV: number, dropped = false) {
+    const count = together(liveWidgets[fromV]);
+    if (count > 1) {
+      const far = dropped || Math.abs(toV - fromV) > 1 && liveWidgets[toV] && !isSelected(liveWidgets[toV]);
+      const next = far ? gatherAt(liveWidgets, isSelected, fromV, toV) : stepTogether(liveWidgets, isSelected, toV < fromV ? -1 : 1);
+      const at = next.findIndex(isSelected) + 1;
+      if (next.every((w, i) => w === liveWidgets[i])) {
+        announce(`${count} cards are already at the ${toV < fromV ? "start" : "end"}`);
+        return;
+      }
+      announce(`${count} cards moved to positions ${at} to ${at + count - 1} of ${liveCells.length}`);
+      placeVisible(next);
+      return;
+    }
     if (toV < 0 || toV >= liveCells.length) return;
     announce(`${labelFor(liveWidgets[fromV])} moved to position ${toV + 1} of ${liveCells.length}`);
+    placeVisible(reorder(liveWidgets, fromV, toV));
+  }
+  function placeVisible(nextVisible: LayoutWidget[]) {
     const liveKeys = new Set(liveWidgets.map((w) => w.id));
-    const nextVisible = reorder(liveWidgets, fromV, toV);
     let vi = 0;
     mutateSections(
       layout.sections.map((w) =>
@@ -425,6 +449,7 @@ export default function Dashboard({
   useLiveTiles(editing || customizing ? null : livePace(layout.sections.filter((w) => !w.hidden).map((w) => w.type)), redraw);
   const [panelId, setPanelId] = useState<string | null>(null);
   const configure = (id: string) => {
+    copies.current.delete(id);
     setPanelId(id);
     select(id);
   };
@@ -465,6 +490,53 @@ export default function Dashboard({
     router.refresh();
     return null;
   }
+
+  // A copy of a card, right after it and as large (#830), selected in its
+  // place. Into the tray first, as an added one is, so Undo takes back the
+  // placement alone.
+  async function duplicate(id: string) {
+    const from = layout.sections.find((w) => w.id === id);
+    if (!from || copying) return;
+    let made;
+    setCopying(true);
+    try {
+      made = await duplicateWidget(id);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : "Couldn't copy the widget";
+      setCopyError({ id, why });
+      return;
+    } finally {
+      setCopying(false);
+    }
+    copies.current.add(made.id);
+    setCopyError(null);
+    const row: LayoutWidget = { ...from, id: made.id };
+    adoptWidget(row);
+    mutateSections((sections) => {
+      const rest = sections.filter((w) => w.id !== row.id);
+      rest.splice(rest.findIndex((w) => w.id === id) + 1, 0, { ...row, hidden: false });
+      return rest;
+    });
+    announce(`Copy of ${labelFor(from)} added after it`);
+    setAdding(false);
+    select(row.id);
+    setCopied(row.id);
+    router.refresh();
+  }
+  const [copying, setCopying] = useState(false);
+  // The copies made here and not configured since: one that Undo or Revert
+  // takes back is deleted, not left in every board's tray.
+  const copies = useRef(new Set<string>());
+  function dropCopies(after: { sections: LayoutWidget[] }) {
+    for (const w of after.sections) {
+      if (!w.hidden || !copies.current.delete(w.id)) continue;
+      // One that can't be deleted stays in the tray.
+      deleteWidget(w.id).then(() => forgetWidget(w.id), () => {});
+    }
+  }
+  const [copyError, setCopyError] = useState<{ id: string; why: string } | null>(null);
+  // The copy takes the focus once the page has what it shows.
+  const [copied, setCopied] = useState<string | null>(null);
 
   // A widget deleted from its settings panel (#318): off the page and out of
   // the undo history, with focus on the card that took its place (or the
@@ -514,6 +586,8 @@ export default function Dashboard({
     if (editedBefore.current === editing) return;
     editedBefore.current = editing;
     if (!editing) {
+      // What was made in an editing that's over stays.
+      copies.current.clear();
       focusSiteMenu();
       return;
     }
@@ -522,8 +596,35 @@ export default function Dashboard({
         document.querySelector<HTMLElement>("[data-widget-palette-button]")
     );
   }, [editing]);
-  function selectCard(id: string) {
-    if (id !== selectedId) announce(`${labelFor(layout.sections.find((w) => w.id === id)!)} selected`);
+  // Whether a plain press adds to the selection (#830), while there is one.
+  const [addingOn, setAdding] = useState(false);
+  const adding = addingOn && selection.length > 0;
+  // Escape and the rest leave none selected: the mode ends with them.
+  if (addingOn && selection.length === 0) setAdding(false);
+  function startAdding(on: boolean) {
+    setAdding(on);
+    if (on) announce("Press other cards to select them too");
+  }
+  // The size of each selected card: whether they differ, and what one with
+  // no height set measures.
+  const selectedLive = liveWidgets.filter(isSelected);
+  const mixed = {
+    span: selectedLive.some((w) => w.span !== selectedLive[0].span),
+    height: selectedLive.some((w) => w.height !== selectedLive[0].height),
+  };
+  const heightOf = (id: string) => gridRef.current?.querySelector(`[data-widget-id="${CSS.escape(id)}"] > [inert]`)?.getBoundingClientRect().height ?? 0;
+  function selectCard(id: string, add = false) {
+    const label = labelFor(layout.sections.find((w) => w.id === id)!);
+    if ((add || adding) && selection.length > 0) {
+      const on = !selection.includes(id);
+      const count = selection.length + (on ? 1 : -1);
+      announce(`${label} ${on ? "selected too" : "no longer selected"}, ${count} in all`);
+      if (count === 0) setAdding(false);
+      toggleSelected(id);
+      return;
+    }
+    if (id !== selectedId || selection.length > 1) announce(`${label} selected`);
+    setAdding(false);
     select(id);
   }
   // A click anywhere but a card, the editor bar or a dialog deselects.
@@ -532,6 +633,7 @@ export default function Dashboard({
     const onDown = (e: PointerEvent) => {
       const target = e.target as Element | null;
       if (target?.closest("[data-widget-id], [data-editor-keep], [role='alertdialog']")) return;
+      setAdding(false);
       select(null);
     };
     document.addEventListener("pointerdown", onDown);
@@ -550,6 +652,9 @@ export default function Dashboard({
     // A shown widget comes back selected, ready to place; a hidden one
     // leaves the selection.
     const wasHidden = layout.sections.find((w) => w.id === id)?.hidden;
+    const count = together(liveWidgets.find((w) => w.id === id));
+    if (count > 1) announce(`${count} cards hidden`);
+    setAdding(false);
     select(wasHidden ? id : null);
     toggleWidgetHidden(id);
     landingSeq.current += 1;
@@ -569,6 +674,14 @@ export default function Dashboard({
     const timer = window.setTimeout(() => setLanded(null), 1600);
     return () => window.clearTimeout(timer);
   }, [landed]);
+  // A copy just made (#830) lands as a shown one does.
+  const copyDrawn = copied !== null && data.instances[copied] !== undefined;
+  useEffect(() => {
+    if (!copied || !copyDrawn) return;
+    landingSeq.current += 1;
+    setLanded({ id: copied, seq: landingSeq.current });
+    setCopied(null);
+  }, [copied, copyDrawn]);
 
   return (
     <UndoGestureContext.Provider value={gesture}>
@@ -698,8 +811,18 @@ export default function Dashboard({
               onToggleLabel={toggleWidgetLabel}
               onConfigure={configure}
               landed={landed?.id === widget.id}
-              selected={selectedId === widget.id}
+              selected={isSelected(widget)}
+              together={together(widget)}
+              lead={selectedId === widget.id}
+              adding={adding}
+              onAdding={startAdding}
+              mixed={selection.length > 1 ? mixed : undefined}
+              onStep={(kind, dir) => stepSelected(kind, dir, heightOf)}
+              copying={copying}
               onSelect={selectCard}
+              onDuplicate={(id) => void duplicate(id)}
+              cantCopy={full?.[widget.type]}
+              problem={copyError?.id === widget.id ? copyError.why : undefined}
               onAnnounce={announce}
               onGrab={(e) => pointer.begin(e, widget.id, vIndex)}
               clickEndsDrag={pointer.clickEndsDrag}
@@ -843,7 +966,7 @@ export default function Dashboard({
       )}
 
       {cardDrag && draggedCell && (
-        <DragGhost drag={cardDrag} label={labelFor(draggedCell.widget)} node={draggedCell.node} />
+        <DragGhost drag={cardDrag} label={labelFor(draggedCell.widget)} count={cardDrag.from === null ? 1 : together(draggedCell.widget)} node={draggedCell.node} />
       )}
 
       {!editing && !hasAnyContent && !forOthers && (
@@ -881,10 +1004,10 @@ export default function Dashboard({
       {editing && (
         <div className="sr-only">
           <p id="layout-yours-help">Your own: each person has theirs.</p>
-          <p id="layout-card-help">Press Enter to select this widget, or Escape to leave the editor.</p>
+          <p id="layout-card-help">Press Enter to select this widget, Shift with Enter to select it beside others, or Escape to leave the editor.</p>
           <p id="layout-selected-help">
             Selected. Arrow keys move it, Shift with the arrow keys resizes it,
-            and Escape deselects it. Its controls follow.
+            and Escape deselects it, with any others selected. Its controls follow.
           </p>
           <p id="layout-selected-sizeless-help">Selected. Arrow keys move it, and Escape deselects it. Its controls follow.</p>
         </div>
@@ -912,7 +1035,10 @@ export default function Dashboard({
             onUndo={undoLast}
             canRedo={canRedo}
             onRedo={redoLast}
-            onRevert={revertLayout}
+            onRevert={() => {
+              revertLayout();
+              dropCopies({ sections: layout.sections.map((w) => (copies.current.has(w.id) ? { ...w, hidden: true } : w)) });
+            }}
             onReset={resetLayout}
             resetsToEmpty={!isHome}
             onDone={doneEditing}

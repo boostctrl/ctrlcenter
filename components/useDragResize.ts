@@ -193,8 +193,12 @@ export function useDragResize({
     const key = (ev: KeyboardEvent) => {
       if (ev.key !== "Escape") return;
       ev.preventDefault();
-      if (curSpan !== span) onSpan(span);
-      if (curHeight !== height) onHeight(height);
+      // Each card its own size, where several were sized together (#830).
+      if (gesture.restore) gesture.restore();
+      else {
+        if (curSpan !== span) onSpan(span);
+        if (curHeight !== height) onHeight(height);
+      }
       up();
     };
     const up = () => {

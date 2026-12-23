@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   InvalidWidgetsError,
   addWidget,
+  duplicateWidget,
   readConfigInternal,
   replaceWidgets,
   restoreWidgets,
@@ -58,17 +59,27 @@ export async function PUT(request: NextRequest) {
 }
 
 // Admin-only: add one widget of a type, with its defaults and a fresh id —
-// the layout editor's palette (#303). Answers with the new instance; placing
+// the layout editor's palette (#303) — or a copy of one there is (#830,
+// `copyOf`, its id). Answers with the new instance; placing
 // it on a board is the editor's own layout save.
 const addSchema = z.object({ type: z.enum(WIDGET_IDS as unknown as [string, ...string[]]) });
+const copySchema = z.object({ copyOf: z.string().min(1).max(64) });
 
 export async function POST(request: NextRequest) {
   if (!(await isAdminRequest(request))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const parsed = addSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Unknown widget type" }, { status: 400 });
+  const body = await request.json().catch(() => null);
+  const copy = copySchema.safeParse(body);
+  const parsed = addSchema.safeParse(body);
+  if (!copy.success && !parsed.success) return NextResponse.json({ error: "Unknown widget type" }, { status: 400 });
   try {
+    if (copy.success) {
+      const made = await duplicateWidget(copy.data.copyOf);
+      if (!made) return NextResponse.json({ error: "No such widget" }, { status: 404 });
+      return NextResponse.json(widgetForAdmin(made), { status: 201 });
+    }
+    if (!parsed.success) return NextResponse.json({ error: "Unknown widget type" }, { status: 400 });
     return NextResponse.json(await addWidget(parsed.data.type as Parameters<typeof addWidget>[0]), { status: 201 });
   } catch (e) {
     if (e instanceof InvalidWidgetsError) return NextResponse.json({ error: e.message }, { status: 400 });
