@@ -45,6 +45,7 @@ here.
 - **A push check says when it was last pinged and when the next is due** (#1192), on Monitors and in the app's editor. Only admins see it.
 - **Four card designs look more like their names** (#834): Paper is a finely lined sheet, Clay is chunkier, Emboss stands out on a dark page, and Minimal is only a hairline in light mode too. A theme that uses one changes with it.
 - **Addresses and error codes are shown only to those who can use them**: on the Status page's list, only admins see the address checked (#1190), and a tile's status dot gives a signed-out visitor plain words, such as "Not working" (#1191).
+- **An app's history marks where its check changed** (#1196): change what a check asks, such as its address or its kind, and the app's charts draw a line there. The uptime and average count from it, so an old mistake no longer drags them down. The old results are kept.
 - **A board with nothing on it yet is only the admins' to see** (#1193): it joins everyone else's menu, and opens for them, once it has a card on show.
 
 ### Fixed

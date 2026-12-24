@@ -28,6 +28,11 @@ vi.mock("./status-check", () => ({
     return { up: true, status: 200, ms: 5 };
   }),
 }));
+// Its apps have no address, which a real one always does.
+vi.mock("./status", async (original) => ({
+  ...(await original<typeof import("./status")>()),
+  checkQuestion: (app: { id: string }) => app.id,
+}));
 vi.mock("./status-history", () => ({
   loadHistory: vi.fn(async () => {}),
   openOutageStarts: vi.fn((ids: string[]) => new Map<string, number>(outageStarts.filter(([id]) => ids.includes(id)))),
@@ -35,6 +40,7 @@ vi.mock("./status-history", () => ({
     calls.push("prior");
     return new Map();
   }),
+  noteChecks: vi.fn(),
   recordResults: vi.fn(() => calls.push("record")),
   pruneHistory: vi.fn((ids: string[]) => calls.push(`prune:${ids.join(",")}`)),
   flush: vi.fn(async () => calls.push("flush")),

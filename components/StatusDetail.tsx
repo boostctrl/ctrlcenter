@@ -16,10 +16,12 @@ import {
   relativeTime,
   downDuration,
   instantLabel,
+  SplitBar,
+  changedBars,
 } from "./StatusTimeline";
 import {
   isOutage,  formatBarLabel,
-  formatSince,
+  countsFrom,
   CHECK_TYPES,
   STATUS_RANGES,
   STATUS_RANGE_MS,
@@ -32,6 +34,7 @@ import {
   type UptimeWindows,
   type LatencyWindows,
   type OutageEntry,
+  type BarPoint,
   inPlainWords,
   reasonInPlainWords,
   DNS_PROBE_NAME,
@@ -64,47 +67,47 @@ function LatencyChart({
   zoneTag,
   range,
 }: {
-  points: { at: string; ms: number | null }[];
+  points: BarPoint[];
   timeZone: string;
   zoneTag: string;
   range: StatusRangeKey;
 }) {
   const { timeFormat } = useLocalePrefs();
-  const withMs = points.filter(
-    (p): p is { at: string; ms: number } => p.ms != null
-  );
-  if (withMs.length === 0) {
+  // Those from before a change in a bar too (#1196), which are drawn in it.
+  const all = points.flatMap((p) => [p.ms, p.before?.ms ?? null]).filter((ms) => ms !== null);
+  if (all.length === 0) {
     return <p className="text-sm text-ink-40">No response-time samples yet.</p>;
   }
-  const max = Math.max(...withMs.map((p) => p.ms));
+  const max = Math.max(...all);
   const bucketMs = STATUS_RANGE_MS[range] / points.length;
   const rangeLabel = STATUS_RANGES.find((r) => r.key === range)?.label ?? "";
+  const column = (ms: number | null, key?: string, title?: string) => (
+    <span
+      key={key}
+      title={title}
+      className={`min-w-0 flex-1 rounded-t-sm ${
+        ms == null ? "self-stretch bg-fg/[0.04]" : "bg-gradient-to-t from-[var(--accent-from)] to-[var(--accent-to)] opacity-70"
+      }`}
+      style={ms == null ? undefined : { height: `${Math.max(4, (ms / max) * 100)}%` }}
+    />
+  );
   return (
     <div
       role="img"
       aria-label={`${rangeLabel} response-time chart: peaks at ${max} ms`}
       className="flex h-24 items-end gap-px sm:gap-[3px]"
     >
-      {points.map((p, i) => (
-        <span
-          key={`${p.at}-${i}`}
-          title={
-            p.ms == null
-              ? `${formatBarLabel(p.at, timeZone, bucketMs, zoneTag, undefined, timeFormat)}: no samples`
-              : `${formatBarLabel(p.at, timeZone, bucketMs, zoneTag, undefined, timeFormat)}: avg ${p.ms}ms`
-          }
-          className={`min-w-0 flex-1 rounded-t-sm ${
-            p.ms == null
-              ? "self-stretch bg-fg/[0.04]"
-              : "bg-gradient-to-t from-[var(--accent-from)] to-[var(--accent-to)] opacity-70"
-          }`}
-          style={
-            p.ms == null
-              ? undefined
-              : { height: `${Math.max(4, (p.ms / max) * 100)}%` }
-          }
-        />
-      ))}
+      {points.map((p, i) => {
+        const label = formatBarLabel(p.at, timeZone, bucketMs, zoneTag, undefined, timeFormat);
+        const words = (ms: number | null) => (ms == null ? "no samples" : `avg ${ms}ms`);
+        return p.before ? (
+          <span key={`${p.at}-${i}`} title={`${label}: ${words(p.ms)} · check changed, ${words(p.before.ms)} before`} className="relative flex min-w-0 flex-1 items-end self-stretch">
+            <SplitBar line="inset-y-0" before={column(p.before.ms)} after={column(p.ms)} />
+          </span>
+        ) : (
+          column(p.ms, `${p.at}-${i}`, `${label}: ${words(p.ms)}`)
+        );
+      })}
     </div>
   );
 }
@@ -306,6 +309,8 @@ export default function StatusDetail({
 
   const uptime = detail ? detail.uptime[range as keyof UptimeWindows] : null;
   const series = detail?.series[range] ?? [];
+  const changed = changedBars(series);
+  const changedAt = series[changed.at(-1) ?? -1]?.changed;
   const outageStart =
     live && isOutage(live) && detail?.downSince != null ? detail.downSince : null;
   const dur = outageStart != null ? downDuration(outageStart, now) : null;
@@ -397,13 +402,7 @@ export default function StatusDetail({
         {STATUS_RANGES.map((r) => {
           const pct = detail ? detail.uptime[r.key as keyof UptimeWindows] : null;
           const lat = detail ? detail.latency[r.key as keyof LatencyWindows] : null;
-          const since =
-            detail &&
-            detail.since != null &&
-            detail.since - (now - STATUS_RANGE_MS[r.key]) >
-              STATUS_RANGE_MS[r.key] * 0.05
-              ? detail.since
-              : null;
+          const from = detail ? countsFrom(detail, r.key, now, timezone, zoneTag, timeFormat) : null;
           return (
             <div key={r.key} className="glass-card px-4 py-3">
               <p className="text-xs text-ink-45">{r.label}</p>
@@ -413,11 +412,7 @@ export default function StatusDetail({
               <p className="text-xs text-ink-45 tabular-nums">
                 {lat ? `avg ${lat.avg}\u00a0ms · max ${lat.max}\u00a0ms` : " "}
               </p>
-              {since != null && (
-                <p className="text-xs text-ink-45">
-                  since {formatSince(since, timezone, r.key, zoneTag, timeFormat)}
-                </p>
-              )}
+              {from && <p className="text-xs text-ink-45">{from}</p>}
             </div>
           );
         })}
@@ -448,6 +443,12 @@ export default function StatusDetail({
           />
         ) : (
           <p className="text-sm text-ink-40">No recorded history yet.</p>
+        )}
+        {/* What the line is (#1196). */}
+        {changedAt !== undefined && (
+          <p className="text-xs text-ink-55">
+            {changed.length > 1 ? "Each line is where its check changed, the last" : "The line is where its check last changed,"} {instantLabel(changedAt, timezone, zoneTag, timeFormat)}. The figures count from there.
+          </p>
         )}
       </div>
 

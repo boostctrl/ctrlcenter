@@ -8,6 +8,7 @@ export {
   hasHistory,
   priorDownStreaks,
   recordResults,
+  noteChecks,
   pruneHistory,
   PRUNE_GRACE_MS,
   flush,

@@ -95,6 +95,13 @@ export function Checks() {
           days.
         </P>
         <P>
+          Change what an app&apos;s check asks (its kind, address, port, or
+          what it looks for) and its history marks it. The old results stay,
+          the charts draw a line where it changed, and the uptime and the
+          average response time count from there. Under them it says{" "}
+          <em>check changed</em> and when.
+        </P>
+        <P>
           Every app is checked on the interval set in{" "}
           <strong>Admin → Monitors</strong>, which also lists every
           app&apos;s check in one table: how it is checked, what counts as

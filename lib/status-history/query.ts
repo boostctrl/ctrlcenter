@@ -1,7 +1,7 @@
 // The uptime history's read side (#290 split): the /api/status/history
 // payloads, aggregated from the store at request time.
 import { TIMELINE_BARS, DETAIL_BARS, CARD_BARS, cardRange } from "../status";
-import type { StatusHistory, AppHistory, AppDetail, OutageEntry, CardRangeKey, StatusUptime } from "../status";
+import type { StatusHistory, AppHistory, AppDetail, OutageEntry, CardRangeKey, StatusUptime, BarPoint, UptimeBar } from "../status";
 import {
   DAY_MS,
   HOUR_MS,
@@ -21,8 +21,12 @@ import {
   dayAlignedEdges,
   oldestSampleMs,
   extractOutages,
+  type sinceCheckChanged,
+  stretches,
+  barsByCheck,
+  type CheckChange,
 } from "./aggregate";
-import { appData, currentOutageReason, currentOutageStart, recordedOutages } from "./store";
+import { appData, checkChanges, currentOutageReason, currentOutageStart, recordedOutages } from "./store";
 
 // The 30d and 90d strips' bar edges: the visitor's calendar days (#401), the
 // last bar being today so far. They depend only on the request, so a payload
@@ -60,27 +64,34 @@ function appHistory(
   // instant, which the client shows as a time range like the 24h bars.
   const dayLabel = (days: number) => (bars <= days ? dayAt : minuteStr);
   const { buckets, readings } = appData(id);
+  const changes = checkChanges(id);
+  // The figures count from the last change to its check (#1196), and each bar
+  // is one check's.
+  const parts = stretches(buckets, readings, changes);
+  const counted = parts[changes.length];
+  const even = (ms: number) => Array.from({ length: bars + 1 }, (_, i) => now - ms + (i * ms) / bars);
   return {
     id,
     uptime: {
-      h1: recentPct(readings, recentSince),
-      ...dayWindows(buckets, nowHour),
+      h1: recentPct(counted.readings, recentSince),
+      ...dayWindows(counted.buckets, nowHour),
     },
     // Latency windows parallel to `uptime`: h1 from the recent ring over the
     // same RECENT_VIEW_MS window, the day scales from the hourly buckets.
     latency: {
-      h1: recentLatency(readings, recentSince),
-      ...latencyDayWindows(buckets, nowHour),
+      h1: recentLatency(counted.readings, recentSince),
+      ...latencyDayWindows(counted.buckets, nowHour),
     },
     series: {
-      h1: fixedBarsFromReadings(readings, recentSince, now, bars, holdMs),
-      d1: fixedBarsFromBuckets(buckets, now - DAY_MS, now, bars, minuteStr),
-      d30: barsFromBuckets(buckets, dayEdges.d30, dayLabel(30)),
-      d90: barsFromBuckets(buckets, dayEdges.d90, dayLabel(90)),
+      h1: barsByCheck(parts, changes, even(RECENT_VIEW_MS), (p) => fixedBarsFromReadings(p.readings, recentSince, now, bars, holdMs)),
+      d1: barsByCheck(parts, changes, even(DAY_MS), (p) => fixedBarsFromBuckets(p.buckets, now - DAY_MS, now, bars, minuteStr)),
+      d30: barsByCheck(parts, changes, dayEdges.d30, (p) => barsFromBuckets(p.buckets, dayEdges.d30, dayLabel(30))),
+      d90: barsByCheck(parts, changes, dayEdges.d90, (p) => barsFromBuckets(p.buckets, dayEdges.d90, dayLabel(90))),
     },
     // How far back this app's data actually reaches, so the client can flag an
     // uptime % that covers less range than its toggle claims (see AppHistory).
     since: oldestSampleMs(buckets, readings),
+    changed: changes.at(-1)?.at ?? null,
     // Start of this app's current outage as the poller sees it, or null when
     // it was up at the last poll — the page turns this into "Down for 23m".
     downSince: currentOutageStart(id),
@@ -106,6 +117,15 @@ export function getHistory(
   };
 }
 
+// Since when what's counted reaches: from the change, as the Status page says,
+// not the first check after it, which came a moment later.
+function countedSince({ buckets, readings }: ReturnType<typeof sinceCheckChanged>, change: CheckChange | undefined): number | null {
+  const oldest = oldestSampleMs(buckets, readings);
+  return oldest !== null && change ? change.at : oldest;
+}
+
+const barOf = (b: Pick<BarPoint, "uptime" | "maint">): UptimeBar => (b.maint ? "maint" : b.uptime === null ? null : Math.round(b.uptime * 10) / 10);
+
 // One window for a board's status card (#1227). The bars start and end on the
 // hour, so over a day each is one hour's checks, and the one it is now is
 // the last.
@@ -121,12 +141,19 @@ export function getUptime(ids: string[], range: CardRangeKey): StatusUptime {
     barMs,
     apps: ids.map((id) => {
       const { buckets, readings } = appData(id);
+      const changes = checkChanges(id);
+      const change = changes.at(-1);
+      const parts = stretches(buckets, readings, changes);
+      const counted = parts[changes.length];
+      const points = barsByCheck(parts, changes, edges, (p) => barsFromBuckets(p.buckets, edges, minuteStr));
+      const changed = points.flatMap((p, i) => (p.before ? [{ bar: i, before: barOf(p.before) }] : []));
       return {
         id,
         // The Status page's own figure for the same window.
-        uptime: uptimePct(buckets, nowHour - ms / HOUR_MS),
-        since: oldestSampleMs(buckets, readings),
-        bars: barsFromBuckets(buckets, edges, minuteStr).map((b) => (b.maint ? "maint" : b.uptime === null ? null : Math.round(b.uptime * 10) / 10)),
+        uptime: uptimePct(counted.buckets, nowHour - ms / HOUR_MS),
+        since: countedSince(counted, change),
+        ...(changed.length > 0 ? { changed } : {}),
+        bars: points.map(barOf),
       };
     }),
   };

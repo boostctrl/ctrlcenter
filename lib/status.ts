@@ -3,6 +3,7 @@
 // dashboard health pill, and the /status page all consume it.
 
 import { daysBetween, formatInZone, formatRangeInZone, isValidTimeZone, timeOpts, withZone, type TimeFormat } from "./datetime";
+import { addressPort, checkPort } from "./check-port";
 import type { AppItem } from "./schema";
 
 // One app's reachability: `up` is false only on a network error or timeout (a
@@ -56,6 +57,38 @@ export function checkSignature(
     ...(app.dnsName?.trim() ? [app.dnsName.trim()] : []),
     app.certWarnDays,
   ]);
+}
+
+// What a check asks, as a string: another one means its results from before
+// answer another question, which the history marks (#1196). Only what its
+// kind of check uses, so a new certificate warning, or a keyword kept from a
+// check since switched, changes nothing. It's stored (hashed) between runs,
+// so a new part goes in only when it's set: otherwise an upgrade would mark
+// every app.
+export function checkQuestion(
+  app: Pick<AppItem, "url"> & Partial<Pick<AppItem, "expectStatus" | "checkType" | "port" | "keyword" | "jsonQuery" | "dnsName">>
+): string {
+  const type = app.checkType ?? "http";
+  // As the check reads them: a slash or a space more asks the same thing.
+  if (type === "push") return JSON.stringify([type]);
+  if (type === "http" || type === "keyword" || type === "json") {
+    const looksFor = type === "keyword" ? app.keyword?.trim().toLowerCase() : type === "json" ? app.jsonQuery?.trim() : "";
+    let url = app.url.trim();
+    try {
+      url = new URL(url).href;
+    } catch {
+      // Not an address: as it's written.
+    }
+    return JSON.stringify([type, url, (app.expectStatus ?? "").trim(), looksFor ?? ""]);
+  }
+  let host = app.url.trim();
+  try {
+    host = new URL(host).hostname;
+  } catch {
+    // Not an address: as it's written.
+  }
+  const name = type === "dns" ? (app.dnsName ?? "").trim() : "";
+  return JSON.stringify([type, host, checkPort(type, app.port, addressPort(app.url)), ...(name ? [name] : [])]);
 }
 
 // A real outage: down and not under maintenance.
@@ -283,7 +316,7 @@ export const DETAIL_BARS = 90;
 // status-history/aggregate.ts.
 // `maint` marks a bar that holds maintenance downtime (#293) and no real
 // downtime: it's drawn in a neutral colour rather than by its uptime.
-export type BarPoint = { at: string; uptime: number | null; ms: number | null; maint?: boolean };
+export type BarPoint = { at: string; uptime: number | null; ms: number | null; maint?: boolean; changed?: number; before?: Pick<BarPoint, "uptime" | "ms" | "maint"> };
 
 // Format a BarPoint's `at` for the timeline tooltip in the visitor's time zone,
 // so the status page reads in the same zone as the rest of the app instead of
@@ -391,21 +424,29 @@ export function timelineSummary(
   format: TimeFormat = "12h"
 ): string {
   const rangeLabel = STATUS_RANGES.find((r) => r.key === range)?.label ?? "";
+  const last = points.findLastIndex((p) => p.changed !== undefined);
+  const change = last >= 0 ? `, check changed ${withZone(formatInZone(new Date(points[last].changed!), timeZone, { month: "short", day: "numeric", ...timeOpts(format) }), tag)}` : "";
   const withData = points.filter(
     (p): p is BarPoint & { uptime: number } => p.uptime != null
   );
   if (withData.length === 0) {
-    return `${rangeLabel} uptime timeline: no data yet`;
+    return `${rangeLabel} uptime timeline: ${last >= 0 ? "no uptime yet" : "no data yet"}${change}`;
   }
-  const avg = withData.reduce((sum, p) => sum + p.uptime, 0) / withData.length;
+  // Since its check last changed (#1196), as the figure is.
+  const after = withData.filter((p) => points.indexOf(p) >= last);
+  const read = last >= 0 ? after : withData;
+  if (read.length === 0) return `${rangeLabel} uptime timeline: no uptime yet${change}`;
+  const avg = read.reduce((sum, p) => sum + p.uptime, 0) / read.length;
   const pct = windowPct ?? avg;
-  const worst = withData.reduce((w, p) => (p.uptime < w.uptime ? p : w));
+  const worst = read.reduce((w, p) => (p.uptime < w.uptime ? p : w));
   // Bucket width from the strip actually given: the row strips are
   // TIMELINE_BARS long but the detail page's large graph is DETAIL_BARS, and
   // the worst-bucket callout must span what its bar really covers.
   const bucketMs = STATUS_RANGE_MS[range] / points.length;
+  // Never missed since: no bar is the worst.
+  if (last >= 0 && worst.uptime === 100) return `${rangeLabel} uptime timeline: ${uptimeWords(pct)} up${change}`;
   const worstLabel = formatBarLabel(worst.at, timeZone, bucketMs, tag, within, format);
-  return `${rangeLabel} uptime timeline: ${uptimeWords(pct)} up, worst ${worstLabel} at ${uptimeWords(worst.uptime)} up`;
+  return `${rangeLabel} uptime timeline: ${uptimeWords(pct)} up, worst ${worstLabel} at ${uptimeWords(worst.uptime)} up${change}`;
 }
 
 // An uptime as it's written, to a tenth: "99.2%". 100% is only for an app
@@ -435,6 +476,25 @@ export function formatSince(
   return formatInZone(new Date(sinceMs), timeZone, { month: "short", day: "numeric" });
 }
 
+// What an app's figures for a range count from, when that's later than the
+// range begins: "check changed Dec 24", where what its check asks changed in
+// it (#1196), or "since Dec 24", where its history is more than a twentieth
+// short of it (#112). Null when they cover the range.
+export function countsFrom(
+  h: Pick<AppHistory, "since" | "changed">,
+  range: StatusRangeKey,
+  now: number,
+  timeZone: string,
+  tag = "",
+  format: TimeFormat = "12h"
+): string | null {
+  const start = now - STATUS_RANGE_MS[range];
+  // The time and its AM kept together, as a phone's tile is narrow.
+  const say = (at: number) => formatSince(at, timeZone, range, tag, format).replace(/ (?=[AP]M\b)/, "\u00a0");
+  if (h.changed != null && h.changed > start) return `check changed ${say(h.changed)}`;
+  return h.since != null && h.since - start > STATUS_RANGE_MS[range] * 0.05 ? `since ${say(h.since)}` : null;
+}
+
 export type AppHistory = {
   id: string;
   uptime: UptimeWindows;
@@ -454,6 +514,10 @@ export type AppHistory = {
   // days behind it, claiming a window it doesn't cover. See oldestSampleMs in
   // status-history/aggregate.ts.
   since: number | null;
+  // When what its check asks last changed (#1196), or null when it hasn't in
+  // the history kept: the uptime and latency count from then, while `series`
+  // has every result.
+  changed: number | null;
   // Epoch ms of the poller-observed start of the app's *current* outage, or null
   // when the app was up at the last poll. The row's live dot and detail come
   // from the on-demand /api/status check while the strip and uptime % come from
@@ -475,7 +539,9 @@ export type StatusHistory = { generatedAt: number; apps: AppHistory[] };
 // "maint" for maintenance and no real downtime. The bars run from `from`,
 // `barMs` each, the last one the hour it is now.
 export type UptimeBar = number | null | "maint";
-export type AppUptime = { id: string; uptime: number | null; since: number | null; bars: UptimeBar[] };
+// `changed`: the bars its check changed in (#1196), each with what it read
+// before that; `uptime` and `since` count from the last change.
+export type AppUptime = { id: string; uptime: number | null; since: number | null; bars: UptimeBar[]; changed?: { bar: number; before: UptimeBar }[] };
 export type StatusUptime = { range: CardRangeKey; from: number; barMs: number; apps: AppUptime[] };
 
 // One entry in the detail page's outage log: a period the recorded history

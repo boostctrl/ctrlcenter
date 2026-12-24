@@ -79,7 +79,10 @@ function StatusList({ apps, title, range, showTitle }: { apps: Listed[]; title: 
     formatSince(at, timezone, daysBetween(now, at, timezone) === 0 ? "h1" : "d1", zoneTag, timeFormat).replace(/\s/g, "\u00a0");
   const shorts = listed.map((a) => shortOf(a.id)).filter((at) => at !== null);
   const first = Math.min(...shorts);
-  const allSince = listed.length > 1 && shorts.length === listed.length && shorts.every((at) => at - first < TOGETHER_MS || sinceWords(at) === sinceWords(first)) ? sinceWords(first) : null;
+  // Its check changed in the window, which it counts from (#1196): not when it
+  // was first checked, so each such row says so itself.
+  const changed = (id: string) => history.get(id)?.changed !== undefined;
+  const allSince = !listed.some((a) => changed(a.id)) && listed.length > 1 && shorts.length === listed.length && shorts.every((at) => at - first < TOGETHER_MS || sinceWords(at) === sinceWords(first)) ? sinceWords(first) : null;
   // The rest, past the ones listed: some of them can be down too.
   const moreDown = apps.filter((a) => isOutage(statuses?.get(a.id) ?? UNKNOWN)).length - listed.filter((a) => isOutage(statuses?.get(a.id) ?? UNKNOWN)).length;
   const responses = listed.some((a) => hasResponse(statuses?.get(a.id)));
@@ -117,12 +120,13 @@ function StatusList({ apps, title, range, showTitle }: { apps: Listed[]; title: 
                       </span>
                       {style === "pill" && state && <StateWord state={state} />}
                     </span>
-                    <Notes pill={style === "pill"} status={s} answered={health.at !== null} now={now} since={allSince || short === null ? null : sinceWords(short)} />
+                    <Notes pill={style === "pill"} status={s} answered={health.at !== null} now={now} since={allSince || short === null ? null : `${changed(app.id) ? "check changed" : "checked since"} ${sinceWords(short)}`} />
                   </span>
                   {uptime && h ? (
                     <UptimeStrip
                       bars={h.bars}
                       since={h.since}
+                      changed={h.changed}
                       from={uptime.from}
                       barMs={uptime.barMs}
                       timeZone={timezone}
@@ -216,7 +220,7 @@ function Notes({
             </span>
           )}
           {words && since && (quiet ? <span className="sr-only"> · </span> : " · ")}
-          {since && `${words && !quiet ? "checked" : "Checked"} since ${since}`}
+          {since && (words && !quiet ? since : since[0].toUpperCase() + since.slice(1))}
         </span>
       )}
     </>

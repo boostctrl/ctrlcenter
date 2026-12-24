@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState, type KeyboardEvent } from "react";
+import { memo, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   formatBarLabel,
   sinceWhen,
@@ -151,6 +151,9 @@ export function uptimeColor(u: number | null): string {
   return "bg-status-down/75"; // mostly down
 }
 
+const barColor = (p: Pick<BarPoint, "uptime" | "maint">): string => (p.maint ? MAINT_BAR : uptimeColor(p.uptime));
+const cardColor = (bar: UptimeBar): string => (bar === "maint" ? MAINT_BAR : uptimeColor(bar));
+
 export function StateDot({ status }: { status: AppStatus | undefined }) {
   const warn = Boolean(status?.up && status.warning);
   const cls = !status
@@ -171,6 +174,20 @@ export function StateDot({ status }: { status: AppStatus | undefined }) {
     </span>
   );
 }
+
+// A bar what an app's check asks changed in (#1196): what the check before it
+// found on the left, what it has found since on the right, and a line
+// between, a little taller than the strip.
+export function SplitBar({ before, after, line = "-inset-y-1" }: { before: ReactNode; after: ReactNode; line?: string }) {
+  return (
+    <>
+      {before}
+      <span aria-hidden data-check-changed className={`pointer-events-none absolute left-1/2 z-10 w-0.5 -translate-x-1/2 rounded-full bg-fg/80 ${line}`} />
+      {after}
+    </>
+  );
+}
+export const changedBars = (points: readonly Pick<BarPoint, "changed">[]): number[] => points.flatMap((p, i) => (p.changed === undefined ? [] : [i]));
 
 // Uptime heartbeat timeline (Atlassian Statuspage / UptimeRobot style). The
 // server resamples every range into a fixed number of bars per strip — the
@@ -235,6 +252,8 @@ export const StatusTimeline = memo(function StatusTimeline({
   // for the traversal's live region and its visible readout so keyboard, touch,
   // and screen-reader users all get exactly what a hover reveals.
   const bucketLabel = (p: BarPoint) =>
+    `${reading(p)}${p.changed === undefined ? "" : ` · check changed ${instantLabel(p.changed, timeZone, zoneTag, timeFormat)}${p.before?.uptime == null ? "" : `, ${uptimeWords(p.before.uptime)} up before`}`}`;
+  const reading = (p: BarPoint) =>
     p.maint
       ? `${formatBarLabel(p.at, timeZone, bucketMs, zoneTag, undefined, timeFormat)}: maintenance`
       : p.uptime == null
@@ -290,10 +309,17 @@ export const StatusTimeline = memo(function StatusTimeline({
             // Tapping a bar is the touch path: it sets the active bucket (and
             // focuses the strip), surfacing the same label a hover would.
             onClick={() => setActive(i)}
-            className={`min-w-0 flex-1 rounded-full ${p.maint ? MAINT_BAR : uptimeColor(p.uptime)}${
+            className={`min-w-0 flex-1 rounded-full ${p.before ? "relative flex" : barColor(p)}${
               active === i ? " ring-2 ring-fg/70" : ""
             }`}
-          />
+          >
+            {p.before && (
+              <SplitBar
+                before={<span className={`flex-1 rounded-l-full ${barColor(p.before)}`} />}
+                after={<span className={`flex-1 rounded-r-full ${barColor(p)}`} />}
+              />
+            )}
+          </span>
         ))}
         {/* The strip is history only — no trailing live "now" cell. #113 added
             one (an active outage can average down to invisibility on long
@@ -327,10 +353,11 @@ export const UptimeStrip = memo(function UptimeStrip({
   from,
   barMs,
   since,
+  changed,
   timeZone,
   zoneTag = "",
   className = "",
-}: Pick<AppUptime, "bars" | "since"> &
+}: Pick<AppUptime, "bars" | "since" | "changed"> &
   Pick<StatusUptime, "from" | "barMs"> & {
     timeZone: string;
     zoneTag?: string;
@@ -340,14 +367,25 @@ export const UptimeStrip = memo(function UptimeStrip({
   const now = useNow(60_000);
   const label = (bar: UptimeBar, i: number) => {
     const at = new Date(from + i * barMs).toISOString().slice(0, 16);
-    const when = formatBarLabel(at, timeZone, barMs, zoneTag, { from: since, to: now }, timeFormat);
+    // `since` is the figure's, later than the bars before a change (#1196).
+    const when = formatBarLabel(at, timeZone, barMs, zoneTag, { from: changed === undefined ? since : null, to: now }, timeFormat);
     return `${when}: ${bar === "maint" ? "maintenance" : bar === null ? "no data" : `${uptimeWords(bar)} up`}`;
   };
   return (
     <span aria-hidden data-uptime-strip className={`h-5 items-stretch gap-[2px] ${className}`}>
-      {bars.map((bar, i) => (
-        <span key={i} title={label(bar, i)} className={`min-w-0 flex-1 rounded-full ${bar === "maint" ? MAINT_BAR : uptimeColor(bar)}`} />
-      ))}
+      {bars.map((bar, i) => {
+        const split = changed?.find((c) => c.bar === i);
+        return split ? (
+          <span key={i} title={`${label(bar, i)} · check changed`} className="relative flex min-w-0 flex-1 rounded-full">
+            <SplitBar
+              before={<span className={`flex-1 rounded-l-full ${cardColor(split.before)}`} />}
+              after={<span className={`flex-1 rounded-r-full ${cardColor(bar)}`} />}
+            />
+          </span>
+        ) : (
+          <span key={i} title={label(bar, i)} className={`min-w-0 flex-1 rounded-full ${cardColor(bar)}`} />
+        );
+      })}
     </span>
   );
 });

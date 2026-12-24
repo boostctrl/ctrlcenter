@@ -6,6 +6,7 @@
 // database beside config.yaml.
 import fs from "fs/promises";
 import path from "path";
+import { createHash } from "node:crypto";
 import { log, errorReason } from "../log";
 import type { StatusResult } from "../status";
 import type { BundledOutageNote } from "../schema";
@@ -26,7 +27,9 @@ import {
   RETENTION_HOURS,
   RECENT_KEEP_MS,
   hourOf,
+  sinceCheckChanged,
   type Bucket,
+  type CheckChange,
   type Reading,
   type RecordedOutage,
 } from "./aggregate";
@@ -36,6 +39,8 @@ import {
 // every poll can't grow the file without bound. Oldest records fall off first,
 // and anything dropped degrades gracefully to the hour-bucket reconstruction.
 const MAX_OUTAGES = 500;
+// Changes to a check kept per app (#1196), the latest: one is a line on a strip.
+const MAX_CHANGES = 50;
 const HISTORY_DB = "status-history.db";
 // What builds before #278 wrote; imported once into the database.
 const LEGACY_HISTORY_FILE = "status-history.json";
@@ -58,6 +63,10 @@ type HistoryState = {
   // Completed outages per app (#175), oldest first: the exact {start, end}
   // pairs the poller persisted at each recovery. See RecordedOutage.
   outages: Map<string, RecordedOutage[]>;
+  // What each app was last checked for, hashed as an address can hold a
+  // password, and where that changed (#1196), oldest first.
+  checkedAs: Map<string, string>;
+  changes: Map<string, CheckChange[]>;
   // When each app with history was first seen missing from the config. Pruning
   // waits PRUNE_GRACE_MS past this, so undoing a delete (#307) finds the
   // app's history still there.
@@ -83,6 +92,7 @@ type Dirty = {
   readings: ReadingRow[];
   downSince: Set<string>;
   outages: Set<string>;
+  checks: Set<string>;
   dropped: Set<string>;
 };
 const emptyDirty = (): Dirty => ({
@@ -90,6 +100,7 @@ const emptyDirty = (): Dirty => ({
   readings: [],
   downSince: new Set(),
   outages: new Set(),
+  checks: new Set(),
   dropped: new Set(),
 });
 const bucketKey = (id: string, hour: number) => `${hour}\u0000${id}`;
@@ -104,6 +115,8 @@ const state = globalSingleton<HistoryState>("__ctrlcenterStatusHistory", () => (
   downSince: new Map(),
   downReason: new Map(),
   outages: new Map(),
+  checkedAs: new Map(),
+  changes: new Map(),
   missingSince: new Map(),
   loaded: false,
   flushQueue: Promise.resolve(),
@@ -116,6 +129,9 @@ state.outages ??= new Map(); // ditto — added with the recorded outages (#175)
 state.downReason ??= new Map(); // ditto — added with the failure reasons (#666)
 state.missingSince ??= new Map(); // ditto — added with the prune grace (#307)
 state.dirty ??= emptyDirty(); // ditto — added with the database (#278)
+state.checkedAs ??= new Map(); // ditto — added with the check changes (#1196)
+state.changes ??= new Map(); // ditto
+state.dirty.checks ??= new Set(); // ditto
 state.warnedAt ??= new Map(); // ditto — added with the warning throttle (#401)
 
 function historyDir(): string {
@@ -259,6 +275,7 @@ function loadReadOnly(): boolean {
 // file left open but memory has seen up ended, as near as memory can tell,
 // at its first poll.
 function mergeRows(rows: HistoryRows): void {
+  mergeChecks(rows);
   for (const b of rows.buckets) {
     let m = state.store.get(b.app);
     if (!m) state.store.set(b.app, (m = new Map()));
@@ -340,6 +357,80 @@ function mergeRows(rows: HistoryRows): void {
       list.sort((a, b) => a.start - b.start).slice(-MAX_OUTAGES)
     );
   }
+}
+
+// The file's check changes (#1196), before memory's readings and hours take
+// the file's in. An app polled since boot for something else than the file
+// says it was last checked for changed by its first poll.
+function mergeChecks(rows: HistoryRows): void {
+  const latest = new Map((rows.changes ?? []).map((c) => [c.app, c.at]));
+  for (const { app, ...change } of rows.changes ?? []) {
+    const list = state.changes.get(app) ?? [];
+    if (list.some((c) => c.at === change.at)) continue;
+    // What memory polled in the hour of the file's last change came after it.
+    const own = latest.get(app) === change.at ? state.store.get(app)?.get(hourOf(change.at)) : undefined;
+    if (own) {
+      change.up += own.up;
+      change.down += own.down;
+      change.maint = (change.maint ?? 0) + own.maint;
+      change.msCount += own.msCount;
+      change.msSum += own.msSum;
+      change.msMax = Math.max(change.msMax, own.msMax);
+      state.dirty.checks.add(app);
+    }
+    state.changes.set(app, [...list, change].sort((a, b) => a.at - b.at));
+  }
+  for (const { app, question } of rows.checkedAs ?? []) {
+    const mine = state.checkedAs.get(app);
+    if (mine === undefined) {
+      state.checkedAs.set(app, question);
+      continue;
+    }
+    if (mine === question) continue;
+    // Not polled yet (a push check waiting for its first ping): from now.
+    const first = state.recent.get(app)?.[0] ?? { t: Date.now() };
+    const list = state.changes.get(app) ?? [];
+    list.push({ at: first.t, ...(state.store.get(app)?.get(hourOf(first.t)) ?? NO_CHECKS) });
+    state.changes.set(app, list.sort((a, b) => a.at - b.at).slice(-MAX_CHANGES));
+    state.dirty.checks.add(app);
+  }
+}
+
+const NO_CHECKS = { up: 0, down: 0, maint: 0, msCount: 0, msSum: 0, msMax: 0 };
+
+// Say what each app is checked for, before the round's results are recorded
+// (#1196). One checked for something else than last time is marked there, when
+// it has results from before; the first time one is seen, as every app is
+// after an upgrade, it's only noted.
+export function noteChecks(asked: readonly { id: string; question: string }[], at: number): void {
+  for (const { id, question } of asked) {
+    const now = createHash("sha256").update(question).digest("hex").slice(0, 32);
+    const before = state.checkedAs.get(id);
+    if (before === now) continue;
+    state.checkedAs.set(id, now);
+    state.dirty.checks.add(id);
+    if (before === undefined || !hasHistory(id)) continue;
+    state.changes.set(id, [...(state.changes.get(id) ?? []), { at, ...NO_CHECKS }].slice(-MAX_CHANGES));
+  }
+}
+
+// Count one check into an hour's tally. Latency is accumulated from up checks
+// only. A down check's `ms` is its time-to-failure — commonly the whole 5s
+// request timeout — so folding it into the average would drag every figure
+// toward that ceiling and make a flapping app look uniformly slow. msCount is
+// bumped alongside msSum so the average divides by the samples that actually
+// contributed (never by `up`, which on pre-upgrade hours counts checks with no
+// ms recorded). A push check times nothing (#766), so it adds none.
+function count(b: { up: number; down: number; maint?: number; msCount: number; msSum: number; msMax: number }, r: StatusResult, maint: boolean): void {
+  if (r.up) {
+    b.up++;
+    if (!r.untimed) {
+      b.msCount++;
+      b.msSum += r.ms;
+      if (r.ms > b.msMax) b.msMax = r.ms;
+    }
+  } else if (maint) b.maint = (b.maint ?? 0) + 1;
+  else b.down++;
 }
 
 // The first time a database is opened, carry over the JSON history an older
@@ -478,9 +569,15 @@ export function priorDownStreaks(
   return out;
 }
 
-// Whether an app has any history: a reading or an hour's tally. One without
-// is new, and a push app's first wait is shown as such (#766).
+// Whether an app has any history: a reading or an hour's tally, since its
+// check last changed (#1196). One without is new, or newly checked that way,
+// and a push app's first wait is shown as such (#766).
 export function hasHistory(id: string): boolean {
+  const change = state.changes.get(id)?.at(-1);
+  if (change) {
+    const { buckets, readings } = sinceCheckChanged(appData(id).buckets, appData(id).readings, change);
+    return buckets.length > 0 || readings.length > 0;
+  }
   return (state.store.get(id)?.size ?? 0) > 0 || (state.recent.get(id)?.length ?? 0) > 0;
 }
 
@@ -521,26 +618,14 @@ export function recordResults(
     }
     const b = m.get(hour) ?? { up: 0, down: 0, maint: 0, msCount: 0, msSum: 0, msMax: 0 };
     const maint = !r.up && maintenance.has(r.id);
-    if (r.up) {
-      b.up++;
-      // Latency is accumulated from up checks only. A down check's `ms` is its
-      // time-to-failure — commonly the whole 5s request timeout — so folding it
-      // into the average would drag every figure toward that ceiling and make a
-      // flapping app look uniformly slow. msCount is bumped alongside msSum so
-      // the average divides by the samples that actually contributed (never by
-      // `up`, which on pre-upgrade hours counts checks with no ms recorded).
-      // A push check times nothing (#766), so it adds none.
-      if (!r.untimed) {
-        b.msCount++;
-        b.msSum += r.ms;
-        if (r.ms > b.msMax) b.msMax = r.ms;
-      }
-    } else if (maint) {
-      b.maint++;
-    } else {
-      b.down++;
-    }
+    count(b, r, maint);
     m.set(hour, b);
+    // The hour its check changed in is counted apart from there (#1196).
+    const change = state.changes.get(r.id)?.at(-1);
+    if (change && change.at <= at && hourOf(change.at) === hour) {
+      count(change, r, maint);
+      state.dirty.checks.add(r.id);
+    }
     state.dirty.buckets.add(bucketKey(r.id, hour));
     for (const k of m.keys()) if (k < cutoff) m.delete(k);
 
@@ -618,7 +703,7 @@ export function pruneHistory(keepIds: readonly string[], now = Date.now()): numb
   for (const id of state.missingSince.keys()) {
     if (keep.has(id)) state.missingSince.delete(id); // restored in time
   }
-  const maps = [state.store, state.recent, state.downSince, state.downReason, state.outages];
+  const maps = [state.store, state.recent, state.downSince, state.downReason, state.outages, state.checkedAs, state.changes];
   const gone = new Set<string>();
   for (const map of maps) {
     for (const id of map.keys()) {
@@ -643,6 +728,7 @@ function forgetDirty(d: Dirty, id: string): void {
   d.readings = d.readings.filter((r) => r.app !== id);
   d.downSince.delete(id);
   d.outages.delete(id);
+  d.checks.delete(id);
 }
 
 const WRITE_FAILED = "status history write failed";
@@ -707,6 +793,10 @@ function changesFrom(d: Dirty, now: number): HistoryChanges {
       app,
       list: (state.outages.get(app) ?? []).map((o) => ({ app, ...o })),
     })),
+    checks: [...d.checks].flatMap((app) => {
+      const question = state.checkedAs.get(app);
+      return question === undefined ? [] : [{ app, question, changes: checkChanges(app, now).map((c) => ({ app, ...c })) }];
+    }),
     ...retentionCutoffs(now),
   };
 }
@@ -721,6 +811,7 @@ function mergeDirty(failed: Dirty, now: number): void {
       readings: [...failed.readings, ...since.readings],
       downSince: new Set([...failed.downSince, ...since.downSince]),
       outages: new Set([...failed.outages, ...since.outages]),
+      checks: new Set([...failed.checks, ...since.checks]),
       dropped: new Set([...failed.dropped, ...since.dropped]),
     },
     now
@@ -814,6 +905,11 @@ export function appData(id: string): { buckets: Bucket[]; readings: Reading[] } 
   return { buckets, readings: state.recent.get(id) ?? [] };
 }
 
+// Where what an app is checked for changed (#1196), oldest first, within the
+// history kept.
+export function checkChanges(id: string, now = Date.now()): CheckChange[] {
+  return (state.changes.get(id) ?? []).filter((c) => c.at >= now - RETENTION_HOURS * HOUR_MS);
+}
 
 // Start of an app's current outage, or null when it was up at the last poll.
 export function currentOutageStart(id: string): number | null {

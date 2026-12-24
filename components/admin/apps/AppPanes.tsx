@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type Group } from "@/lib/schema";
-import { CHECK_TYPES, DNS_PROBE_NAME, dnsNameProblem, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
+import { countsFrom, CHECK_TYPES, DNS_PROBE_NAME, dnsNameProblem, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
 import { DOCS_PLACES } from "@/lib/docs-site";
 import { DNS_REASONS, PING_REASONS, PORT_REFUSED } from "@/lib/check-failure";
 import { ChipGroup } from "@/components/ChipGroup";
@@ -172,10 +172,10 @@ function pingNextStep(reason: string | undefined): string | null {
 // How the app stands now and how it has held up: the live state, and the
 // last 30 days as the status page draws them.
 function Uptime({ id, status, loaded, checkType }: { id: string; status: AppStatus | undefined; loaded: boolean; checkType: CheckType }) {
-  const { timezone, zoneTag } = useLocalePrefs();
+  const { timezone, zoneTag, timeFormat } = useLocalePrefs();
   const ping = usePushReadings(checkType === "push")[id];
   const now = useNow(15_000);
-  const [history, setHistory] = useState<{ points: BarPoint[]; uptime: number | null; since: number | null } | null>(null);
+  const [history, setHistory] = useState<{ points: BarPoint[]; uptime: number | null; since: number | null; changed: number | null } | null>(null);
   const load = useCallback(
     async (signal: AbortSignal) => {
       try {
@@ -191,6 +191,7 @@ function Uptime({ id, status, loaded, checkType }: { id: string; status: AppStat
           points: Array.isArray(points) ? points : [],
           uptime: body?.app?.uptime?.d30 ?? null,
           since: typeof body?.app?.since === "number" ? body.app.since : null,
+          changed: typeof body?.app?.changed === "number" ? body.app.changed : null,
         });
       } catch {
         // The state line still reads; the strip waits for the next try.
@@ -209,6 +210,8 @@ function Uptime({ id, status, loaded, checkType }: { id: string; status: AppStat
         </span>
         <span className="text-xs text-ink-50">
           {history?.uptime != null ? `${history.uptime.toFixed(history.uptime === 100 ? 0 : 2)}% up over 30 days` : "Last 30 days"}
+          {/* It counts from there (#1196). */}
+          {history?.changed != null && countsFrom(history, "d30", now, timezone, zoneTag, timeFormat) && ` · ${countsFrom(history, "d30", now, timezone, zoneTag, timeFormat)}`}
         </span>
       </div>
       {ping && <PushTimes reading={ping} now={now} className="flex-wrap gap-x-4" />}

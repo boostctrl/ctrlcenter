@@ -23,9 +23,8 @@ import {
   isOutage,  summarize,
   statusSummary,
   wordsText,
-  formatSince,
+  countsFrom,
   STATUS_RANGES,
-  STATUS_RANGE_MS,
   type StatusRangeKey,
   type AppStatus,
   type StatusResponse,
@@ -151,10 +150,6 @@ export default function StatusPage({
     incidents
   );
   const rangeLabel = STATUS_RANGES.find((r) => r.key === range)!.label;
-  // The selected range's window length, used to judge whether an app's history
-  // reaches back far enough to actually back its uptime % (see coverageSince
-  // per app below). Same source as the toggle, so the two never disagree.
-  const windowMs = STATUS_RANGE_MS[range];
 
   return (
     <div className="space-y-4">
@@ -250,10 +245,9 @@ export default function StatusPage({
                   // "100.0%" over 90d). Null when there's no data at all (since is
                   // null; the % already renders "—") or when coverage is ≥95% of the
                   // window, so a nearly-full window isn't cluttered with the note.
-                  const coverageSince =
-                    h && h.since != null && h.since - (now - windowMs) > windowMs * 0.05
-                      ? h.since
-                      : null;
+                  // Where its check changed in the window, they count from there,
+                  // and it says that instead (#1196).
+                  const from = h ? countsFrom(h, range, now, timezone, zoneTag, timeFormat) : null;
                   // The current outage's start as the poller recorded it, but only
                   // when the live check also says down. The live dot/detail come
                   // from the on-demand /api/status check while downSince comes from
@@ -298,16 +292,12 @@ export default function StatusPage({
                       </p>
                       {/* How far back the data actually reaches, shown only when the
                           selected range asks for a longer window than exists (see
-                          coverageSince above). One short muted line like "since Jul
+                          countsFrom above). One short muted line like "since Jul
                           4" ("since 5:04 PM" for the 1h range). Kept as visible text
                           rather than folded into a tooltip: the at-a-glance honesty
                           of a young app's "100.0%" is the whole point of #112, and
                           tooltips are exactly the mouse-only channel #116 retired. */}
-                      {coverageSince != null && (
-                        <p className="text-xs text-ink-45">
-                          since {formatSince(coverageSince, timezone, range, zoneTag, timeFormat)}
-                        </p>
-                      )}
+                      {from && <p className="text-xs text-ink-45">{from}</p>}
                     </>
                   );
                   // The row's state in words, under its address, where it has

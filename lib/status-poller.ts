@@ -2,6 +2,7 @@ import { readConfigInternal } from "./config";
 import { checkApp, checkSignature, CHECK_CONCURRENCY } from "./status-check";
 import {
   loadHistory,
+  noteChecks,
   recordResults,
   flush,
   openOutageStarts,
@@ -18,7 +19,7 @@ import { memberEmailChannels } from "./member-email";
 import { pruneDeliveryLogs } from "./delivery-log";
 import { maintenanceApps } from "./status-announcements";
 import { log, errorReason } from "./log";
-import type { StatusResult } from "./status";
+import { checkQuestion, type StatusResult } from "./status";
 
 // Background uptime poller. Runs in the (single) standalone Node server process,
 // independent of page views, so the /status history accrues even when nobody is
@@ -124,6 +125,9 @@ async function round(): Promise<void> {
       lastChecked.set(a.id, now);
       checkedAs.set(a.id, checkSignature(a));
     }
+    // An app checked for something else than before is marked there (#1196),
+    // before it's checked: a push check then waits for its first ping.
+    noteChecks(due.map((a) => ({ id: a.id, question: checkQuestion(a) })), now);
     const checked: StatusResult[] = await mapLimit(
       due,
       CHECK_CONCURRENCY,

@@ -11,6 +11,7 @@
 import { accessSync, chmodSync, constants, statSync } from "fs";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "url";
+import type { CheckChange } from "./aggregate";
 
 export type { DatabaseSync };
 
@@ -28,11 +29,17 @@ export type ReadingRow = { app: string; t: number; up: boolean; ms?: number; mai
 // `reason`: why its check failed (#666), from the first failed check.
 export type OutageRow = { app: string; start: number; end: number; note?: string; reason?: string };
 
+// Where an app's check changed (#1196), with that hour's tally since.
+export type ChangeRow = { app: string } & CheckChange;
+
 export type HistoryRows = {
   buckets: BucketRow[];
   readings: ReadingRow[];
   downSince: { app: string; since: number; reason?: string }[];
   outages: OutageRow[];
+  // What each app was last checked for, hashed, and where that changed.
+  checkedAs?: { app: string; question: string }[];
+  changes?: ChangeRow[];
 };
 
 // One flush's worth of changes. Apps in `dropApps` are deleted first, so a
@@ -48,6 +55,8 @@ export type HistoryChanges = {
   // Each listed app's full outage list replaces what's stored (outages change
   // only on recovery or a note edit, and are capped, so this stays small).
   outages: { app: string; list: OutageRow[] }[];
+  // The same for where its check changed, with what it's checked for now.
+  checks?: { app: string; question: string; changes: ChangeRow[] }[];
   // Retention cut-offs.
   minHour: number;
   minReadingT: number;
@@ -104,6 +113,7 @@ export function openHistoryDb(file: string): DatabaseSync {
     }
     addMaintColumns(db);
     addReasonColumns(db);
+    addCheckTables(db);
     // A write SQLite refuses on a read-only handle. BEGIN IMMEDIATE alone
     // passes on one in WAL mode; the statement is what's checked. Closing
     // after a failure rolls the transaction back.
@@ -201,6 +211,23 @@ function addReasonColumns(db: DatabaseSync): void {
   }
 }
 
+// Where an app's check changed (#1196), in tables of their own, as the
+// columns above are added: an older build opens the file and never looks.
+function addCheckTables(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS checked_as (app TEXT PRIMARY KEY, question TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS check_changes (
+      app TEXT NOT NULL, at INTEGER NOT NULL,
+      up INTEGER NOT NULL, down INTEGER NOT NULL, maint INTEGER NOT NULL,
+      ms_count INTEGER NOT NULL, ms_sum INTEGER NOT NULL, ms_max INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS check_changes_app ON check_changes (app, at);
+  `);
+}
+
+const hasTable = (db: DatabaseSync, table: string): boolean =>
+  db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !== undefined;
+
 function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
   return cols.some((c) => c.name === column);
@@ -257,7 +284,17 @@ export function readHistoryRows(
     if (o.reason) row.reason = o.reason;
     return row;
   });
-  return { buckets, readings, downSince, outages };
+  // A file opened read-only that an older build wrote has neither table.
+  const marked = hasTable(db, "checked_as") && hasTable(db, "check_changes");
+  const checkedAs = marked ? (db.prepare("SELECT app, question FROM checked_as").all() as { app: string; question: string }[]) : [];
+  const changes = marked
+    ? (db
+        .prepare(
+          "SELECT app, at, up, down, maint, ms_count AS msCount, ms_sum AS msSum, ms_max AS msMax FROM check_changes WHERE at >= ? ORDER BY app, at"
+        )
+        .all(cutoffs.minOutageEnd) as ChangeRow[])
+    : [];
+  return { buckets, readings, downSince, outages, checkedAs, changes };
 }
 
 export function readMeta(db: DatabaseSync, key: string): string | undefined {
@@ -271,7 +308,7 @@ export function readMeta(db: DatabaseSync, key: string): string | undefined {
 export function writeHistoryChanges(db: DatabaseSync, c: HistoryChanges): void {
   db.exec("BEGIN");
   try {
-    for (const table of ["buckets", "readings", "down_since", "outages"]) {
+    for (const table of ["buckets", "readings", "down_since", "outages", "checked_as", "check_changes"]) {
       const del = db.prepare(`DELETE FROM ${table} WHERE app = ?`);
       for (const app of c.dropApps) del.run(app);
     }
@@ -304,6 +341,19 @@ export function writeHistoryChanges(db: DatabaseSync, c: HistoryChanges): void {
       clearOutages.run(app);
       for (const o of list) outage.run(app, o.start, o.end, o.note ?? null, o.reason ?? null);
     }
+    const askedFor = db.prepare(
+      "INSERT INTO checked_as (app, question) VALUES (?, ?) ON CONFLICT (app) DO UPDATE SET question = excluded.question"
+    );
+    const clearChanges = db.prepare("DELETE FROM check_changes WHERE app = ?");
+    const change = db.prepare(
+      "INSERT INTO check_changes (app, at, up, down, maint, ms_count, ms_sum, ms_max) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    );
+    for (const { app, question, changes } of c.checks ?? []) {
+      askedFor.run(app, question);
+      clearChanges.run(app);
+      for (const m of changes) change.run(app, m.at, m.up, m.down, m.maint ?? 0, m.msCount, m.msSum, m.msMax);
+    }
+    db.prepare("DELETE FROM check_changes WHERE at < ?").run(c.minOutageEnd);
     db.prepare("DELETE FROM buckets WHERE hour < ?").run(c.minHour);
     db.prepare("DELETE FROM readings WHERE t < ?").run(c.minReadingT);
     db.prepare("DELETE FROM outages WHERE end < ?").run(c.minOutageEnd);

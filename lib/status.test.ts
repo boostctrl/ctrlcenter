@@ -18,6 +18,8 @@ import {
   gatewayWarning,
   formatBarLabel,
   timelineSummary,
+  checkQuestion,
+  countsFrom,
   formatSince,
   inPlainWords,
   reasonInPlainWords,
@@ -528,5 +530,56 @@ describe("inPlainWords (#803)", () => {
     expect(reasonInPlainWords("Host unreachable")).toBe("Unreachable");
     expect(reasonInPlainWords("Port not allowed for web requests")).toBe("Unreachable");
     expect(reasonInPlainWords("Certificate expired")).toBe("Not working");
+  });
+});
+
+// #1196: a stored one, so what it leaves out matters as much as what it has.
+describe("checkQuestion", () => {
+  const app = { url: "http://nas.lan:5000/", checkType: "http" as const, expectStatus: "", keyword: "", jsonQuery: "" };
+  it("changes with what the check asks, and with nothing else", () => {
+    expect(checkQuestion({ ...app, url: "http://nas.lan:5001/" })).not.toBe(checkQuestion(app));
+    expect(checkQuestion({ ...app, expectStatus: "200" })).not.toBe(checkQuestion(app));
+    expect(checkQuestion({ ...app, checkType: "tcp" })).not.toBe(checkQuestion(app));
+    expect(checkQuestion({ ...app, keyword: "left from before" })).toBe(checkQuestion(app));
+    // As the check reads it.
+    expect(checkQuestion({ ...app, url: "http://nas.lan:5000 " })).toBe(checkQuestion(app));
+    const word = { ...app, checkType: "keyword" as const, keyword: "Welcome" };
+    expect(checkQuestion({ ...word, keyword: " welcome" })).toBe(checkQuestion(word));
+    const ping = { ...app, checkType: "icmp" as const };
+    expect(checkQuestion({ ...ping, url: "https://nas.lan/other" })).toBe(checkQuestion(ping));
+    const dns = { ...app, checkType: "dns" as const };
+    expect(checkQuestion({ ...dns, dnsName: "home.lan" })).not.toBe(checkQuestion(dns));
+    const push = { ...app, checkType: "push" as const };
+    expect(checkQuestion({ ...push, url: "http://elsewhere.lan" })).toBe(checkQuestion(push));
+  });
+});
+
+describe("countsFrom", () => {
+  const now = Date.UTC(2026, 11, 24, 12);
+  const H = 3_600_000;
+  it("says when the check changed inside the range, else how far back the history goes, else nothing", () => {
+    expect(countsFrom({ since: 0, changed: now - 2 * H }, "d1", now, "UTC")).toBe("check changed Dec 24");
+    expect(countsFrom({ since: 0, changed: now - 2 * H }, "h1", now, "UTC")).toBeNull();
+    expect(countsFrom({ since: now - 2 * H, changed: null }, "d1", now, "UTC")).toBe("since Dec 24");
+    expect(countsFrom({ since: 0, changed: null }, "d90", now, "UTC")).toBeNull();
+  });
+});
+
+describe("timelineSummary past a changed check (#1196)", () => {
+  it("says nothing of the bars before it when there are none after", () => {
+    const points = [
+      { at: "2026-12-24T00:00", uptime: 0, ms: null },
+      { at: "2026-12-24T08:00", uptime: null, ms: null, changed: Date.UTC(2026, 11, 24, 10) },
+    ];
+    expect(timelineSummary(points, "UTC", "d1", null)).toBe("24h uptime timeline: no uptime yet, check changed Dec 24, 10:00 AM");
+  });
+
+  it("names the worst of the bars since, and the change", () => {
+    const points = [
+      { at: "2026-12-24T00:00", uptime: 0, ms: null },
+      { at: "2026-12-24T08:00", uptime: 96, ms: 5, changed: Date.UTC(2026, 11, 24, 10) },
+      { at: "2026-12-24T16:00", uptime: 90, ms: 5 },
+    ];
+    expect(timelineSummary(points, "UTC", "d1", 95)).toMatch(/^24h uptime timeline: 95\.0% up, worst .* at 90\.0% up, check changed Dec 24, 10:00 AM$/);
   });
 });
