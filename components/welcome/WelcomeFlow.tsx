@@ -303,7 +303,7 @@ function Look({ theme }: { theme: { packs: ThemePack[]; policy: VisitorTheming }
           onChange={look.setTheme}
         />
       </div>
-      {theme.packs.length > 0 && <ThemeBuilder packs={theme.packs} policy="packs" />}
+      {theme.packs.length > 0 && <ThemeBuilder packs={theme.packs} policy="packs" bothLooks />}
     </div>
   );
 }

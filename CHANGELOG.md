@@ -42,6 +42,7 @@ here.
 - **A weather card can show what's ahead** (#1226): the next 6 or 12 hours, or 3, 5 or 7 days, under the weather now, and both where it's wide. It also has today's high and low, and what it feels like. The header card is as it was.
 - **The board editor sizes a card in one press** (#1211): a quarter, a third, a half, two thirds or the full width, from the card's toolbar. Heights stop level with the card beside it, so a greeting can match the header card.
 - **A theme picks from 36 fonts, each shown in its own face** (#823): 24 more, sorted as sans, serif, rounded, mono and display, with a search. Pick one for the text and one for the headings, in the theme builder or the admin's Site look and Themes.
+- **A theme picked in the welcome is for light and dark alike** (#980): it went on only one of them, so switching later brought the other look back.
 - **A push check says when it was last pinged and when the next is due** (#1192), on Monitors and in the app's editor. Only admins see it.
 - **Four card designs look more like their names** (#834): Paper is a finely lined sheet, Clay is chunkier, Emboss stands out on a dark page, and Minimal is only a hairline in light mode too. A theme that uses one changes with it.
 - **Addresses and error codes are shown only to those who can use them**: on the Status page's list, only admins see the address checked (#1190), and a tile's status dot gives a signed-out visitor plain words, such as "Not working" (#1191).

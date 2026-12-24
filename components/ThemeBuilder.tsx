@@ -73,10 +73,14 @@ export default function ThemeBuilder({
   packs,
   policy = "all",
   promote,
+  bothLooks = false,
 }: {
   packs: ThemePack[];
   policy?: Exclude<VisitorTheming, "none">;
   promote?: Promote;
+  // A theme goes on both looks, dark and light, with no switch for which
+  // (#980): in the welcome, where someone picks one look for everything.
+  bothLooks?: boolean;
 }) {
   const packsOnly = policy === "packs";
   const d = useThemeDraft(promote);
@@ -128,7 +132,8 @@ export default function ThemeBuilder({
   const wornSaved = wornPack ? undefined : customThemes.find((t) => d.savedActive(t, editMode));
   // A look of your own that no theme holds: once replaced it can't be
   // recovered (#121). The site's look, chosen by no one here, always can.
-  const ownLook = d.hydrated && d.chosenFor(editMode) && !wornPack && !wornSaved;
+  const ownIn = (mode: Mode) => d.chosenFor(mode) && !d.wornTheme(packs, mode);
+  const ownLook = d.hydrated && (bothLooks ? ownIn("dark") || ownIn("light") : d.chosenFor(editMode) && !wornPack && !wornSaved);
   const openName = open ? nameOf(open) : undefined;
   const worn: { open: Open; name: string } | null =
     open && openName
@@ -169,7 +174,7 @@ export default function ThemeBuilder({
         message: `${
           elsewhere
             ? `Your ${editMode} look is ${elsewhere}, a theme saved in another browser, not this one, so here it can't be recovered once replaced.`
-            : `Your ${editMode} look is your own, not saved as a theme, and can't be recovered once replaced.`
+            : `Your ${bothLooks ? "" : `${editMode} `}look is your own, not saved as a theme, and can't be recovered once replaced.`
         }${packsOnly ? "" : " To keep it, close this, then Edit your own look and Save as my theme."}`,
         confirmLabel: `Use ${nameOf(o) ?? "this theme"}`,
         danger: true,
@@ -190,12 +195,12 @@ export default function ThemeBuilder({
         <div className="min-w-0 flex-[1_1_16rem] space-y-1">
           <h2 className="text-sm font-semibold text-ink-90">Theme</h2>
           <p className="text-[0.8125rem] leading-relaxed text-ink-60">
-            {line} {packsOnly ? `Press a theme to use it for your ${editMode} look.` : "Press a theme to use it, and Edit to change it."}
+            {bothLooks ? "Press a theme to use it, in light and dark alike. My account can give each its own." : <>{line} {packsOnly ? `Press a theme to use it for your ${editMode} look.` : "Press a theme to use it, and Edit to change it."}</>}
           </p>
         </div>
         {/* With no editor open to hold it, the switch for which look a
             theme goes on sits here. */}
-        {(packsOnly || !open) && <ModeSwitch d={d} label="Theme for" hint="which look a theme goes on, dark or light" />}
+        {!bothLooks && (packsOnly || !open) && <ModeSwitch d={d} label="Theme for" hint="which look a theme goes on, dark or light" />}
         {/* The editor of the theme the look is wearing, as a second step
             (#717). Opened, it's under the theme's row, brought into view. */}
         {!packsOnly && worn && (
@@ -238,7 +243,13 @@ export default function ThemeBuilder({
               <Fragment key={o.key}>
                 <li className="list-none" data-theme-tile={tileKey(o)}>
                   <OptionCard
-                    onClick={() => press(o, () => d.applyPack(p, editMode))}
+                    onClick={() =>
+                      press(o, () => {
+                        // The one on screen last, for its undo.
+                        if (bothLooks) d.applyPack(p, editMode === "dark" ? "light" : "dark");
+                        d.applyPack(p, editMode);
+                      })
+                    }
                     // What's worn is known once the stored look has loaded.
                     selected={d.hydrated && wornPacks.includes(p)}
                     name={p.name}

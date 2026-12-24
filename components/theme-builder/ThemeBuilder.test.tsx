@@ -41,6 +41,29 @@ const mount = (policy: "all" | "packs" = "all", defaultTheme = DEFAULT_THEME, pa
 const site = () => screen.getByRole("group", { name: "The site's themes" });
 
 describe("ThemeBuilder (#639)", () => {
+  // #980: picked in the welcome with its switch on Light, a theme was gone
+  // once Dark came on.
+  it.each(["all", "packs"] as const)("puts a theme on both looks where it's told to, with no switch (visitors may change: %s)", async (policy) => {
+    const user = userEvent.setup();
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} visitorTheming={policy}>
+        <ConfirmProvider>
+          <div data-testid="welcome">
+            <ThemeBuilder packs={THEME_PACKS} policy="packs" bothLooks />
+          </div>
+          <ThemeBuilder packs={THEME_PACKS} policy={policy} />
+        </ConfirmProvider>
+      </PrefsProvider>
+    );
+    const welcome = within(screen.getByTestId("welcome"));
+    expect(welcome.queryByRole("group", { name: /^Theme for/ })).toBeNull();
+    for (const name of ["Mariana", "Bloom"]) {
+      await user.click(welcome.getByRole("button", { name: new RegExp(`^${name}`) }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      screen.getByText(new RegExp(`^Dark: ${name} · Light: ${name}\\.`));
+    }
+  });
+
   // #717: pressing a theme also opened its editor, which on a phone made the
   // page some 3,900px tall for someone who only wanted to switch.
   it("puts a theme on with a press, and opens its editor under its row with Edit; Edit again closes it", async () => {
