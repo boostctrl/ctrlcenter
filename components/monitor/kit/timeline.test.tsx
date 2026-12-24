@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MonitorIntegrationContext } from "../actions";
 
@@ -65,6 +65,28 @@ describe("LineChart's legend", () => {
 });
 
 // #752: the axis and the readout were in the browser's zone.
+// #1138: a figure a service stopped giving read as what it is now, and a
+// scale of whole numbers said one that wasn't.
+describe("LineChart's figures", () => {
+  const chart = (values: (number | null)[], format = (v: number) => String(Math.round(v))) =>
+    render(<LineChart label="Alerts" at={values.map((_, i) => Date.UTC(2026, 11, 24, 10, i))} format={format} series={[{ label: "Open", color: 1, values }]} />);
+
+  it("has none now of one no longer recorded, and the last through a gap", () => {
+    chart([3, 3, 2, null, null, null]);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe("Alerts: Open: none now, peak 3");
+    cleanup();
+    chart([3, 3, 2, null, null]);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe("Alerts: Open now 2, peak 3");
+  });
+
+  it("leaves out a middle that isn't a whole number, where those are what's counted", () => {
+    const scale = (c: HTMLElement) => [...c.querySelectorAll("[aria-hidden].w-12 > span")].map((s) => s.textContent);
+    expect(scale(chart([0, 1, 1]).container)).toEqual(["1", "", "0"]);
+    expect(scale(chart([0, 2, 2]).container)).toEqual(["2", "1", "0"]);
+    expect(scale(chart([0, 1, 1], (v) => v.toFixed(1)).container)).toEqual(["1.0", "0.5", "0"]);
+  });
+});
+
 describe("LineChart's times", () => {
   it("are in the viewer's zone, named once on the axis and on the readout", () => {
     zone.value = { timezone: "Asia/Tokyo", zoneTag: "Tokyo" };

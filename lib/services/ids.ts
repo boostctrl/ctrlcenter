@@ -206,7 +206,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
       {
         id: "stalled",
         label: "A download stalls",
-        hint: "It gets no data for longer than the time below. Cleared when it moves again, finishes, or is paused or removed.",
+        hint: "It gets no data for longer than the time you set. Cleared when it moves again, finishes, or is paused or removed.",
         after: { label: "Stalled for (minutes)", minutes: 30, min: 5, max: 1440 },
       },
       {
@@ -569,7 +569,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
       {
         id: "running",
         label: "Home Assistant isn't running normally, or can't be read",
-        hint: "It's in recovery mode (its configuration didn't load) or safe mode, or it turns CtrlCenter's token down or answers in a way CtrlCenter can't read, for longer than the time below: while it is, nothing in the home is watched. The alert says which. Cleared when it's running and read normally again. One that can't be reached at all is for an uptime check on its app to say.",
+        hint: "It's in recovery mode (its configuration didn't load) or safe mode, or it turns CtrlCenter's token down or answers in a way CtrlCenter can't read, for longer than the time you set: while it is, nothing in the home is watched. The alert says which. Cleared when it's running and read normally again. One that can't be reached at all is for an uptime check on its app to say.",
         after: { label: "For (minutes)", minutes: 5, min: 1, max: 1440 },
       },
       {
@@ -585,13 +585,13 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
       {
         id: "integration",
         label: "An integration can't set up",
-        hint: "One on its Devices & services page that failed to set up, or keeps retrying, for longer than the time below. Cleared when it's set up, or removed.",
+        hint: "One on its Devices & services page that failed to set up, or keeps retrying, for longer than the time you set. Cleared when it's set up, or removed.",
         after: { label: "For (minutes)", minutes: 15, min: 1, max: 1440 },
       },
       {
         id: "unavailable",
         label: "An entity stays unavailable",
-        hint: "One that's unavailable for longer than the time below, such as a device that lost power or dropped off its network, those already unavailable when you turn this on included. Cleared when it reports again.",
+        hint: "One that's unavailable for longer than the time you set, such as a device that lost power or dropped off its network, those already unavailable when you turn this on included. Cleared when it reports again.",
         after: { label: "Unavailable for (minutes)", minutes: 30, min: 5, max: 1440 },
       },
     ],
@@ -647,7 +647,7 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
       {
         id: "leak",
         label: "qBittorrent isn't going through the VPN",
-        hint: "The qBittorrent behind it moves data from an address that isn't the tunnel's, for longer than the time below. Needs qBittorrent 5.1 or later, which reports its own address. Cleared when the two match again.",
+        hint: "The qBittorrent behind it moves data from an address that isn't the tunnel's, for longer than the time you set. Needs qBittorrent 5.1 or later, which reports its own address. Cleared when the two match again.",
         after: { label: "For (minutes)", minutes: 5, min: 1, max: 120 },
       },
     ],

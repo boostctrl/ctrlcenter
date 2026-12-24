@@ -96,10 +96,16 @@ export function LineChart({
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const max = niceMax(Math.max(...all, 0), binary);
   const points = Math.max(...series.map((s) => s.values.filter((v) => v !== null).length), 0);
-  const latest = (s: TimeSeries) => s.now ?? [...s.values].reverse().find((v) => v !== null) ?? null;
+  // A figure no longer recorded has none now (#1138): its last, however old,
+  // read as the current one. A reading or two missed is only that.
+  const latest = (s: TimeSeries) => s.now ?? s.values.slice(-3).findLast((v) => v !== null) ?? null;
+  // The middle of a scale of whole numbers is one, or isn't said: a scale to
+  // 1 read "1, 1, 0", and one to 5 "5, 3, 0".
+  const whole = format(0.5) === format(Math.round(0.5));
+  const middle = whole && !Number.isInteger(max / 2) ? "" : format(max / 2);
   const peak = (s: TimeSeries) => Math.max(...s.values.filter((v): v is number => v !== null), s.now ?? 0, 0);
   const summary = series
-    .map((s) => (latest(s) === null ? `${s.label}: no readings` : `${s.label} now ${format(latest(s)!)}, peak ${format(peak(s))}`))
+    .map((s) => (latest(s) === null ? `${s.label}: ${s.values.some((v) => v !== null) ? `none now, peak ${format(peak(s))}` : "no readings"}` : `${s.label} now ${format(latest(s)!)}, peak ${format(peak(s))}`))
     .join("; ");
 
   const pick = useCallback(
@@ -136,7 +142,7 @@ export function LineChart({
         {/* The scale: the top and the middle, over a zero baseline. */}
         <div aria-hidden className="flex h-40 w-12 shrink-0 flex-col justify-between text-right text-[11px] tabular-nums text-ink-45">
           <span>{format(max)}</span>
-          <span>{format(max / 2)}</span>
+          <span>{middle}</span>
           <span>0</span>
         </div>
         <div className="relative h-40 min-w-0 flex-1">

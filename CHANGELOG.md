@@ -53,6 +53,7 @@ here.
 
 - **Changing your password asks for the current one once** (#1194), with no "Confirm it's you" straight after. With a second factor on, it can still ask for that.
 - **config.yaml keeps its comments after an integration is removed by hand** (#1148): its id, left under the Media page's feeds, could make a later save rewrite the file without them.
+- **An integration's page says what's so**: its charts no longer give an old figure as now once a service stops sending it, or label a scale 1, 1, 0, and the way to its settings is called what the button is (#1138).
 - **Dragging a tall card down a long board no longer jumps back up** (#1320), and the dashed box always shows where a card will land, however fast it got there.
 - **Arranging a board on a phone, the card you pick stays in sight** (#1312): its controls opened over it when it was low on the screen.
 - **The calendar fits a phone and a small tablet**: a long place name no longer widens its top cards past the screen, and in the month a word isn't broken a letter short of its end and the forecast stays inside its day (#1301).

@@ -46,10 +46,10 @@ export function OfflineState({
       <p className="max-w-md text-sm text-ink-55">
         {trouble === "refused" && service && SERVICE_META[service].asksOnce
           ? // Why it won't send it again is in the error above, once (#651's try-out).
-            `${label} answered, and turned down the ${word}: change it in Settings, and CtrlCenter tries the new one.`
+            `${label} answered, and turned down the ${word}: change it in its settings, and CtrlCenter tries the new one.`
           : trouble === "refused"
-          ? `This page tries again every 30 seconds. ${label} answered, and turned down the ${word}: check it in Settings.`
-          : `This page tries again every 30 seconds. Check that ${label} is running, and that its address and credentials in Settings are right.`}
+          ? `This page tries again every 30 seconds. ${label} answered, and turned down the ${word}: check it in its settings.`
+          : `This page tries again every 30 seconds. Check that ${label} is running, and that the address and credentials in its settings are right.`}
       </p>
       <Link href={settingsHref} className={buttonClasses("ghost", "sm")}>
         Check the settings

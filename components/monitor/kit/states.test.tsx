@@ -9,7 +9,7 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: str
 describe("OfflineState", () => {
   it("says a service tries again, and names its credential as its field does", () => {
     render(<OfflineState label="Plex" error="Invalid token" settingsHref="/admin/integrations/plex" service="plex" />);
-    expect(screen.getByText("This page tries again every 30 seconds. Plex answered, and turned down the token: check it in Settings.")).toBeTruthy();
+    expect(screen.getByText("This page tries again every 30 seconds. Plex answered, and turned down the token: check it in its settings.")).toBeTruthy();
   });
 
   // #651's try-out: after Add it anyway, Home Assistant's page said it
@@ -18,13 +18,13 @@ describe("OfflineState", () => {
     render(<OfflineState label="Home Assistant" error="Invalid token: make a long-lived access token" settingsHref="/admin/integrations/ha" service="homeassistant" />);
     expect(
       screen.getByText(
-        "Home Assistant answered, and turned down the token: change it in Settings, and CtrlCenter tries the new one."
+        "Home Assistant answered, and turned down the token: change it in its settings, and CtrlCenter tries the new one."
       )
     ).toBeTruthy();
   });
 
   it("says a key or password where it doesn't know which service", () => {
     render(<OfflineState label="Sonarr" error="Invalid API key" settingsHref="/admin/integrations/sonarr" />);
-    expect(screen.getByText(/turned down the key or password: check it in Settings/)).toBeTruthy();
+    expect(screen.getByText(/turned down the key or password: check it in its settings/)).toBeTruthy();
   });
 });
