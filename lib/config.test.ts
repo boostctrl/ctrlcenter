@@ -1863,6 +1863,63 @@ describe("the Media page's feeds", () => {
   const sonarr = { id: "sonarr", type: "sonarr", url: "http://sonarr.lan", apiKey: "k" };
   const feeds = async () => (await config.readConfigInternal()).settings.media.integrations;
 
+  // #1148: left in the file, it waited for a new integration of its id, whose
+  // save then rewrote the file without its comments.
+  it("takes an id a hand edit left behind out of the file at the next save, comments kept", async () => {
+    const text = [
+      "# My lab",
+      "schemaVersion: 3",
+      "integrations:",
+      "  - id: sonarr",
+      "    type: sonarr",
+      "    name: Sonarr # the big one",
+      "    url: http://sonarr.lan",
+      "  - id: jellyfin",
+      "    type: jellyfin",
+      "    url: http://jellyfin.lan",
+      "settings:",
+      "  integrationOrder: [plex, sonarr]",
+      "  media:",
+      "    enabled: true",
+      "    # what feeds it",
+      "    integrations:",
+      "      - plex # the old one",
+      "      - jellyfin # living room",
+      "      - sonarr # shows",
+      "",
+    ].join("\n");
+    await fs.writeFile(configPath, text, "utf8");
+    await config.createApp(appInput({ name: "Added", url: "https://added.test" }));
+    const saved = await fs.readFile(configPath, "utf8");
+    for (const c of ["# My lab", "# the big one", "# what feeds it"]) expect(saved).toContain(c);
+    expect((YAML.load(saved) as { settings: { media: { integrations: string[] }; integrationOrder: string[] } }).settings).toMatchObject({
+      integrationOrder: ["sonarr"],
+      media: { integrations: ["jellyfin", "sonarr"] },
+    });
+    expect(saved).toContain("- jellyfin # living room");
+    expect(saved).toContain("- sonarr # shows");
+    expect(saved).not.toContain("plex");
+  });
+
+  it("leaves the id of an integration whose row has a mistake in it", async () => {
+    const text = [
+      "schemaVersion: 3",
+      "integrations:",
+      "  - id: sonarr",
+      "    type: sonar",
+      "    url: http://sonarr.lan",
+      "settings:",
+      "  integrationOrder: [sonarr]",
+      "",
+    ].join("\n");
+    await fs.writeFile(configPath, text, "utf8");
+    await config.createApp(appInput({ name: "Added", url: "https://added.test" }));
+    const saved = await fs.readFile(configPath, "utf8");
+    expect(saved).toContain("type: sonar\n");
+    expect(saved).toContain("integrationOrder: [ sonarr ]");
+  });
+
+
   it("drops a removed integration a settings save sends back", async () => {
     await fs.writeFile(configPath, YAML.dump({ integrations: [sonarr] }), "utf8");
     await config.updateSettings(settingsInput({ media: { enabled: true, who: "everyone", integrations: ["plex", "sonarr"] } }));

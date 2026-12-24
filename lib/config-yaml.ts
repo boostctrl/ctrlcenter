@@ -184,9 +184,21 @@ function apply(
       if (typeof id === "string" && !leftOut(item)) byId.set(id, item);
     }
     const prevById = new Map(prevList.flatMap((p) => (idOf(p) ? [[idOf(p)!, p]] : [])));
+    // A list of plain strings (ids, addresses) by what each says, so taking
+    // one out leaves the others' comments beside them (#1148); one that isn't
+    // in the file takes the place of one that's going, as an edited line does.
+    const says = (item: unknown): string | undefined => (isScalar(item) && typeof item.value === "string" ? item.value : undefined);
+    const plain =
+      value.every((v) => typeof v === "string") && new Set(value).size === value.length && new Set(old.map(says)).size === old.length
+        ? new Map(old.flatMap((item) => (says(item) !== undefined ? [[says(item)!, item]] : [])))
+        : null;
+    const placeOf = (v: unknown, i: number): Node | undefined => {
+      const own = plain?.get(v as string);
+      return own ?? (plain && value.includes(says(old[i])) ? undefined : old[i]);
+    };
     const items = value.map((v, i) => {
       const id = idOf(v);
-      const at = id !== undefined ? byId.get(id) : old[i];
+      const at = id !== undefined ? byId.get(id) : placeOf(v, i);
       const was = id !== undefined ? prevById.get(id) : prevList[i];
       // Matched by position, `was` needn't be what `at` read as (a read
       // that drops or merges items shifts the rest), so nothing is kept

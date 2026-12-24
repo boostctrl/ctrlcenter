@@ -161,15 +161,28 @@ async function loadMigrated(): Promise<{
 // hand-edited file (see configReadSchema). Writes/imports stay strict. What
 // was left out is said in the log, once per version of the file, and on the
 // Overview (#885).
-function readText(raw: string): { config: Config; changed: boolean; unread: UnreadEntry[] } {
+// `asWritten` leaves in the ids that name no integration, for a save to see
+// them in the file it's changing, and take them out (#1148).
+function readText(raw: string, asWritten = false): { config: Config; changed: boolean; unread: UnreadEntry[] } {
   const { value, changed } = migrateConfig(parseConfigYaml(raw));
   const unread: UnreadEntry[] = [];
   const settled = settleSettings(value, unread);
   const config = configReadSchema.parse(settled);
   unread.push(...unreadRows(settled, config));
   // A Media page feed that names no integration is none (#840).
-  keepIntegrationRefs(config);
+  if (!asWritten || namesUnread(settled, config)) keepIntegrationRefs(config);
   return { config, changed, unread };
+}
+
+// Whether the Media page's feeds or the cards' order name an integration whose
+// row is in the file but couldn't be read (a typo in its type, say): its id is
+// no leftover, so a save leaves those lists as they're written.
+function namesUnread(file: unknown, config: Config): boolean {
+  const rows = (file as { integrations?: unknown } | null)?.integrations;
+  if (!Array.isArray(rows)) return false;
+  const read = new Set<unknown>(config.integrations.map((i) => i.id));
+  const unread = new Set(rows.map((r) => (r as { id?: unknown } | null)?.id).filter((id) => !read.has(id)));
+  return [...config.settings.media.integrations, ...config.settings.integrationOrder].some((id) => unread.has(id));
 }
 
 function logUnread(unread: UnreadEntry[]): void {
@@ -320,7 +333,7 @@ async function writeConfig(config: Config, previous?: { raw: string; changed?: b
   let text: string | null = null;
   if (previous) {
     // Always (re)stamp the version, even into a file that left it implicit.
-    const read = readText(previous.raw);
+    const read = readText(previous.raw, true);
     const before: Partial<Config> = read.config;
     delete before.schemaVersion;
     // What the file holds that the read couldn't take stays in it (#885),
