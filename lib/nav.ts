@@ -19,6 +19,27 @@ export function visibleBoards<B extends Pick<Board, "visibility" | "audience">>(
   return visibleTo(boards, viewer);
 }
 
+// Whether a board has a card on show, for whoever its cards are.
+export function hasCards(board: Pick<Board, "layout">, widgets: readonly WidgetInstance[]): boolean {
+  return resolveLayout(board.layout.sections, widgets).some((w) => !w.hidden);
+}
+
+// The site's boards as someone who can't edit them gets them (#1193): one
+// with nothing on it yet isn't there, in a menu or at its address, until it
+// has a card on show. When that leaves them none, the first they could open
+// stays, so `/` is a board that says it's empty rather than a sign-in that
+// leads back to it. A board that isn't theirs is left for visibleBoards.
+export function boardsWithCards<B extends Pick<Board, "visibility" | "audience" | "layout">>(
+  boards: readonly B[],
+  widgets: readonly WidgetInstance[],
+  viewer: Viewing | null
+): B[] {
+  const visible = visibleBoards(boards, viewer);
+  const empty = new Set(visible.filter((b) => !hasCards(b, widgets)));
+  if (empty.size === visible.length) empty.delete(visible[0]);
+  return boards.filter((b) => !empty.has(b));
+}
+
 // The board `/` opens for this visitor: their start board (#643), when
 // they chose one they can still open, else the first they can.
 export function homeBoard<B extends Pick<Board, "id" | "visibility" | "audience">>(

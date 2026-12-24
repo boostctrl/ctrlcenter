@@ -667,8 +667,7 @@ export function YourAccount() {
       <Part title="Confirming it's you">
         <P>
           Some changes ask for your password again, and the authenticator
-          code when the second factor is on: changing the password, turning
-          two-factor authentication on or off, editing an integration&apos;s
+          code when the second factor is on: turning two-factor authentication on or off, editing an integration&apos;s
           address, credentials or self-signed certificate setting or
           turning its actions on, testing a saved
           key, password or header anywhere but where it&apos;s saved,
@@ -679,6 +678,11 @@ export function YourAccount() {
           account has a passkey for the address you&apos;re at,{" "}
           <strong>Confirm with a passkey</strong> does it in one step, in
           place of the password and the code.
+        </P>
+        <P>
+          Changing your password asks for the one you have now, which counts
+          as confirming it&apos;s you. With a second factor on, you may be
+          asked to confirm too.
         </P>
       </Part>
       <Part title="Sessions">

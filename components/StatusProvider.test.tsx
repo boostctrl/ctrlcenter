@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { ANSWER_MS, StatusProvider, StatusSummary, TileMark, useAppMark, useStatusHealth } from "./StatusProvider";
+import { gatewayWarning } from "@/lib/status";
 
 function StatusDot({ id }: { id: string }) {
   const mark = useAppMark(id);
@@ -33,7 +34,7 @@ describe("an app tile's status dot", () => {
       )
     );
     render(
-      <StatusProvider>
+      <StatusProvider who="member">
         {["plex", "nas", "wiki", "db"].map((id) => (
           <StatusDot key={id} id={id} />
         ))}
@@ -67,7 +68,7 @@ it("any style but the dot says one word for a state, to see, to hear and to poin
     )
   );
   render(
-    <StatusProvider style="border">
+    <StatusProvider style="border" who="member">
       {["plex", "wiki", "nas", "db", "job"].map((id) => (
         <Said key={id} id={id} />
       ))}
@@ -96,26 +97,37 @@ describe("a down dot's tooltip", () => {
         })
       )
     );
-  const dots = (isAdmin?: boolean) =>
+  const dots = (who?: "admin" | "member") =>
     render(
-      <StatusProvider isAdmin={isAdmin}>
+      <StatusProvider who={who}>
         <StatusDot id="wiki" />
         <StatusDot id="nas" />
       </StatusProvider>
     );
 
-  it("gives an admin the reason over the code", async () => {
+  it.each(["admin", "member"] as const)("gives a signed-in %s the reason over the code", async (who) => {
     stub();
-    dots(true);
+    dots(who);
     expect((await screen.findByRole("img", { name: "Not working" })).getAttribute("title")).toBe("Not working · Keyword not found");
     expect(screen.getByRole("img", { name: "Unreachable" }).getAttribute("title")).toBe("Unreachable · Connection refused");
   });
 
-  it("gives anyone else what it gave before: the code, or the reason without one", async () => {
+  // #1191: the words the Status page gives them, and nothing of the check.
+  it("tells a visitor of a warning without its code", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ checkedAt: Date.now(), results: [{ id: "wiki", up: true, status: 502, ms: 5, warning: gatewayWarning(502) }] }))
+    );
+    dots();
+    const dot = await screen.findByRole("img", { name: "Working, The app behind its proxy isn't responding" });
+    expect(dot.getAttribute("title")).toBe("Working · The app behind its proxy isn't responding");
+  });
+
+  it("gives a signed-out visitor the plain words alone", async () => {
     stub();
     dots();
-    expect((await screen.findByRole("img", { name: "Not working" })).getAttribute("title")).toBe("Not working · HTTP 200");
-    expect(screen.getByRole("img", { name: "Unreachable" }).getAttribute("title")).toBe("Unreachable · Connection refused");
+    expect((await screen.findByRole("img", { name: "Not working" })).getAttribute("title")).toBe("Not working");
+    expect(screen.getByRole("img", { name: "Unreachable" }).getAttribute("title")).toBe("Unreachable");
   });
 });
 

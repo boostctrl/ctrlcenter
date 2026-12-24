@@ -113,6 +113,8 @@ export default function ViewAsFrame({ pub, current, children }: { pub: PublicCon
 export function NotTheirs({ pub, current }: { pub: PublicConfig; current: string }) {
   const { id, label, visitor } = viewedAs(pub.viewer);
   const under = (path: string) => current === path || current.startsWith(`${path}/`) || current.startsWith(`${path}?`);
+  // One set for them is left out until it has something (#1193).
+  const boardNote = under("/b") ? "A board set for them opens once it has a card on show. " : "";
   const [title, said] = visitor
     ? under("/help")
       ? [
@@ -136,7 +138,7 @@ export function NotTheirs({ pub, current }: { pub: PublicConfig; current: string
               .
             </>,
           ]
-      : ["Not open to visitors", <>Someone who isn&apos;t signed in can&apos;t open this page. The boards and pages they can open are in the bar above.</>]
+      : ["Not open to visitors", <>Someone who isn&apos;t signed in can&apos;t open this page. {boardNote}The boards and pages they can open are in the bar above.</>]
     : under("/help")
     ? [
         "The Help isn't shown here",
@@ -159,7 +161,7 @@ export function NotTheirs({ pub, current }: { pub: PublicConfig; current: string
             has what an admin can change of it.
           </>,
         ]
-      : ["Not one of theirs", <>{label} can&apos;t open this page: for them, it isn&apos;t there. Their boards and pages are in the bar above.</>];
+      : ["Not one of theirs", <>{label} can&apos;t open this page: for them, it isn&apos;t there. {boardNote}Their boards and pages are in the bar above.</>];
   return (
     <ViewAsFrame pub={pub} current={current}>
       <main id="main-content" tabIndex={-1} className="flex min-h-[60vh] flex-col items-center justify-center gap-6 px-6">

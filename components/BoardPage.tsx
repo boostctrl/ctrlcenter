@@ -9,7 +9,7 @@ import { areasUsed, inKnownAreas } from "@/lib/areas";
 import { phoneFor, phoneWidgets, resolveLayout, smallScreenTopGap } from "@/lib/layout";
 import { anyoneSignedIn, readConfigAs, readPublicConfig, type PublicConfig } from "@/lib/api-auth";
 import { emptyNote, forOthers, visibleTo } from "@/lib/visibility";
-import { homeBoard, navPages, pickBoard, visibleBoards } from "@/lib/nav";
+import { boardsWithCards, homeBoard, navPages, pickBoard, visibleBoards } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
 import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME, myBoardChoices, myBoardSections } from "@/lib/my-board";
 import { boardLayoutSchema, boardName, capReached, monitoredApps, type Board } from "@/lib/schema";
@@ -67,7 +67,7 @@ export default async function BoardPage({
   // everything derived from the lists (search matches, per-app bangs, group
   // headings) follows from the filtered arrays for free. `isAdmin` also
   // unlocks the layout-editor UI (saves go through the gated API).
-  const pub = viewAs !== undefined ? await readConfigAs(viewAs) : await readPublicConfig(undefined, { visitor: kiosk });
+  const pub = viewAs !== undefined ? await readConfigAs(viewAs) : await readPublicConfig(undefined, { visitor: kiosk, emptyBoards: kiosk });
   if (!pub) notFound();
   const { config, isAdmin, viewer } = pub;
   const viewing = viewAs !== undefined ? viewedAs(viewer) : null;
@@ -195,7 +195,7 @@ export default async function BoardPage({
   const wallBoards =
     kiosk || viewing || mine
       ? null
-      : visibleBoards(config.boards, null).map((b) => ({
+      : visibleBoards(boardsWithCards(config.boards, config.widgets, null), null).map((b) => ({
           id: b.id,
           name: boardName(b),
           offered:
@@ -305,7 +305,7 @@ export default async function BoardPage({
   );
 
   return (
-    <StatusProvider enabled={statusEnabled} incidents={incidents} isAdmin={isAdmin} style={settings.statusStyle.boards}>
+    <StatusProvider enabled={statusEnabled} incidents={incidents} who={who} style={settings.statusStyle.boards}>
       <EditModeProvider isAdmin={editable} initialEditing={editable && edit}>
         {/* Your own changes to the board, which only you see (#642): its
             menus turn Customize on too (#643). */}

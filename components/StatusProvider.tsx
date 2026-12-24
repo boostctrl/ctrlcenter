@@ -15,12 +15,13 @@ import { useNow } from "./useNow";
 import { useViewerZone } from "./PrefsProvider";
 import { TONE_DOT, downSinceLine } from "./StatusTimeline";
 import { usePolling } from "./usePolling";
+import type { Who } from "@/lib/visibility";
 import StateWord from "./StateWord";
 import { pastWord, STATE_WORDS, stateCard, stateOf, type BoardStatusStyle, type State } from "@/lib/status-style";
 
 const StatusContext = createContext<Map<string, AppStatus> | null>(null);
-// Whether the viewer is an admin, for how much a dot's tooltip says.
-const AdminContext = createContext(false);
+// Who's looking, for how much a dot's tooltip says (#1191).
+const WhoContext = createContext<Who>("visitor");
 // How the boards show a status (#833).
 const StyleContext = createContext<BoardStatusStyle>("dot");
 export const useBoardStatusStyle = (): BoardStatusStyle => useContext(StyleContext);
@@ -66,18 +67,18 @@ export const useStatusHealth = (): StatusHealth => useContext(HealthContext);
 // Polls /api/status and exposes the latest results by app id. Wraps the whole
 // page (header status row + per-app dots) so a single fetch backs every
 // indicator; pass enabled={false} to skip polling when status checks are off or
-// there are no apps to monitor. `isAdmin`: the viewer is one (useAppMark).
+// there are no apps to monitor. `who`: who's looking (useAppMark).
 // `style`: how a tile and a status card show it (#833).
 export function StatusProvider({
   enabled = true,
   incidents = [],
-  isAdmin = false,
+  who = "visitor",
   style = "dot",
   children,
 }: {
   enabled?: boolean;
   incidents?: readonly StatusAnnouncement[];
-  isAdmin?: boolean;
+  who?: Who;
   style?: BoardStatusStyle;
   children: ReactNode;
 }) {
@@ -113,11 +114,11 @@ export function StatusProvider({
   return (
     <StatusContext.Provider value={statuses}>
       <HealthContext.Provider value={health}>
-        <AdminContext.Provider value={isAdmin}>
+        <WhoContext.Provider value={who}>
           <StyleContext.Provider value={style}>
             <IncidentsContext.Provider value={incidents}>{children}</IncidentsContext.Provider>
           </StyleContext.Provider>
-        </AdminContext.Provider>
+        </WhoContext.Provider>
       </HealthContext.Provider>
     </StatusContext.Provider>
   );
@@ -138,31 +139,35 @@ export type AppMark = { style: BoardStatusStyle; state: State; label: string; ti
 // status page's words (#917), where it said "Online" and "Offline".
 export function useAppMark(id: string): AppMark | null {
   const statuses = useContext(StatusContext);
-  const isAdmin = useContext(AdminContext);
+  const who = useContext(WhoContext);
   const style = useContext(StyleContext);
   const status = statuses?.get(id);
   const state = stateOf(status);
   if (!status || !state) return null;
 
   const words = inPlainWords(status);
-  // Why it's down: an admin reads a keyword or JSON check's miss over the
-  // code it got (#1071). Everyone else reads what they did before, the code
-  // first, while what the household sees here is the maintainer's to say
-  // (#1075).
+  const signedIn = who !== "visitor";
+  // A proxy's code (#667) isn't a visitor's to read either.
+  const warning = signedIn ? status.warning : status.warning?.replace(/^Its proxy answered HTTP \d+: the app behind it/, "The app behind its proxy");
+  // The code, the reason and the time it took are for anyone signed in; a
+  // visitor reads the Status page's plain words alone (#1191). Why it's down
+  // is a keyword or JSON check's miss over the code it got (#1071).
   const why =
-    status.reason && (isAdmin || !status.status) ? ` · ${status.reason}` : status.status ? ` · HTTP ${status.status}` : "";
+    status.reason ? ` · ${status.reason}` : status.status ? ` · HTTP ${status.status}` : "";
   const title = status.up
-    ? status.warning
-      ? `${words} · ${status.warning}`
-      : `${words}${status.status ? ` · HTTP ${status.status}` : ""}${status.untimed ? "" : ` · ${status.ms}ms`}`
-    : status.maintenance
+    ? warning
+      ? `${words} · ${warning}`
+      : !signedIn
+        ? words
+        : `${words}${status.status ? ` · HTTP ${status.status}` : ""}${status.untimed ? "" : ` · ${status.ms}ms`}`
+    : status.maintenance || !signedIn
       ? words
       : `${words}${why}`;
-  if (style === "dot") return { style, state, label: state === "warning" ? `${words}, ${status.warning}` : words, title };
+  if (style === "dot") return { style, state, label: state === "warning" ? `${words}, ${warning}` : words, title };
   // The other styles have a word of their own for it, so what's heard and what's
   // said under a pointer start with that one, not another for the same thing.
   const word = STATE_WORDS[state];
-  const more = state === "warning" ? status.warning : pastWord(words);
+  const more = state === "warning" ? warning : pastWord(words);
   const rest = pastWord(title);
   return { style, state, label: more ? `${word}: ${more}` : word, title: rest ? `${word} · ${rest}` : word };
 }

@@ -14,7 +14,7 @@ import { revokeSessions } from "@/lib/sessions";
 import { revokeInvites, revokeInvitesBy } from "@/lib/invites";
 import { requireRecentAuth } from "@/lib/reauth";
 import { clientKey, pruneRateLimit, rateLimit, refundRateLimit } from "@/lib/rate-limit";
-import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS } from "@/lib/login-throttle";
+import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, chargeWrongPassword } from "@/lib/login-throttle";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { notifySecurityEvent } from "@/lib/security-alerts";
 
@@ -27,10 +27,14 @@ export async function POST(request: NextRequest) {
   if (!viewer) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  // Step-up (#366): the current password below proves the password; with a
-  // second factor on, a recent confirmation proves the device too.
-  const recent = await requireRecentAuth(request);
-  if (!recent.ok) return recent.response;
+  // Step-up (#366): the current password below is the confirmation, so it
+  // isn't asked for twice (#1194). With a second factor on it proves only half
+  // of it, so a recent confirmation is still wanted; a token has no password
+  // to prove, and is refused there.
+  if (viewer.token || viewer.account.totp.enabled) {
+    const recent = await requireRecentAuth(request);
+    if (!recent.ok) return recent.response;
+  }
   const body = await request.json().catch(() => null);
   const parsed = passwordChangeSchema.safeParse(body);
   if (!parsed.success) {
@@ -60,6 +64,15 @@ export async function POST(request: NextRequest) {
     : usesEnvPassword(account) && verifyEnvPassword(current);
   if (!ok) {
     await recordSecurityEvent("password.fail", eventMeta(request, account.id));
+    // A guess at the same password as sign-in and the confirmation, on the
+    // budget they share (#392).
+    const global = chargeWrongPassword();
+    if (!global.allowed) {
+      return NextResponse.json(
+        { error: "Too many attempts. Try again later." },
+        { status: 429, headers: { "Retry-After": String(global.retryAfterSeconds) } }
+      );
+    }
     return NextResponse.json(
       { error: "Current password is incorrect" },
       { status: 403 }

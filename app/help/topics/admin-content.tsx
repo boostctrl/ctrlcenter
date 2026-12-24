@@ -340,6 +340,12 @@ export function Boards() {
           everyone instead.
         </P>
         <P>
+          A board with nothing on it yet is only the admins&apos; to see,
+          whoever it&apos;s set for: it joins everyone else&apos;s menu, and
+          opens for them, once it has a widget on show. A wall screen already
+          on it stays there, and shows what you add within a minute.
+        </P>
+        <P>
           With more than one board, the site bar&apos;s menu (the bottom
           bar&apos;s <strong>Menu</strong> on a phone) lists them under{" "}
           <strong>Boards</strong>, and

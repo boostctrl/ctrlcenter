@@ -467,7 +467,7 @@ describe("Boards & widgets: the boards (#588)", () => {
     // Its tab has the focus, which fell to the page with the form (#940).
     expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Infra" }));
     expect(blocks()).toEqual([]);
-    expect(screen.getByText("Nothing is shown on this board yet.")).toBeTruthy();
+    expect(screen.getByText("Nothing is shown on this board yet. Until something is, only admins see it.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Board settings" }));
     const settings = screen.getByRole("region", { name: "Infra board settings" });
     expect((within(settings).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Infra");

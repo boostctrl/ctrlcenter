@@ -26,6 +26,8 @@ export default function ChangePassword({ envPassword = false, onChanged }: { env
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
+  // Said in the dialog: as a toast it was behind the dialog's blur (#1194).
+  const [error, setError] = useState<string | null>(null);
   const toast = useToast();
   const trapRef = useFocusTrap<HTMLFormElement>(open);
 
@@ -36,6 +38,7 @@ export default function ChangePassword({ envPassword = false, onChanged }: { env
     setCurrent("");
     setNext("");
     setConfirm("");
+    setError(null);
   }
 
   useEffect(() => {
@@ -46,6 +49,7 @@ export default function ChangePassword({ envPassword = false, onChanged }: { env
       setCurrent("");
       setNext("");
       setConfirm("");
+      setError(null);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -54,9 +58,10 @@ export default function ChangePassword({ envPassword = false, onChanged }: { env
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (next !== confirm) {
-      toast("New passwords don't match", "error");
+      setError("New passwords don't match");
       return;
     }
+    setError(null);
     setSaving(true);
     try {
       const res = await fetchWithReauth("/api/password", {
@@ -66,7 +71,7 @@ export default function ChangePassword({ envPassword = false, onChanged }: { env
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        toast(apiErrorMessage(data, "Couldn't change password"), "error");
+        setError(apiErrorMessage(data, "Couldn't change password"));
         return;
       }
       toast(env ? "Password set. ADMIN_PASSWORD no longer signs you in" : "Password changed");
@@ -74,7 +79,7 @@ export default function ChangePassword({ envPassword = false, onChanged }: { env
       onChanged?.();
       close();
     } catch {
-      toast("Couldn't change password", "error");
+      setError("Couldn't change password");
     } finally {
       setSaving(false);
     }
@@ -166,6 +171,11 @@ export default function ChangePassword({ envPassword = false, onChanged }: { env
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
             />
+            {error && (
+              <p role="alert" className="text-sm text-status-down">
+                {error}
+              </p>
+            )}
             <div className="flex gap-2">
               <Button type="submit" disabled={saving}>
                 {saving ? (env ? "Setting…" : "Changing…") : env ? "Set password" : "Change password"}

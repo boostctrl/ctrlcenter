@@ -98,17 +98,36 @@ describe("requireRecentAuth (#366)", () => {
     expect((await EXPORT(request("/api/config?secrets=1", { session }))).status).toBe(200);
   });
 
-  it("guards the password change the same way", async () => {
+  // #1194: the password it asks for is the one a confirmation would.
+  it("takes the password change's current password as the confirmation", async () => {
     const session = await adminSession();
     await stale(session);
-    expect((await changePassword(session)).status).toBe(403);
-    expect((await reauth(session, { password: "correct horse" })).status).toBe(200);
+    const wrong = await PASSWORD(request("/api/password", { method: "POST", body: { current: "nope", next: "correct horse battery" }, session }));
+    expect(wrong.status).toBe(403);
+    expect(await wrong.json()).not.toHaveProperty("reauthRequired");
     const res = await changePassword(session);
     expect(res.status).toBe(200);
+    // And it lets what's asked next through, for the session it hands back.
+    const token = /homepage_admin_session=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
+    expect((await EXPORT(request("/api/config?secrets=1", { session: token }))).status).toBe(200);
     // Put the env password back for the tests after this one: a stored hash
     // now wins, so clear it.
     const { setPasswordHash } = await import("@/lib/config");
     await setPasswordHash("", "");
+  });
+
+  it("still wants a confirmation before a password change with a second factor on", async () => {
+    const session = await adminSession();
+    await stale(session);
+    const { activateTotp, disableTotp } = await import("@/lib/config");
+    await activateTotp(FOUNDING_ACCOUNT_ID, "JBSWY3DPEHPK3PXP", []);
+    try {
+      const res = await changePassword(session);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ reauthRequired: true });
+    } finally {
+      await disableTotp(FOUNDING_ACCOUNT_ID);
+    }
   });
 
   it("asks for the code too once the second factor is on", async () => {

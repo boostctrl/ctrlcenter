@@ -44,9 +44,12 @@ here.
 - **A theme picks from 36 fonts, each shown in its own face** (#823): 24 more, sorted as sans, serif, rounded, mono and display, with a search. Pick one for the text and one for the headings, in the theme builder or the admin's Site look and Themes.
 - **A push check says when it was last pinged and when the next is due** (#1192), on Monitors and in the app's editor. Only admins see it.
 - **Four card designs look more like their names** (#834): Paper is a finely lined sheet, Clay is chunkier, Emboss stands out on a dark page, and Minimal is only a hairline in light mode too. A theme that uses one changes with it.
+- **Addresses and error codes are shown only to those who can use them**: on the Status page's list, only admins see the address checked (#1190), and a tile's status dot gives a signed-out visitor plain words, such as "Not working" (#1191).
+- **A board with nothing on it yet is only the admins' to see** (#1193): it joins everyone else's menu, and opens for them, once it has a card on show.
 
 ### Fixed
 
+- **Changing your password asks for the current one once** (#1194), with no "Confirm it's you" straight after. With a second factor on, it can still ask for that.
 - **Dragging a tall card down a long board no longer jumps back up** (#1320), and the dashed box always shows where a card will land, however fast it got there.
 - **Arranging a board on a phone, the card you pick stays in sight** (#1312): its controls opened over it when it was low on the screen.
 - **The calendar fits a phone and a small tablet**: a long place name no longer widens its top cards past the screen, and in the month a word isn't broken a letter short of its end and the forecast stays inside its day (#1301).

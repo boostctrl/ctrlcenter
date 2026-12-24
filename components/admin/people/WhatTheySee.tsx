@@ -14,8 +14,8 @@ import { plural } from "./peopleView";
 export function useSeenSource(): Parameters<typeof whatTheySee>[0] {
   const { items, draft, groupsState } = useAdmin();
   return useMemo(
-    () => ({ boards: draft.boards, apps: items.apps, bookmarks: items.bookmarks, groups: groupsState.groups }),
-    [draft.boards, items.apps, items.bookmarks, groupsState.groups]
+    () => ({ boards: draft.boards, widgets: draft.widgets, apps: items.apps, bookmarks: items.bookmarks, groups: groupsState.groups }),
+    [draft.boards, draft.widgets, items.apps, items.bookmarks, groupsState.groups]
   );
 }
 

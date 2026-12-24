@@ -20,7 +20,7 @@ beforeAll(async () => {
   await useScratchConfig();
   ({ readConfigAs } = await import("./api-auth"));
   const { mutate } = await import("./config/store");
-  const { appItemSchema, boardSchema } = await import("./schema");
+  const { appItemSchema, boardSchema, newInstance } = await import("./schema");
   admin = await adminSession();
   member = await memberSession("jordan", ["family"]);
   await otherAdminSession("kim");
@@ -28,8 +28,12 @@ beforeAll(async () => {
     c.boards = [
       boardSchema.parse({ id: "home", name: "Home", visibility: "public", layout: { sections: [] } }),
       boardSchema.parse({ id: "infra", name: "Infrastructure", visibility: "private", layout: { sections: [] } }),
-      boardSchema.parse({ id: "family", name: "Family", visibility: "private", audience: { groups: ["family"] }, layout: { sections: [] } }),
+      boardSchema.parse({ id: "family", name: "Family", visibility: "private", audience: { groups: ["family"] }, layout: { sections: [{ widget: "chores" }] } }),
+      // Theirs, with nothing on it yet (#1193).
+      boardSchema.parse({ id: "garden", name: "Garden", visibility: "public", layout: { sections: [] } }),
     ];
+    c.widgets = [...c.widgets, newInstance("notes", "chores"), newInstance("notes", "hello")];
+    c.boards[0].layout.sections = boardSchema.parse({ id: "x", layout: { sections: [{ widget: "hello" }] } }).layout.sections;
     c.apps = [
       appItemSchema.parse({ id: "plex", name: "Plex", url: "http://plex.lan", private: false }),
       appItemSchema.parse({ id: "proxmox", name: "Proxmox", url: "http://pve.lan", private: true }),
@@ -48,6 +52,15 @@ describe("View as (#786)", () => {
     expect(as?.hidden).toBe(1);
     const { visibleBoards } = await import("./nav");
     expect(visibleBoards(as!.config.boards, as!.viewer).map((b) => b.id)).toEqual(["home", "family"]);
+  });
+
+  // #1193: a wall tablet stays on a board while it's rebuilt.
+  it("keeps an empty board for a kiosk alone", async () => {
+    jar.session = "";
+    const { readPublicConfig } = await import("./api-auth");
+    const ids = async (opts: Parameters<typeof readPublicConfig>[1]) => (await readPublicConfig(undefined, opts)).config.boards.map((b) => b.id);
+    expect(await ids({})).not.toContain("garden");
+    expect(await ids({ visitor: true, emptyBoards: true })).toContain("garden");
   });
 
   it("is nothing for anyone but an admin", async () => {

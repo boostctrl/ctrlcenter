@@ -359,7 +359,7 @@ export default function StatusDetail({
         <div className="min-w-0 flex-1">
           {/* The address is the admin's: to the household "127.0.0.1:9"
               means nothing (#982), so it gets the subtitle alone. */}
-          {isAdmin ? (
+          {isAdmin && app.url ? (
             <p className="truncate text-sm text-ink-55">{app.subtitle ? `${app.subtitle} · ${host(app.url)}` : host(app.url)}</p>
           ) : (
             app.subtitle && <p className="truncate text-sm text-ink-55">{app.subtitle}</p>
@@ -499,8 +499,8 @@ export default function StatusDetail({
             {check.type === "push" ? (
               <dd className="text-ink-80">None: it waits to be pinged</dd>
             ) : (
-              <dd className="truncate text-ink-80" title={checkTarget(app.url, check.type, check.port)}>
-                {checkTarget(app.url, check.type, check.port)}
+              <dd className="truncate text-ink-80" title={checkTarget(app.url ?? "", check.type, check.port)}>
+                {checkTarget(app.url ?? "", check.type, check.port)}
               </dd>
             )}
             {(check.type === "tcp" || check.type === "dns" || check.type === "tls") && check.port != null && (

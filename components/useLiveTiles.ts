@@ -16,10 +16,11 @@ const TILE_TYPES = new Set(["integration", "api"]);
 const CARD_TYPES = new Set(["weather", "sky", "headerCard", "calendar", "feed", "systemStats", "mediaAdded", "mediaEpisodes", "mediaFilms"]);
 
 // How often a board with these cards on it is drawn again, or null when
-// nothing on it changes on the server.
+// nothing on it changes on the server. One with none yet is, for what's put
+// on it: a wall screen can be waiting there for its board to be filled (#1193).
 export function livePace(types: readonly string[]): number | null {
   if (types.some((t) => TILE_TYPES.has(t))) return LIVE_TILE_MS;
-  if (types.some((t) => CARD_TYPES.has(t))) return LIVE_CARD_MS;
+  if (types.length === 0 || types.some((t) => CARD_TYPES.has(t))) return LIVE_CARD_MS;
   return null;
 }
 

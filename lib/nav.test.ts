@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { activeCalendars, activeCountdowns, activeFeeds, homeBoard, navBoards, navPages, pickBoard, readingFeeds, visibleBoards } from "./nav";
+import { activeCalendars, activeCountdowns, activeFeeds, boardsWithCards, homeBoard, navBoards, navPages, pickBoard, readingFeeds, visibleBoards } from "./nav";
 import { boardsSchema, newInstance, settingsSchema } from "./schema";
 import { ADMIN_VIEW } from "./visibility";
 
@@ -30,6 +30,30 @@ describe("visibleBoards / navBoards", () => {
     const privateFirst = boardsSchema.parse([{ id: "mine", visibility: "private" }, { id: "family" }]);
     expect(navBoards(privateFirst, null)).toEqual([{ id: "family", name: "family", href: "/", icon: "" }]);
     expect(navBoards(privateFirst, ADMIN_VIEW).map((b) => b.href)).toEqual(["/", "/b/family"]);
+  });
+});
+
+// #1193: a new board showed in a visitor's Menu before it had anything.
+describe("boardsWithCards", () => {
+  const ids = (list: readonly { id: string }[]) => list.map((b) => b.id);
+  it("leaves out a board they could open with nothing on show, and one that isn't theirs is visibleBoards' to judge", () => {
+    expect(ids(boardsWithCards(boards, widgets, null))).toEqual(["home", "infra"]);
+    const noInfra = boards.map((b) => (b.id === "infra" ? { ...b, layout: { sections: [] } } : b));
+    expect(ids(boardsWithCards(noInfra, widgets, ADMIN_VIEW))).toEqual(["home"]);
+  });
+
+  it("counts a row whose widget is gone as nothing", () => {
+    expect(ids(boardsWithCards(boards, [], null))).toEqual(["home", "infra"]);
+  });
+
+  it("keeps the first they could open when every one is empty", () => {
+    const empty = boardsSchema.parse([{ id: "mine", visibility: "private" }, { id: "family" }, { id: "garden" }]);
+    expect(ids(boardsWithCards(empty, widgets, null))).toEqual(["mine", "family"]);
+  });
+
+  it("has no board to keep for someone who could open none", () => {
+    const none = boardsSchema.parse([{ id: "mine", visibility: "private" }]);
+    expect(ids(boardsWithCards(none, widgets, null))).toEqual(["mine"]);
   });
 });
 

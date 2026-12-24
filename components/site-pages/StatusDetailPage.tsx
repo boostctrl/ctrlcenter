@@ -42,7 +42,8 @@ export default function StatusDetailPage({ pub, app, bar }: { pub: PublicConfig;
               name: app.name,
               icon: app.icon,
               subtitle: app.subtitle,
-              url: app.url,
+              // For the admin's alone, as the list's (#982, #1190).
+              url: isAdmin ? app.url : null,
             }}
             check={{
               type: app.checkType,

@@ -19,7 +19,8 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
     name: a.name,
     icon: a.icon,
     subtitle: a.subtitle,
-    url: a.url,
+    // Shown to the admin alone (#1190).
+    url: pub.isAdmin ? a.url : null,
     group: groupName(config.groups, a.group),
   }));
 

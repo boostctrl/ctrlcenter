@@ -86,6 +86,25 @@ describe("ChangePassword", () => {
   describe("setting the first one", () => {
     afterEach(() => vi.unstubAllGlobals());
 
+    it("says what went wrong in the dialog, and keeps what was typed", async () => {
+      const user = userEvent.setup();
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Current password is incorrect" }, { status: 403 })));
+      render(
+        <ToastProvider>
+          <ChangePassword />
+        </ToastProvider>
+      );
+      await user.click(screen.getByRole("button", { name: "Change password" }));
+      const dialog = screen.getByRole("dialog");
+      await user.type(screen.getByLabelText("Current password"), "wrong");
+      await user.type(screen.getByLabelText("New password (min 12 characters)"), "my-own-password-1");
+      await user.type(screen.getByLabelText("Confirm new password"), "my-own-password-1{Enter}");
+      const said = await screen.findByRole("alert");
+      expect(said.textContent).toBe("Current password is incorrect");
+      expect(dialog.contains(said)).toBe(true);
+      expect((screen.getByLabelText("Current password") as HTMLInputElement).value).toBe("wrong");
+    });
+
     it("is named one way, says ADMIN_PASSWORD then stops working, and is a change once set", async () => {
       const user = userEvent.setup();
       vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));

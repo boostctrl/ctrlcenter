@@ -47,7 +47,8 @@ export type StatusAppMeta = {
   name: string;
   icon: string;
   subtitle: string;
-  url: string;
+  // The address checked, for an admin; null for anyone else (#1190).
+  url: string | null;
   // Its group's name, which a phone's list is grouped by (#645).
   group?: string;
 };
@@ -415,11 +416,9 @@ export default function StatusPage({
                             {/* Beside the link, whose name is the app's alone. */}
                             {style === "pill" && live && <StateWord state={live} />}
                           </div>
-                          <p className="truncate text-sm text-ink-55">
-                            {app.subtitle
-                              ? `${app.subtitle} · ${host(app.url)}`
-                              : host(app.url)}
-                          </p>
+                          {(app.subtitle || app.url) && (
+                            <p className="truncate text-sm text-ink-55">{[app.subtitle, app.url && host(app.url)].filter(Boolean).join(" · ")}</p>
+                          )}
                           {state}
                         </div>
                         {/* Heartbeat sits inline with the rest of the row on wider

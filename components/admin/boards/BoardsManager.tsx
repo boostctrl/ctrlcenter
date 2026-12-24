@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { boardsWithCards } from "@/lib/nav";
 import { MAX_BOARDS, MAX_BOARD_NAME, MEMBERS, boardName, capReached, monitoredApps, newBoardId, type KioskView, type WidgetInstance } from "@/lib/schema";
 import { ambientPlan } from "@/lib/ambient";
 import { BOARD_TEMPLATES, nameForTemplate, templateOf, type BoardTemplateId } from "@/lib/board-templates";
@@ -252,6 +253,12 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           labels
         )
       : null;
+  // A board with nothing on it isn't there for anyone but an admin (#1193),
+  // but for the one a visitor lands on when none of theirs has anything.
+  const unseen =
+    shown.length === 0 &&
+    boards.length > 1 &&
+    (board.visibility === "private" || !boardsWithCards(boards, editedWidgets, null).some((b) => b.id === board.id));
   const openRow = openId ? rows.find((r) => r.id === openId) : undefined;
   const editorNode = target && draft && openRow ? renderEditor(draft, openRow) : null;
 
@@ -738,7 +745,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           <span>Press a widget to open it below.</span>
         </p>
         {shown.length === 0 ? (
-          <p className="px-1 py-3 text-sm text-ink-50">Nothing is shown on this board yet.</p>
+          <p className="px-1 py-3 text-sm text-ink-50">Nothing is shown on this board yet.{unseen && " Until something is, only admins see it."}</p>
         ) : (
           <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1.5">
             {shown.map((w, i) => (

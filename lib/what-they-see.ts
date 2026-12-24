@@ -3,14 +3,16 @@
 // (lib/visibility). Shown on the account's editor in Accounts & groups, from
 // the admin's copy of the config, so it follows a change of groups or role
 // before it's saved.
-import { boardApps, boardName, type Board } from "./schema";
+import { boardApps, boardName, type Board, type WidgetInstance } from "./schema";
+import { boardsWithCards } from "./nav";
 import { visibleTo, type Viewing } from "./visibility";
 import type { Audience } from "./schema/audience";
 import { UNGROUPED_LABEL } from "./groups";
 
 type Item = { name: string; group: string; private: boolean; audience?: Board["audience"]; onBoards?: boolean };
 type Source = {
-  boards: readonly Pick<Board, "id" | "name" | "visibility" | "audience">[];
+  boards: readonly Pick<Board, "id" | "name" | "visibility" | "audience" | "layout">[];
+  widgets: readonly WidgetInstance[];
   apps: readonly Item[];
   bookmarks: readonly Item[];
   groups: readonly { id: string; name: string }[];
@@ -37,13 +39,15 @@ export function whoFor(audience: Audience | undefined): string {
 export function whatTheySee(source: Source, account: { id: string; role: "admin" | "member"; groups: readonly string[] }): WhatTheySee {
   if (account.role === "admin") return { admin: true };
   const viewer: Viewing = { account: { id: account.id, groups: account.groups }, isAdmin: false };
-  const boards = new Set(visibleTo(source.boards, viewer));
+  const theirs = new Set(visibleTo(source.boards, viewer));
+  // Less the ones with nothing on them yet (#1193).
+  const boards = new Set(boardsWithCards(source.boards, source.widgets, viewer).filter((b) => theirs.has(b)));
   return {
     admin: false,
     boards: source.boards.filter((b) => boards.has(b)).map((b) => ({ id: b.id, name: boardName(b) })),
     boardTotal: source.boards.length,
     // Named, as hidden apps and bookmarks are (#958).
-    hiddenBoards: source.boards.filter((b) => !boards.has(b)).map((b) => ({ name: boardName(b), why: whoFor(b.audience) })),
+    hiddenBoards: source.boards.filter((b) => !boards.has(b)).map((b) => ({ name: boardName(b), why: theirs.has(b) ? "nothing on it yet" : whoFor(b.audience) })),
     // Apps kept off the boards (#758's count leaves them out too) are
     // nowhere for them to see.
     apps: share(boardApps([...source.apps]), source.groups, viewer),
