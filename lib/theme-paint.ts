@@ -595,7 +595,10 @@ export function makeThemePaint() {
       vars["--wallpaper-dim"] = String(dim / 100);
       vars["--wallpaper-size"] = fit[0];
       vars["--wallpaper-repeat"] = fit[1];
+      // For words set straight on the page (.on-page, #1323).
+      attrs["data-wallpaper"] = "on";
     } else {
+      attrs["data-wallpaper"] = null;
       vars["--wallpaper-image"] = null;
       vars["--wallpaper-blur"] = null;
       vars["--wallpaper-dim"] = null;

@@ -112,6 +112,9 @@ a wallpaper), for a scene drawn from the page's own colours.
   what it prints in a `.scene-<id>` rule beside the others. A scene that
   doesn't multiply in `--glow-opacity` goes in the list under them too
   (`--scene-dims: 1`). Measure it again whenever the scene is redrawn.
+  One past about 0.65 on a dark page also joins Horizon and Nebula in the two
+  `[data-wallpaper]` rules, which edge the words set straight on the page
+  (#1323).
 
 ## 5. Counts and lists
 

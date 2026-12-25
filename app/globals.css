@@ -380,7 +380,8 @@
 /* Text set straight on the page, outside any card (#1028): a halo of the
    page's own colour, so a scene's stripes, lines or glyphs behind it don't
    run through the letters. On a plain page it can't be seen. It's thickest
-   close to them, where Horizon's sun left a heading 2.8:1 (#1273). */
+   close to them, where Horizon's sun left a heading 2.8:1 (#1273). Over that sun
+   and over a wallpaper it's a denser edge (#1323, "A card's own look", below). */
 .on-page {
   text-shadow:
     0 0 2px var(--background),
@@ -1442,10 +1443,18 @@
   --surface-edge-hover: 0 0 transparent;
 }
 /* So everything in it carries the page's own color around it, and so does its
-   heading, and one in an accent. Of the card as a whole, not a text-shadow
-   like .on-page's: each line's own, dense enough to hold 4.5:1 over Horizon's
-   sun, dimmed the line above it, and a cut-off name's stopped at its box. On
-   a plain page it can't be seen. */
+   heading, and one in an accent: an edge that can't be seen on a plain page.
+
+   Words set straight on the page have it too over a wallpaper, or over a scene
+   as bright as Horizon's sun or Nebula's clouds, where .on-page's halo left a
+   letter over a patch of its own color gone (#1318, #1323). So do the larger
+   ones that need nothing behind them anywhere else (.on-page-plain: a board's
+   name, the greeting), as a halo there would only smudge the scene.
+
+   Of the row or the card as a whole, not a text-shadow like .on-page's: each
+   line's own, dense enough to hold 4.5:1, dimmed the line above it, a cut-off
+   name's stopped at its box, and the greeting's would cover its colored mark. */
+:root:is([data-wallpaper], .scene-horizon, .scene-nebula) :is(.on-page, .on-page-plain, [data-phone-fold]),
 :root .card-look.look-fill-none .glass-card,
 :root .card-look:is(.look-fill-none, .look-accent) :is(.on-page, [data-phone-fold]) {
   text-shadow: none;
@@ -1456,6 +1465,7 @@
 /* A browser's own high-contrast colors come with a page behind the words, and
    this in the site's color would smudge it. */
 @media (forced-colors: active) {
+  :root:is([data-wallpaper], .scene-horizon, .scene-nebula) :is(.on-page, .on-page-plain, [data-phone-fold]),
   :root .card-look.look-fill-none .glass-card,
   :root .card-look:is(.look-fill-none, .look-accent) :is(.on-page, [data-phone-fold]) {
     filter: none;

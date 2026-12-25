@@ -128,7 +128,7 @@ const appGridClass = (widget: LayoutWidget): string => `${cardGridClass(widget, 
 export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
   greeting: (_, { data, boardTitle }) =>
     boardTitle ? (
-      <h1 className="text-4xl font-bold tracking-tight off-small:text-5xl">{boardTitle}</h1>
+      <h1 className="on-page-plain text-4xl font-bold tracking-tight off-small:text-5xl">{boardTitle}</h1>
     ) : (
       <Greeting initialGreeting={data.initialGreeting} />
     ),

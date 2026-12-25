@@ -47,8 +47,8 @@ export default function MediaPage({
       {rows && anyFed && <MediaRefresh zone={zone} drawnAt={rows.at} />}
       <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-10 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div>
-          <h1 className="mt-3 text-3xl font-bold">Media</h1>
-          {rows && anyFed && <p className="mt-1 text-ink-60">What&apos;s new to watch, and what&apos;s coming.</p>}
+          <h1 className="on-page-plain mt-3 text-3xl font-bold">Media</h1>
+          {rows && anyFed && <p className="on-page mt-1 text-ink-60">What&apos;s new to watch, and what&apos;s coming.</p>}
         </div>
 
         {!rows ? (

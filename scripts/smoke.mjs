@@ -848,6 +848,32 @@ async function themeMatrixPhase(run) {
   }
   console.log(`ok    quiet text read off the screen in ${quiet.length} looks`);
 
+  // Words set straight on the page, with no card behind them (#1318, #1323):
+  // a board's name and the headings, over a wallpaper of small patches of
+  // black, white and strong colors, and a phone's over the two brightest
+  // scenes, scrolled past what's bright in them.
+  const PATCHES =
+    ".wallpaper-layer{background:conic-gradient(#000 25%,#fff 0 50%,#e11 0 75%,#fd0 0) 0 0/36px 36px!important}";
+  const bare = [
+    ["wallpaper", "dark", { scene: "none", wallpaper: { src: "/backgrounds/linen.svg", blur: 0, dim: 0, fit: "cover" } }],
+    ["wallpaper", "light", { scene: "none", wallpaper: { src: "/backgrounds/linen.svg", blur: 0, dim: 0, fit: "cover" } }],
+    ["horizon-phone", "dark", { scene: "horizon" }, true],
+    ["nebula-phone", "dark", { scene: "nebula" }, true],
+  ];
+  for (const [name, scheme, over, phone] of bare) {
+    const shot = `on-page-${name}-${scheme}`;
+    await render({ ...THEME_PACKS[0], ...over }, scheme, shot, {
+      ...(phone && { device: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } }),
+      before: async (page) => {
+        if (over.wallpaper) await page.addStyleTag({ content: PATCHES });
+        const { read, faint } = await pageText(page, phone ? 6 : 1);
+        if (read < 4) failures.push(`/ (${shot}): only ${read} pieces of text set on the page, so their contrast wasn't read`);
+        for (const f of faint) failures.push(`/ (${shot}): "${f.text}" is ${f.ratio.toFixed(2)}:1 on what's around its letters, under ${f.needs}:1`);
+      },
+    });
+  }
+  console.log(`ok    words set on the page read off the screen in ${bare.length} looks`);
+
   // Every canvas scene at full motion on the stock look, each left to draw
   // for a moment, so a throw inside its requestAnimationFrame loop surfaces
   // as a page error — the renders above still every scene, so this is the
@@ -4410,6 +4436,110 @@ async function quietText(page) {
     [behind.toString("base64"), pieces]
   );
   return { read: pieces.length, faint: pieces.map((p, i) => ({ text: p.text, ratio: ratios[i] })).filter((p) => p.ratio < 4.5) };
+}
+
+// The contrast of the words set straight on the page (.on-page and
+// .on-page-plain) with what's right around their letters, where the page's own
+// color is their edge (#1323). Unlike quietText's, they can't be hidden to see
+// what's behind: the edge would go too. So they're drawn in the page's color,
+// which leaves the edge, and where that differs from the page as it was is a
+// letter. Each stretch of 8px is read by the ring of 2px around its letters,
+// and the worst one counts. Down the page in `steps` of 140px, for a scene
+// that stays put while the words scroll over it.
+async function pageText(page, steps) {
+  await page.addStyleTag({ content: "*{transition:none!important}" });
+  const worst = new Map();
+  for (let step = 0; step < steps; step++) {
+    await page.evaluate((y) => window.scrollTo(0, y), step * 140);
+    await page.waitForTimeout(100);
+    const shown = await page.screenshot({ scale: "css" });
+    const pieces = await page.evaluate(() => {
+      const g = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+      const rgba = (color) => {
+        g.clearRect(0, 0, 1, 1);
+        g.fillStyle = color;
+        g.fillRect(0, 0, 1, 1);
+        return [...g.getImageData(0, 0, 1, 1).data];
+      };
+      const paper = rgba(getComputedStyle(document.documentElement).getPropertyValue("--background")).slice(0, 3);
+      const found = [];
+      const read = [];
+      for (const el of document.querySelectorAll(":is(.on-page, .on-page-plain, [data-phone-fold]), :is(.on-page, .on-page-plain, [data-phone-fold]) *")) {
+        const style = getComputedStyle(el);
+        const [r, gr, b, a] = rgba(style.color);
+        if (!a || style.visibility === "hidden" || el.closest("svg, .gradient-text")) continue;
+        const size = parseFloat(style.fontSize);
+        const needs = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
+        for (const node of el.childNodes) {
+          if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) continue;
+          read.push([el, a / 255]);
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const box of range.getClientRects()) {
+            // Clear of the bars at the top and, on a phone, the bottom.
+            if (box.width < 4 || box.height < 6 || box.top < 64 || box.left < 0 || box.bottom > innerHeight - 70 || box.right > innerWidth) continue;
+            found.push({ text: node.textContent.trim().slice(0, 30), needs, ink: [r, gr, b], alpha: a / 255, x: box.left, y: box.top, w: box.width, h: box.height });
+          }
+        }
+      }
+      for (const [el, alpha] of read) el.style.setProperty("color", `rgba(${paper.join(",")},${alpha})`, "important");
+      return found;
+    });
+    const edges = await page.screenshot({ scale: "css" });
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('[style*="!important"]')) if (el.style.getPropertyPriority("color")) el.style.removeProperty("color");
+    });
+    const ratios = await page.evaluate(
+      async ([shown, edges, pieces]) => {
+        const load = async (base64) => {
+          const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "image/png" }));
+          const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+          g.drawImage(bitmap, 0, 0);
+          return g.getImageData(0, 0, bitmap.width, bitmap.height);
+        };
+        const was = await load(shown);
+        const now = await load(edges);
+        const light = (rgb) => {
+          const [r, g, b] = rgb.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+        };
+        const at = (x, y) => (y * was.width + x) * 4;
+        const differs = (x, y) => (x < 0 || y < 0 || x >= was.width || y >= was.height ? 0 : [0, 1, 2].reduce((sum, k) => sum + Math.abs(was.data[at(x, y) + k] - now.data[at(x, y) + k]), 0));
+        return pieces.map((p) => {
+          const [left, top, right, bottom] = [Math.floor(p.x), Math.floor(p.y), Math.ceil(p.x + p.w), Math.ceil(p.y + p.h)];
+          let most = 0;
+          for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) most = Math.max(most, differs(x, y));
+          const nearLetter = (x, y) => {
+            for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 5 && differs(x + i, y + j) > most / 2) return true;
+            return false;
+          };
+          let worst = 21;
+          for (let from = left; from < right; from += 8) {
+            const back = [0, 0, 0];
+            let count = 0;
+            for (let y = top; y < bottom; y++) {
+              for (let x = from; x < Math.min(right, from + 8); x++) {
+                if (differs(x, y) > most * 0.08 || !nearLetter(x, y)) continue;
+                for (let k = 0; k < 3; k++) back[k] += now.data[at(x, y) + k];
+                count++;
+              }
+            }
+            if (count < 12) continue;
+            const behind = back.map((v) => v / count);
+            const [a, b] = [light(behind), light(p.ink.map((v, k) => v * p.alpha + behind[k] * (1 - p.alpha)))];
+            worst = Math.min(worst, Math.max(a, b) / Math.min(a, b));
+          }
+          return worst;
+        });
+      },
+      [shown.toString("base64"), edges.toString("base64"), pieces]
+    );
+    pieces.forEach((p, i) => {
+      if (ratios[i] < (worst.get(p.text)?.ratio ?? 22)) worst.set(p.text, { text: p.text, needs: p.needs, ratio: ratios[i] });
+    });
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  return { read: worst.size, faint: [...worst.values()].filter((p) => p.ratio < p.needs) };
 }
 
 // Signed in through the real form. Enter before React has hydrated the form

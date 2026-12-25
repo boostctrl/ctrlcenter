@@ -55,8 +55,8 @@ export default async function ReadingPage({ pub, bar }: { pub: PublicConfig; bar
       {bar}
       <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-6 px-6 pt-12 pb-24 sm:gap-8 sm:px-10 md:pt-7">
         <div>
-          <h1 className="mt-3 text-3xl font-bold">Reading</h1>
-          {widgets.length > 0 && <p className="mt-1 text-ink-60">Every feed&apos;s stories together.</p>}
+          <h1 className="on-page-plain mt-3 text-3xl font-bold">Reading</h1>
+          {widgets.length > 0 && <p className="on-page mt-1 text-ink-60">Every feed&apos;s stories together.</p>}
         </div>
 
         {widgets.length === 0 ? (

@@ -33,7 +33,7 @@ export default function Greeting({
   return (
     <h1
       // A long name breaks inside itself rather than run off a phone (#1036).
-      className="text-4xl font-bold tracking-tight [overflow-wrap:anywhere] off-small:text-5xl"
+      className="on-page-plain text-4xl font-bold tracking-tight [overflow-wrap:anywhere] off-small:text-5xl"
       suppressHydrationWarning
     >
       {greeting}

@@ -237,7 +237,7 @@ export default async function BoardPage({
           would (#819: on a phone, Kitchen looked like Home without its
           greeting); the first, and a kiosk, name it to a screen reader. */}
       {!greetingOnPhones && (
-        <h1 className={`${(!mine && board.id === config.boards[0].id) || kiosk ? "sr-only" : "text-4xl font-bold tracking-tight sm:text-5xl"} ${hasGreeting ? "lg:hidden" : ""}`}>{boardName(board)}</h1>
+        <h1 className={`${(!mine && board.id === config.boards[0].id) || kiosk ? "sr-only" : "on-page-plain text-4xl font-bold tracking-tight sm:text-5xl"} ${hasGreeting ? "lg:hidden" : ""}`}>{boardName(board)}</h1>
       )}
       {/* On the admin's home page until its Got it (#761); not while a
           setup is waiting again, where it said the dashboard was ready

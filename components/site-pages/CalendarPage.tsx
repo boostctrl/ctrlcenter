@@ -17,7 +17,7 @@ export default async function CalendarPage({ pub, bar }: { pub: PublicConfig; ba
       {bar}
       <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-8 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div>
-          <h1 className="mt-3 text-3xl font-bold">Calendar</h1>
+          <h1 className="on-page-plain mt-3 text-3xl font-bold">Calendar</h1>
         </div>
         <CalendarPageView data={data} admin={pub.isAdmin} />
       </main>

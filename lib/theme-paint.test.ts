@@ -556,6 +556,8 @@ describe("wallpaper (#333)", () => {
     expect(tiled.vars["--wallpaper-repeat"]).toBe("repeat");
     const none = themePaint.computePaint({ ...base, wallpaper: null });
     expect(none.vars["--wallpaper-image"]).toBeNull();
+    // What the words set on the page go by (#1323).
+    expect([paint.attrs["data-wallpaper"], none.attrs["data-wallpaper"]]).toEqual(["on", null]);
     expect(none.vars["--wallpaper-blur"]).toBeNull();
   });
 

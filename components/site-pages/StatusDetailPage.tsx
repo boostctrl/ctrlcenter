@@ -32,7 +32,7 @@ export default function StatusDetailPage({ pub, app, bar }: { pub: PublicConfig;
             </svg>
             Status
           </SiteLink>
-          <h1 className="mt-1 text-3xl font-bold">{app.name}</h1>
+          <h1 className="on-page-plain mt-1 text-3xl font-bold">{app.name}</h1>
         </div>
 
         {settings.statusChecks ? (
