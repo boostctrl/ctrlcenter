@@ -323,6 +323,13 @@ On a Sunday in America/New_York, start no new work. Instead:
    heading: a few sentences naming the three to five changes most people
    will notice (CLAUDE.md, Changelog). Fold into its feature's entry, or
    drop, any entry for a fix to something new this week.
+   When the week's candidate is out (a `## [X.Y.Z-rc.N]` section), that
+   section holds the week up to its tag, highlights included: compare
+   `## [Unreleased]` with `git log vX.Y.Z-rc.N..develop` only, and edit
+   the candidate's highlights and entries where they are, writing none
+   anew under Unreleased. `release.sh` folds them into the final, and
+   keeps every distinct note it finds, so a second set of highlights would
+   ship twice.
    Then read the same list as someone who wants to use each thing: is it in
    the documentation (CLAUDE.md, Documentation), and is what's there still
    true? Pages that show an old screen get new pictures
