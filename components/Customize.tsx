@@ -82,6 +82,21 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
   const { isAdmin: canEdit, editing, setEditing, done } = useEditMode();
   const canChoose = canEdit && !locked;
   const switched = useRef(false);
+  // Just for me, pressed while the editor finishes something first (a save
+  // tried again, a change made elsewhere to choose about): Customize opens
+  // once the editor has closed, rather than not at all.
+  const [meNext, setMeNext] = useState(false);
+  // One side at a time, however the editor opens: a save that failed or was
+  // refused opens it again, which left Just for me's bar open over it.
+  const [wasEditing, setWasEditing] = useState(editing);
+  if (wasEditing !== editing) {
+    setWasEditing(editing);
+    if (editing && on) set(false);
+    if (!editing && meNext) {
+      setMeNext(false);
+      set(true);
+    }
+  }
   // The side they're on, for next time, however it was opened: the menu,
   // Favorites' Customize, or a way into the editor (?edit=1).
   useEffect(() => {
@@ -89,6 +104,7 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
   }, [canChoose, on, editing]);
   if (locked) return <CustomizeContext.Provider value={LOCKED}>{children}</CustomizeContext.Provider>;
   const choose = (to: CustomizeFor) => {
+    setMeNext(false);
     if (to === "everyone") {
       if (!canChoose || editing) return;
       set(false);
@@ -99,12 +115,13 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
       set(true);
       return;
     }
-    // As the editor's Done: not while it asks something first.
+    // As the editor's Done, which may finish something first.
     switched.current = true;
     if (done()) set(true);
-    else switched.current = false;
+    else setMeNext(true);
   };
   const toggle = () => {
+    setMeNext(false);
     if (editing) done();
     else if (on) set(false);
     else choose(canChoose ? lastFor() : "me");
@@ -121,8 +138,10 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
 
 // The switch at Customize's start (#1389), for an admin who can edit the
 // board: Just for me, Customize's own bar, or For everyone, the layout
-// editor. A radio group: the arrows choose, and the keyboard goes with the
-// choice to the switch in its new place.
+// editor. Its buttons choose with Enter or Space, as the app's other choices
+// that act at once do: the arrows only move between them, since choosing by
+// passing over For everyone would end the editor and its Undo (#1389's
+// review). The keyboard goes with the choice to the switch in its new place.
 export function CustomizeSwitch() {
   const { canChoose, choose } = useCustomize();
   const { editing } = useEditMode();
@@ -130,7 +149,6 @@ export function CustomizeSwitch() {
   return (
     <div data-customize-for className="shrink-0">
       <ChipGroup
-        radio
         label="Who sees your changes"
         size="md"
         fit
@@ -149,7 +167,7 @@ const FOR_OPTIONS = [
 
 // The switch's chosen side, wherever it is on the page.
 export function focusCustomizeSwitch(): boolean {
-  return handFocus(document.querySelector<HTMLElement>('[data-customize-for] [aria-checked="true"]'));
+  return handFocus(document.querySelector<HTMLElement>('[data-customize-for] [aria-pressed="true"]'));
 }
 
 // Says Customize is on, and ends it. `cards`: on the account's home board,

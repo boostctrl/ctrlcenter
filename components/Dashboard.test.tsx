@@ -86,11 +86,14 @@ async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(within(screen.getByRole("navigation", { name: "Site menu" })).getByRole("button", { name }));
 }
 
+// One side of Customize's switch (#1389).
+const sideButton = (name: "Just for me" | "For everyone") => within(screen.getByRole("group", { name: "Who sees your changes" })).getByRole("button", { name });
+
 // Customize at For everyone, the layout editor, from the menu: where it
 // opens when that's where they were last, or by its switch.
 async function edit(user: ReturnType<typeof userEvent.setup>) {
   await choose(user, "Customize");
-  if (!screen.queryByRole("toolbar", { name: "Layout editor" })) await user.click(screen.getByRole("radio", { name: "For everyone" }));
+  if (!screen.queryByRole("toolbar", { name: "Layout editor" })) await user.click(sideButton("For everyone"));
 }
 
 const escape = () =>
@@ -164,7 +167,7 @@ describe("Dashboard's layout editor", () => {
     window.localStorage.setItem(CUSTOMIZE_FOR_KEY, "everyone");
     mount();
     await choose(user, "Customize");
-    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "For everyone" }));
+    expect(document.activeElement).toBe(sideButton("For everyone"));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Skip to the editor's tools" }));
     await user.click(screen.getByRole("button", { name: "Done" }));
@@ -180,7 +183,7 @@ describe("Dashboard's layout editor", () => {
 describe("Customize's two sides, for an admin", () => {
   const editor = () => screen.queryByRole("toolbar", { name: "Layout editor" });
   const banner = () => screen.queryByText("Customizing.");
-  const side = () => screen.getByRole("radiogroup", { name: "Who sees your changes" });
+  const side = () => screen.getByRole("group", { name: "Who sees your changes" });
 
   it("opens at Just for me the first time, and where they were last after that", async () => {
     const user = userEvent.setup();
@@ -188,8 +191,8 @@ describe("Customize's two sides, for an admin", () => {
     await choose(user, "Customize");
     expect(banner()).not.toBeNull();
     expect(editor()).toBeNull();
-    expect(within(side()).getByRole("radio", { name: "Just for me" }).getAttribute("aria-checked")).toBe("true");
-    await user.click(screen.getByRole("radio", { name: "For everyone" }));
+    expect(within(side()).getByRole("button", { name: "Just for me" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(sideButton("For everyone"));
     expect(window.localStorage.getItem(CUSTOMIZE_FOR_KEY)).toBe("everyone");
     // The menu's Customize closes the editor, as its Done does.
     await choose(user, "Customize");
@@ -197,41 +200,52 @@ describe("Customize's two sides, for an admin", () => {
     await choose(user, "Customize");
     expect(editor()).not.toBeNull();
     expect(banner()).toBeNull();
-    expect(within(side()).getByRole("radio", { name: "For everyone" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(side()).getByRole("button", { name: "For everyone" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("goes to For everyone with Customize closed, and to Just for me with the editor ended as Done ends it", async () => {
     const user = userEvent.setup();
     mount();
     await choose(user, "Customize");
-    await user.click(screen.getByRole("radio", { name: "For everyone" }));
+    await user.click(sideButton("For everyone"));
     expect(banner()).toBeNull();
     expect(editor()).not.toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "For everyone" }));
+    expect(document.activeElement).toBe(sideButton("For everyone"));
     await user.click(screen.getByRole("group", { name: "House rules" }));
     await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
     expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", false);
-    await user.click(screen.getByRole("radio", { name: "Just for me" }));
+    await user.click(sideButton("Just for me"));
     expect(editor()).toBeNull();
     expect(banner()).not.toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Just for me" }));
+    expect(document.activeElement).toBe(sideButton("Just for me"));
     expect(document.querySelector("[aria-live='polite']")?.textContent).toBe("Left the layout editor.");
     // Its Undo went with it, as on Done.
-    await user.click(screen.getByRole("radio", { name: "For everyone" }));
+    await user.click(sideButton("For everyone"));
     expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", true);
   });
 
-  it("is a radio group whose arrows choose, the keyboard going with the choice", async () => {
+  it("moves between its sides with the arrows, and chooses with Enter, so passing over one ends nothing", async () => {
     const user = userEvent.setup();
     mount();
     await choose(user, "Customize");
-    within(side()).getByRole("radio", { name: "Just for me" }).focus();
-    await user.keyboard("{ArrowRight}");
-    expect(editor()).not.toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "For everyone" }));
+    await user.click(sideButton("For everyone"));
+    await user.click(screen.getByRole("group", { name: "House rules" }));
+    await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
+    sideButton("For everyone").focus();
     await user.keyboard("{ArrowLeft}");
+    // The editor and its Undo are still there.
+    expect(editor()).not.toBeNull();
+    expect(document.activeElement).toBe(sideButton("Just for me"));
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", false);
+    await user.keyboard("{Enter}");
     expect(editor()).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Just for me" }));
+    expect(banner()).not.toBeNull();
+    expect(document.activeElement).toBe(sideButton("Just for me"));
+    await user.keyboard("{ArrowRight}");
+    expect(editor()).toBeNull();
+    await user.keyboard(" ");
+    expect(editor()).not.toBeNull();
+    expect(document.activeElement).toBe(sideButton("For everyone"));
   });
 
   it("opens Favorites' Customize at Just for me, wherever they were last", async () => {
@@ -334,7 +348,7 @@ describe("Customize's names for the cards", () => {
     );
     await choose(user, "Customize");
     screen.getByRole("button", { name: "Hide Upcoming" });
-    await user.click(screen.getByRole("radio", { name: "For everyone" }));
+    await user.click(sideButton("For everyone"));
     screen.getByRole("group", { name: "Calendar" });
   });
 });
@@ -499,7 +513,7 @@ describe("Customize's banner, signed in", () => {
     expect(banner.textContent).toContain("To move or resize cards, make My board on My account.");
     expect(within(banner).getByRole("link", { name: "My board" }).getAttribute("href")).toBe("/account?section=dashboard");
     // Theirs alone: no For everyone (#1389), wherever an admin was last.
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Who sees your changes" })).toBeNull();
   });
 });
 
@@ -718,6 +732,31 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     await screen.findByRole("alert", {}, { timeout: 3000 });
     screen.getByRole("button", { name: "Leave without them" });
     expect(editor()).not.toBeNull();
+  });
+
+  // #1389's review: Just for me ends the editor as Done does.
+  it("opens Just for me once what failed is saved, when that's what was pressed", async () => {
+    const { user, saves } = await failing(1);
+    await failed();
+    await user.click(sideButton("Just for me"));
+    await waitFor(() => expect(editor()).toBeNull());
+    expect(saves).toHaveLength(2);
+    expect(screen.queryByText("Customizing.")).not.toBeNull();
+    expect(document.activeElement).toBe(sideButton("Just for me"));
+  });
+
+  it("leaves Just for me's bar for the editor when the save fails just after it", async () => {
+    const { user } = await failing(1);
+    await user.click(sideButton("Just for me"));
+    expect(editor()).toBeNull();
+    expect(screen.queryByText("Customizing.")).not.toBeNull();
+    await screen.findByRole("alert", {}, { timeout: 3000 });
+    expect(editor()).not.toBeNull();
+    expect(screen.queryByText("Customizing.")).toBeNull();
+    // The editor that came back is all that's open: leaving it leaves both.
+    await user.click(screen.getByRole("button", { name: "Leave without them" }));
+    expect(editor()).toBeNull();
+    expect(screen.queryByText("Customizing.")).toBeNull();
   });
 
   it("stays out when a later change's save, on its way, has it too", async () => {

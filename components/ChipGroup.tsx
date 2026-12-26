@@ -57,12 +57,6 @@ const CHIP_SIZE: Record<ChipSize, string> = {
 // between the chips (#795), which Enter or Space then picks: each chip was a
 // Tab stop of its own. The group's description says so, as toggle buttons
 // don't promise arrows the way radios do.
-//
-// `radio`: a choice of one among them, as a radio group is, for a choice
-// that changes what's on screen rather than a setting (Customize's Just for
-// me and For everyone, #1389). The arrows choose as they move, as a radio
-// group promises, so there's nothing to say of them.
-
 // The one that's chosen, in a contrast theme of the system's: its own color
 // for that, where a shade behind it was the same as the rest.
 const CHOSEN = "forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none";
@@ -79,7 +73,6 @@ export function ChipGroup<T extends string | number>({
   rounded = "lg",
   capitalize = false,
   onPage = false,
-  radio = false,
   offLabel,
 }: {
   label: string;
@@ -98,8 +91,6 @@ export function ChipGroup<T extends string | number>({
   capitalize?: boolean;
   /** Set straight on the page, outside any card (.page-control). */
   onPage?: boolean;
-  /** A radio group: role radio on each chip, and the arrows choose. */
-  radio?: boolean;
   offLabel?: (value: T) => ReactNode;
 }) {
   // 44px tall for a finger, on a phone (#1042, #979) or a tablet (#1340), and
@@ -114,10 +105,10 @@ export function ChipGroup<T extends string | number>({
   }${equal ? " flex-1" : ""}${capitalize ? " capitalize" : ""}`;
   const text = `inline-flex items-center justify-center gap-1.5 ${CHIP_LABEL_MIN[size]} md:min-w-0`;
   const isOff = !options.some((o) => o.value === value);
-  const rove = useRovingFocus(radio ? { select: true, hint: false } : {});
+  const rove = useRovingFocus();
   return (
     <div
-      role={radio ? "radiogroup" : "group"}
+      role="group"
       aria-label={label}
       {...rove.props}
       // The chips take a second line where one doesn't hold them (a 320px
@@ -132,9 +123,7 @@ export function ChipGroup<T extends string | number>({
           key={o.value}
           type="button"
           data-rove-item
-          role={radio ? "radio" : undefined}
-          aria-pressed={radio ? undefined : value === o.value}
-          aria-checked={radio ? value === o.value : undefined}
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={`${chip} ${
             value === o.value

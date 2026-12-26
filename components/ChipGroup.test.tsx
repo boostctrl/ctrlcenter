@@ -125,38 +125,6 @@ describe("ChipGroup", () => {
     const hint = document.getElementById(group.getAttribute("aria-describedby") ?? "");
     expect(hint?.textContent).toBe("Arrow keys move between them.");
   });
-
-  // #1389: Customize's Just for me and For everyone, a choice of one.
-  it("is a radio group where asked, whose arrows choose as they move", async () => {
-    const user = userEvent.setup();
-    function Side() {
-      const [value, setValue] = useState<"me" | "everyone">("me");
-      return (
-        <ChipGroup
-          radio
-          label="Who sees your changes"
-          options={[
-            { value: "me", label: "Just for me" },
-            { value: "everyone", label: "For everyone" },
-          ]}
-          value={value}
-          onChange={setValue}
-        />
-      );
-    }
-    render(<Side />);
-    const group = screen.getByRole("radiogroup", { name: "Who sees your changes" });
-    expect(group.getAttribute("aria-describedby")).toBeNull();
-    const [me, everyone] = within(group).getAllByRole("radio");
-    expect(me.getAttribute("aria-checked")).toBe("true");
-    expect(me.hasAttribute("aria-pressed")).toBe(false);
-    expect(everyone.tabIndex).toBe(-1);
-    me.focus();
-    await user.keyboard("{ArrowRight}");
-    expect(document.activeElement).toBe(everyone);
-    expect(everyone.getAttribute("aria-checked")).toBe("true");
-    expect(me.getAttribute("aria-checked")).toBe("false");
-  });
 });
 
 // #958: a chip that was on was only a shade darker than the rest, which in
