@@ -11,13 +11,14 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 // `done` ends the editor as its Done does (#1389), for the menu's Customize
 // and its Just for me, which close it from outside the board: the board's
 // editor puts its own in with `setDone`, which saves what's left first and
-// may stay open to ask. It says whether the editor closed.
+// may stay open to ask. It says whether the editor closed. `keep`: for Just
+// for me, which keeps the editor's Undo and Revert to come back to.
 const EditModeContext = createContext<{
   isAdmin: boolean;
   editing: boolean;
   setEditing: (editing: boolean) => void;
-  done: () => boolean;
-  setDone: (done: (() => boolean) | null) => void;
+  done: (keep?: boolean) => boolean;
+  setDone: (done: ((keep?: boolean) => boolean) | null) => void;
 }>({ isAdmin: false, editing: false, setEditing: () => {}, done: () => false, setDone: () => {} });
 
 export function useEditMode() {
@@ -36,13 +37,13 @@ export function EditModeProvider({
   // initialEditing comes from the /?edit=1 deep link (Admin → Boards & widgets);
   // it's honored only for admins, so the link renders a plain page otherwise.
   const [editing, setEditing] = useState(isAdmin && initialEditing);
-  const doneRef = useRef<(() => boolean) | null>(null);
-  const done = useCallback(() => {
-    if (doneRef.current) return doneRef.current();
+  const doneRef = useRef<((keep?: boolean) => boolean) | null>(null);
+  const done = useCallback((keep?: boolean) => {
+    if (doneRef.current) return doneRef.current(keep);
     setEditing(false);
     return true;
   }, []);
-  const setDone = useCallback((fn: (() => boolean) | null) => {
+  const setDone = useCallback((fn: ((keep?: boolean) => boolean) | null) => {
     doneRef.current = fn;
   }, []);
   return (

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { MY_BOARD_ID } from "@/lib/my-board-ids";
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -203,7 +204,7 @@ describe("Customize's two sides, for an admin", () => {
     expect(within(side()).getByRole("button", { name: "For everyone" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("goes to For everyone with Customize closed, and to Just for me with the editor ended as Done ends it", async () => {
+  it("goes to For everyone with Customize closed, and to Just for me keeping the editor's Undo to come back to", async () => {
     const user = userEvent.setup();
     mount();
     await choose(user, "Customize");
@@ -218,9 +219,57 @@ describe("Customize's two sides, for an admin", () => {
     expect(editor()).toBeNull();
     expect(banner()).not.toBeNull();
     expect(document.activeElement).toBe(sideButton("Just for me"));
-    expect(document.querySelector("[aria-live='polite']")?.textContent).toBe("Left the layout editor.");
-    // Its Undo went with it, as on Done.
+    // Its bar says itself: not an editor by another name.
+    expect(document.querySelector("[aria-live='polite']")?.textContent ?? "").not.toBe("Left the layout editor.");
+    // Back at For everyone, its Undo is there (#1389's try-out), and the
+    // keyboard is on the switch, not a card.
     await user.click(sideButton("For everyone"));
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", false);
+    await waitFor(() => expect(document.activeElement).toBe(sideButton("For everyone")));
+    // Done lets it go.
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(editor()).toBeNull();
+    await edit(user);
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", true);
+  });
+
+  it("calls For everyone For admins on a private board, where only they see its changes", async () => {
+    const user = userEvent.setup();
+    const board = (visibility: "public" | "private") => (
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+        <EditModeProvider isAdmin>
+          <CustomizeProvider>
+            <Menu />
+            <main>
+              <Dashboard boardId="lab" isHome={false} boards={[{ id: "lab", name: "Lab", visibility }]} widgets={[{ id: "notes-1", type: "notes", span: 24, hidden: false }]} data={DATA} />
+            </main>
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    );
+    const { unmount } = render(board("private"));
+    await choose(user, "Customize");
+    const sides = () => within(screen.getByRole("group", { name: "Who sees your changes" })).getAllByRole("button").map((b) => b.textContent);
+    expect(sides()).toEqual(["Just for me", "For admins"]);
+    await user.click(screen.getByRole("button", { name: "For admins" }));
+    expect(editor()).not.toBeNull();
+    expect(sides()).toEqual(["Just for me", "For admins"]);
+    unmount();
+    render(board("public"));
+    await choose(user, "Customize");
+    expect(sides()).toEqual(["Just for me", "For everyone"]);
+  });
+
+  it("lets the editor's Undo go once Customize is closed from Just for me", async () => {
+    const user = userEvent.setup();
+    mount();
+    await edit(user);
+    await user.click(screen.getByRole("group", { name: "House rules" }));
+    await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
+    await user.click(sideButton("Just for me"));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(banner()).toBeNull();
+    await edit(user);
     expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", true);
   });
 
@@ -514,6 +563,30 @@ describe("Customize's banner, signed in", () => {
     expect(within(banner).getByRole("link", { name: "My board" }).getAttribute("href")).toBe("/account?section=dashboard");
     // Theirs alone: no For everyone (#1389), wherever an admin was last.
     expect(screen.queryByRole("group", { name: "Who sees your changes" })).toBeNull();
+  });
+
+  it("points an admin to For everyone, and My board to My account (#1389's try-out)", async () => {
+    const user = userEvent.setup();
+    const { unmount } = mount();
+    await choose(user, "Customize");
+    expect(screen.getByRole("status").textContent).toContain("To move or resize cards for everyone, choose For everyone.");
+    unmount();
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} account={{ id: "sam", name: "Sam" }}>
+        <EditModeProvider isAdmin={false}>
+          <CustomizeProvider>
+            <Menu />
+            <main>
+              <Dashboard boardId={MY_BOARD_ID} isHome={false} widgets={[{ id: "notes-1", type: "notes", span: 24, hidden: false }]} data={DATA} />
+            </main>
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    );
+    await choose(user, "Customize");
+    const banner = screen.getByRole("status");
+    expect(banner.textContent).toContain("To arrange My board, go to Your dashboard on My account.");
+    expect(banner.textContent).not.toContain("make My board");
   });
 });
 

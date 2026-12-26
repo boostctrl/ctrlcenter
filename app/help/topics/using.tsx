@@ -210,9 +210,12 @@ export function Favorites() {
           An admin&apos;s Customize starts with a switch:{" "}
           <strong>Just for me</strong> is all of the above, and{" "}
           <strong>For everyone</strong> is the layout editor, which changes
-          the board for everyone who opens it. The menu&apos;s Customize
-          opens on the side you were on last, in this browser, and at Just
-          for me the first time; Favorites&apos; opens at Just for me.
+          the board for everyone who opens it; on a private board, which
+          only admins open, it&apos;s <strong>For admins</strong>. Going
+          from one to the other keeps the editor&apos;s Undo until Customize
+          is closed. The menu&apos;s Customize opens on the side you were on
+          last, in this browser, and at Just for me the first time;
+          Favorites&apos; opens at Just for me.
           Members and visitors have no switch: their Customize is theirs
           alone.
         </P>

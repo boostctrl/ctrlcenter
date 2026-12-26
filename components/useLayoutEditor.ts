@@ -734,8 +734,10 @@ export function useLayoutEditor({
 
   // Whether it closed (#1389): not while a change made elsewhere waits for
   // a choice, nor while what failed to save is tried again, after which it
-  // closes or asks.
-  const doneEditing = useCallback((): boolean => {
+  // closes or asks. `keep`: left for Customize's Just for me, to come back
+  // to: Undo, Redo and what Revert goes back to are kept for it, as for a
+  // look as a visitor (#1206), where Done lets them go (#1389's try-out).
+  const finishEditing = useCallback((keep: boolean): boolean => {
     // Its change would be lost: to the choice, which is by the button.
     if (newerRef.current) {
       document.querySelector<HTMLElement>("[data-changed-elsewhere] button")?.focus();
@@ -746,13 +748,16 @@ export function useLayoutEditor({
       saveNowRef.current();
       return false;
     }
+    // Kept before the history goes, with nothing picked: the keyboard comes
+    // back to the switch, not to a card.
+    if (keep) keepEditorSession(boardId, latestRef.current, { entry: entryRef.current, ...snapshot(), selected: null, scroll: window.scrollY, device });
+    else dropEditorSession();
     setAsked(false);
     setLeaving(false);
     setEditing(false);
     setPicked(null);
     setSelectedId(null);
     clearHistory();
-    dropEditorSession();
     // A gesture still open as edit mode ends (its handle unmounted under a
     // captured pointer) must not leave the autosave watching a frozen value
     // for the rest of the page session (#400).
@@ -763,7 +768,9 @@ export function useLayoutEditor({
     if (window.location.search.includes("edit="))
       router.replace(window.location.pathname, { scroll: false });
     return true;
-  }, [setEditing, router, clearHistory, setSelectedId]);
+  }, [setEditing, router, clearHistory, setSelectedId, boardId, snapshot, device]);
+  const doneEditing = useCallback(() => finishEditing(false), [finishEditing]);
+  const leaveEditing = useCallback(() => finishEditing(true), [finishEditing]);
 
   // Once the save it waited for has settled: out, or asked.
   const heard = leaving && saveStatus !== "saving";
@@ -883,6 +890,7 @@ export function useLayoutEditor({
     select: setSelectedId,
     toggleSelected,
     doneEditing,
+    leaveEditing,
     revertLayout,
     resetLayout,
     mutateSections,

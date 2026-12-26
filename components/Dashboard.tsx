@@ -1,5 +1,6 @@
 "use client";
 
+import { MY_BOARD_ID } from "@/lib/my-board-ids";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import Link from "next/link";
@@ -229,6 +230,7 @@ export default function Dashboard({
     select,
     toggleSelected,
     doneEditing,
+    leaveEditing,
     revertLayout,
     resetLayout,
     mutateSections,
@@ -389,6 +391,8 @@ export default function Dashboard({
   // Whether someone who isn't signed in can open this board, for the editor's
   // View as a visitor (#1206).
   const openToVisitors = boards.find((b) => b.id === boardId)?.visibility === "public";
+  // Only admins open a private one: Customize's For everyone is for them.
+  const forAdmins = boards.find((b) => b.id === boardId)?.visibility === "private";
 
   // Why a widget's cell is empty right now — shown in its edit-mode placeholder.
   const emptyReason = ({ id, type }: LayoutWidget): string => {
@@ -808,11 +812,12 @@ export default function Dashboard({
   // loud. A repeat of the same words still re-announces (the key changes).
   const { said: announcement, say, announce, hush, clear: clearAnnouncement } = useAnnouncer();
   // Leaving the editor is said (#796): a second Escape left it without a
-  // word.
+  // word. Not for Customize's Just for me, whose bar says itself, where this
+  // named an editor the switch calls For everyone (#1389's try-out).
   const [wasEditing, setWasEditing] = useState(editing);
   if (wasEditing !== editing) {
     setWasEditing(editing);
-    if (!editing) say("Left the layout editor.");
+    if (!editing && !customizing) say("Left the layout editor.");
   }
   // Said, then gone (#1087): it stayed at the end of the board until the
   // page reloaded, for a screen reader reading down the page to come upon.
@@ -824,9 +829,9 @@ export default function Dashboard({
   // The menu's Customize, and its Just for me, end the editor as Done does
   // (#1389).
   useEffect(() => {
-    setDone(doneEditing);
+    setDone((keep) => (keep ? leaveEditing() : doneEditing()));
     return () => setDone(null);
-  }, [setDone, doneEditing]);
+  }, [setDone, doneEditing, leaveEditing]);
   // Where the keyboard goes as the editor opens and closes (#794): the menu
   // item that opened it went with the menu, and Done and Escape went with
   // the editor, so the focus fell to the page with no ring anywhere. Opened,
@@ -1420,7 +1425,7 @@ export default function Dashboard({
       {/* The cards' content is inert while editing (#313), the greeting's
           heading with it, so the editor names the page itself. */}
       {editing && <h1 className="sr-only">Editing the layout</h1>}
-      {!editing && <CustomizeBanner cards={ownHome} />}
+      {!editing && <CustomizeBanner cards={ownHome} forAdmins={forAdmins} onMyBoard={boardId === MY_BOARD_ID} />}
       {/* Customize at For everyone (#1389): its switch, then the board's
           name, where the board's own layout begins, under the site bar,
           which the editor shows as locked (#640). */}
@@ -1429,7 +1434,7 @@ export default function Dashboard({
           {/* Over the line where there is one, as the device's choice
               under it is, over the page. */}
           <span className="rounded-lg md:bg-[var(--background)]">
-            <CustomizeSwitch />
+            <CustomizeSwitch forAdmins={forAdmins} />
           </span>
           <span className="rounded-full border border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-[var(--background)] px-2.5 py-0.5 text-xs text-ink-80 [overflow-wrap:anywhere]">
             <span className="sr-only">Board: </span>

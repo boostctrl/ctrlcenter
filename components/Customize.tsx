@@ -10,6 +10,7 @@ import type { AppItem } from "@/lib/schema";
 import type { InstanceOf } from "@/lib/schema/instances";
 import { ChipGroup } from "./ChipGroup";
 import { useEditMode } from "./EditMode";
+import { dropEditorSession } from "./editorSession";
 import { FoldedApps, useFoldedApps } from "./FoldedApps";
 import { focusLost, focusSiteMenu, handFocus } from "./handFocus";
 
@@ -97,6 +98,13 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
       set(true);
     }
   }
+  // The editor's Undo, kept for coming back from Just for me, goes once
+  // Customize is closed from there: it was for one time in Customize.
+  const wasOn = useRef(on);
+  useEffect(() => {
+    if (wasOn.current && !on && !editing) dropEditorSession();
+    wasOn.current = on;
+  }, [on, editing]);
   // The side they're on, for next time, however it was opened: the menu,
   // Favorites' Customize, or a way into the editor (?edit=1).
   useEffect(() => {
@@ -115,9 +123,10 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
       set(true);
       return;
     }
-    // As the editor's Done, which may finish something first.
+    // As the editor's Done, which may finish something first, keeping its
+    // Undo and Revert for coming back.
     switched.current = true;
-    if (done()) set(true);
+    if (done(true)) set(true);
     else setMeNext(true);
   };
   const toggle = () => {
@@ -142,7 +151,9 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
 // that act at once do: the arrows only move between them, since choosing by
 // passing over For everyone would end the editor and its Undo (#1389's
 // review). The keyboard goes with the choice to the switch in its new place.
-export function CustomizeSwitch() {
+// `forAdmins`: the board is private, so its changes are for the admins who
+// can open it, not everyone (#1389's try-out).
+export function CustomizeSwitch({ forAdmins = false }: { forAdmins?: boolean }) {
   const { canChoose, choose } = useCustomize();
   const { editing } = useEditMode();
   if (!canChoose) return null;
@@ -152,7 +163,7 @@ export function CustomizeSwitch() {
         label="Who sees your changes"
         size="md"
         fit
-        options={FOR_OPTIONS}
+        options={forAdmins ? FOR_ADMINS : FOR_OPTIONS}
         value={editing ? "everyone" : "me"}
         onChange={choose}
       />
@@ -164,6 +175,7 @@ const FOR_OPTIONS = [
   { value: "me" as const, label: "Just for me" },
   { value: "everyone" as const, label: "For everyone" },
 ];
+const FOR_ADMINS = [FOR_OPTIONS[0], { value: "everyone" as const, label: "For admins" }];
 
 // The switch's chosen side, wherever it is on the page.
 export function focusCustomizeSwitch(): boolean {
@@ -179,8 +191,9 @@ export function focusCustomizeSwitch(): boolean {
 // Customize is (#794): the menu item went with the menu, and Done with the
 // banner, and the focus fell to the page with no ring anywhere. A toggle
 // that stays (Favorites' Customize) keeps it.
-export function CustomizeBanner({ cards = false }: { cards?: boolean }) {
-  const { on, set } = useCustomize();
+// `onMyBoard`: on My board itself, which is arranged on My account.
+export function CustomizeBanner({ cards = false, forAdmins = false, onMyBoard = false }: { cards?: boolean; forAdmins?: boolean; onMyBoard?: boolean }) {
+  const { on, set, canChoose } = useCustomize();
   const { canHide } = useMyDashboard();
   const ref = useRef<HTMLDivElement>(null);
   const was = useRef(on);
@@ -216,7 +229,7 @@ export function CustomizeBanner({ cards = false }: { cards?: boolean }) {
       role="status"
       className="flex scroll-mt-20 flex-col gap-2 rounded-2xl border outline-offset-2 focus-visible:outline-2 focus-visible:outline-[color:var(--scene-from)] border-[color-mix(in_srgb,var(--accent-from)_45%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)] py-2 pr-2 pl-4 text-sm has-[[data-customize-for]]:pl-2 md:flex-row md:items-center md:gap-3"
     >
-      <CustomizeSwitch />
+      <CustomizeSwitch forAdmins={forAdmins} />
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <span>
           <strong>Customizing.</strong>{" "}
@@ -227,15 +240,30 @@ export function CustomizeBanner({ cards = false }: { cards?: boolean }) {
                 ? "Pin an app with its star, or hide an app, a group or any other card from your dashboard. Only you see this."
                 : "Pin an app with its star, or hide it, or a whole group, from your dashboard. Only you see this."}
             {/* Customize hides and pins; arranging cards your own way is My
-                board's (#1218: a member on a phone looked here for it). */}
-            {canHide && (
+                board's (#1218: a member on a phone looked here for it). An
+                admin moves them with the switch beside this, and My board is
+                arranged on My account, not by making it again (#1389's
+                try-out). */}
+            {canChoose ? (
+              <> To move or resize cards for {forAdmins ? "admins" : "everyone"}, choose {forAdmins ? "For admins" : "For everyone"}.</>
+            ) : onMyBoard ? (
               <>
-                {" "}To move or resize cards, make{" "}
+                {" "}To arrange My board, go to{" "}
                 <Link href={accountHref({}, "dashboard")} className="underline underline-offset-2 hover:text-ink-90">
-                  My board
+                  Your dashboard
                 </Link>{" "}
                 on My account.
               </>
+            ) : (
+              canHide && (
+                <>
+                  {" "}To move or resize cards, make{" "}
+                  <Link href={accountHref({}, "dashboard")} className="underline underline-offset-2 hover:text-ink-90">
+                    My board
+                  </Link>{" "}
+                  on My account.
+                </>
+              )
             )}
           </span>
         </span>
