@@ -2,6 +2,7 @@ import {
   BASE_THEMES,
   DEFAULT_SCENE_FX,
   asBefore,
+  blankTheme,
   colorSetsEqual,
   fromBefore,
   hadBefore,
@@ -30,6 +31,8 @@ import { GONE_REF, SITE_REF, beforeRef, nameFromElsewhere, packRef, savedRef, th
 import type { LookParts, LookValue } from "../prefs/useLook";
 import type { Mode } from "../prefs/themeApply";
 import { isSheet } from "./sceneFamilies";
+
+const BLANK = blankTheme("");
 
 // Which theme a mode's look is, read from what's on the page: the builder
 // marks its tiles by it, and My account names the look by it. Its own
@@ -259,6 +262,10 @@ export function recolored(look: LookValue, packs: readonly ThemePack[], mode: Mo
   if (!palette) return null;
   const known = look.under[mode];
   if (known ? known.theme === null : wornTheme(look, packs, mode) !== null) return null;
+  // The blank theme a new one starts from (#1390) is Mono's grays itself, not
+  // a theme on Flat cards with no scene in Mono's colors, unless a palette
+  // was pressed over one to make it so.
+  if (!known && wearsPack(look, BLANK, mode)) return null;
   const dark = mode === "dark";
   const here = packsUnder(look, packs, mode, palette);
   // Over the site's look, it's the site's theme that's under it, if it has

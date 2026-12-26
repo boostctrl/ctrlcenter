@@ -417,7 +417,10 @@ export function YourSettings() {
           press one to put it on, and <em>Edit</em> opens its editor under
           its row, with <em>Dark</em> and <em>Light</em> in its header and the parts of
           the theme as tabs: Colors, Design, Tune, Scene, Font and Icons. Everything
-          applies live, and the theme in use is marked. A site theme is kept
+          applies live, and the theme in use is marked. <em>New theme</em>,
+          under your own, starts one from blank (Mono&apos;s grays, Flat
+          cards and no scene, in dark and light); closing it unsaved puts
+          back the look you had. A site theme is kept
           as it is: change it and <em>Save as my theme</em> keeps your
           version among your own, where <em>Save</em> updates it, and{" "}
           <em>Undo the changes</em> goes back to the theme as it was. Both

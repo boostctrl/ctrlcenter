@@ -201,6 +201,27 @@ describe("My account's Density beside a theme that sets one (#1297)", () => {
   });
 });
 
+// #1390: a theme started from nothing, where the reader may change it all.
+describe("My account's New theme (#1390)", () => {
+  it("is offered where the reader may change everything, and has no density of its own", async () => {
+    const user = userEvent.setup();
+    for (const policy of ["packs", "none"] as const) {
+      const { unmount } = mount(policy);
+      expect(screen.queryByRole("button", { name: "New theme" })).toBeNull();
+      unmount();
+    }
+    mount();
+    // Ledger has one; the blank theme goes on with the site's.
+    await user.click(screen.getByRole("button", { name: /^Ledger/ }));
+    screen.getByText(/Ledger sets it in dark mode/);
+    await user.click(screen.getByRole("button", { name: "New theme" }));
+    screen.getByRole("region", { name: "Editing My theme" });
+    expect(screen.queryByText(/sets it/)).toBeNull();
+    const density = screen.getAllByRole("group", { name: "Density" })[0];
+    expect(within(density).getByRole("button", { name: "Comfortable" }).getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
 // The page's opening line (the try-out): it named the density under
 // policies that take it away, and not the text size.
 describe("the Look page's opening line", () => {

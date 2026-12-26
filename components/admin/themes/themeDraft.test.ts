@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { configSchema, settingsSchema, themesInputSchema } from "@/lib/schema";
-import { resolveThemeGallery } from "@/lib/theme";
+import { blankTheme, resolveThemeGallery } from "@/lib/theme";
 import {
   draftOfTheme,
   nameTaken,
@@ -65,6 +65,8 @@ describe("the theme gallery", () => {
   it("adds a new theme at the end, under a name of its own", () => {
     const draft = newThemeDraft(shipped);
     expect(draft.pack.name).toBe("New theme");
+    // Blank (#1390), as My account's New theme is: not a copy of Default.
+    expect(draft).toEqual({ pack: blankTheme("New theme"), hidden: false });
     const list = withNewTheme([], "custom-1", draft);
     expect(names(list).at(-1)).toBe("New theme");
     expect(names(list).slice(0, -1)).toEqual(shipped.map((r) => r.pack.name));

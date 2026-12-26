@@ -118,6 +118,7 @@ export default function ThemeEditor({
   d,
   pack,
   theme,
+  fresh,
   promote,
   tab,
   onTab,
@@ -129,6 +130,9 @@ export default function ThemeEditor({
   d: ThemeDraft;
   pack?: ThemePack;
   theme?: CustomTheme;
+  // A new theme, started from the blank one (#1390): the name it's offered.
+  // The look on screen is it, as for your own look.
+  fresh?: string;
   promote?: Promote;
   // The part that's open, which outlives this editor: saving a look as a
   // theme goes on in that theme's (#1270).
@@ -146,12 +150,12 @@ export default function ThemeEditor({
   const own = !pack && !theme;
   const mode = d.editMode;
   const { textSize: ownTextSize } = useLookPrefs();
-  const offered = pack ? themeName(`My ${pack.name}`) : "My look";
+  const offered = fresh ?? (pack ? themeName(`My ${pack.name}`) : "My look");
   const [saveName, setSaveName] = useState(offered);
   const [renaming, setRenaming] = useState(false);
   // The name as it's being typed, for what's wrong with it.
   const [typing, setTyping] = useState("");
-  const name = theme?.name ?? pack?.name ?? lookName(d, mode);
+  const name = theme?.name ?? pack?.name ?? fresh ?? lookName(d, mode);
   // One of yours is in both looks, but each can have another theme on: what's
   // changed is the look that was made from this one, and Undo and Save are
   // for that alone (#1353). A site theme on dark was called a change to
@@ -171,7 +175,8 @@ export default function ThemeEditor({
   const changed = theme ? isChanged(at) : d.changedIn(mode) ? !from?.theme : own && d.canUndoPalette(mode);
   // Another theme's, on this look (#1353): it said "Changed", and Undo put
   // this one in its place.
-  const away = theme ? !isIn(mode) : pack && !d.packActive(pack, mode) ? from?.pack !== pack : own && !!(from?.theme ?? (from?.pack && d.chosenFor(mode)));
+  // Not a new one's, which is the look on screen whatever it's like.
+  const away = theme ? !isIn(mode) : pack && !d.packActive(pack, mode) ? from?.pack !== pack : own && !fresh && !!(from?.theme ?? (from?.pack && d.chosenFor(mode)));
   const nameOf = (m: Mode) => d.lookLabel(m) ?? lookName(d, m);
   const palette = changed && at === mode && !(back && colorSetsEqual(d.colorsFor(mode), back[mode])) ? d.paletteOn(mode) : null;
   const paletteAlone = !!palette && (back ? d.onlyPalette(back, mode) : !from || d.recolored(mode) !== null);

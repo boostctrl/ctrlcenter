@@ -2,12 +2,12 @@ import type { TimeFormat } from "@/lib/datetime";
 import { clockLabel } from "@/lib/quiet-hours";
 import type { Settings, ThemeEntryConfig } from "@/lib/schema";
 import {
-  DEFAULT_THEME_NAME,
   DENSITIES,
   DESIGNS,
   SCENES,
   THEME_PACKS,
   VISITOR_THEMING,
+  blankTheme,
   newThemeEntryKey,
   packDesign,
   packFields,
@@ -72,14 +72,10 @@ export function withTheme(list: ThemeEntryConfig[], key: string, d: ThemeDraft):
   });
 }
 
-// A new theme: the stock look under a name of its own, until the admin makes
-// it something else.
+// A new theme: the blank one (#1390), where it was a copy of Default, under a
+// name of its own, until the admin makes it something else.
 export function newThemeDraft(gallery: ResolvedThemeEntry[]): ThemeDraft {
-  const stock = gallery.find((x) => x.builtin === DEFAULT_THEME_NAME)?.pack ?? gallery[0].pack;
-  return {
-    pack: { ...packFields(stock), name: uniquePackName("New theme", gallery.map((x) => x.pack.name)) },
-    hidden: false,
-  };
+  return { pack: blankTheme(uniquePackName("New theme", gallery.map((x) => x.pack.name))), hidden: false };
 }
 
 // The gallery with a new theme at its end, under `key`.

@@ -9,6 +9,7 @@ import {
   BASE_THEMES,
   DEFAULT_SCENE_FX,
   DENSITIES,
+  blankTheme,
   newThemeEntryKey,
   resolveThemeGallery,
   colorSetsEqual,
@@ -47,6 +48,9 @@ import { deepenForLight } from "../scenes/color";
 import { DEFAULT_DRAFT } from "./constants";
 import { isSheet } from "./sceneFamilies";
 import { asTheSite, atPackDensity, baseName, baseOf, heldByAny, keptBefore, lookLabel, paletteOf, recolored, refUnder, sceneFxUnder, solidRef, themeRef, wearsEither, wearsPack, wearsSaved, worn, wornBefore, type Base } from "./wornTheme";
+
+// A new theme as it starts (#1390), whatever it's to be called.
+const BLANK = blankTheme("");
 
 // The theme builder's state: the visitor-prefs actions it edits through, the
 // color draft behind the pickers, the save/rename/import/promote flows and
@@ -390,6 +394,10 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
     if (status) setStatusColors(along.status[other] ?? null, other);
     if (icons) setIcons(along.icons[other] ?? null, other);
     if (status || icons) setAlong({ status: status ? {} : along.status, icons: icons ? {} : along.icons });
+    wearAgain(mode, to);
+  }
+  // A mode in a theme it had on, or back to the site's look, following it.
+  function wearAgain(mode: Mode, to: Base | null) {
     if (to?.theme) applyNamedTheme(to.theme.id, mode);
     // As it was put on, not on to cards nobody chose (#1381).
     else if (to?.kind === "pack") applyPack((to.before && packBefore(to.pack)) || to.pack, mode);
@@ -410,6 +418,10 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
     };
   }
 
+  // Whether a mode has a new theme on as it starts, unchanged (#1390): its
+  // density is the reader's own or the site's, as the blank one has none.
+  const wearsBlank = (mode: Mode) => wearsPack(look, BLANK, mode) && !look.densitySetInLook(mode);
+
   // Whether a mode's look is one that's lost once another is put over it:
   // yours, and no theme's here, on screen or under a palette that Undo
   // takes off (#937). Not the look of a theme that's here by its name, but
@@ -417,6 +429,8 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
   // deleted theme left: that was asked when it was deleted (#1353).
   const ownLook = (mode: Mode) => {
     if (!chosenFor(mode)) return false;
+    // A new theme as it starts (#1390): New theme has it back.
+    if (wearsBlank(mode)) return false;
     if (under[mode]?.theme === null) return !heldByAny(beforePalette(mode), packs, mode);
     if (under[mode]) return themeRef(look, packs, mode) === null && recoloredIn(mode) === null && !heldByAny(look, packs, mode);
     // The site's, with a density of the reader's own beside it at most: Use
@@ -875,6 +889,14 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
       applyPack(pack, mode);
       unsay();
     },
+    // A new theme (#1390): the blank one on both looks, as a look of your own
+    // that no theme holds, until it's saved as one. And back from it, a mode
+    // in what it had on before.
+    startNew: () => {
+      for (const mode of BOTH) applyPack(BLANK, mode, true);
+      unsay();
+    },
+    wearAgain,
     customThemes,
     activeAccent,
     // On both looks, or one of them.

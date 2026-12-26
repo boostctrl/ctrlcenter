@@ -910,6 +910,15 @@ const paletteColors = (name: string): ModeColors => {
   return { dark: p.dark, light: p.light };
 };
 
+// A theme started from nothing (#1390): Mono's grays, Flat cards and no
+// scene, alike in dark and light, and nothing else of its own, so its fonts
+// and icons are the site's, with no density, type settings or tune. New
+// theme starts from it, in My account and in Admin → Themes.
+export function blankTheme(name: string): ThemePack {
+  const { dark, light } = paletteColors("Mono");
+  return { name, design: "flat", scene: "none", dark: { ...dark }, light: { ...light } };
+}
+
 export const THEME_PACKS: ThemePack[] = [
   {
     // The app's out-of-box look: Glass surface, Aurora scene, the default

@@ -1818,3 +1818,201 @@ describe("ThemeBuilder: with the keyboard, and many themes (#1353)", () => {
     expect([(search as HTMLInputElement).value, tiles().length]).toEqual(["", 21]);
   });
 });
+
+// #1390: there was no way to build a theme from scratch, only to change one
+// that was there.
+describe("ThemeBuilder: New theme (#1390)", () => {
+  const mono = BASE_THEMES.find((p) => p.name === "Mono")!;
+  const newTheme = () => screen.getByRole("button", { name: "New theme" });
+  const editor = () => screen.getByRole("region", { name: /^Editing My theme/ });
+  const ask = async () => within(await screen.findByRole("alertdialog"));
+  const stored = (part: string) => JSON.parse(localStorage.getItem(`ctrlcenter:${part}`) ?? "null");
+  // Nothing chosen for either look: the site's.
+  const unchosen = (part: string) => Object.values(stored(part) ?? {}).every((v) => v === null);
+  const mariana = () => within(site()).getByRole("button", { name: /^Mariana/ });
+  const close = (user: ReturnType<typeof userEvent.setup>) => user.click(within(editor()).getByRole("button", { name: "Close the editor" }));
+
+  it("comes first under Your themes, as the admin's does, and the empty line names it", () => {
+    mount();
+    const row = newTheme().parentElement!;
+    expect([...row.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["New theme", "Paste a code", "Import a file"]);
+    expect(newTheme().className).toBe(buttonClasses("primary", "sm"));
+    expect(newTheme().getAttribute("aria-expanded")).toBe("false");
+    screen.getByText("None yet. Start a new theme, change one above and save it as yours, paste a code, or import a file.");
+  });
+
+  it("isn't there under the themes-only policy, where nobody edits", () => {
+    mount("packs");
+    expect(screen.queryByRole("button", { name: "New theme" })).toBeNull();
+  });
+
+  it("opens the editor on a blank theme, on its Colors, and the look on screen is it, in dark and light", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(mariana());
+    await user.click(newTheme());
+    const open = editor();
+    expect(newTheme().getAttribute("aria-expanded")).toBe("true");
+    expect(newTheme().getAttribute("aria-controls")).toBe(open.id);
+    // Where your themes are, and gone into.
+    expect(newTheme().compareDocumentPosition(open) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(within(open).getByRole("tab", { name: "Colors" })));
+    expect((within(open).getByRole("textbox", { name: "Name for your theme" }) as HTMLInputElement).value).toBe("My theme");
+    within(open).getByText("Not saved as a theme yet");
+    // While it's being started, there's no line about having none.
+    expect(screen.queryByText(/^None yet/)).toBeNull();
+    // Mono's grays, Flat cards and no scene, with the site's fonts, icons and
+    // type, and no tune, in both looks: a look of your own no theme holds.
+    expect(stored("activeTheme")).toEqual({ dark: mono.dark, light: mono.light });
+    expect([stored("design"), stored("scene"), stored("tune")]).toEqual([
+      { dark: "flat", light: "flat" },
+      { dark: "none", light: "none" },
+      { dark: "none", light: "none" },
+    ]);
+    expect(["font", "heading", "typography", "icons", "density"].filter((part) => !unchosen(part))).toEqual([]);
+    expect(within(open).getByRole("button", { name: "Mono" }).getAttribute("aria-pressed")).toBe("true");
+    expect(mariana().getAttribute("aria-pressed")).toBe("false");
+    screen.getByText(/^Dark and light: your own look\./);
+  });
+
+  it("is called My theme 2 where one of yours is called My theme", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(THEMES_KEY, JSON.stringify([{ ...SAVED, name: "My theme" }]));
+    mount();
+    await user.click(newTheme());
+    const open = screen.getByRole("region", { name: "Editing My theme 2" });
+    expect((within(open).getByRole("textbox", { name: "Name for your theme" }) as HTMLInputElement).value).toBe("My theme 2");
+  });
+
+  it("keeps it with Save as my theme, and goes to its tile", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(newTheme());
+    await user.click(within(editor()).getByRole("tab", { name: "Design" }));
+    await user.click(within(editor()).getByRole("button", { name: /^Paper/ }));
+    await user.click(within(editor()).getByRole("button", { name: "Save as my theme" }));
+    const tile = within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: /^My theme/ });
+    expect(tile.getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(tile));
+    // Its editor goes on in it, and says so.
+    within(screen.getByRole("region", { name: "Editing My theme" })).getByText("Saved as one of your themes");
+    expect(newTheme().getAttribute("aria-expanded")).toBe("false");
+    const [saved] = JSON.parse(localStorage.getItem(THEMES_KEY)!) as CustomTheme[];
+    expect(saved).toMatchObject({ name: "My theme", design: "paper", designLight: "flat", scene: "none", sceneLight: "none", dark: mono.dark, light: mono.light });
+    // The site's font, and no more of its own.
+    expect([saved.font, saved.fontLight]).toEqual([DEFAULT_THEME.font, DEFAULT_THEME.font]);
+    expect(Object.keys(saved).filter((k) => /^(tune|heading|density|typography|icons|status|wallpaper)/.test(k))).toEqual([]);
+    // Nothing's lost once it's saved.
+    await user.click(mariana());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("closed as it started, puts back the look you had without asking, and focus goes to New theme", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(mariana());
+    await user.click(newTheme());
+    await close(user);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    expect(mariana().getAttribute("aria-pressed")).toBe("true");
+    // A site theme went on the look the switch was on, dark, alone.
+    screen.getByText(/^Dark: Mariana · Light: the site's look\./);
+    await waitFor(() => expect(document.activeElement).toBe(newTheme()));
+    // And pressed again, as Escape does.
+    await user.click(newTheme());
+    await user.click(newTheme());
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    expect(mariana().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("closed with changes unsaved, asks first, and puts back the look you had once they're let go", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(mariana());
+    await user.click(newTheme());
+    fireEvent.change(within(editor()).getByLabelText("Background"), { target: { value: "#203040" } });
+    await user.keyboard("{Escape}");
+    (await ask()).getByText("Discard the new theme?");
+    (await ask()).getByText("It isn't saved as a theme, so it can't be recovered once it's gone. Your dark look goes back to Mariana, and your light look to the site's look.");
+    await user.click((await ask()).getByRole("button", { name: "Cancel" }));
+    // Still there, as it was.
+    expect(stored("activeTheme").dark.background).toBe("#203040");
+    await close(user);
+    await user.click((await ask()).getByRole("button", { name: "Discard it" }));
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    expect(mariana().getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(newTheme()));
+  });
+
+  it("goes back to the site's look where nothing was chosen, and from Edit too", async () => {
+    const user = userEvent.setup();
+    mount();
+    screen.getByText(/^Dark and light: the site's look\./);
+    await user.click(newTheme());
+    fireEvent.change(within(editor()).getByLabelText("Background"), { target: { value: "#203040" } });
+    const edit = screen.getByRole("button", { name: "Edit My theme" });
+    expect(edit.getAttribute("aria-expanded")).toBe("true");
+    await user.click(edit);
+    (await ask()).getByText(/Your look goes back to the site's look\.$/);
+    await user.click((await ask()).getByRole("button", { name: "Discard it" }));
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    screen.getByText(/^Dark and light: the site's look\./);
+    expect(stored("activeTheme")).toBeNull();
+  });
+
+  it("asks before it replaces a look that isn't saved, as another theme would, and leaves it when you don't", async () => {
+    const user = userEvent.setup();
+    mount();
+    await changeMariana(user);
+    await user.click(newTheme());
+    (await ask()).getByText("Start a new theme?");
+    (await ask()).getByText(/^Your dark look is Mariana with changes that aren't saved as a theme, and can't be recovered once replaced\./);
+    await user.click((await ask()).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    screen.getByText(/^Dark: Mariana with changes/);
+    // From its editor too, with the changes in sight.
+    await user.click(screen.getByRole("button", { name: "Edit Mariana" }));
+    await user.click(newTheme());
+    await user.click((await ask()).getByRole("button", { name: "Start it" }));
+    editor();
+    expect(screen.queryByRole("region", { name: "Editing Mariana" })).toBeNull();
+    // Let go, it's Mariana again: the changes went as the question said.
+    await close(user);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(mariana().getAttribute("aria-pressed")).toBe("true");
+    expect(mariana().textContent).not.toMatch(/Changed/);
+  });
+
+  // Its try-out: with one of yours made from it in other colors, the blank
+  // one went by that one's name "in Mono colors", and a palette's Undo
+  // brought that one's colors.
+  it("is itself, not one of yours made from it in other colors", async () => {
+    const user = userEvent.setup();
+    const slate = { ...SAVED, name: "Slate", design: "flat", scene: "none", font: DEFAULT_THEME.font, sceneLight: "none", designLight: "flat", fontLight: DEFAULT_THEME.font, dark: { ...mono.dark, background: "#1d2a3a" }, light: { ...mono.light, background: "#e6eaf0" } };
+    localStorage.setItem(THEMES_KEY, JSON.stringify([slate]));
+    mount();
+    await user.click(newTheme());
+    within(editor()).getByText("Not saved as a theme yet");
+    screen.getByText(/^Dark and light: your own look\./);
+    expect(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: /^Slate/ }).textContent).not.toMatch(/Mono/);
+    await user.click(within(editor()).getByRole("button", { name: "Navy" }));
+    await user.click(within(editor()).getByRole("button", { name: "Undo the changes" }));
+    expect(stored("activeTheme").dark).toEqual(mono.dark);
+  });
+
+  it("doesn't ask before another theme replaces it as it started, as New theme has it back, but does once it's changed", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(newTheme());
+    await user.click(mariana());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    // The editor goes on to the one pressed, as it does from any other.
+    screen.getByRole("region", { name: "Editing Mariana" });
+    await user.click(newTheme());
+    fireEvent.change(within(editor()).getByLabelText("Background"), { target: { value: "#203040" } });
+    await user.click(mariana());
+    // The dark look's alone: the light one is as it started.
+    (await ask()).getByText(/^Your dark look is your own, not saved as a theme, and can't be recovered once replaced\./);
+  });
+});

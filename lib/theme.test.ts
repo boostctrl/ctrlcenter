@@ -31,6 +31,7 @@ import {
   type ThemeEntry,
   packByRef,
   packKey,
+  blankTheme,
 } from "./theme";
 
 describe("catalog sizes", () => {
@@ -424,5 +425,27 @@ describe("packByRef (#395)", () => {
     expect(packByRef(packs, "Nope")).toBeUndefined();
     expect(packByRef(packs, "")).toBeUndefined();
     expect(packByRef(packs, undefined)).toBeUndefined();
+  });
+});
+
+// #1390: a theme to start from nothing, in My account and in Admin → Themes.
+describe("blankTheme", () => {
+  const mono = BASE_THEMES.find((p) => p.name === "Mono")!;
+
+  it("is Mono's grays, Flat cards and no scene, alike in dark and light, under the name it's given", () => {
+    const blank = blankTheme("My theme");
+    expect(blank).toEqual({ name: "My theme", design: "flat", scene: "none", dark: mono.dark, light: mono.light });
+    expect([packDesign(blank, false), packScene(blank, false)]).toEqual(["flat", "none"]);
+  });
+
+  it("has nothing else of its own, so the fonts, icons, density, type and tune are the site's", () => {
+    expect(Object.keys(packFields(blankTheme("x"))).sort()).toEqual(["dark", "design", "light", "name", "scene"]);
+  });
+
+  it("is a new one each time, which a change to doesn't reach the palette or the next", () => {
+    const blank = blankTheme("x");
+    blank.dark.background = "#123456";
+    expect(mono.dark.background).not.toBe("#123456");
+    expect(blankTheme("y").dark).toEqual(mono.dark);
   });
 });

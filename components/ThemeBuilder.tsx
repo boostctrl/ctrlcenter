@@ -2,9 +2,9 @@
 
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { DENSITIES, isRenewed, newParts, packBefore, packDesign, packKey, packScene, roleBefore, type ThemePack, type VisitorTheming } from "@/lib/theme";
+import { DENSITIES, isRenewed, newParts, packBefore, packDesign, packKey, packScene, roleBefore, uniquePackName, type ThemePack, type VisitorTheming } from "@/lib/theme";
 import type { SiteThemeTile } from "@/lib/site-theme";
-import type { CustomTheme, Promote } from "@/lib/prefs";
+import { THEME_NAME_MAX, type CustomTheme, type Promote } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
 import { DESIGN_NAMES } from "./theme-builder/constants";
 import { useThemeDraft, type ThemeDraft } from "./theme-builder/useThemeDraft";
@@ -13,7 +13,7 @@ import { ThemeTile } from "./theme-builder/ThemeTile";
 import { savedType, useWornType } from "./theme-builder/wornType";
 import { focusWhereLost } from "./focusWhereLost";
 import ThemeEditor, { ModeSwitch, lookName, type EditTab } from "./theme-builder/ThemeEditor";
-import type { Base } from "./theme-builder/wornTheme";
+import { baseName, type Base } from "./theme-builder/wornTheme";
 import type { Mode } from "./prefs/themeApply";
 
 // Your themes (#639), in the admin's Themes pattern (#587): the site's themes
@@ -27,9 +27,11 @@ import type { Mode } from "./prefs/themeApply";
 // theme" and "add to site themes" on your own themes, and carries the site
 // default's mode, which promotion keeps.
 
-// `own` is the look on screen when no theme holds it (#760).
-type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string } | { kind: "own" };
-const tileKey = (o: Open) => (o.kind === "pack" ? `pack:${o.key}` : o.kind === "saved" ? `saved:${o.id}` : "own");
+// `own` is the look on screen when no theme holds it (#760), and `new` a
+// theme started from the blank one, by the name it's offered (#1390).
+type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string } | { kind: "own" } | { kind: "new"; name: string };
+const tileKey = (o: Open) => (o.kind === "pack" ? `pack:${o.key}` : o.kind === "saved" ? `saved:${o.id}` : o.kind);
+const BOTH: readonly Mode[] = ["dark", "light"];
 // What Edit opens for a look: the theme it is, or was made from.
 const openOf = (w: Base | null): Open =>
   w?.pack ? { kind: "pack", key: packKey(w.pack) } : w?.theme ? { kind: "saved", id: w.theme.id } : { kind: "own" };
@@ -101,6 +103,9 @@ export default function ThemeBuilder({
   // was just saved as: the editor goes on to it, where it was (#1270).
   const [tab, setTab] = useState<EditTab>("colors");
   const [justSaved, setJustSaved] = useState<{ id: string; says: string } | null>(null);
+  // What each look had on when a new theme was started: closed unsaved, it
+  // goes back to that (#1390).
+  const [beforeNew, setBeforeNew] = useState<Record<Mode, Base | null>>({ dark: null, light: null });
   const root = useRef<HTMLDivElement>(null);
   const editorId = useId();
   const packsLabel = useId();
@@ -118,14 +123,54 @@ export default function ThemeBuilder({
   // gone too, to the last of yours, which has what's said in sight below it on
   // a phone, or the button that brings one in; your own look's is under Edit
   // (#1197).
-  const leave = () => {
+  const leave = async () => {
     const at = open;
+    if (at?.kind === "new") {
+      // To New theme, which opened it.
+      if (await dropNew()) focusWhereLost(() => root.current?.querySelector<HTMLElement>("[data-new-theme]"));
+      return;
+    }
     close();
     focusWhereLost(() =>
       at && at.kind !== "own"
         ? (toTile(tileKey(at)) ?? [...(root.current?.querySelectorAll<HTMLElement>('[data-theme-tile^="saved:"] [data-rove-item]') ?? [])].at(-1) ?? root.current?.querySelector<HTMLElement>("[data-paste]"))
         : root.current?.querySelector<HTMLElement>("[data-edit]")
     );
+  };
+  // A new theme closed unsaved is let go (#1390), and each look goes back to
+  // what it had on before. Asked first where what was made of it would be
+  // lost, as it is before another theme replaces it: not as it started. True
+  // once it's closed.
+  const dropNew = async (): Promise<boolean> => {
+    const back = (mode: Mode) => baseName(beforeNew[mode]) ?? "the site's look";
+    const to = back("dark") === back("light") ? `Your look goes back to ${back("dark")}.` : `Your dark look goes back to ${back("dark")}, and your light look to ${back("light")}.`;
+    if (
+      d.wouldLose(BOTH) &&
+      !(await d.confirm({
+        title: "Discard the new theme?",
+        message: `It isn't saved as a theme, so it can't be recovered once it's gone. ${to}`,
+        confirmLabel: "Discard it",
+        danger: true,
+      }))
+    )
+      return false;
+    for (const mode of BOTH) d.wearAgain(mode, beforeNew[mode]);
+    close();
+    return true;
+  };
+  // New theme (#1390): the blank one on both looks, asked first as for one
+  // of yours, and its editor where your themes are, on its Colors. Pressed
+  // again, it's closed as from inside.
+  const startNew = async () => {
+    if (open?.kind === "new") return void dropNew();
+    const name = uniquePackName("My theme", customThemes.map((t) => t.name), THEME_NAME_MAX);
+    if (!(await askFirst("a new theme", true, "", "", { title: "Start a new theme?", confirmLabel: "Start it" }))) return;
+    setBeforeNew({ dark: d.base("dark"), light: d.base("light") });
+    d.startNew();
+    setOpen({ kind: "new", name });
+    setJustSaved(null);
+    setTab("colors");
+    toEditor();
   };
   // Into view, and focus with it (#765): left on the button that opened it,
   // it was above the screen, and Tab went through the gallery.
@@ -141,7 +186,7 @@ export default function ThemeBuilder({
       ? open.kind === "pack" && open.key === o.key
       : o.kind === "saved"
         ? open.kind === "saved" && open.id === o.id
-        : open.kind === "own");
+        : open.kind === o.kind);
 
   // Once where it's the same in both (#1353): a long name was there twice.
   const [inDark, inLight] = [wornName(d, "dark"), wornName(d, "light")];
@@ -158,7 +203,9 @@ export default function ThemeBuilder({
       ? packs.find((p) => packKey(p) === o.key)?.name
       : o.kind === "saved"
         ? customThemes.find((t) => t.id === o.id)?.name
-        : lookName(d, editMode);
+        : o.kind === "new"
+          ? o.name
+          : lookName(d, editMode);
   const wearing = d.worn(editMode);
   const from = d.base(editMode);
   const openName = open ? nameOf(open) : undefined;
@@ -184,18 +231,21 @@ export default function ThemeBuilder({
   const worn: { open: Open; name: string } | null =
     open && openName ? { open, name: openName } : d.hydrated || on.kind !== "own" ? { open: on, name: nameOf(on) ?? lookName(d, editMode) } : null;
 
-  // The look saved as one of yours: the editor follows it there.
+  // The look saved as one of yours: the editor follows it there. A new one's
+  // tile is gone to, as it's new on the page (#1390).
   const saved = (t: CustomTheme, says = "Saved as one of your themes") => {
     setOpen({ kind: "saved", id: t.id });
     setJustSaved({ id: t.id, says });
-    toEditor();
+    if (open?.kind === "new") focusWhereLost(() => toTile(`saved:${t.id}`));
+    else toEditor();
   };
   const editorFor = (o: Open) => {
     if (packsOnly) return null;
-    const editor = (of: { pack?: ThemePack; theme?: CustomTheme }) => (
-      <ThemeEditor id={editorId} d={d} {...of} promote={promote} tab={tab} onTab={setTab} justSaved={of.theme && of.theme.id === justSaved?.id ? justSaved.says : undefined} onClose={leave} onSaved={saved} />
+    const editor = (of: { pack?: ThemePack; theme?: CustomTheme; fresh?: string }) => (
+      <ThemeEditor id={editorId} d={d} {...of} promote={promote} tab={tab} onTab={setTab} justSaved={of.theme && of.theme.id === justSaved?.id ? justSaved.says : undefined} onClose={() => void leave()} onSaved={saved} />
     );
     if (o.kind === "own") return editor({});
+    if (o.kind === "new") return editor({ fresh: o.name });
     if (o.kind === "pack") {
       const pack = packs.find((p) => packKey(p) === o.key);
       return pack ? editor({ pack }) : null;
@@ -229,15 +279,15 @@ export default function ThemeBuilder({
   // (#1197): each was lost without a word. `note`: something else to say
   // first, which is asked about by itself too. `also`: what's only said where
   // there's a question.
-  const askFirst = async (name: string, both: boolean, note = "", also = ""): Promise<boolean> => {
-    const risk = d.wouldLose(both ? ["dark", "light"] : [editMode]);
-    if (!risk) return !note || d.confirm({ title: `Use ${name}?`, message: note.trim(), confirmLabel: "Use it" });
+  // `ask`: the question's title and its yes, where it isn't a theme put on.
+  const askFirst = async (name: string, both: boolean, note = "", also = "", ask = { title: `Use ${name}?`, confirmLabel: "Use it" }): Promise<boolean> => {
+    const risk = d.wouldLose(both ? BOTH : [editMode]);
+    if (!risk) return !note || d.confirm({ ...ask, message: note.trim() });
     const { lost, one, says } = risk;
     const over = lost.includes(editMode) ? "" : `switch to ${lost[0] === "dark" ? "Dark" : "Light"}, `;
     return d.confirm({
-      title: `Use ${name}?`,
+      ...ask,
       message: says + (packsOnly ? "" : ` To keep ${one ? "it" : "them"}, close this, ${over}then ${open ? "save" : "press Edit and save"} ${one ? "it" : "them"} as a theme.`) + note + also,
-      confirmLabel: "Use it",
       danger: true,
     });
   };
@@ -290,7 +340,7 @@ export default function ThemeBuilder({
             aria-expanded={isOpen(worn.open)}
             aria-controls={editorId}
             onClick={() => {
-              if (isOpen(worn.open)) return close();
+              if (isOpen(worn.open)) return worn.open.kind === "new" ? void dropNew() : close();
               setOpen(worn.open);
               setTab("colors");
               toEditor();
@@ -353,7 +403,21 @@ export default function ThemeBuilder({
         </OptionGrid>
       </div>
 
-      {!packsOnly && <YourThemes d={d} labelId={savedLabel} grid={grid} isOpen={isOpen} press={press} paste={paste} editorFor={editorFor} madeInto={from?.theme && madeInto ? { id: from.theme.id, how: madeInto } : null} />}
+      {!packsOnly && (
+        <YourThemes
+          d={d}
+          labelId={savedLabel}
+          grid={grid}
+          isOpen={isOpen}
+          press={press}
+          paste={paste}
+          editorFor={editorFor}
+          madeInto={from?.theme && madeInto ? { id: from.theme.id, how: madeInto } : null}
+          fresh={open?.kind === "new" ? open : null}
+          startNew={() => void startNew()}
+          editorId={editorId}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-fg/10 pt-4">
         <p className="text-[0.8125rem] text-ink-60">Back to the look the site gives everyone, in both modes.</p>
@@ -428,6 +492,9 @@ function YourThemes({
   paste,
   editorFor,
   madeInto,
+  fresh,
+  startNew,
+  editorId,
 }: {
   d: ThemeDraft;
   labelId: string;
@@ -438,6 +505,11 @@ function YourThemes({
   editorFor: (o: Open) => React.ReactNode;
   // The one the look was made from, and how it stands with it.
   madeInto: { id: string; how: string } | null;
+  // A new theme being made (#1390), whose editor is here, and the button's
+  // press, and the editor's id.
+  fresh: Open | null;
+  startNew: () => void;
+  editorId: string;
 }) {
   // Taken apart first: the draft holds a ref (the file input's), and reading
   // through it during render reads like reading that ref.
@@ -509,9 +581,12 @@ function YourThemes({
         </>
       )}
       {customThemes.length === 0 ? (
-        <p className="text-[0.8125rem] text-ink-60">
-          None yet. Change a theme above and save it as yours, paste a code, or import a file from another browser.
-        </p>
+        // Not while one is being started.
+        !fresh && (
+          <p className="text-[0.8125rem] text-ink-60">
+            None yet. Start a new theme, change one above and save it as yours, paste a code, or import a file.
+          </p>
+        )
       ) : (
         <OptionGrid labelledBy={labelId}>
         <ul className={grid}>
@@ -547,7 +622,12 @@ function YourThemes({
       {/* Two of your themes can share a name (an import keeps any that
           differ); Save overwrites by id, so it's only a nudge (#144). */}
       {hasDuplicateNames && <p className="text-xs text-ink-55">Some of your themes share a name: {cutNamesShared ? "import the file they came from again for their whole names, or rename one" : "rename one"} so you can tell them apart.</p>}
+      {/* A new theme's editor, below the tiles it'll be one of (#1390). */}
+      {fresh && editorFor(fresh)}
       <div className="flex flex-wrap items-center gap-2 pt-1">
+        <button type="button" data-new-theme onClick={startNew} aria-expanded={!!fresh} aria-controls={fresh ? editorId : undefined} className={buttonClasses("primary", "sm")}>
+          New theme
+        </button>
         <button ref={pasteButton} type="button" data-paste onClick={() => setPasteOpen(!pasteOpen)} aria-expanded={pasteOpen} className={buttonClasses("ghost", "sm")}>
           Paste a code
         </button>

@@ -340,7 +340,7 @@ export type LookValue = {
   // A wallpaper for a mode: an image, "none" (no wallpaper, even over an
   // admin default), or null (not chosen).
   setWallpaper: (wallpaper: WallpaperChoice | null, mode: Mode) => void;
-  applyPack: (pack: ThemePack, mode: Mode) => void;
+  applyPack: (pack: ThemePack, mode: Mode, own?: boolean) => void;
   // `from`: the theme they're of, by its ref, and one of yours by name too.
   applyThemeColors: (colors: ModeColors, mode?: Mode, from?: { ref: string; name?: string }) => void;
   // What each mode wore under the palette on it (#937), the parts a palette
@@ -1203,8 +1203,10 @@ export function useLook(
   // pack without them takes the site default's (#373), and one with light
   // mode's own puts those on in light (#1265). The no-flash script resolves
   // a chosen pack the same way, so a reload paints what this click painted.
+  // `own`: put on as a look of your own that no theme holds, a new theme
+  // started from the blank one (#1390), not as the site's by that name.
   const applyPack = useCallback(
-    (pack: ThemePack, mode: Mode) => {
+    (pack: ThemePack, mode: Mode, own = false) => {
       const dark = mode === "dark";
       const status = (dark ? pack.status : pack.statusLight ?? pack.status) ?? "none";
       const wallpaper = (dark ? pack.wallpaper : pack.wallpaperLight ?? pack.wallpaper) ?? "none";
@@ -1227,13 +1229,13 @@ export function useLook(
         wearPackDensity(pack.density ?? null, mode);
         setStatusColors(status, mode);
         setWallpaper(wallpaper, mode);
-        applyThemeColors({ dark: pack.dark, light: pack.light }, mode, { ref: ("earlier" in pack ? beforeRef : packRef)(packKey(pack)) });
+        applyThemeColors({ dark: pack.dark, light: pack.light }, mode, own ? undefined : { ref: ("earlier" in pack ? beforeRef : packRef)(packKey(pack)) });
       });
       // Under "themes only" (#335) the choice is the pack's gallery key
       // (stable across a rename, #395): the parts above are what this visit
       // paints, but the next page load resolves the key against the site's
       // themes and reads nothing else.
-      if (policy === "packs") savePackChoice({ ...loadPackChoice(), [mode]: packKey(pack) });
+      if (policy === "packs" && !own) savePackChoice({ ...loadPackChoice(), [mode]: packKey(pack) });
     },
     [
       batch,

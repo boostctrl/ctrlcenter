@@ -12,6 +12,10 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **Start a theme from a blank one** (#1390): *New theme*, under Your themes on My account → Look, opens the editor on Mono's grays, Flat cards and no scene. Admin → Themes' New theme starts from it too.
+
 ### Changed
 
 - **One Customize on a board, saying whom a change is for** (#1389): an admin's has two sides, Just for me and For everyone, which is the board editor Edit this dashboard opened.

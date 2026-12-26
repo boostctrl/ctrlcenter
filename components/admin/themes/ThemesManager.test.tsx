@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configSchema, type ThemeEntryConfig } from "@/lib/schema";
-import { BASE_THEMES, resolveThemeGallery } from "@/lib/theme";
+import { BASE_THEMES, blankTheme, resolveThemeGallery } from "@/lib/theme";
 import { applyGalleryPatch } from "@/lib/theme-patch";
 import { followGallery, galleryPacks } from "@/lib/site-theme";
 import type { IconStyle } from "@/lib/icon-style";
@@ -240,6 +240,8 @@ describe("Themes: the gallery (#587)", () => {
       await user.click(screen.getByRole("button", { name: "New theme" }));
       expect(localStorage.getItem("ctrlcenter:theme-own-colors")).toBeNull();
       if (started === 2) break;
+      // It starts in Mono's, a palette's (#1390): changed by hand, they're its own.
+      fireEvent.change(within(editorOf("New theme")).getByLabelText("Background"), { target: { value: "#123456" } });
       await user.click((await palettes("New theme"))("Navy")!);
       expect(localStorage.getItem("ctrlcenter:theme-own-colors")).toContain('"new"');
       await user.click(within(editorOf("New theme")).getByRole("button", { name: "Cancel" }));
@@ -811,7 +813,8 @@ describe("Themes: adding and the rest (#587)", () => {
     expect(lists()).toHaveLength(0);
     await user.click(within(editor).getByRole("button", { name: "Add theme" }));
     await screen.findByText("Theme added");
-    expect(lists()[0].at(-1)).toMatchObject({ name: "Harbour" });
+    // Blank (#1390): Mono's grays, Flat cards and no scene, and nothing more.
+    expect(lists()[0].at(-1)).toEqual({ key: expect.stringMatching(/^custom-/), ...blankTheme("Harbour") });
     expect(tiles().at(-1)).toBe("Harbour");
     expect(screen.queryByRole("region", { name: "New theme" })).toBeNull();
   });
