@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { NoPrefsOfTheirs, PrefsProvider, type DefaultTheme } from "./PrefsProvider";
 import { ViewAsAccount } from "./SiteHref";
-import { EditModeProvider, useEditMode } from "./EditMode";
-import { CustomizeProvider, useCustomize } from "./Customize";
+import { EditModeProvider } from "./EditMode";
+import { CUSTOMIZE_FOR_KEY, CustomizeProvider, useCustomize } from "./Customize";
 import { CustomizeToggle } from "./widgets/PhoneFavorites";
 import { FOLDS_KEY } from "./areaFolds";
 import { StatusProvider } from "./StatusProvider";
@@ -56,10 +56,10 @@ const DATA = {
 } as unknown as HomeData;
 
 // The site's menu, as the site bar has it: a choice closes it, and goes
-// with it. Favorites' Customize toggle, which stays.
+// with it. Its Customize opens either side (#1389). Favorites' Customize
+// toggle, which stays.
 function Menu() {
   const [open, setOpen] = useState(false);
-  const { setEditing } = useEditMode();
   const customize = useCustomize();
   return (
     <>
@@ -68,10 +68,7 @@ function Menu() {
       </button>
       {open && (
         <nav aria-label="Site menu" onClick={(e) => (e.target as HTMLElement).closest("button") && setOpen(false)}>
-          <button type="button" onClick={() => setEditing(true)}>
-            Edit this dashboard
-          </button>
-          <button type="button" aria-pressed={customize.on} onClick={() => customize.set(!customize.on)}>
+          <button type="button" aria-pressed={customize.open} onClick={customize.toggle}>
             Customize
           </button>
         </nav>
@@ -87,6 +84,13 @@ function Menu() {
 async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(screen.getByRole("button", { name: "Menu" }));
   await user.click(within(screen.getByRole("navigation", { name: "Site menu" })).getByRole("button", { name }));
+}
+
+// Customize at For everyone, the layout editor, from the menu: where it
+// opens when that's where they were last, or by its switch.
+async function edit(user: ReturnType<typeof userEvent.setup>) {
+  await choose(user, "Customize");
+  if (!screen.queryByRole("toolbar", { name: "Layout editor" })) await user.click(screen.getByRole("radio", { name: "For everyone" }));
 }
 
 const escape = () =>
@@ -125,7 +129,7 @@ describe("Dashboard's layout editor", () => {
   it("says it has closed (#796)", async () => {
     const user = userEvent.setup();
     mount();
-    await choose(user, "Edit this dashboard");
+    await edit(user);
     expect(screen.getByRole("toolbar", { name: "Layout editor" })).toBeTruthy();
     escape();
     expect(screen.queryByRole("toolbar", { name: "Layout editor" })).toBeNull();
@@ -136,7 +140,7 @@ describe("Dashboard's layout editor", () => {
   it("takes back its closing words a few seconds after saying them", async () => {
     const user = userEvent.setup();
     mount();
-    await choose(user, "Edit this dashboard");
+    await edit(user);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       escape();
@@ -152,17 +156,99 @@ describe("Dashboard's layout editor", () => {
   });
 
   // #794: the menu item that opened it went with the menu, and Done went
-  // with the editor: the focus fell to the page each time.
-  it("takes the keyboard to the first card as it opens, and back to Menu as it closes", async () => {
+  // with the editor: the focus fell to the page each time. #1389: it was on
+  // the first card, and the Help's first Tab, Skip to the editor's tools,
+  // was a Shift Tab back.
+  it("takes the keyboard to For everyone as it opens, a Tab from Skip to the editor's tools, and back to Menu as it closes", async () => {
     const user = userEvent.setup();
+    window.localStorage.setItem(CUSTOMIZE_FOR_KEY, "everyone");
     mount();
-    await choose(user, "Edit this dashboard");
-    expect(document.activeElement).toBe(screen.getByRole("group", { name: "House rules" }));
+    await choose(user, "Customize");
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "For everyone" }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Skip to the editor's tools" }));
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menu" }));
-    await choose(user, "Edit this dashboard");
+    await choose(user, "Customize");
     escape();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menu" }));
+  });
+});
+
+// #1389: Customize and Edit this dashboard, one over the other in an
+// admin's menu, with nothing to tell them apart or say whom a change is for.
+describe("Customize's two sides, for an admin", () => {
+  const editor = () => screen.queryByRole("toolbar", { name: "Layout editor" });
+  const banner = () => screen.queryByText("Customizing.");
+  const side = () => screen.getByRole("radiogroup", { name: "Who sees your changes" });
+
+  it("opens at Just for me the first time, and where they were last after that", async () => {
+    const user = userEvent.setup();
+    mount();
+    await choose(user, "Customize");
+    expect(banner()).not.toBeNull();
+    expect(editor()).toBeNull();
+    expect(within(side()).getByRole("radio", { name: "Just for me" }).getAttribute("aria-checked")).toBe("true");
+    await user.click(screen.getByRole("radio", { name: "For everyone" }));
+    expect(window.localStorage.getItem(CUSTOMIZE_FOR_KEY)).toBe("everyone");
+    // The menu's Customize closes the editor, as its Done does.
+    await choose(user, "Customize");
+    expect(editor()).toBeNull();
+    await choose(user, "Customize");
+    expect(editor()).not.toBeNull();
+    expect(banner()).toBeNull();
+    expect(within(side()).getByRole("radio", { name: "For everyone" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("goes to For everyone with Customize closed, and to Just for me with the editor ended as Done ends it", async () => {
+    const user = userEvent.setup();
+    mount();
+    await choose(user, "Customize");
+    await user.click(screen.getByRole("radio", { name: "For everyone" }));
+    expect(banner()).toBeNull();
+    expect(editor()).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "For everyone" }));
+    await user.click(screen.getByRole("group", { name: "House rules" }));
+    await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", false);
+    await user.click(screen.getByRole("radio", { name: "Just for me" }));
+    expect(editor()).toBeNull();
+    expect(banner()).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Just for me" }));
+    expect(document.querySelector("[aria-live='polite']")?.textContent).toBe("Left the layout editor.");
+    // Its Undo went with it, as on Done.
+    await user.click(screen.getByRole("radio", { name: "For everyone" }));
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", true);
+  });
+
+  it("is a radio group whose arrows choose, the keyboard going with the choice", async () => {
+    const user = userEvent.setup();
+    mount();
+    await choose(user, "Customize");
+    within(side()).getByRole("radio", { name: "Just for me" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(editor()).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "For everyone" }));
+    await user.keyboard("{ArrowLeft}");
+    expect(editor()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Just for me" }));
+  });
+
+  it("opens Favorites' Customize at Just for me, wherever they were last", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(CUSTOMIZE_FOR_KEY, "everyone");
+    mount();
+    await user.click(within(screen.getByRole("region", { name: "Favorites" })).getByRole("button", { name: "Customize" }));
+    expect(editor()).toBeNull();
+    expect(banner()).not.toBeNull();
+    expect(window.localStorage.getItem(CUSTOMIZE_FOR_KEY)).toBe("me");
+  });
+
+  it("names the board beside the switch in the editor", async () => {
+    const user = userEvent.setup();
+    mount();
+    await edit(user);
+    expect(side().closest("[data-customize-for]")?.parentElement?.nextElementSibling?.textContent).toBe("Board: this board");
   });
 });
 
@@ -172,7 +258,7 @@ describe("Customize (#794)", () => {
     mount();
     await choose(user, "Customize");
     const banner = screen.getByRole("status");
-    expect(banner.textContent).toMatch(/^Customizing\./);
+    expect(banner.textContent).toContain("Customizing.");
     expect(document.activeElement).toBe(banner);
     await user.click(within(banner).getByRole("button", { name: "Done" }));
     expect(screen.queryByText("Customizing.")).toBeNull();
@@ -213,7 +299,7 @@ describe("Customize (#794)", () => {
     mount();
     const toggle = within(screen.getByRole("region", { name: "Favorites" })).getByRole("button", { name: "Customize" });
     await user.click(toggle);
-    expect(screen.getByRole("status").textContent).toMatch(/^Customizing\./);
+    expect(screen.getByRole("status").textContent).toContain("Customizing.");
     expect(document.activeElement).toBe(toggle);
     await user.click(toggle);
     expect(screen.queryByText("Customizing.")).toBeNull();
@@ -248,7 +334,7 @@ describe("Customize's names for the cards", () => {
     );
     await choose(user, "Customize");
     screen.getByRole("button", { name: "Hide Upcoming" });
-    await choose(user, "Edit this dashboard");
+    await user.click(screen.getByRole("radio", { name: "For everyone" }));
     screen.getByRole("group", { name: "Calendar" });
   });
 });
@@ -312,7 +398,7 @@ describe("Dashboard's editor, a calendar that isn't on show", () => {
         </EditModeProvider>
       </PrefsProvider>
     );
-    await choose(user, "Edit this dashboard");
+    await edit(user);
     screen.getByText(why);
   });
 });
@@ -385,7 +471,7 @@ describe("Dashboard's editor, by keyboard", () => {
   it("skips from the first Tab stop to Add widget", async () => {
     const user = userEvent.setup();
     mount();
-    await choose(user, "Edit this dashboard");
+    await edit(user);
     const skip = screen.getByRole("button", { name: "Skip to the editor's tools" });
     await user.click(skip);
     expect(document.activeElement?.textContent).toBe("Add widget");
@@ -412,6 +498,8 @@ describe("Customize's banner, signed in", () => {
     const banner = screen.getByRole("status");
     expect(banner.textContent).toContain("To move or resize cards, make My board on My account.");
     expect(within(banner).getByRole("link", { name: "My board" }).getAttribute("href")).toBe("/account?section=dashboard");
+    // Theirs alone: no For everyone (#1389), wherever an admin was last.
+    expect(screen.queryByRole("radiogroup")).toBeNull();
   });
 });
 
@@ -527,7 +615,7 @@ describe("Dashboard's editor, a board changed elsewhere", () => {
     vi.mocked(saveBoardLayout).mockResolvedValueOnce({ layout: theirs, refused: true });
     const user = userEvent.setup();
     mount();
-    await choose(user, "Edit this dashboard");
+    await edit(user);
     await user.click(screen.getByRole("group", { name: "House rules" }));
     await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
     const alert = await screen.findByRole("alert", {}, { timeout: 3000 });
@@ -558,7 +646,7 @@ describe("Dashboard's editor, a board changed elsewhere", () => {
     vi.mocked(saveBoardLayout).mockImplementationOnce(() => new Promise((r) => (answer = r)));
     const user = userEvent.setup();
     mount();
-    await choose(user, "Edit this dashboard");
+    await edit(user);
     await user.click(screen.getByRole("group", { name: "House rules" }));
     await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
     await user.click(screen.getByRole("button", { name: "Done" }));
@@ -579,7 +667,7 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     for (let i = 0; i < times; i++) vi.mocked(saveBoardLayout).mockRejectedValueOnce(new Error("Failed to save layout"));
     const user = userEvent.setup();
     mount();
-    await choose(user, "Edit this dashboard");
+    await edit(user);
     await user.click(screen.getByRole("group", { name: "House rules" }));
     await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
     return { user, saves: vi.mocked(saveBoardLayout).mock.calls };
@@ -614,7 +702,7 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     await user.click(await screen.findByRole("button", { name: "Leave without them" }));
     expect(editor()).toBeNull();
     // As it was, and nothing more is sent.
-    await choose(user, "Edit this dashboard");
+    await edit(user);
     await user.click(screen.getByRole("group", { name: "House rules" }));
     await act(() => new Promise((r) => setTimeout(r, 700)));
     expect(saves).toHaveLength(3);
@@ -1004,11 +1092,12 @@ describe("a phone's own arrangement (#828)", () => {
     const none = ids.map((widget) => ({ widget, hidden: true as const }));
     const { unmount } = render(ui(none));
     expect(screen.getByText(/Every card on Home is left out on a screen this narrow/).className).toContain("lg:hidden");
-    expect(screen.getByRole("button", { name: "Edit this dashboard" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Customize for everyone" }));
+    screen.getByRole("toolbar", { name: "Layout editor" });
     unmount();
     render(ui(none, { admin: false }));
     expect(screen.getByText(/Every card on Home is left out on a screen this narrow/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Edit this dashboard" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Customize for everyone" })).toBeNull();
   });
 
   it("is arranged in the editor's Phone view, and the wide screen's stays", () => {

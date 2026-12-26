@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { EditModeProvider } from "@/components/EditMode";
+import { EditModeProvider, useEditMode } from "@/components/EditMode";
+import { CustomizeProvider } from "@/components/Customize";
 import SiteBarClient, { type SiteBarProps } from "./SiteBarClient";
 import BottomBar, { ViewAsSearchButton } from "./BottomBar";
 
@@ -203,7 +204,7 @@ describe("the bottom bar (#641)", () => {
     await user.click(within(bar()).getByRole("button", { name: "Menu" }));
     const sheet = screen.getByRole("dialog", { name: "Menu" });
     within(sheet).getByRole("button", { name: "Customize" });
-    expect(within(sheet).queryByRole("button", { name: "Edit this dashboard" })).toBeNull();
+    expect(within(sheet).getAllByRole("button").map((b) => b.textContent)).toEqual(["Customize", "Sign out"]);
   });
 
   it("makes a member's start board Home, and the first board one of the others (#643)", () => {
@@ -223,18 +224,29 @@ describe("the bottom bar (#641)", () => {
     expect(within(bar()).getByRole("button", { name: "Menu" }).getAttribute("aria-current")).not.toBeNull();
   });
 
-  it("offers an admin the layout editor and the portal in the sheet", async () => {
+  // #1389: Customize and Edit this dashboard, one over the other.
+  it("offers an admin one Customize, which opens the layout editor too, and the portal in the sheet", async () => {
     const user = userEvent.setup();
-    render(
-      <EditModeProvider isAdmin>
-        <SiteBarClient {...props} admin />
-      </EditModeProvider>
-    );
-    await user.click(within(bar()).getByRole("button", { name: "Menu" }));
-    const sheet = screen.getByRole("dialog", { name: "Menu" });
-    within(sheet).getByRole("button", { name: "Customize" });
-    within(sheet).getByRole("button", { name: "Edit this dashboard" });
-    expect(within(sheet).getByRole("link", { name: "Admin portal" }).getAttribute("href")).toBe("/admin");
+    const Editing = () => <p>{useEditMode().editing ? "Editing" : "Not editing"}</p>;
+    localStorage.setItem("ctrlcenter:customize-for", "everyone");
+    try {
+      render(
+        <EditModeProvider isAdmin>
+          <CustomizeProvider>
+            <SiteBarClient {...props} admin />
+            <Editing />
+          </CustomizeProvider>
+        </EditModeProvider>
+      );
+      await user.click(within(bar()).getByRole("button", { name: "Menu" }));
+      const sheet = screen.getByRole("dialog", { name: "Menu" });
+      expect(within(sheet).getAllByRole("button").map((b) => b.textContent)).toEqual(["Customize", "Sign out"]);
+      expect(within(sheet).getByRole("link", { name: "Admin portal" }).getAttribute("href")).toBe("/admin");
+      await user.click(within(sheet).getByRole("button", { name: "Customize" }));
+      screen.getByText("Editing");
+    } finally {
+      localStorage.clear();
+    }
   });
 
   it("puts the Boards sheet away when Search opens over it (#656)", async () => {

@@ -42,7 +42,8 @@ export type SiteBarProps = {
   // The signed-in account, or null for a visitor.
   you: { name: string; initials: string } | null;
   admin: boolean;
-  // On a board, Customize opens the layout editor in place; elsewhere it
+  // On a board, the menu has Customize, which for an admin who can edit it
+  // opens the layout editor in place too (#1389); elsewhere an admin's
   // leads to the home board's.
   onBoard: boolean;
   // Where Sign in comes back to.
@@ -72,8 +73,8 @@ export default function SiteBarClient(given: SiteBarProps) {
   const accountMark = useAccountMark();
   const mark = you ? accountMark : null;
   const waits = useWaitsForSignIn(!you);
-  // The board's editor is on offer (an admin's, never on My board, #643).
-  const { editing, setEditing, isAdmin: canEdit } = useEditMode();
+  // The board's editor is open, which shows the bar as locked.
+  const { editing } = useEditMode();
   const customize = useCustomize();
   const [focused, setFocused] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -99,9 +100,10 @@ export default function SiteBarClient(given: SiteBarProps) {
   const { query, setQuery, groups, results, activeResult, setActive, go, confirming, notice } = search;
   const open = focused && query.trim() !== "" && searchField;
   // Customize (#642, #643): your own changes to the board you're on, for
-  // anyone, signed in or not.
+  // anyone, signed in or not, and for an admin who can edit it the board's
+  // for everyone too (#1389), on the side they were on last.
   const customizeItem = onBoard && (
-    <button type="button" aria-pressed={customize.on} onClick={() => customize.set(!customize.on)} className={ITEM}>
+    <button type="button" aria-pressed={customize.open} onClick={customize.toggle} className={ITEM}>
       <span className={ITEM_ICON}>
         <Glyph name="customize" />
       </span>
@@ -346,26 +348,16 @@ export default function SiteBarClient(given: SiteBarProps) {
                     </Link>
                     {unread !== null && <NotificationsItem unread={unread} current={props.current === "notifications"} />}
                     {customizeItem}
-                    {/* The layout editor, which changes the board for
-                        everyone: not Customize, which is yours alone. */}
-                    {admin &&
-                      (onBoard ? (
-                        canEdit && (
-                          <button type="button" onClick={() => setEditing(true)} className={ITEM}>
-                            <span className={ITEM_ICON}>
-                              <Glyph name="edit" />
-                            </span>
-                            Edit this dashboard
-                          </button>
-                        )
-                      ) : (
-                        <Link href="/?edit=1" className={ITEM}>
-                          <span className={ITEM_ICON}>
-                            <Glyph name="edit" />
-                          </span>
-                          Edit the dashboard
-                        </Link>
-                      ))}
+                    {/* Off a board, the home board's Customize, at For
+                        everyone: its layout editor. */}
+                    {admin && !onBoard && (
+                      <Link href="/?edit=1" className={ITEM}>
+                        <span className={ITEM_ICON}>
+                          <Glyph name="customize" />
+                        </span>
+                        Customize the dashboard
+                      </Link>
+                    )}
                     {admin && (
                       <Link
                         href="/admin"

@@ -29,7 +29,7 @@ import { useEditMode } from "./EditMode";
 import { livePace, useLiveTiles } from "./useLiveTiles";
 import { describeChange } from "./layoutChange";
 import { focusSiteMenu, handFocus } from "./handFocus";
-import { CardHide, CustomizeBanner, HiddenLine, appsOn, cardHideable, hiddenAppsOn, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
+import { CardHide, CustomizeBanner, CustomizeSwitch, HiddenLine, appsOn, cardHideable, focusCustomizeSwitch, hiddenAppsOn, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
 import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
 import { WidgetFrame, EditToolbar, toolBtn } from "./LayoutEditor";
@@ -201,8 +201,8 @@ export default function Dashboard({
   // The tray of widgets not on the live page (edit mode), a drop target too.
   const trayRef = useRef<HTMLDivElement>(null);
   const { favorites } = useFavorites();
-  const { editing, setEditing, isAdmin: canEdit } = useEditMode();
-  const { on: customizing, locked } = useCustomize();
+  const { editing, setEditing, isAdmin: canEdit, setDone } = useEditMode();
+  const { on: customizing, locked, choose, takeSwitched } = useCustomize();
   const viewingAs = useViewingAs();
   const { hiddenApps, hiddenGroups } = useMyDashboard();
 
@@ -821,12 +821,20 @@ export default function Dashboard({
     const timer = setTimeout(clearAnnouncement, ANNOUNCED_MS);
     return () => clearTimeout(timer);
   }, [editing, announcement, clearAnnouncement]);
+  // The menu's Customize, and its Just for me, end the editor as Done does
+  // (#1389).
+  useEffect(() => {
+    setDone(doneEditing);
+    return () => setDone(null);
+  }, [setDone, doneEditing]);
   // Where the keyboard goes as the editor opens and closes (#794): the menu
   // item that opened it went with the menu, and Done and Escape went with
   // the editor, so the focus fell to the page with no ring anywhere. Opened,
-  // it's on the first card (Add widget on an empty board); closed, on the
-  // site's Menu, where the editor is opened. Not on a page that opens with
-  // the editor (?edit=1).
+  // it's on Customize's For everyone, whose next Tab stop is Skip to the
+  // editor's tools (#1389; it was on the first card, and the skip a Shift
+  // Tab back). Closed, on the site's Menu, where the editor is opened, or
+  // on Just for me when that's what closed it. Not on a page that opens
+  // with the editor (?edit=1).
   const editedBefore = useRef(editing);
   useEffect(() => {
     if (editedBefore.current === editing) return;
@@ -836,14 +844,15 @@ export default function Dashboard({
       // scrolled as far as it still goes: on a board that all but fits, just
       // enough to cut its name off (#1313).
       if (window.scrollY > 0 && document.documentElement.scrollHeight - window.innerHeight < window.innerHeight / 3) window.scrollTo(0, 0);
-      focusSiteMenu();
+      if (!(takeSwitched() && focusCustomizeSwitch())) focusSiteMenu();
       return;
     }
+    if (focusCustomizeSwitch()) return;
     handFocus(
       gridRef.current?.querySelector<HTMLElement>("[data-widget-id]") ??
         document.querySelector<HTMLElement>("[data-widget-palette-button]")
     );
-  }, [editing]);
+  }, [editing, takeSwitched]);
   // Whether a plain press adds to the selection (#830), while there is one.
   const [addingOn, setAdding] = useState(false);
   const adding = addingOn && selection.length > 0;
@@ -1411,9 +1420,28 @@ export default function Dashboard({
       {/* The cards' content is inert while editing (#313), the greeting's
           heading with it, so the editor names the page itself. */}
       {editing && <h1 className="sr-only">Editing the layout</h1>}
+      {!editing && <CustomizeBanner cards={ownHome} />}
+      {/* Customize at For everyone (#1389): its switch, then the board's
+          name, where the board's own layout begins, under the site bar,
+          which the editor shows as locked (#640). */}
+      {editing && (
+        <div className="relative -mb-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+          {/* Over the line where there is one, as the device's choice
+              under it is, over the page. */}
+          <span className="rounded-lg md:bg-[var(--background)]">
+            <CustomizeSwitch />
+          </span>
+          <span className="rounded-full border border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-[var(--background)] px-2.5 py-0.5 text-xs text-ink-80 [overflow-wrap:anywhere]">
+            <span className="sr-only">Board: </span>
+            {boardName || "this board"}
+          </span>
+          <span aria-hidden className="absolute inset-x-0 top-1/2 -z-[1] hidden border-t border-dashed border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] md:block" />
+        </div>
+      )}
       {/* The editor's bar comes after every card and every widget not on
-          the page, 39 Tab presses on the sample home: the first stop skips
-          to it (#1213). */}
+          the page, 39 Tab presses on the sample home: the first stop after
+          the switch, where the keyboard is as it opens, skips to it
+          (#1213, #1389). */}
       {editing && (
         <button
           type="button"
@@ -1422,17 +1450,6 @@ export default function Dashboard({
         >
           Skip to the editor&apos;s tools
         </button>
-      )}
-      {!editing && <CustomizeBanner cards={ownHome} />}
-      {/* Where the board's own layout begins, under the site bar, which the
-          editor shows as locked (#640). */}
-      {editing && (
-        <div aria-hidden className="pointer-events-none relative -mb-8 hidden md:block">
-          <span className="inline-flex items-center rounded-full border border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-[var(--background)] px-2.5 py-0.5 text-xs text-ink-80">
-            Board layout · {boardName || "this board"}
-          </span>
-          <span className="absolute inset-x-0 top-1/2 -z-[1] border-t border-dashed border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)]" />
-        </div>
       )}
       {/* Which screen is being arranged (#828). */}
       {editing && (
@@ -1514,8 +1531,8 @@ export default function Dashboard({
           {canEdit && (
             <>
               {" "}
-              <button type="button" onClick={() => setEditing(true)} className="underline underline-offset-2 hover:text-ink-80">
-                Edit this dashboard
+              <button type="button" onClick={() => choose("everyone")} className="underline underline-offset-2 hover:text-ink-80">
+                Customize for everyone
               </button>{" "}
               to show some.
             </>
@@ -1549,8 +1566,8 @@ export default function Dashboard({
           {canEdit && !forOthers && (
             <>
               {" "}
-              <button type="button" onClick={() => setEditing(true)} className="underline underline-offset-2 hover:text-ink-80">
-                Edit this dashboard
+              <button type="button" onClick={() => choose("everyone")} className="underline underline-offset-2 hover:text-ink-80">
+                Customize for everyone
               </button>{" "}
               to put cards on it.
             </>

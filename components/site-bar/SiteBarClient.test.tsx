@@ -460,10 +460,9 @@ describe("the site bar's menu", () => {
     expect(within(menu).getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
     within(menu).getByText("Kim Lee");
     within(menu).getByRole("button", { name: "Sign out" });
-    // Their own Customize (#643), not the layout editor: a member can't
-    // edit the board.
+    // Their own Customize (#643): the one item for the board (#1389).
     within(menu).getByRole("button", { name: "Customize" });
-    expect(within(menu).queryByRole("button", { name: "Edit this dashboard" })).toBeNull();
+    expect(within(menu).queryByRole("link", { name: "Customize the dashboard" })).toBeNull();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("navigation", { name: "Site menu" })).toBeNull();
     expect(document.activeElement).toBe(button);
@@ -539,21 +538,43 @@ describe("the site bar's menu", () => {
     // A visitor's too: pinning needs no account.
     await user.click(screen.getByRole("button", { name: "Customize" }));
     screen.getByText("Customizing");
-    expect(screen.queryByRole("button", { name: "Edit this dashboard" })).toBeNull();
+    await user.click(siteMenu());
+    expect(screen.getByRole("button", { name: "Customize" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("lets an admin edit the board for everyone, which shows the bar as locked", async () => {
+  // #1389: Customize and Edit this dashboard sat one over the other.
+  it("has one Customize for an admin, which opens the board's editor where that's where they were last, and shows the bar as locked", async () => {
     const user = userEvent.setup();
-    render(
-      <EditModeProvider isAdmin>
-        <SiteBarClient {...base} admin />
-      </EditModeProvider>
-    );
+    localStorage.setItem("ctrlcenter:customize-for", "everyone");
+    try {
+      render(
+        <EditModeProvider isAdmin>
+          <CustomizeProvider>
+            <SiteBarClient {...base} admin />
+          </CustomizeProvider>
+        </EditModeProvider>
+      );
+      await user.click(screen.getByRole("button", { name: "Menu, Kim Lee" }));
+      const menu = screen.getByRole("navigation", { name: "Site menu" });
+      within(menu).getByRole("link", { name: "Admin portal" });
+      expect(within(menu).getAllByRole("button").map((b) => b.textContent)).toEqual(["Customize", "Sign out"]);
+      await user.click(within(menu).getByRole("button", { name: "Customize" }));
+      screen.getByText("Site bar · always shown");
+      expect(screen.getByRole("link", { name: "Search settings" }).getAttribute("href")).toBe("/admin/general#settings-card-search");
+      await user.click(screen.getByRole("button", { name: "Menu, Kim Lee" }));
+      expect(screen.getByRole("button", { name: "Customize" }).getAttribute("aria-pressed")).toBe("true");
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  it("leads an admin off a board to the home board's Customize, for everyone", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...base} admin onBoard={false} />);
     await user.click(screen.getByRole("button", { name: "Menu, Kim Lee" }));
-    within(screen.getByRole("navigation", { name: "Site menu" })).getByRole("link", { name: "Admin portal" });
-    await user.click(screen.getByRole("button", { name: "Edit this dashboard" }));
-    screen.getByText("Site bar · always shown");
-    expect(screen.getByRole("link", { name: "Search settings" }).getAttribute("href")).toBe("/admin/general#settings-card-search");
+    const menu = screen.getByRole("navigation", { name: "Site menu" });
+    expect(within(menu).queryByRole("button", { name: "Customize" })).toBeNull();
+    expect(within(menu).getByRole("link", { name: "Customize the dashboard" }).getAttribute("href")).toBe("/?edit=1");
   });
 });
 

@@ -1,17 +1,24 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 
 // Whether the home page is in layout-edit mode, and whether the visitor may
 // enter it at all. `isAdmin` is decided server-side (app/page.tsx via
 // isAdminSession) and only unlocks the editor UI — every save still goes
 // through the session-gated settings API. The default value keeps consumers
 // (the site bar renders on every page) working where no provider exists.
+//
+// `done` ends the editor as its Done does (#1389), for the menu's Customize
+// and its Just for me, which close it from outside the board: the board's
+// editor puts its own in with `setDone`, which saves what's left first and
+// may stay open to ask. It says whether the editor closed.
 const EditModeContext = createContext<{
   isAdmin: boolean;
   editing: boolean;
   setEditing: (editing: boolean) => void;
-}>({ isAdmin: false, editing: false, setEditing: () => {} });
+  done: () => boolean;
+  setDone: (done: (() => boolean) | null) => void;
+}>({ isAdmin: false, editing: false, setEditing: () => {}, done: () => false, setDone: () => {} });
 
 export function useEditMode() {
   return useContext(EditModeContext);
@@ -29,9 +36,18 @@ export function EditModeProvider({
   // initialEditing comes from the /?edit=1 deep link (Admin → Boards & widgets);
   // it's honored only for admins, so the link renders a plain page otherwise.
   const [editing, setEditing] = useState(isAdmin && initialEditing);
+  const doneRef = useRef<(() => boolean) | null>(null);
+  const done = useCallback(() => {
+    if (doneRef.current) return doneRef.current();
+    setEditing(false);
+    return true;
+  }, []);
+  const setDone = useCallback((fn: (() => boolean) | null) => {
+    doneRef.current = fn;
+  }, []);
   return (
     <EditModeContext.Provider
-      value={{ isAdmin, editing: isAdmin && editing, setEditing }}
+      value={{ isAdmin, editing: isAdmin && editing, setEditing, done, setDone }}
     >
       {children}
     </EditModeContext.Provider>

@@ -61,19 +61,16 @@ export default function SetupDone({ fromSetup = false }: { fromSetup?: boolean }
       <div className="min-w-0 flex-[1_1_20rem]">
         <p className="text-sm font-semibold text-ink-90">Your dashboard is ready.</p>
         {/* Names and icons are the apps' own, under Admin → Apps; the
-            layout editor only arranges the cards (#761). Its way in is the
-            site menu, and on a phone the Boards sheet. */}
+            layout editor only arranges the cards (#761). Its way in is
+            Customize in the menu, a phone's Menu tab too, at For everyone
+            (#1389). */}
         <p className="mt-0.5 text-sm text-ink-60">
           Name your apps and change their icons under{" "}
           <Link href="/admin/apps" className={`${STRONG} underline hover:text-ink-90`}>
             Apps
           </Link>{" "}
-          in the admin. Arrange the dashboard with <strong className={STRONG}>Edit this dashboard</strong>,{" "}
-          <span className="max-md:hidden">in the menu</span>
-          <span className="md:hidden">
-            under <strong className={STRONG}>Boards</strong>
-          </span>
-          . The admin has everything else, and what&apos;s left to look at.
+          in the admin. Arrange the dashboard with <strong className={STRONG}>Customize</strong> in the menu, then{" "}
+          <strong className={STRONG}>For everyone</strong>. The admin has everything else, and what&apos;s left to look at.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">

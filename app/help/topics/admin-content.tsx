@@ -621,9 +621,12 @@ export function Boards() {
       <Part title="Home-page components">
         <ol className={STEPS_CLASS}>
           <li>
-            Open the board and choose <strong>Edit this dashboard</strong>{" "}
-            from the menu, or press <strong>Arrange on the board</strong> on{" "}
-            <strong>Admin → Boards &amp; widgets</strong>.
+            Open the board, choose <strong>Customize</strong> from the menu,
+            and press <strong>For everyone</strong> at its start, or press{" "}
+            <strong>Arrange on the board</strong> on{" "}
+            <strong>Admin → Boards &amp; widgets</strong>. Customize opens
+            on the side you were on last; <strong>Just for me</strong>{" "}
+            changes only what you see.
           </li>
           <li>
             Click a card to select it, then drag it to move it, or drag its
@@ -659,8 +662,9 @@ export function Boards() {
             <Kbd>Esc</Kbd> cancels. The move arrows and the arrow keys on a
             selected card do the same one step at a time: <Kbd>←</Kbd>{" "}
             and <Kbd>→</Kbd> one place along, <Kbd>↑</Kbd> and{" "}
-            <Kbd>↓</Kbd> to where the card above or below it is. By
-            keyboard, the first <Kbd>Tab</Kbd> in the editor offers{" "}
+            <Kbd>↓</Kbd> to where the card above or below it is. Opened
+            from the menu, the keyboard is on <strong>For everyone</strong>,
+            and the next <Kbd>Tab</Kbd> offers{" "}
             <strong>Skip to the editor&apos;s tools</strong>, which goes
             straight to <strong>Add widget</strong> and the bar. On a wide
             screen, the first <Kbd>Tab</Kbd> on a selected card skips its
@@ -833,7 +837,8 @@ export function Boards() {
       <Part title="Sections">
         <ol className={STEPS_CLASS}>
           <li>
-            Open the board and choose <strong>Edit this dashboard</strong>.
+            Open the board, choose <strong>Customize</strong>, then{" "}
+            <strong>For everyone</strong>.
           </li>
           <li>
             Select a card, or several (<Kbd>Shift</Kbd> and press the
@@ -893,9 +898,9 @@ export function Boards() {
       <Part title="A phone's own layout">
         <ol className={STEPS_CLASS}>
           <li>
-            Open the board, choose <strong>Edit this dashboard</strong>, and
-            press <strong>Phone</strong> at the top. On a phone it&apos;s
-            pressed already.
+            Open the board, choose <strong>Customize</strong>, then{" "}
+            <strong>For everyone</strong>, and press <strong>Phone</strong>{" "}
+            under it. On a phone it&apos;s pressed already.
           </li>
           <li>
             Drag the cards into the order you want on phones.

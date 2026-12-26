@@ -732,16 +732,19 @@ export function useLayoutEditor({
     [boardId, snapshot, device]
   );
 
-  const doneEditing = useCallback(() => {
+  // Whether it closed (#1389): not while a change made elsewhere waits for
+  // a choice, nor while what failed to save is tried again, after which it
+  // closes or asks.
+  const doneEditing = useCallback((): boolean => {
     // Its change would be lost: to the choice, which is by the button.
     if (newerRef.current) {
       document.querySelector<HTMLElement>("[data-changed-elsewhere] button")?.focus();
-      return;
+      return false;
     }
     if (failedRef.current) {
       setLeaving(true);
       saveNowRef.current();
-      return;
+      return false;
     }
     setAsked(false);
     setLeaving(false);
@@ -759,6 +762,7 @@ export function useLayoutEditor({
     // doesn't reopen the editor.
     if (window.location.search.includes("edit="))
       router.replace(window.location.pathname, { scroll: false });
+    return true;
   }, [setEditing, router, clearHistory, setSelectedId]);
 
   // Once the save it waited for has settled: out, or asked.

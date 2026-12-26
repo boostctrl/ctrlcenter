@@ -45,7 +45,7 @@ If you run TrueNAS, Portainer, Docker or Nginx Proxy Manager, connect it first. 
 
 ### 5. Arrange the dashboard
 
-Open the home page, then choose **Edit this dashboard** from the menu. Drag cards to move them, and drag their edges to resize them, or select one for its toolbar, with a quarter, a third or half the width in one press. [More about boards](/guide/boards/).
+Open the home page, choose **Customize** from the menu, then **For everyone** at its start: **Just for me** changes only what you see. Drag cards to move them, and drag their edges to resize them, or select one for its toolbar, with a quarter, a third or half the width in one press. [More about boards](/guide/boards/).
 
 ### 6. Give the household its pages
 

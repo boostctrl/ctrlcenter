@@ -8,29 +8,153 @@ import { accountHref } from "@/lib/account-page";
 import { appMatches } from "@/lib/groups";
 import type { AppItem } from "@/lib/schema";
 import type { InstanceOf } from "@/lib/schema/instances";
+import { ChipGroup } from "./ChipGroup";
+import { useEditMode } from "./EditMode";
 import { FoldedApps, useFoldedApps } from "./FoldedApps";
 import { focusLost, focusSiteMenu, handFocus } from "./handFocus";
 
 // Customize (#642): your own changes to the dashboard, which only you see.
 // A 44px pin on every app, so favorites can be made by touch (#633), and for
 // a signed-in member a way to hide apps and whole groups (#643), and any
-// other card on their home board (#716). Not the admin's layout editor,
-// which changes the board for everyone.
+// other card on their home board (#716).
+//
+// Where the viewer can edit the board, Customize has two sides (#1389): Just
+// for me, which is all of the above, and For everyone, the layout editor,
+// which changes the board for everyone. One item in the menu opens it, on
+// the side they were on last, and a switch at its start goes between them.
+// `on` is Just for me's; the editor's is useEditMode's `editing`.
 // `locked`: a board seen read-only (View as, #786), where nothing is
 // customized and nothing offers to.
-const CustomizeContext = createContext<{ on: boolean; set: (on: boolean) => void; locked?: boolean }>({ on: false, set: () => {} });
+export type CustomizeFor = "me" | "everyone";
+
+// Where an admin last was, in this browser.
+export const CUSTOMIZE_FOR_KEY = "ctrlcenter:customize-for";
+
+type CustomizeState = {
+  on: boolean;
+  set: (on: boolean) => void;
+  locked?: boolean;
+  // Open on either side.
+  open: boolean;
+  // The menu's Customize: open where they last were, or close either side.
+  toggle: () => void;
+  // Whether there's a For everyone: an admin who can edit this board.
+  canChoose: boolean;
+  // Go to a side, closing the other: the editor ends as its Done ends it.
+  choose: (to: CustomizeFor) => void;
+  // Whether the editor just closed for Just for me, whose switch then
+  // takes the keyboard; asked once.
+  takeSwitched: () => boolean;
+};
+
+const CustomizeContext = createContext<CustomizeState>({
+  on: false,
+  set: () => {},
+  open: false,
+  toggle: () => {},
+  canChoose: false,
+  choose: () => {},
+  takeSwitched: () => false,
+});
 
 export const useCustomize = () => useContext(CustomizeContext);
 
-const LOCKED = { on: false, set: () => {}, locked: true };
+const LOCKED: CustomizeState = { on: false, set: () => {}, locked: true, open: false, toggle: () => {}, canChoose: false, choose: () => {}, takeSwitched: () => false };
+
+function lastFor(): CustomizeFor {
+  try {
+    return window.localStorage.getItem(CUSTOMIZE_FOR_KEY) === "everyone" ? "everyone" : "me";
+  } catch {
+    return "me";
+  }
+}
+
+function keepFor(side: CustomizeFor) {
+  try {
+    window.localStorage.setItem(CUSTOMIZE_FOR_KEY, side);
+  } catch {
+    // Not kept: it opens at Just for me.
+  }
+}
 
 export function CustomizeProvider({ locked = false, children }: { locked?: boolean; children: ReactNode }) {
   const [on, set] = useState(false);
-  return <CustomizeContext.Provider value={locked ? LOCKED : { on, set }}>{children}</CustomizeContext.Provider>;
+  const { isAdmin: canEdit, editing, setEditing, done } = useEditMode();
+  const canChoose = canEdit && !locked;
+  const switched = useRef(false);
+  // The side they're on, for next time, however it was opened: the menu,
+  // Favorites' Customize, or a way into the editor (?edit=1).
+  useEffect(() => {
+    if (canChoose && (on || editing)) keepFor(editing ? "everyone" : "me");
+  }, [canChoose, on, editing]);
+  if (locked) return <CustomizeContext.Provider value={LOCKED}>{children}</CustomizeContext.Provider>;
+  const choose = (to: CustomizeFor) => {
+    if (to === "everyone") {
+      if (!canChoose || editing) return;
+      set(false);
+      setEditing(true);
+      return;
+    }
+    if (!editing) {
+      set(true);
+      return;
+    }
+    // As the editor's Done: not while it asks something first.
+    switched.current = true;
+    if (done()) set(true);
+    else switched.current = false;
+  };
+  const toggle = () => {
+    if (editing) done();
+    else if (on) set(false);
+    else choose(canChoose ? lastFor() : "me");
+  };
+  const takeSwitched = () => {
+    const was = switched.current;
+    switched.current = false;
+    return was;
+  };
+  return (
+    <CustomizeContext.Provider value={{ on, set, open: on || editing, toggle, canChoose, choose, takeSwitched }}>{children}</CustomizeContext.Provider>
+  );
+}
+
+// The switch at Customize's start (#1389), for an admin who can edit the
+// board: Just for me, Customize's own bar, or For everyone, the layout
+// editor. A radio group: the arrows choose, and the keyboard goes with the
+// choice to the switch in its new place.
+export function CustomizeSwitch() {
+  const { canChoose, choose } = useCustomize();
+  const { editing } = useEditMode();
+  if (!canChoose) return null;
+  return (
+    <div data-customize-for className="shrink-0">
+      <ChipGroup
+        radio
+        label="Who sees your changes"
+        size="md"
+        fit
+        options={FOR_OPTIONS}
+        value={editing ? "everyone" : "me"}
+        onChange={choose}
+      />
+    </div>
+  );
+}
+
+const FOR_OPTIONS = [
+  { value: "me" as const, label: "Just for me" },
+  { value: "everyone" as const, label: "For everyone" },
+];
+
+// The switch's chosen side, wherever it is on the page.
+export function focusCustomizeSwitch(): boolean {
+  return handFocus(document.querySelector<HTMLElement>('[data-customize-for] [aria-checked="true"]'));
 }
 
 // Says Customize is on, and ends it. `cards`: on the account's home board,
-// where any card can be hidden (#716).
+// where any card can be hidden (#716). For an admin who can edit the board,
+// its switch to For everyone is at its start (#1389).
 //
 // Turned on from the site's Menu, the keyboard goes to it, and turned off
 // with what went away (its Done, the menu's item), back to Menu, where
@@ -72,32 +196,35 @@ export function CustomizeBanner({ cards = false }: { cards?: boolean }) {
       ref={ref}
       tabIndex={-1}
       role="status"
-      className="flex scroll-mt-20 items-center justify-between gap-3 rounded-2xl border outline-offset-2 focus-visible:outline-2 focus-visible:outline-[color:var(--scene-from)] border-[color-mix(in_srgb,var(--accent-from)_45%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)] py-2 pr-2 pl-4 text-sm"
+      className="flex scroll-mt-20 flex-col gap-2 rounded-2xl border outline-offset-2 focus-visible:outline-2 focus-visible:outline-[color:var(--scene-from)] border-[color-mix(in_srgb,var(--accent-from)_45%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)] py-2 pr-2 pl-4 text-sm has-[[data-customize-for]]:pl-2 md:flex-row md:items-center md:gap-3"
     >
-      <span>
-        <strong>Customizing.</strong>{" "}
-        <span className="text-ink-60">
-          {!canHide
-            ? "Press the star on an app to pin it. Only you see this."
-            : cards
-              ? "Pin an app with its star, or hide an app, a group or any other card from your dashboard. Only you see this."
-              : "Pin an app with its star, or hide it, or a whole group, from your dashboard. Only you see this."}
-          {/* Customize hides and pins; arranging cards your own way is My
-              board's (#1218: a member on a phone looked here for it). */}
-          {canHide && (
-            <>
-              {" "}To move or resize cards, make{" "}
-              <Link href={accountHref({}, "dashboard")} className="underline underline-offset-2 hover:text-ink-90">
-                My board
-              </Link>{" "}
-              on My account.
-            </>
-          )}
+      <CustomizeSwitch />
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+        <span>
+          <strong>Customizing.</strong>{" "}
+          <span className="text-ink-60">
+            {!canHide
+              ? "Press the star on an app to pin it. Only you see this."
+              : cards
+                ? "Pin an app with its star, or hide an app, a group or any other card from your dashboard. Only you see this."
+                : "Pin an app with its star, or hide it, or a whole group, from your dashboard. Only you see this."}
+            {/* Customize hides and pins; arranging cards your own way is My
+                board's (#1218: a member on a phone looked here for it). */}
+            {canHide && (
+              <>
+                {" "}To move or resize cards, make{" "}
+                <Link href={accountHref({}, "dashboard")} className="underline underline-offset-2 hover:text-ink-90">
+                  My board
+                </Link>{" "}
+                on My account.
+              </>
+            )}
+          </span>
         </span>
-      </span>
-      <button type="button" onClick={() => set(false)} className="btn-accent min-h-11 shrink-0 rounded-[var(--control-radius)] px-4 font-bold">
-        Done
-      </button>
+        <button type="button" onClick={() => set(false)} className="btn-accent min-h-11 shrink-0 rounded-[var(--control-radius)] px-4 font-bold">
+          Done
+        </button>
+      </div>
     </div>
   );
 }

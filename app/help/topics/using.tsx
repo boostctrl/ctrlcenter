@@ -22,9 +22,8 @@ export function GettingAround() {
           when the admin shows it to you; Reading, once a board you can
           open has a feed card; and Help. On
           the right what is yours: <strong>My account</strong>,{" "}
-          <strong>Customize</strong> on a board,{" "}
-          <strong>Edit this dashboard</strong> for an admin, the admin
-          portal, and <strong>Sign out</strong> (a visitor gets Settings,
+          <strong>Customize</strong> on a board, the admin portal for an
+          admin, and <strong>Sign out</strong> (a visitor gets Settings,
           Customize and <strong>Sign in</strong>). The page you are on is
           marked. <Kbd>Esc</Kbd> or a click outside it closes it. A board other
           than the first shows its name in its greeting, or at its top when
@@ -205,8 +204,17 @@ export function Favorites() {
           Customize doesn&apos;t move or resize cards. For a board arranged
           your own way, make <strong>My board</strong> on My account →{" "}
           <strong>Your dashboard</strong>, where you can also put your
-          favorites in order. <strong>Edit this dashboard</strong>, in an
-          admin&apos;s menu, changes the board for everyone.
+          favorites in order.
+        </P>
+        <P>
+          An admin&apos;s Customize starts with a switch:{" "}
+          <strong>Just for me</strong> is all of the above, and{" "}
+          <strong>For everyone</strong> is the layout editor, which changes
+          the board for everyone who opens it. The menu&apos;s Customize
+          opens on the side you were on last, in this browser, and at Just
+          for me the first time; Favorites&apos; opens at Just for me.
+          Members and visitors have no switch: their Customize is theirs
+          alone.
         </P>
       </Part>
       <Part title="Your start board">

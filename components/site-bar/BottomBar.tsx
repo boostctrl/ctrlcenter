@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { useEditMode } from "@/components/EditMode";
 import { buttonClasses } from "@/lib/buttons";
 import { useCustomize } from "@/components/Customize";
 import { Glyph, type GlyphName } from "./glyphs";
@@ -149,7 +148,6 @@ export default function BottomBar({
   // its tab; or on Sign in's, one waiting for it.
   const mark = useAccountMark();
   const waits = useWaitsForSignIn(!you && !viewAs);
-  const { setEditing, isAdmin: canEdit } = useEditMode();
   const customize = useCustomize();
   const [sheet, setSheet] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -325,25 +323,18 @@ export default function BottomBar({
             {(sheetPages.length > 0 || unread !== null) && <div className={GROUP}>Pages</div>}
             {sheetPages.map(place)}
             {unread !== null && <NotificationsItem unread={unread} current={current === "notifications"} />}
-            {/* Customize (#642, #643), yours alone, for anyone on a board;
-                the layout editor, for everyone, the admin's. */}
+            {/* Customize (#642, #643), yours alone, for anyone on a board,
+                and for an admin who can edit it the board's for everyone
+                too (#1389). */}
             {onBoard && (
               <>
                 <div className={GROUP}>This dashboard</div>
-                <button type="button" aria-pressed={customize.on} onClick={() => customize.set(!customize.on)} className={ITEM}>
+                <button type="button" aria-pressed={customize.open} onClick={customize.toggle} className={ITEM}>
                   <span className={ITEM_ICON}>
                     <Glyph name="customize" />
                   </span>
                   Customize
                 </button>
-                {admin && canEdit && (
-                  <button type="button" onClick={() => setEditing(true)} className={ITEM}>
-                    <span className={ITEM_ICON}>
-                      <Glyph name="edit" />
-                    </span>
-                    Edit this dashboard
-                  </button>
-                )}
               </>
             )}
             {/* Signing out, as the larger screens' menu has it: a member's

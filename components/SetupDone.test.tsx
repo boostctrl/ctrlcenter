@@ -18,13 +18,14 @@ describe("SetupDone", () => {
     expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe("/?x=1#top");
   });
 
-  // #761: it sent you to the layout editor to name apps and fix icons,
-  // and to a "menu" a phone doesn't have.
-  it("sends you to Apps for names and icons, and to the Boards sheet on a phone", () => {
+  // #761: it sent you to the layout editor to name apps and fix icons.
+  // #1389: the editor is Customize's For everyone, in the menu, which a
+  // phone has as a tab of its own now.
+  it("sends you to Apps for names and icons, and to Customize for everyone to arrange it", () => {
     render(<SetupDone fromSetup />);
     expect(screen.getByRole("link", { name: "Apps" }).getAttribute("href")).toBe("/admin/apps");
     const note = screen.getByRole("region", { name: "Setup finished" });
-    expect(note.textContent).toMatch(/Edit this dashboard, in the menuunder Boards\./);
+    expect(note.textContent).toContain("Arrange the dashboard with Customize in the menu, then For everyone.");
   });
 
   it("stays until Got it, and goes for good then", async () => {
