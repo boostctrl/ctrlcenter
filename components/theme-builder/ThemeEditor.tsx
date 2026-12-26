@@ -169,7 +169,7 @@ export default function ThemeEditor({
   const isNewOne = fresh !== undefined;
   const isChanged = (m: Mode) => (theme ? isIn(m) && !d.savedIn(theme, m) : isNewOne ? d.changedNew(m) : d.changedIn(m));
   // The look the changes are in: the one on screen, or only the other.
-  const at = theme && !isChanged(mode) && isChanged(otherOf(mode)) ? otherOf(mode) : mode;
+  const at = (theme || isNewOne) && !isChanged(mode) && isChanged(otherOf(mode)) ? otherOf(mode) : mode;
   const other = otherOf(at);
   // Where that look comes from: the theme this is, or another one, after the
   // switch to a look that has its own.
@@ -186,11 +186,14 @@ export default function ThemeEditor({
   const away = theme ? !isIn(mode) : pack && !d.packActive(pack, mode) ? from?.pack !== pack : own && !fresh && !!(from?.theme ?? (from?.pack && d.chosenFor(mode)));
   const nameOf = (m: Mode) => d.lookLabel(m) ?? lookName(d, m);
   const palette = changed && at === mode && !(back && colorSetsEqual(d.colorsFor(mode), back[mode])) ? d.paletteOn(mode) : null;
-  const paletteAlone = !!palette && (back ? d.onlyPalette(back, mode) : !from || d.recolored(mode) !== null);
+  // Never a new one's: its Undo has every look that's changed blank again,
+  // the palette with the rest.
+  const paletteAlone = !!palette && !isNewOne && (back ? d.onlyPalette(back, mode) : !from || d.recolored(mode) !== null);
   // Which looks Undo puts back whole, and what of the other one goes back
   // with it, having changed along with it.
   const undone = theme || isNewOne ? BOTH.filter(isChanged) : [mode];
-  const along = changed && undone.length === 1 ? d.goesAlong(at) : [];
+  // Not a new one's: what it puts back are its looks, whole.
+  const along = changed && !isNewOne && undone.length === 1 ? d.goesAlong(at) : [];
   const where = undone.length === 2 || along.length > 0 ? " in dark and light" : at === mode ? "" : ` in ${at}`;
   const how = paletteAlone ? `In ${palette.name} colors` : `Changed${where}${palette ? `, in ${palette.name} colors` : ""}`;
   // How the look on screen stands with the theme.
@@ -264,9 +267,8 @@ export default function ThemeEditor({
   }
 
   async function revert(e: MouseEvent) {
-    // A new one goes back to the blank one, whatever's changed, but for a
-    // palette alone, which comes off as it does anywhere.
-    if (isNewOne && !(paletteAlone && d.canUndoPalette(mode))) return blankAgain(e);
+    // A new one goes back to the blank one, whatever's changed.
+    if (isNewOne) return blankAgain(e);
     // A palette goes on dark and light at once, and comes off both, leaving
     // each as it was before it. Over changes that were there already, it
     // comes off by itself first.
@@ -316,7 +318,9 @@ export default function ThemeEditor({
       }));
     if (!ok) return;
     leaveStrip(e, lost.length > 0);
-    latest.current.blankAgain(undone);
+    // Only the looks still new: one saved as a theme on another device while
+    // this asked is that theme now.
+    latest.current.blankAgain(undone.filter(latest.current.isNew));
   }
 
   // The theme, on the look that has another one on: its own half of it could

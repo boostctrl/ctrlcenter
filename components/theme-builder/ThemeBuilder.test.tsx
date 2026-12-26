@@ -1976,6 +1976,47 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     expect(within(editor()).queryByRole("button", { name: "Undo the changes" })).toBeNull();
   });
 
+  // Its review: changes in the look not on screen said nothing. Nor is a
+  // palette over other changes, the other look's or a density, the only
+  // one: Undo takes them all off.
+  const look = (user: ReturnType<typeof userEvent.setup>, m: "dark" | "light") =>
+    user.click(within(within(editor()).getByRole("group", { name: /^Editing: which look/ })).getByRole("button", { name: m }));
+  it.each([
+    ["the other look's cards", false, /^Changed in light, not saved as a theme yet/],
+    ["the other look's cards, under a palette", true, /^Changed in dark and light, in Navy colors, not saved as a theme yet/],
+  ])("says what's changed in %s, and Undo has both looks blank", async (_, navy, says) => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(newTheme());
+    await look(user, "light");
+    await user.click(within(editor()).getByRole("tab", { name: "Design" }));
+    await user.click(within(editor()).getByRole("button", { name: /^Paper/ }));
+    if (navy) {
+      await user.click(within(editor()).getByRole("tab", { name: "Colors" }));
+      await user.click(within(editor()).getByRole("button", { name: "Navy" }));
+    }
+    await look(user, "dark");
+    within(editor()).getByText(says);
+    await user.click(within(editor()).getByRole("button", { name: "Undo the changes" }));
+    expect(stored("design")).toEqual({ dark: "soft", light: "soft" });
+    expect(stored("activeTheme")).toEqual({ dark: mono.dark, light: mono.light, from: { dark: "new", light: "new" } });
+    within(editor()).getByText("Not saved as a theme yet");
+  });
+
+  it("counts a density under a palette, and Undo takes both off", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(newTheme());
+    await user.click(within(editor()).getByRole("tab", { name: "Font" }));
+    await user.click(within(within(editor()).getByRole("group", { name: /density/i })).getByRole("button", { name: "Spacious" }));
+    await user.click(within(editor()).getByRole("tab", { name: "Colors" }));
+    await user.click(within(editor()).getByRole("button", { name: "Navy" }));
+    within(editor()).getByText(/^Changed in dark and light, in Navy colors, not saved as a theme yet/);
+    await user.click(within(editor()).getByRole("button", { name: "Undo the changes" }));
+    within(editor()).getByText("Not saved as a theme yet");
+    expect(within(editor()).queryByRole("button", { name: "Undo the changes" })).toBeNull();
+  });
+
   it("isn't opened again once it's closed, saved or put away", async () => {
     const user = userEvent.setup();
     const { unmount } = mount();
