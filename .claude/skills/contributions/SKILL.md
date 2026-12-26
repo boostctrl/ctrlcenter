@@ -69,12 +69,23 @@ first. Leave out, for the review:
 
 - one labelled `claim limit`: it waits its turn until triage lifts the
   label (CLAUDE.md, How much one person holds);
-- one whose CI hasn't been started (`action_required`): triage's first
-  look starts it, or leaves it for the maintainer;
+- one whose CI waits to be started (`action_required`) and may not be: see
+  below;
 - one already reviewed at its head commit, which the list leaves out
   itself. It may still need merging (step 4) or a nudge;
 - one labelled `needs-maintainer` that has our review's verdict: it waits
   for the maintainer.
+
+**CI that waits to be started doesn't hold up a review.** Triage and this
+run are out of step, so a push between them would wait for the next review
+run, three hours on, as #1236's did on December 26. Start it here, by
+triage's own rule and no looser: read the whole diff at the head commit,
+and start the runs only if it stays out of everything the triage skill
+lists (A pull request, step 1: what runs at install, build or test time,
+anything minified or obfuscated, a test or script that reaches the
+network). Then review it while CI runs. If it doesn't stay out of them,
+don't start it: label it `needs-maintainer`, say why, and take the next
+one. A starting is for that commit only.
 
 The first two of the rest get this run's thorough reviews. Say in the
 report how many are left for the next run.

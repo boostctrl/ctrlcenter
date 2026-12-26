@@ -31,7 +31,8 @@ With `R=repos/boostctrl/ctrlcenter` (cloud sessions reach GitHub through
 3. **Outside contributors**: their open pull requests, and what they wrote
    that nobody has answered (the triage skill's "Which" over the time
    since the maintainer last looked). A pull request whose CI waits to be
-   started (`action_required`) is the triage skill's first look.
+   started (`action_required`) is the triage skill's first look, or the
+   next review run's.
 4. **The runs' reports**: every one since the maintainer last looked.
    The daily run, the review run and the security pass post theirs on
    the week's tracker issue (`Tracker: …` in the week's milestone, and

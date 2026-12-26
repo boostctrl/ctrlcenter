@@ -150,8 +150,9 @@ kept from going stale while it waits. CONTRIBUTING.md tells them this.
   as above, with a message that keeps the rules, and they stay its author.
 - **Their first CI waits to be read.** Until a pull request of theirs has
   been merged here, GitHub holds the CI of each push until a maintainer
-  starts it (kept that way on 2026-12-13). Triage starts it once
-  it has read the diff, unless the change touches what runs at install,
+  starts it (kept that way on 2026-12-13). Triage starts it, or the
+  review run when it gets there first (agreed 2026-12-26), once it has
+  read the diff, unless the change touches what runs at install,
   build or test time (the workflows, scripts, dependencies, root config),
   which waits for the maintainer.
 - **A thorough review** comes before approving one:
