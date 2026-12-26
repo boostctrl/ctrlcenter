@@ -295,11 +295,13 @@ describe("Dashboard's editor, a calendar that isn't on show", () => {
   it.each([
     ["https://calendar.test/a.ics", "Shown when it has content. Nothing’s coming up, and it’s set to hide then."],
     ["", "Shown when it has content. No calendar address yet: add it in its settings."],
+    // Its holidays may be on another's card, which an address wouldn't change.
+    ["", "Shown when it has content. It has no calendar address yet, and the rest of what it’s set to show isn’t coming up, or is on another calendar here.", undefined, ["holidays"]],
     // #1374: one that's slow isn't known to be empty.
     ["https://calendar.test/a.ics", "Shown when it has content. It hadn’t answered when this page opened, and it’s set to hide when nothing’s coming up.", ["cal"]],
-  ])("says why, its address being %j", async (url, why, unanswered: string[] | undefined = undefined) => {
+  ])("says why, its address being %j", async (url, why, unanswered: string[] | undefined = undefined, sources: string[] = []) => {
     const user = userEvent.setup();
-    const data = { ...DATA, instances: { cal: { type: "calendar", url } }, labels: { cal: "Calendar" }, names: { cal: "Upcoming" }, unanswered } as unknown as HomeData;
+    const data = { ...DATA, instances: { cal: { type: "calendar", url, sources } }, labels: { cal: "Calendar" }, names: { cal: "Upcoming" }, unanswered } as unknown as HomeData;
     render(
       <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
         <EditModeProvider isAdmin>
@@ -566,6 +568,84 @@ describe("Dashboard's editor, a board changed elsewhere", () => {
     await waitFor(() => expect(vi.mocked(saveBoardLayout)).toHaveBeenCalledTimes(2), { timeout: 3000 });
     expect(vi.mocked(saveBoardLayout).mock.lastCall?.[1].sections?.[0].span).toBe(23);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+// The change was thrown away without a word, on a board that still showed it.
+describe("Dashboard's editor, Done with a change that couldn't be saved", () => {
+  const failing = async (times: number) => {
+    const { saveBoardLayout } = await import("./admin/settingsApi");
+    vi.mocked(saveBoardLayout).mockClear();
+    for (let i = 0; i < times; i++) vi.mocked(saveBoardLayout).mockRejectedValueOnce(new Error("Failed to save layout"));
+    const user = userEvent.setup();
+    mount();
+    await choose(user, "Edit this dashboard");
+    await user.click(screen.getByRole("group", { name: "House rules" }));
+    await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
+    return { user, saves: vi.mocked(saveBoardLayout).mock.calls };
+  };
+  const failed = () => screen.findByText(/Couldn't save — Failed to save layout/, {}, { timeout: 3000 });
+  const editor = () => screen.queryByRole("toolbar", { name: "Layout editor" });
+
+  it("saves it again first, and leaves once it's saved", async () => {
+    const { user, saves } = await failing(1);
+    await failed();
+    // Nothing's asked until Done.
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(editor()).toBeNull());
+    expect(saves).toHaveLength(2);
+    expect(saves[1][1].sections?.[0].span).toBe(23);
+  });
+
+  it("asks when it can't be, and puts the board back when it's left without it", async () => {
+    const { user, saves } = await failing(3);
+    await failed();
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Your last changes couldn't be saved. Leaving now loses them.");
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(editor()).not.toBeNull();
+    // The browser asks before a reload.
+    const reload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(await screen.findByRole("button", { name: "Leave without them" }));
+    expect(editor()).toBeNull();
+    // As it was, and nothing more is sent.
+    await choose(user, "Edit this dashboard");
+    await user.click(screen.getByRole("group", { name: "House rules" }));
+    await act(() => new Promise((r) => setTimeout(r, 700)));
+    expect(saves).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
+    await waitFor(() => expect(saves).toHaveLength(4), { timeout: 3000 });
+    expect(saves[3][1].sections?.[0].span).toBe(23);
+  });
+
+  it("comes back to ask when it fails just after Done", async () => {
+    const { user } = await failing(1);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(editor()).toBeNull();
+    await screen.findByRole("alert", {}, { timeout: 3000 });
+    screen.getByRole("button", { name: "Leave without them" });
+    expect(editor()).not.toBeNull();
+  });
+
+  it("stays out when a later change's save, on its way, has it too", async () => {
+    const { saveBoardLayout } = await import("./admin/settingsApi");
+    let fail = () => {};
+    const { user, saves } = await failing(0);
+    vi.mocked(saveBoardLayout).mockImplementationOnce(() => new Promise((_, reject) => (fail = () => reject(new Error("Failed to save layout")))));
+    await waitFor(() => expect(saves).toHaveLength(1), { timeout: 3000 });
+    await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(editor()).toBeNull();
+    await act(async () => fail());
+    await waitFor(() => expect(saves).toHaveLength(2), { timeout: 3000 });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(saves[1][1].sections?.[0].span).toBe(22);
+    expect(editor()).toBeNull();
   });
 });
 

@@ -304,36 +304,42 @@ export async function exportIcons(): Promise<BundledIcon[]> {
 
 // Validate one bundled entry: the same single-segment name shape the rest of
 // this module enforces, a servable image extension, and base64 within the
-// upload size cap. Returns the decoded bytes, or null when unacceptable.
+// upload size cap. Returns the decoded bytes, "unusable" for one with nothing
+// in it or too much, or null when unacceptable.
 function decodeBundledIcon(
   entry: unknown
-): { name: string; bytes: Uint8Array } | null {
+): { name: string; bytes: Uint8Array } | "unusable" | null {
   if (!entry || typeof entry !== "object") return null;
   const { name, data } = entry as Record<string, unknown>;
   if (typeof name !== "string" || typeof data !== "string") return null;
   if (!isSafeName(name) || !(extOf(name) in EXT_TO_TYPE)) return null;
   const cap = mostBytes(name);
   // Cheap pre-check before decoding: base64 is ~4/3 of the byte length.
-  if (data.length > Math.ceil((cap * 4) / 3) + 4) return null;
+  if (data.length > Math.ceil((cap * 4) / 3) + 4) return "unusable";
   const bytes = new Uint8Array(Buffer.from(data, "base64"));
-  if (bytes.byteLength === 0 || bytes.byteLength > cap) return null;
+  if (bytes.byteLength === 0 || bytes.byteLength > cap) return "unusable";
   return { name, bytes };
 }
 
 // Validate a backup's `uploads` field. Absent/empty → no icons ([]); anything
 // malformed → null, so the import can refuse the whole file with a clear error
-// instead of restoring it partially.
+// instead of restoring it partially. An image that's empty, or larger than an
+// upload may be, is left out and logged, as the export does: a backup from
+// before it did was refused for one, and may be the only one there is (#1373).
 export function sanitizeBundledIcons(
   input: unknown
 ): { name: string; bytes: Uint8Array }[] | null {
   if (input === undefined || input === null) return [];
   if (!Array.isArray(input) || input.length > MAX_BUNDLED_ICONS) return null;
   const out: { name: string; bytes: Uint8Array }[] = [];
+  const left: string[] = [];
   for (const entry of input) {
     const decoded = decodeBundledIcon(entry);
     if (!decoded) return null;
-    out.push(decoded);
+    if (decoded === "unusable") left.push((entry as { name: string }).name);
+    else out.push(decoded);
   }
+  if (left.length > 0) log.warn(`left out of the import, as empty or too large: ${left.join(", ")}`);
   return out;
 }
 

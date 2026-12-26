@@ -57,7 +57,7 @@ export function ThemeTile({
     <span
       // In the admin's gallery on the smallest phones, more of the little there
       // is goes to the card: its accent was a dot (#1371).
-      className={`theme-${mode} block ${tall ? "h-16 @max-[19rem]:p-1" : "h-12"} w-full overflow-hidden rounded-md p-1.5 ring-1 ring-fg/10`}
+      className={`theme-${mode} block ${tall ? "h-16 @max-[19rem]:p-1" : "h-12"} w-full overflow-hidden rounded-md p-1.5 ring-1 ring-fg/10 forced-color-adjust-none`}
       style={vars}
       aria-hidden
     >
@@ -84,14 +84,15 @@ const accentOf = (colors: ColorSet) => ({ backgroundImage: `linear-gradient(to r
 // (#1268). They have the halo text on the page has.
 const BARE = new Set<DesignId>(["outline", "sketch", "corners"]);
 
-// A tile's scene, with some of the page's color over it. As strong as it is
+// A tile's scene, and a strip's on Site look, with some of the page's color
+// over it. As strong as it is
 // among the scenes to pick from, where it's told apart by it, it was bars and
 // dots around the card that the page only hints at (#1335): Lagoon's rays,
 // Outrun's grid. The sharpest have the most, and the still sheets, drawn
 // faint already, none. Those designs keep any scene quiet on a page, so here
 // too: Topography's rings ran through Atelier's letters.
 const LOUD: Partial<Record<SceneId, number>> = { rays: 65, dots: 55, grid: 45 };
-function behind(design: DesignId, scene: SceneId, from: string, to: string): string {
+export function behind(design: DesignId, scene: SceneId, from: string, to: string): string {
   const over = Math.max(BARE.has(design) ? 55 : 0, isSheet(scene) || scene === "none" ? 0 : (LOUD[scene] ?? 30));
   const page = `color-mix(in srgb, var(--background) ${over}%, transparent)`;
   return over ? `linear-gradient(${page}, ${page}), ${scenePreview(scene, from, to)}` : scenePreview(scene, from, to);

@@ -165,16 +165,17 @@ const LOADERS: Loader[] = [
     const place = (id: string) => ctx.widgets.findIndex((w) => w.id === id);
     // One with no address yet has no events of its own, and is there while
     // what it shows beside them has something (#1294): holidays and
-    // announcements need no address. What a calendar with one on the board
-    // shows is that one's: the stock card, never set up, would have a second
-    // "Upcoming" there, and take the holidays from the first.
+    // announcements need no address. Not when a calendar with one on the
+    // board shows all of it too: the stock card, never set up, would have a
+    // second "Upcoming" there, and take the holidays from the first. One
+    // that's set to show something more, and has it, has what those had no
+    // room for too: a holiday was on neither.
     const addressed = (cal: InstanceOf<"calendar">) => cal.url.trim() !== "";
     const onShow = shownOf(ctx, "calendar");
     const theirs = new Set(onShow.filter((cal) => addressed(cal) && !ctx.widgets[place(cal.id)].hidden).flatMap((cal) => cal.sources));
     const calendars = onShow
-      .map((cal) => (addressed(cal) ? cal : { ...cal, sources: cal.sources.filter((s) => !theirs.has(s)) }))
-      .filter((cal) => addressed(cal) || cal.sources.length > 0)
-      .sort((a, b) => place(a.id) - place(b.id));
+      .filter((cal) => addressed(cal) || cal.sources.some((s) => !theirs.has(s)))
+      .sort((a, b) => Number(addressed(b)) - Number(addressed(a)) || place(a.id) - place(b.id));
     const answers = await Promise.all(
       calendars.map(async (cal) => {
         const month = cal.homeView === "month";
@@ -203,15 +204,19 @@ const LOADERS: Loader[] = [
     // In the board's order: each thing beside a calendar's own is listed once
     // on it, on the first card with room, so Christmas isn't there three times
     // over for three people's calendars, nor on none of them behind a busy
-    // one. A month only marks days, so it has them all.
+    // one. Those with an address come first, wherever they are. A month only
+    // marks days, so it has them all, and what it or a late one with an
+    // address has is left to it.
     const listed = new Set<string>();
+    const left = new Set<string>();
     const keyOf = (e: CalendarEntry) => `${e.source}|${e.start}|${e.title}|${e.detail ?? ""}`;
     calendars.forEach((cal, i) => {
       const { read, answer, hides } = answers[i];
       const month = cal.homeView === "month";
+      if (addressed(cal) && (month || answer.late) && !ctx.widgets[place(cal.id)].hidden) for (const s of cal.sources) left.add(s);
       const title = cal.name?.trim() ?? "";
       const made = ([events, extras]: Awaited<typeof read>) => {
-        const beside = month ? extras.entries : extras.entries.filter((e) => !listed.has(keyOf(e)));
+        const beside = month ? extras.entries : extras.entries.filter((e) => !listed.has(keyOf(e)) && (addressed(cal) || !left.has(e.source)));
         const all = [...eventEntries(events ?? [], CARD_SOURCE.id), ...beside].sort((a, b) => a.start - b.start);
         return { unreadable: events === null, sources: [CARD_SOURCE, ...extras.sources], entries: month ? all : cardEntries(all, t, cal.count) };
       };
@@ -266,7 +271,8 @@ const LOADERS: Loader[] = [
         const [first, last] = entrySpan(e, zone, t).map((day) => day.slice(0, 7));
         return first <= thisMonth && thisMonth <= last;
       };
-      if (!addressed(cal) && !value.entries.some(drawn) && !value.sources.some((s) => s.unread || s.late)) return;
+      const own = (source: string) => !theirs.has(source as (typeof cal.sources)[number]);
+      if (!addressed(cal) && !value.entries.some((e) => own(e.source) && drawn(e)) && !value.sources.some((s) => own(s.id) && (s.unread || s.late))) return;
       nodes[cal.id] = card(value);
       const row = ctx.widgets[place(cal.id)];
       if (month || row.hidden) return;

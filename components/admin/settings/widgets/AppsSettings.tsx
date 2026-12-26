@@ -15,6 +15,7 @@ export default function AppsSettings({ w, onChange, groups, tags, tiles }: Insta
     <>
       <TextField
         label="Card title"
+        maxLength={60}
         placeholder="Applications"
         value={apps.title}
         onChange={(e) => onChange({ title: e.target.value })}

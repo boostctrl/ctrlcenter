@@ -95,10 +95,10 @@ describe("wallpapers (#333)", () => {
     const b64 = (n: number) => Buffer.alloc(n, 1).toString("base64");
     const overIcon = uploads.MAX_ICON_BYTES + 1;
     expect(uploads.sanitizeBundledIcons([{ name: "wallpaper-a.png", data: b64(overIcon) }])).toHaveLength(1);
-    expect(uploads.sanitizeBundledIcons([{ name: "a.png", data: b64(overIcon) }])).toBeNull();
+    expect(uploads.sanitizeBundledIcons([{ name: "a.png", data: b64(overIcon) }])).toEqual([]);
     expect(
       uploads.sanitizeBundledIcons([{ name: "wallpaper-a.png", data: b64(uploads.MAX_WALLPAPER_BYTES + 1) }])
-    ).toBeNull();
+    ).toEqual([]);
   });
 });
 
@@ -129,19 +129,21 @@ describe("backup bundling (sanitizeBundledIcons)", () => {
     expect(
       uploads.sanitizeBundledIcons([{ name: "evil.html", data: b64([1]) }])
     ).toBeNull();
-    // Empty or missing payloads.
-    expect(uploads.sanitizeBundledIcons([{ name: "a.png", data: "" }])).toBeNull();
+    // Missing payloads. An empty one, as an older backup may hold, is left
+    // out by itself (#1373).
+    expect(uploads.sanitizeBundledIcons([ok, { name: "a.png", data: "" }])?.map((i) => i.name)).toEqual(["logo.png"]);
+    expect(uploads.sanitizeBundledIcons([{ name: "../evil.png", data: "" }])).toBeNull();
     expect(uploads.sanitizeBundledIcons([{ name: "a.png" }])).toBeNull();
     // Non-array shapes.
     expect(uploads.sanitizeBundledIcons({ name: "a.png" })).toBeNull();
     expect(uploads.sanitizeBundledIcons("nope")).toBeNull();
   });
 
-  it("rejects oversize payloads and oversize bundles", () => {
+  it("leaves out an oversize payload, and rejects oversize bundles", () => {
     const big = "A".repeat(Math.ceil((uploads.MAX_ICON_BYTES * 4) / 3) + 8);
     expect(
       uploads.sanitizeBundledIcons([{ name: "big.png", data: big }])
-    ).toBeNull();
+    ).toEqual([]);
     const many = Array.from({ length: uploads.MAX_BUNDLED_ICONS + 1 }, (_, i) => ({
       name: `i${i}.png`,
       data: b64([1]),

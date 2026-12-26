@@ -9,8 +9,9 @@
 // other registries (see the new-widget skill).
 
 // What a card's reason for being empty goes by: whether apps are checked, and
-// whether a calendar has been given its address, and has yet to answer.
-type EmptyContext = { statusEnabled: boolean; address?: boolean; unanswered?: boolean };
+// whether a calendar has been given its address, is set to show something
+// beside its own events, and has yet to answer.
+type EmptyContext = { statusEnabled: boolean; address?: boolean; beside?: boolean; unanswered?: boolean };
 
 // Every type can be placed any number of times (#297): each placement is an
 // instance with its own content (lib/schema/instances.ts).
@@ -114,9 +115,11 @@ export const WIDGET_DEFS = [
     hidden: false,
     titled: true,
     sized: true,
-    empty: ({ address, unanswered }) =>
+    empty: ({ address, beside, unanswered }) =>
       !address
-        ? "No calendar address yet: add it in its settings."
+        ? beside
+          ? "It has no calendar address yet, and the rest of what it’s set to show isn’t coming up, or is on another calendar here."
+          : "No calendar address yet: add it in its settings."
         : unanswered
           ? "It hadn’t answered when this page opened, and it’s set to hide when nothing’s coming up."
           : "Nothing’s coming up, and it’s set to hide then.",

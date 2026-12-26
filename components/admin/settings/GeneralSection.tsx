@@ -23,7 +23,7 @@ import { typographyEqual, withTypography, type Typography } from "@/lib/typograp
 import { IconFields, LookIcons } from "@/components/theme-builder/IconFields";
 import { HeadingFields, OwnTextSizeNote, TextSizeField } from "@/components/theme-builder/TypeFields";
 import { WallpaperFields } from "@/components/theme-builder/WallpaperFields";
-import { scenePreview } from "@/components/theme-builder/scenePreview";
+import { behind } from "@/components/theme-builder/ThemeTile";
 import { isHidden } from "@/components/theme-builder/tuneNotes";
 import { deepenForLight } from "@/components/scenes/color";
 import { WallpaperLibrary } from "./WallpaperLibrary";
@@ -361,9 +361,10 @@ export default function GeneralSection({
             return (
               <div
                 key={m}
-                className="flex h-12 items-end justify-start overflow-hidden rounded-lg p-1.5 ring-1 ring-fg/10"
+                className="flex h-12 items-end justify-start overflow-hidden rounded-lg p-1.5 ring-1 ring-fg/10 forced-color-adjust-none"
                 style={{
-                  background: scenePreview(hidden ? "none" : scene, from, to, bg),
+                  ["--background" as string]: bg,
+                  background: hidden ? bg : behind((light && theme.designLight) || theme.design, scene, from, to),
                 }}
               >
                 <span className="rounded bg-black/60 px-1 text-[9px] text-white capitalize">

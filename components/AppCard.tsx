@@ -93,7 +93,7 @@ export default function AppCard({ app, top = false, hideable = false }: { app: A
       {/* Nothing to pin in a read-only View as (#786), but its room is kept,
           so a name wraps there where it does for them (#1206). */}
       {!hidden && locked && (
-        <span aria-hidden className="shrink-0 p-1 on-phone:hidden">
+        <span aria-hidden className="shrink-0 p-1 pointer-coarse:hidden on-phone:hidden">
           <span className="block w-[18px]" />
         </span>
       )}
@@ -111,13 +111,15 @@ export default function AppCard({ app, top = false, hideable = false }: { app: A
           style={favorited ? { color: "var(--accent-from)" } : undefined}
           // In Customize (#642) every app shows it, at a touch-sized 44px, so
           // pinning works on a phone (#633); otherwise it appears on hover or
-          // focus, and a phone's compact tile leaves it out.
+          // focus, and a phone's compact tile leaves it out. So does any card
+          // for a finger, which nothing shows it to: a tap at a card's end on
+          // a tablet pinned the app, where it was to open it.
           className={`relative z-10 shrink-0 rounded-md transition hover:bg-fg/10 ${
             customizing
               ? `-my-2 -mr-2 inline-flex h-11 w-11 items-center justify-center opacity-100 ${favorited ? "" : "text-ink-60"}`
               : favorited
                 ? "p-1 opacity-100 on-phone:hidden"
-                : "p-1 text-ink-35 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink-70 on-phone:hidden"
+                : "p-1 text-ink-35 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink-70 pointer-coarse:hidden on-phone:hidden"
           }`}
         >
           <svg

@@ -428,7 +428,7 @@ export default function Week({
                             data-event={`${i}:${from + n}`}
                             className={`flex gap-[0.7em] ${EVENT_LINES[lines]} ${e.time ? "" : "-ml-[calc(0.32em+2px)] border-l-2 border-[var(--accent-from)] pl-[0.32em]"}`}
                           >
-                            <span className={`w-[4.4em] shrink-0 whitespace-nowrap text-ink-60 wall-wide:mr-[0.4em] wall-wide:w-auto wall-wide:text-[0.88em] ${e.time ? "tabular-nums" : "wall-wide:sr-only"}`}>
+                            <span className={`min-w-[4.4em] shrink-0 whitespace-nowrap text-ink-60 wall-wide:mr-[0.4em] wall-wide:min-w-0 wall-wide:text-[0.88em] ${e.time ? "tabular-nums" : "wall-wide:sr-only"}`}>
                               {e.time || "All day"}
                             </span>{" "}
                             <span
@@ -436,13 +436,15 @@ export default function Week({
                             >
                               {/* On one line, it's the name that's cut, and
                                   not what it is (#1248: "Salt and Signal,
-                                  physical re…"). A dot between them, as a
-                                  cut leaves a gap a comma can't follow. */}
+                                  physical re…"), in as few words as say
+                                  it: "digital release" left "Paper Har…".
+                                  A dot between them, as a cut leaves a gap
+                                  a comma can't follow. */}
                               {e.detail && lines === 1 ? <span className="wall-tall:truncate">{e.summary}</span> : e.summary}
                               {e.detail && (
-                                <span className={`text-ink-60 ${lines === 1 ? "wall-tall:ml-[0.3em] wall-tall:max-w-[65%] wall-tall:shrink-0 wall-tall:truncate" : ""}`}>
+                                <span className={`text-ink-60 ${lines === 1 ? "wall-tall:ml-[0.3em] wall-tall:max-w-[max(50%,7.2em)] wall-tall:shrink-0 wall-tall:truncate" : ""}`}>
                                   {lines === 1 ? " · " : ", "}
-                                  {e.detail}
+                                  {lines === 1 ? e.detail.replace("digital release", "digital") : e.detail}
                                 </span>
                               )}
                             </span>

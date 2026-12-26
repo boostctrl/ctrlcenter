@@ -407,7 +407,8 @@ function span(e: WeekEvent, tz: string, today: string): [string, string] {
 export type AmbientEvent = {
   summary: string;
   // "9 AM", "4:30 PM", "until 11 AM" for a short one that began last night;
-  // "" for one that takes the day (all day, or a day long and carried over).
+  // or a longer one on its last day; "" for one that takes the day (all day,
+  // or a day long and carried over).
   time: string;
   // What it is, where its name doesn't say (WeekEvent).
   detail?: string;
@@ -449,8 +450,11 @@ export function ambientWeek(events: readonly WeekEvent[], now: number, tz: strin
   return Array.from({ length: AMBIENT_DAYS }, (_, i) => {
     const iso = addDays(today, i);
     // What takes the day: all day, or carried over and a day long or more.
-    // A short one carried from last night (a night shift) says when it ends.
-    const whole = (x: { e: WeekEvent; carried: boolean }) => x.e.allDay || (x.carried && (x.e.untilRemoved === true || endOf(x.e) - x.e.start >= DAY_MS));
+    // A short one carried from last night (a night shift) says when it ends,
+    // as a longer one does on the day it's over by midnight: "All day" of a
+    // notice that ends at 2 PM wasn't true.
+    const whole = (x: { e: WeekEvent; carried: boolean }) =>
+      x.e.allDay || (x.carried && (x.e.untilRemoved === true || (endOf(x.e) - x.e.start >= DAY_MS && dayKeyAt(endOf(x.e), tz) !== iso)));
     const when = (x: { e: WeekEvent; carried: boolean }) =>
       whole(x)
         ? ""

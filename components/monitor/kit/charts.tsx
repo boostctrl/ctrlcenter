@@ -23,7 +23,9 @@ export function Sparkline({
   const w = 100;
   const h = 18;
   const step = pts.length > 1 ? w / (pts.length - 1) : w;
-  const coords = pts.map((v, i) => `${(i * step).toFixed(1)},${(h - (v / max) * h).toFixed(1)}`);
+  // A unit in from the top and the foot: at its highest and at zero, half the
+  // line's width was cut off at the picture's edge.
+  const coords = pts.map((v, i) => `${(i * step).toFixed(1)},${(h - 1 - (v / max) * (h - 2)).toFixed(1)}`);
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}

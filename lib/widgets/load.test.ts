@@ -275,7 +275,7 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
   // The stock card, never set up, was a second "Upcoming" over the calendar
   // added since, and had its holidays.
   it("leaves them to a calendar with an address on the same board", async () => {
-    const { replaceWidgets, updateSettings, stripSecrets, readConfigInternal } = await import("@/lib/config");
+    const { replaceWidgets, updateBoardLayout, updateSettings, stripSecrets, readConfigInternal } = await import("@/lib/config");
     await replaceWidgets([newInstance("calendar", "calendar"), { ...newInstance("calendar", "family"), url: NOTHING_CAL }]);
     await updateSettings({ statusAnnouncements: [swap(2)] });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(["BEGIN:VCALENDAR", "END:VCALENDAR"].join("\r\n"))));
@@ -291,6 +291,36 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
     expect(both.calendar).toBeUndefined();
     expect(props(both.family)?.entries).toHaveLength(1);
     expect(props((await load(true)).calendar)?.entries).toHaveLength(1);
+    // Set to show something more, and with some of it to show, it has what the
+    // other had no room for too.
+    const busy = Array.from({ length: 6 }, (_, i) => ["BEGIN:VEVENT", `UID:n${i}`, `SUMMARY:Call ${i}`, `DTSTART:${at(0.1 + i / 100).replace(/[-:]|\.\d+/g, "")}`, "END:VEVENT"]).flat();
+    const list = async (events: string[], url: string, dates = [{ label: "Trip", date: at(3).slice(0, 10) }]) => {
+      await replaceWidgets([{ ...newInstance("calendar", "more"), sources: ["holidays", "notices", "countdowns"] }, { ...newInstance("calendar", "family"), url }, { ...newInstance("countdown", "dates"), items: dates }]);
+      await updateBoardLayout("home", { sections: [{ widget: "dates", span: 12 }] });
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(["BEGIN:VCALENDAR", ...events, "END:VCALENDAR"].join("\r\n"))));
+      const now = stripSecrets(await readConfigInternal());
+      const widgets = ["family", "more"].map((id) => ({ id, type: "calendar" as const, span: 12, hidden: false }));
+      const { nodes } = await loadHomeData({ settings: now.settings, instances: now.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: true, now: new Date() });
+      return nodes.more === undefined ? null : (props(nodes.more)?.entries as { title: string }[]).map((e) => e.title);
+    };
+    expect(await list(busy, "https://calendar.full.test/basic.ics")).toEqual(["Router swap", "Trip"]);
+    expect(await list([], "https://calendar.free.test/basic.ics")).toEqual(["Trip"]);
+    expect(await list(busy, "https://calendar.again.test/basic.ics", [])).toBeNull();
+  });
+
+  // Never set up, and first on the board, it isn't there for what the family's
+  // shows, which stays on the family's, though only the stock one has holidays
+  // ticked: they're its own, and none is coming.
+  it("doesn't take what a calendar with an address shows, wherever it is", async () => {
+    const { replaceWidgets, updateSettings, stripSecrets, readConfigInternal } = await import("@/lib/config");
+    await replaceWidgets([newInstance("calendar", "calendar"), { ...newInstance("calendar", "family"), sources: ["notices"], url: NOTHING_CAL }]);
+    await updateSettings({ statusAnnouncements: [swap(2)] });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(["BEGIN:VCALENDAR", "END:VCALENDAR"].join("\r\n"))));
+    const config = stripSecrets(await readConfigInternal());
+    const widgets = ["calendar", "family"].map((id) => ({ id, type: "calendar" as const, span: 24, hidden: false }));
+    const { nodes } = await loadHomeData({ settings: config.settings, instances: config.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: true, now: new Date() });
+    expect(nodes.calendar).toBeUndefined();
+    expect(props(nodes.family)?.entries).toHaveLength(1);
   });
 });
 

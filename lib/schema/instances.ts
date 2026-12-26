@@ -30,6 +30,11 @@ const instanceId = z
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/);
 
+// A card's title, and what's said of a longer one, on its editor and on
+// Overview: zod's own words were a developer's.
+const CARD_TITLE_MOST = 60;
+const CARD_TITLE_LONG = `A card's title is ${CARD_TITLE_MOST} characters at most`;
+
 // What every card has: its id, and its own look if it sets one (#831).
 const base = { id: instanceId, look: cardLookSchema.optional().catch(undefined) };
 
@@ -39,7 +44,7 @@ const base = { id: instanceId, look: cardLookSchema.optional().catch(undefined) 
 // "only" shows them nothing.
 export const APPS_PRIVATE_FILTERS = ["any", "hide", "only"] as const;
 const appsContent = {
-  title: z.string().max(60).catch("").default(""),
+  title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).catch("").default(""),
   filter: z
     .object({
       group: z.string().catch("").default(""),
@@ -51,7 +56,7 @@ const appsContent = {
 };
 // A bookmarks widget shows every group, or one.
 const bookmarksContent = {
-  title: z.string().max(60).catch("").default(""),
+  title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).catch("").default(""),
   filter: z
     .object({ group: z.string().catch("").default("") })
     .catch({ group: "" })
@@ -91,7 +96,7 @@ const apiField = z.object({
 // Who sees an API widget: admins, or everyone.
 export const API_WIDGET_VISIBILITIES = ["admin", "public"] as const;
 const apiContent = {
-  title: z.string().max(60).catch("").default(""),
+  title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).catch("").default(""),
   url: z.string().max(2000).catch("").default(""),
   method: z.enum(API_METHODS).catch("GET").default("GET"),
   headers: z
@@ -157,7 +162,7 @@ export const STATUS_VIEWS = ["summary", "list"] as const;
 export const MAX_STATUS_PICKS = 100;
 const everyApp = () => ({ group: "", tag: "", apps: [] as string[] });
 const statusContent = {
-  title: z.string().max(60).optional().catch("").default(""),
+  title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).optional().catch("").default(""),
   view: z.enum(STATUS_VIEWS).optional().catch("summary").default("summary"),
   range: z.enum(CARD_RANGE_KEYS).optional().catch("d1").default("d1"),
   filter: z
@@ -198,7 +203,7 @@ const weatherContent = {
 export const SKY_PARTS = ["sun", "moon", "holidays"] as const;
 export type SkyPart = (typeof SKY_PARTS)[number];
 const skyContent = {
-  title: z.string().max(60).optional().catch("").default(""),
+  title: z.string().max(CARD_TITLE_MOST, CARD_TITLE_LONG).optional().catch("").default(""),
   parts: lenientArray(z.enum(SKY_PARTS)).optional().default([...SKY_PARTS]),
 };
 

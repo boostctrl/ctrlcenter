@@ -856,3 +856,24 @@ describe("useLayoutEditor, a board changed elsewhere (#1314)", () => {
     expect(result.current.layout.sections.map((w) => (w.hidden ? `-${w.id}` : w.id))).toEqual(["clock-1", "notes-1", "-apps-1"]);
   });
 });
+
+// Its card is on the server from the moment it's added, whatever becomes of
+// where it was put.
+describe("useLayoutEditor, left without what couldn't be saved", () => {
+  it("keeps a card added since, in the tray", async () => {
+    const failed = () => vi.mocked(saveBoardLayout).mockRejectedValueOnce(new Error("lost"));
+    failed();
+    failed();
+    const { result, setEditing } = setup();
+    const card: LayoutWidget = { id: "notes-2", type: "notes", span: 12, hidden: false };
+    act(() => result.current.adoptWidget({ ...card, hidden: true }));
+    act(() => result.current.placeNew(card, "notes-1"));
+    await waitFor(() => expect(result.current.saveStatus).toBe("error"), { timeout: 3000 });
+    act(() => result.current.doneEditing());
+    await waitFor(() => expect(result.current.unsaved).toBe(true), { timeout: 3000 });
+    expect(setEditing).not.toHaveBeenCalled();
+    act(() => result.current.leaveUnsaved());
+    expect(setEditing).toHaveBeenLastCalledWith(false);
+    expect(result.current.layout.sections.map((w) => `${w.id}${w.hidden ? " hidden" : ""}`)).toEqual(["notes-1", "apps-1", "notes-2 hidden"]);
+  });
+});
