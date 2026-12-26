@@ -995,8 +995,8 @@ export function CalendarFeeds() {
           the week and Radarr&apos;s films, each to the people that page
           shows it to and up to a month ahead. They need no calendar: a
           card with no address yet is there while it has any of them to
-          show that a calendar with one, on the same board, isn&apos;t set
-          to. With several calendars on a board, each of them is listed once, on the first card with room
+          show, unless a calendar with one, on the same board, is set to
+          show the same. With several calendars on a board, each of them is listed once, on the first card with room
           for it. A kiosk&apos;s ambient view has them on its week too,
           saying what each episode, film and announcement is.
         </P>
