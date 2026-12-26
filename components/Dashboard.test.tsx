@@ -260,8 +260,10 @@ describe("Customize's two sides, for an admin", () => {
     const sides = () => within(screen.getByRole("group", { name: "Who sees your changes" })).getAllByRole("button").map((b) => b.textContent);
     expect(sides()).toEqual(["Just for me", label]);
     expect(screen.getByRole("status").textContent).toContain(`To move or resize cards ${banner}.`);
-    // What's heard is the sentence, not the switch with it.
+    // What's heard is the sentence, not the switch with it, and the bar,
+    // focused, is called by it.
     expect(screen.getByRole("status").textContent).not.toMatch(/Just for me/);
+    expect(document.activeElement).toBe(screen.getByRole("group", { name: screen.getByRole("status").textContent! }));
     expect(screen.queryByText(line)).toBeNull();
     await user.click(screen.getByRole("button", { name: label }));
     expect(editor()).not.toBeNull();

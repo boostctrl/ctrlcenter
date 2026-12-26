@@ -219,6 +219,7 @@ export function focusCustomizeSwitch(): boolean {
 export function CustomizeBanner({ cards = false, who = EVERYONE, onMyBoard = false }: { cards?: boolean; who?: Openers; onMyBoard?: boolean }) {
   const { on, set, canChoose } = useCustomize();
   const { canHide } = useMyDashboard();
+  const said = useId();
   const ref = useRef<HTMLDivElement>(null);
   const was = useRef(on);
   useEffect(() => {
@@ -251,13 +252,17 @@ export function CustomizeBanner({ cards = false, who = EVERYONE, onMyBoard = fal
       ref={ref}
       tabIndex={-1}
       data-customize-banner
+      // Focused from the Menu, it's called by its sentence, not read out
+      // whole, switch and all (#1389's review).
+      role="group"
+      aria-labelledby={said}
       className="flex scroll-mt-20 flex-col gap-2 rounded-2xl border outline-offset-2 focus-visible:outline-2 focus-visible:outline-[color:var(--scene-from)] border-[color-mix(in_srgb,var(--accent-from)_45%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)] py-2 pr-2 pl-4 text-sm has-[[data-customize-for]]:pl-2 md:flex-row md:items-center md:gap-3"
     >
       <CustomizeSwitch who={who} />
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         {/* What's heard as it opens: the bar whole, switch and all, was
             read out each time (#1389's try-out). */}
-        <span role="status">
+        <span id={said} role="status">
           <strong>Customizing.</strong>{" "}
           <span className="text-ink-60">
             {!canHide
