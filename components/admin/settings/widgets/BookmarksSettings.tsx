@@ -12,6 +12,7 @@ export default function BookmarksSettings({ w, onChange, groups }: InstanceEdito
     <div className="grid gap-4 sm:grid-cols-2">
       <TextField
         label="Card title"
+        maxLength={60}
         placeholder="Bookmarks"
         value={bookmarks.title}
         onChange={(e) => onChange({ title: e.target.value })}
