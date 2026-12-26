@@ -29,6 +29,7 @@ import {
   encodeThemeCode,
   isThemeCode,
   GONE_REF,
+  NEW_REF,
   savedRef,
   THEME_NAME_MAX,
   themeCodeNotes,
@@ -113,6 +114,8 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
     iconsChosen,
     setIcons,
     clearMode,
+    keepLook,
+    wearKept,
     sceneFxAs,
     setBaseColors,
     setAccentOverride,
@@ -394,10 +397,6 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
     if (status) setStatusColors(along.status[other] ?? null, other);
     if (icons) setIcons(along.icons[other] ?? null, other);
     if (status || icons) setAlong({ status: status ? {} : along.status, icons: icons ? {} : along.icons });
-    wearAgain(mode, to);
-  }
-  // A mode in a theme it had on, or back to the site's look, following it.
-  function wearAgain(mode: Mode, to: Base | null) {
     if (to?.theme) applyNamedTheme(to.theme.id, mode);
     // As it was put on, not on to cards nobody chose (#1381).
     else if (to?.kind === "pack") applyPack((to.before && packBefore(to.pack)) || to.pack, mode);
@@ -418,9 +417,14 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
     };
   }
 
-  // Whether a mode has a new theme on as it starts, unchanged (#1390): its
-  // density is the reader's own or the site's, as the blank one has none.
-  const wearsBlank = (mode: Mode) => wearsPack(look, BLANK, mode) && !look.densitySetInLook(mode);
+  // Whether a mode has a new theme on (#1390), not saved yet.
+  const isNew = (mode: Mode) => look.putOn[mode] === NEW_REF;
+  // A new theme's look, or where a palette is over it that's as it went on,
+  // the look under that: the palette has the rest back.
+  const bareNew = (mode: Mode): typeof look => {
+    const [known, now] = [under[mode], colorPartsFor(mode)];
+    return known && (["colors", "accent", "sceneFx", "status"] as const).every((part) => alike(now[part], known.put[part])) ? beforePalette(mode) : look;
+  };
 
   // Whether a mode's look is one that's lost once another is put over it:
   // yours, and no theme's here, on screen or under a palette that Undo
@@ -429,8 +433,14 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
   // deleted theme left: that was asked when it was deleted (#1353).
   const ownLook = (mode: Mode) => {
     if (!chosenFor(mode)) return false;
-    // A new theme as it starts (#1390): New theme has it back.
-    if (wearsBlank(mode)) return false;
+    // A new theme (#1390) is yours whatever it's like, but as it started, or
+    // with a palette over that, New theme has it back. Its density is the
+    // reader's own or the site's, as the blank one has none. Changed by hand
+    // under a palette that has the blank's colors, it's the changes.
+    if (isNew(mode)) {
+      const bare = bareNew(mode);
+      return !(wearsPack(bare, BLANK, mode) && !look.densitySetInLook(mode)) && !heldByAny(bare, packs, mode);
+    }
     if (under[mode]?.theme === null) return !heldByAny(beforePalette(mode), packs, mode);
     if (under[mode]) return themeRef(look, packs, mode) === null && recoloredIn(mode) === null && !heldByAny(look, packs, mode);
     // The site's, with a density of the reader's own beside it at most: Use
@@ -440,6 +450,26 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
     if (ref === GONE_REF || (name !== undefined && customThemes.some((t) => t.name === name && (ref ?? savedRef(t.id)) === savedRef(t.id)))) return false;
     return themeRef(look, packs, mode) === null && recoloredIn(mode) === null && !heldByAny(look, packs, mode);
   };
+  // What a new theme replaced (#1390): the look, whole, a palette and what's
+  // under it too, and the theme each mode was or was made from. The theme
+  // alone put back Ledger without the Navy over it.
+  type Kept = { look: ReturnType<typeof keepLook>; base: Record<Mode, Base | null> };
+  // One of yours that a look was or was made from, deleted since, here or on
+  // another device: gone, as it is from every look that hadn't it on then.
+  // Put on by its id, it was nothing, and the look stayed the blank one.
+  const goneSince = (kept: Kept, mode: Mode): CustomTheme | null => {
+    const t = kept.base[mode]?.theme;
+    return t && !customThemes.some((x) => x.id === t.id) ? t : null;
+  };
+  // A new theme let go: each look that has it on back to what it replaced,
+  // or to the site's where that's a theme of yours that's gone.
+  function dropNew(kept: Kept) {
+    const modes = BOTH.filter(isNew);
+    wearKept(kept.look, modes.filter((mode) => !goneSince(kept, mode)));
+    for (const mode of modes) if (goneSince(kept, mode)) clearMode(mode);
+    unsay();
+  }
+
   // Which of these modes' looks would be lost, and that said, or null where
   // none would. A theme another browser keeps (#1051) isn't one this browser
   // can put back either. Both looks are said as one where they're the same.
@@ -889,14 +919,17 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
       applyPack(pack, mode);
       unsay();
     },
-    // A new theme (#1390): the blank one on both looks, as a look of your own
-    // that no theme holds, until it's saved as one. And back from it, a mode
-    // in what it had on before.
-    startNew: () => {
+    // A new theme (#1390): the blank one on both looks, marked as new until
+    // it's saved or another goes on, and what it replaced, to go back to.
+    startNew: (): Kept => {
+      const kept = { look: keepLook(), base: { dark: base("dark"), light: base("light") } };
       for (const mode of BOTH) applyPack(BLANK, mode, true);
       unsay();
+      return kept;
     },
-    wearAgain,
+    isNew,
+    goneSince,
+    dropNew,
     customThemes,
     activeAccent,
     // On both looks, or one of them.
@@ -974,3 +1007,4 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
 }
 
 export type ThemeDraft = ReturnType<typeof useThemeDraft>;
+export type KeptLook = ReturnType<ThemeDraft["startNew"]>;

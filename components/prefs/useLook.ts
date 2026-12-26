@@ -18,6 +18,7 @@ import {
   type FirstLook,
   beforeRef,
   GONE_REF,
+  NEW_REF,
   loadActiveTheme,
   loadActiveThemeNames,
   loadPutOn,
@@ -349,6 +350,10 @@ export type LookValue = {
   under: UnderPalettes;
   colorPartsFor: (mode: Mode) => ColorParts;
   wearColorParts: (parts: Partial<Record<Mode, ColorParts>>, under?: UnderPalettes) => void;
+  // The look as it is, and some of its modes put back to that whole later:
+  // what a new theme replaced, when it's let go (#1390).
+  keepLook: () => LookState;
+  wearKept: (kept: LookState, modes: readonly Mode[]) => void;
   // What the color-blind safe colors and the icons, which go on both modes
   // with one press, took the place of in each (#1353), and the setter for it.
   // A theme put on a mode ends that mode's.
@@ -1203,8 +1208,8 @@ export function useLook(
   // pack without them takes the site default's (#373), and one with light
   // mode's own puts those on in light (#1265). The no-flash script resolves
   // a chosen pack the same way, so a reload paints what this click painted.
-  // `own`: put on as a look of your own that no theme holds, a new theme
-  // started from the blank one (#1390), not as the site's by that name.
+  // `own`: put on as a new theme started from the blank one (#1390), marked
+  // as that (NEW_REF), not as the site's theme by that name.
   const applyPack = useCallback(
     (pack: ThemePack, mode: Mode, own = false) => {
       const dark = mode === "dark";
@@ -1229,7 +1234,7 @@ export function useLook(
         wearPackDensity(pack.density ?? null, mode);
         setStatusColors(status, mode);
         setWallpaper(wallpaper, mode);
-        applyThemeColors({ dark: pack.dark, light: pack.light }, mode, own ? undefined : { ref: ("earlier" in pack ? beforeRef : packRef)(packKey(pack)) });
+        applyThemeColors({ dark: pack.dark, light: pack.light }, mode, { ref: own ? NEW_REF : ("earlier" in pack ? beforeRef : packRef)(packKey(pack)) });
       });
       // Under "themes only" (#335) the choice is the pack's gallery key
       // (stable across a rename, #395): the parts above are what this visit
@@ -1467,6 +1472,61 @@ export function useLook(
       paintChrome();
     },
     [latest, siteOf, update, wearColorParts, paintChrome]
+  );
+
+  // The look as it is now, and some of its modes put back to it whole
+  // (#1390): every part as it was chosen, a palette with what's under it,
+  // and the theme it was put on from. Not the appearance mode, motion or
+  // text size, which aren't a look's.
+  const keepLook = useCallback(() => latest(), [latest]);
+  const wearKept = useCallback(
+    (kept: LookState, modes: readonly Mode[]) => {
+      if (modes.length === 0) return;
+      const s = latest();
+      const back = <T,>(now: T, was: T): T => {
+        const out = { ...now } as Record<Mode, unknown>;
+        for (const m of modes) {
+          const v = (was as Record<Mode, unknown>)[m];
+          if (v === undefined) delete out[m];
+          else out[m] = v;
+        }
+        return out as T;
+      };
+      const next = update({
+        designs: back(s.designs, kept.designs),
+        scenes: back(s.scenes, kept.scenes),
+        fonts: back(s.fonts, kept.fonts),
+        tunes: back(s.tunes, kept.tunes),
+        headings: back(s.headings, kept.headings),
+        densities: back(s.densities, kept.densities),
+        densityBefore: back(s.densityBefore, kept.densityBefore),
+        typographies: back(s.typographies, kept.typographies),
+        icons: back(s.icons, kept.icons),
+        wallpapers: back(s.wallpapers, kept.wallpapers),
+        putOn: back(s.putOn, kept.putOn),
+        along: { status: back(s.along.status, kept.along.status), icons: back(s.along.icons, kept.along.icons) },
+      });
+      saveDesign(next.designs);
+      saveScene(next.scenes);
+      saveFont(next.fonts);
+      saveTune(next.tunes);
+      saveHeadingFont(next.headings);
+      saveDensity(next.densities, next.densityBefore);
+      saveTypography(next.typographies);
+      saveIcons(next.icons, next.along.icons);
+      saveWallpaper(next.wallpapers);
+      // The colors, with their name and what's under a palette, as clearMode
+      // has them: stored as a pair.
+      const parts: Partial<Record<Mode, ColorParts>> = {};
+      const put: UnderPalettes = {};
+      for (const m of modes) {
+        parts[m] = { colors: kept.activeLook?.[m] ?? null, accent: kept.accentOverride[m], name: kept.lookNames[m], sceneFx: kept.sceneFxs[m], status: kept.statuses[m] };
+        put[m] = kept.under[m];
+      }
+      wearColorParts(parts, put);
+      paintChrome();
+    },
+    [latest, update, wearColorParts, paintChrome]
   );
 
   const resetLook = useCallback(() => {
@@ -1830,6 +1890,8 @@ export function useLook(
       clearCustomTheme,
       resetTheme,
       clearMode,
+      keepLook,
+      wearKept,
     };
   }, [
     defaultAccent,
@@ -1907,6 +1969,8 @@ export function useLook(
     clearCustomTheme,
     resetTheme,
     clearMode,
+    keepLook,
+    wearKept,
   ]);
 
   return { look, resetLook, followSchedule, setFollowSchedule, reread };

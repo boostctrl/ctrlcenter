@@ -501,6 +501,10 @@ export const beforeRef = (key: string) => `before:${key}`;
 export const GONE_REF = "gone";
 // The site's own look, which changes were made straight over (#1353).
 export const SITE_REF = "site";
+// A theme started from the blank one with New theme (#1390), until it's saved
+// or another goes on: a look of your own, whatever it's like, and not a theme
+// that has the same parts.
+export const NEW_REF = "new";
 
 // The parts of a mode's look that a palette changes, as they're stored: null
 // where nothing was chosen, so the site's shows (#937).

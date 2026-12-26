@@ -2,7 +2,6 @@ import {
   BASE_THEMES,
   DEFAULT_SCENE_FX,
   asBefore,
-  blankTheme,
   colorSetsEqual,
   fromBefore,
   hadBefore,
@@ -27,12 +26,10 @@ import {
 } from "@/lib/theme";
 import { iconsEqual } from "@/lib/icon-style";
 import { typographyEqual } from "@/lib/typography";
-import { GONE_REF, SITE_REF, beforeRef, nameFromElsewhere, packRef, savedRef, themeIcons, type CustomTheme } from "@/lib/prefs";
+import { GONE_REF, NEW_REF, SITE_REF, beforeRef, nameFromElsewhere, packRef, savedRef, themeIcons, type CustomTheme } from "@/lib/prefs";
 import type { LookParts, LookValue } from "../prefs/useLook";
 import type { Mode } from "../prefs/themeApply";
 import { isSheet } from "./sceneFamilies";
-
-const BLANK = blankTheme("");
 
 // Which theme a mode's look is, read from what's on the page: the builder
 // marks its tiles by it, and My account names the look by it. Its own
@@ -117,10 +114,11 @@ const asSaved = (theme: CustomTheme) => ({ kind: "saved" as const, theme });
 // put on under, or else the first, the site's before yours. All of them were
 // marked as in use, and Edit opened the first: a site copy of a theme of
 // yours, where yours couldn't be reached at all. None, once the one put on
-// has been deleted.
+// has been deleted, nor for a new theme (#1390), which is its own whatever
+// has the same parts: the admin's New theme, added unchanged, was the one on.
 function theOne<T extends { pack?: ThemePack; theme?: CustomTheme; before?: boolean }>(look: LookValue, found: readonly T[], mode: Mode): T | null {
   const ref = look.putOn[mode];
-  if (ref === GONE_REF) return null;
+  if (ref === GONE_REF || ref === NEW_REF) return null;
   const name = look.lookNames[mode];
   return (
     found.find((f) => ref !== undefined && refTo(f) === ref) ??
@@ -257,15 +255,13 @@ export const refUnder = (r: Recolored): string => (r.kind === "site" ? SITE_REF 
 // more than one, in different colors, it's none of them: a guess would name
 // the look after a theme it never was, and put that one back (#937).
 export function recolored(look: LookValue, packs: readonly ThemePack[], mode: Mode): Recolored | null {
-  if (!look.hydrated || !look.chosenFor(mode)) return null;
+  // Nor a new theme (#1390), in whatever colors: one of yours that differs
+  // from it by those, and the scene it was given, was the theme under them.
+  if (!look.hydrated || !look.chosenFor(mode) || look.putOn[mode] === NEW_REF) return null;
   const palette = paletteOf(look.colorsFor(mode), mode);
   if (!palette) return null;
   const known = look.under[mode];
   if (known ? known.theme === null : wornTheme(look, packs, mode) !== null) return null;
-  // The blank theme a new one starts from (#1390) is Mono's grays itself, not
-  // a theme on Flat cards with no scene in Mono's colors, unless a palette
-  // was pressed over one to make it so.
-  if (!known && wearsPack(look, BLANK, mode)) return null;
   const dark = mode === "dark";
   const here = packsUnder(look, packs, mode, palette);
   // Over the site's look, it's the site's theme that's under it, if it has

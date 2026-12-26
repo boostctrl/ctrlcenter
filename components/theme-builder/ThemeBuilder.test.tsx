@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
-import { PrefsProvider, type DefaultTheme } from "@/components/PrefsProvider";
+import { PrefsProvider, useLookPrefs, type DefaultTheme } from "@/components/PrefsProvider";
 import { ConfirmProvider } from "@/components/admin/Confirm";
 import { UploadedFontsProvider } from "@/components/UploadedFonts";
-import { BASE_THEMES, THEME_PACKS, type ThemePack } from "@/lib/theme";
+import { BASE_THEMES, THEME_PACKS, blankTheme, type ThemePack } from "@/lib/theme";
 import { THEMES_KEY, decodeThemeCode, encodeThemeCode, packFromCustomTheme, themeCodeNotes, themesExport, type CustomTheme } from "@/lib/prefs";
 import type { SiteThemeTile } from "@/lib/site-theme";
 import { buttonClasses } from "@/lib/buttons";
@@ -1862,8 +1862,9 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     // While it's being started, there's no line about having none.
     expect(screen.queryByText(/^None yet/)).toBeNull();
     // Mono's grays, Flat cards and no scene, with the site's fonts, icons and
-    // type, and no tune, in both looks: a look of your own no theme holds.
-    expect(stored("activeTheme")).toEqual({ dark: mono.dark, light: mono.light });
+    // type, and no tune, in both looks: a look of your own no theme holds,
+    // kept as a new one over a reload too.
+    expect(stored("activeTheme")).toEqual({ dark: mono.dark, light: mono.light, from: { dark: "new", light: "new" } });
     expect([stored("design"), stored("scene"), stored("tune")]).toEqual([
       { dark: "flat", light: "flat" },
       { dark: "none", light: "none" },
@@ -1977,11 +1978,12 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     await user.click((await ask()).getByRole("button", { name: "Start it" }));
     editor();
     expect(screen.queryByRole("region", { name: "Editing Mariana" })).toBeNull();
-    // Let go, it's Mariana again: the changes went as the question said.
+    // Let go, it's what was there, the changes too: the look is put back
+    // whole. Only saving the new one, or another theme, would lose them.
     await close(user);
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(mariana().getAttribute("aria-pressed")).toBe("true");
-    expect(mariana().textContent).not.toMatch(/Changed/);
+    screen.getByText(/^Dark: Mariana with changes/);
+    expect(mariana().textContent).toMatch(/Changed/);
   });
 
   // Its try-out: with one of yours made from it in other colors, the blank
@@ -1999,6 +2001,134 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     await user.click(within(editor()).getByRole("button", { name: "Navy" }));
     await user.click(within(editor()).getByRole("button", { name: "Undo the changes" }));
     expect(stored("activeTheme").dark).toEqual(mono.dark);
+  });
+
+  // Its review (1): a palette with the blank's colors, pressed over colors
+  // changed by hand, made it look as it started, and the changes under it
+  // went with nothing asked.
+  it("asks before it lets go of colors changed by hand under the palette it started in", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(newTheme());
+    fireEvent.change(within(editor()).getByLabelText("Background"), { target: { value: "#203040" } });
+    await user.click(within(editor()).getByRole("button", { name: "Mono" }));
+    expect(stored("activeTheme").dark).toEqual(mono.dark);
+    await user.click(mariana());
+    (await ask()).getByText(/^Your dark look is your own, not saved as a theme, and can't be recovered once replaced\./);
+    await user.click((await ask()).getByRole("button", { name: "Cancel" }));
+    await close(user);
+    (await ask()).getByText("Discard the new theme?");
+  });
+
+  // Its review (2): with one of yours that has another scene and colors,
+  // the new one given that scene went by its name "in Mono colors", and was
+  // let go with nothing asked.
+  it("is itself, not one of yours in its palette's colors, once it has that one's scene", async () => {
+    const user = userEvent.setup();
+    const taupe = BASE_THEMES.find((p) => p.name === "Taupe")!;
+    const paper = { ...SAVED, name: "Paper", design: "flat", designLight: "flat", scene: "noise", sceneLight: "noise", font: DEFAULT_THEME.font, fontLight: DEFAULT_THEME.font, dark: taupe.dark, light: taupe.light };
+    localStorage.setItem(THEMES_KEY, JSON.stringify([paper]));
+    mount();
+    await user.click(newTheme());
+    await user.click(within(editor()).getByRole("tab", { name: "Scene" }));
+    await user.click(within(editor()).getByRole("button", { name: /^Noise/ }));
+    expect(stored("scene").dark).toBe("noise");
+    expect(document.body.textContent).not.toMatch(/Paper in Mono colors|In Mono colors/);
+    expect(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: /^Paper/ }).textContent).not.toMatch(/Mono/);
+    screen.getByText(/^Dark and light: your own look\./);
+    await user.keyboard("{Escape}");
+    (await ask()).getByText("Discard the new theme?");
+  });
+
+  // Its review (3): the theme each look was put back alone, and Ledger came
+  // back without the Navy over it.
+  it("puts back the look it replaced whole, a palette and what's under it too", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(within(site()).getByRole("button", { name: /^Ledger/ }));
+    await user.click(screen.getByRole("button", { name: "Edit Ledger" }));
+    await user.click(within(screen.getByRole("group", { name: "Palettes" })).getByRole("button", { name: "Navy" }));
+    const line = screen.getByText(/^Dark: Ledger in Navy colors · Light: .* in Navy colors\./).textContent;
+    const was = stored("activeTheme");
+    await user.click(newTheme());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    fireEvent.change(within(editor()).getByLabelText("Background"), { target: { value: "#203040" } });
+    await close(user);
+    (await ask()).getByText(/Your dark look goes back to Ledger in Navy colors, and your light look to .* in Navy colors\.$/);
+    await user.click((await ask()).getByRole("button", { name: "Discard it" }));
+    expect(screen.getByText(/^Dark: Ledger in Navy colors/).textContent).toBe(line);
+    expect(stored("activeTheme")).toEqual(was);
+    // And Undo has Ledger back from under it.
+    await user.click(screen.getByRole("button", { name: "Edit Ledger" }));
+    await user.click(screen.getByRole("button", { name: "Undo the changes" }));
+    screen.getByText(/^Dark: Ledger · /);
+  });
+
+  // Its review (4): the admin's New theme, added unchanged, has the blank
+  // one's parts, and the new one went by its name: its tile was the one on,
+  // and Undo offered to go back to it.
+  it("is its own beside a site theme with the same parts, over a reload too", async () => {
+    const user = userEvent.setup();
+    const packs = [...THEME_PACKS, blankTheme("Harbour")];
+    const harbour = () => within(site()).getByRole("button", { name: /^Harbour/ });
+    const first = mount("all", DEFAULT_THEME, packs);
+    await user.click(newTheme());
+    expect(harbour().getAttribute("aria-pressed")).toBe("false");
+    expect(harbour().textContent).not.toMatch(/Changed|colors/);
+    screen.getByText(/^Dark and light: your own look\./);
+    expect(within(editor()).queryByRole("button", { name: "Undo the changes" })).toBeNull();
+    first.unmount();
+    mount("all", DEFAULT_THEME, packs);
+    await screen.findByText(/^Dark and light: your own look\./);
+    expect(harbour().getAttribute("aria-pressed")).toBe("false");
+  });
+
+  // Its review (5): one of yours deleted since, on another device say, was
+  // put on by its id, which did nothing, and both looks stayed the blank one.
+  describe("where the theme it replaced has been deleted since", () => {
+    function DeletedElsewhere() {
+      const { deleteNamedTheme } = useLookPrefs();
+      return (
+        <button type="button" onClick={() => deleteNamedTheme(SAVED.id)}>
+          Deleted elsewhere
+        </button>
+      );
+    }
+    const start = async (user: ReturnType<typeof userEvent.setup>) => {
+      localStorage.setItem(THEMES_KEY, JSON.stringify([SAVED]));
+      render(
+        <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+          <ConfirmProvider>
+            <DeletedElsewhere />
+            <ThemeBuilder packs={THEME_PACKS} />
+          </ConfirmProvider>
+        </PrefsProvider>
+      );
+      await user.click(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: /^Lagoon/ }));
+      await user.click(newTheme());
+    };
+
+    it("goes back to the site's look, and says why", async () => {
+      const user = userEvent.setup();
+      await start(user);
+      await user.click(screen.getByRole("button", { name: "Deleted elsewhere" }));
+      await close(user);
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      screen.getByText(/^Dark and light: the site's look\./);
+      screen.getByText("“Lagoon” has been deleted since you started the new theme, so your looks are the site's.");
+      expect(stored("activeTheme")).toBeNull();
+    });
+
+    it("says so where it asks first", async () => {
+      const user = userEvent.setup();
+      await start(user);
+      fireEvent.change(within(editor()).getByLabelText("Background"), { target: { value: "#203040" } });
+      await user.click(screen.getByRole("button", { name: "Deleted elsewhere" }));
+      await close(user);
+      (await ask()).getByText("It isn't saved as a theme, so it can't be recovered once it's gone. Your look goes back to the site's look, as Lagoon has been deleted since.");
+      await user.click((await ask()).getByRole("button", { name: "Discard it" }));
+      screen.getByText(/^Dark and light: the site's look\./);
+    });
   });
 
   it("doesn't ask before another theme replaces it as it started, as New theme has it back, but does once it's changed", async () => {

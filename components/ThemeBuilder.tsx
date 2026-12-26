@@ -7,13 +7,13 @@ import type { SiteThemeTile } from "@/lib/site-theme";
 import { THEME_NAME_MAX, type CustomTheme, type Promote } from "@/lib/prefs";
 import { buttonClasses } from "@/lib/buttons";
 import { DESIGN_NAMES } from "./theme-builder/constants";
-import { useThemeDraft, type ThemeDraft } from "./theme-builder/useThemeDraft";
+import { useThemeDraft, type KeptLook, type ThemeDraft } from "./theme-builder/useThemeDraft";
 import { OptionCard, OptionGrid } from "./theme-builder/OptionCard";
 import { ThemeTile } from "./theme-builder/ThemeTile";
 import { savedType, useWornType } from "./theme-builder/wornType";
 import { focusWhereLost } from "./focusWhereLost";
 import ThemeEditor, { ModeSwitch, lookName, type EditTab } from "./theme-builder/ThemeEditor";
-import { baseName, type Base } from "./theme-builder/wornTheme";
+import type { Base } from "./theme-builder/wornTheme";
 import type { Mode } from "./prefs/themeApply";
 
 // Your themes (#639), in the admin's Themes pattern (#587): the site's themes
@@ -28,8 +28,10 @@ import type { Mode } from "./prefs/themeApply";
 // default's mode, which promotion keeps.
 
 // `own` is the look on screen when no theme holds it (#760), and `new` a
-// theme started from the blank one, by the name it's offered (#1390).
-type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string } | { kind: "own" } | { kind: "new"; name: string };
+// theme started from the blank one, by the name it's offered (#1390), with
+// what each look had on before, kept whole, and what that's called: closed
+// unsaved, it goes back to that.
+type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string } | { kind: "own" } | { kind: "new"; name: string; kept: KeptLook; was: Record<Mode, string> };
 const tileKey = (o: Open) => (o.kind === "pack" ? `pack:${o.key}` : o.kind === "saved" ? `saved:${o.id}` : o.kind);
 const BOTH: readonly Mode[] = ["dark", "light"];
 // What Edit opens for a look: the theme it is, or was made from.
@@ -103,9 +105,6 @@ export default function ThemeBuilder({
   // was just saved as: the editor goes on to it, where it was (#1270).
   const [tab, setTab] = useState<EditTab>("colors");
   const [justSaved, setJustSaved] = useState<{ id: string; says: string } | null>(null);
-  // What each look had on when a new theme was started: closed unsaved, it
-  // goes back to that (#1390).
-  const [beforeNew, setBeforeNew] = useState<Record<Mode, Base | null>>({ dark: null, light: null });
   const root = useRef<HTMLDivElement>(null);
   const editorId = useId();
   const packsLabel = useId();
@@ -137,25 +136,36 @@ export default function ThemeBuilder({
         : root.current?.querySelector<HTMLElement>("[data-edit]")
     );
   };
-  // A new theme closed unsaved is let go (#1390), and each look goes back to
-  // what it had on before. Asked first where what was made of it would be
-  // lost, as it is before another theme replaces it: not as it started. True
-  // once it's closed.
+  // A new theme closed unsaved is let go (#1390), and each look that has it
+  // on goes back to what it had on before, or to the site's where that was a
+  // theme of yours that's been deleted since. Asked first where what was made
+  // of it would be lost, as it is before another theme replaces it: not as it
+  // started. True once it's closed.
   const dropNew = async (): Promise<boolean> => {
-    const back = (mode: Mode) => baseName(beforeNew[mode]) ?? "the site's look";
-    const to = back("dark") === back("light") ? `Your look goes back to ${back("dark")}.` : `Your dark look goes back to ${back("dark")}, and your light look to ${back("light")}.`;
+    if (open?.kind !== "new") return true;
+    const modes = BOTH.filter(d.isNew);
+    const gone = (mode: Mode) => d.goneSince(open.kept, mode)?.name;
+    const back = (mode: Mode) => (gone(mode) ? `the site's look, as ${gone(mode)} has been deleted since` : open.was[mode]);
+    const [first, second] = modes;
+    const to = !first ? "" : !second || back(first) === back(second) ? ` Your ${second ? "" : `${first} `}look goes back to ${back(first)}.` : ` Your dark look goes back to ${back("dark")}, and your light look to ${back("light")}.`;
+    const asked = d.wouldLose(modes) !== null;
     if (
-      d.wouldLose(BOTH) &&
+      asked &&
       !(await d.confirm({
         title: "Discard the new theme?",
-        message: `It isn't saved as a theme, so it can't be recovered once it's gone. ${to}`,
+        message: `It isn't saved as a theme, so it can't be recovered once it's gone.${to}`,
         confirmLabel: "Discard it",
         danger: true,
       }))
     )
       return false;
-    for (const mode of BOTH) d.wearAgain(mode, beforeNew[mode]);
+    d.dropNew(open.kept);
     close();
+    // Where nothing was asked, what's gone is said.
+    const lost = modes.filter(gone);
+    const names = [...new Set(lost.map(gone))];
+    if (!asked && lost.length > 0)
+      d.say(`${names.map((n) => `“${n}”`).join(" and ")} ${names.length === 1 ? "has" : "have"} been deleted since you started the new theme, so your ${lost.length === 1 ? `${lost[0]} look is` : "looks are"} the site's.`);
     return true;
   };
   // New theme (#1390): the blank one on both looks, asked first as for one
@@ -165,9 +175,8 @@ export default function ThemeBuilder({
     if (open?.kind === "new") return void dropNew();
     const name = uniquePackName("My theme", customThemes.map((t) => t.name), THEME_NAME_MAX);
     if (!(await askFirst("a new theme", true, "", "", { title: "Start a new theme?", confirmLabel: "Start it" }))) return;
-    setBeforeNew({ dark: d.base("dark"), light: d.base("light") });
-    d.startNew();
-    setOpen({ kind: "new", name });
+    const was = { dark: wornName(d, "dark"), light: wornName(d, "light") };
+    setOpen({ kind: "new", name, kept: d.startNew(), was });
     setJustSaved(null);
     setTab("colors");
     toEditor();
