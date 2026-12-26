@@ -57,6 +57,10 @@ const CHIP_SIZE: Record<ChipSize, string> = {
 // between the chips (#795), which Enter or Space then picks: each chip was a
 // Tab stop of its own. The group's description says so, as toggle buttons
 // don't promise arrows the way radios do.
+// The one that's chosen, in a contrast theme of the system's: its own color
+// for that, where a shade behind it was the same as the rest.
+const CHOSEN = "forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none";
+
 export function ChipGroup<T extends string | number>({
   label,
   options,
@@ -123,7 +127,7 @@ export function ChipGroup<T extends string | number>({
           onClick={() => onChange(o.value)}
           className={`${chip} ${
             value === o.value
-              ? "bg-fg/15 text-fg"
+              ? `bg-fg/15 text-fg ${CHOSEN}`
               : "text-ink-50 hover:text-ink-80"
           }`}
         >
@@ -131,7 +135,7 @@ export function ChipGroup<T extends string | number>({
         </button>
       ))}
       {isOff && offLabel && (
-        <span className={`${chip} bg-fg/15 text-fg`}>
+        <span className={`${chip} bg-fg/15 text-fg ${CHOSEN}`}>
           <span className={text}>{offLabel(value)}</span>
         </span>
       )}
