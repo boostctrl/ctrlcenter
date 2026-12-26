@@ -813,7 +813,7 @@ describe("Themes: adding and the rest (#587)", () => {
     expect(lists()).toHaveLength(0);
     await user.click(within(editor).getByRole("button", { name: "Add theme" }));
     await screen.findByText("Theme added");
-    // Blank (#1390): Mono's grays, Flat cards and no scene, and nothing more.
+    // Blank (#1390): Mono's grays, Soft cards and no scene, and nothing more.
     expect(lists()[0].at(-1)).toEqual({ key: expect.stringMatching(/^custom-/), ...blankTheme("Harbour") });
     expect(tiles().at(-1)).toBe("Harbour");
     expect(screen.queryByRole("region", { name: "New theme" })).toBeNull();

@@ -17,7 +17,7 @@ and a new theme can start from a blank one.
 
 ### Added
 
-- **Start a theme from a blank one** (#1390): *New theme*, under Your themes on My account → Look, opens the editor on Mono's grays, Flat cards and no scene. Admin → Themes' New theme starts from it too.
+- **Start a theme from a blank one** (#1390): *New theme*, at the top of My account → Look, opens the editor on Mono's grays, Soft cards and no scene. Admin → Themes' New theme starts from it too.
 
 ### Changed
 

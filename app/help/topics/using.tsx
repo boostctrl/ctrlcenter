@@ -421,7 +421,7 @@ export function YourSettings() {
           its row, with <em>Dark</em> and <em>Light</em> in its header and the parts of
           the theme as tabs: Colors, Design, Tune, Scene, Font and Icons. Everything
           applies live, and the theme in use is marked. <em>New theme</em>,
-          under your own, starts one from blank (Mono&apos;s grays, Flat
+          beside <em>Edit</em>, starts one from blank (Mono&apos;s grays, Soft
           cards and no scene, in dark and light); closing it unsaved puts
           back the look you had. A site theme is kept
           as it is: change it and <em>Save as my theme</em> keeps your

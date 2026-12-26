@@ -33,6 +33,28 @@ import type { Mode } from "./prefs/themeApply";
 // unsaved, it goes back to that.
 type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string } | { kind: "own" } | { kind: "new"; name: string; kept: KeptLook; was: Record<Mode, string> };
 const tileKey = (o: Open) => (o.kind === "pack" ? `pack:${o.key}` : o.kind === "saved" ? `saved:${o.id}` : o.kind);
+
+// A new theme being made (#1390), kept in the tab while its editor is open:
+// after a look at the dashboard, or a reload, its editor was shut, and what
+// it replaced couldn't be had back (its try-out).
+type Fresh = Extract<Open, { kind: "new" }>;
+const FRESH_KEY = "ctrlcenter:new-theme";
+function keepFresh(o: Fresh | null) {
+  try {
+    if (o) window.sessionStorage.setItem(FRESH_KEY, JSON.stringify(o));
+    else window.sessionStorage.removeItem(FRESH_KEY);
+  } catch {
+    // Not kept: coming back, it's a look of your own, as before.
+  }
+}
+function takeFresh(): Fresh | null {
+  try {
+    const o = JSON.parse(window.sessionStorage.getItem(FRESH_KEY) ?? "null") as Fresh | null;
+    return o?.kind === "new" ? o : null;
+  } catch {
+    return null;
+  }
+}
 const BOTH: readonly Mode[] = ["dark", "light"];
 // What Edit opens for a look: the theme it is, or was made from.
 const openOf = (w: Base | null): Open =>
@@ -100,6 +122,20 @@ export default function ThemeBuilder({
   const d = useThemeDraft(promote, packs, () => router.refresh());
   const { editMode, customThemes } = d;
   const [open, setOpen] = useState<Open | null>(null);
+  // Back to a new theme left open, where a look still has it on, once the
+  // look's known; and from then on, kept while it's open.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    if (!d.hydrated || restored) return;
+    const fresh = packsOnly ? null : takeFresh();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRestored(true);
+    if (fresh && BOTH.some(d.isNew)) setOpen(fresh);
+    else keepFresh(null);
+  }, [d.hydrated, restored, packsOnly, d.isNew]);
+  useEffect(() => {
+    if (restored) keepFresh(open?.kind === "new" ? open : null);
+  }, [restored, open]);
   const typeOf = useWornType();
   // The part of the theme that's open in its editor, and the theme a look
   // was just saved as: the editor goes on to it, where it was (#1270).
@@ -320,7 +356,7 @@ export default function ThemeBuilder({
         <div className="min-w-0 flex-[1_1_16rem] space-y-1">
           <h2 className="text-sm font-semibold text-ink-90">Theme</h2>
           <p className="text-[0.8125rem] leading-relaxed [overflow-wrap:anywhere] text-ink-60">
-            {bothLooks ? "Press a theme to use it, in light and dark alike. My account can give each its own." : <>{line} {before && `Press ${before.name} again for its ${newParts(before)}${bothBefore ? ", in dark and light" : ""}. `}{packsOnly ? `Press a theme to use it for your ${editMode} look.` : "Press a theme to use it, and Edit to change it."}</>}
+            {bothLooks ? "Press a theme to use it, in light and dark alike. My account can give each its own." : <>{line} {before && `Press ${before.name} again for its ${newParts(before)}${bothBefore ? ", in dark and light" : ""}. `}{packsOnly ? `Press a theme to use it for your ${editMode} look.` : "Press a theme to use it, Edit to change it, or New theme to start one from blank."}</>}
           </p>
           {earlier && (
             <button
@@ -341,29 +377,40 @@ export default function ThemeBuilder({
             theme goes on sits here. */}
         {!bothLooks && (packsOnly || !open) && <ModeSwitch d={d} label="Theme for" hint="which look a theme goes on, dark or light" />}
         {/* The editor of the theme the look is wearing, as a second step
-            (#717). Opened, it's under the theme's row, brought into view. */}
-        {!packsOnly && worn && (
-          <button
-            type="button"
-            data-edit
-            aria-expanded={isOpen(worn.open)}
-            aria-controls={editorId}
-            onClick={() => {
-              if (isOpen(worn.open)) return worn.open.kind === "new" ? void dropNew() : close();
-              setOpen(worn.open);
-              setTab("colors");
-              toEditor();
-            }}
-            className={`${buttonClasses("ghost", "sm")} max-w-full`}
-          >
-            {/* The line beside it has the name whole. */}
-            <span className="inline-block max-w-56 truncate align-bottom">Edit {worn.name}</span>
-          </button>
+            (#717). Opened, it's under the theme's row, brought into view.
+            And beside it, New theme, where someone looking to make a theme
+            looks: under Your themes, it was below the whole of the site's
+            gallery (#1390's try-out). The two stay together. */}
+        {!packsOnly && (
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            {worn && (
+              <button
+                type="button"
+                data-edit
+                aria-expanded={isOpen(worn.open)}
+                aria-controls={editorId}
+                onClick={() => {
+                  if (isOpen(worn.open)) return worn.open.kind === "new" ? void dropNew() : close();
+                  setOpen(worn.open);
+                  setTab("colors");
+                  toEditor();
+                }}
+                className={`${buttonClasses("ghost", "sm")} max-w-full`}
+              >
+                {/* The line beside it has the name whole. */}
+                <span className="inline-block max-w-56 truncate align-bottom">Edit {worn.name}</span>
+              </button>
+            )}
+            <button type="button" data-new-theme onClick={() => void startNew()} aria-expanded={open?.kind === "new"} aria-controls={open?.kind === "new" ? editorId : undefined} className={buttonClasses("primary", "sm")}>
+              New theme
+            </button>
+          </div>
         )}
       </div>
 
-      {/* Your own look's editor, above the themes, as no tile holds it. */}
-      {open?.kind === "own" && editorFor(open)}
+      {/* Your own look's editor, and a new theme's, above the themes, as no
+          tile holds them: a new one's goes to its tile once it's saved. */}
+      {(open?.kind === "own" || open?.kind === "new") && editorFor(open)}
 
       <div className="flex flex-col gap-2">
         {/* What came of a link, where there are no themes of yours to say it
@@ -422,9 +469,7 @@ export default function ThemeBuilder({
           paste={paste}
           editorFor={editorFor}
           madeInto={from?.theme && madeInto ? { id: from.theme.id, how: madeInto } : null}
-          fresh={open?.kind === "new" ? open : null}
-          startNew={() => void startNew()}
-          editorId={editorId}
+          fresh={open?.kind === "new"}
         />
       )}
 
@@ -502,8 +547,6 @@ function YourThemes({
   editorFor,
   madeInto,
   fresh,
-  startNew,
-  editorId,
 }: {
   d: ThemeDraft;
   labelId: string;
@@ -514,11 +557,8 @@ function YourThemes({
   editorFor: (o: Open) => React.ReactNode;
   // The one the look was made from, and how it stands with it.
   madeInto: { id: string; how: string } | null;
-  // A new theme being made (#1390), whose editor is here, and the button's
-  // press, and the editor's id.
-  fresh: Open | null;
-  startNew: () => void;
-  editorId: string;
+  // Whether a new theme is being made (#1390).
+  fresh: boolean;
 }) {
   // Taken apart first: the draft holds a ref (the file input's), and reading
   // through it during render reads like reading that ref.
@@ -631,12 +671,7 @@ function YourThemes({
       {/* Two of your themes can share a name (an import keeps any that
           differ); Save overwrites by id, so it's only a nudge (#144). */}
       {hasDuplicateNames && <p className="text-xs text-ink-55">Some of your themes share a name: {cutNamesShared ? "import the file they came from again for their whole names, or rename one" : "rename one"} so you can tell them apart.</p>}
-      {/* A new theme's editor, below the tiles it'll be one of (#1390). */}
-      {fresh && editorFor(fresh)}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button type="button" data-new-theme onClick={startNew} aria-expanded={!!fresh} aria-controls={fresh ? editorId : undefined} className={buttonClasses("primary", "sm")}>
-          New theme
-        </button>
         <button ref={pasteButton} type="button" data-paste onClick={() => setPasteOpen(!pasteOpen)} aria-expanded={pasteOpen} className={buttonClasses("ghost", "sm")}>
           Paste a code
         </button>

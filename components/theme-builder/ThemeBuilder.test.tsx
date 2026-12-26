@@ -34,6 +34,7 @@ const SAVED = {
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
   document.documentElement.removeAttribute("style");
   document.documentElement.className = "";
   window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;
@@ -1832,10 +1833,14 @@ describe("ThemeBuilder: New theme (#1390)", () => {
   const mariana = () => within(site()).getByRole("button", { name: /^Mariana/ });
   const close = (user: ReturnType<typeof userEvent.setup>) => user.click(within(editor()).getByRole("button", { name: "Close the editor" }));
 
-  it("comes first under Your themes, as the admin's does, and the empty line names it", () => {
+  // Its try-out: first under Your themes, it was below the whole of the
+  // site's gallery, a long way from anything that said it was there.
+  it("is at the top, beside Edit, said in the line there, and the empty line names it", () => {
     mount();
-    const row = newTheme().parentElement!;
-    expect([...row.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["New theme", "Paste a code", "Import a file"]);
+    const top = screen.getByRole("button", { name: /^Edit / }).parentElement!;
+    expect([...top.querySelectorAll(":scope > button")].map((b) => b.textContent)).toEqual(["Edit the site's look", "New theme"]);
+    expect(newTheme().compareDocumentPosition(site()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    screen.getByText(/Press a theme to use it, Edit to change it, or New theme to start one from blank\.$/);
     expect(newTheme().className).toBe(buttonClasses("primary", "sm"));
     expect(newTheme().getAttribute("aria-expanded")).toBe("false");
     screen.getByText("None yet. Start a new theme, change one above and save it as yours, paste a code, or import a file.");
@@ -1854,19 +1859,20 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     const open = editor();
     expect(newTheme().getAttribute("aria-expanded")).toBe("true");
     expect(newTheme().getAttribute("aria-controls")).toBe(open.id);
-    // Where your themes are, and gone into.
-    expect(newTheme().compareDocumentPosition(open) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    // Above the themes, as no tile holds it yet, and gone into.
+    expect(newTheme().compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(open.compareDocumentPosition(site()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(within(open).getByRole("tab", { name: "Colors" })));
     expect((within(open).getByRole("textbox", { name: "Name for your theme" }) as HTMLInputElement).value).toBe("My theme");
     within(open).getByText("Not saved as a theme yet");
     // While it's being started, there's no line about having none.
     expect(screen.queryByText(/^None yet/)).toBeNull();
-    // Mono's grays, Flat cards and no scene, with the site's fonts, icons and
+    // Mono's grays, Soft cards and no scene, with the site's fonts, icons and
     // type, and no tune, in both looks: a look of your own no theme holds,
     // kept as a new one over a reload too.
     expect(stored("activeTheme")).toEqual({ dark: mono.dark, light: mono.light, from: { dark: "new", light: "new" } });
     expect([stored("design"), stored("scene"), stored("tune")]).toEqual([
-      { dark: "flat", light: "flat" },
+      { dark: "soft", light: "soft" },
       { dark: "none", light: "none" },
       { dark: "none", light: "none" },
     ]);
@@ -1874,6 +1880,44 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     expect(within(open).getByRole("button", { name: "Mono" }).getAttribute("aria-pressed")).toBe("true");
     expect(mariana().getAttribute("aria-pressed")).toBe("false");
     screen.getByText(/^Dark and light: your own look\./);
+  });
+
+  // Its try-out: after a look at the dashboard, its editor was shut, and
+  // nothing put back the look it replaced.
+  it("is open again when Look is come back to, and puts back the look it replaced", async () => {
+    const user = userEvent.setup();
+    const { unmount } = mount();
+    await user.click(mariana());
+    const was = stored("activeTheme");
+    await user.click(newTheme());
+    fireEvent.change(within(editor()).getByLabelText("Background"), { target: { value: "#203040" } });
+    unmount();
+    mount();
+    await screen.findByRole("region", { name: /^Editing My theme/ });
+    expect(newTheme().getAttribute("aria-expanded")).toBe("true");
+    expect(stored("activeTheme").dark.background).toBe("#203040");
+    await close(user);
+    (await ask()).getByText(/Your dark look goes back to Mariana, and your light look to the site's look\.$/);
+    await user.click((await ask()).getByRole("button", { name: "Discard it" }));
+    expect(stored("activeTheme")).toEqual(was);
+    expect(mariana().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("isn't opened again once it's closed, saved or put away", async () => {
+    const user = userEvent.setup();
+    const { unmount } = mount();
+    await user.click(newTheme());
+    await close(user);
+    unmount();
+    const again = mount();
+    await waitFor(() => expect(screen.getByText(/^Dark and light: the site's look\./)));
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    await user.click(newTheme());
+    await user.click(within(editor()).getByRole("button", { name: "Save as my theme" }));
+    again.unmount();
+    mount();
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Edit My theme/ })));
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
   });
 
   it("is called My theme 2 where one of yours is called My theme", async () => {
@@ -1899,7 +1943,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     within(screen.getByRole("region", { name: "Editing My theme" })).getByText("Saved as one of your themes");
     expect(newTheme().getAttribute("aria-expanded")).toBe("false");
     const [saved] = JSON.parse(localStorage.getItem(THEMES_KEY)!) as CustomTheme[];
-    expect(saved).toMatchObject({ name: "My theme", design: "paper", designLight: "flat", scene: "none", sceneLight: "none", dark: mono.dark, light: mono.light });
+    expect(saved).toMatchObject({ name: "My theme", design: "paper", designLight: "soft", scene: "none", sceneLight: "none", dark: mono.dark, light: mono.light });
     // The site's font, and no more of its own.
     expect([saved.font, saved.fontLight]).toEqual([DEFAULT_THEME.font, DEFAULT_THEME.font]);
     expect(Object.keys(saved).filter((k) => /^(tune|heading|density|typography|icons|status|wallpaper)/.test(k))).toEqual([]);
@@ -1991,7 +2035,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
   // brought that one's colors.
   it("is itself, not one of yours made from it in other colors", async () => {
     const user = userEvent.setup();
-    const slate = { ...SAVED, name: "Slate", design: "flat", scene: "none", font: DEFAULT_THEME.font, sceneLight: "none", designLight: "flat", fontLight: DEFAULT_THEME.font, dark: { ...mono.dark, background: "#1d2a3a" }, light: { ...mono.light, background: "#e6eaf0" } };
+    const slate = { ...SAVED, name: "Slate", design: "soft", scene: "none", font: DEFAULT_THEME.font, sceneLight: "none", designLight: "soft", fontLight: DEFAULT_THEME.font, dark: { ...mono.dark, background: "#1d2a3a" }, light: { ...mono.light, background: "#e6eaf0" } };
     localStorage.setItem(THEMES_KEY, JSON.stringify([slate]));
     mount();
     await user.click(newTheme());
@@ -2026,7 +2070,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
   it("is itself, not one of yours in its palette's colors, once it has that one's scene", async () => {
     const user = userEvent.setup();
     const taupe = BASE_THEMES.find((p) => p.name === "Taupe")!;
-    const paper = { ...SAVED, name: "Paper", design: "flat", designLight: "flat", scene: "noise", sceneLight: "noise", font: DEFAULT_THEME.font, fontLight: DEFAULT_THEME.font, dark: taupe.dark, light: taupe.light };
+    const paper = { ...SAVED, name: "Paper", design: "soft", designLight: "soft", scene: "noise", sceneLight: "noise", font: DEFAULT_THEME.font, fontLight: DEFAULT_THEME.font, dark: taupe.dark, light: taupe.light };
     localStorage.setItem(THEMES_KEY, JSON.stringify([paper]));
     mount();
     await user.click(newTheme());

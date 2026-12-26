@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { isHidden } from "@/components/theme-builder/tuneNotes";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -432,10 +433,16 @@ describe("packByRef (#395)", () => {
 describe("blankTheme", () => {
   const mono = BASE_THEMES.find((p) => p.name === "Mono")!;
 
-  it("is Mono's grays, Flat cards and no scene, alike in dark and light, under the name it's given", () => {
+  it("is Mono's grays, Soft cards and no scene, alike in dark and light, under the name it's given", () => {
     const blank = blankTheme("My theme");
-    expect(blank).toEqual({ name: "My theme", design: "flat", scene: "none", dark: mono.dark, light: mono.light });
-    expect([packDesign(blank, false), packScene(blank, false)]).toEqual(["flat", "none"]);
+    expect(blank).toEqual({ name: "My theme", design: "soft", scene: "none", dark: mono.dark, light: mono.light });
+    expect([packDesign(blank, false), packScene(blank, false)]).toEqual(["soft", "none"]);
+  });
+
+  // Its try-out: on Flat, a scene that glows was hidden, so the first scene
+  // picked showed nothing.
+  it("hides no scene a theme can be given", () => {
+    expect(SCENES.filter((s) => isHidden(blankTheme("").design!, s.id)).map((s) => s.id)).toEqual([]);
   });
 
   it("has nothing else of its own, so the fonts, icons, density, type and tune are the site's", () => {
