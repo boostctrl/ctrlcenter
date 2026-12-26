@@ -1212,6 +1212,10 @@ function FrameToolbar({
   });
   const hold = () => {
     if (docked || held.current || !ref.current) return;
+    // Pressed with the keyboard still on the card, whose hint it stands
+    // under: it stays there, where the hint going as the button took the
+    // focus moved it up from under the pointer, and the click was lost.
+    if (frameRef.current?.matches(":focus-visible")) ref.current.dataset.hinted = "true";
     held.current = ref.current.getBoundingClientRect();
     const letGo = (e: Event) => {
       const inside = e.target instanceof Node && ref.current?.contains(e.target);
@@ -1244,7 +1248,7 @@ function FrameToolbar({
       className={
         docked
           ? "flex flex-col gap-1.5 text-xs text-ink-60"
-          : "group/bar absolute bottom-full left-0 z-30 mb-6 flex w-max max-w-[calc(100vw-1rem)] flex-col gap-1.5 rounded-xl border border-fg/10 bg-[var(--background)] p-1.5 text-xs text-ink-60 shadow-lg data-[below=true]:top-full data-[below=true]:bottom-auto data-[below=true]:mt-3 data-[below=true]:mb-0 data-[below=true]:group-focus-visible/frame:mt-9"
+          : "group/bar absolute bottom-full left-0 z-30 mb-6 flex w-max max-w-[calc(100vw-1rem)] flex-col gap-1.5 rounded-xl border border-fg/10 bg-[var(--background)] p-1.5 text-xs text-ink-60 shadow-lg data-[below=true]:top-full data-[below=true]:bottom-auto data-[below=true]:mt-3 data-[below=true]:mb-0 data-[below=true]:group-focus-visible/frame:mt-9 data-[below=true]:data-[hinted=true]:mt-9"
       }
     >
       {/* The next card is past every one of the controls, up to 17 Tab presses
@@ -1417,6 +1421,11 @@ function pick(e: React.MouseEvent<HTMLButtonElement>, choose: () => void) {
   bar?.querySelector<HTMLButtonElement>('[data-history="undo"]:not(:disabled)')?.focus();
 }
 
+// What the bar asks, over its buttons: a line of its own on a small screen, a
+// card above the pill on a large one.
+const ASKS =
+  "flex flex-wrap items-center gap-2 text-sm text-ink-80 lg:absolute lg:bottom-[calc(100%+0.75rem)] lg:left-1/2 lg:w-max lg:max-w-full lg:-translate-x-1/2 lg:justify-center lg:rounded-2xl lg:border lg:border-fg/10 lg:bg-[var(--background)] lg:px-4 lg:py-3 lg:shadow-lg";
+
 // The edit toolbar: the page-level steppers (UI scale, card gap, top gap),
 // autosave state, undo and redo, revert to how the layout looked when edit mode was
 // entered, reset to the stock arrangement, and done.
@@ -1441,6 +1450,7 @@ export function EditToolbar({
   status,
   error,
   elsewhere = null,
+  unsaved = null,
   scale,
   onScale,
   gap,
@@ -1465,6 +1475,9 @@ export function EditToolbar({
   // The board was changed elsewhere, in a way that can't be kept along with
   // the change just made here (#1314): which of the two it's to have.
   elsewhere?: { onNewer: () => void; onMine: () => void } | null;
+  // Done was pressed and the last change can't be saved: whether to leave
+  // without it.
+  unsaved?: { onStay: () => void; onLeave: () => void } | null;
   scale: number;
   onScale: (scale: number) => void;
   gap: number;
@@ -1508,7 +1521,7 @@ export function EditToolbar({
         <div
           role="alert"
           data-changed-elsewhere
-          className="flex flex-wrap items-center gap-2 text-sm text-ink-80 lg:absolute lg:bottom-[calc(100%+0.75rem)] lg:left-1/2 lg:w-max lg:max-w-full lg:-translate-x-1/2 lg:justify-center lg:rounded-2xl lg:border lg:border-fg/10 lg:bg-[var(--background)] lg:px-4 lg:py-3 lg:shadow-lg"
+          className={ASKS}
         >
           <p className="min-w-0 max-lg:basis-full">This board was changed elsewhere meanwhile, and both changes can&apos;t be kept. Yours isn&apos;t saved yet.</p>
           <button type="button" onClick={(e) => pick(e, elsewhere.onNewer)} title="Undo brings your change back" className={buttonClasses("primary", "sm")}>
@@ -1516,6 +1529,17 @@ export function EditToolbar({
           </button>
           <button type="button" onClick={(e) => pick(e, elsewhere.onMine)} title="Save the board as you have it here, over the other change" className={buttonClasses("ghost", "sm")}>
             Keep mine
+          </button>
+        </div>
+      )}
+      {unsaved && !elsewhere && (
+        <div role="alert" className={ASKS}>
+          <p className="min-w-0 max-lg:basis-full">Your last changes couldn&apos;t be saved. Leaving now loses them.</p>
+          <button type="button" onClick={(e) => pick(e, unsaved.onStay)} className={buttonClasses("primary", "sm")}>
+            Keep editing
+          </button>
+          <button type="button" onClick={unsaved.onLeave} title="Put the board back as it was last saved, and leave" className={buttonClasses("ghost", "sm")}>
+            Leave without them
           </button>
         </div>
       )}

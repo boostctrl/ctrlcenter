@@ -315,10 +315,27 @@ export function useLayoutEditor({
   }
   // How often one was, so a save sent before isn't heard after.
   const chosenRef = useRef(0);
+  // Done, with the last save failed: it's tried again first, and if that
+  // fails too, it's asked whether to leave without the change. It was thrown
+  // away without a word, on a board that went on showing it.
+  const [leaving, setLeaving] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const editingRef = useRef(editing);
+  useEffect(() => {
+    editingRef.current = editing;
+  });
   async function persist(value: EditableLayout, opts?: SaveOptions): Promise<void> {
     if (!dirtyRef.current) return;
     const chosen = chosenRef.current;
-    const answer = await saveLayout(boardId, loadedRef.current, value, unsureRef.current, opts);
+    const answer = await saveLayout(boardId, loadedRef.current, value, unsureRef.current, opts).catch((e: unknown) => {
+      // Left with Done just before: back, to where it's said. Not with a
+      // later change's save on its way, which has this one in it.
+      if (!editingRef.current && value === latestRef.current) {
+        setAsked(true);
+        setEditing(true);
+      }
+      throw e;
+    });
     if (answer?.refused && answer.layout) {
       // Sent before the choice, whose own save had nothing left to send then.
       if (chosen !== chosenRef.current) return persist(latestRef.current, opts);
@@ -334,6 +351,13 @@ export function useLayoutEditor({
     if (now) takeIn(value, now);
   }
   const { status: saveStatus, error: saveError, saveNow, rebase } = useAutosave(gestureStart ?? layout, persist);
+  if (asked && saveStatus === "saved") setAsked(false);
+  const failedRef = useRef(false);
+  const saveNowRef = useRef(saveNow);
+  useEffect(() => {
+    failedRef.current = saveStatus === "error";
+    saveNowRef.current = saveNow;
+  });
 
   // Keep <html>'s font-size in step with the (possibly just-edited) scale. SSR
   // renders the saved value, so outside editing this is a no-op re-assertion.
@@ -682,8 +706,10 @@ export function useLayoutEditor({
   // rather than making it vanish until a reload (#400). Not a change to save
   // either: a widget in none of a board's rows already resolves to a hidden
   // one.
+  const adopted = useRef(new Set<string>());
   const adoptWidget = useCallback(
     (row: LayoutWidget) => {
+      adopted.current.add(row.id);
       // In its section (#829) where there is one: a step back can be to before
       // it was made.
       const withRow = (l: EditableLayout) =>
@@ -712,6 +738,13 @@ export function useLayoutEditor({
       document.querySelector<HTMLElement>("[data-changed-elsewhere] button")?.focus();
       return;
     }
+    if (failedRef.current) {
+      setLeaving(true);
+      saveNowRef.current();
+      return;
+    }
+    setAsked(false);
+    setLeaving(false);
     setEditing(false);
     setPicked(null);
     setSelectedId(null);
@@ -727,6 +760,38 @@ export function useLayoutEditor({
     if (window.location.search.includes("edit="))
       router.replace(window.location.pathname, { scroll: false });
   }, [setEditing, router, clearHistory, setSelectedId]);
+
+  // Once the save it waited for has settled: out, or asked.
+  const heard = leaving && saveStatus !== "saving";
+  useEffect(() => {
+    if (!heard) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLeaving(false);
+    if (saveStatus === "error") setAsked(true);
+    else doneEditing();
+  }, [heard, saveStatus, doneEditing]);
+  // The board as it's stored, without what couldn't be saved. A card made
+  // since is stored too, and waits in the tray as it would after a reload.
+  const leaveUnsaved = useCallback(() => {
+    dirtyRef.current = false;
+    failedRef.current = false;
+    const stored = loadedRef.current;
+    const made = latestRef.current.sections
+      .filter((w) => adopted.current.has(w.id) && !stored.sections.some((s) => s.id === w.id))
+      .map((w) => ({ ...inArea(w, null), hidden: true }));
+    const next = made.length > 0 ? { ...stored, sections: [...stored.sections, ...made] } : stored;
+    latestRef.current = next;
+    setLayout(next);
+    doneEditing();
+  }, [doneEditing]);
+  const unsaved = editing && saveStatus === "error";
+  useEffect(() => {
+    if (!unsaved) return;
+    // The browser asks before a reload, or the tab's closing, loses it.
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unsaved]);
 
   // Editing hotkeys: Ctrl/Cmd+Z undoes the last layout change, and
   // Ctrl/Cmd+Shift+Z or Ctrl+Y redoes it — except in a text field, which
@@ -832,6 +897,9 @@ export function useLayoutEditor({
     saveStatus,
     saveError,
     saveNow,
+    unsaved: unsaved && asked && !leaving,
+    stay: () => setAsked(false),
+    leaveUnsaved,
     newer: newer !== null,
     takeNewer,
     keepMine,
