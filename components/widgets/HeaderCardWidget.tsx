@@ -40,7 +40,9 @@ export default function HeaderCardWidget({
   if (!showTimeWeather) return <StatusSummary apps={apps} variant="card" />;
   return (
     <div className="glass-card @container flex w-full flex-col overflow-hidden">
-      <div className="flex w-full flex-col">
+      {/* The first row and the last have the card's corners, so a ring round
+          one follows them: square, it lost its own to the card's. */}
+      <div className="flex w-full flex-col rounded-[inherit] *:first:rounded-t-[inherit] *:last:rounded-b-[inherit]">
         <TimeWeather
           centered
           initialDate={initialDate}

@@ -205,10 +205,12 @@ const ARC_KEY: Record<ArcTone, string> = { down: "bg-status-down", warn: "bg-sta
 // the 7px nobody could read ("DOWNLOADING" takes 73px at 9px, 57 in its
 // own case at 10).
 // As wide as its longest word, so a wide font cuts none ("downloading" in
-// Orbitron, #1267), and at least the readout's own width.
+// Orbitron, #1267), and at least the readout's own width. Beside a tall
+// figure it keeps its height: squeezed, it lost the tails of its second
+// line's letters ("guests running").
 function Caption({ children }: { children: string }) {
   return (
-    <span className="mt-1 line-clamp-2 w-min min-w-full text-center text-[10px] leading-tight font-medium text-ink-45">
+    <span className="mt-1 line-clamp-2 w-min min-w-full shrink-0 text-center text-[10px] leading-tight font-medium text-ink-45">
       {children}
     </span>
   );

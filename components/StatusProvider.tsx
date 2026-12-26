@@ -229,9 +229,11 @@ const TONE_STATE: Record<StatusTone, State | null> = {
 };
 
 // Not in a header card narrower than 20rem either (a third of a small kiosk's
-// width), where it squeezed what's down into six short lines (#1267).
-const TO_STATUS = (
-  <span className="ml-auto hidden @max-[20rem]:hidden! ps-3 text-xs whitespace-nowrap text-ink-40 transition-colors group-hover:text-ink-75 group-focus-visible:text-ink-75 off-small:inline">
+// width), where it squeezed what's down into six short lines (#1267), nor, with
+// something wrong, in one under 32rem: "Old NAS is down · since 8:00 AM, for
+// 5m" then took a second line, and the board under it moved as it came.
+const toStatus = (wrong: boolean) => (
+  <span className={`ml-auto hidden ${wrong ? "@max-[32rem]:hidden!" : "@max-[20rem]:hidden!"} ps-3 text-xs whitespace-nowrap text-ink-40 transition-colors group-hover:text-ink-75 group-focus-visible:text-ink-75 off-small:inline`}>
     Uptime & outages
   </span>
 );
@@ -275,7 +277,7 @@ export function StatusSummary({
       <SiteLink href="/status" className={SUMMARY_VARIANTS[variant]}>
         <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${TONE_DOT[said.tone]} ${variant === "row" ? "@max-[16rem]:mr-2 @max-[16rem]:inline-block" : ""}`} />
         <span className="min-w-0 font-medium">{said.text}</span>
-        {TO_STATUS}
+        {toStatus(false)}
       </SiteLink>
     ) : null;
   }
@@ -336,7 +338,7 @@ export function StatusSummary({
           the whole row already serves as the tap target. */}
       {/* On one line, not a word a line beside long words (#819's second
           try-out: "Uptime / & / outages" on a narrow header card). */}
-      {TO_STATUS}
+      {toStatus(summary.tone !== "up")}
     </SiteLink>
   );
 }
