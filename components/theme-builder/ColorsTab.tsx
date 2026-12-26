@@ -67,7 +67,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
             Or pick each color yourself — changes apply instantly.
           </p>
         </div>
-        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+        <div className="grid gap-x-6 gap-y-4 @[38rem]:grid-cols-2">
           <div className="space-y-2">
             <span id="tb-colors-surface" className="block text-[11px] font-medium text-ink-55">
               Surface — {editMode} theme only
@@ -235,7 +235,7 @@ export default function ColorsTab({ d }: { d: ThemeDraft }) {
             </button>
           )}
         </div>
-        <div role="group" aria-labelledby="tb-colors-status" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div role="group" aria-labelledby="tb-colors-status" className="grid grid-cols-2 gap-2 @[38rem]:grid-cols-4">
           {SEMANTIC_FIELDS.map((f) => (
             <label
               key={f.key}

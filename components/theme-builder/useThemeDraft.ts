@@ -932,6 +932,13 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
     },
     isNew,
     changedNew,
+    // A new theme back as it started, on these looks: its Undo (#1390's
+    // third try-out, where Undo took off a palette and left the cards and
+    // scene picked since, saying it was blank again).
+    blankAgain: (modes: readonly Mode[]) => {
+      for (const mode of modes) applyPack(BLANK, mode, true);
+      unsay();
+    },
     goneSince,
     dropNew,
     customThemes,

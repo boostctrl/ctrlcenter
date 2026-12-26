@@ -1955,6 +1955,27 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     await screen.findByRole("region", { name: /^Editing My theme/ });
   });
 
+  // Its third try-out: only a palette counted as a change in a new theme,
+  // and Undo took the palette off, leaving the cards picked since, and said
+  // it was blank again.
+  it("counts any change from the blank one, and Undo puts the blank one back whole", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(newTheme());
+    await user.click(within(editor()).getByRole("tab", { name: "Design" }));
+    await user.click(within(editor()).getByRole("button", { name: /^Paper/ }));
+    within(editor()).getByText("Changed, not saved as a theme yet");
+    await user.click(within(editor()).getByRole("tab", { name: "Colors" }));
+    await user.click(within(editor()).getByRole("button", { name: "Navy" }));
+    within(editor()).getByText(/^Changed in dark and light, in Navy colors, not saved as a theme yet/);
+    await user.click(within(editor()).getByRole("button", { name: "Undo the changes" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(stored("design")).toEqual({ dark: "soft", light: "soft" });
+    expect(stored("activeTheme")).toEqual({ dark: mono.dark, light: mono.light, from: { dark: "new", light: "new" } });
+    within(editor()).getByText("Not saved as a theme yet");
+    expect(within(editor()).queryByRole("button", { name: "Undo the changes" })).toBeNull();
+  });
+
   it("isn't opened again once it's closed, saved or put away", async () => {
     const user = userEvent.setup();
     const { unmount } = mount();

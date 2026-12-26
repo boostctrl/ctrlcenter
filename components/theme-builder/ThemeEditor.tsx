@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent
 import { ChipGroup } from "../ChipGroup";
 import { RenameField } from "../InlineRename";
 import { buttonClasses } from "@/lib/buttons";
-import { AS_BEFORE, asBefore, colorSetsEqual, newParts, type ThemePack } from "@/lib/theme";
+import { AS_BEFORE, asBefore, blankTheme, colorSetsEqual, newParts, type ThemePack } from "@/lib/theme";
 import { THEME_NAME_MAX, themeName, themeNameCut, type CustomTheme, type Promote } from "@/lib/prefs";
 import type { Mode } from "../prefs/themeApply";
 import { listed } from "@/lib/theme-missing";
@@ -113,6 +113,9 @@ function useInSight(ref: { current: HTMLElement | null }): boolean {
   return inSight;
 }
 
+// What a new theme starts as (#1390).
+const BLANK = blankTheme("");
+
 export default function ThemeEditor({
   id,
   d,
@@ -161,18 +164,22 @@ export default function ThemeEditor({
   // for that alone (#1353). A site theme on dark was called a change to
   // yours, and Save wrote it over yours.
   const isIn = (m: Mode) => !theme || d.savedIn(theme, m) || d.base(m)?.theme?.id === theme.id;
-  const isChanged = (m: Mode) => (theme ? isIn(m) && !d.savedIn(theme, m) : d.changedIn(m));
+  // A new one's changes are from the blank one it started as (#1390's third
+  // try-out): only a palette was, and cards, a scene or a tune said nothing.
+  const isNewOne = fresh !== undefined;
+  const isChanged = (m: Mode) => (theme ? isIn(m) && !d.savedIn(theme, m) : isNewOne ? d.changedNew(m) : d.changedIn(m));
   // The look the changes are in: the one on screen, or only the other.
   const at = theme && !isChanged(mode) && isChanged(otherOf(mode)) ? otherOf(mode) : mode;
   const other = otherOf(at);
   // Where that look comes from: the theme this is, or another one, after the
   // switch to a look that has its own.
   const from = d.base(at);
-  // What Undo goes back to: the theme, or the one the look was made from.
-  const back = theme ?? from?.pack;
+  // What Undo goes back to: the theme, the blank one a new one started as,
+  // or the one the look was made from.
+  const back = theme ?? (isNewOne ? BLANK : from?.pack);
   // Over a look from no theme, a palette is the only change there is to
   // undo (#937). It's named where it's not the theme's own colors.
-  const changed = theme ? isChanged(at) : d.changedIn(mode) ? !from?.theme : own && d.canUndoPalette(mode);
+  const changed = theme || isNewOne ? isChanged(at) : d.changedIn(mode) ? !from?.theme : own && d.canUndoPalette(mode);
   // Another theme's, on this look (#1353): it said "Changed", and Undo put
   // this one in its place.
   // Not a new one's, which is the look on screen whatever it's like.
@@ -182,7 +189,7 @@ export default function ThemeEditor({
   const paletteAlone = !!palette && (back ? d.onlyPalette(back, mode) : !from || d.recolored(mode) !== null);
   // Which looks Undo puts back whole, and what of the other one goes back
   // with it, having changed along with it.
-  const undone = theme ? BOTH.filter(isChanged) : [mode];
+  const undone = theme || isNewOne ? BOTH.filter(isChanged) : [mode];
   const along = changed && undone.length === 1 ? d.goesAlong(at) : [];
   const where = undone.length === 2 || along.length > 0 ? " in dark and light" : at === mode ? "" : ` in ${at}`;
   const how = paletteAlone ? `In ${palette.name} colors` : `Changed${where}${palette ? `, in ${palette.name} colors` : ""}`;
@@ -257,6 +264,9 @@ export default function ThemeEditor({
   }
 
   async function revert(e: MouseEvent) {
+    // A new one goes back to the blank one, whatever's changed, but for a
+    // palette alone, which comes off as it does anywhere.
+    if (isNewOne && !(paletteAlone && d.canUndoPalette(mode))) return blankAgain(e);
     // A palette goes on dark and light at once, and comes off both, leaving
     // each as it was before it. Over changes that were there already, it
     // comes off by itself first.
@@ -290,6 +300,23 @@ export default function ThemeEditor({
     leaveStrip(e, lost.length > 0);
     if (theme && undone.length === 2) latest.current.applyNamedTheme(theme.id);
     else latest.current.putBack(at, theme ? { kind: "saved", theme } : from);
+  }
+
+  // A new theme as it started, on the looks it's changed on. Asked first
+  // where those changes weren't made just now: from before a reload.
+  async function blankAgain(e: MouseEvent) {
+    const lost = undone.filter((m) => found[m]);
+    const ok =
+      lost.length === 0 ||
+      (await d.confirm({
+        title: "Go back to the blank theme?",
+        message: `Your ${lost.length === 2 ? "dark and light looks have" : `${lost[0]} look has`} changes that aren't saved as a theme, so they can't be recovered.`,
+        confirmLabel: "Undo the changes",
+        danger: true,
+      }));
+    if (!ok) return;
+    leaveStrip(e, lost.length > 0);
+    latest.current.blankAgain(undone);
   }
 
   // The theme, on the look that has another one on: its own half of it could
@@ -458,7 +485,11 @@ export default function ThemeEditor({
       </div>
 
       <div className="grid gap-5 @[44rem]:grid-cols-[minmax(0,1fr)_15rem] @[44rem]:items-start">
-        <div className="min-w-0" onFocus={(e) => (lastAt.current = e.target)}>
+        {/* Its own width, which the tabs lay out by: by the screen's, an
+            upright tablet's page, which gives the editor half of it, cut
+            their colors' names and printed one line over another (#1390's
+            try-out). */}
+        <div className="@container min-w-0" onFocus={(e) => (lastAt.current = e.target)}>
           {tab === "colors" && <ColorsTab d={d} />}
           {tab === "design" && <DesignTab d={d} />}
           {tab === "tune" && <TuneTab d={d} />}

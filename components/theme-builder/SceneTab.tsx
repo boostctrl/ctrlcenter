@@ -72,7 +72,7 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
           tabIndex={-1}
           role="group"
           aria-label="The scene in use"
-          className="accent-focus grid gap-x-6 gap-y-3 rounded-lg border border-fg/10 p-3 outline-none sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+          className="accent-focus grid gap-x-6 gap-y-3 rounded-lg border border-fg/10 p-3 outline-none @[36rem]:grid-cols-[minmax(0,1fr)_auto] @[36rem]:items-center"
         >
           <div className="flex min-w-0 items-center gap-3">
             <SceneSwatch id={current.id} ink={ink} className="h-12 w-20 shrink-0" />
@@ -93,9 +93,9 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
             </span>
           </div>
           {current.id === "none" ? (
-            <p className="text-xs text-ink-40 sm:text-right">Pick a scene below to put one behind the page.</p>
+            <p className="text-xs text-ink-40 @[36rem]:text-right">Pick a scene below to put one behind the page.</p>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-row-reverse">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 @[36rem]:flex-row-reverse">
               <button
                 type="button"
                 onClick={() => {
@@ -125,7 +125,7 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
             </div>
           )}
           {current.id !== "none" && (
-            <div className="grid gap-x-6 gap-y-3 border-t border-fg/10 pt-3 sm:col-span-2 sm:grid-cols-2">
+            <div className="grid gap-x-6 gap-y-3 border-t border-fg/10 pt-3 @[36rem]:col-span-2 @[36rem]:grid-cols-2">
               <div className="space-y-1">
                 <div className="flex items-baseline justify-between gap-2">
                   <label htmlFor={intensityId} className="text-[11px] font-medium text-ink-55">
