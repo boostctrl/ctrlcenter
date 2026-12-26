@@ -12,6 +12,8 @@ here.
 
 ## [Unreleased]
 
+## [3.9.0-rc.1] - 2026-12-26
+
 This week is about how CtrlCenter looks and how its boards are made. Themes
 have 36 fonts and room for your own, 15 more palettes, eight more card designs,
 and styles for icons and for up and down, with three quiet looks for an office.
@@ -7991,7 +7993,8 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.8.0...HEAD
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.9.0-rc.1...HEAD
+[3.9.0-rc.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.8.0...v3.9.0-rc.1
 [3.8.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.7.1...v3.8.0
 [3.7.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.6.0...v3.7.0
