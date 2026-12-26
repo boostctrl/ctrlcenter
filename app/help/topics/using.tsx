@@ -425,8 +425,9 @@ export function YourSettings() {
           the theme as tabs: Colors, Design, Tune, Scene, Font and Icons. Everything
           applies live, and the theme in use is marked. <em>New theme</em>,
           beside <em>Edit</em>, starts one from blank (Mono&apos;s grays, Soft
-          cards and no scene, in dark and light); closing it unsaved puts
-          back the look you had. A site theme is kept
+          cards and no scene, in dark and light). Until it&apos;s saved it
+          stays open, in this browser, wherever you go and come back from,
+          and closing it unsaved puts back the look you had. A site theme is kept
           as it is: change it and <em>Save as my theme</em> keeps your
           version among your own, where <em>Save</em> updates it, and{" "}
           <em>Undo the changes</em> goes back to the theme as it was. Both

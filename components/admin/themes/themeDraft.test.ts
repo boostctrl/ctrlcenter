@@ -64,14 +64,16 @@ describe("the theme gallery", () => {
 
   it("adds a new theme at the end, under a name of its own", () => {
     const draft = newThemeDraft(shipped);
-    expect(draft.pack.name).toBe("New theme");
+    // Not called New theme, as the button that starts one is (#1390's
+    // try-out).
+    expect(draft.pack.name).toBe("Untitled theme");
     // Blank (#1390), as My account's New theme is: not a copy of Default.
-    expect(draft).toEqual({ pack: blankTheme("New theme"), hidden: false });
+    expect(draft).toEqual({ pack: blankTheme("Untitled theme"), hidden: false });
     const list = withNewTheme([], "custom-1", draft);
-    expect(names(list).at(-1)).toBe("New theme");
+    expect(names(list).at(-1)).toBe("Untitled theme");
     expect(names(list).slice(0, -1)).toEqual(shipped.map((r) => r.pack.name));
     // A second one doesn't share the name.
-    expect(newThemeDraft(resolveThemeGallery(list)).pack.name).toBe("New theme 2");
+    expect(newThemeDraft(resolveThemeGallery(list)).pack.name).toBe("Untitled theme 2");
     expect(validateTheme({ ...draft, pack: { ...draft.pack, name: "  " } })).toBe("It needs a name.");
     expect(validateTheme(draft)).toBeNull();
   });

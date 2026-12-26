@@ -419,6 +419,9 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
 
   // Whether a mode has a new theme on (#1390), not saved yet.
   const isNew = (mode: Mode) => look.putOn[mode] === NEW_REF;
+  // And changed from the blank one it started as, a palette too: closed, a
+  // palette picked went with nothing asked (its second try-out).
+  const changedNew = (mode: Mode) => isNew(mode) && !(wearsPack(look, BLANK, mode) && !look.densitySetInLook(mode));
   // A new theme's look, or where a palette is over it that's as it went on,
   // the look under that: the palette has the rest back.
   const bareNew = (mode: Mode): typeof look => {
@@ -928,6 +931,7 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
       return kept;
     },
     isNew,
+    changedNew,
     goneSince,
     dropNew,
     customThemes,

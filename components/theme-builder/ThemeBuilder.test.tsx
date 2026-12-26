@@ -1843,7 +1843,7 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     screen.getByText(/Press a theme to use it, Edit to change it, or New theme to start one from blank\.$/);
     expect(newTheme().className).toBe(buttonClasses("primary", "sm"));
     expect(newTheme().getAttribute("aria-expanded")).toBe("false");
-    screen.getByText("None yet. Start a new theme, change one above and save it as yours, paste a code, or import a file.");
+    screen.getByText("None yet. Start one with New theme, change one above and save it as yours, paste a code, or import a file.");
   });
 
   it("isn't there under the themes-only policy, where nobody edits", () => {
@@ -1900,6 +1900,35 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     (await ask()).getByText(/Your dark look goes back to Mariana, and your light look to the site's look\.$/);
     await user.click((await ask()).getByRole("button", { name: "Discard it" }));
     expect(stored("activeTheme")).toEqual(was);
+    expect(mariana().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  // Its second try-out: a reload, or the tab closed, left it on every device
+  // with nothing said, and Close let a palette picked go with nothing asked.
+  it("has the browser ask before a reload leaves it on, until it's closed", async () => {
+    const user = userEvent.setup();
+    mount();
+    const leave = () => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+    await user.click(newTheme());
+    expect(leave()).toBe(true);
+    await close(user);
+    expect(leave()).toBe(false);
+  });
+
+  it("asks before Close lets a palette picked for it go", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(mariana());
+    await user.click(newTheme());
+    await user.click(within(editor()).getByRole("button", { name: "Navy" }));
+    await close(user);
+    (await ask()).getByText("Discard the new theme?");
+    await user.click((await ask()).getByRole("button", { name: "Discard it" }));
     expect(mariana().getAttribute("aria-pressed")).toBe("true");
   });
 

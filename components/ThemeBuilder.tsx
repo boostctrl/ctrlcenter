@@ -34,22 +34,24 @@ import type { Mode } from "./prefs/themeApply";
 type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string } | { kind: "own" } | { kind: "new"; name: string; kept: KeptLook; was: Record<Mode, string> };
 const tileKey = (o: Open) => (o.kind === "pack" ? `pack:${o.key}` : o.kind === "saved" ? `saved:${o.id}` : o.kind);
 
-// A new theme being made (#1390), kept in the tab while its editor is open:
-// after a look at the dashboard, or a reload, its editor was shut, and what
-// it replaced couldn't be had back (its try-out).
+// A new theme being made (#1390), kept in this browser while its editor is
+// open: after a look at the dashboard, a reload or the tab closed, its
+// editor was shut, and what it replaced couldn't be had back (its
+// try-outs). It's opened again only where a look still has it on, so
+// another account signed in here, whose look it isn't, lets it go.
 type Fresh = Extract<Open, { kind: "new" }>;
 const FRESH_KEY = "ctrlcenter:new-theme";
 function keepFresh(o: Fresh | null) {
   try {
-    if (o) window.sessionStorage.setItem(FRESH_KEY, JSON.stringify(o));
-    else window.sessionStorage.removeItem(FRESH_KEY);
+    if (o) window.localStorage.setItem(FRESH_KEY, JSON.stringify(o));
+    else window.localStorage.removeItem(FRESH_KEY);
   } catch {
     // Not kept: coming back, it's a look of your own, as before.
   }
 }
 function takeFresh(): Fresh | null {
   try {
-    const o = JSON.parse(window.sessionStorage.getItem(FRESH_KEY) ?? "null") as Fresh | null;
+    const o = JSON.parse(window.localStorage.getItem(FRESH_KEY) ?? "null") as Fresh | null;
     return o?.kind === "new" ? o : null;
   } catch {
     return null;
@@ -136,6 +138,16 @@ export default function ThemeBuilder({
   useEffect(() => {
     if (restored) keepFresh(open?.kind === "new" ? open : null);
   }, [restored, open]);
+  // The browser asks before a reload, or the tab's closing, leaves it on
+  // unsaved, as the board editor does: the new theme is the look on every
+  // device until it's saved or let go (its second try-out).
+  const making = open?.kind === "new" && BOTH.some(d.isNew);
+  useEffect(() => {
+    if (!making) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [making]);
   const typeOf = useWornType();
   // The part of the theme that's open in its editor, and the theme a look
   // was just saved as: the editor goes on to it, where it was (#1270).
@@ -184,7 +196,7 @@ export default function ThemeBuilder({
     const back = (mode: Mode) => (gone(mode) ? `the site's look, as ${gone(mode)} has been deleted since` : open.was[mode]);
     const [first, second] = modes;
     const to = !first ? "" : !second || back(first) === back(second) ? ` Your ${second ? "" : `${first} `}look goes back to ${back(first)}.` : ` Your dark look goes back to ${back("dark")}, and your light look to ${back("light")}.`;
-    const asked = d.wouldLose(modes) !== null;
+    const asked = d.wouldLose(modes) !== null || modes.some(d.changedNew);
     if (
       asked &&
       !(await d.confirm({
@@ -633,7 +645,7 @@ function YourThemes({
         // Not while one is being started.
         !fresh && (
           <p className="text-[0.8125rem] text-ink-60">
-            None yet. Start a new theme, change one above and save it as yours, paste a code, or import a file.
+            None yet. Start one with New theme, change one above and save it as yours, paste a code, or import a file.
           </p>
         )
       ) : (

@@ -928,11 +928,11 @@ describe("Themes: adding and the rest (#587)", () => {
     const add = () => user.click(within(editorOf("New theme")).getByRole("button", { name: "Add theme" }));
     vi.mocked(fetch).mockImplementationOnce(lostAnswer);
     await add();
-    await waitFor(() => expect(named("New theme")).toEqual(["New theme"]));
-    await waitFor(() => expect(tiles()).not.toContain("New theme"));
+    await waitFor(() => expect(named("Untitled theme")).toEqual(["Untitled theme"]));
+    await waitFor(() => expect(tiles()).not.toContain("Untitled theme"));
     await add();
     await screen.findByText("Theme added");
-    expect(named("New theme")).toEqual(["New theme"]);
+    expect(named("Untitled theme")).toEqual(["Untitled theme"]);
   });
 
   // #1346: the whole gallery went with every edit, as this page had it.
