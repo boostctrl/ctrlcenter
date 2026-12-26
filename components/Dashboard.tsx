@@ -30,7 +30,7 @@ import { useEditMode } from "./EditMode";
 import { livePace, useLiveTiles } from "./useLiveTiles";
 import { describeChange } from "./layoutChange";
 import { focusSiteMenu, handFocus } from "./handFocus";
-import { CardHide, CustomizeBanner, CustomizeSwitch, HiddenLine, appsOn, cardHideable, focusCustomizeSwitch, hiddenAppsOn, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
+import { CardHide, CustomizeBanner, CustomizeSwitch, HiddenLine, forWhomLine, appsOn, cardHideable, focusCustomizeSwitch, hiddenAppsOn, hiddenCardsOn, hiddenGroupsOn, useCustomize } from "./Customize";
 import { ConfirmProvider } from "./admin/Confirm";
 import { reorder } from "./admin/useReorder";
 import { WidgetFrame, EditToolbar, toolBtn } from "./LayoutEditor";
@@ -64,7 +64,7 @@ import { WIDGET_RENDERERS, cardsFor, type WidgetRenderContext } from "./widgets/
 import { cellBleed, cellSizing, hasHeading, sizedOnPhones } from "./widgets/sizing";
 import { lookClass } from "./widgets/look";
 import SizedCell from "./widgets/SizedCell";
-import type { EmptyNote, ForOthers } from "@/lib/visibility";
+import { boardOpeners, type EmptyNote, type ForOthers } from "@/lib/visibility";
 
 
 
@@ -391,8 +391,9 @@ export default function Dashboard({
   // Whether someone who isn't signed in can open this board, for the editor's
   // View as a visitor (#1206).
   const openToVisitors = boards.find((b) => b.id === boardId)?.visibility === "public";
-  // Only admins open a private one: Customize's For everyone is for them.
-  const forAdmins = boards.find((b) => b.id === boardId)?.visibility === "private";
+  // Who opens it, whom Customize's side that isn't Just for me is for.
+  const editorBoard = boards.find((b) => b.id === boardId);
+  const who = editorBoard ? boardOpeners(editorBoard) : undefined;
 
   // Why a widget's cell is empty right now — shown in its edit-mode placeholder.
   const emptyReason = ({ id, type }: LayoutWidget): string => {
@@ -1425,7 +1426,7 @@ export default function Dashboard({
       {/* The cards' content is inert while editing (#313), the greeting's
           heading with it, so the editor names the page itself. */}
       {editing && <h1 className="sr-only">Editing the layout</h1>}
-      {!editing && <CustomizeBanner cards={ownHome} forAdmins={forAdmins} onMyBoard={boardId === MY_BOARD_ID} />}
+      {!editing && <CustomizeBanner cards={ownHome} who={who} onMyBoard={boardId === MY_BOARD_ID} />}
       {/* Customize at For everyone (#1389): its switch, then the board's
           name, where the board's own layout begins, under the site bar,
           which the editor shows as locked (#640). */}
@@ -1434,12 +1435,13 @@ export default function Dashboard({
           {/* Over the line where there is one, as the device's choice
               under it is, over the page. */}
           <span className="rounded-lg md:bg-[var(--background)]">
-            <CustomizeSwitch forAdmins={forAdmins} />
+            <CustomizeSwitch who={who} />
           </span>
           <span className="rounded-full border border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] bg-[var(--background)] px-2.5 py-0.5 text-xs text-ink-80 [overflow-wrap:anywhere]">
             <span className="sr-only">Board: </span>
             {boardName || "this board"}
           </span>
+          <span className="rounded text-xs text-ink-70 md:bg-[var(--background)] md:px-1.5">{forWhomLine(who ?? { level: "everyone", named: 0 })}</span>
           <span aria-hidden className="absolute inset-x-0 top-1/2 -z-[1] hidden border-t border-dashed border-[color-mix(in_srgb,var(--accent-from)_55%,transparent)] md:block" />
         </div>
       )}

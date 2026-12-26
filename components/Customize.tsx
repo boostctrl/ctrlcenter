@@ -13,6 +13,7 @@ import { useEditMode } from "./EditMode";
 import { dropEditorSession } from "./editorSession";
 import { FoldedApps, useFoldedApps } from "./FoldedApps";
 import { focusLost, focusSiteMenu, handFocus } from "./handFocus";
+import type { Openers } from "@/lib/visibility";
 
 // Customize (#642): your own changes to the dashboard, which only you see.
 // A 44px pin on every app, so favorites can be made by touch (#633), and for
@@ -158,9 +159,8 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
 // that act at once do: the arrows only move between them, since choosing by
 // passing over For everyone would end the editor and its Undo (#1389's
 // review). The keyboard goes with the choice to the switch in its new place.
-// `forAdmins`: the board is private, so its changes are for the admins who
-// can open it, not everyone (#1389's try-out).
-export function CustomizeSwitch({ forAdmins = false }: { forAdmins?: boolean }) {
+// `who`: who can open the board, which its other side is named for.
+export function CustomizeSwitch({ who = EVERYONE }: { who?: Openers }) {
   const { canChoose, choose } = useCustomize();
   const { editing } = useEditMode();
   if (!canChoose) return null;
@@ -170,7 +170,7 @@ export function CustomizeSwitch({ forAdmins = false }: { forAdmins?: boolean }) 
         label="Who sees your changes"
         size="md"
         fit
-        options={forAdmins ? FOR_ADMINS : FOR_OPTIONS}
+        options={[{ value: "me" as const, label: "Just for me" }, { value: "everyone" as const, label: forWhom(who).label }]}
         value={editing ? "everyone" : "me"}
         onChange={choose}
       />
@@ -178,11 +178,28 @@ export function CustomizeSwitch({ forAdmins = false }: { forAdmins?: boolean }) 
   );
 }
 
-const FOR_OPTIONS = [
-  { value: "me" as const, label: "Just for me" },
-  { value: "everyone" as const, label: "For everyone" },
-];
-const FOR_ADMINS = [FOR_OPTIONS[0], { value: "everyone" as const, label: "For admins" }];
+const EVERYONE: Openers = { level: "everyone", named: 0 };
+
+// Customize's other side, named for who opens the board, as Boards & widgets
+// sums it up (#1389's try-outs): For everyone wasn't true on a private board,
+// nor For admins on one shared with members. `whom`, in a sentence.
+export function forWhom(who: Openers): { label: string; whom: string } {
+  if (who.level === "everyone") return { label: "For everyone", whom: "everyone" };
+  if (who.level === "members") return { label: "For members", whom: "members" };
+  if (who.level === "some") return { label: `For admins and ${who.named} more`, whom: `admins and the ${who.named} more who can open it` };
+  return { label: "For admins", whom: "admins" };
+}
+
+// What the editor's side says of it, beside the board's name, as Just for
+// me's says "Only you see this." (#1389's try-out: only the switch's words
+// said whose a change was).
+export function forWhomLine(who: Openers): string {
+  const opens = "Your changes here are for everyone who opens it";
+  if (who.level === "everyone") return `${opens}, signed in or not.`;
+  if (who.level === "members") return `${opens}: every signed-in account.`;
+  if (who.level === "some") return `${opens}: admins and ${who.named} more.`;
+  return `${opens}: admins only.`;
+}
 
 // The switch's chosen side, wherever it is on the page.
 export function focusCustomizeSwitch(): boolean {
@@ -199,7 +216,7 @@ export function focusCustomizeSwitch(): boolean {
 // banner, and the focus fell to the page with no ring anywhere. A toggle
 // that stays (Favorites' Customize) keeps it.
 // `onMyBoard`: on My board itself, which is arranged on My account.
-export function CustomizeBanner({ cards = false, forAdmins = false, onMyBoard = false }: { cards?: boolean; forAdmins?: boolean; onMyBoard?: boolean }) {
+export function CustomizeBanner({ cards = false, who = EVERYONE, onMyBoard = false }: { cards?: boolean; who?: Openers; onMyBoard?: boolean }) {
   const { on, set, canChoose } = useCustomize();
   const { canHide } = useMyDashboard();
   const ref = useRef<HTMLDivElement>(null);
@@ -233,12 +250,14 @@ export function CustomizeBanner({ cards = false, forAdmins = false, onMyBoard = 
     <div
       ref={ref}
       tabIndex={-1}
-      role="status"
+      data-customize-banner
       className="flex scroll-mt-20 flex-col gap-2 rounded-2xl border outline-offset-2 focus-visible:outline-2 focus-visible:outline-[color:var(--scene-from)] border-[color-mix(in_srgb,var(--accent-from)_45%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_12%,transparent)] py-2 pr-2 pl-4 text-sm has-[[data-customize-for]]:pl-2 md:flex-row md:items-center md:gap-3"
     >
-      <CustomizeSwitch forAdmins={forAdmins} />
+      <CustomizeSwitch who={who} />
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-        <span>
+        {/* What's heard as it opens: the bar whole, switch and all, was
+            read out each time (#1389's try-out). */}
+        <span role="status">
           <strong>Customizing.</strong>{" "}
           <span className="text-ink-60">
             {!canHide
@@ -252,7 +271,7 @@ export function CustomizeBanner({ cards = false, forAdmins = false, onMyBoard = 
                 arranged on My account, not by making it again (#1389's
                 try-out). */}
             {canChoose ? (
-              <> To move or resize cards for {forAdmins ? "admins" : "everyone"}, choose {forAdmins ? "For admins" : "For everyone"}.</>
+              <> To move or resize cards for {forWhom(who).whom}, choose {forWhom(who).label}.</>
             ) : onMyBoard ? (
               <>
                 {" "}To arrange My board, go to{" "}

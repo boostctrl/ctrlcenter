@@ -11,6 +11,7 @@ import { CustomizeToggle } from "./widgets/PhoneFavorites";
 import { FOLDS_KEY } from "./areaFolds";
 import { StatusProvider } from "./StatusProvider";
 import type { HomeData } from "@/lib/widgets/data";
+import type { Audience } from "@/lib/schema/audience";
 
 const router = vi.hoisted(() => ({ push: () => {}, refresh: () => {}, replace: () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/" }));
@@ -233,31 +234,39 @@ describe("Customize's two sides, for an admin", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", true);
   });
 
-  it("calls For everyone For admins on a private board, where only they see its changes", async () => {
+  // #1389's try-outs: For everyone wasn't true on a private board, nor For
+  // admins on one shared with members; and the editor's side said whom its
+  // changes were for only in the switch's words.
+  it.each<["public" | "private", Audience | undefined, string, string, string]>([
+    ["public", undefined, "For everyone", "Your changes here are for everyone who opens it, signed in or not.", "for everyone, choose For everyone"],
+    ["private", { members: true }, "For members", "Your changes here are for everyone who opens it: every signed-in account.", "for members, choose For members"],
+    ["private", { users: ["sam"], groups: ["family"] }, "For admins and 2 more", "Your changes here are for everyone who opens it: admins and 2 more.", "for admins and the 2 more who can open it, choose For admins and 2 more"],
+    ["private", undefined, "For admins", "Your changes here are for everyone who opens it: admins only.", "for admins, choose For admins"],
+  ])("names its other side for who opens a %s board (%o): %s", async (visibility, audience, label, line, banner) => {
     const user = userEvent.setup();
-    const board = (visibility: "public" | "private") => (
+    render(
       <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
         <EditModeProvider isAdmin>
           <CustomizeProvider>
             <Menu />
             <main>
-              <Dashboard boardId="lab" isHome={false} boards={[{ id: "lab", name: "Lab", visibility }]} widgets={[{ id: "notes-1", type: "notes", span: 24, hidden: false }]} data={DATA} />
+              <Dashboard boardId="lab" isHome={false} boards={[{ id: "lab", name: "Lab", visibility, audience }]} widgets={[{ id: "notes-1", type: "notes", span: 24, hidden: false }]} data={DATA} />
             </main>
           </CustomizeProvider>
         </EditModeProvider>
       </PrefsProvider>
     );
-    const { unmount } = render(board("private"));
     await choose(user, "Customize");
     const sides = () => within(screen.getByRole("group", { name: "Who sees your changes" })).getAllByRole("button").map((b) => b.textContent);
-    expect(sides()).toEqual(["Just for me", "For admins"]);
-    await user.click(screen.getByRole("button", { name: "For admins" }));
+    expect(sides()).toEqual(["Just for me", label]);
+    expect(screen.getByRole("status").textContent).toContain(`To move or resize cards ${banner}.`);
+    // What's heard is the sentence, not the switch with it.
+    expect(screen.getByRole("status").textContent).not.toMatch(/Just for me/);
+    expect(screen.queryByText(line)).toBeNull();
+    await user.click(screen.getByRole("button", { name: label }));
     expect(editor()).not.toBeNull();
-    expect(sides()).toEqual(["Just for me", "For admins"]);
-    unmount();
-    render(board("public"));
-    await choose(user, "Customize");
-    expect(sides()).toEqual(["Just for me", "For everyone"]);
+    expect(sides()).toEqual(["Just for me", label]);
+    screen.getByText(line);
   });
 
   it("lets the editor's Undo go once Customize is closed from Just for me", async () => {
@@ -354,7 +363,7 @@ describe("Customize (#794)", () => {
     const user = userEvent.setup();
     mount();
     await choose(user, "Customize");
-    const banner = screen.getByRole("status");
+    const banner = document.querySelector<HTMLElement>("[data-customize-banner]")!;
     expect(banner.textContent).toContain("Customizing.");
     expect(document.activeElement).toBe(banner);
     await user.click(within(banner).getByRole("button", { name: "Done" }));
@@ -371,15 +380,15 @@ describe("Customize (#794)", () => {
     const was = Element.prototype.getBoundingClientRect;
     const scroll = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function (how?: ScrollIntoViewOptions | boolean) {
-      if (this.getAttribute("role") === "status") asked.push(how);
+      if (this.hasAttribute("data-customize-banner")) asked.push(how);
     };
     Element.prototype.getBoundingClientRect = function () {
-      return this.getAttribute("role") === "status" ? ({ top: -400, bottom: -360 } as DOMRect) : was.call(this);
+      return this.hasAttribute("data-customize-banner") ? ({ top: -400, bottom: -360 } as DOMRect) : was.call(this);
     };
     try {
       mount();
       await choose(user, "Customize");
-      expect(document.activeElement).toBe(screen.getByRole("status"));
+      expect(document.activeElement).toBe(document.querySelector("[data-customize-banner]"));
       // Brought into view, whether or not a keyboard's ring would have
       // brought it (this file's matchMedia asks for reduced motion).
       expect(asked).toContainEqual({ block: "nearest", behavior: "auto" });

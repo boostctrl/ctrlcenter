@@ -18,11 +18,21 @@ import { buttonClasses } from "@/lib/buttons";
 import ViewAsVisitor from "./ViewAsVisitor";
 import { CARDS_GO_TOO, alsoTheirCards, deleteBoardTitle } from "./admin/boards/boardView";
 import type { SaveState } from "./admin/useAutosave";
+import type { Audience } from "@/lib/schema/audience";
+import { boardOpeners } from "@/lib/visibility";
+
+// A private board, as Boards & widgets sums up who opens it.
+function privateName(board: EditorBoard): string {
+  const who = boardOpeners({ ...board, visibility: "private" });
+  return who.level === "members" ? "Members" : who.level === "some" ? `Admins and ${who.named} more` : "Private";
+}
 
 export type EditorBoard = {
   id: string;
   name: string;
   visibility: "public" | "private";
+  // Who else opens a private one (#423), which the menu names it by.
+  audience?: Audience;
   // A gallery pack pinned as the board's theme (#337), by its key (#395) —
   // or by name, for a pin saved before keys were stored.
   theme?: string;
@@ -366,8 +376,11 @@ export default function BoardsMenu({
                 }
                 className={field}
               >
-                {/* Narrowest first, as every Who sees it runs (#1173). */}
-                <option value="private">Private</option>
+                {/* Narrowest first, as every Who sees it runs (#1173). A
+                    private board shared with members, or with some, is
+                    called that: it read Private (#1389's try-out). Who it's
+                    shared with is set in Boards & widgets. */}
+                <option value="private">{privateName(current)}</option>
                 <option value="public">Everyone</option>
               </select>
               {current.visibility === "private" && index === 0 && boards.length > 1 && (

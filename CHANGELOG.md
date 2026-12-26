@@ -21,7 +21,7 @@ and a new theme can start from a blank one.
 
 ### Changed
 
-- **One Customize on a board, saying whom a change is for** (#1389): an admin's has two sides, Just for me and For everyone (For admins on a private board), which is the board editor Edit this dashboard opened.
+- **One Customize on a board, saying whom a change is for** (#1389): an admin's has two sides, Just for me and For everyone (or For members, or For admins, as the board is shared), which is the board editor Edit this dashboard opened.
 
 ### Fixed
 

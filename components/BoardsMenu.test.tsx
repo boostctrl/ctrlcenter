@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { Audience } from "@/lib/schema/audience";
 
 const push = vi.fn();
 vi.mock("next/navigation", async (original) => ({
@@ -87,5 +88,26 @@ describe("BoardsMenu: a new board", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/b/home?edit=1"));
     // One request, so nothing's half done.
     expect(sent).toEqual([{ method: "DELETE", url: "/api/boards/lab?cards=own", body: null }]);
+  });
+});
+
+// #1389's try-out: a private board shared with members read Private, and
+// with no word of it anywhere else in the editor.
+describe("BoardsMenu: who can open the board", () => {
+  it.each<[Audience | undefined, string]>([
+    [undefined, "Private"],
+    [{ members: true }, "Members"],
+    [{ users: ["sam"], groups: ["family"] }, "Admins and 2 more"],
+  ])("names a private one shared with %o: %s", async (audience, name) => {
+    const user = userEvent.setup();
+    render(
+      <ConfirmProvider>
+        <BoardsMenu boards={[{ id: "lab", name: "Lab", visibility: "private", audience }]} currentId="lab" save="idle" />
+      </ConfirmProvider>
+    );
+    await user.click(screen.getByRole("button", { name: "Board: Lab" }));
+    const select = screen.getByRole("combobox", { name: "Who can open this board" }) as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toEqual([name, "Everyone"]);
+    expect(select.selectedOptions[0].textContent).toBe(name);
   });
 });

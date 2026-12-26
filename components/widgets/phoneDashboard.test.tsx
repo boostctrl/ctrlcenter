@@ -118,7 +118,7 @@ describe("the dashboard on a phone (#642)", () => {
     };
     // The banner above the screen's top.
     Element.prototype.getBoundingClientRect = function () {
-      return this.getAttribute("role") === "status" ? ({ top: -400, bottom: -360 } as DOMRect) : was.call(this);
+      return this.hasAttribute("data-customize-banner") ? ({ top: -400, bottom: -360 } as DOMRect) : was.call(this);
     };
     try {
       render(
@@ -128,7 +128,7 @@ describe("the dashboard on a phone (#642)", () => {
         </CustomizeProvider>
       );
       await user.click(screen.getAllByRole("button", { name: "Customize" })[0]);
-      expect(scrolled).toEqual([screen.getByRole("status")]);
+      expect(scrolled).toEqual([document.querySelector("[data-customize-banner]")]);
     } finally {
       Element.prototype.getBoundingClientRect = was;
       Element.prototype.scrollIntoView = scroll;
@@ -146,7 +146,7 @@ describe("the dashboard on a phone (#642)", () => {
       asked.push(how);
     };
     Element.prototype.getBoundingClientRect = function () {
-      return this.getAttribute("role") === "status" ? ({ top: -400, bottom: -360 } as DOMRect) : was.call(this);
+      return this.hasAttribute("data-customize-banner") ? ({ top: -400, bottom: -360 } as DOMRect) : was.call(this);
     };
     document.documentElement.dataset.motion = "off";
     try {
