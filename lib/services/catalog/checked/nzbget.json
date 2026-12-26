@@ -3,18 +3,21 @@
   "version": "26.3",
   "image": "ghcr.io/linuxserver/nzbget:latest",
   "on": "container",
-  "date": "2026-12-16",
-  "untried": [
-    "In the queue"
-  ],
+  "date": "2026-12-26",
+  "untried": [],
   "replies": {
+    "version": {
+      "version": "1.1",
+      "id": 1,
+      "result": "26.3"
+    },
     "status": {
       "version": "1.1",
       "id": 1,
       "result": {
-        "RemainingSizeLo": 0,
+        "RemainingSizeLo": 734003200,
         "RemainingSizeHi": 0,
-        "RemainingSizeMB": 0,
+        "RemainingSizeMB": 700,
         "ForcedSizeLo": 0,
         "ForcedSizeHi": 0,
         "ForcedSizeMB": 0,
@@ -37,7 +40,7 @@
         "AverageDownloadRateLo": 0,
         "AverageDownloadRateHi": 0,
         "DownloadLimit": 0,
-        "ThreadCount": 11,
+        "ThreadCount": 13,
         "ParJobCount": 0,
         "PostJobCount": 0,
         "UrlCount": 0,
@@ -62,7 +65,7 @@
         "TotalInterDiskSpaceLo": 0,
         "TotalInterDiskSpaceHi": 0,
         "TotalInterDiskSpaceMB": 0,
-        "ServerTime": 1797434327,
+        "ServerTime": 1798268273,
         "ResumeTime": 0,
         "FeedActive": false,
         "QueueScriptCount": 0,
@@ -77,7 +80,78 @@
     "groups": {
       "version": "1.1",
       "id": 1,
-      "result": []
+      "result": [
+        {
+          "FirstID": 1,
+          "LastID": 1,
+          "RemainingSizeLo": 734003200,
+          "RemainingSizeHi": 0,
+          "RemainingSizeMB": 700,
+          "PausedSizeLo": 0,
+          "PausedSizeHi": 0,
+          "PausedSizeMB": 0,
+          "RemainingFileCount": 1,
+          "RemainingParCount": 0,
+          "MinPriority": 0,
+          "MaxPriority": 0,
+          "ActiveDownloads": 0,
+          "Status": "QUEUED",
+          "NZBID": 1,
+          "NZBName": "sample",
+          "NZBNicename": "sample",
+          "Kind": "NZB",
+          "URL": "",
+          "NZBFilename": "sample.nzb",
+          "DestDir": "/downloads/intermediate/sample.#1",
+          "FinalDir": "",
+          "Category": "",
+          "ParStatus": "NONE",
+          "ExParStatus": "NONE",
+          "UnpackStatus": "NONE",
+          "MoveStatus": "NONE",
+          "ScriptStatus": "NONE",
+          "DeleteStatus": "NONE",
+          "MarkStatus": "NONE",
+          "UrlStatus": "NONE",
+          "FileSizeLo": 734003200,
+          "FileSizeHi": 0,
+          "FileSizeMB": 700,
+          "FileCount": 1,
+          "MinPostTime": 1700000000,
+          "MaxPostTime": 1700000000,
+          "TotalArticles": 1,
+          "SuccessArticles": 0,
+          "FailedArticles": 0,
+          "Health": 1000,
+          "CriticalHealth": 1000,
+          "DupeKey": "",
+          "DupeScore": 0,
+          "DupeMode": "SCORE",
+          "Deleted": false,
+          "DownloadedSizeLo": 0,
+          "DownloadedSizeHi": 0,
+          "DownloadedSizeMB": 0,
+          "DownloadTimeSec": 0,
+          "PostTotalTimeSec": 0,
+          "ParTimeSec": 0,
+          "RepairTimeSec": 0,
+          "UnpackTimeSec": 0,
+          "MessageCount": 2,
+          "ExtraParBlocks": 0,
+          "Parameters": [
+            {
+              "Name": "*Unpack:",
+              "Value": "yes"
+            }
+          ],
+          "ScriptStatuses": [],
+          "ServerStats": [],
+          "PostInfoText": "NONE",
+          "PostStageProgress": -641596623,
+          "PostStageTimeSec": 0,
+          "Log": []
+        }
+      ]
     }
   }
 }

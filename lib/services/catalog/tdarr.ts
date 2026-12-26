@@ -1,8 +1,7 @@
 // Tdarr (#1131): its server's API. Open unless its sign-in is on (Tdarr
-// 3's default), when it takes one of its API keys in a header. Checked:
-// with sign-in on it reads `x-api-key` ("Invalid API key") and refuses a
-// request without one (401); a valid key's answer isn't, as a key is made
-// only in its own UI (#1125). The recording is of Tdarr with sign-in off.
+// 3's default), when it takes one of its API keys in a header. Checked with
+// sign-in on (#1368): its figures want the key (401 without one, or with a
+// wrong one), but its status is answered to anyone.
 import { defineLite } from "./schema";
 
 export const tdarr = defineLite({
@@ -28,7 +27,7 @@ export const tdarr = defineLite({
       body: { data: { collection: "StatisticsJSONDB", mode: "getById", docID: "statistics", obj: {} } },
     },
   },
-  probe: { from: "status", expect: "$.version", version: "$.version" },
+  probe: { from: "status", expect: "$.version", version: "$.version", signedIn: "stats" },
   fields: [
     { label: "Transcoded", from: "stats", path: "$.totalTranscodeCount", format: "compact" },
     { label: "Health checked", from: "stats", path: "$.totalHealthCheckCount", format: "compact" },

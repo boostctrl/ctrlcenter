@@ -202,6 +202,7 @@ here.
 - **Small buttons are as tall on a tablet as on a phone** (#1340): the admin's Upload, Rename, Delete and others were 30px for a finger, and the choices in a row beside a setting no taller.
 - **A long word or address in a note stays in its card** (#1381). It ran out of it, and the page scrolled sideways.
 - **An outage says which HTTP error caused it** (#1343), as it did a timeout, to admins in an app's list of outages.
+- **Tdarr's Test connection notices a missing or wrong key** (#1368). With Tdarr's sign-in on it passed, and the card then couldn't be read.
 
 ### Security
 

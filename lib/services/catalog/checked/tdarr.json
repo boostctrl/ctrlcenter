@@ -1,17 +1,17 @@
 {
   "service": "tdarr",
-  "version": "3.13.00",
+  "version": "3.14.00",
   "image": "ghcr.io/haveagitgat/tdarr:latest",
   "on": "container",
-  "date": "2026-12-16",
+  "date": "2026-12-26",
   "untried": [],
   "replies": {
     "status": {
       "status": "good",
       "isProduction": true,
       "os": "linux",
-      "version": "3.13.00",
-      "buildDate": "2026_12_14T08_04_02z",
+      "version": "3.14.00",
+      "buildDate": "2026_12_17T08_49_01z",
       "uptime": 2,
       "serverEngine": "rust"
     },

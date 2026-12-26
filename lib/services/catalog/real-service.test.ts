@@ -35,6 +35,11 @@ describe.skipIf(!id)("a catalogue service, run for real", () => {
     const snapshot = mapLiteSnapshot(def, replies, liteRateBook("real"));
     console.log(`REAL ${JSON.stringify({ probe, snapshot })}`);
     expect(probe.ok, JSON.stringify(probe)).toBe(true);
+    // A wrong key, or password, is told apart from the right one (#1368).
+    if ((cfg.apiKey || cfg.password) && !process.env.REAL_OPEN) {
+      const wrong = await probeLite(id!, { ...cfg, id: "wrong", apiKey: cfg.apiKey && `${cfg.apiKey.slice(0, -4)}0000`, password: cfg.password && "not-the-password" });
+      expect(wrong.ok, `Test connection passes with a wrong ${cfg.apiKey ? "key" : "password"}: ${JSON.stringify(wrong)}`).toBe(false);
+    }
     for (const [name, reply] of Object.entries(replies)) expect(reply, `${name} answered nothing`).not.toBeUndefined();
     // Each path's fixed part is in what it answered; what a `*` met empty
     // wasn't tried, and is said so.

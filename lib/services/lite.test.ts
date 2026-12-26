@@ -265,6 +265,24 @@ describe("requests", () => {
     await expect(run(d)).rejects.toThrow("Is the URL an Immich?");
   });
 
+  // #1368: Tdarr gives its status to anyone, so a wrong key passed.
+  it("probes what wants the key too, where the service answers the rest to anyone", async () => {
+    const saved = LITE_CATALOG.immich;
+    LITE_CATALOG.immich = def({
+      label: "Immich",
+      requests: { main: { path: "/api/stats" }, who: { path: "/api/who" } },
+      probe: { from: "who", expect: "$.v", version: "$.v", signedIn: "main" },
+    });
+    try {
+      answer = (call) => (call.url.endsWith("/who") ? ok({ v: "1.2.3" }) : new Response("", { status: 401 }));
+      expect((await probeLite("immich", cfg)).ok).toBe(false);
+      answer = (call) => ok(call.url.endsWith("/who") ? { v: "1.2.3" } : { n: 1 });
+      expect(await probeLite("immich", cfg)).toEqual({ ok: true, detail: "Immich 1.2.3" });
+    } finally {
+      LITE_CATALOG.immich = saved;
+    }
+  });
+
   it("probes with a fresh sign-in, names the version, and asks whether it's the right service", async () => {
     const saved = LITE_CATALOG.immich;
     LITE_CATALOG.immich = def({ label: "Immich" });

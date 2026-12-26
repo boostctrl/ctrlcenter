@@ -130,7 +130,7 @@ export const RECIPES = {
     ready: "/api/4/status",
     env: { GLANCES_OPT: "-w --disable-webui" },
     // No password set: it takes any sign-in, as the definition allows.
-    setup: () => ({ user: "glances", pass: PASS }),
+    setup: () => ({ user: "glances", pass: PASS, open: true }),
   },
   pihole: {
     image: "ghcr.io/pi-hole/pihole:latest",
@@ -194,6 +194,7 @@ async function fromFile(name, command) {
 const basic = (user, pass) => ({ Authorization: `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}` });
 
 // The nine added in #1131.
+const TDARR_KEY = "tapi_ctrlcentercheck";
 Object.assign(RECIPES, {
   sabnzbd: {
     image: "ghcr.io/linuxserver/sabnzbd:latest",
@@ -206,7 +207,14 @@ Object.assign(RECIPES, {
     port: 6789,
     ready: "/",
     env: { NZBGET_USER: "ctrlcenter", NZBGET_PASS: PASS },
-    setup: () => ({ user: "ctrlcenter", pass: PASS }),
+    // An NZB, which stays in its queue as no news server is set (#1368).
+    setup: async (_, url) => {
+      const nzb = `<?xml version="1.0" encoding="UTF-8"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="ctrlcenter" date="1700000000" subject="&quot;sample.bin&quot; yEnc (1/1)"><groups><group>alt.binaries.test</group></groups><segments><segment bytes="734003200" number="1">sample@ctrlcenter</segment></segments></file></nzb>`;
+      const params = ["sample.nzb", Buffer.from(nzb).toString("base64"), "", 0, false, false, "", 0, "SCORE", []];
+      const made = await post(`${url}/jsonrpc`, { method: "append", params }, basic("ctrlcenter", PASS));
+      if (!(made.result > 0)) throw new Error(`NZBGet's append: ${JSON.stringify(made)}`);
+      return { user: "ctrlcenter", pass: PASS };
+    },
   },
   bazarr: {
     image: "ghcr.io/linuxserver/bazarr:latest",
@@ -237,9 +245,14 @@ Object.assign(RECIPES, {
     image: "ghcr.io/haveagitgat/tdarr:latest",
     port: 8265,
     ready: "/api/v2/status",
-    // Its sign-in off, as the definition takes it without a key.
-    env: { internalNode: "false", auth: "false" },
-    setup: () => ({}),
+    // Its sign-in on, its default (#1368), with the API key it's given to
+    // start with.
+    env: { internalNode: "false", auth: "true", authSecretKey: "ctrlcenter-check", seededApiKey: TDARR_KEY },
+    setup: async (_, url) => {
+      const none = await fetch(`${url}/api/v2/cruddb`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      if (none.status !== 401) throw new Error(`Tdarr let a request without a key in (HTTP ${none.status}): its sign-in isn't on`);
+      return { key: TDARR_KEY };
+    },
   },
   syncthing: {
     image: "ghcr.io/linuxserver/syncthing:latest",
@@ -1249,6 +1262,8 @@ async function main(args) {
         REAL_KEY: login.key ?? "",
         REAL_USER: login.user ?? "",
         REAL_PASS: login.pass ?? "",
+        // One set up to take any sign-in, so a wrong one isn't refused.
+        REAL_OPEN: login.open ? "1" : "",
         REAL_IMAGE: recipe.image,
         // What the service or its image says it is, for a service whose
         // answers don't say (linuxserver's build suffix left off).

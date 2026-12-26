@@ -256,11 +256,14 @@ export const liteDefinitionSchema = z
     requests: z.record(z.string(), request),
     // What Test connection reads, and where in it the version is. From a
     // Prometheus reply, `expect` is a metric it must report, and `version`
-    // a label of one (node_exporter_build_info's `version`).
+    // a label of one (node_exporter_build_info's `version`). `signedIn`:
+    // another request that must be answered too, where the service answers
+    // `from` to anyone, a wrong key's owner included (Tdarr's status, #1368).
     probe: z.object({
       from: z.string(),
       expect: z.union([jsonPath, z.array(jsonPath).min(1).max(3), metricSelector]),
       version: z.union([jsonPath, z.object({ metric: metricSelector, label: z.string().min(1) })]).optional(),
+      signedIn: z.string().optional(),
     }),
     // Up to five, the first the tile's headline: its card shows that and
     // three lines, and a fifth is read beside it (Emby's paused streams,
@@ -274,6 +277,7 @@ export const liteDefinitionSchema = z
       if (!names.has(from)) ctx.addIssue({ code: "custom", message: `no request named "${from}"`, path });
     };
     check(d.probe.from, ["probe", "from"]);
+    if (d.probe.signedIn !== undefined) check(d.probe.signedIn, ["probe", "signedIn"]);
     d.fields.forEach((f, i) => check(f.from, ["fields", i, "from"]));
     d.fields.forEach((f, i) => {
       if (f.of !== undefined && !d.fields.some((w) => w !== f && w.label === f.of)) {

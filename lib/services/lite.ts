@@ -854,6 +854,7 @@ export async function probeLite(type: LiteServiceId, cfg: LiteConfig): Promise<P
       if (readMeasure(probeMeasure(def, "p"), { p: data }) === undefined) {
         throw new ServiceError(notTheService(def) + foundInstead(type, def, data));
       }
+      if (def.probe.signedIn) await fetchRequest(def, cfg, def.probe.signedIn, holder);
       const version = probeVersion(def, data);
       // Without a tag's "v", as the others read: "autobrr 1.93.0".
       return typeof version === "string" && version !== "" ? `${def.label} ${version.replace(/^v(?=\d)/, "").slice(0, 32)}` : def.label;
