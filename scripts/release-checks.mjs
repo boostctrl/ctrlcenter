@@ -9,8 +9,11 @@
 //   entry's issue, as the maintainer's account, in a comment that opens
 //   "Tried". An issue added to an entry later is a change of its own, tried
 //   since it was added (#961);
-// - none landed in the 24 hours before the release. Fixes may. Only the
-//   maintainer can set this aside, for one week's release: SUSPENDED below.
+// - none landed in the 24 hours before the release. Fixes may, and so may
+//   what the week's candidate showed was needed (the maintainer,
+//   2026-12-26): a feature after the candidate whose issues are in the
+//   week's milestone. Only the maintainer can set the rest aside, for one
+//   week's release: SUSPENDED below.
 //
 //   node scripts/release-checks.mjs [X.Y.Z] [--at <when>]
 //
@@ -93,7 +96,10 @@ export function plan(direction, at) {
         .filter((d) => d.getUTCDate() === Number(date) && WEEKDAYS[d.getUTCDay()] === weekday)
         .sort((a, b) => Math.abs(a.getTime() - at) - Math.abs(b.getTime() - at));
       if (days.length === 0) continue;
-      releases.push({ kind, version, day: days[0].toISOString().slice(0, 10), byHand: /\bby hand\b/.test(said), out: /\(out\b/.test(said), text: item });
+      // The week's theme, the bold opening of what's in it, which names its
+      // milestone until it's renamed for the release.
+      const theme = /\*\*(.+?)\*\*/.exec(cells[column + 1] ?? "")?.[1].replace(/[.:]+$/, "") ?? "";
+      releases.push({ kind, version, day: days[0].toISOString().slice(0, 10), byHand: /\bby hand\b/.test(said), out: /\(out\b/.test(said), text: item, theme });
     }
   }
   return releases;
@@ -171,6 +177,23 @@ export function late(now, then) {
 export function addedSince(feature, then) {
   const named = new Set(then.flatMap((t) => t.issues));
   return feature.issues.filter((n) => !named.has(n));
+}
+
+// Whether a milestone is `version`'s: named for it ("3.9.0", or "3.7.1: the
+// bug backlog", as the Release workflow finds it to close it), or for its
+// week's theme in the plan, as it's named until the release.
+export const weeksMilestone = (title, version, themes = []) =>
+  !!title && (title === version || title.startsWith(`${version}:`) || themes.includes(title));
+
+// Whether a late feature was added for the week's candidate, which the 24
+// hours don't hold back (the maintainer, 2026-12-26): what the candidate
+// showed was needed goes into the final, unless it's unrelated to the
+// week's work. It came after a candidate of the version, its entry under
+// Unreleased, and each issue it brought is in the version's milestone.
+// `milestoneOf` gives an issue's milestone's title.
+/** @param {{ candidate: boolean, unreleased: boolean, issues: number[], milestoneOf: (n: number) => string, version: string, themes?: string[] }} o */
+export function forCandidate({ candidate, unreleased, issues, milestoneOf, version, themes }) {
+  return candidate && unreleased && issues.length > 0 && issues.every((n) => weeksMilestone(milestoneOf(n), version, themes));
 }
 
 // Whether a comment is a try-out's result: by the maintainer's account, since
@@ -251,6 +274,13 @@ function comments(issue) {
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }
   );
   return out.split("\n").filter(Boolean).map((line) => JSON.parse(line));
+}
+
+function milestoneOf(issue) {
+  return execFileSync("gh", ["api", `repos/${REPO}/issues/${issue}`, "--jq", ".milestone.title // \"\""], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
 }
 
 // Whether the plan has the release run cut this release on the day (#1010).
@@ -343,11 +373,11 @@ function main(args) {
   }
   const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
   const first = version && !version.includes("-") ? checkCandidate(version, at, changelog) : 0;
-  return checkFeatures(changelog, at) | first;
+  return checkFeatures(changelog, at, version) | first;
 }
 
 // Whether each feature has been tried, and had a day (#848).
-function checkFeatures(changelog, at) {
+function checkFeatures(changelog, at, version = "") {
   const now = features(changelog, { candidates: true });
   if (now.length === 0) {
     console.log("Features to check: none.");
@@ -359,6 +389,11 @@ function checkFeatures(changelog, at) {
   const commit = suspended ? "" : git("rev-list", "-1", "--first-parent", `--before=${cutoff}`, "HEAD");
   const then = commit ? features(git("show", `${commit}:CHANGELOG.md`), { candidates: true }) : [];
   const tooLate = new Set(suspended ? [] : late(now, then));
+  // A final's candidate, and its week's milestone, for what was added for it.
+  const final = /^\d+\.\d+\.\d+$/.test(version) ? version : "";
+  const candidate = !!final && git("tag", "-l", `v${final}-rc.*`) !== "";
+  const unreleased = new Set(features(changelog).map((f) => f.name));
+  const themes = final ? readPlan(at).filter((r) => r.version === final || r.version.startsWith(`${final}-`)).map((r) => r.theme).filter(Boolean) : [];
   // Since the last release that wasn't a candidate, nor only fixes: one of
   // those is merged into develop, so it isn't a first parent (#853).
   const last = git("describe", "--first-parent", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "*-*");
@@ -378,11 +413,19 @@ function checkFeatures(changelog, at) {
   console.log(`Features to check (${now.length}):`);
   for (const f of now) {
     const problems = [];
+    const notes = [];
     if (tooLate.has(f)) {
       const added = addedSince(f, then);
       // An entry that was there, given an issue since (#1090).
       const was = then.some((t) => t.name === f.name || t.issues.some((n) => f.issues.includes(n)));
-      problems.push(
+      let forIt = false;
+      try {
+        forIt = forCandidate({ candidate, unreleased: unreleased.has(f.name), issues: was ? added : f.issues, milestoneOf, version: final, themes });
+      } catch {
+        notes.push("couldn't ask GitHub for its issues' milestone");
+      }
+      if (forIt) notes.push("landed after the candidate, for it: its issues are in the week's milestone");
+      else problems.push(
         was && added.length > 0
           ? `${added.map((n) => `#${n}`).join(", ")} joined it in the last 24 hours before the release`
           : "landed in the last 24 hours before the release"
@@ -405,7 +448,7 @@ function checkFeatures(changelog, at) {
     }
     if (problems.length > 0) missing++;
     console.log(`  ${problems.length > 0 ? "✋" : "✓"} ${f.name} (${f.issues.map((n) => `#${n}`).join(", ") || "no issue"})`);
-    for (const p of problems) console.log(`      ${p}`);
+    for (const p of [...notes, ...problems]) console.log(`      ${p}`);
   }
   return missing > 0 ? 1 : 0;
 }

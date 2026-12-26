@@ -10,8 +10,9 @@ the steps that get dropped at the end of a long, complex task.
 
 1. **Branch.** You're on `develop`. Never commit to `main` — it only advances
    by fast-forward at release time. From Saturday at 10:23 in New York until
-   Sunday's release is out, a new or changed feature waits on a branch
-   (CLAUDE.md, Releases).
+   Sunday's release is out, a new or changed feature waits on a branch,
+   unless the week's candidate showed it's needed and its issue is in the
+   week's milestone (CLAUDE.md, Releases).
 2. **Quality gate.** `npm run lint && npm run typecheck && npm test &&
    npm run build && npm run smoke` — identical to CI, so a local pass means a
    green push. In a cloud run, whose machine takes 16 minutes over the

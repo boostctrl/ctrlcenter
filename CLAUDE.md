@@ -228,6 +228,12 @@ Step-by-step recipes for this repo's mistake-prone workflows live in
   finished in between waits on a branch. Only the maintainer sets this
   aside, for one week's release at a time (`SUSPENDED` in
   `scripts/release-checks.mjs`; 3.7.0's was).
+- **What the candidate shows is needed goes in** (the maintainer,
+  2026-12-26). A candidate is there partly to find what the final still
+  needs, so a fix or an addition it shows is needed is exempt from the 24
+  hours, unless it's unrelated to the week's work. Its issue goes in the
+  week's milestone, which is how `scripts/release-checks.mjs` tells, and
+  it's tried before the final like any other feature.
 - **Every new or changed feature is tried first** (the same day): the try-out
   skill, by an agent with only the release note and the running app. No
   result, no release.

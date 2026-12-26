@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { features } from "../scripts/changelog.mjs";
-import { addedSince, isResult, joined, late, suspension, untried } from "../scripts/release-checks.mjs";
+import { addedSince, forCandidate, isResult, joined, late, suspension, untried, weeksMilestone } from "../scripts/release-checks.mjs";
 
 // What a release asks of the features in it (#848): scripts/release-checks.mjs.
 const CHANGELOG = `# Changelog
@@ -97,6 +97,38 @@ describe("the 24-hour rule, set aside (#848)", () => {
 
   it("holds for next week's release as recorded", () => {
     expect(suspension(Date.parse("2026-12-20T10:23:00-05:00"))).toBeUndefined();
+  });
+});
+
+describe("what the week's candidate showed was needed (the maintainer, 2026-12-26)", () => {
+  const milestones: Record<number, string> = { 1389: "Theming and the board editor", 1390: "3.9.0", 1391: "Permission sets and the cleanup", 1392: "" };
+  const asked = (issues: number[], more: { candidate?: boolean; unreleased?: boolean } = {}) =>
+    forCandidate({ candidate: true, unreleased: true, issues, milestoneOf: (n: number) => milestones[n] ?? "", version: "3.9.0", themes: ["Theming and the board editor"], ...more });
+
+  it("finds the week's milestone by the version, or by the week's theme before it's renamed", () => {
+    expect(weeksMilestone("3.9.0", "3.9.0")).toBe(true);
+    expect(weeksMilestone("3.7.1: the bug backlog", "3.7.1")).toBe(true);
+    expect(weeksMilestone("Theming and the board editor", "3.9.0", ["Theming and the board editor"])).toBe(true);
+    expect(weeksMilestone("3.9.1", "3.9.0")).toBe(false);
+    expect(weeksMilestone("3.9.0-ish", "3.9.0")).toBe(false);
+    expect(weeksMilestone("", "3.9.0", [""])).toBe(false);
+  });
+
+  it("lets in a feature added after the candidate, for it, in the week's milestone", () => {
+    expect(asked([1389])).toBe(true);
+    expect(asked([1389, 1390])).toBe(true);
+  });
+
+  it("holds back one unrelated to the week: another week's issue, or none", () => {
+    expect(asked([1391])).toBe(false);
+    expect(asked([1389, 1391])).toBe(false);
+    expect(asked([1392])).toBe(false);
+    expect(asked([])).toBe(false);
+  });
+
+  it("holds back one with no candidate out, or that the candidate already had", () => {
+    expect(asked([1389], { candidate: false })).toBe(false);
+    expect(asked([1389], { unreleased: false })).toBe(false);
   });
 });
 

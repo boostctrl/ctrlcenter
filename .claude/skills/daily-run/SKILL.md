@@ -298,7 +298,9 @@ no tracker, the order the table names them), and for each:
 (`node scripts/release-checks.mjs` lists it), so there's time to fix what that
 finds. **Saturday's run lands no new or changed feature after 10:00 in New
 York**: what lands in the 24 hours before Sunday's 10:23 release isn't in it
-(CLAUDE.md, Releases). Fixes, tests and docs still land.
+(CLAUDE.md, Releases). Fixes, tests and docs still land, and so does what
+the week's candidate showed is needed, its issue in the week's milestone,
+tried before Sunday.
 
 Land each change as it's finished: a run can be cut off, and a change left
 uncommitted is lost. Before each push, `node scripts/claims.mjs --pulls`

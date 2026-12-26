@@ -129,6 +129,10 @@ describe("the plan in DIRECTION.md (#1010)", () => {
     ]);
   });
 
+  it("carries its week's theme, which names the milestone until the release (2026-12-26)", () => {
+    expect(releases.map((r) => r.theme)).toEqual(["Integrations", "Integrations", "", "", "", "", ""]);
+  });
+
   it("goes for the release it plans that day in New York", () => {
     expect(verdict("3.8.0", "2026-12-20T10:23:00-05:00")).toEqual({ go: true, why: '"final 3.8.0, Sun Dec 20"' });
     // Late on the Sunday in New York is already Monday in UTC.
