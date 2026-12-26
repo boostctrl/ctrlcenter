@@ -1515,7 +1515,7 @@ export function EditToolbar({
       aria-label="Layout editor"
       data-editor-keep
       data-editor-bar
-      className="fixed inset-x-0 bottom-0 z-[45] flex flex-col gap-2 border-t border-fg/10 bg-[var(--background)]/90 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur-xl lg:inset-x-auto lg:bottom-5 lg:left-[calc(50%-var(--editor-panel,0px)/2)] lg:w-max lg:max-w-[calc(100vw-2rem-var(--editor-panel,0px))] lg:-translate-x-1/2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-center lg:gap-x-3 lg:gap-y-1 lg:rounded-full lg:border lg:py-2 lg:pr-2 lg:pl-4"
+      className="fixed inset-x-0 bottom-0 z-[45] flex flex-col gap-2 border-t border-fg/10 bg-[var(--background)] px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur-xl lg:bg-[var(--background)]/90 lg:inset-x-auto lg:bottom-5 lg:left-[calc(50%-var(--editor-panel,0px)/2)] lg:w-max lg:max-w-[calc(100vw-2rem-var(--editor-panel,0px))] lg:-translate-x-1/2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-center lg:gap-x-3 lg:gap-y-1 lg:rounded-full lg:border lg:py-2 lg:pr-2 lg:pl-4"
     >
       {elsewhere && (
         <div

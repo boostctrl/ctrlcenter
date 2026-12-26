@@ -20,6 +20,10 @@ here.
 
 - **One Customize on a board, saying whom a change is for** (#1389): an admin's has two sides, Just for me and For everyone, which is the board editor Edit this dashboard opened.
 
+### Fixed
+
+- **The board editor's bar on a phone** no longer shows the tab bar's words through it.
+
 ## [3.9.0-rc.1] - 2026-12-26
 
 This week is about how CtrlCenter looks and how its boards are made. Themes
