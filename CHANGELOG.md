@@ -12,6 +12,9 @@ here.
 
 ## [Unreleased]
 
+Customize on a board is one now, with a switch saying whom a change is for,
+and a new theme can start from a blank one.
+
 ### Added
 
 - **Start a theme from a blank one** (#1390): *New theme*, under Your themes on My account → Look, opens the editor on Mono's grays, Flat cards and no scene. Admin → Themes' New theme starts from it too.
