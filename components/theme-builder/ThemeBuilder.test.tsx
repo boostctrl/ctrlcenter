@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { ACCOUNT_MARK_KEY } from "@/lib/account-prefs-keys";
 import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
@@ -1930,6 +1931,28 @@ describe("ThemeBuilder: New theme (#1390)", () => {
     (await ask()).getByText("Discard the new theme?");
     await user.click((await ask()).getByRole("button", { name: "Discard it" }));
     expect(mariana().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  // Its review: kept in the browser, it was opened for another account
+  // signed in there, whose Close put the first one's look on theirs; and
+  // the welcome, or Look in another tab, let it go while it was open.
+  it("is opened again for the account it's of alone, and no other page lets it go", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(ACCOUNT_MARK_KEY, "sam");
+    const first = mount();
+    await user.click(newTheme());
+    first.unmount();
+    localStorage.setItem(ACCOUNT_MARK_KEY, "alex");
+    const other = mount();
+    await waitFor(() => expect(newTheme()).toBeTruthy());
+    expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+    other.unmount();
+    localStorage.setItem(ACCOUNT_MARK_KEY, "sam");
+    const welcome = mount("packs");
+    await waitFor(() => expect(site()).toBeTruthy());
+    welcome.unmount();
+    mount();
+    await screen.findByRole("region", { name: /^Editing My theme/ });
   });
 
   it("isn't opened again once it's closed, saved or put away", async () => {

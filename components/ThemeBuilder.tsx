@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DENSITIES, isRenewed, newParts, packBefore, packDesign, packKey, packScene, roleBefore, uniquePackName, type ThemePack, type VisitorTheming } from "@/lib/theme";
 import type { SiteThemeTile } from "@/lib/site-theme";
 import { THEME_NAME_MAX, type CustomTheme, type Promote } from "@/lib/prefs";
+import { ACCOUNT_MARK_KEY } from "@/lib/account-prefs-keys";
 import { buttonClasses } from "@/lib/buttons";
 import { DESIGN_NAMES } from "./theme-builder/constants";
 import { useThemeDraft, type KeptLook, type ThemeDraft } from "./theme-builder/useThemeDraft";
@@ -37,25 +38,44 @@ const tileKey = (o: Open) => (o.kind === "pack" ? `pack:${o.key}` : o.kind === "
 // A new theme being made (#1390), kept in this browser while its editor is
 // open: after a look at the dashboard, a reload or the tab closed, its
 // editor was shut, and what it replaced couldn't be had back (its
-// try-outs). It's opened again only where a look still has it on, so
-// another account signed in here, whose look it isn't, lets it go.
+// try-outs). Kept with whose it is, the account signed in here (or none),
+// and which tab's page keeps it. It's opened again for that account alone,
+// where a look still has it on: another's Close put back the first one's
+// look on theirs. And only the page that keeps it lets it go: Look open in
+// another tab, or the welcome, let it go while it was open here (its
+// review).
 type Fresh = Extract<Open, { kind: "new" }>;
+type KeptFresh = { o: Fresh; tab: string; whose: string | null };
 const FRESH_KEY = "ctrlcenter:new-theme";
-function keepFresh(o: Fresh | null) {
+function signedInHere(): string | null {
   try {
-    if (o) window.localStorage.setItem(FRESH_KEY, JSON.stringify(o));
-    else window.localStorage.removeItem(FRESH_KEY);
+    return window.localStorage.getItem(ACCOUNT_MARK_KEY);
+  } catch {
+    return null;
+  }
+}
+function readFresh(): KeptFresh | null {
+  try {
+    const k = JSON.parse(window.localStorage.getItem(FRESH_KEY) ?? "null") as KeptFresh | null;
+    return k?.o?.kind === "new" && typeof k.tab === "string" ? k : null;
+  } catch {
+    return null;
+  }
+}
+function keepFresh(o: Fresh, tab: string) {
+  try {
+    window.localStorage.setItem(FRESH_KEY, JSON.stringify({ o, tab, whose: signedInHere() } satisfies KeptFresh));
   } catch {
     // Not kept: coming back, it's a look of your own, as before.
   }
 }
-function takeFresh(): Fresh | null {
+// Let go by the page that keeps it, or by any, given none.
+function dropFresh(tab: string | null) {
+  const k = readFresh();
+  if (!k || (tab !== null && k.tab !== tab)) return;
   try {
-    const o = JSON.parse(window.localStorage.getItem(FRESH_KEY) ?? "null") as Fresh | null;
-    return o?.kind === "new" ? o : null;
-  } catch {
-    return null;
-  }
+    window.localStorage.removeItem(FRESH_KEY);
+  } catch {}
 }
 const BOTH: readonly Mode[] = ["dark", "light"];
 // What Edit opens for a look: the theme it is, or was made from.
@@ -125,19 +145,24 @@ export default function ThemeBuilder({
   const { editMode, customThemes } = d;
   const [open, setOpen] = useState<Open | null>(null);
   // Back to a new theme left open, where a look still has it on, once the
-  // look's known; and from then on, kept while it's open.
+  // look's known; and from then on, kept by this page while it's open.
+  const [pageId] = useState(() => Math.random().toString(36).slice(2));
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     if (!d.hydrated || restored) return;
-    const fresh = packsOnly ? null : takeFresh();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRestored(true);
-    if (fresh && BOTH.some(d.isNew)) setOpen(fresh);
-    else keepFresh(null);
+    const kept = packsOnly ? null : readFresh();
+    if (!kept || kept.whose !== signedInHere()) return;
+    if (BOTH.some(d.isNew)) setOpen(kept.o);
+    // Its look isn't a new theme any more: saved or let go elsewhere.
+    else dropFresh(null);
   }, [d.hydrated, restored, packsOnly, d.isNew]);
   useEffect(() => {
-    if (restored) keepFresh(open?.kind === "new" ? open : null);
-  }, [restored, open]);
+    if (!restored) return;
+    if (open?.kind === "new") keepFresh(open, pageId);
+    else dropFresh(pageId);
+  }, [restored, open, pageId]);
   // The browser asks before a reload, or the tab's closing, leaves it on
   // unsaved, as the board editor does: the new theme is the look on every
   // device until it's saved or let go (its second try-out).
