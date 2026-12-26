@@ -737,6 +737,12 @@ const idOf = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v 
 // A title as two *arrs may write it differently: case and spacing aside.
 const titleKey = (title: string) => title.toLowerCase().replace(/\s+/g, " ");
 
+// A show's TVDB identity works across Sonarr instances. Local series ids do not.
+export function episodeSeries(title: string, year: unknown, tvdbId: unknown): string {
+  const tvdb = idOf(tvdbId);
+  return tvdb ? `tvdb:${tvdb}` : `title:${titleKey(title)}\n${yearOf(year) ?? ""}`;
+}
+
 export function mapSonarrComing(raw: unknown): ArrComingItem[] {
   const list = Array.isArray(raw)
     ? (raw as (RawCalendarEpisode & { id?: unknown; seriesId?: unknown; series?: RawSeries & { id?: unknown; year?: unknown; images?: unknown; tvdbId?: unknown } })[])
@@ -751,8 +757,7 @@ export function mapSonarrComing(raw: unknown): ArrComingItem[] {
       // Sonarr calls an episode without a name yet "TBA".
       const title = /^tba$/i.test(text(e.title)) ? "" : text(e.title);
       const at = toMs(e.airDateUtc);
-      const tvdb = idOf(e.series?.tvdbId);
-      const series = tvdb ? `tvdb:${tvdb}` : `title:${titleKey(name)}\n${year ?? ""}`;
+      const series = episodeSeries(name, year, e.series?.tvdbId);
       return [
         {
           id,

@@ -1,19 +1,23 @@
 // What Sonarr and Radarr have coming, for the calendar page (#839): episodes
 // by when they air, and a movie's releases by date. On the terms agreed for
 // what the integrations show the household (#840, 2026-12-06): read only,
-// and nothing that names a server. So a release here is a title, a few
-// words about it and a date, and no more: no address, no path, no id, no
-// poster, no link into the service. The page decides who sees them
+// and nothing that names a server. The series key stays on the server.
+// A viewer gets no address, path, service id, poster or link into the
+// service. The page decides who sees the releases
 // (lib/calendar-page-load.ts); this only reads. Server-side only.
 
 import { globalSingleton } from "../singleton";
 import { swrCache } from "../swr-cache";
 import { DAY_MS } from "../calendar";
 import { serviceBase, serviceRequest, parseJson, throwForStatus } from "./http";
-import type { ArrConfig, ArrKind } from "./arr";
+import { episodeSeries, type ArrConfig, type ArrKind } from "./arr";
 
 export type ArrRelease = {
   kind: "episode" | "movie";
+  // Only the loader uses this key to recognise the same show across feeds.
+  series?: string;
+  season?: number;
+  episode?: number;
   // The series or the movie.
   title: string;
   // "S02E03 · The episode's name", or "Digital release".
@@ -41,7 +45,7 @@ type RawEpisode = {
   seasonNumber?: unknown;
   episodeNumber?: unknown;
   title?: unknown;
-  series?: { title?: unknown };
+  series?: { title?: unknown; year?: unknown; tvdbId?: unknown };
 };
 type RawMovie = { title?: unknown; inCinemas?: unknown; digitalRelease?: unknown; physicalRelease?: unknown };
 
@@ -60,11 +64,15 @@ export function mapEpisodes(raw: unknown, from: number, to: number): ArrRelease[
     const at = instant(e?.airDateUtc);
     const title = text(e?.series?.title);
     if (at === null || at < from || at > to || !title) continue;
-    const code =
-      typeof e.seasonNumber === "number" && typeof e.episodeNumber === "number" ? `S${pad2(e.seasonNumber)}E${pad2(e.episodeNumber)}` : "";
+    const numbers =
+      typeof e.seasonNumber === "number" && typeof e.episodeNumber === "number"
+        ? { season: e.seasonNumber, episode: e.episodeNumber }
+        : undefined;
+    const code = numbers ? `S${pad2(numbers.season)}E${pad2(numbers.episode)}` : "";
     // Sonarr calls an episode without a name yet "TBA".
     const name = text(e.title);
-    out.push({ kind: "episode", title, detail: [code, /^tba$/i.test(name) ? "" : name].filter(Boolean).join(" · "), at, allDay: false });
+    const series = episodeSeries(title, e.series?.year, e.series?.tvdbId);
+    out.push({ kind: "episode", title, series, ...numbers, detail: [code, /^tba$/i.test(name) ? "" : name].filter(Boolean).join(" · "), at, allDay: false });
   }
   return out.sort((a, b) => a.at - b.at).slice(0, MAX_RELEASES);
 }

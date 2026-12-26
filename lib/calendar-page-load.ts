@@ -119,16 +119,18 @@ async function readReleases(site: SiteConfig, now: number, waitMs: number): Prom
   const of = (type: string): Releases | null => {
     const mine = read.filter((r) => r.type === type);
     if (mine.length === 0) return null;
-    const seen = new Set<string>();
-    const rows = mine
-      .flatMap((r) => r.rows ?? [])
-      .filter((r) => {
-        const key = `${r.title}|${r.detail}|${r.at}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .sort((a, b) => a.at - b.at);
+    const rows: ArrRelease[] = [];
+    const listed = new Map<string, number>();
+    for (const r of mine.flatMap((feed) => feed.rows ?? []).sort((a, b) => a.at - b.at)) {
+      // Two Sonarrs can disagree about a title or an air time. As on Media,
+      // keep the first airing and the fuller description for a numbered
+      // episode; a day or more apart, one has moved, and both are kept.
+      const key = r.episode === undefined ? `${r.series ?? r.title}|${r.detail}|${r.at}` : `${r.series}|${r.season}|${r.episode}`;
+      const at = listed.get(key);
+      const prior = at === undefined ? undefined : rows[at];
+      if (at === undefined || !prior || r.at - prior.at >= DAY_MS) listed.set(key, rows.push(r) - 1);
+      else if (r.detail.length > prior.detail.length) rows[at] = { ...prior, detail: r.detail };
+    }
     return { rows, unread: mine.some((r) => r.rows === null), late: mine.some((r) => r.rows === undefined) };
   };
   return { episodes: of("sonarr"), movies: of("radarr") };
@@ -372,7 +374,18 @@ export async function loadCalendarPage(
   const unread = (r: Releases) => (r.unread ? { unread: true } : r.late ? { late: true } : {});
   if (releases.episodes) {
     sources.push({ id: "episodes", kind: "episodes", label: "Episodes", color: SOURCE_COLORS.episodes, ...unread(releases.episodes) });
-    add("episodes", "e", releases.episodes.rows.filter((r) => inRange(r.at)).map(release));
+    // The viewer's clock decides which episodes share a day. Give each
+    // show a page-local number so no service identifiers leave the server.
+    const shows = new Map<string, number>();
+    add(
+      "episodes",
+      "e",
+      releases.episodes.rows.filter((r) => inRange(r.at)).map((r) => {
+        const key = r.series ?? r.title;
+        if (!shows.has(key)) shows.set(key, shows.size);
+        return { ...release(r), show: shows.get(key), season: r.season, episode: r.episode };
+      })
+    );
   }
   if (releases.movies) {
     sources.push({ id: "movies", kind: "movies", label: "Films", color: SOURCE_COLORS.movies, ...unread(releases.movies) });
