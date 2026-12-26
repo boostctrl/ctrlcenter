@@ -32,9 +32,9 @@ const episode = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("Sonarr's episodes for the calendar (#839)", () => {
-  it("keeps a title, a few words and a time, and nothing else", () => {
+  it("keeps only the series key, title, episode numbers, description and time", () => {
     expect(mapEpisodes([episode()], FROM, TO)).toEqual([
-      { kind: "episode", title: "Severance", detail: "S02E03 · Who Is Alive?", at: Date.parse("2027-03-12T02:00:00Z"), allDay: false },
+      { kind: "episode", title: "Severance", series: "title:severance\n", season: 2, episode: 3, detail: "S02E03 · Who Is Alive?", at: Date.parse("2027-03-12T02:00:00Z"), allDay: false },
     ]);
   });
 

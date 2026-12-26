@@ -61,6 +61,7 @@ here.
 
 ### Fixed
 
+- **The calendar lists a show's episodes on the same day together** (#1200), with the count and episode range at the first airing.
 - **What you change in a theme can be undone however much later** (#1270, #1347, #1353): *Undo the changes*, and *Save* in a theme of yours, were gone once you left the editor or reloaded. Until it's saved, your look goes by its theme, as in "Mariana with changes".
 - **A theme you save stays as you saved it** (#1270, #1353): what it took from the site, its fonts among them, went on changing with the site's. Putting on another, or the site's, no longer warns that you'd lose a look you've saved, or whose theme you've just deleted.
 - **Your own themes aren't written over by mistake** (#1353, #1371): *Save* put the other look's theme over that half of yours, and one saved or changed in another tab since was lost. The color pickers start from the site's own colors, where changing the background reset the text's.

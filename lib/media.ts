@@ -17,6 +17,7 @@ import { troubleLine } from "./service-errors";
 import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 import { dayKeyAt } from "./calendar";
+import { episodeGroupDetail } from "./episode-group";
 import { resolveIntegration } from "./services/resolve";
 import { integrationLabels, SERVICE_META } from "./services/ids";
 import { isMediaSource } from "./schema/media";
@@ -215,19 +216,6 @@ async function reading(feeds: readonly MediaFeed[], waitMs: number, wanted?: rea
 
 const label = (type: MediaSource) => SERVICE_META[type].label;
 
-// "S02E03–E05", or "S01E10–S02E01" across seasons: the first and the last
-// of a show's episodes on a day, by their numbers. A line can end after a
-// dash, so what follows is joined to it (#1246: "S01E05–" and "E07" under it).
-function episodeRange(items: readonly ArrComingItem[]): string {
-  const numbered = items.filter((i) => i.season !== undefined && i.episode !== undefined);
-  if (numbered.length !== items.length || numbered.length < 2) return "";
-  numbered.sort((a, b) => a.season! - b.season! || a.episode! - b.episode!);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const [first, last] = [numbered[0], numbered[numbered.length - 1]];
-  const from = `S${pad(first.season!)}E${pad(first.episode!)}`;
-  return last.season === first.season ? `${from}–\u2060E${pad(last.episode!)}` : `${from}–\u2060S${pad(last.season!)}E${pad(last.episode!)}`;
-}
-
 // What a row says of a source it couldn't read whole: one that didn't
 // answer this time with nothing from before ("unread"), one whose list is
 // from an earlier read ("kept"), and one too slow to wait for ("late").
@@ -374,12 +362,11 @@ export function mediaRows(
   }
   const episodes = [...days.entries()].map(([day, group]): { card: MediaCard; count: number } => {
     if (group.length === 1) return { card: group[0].card, count: 1 };
-    const range = episodeRange(group.map((g) => g.item));
     return {
       card: {
         ...group[0].card,
         key: sealed(`episodes\n${day}`, 16),
-        detail: [`${group.length} episodes`, range].filter(Boolean).join(" · "),
+        detail: episodeGroupDetail(group.map((g) => g.item)),
         poster: group.find((g) => g.card.poster)?.card.poster ?? null,
       },
       count: group.length,

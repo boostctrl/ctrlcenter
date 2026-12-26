@@ -18,6 +18,7 @@ vi.mock("./weather", async (importOriginal) => ({ ...(await importOriginal<typeo
 
 import { loadCalendarPage, readCalendarExtras, MAX_PAGE_ENTRIES, NOTES_BUDGET } from "./calendar-page-load";
 import { dayKeyAt } from "./calendar";
+import { entriesByDay, entryOver } from "./calendar-page";
 import { nextMoonPhase } from "./moon";
 
 const FAMILY = "https://cal.example.test/family-token-1f2e.ics";
@@ -58,12 +59,12 @@ function setSite(over: { settings?: Record<string, unknown>; widgets?: WidgetIns
 const episode = { airDateUtc: "2026-12-19T02:00:00Z", seasonNumber: 2, episodeNumber: 3, title: "Who Is Alive?", series: { title: "Severance", path: "/data/tv/Severance" } };
 const movie = { title: "Dune: Part Two", digitalRelease: "2026-12-26T00:00:00Z", path: "/data/movies/Dune" };
 
-function stubFetch(over: { sonarr?: () => Promise<Response> } = {}) {
+function stubFetch(over: { sonarr?: (url: string) => Promise<Response> } = {}) {
   const fetchMock = vi.fn<typeof fetch>(async (input) => {
     const url = String(input);
     if (url.startsWith(FAMILY)) return new Response(FAMILY_ICS);
     if (url.startsWith(PRIVATE)) return new Response(PRIVATE_ICS);
-    if (url.startsWith(SONARR)) return over.sonarr ? over.sonarr() : new Response(JSON.stringify([episode]));
+    if (url.startsWith(SONARR)) return over.sonarr ? over.sonarr(url) : new Response(JSON.stringify([episode]));
     if (url.startsWith(RADARR)) return new Response(JSON.stringify([movie]));
     return new Response("not found", { status: 404 });
   });
@@ -441,7 +442,7 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
       { id: "movies", kind: "movies", label: "Films", color: 8 },
     ]);
     expect(data.entries).toEqual([
-      { id: "e0", source: "episodes", title: "Severance", start: Date.parse("2026-12-19T02:00:00Z"), allDay: false, detail: "S02E03 · Who Is Alive?" },
+      { id: "e0", source: "episodes", title: "Severance", start: Date.parse("2026-12-19T02:00:00Z"), allDay: false, detail: "S02E03 · Who Is Alive?", show: 0, season: 2, episode: 3 },
       { id: "m0", source: "movies", title: "Dune: Part Two", start: Date.parse("2026-12-26T00:00:00Z"), allDay: true, detail: "Digital release" },
     ]);
   });
@@ -465,6 +466,82 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
     const data = await loadCalendarPage({ viewer: null }, NOW);
     expect(titles(data)).toEqual(["Severance"]);
     expect(data.sources.map((s) => s.id)).toEqual(["episodes"]);
+  });
+
+  it("groups one show's same-day episodes like the Media page, but not other shows or days", async () => {
+    const burst = `${SONARR}/same-day-burst`;
+    setSite({ widgets: [], sections: {}, integrations: [integration("burst", "sonarr", burst)], settings: media("everyone", ["burst"]) });
+    stubFetch({
+      sonarr: async () =>
+        new Response(
+          JSON.stringify([
+            // E06 airs first, so the grouped range must order episode numbers rather than input or air-time order.
+            { airDateUtc: "2026-12-19T18:00:00Z", seasonNumber: 1, episodeNumber: 6, title: "First airing", series: { title: "Shōgun" } },
+            // Past midnight UTC, still the same evening in Chicago.
+            { airDateUtc: "2026-12-20T01:30:00Z", seasonNumber: 1, episodeNumber: 7, title: "Third airing", series: { title: "Shōgun" } },
+            { airDateUtc: "2026-12-19T17:00:00Z", seasonNumber: 2, episodeNumber: 1, title: "Pilot", series: { title: "Other Show" } },
+            { airDateUtc: "2026-12-19T19:00:00Z", seasonNumber: 1, episodeNumber: 5, title: "Second airing", series: { title: "Shōgun" } },
+            { airDateUtc: "2026-12-20T18:00:00Z", seasonNumber: 1, episodeNumber: 8, title: "The Abyss of Life", series: { title: "Shōgun" } },
+          ])
+        ),
+    });
+
+    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const byDay = (zone: string) => entriesByDay(data.entries, data.sources, zone, data.from, data.to);
+    const local = byDay("America/Chicago");
+    expect(local.get("2026-12-19")).toMatchObject([
+      { title: "Other Show", detail: "S02E01 · Pilot" },
+      { title: "Shōgun", start: Date.parse("2026-12-19T18:00:00Z"), detail: "3 episodes · S01E05–\u2060E07" },
+    ]);
+    expect(local.get("2026-12-20")).toMatchObject([{ title: "Shōgun", detail: "S01E08 · The Abyss of Life" }]);
+    // In UTC the same episodes fall on two days, two on each.
+    const utc = byDay("UTC");
+    expect(utc.get("2026-12-19")?.map((e) => e.detail)).toEqual(["S02E01 · Pilot", "2 episodes · S01E05–\u2060E06"]);
+    expect(utc.get("2026-12-20")?.map((e) => e.detail)).toEqual(["2 episodes · S01E07–\u2060E08"]);
+  });
+
+  it("keeps a day's episodes ahead until the last has aired", async () => {
+    setSite({ widgets: [], sections: {}, integrations: [integration("evening", "sonarr", `${SONARR}/evening`)], settings: media("everyone", ["evening"]) });
+    stubFetch({
+      sonarr: async () => new Response(JSON.stringify([
+        { ...episode, airDateUtc: "2026-12-19T18:00:00Z", episodeNumber: 5 },
+        { ...episode, airDateUtc: "2026-12-19T21:00:00Z", episodeNumber: 6 },
+      ])),
+    });
+    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const [row] = entriesByDay(data.entries, data.sources, "UTC", data.from, data.to).get("2026-12-19")!;
+    expect(row).toMatchObject({ detail: "2 episodes · S02E05–\u2060E06", start: Date.parse("2026-12-19T18:00:00Z") });
+    expect(entryOver(row, Date.parse("2026-12-19T18:01:00Z"), "UTC")).toBe(false);
+    expect(entryOver(row, Date.parse("2026-12-19T21:00:00Z"), "UTC")).toBe(true);
+  });
+
+  it("keeps an episode's new date when another Sonarr still has the old one", async () => {
+    const feeds = ["old", "new"].map((id) => integration(id, "sonarr", `${SONARR}/moved-${id}`));
+    setSite({ widgets: [], sections: {}, integrations: feeds, settings: media("everyone", ["old", "new"]) });
+    stubFetch({
+      sonarr: async (url) => new Response(JSON.stringify([{ ...episode, airDateUtc: url.includes("moved-old") ? "2026-12-15T02:00:00Z" : "2026-12-18T02:00:00Z" }])),
+    });
+    const { entries } = await readCalendarExtras(["episodes"], null, NOW);
+    expect(entries.map((e) => e.start)).toEqual([Date.parse("2026-12-18T02:00:00Z")]);
+  });
+
+  it("counts a number once across feeds, keeps namesakes apart and sends no series identifiers", async () => {
+    const feeds = ["one", "two"].map((id) => integration(id, "sonarr", `${SONARR}/overlap-${id}`));
+    setSite({ widgets: [], sections: {}, integrations: feeds, settings: media("everyone", ["one", "two"]) });
+    const show = { title: "The Bridge", tvdbId: 7654321 };
+    const same = { ...episode, series: show, title: "TBA" };
+    stubFetch({
+      sonarr: async (url) => new Response(JSON.stringify(url.includes("overlap-one")
+        ? [same, { ...same, series: { title: show.title, tvdbId: 8765432 }, title: "Namesake" }]
+        : [{ ...same, title: "Crossing", airDateUtc: "2026-12-19T03:00:00Z" }])),
+    });
+    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const days = entriesByDay(data.entries, data.sources, "UTC", data.from, data.to);
+    expect(days.get("2026-12-19")).toMatchObject([
+      { title: show.title, start: Date.parse(episode.airDateUtc), detail: "S02E03 · Crossing" },
+      { title: show.title, detail: "S02E03 · Namesake" },
+    ]);
+    expect(JSON.stringify(data)).not.toMatch(/7654321|8765432|tvdb:/);
   });
 
   it("doesn't wait for a slow service: the page goes without it this once", async () => {
