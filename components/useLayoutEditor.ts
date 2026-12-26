@@ -228,7 +228,7 @@ export function useLayoutEditor({
         setSelectedId(kept.selected);
         if (kept.device) setPicked(kept.device);
       });
-      window.scrollTo(0, kept.scroll);
+      if (kept.scroll !== null) window.scrollTo(0, kept.scroll);
       if (kept.selected)
         gridRef.current?.querySelector<HTMLElement>(`[data-widget-id="${CSS.escape(kept.selected)}"]`)?.focus({ preventScroll: true });
     });
@@ -319,6 +319,9 @@ export function useLayoutEditor({
   // fails too, it's asked whether to leave without the change. It was thrown
   // away without a word, on a board that went on showing it.
   const [leaving, setLeaving] = useState(false);
+  // Whether that leaving was for Just for me, which keeps Undo (#1389's
+  // review: once the save was heard, it closed as Done, letting it go).
+  const leavingKeepsRef = useRef(false);
   const [asked, setAsked] = useState(false);
   const editingRef = useRef(editing);
   useEffect(() => {
@@ -744,13 +747,15 @@ export function useLayoutEditor({
       return false;
     }
     if (failedRef.current) {
+      leavingKeepsRef.current = keep;
       setLeaving(true);
       saveNowRef.current();
       return false;
     }
     // Kept before the history goes, with nothing picked: the keyboard comes
-    // back to the switch, not to a card.
-    if (keep) keepEditorSession(boardId, latestRef.current, { entry: entryRef.current, ...snapshot(), selected: null, scroll: window.scrollY, device });
+    // back to the switch, not to a card. For this page, which stays where
+    // it's scrolled.
+    if (keep) keepEditorSession(boardId, latestRef.current, { entry: entryRef.current, ...snapshot(), selected: null, scroll: null, device }, { thisPage: true });
     else dropEditorSession();
     setAsked(false);
     setLeaving(false);
@@ -779,8 +784,8 @@ export function useLayoutEditor({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLeaving(false);
     if (saveStatus === "error") setAsked(true);
-    else doneEditing();
-  }, [heard, saveStatus, doneEditing]);
+    else finishEditing(leavingKeepsRef.current);
+  }, [heard, saveStatus, finishEditing]);
   // The board as it's stored, without what couldn't be saved. A card made
   // since is stored too, and waits in the tray as it would after a reload.
   const leaveUnsaved = useCallback(() => {

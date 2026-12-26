@@ -100,11 +100,18 @@ export function CustomizeProvider({ locked = false, children }: { locked?: boole
   }
   // The editor's Undo, kept for coming back from Just for me, goes once
   // Customize is closed from there: it was for one time in Customize.
+  // And when the board is left with Just for me open (#1389's review).
   const wasOn = useRef(on);
   useEffect(() => {
     if (wasOn.current && !on && !editing) dropEditorSession();
     wasOn.current = on;
   }, [on, editing]);
+  useEffect(
+    () => () => {
+      if (wasOn.current) dropEditorSession();
+    },
+    []
+  );
   // The side they're on, for next time, however it was opened: the menu,
   // Favorites' Customize, or a way into the editor (?edit=1).
   useEffect(() => {

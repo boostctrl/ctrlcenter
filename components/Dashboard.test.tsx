@@ -273,6 +273,40 @@ describe("Customize's two sides, for an admin", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", true);
   });
 
+  // #1389's review: on the same page, it stays where it was scrolled while
+  // in Just for me; and leaving the board lets the Undo go, as Done does.
+  it("leaves the page where it's scrolled, coming back from Just for me", async () => {
+    const user = userEvent.setup();
+    const to = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    mount();
+    await edit(user);
+    await user.click(screen.getByRole("group", { name: "House rules" }));
+    await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
+    await user.click(sideButton("Just for me"));
+    to.mockClear();
+    await user.click(sideButton("For everyone"));
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", false);
+    await waitFor(() => expect(document.activeElement).toBe(sideButton("For everyone")));
+    await act(() => new Promise((r) => requestAnimationFrame(r)));
+    expect(to).not.toHaveBeenCalled();
+    to.mockRestore();
+  });
+
+  it("lets the editor's Undo go when the board is left with Just for me open", async () => {
+    const user = userEvent.setup();
+    const { unmount } = mount();
+    await edit(user);
+    await user.click(screen.getByRole("group", { name: "House rules" }));
+    await user.click(screen.getByRole("button", { name: "Narrow House rules" }));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByRole("button", { name: "Redo" })).toHaveProperty("disabled", false);
+    await user.click(sideButton("Just for me"));
+    unmount();
+    mount();
+    await edit(user);
+    expect(screen.getByRole("button", { name: "Redo" })).toHaveProperty("disabled", true);
+  });
+
   it("moves between its sides with the arrows, and chooses with Enter, so passing over one ends nothing", async () => {
     const user = userEvent.setup();
     mount();
@@ -816,6 +850,9 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     expect(saves).toHaveLength(2);
     expect(screen.queryByText("Customizing.")).not.toBeNull();
     expect(document.activeElement).toBe(sideButton("Just for me"));
+    // With the editor's Undo kept for coming back, as without the retry.
+    await user.click(sideButton("For everyone"));
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", false);
   });
 
   it("leaves Just for me's bar for the editor when the save fails just after it", async () => {
