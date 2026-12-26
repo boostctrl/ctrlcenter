@@ -341,7 +341,10 @@ describe("ambientWeek", () => {
   it("puts one a day long or more on each day it covers, with its time on the first", () => {
     // Monday noon to Wednesday 4 PM.
     const days = ambientWeek([at("2026-12-07T18:00:00Z", "Conference", "2026-12-09T22:00:00Z")], NOW, TZ);
-    expect(days.map((d) => d.events)).toEqual([[], [], [{ summary: "Conference", time: "12 PM" }], [{ summary: "Conference", time: "" }], [{ summary: "Conference", time: "" }], [], []]);
+    expect(days.map((d) => d.events)).toEqual([[], [], [{ summary: "Conference", time: "12 PM" }], [{ summary: "Conference", time: "" }], [{ summary: "Conference", time: "until 4 PM" }], [], []]);
+    // Over at midnight, it takes its last day.
+    const whole = ambientWeek([at("2026-12-07T18:00:00Z", "Conference", "2026-12-09T06:00:00Z")], NOW, TZ);
+    expect(whole.map((d) => d.events.map((e) => e.time))).toEqual([[], [], ["12 PM"], [""], [], [], []]);
   });
 
   it("keeps a short one that began last night under today while it's on", () => {
