@@ -10,6 +10,8 @@ CtrlCenter reads other dashboards' own files. Nothing you already have is replac
 3. Choose the files, or paste one, and press **Read**.
 4. Untick anything you don't want, and press **Add**.
 
+**Coming from two at once**, such as Homepage and Uptime Kuma? Choose both files together. An app that's in both comes in once, with Uptime Kuma's check on it. Read one after the other, the second leaves the apps you already have as they are, and their checks are yours to set.
+
 | Coming from | The file | What comes in |
 | --- | --- | --- |
 | **Homepage** | `services.yaml`, `bookmarks.yaml`, `docker.yaml` | Apps and their groups, bookmarks, checks, and the integrations CtrlCenter has too, with their keys. With more than one group, it offers to lay the home page out as Homepage had it, an Applications card per group. `widgets.yaml` is read, but its information widgets have nothing to become: add CtrlCenter's own cards. |
