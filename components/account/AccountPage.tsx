@@ -65,6 +65,8 @@ export default function AccountPage(props: {
   // Whether this browser keeps its own look and settings for the account
   // (#1020), as its cookie says (#1108).
   ownHere?: boolean;
+  // What that cookie calls the account (#1394).
+  ownMark?: string;
   // The section the address names (?section=).
   section?: string;
   apps: AccountApp[];
@@ -95,7 +97,7 @@ function initials(name: string): string {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : (words[0]?.[1] ?? ""))).toUpperCase();
 }
 
-function Account({ account, ownHere: ownAtFirst = false, section: asked, apps, boards = [], groups = [], widgets = [], notifications = null, theme }: Parameters<typeof AccountPage>[0]) {
+function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked, apps, boards = [], groups = [], widgets = [], notifications = null, theme }: Parameters<typeof AccountPage>[0]) {
   const locale = useLocalePrefs();
   const { favorites } = useFavorites();
   const { hiddenApps, hiddenGroups, start } = useMyDashboard();
@@ -281,7 +283,7 @@ function Account({ account, ownHere: ownAtFirst = false, section: asked, apps, b
       blurb: `Your greeting, time zone, clock, units and weather, ${kept}.`,
       saves: true,
       body: (
-        <PreferencesSection signedIn={Boolean(account)} accountId={account?.id} ownHere={ownHere} switched={switched} onProfile={() => choose("profile")} />
+        <PreferencesSection signedIn={Boolean(account)} accountId={account?.id} ownMark={ownMark} ownHere={ownHere} switched={switched} onProfile={() => choose("profile")} />
       ),
     },
     {

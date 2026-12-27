@@ -280,7 +280,8 @@ export function PrefsProvider({
   schedule?: ScheduleProps | null;
   // The signed-in account (#637), whose preferences are kept with it: the
   // page brought its copy, and changes are sent back.
-  account?: { id: string; name: string } | null;
+  // `mark`: what this browser's own-settings cookie calls it (#1394).
+  account?: { id: string; name: string; mark?: string } | null;
   // For a signed-in account, its own time zone, units and dashboard from
   // the copy the server read (#1030), which the first render shows.
   first?: FirstPrefs | null;
@@ -343,9 +344,10 @@ export function PrefsProvider({
   }, [signedInAs, signedInName]);
   // For the next page's first paint (#1108), as the zone, clock and units
   // change.
+  const mark = account?.mark ?? "";
   useEffect(() => {
-    if (signedInAs) tellOwnPrefs(signedInAs);
-  }, [signedInAs, prefs]);
+    if (signedInAs) tellOwnPrefs(signedInAs, mark);
+  }, [signedInAs, mark, prefs]);
   useOtherTabs();
 
   const persist = useCallback((next: VisitorPrefs) => {

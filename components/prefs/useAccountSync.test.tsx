@@ -129,7 +129,7 @@ describe("a browser keeping its own look and settings (#1020)", () => {
     const { result } = renderHook(() => useSync("sam"));
     localStorage.setItem("ctrlcenter:density", "compact");
     act(() => result.current.changed());
-    expect(await keepOwnPrefsHere("sam")).toBe("ok");
+    expect(await keepOwnPrefsHere("sam", "m1")).toBe("ok");
     expect(sent).toEqual([{ method: "PATCH", values: { "ctrlcenter:density": "compact" } }]);
     expect(localStorage.getItem("ctrlcenter:theme")).toBe("dark");
     expect(localStorage.getItem("ctrlcenter:density")).toBeNull();
@@ -158,7 +158,7 @@ describe("a browser keeping its own look and settings (#1020)", () => {
     localStorage.setItem("ctrlcenter:favorites", '["plex"]');
     localStorage.setItem(ACCOUNT_MARK_KEY, "sam");
     localStorage.setItem(VISITOR_KEY, "{}");
-    expect(await keepOwnPrefsHere("sam")).toBe("ok");
+    expect(await keepOwnPrefsHere("sam", "m1")).toBe("ok");
     expect(localStorage.getItem("ctrlcenter:theme")).toBeNull();
     expect(localStorage.getItem("ctrlcenter:prefs")).toBeNull();
     expect(localStorage.getItem("ctrlcenter:favorites")).toBe('["plex"]');
@@ -168,7 +168,7 @@ describe("a browser keeping its own look and settings (#1020)", () => {
     localStorage.clear();
     localStorage.setItem("ctrlcenter:theme", "light");
     localStorage.setItem(ACCOUNT_MARK_KEY, "sam");
-    expect(await keepOwnPrefsHere("sam")).toBe("ok");
+    expect(await keepOwnPrefsHere("sam", "m1")).toBe("ok");
     expect(localStorage.getItem("ctrlcenter:theme")).toBeNull();
   });
 
@@ -181,7 +181,7 @@ describe("a browser keeping its own look and settings (#1020)", () => {
     status = 500;
     localStorage.setItem("ctrlcenter:density", "compact");
     act(() => result.current.changed());
-    expect(await keepOwnPrefsHere("sam")).toBe("failed");
+    expect(await keepOwnPrefsHere("sam", "m1")).toBe("failed");
     expect(localStorage.getItem("ctrlcenter:theme")).toBe("light");
     expect(localStorage.getItem("ctrlcenter:density")).toBe("compact");
     expect(localStorage.getItem(ACCOUNT_MARK_KEY)).toBe("sam");
@@ -202,7 +202,7 @@ describe("a browser keeping its own look and settings (#1020)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, conflicts: { "ctrlcenter:density": "cozy" } })));
     localStorage.setItem("ctrlcenter:density", "compact");
     act(() => result.current.changed());
-    expect(await keepOwnPrefsHere("sam")).toBe("ok");
+    expect(await keepOwnPrefsHere("sam", "m1")).toBe("ok");
     // Once, as the switch loads it, with the switch written.
     expect(switched).toEqual(["sam"]);
     expect(show).not.toHaveBeenCalled();
@@ -258,7 +258,7 @@ describe("a browser keeping its own look and settings (#1020)", () => {
 
   it("leaves what's here when the account's copy wasn't brought, as it's this browser's own", async () => {
     localStorage.setItem("ctrlcenter:theme", "dark");
-    expect(await keepOwnPrefsHere("sam")).toBe("ok");
+    expect(await keepOwnPrefsHere("sam", "m1")).toBe("ok");
     expect(localStorage.getItem("ctrlcenter:theme")).toBe("dark");
     expect(keepsOwnPrefs("sam")).toBe(true);
   });
@@ -268,7 +268,7 @@ describe("a browser keeping its own look and settings (#1020)", () => {
     localStorage.setItem(VISITOR_KEY, "{}");
     localStorage.setItem(PENDING_KEY, JSON.stringify({ id: "sam", keys: ["ctrlcenter:dashboard", "ctrlcenter:theme"] }));
     status = 413;
-    expect(await keepOwnPrefsHere("sam")).toBe("ok");
+    expect(await keepOwnPrefsHere("sam", "m1")).toBe("ok");
     expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toMatchObject({ id: "sam", keys: ["ctrlcenter:dashboard"] });
   });
 });

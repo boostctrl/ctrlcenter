@@ -23,6 +23,7 @@ here.
 ### Security
 
 - **`/api/status` no longer gives an app's HTTP code or why its check failed to anyone but an admin** (#1183): members and visitors get plain words, such as "Not responding", as the pages already showed them. A member's notification says the same.
+- **The cookie of a browser that keeps its own settings no longer gives away whose account it's for** (#1394): another service at the same address could work it out. Signing out takes the cookie away.
 
 ## [3.9.0] - 2026-12-27
 

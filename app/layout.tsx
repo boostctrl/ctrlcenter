@@ -19,6 +19,7 @@ import { inlineThemeScript } from "@/lib/theme-paint";
 import { accountPrefsScript } from "@/lib/account-prefs-keys";
 import { firstPrefsOf } from "@/lib/prefs";
 import { OWN_PREFS_COOKIE, readOwnPrefsCookie } from "@/lib/own-prefs-cookie";
+import { ownPrefsMark } from "@/lib/own-prefs-mark";
 import { readStoredPrefs, startBoardOf } from "@/lib/account-prefs";
 import { boardDefaultTheme, boardForPath } from "@/lib/board-theme";
 import { viewAsPath } from "@/lib/what-they-see";
@@ -126,7 +127,7 @@ export default async function RootLayout({
   // is the account's; a visitor's page puts back the visitor's own choices
   // if an account had been signed in here. A person's stored strings only
   // ever reach their own page, escaped like the defaults above.
-  const account = viewer && !viewer.token ? { id: viewer.account.id, name: viewer.account.name } : null;
+  const account = viewer && !viewer.token ? { id: viewer.account.id, name: viewer.account.name, mark: await ownPrefsMark(viewer.account.id) } : null;
   // A copy that couldn't be read (#654) isn't taken for none: the page
   // leaves this browser's alone and doesn't sync. With when each of its
   // keys last changed (#1055), so a change that waited here can tell it's
@@ -145,7 +146,7 @@ export default async function RootLayout({
   // units and no favorites, then jumped to the account's. Only from a copy
   // the browser will take: one with nothing kept takes the browser's own.
   // A browser keeping its own zone, clock and units says them (#1108).
-  const own = account ? readOwnPrefsCookie((await cookies()).get(OWN_PREFS_COOKIE)?.value, account.id) : null;
+  const own = account ? readOwnPrefsCookie((await cookies()).get(OWN_PREFS_COOKIE)?.value, account.mark) : null;
   const first = account && (own || (stored && Object.keys(stored).length > 0)) ? firstPrefsOf(stored ?? {}, own) : null;
 
   // The names of the fonts uploaded here, for someone who may choose one, and

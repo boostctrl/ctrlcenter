@@ -82,13 +82,13 @@ describe("telling the server this browser keeps its own", () => {
   const cookie = () => document.cookie.split("; ").find((c) => c.startsWith(`${OWN_PREFS_COOKIE}=`));
   it("sets the cookie only while it does, and takes it away after", () => {
     localStorage.setItem("ctrlcenter:prefs", '{"units":"imperial"}');
-    tellOwnPrefs("sam");
+    tellOwnPrefs("sam", "m1");
     expect(cookie()).toBeUndefined();
     localStorage.setItem(OWN_PREFS_KEY, "sam");
-    tellOwnPrefs("sam");
-    expect(JSON.parse(decodeURIComponent(cookie()!.split("=")[1]))).toEqual({ for: fingerprint("sam"), prefs: { units: "imperial" } });
+    tellOwnPrefs("sam", "m1");
+    expect(JSON.parse(decodeURIComponent(cookie()!.split("=")[1]))).toEqual({ for: "m1", prefs: { units: "imperial" } });
     localStorage.removeItem(OWN_PREFS_KEY);
-    tellOwnPrefs("sam");
+    tellOwnPrefs("sam", "m1");
     expect(cookie()).toBeUndefined();
   });
 });

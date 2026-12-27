@@ -264,6 +264,12 @@ describe("clearSessionCookie (#392)", () => {
     expect(secure).toMatch(/Expires=Thu, 01 Jan 1970/);
     expect(set.find((c) => c.startsWith(SESSION_COOKIE_NAME + "="))).toBeTruthy();
   });
+
+  it("takes the browser's own settings for the account with it (#1394)", () => {
+    const res = NextResponse.json({ ok: true });
+    clearSessionCookie(res);
+    expect(res.headers.getSetCookie().find((c) => c.startsWith("ctrlcenter_own_prefs="))).toMatch(/^ctrlcenter_own_prefs=; *Path=\/; *Expires=Thu, 01 Jan 1970/);
+  });
 });
 
 describe("session tokens per account (#423)", () => {

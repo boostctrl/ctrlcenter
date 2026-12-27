@@ -470,11 +470,12 @@ export function keepsOwnPrefs(accountId: string): boolean {
 }
 
 // Tells the server whether this browser keeps its own for the account, and
-// what the first paint shows of it (#1108): lib/own-prefs-cookie.ts.
-export function tellOwnPrefs(accountId: string): void {
-  const own = keepsOwnPrefs(accountId);
+// what the first paint shows of it (#1108): lib/own-prefs-cookie.ts. `mark`:
+// what the server calls the account there (#1394).
+export function tellOwnPrefs(accountId: string, mark: string): void {
+  const own = mark !== "" && keepsOwnPrefs(accountId);
   if (!own && !document.cookie.includes(`${OWN_PREFS_COOKIE}=`)) return;
-  document.cookie = ownPrefsCookie(accountId, own ? loadPrefs() : null, window.location.protocol === "https:");
+  document.cookie = ownPrefsCookie(mark, own ? loadPrefs() : null, window.location.protocol === "https:");
 }
 
 // What of `values` a page that syncs `accountId` may send now (#1020): all
@@ -508,7 +509,7 @@ function readStash(): AccountPrefs {
 // them. From the moment it switches, no page here sends this browser's
 // look to the account. Answers "failed" and changes nothing when the
 // account couldn't be reached, so nothing made here is lost.
-export async function keepOwnPrefsHere(accountId: string): Promise<"ok" | "failed"> {
+export async function keepOwnPrefsHere(accountId: string, mark: string): Promise<"ok" | "failed"> {
   const stay = leavePage();
   const sent = await flushAccountPrefs();
   if (sent === "failed" || sent === "signed-out") {
@@ -538,7 +539,7 @@ export async function keepOwnPrefsHere(accountId: string): Promise<"ok" | "faile
     stay();
     return "failed";
   }
-  tellOwnPrefs(accountId);
+  tellOwnPrefs(accountId, mark);
   window.location.reload();
   // Loading again already: a second ask is the same load.
   stay();
@@ -566,7 +567,7 @@ export async function followAccountPrefs(): Promise<"ok" | "failed"> {
     stay();
     return "failed";
   }
-  tellOwnPrefs("");
+  tellOwnPrefs("", "");
   window.location.reload();
   // Loading again already: a second ask is the same load.
   stay();

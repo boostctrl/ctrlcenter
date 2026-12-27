@@ -1,5 +1,6 @@
 import { SignJWT, decodeJwt, jwtVerify } from "jose";
 import type { NextRequest } from "next/server";
+import { OWN_PREFS_COOKIE } from "./own-prefs-cookie";
 import { persistedSessionSecret } from "./session-secret";
 import { createSession, sessionAccount, touchSession, type SessionMeta, type SessionRecord } from "./sessions";
 import { arrivedForwarded, clientIp } from "./rate-limit";
@@ -99,6 +100,8 @@ export function clearSessionCookie(response: { cookies: CookieJar }): void {
   // server-side either way; this clears the browser's copy too.
   response.cookies.delete({ name: SECURE_SESSION_COOKIE_NAME, path: "/", secure: true });
   response.cookies.delete(SESSION_COOKIE_NAME);
+  // And what this browser said of its own settings for the account (#1394).
+  response.cookies.delete(OWN_PREFS_COOKIE);
 }
 
 // Whether the founding admin can sign in at all: a password set through the

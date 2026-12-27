@@ -4,6 +4,7 @@ import { readPublicConfig } from "@/lib/api-auth";
 import { resolveThemeGallery, resolveThemePacks } from "@/lib/theme";
 import { siteOwnType } from "@/lib/theme-schedule";
 import { OWN_PREFS_COOKIE, readOwnPrefsCookie } from "@/lib/own-prefs-cookie";
+import { ownPrefsMark } from "@/lib/own-prefs-mark";
 import { siteThemeTile } from "@/lib/site-theme";
 import { providerName } from "@/lib/oidc";
 import { usesEnvPassword } from "@/lib/accounts";
@@ -109,13 +110,17 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     };
   }
 
+  // What this browser's own settings are kept under for it (#1394).
+  const ownMark = account ? await ownPrefsMark(account.id) : "";
+
   return (
     <>
       <SiteBar site={pub} current="account" here="/account" />
       <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-8 px-4 pt-10 pb-24 sm:px-8 md:pt-7">
         <AccountPage
           account={account}
-          ownHere={account !== null && readOwnPrefsCookie((await cookies()).get(OWN_PREFS_COOKIE)?.value, account.id) !== null}
+          ownHere={account !== null && readOwnPrefsCookie((await cookies()).get(OWN_PREFS_COOKIE)?.value, ownMark) !== null}
+          ownMark={ownMark}
           section={openingSection(query)}
           // Not a check alone, which no board shows (#662, #775).
           apps={boardApps(config.apps).map((a) => ({ id: a.id, name: a.name, subtitle: a.subtitle, icon: a.icon }))}

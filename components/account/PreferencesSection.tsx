@@ -37,12 +37,15 @@ const FIELD =
 export default function PreferencesSection({
   signedIn,
   accountId,
+  ownMark = "",
   ownHere = false,
   switched = null,
   onProfile,
 }: {
   signedIn: boolean;
   accountId?: string;
+  // What this browser's own-settings cookie calls it (#1394).
+  ownMark?: string;
   // This browser keeps its own choices for the account (#1020).
   ownHere?: boolean;
   // The way it was just switched, as the page opens again after it: the
@@ -126,7 +129,7 @@ export default function PreferencesSection({
     } catch {
       // Focus starts at the top of the page instead.
     }
-    const done = to === "account" ? await followAccountPrefs() : await keepOwnPrefsHere(accountId);
+    const done = to === "account" ? await followAccountPrefs() : await keepOwnPrefsHere(accountId, ownMark);
     if (done === "failed") {
       setSwitchFailed(true);
       try {
