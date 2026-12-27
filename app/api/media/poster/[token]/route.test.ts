@@ -15,13 +15,14 @@ let sam: string;
 let token: string;
 
 // The media settings changed, and everything else (the accounts) kept.
-async function write(media: object) {
+async function write(media: object, permissions?: object) {
   const text = await fs.readFile(configPath, "utf8").catch(() => "");
   const config = ((text && YAML.load(text)) || {}) as Record<string, unknown>;
   await fs.writeFile(
     configPath,
     YAML.dump({
       ...config,
+      auth: { ...(config.auth as object), permissions },
       settings: { ...((config.settings as object) ?? {}), media },
       integrations: ["plex", "radarr"].map((type) => ({ id: type, type, url: `${server.base}/${type}`, apiKey: FAKE_KEY })),
     }),
@@ -60,6 +61,22 @@ describe("GET /api/media/poster/[token]", () => {
     expect((await poster(token)).status).toBe(404);
     expect((await poster(token, sam)).status).toBe(200);
     expect((await poster(token, admin)).status).toBe(200);
+  });
+
+  // #1183: by the sets where there are any, whatever 3.9's setting says.
+  it("goes by the viewer's permission set", async () => {
+    const media = { enabled: true, who: "everyone", integrations: ["plex", "radarr"] };
+    await write(media, { everyone: [], members: [] });
+    expect((await poster(token)).status).toBe(404);
+    expect((await poster(token, sam)).status).toBe(404);
+    expect((await poster(token, admin)).status).toBe(200);
+    await write({ ...media, who: "members" }, { everyone: ["mediaPage"], members: [] });
+    expect((await poster(token)).status).toBe(200);
+    expect((await poster(token, sam)).status).toBe(200);
+    // A set that can't be read gives nothing.
+    await write(media, { everyone: "mediaPage", members: 3 });
+    expect((await poster(token)).status).toBe(404);
+    expect((await poster(token, sam)).status).toBe(404);
   });
 
   it("is not found for anyone while the page is off, an admin included", async () => {

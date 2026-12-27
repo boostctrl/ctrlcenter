@@ -20,7 +20,7 @@ export default function ViewAsFrame({ pub, current, children }: { pub: PublicCon
   // Whose they are: a member's, or a visitor's (#1206).
   const account = viewedAs(viewer);
   // Their start board and My board are theirs alone: the site's first is home.
-  const nav = navPages(config, viewer);
+  const nav = navPages(config, viewer, pub.access);
   const boardPlaces = nav.boards.map((b) => ({ id: b.id, name: b.name, path: b.href, icon: b.icon }));
   const pagePlaces = [
     ...(nav.status ? [{ id: "status" as const, name: "Status", path: "/status" }] : []),

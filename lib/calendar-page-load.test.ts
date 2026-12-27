@@ -20,6 +20,7 @@ import { loadCalendarPage, readCalendarExtras, MAX_PAGE_ENTRIES, NOTES_BUDGET } 
 import { dayKeyAt } from "./calendar";
 import { entriesByDay, entryOver } from "./calendar-page";
 import { nextMoonPhase } from "./moon";
+import { accessOf } from "./permissions";
 
 const FAMILY = "https://cal.example.test/family-token-1f2e.ics";
 const PRIVATE = "https://cal.example.test/private-token-77aa.ics";
@@ -46,6 +47,7 @@ function setSite(over: { settings?: Record<string, unknown>; widgets?: WidgetIns
   const widgets = over.widgets ?? [cal("family", FAMILY), cal("ops", PRIVATE), countdown("dates", [{ label: "Domain renewal", date: "2026-12-24" }, { label: "", date: "not a date" }])];
   const sections = over.sections ?? { home: ["family", "dates"], infra: ["ops"] };
   site.current = {
+    auth: {},
     settings: settingsSchema.parse({ timezone: "America/Chicago", weather: { enabled: false }, ...over.settings }) as Settings,
     boards: boardsSchema.parse([
       { id: "home", name: "Home", layout: { sections: (sections.home ?? []).map((widget) => ({ widget })) } },
@@ -74,6 +76,8 @@ function stubFetch(over: { sonarr?: (url: string) => Promise<Response> } = {}) {
 
 const member = { account: { id: "sam", groups: [] }, isAdmin: false } as unknown as Viewer;
 const admin = ADMIN_VIEW as unknown as Viewer;
+// Whoever's looking, with what the site's permission sets give them (#1183).
+const as = async (viewer: Viewer | null) => ({ viewer, access: accessOf(site.current as Parameters<typeof accessOf>[0], viewer) });
 const titles = (data: { entries: { title: string }[] }) => data.entries.map((e) => e.title);
 
 beforeEach(() => {
@@ -89,7 +93,7 @@ describe("the calendar page with no feed (#839)", () => {
   it("still has every date's sun and moon, and the next full and new moons", async () => {
     setSite({ widgets: [], sections: {} });
     stubFetch();
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.hasFeed).toBe(false);
     expect(data.entries).toEqual([]);
     expect(data.sources).toEqual([]);
@@ -114,7 +118,7 @@ describe("the calendar page with no feed (#839)", () => {
       current: { temperature: 4.2, code: 3, isDay: true },
       daily: [{ date: "2026-12-17", code: 3, max: 6.1, min: -1, precipProbabilityMax: 20 }, { date: "2026-12-18", code: 71, max: 1, min: -4, precipProbabilityMax: 80 }],
     });
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.weather).toEqual({
       units: "metric",
       now: { temperature: 4.2, code: 3, isDay: true },
@@ -122,7 +126,7 @@ describe("the calendar page with no feed (#839)", () => {
     });
     fetchForecast.mockClear();
     setSite({ widgets: [], sections: {} });
-    await loadCalendarPage({ viewer: null }, NOW);
+    await loadCalendarPage(await as(null), NOW);
     expect(fetchForecast).not.toHaveBeenCalled();
   });
 
@@ -130,12 +134,12 @@ describe("the calendar page with no feed (#839)", () => {
     setSite({ widgets: [], sections: {}, settings: { timezone: "UTC", weather: { enabled: true } } });
     stubFetch();
     fetchForecast.mockResolvedValue({ current: { temperature: 40, code: 0, isDay: true }, daily: [], timeZone: "America/New_York" });
-    expect((await loadCalendarPage({ viewer: null }, NOW)).placeZone).toBe("America/New_York");
+    expect((await loadCalendarPage(await as(null), NOW)).placeZone).toBe("America/New_York");
     // One it doesn't name, or names wrongly, falls back to the site's.
     fetchForecast.mockResolvedValue({ current: { temperature: 40, code: 0, isDay: true }, daily: [], timeZone: "Not/AZone" });
-    expect((await loadCalendarPage({ viewer: null }, NOW)).placeZone).toBe("UTC");
+    expect((await loadCalendarPage(await as(null), NOW)).placeZone).toBe("UTC");
     setSite({ widgets: [], sections: {} });
-    expect((await loadCalendarPage({ viewer: null }, NOW)).placeZone).toBe("America/Chicago");
+    expect((await loadCalendarPage(await as(null), NOW)).placeZone).toBe("America/Chicago");
   });
 
   it("puts a moon's quarter on its date by the place's clock, as the header names it", async () => {
@@ -144,7 +148,7 @@ describe("the calendar page with no feed (#839)", () => {
     setSite({ widgets: [], sections: {}, settings: { timezone: "UTC", weather: { enabled: true } } });
     stubFetch();
     fetchForecast.mockResolvedValue({ current: { temperature: 40, code: 0, isDay: true }, daily: [], timeZone: "America/New_York" });
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     const quarters: { at: number; phase: number }[] = [];
     for (const quarter of [0, 1, 2, 3] as const) {
       for (let t = nextMoonPhase(Date.parse(`${data.from}T12:00:00Z`), quarter); t < Date.parse(`${data.to}T00:00:00Z`); t = nextMoonPhase(t + DAY, quarter)) {
@@ -161,13 +165,13 @@ describe("the calendar page with no feed (#839)", () => {
     setSite({ widgets: [], sections: {}, settings: { weather: { enabled: true } } });
     stubFetch();
     fetchForecast.mockResolvedValue(null);
-    expect((await loadCalendarPage({ viewer: null }, NOW)).weather).toBeNull();
+    expect((await loadCalendarPage(await as(null), NOW)).weather).toBeNull();
   });
 
   it("has the country's holidays once one is chosen", async () => {
     setSite({ widgets: [], sections: {}, settings: { calendarPage: { holidays: "us" } } });
     stubFetch();
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.sources).toEqual([{ id: "holidays", kind: "holidays", label: "Holidays", color: 4 }]);
     expect(data.holidaysFor).toBe("United States");
     const christmas = data.entries.find((e) => e.title === "Christmas Day");
@@ -194,7 +198,7 @@ describe("the calendar page with no feed (#839)", () => {
       },
     });
     stubFetch();
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.sources).toEqual([{ id: "notices", kind: "notices", label: "Announcements", color: 3 }]);
     expect(data.entries).toEqual([
       { id: "n4", source: "notices", title: "Quiet hours", detail: "Notice", start: Date.parse("2026-06-01T08:00:00Z"), allDay: false, untilRemoved: true },
@@ -213,7 +217,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
   it("gives a visitor the calendars and countdowns on the boards they can open, and no more", async () => {
     setSite();
     stubFetch();
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.hasFeed).toBe(true);
     expect(data.sources).toEqual([
       { id: "feed:family", kind: "feed", label: "Family", color: 1 },
@@ -236,7 +240,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
   it("gives an admin the private board's calendar too, named as its card when its feed names a person", async () => {
     setSite();
     stubFetch();
-    const data = await loadCalendarPage({ viewer: admin }, NOW);
+    const data = await loadCalendarPage(await as(admin), NOW);
     expect(data.sources.map((s) => [s.id, s.label])).toEqual([
       ["feed:family", "Family"],
       ["feed:ops", "Calendar"],
@@ -249,7 +253,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
   it("names a calendar as its settings say, over what its feed calls itself", async () => {
     setSite({ widgets: [cal("family", FAMILY, { name: "  Home  " } as Partial<WidgetInstance>)], sections: { home: ["family"] } });
     stubFetch();
-    expect((await loadCalendarPage({ viewer: null }, NOW)).sources[0].label).toBe("Home");
+    expect((await loadCalendarPage(await as(null), NOW)).sources[0].label).toBe("Home");
   });
 
   it("reads one address once, however many cards show it, and tells two alike apart", async () => {
@@ -258,7 +262,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
       sections: { home: ["agenda", "month", "other"] },
     });
     const fetchMock = stubFetch();
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.sources.map((s) => [s.id, s.label, s.color])).toEqual([
       ["feed:agenda", "Family", 1],
       ["feed:other", "Family 2", 2],
@@ -281,7 +285,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     try {
-      const data = await loadCalendarPage({ viewer: null }, NOW);
+      const data = await loadCalendarPage(await as(null), NOW);
       expect(data.sources).toEqual([{ id: "feed:family-copy", kind: "feed", label: "Family", color: 1 }]);
       expect(titles(data)).toContain("Dentist");
       expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -298,7 +302,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
     );
     vi.useRealTimers();
     const started = Date.now();
-    const data = await loadCalendarPage({ viewer: null }, NOW, { waitMs: 50 });
+    const data = await loadCalendarPage(await as(null), NOW, { waitMs: 50 });
     expect(Date.now() - started).toBeLessThan(2_000);
     expect(data.sources).toEqual([
       { id: "feed:family", kind: "feed", label: "Family", color: 1 },
@@ -312,13 +316,13 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
     setSite({ widgets: [cal("family", feed)], sections: { home: ["family"] } });
     const withCancelled = ics("Family", vevent("UID:1", "SUMMARY:Lunch", "STATUS:CANCELLED", "DTSTART:20261218T120000Z"), vevent("UID:2", "SUMMARY:Dentist", "DTSTART:20261218T150000Z"));
     vi.stubGlobal("fetch", vi.fn(async () => new Response(withCancelled)));
-    expect(titles(await loadCalendarPage({ viewer: null }, NOW))).toEqual(["Dentist"]);
+    expect(titles(await loadCalendarPage(await as(null), NOW))).toEqual(["Dentist"]);
   });
 
   it("marks a calendar that can't be read, and keeps the rest", async () => {
     setSite({ widgets: [cal("family", FAMILY), cal("gone", "https://cal.example.test/gone-token-1.ics")], sections: { home: ["family", "gone"] } });
     stubFetch();
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.sources).toEqual([
       { id: "feed:family", kind: "feed", label: "Family", color: 1 },
       { id: "feed:gone", kind: "feed", label: "Calendar", color: 2, unread: true },
@@ -329,7 +333,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
   it("gives an admin with no calendar the boards to add one to, with who can open each, and nobody else", async () => {
     setSite({ widgets: [cal("stock", ""), cal("ops", "")], sections: { home: ["stock"], infra: ["ops"] } });
     stubFetch();
-    const data = await loadCalendarPage({ viewer: admin }, NOW);
+    const data = await loadCalendarPage(await as(admin), NOW);
     expect(data.addTo).toEqual({
       boards: [
         { id: "home", name: "Home", who: { level: "everyone", named: 0 } },
@@ -338,10 +342,10 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
       // Where the stock card waits.
       chosen: "home",
     });
-    for (const viewer of [null, member]) expect((await loadCalendarPage({ viewer }, NOW)).addTo).toBeUndefined();
+    for (const viewer of [null, member]) expect((await loadCalendarPage(await as(viewer), NOW)).addTo).toBeUndefined();
     // Nor once there's a calendar.
     setSite();
-    expect((await loadCalendarPage({ viewer: admin }, NOW)).addTo).toBeUndefined();
+    expect((await loadCalendarPage(await as(admin), NOW)).addTo).toBeUndefined();
   });
 
   it("leaves a hidden card's calendar and countdown off the page", async () => {
@@ -349,7 +353,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
     const s = site.current as { boards: { layout: { sections: { widget: string; hidden?: boolean }[] } }[] };
     s.boards[0].layout.sections = s.boards[0].layout.sections.map((r) => ({ ...r, hidden: true }));
     stubFetch();
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.hasFeed).toBe(false);
     expect(data.entries).toEqual([]);
   });
@@ -363,7 +367,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
     });
     stubFetch();
     for (const viewer of [null, member, admin]) {
-      const sent = JSON.stringify(await loadCalendarPage({ viewer }, NOW));
+      const sent = JSON.stringify(await loadCalendarPage(await as(viewer), NOW));
       for (const secret of SECRETS) expect(sent).not.toMatch(secret);
     }
   });
@@ -372,7 +376,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
     const many = ics("Busy", ...Array.from({ length: MAX_PAGE_ENTRIES + 300 }, (_, i) => vevent(`UID:m${i}`, `SUMMARY:Slot ${i}`, `DTSTART:${new Date(NOW - 40 * DAY + i * 3_600_000).toISOString().replace(/[-:]|\.\d+/g, "")}`)));
     setSite({ widgets: [cal("busy", "https://cal.example.test/busy.ics")], sections: { home: ["busy"] } });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(many)));
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.entries).toHaveLength(MAX_PAGE_ENTRIES);
     // In order, and today's are among them.
     expect(data.entries.every((e, i, all) => i === 0 || all[i - 1].start <= e.start)).toBe(true);
@@ -390,7 +394,7 @@ describe("the calendar page's feeds and who sees them (#839)", () => {
     const term = vevent("UID:term", "SUMMARY:Term", "DTSTART;VALUE=DATE:20260901", "DTEND;VALUE=DATE:20270201", `DESCRIPTION:${note(999)}`);
     setSite({ widgets: [cal("club", "https://cal.example.test/club.ics")], sections: { home: ["club"] } });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(many.replace("END:VCALENDAR", [...term, "END:VCALENDAR"].join("\r\n")))));
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(300 * 1000).toBeGreaterThan(NOTES_BUDGET);
     const told = data.entries.filter((e) => e.notes);
     expect(told.reduce((n, e) => n + e.notes!.length, 0)).toBeLessThanOrEqual(NOTES_BUDGET);
@@ -414,29 +418,29 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
     setSite({ widgets: [], sections: {}, integrations });
     const fetchMock = stubFetch();
     for (const viewer of [null, member, admin]) {
-      const data = await loadCalendarPage({ viewer }, NOW);
+      const data = await loadCalendarPage(await as(viewer), NOW);
       expect(data.sources).toEqual([]);
       expect(data.entries).toEqual([]);
     }
     // Chosen, but switched off: still nothing, and nothing asked.
     setSite({ widgets: [], sections: {}, integrations, settings: media("everyone", ["sonarr", "radarr"], false) });
-    for (const viewer of [null, member, admin]) expect((await loadCalendarPage({ viewer }, NOW)).entries).toEqual([]);
+    for (const viewer of [null, member, admin]) expect((await loadCalendarPage(await as(viewer), NOW)).entries).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("shows signed-in people only, when it's for members", async () => {
     setSite({ widgets: [], sections: {}, integrations, settings: media("members", ["sonarr", "radarr"]) });
     const fetchMock = stubFetch();
-    expect((await loadCalendarPage({ viewer: null }, NOW)).entries).toEqual([]);
-    expect((await loadCalendarPage({ viewer: null }, NOW)).sources).toEqual([]);
+    expect((await loadCalendarPage(await as(null), NOW)).entries).toEqual([]);
+    expect((await loadCalendarPage(await as(null), NOW)).sources).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
-    for (const viewer of [member, admin]) expect(titles(await loadCalendarPage({ viewer }, NOW))).toEqual(["Severance", "Dune: Part Two"]);
+    for (const viewer of [member, admin]) expect(titles(await loadCalendarPage(await as(viewer), NOW))).toEqual(["Severance", "Dune: Part Two"]);
   });
 
   it("shows everyone a title, a time and what it is, and no more, when it's for everyone", async () => {
     setSite({ widgets: [], sections: {}, integrations, settings: media("everyone", ["sonarr", "radarr"]) });
     stubFetch();
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.sources).toEqual([
       { id: "episodes", kind: "episodes", label: "Episodes", color: 7 },
       { id: "movies", kind: "movies", label: "Films", color: 8 },
@@ -455,7 +459,7 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
       settings: media("everyone", ["sonarr", "plex", "gone"]),
     });
     const fetchMock = stubFetch();
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.sources).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -463,7 +467,7 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
   it("lists an episode two Sonarrs both have once", async () => {
     setSite({ widgets: [], sections: {}, integrations, settings: media("everyone", ["sonarr", "sonarr-4k"]) });
     stubFetch();
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(titles(data)).toEqual(["Severance"]);
     expect(data.sources.map((s) => s.id)).toEqual(["episodes"]);
   });
@@ -486,7 +490,7 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
         ),
     });
 
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     const byDay = (zone: string) => entriesByDay(data.entries, data.sources, zone, data.from, data.to);
     const local = byDay("America/Chicago");
     expect(local.get("2026-12-19")).toMatchObject([
@@ -508,7 +512,7 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
         { ...episode, airDateUtc: "2026-12-19T21:00:00Z", episodeNumber: 6 },
       ])),
     });
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     const [row] = entriesByDay(data.entries, data.sources, "UTC", data.from, data.to).get("2026-12-19")!;
     expect(row).toMatchObject({ detail: "2 episodes · S02E05–\u2060E06", start: Date.parse("2026-12-19T18:00:00Z") });
     expect(entryOver(row, Date.parse("2026-12-19T18:01:00Z"), "UTC")).toBe(false);
@@ -521,7 +525,7 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
     stubFetch({
       sonarr: async (url) => new Response(JSON.stringify([{ ...episode, airDateUtc: url.includes("moved-old") ? "2026-12-15T02:00:00Z" : "2026-12-18T02:00:00Z" }])),
     });
-    const { entries } = await readCalendarExtras(["episodes"], null, NOW);
+    const { entries } = await readCalendarExtras(["episodes"], await as(null), NOW);
     expect(entries.map((e) => e.start)).toEqual([Date.parse("2026-12-18T02:00:00Z")]);
   });
 
@@ -535,7 +539,7 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
         ? [same, { ...same, series: { title: show.title, tvdbId: 8765432 }, title: "Namesake" }]
         : [{ ...same, title: "Crossing", airDateUtc: "2026-12-19T03:00:00Z" }])),
     });
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     const days = entriesByDay(data.entries, data.sources, "UTC", data.from, data.to);
     expect(days.get("2026-12-19")).toMatchObject([
       { title: show.title, start: Date.parse(episode.airDateUtc), detail: "S02E03 · Crossing" },
@@ -550,7 +554,7 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
     // Timed by the real clock: the fake one stands still at NOW.
     vi.useRealTimers();
     const started = Date.now();
-    const data = await loadCalendarPage({ viewer: null }, NOW, { waitMs: 30 });
+    const data = await loadCalendarPage(await as(null), NOW, { waitMs: 30 });
     expect(Date.now() - started).toBeLessThan(2_000);
     // Said: not an empty list, and not one that can't be read.
     expect(data.sources).toEqual([{ id: "episodes", kind: "episodes", label: "Episodes", color: 7, late: true }]);
@@ -563,11 +567,11 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
     const fetchMock = vi.fn(() => new Promise<Response>((_, reject) => setTimeout(() => reject(new TypeError("fetch failed")), 80)));
     vi.stubGlobal("fetch", fetchMock);
     vi.useRealTimers();
-    expect((await loadCalendarPage({ viewer: null }, NOW, { waitMs: 20 })).sources).toEqual([{ id: "episodes", kind: "episodes", label: "Episodes", color: 7, late: true }]);
+    expect((await loadCalendarPage(await as(null), NOW, { waitMs: 20 })).sources).toEqual([{ id: "episodes", kind: "episodes", label: "Episodes", color: 7, late: true }]);
     await new Promise((r) => setTimeout(r, 150));
     const asked = fetchMock.mock.calls.length;
     // Drawn again: not still loading, for good, but can't be read.
-    expect((await loadCalendarPage({ viewer: null }, NOW, { waitMs: 20 })).sources).toEqual([{ id: "episodes", kind: "episodes", label: "Episodes", color: 7, unread: true }]);
+    expect((await loadCalendarPage(await as(null), NOW, { waitMs: 20 })).sources).toEqual([{ id: "episodes", kind: "episodes", label: "Episodes", color: 7, unread: true }]);
     expect(fetchMock).toHaveBeenCalledTimes(asked);
   });
 
@@ -584,7 +588,7 @@ describe("what Sonarr and Radarr have coming, on #840's terms and its one settin
       return new Response("not found", { status: 404 });
     });
     vi.stubGlobal("fetch", fetchMock);
-    const data = await loadCalendarPage({ viewer: null }, NOW);
+    const data = await loadCalendarPage(await as(null), NOW);
     expect(data.sources).toEqual([
       { id: "episodes", kind: "episodes", label: "Episodes", color: 7, unread: true },
       // One that answered with nothing coming has nothing to say.
@@ -613,7 +617,7 @@ describe("what a calendar's card shows beside its calendar (#1224)", () => {
         ],
       },
     });
-    const all = await readCalendarExtras(ALL, null, NOW);
+    const all = await readCalendarExtras(ALL, await as(null), NOW);
     expect(kinds(all)).toEqual(["holidays", "notices", "countdowns"]);
     expect(titles(all)).toEqual(expect.arrayContaining(["Christmas Day", "Router swap", "Domain renewal"]));
     expect(titles(all)).not.toContain("Last month's");
@@ -621,8 +625,8 @@ describe("what a calendar's card shows beside its calendar (#1224)", () => {
     expect(JSON.stringify(all)).not.toContain("Wi-Fi");
     // In words, where the page has a chip.
     expect(all.entries.find((e) => e.title === "Domain renewal")?.detail).toBe("Countdown");
-    expect(kinds(await readCalendarExtras(["notices"], null, NOW))).toEqual(["notices"]);
-    expect(await readCalendarExtras([], null, NOW)).toEqual({ sources: [], entries: [] });
+    expect(kinds(await readCalendarExtras(["notices"], await as(null), NOW))).toEqual(["notices"]);
+    expect(await readCalendarExtras([], await as(null), NOW)).toEqual({ sources: [], entries: [] });
   });
 
   it("has a countdown only for those who can open a board it's on", async () => {
@@ -631,21 +635,21 @@ describe("what a calendar's card shows beside its calendar (#1224)", () => {
       widgets: [countdown("dates", [{ label: "Domain renewal", date: "2026-12-24" }]), countdown("ops", [{ label: "Layoffs", date: "2026-12-26" }])],
       sections: { home: ["dates"], infra: ["ops"] },
     });
-    expect(titles(await readCalendarExtras(ALL, null, NOW))).toEqual(["Domain renewal"]);
-    expect(titles(await readCalendarExtras(ALL, member, NOW))).toEqual(["Domain renewal"]);
-    expect(titles(await readCalendarExtras(ALL, admin, NOW))).toEqual(["Domain renewal", "Layoffs"]);
+    expect(titles(await readCalendarExtras(ALL, await as(null), NOW))).toEqual(["Domain renewal"]);
+    expect(titles(await readCalendarExtras(ALL, await as(member), NOW))).toEqual(["Domain renewal"]);
+    expect(titles(await readCalendarExtras(ALL, await as(admin), NOW))).toEqual(["Domain renewal", "Layoffs"]);
   });
 
   it("has episodes and films only for the people the Media page is for, and asks for none for anyone else", async () => {
     const fetchMock = stubFetch();
     setSite({ widgets: [], sections: {}, integrations: feeds, settings: mediaOn("members") });
-    expect((await readCalendarExtras(ALL, null, NOW)).entries).toEqual([]);
+    expect((await readCalendarExtras(ALL, await as(null), NOW)).entries).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(kinds(await readCalendarExtras(ALL, member, NOW))).toEqual(["episodes", "movies"]);
+    expect(kinds(await readCalendarExtras(ALL, await as(member), NOW))).toEqual(["episodes", "movies"]);
     setSite({ widgets: [], sections: {}, integrations: feeds, settings: { media: { ...mediaOn("members").media, enabled: false } } });
-    expect((await readCalendarExtras(ALL, admin, NOW)).entries).toEqual([]);
+    expect((await readCalendarExtras(ALL, await as(admin), NOW)).entries).toEqual([]);
     setSite({ widgets: [], sections: {}, integrations: feeds, settings: mediaOn("everyone") });
-    const visitor = await readCalendarExtras(ALL, null, NOW);
+    const visitor = await readCalendarExtras(ALL, await as(null), NOW);
     expect(titles(visitor)).toEqual(expect.arrayContaining(["Severance", "Dune: Part Two"]));
     for (const secret of SECRETS) expect(JSON.stringify(visitor)).not.toMatch(secret);
   });
@@ -654,7 +658,7 @@ describe("what a calendar's card shows beside its calendar (#1224)", () => {
     const both = { title: "Dune: Part Two", inCinemas: "2026-12-26T00:00:00Z", digitalRelease: "2026-12-26T00:00:00Z", physicalRelease: "2027-02-01T00:00:00Z" };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([both]))));
     setSite({ widgets: [], sections: {}, integrations: [integration("films", "radarr", "http://radarr-both.calendar.test:7878")], settings: { calendarPage: { holidays: "us" }, media: { enabled: true, who: "everyone", integrations: ["films"] } } });
-    const { entries } = await readCalendarExtras(["holidays", "movies"], null, NOW);
+    const { entries } = await readCalendarExtras(["holidays", "movies"], await as(null), NOW);
     expect(entries.filter((e) => e.source === "movies").map((e) => [e.title, e.detail])).toEqual([["Dune: Part Two", "In cinemas, digital release"]]);
     expect(entries.map((e) => e.title)).not.toContain("Presidents' Day");
   });
@@ -662,7 +666,7 @@ describe("what a calendar's card shows beside its calendar (#1224)", () => {
   it("goes further back for a month, which shows its past days", async () => {
     stubFetch();
     setSite({ widgets: [], sections: {}, settings: { calendarPage: { holidays: "us" } } });
-    expect(titles(await readCalendarExtras(["holidays"], null, NOW))).not.toContain("Thanksgiving Day");
-    expect(titles(await readCalendarExtras(["holidays"], null, NOW, { backDays: 40 })).some((t) => t.startsWith("Thanksgiving"))).toBe(true);
+    expect(titles(await readCalendarExtras(["holidays"], await as(null), NOW))).not.toContain("Thanksgiving Day");
+    expect(titles(await readCalendarExtras(["holidays"], await as(null), NOW, { backDays: 40 })).some((t) => t.startsWith("Thanksgiving"))).toBe(true);
   });
 });

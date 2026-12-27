@@ -159,7 +159,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
   sky: (widget, { data }) => {
     const w = instanceOf("sky", widget, data);
     return w && data.sky && skyShown(data.sky, w.parts).length > 0 ? (
-      <SkyWidget sky={data.sky} parts={w.parts} title={w.title} initialNow={data.initialNow} showTitle={!widget.hideLabel} />
+      <SkyWidget sky={data.sky} parts={w.parts} title={w.title} initialNow={data.initialNow} pageOpen={data.calendarPage} showTitle={!widget.hideLabel} />
     ) : null;
   },
 

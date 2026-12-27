@@ -13,6 +13,7 @@ import { allowedBeforeTwoFactor } from "./two-factor-gate";
 import { adminsOnly, visibleTo } from "./visibility";
 import { boardsWithCards } from "./nav";
 import { VISITOR_ID } from "./what-they-see";
+import { accessOf, memberAccess, type Access } from "./permissions";
 import { mediaCardAudiences, mediaForViewer, type MediaCardAudiences } from "./media-access";
 import { emptiedFor } from "./board-rows";
 import { boardApps } from "./schema/apps-bookmarks";
@@ -232,6 +233,12 @@ export async function readPublicConfig(request?: NextRequest, opts: { held?: boo
   // Who is looking (#423): null for a signed-out visitor. Private apps and
   // bookmarks are kept for an admin and for the member they name.
   viewer: Viewer | null;
+  // What their permission set lets them see (#1183): of a tile, and which
+  // pages. `memberAccess` is what signing in
+  // would, and `visitorAccess` what a wall screen gets, whoever's looking.
+  access: Access;
+  memberAccess: Access;
+  visitorAccess: Access;
   // How many apps (those on boards) and bookmarks were left out for this
   // viewer (#758): an empty board says "sign in", not "nothing here".
   hidden: number;
@@ -242,7 +249,9 @@ export async function readPublicConfig(request?: NextRequest, opts: { held?: boo
 }> {
   const config = await readConfigInternal();
   const viewer = opts.visitor ? null : request ? await viewerOf(request, config.auth) : await viewerFromCookies(config.auth, opts);
-  return publicConfigFor(config, viewer, opts.emptyBoards);
+  // Held for its second factor (#449), an account is shown what a visitor is.
+  const held = viewer !== null && sessionNeedsTwoFactor(viewer.account, viewer.session);
+  return publicConfigFor(config, viewer, accessOf(config, held ? null : viewer), opts.emptyBoards);
 }
 
 export type PublicConfig = Awaited<ReturnType<typeof readPublicConfig>>;
@@ -260,7 +269,7 @@ export async function readConfigAs(accountId: string): Promise<PublicConfig | nu
   const admin = await viewerFromCookies(config.auth);
   if (!admin?.isAdmin) return null;
   // Nobody signed in (#1206): what a visitor is sent.
-  if (accountId === VISITOR_ID) return publicConfigFor(config, null);
+  if (accountId === VISITOR_ID) return publicConfigFor(config, null, accessOf(config, null));
   const account = findAccount(config.auth, accountId);
   if (!account || account.role === "admin") return null;
   const session: SessionRecord = {
@@ -274,10 +283,11 @@ export async function readConfigAs(accountId: string): Promise<PublicConfig | nu
     reauthAt: 0,
     account: account.id,
   };
-  return publicConfigFor(config, { session, account, isAdmin: false });
+  const viewer: Viewer = { session, account, isAdmin: false };
+  return publicConfigFor(config, viewer, accessOf(config, viewer));
 }
 
-function publicConfigFor(config: Config, viewer: Viewer | null, emptyBoards = false) {
+function publicConfigFor(config: Config, viewer: Viewer | null, access: Access, emptyBoards = false) {
   const isAdmin = viewer?.isAdmin === true;
   const safe = stripSecrets(stripAuth(config));
   const apps = visibleTo(safe.apps, viewer);
@@ -290,7 +300,7 @@ function publicConfigFor(config: Config, viewer: Viewer | null, emptyBoards = fa
       ...safe,
       // The Media page (#840): whether it's this viewer's to open, and
       // never what feeds it.
-      settings: { ...safe.settings, media: mediaForViewer(safe.settings.media, viewer, config.integrations) },
+      settings: { ...safe.settings, media: mediaForViewer(safe.settings.media, access, config.integrations) },
       // Who its cards on a board are for (#1202), for the server to say
       // which rows a viewer gets; never sent to a page.
       mediaCards: mediaCardAudiences(config.settings.media, config.integrations),
@@ -302,6 +312,9 @@ function publicConfigFor(config: Config, viewer: Viewer | null, emptyBoards = fa
     },
     isAdmin,
     viewer,
+    access,
+    memberAccess: memberAccess(config),
+    visitorAccess: accessOf(config, null),
     hidden: boardApps(safe.apps).length - boardApps(apps).length + safe.bookmarks.length - bookmarks.length,
     emptied: isAdmin
       ? []

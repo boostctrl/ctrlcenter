@@ -33,6 +33,8 @@ export type HomeData = {
   // clocks render with the right time before the client tick takes over.
   initialNow: string;
   weatherEnabled: boolean;
+  // Whether the calendar page is theirs to open (#1183), for a card's link.
+  calendarPage: boolean;
   statusEnabled: boolean;
   // The checked apps each status card is about, by instance id (#1227): the
   // viewer's own, never one its filter names that they can't see.

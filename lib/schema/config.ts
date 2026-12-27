@@ -10,6 +10,7 @@ import { widgetInstanceSchema, widgetInstancesSchema, widgetInstancesUpdateSchem
 import { boardSchema, boardsSchema, boardsUpdateSchema } from "./boards";
 import { groupSchema, groupsSchema, groupsUpdateSchema } from "./groups";
 import { integrationSchema, integrationsSchema, integrationsUpdateSchema } from "./integrations";
+import { unreadPermissions } from "./permissions";
 
 // The on-disk config shape's version, written on every save. Files without it
 // predate the field (2.9 and earlier). lib/config-migrate.ts keys its
@@ -93,6 +94,9 @@ export const issueClause = (issue: Issue, depth: number): string => {
 // sentence for the admin, or null when it has none.
 export function importListError(raw: unknown): string | null {
   const file = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  // A permission set (#1183) read with a mistake gives less than it says.
+  const [set] = unreadPermissions((file.auth as { permissions?: unknown } | null | undefined)?.permissions);
+  if (set) return `The permission sets in that file aren't valid: ${set.what}: ${set.why}.`;
   for (const { key, label, item, list } of IMPORT_LISTS) {
     const rows = file[key];
     if (rows === undefined) continue;

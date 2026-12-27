@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest
 import { Suspense, isValidElement, type ReactElement } from "react";
 import { useScratchConfig } from "@/lib/testing/routes";
 import { newInstance, type AppItem, type InstanceOf, type WidgetInstance } from "@/lib/schema";
+import { asWho } from "../testing/access";
 
 // What a board's data carries for its widgets: a visitor gets what each one
 // shows, never the settings behind it — an API widget's request (#302), a
@@ -87,6 +88,7 @@ async function load(isAdmin: boolean) {
       { id: "stats", type: "systemStats", span: 8, hidden: false },
     ],
     isAdmin,
+    access: asWho(isAdmin ? "admin" : "visitor"),
     now: new Date(),
   });
   return { data, fetchMock };
@@ -165,6 +167,7 @@ describe("loadHomeData: a status card's apps", () => {
       groups: [],
       widgets: [{ id: "s", type: "status", span: 8, hidden: false }],
       isAdmin,
+      access: asWho(isAdmin ? "admin" : "visitor"),
       now: new Date(),
     });
   };
@@ -207,6 +210,7 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
       groups: [],
       widgets: [{ id: "quiet", type: "calendar", span: 24, hidden: false }],
       isAdmin: false,
+      access: asWho("visitor"),
       now: new Date(),
     });
     return data.nodes.quiet === undefined ? null : props(data.nodes.quiet);
@@ -229,7 +233,7 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
     const config = stripSecrets(await readConfigInternal());
     // The board's order, not the list's.
     const widgets = ["month", "work", "family", "bins"].map((id) => ({ id, type: "calendar" as const, span: 12, hidden: false }));
-    const { nodes } = await loadHomeData({ settings: config.settings, instances: config.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: false, now: new Date() });
+    const { nodes } = await loadHomeData({ settings: config.settings, instances: config.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: false, access: asWho("visitor"), now: new Date() });
     const shown = Object.fromEntries(widgets.map(({ id }) => [id, (props(nodes[id])?.entries as unknown[]).length]));
     expect(shown).toEqual({ month: 1, work: 0, family: 1, bins: 0 });
     // A busy one with no room for it leaves it to the next: it was on neither.
@@ -239,7 +243,7 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => new Response(["BEGIN:VCALENDAR", ...(String(input).startsWith(BUSY) ? busy : []), "END:VCALENDAR"].join("\r\n"))));
     const again = stripSecrets(await readConfigInternal());
     const pair = ["busy", "family"].map((id) => ({ id, type: "calendar" as const, span: 12, hidden: false }));
-    const next = await loadHomeData({ settings: again.settings, instances: again.widgets, apps: [], bookmarks: [], groups: [], widgets: pair, isAdmin: false, now: new Date() });
+    const next = await loadHomeData({ settings: again.settings, instances: again.widgets, apps: [], bookmarks: [], groups: [], widgets: pair, isAdmin: false, access: asWho("visitor"), now: new Date() });
     expect((props(next.nodes.family)?.entries as { title: string }[]).map((e) => e.title)).toEqual(["Router swap"]);
   });
 
@@ -285,7 +289,7 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
         { id: "calendar", type: "calendar" as const, span: 24, hidden: false },
         { id: "family", type: "calendar" as const, span: 24, hidden },
       ];
-      return (await loadHomeData({ settings: config.settings, instances: config.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: true, now: new Date() })).nodes;
+      return (await loadHomeData({ settings: config.settings, instances: config.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: true, access: asWho("admin"), now: new Date() })).nodes;
     };
     const both = await load(false);
     expect(both.calendar).toBeUndefined();
@@ -300,7 +304,7 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
       vi.stubGlobal("fetch", vi.fn(async () => new Response(["BEGIN:VCALENDAR", ...events, "END:VCALENDAR"].join("\r\n"))));
       const now = stripSecrets(await readConfigInternal());
       const widgets = ["family", "more"].map((id) => ({ id, type: "calendar" as const, span: 12, hidden: false }));
-      const { nodes } = await loadHomeData({ settings: now.settings, instances: now.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: true, now: new Date() });
+      const { nodes } = await loadHomeData({ settings: now.settings, instances: now.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: true, access: asWho("admin"), now: new Date() });
       return nodes.more === undefined ? null : (props(nodes.more)?.entries as { title: string }[]).map((e) => e.title);
     };
     expect(await list(busy, "https://calendar.full.test/basic.ics")).toEqual(["Router swap", "Trip"]);
@@ -318,7 +322,7 @@ describe("loadHomeData: what a calendar's card shows beside its calendar (#1224)
     vi.stubGlobal("fetch", vi.fn(async () => new Response(["BEGIN:VCALENDAR", "END:VCALENDAR"].join("\r\n"))));
     const config = stripSecrets(await readConfigInternal());
     const widgets = ["calendar", "family"].map((id) => ({ id, type: "calendar" as const, span: 24, hidden: false }));
-    const { nodes } = await loadHomeData({ settings: config.settings, instances: config.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: true, now: new Date() });
+    const { nodes } = await loadHomeData({ settings: config.settings, instances: config.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin: true, access: asWho("admin"), now: new Date() });
     expect(nodes.calendar).toBeUndefined();
     expect(props(nodes.family)?.entries).toHaveLength(1);
   });
@@ -341,7 +345,7 @@ describe("loadHomeData: a calendar set to hide that can't be read", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => (String(input instanceof Request ? input.url : input).startsWith(url) ? answer() : new Response("", { status: 503 }))));
     const config = stripSecrets(await readConfigInternal());
     const widgets = [{ id: "hides", type: "calendar" as const, span: 24, hidden: false }];
-    return loadHomeData({ settings: config.settings, instances: config.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin, now: new Date() });
+    return loadHomeData({ settings: config.settings, instances: config.widgets, apps: [], bookmarks: [], groups: [], widgets, isAdmin, access: asWho(isAdmin ? "admin" : "visitor"), now: new Date() });
   };
   const draw = async (...args: Parameters<typeof load>) => (await load(...args)).nodes.hides ?? null;
 
@@ -437,6 +441,7 @@ describe("loadHomeData: a slow calendar or feed (#955)", () => {
       groups: [],
       widgets: widgets.map((w) => ({ span: 8, hidden: false, ...w })),
       isAdmin: false,
+      access: asWho("visitor"),
       now: new Date(),
     });
   };
@@ -528,6 +533,7 @@ describe("loadHomeData: a slow integration's tile (#1171)", () => {
         { id: "admintile", type: "integration", span: 8, hidden: false },
       ],
       isAdmin: false,
+      access: asWho("visitor"),
       now: new Date(),
     });
     expect(Date.now() - started).toBeLessThan(3_000);
@@ -567,6 +573,7 @@ describe("loadHomeData: the weather", () => {
       groups: [],
       widgets: rows.map((r) => ({ span: 8, hidden: false, ...r })),
       isAdmin: false,
+      access: asWho("visitor"),
       now: new Date(),
     });
     return { data, asked: fetchMock.mock.calls.map(([u]) => new URL(String(u))) };
@@ -633,7 +640,7 @@ describe("loadHomeData: apps and bookmarks", () => {
     ];
     const bookmarks = [bookmarkItemSchema.parse({ id: "b", name: "Docs", url: "https://docs.example", private: true, audience })];
     const { settings } = await readConfigInternal();
-    const as = (isAdmin: boolean) => loadHomeData({ settings, instances: [], apps, bookmarks, groups: [], widgets: [], isAdmin, now: new Date() });
+    const as = (isAdmin: boolean) => loadHomeData({ settings, instances: [], apps, bookmarks, groups: [], widgets: [], isAdmin, access: asWho(isAdmin ? "admin" : "visitor"), now: new Date() });
     const theirs = await as(false);
     expect(theirs.apps.map((a) => [a.id, a.url])).toEqual([["check", ""], ["wiki", "https://wiki.example"]]);
     expect(JSON.stringify([theirs.apps, theirs.bookmarks])).not.toMatch(/10\.0\.0\.5|hidden-word|alex/);
@@ -654,7 +661,7 @@ describe("loadHomeData: a card with nothing on it for the viewer", () => {
     ] as WidgetInstance[];
     // Theirs is one public app, and it's in none of the three.
     const apps = [appItemSchema.parse({ id: "x", name: "Jellyfin", url: "https://x.example", group: "media" })];
-    const as = (isAdmin: boolean) => loadHomeData({ settings, instances, apps, bookmarks: [], groups: [], widgets: [], isAdmin, now: new Date() });
+    const as = (isAdmin: boolean) => loadHomeData({ settings, instances, apps, bookmarks: [], groups: [], widgets: [], isAdmin, access: asWho(isAdmin ? "admin" : "visitor"), now: new Date() });
     const data = await as(false);
     expect(JSON.stringify([data.instances, data.labels, data.names])).not.toMatch(/therapy|clinic/i);
     expect(data.instances.m).toMatchObject({ title: "Media", filter: { group: "media" } });

@@ -2,6 +2,7 @@
 // bookmarks (`private`), with the audience a private item names.
 import { type Audience } from "./schema/audience";
 import type { InstanceOf } from "./schema";
+import type { Access } from "./permissions";
 
 // A viewer as the rule needs one: the account and whether it is an admin.
 // lib/api-auth's Viewer satisfies it; null is a signed-out visitor.
@@ -95,6 +96,7 @@ export const whoOf = (viewer: Viewing | null): Who => (!viewer ? "visitor" : vie
 
 // Whether this viewer may receive an integration tile: "Admins only"
 // reaches an admin, "Members" (#1165) anyone signed in, "Everyone" a
-// visitor too.
-export const tileShownTo = (w: Pick<InstanceOf<"integration">, "visibility">, who: Who): boolean =>
-  who === "admin" || w.visibility === "public" || (who === "member" && w.visibility === "members");
+// visitor too. And only with counts in their permission set (#1183): a tile
+// has nothing else to show them.
+export const tileShownTo = (w: Pick<InstanceOf<"integration">, "visibility">, { who, can }: Access): boolean =>
+  who === "admin" || (can.has("counts") && (w.visibility === "public" || (who === "member" && w.visibility === "members")));

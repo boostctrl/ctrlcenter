@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { configSchema } from "@/lib/schema";
 import type { PublicConfig } from "@/lib/api-auth";
+import { asWho } from "@/lib/testing/access";
 import { rememberViewAsFrom } from "@/lib/what-they-see";
 import ViewAsFrame, { NotTheirs } from "./ViewAsFrame";
 
@@ -20,6 +21,7 @@ vi.mock("./PrefsProvider", async (original) => ({
 const pub = {
   config: configSchema.parse({}),
   viewer: { account: { id: "sam", name: "Sam", enabled: true, role: "member", groups: [] }, isAdmin: false },
+  access: asWho("member"),
 } as unknown as PublicConfig;
 
 // #958: under View as, the Help and their account page said "Sam can't open
@@ -52,7 +54,7 @@ describe("View as a visitor", () => {
     { id: "media", name: "Media", visibility: "public", layout: { sections: [] } },
     { id: "lab", name: "Lab", visibility: "private", layout: { sections: [] } },
   ];
-  const visitor = { config: configSchema.parse({ boards }), viewer: null } as unknown as PublicConfig;
+  const visitor = { config: configSchema.parse({ boards }), viewer: null, access: asWho("visitor") } as unknown as PublicConfig;
 
   it("says whose view it is, offers a visitor's boards, and goes back to the editor of the one on show", () => {
     render(

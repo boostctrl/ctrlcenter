@@ -10,7 +10,7 @@ import { integrationPath } from "@/lib/admin-nav";
 import type { InstanceOf, Integration } from "../schema";
 import { getMonitorSnapshot } from "../monitor";
 import { guardedBy, integrationLabels, SERVICE_META } from "../services/ids";
-import { tileContent, type TileContent } from "@/components/monitor/glances";
+import { tileContent, type TileContent, type TileView } from "@/components/monitor/glances";
 import { amberCounts, worthALook } from "@/components/monitor/trouble";
 
 export type IntegrationTile = TileContent & {
@@ -26,8 +26,9 @@ export type IntegrationTile = TileContent & {
 
 // Who's looking, and whether they may receive a tile: lib/visibility's, so
 // the navigation can ask it without loading the Monitor.
-import { tileShownTo, type Who } from "../visibility";
-export { tileShownTo, type Who };
+import type { Access } from "../permissions";
+import { tileShownTo } from "../visibility";
+export { tileShownTo };
 
 // The view a viewer gets of any tile they may receive: theirs, whatever
 // the tile is set to (#1178). Everyone, Members and Admins nest, each
@@ -35,7 +36,13 @@ export { tileShownTo, type Who };
 // anyone signed in only very safe details besides (what's playing, how
 // many problems), an admin everything. The members' view names no one, no
 // server and no error.
-export const viewOf = (who: Who): "admin" | "member" | "public" => (who === "admin" ? "admin" : who === "member" ? "member" : "public");
+// Which of those details they see is their permission set's to say (#1183):
+// Members have both unless an admin changed it.
+export const viewOf = ({ who, can }: Access): TileView => {
+  if (who === "admin") return "admin";
+  if (can.has("playing")) return can.has("health") ? "member" : "playing";
+  return can.has("health") ? "health" : "public";
+};
 
 // Whether a signed-out visitor may receive this widget at all.
 export const shownToGuests = (w: InstanceOf<"integration">): boolean => w.visibility === "public";
@@ -43,10 +50,10 @@ export const shownToGuests = (w: InstanceOf<"integration">): boolean => w.visibi
 export async function integrationTiles(
   widgets: InstanceOf<"integration">[],
   integrations: Integration[],
-  { who, now, timeZone }: { who: Who; now: number; timeZone?: string }
+  { access, now, timeZone }: { access: Access; now: number; timeZone?: string }
 ): Promise<Record<string, IntegrationTile>> {
-  const isAdmin = who === "admin";
-  const visible = widgets.filter((w) => tileShownTo(w, who));
+  const isAdmin = access.who === "admin";
+  const visible = widgets.filter((w) => tileShownTo(w, access));
   const wanted = new Set(visible.map((w) => w.integration));
   // The admin's Gluetun tile says what the client it guards is doing, which
   // the Monitor reads beside it: read with it, now that each of a board's
@@ -71,7 +78,8 @@ export async function integrationTiles(
   for (const w of visible) {
     const entry = entries.find((e) => e.id === w.integration);
     if (!entry) continue;
-    const view = viewOf(who);
+    const view = viewOf(access);
+    const health = isAdmin || access.can.has("health");
     const content = tileContent(entry, now, view, timeZone);
     // Turned off, or with no address yet, it's the admin's to see: anyone
     // else got a dashed "Off · Turned off" tile they could do nothing
@@ -81,10 +89,10 @@ export async function integrationTiles(
     // that something's wrong doesn't sit beside a green dot (#1165's
     // try-out). Not for a visitor, whose view says nothing worth a look
     // (#935, #1176).
-    const warn = view !== "public" && worthALook(entry, now);
+    const warn = health && worthALook(entry, now);
     // For a member, with why by count first: their lines are mostly the
     // public's, which don't say (#1165's second try-out).
-    const why = warn && view === "member" ? amberCounts(entry, now) : null;
+    const why = warn && !isAdmin ? amberCounts(entry, now) : null;
     out[w.id] = {
       ...content,
       ...(why ? { lines: [why, ...content.lines].slice(0, 3) } : {}),

@@ -12,6 +12,8 @@ import { integrationTiles, shownToGuests, tileShownTo, viewOf } from "./integrat
 import { integrationSchema, newInstance, type InstanceOf } from "../schema";
 import { LITE_IDS, SERVICE_IDS, type ServiceId } from "../services/ids";
 import type { MonitorEntry } from "../monitor";
+import type { Permission } from "@/lib/permissions";
+import { asWho } from "../testing/access";
 
 const NOW = Date.UTC(2026, 9, 10, 12);
 const L = (what: string) => `LEAK-${what}`;
@@ -377,7 +379,7 @@ describe("integrationTiles", () => {
     const out = await integrationTiles(
       [tile("pub", "sonarr", "public"), tile("priv", "qb", "admin")],
       [sonarr, qbit],
-      { who: "visitor", now: NOW }
+      { access: asWho("visitor"), now: NOW }
     );
     expect(Object.keys(out)).toEqual(["pub"]);
     expect(out.pub.href).toBeUndefined();
@@ -391,7 +393,7 @@ describe("integrationTiles", () => {
     const out = await integrationTiles(
       [tile("pub", "sonarr", "public"), tile("priv", "qb", "admin")],
       [sonarr, qbit],
-      { who: "admin", now: NOW }
+      { access: asWho("admin"), now: NOW }
     );
     expect(out.priv).toMatchObject({ label: "qBittorrent", href: "/admin/integrations/qb", state: "live" });
     expect(JSON.stringify(out.priv)).toContain("LEAK");
@@ -407,11 +409,11 @@ describe("integrationTiles", () => {
     const vpn = integrationSchema.parse({ id: "vpn", type: "gluetun", url: "http://g" });
     getMonitorSnapshot.mockImplementation(async (list: (typeof qbit)[]) => list.map((i) => ({ ...entry(i), data: null, error: "Couldn't connect" })));
     const tiles = [tile("g", "vpn", "public")];
-    await integrationTiles(tiles, [vpn, qbit], { who: "admin", now: NOW });
+    await integrationTiles(tiles, [vpn, qbit], { access: asWho("admin"), now: NOW });
     expect(getMonitorSnapshot.mock.lastCall![0].map((i: { id: string }) => i.id)).toEqual(["vpn", "qb"]);
-    const admin = await integrationTiles(tiles, [vpn, qbit], { who: "admin", now: NOW });
+    const admin = await integrationTiles(tiles, [vpn, qbit], { access: asWho("admin"), now: NOW });
     expect(Object.keys(admin)).toEqual(["g"]);
-    await integrationTiles(tiles, [vpn, qbit], { who: "visitor", now: NOW });
+    await integrationTiles(tiles, [vpn, qbit], { access: asWho("visitor"), now: NOW });
     expect(getMonitorSnapshot.mock.lastCall![0].map((i: { id: string }) => i.id)).toEqual(["vpn"]);
   });
 
@@ -425,9 +427,9 @@ describe("integrationTiles", () => {
     );
     const tiles = [tile("o", "off", "public"), tile("u", "unset", "members")];
     for (const who of ["visitor", "member"] as const) {
-      expect(await integrationTiles(tiles, [off, unset], { who, now: NOW })).toEqual({});
+      expect(await integrationTiles(tiles, [off, unset], { access: asWho(who), now: NOW })).toEqual({});
     }
-    const admin = await integrationTiles(tiles, [off, unset], { who: "admin", now: NOW });
+    const admin = await integrationTiles(tiles, [off, unset], { access: asWho("admin"), now: NOW });
     expect(admin.o).toMatchObject({ state: "disabled", lines: ["Turned off"] });
     expect(admin.u).toMatchObject({ state: "unconfigured" });
   });
@@ -441,16 +443,16 @@ describe("integrationTiles", () => {
       list.map((i) => ({ ...entry(i), data: null, error: "Couldn't connect" }))
     );
     const tiles = [tile("d", "deluge", "public"), tile("n", "node", "public")];
-    const admin = await integrationTiles(tiles, [deluge, exporter], { who: "admin", now: NOW });
+    const admin = await integrationTiles(tiles, [deluge, exporter], { access: asWho("admin"), now: NOW });
     expect(admin.d).toMatchObject({ href: "/admin/integrations/deluge", newTab: true });
     // One with no page of its own goes to its settings, here.
     expect(admin.n.newTab).toBeUndefined();
-    const guest = await integrationTiles(tiles, [deluge, exporter], { who: "visitor", now: NOW });
+    const guest = await integrationTiles(tiles, [deluge, exporter], { access: asWho("visitor"), now: NOW });
     expect(guest.d.href).toBeUndefined();
     expect(guest.d.newTab).toBeUndefined();
     // One with no address yet goes to its settings too.
     getMonitorSnapshot.mockImplementation(async (list: (typeof deluge)[]) => list.map((i) => ({ ...entry(i), configured: false, urlSet: false, data: null })));
-    expect((await integrationTiles(tiles, [deluge, exporter], { who: "admin", now: NOW })).d.newTab).toBeUndefined();
+    expect((await integrationTiles(tiles, [deluge, exporter], { access: asWho("admin"), now: NOW })).d.newTab).toBeUndefined();
   });
 
   // #804: the board's Sonarr tile showed a green dot with an indexer down;
@@ -459,20 +461,20 @@ describe("integrationTiles", () => {
     const warning = { upcoming: [], recent: [], health: [{ type: "warning", message: L("Indexer Nyaa is unavailable") }] };
     getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map((i) => ({ ...entry(i), data: warning })));
     const widgets = [tile("pub", "sonarr", "public"), tile("mem", "sonarr", "members"), tile("priv", "sonarr", "admin")];
-    const admin = await integrationTiles(widgets, [sonarr], { who: "admin", now: NOW });
+    const admin = await integrationTiles(widgets, [sonarr], { access: asWho("admin"), now: NOW });
     expect([admin.pub.warn, admin.mem.warn, admin.priv.warn]).toEqual([true, true, true]);
-    const member = await integrationTiles(widgets, [sonarr], { who: "member", now: NOW });
+    const member = await integrationTiles(widgets, [sonarr], { access: asWho("member"), now: NOW });
     expect([member.pub.warn, member.mem.warn]).toEqual([true, true]);
     expect(member.pub.lines).toContain("1 warning");
     expect(JSON.stringify(member)).not.toContain("LEAK");
     // Not what a visitor learns of a service's health (#935, #1176).
-    const visitor = await integrationTiles(widgets, [sonarr], { who: "visitor", now: NOW });
+    const visitor = await integrationTiles(widgets, [sonarr], { access: asWho("visitor"), now: NOW });
     expect(visitor.pub.warn).toBeUndefined();
     expect(visitor.pub.lines).not.toContain("1 warning");
     expect(JSON.stringify(visitor)).not.toContain("LEAK");
     // The fixtures' Sonarr has a health error: red, not amber.
     getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map(entry));
-    const red = await integrationTiles([tile("mem", "sonarr", "members")], [sonarr], { who: "member", now: NOW });
+    const red = await integrationTiles([tile("mem", "sonarr", "members")], [sonarr], { access: asWho("member"), now: NOW });
     expect(red.mem).toMatchObject({ alert: true });
     expect(red.mem.warn).toBeUndefined();
   });
@@ -488,7 +490,7 @@ describe("integrationTiles", () => {
     };
     getMonitorSnapshot.mockImplementation(async (list: (typeof qbit)[]) => list.map((i) => ({ ...entry(i), data: errored })));
     const widgets = [tile("mem", "qb", "members"), tile("pub", "qb", "public"), tile("priv", "qb", "admin")];
-    const member = await integrationTiles(widgets, [qbit], { who: "member", now: NOW });
+    const member = await integrationTiles(widgets, [qbit], { access: asWho("member"), now: NOW });
     expect(member.mem).toMatchObject({ warn: true });
     expect(member.mem.lines[0]).toBe("2 errored torrents");
     expect(member.mem.lines.length).toBeLessThanOrEqual(3);
@@ -497,10 +499,10 @@ describe("integrationTiles", () => {
     expect(JSON.stringify(member)).not.toContain("LEAK");
     // Not a visitor's, which isn't amber (#935, #1176), nor the admin's,
     // whose lines name them.
-    const visitor = await integrationTiles(widgets, [qbit], { who: "visitor", now: NOW });
+    const visitor = await integrationTiles(widgets, [qbit], { access: asWho("visitor"), now: NOW });
     expect(visitor.pub.warn).toBeUndefined();
     expect(visitor.pub.lines).not.toContain("2 errored torrents");
-    const admin = await integrationTiles(widgets, [qbit], { who: "admin", now: NOW });
+    const admin = await integrationTiles(widgets, [qbit], { access: asWho("admin"), now: NOW });
     expect(admin.priv.lines).not.toContain("2 errored torrents");
   });
 
@@ -517,7 +519,7 @@ describe("integrationTiles", () => {
 
   it("skips a tile with no integration picked, or a gone one, without polling", async () => {
     const out = await integrationTiles([tile("a", "", "public"), tile("b", "gone", "public")], [sonarr], {
-      who: "admin",
+      access: asWho("admin"),
       now: NOW,
     });
     expect(out).toEqual({});
@@ -533,7 +535,7 @@ describe("integrationTiles", () => {
   // #1165
   it("knows which tiles each viewer may receive", () => {
     const seen = (who: "admin" | "member" | "visitor") =>
-      (["admin", "members", "public"] as const).filter((v) => tileShownTo(tile("a", "s", v), who));
+      (["admin", "members", "public"] as const).filter((v) => tileShownTo(tile("a", "s", v), asWho(who)));
     expect(seen("visitor")).toEqual(["public"]);
     expect(seen("member")).toEqual(["members", "public"]);
     expect(seen("admin")).toEqual(["admin", "members", "public"]);
@@ -543,7 +545,7 @@ describe("integrationTiles", () => {
   // to Members. The maintainer's ladder (#1178): Everyone, Members and
   // Admins nest, and each viewer sees any tile at their own level.
   it("builds a tile at the viewer's level, whatever it's set to", () => {
-    expect((["visitor", "member", "admin"] as const).map(viewOf)).toEqual(["public", "member", "admin"]);
+    expect((["visitor", "member", "admin"] as const).map((who) => viewOf(asWho(who)))).toEqual(["public", "member", "admin"]);
   });
 
   it("gives a member the members' tile without a link, amber when it's worth a look, and never polls an admin's", async () => {
@@ -553,7 +555,7 @@ describe("integrationTiles", () => {
       list.map((i) => ({ ...entry(i), data: i.type === "sonarr" ? warning : SNAPSHOTS[i.type] }))
     );
     const widgets = [tile("media", "plex", "members"), tile("arr", "sonarr", "members"), tile("priv", "qb", "admin"), tile("all", "plex", "public")];
-    const out = await integrationTiles(widgets, [plex, sonarr, qbit], { who: "member", now: NOW });
+    const out = await integrationTiles(widgets, [plex, sonarr, qbit], { access: asWho("member"), now: NOW });
     expect(Object.keys(out)).toEqual(["media", "arr", "all"]);
     // The fixture's two streams with one title read, one transcoding.
     // Its third try-out: "and 1 more · 1 transcode" read as the one more.
@@ -563,17 +565,49 @@ describe("integrationTiles", () => {
     // A tile for everyone shows them the same (#1178); a visitor gets
     // only its counts.
     expect(out.all).toEqual(out.media);
-    expect((await integrationTiles(widgets, [plex, sonarr, qbit], { who: "visitor", now: NOW })).all).toMatchObject({ lines: [], arc: "1 of 2 transcoding" });
+    expect((await integrationTiles(widgets, [plex, sonarr, qbit], { access: asWho("visitor"), now: NOW })).all).toMatchObject({ lines: [], arc: "1 of 2 transcoding" });
     expect(JSON.stringify(out).replaceAll("LEAK-title", "")).not.toContain("LEAK");
     expect(getMonitorSnapshot.mock.calls[0][0].map((i: { id: string }) => i.id)).toEqual(["plex", "sonarr"]);
     // A visitor gets neither.
     getMonitorSnapshot.mockClear();
-    expect(await integrationTiles(widgets.slice(0, 2), [plex, sonarr], { who: "visitor", now: NOW })).toEqual({});
+    expect(await integrationTiles(widgets.slice(0, 2), [plex, sonarr], { access: asWho("visitor"), now: NOW })).toEqual({});
     expect(getMonitorSnapshot).not.toHaveBeenCalled();
-    const admin = await integrationTiles(widgets, [plex, sonarr, qbit], { who: "admin", now: NOW });
+    const admin = await integrationTiles(widgets, [plex, sonarr, qbit], { access: asWho("admin"), now: NOW });
     // The admin gets the Monitor's own tile, everything in it (#1178).
     const plexEntry = { ...entry(plex as unknown as typeof sonarr), data: SNAPSHOTS.plex } as MonitorEntry;
     expect(admin.media).toMatchObject({ ...tileContent(plexEntry, NOW, "admin"), href: "/admin/integrations/plex" });
     expect(admin.arr.warn).toBe(true);
+  });
+
+  // #1183: what a viewer sees of a tile is their set's to say, tile by tile.
+  it("shows each viewer what their set gives, and doesn't read a tile their set has no counts for", async () => {
+    const plex = integrationSchema.parse({ id: "plex", type: "plex", url: "http://p", token: "t" });
+    const warning = { upcoming: [], recent: [], health: [{ type: "warning", message: L("Indexer Nyaa is unavailable") }] };
+    getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map((i) => ({ ...entry(i), data: i.type === "sonarr" ? warning : SNAPSHOTS[i.type] })));
+    const widgets = [tile("media", "plex", "public"), tile("arr", "sonarr", "public"), tile("theirs", "plex", "members")];
+    const as = (who: "member" | "visitor", ...can: Permission[]) => integrationTiles(widgets, [plex, sonarr], { access: { who, can: new Set(can) }, now: NOW });
+
+    const playing = await as("visitor", "counts", "playing");
+    expect(Object.keys(playing)).toEqual(["media", "arr"]);
+    expect(playing.media.lines).toEqual(["LEAK-title", "and 1 more"]);
+    expect(playing.arr.warn).toBeUndefined();
+    expect(playing.arr.lines).not.toContain("1 warning");
+
+    const health = await as("visitor", "counts", "health");
+    expect(health.media.lines).toEqual([]);
+    expect(health.arr).toMatchObject({ warn: true });
+    expect(health.arr.lines).toContain("1 warning");
+
+    // A member whose set has neither gets a visitor's view, of the tiles that are theirs.
+    const plain = await as("member", "counts");
+    expect(Object.keys(plain)).toEqual(["media", "arr", "theirs"]);
+    expect(plain.theirs.lines).toEqual([]);
+    expect(plain.arr.warn).toBeUndefined();
+    // Whatever the set, no one, no server and no error is named.
+    for (const seen of [playing, health, plain]) expect(JSON.stringify(seen).replaceAll("LEAK-title", "")).not.toContain("LEAK");
+
+    getMonitorSnapshot.mockClear();
+    expect(await as("member", "playing", "health")).toEqual({});
+    expect(getMonitorSnapshot).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { myBoardChoices, myBoardSections, shownOn } from "./my-board";
 import { boardsSchema, newInstance } from "./schema";
 import { ADMIN_VIEW } from "./visibility";
+import { asWho } from "./testing/access";
 
 // My board (#643): the site's widgets a member may put on a board of their
 // own, and the rows it gets.
@@ -33,7 +34,7 @@ const source = { boards, widgets };
 
 describe("myBoardChoices", () => {
   it("offers what's on show on the boards they can open, as first placed, less the greeting and favorites", () => {
-    const choices = myBoardChoices(source, null, [], "visitor");
+    const choices = myBoardChoices(source, null, [], asWho("visitor"));
     expect(choices.map((w) => [w.id, w.span])).toEqual([
       ["media", 12],
       ["notes", 8],
@@ -41,7 +42,7 @@ describe("myBoardChoices", () => {
   });
 
   it("offers an admin what's on their private boards too, but never a hidden or unplaced widget", () => {
-    const ids = myBoardChoices(source, ADMIN_VIEW, [], "admin").map((w) => w.id);
+    const ids = myBoardChoices(source, ADMIN_VIEW, [], asWho("admin")).map((w) => w.id);
     expect(ids).toEqual(["media", "notes", "secret-notes"]);
   });
 
@@ -49,8 +50,8 @@ describe("myBoardChoices", () => {
   it("offers a members' integration tile to a member, and not as a visitor", () => {
     const tile = { ...newInstance("integration", "plex-tile"), integration: "plex", visibility: "members" as const };
     const withTile = { boards: boardsSchema.parse([{ id: "home", layout: { sections: [{ widget: "plex-tile", span: 8 }] } }]), widgets: [tile] };
-    expect(myBoardChoices(withTile, null, [], "member").map((w) => w.id)).toEqual(["plex-tile"]);
-    expect(myBoardChoices(withTile, null, [], "visitor")).toEqual([]);
+    expect(myBoardChoices(withTile, null, [], asWho("member")).map((w) => w.id)).toEqual(["plex-tile"]);
+    expect(myBoardChoices(withTile, null, [], asWho("visitor"))).toEqual([]);
   });
 });
 
@@ -70,7 +71,7 @@ describe("shownOn", () => {
       ],
       mediaCards: { mediaAdded: "off", mediaEpisodes: "off", mediaFilms: "members" } as const,
     };
-    const ids = (who: "admin" | "member" | "visitor") => shownOn(board, some, [], who).map((w) => w.id);
+    const ids = (who: "admin" | "member" | "visitor") => shownOn(board, some, [], asWho(who)).map((w) => w.id);
     expect(ids("admin")).toEqual(["notes", "plex-tile", "tools", "films"]);
     expect(ids("member")).toEqual(["notes", "films"]);
     expect(ids("visitor")).toEqual(["notes"]);
@@ -79,7 +80,7 @@ describe("shownOn", () => {
 
 describe("myBoardSections", () => {
   it("leads with the greeting and favorites across the top, then the chosen widgets in order", () => {
-    const choices = myBoardChoices(source, null, [], "visitor");
+    const choices = myBoardChoices(source, null, [], asWho("visitor"));
     expect(myBoardSections(widgets, ["notes", "media"], choices)).toEqual([
       { widget: "greeting", span: 24, hidden: false },
       { widget: "favorites", span: 24, hidden: false },
@@ -89,7 +90,7 @@ describe("myBoardSections", () => {
   });
 
   it("leaves out a chosen widget they can no longer see", () => {
-    const choices = myBoardChoices(source, null, [], "visitor");
+    const choices = myBoardChoices(source, null, [], asWho("visitor"));
     expect(myBoardSections(widgets, ["secret-notes", "gone"], choices).map((r) => r.widget)).toEqual(["greeting", "favorites"]);
   });
 });

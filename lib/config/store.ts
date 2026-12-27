@@ -10,6 +10,7 @@ import { migrateConfig } from "../config-migrate";
 import { updateYamlText } from "../config-yaml";
 import { log, errorReason } from "../log";
 import { keepIntegrationRefs } from "./media-feeds";
+import { keepMediaWho, setMediaWho } from "../permissions";
 import { recordUpgrade } from "./upgrade";
 import { writeFileAtomic } from "./files";
 import { noteKeptBefore, type KeptBefore } from "./kept-before";
@@ -172,6 +173,9 @@ function readText(raw: string, asWritten = false): { config: Config; changed: bo
   unread.push(...unreadRows(settled, config));
   // A Media page feed that names no integration is none (#840).
   if (!asWritten || namesUnread(settled, config)) keepIntegrationRefs(config);
+  // Who opens the Media page is Everyone's set to say, once there is one
+  // (#1183): a save writes the setting 3.9 reads in step with it.
+  if (!asWritten) keepMediaWho(config);
   return { config, changed, unread };
 }
 
@@ -438,6 +442,7 @@ export async function rotateConfigKey(): Promise<void> {
 export async function replaceConfig(input: unknown): Promise<Config> {
   const validated = configSchema.parse(migrateConfig(input).value);
   keepIntegrationRefs(validated);
+  const hasSets = validated.auth.permissions !== undefined;
   const result = writes.queue.then(async () => {
     // Preserve the admin credential across an import. A backup file must not be
     // able to change or wipe the password: an older or hand-made config carries
@@ -461,7 +466,12 @@ export async function replaceConfig(input: unknown): Promise<Config> {
       ...current.auth,
       users: mergeImportedAccounts(current.auth, validated.auth.users),
       groups: withGroups(current.auth.groups, validated.auth.groups),
+      // The permission sets (#1183) are part of who sees what, which an
+      // import replaces; a file from before them has only the Media page's.
+      permissions: validated.auth.permissions ?? current.auth.permissions,
     };
+    if (hasSets) keepMediaWho(validated);
+    else setMediaWho(validated, validated.settings.media.who);
     // The fonts uploaded here (#825) stay beside the ones it brings, as
     // uploaded icons and wallpapers do: their files are still here, and only
     // this list has them on a page and lets an admin delete them.

@@ -1,5 +1,7 @@
 // Admin credential, TOTP second factor, and their request bodies.
 import { z } from "zod";
+import { USER_ID_PATTERN } from "./auth-names";
+import { permissionsSchema } from "./permissions";
 import { lenientItems } from "./shared";
 
 // Opt-in TOTP second factor (#198). All server-side under `auth`, so stripAuth
@@ -29,7 +31,7 @@ export type TotpAuth = z.infer<typeof totpAuthSchema>;
 // `requireTwoFactor` keeps the account on its own page until it has a second
 // factor, and from turning that factor off (#449).
 // Timestamps are ISO strings, "" when unknown.
-export const USER_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+export { USER_ID_PATTERN };
 
 // A passkey (#537): the credential's id and public key (base64url), its
 // signature counter, how the browser reaches it, the host it was made on
@@ -144,6 +146,9 @@ export const authSchema = z.object({
   // names count too (accountGroups), so a file from before the list loses
   // none.
   groups: storedGroups.default([]),
+  // What each kind of viewer sees (#1183): Everyone's set, Members' and the
+  // groups'. Read through lib/permissions.ts, never directly.
+  permissions: permissionsSchema,
 });
 export type AuthConfig = z.infer<typeof authSchema>;
 

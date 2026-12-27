@@ -26,6 +26,7 @@ export default function SkyWidget({
   parts,
   title,
   initialNow,
+  pageOpen = true,
   showTitle = true,
 }: {
   sky: SkyData;
@@ -33,6 +34,8 @@ export default function SkyWidget({
   title: string;
   // The server's request instant (ISO), for the first render's day.
   initialNow: string;
+  // Whether the calendar page is theirs to open (#1183).
+  pageOpen?: boolean;
   showTitle?: boolean;
 }) {
   const { timezone, timeFormat, location } = useLocalePrefs();
@@ -49,7 +52,7 @@ export default function SkyWidget({
       {showTitle && (
         <SectionTitle
           action={
-            <SiteLink
+            pageOpen && <SiteLink
               href="/calendar"
               className="inline-flex shrink-0 items-center text-xs text-ink-45 transition-colors hover:text-ink-80 on-phone:min-h-11 on-phone:text-sm off-phone:pointer-coarse:-my-3.5 off-phone:pointer-coarse:min-h-11"
             >

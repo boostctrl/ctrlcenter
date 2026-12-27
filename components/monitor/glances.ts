@@ -1087,6 +1087,8 @@ const MEMBER_GLANCES: typeof PUBLIC_GLANCES = {
   sonarr: arrMember,
   radarr: arrMember,
 };
+// Those whose members' view is what's playing; the others' is their health.
+const PLAYS: ReadonlySet<ServiceId> = new Set(PLAYING_IDS);
 
 // A tile's whole content: its state and glance, ready to render. Built on
 // the server for board tiles (#301), so a board never ships the snapshot.
@@ -1094,11 +1096,18 @@ const MEMBER_GLANCES: typeof PUBLIC_GLANCES = {
 // builds the tile, from trouble.ts's worthALook.
 export type TileContent = Glance & { state: ServiceState; warn?: boolean };
 
+// Whose view a tile is: an admin's, a visitor's, or one with a little more,
+// by the viewer's permission set (#1183): what's playing, how healthy it
+// is, or both, which is what Members have ("member") until that's changed.
+export type TileView = "admin" | "member" | "playing" | "health" | "public";
+const seesPlaying = (view: TileView): boolean => view === "member" || view === "playing";
+const seesHealth = (view: TileView): boolean => view === "member" || view === "health";
+
 // One integration's tile for an audience: "admin" gets the Monitor's glance
 // (and an error message when it can't connect), "public" the type's public
 // view and nothing that came from the service itself when it fails, and
 // "member" the same but what a media server plays (#1165).
-export function tileContent(entry: MonitorEntry, now: number | null, audience: "admin" | "member" | "public", timeZone?: string): TileContent {
+export function tileContent(entry: MonitorEntry, now: number | null, audience: TileView, timeZone?: string): TileContent {
   const state = serviceState(entry);
   if (state === "disabled") return { state, center: "Off", caption: "", lines: ["Turned off"] };
   if (state === "unconfigured") return { state, center: "+", caption: "set up", lines: ["Not connected"] };
@@ -1109,9 +1118,9 @@ export function tileContent(entry: MonitorEntry, now: number | null, audience: "
     // says only that it isn't working, never why (#1165's try-out: a 404
     // read "offline"). A tile for everyone says neither, in words true of
     // any failure (#1180: "Can't reach" of one that answered).
-    if (audience === "public") return { state, center: "!", caption: "", alert: true, lines: ["Not available right now"] };
+    if (audience !== "admin" && !seesHealth(audience)) return { state, center: "!", caption: "", alert: true, lines: ["Not available right now"] };
     const trouble = entry.error !== null ? serviceTrouble(entry.error) : "unreachable";
-    if (audience === "member" && trouble !== "unreachable") {
+    if (audience !== "admin" && trouble !== "unreachable") {
       return { state, center: "!", caption: "not working", alert: true, lines: ["It answers, but not as it should"] };
     }
     return {
@@ -1124,7 +1133,7 @@ export function tileContent(entry: MonitorEntry, now: number | null, audience: "
       lines: [audience === "admin" && entry.error !== null ? sayError(entry.error) : "CtrlCenter can’t reach it"],
     };
   }
-  const table = (audience === "admin" ? GLANCES : audience === "member" ? MEMBER_GLANCES : PUBLIC_GLANCES)[entry.type] as (
+  const table = (audience === "admin" ? GLANCES : (PLAYS.has(entry.type) ? seesPlaying(audience) : seesHealth(audience)) ? MEMBER_GLANCES : PUBLIC_GLANCES)[entry.type] as (
     data: unknown,
     now: number | null,
     timeZone?: string

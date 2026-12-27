@@ -70,20 +70,19 @@ export default async function BoardPage({
   // unlocks the layout-editor UI (saves go through the gated API).
   const pub = viewAs !== undefined ? await readConfigAs(viewAs) : await readPublicConfig(undefined, { visitor: kiosk, emptyBoards: kiosk });
   if (!pub) notFound();
-  const { config, isAdmin, viewer } = pub;
+  const { config, isAdmin, viewer, access } = pub;
   const viewing = viewAs !== undefined ? viewedAs(viewer) : null;
   const { settings, apps, bookmarks } = config;
 
   // A member's own dashboard (#643): their start board opens at `/` in
   // place of the first, and My board is theirs alone.
   const dashboard = viewing ? null : await dashboardOf(viewer);
-  // Who's looking, for what's set for members (#1165).
-  const who = isAdmin ? "admin" : viewer ? "member" : "visitor";
+  const { who } = access;
   const start = dashboard?.start ?? null;
   let board: Board;
   if (mine) {
     if (!dashboard?.mine) notFound();
-    const choices = myBoardChoices(config, viewer, apps, who);
+    const choices = myBoardChoices(config, viewer, apps, access);
     board = {
       id: MY_BOARD_ID,
       name: MY_BOARD_NAME,
@@ -118,7 +117,7 @@ export default async function BoardPage({
   // gets the "Private Applications" widget when an app is shared with them
   // (#451), a guest never does. My board is never edited, so it has only
   // its rows on show, even for an admin.
-  const rows = rowsFor(resolved, config.widgets, apps, who, config.mediaCards);
+  const rows = rowsFor(resolved, config.widgets, apps, access, config.mediaCards);
   const widgets = mine ? rows.filter((w) => !w.hidden) : rows;
   // The cards on show that are someone else's (#1172), so a board whose
   // cards are all for members or admins says so, not that it's empty. One
@@ -129,7 +128,7 @@ export default async function BoardPage({
   const othersOnly = forOthers(
     withheld + emptied,
     kiosk,
-    who === "visitor" && rowsFor(resolved, config.widgets, apps, "member", config.mediaCards).length > 0
+    who === "visitor" && rowsFor(resolved, config.widgets, apps, pub.memberAccess, config.mediaCards).length > 0
   );
   const onShow = new Set(widgets.map((w) => w.id));
   // A phone's own order of them (#828), naming no card they aren't given. A
@@ -142,7 +141,7 @@ export default async function BoardPage({
   const withSome = editable ? widgets : widgets.filter((w) => !w.hidden && hasSomeOf(byId.get(w.id)!, apps, bookmarks));
   const areas = areasUsed(board.layout.areas, withSome);
   const waiting = isAdmin ? setupWaiting(config) : null;
-  const nav = navPages(config, viewer, start, Boolean(dashboard?.mine));
+  const nav = navPages(config, viewer, access, start, Boolean(dashboard?.mine));
   // The site's address of this board; under View as, at its own (#948).
   const sitePath = mine ? MY_BOARD_HREF : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
   const here = viewing ? viewAsHref(viewing.id, sitePath) : sitePath;
@@ -175,7 +174,7 @@ export default async function BoardPage({
   // did a member's).
   const wall = kiosk && !mine && !(await anyoneSignedIn()) ? board.id : undefined;
   if (kiosk && !mine && board.kiosk === "ambient") {
-    const ambient = await loadAmbient({ settings, widgets, instances: config.widgets.filter((w) => onShow.has(w.id)), apps, statusEnabled, now });
+    const ambient = await loadAmbient({ settings, widgets, instances: config.widgets.filter((w) => onShow.has(w.id)), apps, statusEnabled, access, now });
     return (
       // Polled only for the ring, and for its favorites to say which is down
       // (#892): a board with neither asks for none.
@@ -204,7 +203,7 @@ export default async function BoardPage({
           name: boardName(b),
           offered:
             b.kiosk === "ambient"
-              ? ambientOffered(rowsFor(resolveLayout(b.layout.sections, config.widgets, b.layout.areas), config.widgets, visitorApps, "visitor", config.mediaCards), config.widgets, visitorApps)
+              ? ambientOffered(rowsFor(resolveLayout(b.layout.sections, config.widgets, b.layout.areas), config.widgets, visitorApps, pub.visitorAccess, config.mediaCards), config.widgets, visitorApps)
               : [],
         }));
 
@@ -216,7 +215,7 @@ export default async function BoardPage({
     groups: config.groups,
     widgets,
     isAdmin,
-    who,
+    access,
     viewer,
     now,
   });

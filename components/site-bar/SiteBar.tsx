@@ -53,9 +53,9 @@ export default async function SiteBar({
   here: string;
   onBoard?: boolean;
 }) {
-  const { config, viewer, isAdmin } = site;
+  const { config, viewer, access, isAdmin } = site;
   const dashboard = await dashboardOf(viewer);
-  const nav = navPages(config, viewer, dashboard?.start ?? null, Boolean(dashboard?.mine));
+  const nav = navPages(config, viewer, access, dashboard?.start ?? null, Boolean(dashboard?.mine));
   const settings = config.settings;
   const boards: MenuPlace[] = nav.boards.map((b) => ({
     id: b.id,

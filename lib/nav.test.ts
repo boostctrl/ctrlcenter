@@ -2,6 +2,9 @@ import { describe, it, expect } from "vitest";
 import { activeCalendars, activeCountdowns, activeFeeds, boardsWithCards, homeBoard, navBoards, navPages, pickBoard, readingFeeds, visibleBoards } from "./nav";
 import { boardsSchema, newInstance, settingsSchema } from "./schema";
 import { ADMIN_VIEW } from "./visibility";
+import { seenBy } from "./testing/access";
+import { accessOf } from "./permissions";
+import type { PermissionSets } from "./schema/permissions";
 
 // Boards in the navigation, and who can open which (#298).
 const boards = boardsSchema.parse([
@@ -89,12 +92,12 @@ describe("a start board (#643)", () => {
       ["infra", "/b/infra"],
       ["media", "/"],
     ]);
-    expect(navPages(site, ADMIN_VIEW, "infra").boards.find((b) => b.href === "/")?.id).toBe("infra");
+    expect(navPages(site, ADMIN_VIEW, seenBy(ADMIN_VIEW), "infra").boards.find((b) => b.href === "/")?.id).toBe("infra");
   });
 
   it("lists My board after the site's boards, marked as theirs alone", () => {
-    expect(navPages(site, ADMIN_VIEW, null, true).boards.at(-1)).toEqual({ id: "@mine", name: "My board", href: "/mine", icon: "", only: true });
-    expect(navPages(site, ADMIN_VIEW).boards.some((b) => b.only)).toBe(false);
+    expect(navPages(site, ADMIN_VIEW, seenBy(ADMIN_VIEW), null, true).boards.at(-1)).toEqual({ id: "@mine", name: "My board", href: "/mine", icon: "", only: true });
+    expect(navPages(site, ADMIN_VIEW, seenBy(ADMIN_VIEW)).boards.some((b) => b.only)).toBe(false);
   });
 
   it("falls back to the first board they can open when the start board is gone or closed to them", () => {
@@ -114,9 +117,9 @@ describe("activeCalendars", () => {
   // no longer waits for one.
   it("leaves the calendar link there for everyone, with a calendar or without", () => {
     const onlyPrivate = { ...site, boards: boardsSchema.parse([{ id: "home" }, boards[1]]) };
-    expect(navPages(onlyPrivate, null).calendar).toBe(true);
-    expect(navPages(onlyPrivate, ADMIN_VIEW).calendar).toBe(true);
-    expect(navPages({ ...site, widgets: [] }, null).calendar).toBe(true);
+    expect(navPages(onlyPrivate, null, seenBy(null)).calendar).toBe(true);
+    expect(navPages(onlyPrivate, ADMIN_VIEW, seenBy(ADMIN_VIEW)).calendar).toBe(true);
+    expect(navPages({ ...site, widgets: [] }, null, seenBy(null)).calendar).toBe(true);
   });
 });
 
@@ -154,18 +157,18 @@ describe("activeFeeds (#841)", () => {
 
   it("offers the reading page only once a feed is on a board they can open", () => {
     const onlyPrivate = { ...feedSite, boards: feedBoards.slice(1) };
-    expect(navPages(onlyPrivate, null).reading).toBe(false);
-    expect(navPages(onlyPrivate, sam).reading).toBe(true);
-    expect(navPages(onlyPrivate, ADMIN_VIEW).reading).toBe(true);
-    expect(navPages(site, ADMIN_VIEW).reading).toBe(false);
+    expect(navPages(onlyPrivate, null, seenBy(null)).reading).toBe(false);
+    expect(navPages(onlyPrivate, sam, seenBy(sam)).reading).toBe(true);
+    expect(navPages(onlyPrivate, ADMIN_VIEW, seenBy(ADMIN_VIEW)).reading).toBe(true);
+    expect(navPages(site, ADMIN_VIEW, seenBy(ADMIN_VIEW)).reading).toBe(false);
   });
 
   it("leaves a card kept off Reading off it, and its menu entry with the last (#1147)", () => {
     const kept = { ...feedSite, widgets: feedSite.widgets.map((w) => (w.id === "news" ? { ...w, reading: "hidden" as const } : w)) };
     expect(readingFeeds(kept, ADMIN_VIEW).map((f) => f.id)).toEqual(["lab-feed", "sams-feed"]);
     expect(readingFeeds(kept, null)).toEqual([]);
-    expect(navPages(kept, null).reading).toBe(false);
-    expect(navPages(kept, ADMIN_VIEW).reading).toBe(true);
+    expect(navPages(kept, null, seenBy(null)).reading).toBe(false);
+    expect(navPages(kept, ADMIN_VIEW, seenBy(ADMIN_VIEW)).reading).toBe(true);
     // Without its pictures, it's still there; the card on the board isn't touched.
     const plain = { ...feedSite, widgets: feedSite.widgets.map((w) => (w.id === "news" ? { ...w, reading: "noPictures" as const } : w)) };
     expect(readingFeeds(plain, null).map((f) => f.id)).toEqual(["news"]);
@@ -191,17 +194,17 @@ describe("boards for a member (#423)", () => {
     expect(pickBoard(boards, "ops", sam)).toEqual({ kind: "notFound" });
     expect(navBoards(boards, sam).map((b) => b.href)).toEqual(["/"]);
     const source = { settings: { weather: { enabled: false }, statusChecks: false, media: { enabled: false, who: "members", integrations: [] } }, boards, widgets: [] };
-    expect(navPages(source as never, sam).member).toBe(true);
-    expect(navPages(source as never, null).member).toBe(false);
-    expect(navPages(source as never, ADMIN_VIEW).member).toBe(false);
+    expect(navPages(source as never, sam, seenBy(sam)).member).toBe(true);
+    expect(navPages(source as never, null, seenBy(null)).member).toBe(false);
+    expect(navPages(source as never, ADMIN_VIEW, seenBy(ADMIN_VIEW)).member).toBe(false);
     // And who gets a Sign in (#450): nobody signed in.
-    expect(navPages(source as never, null).visitor).toBe(true);
-    expect(navPages(source as never, sam).visitor).toBe(false);
-    expect(navPages(source as never, ADMIN_VIEW).visitor).toBe(false);
+    expect(navPages(source as never, null, seenBy(null)).visitor).toBe(true);
+    expect(navPages(source as never, sam, seenBy(sam)).visitor).toBe(false);
+    expect(navPages(source as never, ADMIN_VIEW, seenBy(ADMIN_VIEW)).visitor).toBe(false);
     // And who gets the admin portal and the Monitor: an admin alone.
-    expect(navPages(source as never, ADMIN_VIEW).admin).toBe(true);
-    expect(navPages(source as never, sam).admin).toBe(false);
-    expect(navPages(source as never, null).admin).toBe(false);
+    expect(navPages(source as never, ADMIN_VIEW, seenBy(ADMIN_VIEW)).admin).toBe(true);
+    expect(navPages(source as never, sam, seenBy(sam)).admin).toBe(false);
+    expect(navPages(source as never, null, seenBy(null)).admin).toBe(false);
   });
 });
 
@@ -212,16 +215,37 @@ describe("the Media page in the navigation", () => {
   const site = (media: object) => ({ settings: settingsSchema.parse({ media }), boards, widgets: [] });
   it("is off for everyone until it's turned on", () => {
     const off = site({ who: "everyone", integrations: ["plex"] });
-    for (const viewer of [null, member, ADMIN_VIEW]) expect(navPages(off, viewer).media).toBe(false);
+    for (const viewer of [null, member, ADMIN_VIEW]) expect(navPages(off, viewer, seenBy(viewer)).media).toBe(false);
   });
   it("is for members and admins when it's for members, never a visitor", () => {
     const on = site({ enabled: true, who: "members" });
-    expect(navPages(on, null).media).toBe(false);
-    expect(navPages(on, member).media).toBe(true);
-    expect(navPages(on, ADMIN_VIEW).media).toBe(true);
+    expect(navPages(on, null, seenBy(null)).media).toBe(false);
+    expect(navPages(on, member, seenBy(member)).media).toBe(true);
+    expect(navPages(on, ADMIN_VIEW, seenBy(ADMIN_VIEW)).media).toBe(true);
   });
   it("is for a visitor too when it's for everyone", () => {
-    expect(navPages(site({ enabled: true, who: "everyone" }), null).media).toBe(true);
+    expect(navPages(site({ enabled: true, who: "everyone" }), null, seenBy(null, "everyone")).media).toBe(true);
+  });
+});
+
+// #1183: a page that isn't in a viewer's set isn't in their menu.
+describe("the pages a permission set gives", () => {
+  const member = { account: { id: "sam", groups: ["kids"] }, isAdmin: false };
+  const site = {
+    settings: settingsSchema.parse({ media: { enabled: true, who: "everyone" } }),
+    boards: boardsSchema.parse([{ id: "home", layout: { sections: [{ widget: "news" }] } }]),
+    widgets: [{ ...newInstance("feed", "news"), urls: ["https://news.test/a.xml"] }],
+  };
+  const pages = (viewer: typeof member | null, permissions: PermissionSets) => {
+    const { calendar, reading, media } = navPages(site, viewer, accessOf({ auth: { permissions }, settings: site.settings }, viewer));
+    return { calendar, reading, media };
+  };
+  it("are the ones offered, a group's with its members'", () => {
+    const sets: PermissionSets = { everyone: ["readingPage"], members: ["mediaPage"], groups: { kids: ["calendarPage"] } };
+    expect(pages(null, sets)).toEqual({ calendar: false, reading: true, media: false });
+    expect(pages({ ...member, account: { id: "kim", groups: [] } }, sets)).toEqual({ calendar: false, reading: true, media: true });
+    expect(pages(member, sets)).toEqual({ calendar: true, reading: true, media: true });
+    expect(pages(member, { everyone: [], members: [] })).toEqual({ calendar: false, reading: false, media: false });
   });
 });
 
@@ -238,7 +262,7 @@ describe("a board whose cards are all for someone else (#1172)", () => {
   ];
   const source = { settings: settingsSchema.parse({}), boards, widgets };
   const sam = { account: { id: "sam", groups: [] }, isAdmin: false };
-  const menu = (viewer: Parameters<typeof navPages>[1]) => navPages(source, viewer).boards.map((b) => b.id);
+  const menu = (viewer: Parameters<typeof navPages>[1]) => navPages(source, viewer, seenBy(viewer)).boards.map((b) => b.id);
 
   it("is left out of the menu of whoever would see nothing on it", () => {
     expect(menu(null)).toEqual(["home"]);
@@ -247,6 +271,6 @@ describe("a board whose cards are all for someone else (#1172)", () => {
   });
 
   it("stays when it's their home, which / opens", () => {
-    expect(navPages(source, null, "quiet").boards.map((b) => b.id)).toEqual(["home", "quiet"]);
+    expect(navPages(source, null, seenBy(null), "quiet").boards.map((b) => b.id)).toEqual(["home", "quiet"]);
   });
 });

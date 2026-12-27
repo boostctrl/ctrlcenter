@@ -3,6 +3,8 @@ import fs from "node:fs/promises";
 import * as YAML from "js-yaml";
 import { useScratchConfig } from "@/lib/testing/routes";
 import type { PublicConfig } from "@/lib/api-auth";
+import type { Viewing } from "@/lib/visibility";
+import { asWho, seenBy } from "@/lib/testing/access";
 
 // /media, as the route draws it (#840's review): on for everyone, with every
 // integration chosen for it switched off, a visitor is told it isn't there,
@@ -28,11 +30,14 @@ async function write(plex: { enabled: boolean }, media: { enabled?: boolean; who
     "utf8"
   );
 }
-const visitor = { viewer: null, isAdmin: false } as unknown as PublicConfig;
-const admin = { viewer: { isAdmin: true }, isAdmin: true } as unknown as PublicConfig;
+// Each as their permission set has them, with the page for `who` (#1183).
+const as = (viewer: Viewing | null, who: "members" | "everyone") =>
+  ({ viewer, isAdmin: viewer?.isAdmin ?? false, access: seenBy(viewer, who), memberAccess: asWho("member", who) }) as unknown as PublicConfig;
+const visitor = (who: "members" | "everyone" = "everyone") => as(null, who);
+const admin = as({ account: { id: "root", groups: [] }, isAdmin: true }, "everyone");
 const notFound = { digest: expect.stringMatching(/;404$/) };
 const signIn = { digest: expect.stringMatching(/^NEXT_REDIRECT;\w+;\/login\?next=%2Fmedia;/) };
-const member = { viewer: { isAdmin: false, account: { id: "sam" } }, isAdmin: false } as unknown as PublicConfig;
+const member = as({ account: { id: "sam", groups: [] }, isAdmin: false }, "members");
 
 // The maintainer's choice (#840): a household's shared link, opened signed
 // out, asks them to sign in and comes back, while the page is for members
@@ -41,20 +46,20 @@ const member = { viewer: { isAdmin: false, account: { id: "sam" } }, isAdmin: fa
 describe("/media for a visitor who isn't signed in", () => {
   it("sends them to sign in, and back to it, while it's for members and something feeds it", async () => {
     await write({ enabled: true }, { who: "members" });
-    await expect(MediaRoutePage({ pub: visitor, bar: null })).rejects.toMatchObject(signIn);
+    await expect(MediaRoutePage({ pub: visitor("members"), bar: null })).rejects.toMatchObject(signIn);
   });
   it("is not found while nothing feeds it, or it's off", async () => {
     await write({ enabled: false }, { who: "members" });
-    await expect(MediaRoutePage({ pub: visitor, bar: null })).rejects.toMatchObject(notFound);
+    await expect(MediaRoutePage({ pub: visitor("members"), bar: null })).rejects.toMatchObject(notFound);
     await write({ enabled: true }, { who: "members", enabled: false });
-    await expect(MediaRoutePage({ pub: visitor, bar: null })).rejects.toMatchObject(notFound);
+    await expect(MediaRoutePage({ pub: visitor("members"), bar: null })).rejects.toMatchObject(notFound);
     await write({ enabled: false }, { who: "everyone" });
-    await expect(MediaRoutePage({ pub: visitor, bar: null })).rejects.toMatchObject(notFound);
+    await expect(MediaRoutePage({ pub: visitor(), bar: null })).rejects.toMatchObject(notFound);
   });
   it("is theirs while it's for everyone", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("fetch failed"))));
     await write({ enabled: true }, { who: "everyone" });
-    const page = await MediaRoutePage({ pub: visitor, bar: null });
+    const page = await MediaRoutePage({ pub: visitor(), bar: null });
     expect(page.props.rows.recent.fed).toBe(true);
   });
   it("never sends a signed-in member to sign in: one who may not open it gets not found", async () => {
@@ -68,13 +73,13 @@ describe("/media for a visitor who isn't signed in", () => {
 describe("/media with nothing feeding it", () => {
   it("is not found for a visitor while the one chosen is switched off", async () => {
     await write({ enabled: false });
-    await expect(MediaRoutePage({ pub: visitor, bar: null })).rejects.toMatchObject(notFound);
+    await expect(MediaRoutePage({ pub: visitor(), bar: null })).rejects.toMatchObject(notFound);
   });
   it("is the visitor's once it's switched on", async () => {
     // Plex isn't there to answer: the page is drawn saying so.
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("fetch failed"))));
     await write({ enabled: true });
-    const page = await MediaRoutePage({ pub: visitor, bar: null });
+    const page = await MediaRoutePage({ pub: visitor(), bar: null });
     expect(page.props.rows.recent).toMatchObject({ fed: true, unread: true });
   });
   it("still answers an admin, saying the chosen one is switched off", async () => {

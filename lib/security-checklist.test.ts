@@ -402,7 +402,7 @@ describe("securityChecklist: signed-out visitors (#785)", () => {
   it("counts the Media page as everyone's only while something feeds it", () => {
     const config = (media: object, integrations: object[]) => {
       const c = configSchema.parse({ settings: { media }, integrations: integrations.map((i) => ({ url: "http://media.lan", apiKey: "k", ...i })) });
-      return { settings: c.settings, integrations: c.integrations };
+      return { auth: c.auth, settings: c.settings, integrations: c.integrations };
     };
     const everyone = { enabled: true, who: "everyone", integrations: ["plex", "radarr"] };
     expect(publicMedia(config(everyone, [{ id: "plex", type: "plex" }, { id: "radarr", type: "radarr" }]))).toEqual({ media: true, releases: true });

@@ -1,7 +1,8 @@
 import type { Board, InstanceOf, Settings, WidgetInstance } from "./schema";
 import { boardName, feedUrls } from "./schema";
 import { resolveLayout } from "./layout";
-import { isMember, visibleTo, whoOf, type Viewing } from "./visibility";
+import type { Access } from "./permissions";
+import { isMember, visibleTo, type Viewing } from "./visibility";
 import { onlyForOthers } from "./board-rows";
 import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME } from "./my-board-ids";
 import { canSeeMedia, type MediaCardAudiences } from "./media-access";
@@ -151,7 +152,8 @@ export type NavPages = {
   weather: boolean;
   status: boolean;
   calendar: boolean;
-  // The Media page (#840), for the audience the admin chose.
+  // The Media page (#840), the calendar and the reading page go by the
+  // viewer's permission set (#1183).
   media: boolean;
   // The reading page (#841): once a feed is on a board they can open.
   reading: boolean;
@@ -167,7 +169,7 @@ export type NavPages = {
 // A member with My board (#643) finds it after the site's boards.
 // `mediaCards`: who the Media page's cards are for (#1202), which the public
 // config carries.
-export function navPages(source: NavSource & { mediaCards?: MediaCardAudiences }, viewer: Viewing | null, start: string | null = null, mine = false): NavPages {
+export function navPages(source: NavSource & { mediaCards?: MediaCardAudiences }, viewer: Viewing | null, access: Access, start: string | null = null, mine = false): NavPages {
   return {
     boards: [
       // Less a board whose every card is for someone else (#1172), which
@@ -178,7 +180,7 @@ export function navPages(source: NavSource & { mediaCards?: MediaCardAudiences }
           !onlyForOthers(
             resolveLayout(source.boards.find((b) => b.id === n.id)?.layout.sections ?? [], source.widgets),
             source.widgets,
-            whoOf(viewer),
+            access,
             source.mediaCards
           )
       ),
@@ -186,11 +188,11 @@ export function navPages(source: NavSource & { mediaCards?: MediaCardAudiences }
     ],
     weather: source.settings.weather.enabled,
     status: source.settings.statusChecks,
-    // Always there (#839): with no calendar on any board the page still has
-    // each date's sun, moon and weather, and the site's own dates.
-    calendar: true,
-    media: canSeeMedia(source.settings.media, viewer),
-    reading: readingFeeds(source, viewer).length > 0,
+    // With no calendar on any board the page still has each date's sun, moon
+    // and weather, and the site's own dates (#839).
+    calendar: access.can.has("calendarPage"),
+    media: canSeeMedia(source.settings.media, access),
+    reading: access.can.has("readingPage") && readingFeeds(source, viewer).length > 0,
     member: isMember(viewer),
     visitor: viewer === null,
     admin: viewer?.isAdmin === true,

@@ -1,0 +1,82 @@
+// The permission sets (#1183), as config.yaml stores them under
+// auth.permissions: what a signed-out visitor sees (`everyone`), what anyone
+// signed in sees besides (`members`), and what a group of accounts sees
+// besides that. Only what's safe to share has a name here: a host, an error
+// message, a setting or an action has none, so no file can give one away,
+// and the admins' set isn't written down, as it's everything.
+//
+// Absent, a set is its default, which is what each saw before there were
+// sets (lib/permissions.ts). Anything there that can't be read gives
+// nothing: a mistake in the file never widens what someone sees.
+import { z } from "zod";
+import { USER_ID_PATTERN } from "./auth-names";
+
+export const PERMISSIONS = ["counts", "calendarPage", "readingPage", "mediaPage", "playing", "health"] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+
+// A group's set by name: no more than Members have, whatever that is.
+export const GROUP_SETS = ["everyone", "members"] as const;
+export type GroupSet = (typeof GROUP_SETS)[number] | Permission[];
+
+// In the order above, each once, whatever order the file has them in.
+export const inOrder = (names: Iterable<unknown>): Permission[] => {
+  const has = new Set(names);
+  return PERMISSIONS.filter((p) => has.has(p));
+};
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const readSet = (v: unknown): Permission[] => (Array.isArray(v) ? inOrder(v) : []);
+const readGroupSet = (v: unknown): GroupSet => (GROUP_SETS.some((s) => s === v) ? (v as GroupSet) : readSet(v));
+
+export type PermissionSets = { everyone?: Permission[]; members?: Permission[]; groups?: Record<string, GroupSet> };
+
+export function readPermissions(v: unknown): PermissionSets {
+  // There, and not a section of sets: nobody is given anything by it.
+  if (!isRecord(v)) return { everyone: [], members: [] };
+  const groups = isRecord(v.groups) ? Object.entries(v.groups).filter(([name]) => USER_ID_PATTERN.test(name)) : [];
+  return {
+    ...("everyone" in v ? { everyone: readSet(v.everyone) } : {}),
+    ...("members" in v ? { members: readSet(v.members) } : {}),
+    ...(groups.length > 0 ? { groups: Object.fromEntries(groups.map(([name, set]) => [name, readGroupSet(set)])) } : {}),
+  };
+}
+
+export const permissionsSchema = z
+  .unknown()
+  .transform((v): PermissionSets | undefined => (v === undefined ? undefined : readPermissions(v)))
+  .optional();
+
+// What the read above leaves out, for the Overview to name (#885).
+export function unreadPermissions(v: unknown): { what: string; why: string }[] {
+  const at = "auth.permissions";
+  if (v === undefined) return [];
+  if (!isRecord(v)) return [{ what: at, why: "it isn't a section of permission sets" }];
+  const out: { what: string; why: string }[] = [];
+  const list = (what: string, set: unknown) => {
+    if (!Array.isArray(set)) return void out.push({ what, why: "it isn't a list" });
+    set.forEach((p, i) => {
+      if (!PERMISSIONS.some((known) => known === p)) out.push({ what: `${what}, item ${i + 1}`, why: "there's no permission by that name" });
+    });
+  };
+  for (const [key, set] of Object.entries(v)) {
+    if (key === "everyone" || key === "members") list(`${at}.${key}`, set);
+    else if (key !== "groups") out.push({ what: `${at}.${key}`, why: "a set is for everyone, members or groups" });
+  }
+  if (v.groups !== undefined && !isRecord(v.groups)) out.push({ what: `${at}.groups`, why: "it isn't a section of groups" });
+  for (const [name, set] of Object.entries(isRecord(v.groups) ? v.groups : {})) {
+    const what = `${at}.groups.${name}`;
+    if (!USER_ID_PATTERN.test(name)) out.push({ what, why: "it isn't a group's name" });
+    else if (!GROUP_SETS.some((s) => s === set)) list(what, set);
+  }
+  return out;
+}
+
+// What the admin sends (PUT /api/permissions): strict, so a name that isn't
+// one is refused rather than dropped.
+const setInput = z.array(z.enum(PERMISSIONS)).transform(inOrder);
+export const permissionsUpdateSchema = z.strictObject({
+  everyone: setInput.optional(),
+  members: setInput.optional(),
+  groups: z.record(z.string().regex(USER_ID_PATTERN, "Not a group name"), z.union([z.enum(GROUP_SETS), setInput])).optional(),
+});
+export type PermissionsUpdate = z.infer<typeof permissionsUpdateSchema>;

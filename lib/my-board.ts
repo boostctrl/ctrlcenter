@@ -5,7 +5,7 @@
 // DashboardPrefs.mine), never in config.yaml. Pure.
 import { resolveLayout, toSections, type LayoutSectionRow, type LayoutWidget } from "./layout";
 import { rowsFor } from "./board-rows";
-import type { Who } from "./widgets/integration-tiles";
+import type { Access } from "./permissions";
 import type { Board, Config } from "./schema";
 import type { MediaCardAudiences } from "./media-access";
 import { visibleTo, type Viewing } from "./visibility";
@@ -21,12 +21,12 @@ type Source = { boards: readonly Board[]; widgets: Config["widgets"]; mediaCards
 
 // The widgets My board may hold: each one on show, for this person, on a
 // board they can open, as it is placed on the first of them (its width and
-// the rest), in the site's order. `who`: what the boards would show them
+// the rest), in the site's order. `access`: what the boards would show them
 // (#1165); an account still held for two-factor is a visitor there.
-export function myBoardChoices(source: Source, viewer: Viewing | null, apps: readonly { private: boolean }[], who: Who): LayoutWidget[] {
+export function myBoardChoices(source: Source, viewer: Viewing | null, apps: readonly { private: boolean }[], access: Access): LayoutWidget[] {
   const seen = new Map<string, LayoutWidget>();
   for (const board of visibleTo(source.boards, viewer)) {
-    for (const w of shownOn(board, source, apps, who)) {
+    for (const w of shownOn(board, source, apps, access)) {
       if (!LEADS.has(w.type) && !seen.has(w.id)) seen.set(w.id, w);
     }
   }
@@ -35,8 +35,8 @@ export function myBoardChoices(source: Source, viewer: Viewing | null, apps: rea
 
 // What a board has on show for this person: what they may hide there with
 // Customize (#642, #716), and all My account may name of it.
-export function shownOn(board: Pick<Board, "layout">, source: Omit<Source, "boards">, apps: readonly { private: boolean }[], who: Who): LayoutWidget[] {
-  return rowsFor(resolveLayout(board.layout.sections, source.widgets, board.layout.areas), source.widgets, apps, who, source.mediaCards).filter((w) => !w.hidden);
+export function shownOn(board: Pick<Board, "layout">, source: Omit<Source, "boards">, apps: readonly { private: boolean }[], access: Access): LayoutWidget[] {
+  return rowsFor(resolveLayout(board.layout.sections, source.widgets, board.layout.areas), source.widgets, apps, access, source.mediaCards).filter((w) => !w.hidden);
 }
 
 // My board's rows: the site's greeting and favorites across the top, when

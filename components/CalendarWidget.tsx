@@ -29,6 +29,7 @@ export default function CalendarWidget({
   sources = [],
   now,
   enabled,
+  pageOpen = true,
   view = "agenda",
   count = 5,
   hideWhenEmpty = false,
@@ -46,6 +47,8 @@ export default function CalendarWidget({
   unreadable?: boolean;
   now: number;
   enabled: boolean;
+  // Whether the calendar page is theirs to open (#1183).
+  pageOpen?: boolean;
   view?: "agenda" | "month";
   // How many it lists; the wide card shows seven days whatever it is.
   count?: number;
@@ -60,16 +63,22 @@ export default function CalendarWidget({
   const quiet = !unreadable && !missing;
 
   if (view === "month") {
+    const month = (
+      <>
+        <MiniMonth entries={entries} sources={sources} now={now} />
+        {!quiet && <p className="mt-3 text-xs text-ink-60">{[unreadable && UNREADABLE, missing].filter(Boolean).join(" ")}</p>}
+      </>
+    );
     return (
       <section>
         {showTitle && <SectionTitle>{title || "Calendar"}</SectionTitle>}
-        <SiteLink
-          href="/calendar"
-          className="glass-card card-wash block p-6 transition-colors hover:bg-fg/[0.03]"
-        >
-          <MiniMonth entries={entries} sources={sources} now={now} />
-          {!quiet && <p className="mt-3 text-xs text-ink-60">{[unreadable && UNREADABLE, missing].filter(Boolean).join(" ")}</p>}
-        </SiteLink>
+        {pageOpen ? (
+          <SiteLink href="/calendar" className="glass-card card-wash block p-6 transition-colors hover:bg-fg/[0.03]">
+            {month}
+          </SiteLink>
+        ) : (
+          <div className="glass-card p-6">{month}</div>
+        )}
       </section>
     );
   }
@@ -80,7 +89,7 @@ export default function CalendarWidget({
         <SectionTitle
           action={
             // A finger's 44px on a phone (#819: 16px of 12px text).
-            <SiteLink
+            pageOpen && <SiteLink
               href="/calendar"
               className="inline-flex shrink-0 items-center text-xs text-ink-45 transition-colors hover:text-ink-80 on-phone:min-h-11 on-phone:text-sm off-phone:pointer-coarse:-my-3.5 off-phone:pointer-coarse:min-h-11"
             >

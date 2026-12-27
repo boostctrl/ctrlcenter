@@ -6,7 +6,7 @@ import { siteOwnType } from "@/lib/theme-schedule";
 import { OWN_PREFS_COOKIE, readOwnPrefsCookie } from "@/lib/own-prefs-cookie";
 import { siteThemeTile } from "@/lib/site-theme";
 import { providerName } from "@/lib/oidc";
-import { sessionNeedsTwoFactor, usesEnvPassword } from "@/lib/accounts";
+import { usesEnvPassword } from "@/lib/accounts";
 import { listTokens } from "@/lib/api-tokens";
 import AccountPage, { type AccountView } from "@/components/account/AccountPage";
 import SiteBar from "@/components/site-bar/SiteBar";
@@ -69,7 +69,6 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   // what it can open. A group the admin hid for everyone isn't one it can
   // show again, so it isn't named or counted (#660).
   // Held for two-factor, the boards show it what they'd show a visitor.
-  const who = isAdmin ? "admin" : viewer && !sessionNeedsTwoFactor(viewer.account, viewer.session) ? "member" : "visitor";
   const boards = account ? visibleBoards(config.boards, viewer) : [];
   // Only what the boards show it is named here (#1202: a card set for others
   // was too), so each goes by what its card is headed: an integration's by
@@ -78,11 +77,11 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   // One with nothing on it for them isn't named either: its title can be that
   // of a group they see nothing of.
   const forThem = (w: { id: string }) => hasSomeOf(config.widgets.find((x) => x.id === w.id)!, config.apps, config.bookmarks);
-  const onShow = new Set(boards.flatMap((b) => shownOn(b, config, config.apps, who).filter(forThem)).map((w) => w.id));
+  const onShow = new Set(boards.flatMap((b) => shownOn(b, config, config.apps, pub.access).filter(forThem)).map((w) => w.id));
   const names = await namesOfShown(config.widgets.filter((w) => onShow.has(w.id)));
   const groups = new Map<string, string>();
   for (const b of boards) {
-    for (const w of shownOn(b, config, config.apps, who).filter(forThem)) {
+    for (const w of shownOn(b, config, config.apps, pub.access).filter(forThem)) {
       const i = config.widgets.find((x) => x.id === w.id);
       if (i?.type === "apps" && !groups.has(i.id)) groups.set(i.id, i.title.trim() || "Applications");
     }
@@ -124,7 +123,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             id: b.id,
             name: boardName(b),
             // What it may hide there when it's the board its / opens (#716).
-            cards: shownOn(b, config, config.apps, who).filter(forThem)
+            cards: shownOn(b, config, config.apps, pub.access).filter(forThem)
               .filter((w) => w.type !== "apps")
               .map((w) => ({ id: w.id, name: names[w.id] ?? WIDGET_LABELS[w.type] })),
           }))}
@@ -132,7 +131,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           notifications={notifications}
           widgets={
             account
-              ? myBoardChoices(config, viewer, config.apps, who).filter(forThem).map((w) => ({ id: w.id, name: names[w.id] ?? w.id }))
+              ? myBoardChoices(config, viewer, config.apps, pub.access).filter(forThem).map((w) => ({ id: w.id, name: names[w.id] ?? w.id }))
               : []
           }
           theme={{

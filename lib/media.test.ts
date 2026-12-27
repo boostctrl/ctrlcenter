@@ -7,24 +7,25 @@ import { mapJellyfinShelf } from "./services/jellyfin";
 import { capComing, mapRadarrComing, mapSonarrComing, posterId, RADARR_COMING_CAP, SONARR_COMING_CAP } from "./services/arr";
 import { mediaCardAudiences } from "./media-access";
 import { keepIntegrationRefs } from "./config/integrations";
+import { seenBy } from "./testing/access";
 
 // The household's Media page (#840): who sees it, what it shows, and which
 // posters a token can stand for.
 
-const member = { isAdmin: false };
-const admin = { isAdmin: true };
+const member = { account: { id: "sam", groups: [] }, isAdmin: false };
+const admin = { account: { id: "admin", groups: [] }, isAdmin: true };
 const media = (m: object) => mediaSchema.parse(m);
 
 describe("who sees the Media page", () => {
   it("is off for everyone until it's turned on, admins included", () => {
-    for (const viewer of [null, member, admin]) expect(canSeeMedia(media({ who: "everyone" }), viewer)).toBe(false);
+    for (const viewer of [null, member, admin]) expect(canSeeMedia(media({ who: "everyone" }), seenBy(viewer, "everyone"))).toBe(false);
   });
   it("is for members and admins when it's for members, never a visitor", () => {
     const on = media({ enabled: true, who: "members" });
-    expect([canSeeMedia(on, null), canSeeMedia(on, member), canSeeMedia(on, admin)]).toEqual([false, true, true]);
+    expect([canSeeMedia(on, seenBy(null)), canSeeMedia(on, seenBy(member)), canSeeMedia(on, seenBy(admin))]).toEqual([false, true, true]);
   });
   it("takes in a visitor when it's for everyone", () => {
-    expect(canSeeMedia(media({ enabled: true, who: "everyone" }), null)).toBe(true);
+    expect(canSeeMedia(media({ enabled: true, who: "everyone" }), seenBy(null, "everyone"))).toBe(true);
   });
   it("reads as off from a stored value that isn't one", () => {
     expect(settingsSchema.parse({ media: { enabled: "yes", who: "anyone", integrations: "plex" } }).media).toEqual({ enabled: false, who: "members", integrations: [] });
@@ -32,9 +33,9 @@ describe("who sees the Media page", () => {
   const plex = { id: "plex", type: "plex" as const, enabled: true, url: "http://media.lan" };
   it("never tells a viewer what feeds it, or who else may see it", () => {
     const on = media({ enabled: true, who: "members", integrations: ["plex", "sonarr"] });
-    expect(mediaForViewer(on, member, [plex])).toEqual({ enabled: true, who: "members", integrations: [] });
-    expect(mediaForViewer(on, null, [plex])).toEqual({ enabled: false, who: "members", integrations: [] });
-    expect(mediaForViewer(media({ who: "everyone", integrations: ["plex"] }), admin, [plex])).toEqual({ enabled: false, who: "members", integrations: [] });
+    expect(mediaForViewer(on, seenBy(member), [plex])).toEqual({ enabled: true, who: "members", integrations: [] });
+    expect(mediaForViewer(on, seenBy(null), [plex])).toEqual({ enabled: false, who: "members", integrations: [] });
+    expect(mediaForViewer(media({ who: "everyone", integrations: ["plex"] }), seenBy(admin), [plex])).toEqual({ enabled: false, who: "members", integrations: [] });
   });
   // With every feed off, the menu offered Media to visitors, and it opened
   // on "Nothing feeds this page yet." (#840's try-out).
@@ -42,11 +43,11 @@ describe("who sees the Media page", () => {
     const on = media({ enabled: true, who: "everyone", integrations: ["plex", "gone"] });
     for (const off of [[], [{ ...plex, enabled: false }], [{ ...plex, url: " " }], [{ ...plex, id: "other" }], [{ ...plex, type: "qbittorrent" as never }]]) {
       for (const viewer of [null, member, admin]) {
-        expect(mediaOpenTo(on, viewer, off)).toBe(false);
-        expect(mediaForViewer(on, viewer, off).enabled).toBe(false);
+        expect(mediaOpenTo(on, seenBy(viewer, "everyone"), off)).toBe(false);
+        expect(mediaForViewer(on, seenBy(viewer, "everyone"), off).enabled).toBe(false);
       }
     }
-    for (const viewer of [null, member, admin]) expect(mediaForViewer(on, viewer, [plex]).enabled).toBe(true);
+    for (const viewer of [null, member, admin]) expect(mediaForViewer(on, seenBy(viewer, "everyone"), [plex]).enabled).toBe(true);
   });
 });
 

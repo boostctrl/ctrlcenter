@@ -8,6 +8,7 @@
 // rows state what the app can see and let the admin judge.
 
 import { feedsMedia, mediaOpenTo } from "./media-access";
+import { accessOf } from "./permissions";
 import { accountsOf, foundingAccount, passwordConfigured } from "./accounts";
 import { boardName, type Config } from "./schema";
 import { integrationLabels } from "./services/ids";
@@ -639,9 +640,9 @@ export function truenasFacts(integrations: Config["integrations"]): SecurityFact
 // of those is an *arr, whose releases the calendar lists too. A chosen one
 // switched off feeds neither, so it isn't counted (a visitor gets the
 // page's "not found").
-export function publicMedia(config: { settings: Pick<Config["settings"], "media">; integrations: Config["integrations"] }): { media: boolean; releases: boolean } {
+export function publicMedia(config: { auth: Config["auth"]; settings: Pick<Config["settings"], "media">; integrations: Config["integrations"] }): { media: boolean; releases: boolean } {
   const { media } = config.settings;
-  if (!mediaOpenTo(media, null, config.integrations)) return { media: false, releases: false };
+  if (!mediaOpenTo(media, accessOf(config, null), config.integrations)) return { media: false, releases: false };
   return { media: true, releases: config.integrations.some((i) => feedsMedia(media, i) && (i.type === "sonarr" || i.type === "radarr")) };
 }
 

@@ -118,6 +118,31 @@ describe("the reading page and its pictures (#841)", () => {
     expect((await picture("lab-notes", "secret", admin)).status).toBe(200);
   });
 
+  // #1183: pictures are the page's and the card's, whose page may be closed.
+  it("gives a picture only to whoever may open the reading page or has its card", async () => {
+    const before = await fs.readFile(configPath, "utf8");
+    const set = async (permissions: object, pictures = false) => {
+      const config = YAML.load(before) as { auth?: object; widgets: object[] };
+      await fs.writeFile(configPath, YAML.dump({ ...config, auth: { ...config.auth, permissions }, widgets: config.widgets.map((w) => ({ ...w, pictures })) }), "utf8");
+    };
+    try {
+      await set({ everyone: [], members: ["readingPage"] });
+      const [visitor, member] = [await readPublicConfig(request("/")), await readPublicConfig(request("/", { session: sam }))];
+      expect([visitor.access.can.has("readingPage"), member.access.can.has("readingPage")]).toEqual([false, true]);
+      expect((await picture("town", "public")).status).toBe(404);
+      expect((await picture("town", "public", sam)).status).toBe(200);
+      expect((await picture("lab-notes", "secret")).status).toBe(404);
+      expect((await picture("lab-notes", "secret", sam)).status).toBe(200);
+      expect((await picture("lab-notes", "secret", kim)).status).toBe(404);
+      // One its card shows too is still theirs with the page closed.
+      await set({ everyone: [], members: [] }, true);
+      expect((await picture("town", "public")).status).toBe(200);
+      expect((await picture("lab-notes", "secret")).status).toBe(404);
+    } finally {
+      await fs.writeFile(configPath, before, "utf8");
+    }
+  });
+
   it("answers a picture it doesn't know, or an address, as missing", async () => {
     expect((await GET(request(`/api/feed/picture?feed=town&p=${encodeURIComponent(`${base}/public.png`)}`))).status).toBe(404);
     expect((await GET(request("/api/feed/picture?feed=town&p=nope"))).status).toBe(404);

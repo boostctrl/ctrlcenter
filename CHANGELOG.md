@@ -12,6 +12,10 @@ here.
 
 ## [Unreleased]
 
+### Added
+
+- **Choose what people see, not only who gets it** (#1183): counts, what's playing, a service's problems, and the calendar, reading and Media pages are permissions, in a set for everyone, one for members and one for any group. Nothing changes until you change a set, in `config.yaml` for now.
+
 ## [3.9.0] - 2026-12-27
 
 This week is about how CtrlCenter looks and how its boards are made. Themes

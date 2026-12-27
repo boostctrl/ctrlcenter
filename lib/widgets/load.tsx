@@ -27,7 +27,8 @@ import { readSky } from "../sky-load";
 import { collectSystemStats, type SystemStats } from "../system-stats";
 import { greetingFor, hourIn, shortDate } from "../datetime";
 import { getCalendarAuth, getSiteConfig } from "../config";
-import { integrationTiles, tileShownTo, type IntegrationTile, type Who } from "./integration-tiles";
+import { integrationTiles, tileShownTo, type IntegrationTile } from "./integration-tiles";
+import type { Access } from "../permissions";
 import Complication from "@/components/monitor/Complication";
 import { integrationLabels } from "../services/ids";
 import { getApiView, type ApiResult } from "../api-widget";
@@ -69,9 +70,9 @@ type LoadContext = {
   widgets: LayoutWidget[];
   // The admin previews every widget in the editor, hidden ones included.
   isAdmin: boolean;
-  // Who's looking, for an integration tile set to signed-in people
-  // (#1165); without it, the admin or a visitor.
-  who?: Who;
+  // What whoever's looking may see (#1183): an integration tile, what's on
+  // it, the Media page's cards, and the pages a card's heading links to.
+  access: Access;
   // The account looking, for what goes by the boards it can open (a
   // calendar's countdowns, #1224); without it, nobody's.
   viewer?: Viewing | null;
@@ -189,7 +190,7 @@ const LOADERS: Loader[] = [
         // What it shows beside the calendar's own (#1224), to the people
         // the calendar page shows it to. Its slow ones are left for the
         // next drawing, which says so: they don't hold the calendar.
-        const beside = readCalendarExtras(cal.sources, ctx.viewer ?? null, t, { waitMs: BOARD_WAIT_MS * 0.8, ...(month ? { backDays: 40, aheadDays: 40 } : {}) }).catch(() => ({
+        const beside = readCalendarExtras(cal.sources, { viewer: ctx.viewer ?? null, access: ctx.access }, t, { waitMs: BOARD_WAIT_MS * 0.8, ...(month ? { backDays: 40, aheadDays: 40 } : {}) }).catch(() => ({
           sources: [],
           entries: [],
         }));
@@ -227,6 +228,7 @@ const LOADERS: Loader[] = [
           title={title}
           now={t}
           enabled
+          pageOpen={ctx.access.can.has("calendarPage")}
           view={cal.homeView}
           count={cal.count}
           // A late one has its place already.
@@ -298,7 +300,7 @@ const LOADERS: Loader[] = [
         const card = (value: Awaited<typeof read>, showTitle?: boolean) => (
           <FeedWidget
             feed={value}
-            readingCard={feed.reading === "hidden" ? null : feed.id}
+            readingCard={feed.reading === "hidden" || !ctx.access.can.has("readingPage") ? null : feed.id}
             titleOverride={feed.title}
             showSummaries={feed.summaries}
             pictureOf={feed.pictures ? (image) => pictureSrc(feed.id, image) : undefined}
@@ -358,7 +360,7 @@ const LOADERS: Loader[] = [
 // These three are also what a kiosk's ambient view reads its numbers with
 // (lib/widgets/ambient-load.ts, #847), so it carries exactly what the board
 // would: one rule for who sees what, in one place.
-type NumbersContext = Pick<LoadContext, "settings" | "instances" | "widgets" | "isAdmin" | "who" | "now">;
+type NumbersContext = Pick<LoadContext, "settings" | "instances" | "widgets" | "isAdmin" | "access" | "now">;
 
 // Gated on the widget actually being shown (or the admin, who previews every
 // widget in the editor), so a hidden card costs no reads on a guest render.
@@ -401,7 +403,7 @@ export async function loadIntegrationTiles(ctx: NumbersContext): Promise<{ integ
   const { integrations } = await getSiteConfig();
   return {
     integrationTiles: await integrationTiles(widgets, integrations, {
-      who: ctx.who ?? (ctx.isAdmin ? "admin" : "visitor"),
+      access: ctx.access,
       now: ctx.now.getTime(),
       // Built on the server, so an *arr's week is the site's (#752).
       timeZone: ctx.settings.timezone || "UTC",
@@ -438,12 +440,12 @@ function PendingTile({ label }: { label: string }) {
 // own tile; the cache shares the reads with the Monitor. The kiosk's
 // ambient view waits for them all (loadIntegrationTiles).
 async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Partial<HomeData>> {
-  const who = ctx.who ?? (ctx.isAdmin ? "admin" : "visitor");
-  const widgets = shownOf(ctx, "integration").filter((w) => tileShownTo(w, who));
+  const { access } = ctx;
+  const widgets = shownOf(ctx, "integration").filter((w) => tileShownTo(w, access));
   if (widgets.length === 0) return {};
   const { integrations } = await getSiteConfig();
   const names = integrationLabels(integrations);
-  const opts = { who, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" };
+  const opts = { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" };
   const tiles: Record<string, IntegrationTile> = {};
   const nodes: Record<string, ReactNode> = {};
   const labels: Record<string, string> = {};
@@ -481,7 +483,7 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Partial<H
 // and an admin gets one that's for nobody saying why. Which integration
 // couldn't be read, and why, is the page's to say, behind View all.
 async function loadMediaCards(ctx: NumbersContext): Promise<Partial<HomeData>> {
-  const who = ctx.who ?? (ctx.isAdmin ? "admin" : "visitor");
+  const { access } = ctx;
   const placed = MEDIA_CARD_TYPES.flatMap((type) => shownOf(ctx, type));
   if (placed.length === 0) return {};
   const { settings, integrations } = await getSiteConfig();
@@ -490,7 +492,7 @@ async function loadMediaCards(ctx: NumbersContext): Promise<Partial<HomeData>> {
   const live = new Map<MediaCardType, typeof placed>();
   for (const w of placed) {
     const audience = audiences[w.type];
-    if (!mediaCardShownTo(audience, who)) continue;
+    if (!mediaCardShownTo(audience, access)) continue;
     if (audience === "off" || audience === "unfed") nodes[w.id] = <MediaWidgetOff type={w.type} title={WIDGET_LABELS[w.type]} reason={audience} />;
     else live.set(w.type, [...(live.get(w.type) ?? []), w]);
   }
@@ -553,6 +555,7 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
     sky: null,
     initialNow: now.toISOString(),
     weatherEnabled: settings.weather.enabled,
+    calendarPage: ctx.access.can.has("calendarPage"),
     // One poller wraps both the status widgets and the per-app dots; only on
     // when status checks are on and there are apps to monitor.
     statusEnabled: settings.statusChecks && monitoredApps(apps).length > 0,

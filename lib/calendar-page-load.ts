@@ -26,6 +26,7 @@ import { isCalendarDate, isValidTimeZone } from "./datetime";
 import { holidaysBetween } from "./holidays";
 import { holidayCountryName } from "./holiday-countries";
 import { canSeeMedia } from "./media-access";
+import type { Access } from "./permissions";
 import { mediaFeeds } from "./media";
 import { nextMoonPhase } from "./moon";
 import { activeCalendars, activeCountdowns } from "./nav";
@@ -211,7 +212,7 @@ function onceADay(rows: readonly ArrRelease[]): ArrRelease[] {
 // Without an announcement's words, which the page's details have.
 export async function readCalendarExtras(
   kinds: readonly CalendarExtra[],
-  viewer: Viewing | null,
+  { viewer, access }: { viewer: Viewing | null; access: Access },
   now: number,
   // `backDays` and `aheadDays`: from how long before today and to how long
   // after, for a month that shows all its days. A day before at the least: a
@@ -243,7 +244,7 @@ export async function readCalendarExtras(
   // Said in words there, where the page has its chip.
   if (kinds.includes("countdowns")) add(builtIn("countdowns"), countdownRows(site, viewer, from, to).map((row) => ({ ...row, detail: "Countdown" })));
   const arrs = (["episodes", "movies"] as const).filter((k) => kinds.includes(k));
-  if (arrs.length > 0 && canSeeMedia(settings.media, viewer)) {
+  if (arrs.length > 0 && canSeeMedia(settings.media, access)) {
     const releases = await readReleases(site, now, opts.waitMs ?? READ_WAIT_MS);
     for (const kind of arrs) {
       const read = releases[kind];
@@ -259,11 +260,11 @@ export async function readCalendarExtras(
 }
 
 export async function loadCalendarPage(
-  pub: Pick<PublicConfig, "viewer">,
+  pub: Pick<PublicConfig, "viewer" | "access">,
   now: number,
   opts: { waitMs?: number } = {}
 ): Promise<CalendarPageData> {
-  const { viewer } = pub;
+  const { viewer, access } = pub;
   // The full config: each calendar's credentials go into its fetch, and the
   // integrations and what feeds the page are the admin's alone.
   const site = await getSiteConfig();
@@ -302,7 +303,7 @@ export async function loadCalendarPage(
       })
     ),
     // Off, or not this viewer's to see: nothing is asked of the services.
-    canSeeMedia(settings.media, viewer) ? readReleases(site, now, opts.waitMs ?? READ_WAIT_MS) : { episodes: null, movies: null },
+    canSeeMedia(settings.media, access) ? readReleases(site, now, opts.waitMs ?? READ_WAIT_MS) : { episodes: null, movies: null },
     // The same forecast the weather page reads, so the two share its cache.
     weather.enabled ? fetchForecast(weather.latitude, weather.longitude, weather.units) : null,
   ]);

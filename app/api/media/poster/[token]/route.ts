@@ -5,6 +5,7 @@ import { FETCHED_POLICY } from "@/lib/csp";
 import { canSeeMedia, fetchPoster, posterRef } from "@/lib/media";
 import { ServiceError } from "@/lib/services/http";
 import { log, errorReason } from "@/lib/log";
+import { accessOf } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const viewer = await viewerOf(request, config.auth);
   const media = config.settings.media;
   const notFound = () => NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!canSeeMedia(media, viewer)) return notFound();
+  if (!canSeeMedia(media, accessOf(config, viewer))) return notFound();
   const { token } = await params;
   const found = await posterRef(media, config.integrations, token);
   if (!found) return notFound();

@@ -4,15 +4,11 @@
 // navigation can ask without loading them.
 import { isMediaSource, type MediaAudience, type MediaSettings, type MediaSource } from "./schema/media";
 import type { Integration } from "./schema/integrations";
-import type { Viewing, Who } from "./visibility";
+import type { Access } from "./permissions";
 
-// An admin once it's on, and the audience the admin chose: every signed-in
-// account, or everyone. Off is off for everyone else, whatever else says.
-export function canSeeMedia(media: Pick<MediaSettings, "enabled" | "who">, viewer: Pick<Viewing, "isAdmin"> | null): boolean {
-  if (!media.enabled) return false;
-  if (viewer?.isAdmin) return true;
-  return media.who === "everyone" || viewer !== null;
-}
+// Whoever's permission set has it (#1183), an admin's always, once it's on.
+// Off is off for everyone, whatever else says.
+export const canSeeMedia = (media: Pick<MediaSettings, "enabled">, access: Access): boolean => media.enabled && access.can.has("mediaPage");
 
 // Whether an integration feeds the page: one the admin chose, of a kind
 // that can, switched on and set up (as lib/services/registry's
@@ -25,15 +21,15 @@ export function feedsMedia(media: Pick<MediaSettings, "integrations">, i: Pick<I
 // something feeds it. With nothing, "Nothing feeds this page yet" was all
 // a visitor found behind the menu's Media (#840's try-out), so it isn't
 // offered, nor there; an admin is still told what to do about it.
-export function mediaOpenTo(media: MediaSettings, viewer: Pick<Viewing, "isAdmin"> | null, integrations: readonly Pick<Integration, "id" | "type" | "enabled" | "url">[]): boolean {
-  return canSeeMedia(media, viewer) && integrations.some((i) => feedsMedia(media, i));
+export function mediaOpenTo(media: MediaSettings, access: Access, integrations: readonly Pick<Integration, "id" | "type" | "enabled" | "url">[]): boolean {
+  return canSeeMedia(media, access) && integrations.some((i) => feedsMedia(media, i));
 }
 
 // The settings as a viewer's public config carries them: whether the page
 // is theirs to open, which the menu offers it by, and nothing of who else
 // may or what feeds it.
-export function mediaForViewer(media: MediaSettings, viewer: Pick<Viewing, "isAdmin"> | null, integrations: readonly Pick<Integration, "id" | "type" | "enabled" | "url">[]): MediaSettings {
-  return mediaOpenTo(media, viewer, integrations) ? { enabled: true, who: media.who, integrations: [] } : { enabled: false, who: "members", integrations: [] };
+export function mediaForViewer(media: MediaSettings, access: Access, integrations: readonly Pick<Integration, "id" | "type" | "enabled" | "url">[]): MediaSettings {
+  return mediaOpenTo(media, access, integrations) ? { enabled: true, who: media.who, integrations: [] } : { enabled: false, who: "members", integrations: [] };
 }
 
 // The page's rows as cards a board can hold (#1202), each by the kinds of
@@ -67,5 +63,5 @@ export const NO_MEDIA_CARDS: MediaCardAudiences = { mediaAdded: "off", mediaEpis
 
 // Whether this viewer gets a card. An admin always does: one that's for
 // nobody says why.
-export const mediaCardShownTo = (audience: MediaCardAudience, who: Who): boolean =>
-  who === "admin" || audience === "everyone" || (audience === "members" && who === "member");
+export const mediaCardShownTo = (audience: MediaCardAudience, { who, can }: Access): boolean =>
+  who === "admin" || (audience !== "off" && audience !== "unfed" && can.has("mediaPage"));

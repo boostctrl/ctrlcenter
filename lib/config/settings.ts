@@ -11,6 +11,7 @@ import {
 } from "../schema";
 import { mutate, readConfigInternal } from "./store";
 import { keepIntegrationRefs } from "./media-feeds";
+import { setMediaWho } from "../permissions";
 
 export async function getSettings(): Promise<Settings> {
   return (await readConfigInternal()).settings;
@@ -56,6 +57,8 @@ export async function updateSettings(
     // A tab opened before an integration was removed still names it among
     // the Media page's feeds (#840): it's dropped, not stored.
     keepIntegrationRefs(config);
+    // Who opens the Media page is kept in the permission sets (#1183).
+    if (partial.media?.who !== undefined) setMediaWho(config, partial.media.who);
     // The setup's progress means nothing once it's over (#681).
     if (config.settings.setupComplete) delete config.settings.setupStep;
     return config.settings;

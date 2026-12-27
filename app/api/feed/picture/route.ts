@@ -15,12 +15,13 @@ import { READING_PER_FEED } from "@/lib/reading";
 // addresses and raster pictures. Anything else answers as missing, so a
 // feed on a private board says nothing of itself to a visitor. A card that
 // doesn't show them, kept off Reading or off its pictures there (#1147), has
-// none to give: its pictures' addresses are never fetched.
+// none to give: its pictures' addresses are never fetched. Nor does Reading
+// itself for someone whose permission set hasn't it (#1183).
 export async function GET(request: NextRequest) {
-  const { config, viewer } = await readPublicConfig(request);
+  const { config, viewer, access } = await readPublicConfig(request);
   const params = request.nextUrl.searchParams;
   const missing = () => NextResponse.json({ error: "Not found" }, { status: 404 });
-  const widget = activeFeeds(config, viewer).find((w) => w.id === params.get("feed") && (w.reading === "shown" || w.pictures));
+  const widget = activeFeeds(config, viewer).find((w) => w.id === params.get("feed") && ((w.reading === "shown" && access.can.has("readingPage")) || w.pictures));
   const id = params.get("p") ?? "";
   if (!widget || !/^[\w-]{1,64}$/.test(id)) return missing();
   const urls = feedUrls(widget);

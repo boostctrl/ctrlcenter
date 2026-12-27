@@ -23,6 +23,7 @@ import {
   configReadSchema,
   type Config,
 } from "../schema";
+import { unreadPermissions } from "../schema/permissions";
 import { lenientItems } from "../schema/shared";
 
 // One thing the read left out: where in the file, and why, in a clause.
@@ -215,6 +216,7 @@ export function unreadRows(file: unknown, config: Config): UnreadEntry[] {
         if (themeEntrySchema.safeParse(row).success) lookReplaced(themeEntrySchema, row, rowName(row, i, "themes"), ["themes", i], out);
       });
   }
+  out.push(...unreadPermissions(at(file, "auth.permissions")));
   for (const { key, label, item, firstOfId, read } of LISTS) {
     const rows = at(file, key);
     if (rows === undefined || rows === null) continue;

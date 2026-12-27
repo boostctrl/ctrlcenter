@@ -22,11 +22,12 @@ function sharedItems(c: Shared): { kind: "boards" | "apps" | "bookmarks"; item: 
 }
 
 // Every group, sorted: the managed list, and any group an account or a
-// shared item names.
+// shared item names, or that has a permission set.
 export function accountGroups(c: Shared): string[] {
   const names = new Set(c.auth.groups);
   for (const u of accountsOf(c.auth)) for (const g of u.groups) names.add(g);
   for (const { item } of sharedItems(c)) for (const g of item.audience?.groups ?? []) names.add(g);
+  for (const g of Object.keys(c.auth.permissions?.groups ?? {})) names.add(g);
   return sorted(names);
 }
 
@@ -67,7 +68,15 @@ export function groupUsage(c: Shared): GroupUsage[] {
 // Rewrite one group name everywhere it appears: `to` null removes it.
 // Accounts keep their other groups in order; an audience left naming
 // nobody is dropped, which is what admins-only is stored as.
+// Its permission set (#1183) goes with it, but not onto a group that was
+// there already: that would give its members what nobody chose for them.
 function rewrite(c: Shared, from: string, to: string | null): void {
+  const sets = c.auth.permissions;
+  if (sets?.groups && Object.hasOwn(sets.groups, from)) {
+    const { [from]: moved, ...rest } = sets.groups;
+    const taken = to === null || accountGroups(c).includes(to);
+    c.auth.permissions = { ...sets, groups: taken ? rest : { ...rest, [to]: moved } };
+  }
   const swap = (names: string[]) => [...new Set(names.flatMap((g) => (g === from ? (to ? [to] : []) : [g])))];
 
   c.auth.groups = sorted(swap(c.auth.groups));

@@ -37,7 +37,7 @@ themes: []         # changes to the theme gallery
 fonts: []          # the fonts you uploaded
 ```
 
-Leave out any section and CtrlCenter uses its default. There's also `auth:`, which holds accounts. CtrlCenter writes that one, so [manage accounts in the admin](/guide/accounts/).
+Leave out any section and CtrlCenter uses its default. There's also `auth:`, which holds accounts. CtrlCenter writes that one, so [manage accounts in the admin](/guide/accounts/). Its `permissions` say [what people see](#what-they-see-on-it).
 
 ## Apps
 
@@ -137,6 +137,31 @@ An app you add **in this file** is for everyone unless it says `private: true`. 
 :::
 
 A board uses `visibility: private` instead of `private: true`.
+
+### What they see on it
+
+Who gets a board, an app or a tile is its own setting. What they see on it, and which pages they can open, comes from a set of permissions: one for everyone, one for members (anyone signed in), and one for a group of accounts if you give it one.
+
+```yaml title="config.yaml"
+auth:
+  permissions:
+    everyone: [counts, calendarPage, readingPage]
+    members: [mediaPage, playing, health]
+    groups:
+      friends: [playing]     # a set of its own, added to what members have
+      kids: everyone         # or everyone, or members: nothing added
+```
+
+| Permission | What it gives | Who has it unless you change it |
+| --- | --- | --- |
+| `counts` | A service's counts and states, on an integration tile they get | Everyone |
+| `calendarPage` | The calendar page | Everyone |
+| `readingPage` | The reading page | Everyone |
+| `mediaPage` | [The Media page](#the-media-page), its cards, and what's coming on the calendar | Members |
+| `playing` | What's playing on Plex, Jellyfin or Tautulli: the titles, never who's watching | Members |
+| `health` | How many problems a service has, and amber for a tile with some | Members |
+
+Members have what everyone has too, and someone in several groups gets what any of them gives. An empty list, `[]`, gives nothing; a set you leave out is as the table says. Admins see everything, and no set can give anyone else a server's name or address, an error message, a setting or an action. A name CtrlCenter doesn't know gives nothing, and the admin's Overview says so.
 
 ## Boards
 
@@ -377,7 +402,7 @@ settings:
 
 `holidays` is the country whose public holidays are on the page: `au` (Australia), `ca` (Canada), `ie` (Ireland), `nz` (New Zealand), `uk` (United Kingdom), `us` (United States) or `za` (South Africa). Leave it out for none. They're a country's national days off, worked out on your server with no request.
 
-What Sonarr and Radarr have coming is on the calendar too, once [the Media page](#the-media-page) is on: for the people `media.who` names, from the Sonarrs and Radarrs in `media.integrations`. There each is its title and its time, with an episode's number and name or how a film comes out, and its details say no more: no poster, and nothing that names a server.
+What Sonarr and Radarr have coming is on the calendar too, once [the Media page](#the-media-page) is on: for the people who can open that page, from the Sonarrs and Radarrs in `media.integrations`. There each is its title and its time, with an episode's number and name or how a film comes out, and its details say no more: no poster, and nothing that names a server.
 
 ### The Media page
 
@@ -389,11 +414,11 @@ settings:
     integrations: [plex, jellyfin, sonarr, radarr]
 ```
 
-The page at `/media` shows the household what was added lately on Plex and Jellyfin, this week's episodes from Sonarr and the films coming from Radarr, with their posters. It's off until `enabled` is `true`. `who` is who else sees it: `members` (everyone signed in, the default) or `everyone`; an admin always does. While it's for `members`, someone who isn't signed in and opens `/media` is asked to sign in, and comes back to it. `integrations` lists the [integrations](#integrations) that feed it, by `id`: only a Plex, Jellyfin, Sonarr or Radarr counts, while it's switched on and has an address. With none of them, the menu doesn't offer the page, and nobody but an admin can open it.
+The page at `/media` shows the household what was added lately on Plex and Jellyfin, this week's episodes from Sonarr and the films coming from Radarr, with their posters. It's off until `enabled` is `true`. `who` is who else sees it: `members` (everyone signed in, the default) or `everyone`; an admin always does. While it's for `members`, someone who isn't signed in and opens `/media` is asked to sign in, and comes back to it. Once `auth.permissions` has a set for `everyone`, [`mediaPage`](#what-they-see-on-it) in it decides instead, and CtrlCenter keeps `who` in step. `integrations` lists the [integrations](#integrations) that feed it, by `id`: only a Plex, Jellyfin, Sonarr or Radarr counts, while it's switched on and has an address. With none of them, the menu doesn't offer the page, and nobody but an admin can open it.
 
 It only reads: there's nothing to press, and it shows no file paths and no server's name or address. Its posters come through CtrlCenter, which fetches each one from the integration that listed it, so the browser never reaches the media server. While it's off, or for members and nobody's signed in, the page and its posters answer as if they weren't there.
 
-Each of its rows can be a widget on a board too: `mediaAdded` (added lately), `mediaEpisodes` (this week's episodes) and `mediaFilms` (the films coming). They go by the settings above, not the board's: whoever `who` leaves out gets the board without them, and so does everyone but an admin while the page is off or nothing feeds that row.
+Each of its rows can be a widget on a board too: `mediaAdded` (added lately), `mediaEpisodes` (this week's episodes) and `mediaFilms` (the films coming). They go by the settings above, not the board's: whoever can't open the page gets the board without them, and so does everyone but an admin while the page is off or nothing feeds that row.
 
 ### Alerts
 

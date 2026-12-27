@@ -18,6 +18,7 @@ import { asCalendar, readCalendarRange } from "../calendar-fetch";
 import { getCalendarAuth, getSiteConfig } from "../config";
 import { WIDGET_LABELS } from "../layout";
 import { readMediaCard, type MediaRow } from "../media";
+import type { Access } from "../permissions";
 import { isMediaCard, mediaCardAudiences, mediaCardShownTo, type MediaCardType } from "../media-access";
 import { RELEASE_WORDS, addDays, cardDetail, isRelease, type CalendarEntry } from "../calendar-page";
 import { EXTRAS_AHEAD_DAYS, readCalendarExtras } from "../calendar-page-load";
@@ -132,11 +133,11 @@ function calendarReading(pending: number, of: number): string | null {
 // each source's last answer and joins a read still going, as a slot above
 // does, so each is asked with the view's deadline and says which are late.
 const MEDIA_WORDS: Record<MediaCardType, string> = { mediaAdded: "what was added lately", mediaEpisodes: "this week's episodes", mediaFilms: "the films coming" };
-async function readMedia(types: readonly MediaCardType[], deadlineMs: number): Promise<Map<MediaCardType, MediaRow | null>> {
+async function readMedia(types: readonly MediaCardType[], access: Access, deadlineMs: number): Promise<Map<MediaCardType, MediaRow | null>> {
   if (types.length === 0) return new Map();
   const { settings, integrations } = await getSiteConfig();
   const audiences = mediaCardAudiences(settings.media, integrations);
-  const shown = [...new Set(types)].filter((t) => mediaCardShownTo(audiences[t], "visitor"));
+  const shown = [...new Set(types)].filter((t) => mediaCardShownTo(audiences[t], access));
   const read = async (t: MediaCardType) =>
     [t, await readMediaCard(t, settings.media, integrations, { zone: settings.timezone, waitMs: deadlineMs }).catch(() => null)] as const;
   return new Map(await Promise.all(shown.map(read)));
@@ -193,6 +194,7 @@ export async function loadAmbient({
   instances,
   apps,
   statusEnabled,
+  access,
   now,
   deadlineMs = SOURCE_DEADLINE_MS,
 }: {
@@ -203,6 +205,8 @@ export async function loadAmbient({
   // The apps a visitor sees.
   apps: AppItem[];
   statusEnabled: boolean;
+  // What a visitor may see (#1183).
+  access: Access;
   now: Date;
   // How long each source has to answer.
   deadlineMs?: number;
@@ -223,7 +227,7 @@ export async function loadAmbient({
   const calendars = calendarCards.filter((c) => c.url.trim() !== "");
   const feeds = of("feed", parts.feeds).filter((f) => feedUrls(f).length > 0);
   // Never the admin's view: a kiosk shows what a visitor sees.
-  const asVisitor = { settings, instances, widgets, isAdmin: false, now };
+  const asVisitor = { settings, instances, widgets, isAdmin: false, access, now };
 
   // The widgets that become numbers, each read through the board's own
   // loader for its kind, on its own, so one that's slow holds up no other.
@@ -245,6 +249,9 @@ export async function loadAmbient({
 
   // A source by what it's read with, so an edited widget is read afresh.
   const keyOf = (w: WidgetInstance) => `${w.type}|${JSON.stringify(w)}`;
+  // And by what a visitor may see of it: a tile kept from before an admin
+  // took something out of Everyone's set would still say it.
+  const sees = [...access.can].join();
   const { latitude, longitude, units } = settings.weather;
   const mediaTypes = widgets.flatMap((row) => (!row.hidden && isMediaCard(row.type) ? [row.type] : []));
   // What the board's calendars show beside their own, together: once each.
@@ -267,9 +274,9 @@ export async function loadAmbient({
     ),
     // Each headline with its feed's name, a single feed's too (#883).
     Promise.all(feeds.map((f) => inTime(keyOf(f), () => fetchFeeds(feedUrls(f), f.count, { sources: "always" }), deadlineMs))),
-    Promise.all(numbered.map(({ row, w }) => inTime(keyOf(w), () => readNumbers(row, w), deadlineMs))),
-    readMedia(mediaTypes, deadlineMs),
-    readCalendarExtras(kinds, null, t, { waitMs: deadlineMs }).catch(() => ({ sources: [], entries: [] })),
+    Promise.all(numbered.map(({ row, w }) => inTime(`${keyOf(w)}|${sees}`, () => readNumbers(row, w), deadlineMs))),
+    readMedia(mediaTypes, access, deadlineMs),
+    readCalendarExtras(kinds, { viewer: null, access }, t, { waitMs: deadlineMs }).catch(() => ({ sources: [], entries: [] })),
   ]);
   // What a source answered; one that's late is asked for again soon.
   let late = [...media.values()].some((row) => row?.late) || extras.sources.some((s) => s.late);

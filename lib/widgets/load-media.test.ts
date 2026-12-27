@@ -5,6 +5,7 @@ import { useScratchConfig } from "@/lib/testing/routes";
 import { integrationSchema, newInstance, type Settings } from "@/lib/schema";
 import type { LayoutWidget } from "@/lib/layout";
 import type { MediaCard } from "@/lib/media";
+import { asWho } from "../testing/access";
 
 // The Media page's rows as cards (#1202): what the board and a kiosk's
 // ambient view hand each viewer, against the sample services.
@@ -45,10 +46,10 @@ const forget = async () => {
 };
 
 const board = async (who: "admin" | "member" | "visitor") =>
-  (await loadHomeData({ settings, instances, apps: [], bookmarks: [], groups: [], widgets, isAdmin: who === "admin", who, now: new Date() })).nodes;
+  (await loadHomeData({ settings, instances, apps: [], bookmarks: [], groups: [], widgets, isAdmin: who === "admin", access: asWho(who, (await config.readConfigInternal()).settings.media.who), now: new Date() })).nodes;
 type Props = { type: string; cards?: MediaCard[]; reason?: string };
 const props = (node: unknown) => (isValidElement(node) ? (node as ReactElement<Props>).props : undefined);
-const ambient = (deadlineMs = 10_000) => loadAmbient({ settings, widgets, instances, apps: [], statusEnabled: false, now: new Date(), deadlineMs });
+const ambient = (deadlineMs = 10_000) => loadAmbient({ settings, widgets, instances, apps: [], statusEnabled: false, access: asWho("visitor", settings.media.who), now: new Date(), deadlineMs });
 
 describe("the Media page's cards on a board", () => {
   it("each has its own row, with posters through CtrlCenter and nothing that names a server", async () => {

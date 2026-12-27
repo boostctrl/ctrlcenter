@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { useScratchConfig } from "@/lib/testing/routes";
 import { integrationSchema, newInstance, type AppItem, type Settings, type WidgetInstance } from "@/lib/schema";
 import type { LayoutWidget } from "@/lib/layout";
+import { accessOf, type Permission } from "../permissions";
 
 // The server's half of a kiosk's ambient view (#649, #847): only the parts
 // the board shows are read, as a visitor reads them, and what they're
@@ -142,8 +143,8 @@ function stubSources() {
 }
 
 const NOW = new Date("2098-12-31T12:00:00Z");
-const load = (widgets: LayoutWidget[], over: Partial<Parameters<typeof loadAmbient>[0]> = {}) =>
-  loadAmbient({ settings, widgets, instances: instances.filter((w) => widgets.some((r) => r.id === w.id)), apps: APPS, statusEnabled: true, now: NOW, ...over });
+const load = async (widgets: LayoutWidget[], over: Partial<Parameters<typeof loadAmbient>[0]> = {}) =>
+  loadAmbient({ settings, widgets, instances: instances.filter((w) => widgets.some((r) => r.id === w.id)), apps: APPS, statusEnabled: true, access: accessOf(await (await import("@/lib/config")).readConfigInternal(), null), now: NOW, ...over });
 
 // #1227: a status card can be about some of the apps, and the ring says
 // what it does.
@@ -439,6 +440,20 @@ describe("loadAmbient", () => {
     ]);
     // The public view of the tile: counts, never a title from the service.
     expect(JSON.stringify(data)).not.toContain("private title");
+  });
+
+  // #1183: what a source last answered is kept, and it was a set's answer.
+  it("reads a tile afresh for another permission set, and not at all without counts", async () => {
+    stubSources();
+    const shown = async (...can: Permission[]) => (await load([row("tile", "integration")], { access: { who: "visitor", can: new Set(can) } })).panels.length;
+    expect(await shown("counts", "health")).toBe(1);
+    expect(await shown("counts", "health")).toBe(1);
+    const asked = getMonitorSnapshot.mock.calls.length;
+    expect(await shown("counts")).toBe(1);
+    expect(getMonitorSnapshot.mock.calls.length).toBeGreaterThan(asked);
+    const before = getMonitorSnapshot.mock.calls.length;
+    expect(await shown()).toBe(0);
+    expect(getMonitorSnapshot.mock.calls.length).toBe(before);
   });
 
   it("doesn't wait for ever on a source whose read throws", async () => {

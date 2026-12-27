@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { emptiedFor, hasSomeOf, onlyForOthers, rowsFor } from "./board-rows";
 import { resolveLayout, type LayoutWidget } from "./layout";
 import { appItemSchema, newInstance, widgetInstanceSchema, type Config } from "./schema";
+import { asWho } from "./testing/access";
 
 // The rows a board shows a visitor, a member and an admin (#299, #451): the
 // layout a 2.x install gets from the 3.0 upgrade, an apps widget hiding
@@ -23,11 +24,11 @@ const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
 
 describe("rowsFor", () => {
   it("keeps the private-only apps widget off a visitor's page, who has no private app", () => {
-    expect(ids(rowsFor(resolved, instances, [{ private: false }], "visitor"))).toEqual(["greeting", "apps"]);
+    expect(ids(rowsFor(resolved, instances, [{ private: false }], asWho("visitor")))).toEqual(["greeting", "apps"]);
   });
 
   it("shows it to a member with a private app shared with them (#451)", () => {
-    expect(ids(rowsFor(resolved, instances, [{ private: false }, { private: true }], "member"))).toEqual([
+    expect(ids(rowsFor(resolved, instances, [{ private: false }, { private: true }], asWho("member")))).toEqual([
       "greeting",
       "apps",
       "apps-private",
@@ -35,7 +36,7 @@ describe("rowsFor", () => {
   });
 
   it("still withholds it from a member with no private app shared", () => {
-    expect(ids(rowsFor(resolved, instances, [{ private: false }], "member"))).not.toContain("apps-private");
+    expect(ids(rowsFor(resolved, instances, [{ private: false }], asWho("member")))).not.toContain("apps-private");
   });
 
   // #1165: an integration tile set to "Members".
@@ -46,14 +47,14 @@ describe("rowsFor", () => {
       widgetInstanceSchema.parse({ id: "dns", type: "integration", integration: "adguard", visibility: "public" }),
     ];
     const rows = resolveLayout(tiles.map((w) => ({ widget: w.id, span: 8 })), tiles);
-    expect(ids(rowsFor(rows, tiles, [], "visitor"))).toEqual(["dns"]);
-    expect(ids(rowsFor(rows, tiles, [], "member"))).toEqual(["media", "dns"]);
-    expect(ids(rowsFor(rows, tiles, [], "admin"))).toEqual(["media", "arr", "dns"]);
+    expect(ids(rowsFor(rows, tiles, [], asWho("visitor")))).toEqual(["dns"]);
+    expect(ids(rowsFor(rows, tiles, [], asWho("member")))).toEqual(["media", "dns"]);
+    expect(ids(rowsFor(rows, tiles, [], asWho("admin")))).toEqual(["media", "arr", "dns"]);
   });
 
   it("drops hidden rows and admin-only widgets for everyone but an admin, who gets every row", () => {
-    expect(ids(rowsFor(resolved, instances, [{ private: true }], "member"))).not.toContain("health");
-    expect(ids(rowsFor(resolved, instances, [], "admin"))).toEqual(["greeting", "apps", "apps-private", "health"]);
+    expect(ids(rowsFor(resolved, instances, [{ private: true }], asWho("member")))).not.toContain("health");
+    expect(ids(rowsFor(resolved, instances, [], asWho("admin")))).toEqual(["greeting", "apps", "apps-private", "health"]);
   });
 });
 
@@ -64,7 +65,7 @@ describe("the Media page's cards", () => {
   const cards = [newInstance("mediaAdded", "added"), newInstance("mediaFilms", "films"), newInstance("greeting", "greeting")];
   const rows: LayoutWidget[] = cards.map((w) => ({ id: w.id, type: w.type, span: 12, hidden: false }));
   const media = (added: "off" | "unfed" | "members" | "everyone", films = added) => ({ mediaAdded: added, mediaEpisodes: added, mediaFilms: films });
-  const shown = (who: "admin" | "member" | "visitor", audiences?: ReturnType<typeof media>) => rowsFor(rows, cards, [], who, audiences).map((w) => w.id);
+  const shown = (who: "admin" | "member" | "visitor", audiences?: ReturnType<typeof media>) => rowsFor(rows, cards, [], asWho(who, audiences?.mediaAdded === "everyone" ? "everyone" : "members"), audiences).map((w) => w.id);
 
   it("reach whoever the page is for, and an admin always", () => {
     expect(shown("visitor", media("everyone"))).toEqual(["added", "films", "greeting"]);
@@ -80,9 +81,9 @@ describe("the Media page's cards", () => {
     expect(shown("member")).toEqual(["greeting"]);
   });
   it("alone on a board, keep it out of the menu of whoever gets none", () => {
-    expect(onlyForOthers(rows.slice(0, 2), cards, "visitor", media("members"))).toBe(true);
-    expect(onlyForOthers(rows.slice(0, 2), cards, "member", media("members"))).toBe(false);
-    expect(onlyForOthers(rows, cards, "visitor", media("members"))).toBe(false);
+    expect(onlyForOthers(rows.slice(0, 2), cards, asWho("visitor"), media("members"))).toBe(true);
+    expect(onlyForOthers(rows.slice(0, 2), cards, asWho("member"), media("members"))).toBe(false);
+    expect(onlyForOthers(rows, cards, asWho("visitor"), media("members"))).toBe(false);
   });
 });
 
@@ -96,16 +97,16 @@ describe("onlyForOthers", () => {
   const board = (...ids: string[]) => resolveLayout(ids.map((widget) => ({ widget })), tiles);
 
   it("is true for a visitor when every card is for members or admins", () => {
-    expect(onlyForOthers(board("plex", "nas"), tiles, "visitor")).toBe(true);
-    expect(onlyForOthers(board("plex", "nas"), tiles, "member")).toBe(false);
-    expect(onlyForOthers(board("nas"), tiles, "member")).toBe(true);
+    expect(onlyForOthers(board("plex", "nas"), tiles, asWho("visitor"))).toBe(true);
+    expect(onlyForOthers(board("plex", "nas"), tiles, asWho("member"))).toBe(false);
+    expect(onlyForOthers(board("nas"), tiles, asWho("member"))).toBe(true);
   });
 
   it("is false when anything on it is theirs, for an admin, and for an empty board", () => {
-    expect(onlyForOthers(board("plex", "pihole"), tiles, "visitor")).toBe(false);
-    expect(onlyForOthers(board("nas", "greeting"), tiles, "visitor")).toBe(false);
-    expect(onlyForOthers(board("nas"), tiles, "admin")).toBe(false);
-    expect(onlyForOthers(board(), tiles, "visitor")).toBe(false);
+    expect(onlyForOthers(board("plex", "pihole"), tiles, asWho("visitor"))).toBe(false);
+    expect(onlyForOthers(board("nas", "greeting"), tiles, asWho("visitor"))).toBe(false);
+    expect(onlyForOthers(board("nas"), tiles, asWho("admin"))).toBe(false);
+    expect(onlyForOthers(board(), tiles, asWho("visitor"))).toBe(false);
   });
 });
 
