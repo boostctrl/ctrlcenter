@@ -274,7 +274,10 @@ export function MoreMenu({ children, up = false, label = "More" }: { children: R
       if (ref.current && !ref.current.contains(e.target as Node)) close();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key !== "Escape") return;
+      // The keyboard goes back to the button from what closes under it.
+      if (menuRef.current?.contains(document.activeElement)) ref.current?.querySelector("summary")?.focus();
+      close();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);

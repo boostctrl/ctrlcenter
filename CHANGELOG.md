@@ -25,7 +25,8 @@ and a new theme can start from a blank one.
 
 ### Fixed
 
-- **The board editor's bar on a phone** no longer shows the tab bar's words through it.
+- **The board editor's bar and menus**: on a phone the tab bar's words no longer show through the bar, *Add widget* stays inside the window (#1217), and Escape in a card's *More* puts the keyboard back on it.
+- **A switch reached with the keyboard** has the same clear ring as every other control in light mode.
 
 ### Security
 

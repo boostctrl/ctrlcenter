@@ -466,7 +466,7 @@ export function Switch({
       />
       <span
         aria-hidden
-        className="h-5 w-9 rounded-full bg-fg/20 transition-colors peer-checked:[background-image:linear-gradient(135deg,var(--accent-from),var(--accent-to))] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent-from)] peer-focus-visible:ring-offset-1"
+        className="h-5 w-9 rounded-full bg-fg/20 transition-colors peer-checked:[background-image:linear-gradient(135deg,var(--accent-from),var(--accent-to))] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--scene-from)] peer-focus-visible:ring-offset-1"
       />
       <span
         aria-hidden

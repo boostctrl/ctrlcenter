@@ -32,7 +32,8 @@ export default function WidgetPalette({
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
-  // Where the popover sits on large screens: above its button. It renders in
+  // Where the popover sits on large screens: above its button, centred on it
+  // as far as 16px from the window's edges allow (#1217). It renders in
   // a portal, clear of the editor bar (whose blur would otherwise contain it
   // and whose phone row scrolls sideways).
   const [pos, setPos] = useState({ left: 0, bottom: 0 });
@@ -114,7 +115,7 @@ export default function WidgetPalette({
                 "--pop-bottom": `${pos.bottom}px`,
               } as React.CSSProperties
             }
-            className="fixed inset-x-3 bottom-36 z-[50] max-h-[60vh] overflow-y-auto rounded-2xl border border-fg/10 bg-[var(--background)] p-3 shadow-2xl lg:inset-x-auto lg:bottom-[var(--pop-bottom)] lg:left-[var(--pop-left)] lg:w-[34rem] lg:-translate-x-1/2"
+            className="fixed inset-x-3 bottom-36 z-[50] max-h-[60vh] overflow-y-auto rounded-2xl border border-fg/10 bg-[var(--background)] p-3 shadow-2xl lg:inset-x-auto lg:bottom-[var(--pop-bottom)] lg:left-[clamp(1rem,calc(var(--pop-left)-17rem),calc(100%-35rem))] lg:w-[34rem]"
           >
             <p className="px-1 pb-2 text-xs text-ink-60">
               It goes after the selected card (or at the end), and its settings
