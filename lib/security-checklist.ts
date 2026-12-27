@@ -22,7 +22,7 @@ import type { KeptBefore } from "./config/kept-before";
 import { readConfigOnDisk } from "./config";
 import { expandEnvRefs } from "./secrets";
 import { isPlainHttp } from "./urls";
-import { visibleTo } from "./visibility";
+import { tileShownTo, visibleTo } from "./visibility";
 import { signInAddresses, type SignInAddresses } from "./security-events";
 import { boardsWithCards, settingsCardId } from "./nav";
 
@@ -113,8 +113,10 @@ export type SecurityFacts = {
   // one is only its editors', #1193). Left out at boot.
   // `media`: the Media page (#840) is on, open to everyone and fed by an
   // integration; `releases`: and one of those is a Sonarr or Radarr, whose
-  // episodes and films the calendar page (#839) lists for them too.
-  everyone?: { apps: number; bookmarks: number; boards: { id: string; name: string }[]; media?: boolean; releases?: boolean };
+  // episodes and films the calendar page (#839) lists for them too, where
+  // that's theirs to open (`calendar`). `tiles`: what a tile they get says
+  // besides counts, which their permission set gives (#1183).
+  everyone?: { apps: number; bookmarks: number; boards: { id: string; name: string }[]; media?: boolean; releases?: boolean; calendar?: boolean; tiles?: ("playing" | "health")[] };
 };
 
 // A loopback or private-range address — one a plain-HTTP sign-in from is a
@@ -463,7 +465,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
   // A session signed in from outside the private ranges says the site is
   // reached from the internet, so the row says that too.
   if (f.everyone) {
-    const { apps, bookmarks, boards, media = false, releases = false } = f.everyone;
+    const { apps, bookmarks, boards, media = false, releases = false, calendar = true, tiles = [] } = f.everyone;
     const places: NonNullable<ChecklistRow["places"]> = [];
     // The lists open on the ones it counts: their filter finds who sees one.
     const keep = (n: number) => `To keep ${n === 1 ? "it" : "some"} for members, choose Select, then Who sees them.`;
@@ -489,13 +491,19 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
           releases ? ", which the calendar page lists too" : ""
         }. To keep it for members, choose Who sees it.`,
       });
+    if (tiles.length > 0)
+      places.push({
+        title: "More than counts on integration tiles",
+        href: "/admin/people?view=permissions",
+        detail: `A tile for everyone also says ${tiles.map((t) => (t === "playing" ? "what's playing" : "how many problems a service has")).join(" and ")}. To keep that for members, untick it for everyone.`,
+      });
     const outside = f.sessions.some((s) => !isPrivateIp(s.ip));
     rows.push({
       id: "everyone",
       level: "ok",
       title: "Signed-out visitors",
       ...(places.length === 0
-        ? { detail: "See no apps, bookmarks, boards or Media page. Other pages, such as Calendar and Status, still open for them, with the announcements you post." }
+        ? { detail: `See no apps, bookmarks, boards or Media page. Other pages, such as ${calendar ? "Calendar and " : ""}Status, still open for them, with the announcements you post.` }
         : {
             detail: `Anyone who reaches the site sees ${places.length === 1 ? "this" : "these"} without signing in.${
               outside ? " Someone has signed in from outside your network, so that may include the internet." : ""
@@ -642,8 +650,9 @@ export function truenasFacts(integrations: Config["integrations"]): SecurityFact
 // page's "not found").
 export function publicMedia(config: { auth: Config["auth"]; settings: Pick<Config["settings"], "media">; integrations: Config["integrations"] }): { media: boolean; releases: boolean } {
   const { media } = config.settings;
-  if (!mediaOpenTo(media, accessOf(config, null), config.integrations)) return { media: false, releases: false };
-  return { media: true, releases: config.integrations.some((i) => feedsMedia(media, i) && (i.type === "sonarr" || i.type === "radarr")) };
+  const access = accessOf(config, null);
+  if (!mediaOpenTo(media, access, config.integrations)) return { media: false, releases: false };
+  return { media: true, releases: access.can.has("calendarPage") && config.integrations.some((i) => feedsMedia(media, i) && (i.type === "sonarr" || i.type === "radarr")) };
 }
 
 export async function collectSecurityFacts(
@@ -693,6 +702,10 @@ export async function collectSecurityFacts(
             bookmarks: visibleTo(config.bookmarks, null).length,
             boards: visibleTo(boardsWithCards(config.boards, config.widgets, null), null).map((b) => ({ id: b.id, name: boardName(b) })),
             ...publicMedia(config),
+            calendar: accessOf(config, null).can.has("calendarPage"),
+            tiles: config.widgets.some((w) => w.type === "integration" && tileShownTo(w, accessOf(config, null)))
+              ? (["playing", "health"] as const).filter((p) => accessOf(config, null).can.has(p))
+              : [],
           }
         : undefined,
   };

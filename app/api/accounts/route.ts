@@ -4,6 +4,7 @@ import { addAccount, AccountExistsError, readConfigInternal } from "@/lib/config
 import { accountsOf } from "@/lib/accounts";
 import { groupUsage } from "@/lib/account-groups";
 import { hashPassword } from "@/lib/auth";
+import { setsOf } from "@/lib/permissions";
 import { requireRecentAuth } from "@/lib/reauth";
 import { accountCreateSchema, userSchema } from "@/lib/schema";
 import { listSessions, sessionAccount } from "@/lib/sessions";
@@ -57,6 +58,8 @@ export async function GET(request: NextRequest) {
     accounts,
     groups: usage.map((g) => g.id),
     groupUsage: usage,
+    // What each permission set gives (#1183), as they stand.
+    permissions: setsOf(config),
     current: viewer.account.id,
   });
 }

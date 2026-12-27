@@ -74,15 +74,22 @@ export function Accounts() {
           Press an
           account and it opens in place:{" "}
           <strong>Profile</strong> for its name, role and groups;{" "}
-          <strong>What they see</strong> for the boards it can open and the
-          apps and bookmarks it gets under each heading, naming the boards,
-          apps and bookmarks hidden from it and who each is for instead;{" "}
+          <strong>What they see</strong> for the boards it can open, the
+          apps and bookmarks it gets under each heading and its
+          permissions, naming what it doesn&apos;t get and who each is for
+          instead;{" "}
           <strong>Sign-in</strong> to send a reset link, require two-factor,
           turn off a lost authenticator or remove a lost passkey; and{" "}
           <strong>Sessions &amp; tokens</strong> to sign it out or revoke a
           token. Every account, admins included, keeps its own display name,
           password, second factor, passkeys, sessions and tokens under{" "}
           <strong>My account</strong> (in the menus).
+        </P>
+        <P>
+          Choose another role or group and <strong>What they see</strong>{" "}
+          shows what it would give them. It&apos;s theirs once you press{" "}
+          <strong>Save role and groups</strong>; close the account without,
+          and nothing has changed.
         </P>
         <P>
           From an account&apos;s menu, or the foot of its editor,{" "}
@@ -112,7 +119,7 @@ export function Accounts() {
           weather&apos;s place, are your own browser&apos;s. To see a board
           as someone who isn&apos;t signed in, use{" "}
           <strong>View as a visitor</strong> in the layout editor&apos;s{" "}
-          <strong>Board</strong> menu.
+          <strong>Board</strong> menu, or under <strong>Permissions</strong>.
         </P>
         <P>
           Under <strong>Groups</strong> on the same page you keep the list of
@@ -120,6 +127,49 @@ export function Accounts() {
           with. Renaming a group, or merging it into another, changes it on
           every account and everything shared with it; removing one makes
           what was shared with that group alone visible to admins only.
+        </P>
+      </Part>
+      <Part title="What people see">
+        <P>
+          Who gets a board, an app, a bookmark or a tile is set on each one.
+          What they see on it, and which pages they can open, is under{" "}
+          <A href="/admin/people?view=permissions">Admin → Accounts &amp; groups → Permissions</A>:
+        </P>
+        <ol className={STEPS_CLASS}>
+          <li>
+            Tick what <strong>Everyone</strong> sees, visitors who
+            aren&apos;t signed in and wall screens included, and what{" "}
+            <strong>Members</strong> do, anyone signed in. Members have
+            whatever everyone has.
+          </li>
+          <li>
+            To give only some people something, untick it for members and
+            give it to their group underneath. Someone in several groups
+            sees what any of them gives.
+          </li>
+          <li>
+            Press <strong>Save</strong>, and see it with{" "}
+            <strong>View as a visitor</strong>, or <strong>View as</strong>{" "}
+            on an account.
+          </li>
+        </ol>
+        <P>
+          <strong>Counts and states</strong> are what an integration&apos;s
+          tile says; without them, its tiles aren&apos;t shown.{" "}
+          <strong>What&apos;s playing</strong> adds the titles on a Plex,
+          Jellyfin or Tautulli tile, and <strong>Problems</strong> how many
+          a service has, with its tile in amber. The{" "}
+          <strong>Calendar</strong>, <strong>Reading</strong> and{" "}
+          <strong>Media</strong> pages are each a permission too: without
+          one, a page isn&apos;t in the menu, and its address asks a visitor
+          to sign in if members have it. Media brings its cards on boards,
+          and the releases on the calendar.
+        </P>
+        <P>
+          Admins see everything, and that can&apos;t be changed. A
+          server&apos;s name or address, an error message, a setting and an
+          action are for admins alone: they aren&apos;t permissions, so no
+          set can give them to anyone else.
         </P>
       </Part>
       <Part title="Signing in with a provider">

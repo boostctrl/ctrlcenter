@@ -7,6 +7,7 @@ import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import { fetchWithReauth } from "../reauth";
 import { TextField } from "../ui";
+import { besides } from "./PermissionsPanel";
 import { groupRemovalEffects, plural, sharedText, type GroupUsage, type Listing } from "./peopleView";
 
 // The groups (#505): who is in each and what is shared with it, with
@@ -124,6 +125,7 @@ export default function GroupsPanel({ listing, adding, onAdded, reload }: { list
       )}
       {listing.groupUsage.map((g) => {
         const shared = sharedText(g);
+        const sees = besides(listing.permissions, g.id);
         return (
           <div key={g.id} data-group={g.id} className="flex flex-col gap-2 rounded-xl px-3 py-2.5 hover:bg-fg/[0.04]">
             <div className="flex flex-wrap items-center gap-3">
@@ -133,6 +135,7 @@ export default function GroupsPanel({ listing, adding, onAdded, reload }: { list
                   {g.members.length > 0 ? `${plural(g.members.length, "member")}: ${g.members.map((m) => names.get(m) ?? m).join(", ")}` : "No members"}
                   {" · "}
                   {shared ? `Shared with it: ${shared}` : "Nothing shared with it yet"}
+                  {sees && ` · Sees besides: ${sees}`}
                 </span>
               </span>
               <button

@@ -14,7 +14,11 @@ here.
 
 ### Added
 
-- **Choose what people see, not only who gets it** (#1183): counts, what's playing, a service's problems, and the calendar, reading and Media pages are permissions, in a set for everyone, one for members and one for any group. Nothing changes until you change a set, in `config.yaml` for now.
+- **Choose what people see, not only who gets it** (#1183): *Permissions*, in Admin → Accounts & groups, says whether visitors, members or a group see a service's counts, what's playing, its problems, and the calendar, reading and Media pages. Nothing changes until you change it.
+
+### Changed
+
+- **Choosing a role or group shows what it would give someone, and waits for a Save** (#1195): choosing Admin to see what they'd see used to make them one at once.
 
 ### Security
 

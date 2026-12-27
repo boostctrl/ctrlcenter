@@ -41,6 +41,7 @@ const account = (over: Partial<Account> & { id: string }): Account => ({
 const phone = { id: "p1", name: "Phone", rpId: "home.example.com", createdAt: 1, lastUsedAt: null };
 const LISTING: Listing = {
   current: "admin",
+  permissions: { everyone: ["counts", "calendarPage", "readingPage"], members: ["counts", "calendarPage", "readingPage", "mediaPage", "playing", "health"], groups: {} },
   groups: ["family", "ops"],
   groupUsage: [
     { id: "family", members: ["sam"], boards: 1, apps: 2, bookmarks: 0, only: 1 },
@@ -225,18 +226,49 @@ describe("Accounts: an account's editor (#590)", () => {
     expect(within(editor).queryByRole("link", { name: "View as Sam" })).toBeNull();
   });
 
-  it("saves the name, role, groups and requirement as they change, and nothing else", async () => {
+  // #1195: choosing Admin to see what they'd see made them one.
+  it("shows what a role or a group would give them, and keeps it only when it's saved", async () => {
+    const user = userEvent.setup();
+    listing.permissions = { everyone: ["counts"], members: ["counts"], groups: {} };
+    listing.permissions.groups = { ops: ["playing"] };
+    mount("sam");
+    const editor = await screen.findByRole("region", { name: "Edit Sam" });
+    const tab = (name: RegExp) => user.click(within(editor).getByRole("tab", { name }));
+    const role = () => within(editor).getByRole("combobox", { name: /^Role/ }) as HTMLSelectElement;
+    await tab(/What they see/);
+    expect(within(editor).getByText("Permissions (1 of 6)")).toBeTruthy();
+    await tab(/Profile/);
+    await user.click(within(editor).getByRole("button", { name: "ops" }));
+    expect(within(editor).getByText("Shown as a member in family, ops. Until you save, Sam is a member in family.")).toBeTruthy();
+    expect(within(editor).queryByText("Changes save as you make them")).toBeNull();
+    await tab(/What they see/);
+    expect(within(editor).getByText("Counts and states, What’s playing")).toBeTruthy();
+    // Put back, and as it was.
+    await user.click(within(editor).getByRole("button", { name: "Put back" }));
+    expect(within(editor).getByText("Permissions (1 of 6)")).toBeTruthy();
+    // Tried again and left: nothing was sent, and it says so.
+    await tab(/Profile/);
+    await user.selectOptions(role(), "admin");
+    await user.click(within(editor).getAllByRole("button", { name: /Close/ })[0]);
+    expect(await screen.findByText("Sam's role and groups are as they were: the change wasn't saved")).toBeTruthy();
+    expect(sent).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Edit Sam" }));
+    const again = editorOf("Edit Sam");
+    expect((within(again).getByRole("combobox", { name: /^Role/ }) as HTMLSelectElement).value).toBe("member");
+    // Saved, it's theirs, with nothing else sent.
+    await user.selectOptions(within(again).getByRole("combobox", { name: /^Role/ }), "admin");
+    await user.click(within(again).getByRole("button", { name: "Save role and groups" }));
+    await waitFor(() => expect(to("/api/accounts/sam", "PATCH").map((s) => s.body)).toEqual([{ role: "admin", groups: ["family"] }]));
+  });
+
+  it("saves the name and requirement as they change, and nothing else", async () => {
     const user = userEvent.setup();
     mount("sam");
     const editor = await screen.findByRole("region", { name: "Edit Sam" });
     const name = within(editor).getByRole("textbox", { name: "Display name" });
     await user.clear(name);
     await user.type(name, "Sam Patel");
-    await user.click(within(within(editor).getByRole("group", { name: "Groups for Sam Patel" })).getByRole("button", { name: "ops" }));
-    await waitFor(
-      () => expect(to("/api/accounts/sam", "PATCH").at(-1)?.body).toEqual({ name: "Sam Patel", role: "member", groups: ["family", "ops"], requireTwoFactor: true }),
-      { timeout: 2000 }
-    );
+    await waitFor(() => expect(to("/api/accounts/sam", "PATCH").at(-1)?.body).toEqual({ name: "Sam Patel", requireTwoFactor: true }), { timeout: 2000 });
     await user.click(within(editor).getByRole("tab", { name: /^Sign-in/ }));
     await user.click(within(editor).getByRole("switch", { name: /^Require two-factor authentication/ }));
     await waitFor(() => expect(to("/api/accounts/sam", "PATCH").at(-1)?.body).toMatchObject({ requireTwoFactor: false }), { timeout: 2000 });
@@ -416,5 +448,64 @@ describe("Groups (#505)", () => {
     expect(dialog.textContent).toContain("1 account leaves it. 1 item shared with this group alone becomes visible to admins only.");
     await user.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(to("/api/account-groups/family", "DELETE")).toHaveLength(1));
+  });
+});
+
+// #1183: what everyone, members and each group see.
+describe("Permissions", () => {
+  const permissions = async (user: ReturnType<typeof userEvent.setup>) => {
+    mount();
+    await screen.findByRole("button", { name: "Edit Sam" });
+    await user.click(screen.getByRole("tab", { name: "Permissions" }));
+    return within(screen.getByRole("region", { name: "Permissions" }));
+  };
+  const box = (view: ReturnType<typeof within>, name: string) => view.getByRole("checkbox", { name }) as HTMLInputElement;
+
+  it("shows each set, and what everyone has is members' without a choice", async () => {
+    const view = await permissions(userEvent.setup());
+    expect(box(view, "Counts and states, for everyone").checked).toBe(true);
+    expect(box(view, "Counts and states, for members (everyone has it)")).toMatchObject({ checked: true, disabled: true });
+    expect(box(view, "What’s playing, for everyone").checked).toBe(false);
+    expect(box(view, "What’s playing, for members")).toMatchObject({ checked: true, disabled: false });
+    expect(view.getByText(/a group has nothing to add/)).toBeTruthy();
+    expect((view.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(view.getByRole("link", { name: "View as a visitor" }).getAttribute("href")).toBe("/admin/view-as/~visitor");
+  });
+
+  it("sends the sets and a group's on Save, and not before", async () => {
+    const user = userEvent.setup();
+    const view = await permissions(user);
+    await user.click(box(view, "What’s playing, for members"));
+    await user.click(within(view.getByRole("group", { name: "What ops sees besides" })).getByRole("button", { name: "What’s playing" }));
+    await user.click(box(view, "Calendar page, for everyone"));
+    expect(view.getByText("Not saved yet: everyone sees what they did before.")).toBeTruthy();
+    // Kept while the accounts are looked at.
+    await user.click(screen.getByRole("tab", { name: /^Accounts/ }));
+    await user.click(screen.getByRole("tab", { name: "Permissions" }));
+    const back = within(screen.getByRole("region", { name: "Permissions" }));
+    expect(sent).toEqual([]);
+    const now = { everyone: ["counts", "readingPage"], members: ["counts", "calendarPage", "readingPage", "mediaPage", "health"], groups: { ops: ["playing"] } } as Listing["permissions"];
+    respond = (s) => {
+      if (s.url !== "/api/permissions") return null;
+      listing.permissions = now;
+      return Response.json({ permissions: now });
+    };
+    await user.click(back.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(to("/api/permissions", "PUT").map((s) => s.body)).toEqual([now]));
+    await waitFor(() => expect((back.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true));
+    await user.click(screen.getByRole("tab", { name: /^Groups/ }));
+    expect(document.querySelector('[data-group="ops"]')!.textContent).toContain("Sees besides: What’s playing");
+  });
+
+  it("puts back what was changed, and keeps it when a save is refused", async () => {
+    const user = userEvent.setup();
+    const view = await permissions(user);
+    respond = () => Response.json({ error: "Not now" }, { status: 400 });
+    await user.click(box(view, "Problems, for everyone"));
+    await user.click(view.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Not now")).toBeTruthy();
+    expect(box(view, "Problems, for everyone").checked).toBe(true);
+    await user.click(view.getByRole("button", { name: "Put back" }));
+    expect(box(view, "Problems, for everyone").checked).toBe(false);
   });
 });

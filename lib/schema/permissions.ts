@@ -72,11 +72,12 @@ export function unreadPermissions(v: unknown): { what: string; why: string }[] {
 }
 
 // What the admin sends (PUT /api/permissions): strict, so a name that isn't
-// one is refused rather than dropped.
+// one is refused rather than dropped. Each set sent replaces what was there,
+// a group's one by one; null takes a group's set away.
 const setInput = z.array(z.enum(PERMISSIONS)).transform(inOrder);
 export const permissionsUpdateSchema = z.strictObject({
   everyone: setInput.optional(),
   members: setInput.optional(),
-  groups: z.record(z.string().regex(USER_ID_PATTERN, "Not a group name"), z.union([z.enum(GROUP_SETS), setInput])).optional(),
+  groups: z.record(z.string().regex(USER_ID_PATTERN, "Not a group name"), z.union([z.enum(GROUP_SETS), setInput, z.null()])).optional(),
 });
 export type PermissionsUpdate = z.infer<typeof permissionsUpdateSchema>;

@@ -1,3 +1,4 @@
+import type { ResolvedSets } from "@/lib/permissions";
 import { signInLine } from "@/lib/sign-in-summary";
 
 // The accounts and groups as the Accounts & groups page lists them (#590).
@@ -24,7 +25,8 @@ export type Account = {
   sessions: number;
 };
 export type GroupUsage = { id: string; members: string[]; boards: number; apps: number; bookmarks: number; only: number };
-export type Listing = { accounts: Account[]; groups: string[]; groupUsage: GroupUsage[]; current: string };
+// `permissions`: what each permission set gives (#1183).
+export type Listing = { accounts: Account[]; groups: string[]; groupUsage: GroupUsage[]; permissions: ResolvedSets; current: string };
 
 // What the editor edits and saves by itself: the rest of an account is
 // changed by actions that take effect at once.

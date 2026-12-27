@@ -15,6 +15,7 @@ import {
 } from "@/lib/schema";
 import { resolveThemeGallery, type ThemePack } from "@/lib/theme";
 import { isOverview, type Overview } from "@/lib/admin-overview";
+import type { ResolvedSets } from "@/lib/permissions";
 import { useShowSiteLook } from "../PrefsProvider";
 import { siteLookOf } from "../prefs/siteLook";
 import { siteBarOf, type SiteBarSettings } from "../site-bar/stored";
@@ -50,6 +51,8 @@ export type AdminInitial = {
   // What needs attention across the site (#591), as the layout read it: the
   // sidebar's counts are there from the first paint.
   overview?: Overview;
+  // What each permission set gives (#1183), for the Media page's card.
+  permissions?: ResolvedSets;
 };
 
 export type AdminState = {
@@ -76,6 +79,10 @@ export type AdminState = {
   refreshOverview: () => void;
   // The site bar as it's stored, for the one over these pages (#1269).
   siteBar: SiteBarSettings;
+  // What each permission set gives (#1183), and the sets just stored, which
+  // the Media page's own setting goes by.
+  permissions: ResolvedSets | null;
+  adoptPermissions: (sets: ResolvedSets) => void;
   // What the open in-place editor has to say about leaving the page (#585):
   // set by the page that holds one, asked by the frame before a link is
   // followed. See useLeaveGuard.
@@ -207,6 +214,16 @@ function AdminData({ initial, rereading, children }: { initial: AdminInitial; re
   );
   const refreshOverview = useCallback(() => void readOverview(), [readOverview]);
 
+  const [permissions, setPermissions] = useState(initial.permissions ?? null);
+  const { adoptMediaWho } = draft;
+  const adoptPermissions = useCallback(
+    (sets: ResolvedSets) => {
+      setPermissions(sets);
+      adoptMediaWho(sets.everyone.includes("mediaPage") ? "everyone" : "members");
+    },
+    [adoptMediaWho]
+  );
+
   const leaveGuardRef = useRef<LeaveGuard | null>(null);
 
   return (
@@ -224,6 +241,8 @@ function AdminData({ initial, rereading, children }: { initial: AdminInitial; re
         overview,
         refreshOverview,
         siteBar: bar.siteBar,
+        permissions,
+        adoptPermissions,
         leaveGuardRef,
         rereading,
       }}

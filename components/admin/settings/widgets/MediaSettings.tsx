@@ -7,12 +7,20 @@ import type { SettingsDraft } from "../useSettingsDraft";
 import { isMediaSource, MEDIA_AUDIENCES, MEDIA_SOURCES, type MediaAudience } from "@/lib/schema/media";
 import { integrationLabels, SERVICE_LABELS } from "@/lib/services/ids";
 
+const PERMISSIONS_LINK = (
+  <Link href="/admin/people?view=permissions" className="underline underline-offset-2 hover:text-ink-80">
+    Permissions
+  </Link>
+);
+
 const WHO: Record<MediaAudience, string> = { members: "Members", everyone: "Everyone" };
 
 // The Media page's card on Admin → General (#840): off until it's turned
 // on, who sees it, and which integrations feed it. It shows people who
 // aren't admins what those integrations know, so each is chosen by name.
-export default function MediaSettings({ d }: { d: SettingsDraft }) {
+// `membersHave`: whether Members' permission set has the page (#1183). Without
+// it, it's for admins and any group given it, which this choice can't say.
+export default function MediaSettings({ d, membersHave = true }: { d: SettingsDraft; membersHave?: boolean }) {
   const { settings, setSettings, integrations } = d;
   const media = settings.media;
   // By kind, the Plexes first, then the Jellyfins, the Sonarrs and the
@@ -49,9 +57,15 @@ export default function MediaSettings({ d }: { d: SettingsDraft }) {
     >
       {media.enabled && (
         <>
-          <ControlRow label="Who sees it" hint="Members are everyone signed in. Everyone takes in visitors who aren't. Admins always do.">
-            <ChipGroup label="Who sees the Media page" shrink options={MEDIA_AUDIENCES.map((v) => ({ value: v, label: WHO[v] }))} value={media.who} onChange={(who) => set({ who })} />
-          </ControlRow>
+          {membersHave ? (
+            <ControlRow label="Who sees it" hint={<>Members are everyone signed in. Everyone takes in visitors who aren&apos;t. Admins always do. {PERMISSIONS_LINK} has it too, beside the rest of what people see.</>}>
+              <ChipGroup label="Who sees the Media page" shrink options={MEDIA_AUDIENCES.map((v) => ({ value: v, label: WHO[v] }))} value={media.who} onChange={(who) => set({ who })} />
+            </ControlRow>
+          ) : (
+            <p className="text-sm text-ink-70">
+              Admins see it, and any group given it: members don&apos;t have it. Change that under {PERMISSIONS_LINK}.
+            </p>
+          )}
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 text-sm text-ink-70">What feeds it</legend>
             {sources.length === 0 ? (

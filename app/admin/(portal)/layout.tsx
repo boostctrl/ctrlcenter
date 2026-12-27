@@ -9,6 +9,7 @@ import {
   settingsForAdmin,
   widgetForAdmin,
 } from "@/lib/config";
+import { setsOf } from "@/lib/permissions";
 import { needsSetup } from "@/lib/setup";
 import { mayRunActions } from "@/lib/accounts";
 import { readPublicConfig, requireAdminViewer } from "@/lib/api-auth";
@@ -63,6 +64,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         me: { twoFactor: viewer.account.totp.enabled, passkeys: viewer.account.passkeys.length, twoFactorRequired: viewer.account.requireTwoFactor },
         // What needs attention (#591), for the sidebar's counts.
         overview,
+        // What each permission set gives (#1183).
+        permissions: setsOf(edited),
       }}
       account={{ id: viewer.account.id, name: viewer.account.name }}
       upgradeNotice={upgradeNotice}

@@ -10,7 +10,7 @@ import MediaSettings from "../settings/widgets/MediaSettings";
 import { SavedAsTyped } from "../useAutosave";
 
 export default function GeneralPage() {
-  const { draft, themePacks } = useAdmin();
+  const { draft, themePacks, permissions } = useAdmin();
   return (
     <AdminPageFrame page="general" save={draft} cards>
       <SavedAsTyped status={draft.status}>
@@ -22,7 +22,7 @@ export default function GeneralPage() {
         <CalendarPageSettings d={draft} />
         {/* The household's Media page (#840): a page of the site, as the
             weather's is. */}
-        <MediaSettings d={draft} />
+        <MediaSettings d={draft} membersHave={permissions?.members.includes("mediaPage") ?? true} />
         {/* Search, the site bar's field on every page (#640). */}
         <SearchSettings d={draft} />
       </SavedAsTyped>

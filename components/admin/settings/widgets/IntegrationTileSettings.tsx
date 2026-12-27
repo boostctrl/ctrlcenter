@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { InstanceOf } from "@/lib/schema";
 import { SERVICE_META, servicesByGroup, type TileChoice } from "@/lib/services/ids";
 import { Hint, SelectField } from "../../ui";
@@ -72,6 +73,15 @@ export default function IntegrationTileSettings({ w, onChange, integrations, boa
         {onEachBoard(boards)}
         {integrations.length === 0 && " Set up an integration under Admin → Integrations first."}
       </Hint>
+      {tile.visibility !== "admin" && (
+        <Hint>
+          That&apos;s what they see unless you&apos;ve changed it, under{" "}
+          <Link href="/admin/people?view=permissions" className="underline underline-offset-2 hover:text-ink-80">
+            Permissions
+          </Link>
+          .
+        </Hint>
+      )}
     </>
   );
 }

@@ -37,6 +37,7 @@ const LABEL: Record<SecurityEventKind, string> = {
   "account.deleted": "Account removed",
   "password.reset": "Password reset for an account",
   "group.changed": "Group changed",
+  "permissions.changed": "Permissions changed",
   "key.rotated": "Encryption key for stored credentials replaced",
   "signin.provider": "Sign-in provider changed",
   "token.created": "API token made",

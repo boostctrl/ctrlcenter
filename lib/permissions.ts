@@ -9,7 +9,7 @@
 // setting (lib/visibility.ts). The set says what they see on it, and which
 // pages they can open. This is the one place that works a viewer's out.
 import type { Config } from "./schema";
-import { PERMISSIONS, inOrder, type Permission, type PermissionsUpdate, type PermissionSets } from "./schema/permissions";
+import { PERMISSIONS, inOrder, type GroupSet, type Permission, type PermissionsUpdate, type PermissionSets } from "./schema/permissions";
 import { whoOf, type Viewing, type Who } from "./visibility";
 
 export type { Permission };
@@ -27,7 +27,8 @@ export const defaultEveryone = (media: "members" | "everyone"): Permission[] =>
 export const DEFAULT_MEMBERS: readonly Permission[] = ["mediaPage", "playing", "health"];
 
 // The sets as they stand: Everyone's, and all that Members have.
-export function setsOf({ auth, settings }: Source): { everyone: Permission[]; members: Permission[]; groups: NonNullable<PermissionSets["groups"]> } {
+export type ResolvedSets = Required<PermissionSets>;
+export function setsOf({ auth, settings }: Source): ResolvedSets {
   const sets = auth.permissions ?? {};
   const everyone = sets.everyone ?? defaultEveryone(settings.media.who);
   return { everyone, members: inOrder([...everyone, ...(sets.members ?? DEFAULT_MEMBERS)]), groups: sets.groups ?? {} };
@@ -77,7 +78,15 @@ export function setMediaWho(config: Pick<Config, "auth" | "settings">, who: "mem
 }
 
 // An admin's change to the sets: each one sent replaces what was there.
-export function changeSets(config: Pick<Config, "auth" | "settings">, update: PermissionsUpdate): void {
-  config.auth = { ...config.auth, permissions: { ...config.auth.permissions, ...update } };
+export function changeSets(config: Pick<Config, "auth" | "settings">, { everyone, members, groups }: PermissionsUpdate): void {
+  const next: PermissionSets = { ...config.auth.permissions };
+  if (everyone) next.everyone = everyone;
+  if (members) next.members = members;
+  if (groups) {
+    const kept = Object.entries({ ...next.groups, ...groups }).filter((e): e is [string, GroupSet] => e[1] !== null);
+    if (kept.length > 0) next.groups = Object.fromEntries(kept);
+    else delete next.groups;
+  }
+  config.auth = { ...config.auth, permissions: next };
   keepMediaWho(config);
 }

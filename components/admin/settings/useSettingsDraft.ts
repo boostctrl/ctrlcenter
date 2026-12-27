@@ -79,6 +79,12 @@ export function useSettingsDraft(
     if (LOOK_KEYS.some((k) => k in patch)) looked();
   }, []);
   const settingsSave = useAutosave(settings, save);
+  // Who the Media page is for, as the permission sets just stored have it
+  // (#1183): taken in as stored, so nothing here sends it again.
+  const adoptMediaWho = useCallback((who: Settings["media"]["who"]) => {
+    saved.current = { ...saved.current, media: { ...saved.current.media, who } };
+    setSettings((s) => (s.media.who === who ? s : { ...s, media: { ...s.media, who } }));
+  }, []);
   // A group merge, on any admin page, moved the widgets' filters on
   // the server (#398): move them here too, so a widget's editor shows the
   // surviving group and its next save doesn't send the old id back.
@@ -446,6 +452,7 @@ export function useSettingsDraft(
   return {
     settings,
     setSettings,
+    adoptMediaWho,
     status,
     error,
     saveNow,

@@ -3,6 +3,8 @@
 import { FOUNDING_ACCOUNT_ID, MAX_PASSKEYS, totpAuthSchema, userSchema, type Passkey, type ProviderLink, type TotpAuth, type User } from "../schema/auth";
 import { accountsOf } from "../accounts";
 import { accountGroups, removeGroup, renameGroup, withGroups } from "../account-groups";
+import { changeSets, setsOf, type ResolvedSets } from "../permissions";
+import type { PermissionsUpdate } from "../schema/permissions";
 import { mutate, NotFoundError } from "./store";
 import { removeAccountPrefs } from "../account-prefs";
 import { removeMemberNotifications } from "../member-notifications";
@@ -189,6 +191,19 @@ export async function removeAccountGroup(id: string): Promise<void> {
   await mutate((config) => {
     if (!accountGroups(config).includes(id)) throw new NotFoundError(`No group "${id}"`);
     removeGroup(config, id);
+  });
+}
+
+// The permission sets (#1183), as an admin changes them; a set for a group
+// there isn't is refused, as naming one would make it. Returns the sets as
+// they now stand.
+export async function updatePermissions(update: PermissionsUpdate): Promise<ResolvedSets> {
+  return mutate((config) => {
+    const known = accountGroups(config);
+    const unknown = Object.keys(update.groups ?? {}).find((g) => !known.includes(g));
+    if (unknown !== undefined) throw new NotFoundError(`No group "${unknown}"`);
+    changeSets(config, update);
+    return setsOf(config);
   });
 }
 

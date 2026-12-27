@@ -94,7 +94,10 @@ Anyone signed in sees a tile set to either the same, except that a Plex,
 Jellyfin or Tautulli tile also names what's playing, though never who's
 watching or the server, and other tiles count what's wrong, or say it in the
 integration's own fixed words, without naming anything; an admin sees every
-tile in full. The **Media page**, once turned on, shows the titles and
+tile in full. That's what each has to begin with: under **Permissions** on
+**Admin → Accounts & groups**, an admin can give visitors, members or a group
+more or less of it, but nothing that names a server, a person or an error. The
+**Media page**, once turned on, shows the titles and
 posters of what Plex, Jellyfin, Sonarr and Radarr have to members or to
 everyone, and the calendar page their releases to the same people. These steps
 keep the surrounding deployment safe.

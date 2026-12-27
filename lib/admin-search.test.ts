@@ -62,6 +62,7 @@ describe("jump to a setting (#591)", () => {
   it("opens the form for something to add", () => {
     expect(searchJump("add an app")[0]).toMatchObject({ label: "Add an app", href: "/admin/apps?add=1" });
     expect(searchJump("add a bookmark")[0]).toMatchObject({ href: "/admin/bookmarks?add=1" });
+    expect(searchJump("permissions")[0]).toMatchObject({ href: "/admin/people?view=permissions" });
     expect(searchJump("add an account")[0]).toMatchObject({ href: "/admin/people?add=1" });
     expect(searchJump("connect a service")[0]).toMatchObject({ href: "/admin/integrations?add=1" });
     expect(searchJump("add a theme")[0]).toMatchObject({ href: "/admin/themes?add=1" });

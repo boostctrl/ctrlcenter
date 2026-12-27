@@ -80,6 +80,7 @@ export default function InPlaceEditor({
   aside,
   asideStrip,
   footerActions,
+  note,
   onClose,
   onSaveNow,
   onAdd,
@@ -114,6 +115,9 @@ export default function InPlaceEditor({
   asideStrip?: ReactNode;
   // More to do to the item, beside Delete in the footer.
   footerActions?: ReactNode;
+  // Said at the foot in place of "Changes save as you make them", while
+  // something in it waits for a Save of its own (#1195).
+  note?: string;
   onClose: () => void;
   onSaveNow: () => void;
   onAdd: () => void;
@@ -125,7 +129,8 @@ export default function InPlaceEditor({
   const uid = useId();
   const isNew = state.open?.kind === "new";
   const current = sections.find((s) => s.id === section) ?? sections[0];
-  const line = saveLine(state);
+  const said = saveLine(state);
+  const line = note && said.tone === "quiet" ? { ...said, text: note } : said;
   // What stopped a save stays in sight (#1347): said at the foot of a long
   // form, it was below the screen, and the change looked saved. The same for
   // the question about leaving. What only waits to be saved doesn't: it's

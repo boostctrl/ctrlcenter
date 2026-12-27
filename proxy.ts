@@ -54,6 +54,7 @@ const ADMIN_PREFIXES = [
   "/api/accounts",
   // The groups list (#505).
   "/api/account-groups",
+  "/api/permissions",
   // Signing in through a provider: its settings (#504).
   "/api/sign-in",
   // Step-up confirmation (#366).

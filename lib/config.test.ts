@@ -1632,6 +1632,7 @@ describe("readConfigInternal stays off public surfaces", () => {
     "app/api/account-groups/route.ts",
     "app/api/accounts/[id]/provider/route.ts",
     "app/api/provider-link/route.ts",
+    "app/api/permissions/route.ts",
     "app/api/accounts/route.ts",
     "app/api/accounts/[id]/password/route.ts",
     "app/api/accounts/[id]/route.ts",

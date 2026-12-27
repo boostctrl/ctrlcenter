@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
+import { PERMISSIONS, type Permission } from "@/lib/schema/permissions";
 import { viewAsHref, whatTheySee, type Hidden, type Share, type WhatTheySee } from "@/lib/what-they-see";
 import { useAdmin } from "../AdminContext";
 import { Hint, fieldLabelClasses } from "../ui";
 import { plural } from "./peopleView";
+import { permissionList } from "./permissionsView";
 
 // What an account's What they see (#786) is worked out from: the admin's
 // copy of the boards, apps and bookmarks, so it follows the role and groups
@@ -47,6 +49,8 @@ export default function WhatTheySeeSection({
   enabled,
   heldForTwoFactor,
   saved,
+  sees,
+  tryOut,
 }: {
   // Null for an account not added yet, which has nothing to view as.
   account: { id: string; label: string } | null;
@@ -57,10 +61,22 @@ export default function WhatTheySeeSection({
   heldForTwoFactor: boolean;
   // Whether the role and groups shown are stored: View as reads what is.
   saved: boolean;
+  // What their permission sets give them (#1183).
+  sees: readonly Permission[];
+  // The role or groups being tried, with the way to keep them (#1195).
+  tryOut?: ReactNode;
 }) {
-  if (seen.admin) return <p className="text-sm text-ink-80">Admins see every board, app and bookmark, and run the admin portal.</p>;
+  if (seen.admin)
+    return (
+      <>
+        {tryOut}
+        <p className="text-sm text-ink-80">Admins see every board, app and bookmark, and run the admin portal.</p>
+      </>
+    );
+  const not = PERMISSIONS.filter((p) => !sees.includes(p));
   return (
     <>
+      {tryOut}
       <div className="flex flex-col gap-1.5">
         <span className={fieldLabelClasses}>
           Boards they can open ({seen.boards.length} of {seen.boardTotal})
@@ -96,13 +112,20 @@ export default function WhatTheySeeSection({
       </div>
       <ByGroup title="Apps" share={seen.apps} />
       <ByGroup title="Bookmarks" share={seen.bookmarks} />
+      <div className="flex flex-col gap-1.5">
+        <span className={fieldLabelClasses}>
+          Permissions ({sees.length} of {PERMISSIONS.length})
+        </span>
+        <p className="max-w-sm text-sm text-ink-90">{permissionList(sees) || "Nothing more: an integration’s tile isn’t shown to them."}</p>
+        {not.length > 0 && sees.length > 0 && <span className="text-xs text-ink-50">Not {permissionList(not)}</span>}
+      </div>
       {account && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Link href={viewAsHref(account.id)} className={`${buttonClasses("ghost", "sm")} inline-flex items-center`}>
             View as {account.label}
           </Link>
           <span className="min-w-0 flex-1 basis-56 text-xs text-ink-50">
-            {saved ? "Their boards as they see them, read-only." : "Saving the role and groups first: View as shows what's stored."}
+            {saved ? "Their boards as they see them, read-only." : "Save the role and groups first: View as shows what's stored."}
           </span>
         </div>
       )}

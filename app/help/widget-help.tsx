@@ -271,8 +271,10 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           Sonarr or Radarr tile how many health problems it has; and it
           turns amber when something is worth a look, saying how many things
           (&ldquo;2 errored torrents&rdquo;) without naming them. An admin
-          sees all of it, as on the Integrations page. Every tile carries
-          the name you
+          sees all of it, as on the Integrations page. What visitors and
+          members see is yours to change, under <strong>Permissions</strong>{" "}
+          on <strong>Admin → Accounts &amp; groups</strong>. Every tile
+          carries the name you
           gave the integration, and only an admin&apos;s leads anywhere. To
           see a board as a member does, use <strong>View as</strong> under
           their account; as a visitor does, <strong>View as a visitor</strong>{" "}

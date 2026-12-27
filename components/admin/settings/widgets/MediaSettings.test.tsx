@@ -44,3 +44,18 @@ describe("what feeds the Media page", () => {
     expect(switches).toEqual(["Plex", "Den (Plex)", "Complex (Plex)", "plex-hd", "Living room (Jellyfin)", "Sonarr 4K", "Sonarr", "Radarr"]);
   });
 });
+
+// #1183: members can have the page taken from them under Permissions, which
+// Members or Everyone can't say.
+describe("who sees the Media page", () => {
+  const d = { settings: settingsSchema.parse({ media: { enabled: true } }), setSettings: () => {}, integrations: [] } as unknown as SettingsDraft;
+  it("is chosen here while members have it, and says where to change it when they don't", () => {
+    render(<MediaSettings d={d} />);
+    expect(screen.getByRole("group", { name: "Who sees the Media page" })).toBeTruthy();
+    cleanup();
+    render(<MediaSettings d={d} membersHave={false} />);
+    expect(screen.queryByRole("group", { name: "Who sees the Media page" })).toBeNull();
+    expect(screen.getByText(/any group given it: members don't have it/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Permissions" }).getAttribute("href")).toBe("/admin/people?view=permissions");
+  });
+});

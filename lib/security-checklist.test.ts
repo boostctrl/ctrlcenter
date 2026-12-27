@@ -413,6 +413,29 @@ describe("securityChecklist: signed-out visitors (#785)", () => {
     expect(publicMedia(config({ ...everyone, enabled: false }, [{ id: "plex", type: "plex" }]))).toEqual({ media: false, releases: false });
   });
 
+  // #1183: the sets an admin changes say what visitors see, so the row does.
+  it("goes by Everyone's permission set", async () => {
+    const { auth, settings, integrations, widgets, boards } = configSchema.parse({
+      settings: { media: { enabled: true, integrations: ["radarr"] } },
+      integrations: [{ id: "radarr", type: "radarr", url: "http://media.lan", apiKey: "k" }],
+      widgets: [{ id: "tile", type: "integration", integration: "radarr", visibility: "public" }],
+    });
+    const seen = async (everyone: string[], shown = widgets) => {
+      const config = { auth: { ...auth, permissions: { everyone } } as typeof auth, settings, integrations, widgets: shown, boards, apps: [], bookmarks: [] };
+      return (await collectSecurityFacts(config, { sessions: false })).everyone;
+    };
+    expect(await seen(["counts", "calendarPage"])).toMatchObject({ media: false, calendar: true, tiles: [] });
+    expect(await seen(["counts", "calendarPage", "mediaPage", "health"])).toMatchObject({ media: true, releases: true, tiles: ["health"] });
+    expect(await seen(["mediaPage", "playing"])).toMatchObject({ media: true, releases: false, calendar: false, tiles: [] });
+    expect(await seen(["counts", "playing"], [])).toMatchObject({ tiles: [] });
+    expect(place({ tiles: ["playing", "health"] })).toEqual({
+      title: "More than counts on integration tiles",
+      href: "/admin/people?view=permissions",
+      detail: "A tile for everyone also says what's playing and how many problems a service has. To keep that for members, untick it for everyone.",
+    });
+    expect(everyone({ calendar: false }).detail).toContain("Other pages, such as Status, still open for them");
+  });
+
   it("says when nothing is for everyone", () => {
     const none = everyone({});
     expect(none).toMatchObject({ level: "ok", detail: "See no apps, bookmarks, boards or Media page. Other pages, such as Calendar and Status, still open for them, with the announcements you post." });

@@ -705,6 +705,8 @@ export function Integrations() {
           without who&apos;s watching or the server&apos;s name, a Sonarr
           or Radarr tile how many health problems it has, and an amber one
           how many things are worth a look, naming none; you, all of it.
+          What visitors and members see of that is yours to change, under{" "}
+          <A href="/admin/people?view=permissions">Permissions</A>.
           For anyone but an admin, it doesn&apos;t lead anywhere. A board
           whose cards are all for someone else isn&apos;t in that
           person&apos;s board menu, and says so if they open it. While a
@@ -737,7 +739,9 @@ export function Integrations() {
           <li>
             Choose <strong>Who sees it</strong>: <strong>Members</strong>,
             everyone signed in, or <strong>Everyone</strong>, visitors too.
-            Admins always do.
+            Admins always do. To give it to a group alone, untick it for
+            members under{" "}
+            <A href="/admin/people?view=permissions">Permissions</A>.
           </li>
           <li>
             Under <strong>What feeds it</strong>, switch on each Plex,

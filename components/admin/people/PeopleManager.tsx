@@ -19,9 +19,13 @@ import RowMenu from "../editor/RowMenu";
 import { editInAddress, useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
 import GroupsPanel from "./GroupsPanel";
+import PermissionsPanel from "./PermissionsPanel";
+import { changeOf, type SetsDraft } from "./permissionsView";
 import { useAdmin } from "../AdminContext";
 import WhatTheySeeSection, { seesSummary, useSeenSource } from "./WhatTheySee";
 import { viewAsHref, whatTheySee } from "@/lib/what-they-see";
+import { accessOf } from "@/lib/permissions";
+import { inOrder, type Permission } from "@/lib/schema/permissions";
 import {
   BLANK_ACCOUNT,
   accountLabel,
@@ -44,8 +48,9 @@ import {
 // and an Add form that was always open, each account under a row of seven
 // buttons.
 //
-// An account's name, role, groups and two-factor requirement save as they
-// are changed. Everything else about it takes effect at once, and each
+// An account's name and two-factor requirement save as they are changed. Its
+// role and groups say what it sees, so choosing one shows that first, and a
+// Save makes it theirs (#1195). Everything else about it takes effect at once, and each
 // keeps its own confirmation: a reset link, a removed passkey, signing it
 // out, a revoked token. A new account is added with an invite link the
 // person uses to choose their own password (#579), or with a first password
@@ -57,23 +62,28 @@ type TokenRow = { id: string; account: string; name: string; scope: "read" | "ac
 type FreshLink = { account: string; label: string; token: string; purpose: "invite" | "reset"; expiresAt: number };
 
 const json = (body: unknown) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export const VIEWS = ["accounts", "groups", "permissions"] as const;
+export type View = (typeof VIEWS)[number];
 const draftFor = (a: Account): NewAccount => ({ ...BLANK_ACCOUNT, ...draftOfAccount(a), id: a.id });
 
 export default function PeopleManager({
   initialEdit,
   initialSection,
   initialAdd,
+  initialView,
 }: {
   initialEdit?: string;
   initialSection?: string;
   // ?add= (#735): the editor of a new one opens.
   initialAdd?: string;
+  // ?view=, for a link to the groups or the permissions.
+  initialView?: View;
 }) {
   const toast = useToast();
   const confirm = useConfirm();
   const router = useRouter();
   const seenSource = useSeenSource();
-  const { leaveGuardRef } = useAdmin();
+  const { leaveGuardRef, adoptPermissions } = useAdmin();
   // View as from a row's menu (#786): away from the page as a link would
   // go, past the open editor's leave guard (#585).
   const viewAs = (id: string) => {
@@ -83,7 +93,12 @@ export default function PeopleManager({
   const origin = useOrigin();
   const [listing, setListing] = useState<Listing | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [view, setView] = useState<"accounts" | "groups">("accounts");
+  const [view, setView] = useState<View>(initialView ?? "accounts");
+  // The permission sets as they're being changed (#1183), kept while the
+  // page is: a look at the accounts or the groups leaves them be.
+  const [sets, setSets] = useState<SetsDraft | null>(null);
+  // An account's role and groups as they're being tried (#1195).
+  const [trying, setTrying] = useState<{ id: string; role: Account["role"]; groups: string[] } | null>(null);
   const [addingGroup, setAddingGroup] = useState(false);
   const [link, setLink] = useState<FreshLink | null>(null);
   // Every account's sessions and tokens, read when an editor opens.
@@ -134,8 +149,8 @@ export default function PeopleManager({
           )
         : null,
     save: async (id, d, opts) => {
-      const patch = { name: d.name.trim(), role: d.role, groups: d.groups, requireTwoFactor: d.requireTwoFactor };
-      // Making someone an admin asks to confirm it's you first.
+      // Not the role and groups, which wait for their own Save (#1195).
+      const patch = { name: d.name.trim(), requireTwoFactor: d.requireTwoFactor };
       const res = await fetchWithReauth(`/api/accounts/${encodeURIComponent(id)}`, { method: "PATCH", ...json(patch), keepalive: opts?.keepalive });
       if (!res.ok) throw new Error(apiErrorMessage(await res.json().catch(() => null), "Couldn't save the account"));
       setListing((l) => (l ? { ...l, accounts: l.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) } : l));
@@ -176,6 +191,16 @@ export default function PeopleManager({
     if (openId) void loadDetail();
   }, [openId, loadDetail]);
 
+  // The editor closed on a role or a group that was only being tried: said,
+  // as it's the one thing here that a close doesn't keep.
+  useEffect(() => {
+    if (!trying || trying.id === openId) return;
+    const left = listing?.accounts.find((a) => a.id === trying.id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the editor's own state says when it closed
+    setTrying(null);
+    if (left && !asStored(left, trying)) toast(`${accountLabel(left)}'s role and groups are as they were: the change wasn't saved`);
+  }, [trying, openId, listing, toast]);
+
   // One request that takes effect at once, then the list again.
   async function act(label: string, go: () => Promise<Response>, done?: string): Promise<Response | null> {
     setBusy(true);
@@ -206,6 +231,23 @@ export default function PeopleManager({
     }
     setLink({ account: a.id, label: accountLabel(a), ...body });
     await load();
+  }
+  async function saveTried(a: Account) {
+    if (!trying) return;
+    const { role, groups } = trying;
+    // Making someone an admin asks to confirm it's you first.
+    const res = await act("save the role and groups", () => fetchWithReauth(path(a), { method: "PATCH", ...json({ role, groups }) }), `Saved what ${accountLabel(a)} sees`);
+    if (res) setTrying(null);
+  }
+  const stored = listing?.permissions ?? null;
+  const setsChange = stored && sets ? changeOf(stored, sets) : null;
+  async function saveSets() {
+    if (!setsChange) return;
+    const res = await act("save the permissions", () => fetchWithReauth("/api/permissions", { method: "PUT", ...json(setsChange) }), "Saved what people see");
+    if (!res) return;
+    setSets(null);
+    const saved = ((await res.json().catch(() => null)) as { permissions?: SetsDraft } | null)?.permissions;
+    if (saved) adoptPermissions(saved);
   }
   const takeBackLink = (a: Account) => act("take the link back", () => fetch(path(a, "/invite"), { method: "DELETE" }), "The link no longer works");
   const endSessions = (a: Account) => act("sign them out", () => fetch(path(a, "/sessions/end"), { method: "POST" }), `${accountLabel(a)} signed out everywhere`);
@@ -279,16 +321,21 @@ export default function PeopleManager({
 
   const groupOptions = [...(listing?.groups ?? [])].sort().map((g) => ({ value: g, label: g }));
   const set = (patch: Partial<NewAccount>) => editor.update((prev) => ({ ...prev, ...patch }));
+  // What an account's permission sets give it, in the order the table has.
+  const seesOf = (a: { id: string; role: Account["role"]; groups: string[] }): Permission[] =>
+    stored ? inOrder(accessOf({ auth: { permissions: stored }, settings: { media: { who: "members" } } }, { account: a, isAdmin: a.role === "admin" }).can) : [];
 
-  // The fields an existing account and a new one share.
-  const profile = (d: NewAccount, label: string, own: boolean) => (
+  // The fields an existing account and a new one share. `choose`: its role
+  // or groups, which a new one keeps with the rest and an existing one tries
+  // first (#1195).
+  const profile = (d: NewAccount, label: string, own: boolean, choose: (patch: Partial<Pick<NewAccount, "role" | "groups">>) => void) => (
     <>
       <TextField label="Display name" placeholder="Sam Patel" maxLength={80} value={d.name} onChange={(e) => set({ name: e.target.value })} />
       <SelectField
         label="Role"
         value={d.role}
         disabled={own}
-        onChange={(e) => set({ role: e.target.value === "admin" ? "admin" : "member" })}
+        onChange={(e) => choose({ role: e.target.value === "admin" ? "admin" : "member" })}
         hint={
           own
             ? "You can't change your own role."
@@ -303,7 +350,7 @@ export default function PeopleManager({
       <div className="flex flex-col gap-1.5">
         <span className={fieldLabelClasses}>Groups</span>
         {groupOptions.length > 0 ? (
-          <ChipToggles label={`Groups for ${label}`} options={groupOptions} selected={d.groups} onChange={(next) => set({ groups: [...next].sort() })} />
+          <ChipToggles label={`Groups for ${label}`} options={groupOptions} selected={d.groups} onChange={(next) => choose({ groups: [...next].sort() })} />
         ) : (
           <Hint>No groups yet. Add them under Groups, then pick them here.</Hint>
         )}
@@ -348,7 +395,7 @@ export default function PeopleManager({
                   onChange={(e) => set({ id: e.target.value })}
                   hint="What they type to sign in. Lowercase letters, digits, dots, dashes or underscores; it can't be changed later."
                 />
-                {profile(d, "the new account", false)}
+                {profile(d, "the new account", false, set)}
               </>
             ),
           },
@@ -358,7 +405,7 @@ export default function PeopleManager({
             id: "sees",
             label: "What they see",
             summary: seesSummary(newSeen),
-            content: <WhatTheySeeSection account={null} seen={newSeen} enabled heldForTwoFactor={false} saved={false} />,
+            content: <WhatTheySeeSection account={null} seen={newSeen} enabled heldForTwoFactor={false} saved={false} sees={seesOf(d)} />,
           },
           {
             id: "access",
@@ -416,7 +463,12 @@ export default function PeopleManager({
     );
   }
 
-  function renderAccount(a: Account, d: NewAccount) {
+  function renderAccount(a: Account, edited: NewAccount) {
+    // The role and groups as they're being tried, or as they're stored.
+    const { role, groups } = trying?.id === a.id ? trying : a;
+    const d: NewAccount = { ...edited, role, groups };
+    const tried = !asStored(a, d);
+    const tryOut = tried && <TriedBar a={a} role={role} groups={groups} busy={busy} onSave={() => void saveTried(a)} onPutBack={() => setTrying(null)} />;
     const label = accountLabel({ id: a.id, name: d.name });
     const own = a.id === self;
     const sessions = detail?.sessions.filter((s) => (s.account ?? "admin") === a.id) ?? null;
@@ -450,6 +502,7 @@ export default function PeopleManager({
         onDelete={own || a.id === "admin" ? undefined : () => void remove(a)}
         onKeepEditing={editor.keepEditing}
         onDiscard={editor.discard}
+        note={tried ? "The role and groups aren't saved" : undefined}
         footerActions={
           own ? (
             <Link href="/account" className={buttonClasses("ghost", "sm")}>
@@ -472,7 +525,8 @@ export default function PeopleManager({
                   <span className={fieldLabelClasses}>Sign-in name</span>
                   <span className="font-mono text-ink-80">{a.id}</span>
                 </div>
-                {profile(d, label, own)}
+                {profile(d, label, own, (patch) => setTrying({ id: a.id, role, groups, ...patch }))}
+                {tryOut}
               </>
             ),
           },
@@ -486,7 +540,9 @@ export default function PeopleManager({
                 seen={seen}
                 enabled={a.enabled}
                 heldForTwoFactor={d.requireTwoFactor && !a.totp && a.passkeys === 0}
-                saved={d.role === a.role && d.groups.join() === a.groups.join()}
+                saved={!tried}
+                sees={seesOf(d)}
+                tryOut={tryOut}
               />
             ),
           },
@@ -648,8 +704,8 @@ export default function PeopleManager({
   return (
     <div className="flex flex-col gap-4">
       <div data-steps-aside className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Accounts or groups" className="flex gap-1">
-          {(["accounts", "groups"] as const).map((v) => (
+        <div role="tablist" aria-label="Accounts, groups or permissions" className="flex flex-wrap gap-1">
+          {VIEWS.map((v) => (
             <button
               key={v}
               type="button"
@@ -665,7 +721,7 @@ export default function PeopleManager({
                 view === v ? "bg-fg/10 font-semibold text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
               }`}
             >
-              {v === "accounts" ? `Accounts${listing ? ` (${accounts.length})` : ""}` : `Groups${listing ? ` (${listing.groupUsage.length})` : ""}`}
+              {v === "accounts" ? `Accounts${listing ? ` (${accounts.length})` : ""}` : v === "groups" ? `Groups${listing ? ` (${listing.groupUsage.length})` : ""}` : "Permissions"}
             </button>
           ))}
         </div>
@@ -674,11 +730,11 @@ export default function PeopleManager({
           <button type="button" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
             New account
           </button>
-        ) : (
+        ) : view === "groups" ? (
           <button type="button" onClick={() => setAddingGroup(true)} className={buttonClasses("primary", "sm")}>
             New group
           </button>
-        )}
+        ) : null}
       </div>
 
       {link && (
@@ -700,7 +756,23 @@ export default function PeopleManager({
         </div>
       )}
 
-      {view === "groups" ? (
+      {view === "permissions" ? (
+        <section aria-label="Permissions" className="glass-card flex flex-col gap-1 p-2 [--surface-lift:0px]">
+          {listing && stored ? (
+            <PermissionsPanel
+              draft={sets ?? stored}
+              groups={listing.groupUsage}
+              changed={setsChange !== null}
+              saving={busy}
+              onChange={setSets}
+              onSave={() => void saveSets()}
+              onPutBack={() => setSets(null)}
+            />
+          ) : (
+            <p className="px-2 py-3 text-sm text-ink-70">Loading permissions…</p>
+          )}
+        </section>
+      ) : view === "groups" ? (
         <section aria-label="Groups" className="glass-card flex flex-col gap-1 p-2 [--surface-lift:0px]">
           {listing ? (
             <GroupsPanel listing={listing} adding={addingGroup} onAdded={() => setAddingGroup(false)} reload={load} />
@@ -801,6 +873,27 @@ const Avatar = ({ text }: { text: string }) => (
     {text}
   </span>
 );
+
+const asStored = (a: Account, d: Pick<Account, "role" | "groups">) => d.role === a.role && [...d.groups].sort().join() === [...a.groups].sort().join();
+
+// A role or groups being tried (#1195): what they'd be, and the way to keep
+// them or not.
+function TriedBar({ a, role, groups, busy, onSave, onPutBack }: { a: Account; role: Account["role"]; groups: string[]; busy: boolean; onSave: () => void; onPutBack: () => void }) {
+  const word = (r: Account["role"], g: string[]) => `${r === "admin" ? "an admin" : "a member"}${g.length > 0 ? ` in ${g.join(", ")}` : ", in no group"}`;
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-fg/15 bg-fg/[0.04] px-3 py-2">
+      <span className="min-w-0 flex-1 basis-56 text-xs text-ink-80">
+        Shown as {word(role, groups)}. Until you save, {accountLabel(a)} is {word(a.role, a.groups)}.
+      </span>
+      <button type="button" disabled={busy} onClick={onSave} className={buttonClasses("primary", "sm")}>
+        Save role and groups
+      </button>
+      <button type="button" disabled={busy} onClick={onPutBack} className={buttonClasses("ghost", "sm")}>
+        Put back
+      </button>
+    </div>
+  );
+}
 
 // One thing about an account, with what can be done to it at once.
 function Item({ title, line, children }: { title: string; line: string; children?: ReactNode }) {
