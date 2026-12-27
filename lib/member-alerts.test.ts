@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { appEntry, appFeeds, notifiedAccounts, type FollowedApp } from "./member-alerts";
+import { appEntry, appFeeds, feedFor, notifiedAccounts, type FollowedApp } from "./member-alerts";
 import { authSchema } from "./schema/auth";
 
 // Who is told what (#635): an app they follow and can see, down or back.
@@ -78,6 +78,21 @@ describe("appEntry", () => {
     expect(why("Timed out", false)).toBe("Not responding");
     expect(why("HTTP 502", true)).toBe("HTTP 502");
     expect(why("HTTP 502", false)).toBeUndefined();
+  });
+});
+
+describe("feedFor", () => {
+  it("puts an older entry's reason in plain words for anyone but an admin", () => {
+    const at = NOW;
+    const feed = [
+      { id: "a", at, kind: "down" as const, title: "Plex is down", detail: "HTTP 502" },
+      { id: "b", at, kind: "down" as const, title: "NAS is down", detail: "Connection refused" },
+      { id: "c", at, kind: "up" as const, title: "NAS is back up", detail: "Down for about 12 min" },
+    ];
+    expect(feedFor(feed, true)).toEqual(feed);
+    const theirs = feedFor(feed, false);
+    expect(theirs.map((e) => e.detail)).toEqual([undefined, "Unreachable", "Down for about 12 min"]);
+    expect(feedFor(theirs, false)).toEqual(theirs);
   });
 });
 

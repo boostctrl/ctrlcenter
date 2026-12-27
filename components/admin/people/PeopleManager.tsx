@@ -96,14 +96,17 @@ export default function PeopleManager({
   const [listing, setListing] = useState<Listing | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [view, setView] = useState<View>(initialView ?? "accounts");
-  // A link to one of them followed on this page, such as Jump to a setting's
-  // Permissions: the page stays, so only its address says so. Not one that
-  // has changed again since, by a tab pressed meanwhile.
+  // The address went to another of them with the page still open: a link
+  // followed here, such as Jump to a setting's Permissions, or Back. Not one
+  // that has changed again since, by a tab pressed meanwhile.
   const linked = useSearchParams()?.get("view") ?? null;
+  const lastLinked = useRef(linked);
   useEffect(() => {
-    const next = VIEWS.find((v) => v === linked);
+    if (lastLinked.current === linked) return;
+    lastLinked.current = linked;
+    if (new URLSearchParams(window.location.search).get("view") !== linked) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the address changed under the page
-    if (next && new URLSearchParams(window.location.search).get("view") === next) setView(next);
+    setView(VIEWS.find((v) => v === linked) ?? "accounts");
   }, [linked]);
   // The permission sets as they're being changed (#1183), and what they were
   // changed from, kept while the page is: a look at the accounts or the
@@ -151,7 +154,16 @@ export default function PeopleManager({
   // Those two wait for a Save, so a link away asks before it drops them.
   const letGo = useRef(false);
   const mayLeave = (href: string) => {
-    if (!unsaved || letGo.current || new URL(href, window.location.href).pathname === BASE) return true;
+    const to = new URL(href, window.location.href);
+    if (to.pathname === BASE) {
+      // A link to another tab with an editor open is that tab pressed: the
+      // editor closes first, which takes its own address back.
+      const linkedTo = VIEWS.find((v) => v === to.searchParams.get("view"));
+      if (!target || !linkedTo) return true;
+      show(linkedTo);
+      return false;
+    }
+    if (!unsaved || letGo.current) return true;
     void confirm({
       title: "Leave without saving?",
       message:
@@ -217,6 +229,15 @@ export default function PeopleManager({
   const { target, draft, state } = editor;
   const openId = target?.kind === "item" ? target.id : null;
   const isNew = target?.kind === "new";
+  function show(v: View) {
+    if (v === view) return;
+    // Leaving the accounts closes an open editor first, saving it.
+    if (target) editor.requestClose();
+    // With none open the address says which, for a reload, and so a link to
+    // another is one. An editor's own closing sees to it.
+    else replaceAddress(v === "accounts" ? BASE : `${BASE}?view=${v}`);
+    setView(v);
+  }
   // An editor opens among the accounts, whichever tab a link found.
   const openKey = isNew ? "new" : openId;
   const [lastOpen, setLastOpen] = useState(openKey);
@@ -776,15 +797,7 @@ export default function PeopleManager({
               type="button"
               role="tab"
               aria-selected={view === v}
-              onClick={() => {
-                if (v === view) return;
-                // Leaving the accounts closes an open editor first, saving it.
-                if (target) editor.requestClose();
-                // With none open the address says which, for a reload, and so
-                // a link to another is one. An editor's own closing sees to it.
-                else replaceAddress(v === "accounts" ? BASE : `${BASE}?view=${v}`);
-                setView(v);
-              }}
+              onClick={() => show(v)}
               className={`rounded-lg px-3 py-1.5 text-sm transition-colors max-md:min-h-11 pointer-coarse:min-h-11 ${
                 view === v ? "bg-fg/10 font-semibold text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
               }`}

@@ -41,6 +41,16 @@ export function appEntry(event: AlertEvent, app: { id: string; name: string }, a
   };
 }
 
+// A feed as its account reads it: an entry from before 3.10, or from while
+// they were an admin, has the reason in full.
+export const feedFor = (feed: readonly FeedEntry[], isAdmin: boolean): FeedEntry[] =>
+  feed.map((e) => {
+    if (isAdmin || e.kind !== "down" || e.detail === undefined) return e;
+    const { detail, ...rest } = e;
+    const { reason } = outageForHousehold({ reason: detail });
+    return reason ? { ...rest, detail: reason } : rest;
+  });
+
 // Who is told of which transitions: each account that follows the app and
 // can see it now.
 export function appFeeds(

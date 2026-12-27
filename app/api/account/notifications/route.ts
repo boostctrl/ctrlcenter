@@ -9,6 +9,7 @@ import {
   updateMemberNotifications,
   type MemberNotifications,
 } from "@/lib/member-notifications";
+import { feedFor } from "@/lib/member-alerts";
 import { confirmMemberEmail, emailView, memberContext, startMemberEmail } from "@/lib/member-email";
 
 // The signed-in account's own notifications (#635): its feed and how many
@@ -36,23 +37,23 @@ const patchSchema = z.object({
 const off = () => NextResponse.json({ error: "Notifications are off on this site" }, { status: 404 });
 
 // The apps it may follow are the ones it can see.
-type Context = { ok: false; error: NextResponse } | { ok: true; account: string; visible: Set<string>; emailOffered: boolean };
+type Context = { ok: false; error: NextResponse } | { ok: true; account: string; isAdmin: boolean; visible: Set<string>; emailOffered: boolean };
 
 async function context(viewer: Viewer | null): Promise<Context> {
   if (!viewer || viewer.token) return { ok: false, error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   const { enabled, visible, emailOffered } = await memberContext(viewer);
   if (!enabled) return { ok: false, error: off() };
-  return { ok: true, account: viewer.account.id, visible, emailOffered };
+  return { ok: true, account: viewer.account.id, isAdmin: viewer.isAdmin, visible, emailOffered };
 }
 
 // What the browser is given: the feed, and the followed apps it can still
 // see (one made private since isn't named back to it).
 // The email's code is never sent back, only whether one is waiting.
-function view(n: MemberNotifications, { visible, emailOffered }: { visible: Set<string>; emailOffered: boolean }) {
+function view(n: MemberNotifications, { isAdmin, visible, emailOffered }: { isAdmin: boolean; visible: Set<string>; emailOffered: boolean }) {
   return {
     unread: unreadCount(n),
     readAt: n.readAt,
-    feed: n.feed,
+    feed: feedFor(n.feed, isAdmin),
     apps: n.apps.filter((a) => visible.has(a)),
     announcements: n.announcements,
     emailOffered,

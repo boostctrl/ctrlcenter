@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { readPublicConfig } from "@/lib/api-auth";
+import { feedFor } from "@/lib/member-alerts";
 import { readMemberNotifications } from "@/lib/member-notifications";
 import SiteBar from "@/components/site-bar/SiteBar";
 import NotificationsFeed from "@/components/NotificationsFeed";
@@ -21,7 +22,7 @@ export default async function Notifications() {
     <>
       <SiteBar site={pub} current="notifications" here="/notifications" />
       <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-4 pt-10 pb-24 sm:px-8 md:pt-7">
-        <NotificationsFeed feed={n.feed} readAt={n.readAt} following={n.apps.length} />
+        <NotificationsFeed feed={feedFor(n.feed, viewer.isAdmin)} readAt={n.readAt} following={n.apps.length} />
       </main>
     </>
   );

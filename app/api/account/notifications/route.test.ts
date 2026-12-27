@@ -49,8 +49,9 @@ describe("/api/account/notifications", () => {
 
   it("counts what's new, marks it read, and clears it", async () => {
     const at = Date.now() - 1000;
-    await addToFeeds(new Map([["sam", [{ id: "a", at, kind: "down", title: "Plex is down", app: "plex" }]]]));
-    expect(await (await call("GET", sam)).json()).toMatchObject({ unread: 1, feed: [{ id: "a", title: "Plex is down" }] });
+    await addToFeeds(new Map([["sam", [{ id: "a", at, kind: "down", title: "Plex is down", detail: "Connection refused", app: "plex" }]]]));
+    // Why in words, as an entry from before 3.10 has it in full (#1183).
+    expect(await (await call("GET", sam)).json()).toMatchObject({ unread: 1, feed: [{ id: "a", title: "Plex is down", detail: "Unreachable" }] });
     expect(await (await call("PATCH", sam, { read: true })).json()).toMatchObject({ unread: 0, feed: [{ id: "a" }] });
     expect(await (await call("PATCH", sam, { clear: true })).json()).toMatchObject({ unread: 0, feed: [] });
   });

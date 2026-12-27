@@ -60,7 +60,17 @@ describe("changing what people see (#1183)", () => {
     // removed.
     const stored: SetsDraft = { everyone: ["counts", "calendarPage"], members: ["counts", "calendarPage"], groups: { ops: ["playing"] } };
     const now = rebased({ from, draft }, stored, ["ops", "kids"]);
-    expect(now).toEqual({ everyone: ["counts", "calendarPage"], members: ["counts", "health"], groups: {} });
+    expect(now).toEqual({ everyone: ["counts", "calendarPage"], members: ["counts", "calendarPage", "health"], groups: {} });
     expect(changeOf(stored, now)).toEqual({ everyone: ["counts", "calendarPage"], members: ["counts", "calendarPage", "health"], groups: { ops: null } });
+  });
+
+  it("leaves what another admin took away meanwhile taken away", () => {
+    const draft = withGroup(withEveryone(stock, "health", true), "family", ["playing"]);
+    const less: SetsDraft = { everyone: ["counts"], members: ["counts", "readingPage"], groups: { family: ["mediaPage"] } };
+    expect(rebased({ from: stock, draft }, less, ["family"])).toEqual({
+      everyone: ["counts", "health"],
+      members: ["counts", "readingPage"],
+      groups: { family: ["mediaPage", "playing"] },
+    });
   });
 });

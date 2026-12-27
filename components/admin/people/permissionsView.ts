@@ -13,7 +13,7 @@ export const PERMISSION_WORDS: Record<Permission, { label: string; hint: string 
   playing: { label: "What’s playing", hint: "Titles, never who’s watching" },
   // Not "Problems": some tiles, such as Proxmox's, count theirs among their
   // counts, for anyone who has those.
-  health: { label: "Health", hint: "What a service reports, and amber" },
+  health: { label: "Health", hint: "Reported problems, amber tiles" },
 };
 
 // Everyone's, Members' and each group's as it's stored. `members` is all
@@ -56,23 +56,23 @@ export function withGroup(d: SetsDraft, group: string, adds: readonly Permission
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-// A draft's changes, made to the sets as they stand now: another admin's
-// change, or a group renamed or removed under Groups since, isn't undone, or
-// asked for by a name that's gone. `from`: the sets it was made to.
+// A draft's changes, made to the sets as they stand now, one permission at a
+// time: what another admin ticked or unticked since stays so, and a group
+// renamed or removed under Groups isn't asked for by a name that's gone.
+// `from`: the sets the draft was made to.
 export type SetsEdit = { from: SetsDraft; draft: SetsDraft };
 export function rebased({ from, draft }: SetsEdit, stored: SetsDraft, known: readonly string[]): SetsDraft {
+  const changed = (was: readonly Permission[], now: readonly Permission[], to: readonly Permission[]) =>
+    inOrder([...to.filter((p) => now.includes(p) || !was.includes(p)), ...now.filter((p) => !was.includes(p))]);
   const groups = { ...stored.groups };
   for (const g of new Set([...Object.keys(from.groups), ...Object.keys(draft.groups)])) {
-    const next = Object.hasOwn(draft.groups, g) ? draft.groups[g] : undefined;
-    if (!known.includes(g) || same(Object.hasOwn(from.groups, g) ? from.groups[g] : undefined, next)) continue;
-    if (next === undefined) delete groups[g];
-    else groups[g] = next;
+    const [was, now, to] = [from, draft, stored].map((s) => (Object.hasOwn(s.groups, g) ? s.groups[g] : undefined));
+    if (!known.includes(g) || same(was, now)) continue;
+    const next = changed(own(was), own(now), own(to));
+    if (next.length > 0) groups[g] = next;
+    else delete groups[g];
   }
-  return {
-    everyone: same(from.everyone, draft.everyone) ? stored.everyone : draft.everyone,
-    members: same(from.members, draft.members) ? stored.members : draft.members,
-    groups,
-  };
+  return { everyone: changed(from.everyone, draft.everyone, stored.everyone), members: changed(from.members, draft.members, stored.members), groups };
 }
 
 // What to send for a draft, or null when it's as stored. Everyone's and

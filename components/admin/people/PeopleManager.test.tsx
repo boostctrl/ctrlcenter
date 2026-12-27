@@ -572,6 +572,23 @@ describe("Permissions", () => {
     await waitFor(() => expect(pushed).toEqual(["/admin/view-as/~visitor"]));
   });
 
+  it("closes an open editor for a link to it, as its tab does", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole("button", { name: "Edit Sam" }));
+    expect(window.location.search).toBe("?edit=sam");
+    const link = document.createElement("a");
+    link.href = "/admin/people?view=permissions";
+    link.textContent = "Permissions, from the search";
+    document.body.append(link);
+    await user.click(link);
+    link.remove();
+    expect(await screen.findByRole("region", { name: "Permissions" })).toBeTruthy();
+    await waitFor(() => expect(window.location.search).toBe(""));
+    await user.click(screen.getByRole("tab", { name: /^Accounts/ }));
+    expect(screen.queryByRole("region", { name: "Edit Sam" })).toBeNull();
+  });
+
   it("opens from a link followed on the page, whichever tab is open", async () => {
     const user = userEvent.setup();
     address = "";
@@ -594,6 +611,10 @@ describe("Permissions", () => {
     expect(tab("Permissions")).toBe("true");
     await user.click(screen.getByRole("tab", { name: /^Groups/ }));
     expect(window.location.search).toBe("?view=groups");
+    // Back to where the page has no view, or its own link in the sidebar.
+    go("/admin/people");
+    expect(tab(/^Accounts/)).toBe("true");
+    go("/admin/people?view=groups");
     go("/admin/people?edit=sam");
     await waitFor(() => expect(editorOf("Edit Sam")).toBeTruthy());
   });
