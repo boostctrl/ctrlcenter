@@ -1,6 +1,7 @@
+import { alertChannelSchema } from "./schema";
 import { describe, it, expect } from "vitest";
 import { newInstance, type WebhookButton, type WidgetInstance } from "./schema";
-import { alertChannelsChangeTarget, alertChannelsCredentialsChanged, alertChannelsRedirect, webhookButtonsChangeTarget, widgetsChangeTarget } from "./reauth-targets";
+import { alertChannelsChangeTarget, alertChannelsDivertSecurity, alertChannelsCredentialsChanged, alertChannelsRedirect, webhookButtonsChangeTarget, widgetsChangeTarget } from "./reauth-targets";
 
 // Which saves re-point where a secret is sent, and so need a recent
 // confirmation (#378).
@@ -126,5 +127,33 @@ describe("webhookButtonsChangeTarget", () => {
     expect(webhookButtonsChangeTarget([{ ...scene, body: '{"on":false}' }], [scene])).toBe(true);
     expect(webhookButtonsChangeTarget([reboot, { ...scene, id: "leak" }], [reboot])).toBe(true);
     expect(webhookButtonsChangeTarget([{ ...reboot, confirm: false }], [reboot])).toBe(true);
+  });
+});
+
+describe("alertChannelsDivertSecurity", () => {
+  const channel = (over: Record<string, unknown> = {}) => alertChannelSchema.parse({ id: "c", type: "webhook", url: "https://chat.example/a", ...over });
+  const diverts = (now: Record<string, unknown>, was: Record<string, unknown> = {}) => alertChannelsDivertSecurity([channel({ ...was, ...now })], [channel(was)]);
+  const night = { enabled: true, start: "23:00", end: "07:00", hold: ["warnings", "security"], drop: false };
+
+  it("flags a channel that carries them going elsewhere", () => {
+    expect(diverts({ url: "https://elsewhere.example" })).toBe(true);
+    const mail = { type: "email", url: "", smtp: { host: "smtp.lan", to: "me@lan" } };
+    expect(diverts({ smtp: { host: "smtp.lan", to: "you@lan" } }, mail)).toBe(true);
+  });
+
+  it("flags quiet hours that come to hold them, for longer, or drop them", () => {
+    expect(diverts({ quiet: night })).toBe(true);
+    expect(diverts({ quiet: { ...night, start: "00:00", end: "23:59" } }, { quiet: night })).toBe(true);
+    expect(diverts({ quiet: { ...night, drop: true } }, { quiet: night })).toBe(true);
+  });
+
+  it("passes what leaves them where they were", () => {
+    expect(diverts({ name: "Chat", onDown: false })).toBe(false);
+    expect(diverts({ quiet: { ...night, hold: ["warnings"] } })).toBe(false);
+    expect(diverts({ quiet: { ...night, enabled: false } }, { quiet: night })).toBe(false);
+    expect(diverts({ name: "Night" }, { quiet: night })).toBe(false);
+    // One that doesn't carry them, or is new.
+    expect(diverts({ url: "https://elsewhere.example" }, { onSecurity: false })).toBe(false);
+    expect(alertChannelsDivertSecurity([channel(), channel({ id: "new" })], [channel()])).toBe(false);
   });
 });

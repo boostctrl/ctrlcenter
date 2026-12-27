@@ -1,4 +1,4 @@
-import type { AlertChannel, InstanceOf, WebhookButton, WidgetInstance } from "./schema";
+import type { AlertChannel, InstanceOf, QuietHours, WebhookButton, WidgetInstance } from "./schema";
 
 // Which saves change where a secret is sent, and so need a recent
 // confirmation (#378) — the same rule /api/integrations applies to an
@@ -116,6 +116,23 @@ export function alertChannelsDropSecurity(next: ChannelSecurity[], stored: Chann
     if (!was.enabled || !was.onSecurity) return false;
     const now = next.find((c) => c.id === was.id);
     return !now || !now.enabled || !now.onSecurity;
+  });
+}
+
+// Whether a channel list takes the Security notifications away from where a
+// saved channel sends them, or keeps them from going out: a channel that
+// carries them has its address, credentials or recipient changed (a wrong one
+// delivers nothing), or its quiet hours come to hold them, or hold them for
+// other hours, or drop them. A channel without them may be edited freely.
+type ChannelRoutes = ChannelCredentials & ChannelSecurity & { quiet?: QuietHours };
+export function alertChannelsDivertSecurity(next: ChannelRoutes[], stored: ChannelRoutes[]): boolean {
+  const carried = stored.filter((c) => c.enabled && c.onSecurity);
+  const kept = next.filter((c) => carried.some((was) => was.id === c.id));
+  if (alertChannelsCredentialsChanged(kept, carried).length > 0) return true;
+  const held = (q: QuietHours | undefined) => (q?.enabled && q.hold.includes("security") ? JSON.stringify([q.start, q.end, q.drop]) : null);
+  return kept.some((c) => {
+    const now = held(c.quiet);
+    return now !== null && now !== held(carried.find((was) => was.id === c.id)!.quiet);
   });
 }
 

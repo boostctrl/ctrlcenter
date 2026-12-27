@@ -25,6 +25,7 @@ describe("securityNotification (#368)", () => {
     expect(securityNotification(ev({ kind: "totp.disabled" }))?.title).toMatch(/turned off/);
     expect(securityNotification(ev({ kind: "password.changed" }))?.title).toMatch(/password changed/i);
     expect(securityNotification(ev({ kind: "actions.enabled", detail: "qBittorrent" }))?.body).toContain("qBittorrent");
+    expect(securityNotification(ev({ kind: "channel.changed", detail: "Phone" }))?.body).toContain("Phone");
   });
 
   it("stays quiet for routine entries", () => {

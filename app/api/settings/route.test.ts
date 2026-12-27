@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import { useScratchConfig, request, adminSession, staleSession, latestAuditEntry } from "@/lib/testing/routes";
 
+const notifySecurityEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/security-alerts", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/security-alerts")>()), notifySecurityEvent }));
+
 // Settings read/update (#289): auth, validation, and a partial update that
 // leaves the rest of the settings alone.
 let route: typeof import("./route");
@@ -28,6 +31,24 @@ describe("/api/settings", () => {
     const before = await latestAuditEntry();
     expect((await put({ alerts: { channels: [{ ...phone, url: "https://ntfy.example/b", name: "My phone" }] } })).status).toBe(200);
     expect(await latestAuditEntry()).toEqual(before);
+  });
+
+  it("asks a stale session to confirm before the Security notifications go elsewhere, and tells where they went", async () => {
+    const { alertChannelSchema } = await import("@/lib/schema");
+    const chat = alertChannelSchema.parse({ id: "chat", type: "webhook", name: "Chat", url: "https://chat.example/a" });
+    expect((await put({ alerts: { channels: [chat] } })).status).toBe(200);
+    const stale = await adminSession();
+    await staleSession(stale);
+    const moved = { alerts: { channels: [{ ...chat, url: "https://elsewhere.example" }] } };
+    const refused = await route.PUT(request("/api/settings", { method: "PUT", body: moved, session: stale }));
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ reauthRequired: true });
+    notifySecurityEvent.mockClear();
+    expect((await put(moved)).status).toBe(200);
+    expect(notifySecurityEvent).toHaveBeenCalledOnce();
+    const [event, alerts] = notifySecurityEvent.mock.calls[0];
+    expect(event).toMatchObject({ kind: "channel.changed", detail: "Chat" });
+    expect(alerts.channels[0].url).toBe("https://chat.example/a");
   });
 
   it("requires a session to read or write", async () => {

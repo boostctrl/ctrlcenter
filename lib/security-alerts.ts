@@ -2,6 +2,7 @@ import { sendNotification } from "./alerts";
 import { readConfigInternal } from "./config";
 import { log, errorReason } from "./log";
 import { isCloudflareAddress } from "./rate-limit";
+import type { Settings } from "./schema";
 import type { SecurityEvent } from "./security-events";
 import { globalSingleton } from "./singleton";
 import type { WebhookNotification } from "./webhooks";
@@ -127,6 +128,11 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
         title: "Dashboard actions turned on",
         body: `Actions from the dashboard were turned on for ${e.detail ?? "an integration"} ${where(e)}.`,
       };
+    case "channel.changed":
+      return {
+        title: "Alert channel changed",
+        body: `${who} changed the address or credentials of ${e.detail ?? "an alert channel"} ${where(e)}. If that wasn't you, check Admin → Alerts, then sign out everywhere else and change the password, under My account.`,
+      };
     default:
       return null;
   }
@@ -135,14 +141,15 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
 // Send the event's notification, if it has one, to the channels that take
 // security events. Best-effort and detached: a slow channel must never hold
 // up a sign-in.
-export function notifySecurityEvent(e: SecurityEvent): void {
+// `alerts`: the channels to send it through, when not the ones stored now.
+export function notifySecurityEvent(e: SecurityEvent, alerts?: Settings["alerts"]): void {
   const content = securityNotification(e);
   if (!content || !notificationDue(e)) return;
   void (async () => {
     try {
       const { settings } = await readConfigInternal();
       await sendNotification(
-        settings.alerts,
+        alerts ?? settings.alerts,
         content,
         { at: e.at, timeZone: settings.timezone, timeFormat: settings.timeFormat, siteTitle: settings.title },
         (ch) => ch.onSecurity,

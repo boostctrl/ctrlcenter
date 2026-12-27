@@ -30,6 +30,7 @@ and a new theme can start from a blank one.
 ### Security
 
 - **An app's check stays with admins**: a board's page carried how each app is checked, the address of one on no board, and the names of others an app or bookmark was shared with. Nobody but an admin is sent them now.
+- **Security notifications can't be sent elsewhere on a session alone**: changing the address, credentials or recipient of a channel that carries them, or having its quiet hours hold them, asks you to confirm it's you. A changed channel is announced where it went before.
 
 ## [3.9.0-rc.1] - 2026-12-26
 
