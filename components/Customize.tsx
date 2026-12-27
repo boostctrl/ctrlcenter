@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useMyDashboard } from "./PrefsProvider";
 import { accountHref } from "@/lib/account-page";
 import { appMatches } from "@/lib/groups";
-import type { AppItem } from "@/lib/schema";
 import type { InstanceOf } from "@/lib/schema/instances";
 import { ChipGroup } from "./ChipGroup";
 import { useEditMode } from "./EditMode";
@@ -14,6 +13,7 @@ import { dropEditorSession } from "./editorSession";
 import { FoldedApps, useFoldedApps } from "./FoldedApps";
 import { focusLost, focusSiteMenu, handFocus } from "./handFocus";
 import type { Openers } from "@/lib/visibility";
+import type { PublicApp } from "@/lib/widgets/public";
 
 // Customize (#642): your own changes to the dashboard, which only you see.
 // A 44px pin on every app, so favorites can be made by touch (#633), and for
@@ -402,7 +402,7 @@ export function hiddenGroupsOn(sections: readonly { id: string; type: string; hi
 export function hiddenAppsOn(
   sections: readonly { id: string; type: string; hidden: boolean }[],
   instances: Readonly<Record<string, { type: string } | undefined>>,
-  apps: readonly AppItem[],
+  apps: readonly PublicApp[],
   hidden: ReadonlySet<string>
 ): number {
   return appsOn(sections, instances, apps).filter((a) => hidden.has(a.id)).length;
@@ -414,8 +414,8 @@ export function hiddenAppsOn(
 export function appsOn(
   sections: readonly { id: string; type: string; hidden: boolean }[],
   instances: Readonly<Record<string, { type: string } | undefined>>,
-  apps: readonly AppItem[]
-): AppItem[] {
+  apps: readonly PublicApp[]
+): PublicApp[] {
   const filters = sections
     .filter((w) => w.type === "apps" && !w.hidden)
     .map((w) => instances[w.id])

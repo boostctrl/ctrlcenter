@@ -28,7 +28,7 @@ import { dayKeyAt } from "@/lib/calendar";
 import { formatInZone, isValidTimeZone, timeOpts, type TimeFormat } from "@/lib/datetime";
 import { CANT_CHECK_WORDS, STATUS_WORDS_MOST, downSince, downSinceWords, isOutage, lastCheckedWords, statusSummary, waitingWords, type StatusWords } from "@/lib/status";
 import { placeName, unitSymbol, weatherCodeLabel, weatherCodeToIcon, type Units } from "@/lib/weather";
-import type { AppItem } from "@/lib/schema";
+import type { PublicApp } from "@/lib/widgets/public";
 
 // A kiosk's ambient view (#649, #847): the board on a wall tablet, read from
 // across a room, in place of its own layout. A large clock with the world
@@ -112,7 +112,7 @@ function read(data: AmbientData, forecast: AmbientForecast | null, now: number, 
 }
 
 // `nonce`: the page's script nonce, for the line that marks what's pinned.
-export default function Ambient(props: { data: AmbientData; apps: AppItem[]; nonce?: string }) {
+export default function Ambient(props: { data: AmbientData; apps: PublicApp[]; nonce?: string }) {
   // One clock for everything on the view that takes turns, and one hold for
   // all of it. The view reads it too: how it's laid out changes at a turn.
   return (
@@ -122,7 +122,7 @@ export default function Ambient(props: { data: AmbientData; apps: AppItem[]; non
   );
 }
 
-function View({ data: latest, apps, nonce }: { data: AmbientData; apps: AppItem[]; nonce?: string }) {
+function View({ data: latest, apps, nonce }: { data: AmbientData; apps: PublicApp[]; nonce?: string }) {
   const { timezone, timeFormat } = useLocalePrefs();
   // What this person hid is no favorite to offer, and takes no room (#1056).
   const { hiddenApps } = useMyDashboard();
@@ -509,7 +509,7 @@ function useFitted(forms: StatusWords[], ref: RefObject<HTMLElement | null>): St
 // colour of down, and the words in it, larger, with since when.
 // `only`: the apps it's about, where the board's status cards are about some
 // (#1227).
-function StatusRing({ apps, only, now, timezone, timeFormat }: { apps: AppItem[]; only?: string[]; now: number; timezone: string; timeFormat: TimeFormat }) {
+function StatusRing({ apps, only, now, timezone, timeFormat }: { apps: PublicApp[]; only?: string[]; now: number; timezone: string; timeFormat: TimeFormat }) {
   const statuses = useStatuses();
   const incidents = useActiveIncidents();
   const monitored = statuses ? apps.filter((a) => statuses.has(a.id) && (!only || only.includes(a.id))) : [];

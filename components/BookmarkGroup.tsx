@@ -1,7 +1,8 @@
 import Icon from "./Icon";
 import IconTile from "./IconTile";
 import { useInSection } from "./SectionTitle";
-import type { BookmarkItem, GroupColor } from "@/lib/schema";
+import type { GroupColor } from "@/lib/schema";
+import type { PublicBookmark } from "@/lib/widgets/public";
 
 // `topId` marks the search's top match (the link Enter opens), #274.
 export default function BookmarkGroup({
@@ -15,7 +16,7 @@ export default function BookmarkGroup({
   name: string;
   icon?: string;
   color?: GroupColor;
-  items: BookmarkItem[];
+  items: PublicBookmark[];
   topId?: string | null;
 }) {
   // A level under the card's own heading, which a section (#829) takes down one.

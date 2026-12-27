@@ -47,7 +47,7 @@ import { readMediaCard, type MediaRow } from "../media";
 import { MEDIA_CARD_TYPES, mediaCardAudiences, mediaCardShownTo, type MediaCardType } from "../media-access";
 import type { HomeData } from "./data";
 import { cardNames, instanceLabels } from "./labels";
-import { publicInstance } from "./public";
+import { publicApp, publicBookmark, publicInstance } from "./public";
 import { within } from "../within";
 import { isValidTimeZone } from "../datetime";
 import type { Viewing } from "../visibility";
@@ -539,8 +539,8 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
   // have real content before the client applies the visitor's prefs.
   const timeZone = settings.timezone || "UTC";
   const base: HomeData = {
-    apps,
-    bookmarks,
+    apps: ctx.isAdmin ? apps : apps.map(publicApp),
+    bookmarks: ctx.isAdmin ? bookmarks : bookmarks.map(publicBookmark),
     search: settings.search,
     groups: ctx.groups,
     initialDate: shortDate(now, timeZone),

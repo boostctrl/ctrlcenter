@@ -6,12 +6,12 @@ import { stateCard } from "@/lib/status-style";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
 import { useCustomize } from "./Customize";
 import { nameLines } from "@/lib/name-lines";
-import type { AppItem } from "@/lib/schema";
+import type { PublicApp } from "@/lib/widgets/public";
 
 // `top` marks the search's top match — the card Enter opens — with the same
 // ring keyboard focus uses (#274). `hideable` gives it Customize's hide badge
 // (#643): an apps group's cards; the favorites' have their star for that.
-export default function AppCard({ app, top = false, hideable = false }: { app: AppItem; top?: boolean; hideable?: boolean }) {
+export default function AppCard({ app, top = false, hideable = false }: { app: PublicApp; top?: boolean; hideable?: boolean }) {
   const { favorites, toggleFavorite } = useFavorites();
   const { on: customizing, locked } = useCustomize();
   const { canHide, hiddenApps, hideApp, showApp } = useMyDashboard();

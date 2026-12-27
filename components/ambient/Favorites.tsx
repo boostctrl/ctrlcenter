@@ -5,8 +5,9 @@ import IconTile from "../IconTile";
 import { useFavorites, useMyDashboard } from "../PrefsProvider";
 import { useStatuses } from "../StatusProvider";
 import { evenPages } from "@/lib/ambient";
-import { boardApps, type AppItem } from "@/lib/schema";
+import { boardApps } from "@/lib/schema";
 import { Dots, HOLD_MS, Hold, useReady, useTicked, useTicks, useTurning, whenFontsIn } from "./turns";
+import type { PublicApp } from "@/lib/widgets/public";
 
 // The foot of the ambient view (#847): the favorites pinned on this tablet,
 // large, to open from the wall, with the Hold button at their end. They
@@ -33,7 +34,7 @@ export const SETTLE_MOST_MS = 30_000;
 // stand in for its apps cards (`among`), those cards'. None where the board
 // has neither a favorites row nor apps, nor one this person hid, pinned or
 // not (#1056).
-export function offeredApps(apps: AppItem[], shown: boolean, among?: string[], hidden: ReadonlySet<string> = new Set()): AppItem[] {
+export function offeredApps(apps: PublicApp[], shown: boolean, among?: string[], hidden: ReadonlySet<string> = new Set()): PublicApp[] {
   if (!shown) return [];
   const allowed = among ? new Set(among) : null;
   return boardApps(apps).filter((a) => (allowed === null || allowed.has(a.id)) && !hidden.has(a.id));
@@ -47,7 +48,7 @@ export default function Foot({
   mayTurn = false,
   reading = false,
 }: {
-  apps: AppItem[];
+  apps: PublicApp[];
   // The board has a favorites row, or apps for them to stand in for.
   favorites: boolean;
   // Where they stand in for the board's apps cards, the apps those cards
@@ -68,7 +69,7 @@ export default function Foot({
   const offered = offeredApps(apps, shown, among, hiddenApps);
   const offers = offered.length > 0;
   const byId = new Map(offered.map((a) => [a.id, a]));
-  const pinned = favorites.map((id) => byId.get(id)).filter((a): a is AppItem => a !== undefined);
+  const pinned = favorites.map((id) => byId.get(id)).filter((a): a is PublicApp => a !== undefined);
   const some = pinned.length > 0;
 
   // The foot's room is there from the first the page is laid out, whatever

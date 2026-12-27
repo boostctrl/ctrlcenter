@@ -3,13 +3,13 @@
 import IconTile from "../IconTile";
 import { useCustomize } from "../Customize";
 import { useInSection } from "../SectionTitle";
-import type { AppItem } from "@/lib/schema";
 import { nameLines } from "@/lib/name-lines";
+import type { PublicApp } from "@/lib/widgets/public";
 
 // Favorites on a phone (#642): first on the board, four across as icons,
 // with Customize beside the title, which puts a pin on every app (#633).
 // There even before anything is pinned, since that is where pinning starts.
-export default function PhoneFavorites({ apps, showTitle }: { apps: AppItem[]; showTitle: boolean }) {
+export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[]; showTitle: boolean }) {
   const { locked } = useCustomize();
   const Heading = useInSection() ? "h3" : "h2";
   return (

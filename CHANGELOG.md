@@ -27,6 +27,10 @@ and a new theme can start from a blank one.
 
 - **The board editor's bar on a phone** no longer shows the tab bar's words through it.
 
+### Security
+
+- **An app's check stays with admins**: a board's page carried how each app is checked, the address of one on no board, and the names of others an app or bookmark was shared with. Nobody but an admin is sent them now.
+
 ## [3.9.0-rc.1] - 2026-12-26
 
 This week is about how CtrlCenter looks and how its boards are made. Themes

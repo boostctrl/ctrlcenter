@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { newInstance, type WidgetInstanceType } from "../schema";
+import { newInstance, type WidgetInstanceType, appItemSchema, bookmarkItemSchema } from "../schema";
 import { WIDGET_IDS } from "./defs";
-import { PUBLIC_FIELDS, publicInstance, type PublicInstanceOf } from "./public";
+import { PUBLIC_FIELDS, publicApp, publicBookmark, publicInstance, type PublicInstanceOf } from "./public";
 
 // What a visitor's page carries of each widget instance (#380).
 describe("publicInstance", () => {
@@ -51,5 +51,28 @@ describe("publicInstance", () => {
     // @ts-expect-error disk paths stay on the server
     expect(stats.disks).toBeUndefined();
     expect(stats.title).toBe("System stats");
+  });
+});
+
+describe("publicApp and publicBookmark", () => {
+  const audience = { users: ["sam", "alex"], groups: ["finance"] };
+  const app = appItemSchema.parse({
+    id: "nas", name: "NAS", url: "https://nas.example", checkType: "dns", dnsName: "hidden.lan", keyword: "hidden-word", jsonQuery: '$.hidden == "x"',
+    expectStatus: "418", port: 5353, interval: 7, private: true, audience, group: "home", tags: ["disks"],
+  });
+
+  it("leave out how an app is checked and who else it's shared with", () => {
+    expect(publicApp(app)).toEqual({
+      id: "nas", name: "NAS", subtitle: "", url: "https://nas.example", icon: "", monitor: true, onBoards: true, private: true, group: "home", tags: ["disks"],
+    });
+    expect(publicBookmark(bookmarkItemSchema.parse({ id: "b", name: "Wiki", url: "https://wiki.example", private: true, audience }))).toEqual({
+      id: "b", name: "Wiki", url: "https://wiki.example", icon: "", private: true, group: "",
+    });
+  });
+
+  it("leave out the address of a check alone, which no card links to", () => {
+    const out = publicApp({ ...app, onBoards: false, url: "http://10.0.0.5:9000/healthz" });
+    expect(out.url).toBe("");
+    expect(JSON.stringify(out)).not.toMatch(/10\.0\.0\.5|hidden|finance|alex/);
   });
 });

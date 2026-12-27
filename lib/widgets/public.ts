@@ -15,7 +15,7 @@
 // table doesn't send. Keys are top-level: a listed object or list goes whole,
 // so list one only when the renderer reads all of it. Pure; importable from
 // client code.
-import type { InstanceOf, WidgetInstance, WidgetInstanceType } from "../schema";
+import { onABoard, type AppItem, type BookmarkItem, type InstanceOf, type WidgetInstance, type WidgetInstanceType } from "../schema";
 
 // What every card's instance carries, whatever its type: its own look (#831)
 // is four names of colors and sizes, and the page draws each card with it.
@@ -71,3 +71,19 @@ export function publicInstance(w: WidgetInstance): PublicInstance {
   const keep = new Set<string>([...SHARED, ...PUBLIC_FIELDS[w.type]]);
   return Object.fromEntries(Object.entries(w).filter(([k]) => keep.has(k))) as PublicInstance;
 }
+
+// An app and a bookmark as anyone but an admin's page carries them: what
+// their cards draw and are filtered by. How an app is checked (its keyword,
+// the name a DNS check asks for, its port) and who else it's shared with stay
+// on the server, and so does the address of a check alone (#662), which no
+// card links to and the Status page keeps to admins (#1190). An allowlist, as
+// above: a new field stays off the page until it's listed.
+const APP_FIELDS = ["id", "name", "subtitle", "url", "icon", "monitor", "onBoards", "private", "group", "tags"] as const satisfies readonly (keyof AppItem)[];
+const BOOKMARK_FIELDS = ["id", "name", "url", "icon", "private", "group"] as const satisfies readonly (keyof BookmarkItem)[];
+export type PublicApp = Pick<AppItem, (typeof APP_FIELDS)[number]>;
+export type PublicBookmark = Pick<BookmarkItem, (typeof BOOKMARK_FIELDS)[number]>;
+
+const pick = <T extends object, K extends keyof T>(item: T, keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, item[k]])) as Pick<T, K>;
+
+export const publicApp = (app: AppItem): PublicApp => ({ ...pick(app, APP_FIELDS), ...(onABoard(app) ? {} : { url: "" }) });
+export const publicBookmark = (bookmark: BookmarkItem): PublicBookmark => pick(bookmark, BOOKMARK_FIELDS);

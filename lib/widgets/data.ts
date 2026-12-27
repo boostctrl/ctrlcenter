@@ -3,18 +3,18 @@
 // (components/widgets/registry.tsx), in place of a prop per widget. Widget
 // content is per instance since 3.0 (#297), keyed by instance id.
 import type { ReactNode } from "react";
-import type { AppItem, BookmarkItem, Group } from "../schema";
+import type { Group } from "../schema";
 import type { SearchConfig } from "../search";
 import type { CardForecast, CurrentWeather } from "../weather";
 import type { SkyData } from "../sky";
 import type { SystemStats } from "../system-stats";
 import type { IntegrationTile } from "./integration-tiles";
 import type { ApiResult } from "../api-widget";
-import type { PublicInstance } from "./public";
+import type { PublicApp, PublicBookmark, PublicInstance } from "./public";
 
 export type HomeData = {
-  apps: AppItem[];
-  bookmarks: BookmarkItem[];
+  apps: PublicApp[];
+  bookmarks: PublicBookmark[];
   search: SearchConfig;
   // The groups apps and bookmarks belong to (#299), in display order.
   groups: Group[];

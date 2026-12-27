@@ -621,3 +621,22 @@ describe("loadHomeData: the weather", () => {
     expect([data.initialForecast, data.initialWeather]).toEqual([null, null]);
   });
 });
+
+describe("loadHomeData: apps and bookmarks", () => {
+  it("gives the whole record to an admin alone", async () => {
+    const { appItemSchema, bookmarkItemSchema } = await import("@/lib/schema");
+    const { readConfigInternal } = await import("@/lib/config");
+    const audience = { users: ["alex"], groups: [] };
+    const apps = [
+      appItemSchema.parse({ id: "check", name: "Backups", url: "http://10.0.0.5:9000", checkType: "keyword", keyword: "hidden-word", onBoards: false }),
+      appItemSchema.parse({ id: "wiki", name: "Wiki", url: "https://wiki.example", private: true, audience }),
+    ];
+    const bookmarks = [bookmarkItemSchema.parse({ id: "b", name: "Docs", url: "https://docs.example", private: true, audience })];
+    const { settings } = await readConfigInternal();
+    const as = (isAdmin: boolean) => loadHomeData({ settings, instances: [], apps, bookmarks, groups: [], widgets: [], isAdmin, now: new Date() });
+    const theirs = await as(false);
+    expect(theirs.apps.map((a) => [a.id, a.url])).toEqual([["check", ""], ["wiki", "https://wiki.example"]]);
+    expect(JSON.stringify([theirs.apps, theirs.bookmarks])).not.toMatch(/10\.0\.0\.5|hidden-word|alex/);
+    expect((await as(true)).apps).toEqual(apps);
+  });
+});

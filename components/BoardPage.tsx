@@ -15,6 +15,7 @@ import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME, myBoardChoices, myBoardSecti
 import { boardApps, boardLayoutSchema, boardName, capReached, monitoredApps, type Board } from "@/lib/schema";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { loadHomeData } from "@/lib/widgets/load";
+import { publicApp } from "@/lib/widgets/public";
 import { ambientOffered, loadAmbient } from "@/lib/widgets/ambient-load";
 import { hasSomeOf, rowsFor } from "@/lib/board-rows";
 import { MEDIA_CARD_TYPES } from "@/lib/media-access";
@@ -184,7 +185,7 @@ export default async function BoardPage({
           <main id="main-content" tabIndex={-1}>
             <h1 className="sr-only">{boardName(board)}</h1>
             <BoardTheme theme={boardTheme} />
-            <Ambient data={ambient} apps={apps} nonce={nonce} />
+            <Ambient data={ambient} apps={apps.map(publicApp)} nonce={nonce} />
           </main>
         </Kiosk>
       </StatusProvider>

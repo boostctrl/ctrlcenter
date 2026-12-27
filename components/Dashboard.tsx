@@ -8,7 +8,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
-import { boardApps, type AppItem, type CardLook } from "@/lib/schema";
+import { boardApps, type CardLook } from "@/lib/schema";
 import {
   DEFAULT_UI_SCALE,
   DEFAULT_GRID_GAP,
@@ -65,6 +65,7 @@ import { cellBleed, cellSizing, hasHeading, sizedOnPhones } from "./widgets/sizi
 import { lookClass } from "./widgets/look";
 import SizedCell from "./widgets/SizedCell";
 import { boardOpeners, type EmptyNote, type ForOthers } from "@/lib/visibility";
+import type { PublicApp } from "@/lib/widgets/public";
 
 
 
@@ -346,7 +347,7 @@ export default function Dashboard({
     const byId = new Map(boardApps(apps).map((a) => [a.id, a]));
     return favorites
       .map((id) => byId.get(id))
-      .filter((a): a is AppItem => a !== undefined && !hiddenApps.has(a.id));
+      .filter((a): a is PublicApp => a !== undefined && !hiddenApps.has(a.id));
   }, [apps, favorites, hiddenApps]);
 
   // Whether there's anything configured at all (drives the empty state). A

@@ -31,7 +31,6 @@ import { isValidTimeZone } from "@/lib/datetime";
 import { appMatches, groupBookmarks } from "@/lib/groups";
 import type { LayoutWidget, WidgetType } from "@/lib/layout";
 import { monitoredApps } from "@/lib/schema";
-import type { AppItem } from "@/lib/schema";
 import { skyShown } from "@/lib/sky";
 import type { HomeData } from "@/lib/widgets/data";
 import type { PublicInstanceOf } from "@/lib/widgets/public";
@@ -40,6 +39,7 @@ import ApiWidget from "./ApiWidget";
 import TilesBox from "./TilesBox";
 import PhoneFavorites, { CustomizeToggle } from "./PhoneFavorites";
 import { GroupHide, PhoneFold } from "../Customize";
+import type { PublicApp } from "@/lib/widgets/public";
 
 // What a renderer can read: the server-built data, plus Dashboard's live
 // state (edit mode, the favorites).
@@ -49,7 +49,7 @@ export type WidgetRenderContext = {
   // Editing a phone's view of the board (#828): its groups fold as they do on
   // one, and Favorites is there with none pinned.
   phoneView?: boolean;
-  favoriteApps: AppItem[];
+  favoriteApps: PublicApp[];
   // Whether there are apps on this board to pin: without them, Favorites
   // with none pinned has nothing to offer (#726), not even how to pin
   // (#819: on a board with none, it said to press Customize and a star).
