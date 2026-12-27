@@ -8,8 +8,15 @@ import type { BoardStatusStyle } from "@/lib/status-style";
 // A board's status card (#1227).
 const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 11, 22, 17, 37);
-beforeEach(() => vi.useFakeTimers({ now: NOW, toFake: ["Date"] }));
+// Its times are in the machine's zone, where the site has set none.
+const machineZone = process.env.TZ;
+beforeEach(() => {
+  process.env.TZ = "UTC";
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+});
 afterEach(() => {
+  if (machineZone === undefined) delete process.env.TZ;
+  else process.env.TZ = machineZone;
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
