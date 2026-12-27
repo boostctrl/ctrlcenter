@@ -1644,6 +1644,19 @@ export async function emailOnce(ch: AlertChannel, c: NotificationContent, ctx: N
   return { ok, detail };
 }
 
+// Once, now, whatever the hour, and never again, to each active channel of
+// `config` that takes it: a notice for the channels as they were before a
+// save changed them. Held for their quiet hours or tried again later, it
+// would go through each as it is by then, to wherever the save sent it.
+export async function sendNotificationNow(
+  config: AlertConfig,
+  c: NotificationContent,
+  ctx: NotificationContext,
+  takes: (ch: AlertChannel) => boolean
+): Promise<ChannelResult[]> {
+  return Promise.all(activeChannels(config).filter(takes).map((ch) => emailOnce(ch, c, ctx)));
+}
+
 // Relay one free-form notification (#204) out to every active channel that
 // takes inbound webhook events. A no-op when there's none; the caller checks
 // anyChannelReady first to answer clearly. `ctx` dates the email and names the

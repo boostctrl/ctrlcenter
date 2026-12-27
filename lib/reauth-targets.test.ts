@@ -141,6 +141,13 @@ describe("alertChannelsDivertSecurity", () => {
     expect(diverts({ smtp: { host: "smtp.lan", to: "you@lan" } }, mail)).toBe(true);
   });
 
+  it("flags one that carries them changing how it sends, which can keep them from arriving", () => {
+    expect(diverts({ format: "discord" })).toBe(true);
+    const mail = { type: "email", url: "", smtp: { host: "smtp.lan", to: "me@lan", from: "lab@lan" } };
+    expect(diverts({ smtp: { ...mail.smtp, from: "" } }, mail)).toBe(true);
+    expect(diverts({ smtp: { ...mail.smtp, secure: true } }, mail)).toBe(true);
+  });
+
   it("flags quiet hours that come to hold them, for longer, or drop them", () => {
     expect(diverts({ quiet: night })).toBe(true);
     expect(diverts({ quiet: { ...night, start: "00:00", end: "23:59" } }, { quiet: night })).toBe(true);

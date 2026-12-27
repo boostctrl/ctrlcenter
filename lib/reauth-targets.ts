@@ -121,14 +121,18 @@ export function alertChannelsDropSecurity(next: ChannelSecurity[], stored: Chann
 
 // Whether a channel list takes the Security notifications away from where a
 // saved channel sends them, or keeps them from going out: a channel that
-// carries them has its address, credentials or recipient changed (a wrong one
+// carries them has its address, credentials or recipient changed, or how it
+// sends them (an email's sender and TLS, a webhook's format: a wrong one
 // delivers nothing), or its quiet hours come to hold them, or hold them for
 // other hours, or drop them. A channel without them may be edited freely.
-type ChannelRoutes = ChannelCredentials & ChannelSecurity & { quiet?: QuietHours };
+type ChannelRoutes = ChannelCredentials &
+  ChannelSecurity & { quiet?: QuietHours; format?: string; smtp?: { from?: string; secure?: boolean } };
 export function alertChannelsDivertSecurity(next: ChannelRoutes[], stored: ChannelRoutes[]): boolean {
   const carried = stored.filter((c) => c.enabled && c.onSecurity);
   const kept = next.filter((c) => carried.some((was) => was.id === c.id));
   if (alertChannelsCredentialsChanged(kept, carried).length > 0) return true;
+  const how = (c: ChannelRoutes) => JSON.stringify([c.format ?? null, (c.smtp?.from ?? "").trim(), c.smtp?.secure ?? null]);
+  if (kept.some((c) => how(c) !== how(carried.find((was) => was.id === c.id)!))) return true;
   const held = (q: QuietHours | undefined) => (q?.enabled && q.hold.includes("security") ? JSON.stringify([q.start, q.end, q.drop]) : null);
   return kept.some((c) => {
     const now = held(c.quiet);

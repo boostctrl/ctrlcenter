@@ -1,4 +1,4 @@
-import { sendNotification } from "./alerts";
+import { sendNotification, sendNotificationNow } from "./alerts";
 import { readConfigInternal } from "./config";
 import { log, errorReason } from "./log";
 import { isCloudflareAddress } from "./rate-limit";
@@ -141,20 +141,21 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
 // Send the event's notification, if it has one, to the channels that take
 // security events. Best-effort and detached: a slow channel must never hold
 // up a sign-in.
-// `alerts`: the channels to send it through, when not the ones stored now.
-export function notifySecurityEvent(e: SecurityEvent, alerts?: Settings["alerts"]): void {
+// `before`: the channels as they were before a save changed them, to send it
+// through at once, whatever their quiet hours, in place of the ones stored now.
+export function notifySecurityEvent(e: SecurityEvent, before?: Settings["alerts"]): void {
   const content = securityNotification(e);
   if (!content || !notificationDue(e)) return;
   void (async () => {
     try {
       const { settings } = await readConfigInternal();
-      await sendNotification(
-        alerts ?? settings.alerts,
-        content,
-        { at: e.at, timeZone: settings.timezone, timeFormat: settings.timeFormat, siteTitle: settings.title },
-        (ch) => ch.onSecurity,
-        "security"
-      );
+      const ctx = { at: e.at, timeZone: settings.timezone, timeFormat: settings.timeFormat, siteTitle: settings.title };
+      if (before) {
+        const failed = (await sendNotificationNow(before, content, ctx, (ch) => ch.onSecurity)).filter((r) => !r.ok);
+        if (failed.length > 0) log.warn("security notification failed", { reason: failed.map((r) => r.detail).join("; ") });
+        return;
+      }
+      await sendNotification(settings.alerts, content, ctx, (ch) => ch.onSecurity, "security");
     } catch (err) {
       log.warn("security notification failed", { reason: errorReason(err) });
     }

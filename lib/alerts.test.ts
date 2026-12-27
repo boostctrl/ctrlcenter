@@ -26,6 +26,7 @@ import {
   processAlerts,
   seedState,
   sendNotification,
+  sendNotificationNow,
   emailMember,
   memberChannel,
   evaluateWarnings,
@@ -1282,6 +1283,23 @@ describe("sendNotification", () => {
     expect(anyChannelReady(config)).toBe(true);
     await sendNotification(config, { title: "Grabbed" });
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["https://yes.test"]);
+  });
+
+  it("sends now, through quiet hours, what must reach the channels as they were", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const always = { enabled: true, start: "00:00", end: "23:59", hold: ["security"], drop: false };
+    const config = alertsSchema.parse({
+      channels: [
+        channel({ id: "held", url: "https://held.test", onSecurity: true, quiet: always }),
+        channel({ id: "dropped", url: "https://dropped.test", onSecurity: true, quiet: { ...always, drop: true } }),
+        channel({ id: "other", url: "https://other.test", onSecurity: false }),
+      ],
+    });
+    const ctx = { at: 0, timeZone: "UTC", timeFormat: "12h" as const, siteTitle: "Lab" };
+    const results = await sendNotificationNow(config, { title: "Alert channel changed" }, ctx, (ch) => ch.onSecurity);
+    expect(results.map((r) => r.ok)).toEqual([true, true]);
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["https://held.test", "https://dropped.test"]);
   });
 
   it("reports no channel when none takes inbound webhooks", () => {
