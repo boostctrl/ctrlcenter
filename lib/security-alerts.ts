@@ -30,6 +30,9 @@ export const CODES_LOCKED = "authentication codes";
 // The detail a `signin.locked` entry carries when one account's wrong-
 // password budget ran out (#423): guesses for it from many addresses.
 export const ACCOUNT_LOCKED = "account";
+// And when it ran out where only someone signed in as it can type one: the
+// password change or the confirmation that it's them (#423).
+export const SESSION_GUESSING = "signed-in session";
 
 // At most one notification of each kind every ten minutes (#392). The lockout
 // notice can be provoked from any address without knowing the password, so a
@@ -45,8 +48,11 @@ export function notificationDue(e: SecurityEvent, now = Date.now()): boolean {
   if (e.kind === "signin.ok") return true;
   // A used link counts per account (#616): it takes a live link to cause
   // one, and a second account's coming soon after is worth hearing of.
-  // Elsewhere the account can be whatever a stranger typed, so it stays out.
-  const who = e.kind === "invite.used" ? `:${e.account ?? ""}` : "";
+  // So does a signed-in session's running out of password guesses: only a
+  // session of that account can cause one. Elsewhere the account can be
+  // whatever a stranger typed, so it stays out.
+  const perAccount = e.kind === "invite.used" || (e.kind === "signin.locked" && e.detail === SESSION_GUESSING);
+  const who = perAccount ? `:${e.account ?? ""}` : "";
   const key = `${e.kind}${who}:${e.detail ?? ""}`;
   const last = lastNotified.get(key);
   if (last !== undefined && now - last < NOTIFY_COOLDOWN_MS) return false;
@@ -76,6 +82,12 @@ export function securityNotification(e: SecurityEvent): WebhookNotification | nu
         return {
           title: "Two-factor codes paused after repeated failures",
           body: `Too many wrong authentication codes were tried for ${whose}, most recently ${where(e)}. Whoever is trying has the password: code sign-in is paused for a while, and nothing got in. Change the password under My account → Sign-in.`,
+        };
+      }
+      if (e.detail === SESSION_GUESSING) {
+        return {
+          title: "Password guesses for an account refused after repeated failures",
+          body: `Too many wrong passwords were tried for ${whose}, the last of them ${where(e)} by someone signed in as it, changing the password or confirming it's them. Further wrong guesses for it are refused for a while. If that wasn't you, sign out everywhere else and change the password, under My account.`,
         };
       }
       if (e.detail === ACCOUNT_LOCKED) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CODES_LOCKED, notificationDue, securityNotification, ACCOUNT_LOCKED } from "./security-alerts";
+import { CODES_LOCKED, notificationDue, securityNotification, ACCOUNT_LOCKED, SESSION_GUESSING } from "./security-alerts";
 import type { SecurityEvent } from "./security-events";
 
 const at = Date.UTC(2026, 9, 11, 12, 0);
@@ -59,6 +59,15 @@ describe("notification pacing (#392)", () => {
     expect(notificationDue(ev({ newAddress: true, ip: "198.51.100.4" }), t + 4000)).toBe(true);
   });
 
+  // Only a session of the account can run one out where it's signed in.
+  it("paces a signed-in session's running out of guesses per account", () => {
+    const t = Date.now() + 2 * 60 * 60_000;
+    const out = (account: string) => ev({ kind: "signin.locked", account, detail: SESSION_GUESSING });
+    expect(notificationDue(out("sam"), t)).toBe(true);
+    expect(notificationDue(out("sam"), t + 1000)).toBe(false);
+    expect(notificationDue(out("tia"), t + 2000)).toBe(true);
+  });
+
   // A used link is paced per account (#616); a failed sign-in, whose account
   // a stranger can name, is not.
   it("paces a used link per account, and other notices per kind", () => {
@@ -68,6 +77,14 @@ describe("notification pacing (#392)", () => {
     expect(notificationDue(ev({ kind: "invite.used", account: "tia", detail: "reset" }), t + 2000)).toBe(true);
     expect(notificationDue(ev({ kind: "signin.locked", account: "sam" }), t + 3000)).toBe(true);
     expect(notificationDue(ev({ kind: "signin.locked", account: "tia" }), t + 4000)).toBe(false);
+  });
+
+  // Only someone signed in as the account can type one there: not "nothing got in".
+  it("says when the guesses came from a session signed in as the account", () => {
+    const n = securityNotification(ev({ kind: "signin.locked", account: "sam", detail: SESSION_GUESSING }));
+    expect(n?.body).toMatch(/by someone signed in as it/);
+    expect(n?.body).toMatch(/sign out everywhere else and change the password/);
+    expect(n?.body).not.toMatch(/nothing got in/);
   });
 
   it("says when it was the codes that ran out, not one address's passwords", () => {
