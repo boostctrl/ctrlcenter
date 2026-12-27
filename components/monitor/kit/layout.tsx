@@ -253,8 +253,9 @@ export function Poster({ src, title }: { src?: string; title: string }) {
 // A row's leading date: the month over the day of the month. Empty until
 // mounted, so the viewer's zone decides the day: the one chosen in
 // Preferences, else the browser's (#752).
-export function DateBadge({ at }: { at: number | null }) {
-  const { timezone } = useViewerZone();
+export function DateBadge({ at, zone }: { at: number | null; zone?: string }) {
+  const viewer = useViewerZone().timezone;
+  const timezone = zone ?? viewer;
   const d = at === null ? null : new Date(at);
   return (
     <span className="flex h-9 w-9 flex-col items-center justify-center rounded-xl bg-fg/[0.06] leading-none">

@@ -107,6 +107,33 @@ describe("ArrDetail", () => {
     }
   });
 
+  // The persona audit of 2026-12-27: Radarr's page said a day early, west of
+  // London, what the calendar and the Media page dated right.
+  it("gives a film's release its own day in any zone", () => {
+    // 12:30 AM on December 27 in Chicago, 7:30 PM that day in Auckland.
+    vi.useFakeTimers({ now: Date.parse("2026-12-27T06:30:00Z"), toFake: ["Date"] });
+    const films = {
+      ...data,
+      upcoming: [
+        { title: "Out today", subtitle: "2026 · Digital", at: Date.parse("2026-12-27T00:00:00Z") },
+        { title: "Paper Harbour", subtitle: "2026 · Digital", at: Date.parse("2026-12-28T00:00:00Z") },
+      ],
+    };
+    try {
+      for (const timezone of ["America/Chicago", "Pacific/Auckland"]) {
+        zone.value = { timezone, zoneTag: "" };
+        const { unmount } = render(<ArrDetail kind="radarr" data={films} />);
+        const rows = within(screen.getByRole("region", { name: "Coming up" })).getAllByRole("listitem");
+        expect(rows.map((r) => r.textContent)).toEqual(["Dec27Out today2026 · DigitalToday", "Dec28Paper Harbour2026 · DigitalTomorrow"]);
+        expect(screen.getByText("Next up", { selector: "span" }).closest("div")?.textContent).toMatch(/^Next upTodayOut today/);
+        unmount();
+      }
+    } finally {
+      zone.value = zone.local;
+      vi.useRealTimers();
+    }
+  });
+
   it("leads with the errors when there are any", () => {
     render(<ArrDetail kind="sonarr" data={data} />);
     const tile = screen.getByText("Health", { selector: "span" }).closest("div");

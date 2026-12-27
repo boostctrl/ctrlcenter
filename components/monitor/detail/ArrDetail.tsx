@@ -5,6 +5,7 @@ import type { ArrDetail as ArrDetailData, ArrHealthItem, ArrQueueItem } from "@/
 import { formatBytes } from "@/lib/format";
 import { useNow } from "@/components/useNow";
 import { useViewerZone } from "@/components/PrefsProvider";
+import { dayKeyAt } from "@/lib/calendar";
 import { weekdayBefore } from "@/lib/datetime";
 import { arrWeek } from "../glances";
 import {
@@ -92,7 +93,13 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   const week = arrWeek(data, now, timezone);
   const { grabbed, imported } = week;
   const lastImport = data.recent.find((r) => r.event === "imported");
-  const next = data.upcoming.find((u) => u.at !== null && (now === null || u.at >= now)) ?? data.upcoming[0];
+  // Sonarr's calendar carries air times. Radarr's release dates are days, each
+  // kept as its UTC midnight: read in that zone, against the viewer's today
+  // kept the same way, or west of London every film was a day early.
+  const film = kind === "radarr";
+  const dayZone = film ? "UTC" : timezone;
+  const from = now !== null && film ? Date.parse(dayKeyAt(now, timezone)) : now;
+  const next = data.upcoming.find((u) => u.at !== null && (from === null || u.at >= from)) ?? data.upcoming[0];
 
   const count = (type: ArrHealthItem["type"]) => data.health.filter((h) => h.type === type).length;
   const errors = count("error");
@@ -115,18 +122,15 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
   const tightest = [...data.disks].sort((a, b) => a.free - b.free)[0];
   const fullness = tightest?.total ? 1 - tightest.free / tightest.total : null;
 
-  // Sonarr's calendar carries air times; Radarr's release dates are days.
   const when = (at: number | null) =>
-    at === null || now === null ? "" : kind === "sonarr"
-        ? `${dayName(at, now, timezone)} · ${clock(at, timezone, zoneTag, timeFormat)}`
-        : dayName(at, now, timezone);
+    at === null || from === null ? "" : film ? dayName(at, from, dayZone) : `${dayName(at, from, dayZone)} · ${clock(at, timezone, zoneTag, timeFormat)}`;
 
   return (
     <div className="flex flex-col gap-6">
       <StatGrid six>
         <Stat
           label="Next up"
-          value={next?.at != null && now !== null ? dayName(next.at, now, timezone) : "—"}
+          value={next?.at != null && from !== null ? dayName(next.at, from, dayZone) : "—"}
           hint={next ? [next.title, next.subtitle].filter(Boolean).join(" · ") : "Nothing in the next two weeks"}
         />
         <Stat
@@ -264,7 +268,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
               {data.upcoming.map((u, i) => (
                 <Row
                   key={`${u.title}-${u.subtitle}-${i}`}
-                  leading={<DateBadge at={mounted ? u.at : null} />}
+                  leading={<DateBadge at={mounted ? u.at : null} zone={dayZone} />}
                   href={u.href}
                   primary={u.title}
                   title={u.title}

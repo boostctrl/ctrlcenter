@@ -231,6 +231,15 @@ describe("getArrSnapshot's week (#702)", () => {
 });
 
 describe("getArrSnapshot (radarr)", () => {
+  it("keeps a film out today, though its day began at UTC midnight", async () => {
+    const day = (n: number) => new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + n * 86_400_000).toISOString();
+    const fetchMock = stubEndpoints({ calendar: [{ title: "Out today", year: 2026, digitalRelease: day(0), physicalRelease: day(60) }] });
+    const snap = await getArrSnapshot("radarr", CFG);
+    expect(snap.upcoming[0]).toMatchObject({ subtitle: "2026 · Digital", at: Date.parse(day(0)) });
+    const asked = fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.includes("/calendar"));
+    expect(asked).toContain(encodeURIComponent(day(0)));
+  });
+
   it("maps movie calendar and history", async () => {
     const calendar = [
       { title: "Dune Part Three", year: 2026, digitalRelease: iso(3 * 86_400_000) },

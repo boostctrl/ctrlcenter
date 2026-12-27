@@ -141,6 +141,9 @@ const toMs = (s?: string): number | null => {
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const seasonEp = (s?: number, e?: number): string =>
   typeof s === "number" && typeof e === "number" ? `S${pad2(s)}E${pad2(e)}` : "";
+// Radarr gives a release as its day's UTC midnight, so one out today is still
+// ahead though that midnight is past.
+const utcDay = (ms: number) => Math.floor(ms / 86_400_000) * 86_400_000;
 // Earliest first; undated rows sort to the end.
 const byAtAsc = (a: { at: number | null }, b: { at: number | null }) =>
   (a.at ?? Infinity) - (b.at ?? Infinity);
@@ -188,7 +191,7 @@ export function mapSonarrCalendar(raw: unknown, base?: string): ArrUpcomingItem[
 
 export function mapRadarrCalendar(raw: unknown, base?: string): ArrUpcomingItem[] {
   const arr = Array.isArray(raw) ? (raw as RawCalendarMovie[]) : [];
-  const now = Date.now();
+  const today = utcDay(Date.now());
   return arr
     .map((m): ArrUpcomingItem => {
       // A calendar movie can carry several release dates; show the soonest
@@ -202,7 +205,7 @@ export function mapRadarrCalendar(raw: unknown, base?: string): ArrUpcomingItem[
         const at = toMs(value);
         if (at !== null) dates.push({ label, at });
       }
-      const ahead = dates.filter((d) => d.at >= now).sort((a, b) => a.at - b.at);
+      const ahead = dates.filter((d) => d.at >= today).sort((a, b) => a.at - b.at);
       const pick = ahead[0] ?? dates.sort((a, b) => a.at - b.at)[0];
       return {
         title: m.title?.trim() || "(unknown movie)",
@@ -321,7 +324,7 @@ export async function getArrSnapshot(
   const recentCap = opts.recentCap ?? ARR_RECENT_CAP;
   const historyPageSize = opts.historyPageSize ?? HISTORY_PAGE_SIZE;
   const now = Date.now();
-  const start = encodeURIComponent(new Date(now).toISOString());
+  const start = encodeURIComponent(new Date(kind === "radarr" ? utcDay(now) : now).toISOString());
   const end = encodeURIComponent(
     new Date(now + UPCOMING_WINDOW_DAYS * 86_400_000).toISOString()
   );
