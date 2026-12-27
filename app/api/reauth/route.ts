@@ -7,11 +7,11 @@ import {
   PER_CLIENT_MAX_ATTEMPTS,
   WINDOW_MS,
   chargeWrongCode,
-  chargeWrongPassword,
   codeChecksPausedFor,
 } from "@/lib/login-throttle";
 import { markReauth } from "@/lib/sessions";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
+import { refuseWrongPassword } from "@/lib/wrong-password";
 import { CODES_LOCKED, notifySecurityEvent } from "@/lib/security-alerts";
 
 // Step-up confirmation (#366): a signed-in admin re-proves the password (and
@@ -65,14 +65,9 @@ export async function POST(request: NextRequest) {
     await recordSecurityEvent("reauth.fail", eventMeta(request, account.id));
     if (result.reason === "password") {
       // A wrong password here is a guess at the same password as sign-in, and
-      // counts on the same shared budget (#392).
-      const global = chargeWrongPassword();
-      if (!global.allowed) {
-        return NextResponse.json(
-          { error: "Too many attempts. Try again later." },
-          { status: 429, headers: { "Retry-After": String(global.retryAfterSeconds) } }
-        );
-      }
+      // counts on the same budgets (#392, #423).
+      const refused = await refuseWrongPassword(request, account.id);
+      if (refused) return refused;
     } else if (chargeWrongCode()) {
       notifySecurityEvent(await recordSecurityEvent("signin.locked", eventMeta(request, account.id), CODES_LOCKED));
     }

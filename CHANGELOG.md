@@ -33,6 +33,7 @@ and a new theme can start from a blank one.
 - **Security notifications can't be sent elsewhere on a session alone**: changing the address, credentials or recipient of a channel that carries them, or having its quiet hours hold them, asks you to confirm it's you. A changed channel is announced where it went before.
 - **A signed-in member's status feed is never kept by a shared cache**, as an admin's wasn't: it can list apps shared with them.
 - **A card with nothing on it for someone doesn't name its group**: its title and group were in the page of people who can't see any of its apps or bookmarks.
+- **Wrong passwords count for the account wherever they're typed**: changing the password and confirming it's you count them as signing in does, and say so on your Security channels when an account's run out.
 
 ## [3.9.0-rc.1] - 2026-12-26
 

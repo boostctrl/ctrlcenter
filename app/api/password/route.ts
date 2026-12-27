@@ -14,8 +14,9 @@ import { revokeSessions } from "@/lib/sessions";
 import { revokeInvites, revokeInvitesBy } from "@/lib/invites";
 import { requireRecentAuth } from "@/lib/reauth";
 import { clientKey, pruneRateLimit, rateLimit, refundRateLimit } from "@/lib/rate-limit";
-import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS, chargeWrongPassword } from "@/lib/login-throttle";
+import { PER_CLIENT_MAX_ATTEMPTS, WINDOW_MS } from "@/lib/login-throttle";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
+import { refuseWrongPassword } from "@/lib/wrong-password";
 import { notifySecurityEvent } from "@/lib/security-alerts";
 
 // Admin-only (gated by the proxy matcher and re-checked here). Changing the
@@ -65,14 +66,9 @@ export async function POST(request: NextRequest) {
   if (!ok) {
     await recordSecurityEvent("password.fail", eventMeta(request, account.id));
     // A guess at the same password as sign-in and the confirmation, on the
-    // budget they share (#392).
-    const global = chargeWrongPassword();
-    if (!global.allowed) {
-      return NextResponse.json(
-        { error: "Too many attempts. Try again later." },
-        { status: 429, headers: { "Retry-After": String(global.retryAfterSeconds) } }
-      );
-    }
+    // budgets they share (#392, #423).
+    const refused = await refuseWrongPassword(request, account.id);
+    if (refused) return refused;
     return NextResponse.json(
       { error: "Current password is incorrect" },
       { status: 403 }
