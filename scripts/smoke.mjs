@@ -359,6 +359,10 @@ async function publicPages(scheme, run) {
       const wall = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, timezoneId: zone });
       try {
         await run(wall, "/b/hall?kiosk", `b-hall-kiosk-${when === "day" ? "" : "night-"}${scheme}`, async (page) => {
+          // Measured first, so the audit waits out the foot's fade in: once
+          // the view was marked after the wait for motion, the audit read
+          // Hold part-way in, at 2.55:1.
+          await page.locator(".ambient[data-ambient-ready]").waitFor({ timeout: 10_000 });
           const line = page.locator("[data-kiosk-night]");
           if (when === "day") {
             if (await line.count()) failures.push(`/b/hall?kiosk at ${zone}: by day, it says "${await line.textContent()}"`);
