@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { accessOf, changeInWords, reachOf, signedInAccess, setMediaWho, setsOf } from "./permissions";
+import { accessOf, changeInWords, keepMediaWho, reachOf, signedInAccess, setMediaWho, setsOf, withMediaWho } from "./permissions";
 import { PERMISSIONS, permissionsUpdateSchema, readPermissions, unreadPermissions, type PermissionSets } from "./schema/permissions";
 import { configReadSchema, importListError } from "./schema";
 import { removeGroup, renameGroup, accountGroups } from "./account-groups";
@@ -190,6 +190,19 @@ describe("the Media page's setting, in step with the sets", () => {
     expect(text).toMatch(/everyone: \[ ?counts, helth ?\]/);
     expect(text).toMatch(/Not a name: \[ ?health ?\]/);
     expect((await config.readConfigInternal()).auth.permissions).toEqual({ everyone: ["counts"], groups: { kids: ["health"] } });
+  });
+
+  it("an admin's page changes the sets it holds as the server does", () => {
+    for (const permissions of [undefined, { everyone: ["counts"], members: [] }, { everyone: ["mediaPage"], members: [] }, { members: [] }] as (PermissionSets | undefined)[]) {
+      const c = configReadSchema.parse({ auth: permissions ? { permissions } : {} });
+      keepMediaWho(c);
+      const was = c.settings.media.who;
+      const who = was === "everyone" ? "members" : "everyone";
+      const held = setsOf(c);
+      setMediaWho(c, who);
+      expect(withMediaWho(held, who)).toEqual(setsOf(c));
+      expect(withMediaWho(held, was)).toBe(held);
+    }
   });
 
   it("setMediaWho with no sets changes the setting alone", async () => {

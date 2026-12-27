@@ -15,7 +15,7 @@ import {
 } from "@/lib/schema";
 import { resolveThemeGallery, type ThemePack } from "@/lib/theme";
 import { isOverview, type Overview } from "@/lib/admin-overview";
-import type { ResolvedSets } from "@/lib/permissions";
+import { withMediaWho, type ResolvedSets } from "@/lib/permissions";
 import { useShowSiteLook } from "../PrefsProvider";
 import { siteLookOf } from "../prefs/siteLook";
 import { siteBarOf, type SiteBarSettings } from "../site-bar/stored";
@@ -79,10 +79,12 @@ export type AdminState = {
   refreshOverview: () => void;
   // The site bar as it's stored, for the one over these pages (#1269).
   siteBar: SiteBarSettings;
-  // What each permission set gives (#1183), and the sets just stored, which
-  // the Media page's own setting goes by.
+  // What each permission set gives (#1183): with the sets just stored, which
+  // the Media page's own setting goes by, and as Accounts & groups last read
+  // them, a group removed there gone from them.
   permissions: ResolvedSets | null;
   adoptPermissions: (sets: ResolvedSets) => void;
+  readPermissions: (sets: ResolvedSets) => void;
   // What the open in-place editor has to say about leaving the page (#585):
   // set by the page that holds one, asked by the frame before a link is
   // followed. See useLeaveGuard.
@@ -214,8 +216,17 @@ function AdminData({ initial, rereading, children }: { initial: AdminInitial; re
   );
   const refreshOverview = useCallback(() => void readOverview(), [readOverview]);
 
-  const [permissions, setPermissions] = useState(initial.permissions ?? null);
+  const [stored, setPermissions] = useState(initial.permissions ?? null);
   const { adoptMediaWho } = draft;
+  // The Media page's setting, chosen on General, changes the sets too, on
+  // the server as here.
+  const mediaWho = draft.settings.media.who;
+  const [lastWho, setLastWho] = useState(mediaWho);
+  if (lastWho !== mediaWho) {
+    setLastWho(mediaWho);
+    setPermissions((sets) => sets && withMediaWho(sets, mediaWho));
+  }
+  const permissions = useMemo(() => stored && withMediaWho(stored, mediaWho), [stored, mediaWho]);
   const adoptPermissions = useCallback(
     (sets: ResolvedSets) => {
       setPermissions(sets);
@@ -243,6 +254,7 @@ function AdminData({ initial, rereading, children }: { initial: AdminInitial; re
         siteBar: bar.siteBar,
         permissions,
         adoptPermissions,
+        readPermissions: setPermissions,
         leaveGuardRef,
         rereading,
       }}

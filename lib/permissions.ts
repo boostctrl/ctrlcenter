@@ -102,6 +102,16 @@ export function setMediaWho(config: Pick<Config, "auth" | "settings">, who: "mem
   config.auth = { ...config.auth, permissions: next };
 }
 
+// The same change to the sets as an admin's page holds them.
+export function withMediaWho(sets: ResolvedSets, who: "members" | "everyone"): ResolvedSets {
+  if (sets.everyone.includes("mediaPage") === (who === "everyone")) return sets;
+  return {
+    ...sets,
+    everyone: changed(sets.everyone, who === "everyone" ? { give: ["mediaPage"] } : { take: ["mediaPage"] }),
+    members: changed(sets.members, { give: ["mediaPage"] }),
+  };
+}
+
 // An admin's change to the sets as they stand. Members' is written with
 // Everyone's: what everyone loses, members had too, and keep. A group left
 // with nothing has no set.

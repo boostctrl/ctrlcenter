@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ResolvedSets } from "@/lib/permissions";
 import { configSchema, integrationSchema, type AppItem, type Integration } from "@/lib/schema";
 
 vi.mock("@/components/PrefsProvider", async (original) => ({
@@ -20,6 +21,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 const { default: AdminShell } = await import("./AdminShell");
+const { useAdmin } = await import("./AdminContext");
 const { useStoredSiteBar } = await import("../site-bar/stored");
 const { default: AppsPage } = await import("./pages/AppsPage");
 const { default: BookmarksPage } = await import("./pages/BookmarksPage");
@@ -39,7 +41,7 @@ const saved: AppItem = configSchema.parse({ apps: [{ id: "a1", name: "Jellyfin",
 const qb = (patch: Partial<Integration> = {}) =>
   integrationSchema.parse({ id: "qb", type: "qbittorrent", url: "http://q", username: "u", password: "p", ...patch });
 
-function admin({ twoFactorEnabled = false, siteBar = undefined as ReactNode, integrations = [] as Integration[], me = undefined as { twoFactor: boolean; passkeys: number; twoFactorRequired: boolean } | undefined } = {}) {
+function admin({ twoFactorEnabled = false, siteBar = undefined as ReactNode, integrations = [] as Integration[], me = undefined as { twoFactor: boolean; passkeys: number; twoFactorRequired: boolean } | undefined, permissions = undefined as ResolvedSets | undefined } = {}) {
   const frame = (page: ReactNode) => (
     <AdminShell
       initial={{
@@ -53,6 +55,7 @@ function admin({ twoFactorEnabled = false, siteBar = undefined as ReactNode, int
         themes: [],
         twoFactorEnabled,
         me,
+        permissions,
       }}
       account={{ id: "admin", name: "Admin" }}
       siteBar={siteBar}
@@ -195,6 +198,35 @@ describe("what the admin pages share (#317, #584)", () => {
 // when the frame loads. It is changed on the account page (#578), outside
 // the frame, so the frame holds no control for it: Integrations reads it,
 // and Security points to the account page.
+// The review of #1183: the boards list went on saying who got a card before.
+describe("the permission sets the admin pages go by", () => {
+  it("follow the Media page's own setting, and what Accounts & groups last read", async () => {
+    const user = userEvent.setup();
+    const base = { everyone: ["counts" as const], members: ["counts" as const] };
+    const Sets = () => {
+      const { permissions, readPermissions, draft } = useAdmin();
+      const who = (to: "everyone" | "members") => () => draft.setSettings((s) => ({ ...s, media: { ...s.media, who: to } }));
+      return (
+        <>
+          <output>{JSON.stringify(permissions)}</output>
+          <button onClick={who("everyone")}>everyone</button>
+          <button onClick={who("members")}>members</button>
+          <button onClick={() => readPermissions({ ...base, groups: {} })}>ops removed</button>
+        </>
+      );
+    };
+    admin({ permissions: { ...base, groups: { ops: ["counts", "playing"] } } }).open(<Sets />);
+    const sets = () => JSON.parse(document.querySelector("output")!.textContent!);
+    await user.click(screen.getByRole("button", { name: "everyone" }));
+    expect(sets()).toEqual({ everyone: ["counts", "mediaPage"], members: ["counts", "mediaPage"], groups: { ops: ["counts", "playing"] } });
+    // Back to Members, who have it then, as the server gives it them.
+    await user.click(screen.getByRole("button", { name: "members" }));
+    expect(sets()).toMatchObject({ everyone: ["counts"], members: ["counts", "mediaPage"] });
+    await user.click(screen.getByRole("button", { name: "ops removed" }));
+    expect(sets()).toEqual({ ...base, groups: {} });
+  });
+});
+
 describe("two-factor authentication and the admin (#384, #578)", () => {
   it("unlocks the actions opt-in on Integrations when it is on", async () => {
     const user = userEvent.setup();

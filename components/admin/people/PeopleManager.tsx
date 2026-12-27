@@ -86,7 +86,7 @@ export default function PeopleManager({
   const confirm = useConfirm();
   const router = useRouter();
   const seenSource = useSeenSource();
-  const { leaveGuardRef, adoptPermissions, draft: site } = useAdmin();
+  const { leaveGuardRef, adoptPermissions, readPermissions, draft: site } = useAdmin();
   // View as from a row's menu (#786): away from the page as a link would
   // go, past the open editor's leave guard (#585).
   const follow = (href: string) => {
@@ -127,11 +127,13 @@ export default function PeopleManager({
       toast("Couldn't load the accounts", "error");
       return;
     }
-    setListing((await res.json()) as Listing);
+    const read = (await res.json()) as Listing;
+    setListing(read);
+    readPermissions(read.permissions);
     setNow(Date.now());
     // The audience pickers elsewhere read the same list.
     forgetAccounts();
-  }, [toast]);
+  }, [toast, readPermissions]);
   const loadDetail = useCallback(async () => {
     const [s, t] = await Promise.all([fetch("/api/sessions").catch(() => null), fetch("/api/tokens?all=1").catch(() => null)]);
     const sessions = s?.ok ? (((await s.json().catch(() => null)) as { sessions?: SessionRow[] } | null)?.sessions ?? []) : [];
