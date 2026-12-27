@@ -640,3 +640,27 @@ describe("loadHomeData: apps and bookmarks", () => {
     expect((await as(true)).apps).toEqual(apps);
   });
 });
+
+describe("loadHomeData: a card with nothing on it for the viewer", () => {
+  it("doesn't name its group, tag or title", async () => {
+    const { appItemSchema } = await import("@/lib/schema");
+    const { readConfigInternal } = await import("@/lib/config");
+    const { settings } = await readConfigInternal();
+    const instances = [
+      { ...newInstance("apps", "a"), title: "Therapy", filter: { group: "therapy", tag: "clinic", private: "any" as const } },
+      { ...newInstance("bookmarks", "b"), title: "Therapy links", filter: { group: "therapy" } },
+      { ...newInstance("status", "s"), title: "Therapy status", filter: { group: "therapy", tag: "", apps: [] } },
+      { ...newInstance("apps", "m"), title: "Media", filter: { group: "media", tag: "", private: "any" as const } },
+    ] as WidgetInstance[];
+    // Theirs is one public app, and it's in none of the three.
+    const apps = [appItemSchema.parse({ id: "x", name: "Jellyfin", url: "https://x.example", group: "media" })];
+    const as = (isAdmin: boolean) => loadHomeData({ settings, instances, apps, bookmarks: [], groups: [], widgets: [], isAdmin, now: new Date() });
+    const data = await as(false);
+    expect(JSON.stringify([data.instances, data.labels, data.names])).not.toMatch(/therapy|clinic/i);
+    expect(data.instances.m).toMatchObject({ title: "Media", filter: { group: "media" } });
+    // And it still shows nothing, rather than everything.
+    const { appMatches } = await import("@/lib/groups");
+    expect(apps.some((a) => appMatches(a, (data.instances.a as InstanceOf<"apps">).filter))).toBe(false);
+    expect((await as(true)).instances.a).toMatchObject({ title: "Therapy" });
+  });
+});

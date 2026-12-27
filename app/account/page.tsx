@@ -17,6 +17,7 @@ import { readMemberNotifications } from "@/lib/member-notifications";
 import { chosenZone, emailOffered, emailView } from "@/lib/member-email";
 import type { NotificationChoices } from "@/components/account/NotificationsSection";
 import { WIDGET_LABELS } from "@/lib/layout";
+import { hasSomeOf } from "@/lib/board-rows";
 import { myBoardChoices, shownOn } from "@/lib/my-board";
 import { namesOfShown } from "@/lib/widgets/names";
 
@@ -74,11 +75,14 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   // was too), so each goes by what its card is headed: an integration's by
   // its integration ("Plex", not "Integration 2"), a calendar's "Upcoming"
   // (#1220).
-  const onShow = new Set(boards.flatMap((b) => shownOn(b, config, config.apps, who)).map((w) => w.id));
+  // One with nothing on it for them isn't named either: its title can be that
+  // of a group they see nothing of.
+  const forThem = (w: { id: string }) => hasSomeOf(config.widgets.find((x) => x.id === w.id)!, config.apps, config.bookmarks);
+  const onShow = new Set(boards.flatMap((b) => shownOn(b, config, config.apps, who).filter(forThem)).map((w) => w.id));
   const names = await namesOfShown(config.widgets.filter((w) => onShow.has(w.id)));
   const groups = new Map<string, string>();
   for (const b of boards) {
-    for (const w of shownOn(b, config, config.apps, who)) {
+    for (const w of shownOn(b, config, config.apps, who).filter(forThem)) {
       const i = config.widgets.find((x) => x.id === w.id);
       if (i?.type === "apps" && !groups.has(i.id)) groups.set(i.id, i.title.trim() || "Applications");
     }
@@ -120,7 +124,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             id: b.id,
             name: boardName(b),
             // What it may hide there when it's the board its / opens (#716).
-            cards: shownOn(b, config, config.apps, who)
+            cards: shownOn(b, config, config.apps, who).filter(forThem)
               .filter((w) => w.type !== "apps")
               .map((w) => ({ id: w.id, name: names[w.id] ?? WIDGET_LABELS[w.type] })),
           }))}
@@ -128,7 +132,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           notifications={notifications}
           widgets={
             account
-              ? myBoardChoices(config, viewer, config.apps, who).map((w) => ({ id: w.id, name: names[w.id] ?? w.id }))
+              ? myBoardChoices(config, viewer, config.apps, who).filter(forThem).map((w) => ({ id: w.id, name: names[w.id] ?? w.id }))
               : []
           }
           theme={{

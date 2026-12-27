@@ -72,6 +72,17 @@ export function publicInstance(w: WidgetInstance): PublicInstance {
   return Object.fromEntries(Object.entries(w).filter(([k]) => keep.has(k))) as PublicInstance;
 }
 
+// A card with nothing on it for this viewer (hasSomeOf) still has a title, and
+// the group or tag it keeps to, which would name what they can't see: a group
+// of private apps alone, say. It's sent as a card of nothing in particular: no
+// group's id has a space in it.
+const NO_GROUP = " ";
+export function withoutNames(w: WidgetInstance): WidgetInstance {
+  if (w.type === "apps") return { ...w, title: "", filter: { ...w.filter, group: NO_GROUP, tag: "" } };
+  if (w.type === "bookmarks") return { ...w, title: "", filter: { ...w.filter, group: NO_GROUP } };
+  return w.type === "status" ? { ...w, title: "" } : w;
+}
+
 // An app and a bookmark as anyone but an admin's page carries them: what
 // their cards draw and are filtered by. How an app is checked (its keyword,
 // the name a DNS check asks for, its port) and who else it's shared with stay

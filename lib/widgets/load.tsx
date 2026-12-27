@@ -31,6 +31,7 @@ import { integrationTiles, tileShownTo, type IntegrationTile, type Who } from ".
 import Complication from "@/components/monitor/Complication";
 import { integrationLabels } from "../services/ids";
 import { getApiView, type ApiResult } from "../api-widget";
+import { hasSomeOf } from "../board-rows";
 import { statusMatches } from "../groups";
 import {
   feedUrls,
@@ -47,7 +48,7 @@ import { readMediaCard, type MediaRow } from "../media";
 import { MEDIA_CARD_TYPES, mediaCardAudiences, mediaCardShownTo, type MediaCardType } from "../media-access";
 import type { HomeData } from "./data";
 import { cardNames, instanceLabels } from "./labels";
-import { publicApp, publicBookmark, publicInstance } from "./public";
+import { publicApp, publicBookmark, publicInstance, withoutNames } from "./public";
 import { within } from "../within";
 import { isValidTimeZone } from "../datetime";
 import type { Viewing } from "../visibility";
@@ -535,6 +536,8 @@ export function statusAppsOf(instances: readonly WidgetInstance[], apps: AppItem
 
 export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
   const { settings, apps, bookmarks, instances, now } = ctx;
+  // The cards by what they may be called on this page (lib/widgets/public.ts).
+  const named = ctx.isAdmin ? instances : instances.map((w) => (hasSomeOf(w, apps, bookmarks) ? w : withoutNames(w)));
   // Server-computed seeds (admin default tz/location) so the SSR'd widgets
   // have real content before the client applies the visitor's prefs.
   const timeZone = settings.timezone || "UTC";
@@ -558,8 +561,8 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
     // settings behind it: a calendar's address, feed URLs, disk paths, an API
     // widget's request (#302). The loaders below read ctx.instances, so the
     // fetches still have them.
-    instances: Object.fromEntries(instances.map((i) => [i.id, ctx.isAdmin ? i : publicInstance(i)])),
-    labels: instanceLabels(instances),
+    instances: Object.fromEntries(named.map((i) => [i.id, ctx.isAdmin ? i : publicInstance(i)])),
+    labels: instanceLabels(named),
     names: {},
     nodes: {},
     systemStats: {},
@@ -583,9 +586,9 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
     }
   }
   // Two tiles of one integration are numbered in the editor, as the rest are.
-  base.labels = instanceLabels(instances, Object.fromEntries(instances.flatMap((w) => (w.type === "integration" && tiles[w.id] ? [[w.integration, tiles[w.id]]] : []))));
+  base.labels = instanceLabels(named, Object.fromEntries(instances.flatMap((w) => (w.type === "integration" && tiles[w.id] ? [[w.integration, tiles[w.id]]] : []))));
   // Once the feeds are read, whose own titles head a card without one.
-  base.names = cardNames(instances, {
+  base.names = cardNames(named, {
     weather: settings.weather.enabled,
     holidays: settings.calendarPage.holidays !== "",
     tile: (w) => tiles[w.id],
