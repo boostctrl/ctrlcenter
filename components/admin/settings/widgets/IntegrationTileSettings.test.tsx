@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { newInstance, type InstanceOf } from "@/lib/schema";
+import type { ResolvedSets } from "@/lib/permissions";
 import IntegrationTileSettings from "./IntegrationTileSettings";
+import { tileWords } from "./tileWords";
 
 const tile = (integration: string, visibility: InstanceOf<"integration">["visibility"]): InstanceOf<"integration"> => ({
   ...newInstance("integration", "tile-1"),
@@ -95,5 +97,18 @@ describe("an integration tile's editor", () => {
         "Everyone gets this tile, each at their level: a visitor counts and states only — no names, titles, hosts or errors; anyone signed in what's playing, how many streams and whether they're transcoding, never who's watching or the server's name; an admin all of it."
       )
     ).toBeTruthy();
+  });
+
+  // #1183: what each sees is the admin's to change, and the words follow.
+  it("says what each gets by the permission sets", () => {
+    const words = (visibility: "members" | "public", sets: Partial<ResolvedSets>) =>
+      tileWords(visibility, { label: "Plex", plays: true }, { everyone: [], members: [], groups: {}, ...sets });
+    expect(words("public", { everyone: ["counts"], members: ["counts", "playing"] })).toMatch(/^Everyone gets this tile, each at their level: a visitor counts and states only — .*; anyone signed in what's playing,/);
+    expect(words("public", { everyone: ["counts"], members: ["counts"] })).toBe("Everyone gets this tile: counts and states only — no names, titles, hosts or errors. An admin sees all of it.");
+    expect(words("public", { members: ["counts", "health"] })).toBe(
+      "Anyone signed in gets this tile: counts and states, and how many things are worth a look, naming none. An admin sees all of it; a visitor doesn't get it, as only members have Counts and states."
+    );
+    expect(words("members", { members: ["playing"], groups: { ops: ["counts"] } })).toBe("Only admins and the groups with Counts and states get this tile: members don't have it.");
+    expect(words("public", { members: ["playing"] })).toBe("Only admins get this tile for now: nobody else has Counts and states.");
   });
 });

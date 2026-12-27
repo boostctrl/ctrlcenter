@@ -7,7 +7,7 @@ import { useConfirm } from "../Confirm";
 import { useToast } from "../Toast";
 import { fetchWithReauth } from "../reauth";
 import { TextField } from "../ui";
-import { besides } from "./PermissionsPanel";
+import { alsoSees } from "./permissionsView";
 import { groupRemovalEffects, plural, sharedText, type GroupUsage, type Listing } from "./peopleView";
 
 // The groups (#505): who is in each and what is shared with it, with
@@ -71,9 +71,14 @@ export default function GroupsPanel({ listing, adding, onAdded, reload }: { list
     }
     setBusy(false);
     if (res.status === 409) {
+      const sees = alsoSees(listing.permissions, from);
       const merge = await confirm({
         title: `Merge ${from} into ${to}?`,
-        message: `There's already a group called ${to}. Everyone in ${from} joins it, and everything shared with ${from} is shared with ${to}.`,
+        // Not what it sees besides (#1183), which would give the others in
+        // `to` what nobody chose for them.
+        message: `There's already a group called ${to}. Everyone in ${from} joins it, and everything shared with ${from} is shared with ${to}.${
+          sees ? ` It doesn't give ${to} what ${from} also sees (${sees}): tick that under Permissions if they should have it.` : ""
+        }`,
         confirmLabel: "Merge",
       });
       if (!merge) return;
@@ -90,7 +95,7 @@ export default function GroupsPanel({ listing, adding, onAdded, reload }: { list
   }
 
   async function remove(g: GroupUsage) {
-    const ok = await confirm({ title: `Remove the group ${g.id}?`, message: groupRemovalEffects(g), confirmLabel: "Remove", danger: true });
+    const ok = await confirm({ title: `Remove the group ${g.id}?`, message: groupRemovalEffects(g, alsoSees(listing.permissions, g.id)), confirmLabel: "Remove", danger: true });
     if (!ok) return;
     await act("remove the group", () => fetchWithReauth(`/api/account-groups/${g.id}`, { method: "DELETE" }), `Removed the group ${g.id}`);
   }
@@ -125,32 +130,34 @@ export default function GroupsPanel({ listing, adding, onAdded, reload }: { list
       )}
       {listing.groupUsage.map((g) => {
         const shared = sharedText(g);
-        const sees = besides(listing.permissions, g.id);
+        const sees = alsoSees(listing.permissions, g.id);
         return (
           <div key={g.id} data-group={g.id} className="flex flex-col gap-2 rounded-xl px-3 py-2.5 hover:bg-fg/[0.04]">
             <div className="flex flex-wrap items-center gap-3">
               <span className="min-w-0 flex-1 basis-56">
-                <span className="block font-mono font-medium">{g.id}</span>
+                <span className="block font-mono font-medium [overflow-wrap:anywhere]">{g.id}</span>
                 <span className="block text-xs text-ink-50">
                   {g.members.length > 0 ? `${plural(g.members.length, "member")}: ${g.members.map((m) => names.get(m) ?? m).join(", ")}` : "No members"}
                   {" · "}
                   {shared ? `Shared with it: ${shared}` : "Nothing shared with it yet"}
-                  {sees && ` · Sees besides: ${sees}`}
+                  {sees && ` · Also sees: ${sees}`}
                 </span>
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setRenaming(g.id);
-                  setGroupName(g.id);
-                }}
-                className={buttonClasses("ghost", "sm")}
-              >
-                Rename <span className="sr-only">{g.id}</span>
-              </button>
-              <button type="button" disabled={busy} onClick={() => void remove(g)} className={buttonClasses("danger", "sm")}>
-                Remove <span className="sr-only">{g.id}</span>
-              </button>
+              <span className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRenaming(g.id);
+                    setGroupName(g.id);
+                  }}
+                  className={buttonClasses("ghost", "sm")}
+                >
+                  Rename <span className="sr-only">{g.id}</span>
+                </button>
+                <button type="button" disabled={busy} onClick={() => void remove(g)} className={buttonClasses("danger", "sm")}>
+                  Remove <span className="sr-only">{g.id}</span>
+                </button>
+              </span>
             </div>
             {renaming === g.id && (
               <form onSubmit={rename} className="flex flex-wrap items-end gap-2">

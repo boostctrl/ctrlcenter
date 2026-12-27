@@ -73,13 +73,21 @@ export function unreadPermissions(v: unknown): Unread[] {
   return out;
 }
 
-// What the admin sends (PUT /api/permissions): strict, so a name that isn't
-// one is refused rather than dropped. Each set sent replaces what was there,
-// a group's one by one; null takes a group's set away.
-const setInput = z.array(z.enum(PERMISSIONS)).transform(inOrder);
+// What the admin sends (PATCH /api/permissions): what to give and what to
+// take, set by set, so a page opened before another admin's change doesn't
+// put back what they took. Strict, so a name that isn't one is refused
+// rather than dropped.
+const names = z.array(z.enum(PERMISSIONS)).transform(inOrder);
+const change = z
+  .strictObject({ give: names.optional(), take: names.optional() })
+  .refine((c) => (c.give?.length ?? 0) + (c.take?.length ?? 0) > 0, "Say what to give or take");
+export type SetChange = z.infer<typeof change>;
 export const permissionsUpdateSchema = z.strictObject({
-  everyone: setInput.optional(),
-  members: setInput.optional(),
-  groups: z.record(z.string().regex(USER_ID_PATTERN, "Not a group name"), z.union([z.enum(GROUP_SETS), setInput, z.null()])).optional(),
+  everyone: change.optional(),
+  members: change.optional(),
+  groups: z.record(z.string().regex(USER_ID_PATTERN, "Not a group name"), change).optional(),
 });
 export type PermissionsUpdate = z.infer<typeof permissionsUpdateSchema>;
+
+export const changed = (set: readonly Permission[], { give = [], take = [] }: SetChange): Permission[] =>
+  inOrder([...set.filter((p) => !take.includes(p)), ...give]);

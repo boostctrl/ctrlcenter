@@ -188,6 +188,14 @@ describe("what the board's settings say it shows (#847)", () => {
     expect(plan.leavesOut[0].why).toBe("Only those signed in see it, and a kiosk is signed out. Set it to Everyone to show its counts there.");
   });
 
+  // #1183: one for everyone takes Counts and states to see.
+  it("leaves out a service's tile when visitors don't have its counts", () => {
+    const media: WidgetInstance[] = [{ ...newInstance("integration", "media"), integration: "plex", visibility: "public" as const }];
+    const why = (counts?: boolean) => ambientPlan([{ id: "media", type: "integration", hidden: false }], media, instanceLabels(media), { weather: true, status: [], counts }).leavesOut.map((o) => o.why);
+    expect(why(false)).toEqual(["Visitors don't have Counts and states, under Permissions, and a kiosk is signed out."]);
+    expect([why(true), why()]).toEqual([[], []]);
+  });
+
   // The review of #892: two tiles of one integration both read "Sonarr 4K."
   it("tells apart two tiles of one integration, and a tile from a card titled as its service is", () => {
     const twice: WidgetInstance[] = [

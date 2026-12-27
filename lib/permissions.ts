@@ -9,10 +9,21 @@
 // setting (lib/visibility.ts). The set says what they see on it, and which
 // pages they can open. This is the one place that works a viewer's out.
 import type { Config } from "./schema";
-import { PERMISSIONS, inOrder, type GroupSet, type Permission, type PermissionsUpdate, type PermissionSets } from "./schema/permissions";
+import { PERMISSIONS, changed, inOrder, type GroupSet, type Permission, type PermissionsUpdate, type PermissionSets, type SetChange } from "./schema/permissions";
 import { whoOf, type Viewing, type Who } from "./visibility";
 
 export type { Permission };
+
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  counts: "Counts and states",
+  calendarPage: "Calendar page",
+  readingPage: "Reading page",
+  mediaPage: "Media page",
+  playing: "What’s playing",
+  // Not "Problems": some tiles, such as Proxmox's, count theirs among their
+  // counts, for anyone who has those.
+  health: "Health",
+};
 
 // What someone looking may see: who they are, for an item's own audience,
 // and what their set gives.
@@ -34,6 +45,21 @@ export function setsOf({ auth, settings }: Source): ResolvedSets {
   return { everyone, members: inOrder([...everyone, ...(sets.members ?? DEFAULT_MEMBERS)]), groups: sets.groups ?? {} };
 }
 
+// What a group's set adds of its own. One given Everyone's or Members' by
+// name has nothing they don't have already.
+export const ownSet = (set: GroupSet | undefined): Permission[] => (Array.isArray(set) ? set : []);
+
+// Who has one, at the widest: everyone, members, some of the groups, or the
+// admins alone. For the admin's pages to say who gets what needs it.
+export type Reach = "everyone" | "members" | "groups" | "admins";
+export const reachOf = ({ everyone, members, groups }: ResolvedSets, p: Permission): Reach =>
+  everyone.includes(p) ? "everyone" : members.includes(p) ? "members" : Object.values(groups).some((g) => ownSet(g).includes(p)) ? "groups" : "admins";
+
+// Who gets what's set to `to` and takes a permission to see: the fewer of
+// the two.
+const NARROWEST: readonly Reach[] = ["admins", "groups", "members", "everyone"];
+export const fewer = (to: Reach, has: Reach): Reach => NARROWEST[Math.min(NARROWEST.indexOf(to), NARROWEST.indexOf(has))];
+
 const ALL: ReadonlySet<Permission> = new Set(PERMISSIONS);
 export const ADMIN_ACCESS: Access = { who: "admin", can: ALL };
 
@@ -42,18 +68,17 @@ export function accessOf(source: Source, viewer: Viewing | null): Access {
   if (who === "admin") return ADMIN_ACCESS;
   const { everyone, members, groups } = setsOf(source);
   if (viewer === null) return { who, can: new Set(everyone) };
-  // Someone in several groups has all that any of them gives. A group with
-  // Everyone's set or Members' has nothing they don't have already.
-  const theirs = viewer.account.groups.flatMap((g) => {
-    const set = Object.hasOwn(groups, g) ? groups[g] : [];
-    return typeof set === "string" ? [] : set;
-  });
+  // Someone in several groups has all that any of them gives.
+  const theirs = viewer.account.groups.flatMap((g) => ownSet(Object.hasOwn(groups, g) ? groups[g] : undefined));
   return { who, can: new Set([...members, ...theirs]) };
 }
 
-// Anyone signed in, in no group: whether signing in would show a visitor
-// something.
-export const memberAccess = (source: Source): Access => accessOf(source, { account: { id: "", groups: [] }, isAdmin: false });
+// All that signing in could give a visitor, as a member of whichever group:
+// whether to offer it.
+export function signedInAccess(source: Source): Access {
+  const { members, groups } = setsOf(source);
+  return { who: "member", can: new Set([...members, ...Object.values(groups).flatMap(ownSet)]) };
+}
 
 // `settings.media.who` says whether Everyone's set has the Media page, for
 // 3.9, which has no sets and reads that. Kept so on every read and write; a
@@ -77,16 +102,33 @@ export function setMediaWho(config: Pick<Config, "auth" | "settings">, who: "mem
   config.auth = { ...config.auth, permissions: next };
 }
 
-// An admin's change to the sets: each one sent replaces what was there.
-export function changeSets(config: Pick<Config, "auth" | "settings">, { everyone, members, groups }: PermissionsUpdate): void {
+// An admin's change to the sets as they stand. Members' is written with
+// Everyone's: what everyone loses, members had too, and keep. A group left
+// with nothing has no set.
+export function changeSets(config: Pick<Config, "auth" | "settings">, { everyone, members, groups = {} }: PermissionsUpdate): void {
+  const now = setsOf(config);
   const next: PermissionSets = { ...config.auth.permissions };
-  if (everyone) next.everyone = everyone;
-  if (members) next.members = members;
-  if (groups) {
-    const kept = Object.entries({ ...next.groups, ...groups }).filter((e): e is [string, GroupSet] => e[1] !== null);
-    if (kept.length > 0) next.groups = Object.fromEntries(kept);
-    else delete next.groups;
+  if (everyone) next.everyone = changed(now.everyone, everyone);
+  if (everyone || members) next.members = changed(now.members, members ?? {});
+  const sets = { ...now.groups };
+  for (const [g, c] of Object.entries(groups)) {
+    const set = changed(ownSet(Object.hasOwn(sets, g) ? sets[g] : undefined), c);
+    if (set.length > 0) sets[g] = set;
+    else delete sets[g];
   }
+  if (Object.keys(sets).length > 0) next.groups = sets;
+  else delete next.groups;
   config.auth = { ...config.auth, permissions: next };
   keepMediaWho(config);
+}
+
+// What a change did, for the security log: "everyone got Health and lost
+// Reading page; the group ops lost What's playing".
+export function changeInWords({ everyone, members, groups = {} }: PermissionsUpdate): string {
+  const list = (set: readonly Permission[] = []) => set.map((p) => PERMISSION_LABELS[p]).join(", ");
+  const one = (who: string, c: SetChange | undefined) => {
+    const did = [c?.give?.length ? `got ${list(c.give)}` : null, c?.take?.length ? `lost ${list(c.take)}` : null].filter(Boolean);
+    return did.length > 0 ? [`${who} ${did.join(" and ")}`] : [];
+  };
+  return [...one("everyone", everyone), ...one("members", members), ...Object.entries(groups).flatMap(([g, c]) => one(`the group ${g}`, c))].join("; ");
 }

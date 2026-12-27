@@ -116,7 +116,7 @@ export async function MediaRoutePage({ pub, bar }: { pub: PublicConfig; bar: Rea
   const { settings, integrations } = await readConfigInternal();
   const open = canSeeMedia(settings.media, pub.access);
   if (!pub.isAdmin && !mediaOpenTo(settings.media, pub.access, integrations)) {
-    if (pub.viewer === null && mediaOpenTo(settings.media, pub.memberAccess, integrations)) redirect(`/login?next=${encodeURIComponent("/media")}`);
+    if (pub.viewer === null && mediaOpenTo(settings.media, pub.signedInAccess, integrations)) redirect(`/login?next=${encodeURIComponent("/media")}`);
     notFound();
   }
   // An admin's page says which integration failed, and why; under View as,

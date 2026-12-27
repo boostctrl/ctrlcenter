@@ -46,7 +46,8 @@ export const SECURITY_EVENT_KINDS = [
   "password.reset",
   // A group added, renamed or removed (#505); `detail` says which.
   "group.changed",
-  // What a permission set gives, changed (#1183); `detail` says whose.
+  // What a permission set gives, changed (#1183); `detail` says whose, and
+  // what they got or lost.
   "permissions.changed",
   // The key the stored credentials are encrypted with, replaced (#370).
   "key.rotated",

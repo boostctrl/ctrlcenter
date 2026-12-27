@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRovingFocus } from "@/components/useRovingFocus";
 import { buttonClasses } from "@/lib/buttons";
 import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
 import { relativeTime, timeUntil } from "@/components/StatusTimeline";
@@ -19,8 +20,8 @@ import RowMenu from "../editor/RowMenu";
 import { editInAddress, useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
 import GroupsPanel from "./GroupsPanel";
-import PermissionsPanel from "./PermissionsPanel";
-import { changeOf, rebased, type SetsDraft, type SetsEdit } from "./permissionsView";
+import PermissionsPanel, { Held } from "./PermissionsPanel";
+import { changeOf, comesTo, rebased, type SetsDraft, type SetsEdit } from "./permissionsView";
 import { useAdmin } from "../AdminContext";
 import WhatTheySeeSection, { seesSummary, useSeenSource } from "./WhatTheySee";
 import { replaceAddress } from "@/lib/replace-address";
@@ -85,7 +86,7 @@ export default function PeopleManager({
   const confirm = useConfirm();
   const router = useRouter();
   const seenSource = useSeenSource();
-  const { leaveGuardRef, adoptPermissions } = useAdmin();
+  const { leaveGuardRef, adoptPermissions, draft: site } = useAdmin();
   // View as from a row's menu (#786): away from the page as a link would
   // go, past the open editor's leave guard (#585).
   const follow = (href: string) => {
@@ -275,7 +276,7 @@ export default function PeopleManager({
     const left = listing?.accounts.find((a) => a.id === trying.id);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the editor's own state says when it closed
     setTrying(null);
-    if (left && !asStored(left, trying)) toast(`${accountLabel(left)}'s role and groups are as they were: the change wasn't saved`);
+    if (left && !asStored(left, trying)) toast(`${accountLabel(left)}'s role and groups are as they were: the change wasn't saved`, "error");
   }, [trying, openId, listing, toast, busy]);
 
   // One request that takes effect at once, then the list again.
@@ -323,11 +324,11 @@ export default function PeopleManager({
       }
       return res;
     };
-    await act("save the role and groups", save, `Saved what ${accountLabel(a)} sees`);
+    await act("save the role and groups", save, role === a.role ? `Saved what ${accountLabel(a)} sees` : `${accountLabel(a)} is ${role === "admin" ? "an admin" : "a member"} now`);
   }
   async function saveSets() {
     if (!setsChange) return;
-    const res = await act("save the permissions", () => fetchWithReauth("/api/permissions", { method: "PUT", ...json(setsChange) }), "Saved what people see");
+    const res = await act("save the permissions", () => fetchWithReauth("/api/permissions", { method: "PATCH", ...json(setsChange) }), "Saved what people see");
     // Refused, perhaps for a group another admin removed: read again, so the
     // next Save goes by what's there.
     if (!res) return void load();
@@ -409,7 +410,7 @@ export default function PeopleManager({
   const set = (patch: Partial<NewAccount>) => editor.update((prev) => ({ ...prev, ...patch }));
   // What an account's permission sets give it, in the order the table has.
   const seesOf = (a: { id: string; role: Account["role"]; groups: string[] }): Permission[] =>
-    stored ? inOrder(accessOf({ auth: { permissions: stored }, settings: { media: { who: "members" } } }, { account: a, isAdmin: a.role === "admin" }).can) : [];
+    stored ? comesTo(inOrder(accessOf({ auth: { permissions: stored }, settings: { media: { who: "members" } } }, { account: a, isAdmin: a.role === "admin" }).can)) : [];
 
   // The fields an existing account and a new one share. `choose`: its role
   // or groups, which a new one keeps with the rest and an existing one tries
@@ -784,25 +785,27 @@ export default function PeopleManager({
     );
   }
 
+  const tabs = useRovingFocus({ hint: false });
   const openAccount = openId ? accounts.find((a) => a.id === openId) : undefined;
   const editorNode = target && draft ? (isNew ? renderNew(draft) : openAccount ? renderAccount(openAccount, draft) : null) : null;
 
   return (
     <div className="flex flex-col gap-4">
       <div data-steps-aside className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Accounts, groups or permissions" className="flex flex-wrap gap-1">
+        <div role="tablist" aria-label="Accounts, groups or permissions" {...tabs.props} className="flex flex-wrap gap-1">
           {VIEWS.map((v) => (
             <button
               key={v}
               type="button"
               role="tab"
+              data-rove-item
               aria-selected={view === v}
               onClick={() => show(v)}
               className={`rounded-lg px-3 py-1.5 text-sm transition-colors max-md:min-h-11 pointer-coarse:min-h-11 ${
                 view === v ? "bg-fg/10 font-semibold text-fg" : "text-ink-70 hover:bg-fg/5 hover:text-fg"
               }`}
             >
-              {v === "accounts" ? `Accounts${listing ? ` (${accounts.length})` : ""}` : v === "groups" ? `Groups${listing ? ` (${listing.groupUsage.length})` : ""}` : "Permissions"}
+              {v === "accounts" ? `Accounts${listing ? ` (${accounts.length})` : ""}` : v === "groups" ? `Groups${listing ? ` (${listing.groupUsage.length})` : ""}` : `Permissions${setsChange ? " · not saved" : ""}`}
             </button>
           ))}
         </div>
@@ -843,11 +846,13 @@ export default function PeopleManager({
             <PermissionsPanel
               draft={sets}
               groups={listing.groupUsage}
+              mediaOff={!site.settings.media.enabled}
               changed={setsChange !== null}
               saving={busy}
               onChange={(draft) => setSetsEdit({ from: stored, draft })}
               onSave={() => void saveSets()}
               onPutBack={() => setSetsEdit(null)}
+              onGroups={() => show("groups")}
             />
           ) : (
             <p className="px-2 py-3 text-sm text-ink-70">Loading permissions…</p>
@@ -957,21 +962,38 @@ const Avatar = ({ text }: { text: string }) => (
 
 const asStored = (a: Account, d: Pick<Account, "role" | "groups">) => d.role === a.role && [...d.groups].sort().join() === [...a.groups].sort().join();
 
-// A role or groups being tried (#1195): what they'd be, and the way to keep
-// them or not.
+// A role or groups being tried (#1195): what would change, and the way to
+// keep it or not.
+export function triedWords(a: Pick<Account, "role" | "groups">, role: Account["role"], groups: readonly string[]): string {
+  const joins = groups.filter((g) => !a.groups.includes(g));
+  const leaves = a.groups.filter((g) => !groups.includes(g));
+  return [role === a.role ? null : role === "admin" ? "as an admin" : "as a member", joins.length > 0 ? `in ${joins.join(", ")}` : null, leaves.length > 0 ? `out of ${leaves.join(", ")}` : null]
+    .filter(Boolean)
+    .join(", ");
+}
 function TriedBar({ a, role, groups, busy, onSave, onPutBack }: { a: Account; role: Account["role"]; groups: string[]; busy: boolean; onSave: () => void; onPutBack: () => void }) {
-  const word = (r: Account["role"], g: string[]) => `${r === "admin" ? "an admin" : "a member"}${g.length > 0 ? ` in ${g.join(", ")}` : ", in no group"}`;
+  // Gone once it's pressed: the keyboard stays in the section it was in.
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = bar.current;
+    const pane = el?.closest<HTMLElement>("[data-editor-pane]");
+    return () => {
+      if (!pane || !el?.contains(document.activeElement)) return;
+      pane.tabIndex = -1;
+      pane.focus({ preventScroll: true });
+    };
+  }, []);
   return (
-    <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-fg/15 bg-fg/[0.04] px-3 py-2">
-      <span className="min-w-0 flex-1 basis-56 text-xs text-ink-80">
-        Shown as {word(role, groups)}. Until you save, {accountLabel(a)} is {word(a.role, a.groups)}.
+    <div ref={bar} role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-fg/15 bg-fg/[0.04] px-3 py-2">
+      <span className="min-w-0 flex-1 basis-56 text-xs text-ink-80 [overflow-wrap:anywhere]">
+        Shown {triedWords(a, role, groups)}. Nothing changes for {accountLabel(a)} until you save.
       </span>
-      <button type="button" disabled={busy} onClick={onSave} className={buttonClasses("primary", "sm")}>
+      <Held off={busy} onPress={onSave} primary>
         Save role and groups
-      </button>
-      <button type="button" disabled={busy} onClick={onPutBack} className={buttonClasses("ghost", "sm")}>
+      </Held>
+      <Held off={busy} onPress={onPutBack}>
         Put back
-      </button>
+      </Held>
     </div>
   );
 }

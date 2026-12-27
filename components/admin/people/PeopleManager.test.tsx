@@ -246,7 +246,7 @@ describe("Accounts: an account's editor (#590)", () => {
     expect(within(editor).getByText("Permissions (1 of 6)")).toBeTruthy();
     await tab(/Profile/);
     await user.click(within(editor).getByRole("button", { name: "ops" }));
-    expect(within(editor).getByText("Shown as a member in family, ops. Until you save, Sam is a member in family.")).toBeTruthy();
+    expect(within(editor).getByText("Shown in ops. Nothing changes for Sam until you save.")).toBeTruthy();
     expect(within(editor).queryByText("Changes save as you make them")).toBeNull();
     await tab(/What they see/);
     expect(within(editor).getByText("Counts and states, What’s playing")).toBeTruthy();
@@ -452,6 +452,7 @@ describe("Groups (#505)", () => {
   it("asks before a rename merges two groups", async () => {
     const user = userEvent.setup();
     respond = (s) => (s.url === "/api/account-groups/ops" && s.body?.merge === false ? Response.json({ error: "taken" }, { status: 409 }) : null);
+    listing.permissions = { everyone: ["counts"], members: ["counts"], groups: { ops: ["health"] } };
     await groups(user);
     await user.click(within(group("ops")).getByRole("button", { name: "Rename ops" }));
     const field = within(group("ops")).getByRole("textbox", { name: /^New name for ops/ });
@@ -460,6 +461,8 @@ describe("Groups (#505)", () => {
     await user.click(within(group("ops")).getByRole("button", { name: "Rename" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog.textContent).toContain("Merge ops into family?");
+    // Which isn't handed on (#1183): the others in family weren't chosen for it.
+    expect(dialog.textContent).toContain("It doesn't give family what ops also sees (Health)");
     await user.click(within(dialog).getByRole("button", { name: "Merge" }));
     await waitFor(() => expect(to("/api/account-groups/ops", "PATCH").map((s) => s.body)).toEqual([{ id: "family", merge: false }, { id: "family", merge: true }]));
   });
@@ -473,6 +476,15 @@ describe("Groups (#505)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(to("/api/account-groups/family", "DELETE")).toHaveLength(1));
   });
+
+  // #1183: what only the group had goes with it.
+  it("says what a group's members no longer see", async () => {
+    const user = userEvent.setup();
+    listing.permissions = { everyone: ["counts"], members: ["counts"], groups: { family: ["playing"] } };
+    await groups(user);
+    await user.click(within(group("family")).getByRole("button", { name: "Remove family" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("What it lets its members see goes with it: What’s playing.");
+  });
 });
 
 // #1183: what everyone, members and each group see.
@@ -484,6 +496,9 @@ describe("Permissions", () => {
     return within(screen.getByRole("region", { name: "Permissions" }));
   };
   const box = (view: ReturnType<typeof within>, name: string) => view.getByRole("checkbox", { name }) as HTMLInputElement;
+  const groupBox = (view: ReturnType<typeof within>, group: string, name: string) => box(within(view.getByRole("group", { name: `What ${group} gets on top` })), name);
+  // Off, and still there for the keyboard.
+  const off = (view: ReturnType<typeof within>) => view.getByRole("button", { name: "Save" }).getAttribute("aria-disabled") === "true";
 
   it("shows each set, and what everyone has is members' without a choice", async () => {
     const view = await permissions(userEvent.setup());
@@ -492,7 +507,8 @@ describe("Permissions", () => {
     expect(box(view, "What’s playing, for everyone").checked).toBe(false);
     expect(box(view, "What’s playing, for members")).toMatchObject({ checked: true, disabled: false });
     expect(view.getByText(/a group has nothing to add/)).toBeTruthy();
-    expect((view.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(off(view)).toBe(true);
+    expect(view.queryByRole("button", { name: "Use the defaults" })).toBeNull();
     expect(view.getByRole("link", { name: "View as a visitor" }).getAttribute("href")).toBe("/admin/view-as/~visitor");
   });
 
@@ -500,12 +516,12 @@ describe("Permissions", () => {
     const user = userEvent.setup();
     const view = await permissions(user);
     await user.click(box(view, "What’s playing, for members"));
-    await user.click(within(view.getByRole("group", { name: "What ops sees besides" })).getByRole("button", { name: "What’s playing" }));
+    await user.click(groupBox(view, "ops", "What’s playing"));
     await user.click(box(view, "Calendar page, for everyone"));
     expect(view.getByText("Not saved yet: everyone sees what they did before.")).toBeTruthy();
     // Kept while the accounts are looked at.
     await user.click(screen.getByRole("tab", { name: /^Accounts/ }));
-    await user.click(screen.getByRole("tab", { name: "Permissions" }));
+    await user.click(screen.getByRole("tab", { name: "Permissions · not saved" }));
     const back = within(screen.getByRole("region", { name: "Permissions" }));
     expect(sent).toEqual([]);
     const now = { everyone: ["counts", "readingPage"], members: ["counts", "calendarPage", "readingPage", "mediaPage", "health"], groups: { ops: ["playing"] } } as Listing["permissions"];
@@ -515,10 +531,14 @@ describe("Permissions", () => {
       return Response.json({ permissions: now });
     };
     await user.click(back.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(to("/api/permissions", "PUT").map((s) => s.body)).toEqual([now]));
-    await waitFor(() => expect((back.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true));
+    await waitFor(() => expect(to("/api/permissions", "PATCH").map((s) => s.body)).toEqual([{ everyone: { take: ["calendarPage"] }, members: { take: ["playing"] }, groups: { ops: { give: ["playing"] } } }]));
+    await waitFor(() => expect(off(back)).toBe(true));
+    // The keyboard is where it was, on a button that's off now.
+    expect(document.activeElement).toBe(back.getByRole("button", { name: "Save" }));
+    await user.click(back.getByRole("button", { name: "Save" }));
+    expect(to("/api/permissions", "PATCH")).toHaveLength(1);
     await user.click(screen.getByRole("tab", { name: /^Groups/ }));
-    expect(document.querySelector('[data-group="ops"]')!.textContent).toContain("Sees besides: What’s playing");
+    expect(document.querySelector('[data-group="ops"]')!.textContent).toContain("Also sees: What’s playing");
   });
 
   it("puts back what was changed, and keeps it when a save is refused", async () => {
@@ -537,9 +557,8 @@ describe("Permissions", () => {
     const user = userEvent.setup();
     listing.permissions.members = ["counts", "calendarPage", "readingPage"];
     const view = await permissions(user);
-    const chip = (group: string, name: string) => within(view.getByRole("group", { name: `What ${group} sees besides` })).getByRole("button", { name });
-    await user.click(chip("ops", "Health"));
-    await user.click(chip("family", "Health"));
+    await user.click(groupBox(view, "ops", "Health"));
+    await user.click(groupBox(view, "family", "Health"));
     // Renamed under Groups meanwhile, and the list read again.
     await user.click(screen.getByRole("tab", { name: /^Groups/ }));
     respond = () => {
@@ -549,9 +568,23 @@ describe("Permissions", () => {
     await user.click(within(document.querySelector<HTMLElement>('[data-group="ops"]')!).getByRole("button", { name: "Remove ops" }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(document.querySelector('[data-group="crew"]')).toBeTruthy());
-    await user.click(screen.getByRole("tab", { name: "Permissions" }));
+    await user.click(screen.getByRole("tab", { name: /^Permissions/ }));
     await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(to("/api/permissions", "PUT").map((s) => s.body)).toEqual([{ groups: { family: ["health"] } }]));
+    await waitFor(() => expect(to("/api/permissions", "PATCH").map((s) => s.body)).toEqual([{ groups: { family: { give: ["health"] } } }]));
+  });
+
+  it("says when What's playing or Health does nothing, and goes back to the defaults", async () => {
+    const user = userEvent.setup();
+    const view = await permissions(user);
+    const note = () => view.queryByText(/there they do nothing/)?.textContent;
+    expect(note()).toBeUndefined();
+    await user.click(box(view, "Counts and states, for everyone"));
+    await user.click(box(view, "Counts and states, for members"));
+    expect(note()).toContain("get: members don’t have it");
+    await user.click(view.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(to("/api/permissions", "PATCH")).toHaveLength(1));
+    await user.click(view.getByRole("button", { name: "Put back" }));
+    expect(note()).toBeUndefined();
   });
 
   it("asks before a link leaves what isn't saved, and goes there on Leave", async () => {

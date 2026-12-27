@@ -225,6 +225,7 @@ function WidgetEditor({
             holidaysOn={context.holidaysOn}
             integrations={context.integrations}
             boards={context.boards}
+            permissions={context.permissions}
           />
         </>
       ) : (

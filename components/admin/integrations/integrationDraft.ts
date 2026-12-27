@@ -1,3 +1,4 @@
+import { fewer, type Reach } from "@/lib/permissions";
 import { SECRET_PLACEHOLDER, mapIntegrationSecrets, type Board, type Integration, type WidgetInstance } from "@/lib/schema";
 import { SERVICE_META, alertAfterMinutes, type ServiceId } from "@/lib/services/ids";
 import { boardName } from "@/lib/schema";
@@ -165,16 +166,18 @@ export function tileBoards(
 // show one that isn't for everyone.
 // On a private board (`shared`), only those it's shared with open it at
 // all (#1178's try-out: "Everyone sees it." on the admins' own board).
-export function tileReach(who: TileWho, wall: boolean, shared = false): string {
-  const reach =
-    who === "admin"
-      ? "Only admins see it."
-      : shared
-        ? "Those this board is shared with see it."
-        : who === "public"
-          ? "Everyone sees it."
-          : "Members and admins see it.";
-  return wall && who !== "public" && !shared ? `${reach} Its wall screen is signed out, so it won't show there unless Who sees it is Everyone.` : reach;
+// `counts`: who has Counts and states (#1183), without which nobody gets it.
+const REACH: Record<Reach, string> = {
+  everyone: "Everyone sees it.",
+  members: "Members and admins see it.",
+  groups: "Only admins and the groups with Counts and states see it.",
+  admins: "Only admins see it.",
+};
+export function tileReach(who: TileWho, wall: boolean, shared = false, counts: Reach = "everyone"): string {
+  const by = fewer(who === "admin" ? "admins" : who === "public" ? "everyone" : "members", counts);
+  const reach = shared && (by === "everyone" || by === "members") ? "Those this board is shared with see it." : REACH[by];
+  if (!wall || shared || by === "everyone") return reach;
+  return `${reach} Its wall screen is signed out, so it won't show there unless ${who === "public" ? "Everyone has Counts and states, under Permissions" : "Who sees it is Everyone"}.`;
 }
 
 // The boards that show this integration as a tile, by name.

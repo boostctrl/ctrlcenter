@@ -14,7 +14,8 @@ const MEDIA_CARD = "Media page";
 // setting. What Sonarr and Radarr have coming is the Media page's (#840),
 // the one setting for showing the household what the integrations know, so
 // it's said here and set there.
-export default function CalendarPageSettings({ d }: { d: SettingsDraft }) {
+// `members`: whether they have the Media page's permission (#1183).
+export default function CalendarPageSettings({ d, members = true }: { d: SettingsDraft; members?: boolean }) {
   const { settings, setSettings } = d;
   const page = settings.calendarPage;
   const media = settings.media;
@@ -48,7 +49,7 @@ export default function CalendarPageSettings({ d }: { d: SettingsDraft }) {
         ))}
       </SelectField>
       <Hint>
-        Upcoming episodes and movies from Sonarr and Radarr are on the calendar {media.enabled ? (media.who === "everyone" ? "for everyone" : "for members") : "once the Media page is on"}
+        Upcoming episodes and movies from Sonarr and Radarr are on the calendar {media.enabled ? (media.who === "everyone" ? "for everyone" : members ? "for members" : "for those given the Media page under Permissions") : "once the Media page is on"}
         , each as its title and its time, with an episode&apos;s number and name or how a film comes out: the{" "}
         <a href={`#${settingsCardId(MEDIA_CARD)}`} className="underline underline-offset-2 hover:text-ink-80">
           Media page

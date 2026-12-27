@@ -8,7 +8,7 @@ import { canSee, type Viewing, type Visible } from "./visibility";
 import { readMemberNotifications, type FeedEntry, type MemberNotifications } from "./member-notifications";
 import { tellMembers, type MemberSite } from "./member-email";
 import { log, errorReason } from "./log";
-import { outageForHousehold } from "./status";
+import { downInPlainWords } from "./status";
 import type { AuthConfig } from "./schema/auth";
 
 export type FollowedApp = Visible & { id: string; name: string };
@@ -27,7 +27,7 @@ const entryId = (at: number) => `${at.toString(36)}-${(++seq).toString(36)}`;
 // to anyone else in the words the pages have for them (#1183).
 export function appEntry(event: AlertEvent, app: { id: string; name: string }, at: number, isAdmin: boolean): FeedEntry | null {
   if (event.type === "down") {
-    const { reason } = isAdmin ? event : outageForHousehold({ reason: event.reason });
+    const reason = event.reason && (isAdmin ? event.reason : downInPlainWords(event.reason));
     return { id: entryId(at), at, kind: "down", title: `${app.name} is down`, ...(reason ? { detail: reason } : {}), app: app.id };
   }
   if (event.type !== "up") return null;
@@ -44,12 +44,7 @@ export function appEntry(event: AlertEvent, app: { id: string; name: string }, a
 // A feed as its account reads it: an entry from before 3.10, or from while
 // they were an admin, has the reason in full.
 export const feedFor = (feed: readonly FeedEntry[], isAdmin: boolean): FeedEntry[] =>
-  feed.map((e) => {
-    if (isAdmin || e.kind !== "down" || e.detail === undefined) return e;
-    const { detail, ...rest } = e;
-    const { reason } = outageForHousehold({ reason: detail });
-    return reason ? { ...rest, detail: reason } : rest;
-  });
+  feed.map((e) => (isAdmin || e.kind !== "down" || e.detail === undefined ? e : { ...e, detail: downInPlainWords(e.detail) }));
 
 // Who is told of which transitions: each account that follows the app and
 // can see it now.

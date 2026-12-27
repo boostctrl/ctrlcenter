@@ -627,7 +627,8 @@ export function Pages() {
             and films where the admin shows them. The next seven days carry
             their forecast, and the moon is marked at its quarters (in a phone&apos;s
             month, press the day for both). It&apos;s
-            always there, with a calendar or without. Choose{" "}
+            there with a calendar or without, unless the admin keeps it
+            from you. Choose{" "}
             <strong>Month</strong>, <strong>Week</strong> or{" "}
             <strong>Agenda</strong>; the arrows page through them and{" "}
             <strong>Today</strong> comes back. A phone opens on the agenda, and

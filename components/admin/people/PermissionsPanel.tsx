@@ -1,42 +1,51 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
-import { ChipToggles } from "@/components/ChipGroup";
-import { PERMISSIONS, type Permission } from "@/lib/schema/permissions";
-import { VISITOR_ID, viewAsHref } from "@/lib/what-they-see";
+import { PERMISSION_LABELS } from "@/lib/permissions";
+import { PERMISSIONS } from "@/lib/schema/permissions";
+import { VISITOR_ID, rememberViewAsFrom, viewAsHref } from "@/lib/what-they-see";
+import { STUCK } from "../editor/InPlaceEditor";
+import { andList } from "../settings/AlertChannelEditor";
 import { Hint, fieldLabelClasses } from "../ui";
-import { PERMISSION_WORDS, groupAdds, membersHave, permissionList, toGive, withEveryone, withGroup, withMembers, type SetsDraft } from "./permissionsView";
+import { PERMISSION_HINTS, groupAdds, isDefault, membersHave, toGive, withDefaults, withEveryone, withGroup, withMembers, withoutCounts, type SetsDraft } from "./permissionsView";
 import { plural, type GroupUsage } from "./peopleView";
 
 // What people see (#1183): a table of the permissions, a column for
 // everyone, one for members and the admins' that has them all, then what
-// each group adds. Nothing changes until it's saved, as one tick changes
-// what everybody sees.
+// each group gets on top. Nothing changes until it's saved, as one tick
+// changes what everybody sees.
 export default function PermissionsPanel({
   draft,
   groups,
+  mediaOff,
   changed,
   saving,
   onChange,
   onSave,
   onPutBack,
+  onGroups,
 }: {
   draft: SetsDraft;
   groups: readonly GroupUsage[];
+  // The Media page is off for the site, whoever has it here.
+  mediaOff: boolean;
   changed: boolean;
   saving: boolean;
   onChange: (next: SetsDraft) => void;
   onSave: () => void;
   onPutBack: () => void;
+  onGroups: () => void;
 }) {
   const extras = toGive(draft);
   const members = membersHave(draft);
+  const idle = withoutCounts(draft);
   return (
     <div className="flex flex-col gap-5 px-3 py-2">
       <p className="max-w-prose text-sm text-ink-70">
-        Who gets a board, an app or a tile is set on each one. This is what they see on it, and which pages they can open. Members are anyone signed in;
-        everyone takes in visitors who aren&apos;t.
+        Who gets a board, an app or a tile is set on each one. This is what they see on it, and which pages they can open. Everyone takes in visitors who
+        aren&apos;t signed in. Members are anyone signed in, and have whatever everyone has.
       </p>
       <table className="w-full max-w-3xl table-fixed text-left text-sm">
         <thead>
@@ -45,7 +54,7 @@ export default function PermissionsPanel({
               <span className="sr-only">Permission</span>
             </th>
             {["Everyone", "Members", "Admins"].map((who) => (
-              <th key={who} scope="col" className="w-15 pb-2 text-center text-xs font-semibold text-ink-90 md:w-32 md:text-sm">
+              <th key={who} scope="col" className="w-16 pb-2 text-center text-xs font-semibold text-ink-90 md:w-32 md:text-sm">
                 {who}
               </th>
             ))}
@@ -54,12 +63,12 @@ export default function PermissionsPanel({
         <tbody>
           {PERMISSIONS.map((p) => {
             const everyone = draft.everyone.includes(p);
-            const { label, hint } = PERMISSION_WORDS[p];
+            const label = PERMISSION_LABELS[p];
             return (
               <tr key={p} className="border-t border-fg/10">
                 <th scope="row" className="py-2 pr-2 font-normal">
                   <span className="block text-ink-90">{label}</span>
-                  <span className="block text-xs text-ink-50">{hint}</span>
+                  <span className="block text-xs text-ink-50">{p === "mediaPage" && mediaOff ? "Off for now, on General" : PERMISSION_HINTS[p]}</span>
                 </th>
                 <Tick label={`${label}, for everyone`} checked={everyone} disabled={saving} onChange={(on) => onChange(withEveryone(draft, p, on))} />
                 {/* Theirs as everyone's: there's nothing to untick here. */}
@@ -67,6 +76,7 @@ export default function PermissionsPanel({
                   label={`${label}, for members${everyone ? " (everyone has it)" : ""}`}
                   checked={members.includes(p)}
                   disabled={saving || everyone}
+                  title={everyone ? "Everyone has it" : undefined}
                   onChange={(on) => onChange(withMembers(draft, p, on))}
                 />
                 <td className="text-center">
@@ -79,60 +89,111 @@ export default function PermissionsPanel({
           })}
         </tbody>
       </table>
+      {idle.length > 0 && (
+        <p role="status" className="max-w-prose text-xs text-status-warning">
+          What’s playing and Health add to a service’s tile, which only those with Counts and states get: {andList(idle)} {idle.length === 1 && idle[0] !== "members" ? "doesn’t" : "don’t"} have it, so there they do nothing.
+        </p>
+      )}
 
       <div className="flex max-w-3xl flex-col gap-3">
-        <span className={fieldLabelClasses}>Groups, besides what members see</span>
+        <span className={fieldLabelClasses}>What a group gets on top</span>
         {groups.length === 0 ? (
-          <Hint>No groups yet. Add one under Groups to give some people more than other members.</Hint>
+          <Hint>
+            No groups yet. Add one under{" "}
+            <button type="button" onClick={onGroups} className="underline underline-offset-2 hover:text-ink-80">
+              Groups
+            </button>{" "}
+            to give some people more than other members.
+          </Hint>
         ) : extras.length === 0 ? (
           <Hint>Members have all of it, so a group has nothing to add. Untick something for members, and you can give it to a group here.</Hint>
         ) : (
-          groups.map((g) => (
-            <div key={g.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-              <span className="min-w-0 basis-40 text-sm">
-                <span className="block truncate font-mono text-ink-90">{g.id}</span>
-                <span className="block text-xs text-ink-50">{g.members.length > 0 ? plural(g.members.length, "account") : "Nobody in it"}</span>
-              </span>
-              <ChipToggles
-                label={`What ${g.id} sees besides`}
-                options={extras.map((p) => ({ value: p, label: PERMISSION_WORDS[p].label }))}
-                selected={groupAdds(draft, g.id)}
-                onChange={(next: Permission[]) => onChange(withGroup(draft, g.id, next))}
-              />
-            </div>
-          ))
+          groups.map((g) => {
+            const has = groupAdds(draft, g.id);
+            return (
+              <div key={g.id} role="group" aria-label={`What ${g.id} gets on top`} className="flex flex-wrap items-center gap-x-4 border-t border-fg/10 pt-2">
+                <span className="min-w-0 basis-40 text-sm max-md:basis-full">
+                  <span className="block font-mono text-ink-90 [overflow-wrap:anywhere]">{g.id}</span>
+                  <span className="block text-xs text-ink-50">{g.members.length > 0 ? plural(g.members.length, "member") : "No members"}</span>
+                </span>
+                <span className="flex min-w-0 flex-1 flex-wrap gap-x-5">
+                  {extras.map((p) => (
+                    <label key={p} className={`inline-flex min-h-11 items-center gap-2 text-sm text-ink-80 ${saving ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                      <input
+                        type="checkbox"
+                        checked={has.includes(p)}
+                        disabled={saving}
+                        onChange={(e) => onChange(withGroup(draft, g.id, p, e.target.checked))}
+                        className="accent-focus h-4 w-4"
+                      />
+                      {PERMISSION_LABELS[p]}
+                    </label>
+                  ))}
+                </span>
+              </div>
+            );
+          })
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-fg/10 pt-3">
-        <button type="button" disabled={!changed || saving} onClick={onSave} className={buttonClasses("primary", "sm")}>
+      {/* At the foot of the screen while there's something to save, however
+          many groups are above it. */}
+      <div className={`-mx-3 flex flex-wrap items-center gap-2 border-t border-fg/10 px-3 py-3 ${changed ? `glass-card-solid rounded-xl ${STUCK}` : ""}`}>
+        <Held off={!changed || saving} onPress={onSave} primary>
           {saving ? "Saving…" : "Save"}
-        </button>
-        <button type="button" disabled={!changed || saving} onClick={onPutBack} className={buttonClasses("ghost", "sm")}>
+        </Held>
+        <Held off={!changed || saving} onPress={onPutBack}>
           Put back
-        </button>
+        </Held>
         <span role="status" className="min-w-0 flex-1 basis-48 text-xs text-ink-70 empty:basis-0">
           {changed ? "Not saved yet: everyone sees what they did before." : ""}
         </span>
-        <Link href={viewAsHref(VISITOR_ID)} className={`${buttonClasses("ghost", "sm")} inline-flex items-center`}>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 flex-1 basis-72">
+          <Hint>A server&apos;s name or address, an error message, a setting and an action are for admins alone, whatever is ticked here.</Hint>
+        </span>
+        {!isDefault(draft) && (
+          <button type="button" onClick={() => onChange(withDefaults(draft))} className={buttonClasses("ghost", "sm")}>
+            Use the defaults
+          </button>
+        )}
+        <Link
+          href={viewAsHref(VISITOR_ID)}
+          onClick={() => rememberViewAsFrom("/admin/people?view=permissions")}
+          className={`${buttonClasses("ghost", "sm")} inline-flex items-center`}
+        >
           View as a visitor
         </Link>
       </div>
-      <Hint>A server&apos;s name or address, an error message, a setting and an action are for admins alone, whatever is ticked here.</Hint>
     </div>
   );
 }
 
-function Tick({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
+function Tick({ label, title, checked, disabled, onChange }: { label: string; title?: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
   return (
     <td className="text-center">
       {/* A finger's target around the box. */}
-      <label className={`inline-flex min-h-11 min-w-11 items-center justify-center ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
+      <label title={title} className={`inline-flex min-h-11 min-w-11 items-center justify-center ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
         <input type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="accent-focus h-4 w-4" />
       </label>
     </td>
   );
 }
 
-// What a group sees besides, for its row under Groups.
-export const besides = (sets: SetsDraft, group: string): string | null => permissionList(groupAdds(sets, group)) || null;
+// A button that says it's off and stays where it is: a disabled one lets go
+// of the keyboard, which a save then left at the top of the page.
+export function Held({ off, onPress, primary = false, children }: { off: boolean; onPress: () => void; primary?: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-disabled={off || undefined}
+      onClick={() => {
+        if (!off) onPress();
+      }}
+      className={`${buttonClasses(primary ? "primary" : "ghost", "sm")} aria-disabled:cursor-default aria-disabled:opacity-50`}
+    >
+      {children}
+    </button>
+  );
+}

@@ -111,19 +111,22 @@ export function viewAsPath(pathname: string | null | undefined): { account: stri
   }
 }
 
-// The board whose editor opened View as a visitor in this tab, for Done to
-// go back to (#1206). Without storage, Done goes to the board on show.
+// The page that opened View as a visitor in this tab, for Done to go back to:
+// a board's editor (#1206), or Permissions (#1183). Without storage, Done
+// goes to the board on show.
 const VIEW_AS_FROM = "ctrlcenter:view-as-from";
 
-export function rememberViewAsFrom(board: string): void {
+export function rememberViewAsFrom(href: string): void {
   try {
-    window.sessionStorage.setItem(VIEW_AS_FROM, board);
+    window.sessionStorage.setItem(VIEW_AS_FROM, href);
   } catch {}
 }
 
 export function viewAsFrom(): string | null {
   try {
-    return window.sessionStorage.getItem(VIEW_AS_FROM);
+    const href = window.sessionStorage.getItem(VIEW_AS_FROM);
+    // An address of this site's, and nothing else.
+    return href && /^\/(?!\/)/.test(href) ? href : null;
   } catch {
     return null;
   }

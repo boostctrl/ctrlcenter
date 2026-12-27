@@ -1,6 +1,7 @@
 // Widget instances (#297): the admin edits one at a time, from its editor on
 // Boards & widgets (#588) or in place from the layout editor (#303); the
 // whole list can still be replaced through the API.
+import { setsOf, type ResolvedSets } from "../permissions";
 import { randomUUID } from "node:crypto";
 import {
   boardName,
@@ -75,6 +76,8 @@ export type WidgetEditContext = {
   // The boards showing it (a row that isn't hidden), by name, for the
   // Remove step's confirmation (#318).
   boards: string[];
+  // What a service's tile gives each who gets it (#1183).
+  permissions: ResolvedSets;
 };
 export async function widgetForEditing(id: string): Promise<WidgetEditContext | null> {
   const config = await readConfigInternal();
@@ -92,6 +95,7 @@ export async function widgetForEditing(id: string): Promise<WidgetEditContext | 
     boards: config.boards
       .filter((b) => b.layout.sections.some((r) => r.widget === id && !r.hidden))
       .map(boardName),
+    permissions: setsOf(config),
   };
 }
 

@@ -88,7 +88,7 @@ describe("View as a visitor", () => {
   });
 
   it("goes back to the editor that opened it from any page", () => {
-    rememberViewAsFrom("media");
+    rememberViewAsFrom("/b/media?edit=1");
     expect(["/", "/b/home", "/weather"].map(done)).toEqual(Array(3).fill("/b/media?edit=1"));
     window.sessionStorage.clear();
   });

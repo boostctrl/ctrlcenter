@@ -91,7 +91,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }`}
           >
             <span className="flex items-center gap-3">
-              <span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
                 {t.message}
                 {/* Several at once were read as one line (#1110). */}
                 {!/[.!?…]$/.test(t.message) && <span className="sr-only">.</span>}

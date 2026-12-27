@@ -785,6 +785,7 @@ export const CANT_CHECK_WORDS = "Can’t check the apps right now";
 
 // A sign-in page's answer: the service is there, behind its login.
 const SIGN_IN_CODES: ReadonlySet<number> = new Set([401, 403]);
+const ASKS_SIGN_IN = "Asks for its own sign-in";
 
 // The last answer in the household's words (#803): what a member or a visitor
 // reads, where an admin reads the code and the reason that are the clue to
@@ -797,7 +798,7 @@ export function inPlainWords(s: AppStatus | undefined): string {
   if (s.maintenance) return "Under maintenance";
   if (s.answer) return s.answer;
   if (s.up) return s.status != null && SIGN_IN_CODES.has(s.status) ? "Working, at its own sign-in page" : "Working";
-  if (s.status != null) return SIGN_IN_CODES.has(s.status) ? "Asks for its own sign-in" : "Not working";
+  if (s.status != null) return SIGN_IN_CODES.has(s.status) ? ASKS_SIGN_IN : "Not working";
   return reasonInPlainWords(s.reason);
 }
 
@@ -808,9 +809,16 @@ export function inPlainWords(s: AppStatus | undefined): string {
 // again.
 export function reasonInPlainWords(reason: string | undefined): string {
   if (!reason) return "Not working";
+  if (reason === ASKS_SIGN_IN) return reason;
   if (/^(Timed out|Not responding$)/.test(reason)) return "Not responding";
   if (/^(Name not found|DNS server|Connection|Host unreachable|Network unreachable|Port not allowed|Unreachable$)/.test(reason)) return "Unreachable";
   return "Not working";
+}
+
+// The same of a check that's being told of (a member's notification), whose
+// reason is an HTTP code when it had an answer.
+export function downInPlainWords(reason: string): string {
+  return isHttpReason(reason) ? inPlainWords({ up: false, status: Number(reason.slice(5)), ms: 0 }) : reasonInPlainWords(reason);
 }
 
 // A check as anyone but an admin is sent it (#1183): whether the app is up,

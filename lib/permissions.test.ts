@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { accessOf, memberAccess, setMediaWho, setsOf } from "./permissions";
+import { accessOf, changeInWords, reachOf, signedInAccess, setMediaWho, setsOf } from "./permissions";
 import { PERMISSIONS, permissionsUpdateSchema, readPermissions, unreadPermissions, type PermissionSets } from "./schema/permissions";
 import { configReadSchema, importListError } from "./schema";
 import { removeGroup, renameGroup, accountGroups } from "./account-groups";
@@ -32,13 +32,29 @@ describe("the permission sets (#1183)", () => {
     const s = site({ everyone: ["counts"], members: ["calendarPage"], groups: { family: "members", friends: ["playing"], crew: ["health"] } });
     expect(can(s, member("family"))).toEqual(names("counts", "calendarPage"));
     expect(can(s, member("friends", "crew", "unknown"))).toEqual(names("counts", "calendarPage", "playing", "health"));
-    expect([...memberAccess(s).can].sort()).toEqual(names("counts", "calendarPage"));
+    // What signing in could give: whichever group they turn out to be in.
+    expect([...signedInAccess(s).can].sort()).toEqual(names("counts", "calendarPage", "playing", "health"));
     // A group named as something every object has isn't one with a set.
     expect(can(s, member("constructor"))).toEqual(names("counts", "calendarPage"));
   });
 
   it("never take anything from an admin", () => {
     expect(can(site({ everyone: [], members: [], groups: {} }), admin)).toEqual(names(...PERMISSIONS));
+  });
+});
+
+describe("who has one, at the widest", () => {
+  it("is everyone, members, some groups or the admins alone", () => {
+    const sets = setsOf(site({ everyone: ["counts"], members: ["playing"], groups: { family: ["health", "playing"], crew: "members" } }));
+    expect(PERMISSIONS.map((p) => reachOf(sets, p))).toEqual(["everyone", "admins", "admins", "admins", "members", "groups"]);
+  });
+});
+
+describe("a change, for the security log", () => {
+  it("says who got and lost what", () => {
+    expect(changeInWords({ everyone: { give: ["health"], take: ["readingPage"] }, groups: { ops: { take: ["playing"] } } })).toBe(
+      "everyone got Health and lost Reading page; the group ops lost What’s playing",
+    );
   });
 });
 
@@ -72,9 +88,10 @@ describe("a mistake in the file", () => {
   });
 
   it("is refused from the admin's page", () => {
-    for (const bad of [{ everyone: ["hosts"] }, { admins: ["counts"] }, { groups: { family: "admins" } }, { groups: { "Not a name": [] } }])
+    const give = ["counts"];
+    for (const bad of [{ everyone: { give: ["hosts"] } }, { admins: { give } }, { members: give }, { members: {} }, { everyone: { give, set: give } }, { groups: { family: null } }, { groups: { "Not a name": { give } } }])
       expect(permissionsUpdateSchema.safeParse(bad).success).toBe(false);
-    expect(permissionsUpdateSchema.parse({ members: ["health", "playing", "health"] })).toEqual({ members: ["playing", "health"] });
+    expect(permissionsUpdateSchema.parse({ members: { give: ["health", "playing", "health"] } })).toEqual({ members: { give: ["playing", "health"] } });
   });
 });
 
@@ -167,7 +184,7 @@ describe("the Media page's setting, in step with the sets", () => {
   it("a save keeps a set by a name it doesn't know, and changing another one does", async () => {
     await start("auth:\n  permissions:\n    member: [playing] # a typo\n    everyone: [counts, helth]\n    groups:\n      Not a name: [health]\n      kids: [playing]\n");
     await config.updateSettings({ title: "Home" });
-    await config.updatePermissions({ groups: { kids: ["health"] } });
+    await config.updatePermissions({ groups: { kids: { give: ["health"], take: ["playing"] } } });
     const text = await readFile(file(), "utf8");
     expect(text).toMatch(/member: \[ ?playing ?\] # a typo/);
     expect(text).toMatch(/everyone: \[ ?counts, helth ?\]/);

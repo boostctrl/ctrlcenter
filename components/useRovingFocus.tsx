@@ -5,8 +5,8 @@ import { useId, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent } f
 // One Tab stop for a set of choices, and the arrow keys within it (#795): a
 // roving tabindex. Each of the group's items is a button marked
 // `data-rove-item`; the one with the keyboard holds the group's Tab stop,
-// and when the keyboard is elsewhere the chosen one (aria-pressed or
-// aria-checked) holds it, else the one last used, else the first. Tiles,
+// and when the keyboard is elsewhere the chosen one (aria-pressed,
+// aria-checked or a tab's aria-selected) holds it, else the one last used, else the first. Tiles,
 // swatches and segmented choices were a Tab stop each, so getting past a
 // gallery of 25 scenes took 25 presses.
 //
@@ -32,7 +32,7 @@ export function roveItems(group: HTMLElement): HTMLElement[] {
   );
 }
 
-const chosen = (el: HTMLElement) => el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-checked") === "true";
+const chosen = (el: HTMLElement) => ["aria-pressed", "aria-checked", "aria-selected"].some((a) => el.getAttribute(a) === "true");
 
 // Which item holds the Tab stop: the focused one, else the chosen one, else
 // the last one used, else the first.

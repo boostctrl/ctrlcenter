@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { configSchema, newInstance, type Board } from "@/lib/schema";
+import { configSchema, newInstance, type Board, type WidgetInstance } from "@/lib/schema";
+import type { ResolvedSets } from "@/lib/permissions";
 import { WIDTHS, boardRows, landing, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan } from "./boardView";
 
 // A board as the Boards & widgets page lists it (#588).
@@ -129,6 +130,23 @@ describe("the words for a row", () => {
     // The Media page's cards go by the page's audience (#1202).
     const media = { mediaAdded: "members", mediaEpisodes: "unfed", mediaFilms: "everyone" } as const;
     expect((["mediaAdded", "mediaEpisodes", "mediaFilms"] as const).map((t) => visibilityOf(newInstance(t, t), media))).toEqual(["members", "nobody", "public"]);
+  });
+
+  // #1183: set to Everyone, a tile still takes Counts and states to see.
+  it("says who really gets one, by the permission sets", () => {
+    const sets = { everyone: [], members: ["mediaPage"], groups: { ops: ["counts"] } } satisfies ResolvedSets;
+    const tile = (visibility: "admin" | "members" | "public") => ({ ...newInstance("integration", "p"), visibility });
+    const media = { mediaAdded: "members", mediaEpisodes: "unfed", mediaFilms: "members" } as const;
+    const line = (w: WidgetInstance, s: ResolvedSets) => rowLine({ ...row("rules"), type: w.type, hidden: false }, "Mine", [], visibilityOf(w, media, s)).split(" · ").slice(1, -1).join();
+    expect([tile("public"), tile("members"), tile("admin")].map((w) => line(w, sets))).toEqual(["for some groups", "for some groups", ""]);
+    expect(line(tile("public"), { ...sets, groups: {} })).toBe("for admins");
+    expect(line(tile("public"), { ...sets, members: ["counts"] })).toBe("for members");
+    expect(line(tile("members"), { ...sets, everyone: ["counts"], members: ["counts"] })).toBe("for members");
+    expect(line(newInstance("mediaAdded", "m"), sets)).toBe("for members");
+    expect(line(newInstance("mediaAdded", "m"), { ...sets, members: [] })).toBe("for admins");
+    expect(line(newInstance("mediaEpisodes", "m"), sets)).toBe("for nobody yet");
+    // An API tile's values are its own: no permission hides them.
+    expect(line({ ...newInstance("api", "a"), visibility: "public" }, sets)).toBe("for everyone");
   });
 
   it("says what kind a renamed widget is", () => {

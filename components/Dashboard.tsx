@@ -1564,7 +1564,7 @@ export default function Dashboard({
           ) : forOthers === "kiosk" ? (
             <>
               None of the cards on {boardName || "this board"} are shown to visitors, so a wall screen shows none of them. An
-              admin can choose who sees them, and Everyone includes a wall screen.
+              admin can choose who sees each card, and what everyone sees on it under Permissions: everyone includes a wall screen.
             </>
           ) : forOthers === "others" ? (
             <>None of the cards on {boardName || "this board"} are shown to you.</>

@@ -6,7 +6,7 @@ import type { Access, Permission } from "./permissions";
 const access = (who: Access["who"], ...can: Permission[]): Access => ({ who, can: new Set(can) });
 const opened = (mine: Access, members: Access) => {
   try {
-    requirePage({ access: mine, memberAccess: members }, "calendarPage", "/calendar?month=2027-01");
+    requirePage({ access: mine, signedInAccess: members }, "calendarPage", "/calendar?month=2027-01");
     return "open";
   } catch (e) {
     return (e as { digest: string }).digest;

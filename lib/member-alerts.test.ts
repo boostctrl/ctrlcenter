@@ -77,7 +77,8 @@ describe("appEntry", () => {
     expect(why("Connection refused", false)).toBe("Unreachable");
     expect(why("Timed out", false)).toBe("Not responding");
     expect(why("HTTP 502", true)).toBe("HTTP 502");
-    expect(why("HTTP 502", false)).toBeUndefined();
+    expect(why("HTTP 502", false)).toBe("Not working");
+    expect(why("HTTP 401", false)).toBe("Asks for its own sign-in");
   });
 });
 
@@ -87,11 +88,12 @@ describe("feedFor", () => {
     const feed = [
       { id: "a", at, kind: "down" as const, title: "Plex is down", detail: "HTTP 502" },
       { id: "b", at, kind: "down" as const, title: "NAS is down", detail: "Connection refused" },
+      { id: "d", at, kind: "down" as const, title: "Wiki is down", detail: "HTTP 403" },
       { id: "c", at, kind: "up" as const, title: "NAS is back up", detail: "Down for about 12 min" },
     ];
     expect(feedFor(feed, true)).toEqual(feed);
     const theirs = feedFor(feed, false);
-    expect(theirs.map((e) => e.detail)).toEqual([undefined, "Unreachable", "Down for about 12 min"]);
+    expect(theirs.map((e) => e.detail)).toEqual(["Not working", "Unreachable", "Asks for its own sign-in", "Down for about 12 min"]);
     expect(feedFor(theirs, false)).toEqual(theirs);
   });
 });

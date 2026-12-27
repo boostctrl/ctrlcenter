@@ -35,7 +35,7 @@ describe("View as a visitor", () => {
     expect(open).toHaveBeenCalledExactlyOnceWith(at);
     expect(onLeave).toHaveBeenCalledOnce();
     expect(saveNow).not.toHaveBeenCalled();
-    expect(viewAsFrom()).toBe("media");
+    expect(viewAsFrom()).toBe("/b/media?edit=1");
   });
 
   it("stays in the editor when the change couldn't be saved", async () => {

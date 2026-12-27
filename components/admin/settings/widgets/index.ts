@@ -9,6 +9,7 @@
 // (greeting, favorites, …) have no entry.
 import type { ComponentType } from "react";
 import type { WidgetType } from "@/lib/layout";
+import type { ResolvedSets } from "@/lib/permissions";
 import type { AppItem, Group, InstanceOf } from "@/lib/schema";
 import type { FeedHealth } from "@/lib/feed";
 import type { TileChoice } from "@/lib/services/ids";
@@ -56,6 +57,8 @@ export type InstanceEditorProps<T extends WidgetType> = {
   // each (#1181: setting a tile to Members from Kitchen quietly took it from
   // visitors on Everything).
   boards?: string[];
+  // What everyone, members and each group see (#1183), for a tile's words.
+  permissions?: ResolvedSets | null;
 };
 
 // "It's on Home and Everything: who sees it changes on both", when a

@@ -32,7 +32,7 @@ async function write(plex: { enabled: boolean }, media: { enabled?: boolean; who
 }
 // Each as their permission set has them, with the page for `who` (#1183).
 const as = (viewer: Viewing | null, who: "members" | "everyone") =>
-  ({ viewer, isAdmin: viewer?.isAdmin ?? false, access: seenBy(viewer, who), memberAccess: asWho("member", who) }) as unknown as PublicConfig;
+  ({ viewer, isAdmin: viewer?.isAdmin ?? false, access: seenBy(viewer, who), signedInAccess: asWho("member", who) }) as unknown as PublicConfig;
 const visitor = (who: "members" | "everyone" = "everyone") => as(null, who);
 const admin = as({ account: { id: "root", groups: [] }, isAdmin: true }, "everyone");
 const notFound = { digest: expect.stringMatching(/;404$/) };

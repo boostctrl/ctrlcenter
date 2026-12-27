@@ -19,7 +19,7 @@ export default function GeneralPage() {
             header card reads them, so they sit with the site (#588). */}
         <WeatherSettings d={draft} />
         {/* What the calendar page shows beside the boards' calendars (#839). */}
-        <CalendarPageSettings d={draft} />
+        <CalendarPageSettings d={draft} members={permissions?.members.includes("mediaPage") ?? true} />
         {/* The household's Media page (#840): a page of the site, as the
             weather's is. */}
         <MediaSettings d={draft} membersHave={permissions?.members.includes("mediaPage") ?? true} />

@@ -46,7 +46,7 @@ export default function ViewAsVisitor({
     <a
       href={href}
       onClick={(e) => {
-        rememberViewAsFrom(boardId);
+        rememberViewAsFrom(`/b/${encodeURIComponent(boardId)}?edit=1`);
         // A new tab is the browser's to open.
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         if (save !== "saving" && save !== "error") return onLeave?.();

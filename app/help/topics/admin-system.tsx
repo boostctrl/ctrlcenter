@@ -126,10 +126,13 @@ export function Accounts() {
           groups an account can join and a board or item can be shared
           with. Renaming a group, or merging it into another, changes it on
           every account and everything shared with it; removing one makes
-          what was shared with that group alone visible to admins only.
+          what was shared with that group alone visible to admins only. What
+          a group is given under <strong>Permissions</strong> follows its
+          new name, but isn&apos;t passed on to a group it&apos;s merged
+          into: tick it there if they should all have it.
         </P>
       </Part>
-      <Part title="What people see">
+      <Part title="Permissions: what people see">
         <P>
           Who gets a board, an app, a bookmark or a tile is set on each one.
           What they see on it, and which pages they can open, is under{" "}
@@ -150,7 +153,8 @@ export function Accounts() {
           <li>
             Press <strong>Save</strong>, and see it with{" "}
             <strong>View as a visitor</strong>, or <strong>View as</strong>{" "}
-            on an account.
+            on an account. <strong>Use the defaults</strong> puts back what
+            everyone and members saw to begin with, once you save it.
           </li>
         </ol>
         <P>
@@ -159,13 +163,18 @@ export function Accounts() {
           <strong>What&apos;s playing</strong> adds the titles on a Plex,
           Jellyfin or Tautulli tile, and <strong>Health</strong> how many
           problems a service such as Sonarr reports, with its tile in amber
-          for something worth a look. A few, such as Proxmox, have what&apos;s
-          wrong among their counts, for anyone who gets those. The{" "}
-          <strong>Calendar</strong>, <strong>Reading</strong> and{" "}
+          for something worth a look, so neither does anything without
+          Counts and states. Something broken turns a tile red for anyone
+          who has its counts, and a few services, such as Proxmox, have
+          what&apos;s wrong among them.
+        </P>
+        <P>
+          The <strong>Calendar</strong>, <strong>Reading</strong> and{" "}
           <strong>Media</strong> pages are each a permission too: without
           one, a page isn&apos;t in the menu, and its address asks a visitor
-          to sign in if members have it. Media brings its cards on boards,
-          and the releases on the calendar.
+          to sign in if that could open it. Calendar and Feed cards stay on
+          the boards they&apos;re on, for whoever gets those boards. Media
+          brings its cards on boards, and the releases on the calendar.
         </P>
         <P>
           Admins see everything, and that can&apos;t be changed. A

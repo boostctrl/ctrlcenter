@@ -128,7 +128,7 @@ export default async function BoardPage({
   const othersOnly = forOthers(
     withheld + emptied,
     kiosk,
-    who === "visitor" && rowsFor(resolved, config.widgets, apps, pub.memberAccess, config.mediaCards).length > 0
+    who === "visitor" && rowsFor(resolved, config.widgets, apps, pub.signedInAccess, config.mediaCards).length > 0
   );
   const onShow = new Set(widgets.map((w) => w.id));
   // A phone's own order of them (#828), naming no card they aren't given. A

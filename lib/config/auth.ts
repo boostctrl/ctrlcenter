@@ -201,7 +201,7 @@ export async function updatePermissions(update: PermissionsUpdate): Promise<Reso
   return mutate((config) => {
     const known = accountGroups(config);
     const unknown = Object.keys(update.groups ?? {}).find((g) => !known.includes(g));
-    if (unknown !== undefined) throw new NotFoundError(`No group "${unknown}"`);
+    if (unknown !== undefined) throw new NotFoundError(`There's no group called ${unknown} now: it was renamed or removed. Nothing was changed.`);
     changeSets(config, update);
     return setsOf(config);
   });

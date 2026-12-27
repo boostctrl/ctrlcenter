@@ -26,8 +26,8 @@ export default async function NotFound() {
         <h1 className="on-page-plain mt-3 text-3xl font-bold">Page not found</h1>
       </div>
       <p className="on-page text-ink-50">
-        There&apos;s nothing at this address. It may have moved, or the link may
-        be mistyped.
+        There&apos;s nothing at this address, or it isn&apos;t shared with you.
+        It may have moved, or the link may be mistyped.
       </p>
       <div>
         <Link href="/" className={buttonClasses("primary")}>

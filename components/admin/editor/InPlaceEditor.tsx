@@ -38,7 +38,7 @@ const isLineField = (t: EventTarget | null): boolean =>
 
 // At the foot of the screen while the form runs on under it, above a phone's
 // bottom bar, as the theme builder's strip of changes is.
-const STUCK = "sticky bottom-0 z-10 max-md:bottom-[calc(3.625rem+max(0.375rem,env(safe-area-inset-bottom)))]";
+export const STUCK = "sticky bottom-0 z-10 max-md:bottom-[calc(3.625rem+max(0.375rem,env(safe-area-inset-bottom)))]";
 
 // Save now, which a save turns off: with the keyboard on it, it says so and
 // stays where it is, as one that's disabled drops the focus to the page.

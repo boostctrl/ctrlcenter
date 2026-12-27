@@ -146,6 +146,13 @@ describe("an integration's draft", () => {
     // #1178's try-out: "Everyone sees it." on a private board.
     expect(tileReach("public", false, true)).toBe("Those this board is shared with see it.");
     expect(tileReach("admin", false, true)).toBe("Only admins see it.");
+    // #1183: set to Everyone, and nobody has what it takes to see.
+    expect(tileReach("public", false, false, "members")).toBe("Members and admins see it.");
+    expect(tileReach("public", false, true, "groups")).toBe("Only admins and the groups with Counts and states see it.");
+    expect(tileReach("members", false, false, "admins")).toBe("Only admins see it.");
+    expect(tileReach("public", true, false, "members")).toBe(
+      "Members and admins see it. Its wall screen is signed out, so it won't show there unless Everyone has Counts and states, under Permissions."
+    );
   });
 
   it("gives each section a line on what it holds", () => {

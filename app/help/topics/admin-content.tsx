@@ -1027,7 +1027,9 @@ export function CalendarFeeds() {
       </Part>
       <Part title="The calendar page">
         <P>
-          The <A href="/calendar">calendar page</A> is always in the menu. It
+          The <A href="/calendar">calendar page</A> is in the menu, for
+          everyone unless you change that under{" "}
+          <A href="/admin/people?view=permissions">Permissions</A>. It
           shows every calendar that is on a board, to the people who can
           open that board: a calendar placed only on a private board stays
           off the page for everyone else. The same goes for a Countdown

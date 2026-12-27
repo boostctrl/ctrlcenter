@@ -13,7 +13,7 @@ import { allowedBeforeTwoFactor } from "./two-factor-gate";
 import { adminsOnly, visibleTo } from "./visibility";
 import { boardsWithCards } from "./nav";
 import { VISITOR_ID } from "./what-they-see";
-import { accessOf, memberAccess, type Access } from "./permissions";
+import { accessOf, signedInAccess, type Access } from "./permissions";
 import { mediaCardAudiences, mediaForViewer, type MediaCardAudiences } from "./media-access";
 import { emptiedFor } from "./board-rows";
 import { boardApps } from "./schema/apps-bookmarks";
@@ -234,10 +234,10 @@ export async function readPublicConfig(request?: NextRequest, opts: { held?: boo
   // bookmarks are kept for an admin and for the member they name.
   viewer: Viewer | null;
   // What their permission set lets them see (#1183): of a tile, and which
-  // pages. `memberAccess` is what signing in
-  // would, and `visitorAccess` what a wall screen gets, whoever's looking.
+  // pages. `signedInAccess` is what signing in
+  // could, and `visitorAccess` what a wall screen gets, whoever's looking.
   access: Access;
-  memberAccess: Access;
+  signedInAccess: Access;
   visitorAccess: Access;
   // How many apps (those on boards) and bookmarks were left out for this
   // viewer (#758): an empty board says "sign in", not "nothing here".
@@ -313,7 +313,7 @@ function publicConfigFor(config: Config, viewer: Viewer | null, access: Access, 
     isAdmin,
     viewer,
     access,
-    memberAccess: memberAccess(config),
+    signedInAccess: signedInAccess(config),
     visitorAccess: accessOf(config, null),
     hidden: boardApps(safe.apps).length - boardApps(apps).length + safe.bookmarks.length - bookmarks.length,
     emptied: isAdmin

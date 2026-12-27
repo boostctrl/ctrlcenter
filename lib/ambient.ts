@@ -177,8 +177,9 @@ export function ambientPlan(
   labels: Readonly<Record<string, string>>,
   // `status`: the checked apps a visitor sees, none with checks off.
   // `media`: who the Media page's cards are for (#1202). `holidays`: whether
-  // a country is chosen for them (#1229).
-  site: { weather: boolean; status: readonly Pick<AppItem, "id" | "group" | "tags">[]; media?: MediaCardAudiences; holidays?: boolean },
+  // a country is chosen for them (#1229). `counts`: whether a visitor has
+  // what a service's tile takes to see (#1183).
+  site: { weather: boolean; status: readonly Pick<AppItem, "id" | "group" | "tags">[]; media?: MediaCardAudiences; holidays?: boolean; counts?: boolean },
   // Each integration's name by its id: a tile goes by its service's
   // ("Sonarr 4K"), as it does on the view, not by "Integration" (#892).
   integrations: Readonly<Record<string, string>> = {}
@@ -222,6 +223,7 @@ export function ambientPlan(
       out(
         `Only ${w.visibility === "members" ? "those signed in" : "admins"} see it, and a kiosk is signed out. Set it to Everyone to show ${w.type === "integration" ? "its counts" : "it"} there.`
       );
+    else if (w.type === "integration" && site.counts === false) out("Visitors don't have Counts and states, under Permissions, and a kiosk is signed out.");
     else if (w.type === "apps" && w.filter.private === "only") out("Private apps aren't shown on a kiosk, which is signed out.");
     else if (beside.length > 0) {
       const all = beside.length === 1 ? beside[0] : `${beside.slice(0, -1).join(", ")} and ${beside.at(-1)}`;

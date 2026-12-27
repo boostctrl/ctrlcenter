@@ -2,6 +2,7 @@ export { onlyOn, shownElsewhere } from "@/lib/board-widgets";
 import { type Board, type WidgetInstance } from "@/lib/schema";
 import { GRID_COLUMNS, WIDTH_PRESETS, defaultSpanFor, resolveLayout, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { NO_MEDIA_CARDS, isMediaCard, type MediaCardAudiences } from "@/lib/media-access";
+import { fewer, reachOf, type Reach, type ResolvedSets } from "@/lib/permissions";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { cardRange } from "@/lib/status";
 
@@ -93,14 +94,21 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Who an integration or API tile is for, when that's more than admins, as
 // its Who sees it says (#1165's try-out: "Plex 2" and "Plex 3" read the
-// same until each was opened). Admins only, the default, goes unsaid.
-const FOR = { admin: null, members: "for members", public: "for everyone", nobody: "for nobody yet" } as const;
+// same until each was opened). Admins only, the default, goes unsaid, but
+// not where it's set to more and nobody else has what it takes (#1183).
+const FOR = { admin: null, admins: "for admins", groups: "for some groups", members: "for members", public: "for everyone", nobody: "for nobody yet" } as const;
+type For = keyof typeof FOR;
+const level = (r: Reach): For => (r === "everyone" ? "public" : r);
 // A card of the Media page's is for the page's audience (#1202): `media`.
-export function visibilityOf(w: WidgetInstance | undefined, media: MediaCardAudiences = NO_MEDIA_CARDS): keyof typeof FOR | undefined {
+// `sets`: who has what a tile or a card takes to see.
+export function visibilityOf(w: WidgetInstance | undefined, media: MediaCardAudiences = NO_MEDIA_CARDS, sets: ResolvedSets | null = null): For | undefined {
+  if (w?.type === "integration" && sets && w.visibility !== "admin")
+    return level(fewer(w.visibility === "public" ? "everyone" : "members", reachOf(sets, "counts")));
   if (w?.type === "integration" || w?.type === "api") return w.visibility;
   if (!w || !isMediaCard(w.type)) return undefined;
   const audience = media[w.type];
-  return audience === "everyone" ? "public" : audience === "members" ? "members" : "nobody";
+  if (audience === "off" || audience === "unfed") return "nobody";
+  return level(sets ? reachOf(sets, "mediaPage") : audience);
 }
 
 // The same for one widget, or nothing where there's nothing to choose, for
@@ -134,7 +142,7 @@ export function statusShows(w: WidgetInstance | undefined, groups: readonly { id
 // say), what's in it (`has`), who it's for when that's more than admins, and how it sits on the
 // board: phones too when they leave it out (#828), and its section (#829). One the board doesn't show
 // says where it is shown instead, or what it is.
-export function rowLine(w: LayoutWidget, label: string, elsewhere: readonly string[] = [], visibility?: keyof typeof FOR, has: string | null = null, offPhones = false, section?: string): string {
+export function rowLine(w: LayoutWidget, label: string, elsewhere: readonly string[] = [], visibility?: For, has: string | null = null, offPhones = false, section?: string): string {
   const kind = label === typeLabel(w.type) ? null : typeLabel(w.type);
   const who = visibility ? FOR[visibility] : null;
   const parts = w.hidden

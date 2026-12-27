@@ -108,10 +108,12 @@ export function sharedText(g: GroupUsage): string | null {
 }
 
 // What removing a group does, for its confirmation.
-export function groupRemovalEffects(g: GroupUsage): string {
+// `sees`: what it lets its members see that others don't (#1183).
+export function groupRemovalEffects(g: GroupUsage, sees: string | null = null): string {
   const effects = [
     g.members.length ? `${plural(g.members.length, "account")} leave${g.members.length === 1 ? "s" : ""} it.` : "",
     g.only ? `${plural(g.only, "item")} shared with this group alone become${g.only === 1 ? "s" : ""} visible to admins only.` : "",
+    sees ? `What it lets its members see goes with it: ${sees}.` : "",
   ].filter(Boolean);
   return effects.length ? effects.join(" ") : "Nobody is in it and nothing is shared with it.";
 }

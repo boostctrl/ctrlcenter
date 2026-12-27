@@ -57,7 +57,7 @@ const NOTHING: Partial<Record<WidgetType, string>> = {
 };
 
 export default function BoardsManager({ initialEdit, initialBoard }: { initialEdit?: string; initialBoard?: string }) {
-  const { draft: d, groupsState, items, themePacks } = useAdmin();
+  const { draft: d, groupsState, items, themePacks, permissions } = useAdmin();
   const { boards, widgets, savedBoardIds, updateBoardRows, updateBoard, moveBoard, removeBoard, addBoard, adoptWidgets, adoptBoards } = d;
   const toast = useToast();
   const confirm = useConfirm();
@@ -242,7 +242,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       w,
       widgetLabels[w.id] ?? typeLabel(w.type),
       shownElsewhere(w.id, boards, board.id),
-      visibilityOf(instance, mediaCards),
+      visibilityOf(instance, mediaCards, permissions),
       weatherAhead(instance) ?? statusShows(instance, groupsState.groups),
       board.layout.phone?.some((r) => r.widget === w.id && r.hidden),
       section && `${section.title}${section.collapsed ? ", which starts closed" : ""}`
@@ -262,6 +262,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
             status: d.settings.statusChecks ? monitoredApps(items.apps.filter((a) => !a.private)) : [],
             media: mediaCards,
             holidays: d.settings.calendarPage.holidays !== "",
+            counts: permissions?.everyone.includes("counts"),
           },
           // A tile by its service's name, as the view has it.
           labels
@@ -344,6 +345,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                   checksOn={d.settings.statusChecks}
                   holidaysOn={d.settings.calendarPage.holidays !== ""}
                   integrations={integrationOptions}
+                  permissions={permissions}
                   boards={shownElsewhere(w.id, boards, "")}
                 />
               </>
