@@ -153,8 +153,8 @@ export function Accounts() {
           <li>
             Press <strong>Save</strong>, and see it with{" "}
             <strong>View as a visitor</strong>, or <strong>View as</strong>{" "}
-            on an account. <strong>Use the defaults</strong> puts back what
-            everyone and members saw to begin with, once you save it.
+            on an account. <strong>Use the defaults</strong> gives everyone
+            and members what they have on a new install, once you save it.
           </li>
         </ol>
         <P>
