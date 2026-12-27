@@ -24,6 +24,10 @@ what you changed under Permissions doesn't carry back.
 
 - **Choosing a role or group shows what it would give someone, and waits for a Save** (#1195): choosing Admin to see what they'd see used to make them one at once.
 
+### Fixed
+
+- **A message with a long name in it stays on a phone's screen** (#1096), rather than running off its edge.
+
 ### Security
 
 - **`/api/status` no longer gives an app's HTTP code or why its check failed to anyone but an admin** (#1183): members and visitors get plain words, such as "Not responding", as the pages already showed them. A member's notification says the same.
