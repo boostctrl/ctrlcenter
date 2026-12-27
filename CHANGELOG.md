@@ -12,32 +12,7 @@ here.
 
 ## [Unreleased]
 
-Customize on a board is one now, with a switch saying whom a change is for,
-and a new theme can start from a blank one.
-
-### Added
-
-- **Start a theme from a blank one** (#1390): *New theme*, under Theme on My account → Look, opens the editor on a gray palette (Mono), Soft cards and no scene. Admin → Themes' New theme starts from it too.
-
-### Changed
-
-- **One Customize on a board, saying whom a change is for** (#1389): an admin's has two sides, Just for me and For everyone (or For members, or For admins, as the board is shared), which is the board editor Edit this dashboard opened.
-
-### Fixed
-
-- **The board editor's bar and menus**: on a phone the tab bar's words no longer show through the bar, *Add widget* stays inside the window (#1217), and Escape in a card's *More* puts the keyboard back on it.
-- **Radarr's page gives each film its own day**: west of London every release was a day early, and one out today was missing.
-- **A switch reached with the keyboard** has the same clear ring as every other control in light mode.
-
-### Security
-
-- **An app's check stays with admins**: a board's page carried how each app is checked, the address of one on no board, and the names of others an app or bookmark was shared with. Nobody but an admin is sent them now.
-- **Security notifications can't be sent elsewhere on a session alone**: changing where or how a channel that carries them sends, or having its quiet hours hold them, asks you to confirm it's you. A channel given a new address or credentials is announced at once where it sent before.
-- **A signed-in member's status feed is never kept by a shared cache**, as an admin's wasn't: it can list apps shared with them.
-- **A card with nothing on it for someone doesn't name its group**: its title and group were in the page of people who can't see any of its apps or bookmarks.
-- **Wrong passwords count for the account wherever they're typed**: changing the password and confirming it's you count them as signing in does, and say so on your Security channels when an account's run out.
-
-## [3.9.0-rc.1] - 2026-12-26
+## [3.9.0] - 2026-12-27
 
 This week is about how CtrlCenter looks and how its boards are made. Themes
 have 36 fonts and room for your own, 15 more palettes, eight more card designs,
@@ -46,6 +21,9 @@ The board editor starts a board from a template, groups cards into sections,
 duplicates and selects several at once, and arranges a phone's view on its own.
 Weather, status, calendar and feed cards show more, the Reading and calendar
 pages are redone, and times can read 21:00.
+
+Customize on a board is one now, with a switch saying whom a change is for,
+and a new theme can start from a blank one.
 
 ### Added
 
@@ -68,6 +46,7 @@ pages are redone, and times can read 21:00.
 - **Choose how it shows that an app is up or down** (#833): the dot as now, or the card's border, a ring, a pill with the word, a bar or a glow, in Site look. The Status page has its own choice. The theme builder has color-blind safe status colors.
 - **Eight more card designs** (#834): Poster, Press, Frame, Corners, Bevel, Stack, Leaf and Metal. The theme builder's Design tab sorts all 26 into glass, solid, lines, raised and materials.
 - **Upload a font of your own** (#825): a .woff2 file, on Site look, by a name you give it. It joins the built-in fonts for the text, the headings and the numbers, in the theme builder and the admin's themes. Backups carry it.
+- **Start a theme from a blank one** (#1390): *New theme*, under Theme on My account → Look, opens the editor on a gray palette (Mono), Soft cards and no scene. Admin → Themes' New theme starts from it too.
 
 ### Changed
 
@@ -93,6 +72,7 @@ pages are redone, and times can read 21:00.
 - **Your themes keep their whole names** (#1094), up to 120 characters where it was 40, and show them in full, so two that begin alike can be told apart. *Add to site themes* says what the site's copy will be called before it's added.
 - **A tablet held upright shows a board in two columns** (#1173), where every card was as wide as the screen and much of it empty. Cards wider than half the board still have the whole row, as does one on its own between them.
 - **The security checklist shows what signed-out visitors see** (#1101): apps, bookmarks, boards and the Media page, on lines that lead to them. The filter on Apps and Bookmarks finds who sees one, too: type *everyone*, *members* or *admins*.
+- **One Customize on a board, saying whom a change is for** (#1389): an admin's has two sides, Just for me and For everyone (or For members, or For admins, as the board is shared), which is the board editor Edit this dashboard opened.
 
 ### Fixed
 
@@ -136,10 +116,18 @@ pages are redone, and times can read 21:00.
 - **Changing your password asks for the current one once** (#1194), with no "Confirm it's you" straight after. With a second factor on, it can still ask for that.
 - **Escape closes only "Confirm it's you"** and leaves your password form open with its fields intact (#865). Thanks, @kekubhai.
 - **An icon, a font, a badge or a poster opened at its own address keeps its own, stricter security policy** (#1339), which the pages' was sent in place of. An uploaded SVG's script didn't run before either.
+- **The board editor's bar and menus**: on a phone the tab bar's words no longer show through the bar, *Add widget* stays inside the window (#1217), and Escape in a card's *More* puts the keyboard back on it.
+- **Radarr's page gives each film its own day**: west of London every release was a day early, and one out today was missing.
+- **A switch reached with the keyboard** has the same clear ring as every other control in light mode.
 
 ### Security
 
 - **Next.js and Nodemailer have their latest security fixes** (#1378), among them ones for requests that could slow or stop a server you host yourself, and for email addresses that two programs could read differently.
+- **An app's check stays with admins**: a board's page carried how each app is checked, the address of one on no board, and the names of others an app or bookmark was shared with. Nobody but an admin is sent them now.
+- **Security notifications can't be sent elsewhere on a session alone**: changing where or how a channel that carries them sends, or having its quiet hours hold them, asks you to confirm it's you. A channel given a new address or credentials is announced at once where it sent before.
+- **A signed-in member's status feed is never kept by a shared cache**, as an admin's wasn't: it can list apps shared with them.
+- **A card with nothing on it for someone doesn't name its group**: its title and group were in the page of people who can't see any of its apps or bookmarks.
+- **Wrong passwords count for the account wherever they're typed**: changing the password and confirming it's you count them as signing in does, and say so on your Security channels when an account's run out.
 
 ## [3.8.0] - 2026-12-20
 
@@ -8018,8 +8006,8 @@ Initial release.
 - Vitest test suite covering config read/write and merge semantics, schema
   validation, authentication, and login rate limiting.
 
-[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.9.0-rc.1...HEAD
-[3.9.0-rc.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.8.0...v3.9.0-rc.1
+[Unreleased]: https://github.com/boostctrl/ctrlcenter/compare/v3.9.0...HEAD
+[3.9.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.7.1...v3.8.0
 [3.7.1]: https://github.com/boostctrl/ctrlcenter/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/boostctrl/ctrlcenter/compare/v3.6.0...v3.7.0
