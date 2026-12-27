@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import fs from "node:fs/promises";
 import * as YAML from "js-yaml";
-import { useScratchConfig, request, adminSession } from "@/lib/testing/routes";
+import { useScratchConfig, request, adminSession, memberSession } from "@/lib/testing/routes";
 import { loadHistory, recordResults, setOutageNote } from "@/lib/status-history";
 
 // The incidents feed (#295): outages with notes and announcements, with the
@@ -54,6 +54,11 @@ describe("GET /status/feed.xml", () => {
     const res = await GET(request("/status/feed.xml", { session }));
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(await res.text()).toContain("Private App was down");
+  });
+
+  it("is never cached for a member either, whose feed can list what's shared with them", async () => {
+    const res = await GET(request("/status/feed.xml", { session: await memberSession("sam") }));
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
   });
 
   it("carries only announcements while status checks are off", async () => {

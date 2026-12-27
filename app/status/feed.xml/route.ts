@@ -12,7 +12,7 @@ import { buildStatusFeed } from "@/lib/status-feed";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const { config, isAdmin } = await readPublicConfig(request);
+  const { config, viewer } = await readPublicConfig(request);
   const { settings } = config;
   const outages = [];
   if (settings.statusChecks) {
@@ -36,8 +36,9 @@ export async function GET(request: NextRequest) {
   return new Response(body, {
     headers: {
       "content-type": "application/atom+xml; charset=utf-8",
-      // An admin's feed lists private apps; never let a shared cache keep it.
-      "cache-control": isAdmin ? "private, no-store" : "public, max-age=300",
+      // A signed-in reader's lists the private apps they may see, a member's
+      // as an admin's: never let a shared cache keep it.
+      "cache-control": viewer ? "private, no-store" : "public, max-age=300",
     },
   });
 }
