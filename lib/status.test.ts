@@ -21,7 +21,9 @@ import {
   checkQuestion,
   countsFrom,
   formatSince,
+  forHousehold,
   inPlainWords,
+  outageForHousehold,
   reasonInPlainWords,
   type BarPoint,
 } from "./status";
@@ -515,6 +517,40 @@ describe("passingOnGateway", () => {
   });
   it("says what happened in words a visitor can follow", () => {
     expect(gatewayWarning(502)).toBe("Its proxy answered HTTP 502: the app behind it isn't responding");
+  });
+});
+
+describe("what the household is sent of a check (#1183)", () => {
+  const checks: AppStatus[] = [
+    { up: true, status: 200, ms: 1 },
+    { up: true, status: 403, ms: 1 },
+    { up: false, status: 401, ms: 1 },
+    { up: false, status: 503, ms: 1, downSince: 5 },
+    { up: false, status: 200, ms: 1, reason: "Keyword not found" },
+    { up: false, status: null, ms: 1, reason: "Connection refused" },
+    { up: false, status: null, ms: 1, reason: "Timed out after 5s", maintenance: true },
+    { up: false, status: null, ms: 0, pending: true, untimed: true },
+    { up: true, status: 502, ms: 1, warning: gatewayWarning(502) },
+    { up: true, status: 200, ms: 1, warning: "Certificate expires in 5 days" },
+  ];
+  it("reads the same as before, with no code or reason in it", () => {
+    for (const s of checks) {
+      const sent = forHousehold(s);
+      expect(inPlainWords(sent)).toBe(inPlainWords(s));
+      expect(sent).toMatchObject({ up: s.up, ms: s.ms, status: null });
+      expect(sent).not.toHaveProperty("reason");
+      expect(JSON.stringify(sent)).not.toMatch(/HTTP|\b(200|401|403|502|503)\b|refused|Keyword/);
+    }
+    expect(forHousehold(checks[8]).warning).toBe("The app behind its proxy isn't responding");
+    expect(forHousehold(checks[9]).warning).toBe("Certificate expires in 5 days");
+    expect(forHousehold(checks[3]).downSince).toBe(5);
+  });
+  it("changes nothing the second time, as under View as", () => {
+    for (const s of checks) expect(forHousehold(forHousehold(s))).toEqual(forHousehold(s));
+    for (const reason of ["HTTP 503", "Timed out after 5s", "Name not found", "Keyword not found", undefined]) {
+      const once = outageForHousehold({ startMs: 1, reason });
+      expect(outageForHousehold(once)).toEqual(once);
+    }
   });
 });
 

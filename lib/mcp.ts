@@ -13,6 +13,7 @@ import { visibleTo } from "./visibility";
 import { currentStatuses } from "./status-current";
 import { getAppDetail, getHistory, loadHistory } from "./status-history";
 import { visibleAnnouncements } from "./status-announcements";
+import { forHousehold } from "./status";
 import { getMonitorSnapshot } from "./monitor";
 import { tileContent } from "@/components/monitor/glances";
 import { recentWebhookEvents } from "./webhook-events";
@@ -92,7 +93,10 @@ const TOOLS: Tool[] = [
       return {
         statusChecks: true,
         apps: apps.map((a) => {
-          const s = current.results.get(a.id);
+          const r = current.results.get(a.id);
+          // As /api/status gives it: words rather than the code and the reason
+          // for an account that isn't an admin's (#1183).
+          const s = r && (ctx.viewer.isAdmin ? r : forHousehold(r));
           const h = history.apps.find((x) => x.id === a.id);
           const state = !s ? "waiting for its first check" : s.up ? (s.warning ? "warning" : "up") : s.maintenance ? "maintenance" : "down";
           return {
@@ -102,7 +106,8 @@ const TOOLS: Tool[] = [
             state,
             ...(s?.warning ? { warning: s.warning } : {}),
             ...(s && !s.up && s.reason ? { reason: s.reason } : {}),
-            ...(s ? { httpStatus: s.status, responseMs: s.ms } : {}),
+            ...(s?.answer ? { answer: s.answer } : {}),
+            ...(s ? { ...(ctx.viewer.isAdmin ? { httpStatus: s.status } : {}), responseMs: s.ms } : {}),
             downSince: s && !s.up ? iso(h?.downSince) : null,
             // The poller's check, else the probe made for it just now.
             checkedAt: iso(current.checkedAt.get(a.id) ?? (s ? current.probedAt : null)),

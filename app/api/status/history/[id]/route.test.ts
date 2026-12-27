@@ -37,7 +37,9 @@ describe("an outage's HTTP code", () => {
     expect(await reasonOf("web")).toBeUndefined();
   });
 
-  it("leaves the other reasons as they were", async () => {
-    expect(await reasonOf("nas")).toBe("Timed out after 5s");
+  it("and any other reason, which the rest have in plain words (#1183)", async () => {
+    expect(await reasonOf("nas", admin)).toBe("Timed out after 5s");
+    expect(await reasonOf("nas", member)).toBe("Not responding");
+    expect(await reasonOf("nas")).toBe("Not responding");
   });
 });

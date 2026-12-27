@@ -35,6 +35,7 @@ import {
   type StatusHistory,
   type UptimeWindows,
   type LatencyWindows,
+  forHousehold,
   inPlainWords,
   CANT_CHECK_WORDS,
   WAITING_WORDS,
@@ -105,7 +106,9 @@ export default function StatusPage({
       ]);
       if (signal.aborted) return;
       if (data) {
-        setStatuses(new Map(data.results.map((d) => [d.id, d])));
+        // As they're sent it already, but under View as, which asks as the
+        // admin (#1183).
+        setStatuses(new Map(data.results.map((d) => [d.id, isAdmin ? d : forHousehold(d)])));
         setCheckedAt(data.checkedAt);
       }
       setFailing(!data);
@@ -118,7 +121,7 @@ export default function StatusPage({
       // A superseded run leaves the flag to the run that replaced it.
       if (!signal.aborted) setLoading(false);
     }
-  }, [timezone]);
+  }, [timezone, isAdmin]);
 
   // Polls every 30s while the tab is visible; reloads at once on a time-zone
   // change.

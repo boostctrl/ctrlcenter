@@ -42,9 +42,10 @@ describe("an app tile's status dot", () => {
       </StatusProvider>
     );
     const plex = await screen.findByRole("img", { name: "Working, at its own sign-in page" });
-    expect(plex.getAttribute("title")).toBe("Working, at its own sign-in page · HTTP 401 · 20ms");
-    expect(screen.getByRole("img", { name: "Not responding" }).getAttribute("title")).toBe("Not responding · Timed out after 5s");
-    expect(screen.getByRole("img", { name: "Unreachable" }).getAttribute("title")).toBe("Unreachable · Connection refused");
+    // The code and the reason are an admin's (#1183).
+    expect(plex.getAttribute("title")).toBe("Working, at its own sign-in page · 20ms");
+    expect(screen.getByRole("img", { name: "Not responding" }).getAttribute("title")).toBe("Not responding");
+    expect(screen.getByRole("img", { name: "Unreachable" }).getAttribute("title")).toBe("Unreachable");
     expect(screen.getByRole("img", { name: "Working, Certificate expires in 5 days" })).toBeTruthy();
     expect(screen.queryByRole("img", { name: /Online|Offline/ })).toBeNull();
   });
@@ -69,7 +70,7 @@ it("any style but the dot says one word for a state, to see, to hear and to poin
     )
   );
   render(
-    <StatusProvider style="border" who="member">
+    <StatusProvider style="border" who="admin">
       {["plex", "wiki", "nas", "db", "job"].map((id) => (
         <Said key={id} id={id} />
       ))}
@@ -106,9 +107,9 @@ describe("a down dot's tooltip", () => {
       </StatusProvider>
     );
 
-  it.each(["admin", "member"] as const)("gives a signed-in %s the reason over the code", async (who) => {
+  it("gives an admin the reason over the code", async () => {
     stub();
-    dots(who);
+    dots("admin");
     expect((await screen.findByRole("img", { name: "Not working" })).getAttribute("title")).toBe("Not working · Keyword not found");
     expect(screen.getByRole("img", { name: "Unreachable" }).getAttribute("title")).toBe("Unreachable · Connection refused");
   });
@@ -124,9 +125,10 @@ describe("a down dot's tooltip", () => {
     expect(dot.getAttribute("title")).toBe("Working · The app behind its proxy isn't responding");
   });
 
-  it("gives a signed-out visitor the plain words alone", async () => {
+  // A member's too (#1183), under View as as well, which asks as the admin.
+  it.each(["member", undefined] as const)("gives anyone else (%s) the plain words alone", async (who) => {
     stub();
-    dots();
+    dots(who);
     expect((await screen.findByRole("img", { name: "Not working" })).getAttribute("title")).toBe("Not working");
     expect(screen.getByRole("img", { name: "Unreachable" }).getAttribute("title")).toBe("Unreachable");
   });

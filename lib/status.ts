@@ -4,6 +4,7 @@
 
 import { daysBetween, formatInZone, formatRangeInZone, isValidTimeZone, timeOpts, withZone, type TimeFormat } from "./datetime";
 import { addressPort, checkPort } from "./check-port";
+import { isHttpReason } from "./check-failure";
 import type { AppItem } from "./schema";
 
 // One app's reachability: `up` is false only on a network error or timeout (a
@@ -36,6 +37,9 @@ export type AppStatus = {
   // (#819: the wall and the Status page's summary said what was down, not
   // since when).
   downSince?: number;
+  // The last answer in the household's words, in place of the code and the
+  // reason (#1183): what anyone but an admin is sent (forHousehold).
+  answer?: string;
 };
 
 // What a check depends on, as a string: equal signatures mean a stored result
@@ -167,6 +171,8 @@ export function passingOnGateway(
 // The warning's words: shown on the status page and in the alert, so they say
 // what a visitor can follow and nothing about settings.
 export const gatewayWarning = (code: number): string => `Its proxy answered HTTP ${code}: the app behind it isn't responding`;
+// And without the proxy's code, which is an admin's clue as a check's is.
+const warningInPlainWords = (warning: string): string => warning.replace(/^Its proxy answered HTTP \d+: the app behind it/, "The app behind its proxy");
 
 // The ways an app's reachability can be checked. `http` (and `keyword`, which
 // also matches the response body) speak HTTP and honour `expectStatus`; `tcp`,
@@ -789,6 +795,7 @@ export function inPlainWords(s: AppStatus | undefined): string {
   if (!s) return "Checking";
   if (s.pending) return WAITING_WORDS;
   if (s.maintenance) return "Under maintenance";
+  if (s.answer) return s.answer;
   if (s.up) return s.status != null && SIGN_IN_CODES.has(s.status) ? "Working, at its own sign-in page" : "Working";
   if (s.status != null) return SIGN_IN_CODES.has(s.status) ? "Asks for its own sign-in" : "Not working";
   return reasonInPlainWords(s.reason);
@@ -797,11 +804,33 @@ export function inPlainWords(s: AppStatus | undefined): string {
 // Why a check got no answer, in the household's words (#803): it didn't
 // answer in time, it couldn't be reached at all, or it answered wrong (a
 // certificate, a DNS name, a push job that didn't check in).
+// Its own words come back as they are, so what's been put so already can be
+// again.
 export function reasonInPlainWords(reason: string | undefined): string {
   if (!reason) return "Not working";
-  if (/^Timed out/.test(reason)) return "Not responding";
-  if (/^(Name not found|DNS server|Connection|Host unreachable|Network unreachable|Port not allowed)/.test(reason)) return "Unreachable";
+  if (/^(Timed out|Not responding$)/.test(reason)) return "Not responding";
+  if (/^(Name not found|DNS server|Connection|Host unreachable|Network unreachable|Port not allowed|Unreachable$)/.test(reason)) return "Unreachable";
   return "Not working";
+}
+
+// A check as anyone but an admin is sent it (#1183): whether the app is up,
+// since when it isn't, how long it took, and the last answer in words. The
+// code and the reason say what the app is and where it runs, so they stay
+// here rather than being sent and not shown. Done again, it changes nothing:
+// a page under View as asks as the admin, and puts what it gets so itself.
+export function forHousehold<T extends AppStatus>(s: T): T {
+  if (s.answer !== undefined) return s;
+  const sent: T = { ...s, status: null, answer: inPlainWords(s) };
+  delete sent.reason;
+  if (sent.warning) sent.warning = warningInPlainWords(sent.warning);
+  return sent;
+}
+
+// An outage as they're sent it: why in the same words, and nothing where the
+// check got an HTTP code (#1343).
+export function outageForHousehold<T extends { reason?: string }>(o: T): T {
+  const { reason, ...rest } = o;
+  return (reason === undefined || isHttpReason(reason) ? rest : { ...rest, reason: reasonInPlainWords(reason) }) as T;
 }
 
 // An interval in the largest whole unit it is (#873): "5 min", "hour",

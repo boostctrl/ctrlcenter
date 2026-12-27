@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { CANT_CHECK_WORDS, downSince, emptySummary, inPlainWords, isOutage, statusSummary, waitingWords, wordsText, type AppStatus, type StatusResponse, type StatusTone } from "@/lib/status";
+import { CANT_CHECK_WORDS, downSince, emptySummary, forHousehold, inPlainWords, isOutage, statusSummary, waitingWords, wordsText, type AppStatus, type StatusResponse, type StatusTone } from "@/lib/status";
 import { activeIncidents } from "@/lib/status-announcements";
 import type { StatusAnnouncement } from "@/lib/schema";
 import { useNow } from "./useNow";
@@ -103,7 +103,8 @@ export function StatusProvider({
       if (!res.ok) return failed();
       const data: StatusResponse = await res.json();
       if (own.aborted) return failed();
-      setStatuses(new Map(data.results.map((d) => [d.id, d])));
+      // As they're sent it already, but under View as, which asks as the admin.
+      setStatuses(new Map(data.results.map((d) => [d.id, who === "admin" ? d : forHousehold(d)])));
       setHealth({ at: Date.now(), failing: false });
     } catch {
       // Network hiccups leave the previous statuses in place, and say so.
@@ -111,7 +112,7 @@ export function StatusProvider({
     } finally {
       done();
     }
-  }, []);
+  }, [who]);
   usePolling(load, POLL_MS, { enabled });
 
   return (
@@ -150,11 +151,11 @@ export function useAppMark(id: string): AppMark | null {
 
   const words = inPlainWords(status);
   const signedIn = who !== "visitor";
-  // A proxy's code (#667) isn't a visitor's to read either.
-  const warning = signedIn ? status.warning : status.warning?.replace(/^Its proxy answered HTTP \d+: the app behind it/, "The app behind its proxy");
-  // The code, the reason and the time it took are for anyone signed in; a
-  // visitor reads the Status page's plain words alone (#1191). Why it's down
-  // is a keyword or JSON check's miss over the code it got (#1071).
+  const { warning } = status;
+  // The time it took is for anyone signed in; a visitor reads the Status
+  // page's plain words alone (#1191). The code and the reason only an admin
+  // has (#1183). Why it's down is a keyword or JSON check's miss over the
+  // code it got (#1071).
   const why =
     status.reason ? ` · ${status.reason}` : status.status ? ` · HTTP ${status.status}` : "";
   const title = status.up

@@ -101,6 +101,22 @@ describe("GET /api/status", () => {
     expect(checkApp).not.toHaveBeenCalled();
   });
 
+  // #1183: a code and a reason say what an app is and where it runs, and were
+  // sent to anyone who could see the app, whose pages then left them out.
+  it("gives anyone but an admin words, not the code and the reason", async () => {
+    const at = Date.now() - 60_000;
+    const round = [
+      { id: "public-app", up: false, status: null, ms: 5000, reason: "Name not found" },
+      { id: "private-app", up: true, status: 401, ms: 9 },
+    ];
+    publishChecks(round.map((result, i) => ({ result, at, signature: checkSignature(configured[i]) })), configured.map((a) => a.id));
+    const seen = async (session?: string) => (await (await GET(request("/api/status", session ? { session } : {}))).json()).results;
+    expect(await seen(session)).toEqual(round);
+    const down = { id: "public-app", up: false, status: null, ms: 5000, answer: "Unreachable" };
+    expect(await seen()).toEqual([down]);
+    expect(await seen(await memberSession("sam"))).toEqual([down, { id: "private-app", up: true, status: null, ms: 9, answer: "Working, at its own sign-in page" }]);
+  });
+
   // #819: the wall and the Status page said what was down, not since when.
   it("says since when an app that's down has been, as the poller marked it", async () => {
     const { recordResults } = await import("@/lib/status-history/store");
@@ -109,7 +125,7 @@ describe("GET /api/status", () => {
     const at = Date.now() - 60_000;
     pollerRound(at);
     const body = await (await GET(request("/api/status"))).json();
-    expect(body.results).toEqual([{ id: "public-app", up: false, status: 503, ms: 99, downSince: went }]);
+    expect(body.results).toEqual([{ id: "public-app", up: false, status: null, ms: 99, answer: "Not working", downSince: went }]);
     recordResults([{ id: "public-app", up: true, status: 200, ms: 9 }], at);
   });
 

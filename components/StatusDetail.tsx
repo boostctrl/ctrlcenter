@@ -38,7 +38,8 @@ import {
   type OutageEntry,
   type BarPoint,
   inPlainWords,
-  reasonInPlainWords,
+  forHousehold,
+  outageForHousehold,
   DNS_PROBE_NAME,
   WAITING_WORDS,
   uptimeWords,
@@ -214,10 +215,10 @@ function OutageRow({
           {!outage.exact && (
             <span className="text-xs text-ink-40"> · approximate</span>
           )}
-          {/* Why its check failed (#666), from a fixed list of reasons; in
-              plain words for the household (#803). */}
+          {/* Why its check failed (#666), from a fixed list of reasons; what
+              the household has of it is in plain words (#803). */}
           {outage.reason && (
-            <span className="text-ink-55"> · {isAdmin ? outage.reason : reasonInPlainWords(outage.reason)}</span>
+            <span className="text-ink-55"> · {outage.reason}</span>
           )}
         </span>
         <span
@@ -311,18 +312,21 @@ export default function StatusDetail({
       ]);
       if (signal.aborted) return;
       if (data) {
-        setLive(data.results.find((r) => r.id === app.id));
+        // As they're sent both already, but under View as, which asks as the
+        // admin (#1183).
+        const mine = data.results.find((r) => r.id === app.id);
+        setLive(mine && !isAdmin ? forHousehold(mine) : mine);
         setCheckedAt(data.checkedAt);
       }
       setFailing(!data);
-      if (d) setDetail(d.app);
+      if (d) setDetail(isAdmin ? d.app : { ...d.app, outages: d.app.outages.map(outageForHousehold) });
     } catch {
       // Leave the previous data in place on a network hiccup.
       if (!signal.aborted) setFailing(true);
     } finally {
       done();
     }
-  }, [app.id, timezone]);
+  }, [app.id, timezone, isAdmin]);
   // The same 30s poll cadence as /status; reloads at once on a time-zone change.
   const refresh = usePolling(load, POLL_MS);
   // Ticks the relative times between polls; never behind the last check.

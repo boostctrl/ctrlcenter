@@ -4,9 +4,8 @@ import { viewerOf } from "@/lib/api-auth";
 import { visibleTo } from "@/lib/visibility";
 import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { loadHistory, getAppDetail } from "@/lib/status-history";
-import { isHttpReason } from "@/lib/check-failure";
 import { isValidTimeZone } from "@/lib/datetime";
-import type { StatusDetailResponse } from "@/lib/status";
+import { outageForHousehold, type StatusDetailResponse } from "@/lib/status";
 
 // Public read of one app's recorded history at the detail page's resolution
 // (#150): DETAIL_BARS-long series per range plus the derived outage log. The
@@ -41,9 +40,8 @@ export async function GET(
     timeZone,
     checkMinutes(apps.find((a) => a.id === id) ?? {}, settings.statusInterval)
   );
-  if (!viewer?.isAdmin) {
-    detail.outages = detail.outages.map((o) => (isHttpReason(o.reason) ? { ...o, reason: undefined } : o));
-  }
+  // Why, in the household's words (#1183): the reason itself is an admin's.
+  if (!viewer?.isAdmin) detail.outages = detail.outages.map(outageForHousehold);
   const body: StatusDetailResponse = { generatedAt: Date.now(), app: detail };
   return NextResponse.json(body, { headers: NO_SHARED_CACHE });
 }

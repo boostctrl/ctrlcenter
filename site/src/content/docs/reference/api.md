@@ -41,6 +41,8 @@ A new token lasts 90 days unless you choose otherwise when you make it. For some
 
 `checkedAt` is in milliseconds. `id` matches the one in `/api/apps`. An app that's down has `downSince`, when its outage began, in milliseconds, once the background check has seen it go down.
 
+That's an admin's token. Anyone else's gets the answer in words, with no code or reason: `"status": null` and an `answer`, such as `Working`, `Not responding` or `Unreachable`.
+
 ## In Home Assistant
 
 This makes a sensor that counts the apps that are down, leaving out any under maintenance:

@@ -5,7 +5,7 @@ import { visibleTo } from "@/lib/visibility";
 import { currentStatuses } from "@/lib/status-current";
 import { loadHistory } from "@/lib/status-history";
 import { currentOutageStart } from "@/lib/status-history/store";
-import { isOutage, type StatusResponse } from "@/lib/status";
+import { forHousehold, isOutage, type StatusResponse } from "@/lib/status";
 import { monitoredApps } from "@/lib/schema";
 
 // Public endpoint (not behind the admin proxy) the dashboard polls to render
@@ -33,11 +33,8 @@ export async function GET(request: NextRequest) {
   }
 
   // Visibility is applied per response.
-  const ids = new Set(
-    visibleTo(apps, await viewerOf(request, auth)).map(
-      (a) => a.id
-    )
-  );
+  const viewer = await viewerOf(request, auth);
+  const ids = new Set(visibleTo(apps, viewer).map((a) => a.id));
   const now = Date.now();
   // Every app's result, visibility aside: a probe filled by an anonymous
   // caller still serves a later admin request in full.
@@ -57,7 +54,9 @@ export async function GET(request: NextRequest) {
       // Since when, for one that's down: what the history read gives the
       // same callers already (#819).
       const since = isOutage(r) ? currentOutageStart(a.id) : null;
-      return [since !== null ? { ...r, downSince: since } : r];
+      const full = since !== null ? { ...r, downSince: since } : r;
+      // The code and the reason are an admin's; anyone else gets words (#1183).
+      return [viewer?.isAdmin ? full : forHousehold(full)];
     }),
   };
   return NextResponse.json(body, { headers: NO_SHARED_CACHE });

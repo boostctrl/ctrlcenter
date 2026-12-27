@@ -103,7 +103,10 @@ describe("POST /api/mcp", () => {
   it("reads each app's status as the token's account sees it", async () => {
     const sam = await call("app_status", {}, samToken);
     expect(sam.isError).toBe(false);
-    expect(sam.structuredContent.apps).toEqual([expect.objectContaining({ name: "Plex", state: "up", httpStatus: 200 })]);
+    // In words for a member's token, as the pages have it (#1183).
+    expect(sam.structuredContent.apps).toEqual([expect.objectContaining({ name: "Plex", state: "up", answer: "Working" })]);
+    expect((sam.structuredContent.apps as object[])[0]).not.toHaveProperty("httpStatus");
+    expect((await call("app_status", { name: "plex" }, adminToken)).structuredContent.apps).toEqual([expect.objectContaining({ httpStatus: 200 })]);
     const admin = await call("app_status", { name: "nas" }, adminToken);
     expect(admin.structuredContent.apps).toEqual([expect.objectContaining({ name: "NAS", state: "maintenance" })]);
   });
