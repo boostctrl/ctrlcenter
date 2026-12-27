@@ -12,6 +12,10 @@ here.
 
 ## [Unreleased]
 
+Before going back to 3.9 from here, see
+[Upgrading](https://boostctrl.github.io/ctrlcenter/start/upgrading/#going-back):
+what you changed under Permissions doesn't carry back.
+
 ### Added
 
 - **Choose what people see, not only who gets it** (#1183): *Permissions*, in Admin → Accounts & groups, says whether visitors, members or a group see a service's counts, its health, what's playing, and the calendar, reading and Media pages. Nothing changes until you change it.
