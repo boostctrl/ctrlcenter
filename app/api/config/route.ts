@@ -66,11 +66,12 @@ export async function GET(request: NextRequest) {
   const body = {
     ...(withSecrets ? stripAuth(config) : stripExportSecrets(stripAuth(config))),
     // The accounts (#423): whole with secrets, the roster without; and the
-    // groups list (#505), and the permission sets (#1183), which hold no secret.
+    // groups list (#505), and the permission sets (#1183), which hold no secret:
+    // an empty one says each is its default, for a restore to put that back.
     auth: {
       users: accountsForExport(config.auth, withSecrets),
       groups: config.auth.groups,
-      ...(config.auth.permissions ? { permissions: config.auth.permissions } : {}),
+      permissions: config.auth.permissions ?? {},
     },
     ...(uploads.length > 0 ? { uploads } : {}),
     ...(fontFiles.length > 0 ? { fontFiles } : {}),

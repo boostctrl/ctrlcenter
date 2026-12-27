@@ -431,7 +431,7 @@ describe("securityChecklist: signed-out visitors (#785)", () => {
     expect(place({ tiles: ["playing", "health"] })).toEqual({
       title: "More than counts on integration tiles",
       href: "/admin/people?view=permissions",
-      detail: "A tile for everyone also says what's playing and how many problems a service has. To keep that for members, untick it for everyone.",
+      detail: "A tile for everyone also says what's playing and how healthy a service says it is. To keep that for members, untick it for everyone.",
     });
     expect(everyone({ calendar: false }).detail).toContain("Other pages, such as Status, still open for them");
   });

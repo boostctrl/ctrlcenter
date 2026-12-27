@@ -46,12 +46,14 @@ export const permissionsSchema = z
   .transform((v): PermissionSets | undefined => (v === undefined ? undefined : readPermissions(v)))
   .optional();
 
-// What the read above leaves out, for the Overview to name (#885).
-export function unreadPermissions(v: unknown): { what: string; why: string }[] {
+// What the read above leaves out, for the Overview to name (#885). `at`: a
+// set by a name it doesn't know, which a save keeps in the file by its path.
+type Unread = { what: string; why: string; at?: string[] };
+export function unreadPermissions(v: unknown): Unread[] {
   const at = "auth.permissions";
   if (v === undefined) return [];
   if (!isRecord(v)) return [{ what: at, why: "it isn't a section of permission sets" }];
-  const out: { what: string; why: string }[] = [];
+  const out: Unread[] = [];
   const list = (what: string, set: unknown) => {
     if (!Array.isArray(set)) return void out.push({ what, why: "it isn't a list" });
     set.forEach((p, i) => {
@@ -60,12 +62,12 @@ export function unreadPermissions(v: unknown): { what: string; why: string }[] {
   };
   for (const [key, set] of Object.entries(v)) {
     if (key === "everyone" || key === "members") list(`${at}.${key}`, set);
-    else if (key !== "groups") out.push({ what: `${at}.${key}`, why: "a set is for everyone, members or groups" });
+    else if (key !== "groups") out.push({ what: `${at}.${key}`, why: "a set is for everyone, members or groups", at: ["auth", "permissions", key] });
   }
-  if (v.groups !== undefined && !isRecord(v.groups)) out.push({ what: `${at}.groups`, why: "it isn't a section of groups" });
+  if (v.groups !== undefined && !isRecord(v.groups)) out.push({ what: `${at}.groups`, why: "it isn't a section of groups", at: ["auth", "permissions", "groups"] });
   for (const [name, set] of Object.entries(isRecord(v.groups) ? v.groups : {})) {
     const what = `${at}.groups.${name}`;
-    if (!USER_ID_PATTERN.test(name)) out.push({ what, why: "it isn't a group's name" });
+    if (!USER_ID_PATTERN.test(name)) out.push({ what, why: "it isn't a group's name", at: ["auth", "permissions", "groups", name] });
     else if (!GROUP_SETS.some((s) => s === set)) list(what, set);
   }
   return out;

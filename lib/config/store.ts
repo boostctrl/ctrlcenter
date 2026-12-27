@@ -442,7 +442,7 @@ export async function rotateConfigKey(): Promise<void> {
 export async function replaceConfig(input: unknown): Promise<Config> {
   const validated = configSchema.parse(migrateConfig(input).value);
   keepIntegrationRefs(validated);
-  const hasSets = validated.auth.permissions !== undefined;
+  const sets = validated.auth.permissions;
   const result = writes.queue.then(async () => {
     // Preserve the admin credential across an import. A backup file must not be
     // able to change or wipe the password: an older or hand-made config carries
@@ -467,10 +467,11 @@ export async function replaceConfig(input: unknown): Promise<Config> {
       users: mergeImportedAccounts(current.auth, validated.auth.users),
       groups: withGroups(current.auth.groups, validated.auth.groups),
       // The permission sets (#1183) are part of who sees what, which an
-      // import replaces; a file from before them has only the Media page's.
-      permissions: validated.auth.permissions ?? current.auth.permissions,
+      // import replaces, with none where the file says each is its default;
+      // a file from before them has only the Media page's.
+      permissions: sets ? (Object.keys(sets).length > 0 ? sets : undefined) : current.auth.permissions,
     };
-    if (hasSets) keepMediaWho(validated);
+    if (sets) keepMediaWho(validated);
     else setMediaWho(validated, validated.settings.media.who);
     // The fonts uploaded here (#825) stay beside the ones it brings, as
     // uploaded icons and wallpapers do: their files are still here, and only

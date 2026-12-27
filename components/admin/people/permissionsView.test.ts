@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { permissionsUpdateSchema } from "@/lib/schema/permissions";
-import { changeOf, groupAdds, toGive, withEveryone, withGroup, withMembers, type SetsDraft } from "./permissionsView";
+import { changeOf, groupAdds, membersHave, rebased, toGive, withEveryone, withGroup, withMembers, type SetsDraft } from "./permissionsView";
 
 const stock: SetsDraft = {
   everyone: ["counts", "calendarPage", "readingPage"],
@@ -11,10 +11,14 @@ const stock: SetsDraft = {
 describe("changing what people see (#1183)", () => {
   it("gives members what everyone gets, and leaves them what everyone loses", () => {
     const none: SetsDraft = { everyone: [], members: [], groups: {} };
-    expect(withEveryone(none, "playing", true)).toEqual({ everyone: ["playing"], members: ["playing"], groups: {} });
+    const ticked = withEveryone(none, "playing", true);
+    expect([ticked.everyone, membersHave(ticked)]).toEqual([["playing"], ["playing"]]);
+    expect(changeOf(none, ticked)).toEqual({ everyone: ["playing"], members: ["playing"] });
+    // Unticked again, members are as they were: they never had it alone.
+    expect(changeOf(none, withEveryone(ticked, "playing", false))).toBeNull();
     const fewer = withEveryone(stock, "calendarPage", false);
     expect(fewer.everyone).toEqual(["counts", "readingPage"]);
-    expect(fewer.members).toEqual(stock.members);
+    expect(membersHave(fewer)).toEqual(stock.members);
     // Theirs to lose then, and not before.
     expect(withMembers(stock, "calendarPage", false)).toBe(stock);
     expect(withMembers(fewer, "calendarPage", false).members).not.toContain("calendarPage");
@@ -42,6 +46,21 @@ describe("changing what people see (#1183)", () => {
     const given = withGroup(fewer, "family", ["playing"]);
     expect(changeOf(fewer, given)).toEqual({ groups: { family: ["playing"] } });
     expect(changeOf(given, fewer)).toEqual({ groups: { family: null } });
+    const all = withEveryone(given, "playing", true);
+    expect(toGive(all)).toEqual([]);
+    expect(groupAdds(all, "family")).toEqual([]);
     for (const u of [changeOf(stock, given), changeOf(given, fewer)]) expect(permissionsUpdateSchema.safeParse(u).success).toBe(true);
+  });
+
+  it("makes a draft's changes to the sets as they are now", () => {
+    const from: SetsDraft = { everyone: ["counts"], members: ["counts"], groups: { ops: ["playing"], kids: ["playing"] } };
+    const draft = withGroup(withGroup(withMembers(from, "health", true), "ops", []), "crew", ["mediaPage"]);
+    expect(rebased({ from, draft }, from, ["ops", "kids", "crew"])).toEqual(draft);
+    // Another admin gave everyone the calendar and kids nothing, and crew was
+    // removed.
+    const stored: SetsDraft = { everyone: ["counts", "calendarPage"], members: ["counts", "calendarPage"], groups: { ops: ["playing"] } };
+    const now = rebased({ from, draft }, stored, ["ops", "kids"]);
+    expect(now).toEqual({ everyone: ["counts", "calendarPage"], members: ["counts", "health"], groups: {} });
+    expect(changeOf(stored, now)).toEqual({ everyone: ["counts", "calendarPage"], members: ["counts", "calendarPage", "health"], groups: { ops: null } });
   });
 });

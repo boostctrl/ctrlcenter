@@ -495,7 +495,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
       places.push({
         title: "More than counts on integration tiles",
         href: "/admin/people?view=permissions",
-        detail: `A tile for everyone also says ${tiles.map((t) => (t === "playing" ? "what's playing" : "how many problems a service has")).join(" and ")}. To keep that for members, untick it for everyone.`,
+        detail: `A tile for everyone also says ${tiles.map((t) => (t === "playing" ? "what's playing" : "how healthy a service says it is")).join(" and ")}. To keep that for members, untick it for everyone.`,
       });
     const outside = f.sessions.some((s) => !isPrivateIp(s.ip));
     rows.push({

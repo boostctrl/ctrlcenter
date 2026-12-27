@@ -157,8 +157,10 @@ export function Accounts() {
           <strong>Counts and states</strong> are what an integration&apos;s
           tile says; without them, its tiles aren&apos;t shown.{" "}
           <strong>What&apos;s playing</strong> adds the titles on a Plex,
-          Jellyfin or Tautulli tile, and <strong>Problems</strong> how many
-          a service has, with its tile in amber. The{" "}
+          Jellyfin or Tautulli tile, and <strong>Health</strong> how many
+          problems a service such as Sonarr reports, with its tile in amber
+          for something worth a look. A few, such as Proxmox, have what&apos;s
+          wrong among their counts, for anyone who gets those. The{" "}
           <strong>Calendar</strong>, <strong>Reading</strong> and{" "}
           <strong>Media</strong> pages are each a permission too: without
           one, a page isn&apos;t in the menu, and its address asks a visitor

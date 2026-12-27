@@ -52,8 +52,10 @@ describe("/api/config", () => {
     const body = await res.json();
     expect(body.settings.title).toBe("Before");
     // The accounts travel as a roster only (#423): no hash, no second factor;
-    // the groups list (#505) with them.
+    // the groups list (#505) with them, and the permission sets (#1183), here
+    // as they start out.
     expect(body.auth).toEqual({
+      permissions: {},
       users: [expect.objectContaining({ id: "admin", role: "admin", passwordHash: "", mustChangePassword: true })],
       groups: [],
     });

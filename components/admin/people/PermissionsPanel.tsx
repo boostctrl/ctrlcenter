@@ -6,7 +6,7 @@ import { ChipToggles } from "@/components/ChipGroup";
 import { PERMISSIONS, type Permission } from "@/lib/schema/permissions";
 import { VISITOR_ID, viewAsHref } from "@/lib/what-they-see";
 import { Hint, fieldLabelClasses } from "../ui";
-import { PERMISSION_WORDS, groupAdds, permissionList, toGive, withEveryone, withGroup, withMembers, type SetsDraft } from "./permissionsView";
+import { PERMISSION_WORDS, groupAdds, membersHave, permissionList, toGive, withEveryone, withGroup, withMembers, type SetsDraft } from "./permissionsView";
 import { plural, type GroupUsage } from "./peopleView";
 
 // What people see (#1183): a table of the permissions, a column for
@@ -31,6 +31,7 @@ export default function PermissionsPanel({
   onPutBack: () => void;
 }) {
   const extras = toGive(draft);
+  const members = membersHave(draft);
   return (
     <div className="flex flex-col gap-5 px-3 py-2">
       <p className="max-w-prose text-sm text-ink-70">
@@ -64,7 +65,7 @@ export default function PermissionsPanel({
                 {/* Theirs as everyone's: there's nothing to untick here. */}
                 <Tick
                   label={`${label}, for members${everyone ? " (everyone has it)" : ""}`}
-                  checked={draft.members.includes(p)}
+                  checked={members.includes(p)}
                   disabled={saving || everyone}
                   onChange={(on) => onChange(withMembers(draft, p, on))}
                 />

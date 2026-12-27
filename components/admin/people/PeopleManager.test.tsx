@@ -8,10 +8,14 @@ vi.mock("@/components/PrefsProvider", async (original) => ({
   ...(await original<typeof import("@/components/PrefsProvider")>()),
   useLookPrefs: () => ({ surfaceIsLight: false }),
 }));
+// Where links went, and what the address is asked for as the page is drawn.
+const pushed: string[] = [];
+let address: string | null = null;
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
+  useRouter: () => ({ push: (href: string) => pushed.push(href), refresh: () => {}, replace: () => {} }),
   usePathname: () => "/admin/people",
+  useSearchParams: () => (address === null ? null : new URLSearchParams(address)),
 }));
 
 const { default: AdminShell } = await import("../AdminShell");
@@ -59,7 +63,7 @@ const LISTING: Listing = {
 type Sent = { url: string; method: string; body: Record<string, unknown> | null };
 let sent: Sent[];
 let listing: Listing;
-let respond: (s: Sent) => Response | null;
+let respond: (s: Sent) => Response | Promise<Response> | null;
 const to = (url: string, method: string) => sent.filter((s) => s.url === url && s.method === method);
 const rows = () => [...document.querySelectorAll<HTMLElement>("[data-row]")].map((r) => r.getAttribute("data-row"));
 const row = (id: string) => document.querySelector<HTMLElement>(`[data-row="${id}"]`)!;
@@ -67,7 +71,9 @@ const editorOf = (name: string) => screen.getByRole("region", { name });
 
 function mount(edit?: string, at = edit ? `/admin/people?edit=${edit}` : "/admin/people") {
   window.history.replaceState(null, "", at);
-  return render(
+  return render(page(edit));
+}
+const page = (edit?: string) => (
     <AdminShell
       initial={{
         apps: [],
@@ -84,11 +90,12 @@ function mount(edit?: string, at = edit ? `/admin/people?edit=${edit}` : "/admin
     >
       <PeoplePage edit={edit} />
     </AdminShell>
-  );
-}
+);
 
 beforeEach(() => {
   sent = [];
+  pushed.length = 0;
+  address = null;
   listing = structuredClone(LISTING);
   respond = () => null;
   window.history.replaceState(null, "", "/admin/people");
@@ -259,6 +266,23 @@ describe("Accounts: an account's editor (#590)", () => {
     await user.selectOptions(within(again).getByRole("combobox", { name: /^Role/ }), "admin");
     await user.click(within(again).getByRole("button", { name: "Save role and groups" }));
     await waitFor(() => expect(to("/api/accounts/sam", "PATCH").map((s) => s.body)).toEqual([{ role: "admin", groups: ["family"] }]));
+  });
+
+  it("says nothing of a change not saved when the editor closes on its save", async () => {
+    const user = userEvent.setup();
+    mount("sam");
+    const editor = await screen.findByRole("region", { name: "Edit Sam" });
+    let answer: (r: Response) => void = () => {};
+    respond = () => new Promise<Response>((resolve) => (answer = resolve));
+    await user.click(within(editor).getByRole("button", { name: "ops" }));
+    await user.click(within(editor).getByRole("button", { name: "Save role and groups" }));
+    await user.click(within(editor).getAllByRole("button", { name: /Close/ })[0]);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Edit Sam" })).toBeNull());
+    listing.accounts[1].groups = ["family", "ops"];
+    answer(Response.json({ ok: true }));
+    expect(await screen.findByText("Saved what Sam sees")).toBeTruthy();
+    expect(screen.queryByText(/the change wasn't saved/)).toBeNull();
+    expect(row("sam").textContent).toContain("family, ops");
   });
 
   it("saves the name and requirement as they change, and nothing else", async () => {
@@ -501,11 +525,76 @@ describe("Permissions", () => {
     const user = userEvent.setup();
     const view = await permissions(user);
     respond = () => Response.json({ error: "Not now" }, { status: 400 });
-    await user.click(box(view, "Problems, for everyone"));
+    await user.click(box(view, "Health, for everyone"));
     await user.click(view.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Not now")).toBeTruthy();
-    expect(box(view, "Problems, for everyone").checked).toBe(true);
+    expect(box(view, "Health, for everyone").checked).toBe(true);
     await user.click(view.getByRole("button", { name: "Put back" }));
-    expect(box(view, "Problems, for everyone").checked).toBe(false);
+    expect(box(view, "Health, for everyone").checked).toBe(false);
+  });
+
+  it("goes on with what's left when a group changed since was renamed or removed", async () => {
+    const user = userEvent.setup();
+    listing.permissions.members = ["counts", "calendarPage", "readingPage"];
+    const view = await permissions(user);
+    const chip = (group: string, name: string) => within(view.getByRole("group", { name: `What ${group} sees besides` })).getByRole("button", { name });
+    await user.click(chip("ops", "Health"));
+    await user.click(chip("family", "Health"));
+    // Renamed under Groups meanwhile, and the list read again.
+    await user.click(screen.getByRole("tab", { name: /^Groups/ }));
+    respond = () => {
+      listing.groupUsage = listing.groupUsage.map((g) => (g.id === "ops" ? { ...g, id: "crew" } : g));
+      return null;
+    };
+    await user.click(within(document.querySelector<HTMLElement>('[data-group="ops"]')!).getByRole("button", { name: "Remove ops" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(document.querySelector('[data-group="crew"]')).toBeTruthy());
+    await user.click(screen.getByRole("tab", { name: "Permissions" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(to("/api/permissions", "PUT").map((s) => s.body)).toEqual([{ groups: { family: ["health"] } }]));
+  });
+
+  it("asks before a link leaves what isn't saved, and goes there on Leave", async () => {
+    const user = userEvent.setup();
+    const view = await permissions(user);
+    const link = view.getByRole("link", { name: "View as a visitor" });
+    await user.click(box(view, "Health, for everyone"));
+    await user.click(link);
+    const ask = () => within(screen.getByRole("alertdialog", { name: "Leave without saving?" }));
+    await user.click(ask().getByRole("button", { name: "Cancel" }));
+    expect(pushed).toEqual([]);
+    expect(box(view, "Health, for everyone").checked).toBe(true);
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+    await user.click(link);
+    await user.click(ask().getByRole("button", { name: "Leave" }));
+    await waitFor(() => expect(pushed).toEqual(["/admin/view-as/~visitor"]));
+  });
+
+  it("opens from a link followed on the page, whichever tab is open", async () => {
+    const user = userEvent.setup();
+    address = "";
+    const { rerender } = mount();
+    await screen.findByRole("button", { name: "Edit Sam" });
+    const tab = (name: string | RegExp) => screen.getByRole("tab", { name }).getAttribute("aria-selected");
+    // What Next does as a link is followed, or the address replaced.
+    const go = (to?: string) => {
+      if (to) window.history.pushState(null, "", to);
+      address = window.location.search.slice(1);
+      rerender(page());
+    };
+    go("/admin/people?view=permissions");
+    expect(tab("Permissions")).toBe("true");
+    await user.click(screen.getByRole("tab", { name: /^Accounts/ }));
+    expect(window.location.search).toBe("");
+    go();
+    expect(tab(/^Accounts/)).toBe("true");
+    go("/admin/people?view=permissions");
+    expect(tab("Permissions")).toBe("true");
+    await user.click(screen.getByRole("tab", { name: /^Groups/ }));
+    expect(window.location.search).toBe("?view=groups");
+    go("/admin/people?edit=sam");
+    await waitFor(() => expect(editorOf("Edit Sam")).toBeTruthy());
   });
 });

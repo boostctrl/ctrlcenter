@@ -14,7 +14,7 @@ here.
 
 ### Added
 
-- **Choose what people see, not only who gets it** (#1183): *Permissions*, in Admin → Accounts & groups, says whether visitors, members or a group see a service's counts, what's playing, its problems, and the calendar, reading and Media pages. Nothing changes until you change it.
+- **Choose what people see, not only who gets it** (#1183): *Permissions*, in Admin → Accounts & groups, says whether visitors, members or a group see a service's counts, its health, what's playing, and the calendar, reading and Media pages. Nothing changes until you change it.
 
 ### Changed
 
@@ -22,7 +22,7 @@ here.
 
 ### Security
 
-- **`/api/status` no longer gives an app's HTTP code or why its check failed to anyone but an admin** (#1183): members and visitors get plain words, such as "Not responding", as the pages already showed visitors.
+- **`/api/status` no longer gives an app's HTTP code or why its check failed to anyone but an admin** (#1183): members and visitors get plain words, such as "Not responding", as the pages already showed them. A member's notification says the same.
 
 ## [3.9.0] - 2026-12-27
 

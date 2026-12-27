@@ -94,7 +94,7 @@ const SETTINGS: Row[] = [
   ["What visitors can change", "look", "Theme", "lock theme picker"],
   ["Add an account", "people", null, "new user member admin invite one-time link", ADD],
   ["Account groups", "people", null, "who sees what sharing audience"],
-  ["Permissions", "people", null, "what people see everyone members visitors guests access roles calendar page reading page media page playing problems counts", "view=permissions"],
+  ["Permissions", "people", null, "what people see everyone members visitors guests access roles calendar page reading page media page playing health problems counts", "view=permissions"],
   ["Require two-factor", "people", null, "2fa enforce second factor of an account"],
   ["Sign-in provider", "sign-in", "Sign in with a provider", "sign in with oidc oauth sso single sign-on authentik authelia keycloak google nextcloud confirm it's you sign in again remembered"],
   ["Reverse proxy sign-in", "sign-in", "Sign in through the reverse proxy", "sign in through forward auth trusted header remote-user"],

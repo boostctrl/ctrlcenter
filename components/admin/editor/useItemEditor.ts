@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useRouter, useSearchParams } from "next/navigation";
 import { OPEN_AGAIN } from "@/lib/admin-search";
 import { replaceAddress } from "@/lib/replace-address";
-import { useLeaveGuard } from "../AdminContext";
+import { useLeaveGuard, type LeaveGuard } from "../AdminContext";
 import {
   CLOSED,
   reduce,
@@ -74,6 +74,9 @@ export type ItemEditorOptions<D> = {
   // Add a new item; resolves with its id. `reopen` keeps its editor open on
   // the item as stored (a push check's address only exists once it is).
   add: (draft: D) => Promise<{ id: string; reopen?: { section?: string } }>;
+  // What else on the page has a say before a link leaves it (#1183), asked
+  // before the open editor is.
+  mayLeave?: LeaveGuard;
 };
 
 type OpenOptions<D> = {
@@ -445,6 +448,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
 
   // A link out of the page (the frame asks before following it).
   useLeaveGuard((href) => {
+    if (opts.current.mayLeave?.(href) === false) return false;
     const st = stateRef.current;
     if (!st.open || (!st.dirty && st.save !== "saving")) return true;
     dispatch({ type: "leave", leave: { to: "navigate", href } });

@@ -56,26 +56,28 @@ describe("appFeeds", () => {
 
 describe("appEntry", () => {
   it("says how long a recovered app was down", () => {
-    expect(appEntry({ id: "plex", type: "up", downtime: 720 }, plex, NOW)).toMatchObject({
+    expect(appEntry({ id: "plex", type: "up", downtime: 720 }, plex, NOW, false)).toMatchObject({
       kind: "up",
       title: "Plex is back up",
       detail: "Down for about 12 min",
     });
-    expect(appEntry({ id: "plex", type: "up" }, plex, NOW)).not.toHaveProperty("detail");
+    expect(appEntry({ id: "plex", type: "up" }, plex, NOW, false)).not.toHaveProperty("detail");
   });
 
   it("gives each entry its own id", () => {
-    const a = appEntry({ id: "plex", type: "down" }, plex, NOW);
-    const b = appEntry({ id: "plex", type: "down" }, plex, NOW);
+    const a = appEntry({ id: "plex", type: "down" }, plex, NOW, false);
+    const b = appEntry({ id: "plex", type: "down" }, plex, NOW, false);
     expect(a?.id).not.toBe(b?.id);
   });
 
-  // #666: a member is told why too, in words from the fixed list.
-  it("says why a down app's check got no answer", () => {
-    expect(appEntry({ id: "plex", type: "down", reason: "Connection refused" }, plex, NOW)).toMatchObject({
-      title: "Plex is down",
-      detail: "Connection refused",
-    });
+  // #666: a member is told why too, in the words the pages have (#1183).
+  it("says why a down app's check got no answer, in full to an admin alone", () => {
+    const why = (reason: string, isAdmin: boolean) => appEntry({ id: "plex", type: "down", reason }, plex, NOW, isAdmin)?.detail;
+    expect(why("Connection refused", true)).toBe("Connection refused");
+    expect(why("Connection refused", false)).toBe("Unreachable");
+    expect(why("Timed out", false)).toBe("Not responding");
+    expect(why("HTTP 502", true)).toBe("HTTP 502");
+    expect(why("HTTP 502", false)).toBeUndefined();
   });
 });
 

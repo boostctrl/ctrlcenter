@@ -8,6 +8,7 @@ import { canSee, type Viewing, type Visible } from "./visibility";
 import { readMemberNotifications, type FeedEntry, type MemberNotifications } from "./member-notifications";
 import { tellMembers, type MemberSite } from "./member-email";
 import { log, errorReason } from "./log";
+import { outageForHousehold } from "./status";
 import type { AuthConfig } from "./schema/auth";
 
 export type FollowedApp = Visible & { id: string; name: string };
@@ -22,10 +23,13 @@ export function notifiedAccounts(auth: AuthConfig): (Viewing & { id: string })[]
 let seq = 0;
 const entryId = (at: number) => `${at.toString(36)}-${(++seq).toString(36)}`;
 
-// An app's down or recovery, as a feed says it.
-export function appEntry(event: AlertEvent, app: { id: string; name: string }, at: number): FeedEntry | null {
-  if (event.type === "down")
-    return { id: entryId(at), at, kind: "down", title: `${app.name} is down`, ...(event.reason ? { detail: event.reason } : {}), app: app.id };
+// An app's down or recovery, as a feed says it: why in full to an admin, and
+// to anyone else in the words the pages have for them (#1183).
+export function appEntry(event: AlertEvent, app: { id: string; name: string }, at: number, isAdmin: boolean): FeedEntry | null {
+  if (event.type === "down") {
+    const { reason } = isAdmin ? event : outageForHousehold({ reason: event.reason });
+    return { id: entryId(at), at, kind: "down", title: `${app.name} is down`, ...(reason ? { detail: reason } : {}), app: app.id };
+  }
   if (event.type !== "up") return null;
   return {
     id: entryId(at),
@@ -55,7 +59,7 @@ export function appFeeds(
     for (const event of events) {
       const app = byId.get(event.id);
       if (!app || !follows.has(app.id) || !canSee(app, account)) continue;
-      const entry = appEntry(event, app, at);
+      const entry = appEntry(event, app, at, account.isAdmin);
       if (entry) add.push(entry);
     }
     if (add.length > 0) out.set(account.id, add);

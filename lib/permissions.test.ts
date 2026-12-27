@@ -155,6 +155,26 @@ describe("the Media page's setting, in step with the sets", () => {
     expect(c.settings.media.who).toBe("everyone");
   });
 
+  it("a restore from when each was its default puts that back", async () => {
+    await start("auth:\n  permissions:\n    everyone: [counts, playing, health]\n    groups:\n      kids: [playing]\n");
+    await config.replaceConfig({ schemaVersion: 3, settings: { media: { who: "everyone" } }, auth: { permissions: {} } });
+    const c = await config.readConfigInternal();
+    expect(c.auth.permissions).toBeUndefined();
+    expect(c.settings.media.who).toBe("everyone");
+    expect(await readFile(file(), "utf8")).not.toMatch(/permissions/);
+  });
+
+  it("a save keeps a set by a name it doesn't know, and changing another one does", async () => {
+    await start("auth:\n  permissions:\n    member: [playing] # a typo\n    everyone: [counts, helth]\n    groups:\n      Not a name: [health]\n      kids: [playing]\n");
+    await config.updateSettings({ title: "Home" });
+    await config.updatePermissions({ groups: { kids: ["health"] } });
+    const text = await readFile(file(), "utf8");
+    expect(text).toMatch(/member: \[ ?playing ?\] # a typo/);
+    expect(text).toMatch(/everyone: \[ ?counts, helth ?\]/);
+    expect(text).toMatch(/Not a name: \[ ?health ?\]/);
+    expect((await config.readConfigInternal()).auth.permissions).toEqual({ everyone: ["counts"], groups: { kids: ["health"] } });
+  });
+
   it("setMediaWho with no sets changes the setting alone", async () => {
     const c = configReadSchema.parse({});
     setMediaWho(c, "everyone");

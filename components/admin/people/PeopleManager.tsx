@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { buttonClasses } from "@/lib/buttons";
 import { ChipGroup, ChipToggles } from "@/components/ChipGroup";
@@ -20,9 +20,10 @@ import { editInAddress, useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
 import GroupsPanel from "./GroupsPanel";
 import PermissionsPanel from "./PermissionsPanel";
-import { changeOf, type SetsDraft } from "./permissionsView";
+import { changeOf, rebased, type SetsDraft, type SetsEdit } from "./permissionsView";
 import { useAdmin } from "../AdminContext";
 import WhatTheySeeSection, { seesSummary, useSeenSource } from "./WhatTheySee";
+import { replaceAddress } from "@/lib/replace-address";
 import { viewAsHref, whatTheySee } from "@/lib/what-they-see";
 import { accessOf } from "@/lib/permissions";
 import { inOrder, type Permission } from "@/lib/schema/permissions";
@@ -64,6 +65,7 @@ type FreshLink = { account: string; label: string; token: string; purpose: "invi
 const json = (body: unknown) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 export const VIEWS = ["accounts", "groups", "permissions"] as const;
 export type View = (typeof VIEWS)[number];
+const BASE = "/admin/people";
 const draftFor = (a: Account): NewAccount => ({ ...BLANK_ACCOUNT, ...draftOfAccount(a), id: a.id });
 
 export default function PeopleManager({
@@ -86,17 +88,27 @@ export default function PeopleManager({
   const { leaveGuardRef, adoptPermissions } = useAdmin();
   // View as from a row's menu (#786): away from the page as a link would
   // go, past the open editor's leave guard (#585).
-  const viewAs = (id: string) => {
-    const href = viewAsHref(id);
+  const follow = (href: string) => {
     if (leaveGuardRef.current?.(href) ?? true) router.push(href);
   };
+  const viewAs = (id: string) => follow(viewAsHref(id));
   const origin = useOrigin();
   const [listing, setListing] = useState<Listing | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [view, setView] = useState<View>(initialView ?? "accounts");
-  // The permission sets as they're being changed (#1183), kept while the
-  // page is: a look at the accounts or the groups leaves them be.
-  const [sets, setSets] = useState<SetsDraft | null>(null);
+  // A link to one of them followed on this page, such as Jump to a setting's
+  // Permissions: the page stays, so only its address says so. Not one that
+  // has changed again since, by a tab pressed meanwhile.
+  const linked = useSearchParams()?.get("view") ?? null;
+  useEffect(() => {
+    const next = VIEWS.find((v) => v === linked);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address changed under the page
+    if (next && new URLSearchParams(window.location.search).get("view") === next) setView(next);
+  }, [linked]);
+  // The permission sets as they're being changed (#1183), and what they were
+  // changed from, kept while the page is: a look at the accounts or the
+  // groups leaves them be.
+  const [setsEdit, setSetsEdit] = useState<SetsEdit | null>(null);
   // An account's role and groups as they're being tried (#1195).
   const [trying, setTrying] = useState<{ id: string; role: Account["role"]; groups: string[] } | null>(null);
   const [addingGroup, setAddingGroup] = useState(false);
@@ -130,8 +142,44 @@ export default function PeopleManager({
   const accounts = listing?.accounts ?? [];
   const self = listing?.current ?? "";
 
+  const stored = listing?.permissions ?? null;
+  const sets = stored && setsEdit ? rebased(setsEdit, stored, listing?.groupUsage.map((g) => g.id) ?? []) : stored;
+  const setsChange = stored && sets ? changeOf(stored, sets) : null;
+  const triedOn = trying ? accounts.find((a) => a.id === trying.id) : undefined;
+  const unsavedRole = trying !== null && triedOn !== undefined && !asStored(triedOn, trying);
+  const unsaved = setsChange !== null || unsavedRole;
+  // Those two wait for a Save, so a link away asks before it drops them.
+  const letGo = useRef(false);
+  const mayLeave = (href: string) => {
+    if (!unsaved || letGo.current || new URL(href, window.location.href).pathname === BASE) return true;
+    void confirm({
+      title: "Leave without saving?",
+      message:
+        setsChange === null
+          ? `${accountLabel(triedOn!)}'s role and groups stay as they were.`
+          : unsavedRole
+            ? "The permissions stay as they were, and so does the role you're trying."
+            : "The permissions stay as they were.",
+      confirmLabel: "Leave",
+    }).then((ok) => {
+      if (!ok) return;
+      // The open editor still has its say.
+      letGo.current = true;
+      follow(href);
+      letGo.current = false;
+    });
+    return false;
+  };
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unsaved]);
+
   const editor = useItemEditor<NewAccount>({
-    basePath: "/admin/people",
+    basePath: BASE,
+    mayLeave,
     initialEdit,
     initialSection,
     initialAdd: initialAdd ? {} : undefined,
@@ -169,6 +217,13 @@ export default function PeopleManager({
   const { target, draft, state } = editor;
   const openId = target?.kind === "item" ? target.id : null;
   const isNew = target?.kind === "new";
+  // An editor opens among the accounts, whichever tab a link found.
+  const openKey = isNew ? "new" : openId;
+  const [lastOpen, setLastOpen] = useState(openKey);
+  if (openKey !== lastOpen) {
+    setLastOpen(openKey);
+    if (openKey !== null) setView("accounts");
+  }
   const open = (next: Target, anchor?: Element | null) => editor.requestOpen(next, { anchor });
 
   // The address named an account before the list had loaded: open it once
@@ -192,14 +247,15 @@ export default function PeopleManager({
   }, [openId, loadDetail]);
 
   // The editor closed on a role or a group that was only being tried: said,
-  // as it's the one thing here that a close doesn't keep.
+  // as it's the one thing here that a close doesn't keep. Not while its Save
+  // is out, which says how that went.
   useEffect(() => {
-    if (!trying || trying.id === openId) return;
+    if (!trying || trying.id === openId || busy) return;
     const left = listing?.accounts.find((a) => a.id === trying.id);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the editor's own state says when it closed
     setTrying(null);
     if (left && !asStored(left, trying)) toast(`${accountLabel(left)}'s role and groups are as they were: the change wasn't saved`);
-  }, [trying, openId, listing, toast]);
+  }, [trying, openId, listing, toast, busy]);
 
   // One request that takes effect at once, then the list again.
   async function act(label: string, go: () => Promise<Response>, done?: string): Promise<Response | null> {
@@ -235,17 +291,26 @@ export default function PeopleManager({
   async function saveTried(a: Account) {
     if (!trying) return;
     const { role, groups } = trying;
-    // Making someone an admin asks to confirm it's you first.
-    const res = await act("save the role and groups", () => fetchWithReauth(path(a), { method: "PATCH", ...json({ role, groups }) }), `Saved what ${accountLabel(a)} sees`);
-    if (res) setTrying(null);
+    // Theirs from the moment it's stored, whatever is chosen or closed while
+    // the list is read again.
+    const save = async () => {
+      // Making someone an admin asks to confirm it's you first.
+      const res = await fetchWithReauth(path(a), { method: "PATCH", ...json({ role, groups }) });
+      if (res.ok) {
+        setListing((l) => (l ? { ...l, accounts: l.accounts.map((x) => (x.id === a.id ? { ...x, role, groups } : x)) } : l));
+        setTrying((t) => (t === trying ? null : t));
+      }
+      return res;
+    };
+    await act("save the role and groups", save, `Saved what ${accountLabel(a)} sees`);
   }
-  const stored = listing?.permissions ?? null;
-  const setsChange = stored && sets ? changeOf(stored, sets) : null;
   async function saveSets() {
     if (!setsChange) return;
     const res = await act("save the permissions", () => fetchWithReauth("/api/permissions", { method: "PUT", ...json(setsChange) }), "Saved what people see");
-    if (!res) return;
-    setSets(null);
+    // Refused, perhaps for a group another admin removed: read again, so the
+    // next Save goes by what's there.
+    if (!res) return void load();
+    setSetsEdit((s) => (s === setsEdit ? null : s));
     const saved = ((await res.json().catch(() => null)) as { permissions?: SetsDraft } | null)?.permissions;
     if (saved) adoptPermissions(saved);
   }
@@ -715,6 +780,9 @@ export default function PeopleManager({
                 if (v === view) return;
                 // Leaving the accounts closes an open editor first, saving it.
                 if (target) editor.requestClose();
+                // With none open the address says which, for a reload, and so
+                // a link to another is one. An editor's own closing sees to it.
+                else replaceAddress(v === "accounts" ? BASE : `${BASE}?view=${v}`);
                 setView(v);
               }}
               className={`rounded-lg px-3 py-1.5 text-sm transition-colors max-md:min-h-11 pointer-coarse:min-h-11 ${
@@ -758,15 +826,15 @@ export default function PeopleManager({
 
       {view === "permissions" ? (
         <section aria-label="Permissions" className="glass-card flex flex-col gap-1 p-2 [--surface-lift:0px]">
-          {listing && stored ? (
+          {listing && stored && sets ? (
             <PermissionsPanel
-              draft={sets ?? stored}
+              draft={sets}
               groups={listing.groupUsage}
               changed={setsChange !== null}
               saving={busy}
-              onChange={setSets}
+              onChange={(draft) => setSetsEdit({ from: stored, draft })}
               onSave={() => void saveSets()}
-              onPutBack={() => setSets(null)}
+              onPutBack={() => setSetsEdit(null)}
             />
           ) : (
             <p className="px-2 py-3 text-sm text-ink-70">Loading permissions…</p>
