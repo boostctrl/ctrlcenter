@@ -15,3 +15,28 @@ it("gives every CI job a time limit, and a browser's install one of its own", ()
   }
   expect(none).toEqual([]);
 });
+
+// A tag reads develop's cache, which every workflow run on develop can write, so
+// a release installs from the registry and builds its image from nothing.
+it("builds a release from no cache another workflow could have written", () => {
+  type Job = { uses?: string; with?: Record<string, unknown>; steps?: { uses?: string; with?: Record<string, unknown> }[] };
+  const { jobs } = parse(readFileSync(".github/workflows/release.yml", "utf8")) as { jobs: Record<string, Job> };
+  let images = 0;
+  for (const [name, job] of Object.entries(jobs)) {
+    for (const step of job.steps ?? []) {
+      expect(step.uses ?? "", name).not.toMatch(/^actions\/cache\b/);
+      if (step.uses?.startsWith("actions/setup-node")) {
+        expect(step.with?.["package-manager-cache"], name).toBe(false);
+        expect(step.with?.cache, name).toBeUndefined();
+      }
+    }
+    if (job.uses?.endsWith("/image.yml")) {
+      images++;
+      expect(job.with?.cache, name).toBe(false);
+    }
+  }
+  expect(images).toBe(1);
+  const lines = readFileSync(".github/workflows/image.yml", "utf8").split("\n").filter((l) => /^\s*cache-(from|to):/.test(l));
+  expect(lines).toHaveLength(2);
+  for (const line of lines) expect(line).toContain("inputs.cache && ");
+});

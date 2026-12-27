@@ -20,6 +20,11 @@ on:
         required: false
         type: string
         default: ""
+      cache:
+        description: Build from GitHub's layer cache, and save to it. A release doesn't, so its image owes nothing to what another workflow wrote there
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -85,8 +90,9 @@ jobs:
           # Keep each digest a single-platform manifest so imagetools can merge
           # them cleanly (a provenance attestation would wrap it in an index).
           provenance: false
-          cache-from: type=gha,scope=${{ matrix.platform }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.platform }}
+          # Empty when the caller says no: nothing read from the cache, or saved.
+          cache-from: ${{ inputs.cache && format('type=gha,scope={0}', matrix.platform) || '' }}
+          cache-to: ${{ inputs.cache && format('type=gha,mode=max,scope={0}', matrix.platform) || '' }}
 
       # Start what was built, on its own architecture, before anything is
       # tagged (#1122): `merge` needs both builds, so neither image is

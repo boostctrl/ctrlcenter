@@ -80,7 +80,9 @@ jobs:
           if-no-files-found: ignore
 
   # The image, built and tagged by image.yml: X.Y.Z, X.Y, and (for a
-  # non-prerelease tag) latest, metadata-action's default.
+  # non-prerelease tag) latest, metadata-action's default. Built without
+  # the layer cache, as the test job installs without the npm cache: a tag
+  # reads develop's, which every workflow run on develop can write.
   image:
     needs: test
     permissions:
@@ -88,6 +90,7 @@ jobs:
       packages: write
     uses: ./.github/workflows/image.yml # zizmor: ignore[self-repository]
     with:
+      cache: false
       tags: |
         type=semver,pattern={{version}}
         type=semver,pattern={{major}}.{{minor}}
