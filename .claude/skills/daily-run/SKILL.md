@@ -178,9 +178,21 @@ no tracker, the order the table names them), and for each:
    and says there who has it. Unassign it if you stop unfinished
    (`gh api -X DELETE $R/issues/N/assignees -f 'assignees[]=boostctrl'`).
 2. When the issue and DIRECTION.md leave a design call open, make it if
-   it's easy to change later. When it settles something people will write
-   (a config key, a file format) or can't be undone, write the proposal in
-   the issue, label it `needs-maintainer`, and take the next issue.
+   it's easy to change later. **A name people will write in their files (a
+   config key, an environment variable, a file format's) is easy to change
+   until a release has it** (#1282), so choose one that hasn't shipped:
+   say on its issue what it's called, what it takes and why, land it, and
+   add it to **Names chosen this week** on the week's tracker (a heading at
+   the end of its description; add it if it isn't there), a line each:
+   ``- `theme.timeFormat` (`12h`, `24h`, `auto`), #1225: how every clock
+   reads``. The maintainer has until the release to object, and a rename
+   before then is a fix, which lands in the freeze too. Still asked first,
+   with the proposal on the issue and `needs-maintainer`, taking the next
+   one meanwhile:
+   - a key or format a release already has;
+   - a config migration, or anything else that can't be undone;
+   - anything CLAUDE.md lists under Asks first, whatever it's called: a
+     setting that decides who sees what is asked about for that.
 3. Build it with the project skills (land, visual-verify, new-widget,
    new-scene), checking it as you go with lint, typecheck and the tests.
    Then, before anything is pushed:
@@ -357,7 +369,9 @@ On a Sunday in America/New_York, start no new work. Instead:
    version the release skill would pick, and put its plan in the report.
 7. Put the week's scorecard at the top of the report, as
    `node scripts/scorecard.mjs` prints it (#1276). Run it before moving
-   anything (5), so it counts what the week had.
+   anything (5), so it counts what the week had. Under it goes the
+   tracker's **Names chosen this week**, whole (#1282): it's the
+   maintainer's last look at them before people write them in their files.
 
 ## 6. Report
 
@@ -369,6 +383,8 @@ words:
 - **Shipped**: commits pushed and issues closed.
 - **Tried**: each feature tried out, what it found, and any held back.
 - **Decided**: the calls made, one line each with why.
+- **Names chosen**: each setting or format named tonight that no release
+  has, as the tracker lists it (step 4.2). Leave this out when there's none.
 - **Rules changed**: each commit the run pushed that changes the runs'
   own rules, with a line on why (#1123). These are the paths
   `git log --format='%h %s' <develop as the run found it>..origin/develop -- CLAUDE.md docs/DIRECTION.md docs/RUNS.md .claude .github .githooks scripts/commit-rules.mjs 'scripts/release*' 'scripts/claims.*' scripts/branches.sh scripts/wait-ci.mjs`
