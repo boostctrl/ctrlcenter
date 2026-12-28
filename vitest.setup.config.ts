@@ -15,5 +15,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctrlcenter-scratch-"));
 process.env.CONFIG_PATH = path.join(dir, "config.yaml");
 
 afterAll(() => {
-  fs.rmSync(dir, { recursive: true, force: true });
+  // A save still on its way to the disk puts a file back as the folder goes
+  // (ENOTEMPTY, which failed a passing file on CI): tried again, it's done.
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 });
