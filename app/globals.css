@@ -3626,12 +3626,13 @@ html[data-kiosk][data-night] [data-ambient-down] {
   color: color-mix(in oklab, var(--status-down) 55%, var(--fg));
 }
 
-/* And in a card with a look of its own (#831): the red words of one with no
-   fill, over whatever is behind it (3.4:1 in dark, 3.97:1 in light), and a
-   heading in an accent (4.13:1 in light). */
-html[data-kiosk][data-night] .card-look.look-fill-none .text-status-down {
+/* So are red words anywhere else on a board ("Down for 5m" on a status
+   card): 3.27:1 in dark and 3.75:1 in light (#1316). */
+html[data-kiosk][data-night] .text-status-down {
   color: color-mix(in oklab, var(--status-down) 55%, var(--fg));
 }
+/* And in a card with a look of its own (#831), a heading in an accent
+   (4.13:1 in light). */
 html[data-kiosk][data-night] .card-look.look-accent :is(.card-title, .card-lead) {
   color: color-mix(in oklab, var(--accent-from) 75%, var(--fg));
 }

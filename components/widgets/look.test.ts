@@ -192,8 +192,8 @@ describe("a look's rules", () => {
   });
 
   // A kiosk's night dims them with the rest (3.4:1 and 4.13:1 measured).
-  it("lift a bare card's red words and an accent's heading on a kiosk at night", () => {
-    expect(rule("html[data-kiosk][data-night] .card-look.look-fill-none .text-status-down")?.body).toMatch(/var\(--status-down\) 55%, var\(--fg\)/);
+  it("lift red words and an accent's heading on a kiosk at night", () => {
+    expect(rule("html[data-kiosk][data-night] .text-status-down")?.body).toMatch(/var\(--status-down\) 55%, var\(--fg\)/);
     expect(rule("html[data-kiosk][data-night] .card-look.look-accent :is(.card-title, .card-lead)")?.body).toMatch(/var\(--accent-from\) 75%, var\(--fg\)/);
     expect(rule("html[data-kiosk][data-night] .state-word")?.body).toMatch(/var\(--state-text\) 40%, var\(--foreground\)/);
   });
