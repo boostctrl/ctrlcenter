@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sessionTokenFrom, verifySession } from "@/lib/auth";
 import { readConfigInternal } from "@/lib/config";
 import { SIGNED_OUT_COOKIE, forwardIdentity } from "@/lib/forward-auth";
-import { publicOrigin } from "@/lib/oidc";
+import { publicOrigin } from "@/lib/public-origin";
 import { failSignIn } from "@/lib/oidc-responses";
 import { completeProviderSignIn, listedGroups, providerAccount } from "@/lib/provider-signin";
 import { revokeSession } from "@/lib/sessions";

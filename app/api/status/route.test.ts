@@ -101,6 +101,14 @@ describe("GET /api/status", () => {
     expect(checkApp).not.toHaveBeenCalled();
   });
 
+  // #1395: what Refresh says when there's nothing newer.
+  it("says when the first of the apps the caller sees is checked next", async () => {
+    const at = Date.now() - 60_000;
+    pollerRound(at);
+    // Every 5 minutes, as nothing here says otherwise.
+    expect((await (await GET(request("/api/status"))).json()).nextCheckAt).toBe(at + 5 * 60_000);
+  });
+
   // #1183: a code and a reason say what an app is and where it runs, and were
   // sent to anyone who could see the app, whose pages then left them out.
   it("gives anyone but an admin words, not the code and the reason", async () => {

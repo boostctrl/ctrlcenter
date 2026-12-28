@@ -6,7 +6,7 @@ import { currentStatuses } from "@/lib/status-current";
 import { loadHistory } from "@/lib/status-history";
 import { currentOutageStart } from "@/lib/status-history/store";
 import { forHousehold, isOutage, type StatusResponse } from "@/lib/status";
-import { monitoredApps } from "@/lib/schema";
+import { checkMinutes, monitoredApps } from "@/lib/schema";
 
 // Public endpoint (not behind the admin proxy) the dashboard polls to render
 // online/offline dots. It only ever pings the admin-configured app URLs, never
@@ -43,11 +43,18 @@ export async function GET(request: NextRequest) {
   let checkedAt = now;
   for (const [id, at] of current.checkedAt) if (ids.has(id)) checkedAt = Math.min(checkedAt, at);
   if (current.probedAt !== null) checkedAt = Math.min(checkedAt, current.probedAt);
+  // When the first of them is due again (#1395). A push check is read as it
+  // stands each time, so it's never waited for.
+  const due = apps.flatMap((a) => {
+    const at = current.checkedAt.get(a.id);
+    return at !== undefined && ids.has(a.id) && a.checkType !== "push" ? [at + checkMinutes(a, settings.statusInterval) * 60_000] : [];
+  });
 
   // The poller's marks, read from disk where it hasn't run yet.
   if ([...current.results.values()].some((r) => ids.has(r.id) && isOutage(r))) await loadHistory().catch(() => undefined);
   const body: StatusResponse = {
     checkedAt,
+    ...(due.length > 0 ? { nextCheckAt: Math.min(...due) } : {}),
     results: apps.flatMap((a) => {
       const r = current.results.get(a.id);
       if (!r || !ids.has(a.id)) return [];

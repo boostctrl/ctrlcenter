@@ -4,6 +4,7 @@ import { configMtime } from "@/lib/config";
 import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { getAppDetail, loadHistory } from "@/lib/status-history";
 import { buildStatusFeed } from "@/lib/status-feed";
+import { publicOrigin, siteOrigin } from "@/lib/public-origin";
 
 // The status page as an Atom feed (#295): each visible app's outages, with
 // their incident notes, plus the status announcements. Same visibility as the
@@ -24,9 +25,12 @@ export async function GET(request: NextRequest) {
       }
     }
   }
+  // A feed reader opens its links anywhere, so they're the address the site
+  // is reached at, not the one the server listens on (#1399).
+  const { origin, given } = siteOrigin(settings.siteUrl, publicOrigin(request));
   const body = buildStatusFeed({
     title: settings.title || "CtrlCenter",
-    origin: request.nextUrl.origin,
+    origin,
     now: Date.now(),
     outages,
     announcements: settings.statusAnnouncements,
@@ -37,8 +41,10 @@ export async function GET(request: NextRequest) {
     headers: {
       "content-type": "application/atom+xml; charset=utf-8",
       // A signed-in reader's lists the private apps they may see, a member's
-      // as an admin's: never let a shared cache keep it.
-      "cache-control": viewer ? "private, no-store" : "public, max-age=300",
+      // as an admin's: never let a shared cache keep it. Nor one whose links
+      // follow the request's own headers, which could be forged to send
+      // everyone the cache serves somewhere else.
+      "cache-control": viewer ? "private, no-store" : given ? "public, max-age=300" : "private, max-age=300",
     },
   });
 }

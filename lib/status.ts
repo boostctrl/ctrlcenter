@@ -105,7 +105,18 @@ export type StatusResult = AppStatus & { id: string };
 
 // The /api/status payload. `checkedAt` is when the (cached) results were
 // produced, so clients can show an accurate "last checked" time.
-export type StatusResponse = { checkedAt: number; results: StatusResult[] };
+// `nextCheckAt` is when the first of them is due again, for one who asks
+// before then (#1395); without it, none is on a schedule.
+export type StatusResponse = { checkedAt: number; nextCheckAt?: number; results: StatusResult[] };
+
+// What asking again says, when the statuses are as they were (#1395): a
+// visitor's Refresh reads them again and starts no check.
+export function upToDateWords(nextCheckAt: number | undefined, now: number): string {
+  if (nextCheckAt === undefined) return "Up to date.";
+  const minutes = Math.round((nextCheckAt - now) / 60_000);
+  const when = minutes < 1 ? "in less than a minute" : `in about ${minutes} minute${minutes === 1 ? "" : "s"}`;
+  return `Up to date. The next check is ${when}.`;
+}
 
 export type StatusSummary = {
   up: number;

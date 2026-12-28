@@ -1520,8 +1520,9 @@ export function Badges() {
         <P>
           The <A href="/status/feed.xml">status feed</A> lists outages, with
           their incident notes, and status announcements, so a feed reader
-          can tell you when something goes down. Like the status page, it
-          leaves private apps out.
+          can tell you when something goes down. The Status page gives the
+          address to add to yours. Like the status page, it leaves private
+          apps out.
         </P>
       </Part>
     </>

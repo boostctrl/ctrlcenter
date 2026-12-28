@@ -4,7 +4,8 @@
 // opener how it went and closes.
 import { NextResponse, type NextRequest } from "next/server";
 import { isHttps } from "./auth";
-import { OIDC_FLOW_COOKIE, publicOrigin } from "./oidc";
+import { OIDC_FLOW_COOKIE } from "./oidc";
+import { publicOrigin } from "./public-origin";
 
 // Why a provider sign-in didn't end in a session, as the sign-in form says it.
 // "no-header": the reverse proxy didn't say who this is, or isn't trusted.

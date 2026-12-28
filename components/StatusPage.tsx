@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SiteLink } from "./SiteHref";
 import IconTile from "./IconTile";
 import StatusAnnouncements from "./StatusAnnouncements";
@@ -40,6 +40,7 @@ import {
   CANT_CHECK_WORDS,
   WAITING_WORDS,
   uptimeWords,
+  upToDateWords,
 } from "@/lib/status";
 import type { StatusAnnouncement } from "@/lib/schema";
 import { pastWord, STATE_WORDS, stateOf, type PageStatusStyle, type State } from "@/lib/status-style";
@@ -59,6 +60,9 @@ export type StatusAppMeta = {
 };
 
 const POLL_MS = 30_000;
+const REFRESH_FAILED = "The latest checks didn’t load. Try again in a moment.";
+// How long what Refresh found stays up.
+const SAID_MS = 12_000;
 
 export default function StatusPage({
   apps,
@@ -91,7 +95,24 @@ export default function StatusPage({
   // it isn't the site's (#747).
   const { timezone, zoneTag, timeFormat } = useLocalePrefs();
 
+  // What Refresh found, said each time it's pressed (#1395): it starts no
+  // check, so most of the time nothing on the page changes. Whichever read
+  // finishes first after the press answers it, as the page's own can take
+  // its place.
+  const [said, setSaid] = useState("");
+  const asked = useRef(false);
+  const last = useRef<Pick<StatusResponse, "checkedAt" | "nextCheckAt"> | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const timer = setTimeout(() => setSaid(""), SAID_MS);
+    return () => clearTimeout(timer);
+  }, [said]);
+
   const load = useCallback(async (signal: AbortSignal) => {
+    const answer = (words: string) => {
+      if (asked.current) setSaid(words);
+      asked.current = false;
+    };
     setLoading(true);
     // One that's never answered is no answer either (StatusProvider).
     const { own, done } = answerWithin(signal);
@@ -110,12 +131,20 @@ export default function StatusPage({
         // admin (#1183).
         setStatuses(new Map(data.results.map((d) => [d.id, isAdmin ? d : forHousehold(d)])));
         setCheckedAt(data.checkedAt);
-      }
+        // Each app has its own schedule, so the oldest can stand while
+        // another is newer: that one was due first.
+        const same = last.current?.checkedAt === data.checkedAt && last.current.nextCheckAt === data.nextCheckAt;
+        last.current = data;
+        answer(same ? upToDateWords(data.nextCheckAt, Date.now()) : "Updated with the latest checks.");
+      } else answer(REFRESH_FAILED);
       setFailing(!data);
       if (h) setHistory(new Map(h.apps.map((a) => [a.id, a])));
     } catch {
       // Leave the previous results in place on a network hiccup.
-      if (!signal.aborted) setFailing(true);
+      if (!signal.aborted) {
+        setFailing(true);
+        answer(REFRESH_FAILED);
+      }
     } finally {
       done();
       // A superseded run leaves the flag to the run that replaced it.
@@ -195,11 +224,20 @@ export default function StatusPage({
                 <span className="whitespace-nowrap">Checked {relativeTime(checkedAt, now)}</span>
               </p>
             )}
+            {/* Always here, so a screen reader hears it fill. */}
+            <p role="status" className="text-xs text-ink-60">
+              {said}
+            </p>
           </div>
         </div>
         <button
           type="button"
-          onClick={() => void refresh()}
+          onClick={() => {
+            asked.current = true;
+            // Said again even when it's the same.
+            setSaid("");
+            void refresh();
+          }}
           disabled={loading}
           className="min-h-11 shrink-0 rounded-[var(--control-radius)] border border-fg/10 bg-fg/5 px-3 py-1.5 text-xs text-ink-70 transition-colors hover:bg-fg/10 disabled:opacity-50 md:not-pointer-coarse:min-h-0"
         >
@@ -236,7 +274,17 @@ export default function StatusPage({
           </div>
 
           {/* A phone's list (#645): a row an app, by group. */}
-          <PhoneList apps={apps} order={groups} statuses={statuses} loaded={checkedAt !== null} history={history} range={range} isAdmin={isAdmin} style={style} />
+          <PhoneList
+            apps={apps}
+            order={groups}
+            statuses={statuses}
+            loaded={checkedAt !== null}
+            history={history}
+            range={range}
+            from={(h) => countsFrom(h, range, now, timezone, zoneTag, timeFormat)}
+            isAdmin={isAdmin}
+            style={style}
+          />
 
           {/* From sm up the cards, by the same groups as a phone's list
               (#782), each under its name. */}
@@ -526,6 +574,7 @@ function PhoneList({
   loaded,
   history,
   range,
+  from,
   isAdmin,
   style,
 }: {
@@ -537,6 +586,9 @@ function PhoneList({
   loaded: boolean;
   history: Map<string, AppHistory>;
   range: StatusRangeKey;
+  // Where an app's figure counts from, when that's not the whole range
+  // (#1222), as the cards say it.
+  from: (h: AppHistory) => string | null;
   isAdmin: boolean;
   style: PageStatusStyle;
 }) {
@@ -550,7 +602,9 @@ function PhoneList({
             {g.apps.map((app) => {
               const s = statuses.get(app.id);
               const live = stateOf(s);
-              const uptime = history.get(app.id)?.uptime[range as keyof UptimeWindows] ?? null;
+              const h = history.get(app.id);
+              const uptime = h?.uptime[range as keyof UptimeWindows] ?? null;
+              const since = h ? from(h) : null;
               const tone = !s || s.pending
                 ? "text-ink-50"
                 : s.maintenance
@@ -589,9 +643,12 @@ function PhoneList({
                         )}
                       </span>
                     </span>
-                    {/* As wide as a theme's text size makes its figure (#824). */}
-                    <span className="w-[calc(3.5rem*var(--text-size))] shrink-0 text-right text-sm font-semibold tabular-nums text-ink-90">
+                    {/* As wide as a theme's text size makes its figure (#824),
+                        or as "since Dec 24" under it; "check changed Dec 24"
+                        takes a second line. */}
+                    <span className="min-w-[calc(3.5rem*var(--text-size))] max-w-[6.5rem] shrink-0 text-right text-sm font-semibold tabular-nums text-ink-90">
                       {uptimeWords(uptime)}
+                      {since && <span className="block text-xs font-normal text-ink-55">{since}</span>}
                     </span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="-mr-1 shrink-0 text-ink-40">
                       <path d="M9 18l6-6-6-6" />

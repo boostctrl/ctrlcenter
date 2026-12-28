@@ -41,13 +41,36 @@ describe("GET /status/feed.xml", () => {
   it("lists public outages with their notes, plus announcements, for a guest", async () => {
     const res = await GET(request("/status/feed.xml"));
     expect(res.headers.get("content-type")).toContain("application/atom+xml");
-    expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(res.headers.get("cache-control")).toBe("private, max-age=300");
     const xml = await res.text();
     expect(xml).toContain("<title>Home status</title>");
     expect(xml).toContain("<title>Public App was down for 7m</title>");
     expect(xml).toContain("Note: Router reboot");
     expect(xml).toContain("<title>Notice: Hello &amp; welcome</title>");
     expect(xml).not.toContain("Private App");
+  });
+
+  // #1399: it gave the address the server listens on, which a feed reader
+  // elsewhere can't open.
+  it("links to the address the site is reached at, through a proxy or not", async () => {
+    const links = async (headers: Record<string, string>) => {
+      const res = await GET(request("/status/feed.xml", { headers }));
+      const xml = await res.text();
+      expect(xml).not.toContain("localhost");
+      return [...new Set([...xml.matchAll(/href="([^"]+?)\/status/g)].map((m) => m[1]))].concat(res.headers.get("cache-control")!);
+    };
+    // Built from what was asked, so no shared cache may keep it for others.
+    const own = "private, max-age=300";
+    expect(await links({ host: "192.168.1.5:3000" })).toEqual(["http://192.168.1.5:3000", own]);
+    expect(await links({ host: "ctrlcenter:3000", "x-forwarded-host": "home.example.com", "x-forwarded-proto": "https" })).toEqual(["https://home.example.com", own]);
+    // The site's own address, where there's one, whatever was asked.
+    const given = config(true);
+    await fs.writeFile(configPath, YAML.dump({ ...given, settings: { ...given.settings, siteUrl: "https://lab.example.com/" } }), "utf8");
+    try {
+      expect(await links({ host: "ctrlcenter:3000", "x-forwarded-host": "elsewhere.example" })).toEqual(["https://lab.example.com", "public, max-age=300"]);
+    } finally {
+      await fs.writeFile(configPath, YAML.dump(config(true)), "utf8");
+    }
   });
 
   it("includes private apps for the admin, never cached", async () => {

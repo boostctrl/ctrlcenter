@@ -361,7 +361,7 @@ settings:
 | `favicon` | The icon in the browser tab |
 | `timezone` | The site's time zone, such as `Europe/Berlin` |
 | `timeFormat` | How times are written: `12h` (9:00 PM, unless you say) or `24h` (21:00). Each person can choose their own in Preferences |
-| `siteUrl` | Where you open CtrlCenter, for links in alerts |
+| `siteUrl` | Where you open CtrlCenter, for links in alerts and the status feed |
 | `statusChecks` | `true` checks your apps |
 | `statusInterval` | Minutes between checks, 1 to 60 |
 | `statusDefaultRange` | What the status page opens on: `h1`, `d1`, `d30` or `d90` |

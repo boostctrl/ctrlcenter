@@ -16,7 +16,7 @@ import {
 } from "@simplewebauthn/server";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import type { NextRequest } from "next/server";
-import { publicOrigin } from "./oidc";
+import { publicOrigin } from "./public-origin";
 import { passkeyObstacle } from "./passkey-obstacles";
 import type { Passkey, User } from "./schema/auth";
 

@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import type { PublicConfig } from "@/lib/api-auth";
 import StatusPage from "@/components/StatusPage";
 import StatusAnnouncements from "@/components/StatusAnnouncements";
 import { monitoredApps } from "@/lib/schema";
 import { groupName } from "@/lib/groups";
+import { originOf, siteOrigin } from "@/lib/public-origin";
 
 // `bar` is the site bar, or View as's (#948) with `pub` read as the member.
 export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig; bar: ReactNode }) {
@@ -23,6 +25,8 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
     url: pub.isAdmin ? a.url : null,
     group: groupName(config.groups, a.group),
   }));
+
+  const feed = `${siteOrigin(settings.siteUrl, originOf(await headers())).origin}/status/feed.xml`;
 
   return (
     <>
@@ -67,12 +71,13 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
           </>
         )}
 
+        {/* What it's for, and its address to copy: opened in a browser, a
+            feed is a page of code (#1399). */}
         <p className="on-page text-sm text-ink-50">
-          Get outages and announcements in a feed reader:{" "}
-          <a href="/status/feed.xml" className="underline hover:text-ink-80">
-            subscribe to the status feed
+          Outages and announcements are a feed too. To follow them, add its address to a feed reader, an app that tells you what&apos;s new on the sites you choose:{" "}
+          <a href="/status/feed.xml" className="[overflow-wrap:anywhere] underline hover:text-ink-80">
+            {feed}
           </a>
-          .
         </p>
       </main>
     </>

@@ -15,6 +15,7 @@ import type { NextRequest } from "next/server";
 import { OIDC_DEFAULT_SCOPES, type OidcConfig } from "./schema/sign-in";
 import { USER_ID_PATTERN } from "./schema/auth";
 import { globalSingleton } from "./singleton";
+import { publicOrigin } from "./public-origin";
 
 export const OIDC_CALLBACK_PATH = "/api/auth/oidc/callback";
 export const OIDC_FLOW_COOKIE = "ctrlcenter_oidc";
@@ -68,17 +69,6 @@ export function oidcButtonLabel(o: OidcConfig): string {
   return `Sign in with ${o.label.trim() || "single sign-on"}`;
 }
 
-// The address this app is reached at, as the browser sees it: behind a
-// reverse proxy the request arrives as plain HTTP for the proxy's own
-// host, and the forwarded headers say what the browser used. The provider
-// only accepts the redirect address registered with it, so a forged header
-// can't send a code anywhere else.
-export function publicOrigin(request: NextRequest): string {
-  const first = (h: string | null) => h?.split(",")[0]?.trim() || "";
-  const proto = first(request.headers.get("x-forwarded-proto")) || request.nextUrl.protocol.replace(/:$/, "");
-  const host = first(request.headers.get("x-forwarded-host")) || request.headers.get("host") || request.nextUrl.host;
-  return `${proto}://${host}`;
-}
 export function oidcRedirectUri(request: NextRequest): string {
   return `${publicOrigin(request)}${OIDC_CALLBACK_PATH}`;
 }

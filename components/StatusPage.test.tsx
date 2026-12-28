@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { statusAnnouncementSchema } from "@/lib/schema";
+import { upToDateWords } from "@/lib/status";
 
 // The status page on a phone (#645): a row an app, by group.
 vi.mock("./PrefsProvider", () => ({ useLocalePrefs: () => ({ timezone: "UTC" }), useViewerZone: () => ({ timezone: "UTC", zoneTag: "", timeFormat: "12h" }), useLookPrefs: () => ({ surfaceIsLight: false }) }));
@@ -63,6 +64,21 @@ describe("lastAnswer", () => {
 });
 
 describe("the status page on a phone (#645)", () => {
+  // #1222: "0.0%" over 90 days for an app first checked minutes ago.
+  it("says since when a figure counts, when it's not the whole range, as from sm up", async () => {
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    const since = Date.now() - 2 * 86_400_000;
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).startsWith("/api/status/history")
+        ? Response.json({ apps: [{ ...history("plex", 99.5), uptime: windows(99.5), since }, { ...history("nas", 87.25), uptime: windows(87.25), since: Date.now() - 200 * 86_400_000 }] })
+        : answer(url)
+    );
+    render(<StatusPage apps={APPS} defaultRange="d90" announcements={[]} groups={["Media", "Tools"]} />);
+    const said = await screen.findAllByText(/^since [A-Z][a-z]{2} \d+$/);
+    expect(said.map((e) => e.closest(".sm\\:hidden, .max-sm\\:hidden")!.className.includes("max-sm:hidden"))).toEqual([false, true]);
+    expect(said[0].closest("a")?.getAttribute("href")).toBe("/status/plex");
+  });
+
   it("lists a row an app, by group in the site's order, each with its last answer and uptime, to its own page", async () => {
     render(<StatusPage apps={APPS} defaultRange="d1" announcements={[]} groups={["Media", "Tools"]} isAdmin />);
     await screen.findAllByText("Up · HTTP 401");
@@ -254,6 +270,44 @@ describe("the status page's rows from sm up", () => {
 
 // #819: the summary said what was down, and since when only a tap deeper.
 describe("the status page's summary", () => {
+  // #1395: Refresh reads the results again and starts no check, so it often
+  // changed nothing, and was taken for broken.
+  it("says what Refresh found: nothing newer and when to expect it, newer checks, or no answer", async () => {
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    const at = Date.now() - 4 * 60_000;
+    let times: { checkedAt: number; nextCheckAt?: number } | null = { checkedAt: at, nextCheckAt: at + 5 * 60_000 };
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).startsWith("/api/status/history")) return answer(url, init);
+      return times ? Response.json({ ...(await (await answer(url, init)).json()), ...times }) : new Response("", { status: 502 });
+    });
+    render(<StatusPage apps={APPS} defaultRange="d1" announcements={[]} />);
+    await screen.findByText("Checked 4m ago");
+    // The page's own reads say nothing.
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    const press = async () => {
+      await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Refresh" }).disabled).toBe(false));
+      fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+      expect(status.textContent).toBe("");
+      await waitFor(() => expect(status.textContent).not.toBe(""));
+      return status.textContent;
+    };
+    expect(await press()).toBe("Up to date. The next check is in about 1 minute.");
+    times = { checkedAt: at, nextCheckAt: at + 10 * 60_000 };
+    expect(await press()).toBe("Updated with the latest checks.");
+    times = null;
+    expect(await press()).toBe("The latest checks didn’t load. Try again in a moment.");
+  });
+
+  it("puts the next check in words", () => {
+    const now = 1_796_688_000_000;
+    expect(upToDateWords(now + 4.6 * 60_000, now)).toBe("Up to date. The next check is in about 5 minutes.");
+    expect(upToDateWords(now + 20_000, now)).toBe("Up to date. The next check is in less than a minute.");
+    // Due, and the round isn't in yet.
+    expect(upToDateWords(now - 20_000, now)).toBe("Up to date. The next check is in less than a minute.");
+    expect(upToDateWords(undefined, now)).toBe("Up to date.");
+  });
+
   it("says since when what's down has been", async () => {
     const went = Date.now() - (2 * 60 + 3) * 60_000;
     const answer = vi.mocked(fetch).getMockImplementation()!;
