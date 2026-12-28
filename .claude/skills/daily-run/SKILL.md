@@ -169,11 +169,14 @@ no tracker, the order the table names them), and for each:
 1. Skip it if it's claimed, waiting on the maintainer, or under Asks
    first. Claimed is what `node scripts/claims.mjs N` says, not the
    assignees alone: an open outside pull request that closes it holds it
-   too, often with nobody assigned (#1078). Otherwise assign it to
-   `boostctrl` as you start
-   (`gh api -X POST $R/issues/N/assignees -f 'assignees[]=boostctrl'`;
-   `-X DELETE` the same way to unassign), so a contributor's
-   `/assign` says it's taken, and unassign it if you stop unfinished.
+   too, often with nobody assigned (#1078), and another of ours, a session
+   of the maintainer's most often, may have taken it in the last day
+   (TAKEN, #1124). Otherwise take it as you start, and not the whole list
+   at once:
+   `node scripts/claims.mjs --take N --as "the <month day> daily run"`
+   assigns it to `boostctrl`, so a contributor's `/assign` says it's taken,
+   and says there who has it. Unassign it if you stop unfinished
+   (`gh api -X DELETE $R/issues/N/assignees -f 'assignees[]=boostctrl'`).
 2. When the issue and DIRECTION.md leave a design call open, make it if
    it's easy to change later. When it settles something people will write
    (a config key, a file format) or can't be undone, write the proposal in

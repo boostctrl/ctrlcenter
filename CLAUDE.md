@@ -82,9 +82,12 @@ kept from going stale while it waits. CONTRIBUTING.md tells them this.
   `node scripts/claims.mjs --waiting` lists what waits, longest first;
   triage and the review run start from it. Someone who answered us is
   waiting on us again, whether or not they pushed.
-- **Taking an issue.** A run assigns `boostctrl` to an issue when it
-  starts it, and unassigns it if it stops unfinished, so `/assign` says
-  it's taken. An issue a contributor has claimed is theirs (see Issues).
+- **Taking an issue.** Whoever of ours starts an issue, a run or a session
+  of the maintainer's, takes it with
+  `node scripts/claims.mjs --take <numbers> --as "<who>"`: that assigns
+  `boostctrl`, so `/assign` says it's taken, and says there who has it, so
+  the rest of us leave it for a day (#1124). It's unassigned if they stop
+  unfinished. An issue a contributor has claimed is theirs (see Issues).
   An outside pull request that closes an issue claims it too (#999): the
   Assign workflow, when CI finishes and at each triage (#1068), assigns
   its author where GitHub allows it (only someone who opened the issue or
@@ -93,9 +96,9 @@ kept from going stale while it waits. CONTRIBUTING.md tells them this.
 - **Check before taking one** (#1078). Before an issue is assigned to
   `boostctrl`, moved into a milestone or handed to an agent,
   `node scripts/claims.mjs <numbers>` says which are held: by an assignee,
-  or by an open outside pull request that closes it, which often has
-  nobody assigned. A held one is left out, and the brief an agent gets
-  lists only free ones.
+  by an open outside pull request that closes it, which often has nobody
+  assigned, or by another of ours that took it in the last day. A held one
+  is left out, and the brief an agent gets lists only free ones.
 - **Claims expire.** After 7 days with no pull request of theirs and no
   word from them, the Claims workflow asks whether they're still on it.
   Seven days after that, it frees the issue with thanks, and they can

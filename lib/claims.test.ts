@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { closingRefs, holders, issueWait, pullWaits } from "../scripts/claims.mjs";
+import { closingRefs, holders, issueWait, pullWaits, takenBy, takingWords } from "../scripts/claims.mjs";
 
 // #1078: an issue is held by an outside contributor assigned to it, or by
 // an open pull request of theirs that closes it, which GitHub often can't
@@ -17,6 +17,30 @@ describe("what outside contributors hold", () => {
     expect(holders({ number: 860, assignees: [] }, pulls)).toEqual([{ who: "Beehtrix", by: "#998" }]);
     expect(holders({ number: 751, assignees: ["Daronely"] }, pulls)).toEqual([{ who: "Daronely", by: "assigned" }]);
     expect(holders({ number: 881, assignees: ["boostctrl"] }, pulls)).toEqual([]);
+  });
+});
+
+// #1124: the runs and the maintainer's sessions are all boostctrl, so whoever
+// takes an issue says so on it, and the rest leave it for a day.
+describe("which of ours took an issue", () => {
+  const hour = 3_600_000;
+  const now = Date.parse("2026-12-28T08:00:00Z");
+  const c = (body: string, hours: number, login = "boostctrl") => ({ user: { login }, body, created_at: new Date(now - hours * hour).toISOString() });
+
+  it("reads back what taking one says, and the last to say so", () => {
+    const run = takingWords("the December 28 daily run");
+    expect(takenBy([c(run, 2)], now)).toEqual({ who: "the December 28 daily run", at: now - 2 * hour, still: true });
+    expect(takenBy([c(run, 2), c(takingWords("a session of the maintainer's"), 1)], now)?.who).toBe("a session of the maintainer's");
+  });
+
+  it("frees one a day later, as a run that was cut off never puts it down", () => {
+    expect(takenBy([c(takingWords("the December 27 daily run"), 25)], now)?.still).toBe(false);
+  });
+
+  it("goes by our own words alone, at a comment's start", () => {
+    expect(takenBy([c(takingWords("a session"), 1, "someone")], now)).toBeNull();
+    expect(takenBy([c("Two ways to do it.\n\nTaking this in turns would help.", 1)], now)).toBeNull();
+    expect(takenBy([], now)).toBeNull();
   });
 });
 
@@ -44,7 +68,7 @@ describe("what outside contributors wait on us for", () => {
   it("counts anyone outside who writes there, and no report of ours as an answer", () => {
     const look = said("boostctrl", 200, "A first look at 7b59b43");
     expect(kinds(pull, [look, said("someone", 300, "This breaks my board")])).toEqual(["reply 300", "review 100"]);
-    for (const report of ["**Tried** on `abc1234`: …", "## Daily run, December 23", "**Review run, December 23**"]) {
+    for (const report of ["**Tried** on `abc1234`: …", "## Daily run, December 23", "**Review run, December 23**", takingWords("the December 23 daily run")]) {
       expect(kinds(pull, [look, said("kekubhai", 300, "Which one?"), said("boostctrl", 400, report)])).toEqual(["reply 300", "review 100"]);
       expect(issueWait([said("a", 1, "Which port?"), said("boostctrl", 2, report)])).toEqual({ who: "a", since: 1 });
     }
