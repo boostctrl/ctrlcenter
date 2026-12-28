@@ -170,12 +170,18 @@ describe("Uptime Kuma's named DNS monitors beside a server's app", () => {
     ]);
   });
 
-  it("says it isn't brought in when the app there checks another name", () => {
-    const have = (dnsName: string) => ({ ...nothing, apps: [{ name: "Pi-hole", url: "http://192.168.1.2", checkType: "dns", dnsName, monitor: true }] });
+  it("is a check of its own beside an app here that checks another name, and here once it's in", () => {
+    const have = (dnsName: string): Existing => ({ ...nothing, apps: [{ id: "pi-hole", name: "Pi-hole", url: "http://192.168.1.2", checkType: "dns", dnsName, monitor: true }] });
     const [other] = readImport([{ name: "kuma.json", text: kuma }], { icons }, have("")).apps;
-    expect(other).toMatchObject({ exists: true, note: expect.stringMatching(/isn't brought in/) });
+    expect(other).toMatchObject({ onBoards: false, note: "Pi-hole here is at its address, and this comes in as a check of its own." });
+    expect(other.exists).toBeUndefined();
     const [same] = readImport([{ name: "kuma.json", text: kuma }], { icons }, have("nas.lan")).apps;
     expect(same).toMatchObject({ exists: true, note: undefined });
+    // #1396: beside the server's own app too, which was first at the address.
+    const both = { ...have("nas.lan"), apps: [{ id: "adguard", name: "AdGuard Home", url: "http://192.168.1.2", checkType: "http" as const }, ...have("nas.lan").apps] };
+    const [again] = readImport([{ name: "kuma.json", text: kuma }], { icons }, both).apps;
+    expect(again).toMatchObject({ exists: true, note: undefined });
+    expect(again.onto).toBeUndefined();
   });
 });
 
@@ -234,17 +240,17 @@ describe("Uptime Kuma's backup read with a Homepage file", () => {
     expect(p.apps.map((a) => a.url)).toEqual(["http://10.0.0.1:9000", "http://10.0.0.2:9000"]);
   });
 
-  it("matches the same way against apps already here, naming the check left out", () => {
-    const have: Existing = { ...nothing, apps: [{ name: "Proxmox", url: "https://192.168.1.10:8006" }, { name: "Media server", url: "http://192.168.1.5:32400" }] };
+  it("matches the same way against apps already here, offering its check to one checked another way", () => {
+    const have: Existing = { ...nothing, apps: [{ id: "proxmox", name: "Proxmox", url: "https://192.168.1.10:8006" }, { id: "media-server", name: "Media server", url: "http://192.168.1.5:32400" }] };
     const p = readImport([files[1]], { icons }, have);
     const port = p.apps.find((a) => a.name === "Proxmox port")!;
-    expect(port.exists).toBe(true);
-    expect(port.note).toBe("It's here as Proxmox, so its TCP port check isn't brought in: set it on that app's Monitoring section.");
+    expect(port).toMatchObject({ exists: true, onto: { id: "proxmox", name: "Proxmox", instead: true } });
+    expect(port.note).toBe("It's here as Proxmox, checked another way (HTTP check): tick it to put this TCP port check in its place.");
     // One that only shares the name comes in whole when it's ticked.
-    const elsewhere = readImport([files[1]], { icons }, { ...nothing, apps: [{ name: "Proxmox port", url: "https://10.9.9.9:8006" }] });
+    const elsewhere = readImport([files[1]], { icons }, { ...nothing, apps: [{ id: "proxmox-port", name: "Proxmox port", url: "https://10.9.9.9:8006" }] });
     expect(elsewhere.apps.find((a) => a.name === "Proxmox port")!.note).toBe("Proxmox port here is at 10.9.9.9:8006: tick it to add this one as well.");
     // Already checked that way: nothing to ask for.
-    const again = readImport([files[1]], { icons }, { ...nothing, apps: [{ name: "Wiki", url: "https://wiki.lan", checkType: "http", monitor: true }] });
+    const again = readImport([files[1]], { icons }, { ...nothing, apps: [{ id: "wiki", name: "Wiki", url: "https://wiki.lan", checkType: "http", monitor: true }] });
     expect(again.apps.find((a) => a.name === "Wiki")).toMatchObject({ exists: true });
     expect(again.apps.find((a) => a.name === "Wiki")!.note).toBeUndefined();
     expect(p.apps.find((a) => a.name === "Plex")!.exists).toBe(true);
@@ -296,8 +302,8 @@ describe("Uptime Kuma's push monitors", () => {
     notificationList: [],
     monitorList: [{ id: 1, name: "NAS", type: "push", url: "https://", interval: 90, timeout: 48, maxretries: 2, active: 1 }],
   });
-  const read = (apps: Existing["apps"], files: { name: string; text: string }[] = []) =>
-    readImport([...files, { name: "kuma.json", text }], { icons }, { ...nothing, apps }).apps;
+  const read = (apps: Omit<Existing["apps"][number], "id">[], files: { name: string; text: string }[] = []) =>
+    readImport([...files, { name: "kuma.json", text }], { icons }, { ...nothing, apps: apps.map((a, i) => ({ id: `a${i}`, ...a })) }).apps;
 
   it("bring no timeout or retries, and say what counts as down here", () => {
     const [nas] = read([]);
@@ -315,7 +321,7 @@ describe("Uptime Kuma's push monitors", () => {
     expect(app.held).toBeUndefined();
     expect(weekly({ active: 0 }).files[0].notes).toBeUndefined();
     // One a fortnight apart still says why it isn't ticked, beside an app of its name.
-    const there = { ...nothing, apps: [{ name: "Offsite", url: "https://nas.lan", checkType: "http", monitor: true }] };
+    const there: Existing = { ...nothing, apps: [{ id: "offsite", name: "Offsite", url: "https://nas.lan", checkType: "http", monitor: true }] };
     const file = JSON.stringify({ version: "1.23.16", notificationList: [], monitorList: [{ id: 1, name: "Offsite", type: "push", interval: 1_209_600, active: 1 }] });
     expect(readImport([{ name: "kuma.json", text: file }], { icons }, there).apps[0].note).toBe(
       "Offsite here is at nas.lan: tick it to add this one as well. Uptime Kuma expected it every 14 days; CtrlCenter waits a week at most, so it would read as down between runs."

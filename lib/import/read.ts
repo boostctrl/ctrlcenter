@@ -11,7 +11,7 @@ import { FLAME_APPS, openFlame, readFlame } from "./flame";
 import { MAX_GROUPS, MAX_GROUP_NAME } from "../schema/groups";
 import { MAX_INTEGRATIONS } from "../schema/integrations";
 import { integrationName, sameAddress, type ReadContext } from "./common";
-import { CHECK_TYPES, intervalWords } from "../status";
+import { CHECK_TYPES, intervalWords, type CheckType } from "../status";
 import {
   MAX_IMPORT_APPS,
   MAX_IMPORT_BOOKMARKS,
@@ -157,7 +157,7 @@ const isEmpty = (items: ImportItems) =>
 export type Existing = {
   groups?: string[];
   // With how each is checked, so a check already set isn't asked for again.
-  apps: { name: string; url: string; checkType?: string; dnsName?: string; monitor?: boolean; interval?: number }[];
+  apps: { id: string; name: string; url: string; checkType?: CheckType; port?: number; dnsName?: string; monitor?: boolean; interval?: number; onBoards?: boolean }[];
   // The site's own interval, in minutes, for an app without one.
   statusInterval?: number;
   bookmarks: { url: string }[];
@@ -360,7 +360,7 @@ function sameApp(a: { name: string; url: string; check?: ImportCheck }, b: { nam
 
 const checkLabel = (c: ImportCheck) => {
   const type = CHECK_TYPES.find((t) => t.key === c.checkType)?.label ?? c.checkType;
-  return `${type} check${c.interval ? ` (every ${c.interval} min)` : ""}`;
+  return `${type} check${c.interval ? ` (every ${intervalWords(c.interval)})` : ""}`;
 };
 const withNote = <T extends { note?: string }>(item: T, note: string): T => ({ ...item, note: item.note ? `${item.note} ${note}` : note });
 
@@ -431,45 +431,87 @@ function dedupe(items: ImportItems): ImportItems {
   };
 }
 
-function mark(items: ImportItems, have: Existing): ImportItems {
-  return {
-    apps: items.apps.map((a, i) => {
-      // The one at its address, before one that only has its name.
-      const at = (x: { url: string }) => sameAddress(x.url, a.url) || sameAddress(x.url, checkedAddress(a));
-      const like = have.apps.filter((x) => sameApp(x, a));
-      // A push monitor has no address to tell it by (#775): its name does,
-      // on an app that waits for a job too.
-      const waits = (x: { checkType?: string }) => a.url === "" && x.checkType === "push";
-      const here = like.find((x) => at(x) || waits(x)) ?? like[0];
-      if (!here) return { ...a, ref: `app:${i}` };
-      // Nothing comes in with it, so what the other file would have done
-      // to it isn't said; a check it would leave behind is (#776), unless
-      // the app is already checked that way.
-      const same =
-        here.monitor !== false &&
-        here.checkType === a.check.checkType &&
-        // A DNS check is the same only for the same name (#780).
-        (a.check.checkType !== "dns" || (here.dnsName ?? "").trim().toLowerCase() === (a.check.dnsName ?? "").toLowerCase());
-      const lost = a.check.monitor && !same ? `It's here as ${here.name}, so its ${checkLabel(a.check)} isn't brought in: set it on that app's Monitoring section.` : undefined;
-      // The same name at another address (#756): it may be another app, so
-      // it isn't one that's here already (#1138). Ticked, it comes in whole,
-      // its check too.
-      if (!at(here) && !waits(here)) {
-        const place = here.url ? `is at ${placeOf(here.url) || "another address"}` : "waits for a job to call";
-        const add = `${here.name} here ${place}: tick it to add this one as well.`;
-        // Why it wouldn't do well here still counts once it's ticked.
-        const note = a.held && a.note ? `${add} ${a.note}` : add;
-        return { ...a, note, ref: `app:${i}`, exists: true as const, elsewhere: true as const };
-      }
+type HereApp = Existing["apps"][number];
+// Whether an app here is checked as the file would check it: the same kind
+// of check, at the same port (#777), and for a DNS check, the same name
+// (#780).
+const checkedSo = (x: HereApp, a: ImportedApp): boolean =>
+  x.monitor !== false &&
+  x.checkType === a.check.checkType &&
+  (a.check.checkType !== "dns" || (x.dnsName ?? "").trim().toLowerCase() === (a.check.dnsName ?? "").toLowerCase()) &&
+  (a.check.checkType !== "tcp" || !x.port || sameAddress(checkedAddress({ url: x.url, check: { monitor: true, checkType: "tcp", port: x.port } }), checkedAddress(a)));
+
+// Each app of the file's against those here. Reading a second file after a
+// first goes as reading both together does (foldApps), so a check is never
+// left behind without a word (#1396):
+// - one checked that way already is here;
+// - an app here that isn't checked takes the file's check;
+// - one checked another way keeps its own, unless the file's is ticked;
+// - an app takes one check, so a second monitor at its address, or a DNS
+//   check for a name, comes in as a check of its own.
+function markApps(apps: ImportedApp[], have: Existing): ImportedApp[] {
+  const found = apps.map((a) => {
+    const like = have.apps.filter((x) => sameApp(x, a));
+    // A push monitor has no address to tell it by (#775): its name does, on
+    // an app that waits for a job too.
+    const here = like.filter((x) => sameAddress(x.url, a.url) || sameAddress(x.url, checkedAddress(a)) || (a.url === "" && x.checkType === "push"));
+    const pick = (list: HereApp[]) => list.find((x) => sameName(x.name, a.name)) ?? list[0];
+    return { like, here, pick, same: pick(here.filter((x) => checkedSo(x, a))) };
+  });
+  // The apps here with a check from the file, or the one it would bring.
+  const taken = new Set(found.flatMap((f, i) => (f.same && apps[i].check.monitor ? [f.same.id] : [])));
+  // A monitor of another name at its address watches something else there.
+  const suits = (x: HereApp, a: ImportedApp) =>
+    sameName(x.name, a.name) || (!(a.check.checkType === "dns" && a.check.dnsName) && !(x.onBoards === false && x.monitor !== false));
+  return apps.map((a, i) => {
+    const ref = `app:${i}`;
+    const { like, here, pick, same } = found[i];
+    if (like.length === 0) return { ...a, ref };
+    const add = (note: string) => (a.note ? `${note} ${a.note}` : note);
+    // The same name at another address (#756): it may be another app, so it
+    // isn't one that's here already (#1138). Ticked, it comes in whole, its
+    // check too.
+    if (here.length === 0) {
+      const x = like[0];
+      const place = x.url ? `is at ${placeOf(x.url) || "another address"}` : "waits for a job to call";
+      const note = `${x.name} here ${place}: tick it to add this one as well.`;
+      // Why it wouldn't do well here still counts once it's ticked.
+      return { ...a, note: a.held ? add(note) : note, ref, exists: true as const, elsewhere: true as const };
+    }
+    // Nothing comes in with it, so what the file would have done to it isn't
+    // said.
+    if (same || !a.check.monitor) {
+      const x = same ?? pick(here);
       // A push check's interval is how long its job may go without calling,
       // so one that differs would have it down too soon or too late (#1359).
-      const [theirs, ours] = [a.check.interval, here.interval ?? have.statusInterval ?? 5];
-      const other =
+      const [theirs, ours] = [a.check.interval, x.interval ?? have.statusInterval ?? 5];
+      const note =
         same && a.check.checkType === "push" && theirs && theirs !== ours
-          ? `The file expects a call every ${intervalWords(theirs)}, and ${here.name} here expects one every ${intervalWords(ours)}: change that on its Monitoring section.`
+          ? `The file expects a call every ${intervalWords(theirs)}, and ${x.name} here expects one every ${intervalWords(ours)}: change that on its Monitoring section.`
           : undefined;
-      return { ...a, note: lost ?? other, ref: `app:${i}`, exists: true as const };
-    }),
+      return { ...a, note, ref, exists: true as const };
+    }
+    const free = here.filter((x) => !taken.has(x.id) && suits(x, a));
+    const x = free.find((f) => sameName(f.name, a.name)) ?? free.find((f) => f.monitor === false) ?? free[0];
+    const its = checkLabel(a.check);
+    if (!x) {
+      const there = pick(here);
+      if (a.onBoards === false) return { ...a, note: add(`${there.name} here is at its address, and this comes in as a check of its own.`), ref };
+      const note = `It's here as ${there.name}, which has a check already: tick it to put this ${its} in its place.`;
+      return { ...a, note: add(note), ref, exists: true as const, onto: { id: there.id, name: there.name, instead: true } };
+    }
+    taken.add(x.id);
+    const instead = x.monitor !== false;
+    const note = instead
+      ? `It's here as ${x.name}, checked another way (${checkLabel({ monitor: true, checkType: x.checkType ?? "http", interval: x.interval })}): tick it to put this ${its} in its place.`
+      : `It's here as ${x.name}, which isn't checked: this puts its ${its} on it.`;
+    return { ...a, note: add(note), ref, exists: true as const, onto: { id: x.id, name: x.name, ...(instead ? { instead } : {}) } };
+  });
+}
+
+function mark(items: ImportItems, have: Existing): ImportItems {
+  return {
+    apps: markApps(items.apps, have),
     bookmarks: items.bookmarks.map((b, i) => ({
       ...b,
       ref: `bookmark:${i}`,

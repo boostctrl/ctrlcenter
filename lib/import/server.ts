@@ -5,6 +5,7 @@ import { z } from "zod";
 import { alertChannelSchema, appInputSchema, bookmarkInputSchema, integrationSchema } from "../schema";
 import { readConfigInternal } from "../config";
 import { homeShowsGroup, type ImportMerge } from "../config/import";
+import type { AppInput } from "../config/items";
 import { iconSetIndex } from "../discovery-server";
 import { readImport } from "./read";
 import { MAX_BUNDLED_ICONS, deleteIcon, listIcons, readIcon, saveIcon } from "../uploads";
@@ -138,7 +139,7 @@ const channelOf = (c: Record<string, unknown>) =>
 // The picks as the config stores them, or what's wrong with the first that
 // won't be.
 export function mergeOf(picks: Picks): { ok: true; merge: ImportMerge } | { ok: false; error: string } {
-  const out: ImportMerge = { apps: [], bookmarks: [], integrations: [], channels: [], layout: picks.layout, ...(picks.card ? { card: picks.card } : {}) };
+  const out: ImportMerge = { apps: [], bookmarks: [], integrations: [], channels: [], checks: [], layout: picks.layout, ...(picks.card ? { card: picks.card } : {}) };
   const each = <T,>(
     list: Record<string, unknown>[],
     noun: string,
@@ -156,8 +157,16 @@ export function mergeOf(picks: Picks): { ok: true; merge: ImportMerge } | { ok: 
     }
     return null;
   };
+  // One whose check goes on an app that's here brings nothing else (#1396).
+  const bringsCheck = (v: Record<string, unknown>) => v.onto !== undefined;
+  const checkFor = (v: Record<string, unknown>): z.ZodSafeParseResult<{ id: string; check: AppInput }> => {
+    const id = z.object({ onto: z.object({ id: z.string() }) }).safeParse(v);
+    const app = appOf(v);
+    return !id.success ? (id as z.ZodSafeParseError<never>) : !app.success ? (app as z.ZodSafeParseError<never>) : { success: true, data: { id: id.data.onto.id, check: app.data } };
+  };
   const error =
-    each(picks.apps, "app", (v) => appOf(v, picks.everyone), (d) => out.apps.push(d)) ??
+    each(picks.apps.filter((v) => !bringsCheck(v)), "app", (v) => appOf(v, picks.everyone), (d) => out.apps.push(d)) ??
+    each(picks.apps.filter(bringsCheck), "check", checkFor, (d) => out.checks.push(d)) ??
     each(picks.bookmarks, "bookmark", (v) => bookmarkOf(v, picks.everyone), (d) => out.bookmarks.push(d)) ??
     each(picks.integrations, "integration", integrationOf, (d) => out.integrations.push(d)) ??
     each(picks.channels, "alert channel", channelOf, (d) => out.channels.push(d));

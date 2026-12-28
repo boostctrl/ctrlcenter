@@ -451,7 +451,8 @@ export function Backup() {
           <em>Read</em> shows what each holds, with what isn&apos;t here yet
           picked. <em>Add</em> brings in what&apos;s picked. Nothing you have
           is replaced, and something with the name or address of what you
-          have is shown as <em>already here</em>, unpicked. An app that
+          have is shown as <em>already here</em>, unpicked, but for a check
+          an app of yours can take. An app that
           shares only its name with one of yours, at another address, says{" "}
           <em>same name here</em>: tick it to have both. What can&apos;t
           come in is listed with the reason, and icons are matched to the
@@ -541,10 +542,11 @@ export function Backup() {
             become a tile; turn it on for any you want on a board. A monitor
             for an app you already have, or one another file brings, by its
             name or its address (a port monitor by its host and port), puts
-            its check on that app when both files are read together, and the
-            preview says so; one for an app already here says which check it
-            leaves for you to set, or how often a job already here is expected
-            when that differs. Telegram, Discord, Slack, ntfy, Gotify,
+            its check on that app, and the preview says so. One you have
+            that&apos;s checked another way keeps its own unless you tick the
+            monitor&apos;s, and the note after adding names the checks left
+            behind. A job already here says how often it&apos;s expected when
+            that differs. Telegram, Discord, Slack, ntfy, Gotify,
             Pushover, email and webhook notifications become alert channels;
             an ntfy topic&apos;s sign-in rides in its address. A push monitor
             comes in with a new address and no URL: its job goes on calling

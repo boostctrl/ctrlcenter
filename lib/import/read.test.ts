@@ -184,12 +184,57 @@ describe("readImport: what's here already", () => {
   it("says when a push check that's here expects its job at another interval", () => {
     const file = JSON.stringify({ version: "1.23.16", notificationList: [], monitorList: [{ id: 1, name: "Backups", type: "push", active: 1, interval: 86400 }] });
     const note = (over: Partial<Existing["apps"][number]>, statusInterval?: number) =>
-      readImport([{ name: "kuma.json", text: file }], { icons: null }, { ...nothing, statusInterval, apps: [{ name: "Backups", url: "", checkType: "push", ...over }] }).apps[0].note;
+      readImport([{ name: "kuma.json", text: file }], { icons: null }, { ...nothing, statusInterval, apps: [{ id: "backups", name: "Backups", url: "", checkType: "push", ...over }] }).apps[0].note;
     expect(note({ interval: 120 })).toBe("The file expects a call every day, and Backups here expects one every 2 hours: change that on its Monitoring section.");
     expect(note({}, 10)).toContain("expects one every 10 min:");
     expect(note({ interval: 1440 })).toBeUndefined();
-    // Not checked here: its whole check is left, which is what it says.
-    expect(note({ interval: 120, monitor: false })).toMatch(/^It's here as Backups, so its Push .* isn't brought in/);
+    // Not checked here: it takes the whole check, which is what it says.
+    expect(note({ interval: 120, monitor: false })).toBe("It's here as Backups, which isn't checked: this puts its Push (heartbeat) check (every day) on it.");
+  });
+
+  // #1396: with Homepage's file in first, Kuma's checks were left behind:
+  // "set it on that app's Monitoring section", of five in eight.
+  it("puts a monitor's check on the app that's here, when it isn't checked", () => {
+    const monitors = [
+      { id: 1, name: "Plex", type: "http", url: "http://plex:32400", interval: 120, active: 1 },
+      { id: 2, name: "Plex words", type: "keyword", url: "http://plex:32400", keyword: "ok", active: 1 },
+      { id: 3, name: "Sonarr", type: "http", url: "http://sonarr:8989", active: 1 },
+      { id: 4, name: "NAS", type: "ping", hostname: "nas.lan", active: 1 },
+      { id: 5, name: "Paused", type: "http", url: "http://paused.lan", active: 0 },
+    ];
+    const file = JSON.stringify({ version: "1.23.16", notificationList: [], monitorList: monitors });
+    const have: Existing["apps"] = [
+      { id: "plex", name: "Plex", url: "http://plex:32400", checkType: "http", monitor: false },
+      { id: "sonarr", name: "TV shows", url: "http://sonarr:8989", checkType: "http", monitor: true, interval: 5 },
+      { id: "nas", name: "NAS", url: "http://nas.lan", checkType: "http", monitor: true },
+      { id: "paused", name: "Paused", url: "http://paused.lan", checkType: "http", monitor: false },
+    ];
+    const by = (apps: Existing["apps"]) => new Map(readImport([{ name: "kuma.json", text: file }], { icons: null }, { ...nothing, apps }).apps.map((a) => [a.name, a]));
+    const p = by(have);
+    expect(p.get("Plex")).toMatchObject({ exists: true, onto: { id: "plex", name: "Plex" } });
+    expect(p.get("Plex")!.onto!.instead).toBeUndefined();
+    expect(p.get("Plex")!.note).toBe("It's here as Plex, which isn't checked: this puts its HTTP check (every 2 min) on it.");
+    // An app takes one check: the second at its address is one of its own.
+    expect(p.get("Plex words")).toMatchObject({ onBoards: false, note: expect.stringMatching(/^Plex here is at its address, and this comes in as a check of its own\. Uptime Kuma followed redirects/) });
+    expect(p.get("Plex words")!.exists).toBeUndefined();
+    // Checked that way already, whatever it's called.
+    expect(p.get("Sonarr")).toMatchObject({ exists: true, note: undefined });
+    expect(p.get("Sonarr")!.onto).toBeUndefined();
+    // Checked another way: it keeps that until this is ticked.
+    expect(p.get("NAS")).toMatchObject({ exists: true, onto: { id: "nas", instead: true } });
+    // Paused in Kuma, it has no check to give.
+    expect(p.get("Paused")).toMatchObject({ exists: true, note: undefined });
+    expect(p.get("Paused")!.onto).toBeUndefined();
+
+    // Read again once they're in, all of them are here.
+    const again = by([
+      { ...have[0], monitor: true },
+      { id: "words", name: "Plex words", url: "http://plex:32400", checkType: "keyword", monitor: true, onBoards: false },
+      have[1],
+      { ...have[2], checkType: "icmp" },
+      have[3],
+    ]);
+    expect([...again.values()].map((a) => [a.exists, a.onto, a.note])).toEqual(monitors.map(() => [true, undefined, undefined]));
   });
 
   it("says a file of only comments is empty, not that it isn't YAML", () => {

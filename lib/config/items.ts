@@ -31,7 +31,7 @@ export async function listApps(): Promise<AppItem[]> {
 // time it's set to push, and keep it after (so a cron job's URL survives
 // edits and switching away and back). One the key can't open (#889) is
 // replaced when the app is saved: it accepts no reports, and can't be typed.
-function withPushToken(app: AppItem): AppItem {
+export function withPushToken(app: AppItem): AppItem {
   return app.checkType === "push" && (!app.pushToken || isSealed(app.pushToken)) ? { ...app, pushToken: newPushToken() } : app;
 }
 

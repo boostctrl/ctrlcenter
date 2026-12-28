@@ -432,7 +432,7 @@ describe("Homepage's files (#544)", () => {
   it("marks what's here already, so it starts unpicked", () => {
     const p = read([{ name: "services.yaml", text: SERVICES }], {
       ...nothing,
-      apps: [{ name: "plex", url: "https://elsewhere.lan" }],
+      apps: [{ id: "plex", name: "plex", url: "https://elsewhere.lan" }],
       integrations: [{ type: "sonarr", url: "http://SONARR:8989/" }],
     });
     expect(p.apps.find((a) => a.name === "Plex")?.exists).toBe(true);

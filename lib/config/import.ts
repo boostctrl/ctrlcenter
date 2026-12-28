@@ -1,7 +1,7 @@
 // An import's picks merged into the config (#544), in one write: apps and
 // bookmarks join the end of their lists, in the groups they name (made when
 // new), and integrations and alert channels join theirs. Nothing there is
-// replaced. The items come validated as the admin's own forms' would be.
+// replaced, but the check of an app the admin ticked one for (#1396). The items come validated as the admin's own forms' would be.
 import { randomUUID } from "node:crypto";
 import { keepIntegrationRefs } from "./integrations";
 import {
@@ -26,13 +26,20 @@ import { mutate } from "./store";
 import { resolveGroupName } from "./groups";
 import { slugId } from "../slug";
 import { cardGroups } from "../import/types";
-import type { AppInput, BookmarkInput } from "./items";
+import { withPushToken, type AppInput, type BookmarkInput } from "./items";
+
+// What an app is checked by: all a file's check brings to an app that's here
+// (#1396), its address and the rest staying as they are.
+export const CHECK_FIELDS = ["monitor", "checkType", "port", "keyword", "dnsName", "jsonQuery", "expectStatus", "interval", "timeout", "retries", "certWarnDays"] as const;
+export type AppCheck = Pick<AppInput, (typeof CHECK_FIELDS)[number]>;
 
 export type ImportMerge = {
   apps: AppInput[];
   bookmarks: BookmarkInput[];
   integrations: Omit<Integration, "id">[];
   channels: Omit<AlertChannel, "id">[];
+  // Checks for apps that are here, each in place of the app's own (#1396).
+  checks: { id: string; check: AppCheck }[];
   // An Applications card per group on the home board (#778).
   layout?: boolean;
   // An Applications card on the home board for this group (#756), unless
@@ -40,6 +47,7 @@ export type ImportMerge = {
   card?: string;
 };
 
+// `checks`: the apps already here that took a check (#1396).
 // `cards`: the Applications cards put on the home board (#778).
 // `layoutNote`: why the home page was left as it was, when asked to change.
 // `iconNote`: why some icons that came with the files didn't (#756).
@@ -52,6 +60,7 @@ export type ImportCounts = {
   bookmarks: number;
   integrations: number;
   channels: number;
+  checks?: number;
   cards: number;
   layoutNote?: string;
   iconNote?: string;
@@ -99,6 +108,21 @@ export async function mergeImport(picks: ImportMerge): Promise<ImportCounts> {
       if (push && item.monitor !== false) pushes.push({ id: item.id, name: item.name });
       config.apps.push(push ? { ...item, pushToken: newPushToken() } : item);
     }
+    // One deleted since the files were read has nothing to put a check on.
+    let checks = 0;
+    for (const { id, check } of picks.checks) {
+      const at = config.apps.findIndex((a) => a.id === id);
+      if (at < 0) continue;
+      const app: Record<string, unknown> = { ...config.apps[at] };
+      for (const k of CHECK_FIELDS) {
+        // One the file doesn't set is the default again, not the old check's.
+        if (check[k] === undefined) delete app[k];
+        else app[k] = check[k];
+      }
+      config.apps[at] = withPushToken(app as AppItem);
+      if (config.apps[at].checkType === "push") pushes.push({ id, name: config.apps[at].name });
+      checks++;
+    }
     for (const { groupName, ...rest } of picks.bookmarks) {
       config.bookmarks.push({ ...rest, group: resolveGroupName(config, groupName), id: randomUUID() } as BookmarkItem);
     }
@@ -129,6 +153,7 @@ export async function mergeImport(picks: ImportMerge): Promise<ImportCounts> {
       bookmarks: picks.bookmarks.length,
       integrations: picks.integrations.length,
       channels: picks.channels.length,
+      ...(checks > 0 ? { checks } : {}),
     };
   });
 }

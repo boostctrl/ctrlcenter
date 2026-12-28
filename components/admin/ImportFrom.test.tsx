@@ -47,6 +47,44 @@ afterEach(() => {
 });
 
 describe("Bring in from another dashboard (#544)", () => {
+  // #1396: the note after Add said nothing of the checks left behind.
+  it("picks a check for an app that's here and unchecked, leaves one checked another way, and says after what was left", async () => {
+    const user = userEvent.setup();
+    const wiki = PREVIEW.apps[1];
+    const check = { monitor: true, checkType: "http" as const };
+    const onto = (n: number, name: string, instead?: boolean) => ({ ...wiki, ref: `app:${n}`, name, check, exists: true, onBoards: false, note: `About ${name}.`, onto: { id: name, name, ...(instead ? { instead } : {}) } });
+    previewed = { ...PREVIEW, apps: [onto(0, "Plex"), onto(1, "NAS", true), onto(2, "Router", true)], integrations: [], skipped: [] };
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      sent.push({ url: String(url), body: JSON.parse(String(init?.body ?? "null")) });
+      return Response.json(String(url).endsWith("/preview") ? previewed : { apps: 0, bookmarks: 0, integrations: 0, channels: 0, checks: 1, cards: 0 });
+    });
+    const { unmount } = render(
+      <ToastProvider>
+        <ImportFrom checksOn={false} />
+      </ToastProvider>
+    );
+    await user.type(screen.getByLabelText("Or paste a file"), "x");
+    await user.click(screen.getByRole("button", { name: "Read" }));
+    const apps = await screen.findByRole("group", { name: /Apps/ });
+    expect(within(apps).getAllByRole<HTMLInputElement>("checkbox").slice(1).map((c) => c.checked)).toEqual([true, false, false]);
+    expect(within(apps).getAllByText("its check only")).toHaveLength(3);
+    // None comes in as an app, on a board or off.
+    expect(within(apps).queryByText(/on no board/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add 1 item" }));
+    expect((sent[1].body as { apps: unknown[] }).apps).toEqual([previewed.apps[0]]);
+    await screen.findByText("Added checks for 1 app you had. Reloading…");
+    unmount();
+    render(
+      <ToastProvider>
+        <ImportFrom checksOn={false} />
+      </ToastProvider>
+    );
+    const note = await screen.findByRole("status");
+    expect(note.textContent).toContain("2 checks weren't brought in: NAS and Router are checked as before, or not at all. Read the files again to bring them in.");
+    expect(note.textContent).toContain("Status checks are off");
+    expect(within(note).getByRole("link", { name: "Open Monitors" })).toBeTruthy();
+  });
+
   it("reads what's pasted, shows it with what's new picked, and adds the picks", async () => {
     const user = userEvent.setup();
     render(

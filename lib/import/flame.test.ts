@@ -69,8 +69,8 @@ describe("Flame's database (#756)", () => {
     const p = preview("db.sqlite", sample(), {
       ...nothing,
       apps: [
-        { name: "Plex", url: "http://plex.lan:32400" },
-        { name: "Sonarr", url: "https://sonarr.example.com" },
+        { id: "plex", name: "Plex", url: "http://plex.lan:32400" },
+        { id: "sonarr", name: "Sonarr", url: "https://sonarr.example.com" },
       ],
     });
     expect(p.apps.find((a) => a.name === "Plex")).toMatchObject({ exists: true, note: undefined });
@@ -84,13 +84,13 @@ describe("Flame's database (#756)", () => {
     const renamed = preview("db.sqlite", sample(), {
       ...nothing,
       apps: [
-        { name: "Sonarr", url: "https://sonarr.example.com" },
-        { name: "TV", url: p.apps.find((a) => a.name === "Sonarr")!.url },
+        { id: "sonarr", name: "Sonarr", url: "https://sonarr.example.com" },
+        { id: "tv", name: "TV", url: p.apps.find((a) => a.name === "Sonarr")!.url },
       ],
     });
     expect(renamed.apps.find((a) => a.name === "Sonarr")).not.toHaveProperty("elsewhere");
     // At the same host, its port tells them apart (Mealie's try-out, #1116).
-    const porter = preview("db.sqlite", sample(), { ...nothing, apps: [{ name: "Sonarr", url: "http://sonarr.lan:8990/sonarr/" }] });
+    const porter = preview("db.sqlite", sample(), { ...nothing, apps: [{ id: "sonarr", name: "Sonarr", url: "http://sonarr.lan:8990/sonarr/" }] });
     expect(porter.apps.find((a) => a.name === "Sonarr")?.note).toBe("Sonarr here is at sonarr.lan:8990/sonarr: tick it to add this one as well.");
   });
 

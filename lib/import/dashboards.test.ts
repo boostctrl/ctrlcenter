@@ -190,7 +190,7 @@ describe("Homer's cards beside others", () => {
   });
 
   it("tells an app that shares only a name from one that's here", () => {
-    const [app] = readImport([{ name: "config.yml", text: file(card("Films", "k")) }], { icons }, { ...nothing, apps: [{ name: "Films", url: "http://10.0.0.9:7878" }] }).apps;
+    const [app] = readImport([{ name: "config.yml", text: file(card("Films", "k")) }], { icons }, { ...nothing, apps: [{ id: "films", name: "Films", url: "http://10.0.0.9:7878" }] }).apps;
     expect(app).toMatchObject({ exists: true, elsewhere: true, note: "Films here is at 10.0.0.9:7878: tick it to add this one as well." });
   });
 });

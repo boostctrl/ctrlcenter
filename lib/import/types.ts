@@ -46,6 +46,10 @@ export type ImportedApp = Item & {
   check: ImportCheck;
   // False for a check alone, on no board (#662): a monitor's, not a tile.
   onBoards?: boolean;
+  // The app here that its check goes on (#1396), and nothing else of it:
+  // `instead` where that app has another check, which it would replace, so it
+  // starts unpicked.
+  onto?: { id: string; name: string; instead?: boolean };
 };
 
 export type ImportedBookmark = Item & { name: string; url: string; icon: string; group: string; everyone?: boolean };

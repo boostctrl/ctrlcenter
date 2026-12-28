@@ -125,10 +125,16 @@ async function base64Of(f: File): Promise<string> {
 
 // What starts picked, and what a kind's box takes: not what's here already,
 // nor what won't work as it comes (#914), which are ticked on purpose.
-const takes = (item: { exists?: boolean; held?: boolean }) => !item.exists && !item.held;
+// An app that's here and isn't checked takes the file's check; one checked
+// another way keeps its own until it's ticked (#1396).
+type Onto = ImportPreview["apps"][number]["onto"];
+const takes = (item: { exists?: boolean; held?: boolean; onto?: Onto }) => !item.held && (item.onto ? !item.onto.instead : !item.exists);
 // What's here already: not one that shares only its name with an app at
 // another address (#1138), which left unpicked still isn't here.
 const isHere = (item: { exists?: boolean; elsewhere?: boolean }) => !!item.exists && !item.elsewhere;
+// Whether there's nothing of it to add: one here with a check to give the
+// app isn't that (#1396).
+const allThere = (item: { exists?: boolean; elsewhere?: boolean; onto?: Onto }) => isHere(item) && !item.onto;
 
 // The picks a preview starts with: what isn't here already, the integrations
 // no more than fit (#914): all of them were picked, past the room, and the
@@ -254,6 +260,8 @@ const forgetAdded = (raw: string | undefined) => {
     // No storage: nothing kept.
   }
 };
+// `checks`: apps already here that took a check of the files' (#1396), and
+// `unchecked`: the ones whose check was left behind.
 // `cards`: Applications cards put on the home board (#778).
 // `layoutNote`: why the home page was left as it was, when asked (#778).
 // `iconNote`: icons that came with the files and didn't fit (#756).
@@ -264,6 +272,8 @@ const forgetAdded = (raw: string | undefined) => {
 // `left`, `leftMore`: what the files held that wasn't brought in (#914).
 // `raw`: the note as stored, to forget it by.
 type AddedCounts = Record<Kind, number> & {
+  checks?: number;
+  unchecked?: string[];
   cards?: number;
   layoutNote?: string;
   iconNote?: string;
@@ -287,6 +297,8 @@ function readAdded(): AddedCounts | null {
       bookmarks: v.bookmarks ?? 0,
       integrations: v.integrations ?? 0,
       channels: v.channels ?? 0,
+      checks: v.checks ?? 0,
+      unchecked: Array.isArray(v.unchecked) ? v.unchecked : [],
       cards: v.cards ?? 0,
       layoutNote: v.layoutNote,
       iconNote: v.iconNote,
@@ -308,20 +320,33 @@ const addedLine = (c: AddedCounts): string => {
     c.integrations && plural(c.integrations, "integration"),
     c.channels && plural(c.channels, "alert channel"),
     c.cards && `${plural(c.cards, "Applications card")} on the home page`,
+    c.checks && `checks for ${plural(c.checks, "app")} you had`,
   ].filter(Boolean) as string[];
   return said.length < 2 ? said.join("") : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`;
 };
+
+// Names in a sentence, the first three and how many more.
+function named(names: string[]): string {
+  const listed = [...names.slice(0, 3), ...(names.length > 3 ? [`${names.length - 3} more`] : [])];
+  return listed.length < 2 ? listed.join("") : `${listed.slice(0, -1).join(", ")} and ${listed.at(-1)}`;
+}
+
+// The checks left in the files (#1396): a tick not taken goes with the
+// preview, and whoever moves off Uptime Kuma next has to know.
+function uncheckedLine(names: string[]): string {
+  const one = names.length === 1;
+  return `${one ? "One check wasn't" : `${names.length} checks weren't`} brought in: ${named(names)} ${one ? "is" : "are"} checked as before, or not at all. Read the files again to bring ${one ? "it" : "them"} in.`;
+}
 
 // The apps the home page doesn't show yet, and why: "7 of the apps aren't on
 // the home page: no card there shows their groups, Media and Network."
 function offHomeLine({ apps, groups }: { apps: number; groups: string[] }, added: number): string {
   const one = apps === 1;
   const who = added === apps ? (one ? "The app isn't" : "The apps aren't") : one ? "One of the apps isn't" : `${apps} of the apps aren't`;
-  const named = groups.filter(Boolean);
-  const listed = [...named.slice(0, 3), ...(named.length > 3 ? [`${named.length - 3} more`] : [])];
-  const list = listed.length < 2 ? listed.join("") : `${listed.slice(0, -1).join(", ")} and ${listed.at(-1)}`;
-  const loose = named.length < groups.length ? "apps in no group" : "";
-  const what = named.length === 0 ? "" : named.length === 1 ? `the group ${list}` : `their groups, ${list}`;
+  const known = groups.filter(Boolean);
+  const list = named(known);
+  const loose = known.length < groups.length ? "apps in no group" : "";
+  const what = known.length === 0 ? "" : known.length === 1 ? `the group ${list}` : `their groups, ${list}`;
   return `${who} on the home page: no card there shows ${[what, loose].filter(Boolean).join(", or ")}.`;
 }
 
@@ -384,6 +409,7 @@ function AddedNote({ counts, checksOn, alertsOn }: { counts: AddedCounts; checks
   }, [counts.raw]);
   const places = [
     counts.apps > 0 && adminPage("apps"),
+    !!counts.checks && adminPage("checks"),
     counts.bookmarks > 0 && adminPage("bookmarks"),
     counts.integrations > 0 && adminPage("integrations"),
     counts.channels > 0 && adminPage("alerts"),
@@ -394,6 +420,7 @@ function AddedNote({ counts, checksOn, alertsOn }: { counts: AddedCounts; checks
     <div className={`${subCardClasses} flex flex-col gap-2 p-4 text-sm`}>
       <div ref={ref} tabIndex={-1} role="status" className="flex flex-col gap-2 outline-none">
         <p className="font-medium text-ink-90">Added {addedLine(counts)}.</p>
+        {!!counts.unchecked?.length && <p className="text-ink-70">{uncheckedLine(counts.unchecked)}</p>}
         {counts.layoutNote && <p className="text-ink-70">{counts.layoutNote}</p>}
         {counts.iconNote && <p className="text-ink-70">{counts.iconNote}</p>}
         {(places.length > 0 || !!counts.cards) && (
@@ -433,7 +460,7 @@ function AddedNote({ counts, checksOn, alertsOn }: { counts: AddedCounts; checks
             .
           </p>
         )}
-        {counts.apps > 0 && !checksOn && (
+        {(counts.apps > 0 || !!counts.checks) && !checksOn && (
           <p className="text-ink-60">
             Status checks are off, so the apps aren&apos;t checked yet. Turn them on under{" "}
             <Link href={adminPage("checks").href} className="underline underline-offset-2 hover:text-ink-90">
@@ -610,7 +637,12 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
       const c = data as AddedCounts;
       setAdded(true);
       try {
-        const left = { left: preview.skipped.slice(0, LEFT_KEPT), leftMore: Math.max(0, preview.skipped.length - LEFT_KEPT) };
+        const unchecked = preview.apps.flatMap((a) => (a.onto && !picked.has(a.ref) ? [a.onto.name] : []));
+        const left = {
+          left: preview.skipped.slice(0, LEFT_KEPT),
+          leftMore: Math.max(0, preview.skipped.length - LEFT_KEPT),
+          ...(unchecked.length > 0 ? { unchecked } : {}),
+        };
         sessionStorage.setItem(ADDED_KEY, JSON.stringify({ ...c, ...left, at: Date.now() }));
       } catch {
         // No storage: the toast is all there is.
@@ -639,7 +671,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
   // What the file holds, and how much of it isn't here already: the button
   // says which of them left nothing to add (#934).
   const inFile = preview ? KINDS.reduce((n, { kind }) => n + preview[kind].length, 0) : 0;
-  const fresh = preview ? KINDS.reduce((n, { kind }) => n + preview[kind].filter((i) => !isHere(i)).length, 0) : 0;
+  const fresh = preview ? KINDS.reduce((n, { kind }) => n + preview[kind].filter((i) => !allThere(i)).length, 0) : 0;
   // Read, and every item in it here already (#934).
   const allHere = inFile > 0 && fresh === 0;
   // More integrations picked than the config has room for (#657).
@@ -649,7 +681,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
   const integrationsBeyond = preview ? preview.integrations.filter(takes).length - preview.integrationRoom : 0;
   // The groups a card each would be for: those of the picked apps, in the
   // file's order (#778).
-  const pickedOnBoards = preview ? preview.apps.filter((a) => picked.has(a.ref) && a.onBoards !== false) : [];
+  const pickedOnBoards = preview ? preview.apps.filter((a) => picked.has(a.ref) && a.onBoards !== false && !a.onto) : [];
   const pickedGroups = new Set(pickedOnBoards.map((a) => a.group.trim().toLowerCase()));
   // An app picked in no group would have no card: no offer then.
   // Flame's apps' group, when picked apps are in it and the home page
@@ -657,7 +689,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
   const cardOffered = !!preview?.cardFor && pickedGroups.has(preview.cardFor.trim().toLowerCase());
   // Picked items the source showed to everyone (#756).
   const shownToAll = preview
-    ? [...preview.apps, ...preview.bookmarks].filter((i) => picked.has(i.ref) && (i as { everyone?: boolean }).everyone).length
+    ? [...preview.apps, ...preview.bookmarks].filter((i) => picked.has(i.ref) && (i as { everyone?: boolean }).everyone && !(i as { onto?: Onto }).onto).length
     : 0;
   const layoutGroups = pickedGroups.has("")
     ? []
@@ -752,7 +784,7 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
             const fresh = items.filter(takes);
             const all = fresh.length > 0 ? fresh.every((i) => picked.has(i.ref)) : on === items.length;
             // Monitors come in as checks alone (#662).
-            const offBoards = kind === "apps" ? (items as ImportPreview["apps"]).filter((a) => a.onBoards === false).length : 0;
+            const offBoards = kind === "apps" ? (items as ImportPreview["apps"]).filter((a) => a.onBoards === false && !a.onto).length : 0;
             return (
               // min-w-0: a fieldset otherwise won't shrink below its widest
               // line, and a long name runs out of the card.
@@ -804,7 +836,9 @@ export default function ImportFrom({ checksOn = true, alertsOn = true }: { check
                           <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
                             {labelOf(kind, item)}{" "}
                             {item.exists && (
-                              <span className="text-xs font-normal text-status-warning">{isHere(item) ? "already here" : "same name here"}</span>
+                              <span className={`text-xs font-normal ${allThere(item) || !isHere(item) ? "text-status-warning" : "text-ink-60"}`}>
+                                {allThere(item) ? "already here" : isHere(item) ? "its check only" : "same name here"}
+                              </span>
                             )}
                           </span>
                           <span className="block text-xs text-ink-55 [overflow-wrap:anywhere]">{detail(kind, item)}</span>

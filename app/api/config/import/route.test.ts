@@ -125,6 +125,30 @@ describe("POST /api/config/import", () => {
     expect((await bare.json()).error).toMatch(/It needs a URL/);
   });
 
+  // #1396: a file's check for an app that's here goes on it, and nothing else.
+  it("puts a check on the app that's here, in place of its own, and leaves the rest of it", async () => {
+    const { createApp, readConfigInternal } = await import("@/lib/config");
+    const { appInputSchema } = await import("@/lib/schema");
+    const input = appInputSchema.parse({ name: "Tower", subtitle: "Files", url: "http://tower.lan", icon: "unraid", monitor: false, checkType: "keyword", keyword: "old", timeout: 30, groupName: "Lab" });
+    const tower = await createApp(input);
+    const pick = (id: unknown, check: object) => ({ name: "NAS ping", url: "http://tower.lan", group: "Uptime Kuma", onBoards: false, check: { monitor: true, ...check }, onto: { id, name: "Tower" } });
+    const before = (await readConfigInternal()).apps.length;
+    const res = await add({ apps: [pick(tower.id, { checkType: "icmp", interval: 2, retries: 1 })] }, admin);
+    expect(await res.json()).toEqual({ apps: 0, bookmarks: 0, integrations: 0, channels: 0, checks: 1, cards: 0 });
+    const { apps, groups } = await readConfigInternal();
+    expect(apps).toHaveLength(before);
+    const now = apps.find((a) => a.id === tower.id)!;
+    expect(now).toEqual({ ...tower, monitor: true, checkType: "icmp", keyword: "", expectStatus: "200-399", interval: 2, retries: 1, timeout: undefined });
+    expect(groups.some((g) => g.name === "Uptime Kuma")).toBe(false);
+    // A job's check gets the address its job has to call.
+    const { pushes } = await (await add({ apps: [pick(tower.id, { checkType: "push", interval: 1440 })] }, admin)).json();
+    expect(pushes).toEqual([{ id: tower.id, name: "Tower" }]);
+    expect((await readConfigInternal()).apps.find((a) => a.id === tower.id)!.pushToken).toMatch(/^[\w-]{20,}$/);
+    // Deleted since the files were read, there's nothing to put it on.
+    expect(await (await add({ apps: [pick("gone", { checkType: "icmp" })] }, admin)).json()).toEqual({ apps: 0, bookmarks: 0, integrations: 0, channels: 0, cards: 0 });
+    expect((await add({ apps: [pick(7, { checkType: "icmp" })] }, admin)).status).toBe(400);
+  });
+
   it("asks for a recent confirmation before adding an integration, and keeps its key", async () => {
     const p = (await (await read(admin)).json()) as ImportPreview;
     await staleSession(admin);
