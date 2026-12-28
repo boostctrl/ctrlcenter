@@ -129,11 +129,11 @@ export function isPublicAddress(address: string): boolean {
   return false;
 }
 
-class Refused extends Error {}
+export class Refused extends Error {}
 
 // dns.lookup, answering only with public addresses: the socket connects to
 // what this returns, so the check and the connection see the same address.
-const publicLookup: net.LookupFunction = (hostname, options, callback) => {
+export const publicLookup: net.LookupFunction = (hostname, options, callback) => {
   dnsLookup(hostname, { ...options, all: true }, (err, addresses) => {
     if (err) return callback(err, "", 4);
     const list = addresses as LookupAddress[];
@@ -166,7 +166,7 @@ const STANDARD_PORTS = new Set(["", "80", "443"]);
 
 // A name only a LAN has: one label (nas, localhost) or a suffix no public
 // name ends in.
-const LAN_NAME = /^(?:[^.]+|.+\.(?:local|lan|home|internal|localdomain|intranet|home\.arpa))\.?$/i;
+export const LAN_NAME = /^(?:[^.]+|.+\.(?:local|lan|home|internal|localdomain|intranet|home\.arpa))\.?$/i;
 
 // What a fetch from `url` may reach, given the widget's own feed origins:
 // any port and any address at the feed's own address where that's held to

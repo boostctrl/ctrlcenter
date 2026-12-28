@@ -12,7 +12,8 @@ import {
   upcomingEvents,
   type CalendarEvent,
 } from "./calendar";
-import { readCapped, fetchWithTimeout } from "./fetch-body";
+import { readCapped } from "./fetch-body";
+import { fetchFollowing, REDIRECT_REFUSED, RedirectRefused } from "./outside-fetch";
 import { log, hostOf, errorReason } from "./log";
 import { resolveSecret, withoutEnvSecrets } from "./secrets";
 import { globalSingleton } from "./singleton";
@@ -85,7 +86,7 @@ async function getIcs(
   headers: HeadersInit
 ): Promise<{ text: string | null; error: string | null }> {
   try {
-    const res = await fetchWithTimeout(target, { headers }, CAL_TIMEOUT_MS);
+    const res = await fetchFollowing(target, { headers }, CAL_TIMEOUT_MS);
     if (!res.ok) return { text: null, error: `HTTP ${res.status}` };
     const text = await readCapped(res, CAL_MAX_BYTES);
     if (text === null) return { text: null, error: "Response too large" };
@@ -95,7 +96,7 @@ async function getIcs(
   } catch (e) {
     const aborted = e instanceof Error && e.name === "AbortError";
     log.warn("calendar fetch error", { host: hostOf(target), reason: errorReason(e) });
-    return { text: null, error: aborted ? "Timed out" : "Couldn't connect" };
+    return { text: null, error: e instanceof RedirectRefused ? REDIRECT_REFUSED : aborted ? "Timed out" : "Couldn't connect" };
   }
 }
 

@@ -153,6 +153,15 @@ keep the surrounding deployment safe.
   of at most 3 MB, fetched within six seconds. A picture is fetched only
   for someone who can see its feed: one on a private board is never
   fetched for a visitor.
+- **Where a feed or a calendar redirects.** The server fetches a feed's or
+  a calendar's address as the admin gave it, and follows a redirect on
+  that same host. When the address is on your network (a private address,
+  a LAN name, or a name that resolves to private addresses), it follows
+  any redirect, as that's your network sending it around itself. When it's
+  on the internet, a redirect to another host is held as a picture is: a
+  public address on a standard port, checked as it connects. Either way,
+  at most five redirects, and a calendar's sign-in is never sent past its
+  own address.
 - **What visitors' browsers connect to besides this server.** With the
   weather widget on, a visitor's browser fetches forecasts from Open-Meteo
   (`api.open-meteo.com`; the server's own weather requests can go to a

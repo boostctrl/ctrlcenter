@@ -1,4 +1,5 @@
-import { readCapped, fetchWithTimeout } from "./fetch-body";
+import { readCapped } from "./fetch-body";
+import { fetchFollowing, REDIRECT_REFUSED, RedirectRefused } from "./outside-fetch";
 import { log, hostOf, errorReason } from "./log";
 import { MAX_FEED_URLS } from "./schema";
 import { globalSingleton } from "./singleton";
@@ -641,7 +642,7 @@ async function requestFeed(
     if (validators?.etag) headers["If-None-Match"] = validators.etag;
     if (validators?.lastModified)
       headers["If-Modified-Since"] = validators.lastModified;
-    const res = await fetchWithTimeout(target, { headers }, FEED_TIMEOUT_MS);
+    const res = await fetchFollowing(target, { headers }, FEED_TIMEOUT_MS);
     if (res.status === 304)
       return { feed: null, error: null, notModified: true };
     if (!res.ok) return { feed: null, error: `HTTP ${res.status}` };
@@ -670,7 +671,7 @@ async function requestFeed(
   } catch (e) {
     const aborted = e instanceof Error && e.name === "AbortError";
     log.warn("feed fetch error", { host: hostOf(target), reason: errorReason(e) });
-    return { feed: null, error: aborted ? "Timed out" : "Couldn't connect" };
+    return { feed: null, error: e instanceof RedirectRefused ? REDIRECT_REFUSED : aborted ? "Timed out" : "Couldn't connect" };
   }
 }
 
