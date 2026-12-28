@@ -30,6 +30,7 @@ what you changed under Permissions doesn't carry back.
 - **The Status page answers when you ask it** (#1395, #1222): Refresh says whether anything is newer and when the next check is, and a phone's list says since when an app's uptime counts.
 - **An import puts Uptime Kuma's checks on the apps you already have** (#1396). With Homepage's file read first, most were left behind, and the note after adding didn't say so.
 - **A maintenance window with no apps chosen says it holds no alerts** (#1397), and an outage still going on has *Post an incident* on its app's status page.
+- **A film out in cinemas and digitally on one day is on the Calendar page once** (#1387), as it is on a board's calendar.
 - **The status feed's links open from anywhere** (#1399): they used the server's own address, which a feed reader elsewhere can't reach. The Status page now shows the address to add to your reader.
 
 ### Security

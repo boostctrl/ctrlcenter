@@ -390,7 +390,7 @@ export async function loadCalendarPage(
   }
   if (releases.movies) {
     sources.push({ id: "movies", kind: "movies", label: "Films", color: SOURCE_COLORS.movies, ...unread(releases.movies) });
-    add("movies", "m", releases.movies.rows.filter((r) => inRange(r.at)).map(release));
+    add("movies", "m", onceADay(releases.movies.rows).filter((r) => inRange(r.at)).map(release));
   }
 
   // The sun and the moon on each date, at the site's place, by its clock:

@@ -654,6 +654,21 @@ describe("what a calendar's card shows beside its calendar (#1224)", () => {
     for (const secret of SECRETS) expect(JSON.stringify(visitor)).not.toMatch(secret);
   });
 
+  it("has a film that comes out two ways on a day once on the page too, and each day it comes out on others", async () => {
+    const films = [
+      { title: "Dune: Part Two", inCinemas: "2026-12-26T00:00:00Z", digitalRelease: "2026-12-26T00:00:00Z" },
+      { title: "Flow", inCinemas: "2026-12-26T00:00:00Z", digitalRelease: "2026-12-30T00:00:00Z" },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(films))));
+    setSite({ widgets: [], sections: {}, integrations: [integration("films", "radarr", "http://radarr-page.calendar.test:7878")], settings: { media: { enabled: true, who: "everyone", integrations: ["films"] } } });
+    const { entries } = await loadCalendarPage(await as(null), NOW);
+    expect(entries.filter((e) => e.source === "movies").map((e) => [e.title, e.detail, new Date(e.start).toISOString().slice(0, 10)])).toEqual([
+      ["Dune: Part Two", "In cinemas, digital release", "2026-12-26"],
+      ["Flow", "In cinemas", "2026-12-26"],
+      ["Flow", "Digital release", "2026-12-30"],
+    ]);
+  });
+
   it("has a film that comes out two ways on a day once, and nothing past a month", async () => {
     const both = { title: "Dune: Part Two", inCinemas: "2026-12-26T00:00:00Z", digitalRelease: "2026-12-26T00:00:00Z", physicalRelease: "2027-02-01T00:00:00Z" };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([both]))));
