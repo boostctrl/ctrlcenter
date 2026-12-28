@@ -268,9 +268,9 @@ export function makeThemePaint() {
     ["#00d294", "#ff6568", "#fcbb00", "#00bcfe"],
     ["#007956", "#bf000f", "#953d00", "#0069a4"],
   ];
-  // A wallpaper source: http(s) or a same-origin path, nothing that could
-  // break out of a quoted CSS url().
-  const WALLPAPER_SRC = /^(https?:\/\/[^\s\x00-\x1f"'()\\]+|\/(?!\/)[^\s\x00-\x1f"'()\\]*)$/;
+  // A wallpaper source, as isWallpaperSrc has it (lib/theme.ts): https or a
+  // same-origin path, nothing that could break out of a quoted CSS url().
+  const WALLPAPER_SRC = /^(https:\/\/[^\s\x00-\x1f"'()\\]+|\/(?!\/)[^\s\x00-\x1f"'()\\]*)$/;
   const FITS: Record<string, [string, string]> = {
     cover: ["cover", "no-repeat"],
     contain: ["contain", "no-repeat"],

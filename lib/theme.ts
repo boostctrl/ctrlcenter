@@ -507,15 +507,16 @@ export type Wallpaper = { src: string; blur: number; dim: number; fit: Wallpaper
 export const MAX_WALLPAPER_BLUR = 40;
 export const MAX_WALLPAPER_SRC = 2048;
 
-// A usable wallpaper source: an absolute http(s) URL or a same-origin path
-// (not protocol-relative), with no whitespace or control characters, so it
-// can be quoted into a CSS url() safely.
+// A usable wallpaper source: an https URL or a same-origin path (not
+// protocol-relative), with no whitespace or control characters, so it can be
+// quoted into a CSS url() safely. Not http, which the page's content policy
+// (lib/csp.ts) never lets load: one was taken and nothing appeared (#1292).
 export function isWallpaperSrc(v: unknown): v is string {
   return (
     typeof v === "string" &&
     v.length > 0 &&
     v.length <= MAX_WALLPAPER_SRC &&
-    /^(https?:\/\/[^\s\x00-\x1f"'()\\]+|\/(?!\/)[^\s\x00-\x1f"'()\\]*)$/.test(v)
+    /^(https:\/\/[^\s\x00-\x1f"'()\\]+|\/(?!\/)[^\s\x00-\x1f"'()\\]*)$/.test(v)
   );
 }
 

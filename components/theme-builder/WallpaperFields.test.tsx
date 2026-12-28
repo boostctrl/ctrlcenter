@@ -35,4 +35,19 @@ describe("WallpaperFields' own image", () => {
     // Taken: the settings have it.
     expect(box.hasAttribute("data-text-kept")).toBe(false);
   });
+
+  // #1292: an http one was taken, and nothing appeared.
+  it("says an http address won't do, and takes one on this site by its path", async () => {
+    const user = userEvent.setup();
+    render(<Fields />);
+    const box = screen.getByLabelText<HTMLInputElement>("Your own image");
+    await user.type(box, "http://img.example/sky.jpg");
+    await user.tab();
+    expect(screen.getByText(/^Use an https:\/\/ image address/)).toBeTruthy();
+    await user.clear(box);
+    await user.type(box, `${window.location.origin}/api/icons/sky.jpg`);
+    await user.tab();
+    expect(screen.queryByText(/^Use an https/)).toBeNull();
+    expect(box.value).toBe("/api/icons/sky.jpg");
+  });
 });

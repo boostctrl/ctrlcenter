@@ -586,6 +586,10 @@ describe("wallpaper (#333)", () => {
   it("refuses a source that could escape the url(), and clamps blur and dim", () => {
     const bad = themePaint.computePaint({ ...base, wallpaper: { ...wp, src: 'https://x.y/a")b.jpg' } });
     expect(bad.vars["--wallpaper-image"]).toBeNull();
+    // The page may only load https and its own (#1292).
+    const http = { ...wp, src: "http://example.com/sea.jpg" };
+    expect(themePaint.computePaint({ ...base, wallpaper: http }).vars["--wallpaper-image"]).toBeNull();
+    expect(themePaint.readStored(storage({ "ctrlcenter:wallpaper": { dark: http, light: null } }), DT, IDS, true).wallpaper).toBeNull();
     const js = themePaint.computePaint({ ...base, wallpaper: { ...wp, src: "javascript:alert(1)" } });
     expect(js.vars["--wallpaper-image"]).toBeNull();
     const big = themePaint.computePaint({ ...base, wallpaper: { ...wp, blur: 500, dim: 150 } });

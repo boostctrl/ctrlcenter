@@ -578,7 +578,7 @@ describe("sharedThemeHosts (#413)", () => {
       sharedThemeHosts(theme("https://cdn.example.com/a.jpg", "https://cdn.example.com/b.jpg"), "home.lan")
     ).toEqual(["cdn.example.com"]);
     expect(
-      sharedThemeHosts(theme("https://a.example/a.jpg", "http://b.example:8080/b.jpg"), "home.lan")
+      sharedThemeHosts(theme("https://a.example/a.jpg", "https://b.example:8080/b.jpg"), "home.lan")
     ).toEqual(["a.example", "b.example:8080"]);
   });
 });

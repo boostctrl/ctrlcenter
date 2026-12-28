@@ -16,6 +16,13 @@ import { ChipGroup } from "../ChipGroup";
 import { OptionCard, OptionGrid } from "./OptionCard";
 import { Slider } from "./Slider";
 
+// A picture on this site, its address copied whole, as its path: one served
+// over plain http on a home network is no https address, and loads (#1292).
+const onThisSite = (src: string): string => {
+  const own = `${window.location.origin}/`;
+  return src.toLowerCase().startsWith(own) ? src.slice(own.length - 1) : src;
+};
+
 // The wallpaper controls (#333), shared by the theme builder's Scene tab, the
 // admin pack editor and Settings → General. In the order a choice is made: a
 // row of tiles — None, then the bundled backgrounds (#348) — an image of your
@@ -67,7 +74,7 @@ export function WallpaperFields({
 
   const wp: Wallpaper = value ?? { src: "", blur: 0, dim: 0, fit: "cover" };
   const commitSrc = () => {
-    const next = src.trim();
+    const next = onThisSite(src.trim());
     if (!next) {
       setSrcError(null);
       // An emptied box removes an image of your own; a pattern picked in the

@@ -357,6 +357,8 @@ describe("wallpaper (#333)", () => {
   it("accepts http(s) URLs and same-origin paths, nothing that could break a url()", () => {
     expect(isWallpaperSrc("https://example.com/a.jpg")).toBe(true);
     expect(isWallpaperSrc("/api/icons/wallpaper-sea-1a2b3c4d.jpg")).toBe(true);
+    // Nothing appears for one: the page may only load https and its own (#1292).
+    expect(isWallpaperSrc("http://example.com/a.jpg")).toBe(false);
     expect(isWallpaperSrc("//evil.example/x.png")).toBe(false);
     expect(isWallpaperSrc("javascript:alert(1)")).toBe(false);
     expect(isWallpaperSrc("https://example.com/a\") b.jpg")).toBe(false);
