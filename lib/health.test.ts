@@ -37,8 +37,8 @@ describe("health", () => {
 
   it("looks at a wip/ branch whose issue is done", () => {
     expect(branchLine("wip/12", { number: 12, state: "open" }).look).toBe(false);
-    expect(branchLine("wip/12", { number: 12, state: "closed", state_reason: "completed" })).toMatchObject({ look: true, text: expect.stringContaining("should have taken it") });
-    expect(branchLine("wip/12-names", { number: 12, state: "closed", state_reason: "completed" }).text).toContain("only one named wip/<issue>");
+    expect(branchLine("wip/12", { number: 12, state: "closed", state_reason: "completed" })).toMatchObject({ look: true, text: expect.stringContaining("hasn't taken it") });
+    expect(branchLine("wip/12-names", { number: 12, state: "closed", state_reason: "completed" }).look).toBe(true);
     expect(branchLine("wip/x", null).look).toBe(true);
   });
 });

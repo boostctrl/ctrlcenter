@@ -2,7 +2,8 @@ name: Branches
 
 # The branches the runs leave behind, removed once their work has landed, as
 # CLAUDE.md's "Who decides" allows (agreed 2026-12-13 and 2026-12-15):
-# - a gate/ branch, once develop has its commit (#1119);
+# - a gate/ branch, once develop has its commit (#1119), or each commit on it
+#   under another hash, as when it was rebased before landing (#1388);
 # - a wip/<issue> branch, once its issue is closed as completed and no open
 #   pull request uses it (daily-run skill, step 2).
 # Any other branch is never touched. The runs can't do this themselves: a
@@ -11,7 +12,7 @@ name: Branches
 # hand from the Actions tab, it only says what it would do unless "Delete" is
 # ticked.
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers] nothing from the triggering run is checked out or used: each pass reads the branches from the API
+  workflow_run: # zizmor: ignore[dangerous-triggers] only develop is checked out; the branches' commits are fetched to compare, never run
     workflows: [CI]
     types: [completed]
     branches: [develop]
@@ -40,10 +41,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts/branches.sh
-          sparse-checkout-cone-mode: false
-      - env:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - run: node scripts/branches.mjs $DELETE
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          DRY_RUN: ${{ (github.event_name == 'workflow_run' || inputs.delete) && '0' || '1' }}
-        run: bash scripts/branches.sh
+          DELETE: ${{ (github.event_name == 'workflow_run' || inputs.delete) && '--delete' || '' }}

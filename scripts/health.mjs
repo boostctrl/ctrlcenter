@@ -9,6 +9,7 @@
 // ran, and the wip/ and gate/ branches left. LOOK is one that needs looking
 // at, and the skill says what to do about it. Reads only. Exits 1 when any
 // does.
+import { issueOf } from "./branches.mjs";
 import { gh, REPO } from "./claims.mjs";
 import { pickRun } from "./wait-ci.mjs";
 
@@ -56,8 +57,7 @@ export function scheduledLine(what, runs, hours, now) {
 export function branchLine(name, issue) {
   if (!issue) return line(true, "branch", `${name}: named for no issue`);
   const done = issue.state === "closed" && issue.state_reason === "completed";
-  const why = name === `wip/${issue.number}` ? "the Branches workflow should have taken it" : "the Branches workflow takes only one named wip/<issue>";
-  return line(done, "branch", `${name}: #${issue.number} is ${issue.state}${done ? `, but ${why}` : ""}`);
+  return line(done, "branch", `${name}: #${issue.number} is ${issue.state}${done ? ", but the Branches workflow hasn't taken it (scripts/branches.mjs says why)" : ""}`);
 }
 
 function lastBuilt(now) {
@@ -76,7 +76,7 @@ function nightlyFailures(since, now) {
 function branches() {
   const refs = (prefix) => gh(`${REPO}/git/matching-refs/heads/${prefix}`).map((r) => ({ name: r.ref.replace("refs/heads/", ""), sha: r.object.sha }));
   const out = refs("wip").map(({ name }) => {
-    const n = name.match(/^wip\/(\d+)/)?.[1];
+    const n = issueOf(name);
     return branchLine(name, n ? gh(`${REPO}/issues/${n}`) : null);
   });
   const gates = refs("gate").filter(({ sha }) => !["behind", "identical"].includes(gh(`${REPO}/compare/develop...${sha}?per_page=1`).status));

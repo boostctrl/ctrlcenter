@@ -19,7 +19,7 @@ With `R=repos/boostctrl/ctrlcenter` (cloud sessions reach GitHub through
 
    ```sh
    git fetch origin develop
-   git log origin/develop --since=<last look> --stat --format='%h %cs %s' -- CLAUDE.md docs/DIRECTION.md docs/RUNS.md .claude .github .githooks scripts/commit-rules.mjs 'scripts/release*' 'scripts/claims.*' scripts/branches.sh scripts/wait-ci.mjs
+   git log origin/develop --since=<last look> --stat --format='%h %cs %s' -- CLAUDE.md docs/DIRECTION.md docs/RUNS.md .claude .github .githooks scripts/commit-rules.mjs 'scripts/release*' 'scripts/claims.*' 'scripts/branches.*' scripts/wait-ci.mjs
    ```
 
    Say in a line what each changes, and point to any that loosens a

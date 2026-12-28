@@ -158,11 +158,13 @@ runs from then, 36 hours ago by default. What to do about each, with
    run reviews and merges none.
 8. **Leftover `wip/` and `gate/` branches.** A cloud session can't delete
    a branch (its GitHub proxy refuses), so the Branches workflow
-   (`scripts/branches.sh`) does it each time CI passes on `develop`. It
-   deletes a `gate/` branch once `develop` has its commit, and a
-   `wip/<issue>` branch once its issue is closed as completed and no open
-   pull request uses it. Before it, `wip/756`, `wip/793`, `wip/804` and
-   `wip/919` stayed until the maintainer had them removed on December 15.
+   (`scripts/branches.mjs`) does it each time CI passes on `develop`. It
+   deletes a `gate/` branch once `develop` has its commit, or has each
+   commit on it as another (the same patch, or the commit reworked,
+   #1388), and a `wip/<issue>` branch, words after the number or not, once
+   its issue is closed as completed after the branch's last commit and no
+   open pull request uses it.
+   `node scripts/branches.mjs` says what it would take, and why.
    If one it should have taken is still there, start it
    (`gh api -X POST $R/actions/workflows/branches.yml/dispatches -f ref=develop -f 'inputs[delete]=true'`).
    What it keeps is work that hasn't landed: an open issue's `wip/` branch
@@ -420,7 +422,7 @@ words:
   has, as the tracker lists it (step 4.2). Leave this out when there's none.
 - **Rules changed**: each commit the run pushed that changes the runs'
   own rules, with a line on why (#1123). These are the paths
-  `git log --format='%h %s' <develop as the run found it>..origin/develop -- CLAUDE.md docs/DIRECTION.md docs/RUNS.md .claude .github .githooks scripts/commit-rules.mjs 'scripts/release*' 'scripts/claims.*' scripts/branches.sh scripts/wait-ci.mjs`
+  `git log --format='%h %s' <develop as the run found it>..origin/develop -- CLAUDE.md docs/DIRECTION.md docs/RUNS.md .claude .github .githooks scripts/commit-rules.mjs 'scripts/release*' 'scripts/claims.*' 'scripts/branches.*' scripts/wait-ci.mjs`
   lists. None, say so.
 - **Health**: CI, the nightly, Dependabot, any `wip/` branch deleted, and
   any setup step that failed.
