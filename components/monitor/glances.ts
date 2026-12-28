@@ -107,12 +107,14 @@ function streamLines(d: { streamCount: number; transcodeCount: number }, top: St
 
 const DAY = 86_400_000;
 
-// A relative "ago" label for a past event — "today", "2d ago". Null when the
+// A relative "ago" label for a past event — "today", "2d ago" — by the
+// viewer's days, as its page has it (#1398: just after midnight, an hour and a
+// half before read "today"). Null when the
 // time is missing, or before the client has mounted (`now` is null on the server
 // render and first paint, so the string can't mismatch on hydration).
-function agoLabel(at: number | null, now: number | null): string | null {
+function agoLabel(at: number | null, now: number | null, timeZone: string = localZone()): string | null {
   if (at == null || now == null) return null;
-  const days = Math.round((now - at) / DAY);
+  const days = daysBetween(at, now, timeZone);
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
   if (days < 7) return `${days}d ago`;
@@ -122,9 +124,12 @@ function agoLabel(at: number | null, now: number | null): string | null {
 // Trim to a clean line, kept short so the readout column never has to wrap.
 const line = (s: string): string => (s.length > 34 ? `${s.slice(0, 33)}…` : s);
 
-// A torrent client's ring: the torrents downloading or seeding, of them all.
-const activeArc = ({ downloading, seeding, total }: ServiceSnapshotMap["qbittorrent"]["counts"]): { arc?: string } =>
-  downloading + seeding > 0 ? { arc: `${downloading + seeding} of ${total} active` } : {};
+// A torrent client's ring: the torrents moving data, of them all, which is
+// what qBittorrent calls active (#1398: seeders sending nothing were counted).
+const activeRing = ({ active, total }: ServiceSnapshotMap["qbittorrent"]["counts"]): { ring: number; arc?: string } => ({
+  ring: active / total,
+  ...(active > 0 ? { arc: `${active} of ${total} active` } : {}),
+});
 
 // UniFi's devices: down past the number allowed offline (#723), else online,
 // with the ones allowed offline said beside them.
@@ -202,8 +207,7 @@ export const GLANCES: {
     return {
       center: String(downloading > 0 ? downloading : total),
       caption: downloading > 0 ? "downloading" : "torrents",
-      ring: (downloading + seeding) / total,
-      ...activeArc(d.counts),
+      ...activeRing(d.counts),
       lines,
     };
   },
@@ -247,7 +251,8 @@ export const GLANCES: {
     const top = d.sessions[0];
     const bandwidth =
       d.totalBandwidthKbps && d.totalBandwidthKbps > 0
-        ? `${formatBytes((d.totalBandwidthKbps * 1000) / 8)}/s`
+        ? // In Mbps, as its page and Tautulli itself have it (#1398).
+          `${(d.totalBandwidthKbps / 1000).toFixed(d.totalBandwidthKbps >= 10_000 ? 0 : 1)} Mbps`
         : null;
     const { lines, arc } = streamLines(d, top, bandwidth);
     return {
@@ -728,7 +733,7 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
 
   const latest = d.recent[0];
   if (latest) {
-    const ago = agoLabel(latest.at, now);
+    const ago = agoLabel(latest.at, now, timeZone);
     return {
       center: String(thisWeek),
       caption: "this week",
@@ -839,8 +844,7 @@ export const PUBLIC_GLANCES: {
     return {
       center: String(downloading > 0 ? downloading : total),
       caption: downloading > 0 ? "downloading" : "torrents",
-      ring: (downloading + seeding) / total,
-      ...activeArc(d.counts),
+      ...activeRing(d.counts),
       lines: [`↓ ${formatSpeed(d.downSpeed)}  ↑ ${formatSpeed(d.upSpeed)}`, `${seeding} seeding · ${paused} paused`],
     };
   },

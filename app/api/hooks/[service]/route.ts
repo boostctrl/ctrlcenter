@@ -149,7 +149,7 @@ export async function POST(
   // Still to go out: held for quiet hours, or kept to try again for an hour.
   const queued = outcomes.some((o) => o === "held" || o === "retrying" || o === "waiting");
   // A sender's Test fails when no channel could send it, so its Test button
-  // says so; quiet hours aren't a failure. A real event is still answered
+  // says so; quiet hours don't hold one (#1398). A real event is still answered
   // 200: Sonarr and Radarr switch a notification off for a while after
   // errors, which would lose the events after it, and the channel's log
   // (Admin → Alerts) shows what went wrong.

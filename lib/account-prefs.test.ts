@@ -7,6 +7,7 @@ import {
   pruneAccountPrefs,
   cleanPrefs,
   cleanTimes,
+  countFontAccounts,
   exportAccountPrefs,
   importAccountPrefs,
   parseBundledPrefs,
@@ -135,6 +136,12 @@ describe("never losing what an account keeps (#654)", () => {
     await fs.rm(file("sam"), { recursive: true });
     await fs.writeFile(file("sam"), JSON.stringify({ version: 1, values: { [MODE_KEY]: "light" } }));
     expect(await readAccountPrefs("sam")).toEqual({ [MODE_KEY]: "light" });
+  });
+
+  // #1386: skipped, deleting a font could say nobody uses it.
+  it("counts an account that can't be read as using an uploaded font", async () => {
+    await fs.mkdir(file("sam"), { recursive: true });
+    expect(await countFontAccounts(["font-a"], ["sam", "kim"])).toEqual({ "font-a": 1 });
   });
 
   it("starts afresh over a file that isn't JSON, as nothing in it can be kept", async () => {

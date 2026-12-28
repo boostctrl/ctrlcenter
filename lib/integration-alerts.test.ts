@@ -400,7 +400,7 @@ describe("the other types' conditions", () => {
     const snap = (stalled: QbittorrentSnapshot["stalled"], count = stalled.length): QbittorrentSnapshot => ({
       downSpeed: 0,
       upSpeed: 0,
-      counts: { total: 9, downloading: count, seeding: 0, paused: 0, errored: 0, stalled: count },
+      counts: { total: 9, downloading: count, seeding: 0, paused: 0, errored: 0, stalled: count, active: 0 },
       torrents: [],
       stalled,
       errored: [],
@@ -425,7 +425,7 @@ describe("the other types' conditions", () => {
     const snap = (errored: QbittorrentSnapshot["errored"], count = errored.length): QbittorrentSnapshot => ({
       downSpeed: 0,
       upSpeed: 0,
-      counts: { total: 9, downloading: 0, seeding: 0, paused: 0, errored: count, stalled: 0 },
+      counts: { total: 9, downloading: 0, seeding: 0, paused: 0, errored: count, stalled: 0, active: 0 },
       torrents: [],
       stalled: [],
       errored,
@@ -1406,7 +1406,7 @@ describe("checkIntegrationAlerts, the other types", () => {
       entry<QbittorrentSnapshot>("qb", "qbittorrent", at, {
         downSpeed: 0,
         upSpeed: 0,
-        counts: { total: 5, downloading: stalled.length, seeding: 0, paused: 0, errored: 0, stalled: stalled.length },
+        counts: { total: 5, downloading: stalled.length, seeding: 0, paused: 0, errored: 0, stalled: stalled.length, active: 0 },
         torrents: [],
         stalled: stalled.map((name) => ({ hash: `h-${name}`, name })),
         errored: [],

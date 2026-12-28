@@ -134,6 +134,16 @@ describe("ArrDetail", () => {
     }
   });
 
+  // #1398: it stopped at six, with no word of the rest.
+  it("shows the first six coming up, and all of them when asked", () => {
+    const upcoming = Array.from({ length: 9 }, (_, i) => ({ title: `Show ${i}`, subtitle: "S01E01", at: null }));
+    render(<ArrDetail kind="sonarr" data={{ ...data, upcoming }} />);
+    const card = screen.getByRole("region", { name: /^Coming up/ });
+    expect(within(card).getAllByRole("listitem")).toHaveLength(6);
+    fireEvent.click(within(card).getByRole("button"));
+    expect(within(card).getAllByRole("listitem")).toHaveLength(9);
+  });
+
   it("leads with the errors when there are any", () => {
     render(<ArrDetail kind="sonarr" data={data} />);
     const tile = screen.getByText("Health", { selector: "span" }).closest("div");

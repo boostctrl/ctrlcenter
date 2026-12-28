@@ -84,6 +84,8 @@ export type QbittorrentSnapshot = {
     // Downloads getting no data (qBittorrent's stalledDL), counted apart
     // from the downloading, which are moving data (#722).
     stalled: number;
+    // Those moving data now, either way: qBittorrent's own Active.
+    active: number;
   };
   // The most interesting torrents — actively transferring first, then
   // unfinished downloads — capped for the card.
@@ -530,6 +532,7 @@ function summarize(state: QbitSyncState): {
     paused: 0,
     errored: 0,
     stalled: stalled.length,
+    active: torrents.filter((t) => t.downSpeed + t.upSpeed > 0).length,
   };
   for (const t of torrents) {
     // "downloading" is a download moving data only. A stalled one (wants

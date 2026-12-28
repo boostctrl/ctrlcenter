@@ -245,7 +245,7 @@ describe("POST /api/hooks/[service] when the channels fail (#928)", () => {
     expect(await res.json()).toEqual({ ok: true, delivered: true });
   });
 
-  it("answers a Test held for quiet hours as queued, not failed", async () => {
+  it("sends a Test through quiet hours, as one from here is (#1398)", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-10T23:30:00Z"));
     await seed([{ id: "phone", type: "webhook", url: "https://phone.test", quiet: { enabled: true, start: "23:00", end: "07:00" } }]);
@@ -253,8 +253,8 @@ describe("POST /api/hooks/[service] when the channels fail (#928)", () => {
     vi.spyOn(log, "info").mockImplementation(() => undefined);
     const res = await hook("sonarr", "s3cret-token");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, delivered: false, queued: true });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await res.json()).toEqual({ ok: true, delivered: true });
+    expect(fetchMock).toHaveBeenCalled();
   });
 });
 

@@ -285,6 +285,8 @@ describe("calendar/history mappers", () => {
     expect(out).toHaveLength(ARR_UPCOMING_CAP);
     // Earliest air time first (the last raw item has the smallest offset).
     expect(out[0].at! < out[1].at!).toBe(true);
+    // Its page asks for the rest of the two weeks (#1398).
+    expect(mapSonarrCalendar(raw, undefined, 60)).toHaveLength(ARR_UPCOMING_CAP + 4);
   });
 
   it("mapHistory keeps only grabs/imports and caps the list", () => {

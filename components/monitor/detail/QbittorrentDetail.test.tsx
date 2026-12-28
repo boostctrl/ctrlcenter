@@ -28,7 +28,7 @@ const torrent = (name: string, over: Partial<QbittorrentTorrent> = {}): Qbittorr
 const data: QbittorrentDetailData = {
   downSpeed: 0,
   upSpeed: 0,
-  counts: { total: 4, downloading: 2, seeding: 0, paused: 0, errored: 1, stalled: 1 },
+  counts: { total: 4, downloading: 2, seeding: 0, paused: 0, errored: 1, stalled: 1, active: 2 },
   session: { sessionDown: 0, sessionUp: 0, allTimeDown: 0, allTimeUp: 0, ratio: null, freeSpace: null, connection: "connected" },
   torrents: [
     torrent("Dune.Part.Two.2024.2160p.UHD.BluRay"),

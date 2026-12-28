@@ -50,7 +50,7 @@ describe("the deck's problems", () => {
     data: {
       downSpeed: 0,
       upSpeed: 0,
-      counts: { total: 4, downloading: 1, seeding: 1, paused: 0, errored: errored.length, stalled: 0 },
+      counts: { total: 4, downloading: 1, seeding: 1, paused: 0, errored: errored.length, stalled: 0, active: 2 },
       torrents: [],
       stalled: [],
       errored,
@@ -296,7 +296,7 @@ describe("the totals with the lighter integrations", () => {
     data: {
       downSpeed: down,
       upSpeed: up,
-      counts: { total: 4, downloading, seeding: 1, paused: 0, errored: 0, stalled: 0 },
+      counts: { total: 4, downloading, seeding: 1, paused: 0, errored: 0, stalled: 0, active: 0 },
       torrents: [],
       stalled: [],
       errored: [],
@@ -579,7 +579,7 @@ describe("a right-now total, with a service that isn't answering", () => {
     data: {
       downSpeed: down,
       upSpeed: 0,
-      counts: { total: 1, downloading: 1, seeding: 0, paused: 0, errored: 0, stalled: 0 },
+      counts: { total: 1, downloading: 1, seeding: 0, paused: 0, errored: 0, stalled: 0, active: 1 },
       torrents: [],
       stalled: [],
       errored: [],

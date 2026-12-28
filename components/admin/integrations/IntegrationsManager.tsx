@@ -610,7 +610,7 @@ export default function IntegrationsManager({
     const hash = window.location.hash.slice(1);
     if (!hash.startsWith("settings-card-") || initialEdit) return;
     const named = integrations.find((i) => settingsCardId(labels[i.id]) === hash);
-    if (named) requestOpen({ kind: "item", id: named.id }, { linked: true });
+    if (named) requestOpen({ kind: "item", id: named.id });
     // Once, for the address the page was opened at.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1192,6 +1192,15 @@ export default function IntegrationsManager({
               app
             </Link>{" "}
             whose uptime check watches the same address.
+            {draft.type === "seerr" && (
+              <>
+                {" "}To hear of new requests, turn on its{" "}
+                <Link href="/admin/webhooks" className="underline underline-offset-2 hover:text-ink-80">
+                  inbound webhook
+                </Link>
+                .
+              </>
+            )}
           </Hint>
         ),
       });

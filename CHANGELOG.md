@@ -44,6 +44,10 @@ what you changed under Permissions doesn't carry back.
 - **Setup can be gone back to** (#1400): the Overview offers it after *Skip setup*. A finished step still says so after a reload, an app called CtrlCenter gets its icon, and a wrong two-factor code is selected for the next to replace.
 - **Small things in the admin** (#1400): a new name's icon is offered, a check failing on a sign-in page leads to the setting that counts it as up, an import says what it brought, and the Overview opens the integration it names.
 - **An app that's down is easier to spot** (#1400): on a phone its group keeps *1 down* once opened, and pointing anywhere on its tile says why. On a wall screen, an event's name is cut last.
+- **Sonarr, Radarr, Tautulli and qBittorrent say what's so** (#1398): *Coming up* lists the whole two weeks, "today" is your day, Tautulli's bandwidth is in Mbps, and qBittorrent's active torrents are those moving data.
+- **A service's own Test comes through quiet hours** (#1398), and Seerr's Alerts tab leads to the webhook that sends new requests.
+- **Typing in an editor just opened no longer renames it** (#1386): the cursor was put in the name.
+- **Deleting an uploaded font counts an account it can't read** (#1386) as using it, rather than leave it out.
 
 ### Security
 

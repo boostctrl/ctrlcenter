@@ -1675,7 +1675,12 @@ export async function sendNotification(
   const channels = activeChannels(config).filter(takes);
   const name = channelNamer(config.channels);
   return Promise.all(
-    channels.map((ch) => deliverOrHold(ch, name(ch), { kind: "notification", content: c, ctx }, kind, ctx.timeZone))
+    channels.map((ch) => {
+      const out: Outgoing = { kind: "notification", content: c, ctx };
+      // A service's own Test is sent whatever the hour, as one from here is
+      // (#1398): someone just pressed it.
+      return c.report?.event === "Test" ? deliverLogged(ch, name(ch), out, kind) : deliverOrHold(ch, name(ch), out, kind, ctx.timeZone);
+    })
   );
 }
 

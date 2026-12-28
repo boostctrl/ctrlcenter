@@ -181,8 +181,9 @@ describe("Apps: editing in place (#585)", () => {
       "Wake-on-LANOff",
     ]);
     expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("NAS");
-    // The keyboard is in the editor, and the address names the app (rule 9).
-    expect(document.activeElement).toBe(within(editor).getByLabelText("Name"));
+    // The keyboard is on the editor, not in the name, which the next key
+    // would change (#1386), and the address names the app (rule 9).
+    expect(document.activeElement).toBe(editor);
     expect(window.location.search).toBe("?edit=nas");
   });
 

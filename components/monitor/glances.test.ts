@@ -332,7 +332,17 @@ describe("a media server's streams", () => {
   it("keeps Tautulli to three lines, the bandwidth beside the count", () => {
     const d = { ...snapshot(streams), totalBandwidthKbps: 80_000 };
     const { lines, arc } = GLANCES.tautulli(d as never, NOW);
-    expect([...lines, arc]).toEqual(["Severance", "Alex · Direct Play", "1 of 3 transcoding · 9.5 MiB/s"]);
+    expect([...lines, arc]).toEqual(["Severance", "Alex · Direct Play", "1 of 3 transcoding · 80 Mbps"]);
+  });
+});
+
+// #1398: "today" was said of the last 24 hours, not of the viewer's day.
+describe("when something landed", () => {
+  it("is by the viewer's days", () => {
+    const now = Date.parse("2026-12-28T06:30:00Z"); // 12:30 AM in Chicago
+    const d = { upcoming: [], health: [], recent: [{ title: "Andor", subtitle: "S01E01", event: "imported" as const, at: now - 90 * 60_000 }] };
+    expect(GLANCES.sonarr(d as never, now, "America/Chicago").lines).toContain("imported · yesterday");
+    expect(GLANCES.sonarr(d as never, now, "Europe/London").lines).toContain("imported · today");
   });
 });
 

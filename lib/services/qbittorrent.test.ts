@@ -195,6 +195,8 @@ describe("getQbittorrentSnapshot", () => {
 
     expect(snap.counts).toEqual({
       total: 10,
+      // Moving data either way, as qBittorrent's own Active (#1398).
+      active: 2,
       // Moving data only: a stalled download isn't counted as downloading
       // (#722).
       downloading: 1,

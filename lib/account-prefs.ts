@@ -284,9 +284,13 @@ export async function exportAccountPrefs(ids: string[]): Promise<Record<string, 
 // How many accounts have each of these uploaded fonts in their look or in a
 // theme they saved (#1340): a number, and never whose. A font's id is like
 // nothing else in there, so it's looked for in what's stored as it is,
-// whichever key a theme has its fonts under.
+// whichever key a theme has its fonts under. An account whose preferences
+// can't be read counts for each (#1386): skipped, deleting a font could say
+// nobody uses it.
 export async function countFontAccounts(fonts: readonly string[], ids: string[]): Promise<Record<string, number>> {
-  const all = Object.values(await exportAccountPrefs(ids)).map((values) => Object.values(values).join("\n"));
+  const unread = Symbol();
+  const read = await Promise.all(ids.map((id) => readAccountPrefs(id).catch(() => unread)));
+  const all = read.map((values) => (values === unread ? fonts.join("\n") : Object.values(values ?? {}).join("\n")));
   return Object.fromEntries(fonts.map((font) => [font, all.filter((stored) => stored.includes(font)).length]));
 }
 

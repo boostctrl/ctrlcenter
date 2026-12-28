@@ -49,6 +49,7 @@ const HEALTH: Record<ArrHealthItem["type"], { tone: Tone; label: string; rank: n
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // How many recent rows show before "Show all".
 const RECENT_SHOWN = 8;
+const UPCOMING_SHOWN = 6;
 
 // The library donut's parts, in order: what's there, what's missing, then
 // the rest, quieter.
@@ -83,6 +84,7 @@ function timeLeft(raw: string | null): string {
 export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; data: ArrDetailData }) {
   const mounted = useMounted();
   const [allRecent, setAllRecent] = useState(false);
+  const [allUpcoming, setAllUpcoming] = useState(false);
   const clockNow = useNow(60_000);
   const now = mounted ? clockNow : null;
   // Days and times are the viewer's, named where that isn't the site's
@@ -262,10 +264,10 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
           "Coming up" and "Disk space" ran on with a large empty space under
           their lists (#918). */}
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <Section title="Coming up" description="The next two weeks of the calendar." flush>
+        <Section title="Coming up" count={data.upcoming.length} description="The next two weeks of the calendar." flush>
           {data.upcoming.length > 0 ? (
             <List>
-              {data.upcoming.map((u, i) => (
+              {(allUpcoming ? data.upcoming : data.upcoming.slice(0, UPCOMING_SHOWN)).map((u, i) => (
                 <Row
                   key={`${u.title}-${u.subtitle}-${i}`}
                   leading={<DateBadge at={mounted ? u.at : null} zone={dayZone} />}
@@ -279,6 +281,9 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
             </List>
           ) : (
             <EmptyRow>Nothing scheduled in the next two weeks.</EmptyRow>
+          )}
+          {data.upcoming.length > UPCOMING_SHOWN && (
+            <MoreButton expanded={allUpcoming} total={data.upcoming.length} onToggle={() => setAllUpcoming((v) => !v)} />
           )}
         </Section>
 

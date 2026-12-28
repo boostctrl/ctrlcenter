@@ -69,6 +69,8 @@ export type ArrSnapshot = {
 };
 
 export const ARR_UPCOMING_CAP = 6;
+// Its page lists more of the two weeks (#1398: six, with no word of the rest).
+export const ARR_UPCOMING_PAGE_CAP = 60;
 // How far back the week's activity is read: the viewer's last seven days,
 // counted from the start of their first, in any time zone.
 export const ARR_WEEK_DAYS = 8;
@@ -174,7 +176,7 @@ function movieArt(movie: RawMovie | undefined, base?: string): ArrArt {
   };
 }
 
-export function mapSonarrCalendar(raw: unknown, base?: string): ArrUpcomingItem[] {
+export function mapSonarrCalendar(raw: unknown, base?: string, cap: number = ARR_UPCOMING_CAP): ArrUpcomingItem[] {
   const arr = Array.isArray(raw) ? (raw as RawCalendarEpisode[]) : [];
   return arr
     .map(
@@ -186,10 +188,10 @@ export function mapSonarrCalendar(raw: unknown, base?: string): ArrUpcomingItem[
       })
     )
     .sort(byAtAsc)
-    .slice(0, ARR_UPCOMING_CAP);
+    .slice(0, cap);
 }
 
-export function mapRadarrCalendar(raw: unknown, base?: string): ArrUpcomingItem[] {
+export function mapRadarrCalendar(raw: unknown, base?: string, cap: number = ARR_UPCOMING_CAP): ArrUpcomingItem[] {
   const arr = Array.isArray(raw) ? (raw as RawCalendarMovie[]) : [];
   const today = utcDay(Date.now());
   return arr
@@ -217,7 +219,7 @@ export function mapRadarrCalendar(raw: unknown, base?: string): ArrUpcomingItem[
       };
     })
     .sort(byAtAsc)
-    .slice(0, ARR_UPCOMING_CAP);
+    .slice(0, cap);
 }
 
 // History event types that count as "imported" (the file landed in the
@@ -317,11 +319,12 @@ export async function getArrSnapshot(
   kind: ArrKind,
   cfg: ArrConfig,
   // The detail read pulls a deeper history; the glance snapshot stays lean.
-  opts: { recentCap?: number; historyPageSize?: number; links?: boolean } = {}
+  opts: { recentCap?: number; upcomingCap?: number; historyPageSize?: number; links?: boolean } = {}
 ): Promise<ArrSnapshot> {
   // Rows link into the service only on its own page (#522).
   const base = opts.links ? serviceBase(cfg.url) : undefined;
   const recentCap = opts.recentCap ?? ARR_RECENT_CAP;
+  const upcomingCap = opts.upcomingCap ?? ARR_UPCOMING_CAP;
   const historyPageSize = opts.historyPageSize ?? HISTORY_PAGE_SIZE;
   const now = Date.now();
   const start = encodeURIComponent(new Date(kind === "radarr" ? utcDay(now) : now).toISOString());
@@ -360,8 +363,8 @@ export async function getArrSnapshot(
   const upcoming =
     calR.status === "fulfilled"
       ? kind === "sonarr"
-        ? mapSonarrCalendar(calR.value, base)
-        : mapRadarrCalendar(calR.value, base)
+        ? mapSonarrCalendar(calR.value, base, upcomingCap)
+        : mapRadarrCalendar(calR.value, base, upcomingCap)
       : [];
   const recent =
     histR.status === "fulfilled" ? mapHistory(kind, histR.value, recentCap, base) : [];
@@ -644,6 +647,7 @@ export async function getArrDetail(kind: ArrKind, cfg: ArrConfig): Promise<ArrDe
   const [snapshot, library, queueR, missingR, diskR] = await Promise.all([
     getArrSnapshot(kind, cfg, {
       recentCap: ARR_DETAIL_RECENT_CAP,
+      upcomingCap: ARR_UPCOMING_PAGE_CAP,
       historyPageSize: DETAIL_HISTORY_PAGE_SIZE,
       links: true,
     }),

@@ -1807,6 +1807,10 @@ describe("Quiet hours (#541)", () => {
     // A relayed event: held on the quiet channel, sent on the other.
     await sendNotification(cfg, event, ctx(Date.now()));
     expect(hosts()).toEqual(["desk.test"]);
+    // A service's own Test goes through, as one from here does (#1398).
+    fetchMock.mockClear();
+    await sendNotification(cfg, { title: "Radarr: Test", report: { event: "Test" } } as never, ctx(Date.now()));
+    expect(hosts()).toEqual(["desk.test", "phone.test"]);
     // A warning waits too; an outage and a security notice go through.
     fetchMock.mockClear();
     await dispatchAlerts(cfg, [{ event: { id: "plex", type: "warning", detail: "Certificate expires in 3 days" }, subject: plex }], Date.now(), site);

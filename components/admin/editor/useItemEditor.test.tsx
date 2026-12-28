@@ -358,7 +358,7 @@ describe("useItemEditor, a link followed on its own page", () => {
   });
 
   // Edit in a row's menu holds no row still, and is no link.
-  it("starts in the first field when it's opened on the page, and on the editor from a link", async () => {
+  it("starts on the editor, and not in its name, from its row or from a link (#1386)", async () => {
     const editor = document.createElement("section");
     editor.dataset.inplaceEditor = "";
     editor.tabIndex = -1;
@@ -369,7 +369,7 @@ describe("useItemEditor, a link followed on its own page", () => {
       const { hook, follow } = setup("/admin/apps");
       act(() => hook.result.current.requestOpen({ kind: "item", id: "plex" }));
       await frame();
-      expect(document.activeElement?.id).toBe("name");
+      expect(document.activeElement).toBe(editor);
       await follow("/admin/apps?edit=sonarr");
       expect(document.activeElement).toBe(editor);
     } finally {
