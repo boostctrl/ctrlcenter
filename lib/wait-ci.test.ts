@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { codeScanning, pickRun, isSetupStep, whyFailed } from "../scripts/wait-ci.mjs";
 
 // scripts/wait-ci.mjs: a run waits for CI on its push in the foreground and
-// reads why it failed in a few lines (daily-run skill, step 4).
+// reads why it failed in a few lines (land skill, step 9).
 describe("waiting for CI", () => {
   const run = (over: Record<string, unknown>) => ({
     path: ".github/workflows/ci.yml",

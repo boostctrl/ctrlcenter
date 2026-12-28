@@ -85,7 +85,9 @@ The script validates preconditions, runs the quality gate if it must,
 finalizes the changelog (a final's candidates folded in), bumps
 `package.json` + `package-lock.json` together, commits `Release X.Y.Z`,
 fast-forwards `main`, tags that exact commit, and pushes all three at once
-(`--atomic`): if one is refused, none goes out.
+(`--atomic`): if one is refused, none goes out. The tag is on the release
+commit itself, with nothing landed in between: 1.2.2 shipped three commits its
+changelog never mentioned that way.
 
 **Without a terminal it pushes only what the plan has** (#1010): the
 release DIRECTION.md's weeks table has the release run cut that day in New

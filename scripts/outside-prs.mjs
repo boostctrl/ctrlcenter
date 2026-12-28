@@ -11,7 +11,7 @@
 import { REPO, answers, gh, outsidePulls, pushedAt, saidOn } from "./claims.mjs";
 
 const DAY = 24 * 3_600_000;
-// CLAUDE.md, Outside contributors: a friendly nudge, and then finishing or
+// The contributions skill, step 4: a friendly nudge, and then finishing or
 // closing it.
 const NUDGE = 14;
 const END = 30;

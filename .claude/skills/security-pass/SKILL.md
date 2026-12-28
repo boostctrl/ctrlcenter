@@ -122,8 +122,8 @@ The branch is a reading copy: nothing on it is committed or pushed.
      `scripts/release-checks.mjs`). The maintainer lifts it by deleting
      the entry.
    - Commit it as `Hold X.Y.Z until the maintainer has read the security
-     pass`, saying nothing more, and land it as the daily-run skill's
-     step 4 lands a change: by a `gate/` branch. Then see it on
+     pass`, saying nothing more, and land it through a `gate/` branch
+     (the land skill, step 8). Then see it on
      `develop` (`node scripts/wait-ci.mjs --branch gate/<it>`, then
      `git fetch origin && git log -1 origin/develop`): a hold that hasn't
      landed holds nothing.

@@ -4,8 +4,8 @@ Five runs start the developer with nobody at the keyboard. Each is started
 with a short, fixed prompt that points at the repository: what a run should
 do lives in CLAUDE.md, [DIRECTION.md](DIRECTION.md) and its skill, never in
 the prompt or in a run's memory notes (agreed 2026-12-13, #1013). To steer a
-run, change those. A one-off goes in DIRECTION.md: its Decided section, or
-the weeks table for a release.
+run, change those. A one-off goes in DIRECTION.md's weeks table, in the line
+of the week it's for.
 
 | Run | Where | When | Skill |
 | --- | --- | --- | --- |
@@ -15,7 +15,8 @@ the weeks table for a release.
 | Security pass | Cloud scheduled task, Opus | Saturdays at 7:37 PM in New York (agreed 2026-12-16) | `security-pass` |
 | Release | The maintainer's machine: a systemd timer, `ctrlcenter-release` | Sundays at 10:23 in New York | `release` ("The release run") |
 
-A prompt here and the one a run is started with should match word for word.
+A task's schedule changes only when this table does (#1118). A prompt here
+and the one a run is started with should match word for word.
 The review skill compares them for the cloud tasks; the maintainer keeps the
 release timer's in step.
 

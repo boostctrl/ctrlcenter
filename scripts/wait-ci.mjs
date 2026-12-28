@@ -15,7 +15,7 @@
 //   3  still running, or not started yet: run it again
 //
 // So a run waits in the foreground, a few minutes at a time, and isn't woken
-// by a background task (daily-run skill, step 4).
+// by a background task (land skill, step 9).
 import { execFileSync } from "node:child_process";
 
 const REPO = "repos/boostctrl/ctrlcenter";
@@ -103,7 +103,10 @@ async function main(args) {
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--branch") branch = args[++i];
     else if (args[i] === "--max") max = Number(args[++i]);
-    else sha = args[i];
+    else if (args[i].startsWith("-")) {
+      console.error("Usage: wait-ci.mjs [<commit>] [--branch <name>] [--max <seconds>]");
+      return 2;
+    } else sha = args[i];
   }
   // A pull request's head may not be in this clone: a whole commit id is
   // taken as it is.

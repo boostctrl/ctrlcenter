@@ -171,7 +171,7 @@ describe("an entry's length", () => {
 });
 
 // An outside pull request the app can't bring up to date on its fork is
-// landed by a merge of its head, "Land #N …" (CLAUDE.md): its own commits
+// landed by a merge of its head, "Land #N …" (contributions skill, step 4): its own commits
 // are judged together, as the pull request, not one by one.
 describe("an outside pull request landed by a merge", () => {
   const script = path.resolve("scripts/commit-rules.mjs");

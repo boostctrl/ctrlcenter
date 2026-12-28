@@ -3,7 +3,7 @@
 // the same way), add it here and to LITE_IDS, give it sample data in
 // scripts/fake-services.mjs, and add its line to README's list. Then check
 // it against the real service: a recipe in scripts/real-service.mjs, and
-// `node scripts/real-service.mjs <id> --record` (daily-run skill, step 4).
+// `node scripts/real-service.mjs <id> --record` (new-integration skill).
 // The typecheck and the tests beside this file walk you through the rest.
 //
 // Pure data, safe for client components. Each definition is checked

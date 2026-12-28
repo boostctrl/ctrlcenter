@@ -311,7 +311,8 @@ function main(args) {
   return commitsInRange(base, head);
 }
 
-// A merge that lands an outside pull request: "Land #12 …" (CLAUDE.md).
+// A merge that lands an outside pull request: "Land #12 …" (contributions
+// skill, step 4).
 export const LANDING = /^Land #\d+\b/;
 
 // Each commit in base..head, merges aside, but for an outside pull
@@ -330,7 +331,7 @@ function commitsInRange(base, head) {
   const commits = /^0+$/.test(base) || !known(base) ? [head] : git("rev-list", "--no-merges", `${base}..${head}`).split("\n").filter(Boolean);
   let bad = 0;
   // An outside pull request brought up to date and landed by a merge of its
-  // head (CLAUDE.md, Their pull request stays mergeable): its own commits
+  // head (contributions skill, step 4): its own commits
   // are judged together, as the pull request (#1017), with the merge's
   // message for its title and body, not one by one, as squash-merging it
   // would have judged them.
