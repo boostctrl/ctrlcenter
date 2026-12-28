@@ -40,9 +40,10 @@ spend itself finding out (3.9.0's review filed 32 issues on its second day):
 
 - **What's here already**: the code, the Help, and the issues, open and
   closed, its own among them.
-- **A comparison**: what the others do (Homepage, Homarr, Dashy, Glance, by
-  their documentation), and what of it our people would miss. What they do,
-  never their words, pictures or code (CLAUDE.md, Third-party licences).
+- **What our people may be missing**: how they set things up, what they ask
+  for, and what else they use. Reading other projects' documentation is part
+  of that, but never their words, pictures or code, and what's filed says
+  what our people need, not who else has it (CLAUDE.md, Issues).
 - **An audit** of the part of the app it's about: the persona-audit skill,
   with one or two personas.
 - **A service's API**, for an integration: its documentation, and whether it

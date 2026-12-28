@@ -265,6 +265,12 @@ from `develop` (`gh workflow run docs.yml --ref develop`).
 - Closing keywords apply to one issue each and start their line: `Closes #12,
   Closes #34`, not `Closes #12, #34`. GitHub reads one anywhere, so "after
   #991 fixed #978" in a sentence closes #978.
+- **Say what our people need, not what another dashboard has** (the
+  maintainer, December 27): in an issue, a plan, a commit, a report or a
+  release note. We aren't copying anyone's work, and it shouldn't read as if
+  we were. Looking at what else people use is research, and stays out of
+  what's written on GitHub. Name another project only when the work is about
+  it: importing a setup from it, or connecting to it.
 - Never link a claude.ai artifact or design canvas, or a path on someone's
   machine (a screenshot, a scratch file), from an issue, a pull request or
   a comment.

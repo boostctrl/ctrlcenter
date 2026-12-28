@@ -17,7 +17,7 @@ planned.
 
 ## Next
 
-_Proposed on 2026-12-27; the maintainer hasn't put these in order yet._
+_In the maintainer's order, 2026-12-27._
 
 1. **Who sees each card.** Every card on a board gets its own audience
    (Everyone, Members, Admins or a group), where only an integration's or an
@@ -55,14 +55,13 @@ _Proposed on 2026-12-27; the maintainer hasn't put these in order yet._
   Waiting for someone to ask for one. For 2; two weeks or more. #652.
 - **Your own integrations**: a definition of someone's own in the config
   folder, run by the engine the lighter ones use, and a place to share them.
-  Why: Homarr and Glance have it, and it covers the services we never will.
+  Why: it covers the services we never will.
   To settle: what a file from a stranger may make the server do. For 1; a week.
-- **Your own CSS.** Why: Homepage, Homarr, Dashy and Glance all have it.
-  Against it: our theming covers most of what people use it for, and it breaks
-  with each change to our pages. For 1 and 3; a few days.
-- **Adding apps from outside**, through the API or MCP. Why: Homepage and
-  Homarr have it, for people who script their setup. Ours only reads, by
-  design (#547). For 1; a week.
+- **Your own CSS.** Why: someone always wants one thing our theming doesn't
+  reach. Against it: the theming covers most of what people use it for, and it
+  breaks with each change to our pages. For 1 and 3; a few days.
+- **Adding apps from outside**, through the API or MCP. Why: some
+  people script their whole setup. Ours only reads, by design (#547). For 1; a week.
 - **The ambient view, designed again**: what its rounds left open, once
   boards and pages have settled. Why: it's the first thing a household with a
   wall tablet sees. For 2; half a week. #1076.

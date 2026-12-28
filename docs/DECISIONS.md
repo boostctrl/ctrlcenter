@@ -143,6 +143,25 @@ maintainer's access to GitHub. Its issue trigger can't tell the runs' own
 issues from anyone else's, and no trigger sees a comment, so the schedules
 cover what people outside write.
 
+## 2026-12-27
+
+- **The dev process**: a pool for findings (#1275), themes ranked ahead of the
+  weeks (#1274), a run that plans each week ahead (#1278), and a security
+  review every day (#1280). The themes in Next are in the maintainer's order.
+- **A final holds while a security review hasn't read all of it** (#1280). It
+  used to go out whether or not the pass finished, and December 19's stopped
+  three minutes in.
+- **The week of January 4** (#1424), with four things that were the
+  maintainer's to decide: a folder of trusted certificates, and a switch to
+  skip the check that's off by default (#1411); asking GitHub once a day for a
+  newer version, on by default (#1414); secrets from variables and files
+  anywhere in the config (#1412); and the last 10 copies of the config kept
+  (#1413).
+- **The deploy key** for `main` and release tags is set up after 3.10.0
+  (#1405).
+- **What's written on GitHub doesn't compare us with other dashboards**, so
+  that nobody takes the work for a copy of theirs. That was never the goal.
+
 ## Where the rules in CLAUDE.md came from
 
 - 2026-12-06: who decides what, approving and merging outside pull requests
