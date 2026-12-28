@@ -69,7 +69,8 @@ but not sought.
   admin save, and the file can live in git.
 - **Depth where people live**: the *arrs, the media servers, the NAS get
   full integrations with pages and actions, not just a number.
-- **Theming depth**, which no other dashboard comes close to.
+- **Theming depth**: every part of the look can be changed in the app, down
+  to a board or a card of its own.
 - **Security for a household**: named accounts, two-factor and passkeys,
   sign-in through an OpenID provider or a proxy, safe defaults.
 - **Who sees what, in three nested sets** (#1183): Everyone (a signed-out
