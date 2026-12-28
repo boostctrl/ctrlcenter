@@ -141,7 +141,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   const setShown = (w: LayoutWidget, on: boolean) => updateBoardRows(board.id, (list) => withShown(list, w.id, w.type, on));
   const place = (id: string, to: number) =>
     updateBoardRows(board.id, (list) => withPlace(list, shown, id, to));
-  const { handlers, grip, dragIndex, overIndex, dropEdge } = useReorder(shown, (_next, from, to) => place(shown[from].id, to));
+  const { handlers, grip, dragIndex, overIndex, dropEdge } = useReorder(shown, (_next, from, to) => place(shown[from].id, to), (from, to) => landing(shown, from, to));
   // A section (#829) has an end of its own, where its widgets stop.
   const canMove = (index: number, to: number) => to >= 0 && to < shown.length && landing(shown, index, to) !== index;
 

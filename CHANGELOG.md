@@ -33,6 +33,7 @@ what you changed under Permissions doesn't carry back.
 - **An `http://` wallpaper address is refused as it's typed** (#1292). It was taken, and nothing appeared: browsers are told to load pictures over `https://` or from the site itself only.
 - **A film out in cinemas and digitally on one day is on the Calendar page once** (#1387), as it is on a board's calendar.
 - **On a kiosk dimmed for the night, red words read clearly** (#1316), such as *Down for 5m* on a status card.
+- **A row dragged in Boards & widgets shows its line where it will land** (#1321), and none where it would go back.
 - **The icon picker counts CtrlCenter's own icon** (#1401). Found alone, it had "Showing 0 of 0" under it.
 - **The status feed's links open from anywhere** (#1399): they used the server's own address, which a feed reader elsewhere can't reach. The Status page now shows the address to add to your reader.
 

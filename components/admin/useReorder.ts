@@ -47,11 +47,16 @@ export function dropIndicatorClass(
 // the drag ending disarms it, so a click never leaves a row permanently
 // draggable.
 //
+// `lands` says where a row dropped on another ends up, for a list where that
+// isn't always the row it's dropped on: the line is drawn there, and none is
+// where the drop would change nothing (#1321).
+//
 // Drag-and-drop is mouse-only, so `move(from, to)` is also exposed for the
 // keyboard- and touch-accessible up/down buttons that wrap it.
-export function useReorder<T>(items: T[], onCommit: (next: T[], from: number, to: number) => void) {
+export function useReorder<T>(items: T[], onCommit: (next: T[], from: number, to: number) => void, lands: (from: number, to: number) => number = (_from, to) => to) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [overIndex, setOverIndex] = useState<number | null>(null);
+  const [hovered, setHovered] = useState<number | null>(null);
+  const overIndex = dragIndex === null || hovered === null ? hovered : lands(dragIndex, hovered);
   const [armedIndex, setArmedIndex] = useState<number | null>(null);
 
   // Disarm on the next window mouseup so a plain click on the grip (mousedown
@@ -66,7 +71,7 @@ export function useReorder<T>(items: T[], onCommit: (next: T[], from: number, to
 
   function reset() {
     setDragIndex(null);
-    setOverIndex(null);
+    setHovered(null);
     setArmedIndex(null);
   }
 
@@ -93,18 +98,15 @@ export function useReorder<T>(items: T[], onCommit: (next: T[], from: number, to
       onDragStart: () => setDragIndex(index),
       onDragOver: (e: React.DragEvent) => {
         e.preventDefault();
-        if (index !== overIndex) setOverIndex(index);
+        if (index !== hovered) setHovered(index);
       },
       onDragEnd: reset,
       onDrop: (e: React.DragEvent) => {
         e.preventDefault();
-        if (dragIndex === null || dragIndex === index) {
-          reset();
-          return;
-        }
-        const next = reorder(items, dragIndex, index);
+        const to = dragIndex === null ? null : lands(dragIndex, index);
         reset();
-        onCommit(next, dragIndex, index);
+        if (dragIndex === null || to === null || dragIndex === to) return;
+        onCommit(reorder(items, dragIndex, to), dragIndex, to);
       },
     };
   }
