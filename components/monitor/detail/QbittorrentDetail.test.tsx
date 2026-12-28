@@ -178,18 +178,18 @@ describe("QbittorrentDetail's sort", () => {
     mount();
     const row = screen.getByRole("group", { name: "Sort torrents" });
     const stops = () => within(row).getAllByRole("button").filter((b) => b.tabIndex === 0).map((b) => b.textContent);
-    expect(stops()).toEqual(["Activity"]);
-    within(row).getByRole("button", { name: "Activity" }).focus();
+    expect(stops()).toEqual(["Status"]);
+    within(row).getByRole("button", { name: "Status" }).focus();
     await user.keyboard("{ArrowRight}{ArrowRight}");
     expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Name" }));
     // Moving doesn't sort; Enter does.
-    expect(within(row).getByRole("button", { name: "Activity" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(row).getByRole("button", { name: "Status" }).getAttribute("aria-pressed")).toBe("true");
     await user.keyboard("{Enter}");
     expect(within(row).getByRole("button", { name: "Name" }).getAttribute("aria-pressed")).toBe("true");
     expect(stops()).toEqual(["Name"]);
     await user.keyboard("{End}");
     expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Progress" }));
     await user.keyboard("{ArrowRight}");
-    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Activity" }));
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Status" }));
   });
 });

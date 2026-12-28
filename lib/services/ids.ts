@@ -236,6 +236,12 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
         label: "A health check fails",
         hint: "Sonarr's own checks at error level, such as an indexer or a download client it can't reach. Cleared when Sonarr clears it.",
       },
+      {
+        id: "stuck",
+        label: "A download gets stuck",
+        hint: "It failed, or Sonarr can't import it, and it stays that way in the queue for longer than the time you set. Cleared when it's put right or leaves the queue.",
+        after: { label: "Stuck for (minutes)", minutes: 15, min: 5, max: 1440 },
+      },
     ],
   },
   radarr: {
@@ -257,6 +263,12 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
         id: "health",
         label: "A health check fails",
         hint: "Radarr's own checks at error level, such as an indexer or a download client it can't reach. Cleared when Radarr clears it.",
+      },
+      {
+        id: "stuck",
+        label: "A download gets stuck",
+        hint: "It failed, or Radarr can't import it, and it stays that way in the queue for longer than the time you set. Cleared when it's put right or leaves the queue.",
+        after: { label: "Stuck for (minutes)", minutes: 15, min: 5, max: 1440 },
       },
     ],
   },

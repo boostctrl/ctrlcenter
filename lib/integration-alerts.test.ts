@@ -14,6 +14,7 @@ import type { ArrSnapshot } from "./services/arr";
 import type { QbittorrentSnapshot } from "./services/qbittorrent";
 import type { UnifiSnapshot } from "./services/unifi";
 import type { GluetunSnapshot, GuardedClient } from "./services/gluetun";
+import { getArrStuck, type ArrStuckDownload } from "./services/arr";
 import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
 import type { DockerContainer, DockerSnapshot } from "./services/docker";
 import { alertStateSaved, resetAlertState } from "./alert-state";
@@ -39,6 +40,10 @@ vi.mock("./alerts", async (original) => ({
   dispatchAlerts: vi.fn(async () => {}),
 }));
 // Portainer's condition lists an environment's containers itself.
+vi.mock("./services/arr", async (original) => ({
+  ...(await original<typeof import("./services/arr")>()),
+  getArrStuck: vi.fn(async () => ({ stuck: [], complete: true })),
+}));
 vi.mock("./services/portainer", async (original) => ({
   ...(await original<typeof import("./services/portainer")>()),
   listContainerStates: vi.fn(async () => []),
@@ -1093,6 +1098,63 @@ describe("checkIntegrationAlerts, the other types", () => {
       serve({ 1: [ok("web")] });
       await checkIntegrationAlerts(ptr, [snap(5, [endpoint(1, "local", 1, 0)])]);
       expect(await sent()).toEqual(["cleared: container web is running normally again"]);
+    });
+  });
+
+  // #1398: Sonarr's and Radarr's pages showed a failed download and a stuck
+  // import, and nothing alerted on either.
+  describe("Sonarr's and Radarr's stuck downloads (#1398)", () => {
+    const tv = config([{ id: "tv", type: "sonarr", url: "http://sonarr.lan", apiKey: "k", alertOn: ["stuck"] }]);
+    const MIN = 60_000;
+    const snap = (at: number): MonitorEntry => entry<ArrSnapshot>("tv", "sonarr", at, { upcoming: [], recent: [], health: [] });
+    const check = (minute: number) => checkIntegrationAlerts(tv, [snap(minute * MIN + 1)], minute * MIN + 1);
+    const queue = (stuck: ArrStuckDownload[] | Error, complete = true) =>
+      vi.mocked(getArrStuck).mockImplementation(async () => {
+        if (stuck instanceof Error) throw stuck;
+        return { stuck, complete };
+      });
+    const office: ArrStuckDownload = { key: "a", name: "The Office (US) S03E01", failed: false, state: "Import blocked", message: "Not an upgrade (HDTV-720p): kept" };
+    const failed: ArrStuckDownload = { key: "b", name: "Severance S02E03", failed: true, state: "Download failed" };
+
+    it("warns once it has lasted, the failed first, and clears by name alone", async () => {
+      queue([office, failed]);
+      for (const m of [0, 1, 14]) await check(m);
+      expect(await sent()).toEqual([]);
+      await check(15);
+      expect(await sent()).toEqual(["warning: download failed: Severance S02E03; import blocked: The Office (US) S03E01 (“Not an upgrade (HDTV-720p): kept”)"]);
+      expect(vi.mocked(getArrStuck).mock.lastCall).toEqual(["sonarr", expect.objectContaining({ url: "http://sonarr.lan", apiKey: "k" })]);
+      queue([]);
+      await check(16);
+      expect(await sent()).toEqual(["cleared: no longer stuck: The Office (US) S03E01; Severance S02E03"]);
+    });
+
+    it("says nothing of one put right in time, nor clears one it can't see", async () => {
+      queue([failed]);
+      await check(0);
+      await check(10);
+      queue([]);
+      await check(11);
+      queue([office]);
+      for (const m of [12, 20, 27]) await check(m);
+      expect(await sent()).toEqual(["warning: import blocked: The Office (US) S03E01 (“Not an upgrade (HDTV-720p): kept”)"]);
+      // The queue can't be read: no news, and logged once.
+      queue(new Error("Timed out"));
+      await check(28);
+      await check(29);
+      expect(await sent()).toEqual([]);
+      const { log } = await import("./log");
+      expect(vi.mocked(log.warn).mock.calls.filter(([m]) => String(m).includes("can't read a download queue"))).toHaveLength(1);
+      // Out of sight in a queue longer than what's read: dropped quietly.
+      queue([], false);
+      await check(30);
+      expect(await sent()).toEqual([]);
+    });
+
+    it("doesn't read the queue with the switch off", async () => {
+      vi.mocked(getArrStuck).mockClear();
+      const off = config([{ id: "tv", type: "sonarr", url: "http://sonarr.lan", apiKey: "k", alertOn: ["health"] }]);
+      await checkIntegrationAlerts(off, [snap(1)], 1);
+      expect(getArrStuck).not.toHaveBeenCalled();
     });
   });
 

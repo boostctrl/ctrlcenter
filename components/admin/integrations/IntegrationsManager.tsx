@@ -829,8 +829,9 @@ export default function IntegrationsManager({
     const opensAt = leadsTo({ ...draft, openUrl: undefined });
     const guardable = meta.guards ? integrations.filter((i) => i.type === meta.guards) : [];
     const guarded = guardedBy(draft, integrations);
-    // Sonarr's and Radarr's inbound webhooks pass on health issues too
-    // (#204): with the polled check on as well, each would arrive twice.
+    // Sonarr's and Radarr's inbound webhooks pass on health issues (#204),
+    // and downloads that fail or need someone (#1398), too: with a switch
+    // here on as well, each would arrive twice.
     const inbound = settings.settings.webhooks;
     const relayedHealth =
       (draft.type === "sonarr" || draft.type === "radarr") && inbound.enabled && inbound[draft.type].enabled;
@@ -1266,8 +1267,8 @@ export default function IntegrationsManager({
                 <Link href="/admin/webhooks" className="underline underline-offset-2 hover:text-ink-90">
                   inbound webhook
                 </Link>{" "}
-                is on and already passes on its health issues as they happen. With the switch above on as well, you
-                would hear of each one twice.
+                is on, and passes on its health issues, and downloads that fail or need you, as they happen. With a
+                switch above on as well, you may hear of the same thing twice.
               </p>
             )}
             <Hint>

@@ -6,6 +6,7 @@ import {
   mapRadarrCalendar,
   mapHistory,
   mapQueue,
+  mapStuck,
   queueMessage,
   mapMissing,
   mapDisks,
@@ -380,6 +381,7 @@ describe("the detail page's extras (#522, #523)", () => {
       "http://sonarr.lan"
     );
     expect(out).toEqual([
+      { title: "Andor", subtitle: "S01E05", progress: 1, status: "warning", timeLeft: null, size: 1000 },
       {
         title: "Severance",
         subtitle: "S02E03",
@@ -390,7 +392,6 @@ describe("the detail page's extras (#522, #523)", () => {
         poster: "https://art.example/poster.jpg",
         href: "http://sonarr.lan/series/severance",
       },
-      { title: "Andor", subtitle: "S01E05", progress: 1, status: "warning", timeLeft: null, size: 1000 },
       { title: "Unparsed.Release", subtitle: "", progress: null, status: "queued", timeLeft: null, size: null },
     ]);
     expect(mapQueue("sonarr", null)).toEqual([]);
@@ -417,10 +418,54 @@ describe("the detail page's extras (#522, #523)", () => {
     expect(fine).not.toHaveProperty("message");
   });
 
+  it("lists the stuck ones first, past the rows it shows (#1398)", () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({ status: i === 27 ? "failed" : "queued", series: { title: `S${i}` } }));
+    const shown = mapQueue("sonarr", { records: rows });
+    expect(shown).toHaveLength(20);
+    expect(shown.slice(0, 3).map((q) => q.title)).toEqual(["S27", "S0", "S1"]);
+  });
+
+  // As Sonarr 4.0.20 answers: a season pack is a row for each episode, all of
+  // one download.
+  it("names each stuck download once, a season pack by its season (#1398)", () => {
+    const row = (over: object) => ({ status: "completed", trackedDownloadStatus: "warning", trackedDownloadState: "importPending", series: { title: "Severance" }, ...over });
+    const pack = [1, 2, 3].map((e) => row({ id: e, downloadId: "pack", episode: { seasonNumber: 1, episodeNumber: e }, statusMessages: [{ messages: ["Sample"] }] }));
+    const read = mapStuck("sonarr", {
+      totalRecords: 7,
+      records: [
+        ...pack,
+        row({ id: 4, downloadId: "one", trackedDownloadState: "importBlocked", episode: { seasonNumber: 2, episodeNumber: 3 } }),
+        // What the download client says, where the *arr says nothing.
+        row({ id: 5, status: "warning", trackedDownloadStatus: "ok", trackedDownloadState: "downloading", episode: { seasonNumber: 2, episodeNumber: 4 }, errorMessage: "The download is stalled with no connections" }),
+        row({ id: 6, downloadId: "fine", status: "downloading", trackedDownloadStatus: "ok" }),
+        row({ id: 7, downloadId: "f", status: "failed", trackedDownloadStatus: "ok", trackedDownloadState: "failedPending", series: undefined, title: "Some.Release" }),
+      ],
+    });
+    expect(read).toEqual({
+      complete: true,
+      stuck: [
+        { key: "pack", name: "Severance S01, 3 episodes", failed: false, state: "Import pending", message: "Sample" },
+        { key: "one", name: "Severance S02E03", failed: false, state: "Import blocked" },
+        { key: "#5", name: "Severance S02E04", failed: false, message: "The download is stalled with no connections" },
+        { key: "f", name: "Some.Release", failed: true, state: "Download failed" },
+      ],
+    });
+    expect(mapStuck("radarr", { totalRecords: 900, records: [{ id: 1, downloadId: "d", status: "failed", movie: { title: "Dune: Part Two" } }] })).toEqual({
+      complete: false,
+      stuck: [{ key: "d", name: "Dune: Part Two", failed: true }],
+    });
+    expect(mapStuck("sonarr", null)).toEqual({ stuck: [], complete: true });
+  });
+
   it("finds the first message, cutting Windows paths too, and leaves words with a slash", () => {
     expect(queueMessage(undefined)).toBeUndefined();
     expect(queueMessage([{ messages: ["", 3] }, { messages: ["Sample file in D:\\Downloads\\x.mkv, and/or a bad name"] }])).toBe("Sample file, and/or a bad name");
     expect(queueMessage([{ messages: ["x".repeat(300)] }])!.length).toBe(200);
+    // Sonarr 4.0.20 leads with a sentence in a title; a file's own words win.
+    const expected = { title: "One or more episodes expected in this release were not imported", messages: [] };
+    expect(queueMessage([expected])).toBe(expected.title);
+    expect(queueMessage([expected, { title: "a.mkv", messages: ["Unable to determine if file is a sample"] }])).toBe("Unable to determine if file is a sample");
+    expect(queueMessage([{ title: "Slow.Horses.S04E02", messages: [] }])).toBeUndefined();
   });
 
   it("maps what's missing and the disks", () => {

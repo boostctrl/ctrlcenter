@@ -50,9 +50,11 @@ const STATE: Record<TorrentState, { label: string; tone: Tone; glyph: GlyphName 
 // downloading torrents sit together, then stalled, seeding, paused, and so on.
 type SortKey = "activity" | "status" | "name" | "progress";
 
+// "Status" is what the page opens with, so an errored or stalled one is at
+// the top, not 10th of 13 (#1398).
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-  { key: "activity", label: "Activity" },
   { key: "status", label: "Status" },
+  { key: "activity", label: "Activity" },
   { key: "name", label: "Name" },
   { key: "progress", label: "Progress" },
 ];
@@ -296,7 +298,7 @@ export default function QbittorrentDetail({
 }) {
   const { busy, error: actionError, failed, done, run } = useMonitorAction(onActed);
   const [pendingDelete, setPendingDelete] = useState<QbittorrentTorrent | null>(null);
-  const [sortBy, setSortBy] = useState<SortKey>("activity");
+  const [sortBy, setSortBy] = useState<SortKey>("status");
   // One Tab stop for the sort, on the one in use, and the arrows within it
   // (#1087), as ChipGroup's.
   const sortRove = useRovingFocus();
@@ -330,7 +332,7 @@ export default function QbittorrentDetail({
   const c = data.counts;
   const sorted = sortTorrents(data.torrents, sortBy);
   // One just acted on stays on show, the keyboard on it: paused, it moves
-  // down a list sorted by activity, past the end of a long one.
+  // down a list sorted by status, past the end of a long one.
   const listed = all ? sorted : sorted.filter((t, i) => i < SHOWN || t.hash === done?.key || busy.has(t.hash));
   // A failure is said in the row it was for, or here when that row isn't
   // on show. What an action did is said in both, as one deleted is gone.
@@ -371,22 +373,26 @@ export default function QbittorrentDetail({
         />
       </StatGrid>
 
-      <HistoryCharts
-        charts={[
-          {
-            title: "Speed",
-            metrics: [
-              { key: "down", label: "Download", color: 1 },
-              { key: "up", label: "Upload", color: 3 },
-            ],
-            format: formatSpeed,
-            binary: true,
-          },
-        ]}
-      />
+      {/* On a phone the charts come after the torrents, which were several
+          screens down under them (#1398). */}
+      <div className="max-md:order-last">
+        <HistoryCharts
+          charts={[
+            {
+              title: "Speed",
+              metrics: [
+                { key: "down", label: "Download", color: 1 },
+                { key: "up", label: "Upload", color: 3 },
+              ],
+              format: formatSpeed,
+              binary: true,
+            },
+          ]}
+        />
+      </div>
 
       {c.total > 0 && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 max-md:order-last lg:grid-cols-2">
           <Section title="By state" description="What the torrents are doing now.">
             <Donut
               label="Torrents by state"

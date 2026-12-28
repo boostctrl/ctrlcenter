@@ -122,12 +122,11 @@ type RawHealth = { type?: string; message?: string };
 async function arrJson<T>(
   kind: ArrKind,
   cfg: ArrConfig,
-  path: string
+  path: string,
+  maxBytes?: number
 ): Promise<T> {
   const base = serviceBase(cfg.url);
-  const { res, text } = await serviceRequest(`${base}${path}`, {
-    headers: { "X-Api-Key": cfg.apiKey },
-  });
+  const { res, text } = await serviceRequest(`${base}${path}`, { headers: { "X-Api-Key": cfg.apiKey } }, maxBytes);
   // 401 has exactly one meaning here; say it in the admin's terms.
   throwForStatus(res, { 401: "Invalid API key" });
   return parseJson<T>(text);
@@ -424,17 +423,28 @@ export type ArrLibrary = {
   parts: { label: string; value: number }[];
 };
 
+// How many the page lists, of how many are read: one that's stuck can be
+// anywhere in the queue.
 export const ARR_QUEUE_CAP = 20;
+export const ARR_QUEUE_SCAN = 200;
+// Each row brings its whole series or film with it, a few KB apiece.
+const QUEUE_MAX_BYTES = 16 * 1024 * 1024;
 export const ARR_MISSING_CAP = 8;
 const DISK_CAP = 8;
 
 type RawPage<T> = { totalRecords?: number; records?: T[] };
 type RawQueueRecord = {
+  id?: number;
+  // Shared by every episode of one season pack: they're one download.
+  downloadId?: string;
   title?: string;
   status?: string;
   trackedDownloadStatus?: string;
   trackedDownloadState?: string;
   statusMessages?: { title?: string; messages?: unknown }[];
+  // What the download client says of it: "The download is stalled with no
+  // connections".
+  errorMessage?: string;
   size?: number;
   sizeleft?: number;
   timeleft?: string;
@@ -494,23 +504,36 @@ export function queueMessage(raw: RawQueueRecord["statusMessages"]): string | un
       if (text) return text.length > QUEUE_MESSAGE_MAX ? `${text.slice(0, QUEUE_MESSAGE_MAX - 1).trimEnd()}…` : text;
     }
   }
-  return undefined;
+  // Sonarr says some in the title alone, over no messages: "One or more
+  // episodes expected in this release were not imported or missing from the
+  // release". A title in one piece is a file's or a release's name.
+  const said = raw.find((m) => typeof m?.title === "string" && /\S\s+\S/.test(m.title) && !(Array.isArray(m.messages) && m.messages.length > 0));
+  return said ? queueMessage([{ messages: [said.title] }]) : undefined;
 }
 
+// How a queued download stands. The tracked status says when an import is
+// stuck; the plain status says what the download client is doing. One that's
+// stuck comes with what's wrong, in the *arr's words (#799), or else the
+// download client's.
+function queueStanding(r: RawQueueRecord): { status: string; stuck: boolean; state?: string; message?: string } {
+  const tracked = (r.trackedDownloadStatus ?? "").toLowerCase();
+  const status = tracked === "error" ? "failed" : tracked === "warning" ? "warning" : (r.status ?? "queued").toLowerCase();
+  if (status !== "warning" && status !== "failed") return { status, stuck: false };
+  const state = TRACKED_STATE[(r.trackedDownloadState ?? "").toLowerCase()];
+  const message = queueMessage(r.statusMessages) ?? queueMessage([{ messages: [r.errorMessage] }]);
+  return { status, stuck: true, ...(state ? { state } : {}), ...(message ? { message } : {}) };
+}
+
+// The stuck ones first, so the page shows what an alert was about (#1398)
+// however long the queue is; the rest in the *arr's order.
 export function mapQueue(kind: ArrKind, raw: unknown, base?: string): ArrQueueItem[] {
   return records<RawQueueRecord>(raw)
+    .sort((a, b) => Number(queueStanding(b).stuck) - Number(queueStanding(a).stuck))
     .slice(0, ARR_QUEUE_CAP)
     .map((r): ArrQueueItem => {
       const size = typeof r.size === "number" && r.size > 0 ? r.size : null;
       const left = typeof r.sizeleft === "number" ? r.sizeleft : null;
-      // The tracked status says when an import is stuck; the plain status
-      // says what the download client is doing.
-      const tracked = (r.trackedDownloadStatus ?? "").toLowerCase();
-      const status = tracked === "warning" || tracked === "error" ? (tracked === "error" ? "failed" : "warning") : (r.status ?? "queued").toLowerCase();
-      // What's wrong, in the *arr's words, for one that's stuck (#799).
-      const stuck = status === "warning" || status === "failed";
-      const state = stuck ? TRACKED_STATE[(r.trackedDownloadState ?? "").toLowerCase()] : undefined;
-      const message = stuck ? queueMessage(r.statusMessages) : undefined;
+      const { status, state, message } = queueStanding(r);
       return {
         title:
           (kind === "sonarr" ? r.series?.title?.trim() : r.movie?.title?.trim()) || r.title?.trim() || "(unknown)",
@@ -529,6 +552,63 @@ export function mapQueue(kind: ArrKind, raw: unknown, base?: string): ArrQueueIt
         ...(kind === "sonarr" ? seriesArt(r.series, base) : movieArt(r.movie, base)),
       };
     });
+}
+
+// --- What's stuck in the queue, for the alert (#1398) ---
+
+// A download that failed, or that needs a look before it's imported: the
+// ones its page marks so.
+export type ArrStuckDownload = {
+  // The download client's id for it, which stays the same as it's retried.
+  key: string;
+  // "Slow Horses S04E02", "Severance S01, 9 episodes", "Dune: Part Two".
+  name: string;
+  failed: boolean;
+  state?: string;
+  message?: string;
+};
+export type ArrStuckQueue = {
+  stuck: ArrStuckDownload[];
+  // Whether the whole queue was read. One longer than ARR_QUEUE_SCAN may
+  // hold more of them than are listed.
+  complete: boolean;
+};
+
+
+function stuckName(kind: ArrKind, rows: RawQueueRecord[]): string {
+  const first = rows[0];
+  const release = first.title?.trim() || "(unknown)";
+  if (kind === "radarr") return first.movie?.title?.trim() || release;
+  const series = first.series?.title?.trim();
+  if (!series) return release;
+  const { seasonNumber, episodeNumber } = first.episode ?? {};
+  if (rows.length === 1) return `${series} ${seasonEp(seasonNumber, episodeNumber)}`.trim();
+  const season = typeof seasonNumber === "number" && rows.every((r) => r.episode?.seasonNumber === seasonNumber);
+  return `${series}${season ? ` S${pad2(seasonNumber)}` : ""}, ${rows.length} episodes`;
+}
+
+export function mapStuck(kind: ArrKind, raw: unknown): ArrStuckQueue {
+  const all = records<RawQueueRecord>(raw);
+  const downloads = new Map<string, RawQueueRecord[]>();
+  for (const r of all) {
+    if (!queueStanding(r).stuck) continue;
+    const key = r.downloadId || (r.id !== undefined ? `#${r.id}` : r.title) || "";
+    if (key) downloads.set(key, [...(downloads.get(key) ?? []), r]);
+  }
+  return {
+    stuck: [...downloads].map(([key, rows]) => {
+      const { status, state, message } = queueStanding(rows[0]);
+      return { key, name: stuckName(kind, rows), failed: status === "failed", ...(state ? { state } : {}), ...(message ? { message } : {}) };
+    }),
+    complete: total(raw, all.length) <= all.length,
+  };
+}
+
+const queuePath = (kind: ArrKind) =>
+  `/api/v3/queue?page=1&pageSize=${ARR_QUEUE_SCAN}&${kind === "sonarr" ? "includeSeries=true&includeEpisode=true" : "includeMovie=true"}`;
+
+export async function getArrStuck(kind: ArrKind, cfg: ArrConfig): Promise<ArrStuckQueue> {
+  return mapStuck(kind, await arrJson<unknown>(kind, cfg, queuePath(kind), QUEUE_MAX_BYTES));
 }
 
 export function mapMissing(kind: ArrKind, raw: unknown, base?: string): ArrMissingItem[] {
@@ -643,7 +723,6 @@ async function libraryOf(kind: ArrKind, cfg: ArrConfig): Promise<ArrLibrary | nu
 // extra is best effort: one that fails leaves its section empty.
 export async function getArrDetail(kind: ArrKind, cfg: ArrConfig): Promise<ArrDetail> {
   const base = serviceBase(cfg.url);
-  const include = kind === "sonarr" ? "includeSeries=true&includeEpisode=true" : "includeMovie=true";
   const [snapshot, library, queueR, missingR, diskR] = await Promise.all([
     getArrSnapshot(kind, cfg, {
       recentCap: ARR_DETAIL_RECENT_CAP,
@@ -652,8 +731,8 @@ export async function getArrDetail(kind: ArrKind, cfg: ArrConfig): Promise<ArrDe
       links: true,
     }),
     libraryOf(kind, cfg),
+    arrJson<unknown>(kind, cfg, queuePath(kind), QUEUE_MAX_BYTES).catch(() => null),
     ...[
-      `/api/v3/queue?page=1&pageSize=${ARR_QUEUE_CAP}&${include}`,
       `/api/v3/wanted/missing?page=1&pageSize=${ARR_MISSING_CAP}&sortKey=${kind === "sonarr" ? "airDateUtc" : "digitalRelease"}&sortDirection=descending&monitored=true${kind === "sonarr" ? "&includeSeries=true" : ""}`,
       "/api/v3/diskspace",
     ].map((path) => arrJson<unknown>(kind, cfg, path).catch(() => null)),

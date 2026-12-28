@@ -22,10 +22,12 @@ what you changed under Permissions doesn't carry back.
 - **Weeks can start on Monday** (#1408), on the calendar page and a calendar's month: for the site, in Admin → General, and for yourself, in Preferences.
 - **Check an app at an address of its own** (#1406): open it through your proxy, and check it where it runs. Set *Address to check* under an app's Monitoring; Homepage's and Dashy's come in with an import.
 - **Apps can open in the same tab** (#1407), with bookmarks and searches of the web: for the site, in Admin → General, and for yourself, in Preferences.
+- **Hear when a download gets stuck** (#1398): Sonarr and Radarr can alert you to one that failed or can't be imported, once it has stayed that way for 15 minutes, or as long as you say.
 
 ### Changed
 
 - **An integration's Open leads to your app for it** (#1409), not the address CtrlCenter reads, which may be a container's name. *Address to open*, in its settings, sends it anywhere else.
+- **What needs a look comes first** (#1398): an errored or stalled torrent on qBittorrent's page, where a phone now shows the list above the charts, and a stuck download on Sonarr's and Radarr's.
 - **Choosing a role or group shows what it would give someone, and waits for a Save** (#1195): choosing Admin to see what they'd see used to make them one at once.
 - **Sizes say what they're counted in** (#1134): GiB and TiB where the figure is counted in 1,024s, as it always was, and Unraid's array and disks in GB and TB as Unraid shows them. An 18 TB disk read 16 TB there.
 

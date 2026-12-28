@@ -929,7 +929,7 @@ describe("Integrations: configuring (#586)", () => {
     const plain = mount();
     const editor = await open();
     within(editor).getByRole("switch", { name: "A health check fails" });
-    expect(within(editor).queryByText(/hear of each one twice/)).toBeNull();
+    expect(within(editor).queryByText(/hear of the same thing twice/)).toBeNull();
     plain.unmount();
 
     const relayed = configSchema.parse({ settings: { webhooks: { enabled: true, sonarr: { enabled: true, token: "t" } } } });
@@ -952,7 +952,7 @@ describe("Integrations: configuring (#586)", () => {
       </AdminShell>
     );
     const warned = await open();
-    within(warned).getByText(/hear of each one twice/);
+    within(warned).getByText(/hear of the same thing twice/);
     expect(within(warned).getByRole("link", { name: "inbound webhook" }).getAttribute("href")).toBe("/admin/webhooks");
     // The switch is still the admin's to turn on, and starts off.
     expect((within(warned).getByRole("switch", { name: "A health check fails" }) as HTMLInputElement).checked).toBe(false);

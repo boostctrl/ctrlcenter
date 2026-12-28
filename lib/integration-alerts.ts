@@ -9,8 +9,9 @@
 // Read from the Monitor's background sampler (lib/monitor-sampler.ts), so
 // alerts add no requests: each minute's snapshot, as the Monitor shows it.
 // (Portainer's snapshot holds counts and no names, so its condition reads an
-// environment's containers when that environment's counts change. Docker's,
-// #650, is the container list itself.) Only a
+// environment's containers when that environment's counts change; Sonarr's
+// and Radarr's have no queue, so theirs about a stuck download reads it.
+// Docker's, #650, is the container list itself.) Only a
 // new, good snapshot is a reading. An integration that can't be reached
 // alerts nothing (its app's uptime check covers that) and leaves its state
 // as it was, and so does a list a snapshot couldn't read. A problem takes as
@@ -24,6 +25,7 @@ import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot, ServiceId, ServiceSnapshotMap } from "./services/registry";
 import { alertAfterMinutes, alertConditionsOn, LITE_HEALTH_CONDITION, LITE_IDS, SERVICE_META, type LiteServiceId } from "./services/ids";
 import { LITE_CATALOG } from "./services/catalog";
+import { getArrStuck, type ArrKind, type ArrStuckDownload, type ArrStuckQueue } from "./services/arr";
 import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
 import { arrayIssue, arraySetUp, arrayStateWords, diskIssue, diskState, grouped, kindOfName, parityIssue } from "./services/unraid-health";
 import { UNRAID_DISK_CAP, type UnraidDiskKind } from "./services/unraid";
@@ -129,6 +131,36 @@ const arrHealth: Reader<ServiceSnapshotMap["sonarr"]> = (d) =>
         gone: (warned) => `${RESOLVED}${warned}`,
         goneLead: RESOLVED,
       };
+
+// A download stuck in Sonarr's or Radarr's queue (#1398), by the download
+// client's id for it, so a season pack is one and a retry isn't news. Theirs
+// clears by itself now and then (an archive unpacked, a release tried
+// again), which is what its wait is for. What the service says is wrong is
+// quoted after the name, and left out of the clearing.
+const NO_LONGER_STUCK = "no longer stuck: ";
+const stuckLead = (d: ArrStuckDownload) => (d.state === "Import blocked" ? "import blocked: " : d.failed ? "download failed: " : "download stuck: ");
+const arrStuck: Reader<ServiceSnapshotMap["sonarr"]> = (_, ctx) => {
+  const queue = ctx?.detail as ArrStuckQueue | null | undefined;
+  if (!ctx || !queue) return null;
+  return {
+    items: new Map(
+      queue.stuck.map((d): [string, ItemReading] => [
+        d.key,
+        {
+          bad: true,
+          text: `${stuckLead(d)}${d.name}${d.message ? ` (“${d.message}”)` : ""}`,
+          fact: { label: d.name, value: d.message ?? d.state ?? (d.failed ? "Failed" : "Needs a look") },
+          rank: d.failed ? 0 : 1,
+        },
+      ])
+    ),
+    // With more queued than was read, one that drops out of sight may only
+    // have been crowded out, and is forgotten quietly.
+    gone: queue.complete ? (warned) => `${NO_LONGER_STUCK}${warned.replace(/^[a-z ]+: /, "").replace(/ \(“.*$/, "")}` : null,
+    goneLead: NO_LONGER_STUCK,
+    holdMs: alertAfterMinutes(ctx.integration, "stuck") * 60_000,
+  };
+};
 
 const STALLED = "download stalled: ";
 const ERRORED = "download errored: ";
@@ -597,8 +629,8 @@ export const CONDITION_READERS: Readers = {
           : (warned) => `no longer errored: ${warned.startsWith(ERRORED) ? warned.slice(ERRORED.length) : warned}`,
     }),
   },
-  sonarr: { health: arrHealth },
-  radarr: { health: arrHealth },
+  sonarr: { health: arrHealth, stuck: arrStuck },
+  radarr: { health: arrHealth, stuck: arrStuck },
   portainer: {
     container: (d, ctx) => {
       const lists = ctx?.detail as PortainerContainers | undefined;
@@ -946,7 +978,8 @@ const seen = globalSingleton("__ctrlcenterHealthSeen", () => new Set<string>());
 // the snapshot showed then.
 type ListedContainers = { counts: string; containers: ContainerState[] };
 const listed = globalSingleton("__ctrlcenterHealthContainers", () => new Map<string, Map<number, ListedContainers>>());
-// The environments whose list last failed, so the log says so once.
+// The environments, and the queues, whose list last failed, so the log says
+// so once.
 const unlisted = globalSingleton("__ctrlcenterHealthUnlisted", () => new Set<string>());
 
 // For the tests: forget what was counted, seen and listed, as a restart would.
@@ -992,9 +1025,30 @@ async function loadContainers(integration: Integration, data: PortainerSnapshot)
   return new Map(data.endpoints.map((e) => [e.id, cache.get(e.id)?.containers ?? null]));
 }
 
+// Sonarr's or Radarr's queue, which their snapshots leave out. One that
+// can't be read is no reading.
+const loadStuck =
+  (kind: ArrKind) =>
+  async (integration: Integration): Promise<ArrStuckQueue | null> => {
+    const tag = `${integration.id}/queue`;
+    try {
+      const queue = await getArrStuck(kind, resolveIntegration(integration));
+      unlisted.delete(tag);
+      return queue;
+    } catch (err) {
+      if (!unlisted.has(tag)) {
+        unlisted.add(tag);
+        log.warn("integration alerts: can't read a download queue", { integration: integration.id, reason: errorReason(err) });
+      }
+      return null;
+    }
+  };
+
 // What a condition reads beyond the snapshot, where it needs to.
 const DETAIL_LOADERS: { [K in ServiceId]?: Record<string, (i: Integration, data: ServiceSnapshotMap[K]) => Promise<unknown>> } = {
   portainer: { container: loadContainers },
+  sonarr: { stuck: loadStuck("sonarr") },
+  radarr: { stuck: loadStuck("radarr") },
 };
 
 // One run of the check, on the snapshot the sampler just read.

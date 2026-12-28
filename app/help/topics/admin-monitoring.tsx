@@ -1208,9 +1208,13 @@ export function Alerts() {
           <li>
             <strong>Sonarr and Radarr:</strong> one of their health checks
             fails, such as an indexer or a download client they can&apos;t
-            reach. Their inbound webhooks pass on health issues as well, so
-            with both on you hear of each twice; the switch says so when
-            that service&apos;s webhook is on.
+            reach, or a download gets stuck: it failed, or can&apos;t be
+            imported, for longer than the time you set (15 minutes to begin
+            with, so one they put right themselves says nothing). A season
+            that came as one download is one alert. Their inbound webhooks
+            pass on both as well, so with those on too you may hear of the
+            same thing twice; the switches say so when that service&apos;s
+            webhook is on.
           </li>
           <li>
             <strong>Portainer:</strong> a container that was running stops
