@@ -136,8 +136,8 @@ This repo's mistake-prone workflows are written down step by step in
 instead of improvising: **land** before committing any change that isn't
 trivial, **visual-verify** for anything people see, **new-widget**,
 **new-scene** and **new-integration** for one of those, **try-out** for a new
-feature, **persona-audit** for the app as people meet it, and **release** to
-cut one.
+feature, **persona-audit** for the app as people meet it, **planning** for a
+week's work, and **release** to cut one.
 
 ## Branch model
 

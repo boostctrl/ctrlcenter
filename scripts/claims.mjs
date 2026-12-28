@@ -70,7 +70,7 @@ const HOUR = 3_600_000;
 // What we wrote that answers nobody: a run's report, posted where the work
 // is tracked, a try-out's, and the word that one of ours took an issue. A
 // question above one is still a question.
-const REPORT = /^\s*(\*\*Tried\*\*|Taking this in |#*\s*\**(Daily run|Daily review|Review run|Security pass)\b)/i;
+const REPORT = /^\s*(\*\*Tried\*\*|Taking this in |#*\s*\**(Daily run|Daily review|Review run|Planning run|Security pass)\b)/i;
 export const answers = (s) => s.ours && !REPORT.test(s.body);
 
 // What a pull request waits on us for, and since when. `said` is everything

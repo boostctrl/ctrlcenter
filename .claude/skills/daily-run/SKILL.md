@@ -119,9 +119,13 @@ pull requests included).
 
 The week's milestone is the one DIRECTION.md's table gives for this week.
 When its line names more than one (a mid-week release of fixes first, say),
-take them in the order it gives, each until the day it says. With no line for
-this week, take the pool from its top (the planning skill, step 5, lists it),
-and say so at the top of the report.
+take them in the order it gives, each until the day it says.
+
+With no line for this week, look for the tracker the planning run drafted: if
+the maintainer has approved it (its `needs-maintainer` label is off), do the
+planning skill's step 7 first. If not, leave the draft, take the pool from its
+top (that skill's step 5 lists it), and say so at the top of the report.
+
 Take its open issues in the order its tracker issue lists them (or, with
 no tracker, the order the table names them), and for each:
 

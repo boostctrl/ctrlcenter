@@ -68,7 +68,7 @@ describe("what outside contributors wait on us for", () => {
   it("counts anyone outside who writes there, and no report of ours as an answer", () => {
     const look = said("boostctrl", 200, "A first look at 7b59b43");
     expect(kinds(pull, [look, said("someone", 300, "This breaks my board")])).toEqual(["reply 300", "review 100"]);
-    for (const report of ["**Tried** on `abc1234`: …", "## Daily run, December 23", "**Review run, December 23**", takingWords("the December 23 daily run")]) {
+    for (const report of ["**Tried** on `abc1234`: …", "## Daily run, December 23", "**Review run, December 23**", "## Planning run, December 30", takingWords("the December 23 daily run")]) {
       expect(kinds(pull, [look, said("kekubhai", 300, "Which one?"), said("boostctrl", 400, report)])).toEqual(["reply 300", "review 100"]);
       expect(issueWait([said("a", 1, "Which port?"), said("boostctrl", 2, report)])).toEqual({ who: "a", since: 1 });
     }

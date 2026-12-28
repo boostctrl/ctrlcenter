@@ -28,6 +28,7 @@ const BACK = 36 * HOUR;
 const RUNS = [
   { name: "Daily run", days: [1, 2, 3, 4, 6], from: 1, by: 6 },
   { name: "Daily run", days: [0, 5], from: 1, by: 10 },
+  { name: "Planning run", days: [3], from: 14, by: 18 },
   { name: "Security pass", days: [6], from: 19, by: 23 },
   { name: "Release run", days: [0], from: 10, by: 12, planned: true },
 ];

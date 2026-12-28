@@ -34,6 +34,13 @@ describe("the runs' reports", () => {
     expect(names([thursday], "2027-01-01T15:30:00Z")).toEqual(["Daily run 2027-01-01 new"]);
   });
 
+  it("waits for Wednesday's planning run until 6 in the evening (#1278)", () => {
+    const night = said("2026-12-30T07:00:00Z", "## Daily run, December 30, 2026");
+    expect(names([night], "2026-12-30T22:30:00Z")).toEqual([]);
+    expect(names([night], "2026-12-30T23:30:00Z")).toEqual(["Planning run 2026-12-30 new"]);
+    expect(names([night, said("2026-12-30T20:00:00Z", "## Planning run, December 30, 2026")], "2026-12-30T23:30:00Z")).toEqual([]);
+  });
+
   it("gives Sunday's run until 10, and waits for a release run only where one is planned", () => {
     const pass = said("2026-12-20T01:10:00Z", "Security pass, December 19");
     expect(names([saturday, pass], "2026-12-20T14:30:00Z")).toEqual([]);

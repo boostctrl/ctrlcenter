@@ -34,8 +34,8 @@ With `R=repos/boostctrl/ctrlcenter` (cloud sessions reach GitHub through
    started (`action_required`) is the triage skill's first look, or the
    next review run's.
 4. **The runs' reports**: every one since the maintainer last looked.
-   The daily run, the review run and the security pass post theirs on
-   the week's tracker issue (`Tracker: …` in the week's milestone, and
+   The daily run, the review run, the planning run and the security pass
+   post theirs on the week's tracker issue (`Tracker: …` in the week's milestone, and
    last week's too if the last look was before it), headed with the run
    and its date:
    `gh api "$R/issues/<tracker>/comments?since=<last look>T00:00:00Z&per_page=100" --jq '.[] | select(.user.login == "boostctrl") | .body'`.
@@ -59,16 +59,19 @@ With `R=repos/boostctrl/ctrlcenter` (cloud sessions reach GitHub through
    maintainer asks it to (#1010). The release run on the maintainer's
    machine (a systemd timer, `ctrlcenter-release`) writes its report to
    `~/.local/state/ctrlcenter/release-<date>.log`.
-6. **The names chosen this week**: the list of that name on the week's
+6. **The week after next's plan**: the draft the planning run left, a tracker
+   labelled `needs-maintainer`. Settle it with them, and do the planning
+   skill's step 7.
+7. **The names chosen this week**: the list of that name on the week's
    tracker, each a setting or a file format people will write that no
    release has yet (#1282). The maintainer can rename any until the release.
-7. **Health**: the daily run's health checks (daily-run skill, step 2):
+8. **Health**: the daily run's health checks (daily-run skill, step 2):
    CI on `develop`, the last nightly and whether it built its image, the
    last Release and Docs runs and how they ended (#1012), and
    whether pull requests are open to everyone.
 
 Show the rules changed first, then the decisions, one per item: the question, what the developer
-would do, and a link to the issue. Then the names chosen, and, briefly,
+would do, and a link to the issue. Then the week's plan to approve, the names chosen, and, briefly,
 what shipped since the last review. As the maintainer answers, act on each:
 record the decision on its issue, take the label off, and do the work or
 leave it for the next run. One that changes a rule goes where the rule is
