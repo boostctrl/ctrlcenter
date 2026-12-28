@@ -6,7 +6,8 @@ import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/br
 import { Button, TextField } from "./ui";
 import { useFocusTrap } from "./useFocusTrap";
 import { apiErrorMessage } from "./apiError";
-import { registerReauthPrompt, type ReauthMode, type ReauthOptions } from "./reauth";
+import { noteNotAdmin, registerReauthPrompt, type ReauthMode, type ReauthOptions } from "./reauth";
+import { useSignedInAs } from "@/components/PrefsProvider";
 import { oidcFailureMessage, providerPopup } from "@/lib/oidc-messages";
 
 // The "Confirm it's you" dialog (#366): mounted once per admin surface, it
@@ -15,10 +16,24 @@ import { oidcFailureMessage, providerPopup } from "@/lib/oidc-messages";
 // original call retries. An account with a passkey for this address can
 // confirm with it instead (#676), and a session from a provider there
 // (#504). Escape or Cancel resolves false.
+// Asked to sign in again, it first sees who's signed in (#1403): an admin
+// made a member while editing is refused as if signed out, and signing in
+// again wouldn't save it either.
 
-type Pending = { totpRequired: boolean; mode: ReauthMode; options: ReauthOptions; resolve: (ok: boolean) => void };
+type Pending = { totpRequired: boolean; mode: ReauthMode | "demoted"; options: ReauthOptions; resolve: (ok: boolean) => void };
+
+// Who this browser is signed in as now; null for nobody, or no answer soon.
+const whoNow = (): Promise<{ id?: string; role?: string } | null> =>
+  fetch("/api/account", { cache: "no-store", signal: AbortSignal.timeout(5000) })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
 
 export default function ReauthDialog() {
+  const signedIn = useSignedInAs();
+  const pageFor = useRef(signedIn);
+  useEffect(() => {
+    pageFor.current = signedIn;
+  }, [signedIn]);
   const [pending, setPending] = useState<Pending | null>(null);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -40,23 +55,47 @@ export default function ReauthDialog() {
   }, []);
 
   useEffect(() => {
-    // Only this dialog goes when it does: another can be on the page.
-    return registerReauthPrompt(
+    // Only this dialog goes when it does: another can be on the page. What
+    // still waits on it is told no, or every save after would wait too.
+    const waiting = new Set<(ok: boolean) => void>();
+    const unregister = registerReauthPrompt(
       (totpRequired, mode, options) =>
-        new Promise<boolean>((resolve) => {
-          const next = { totpRequired, mode, options, resolve };
-          pendingRef.current = next;
-          setPending(next);
-          setNeedsCode(totpRequired);
-          setProviderButton(options.provider ? `Confirm with ${options.provider}` : null);
-          if (mode === "signin") {
+        new Promise<boolean>((settled) => {
+          const resolve = (ok: boolean) => {
+            waiting.delete(resolve);
+            settled(ok);
+          };
+          waiting.add(resolve);
+          const open = (as: Pending["mode"]) => {
+            const next = { totpRequired, mode: as, options, resolve };
+            pendingRef.current = next;
+            setPending(next);
+            setNeedsCode(totpRequired);
+            setProviderButton(options.provider ? `Confirm with ${options.provider}` : null);
+          };
+          if (mode !== "signin") return open(mode);
+          void whoNow().then((now) => {
+            if (!waiting.has(resolve)) return;
+            const page = pageFor.current;
+            const same = now !== null && page !== null && now.id === page.id;
+            const demoted = same && page.admin && now.role !== "admin";
+            noteNotAdmin(demoted);
+            // Signed in as they were: the refusal is about what was asked (a
+            // wrong code, say), which its own answer says.
+            if (same && !demoted) return resolve(false);
+            open(demoted ? "demoted" : "signin");
+            if (demoted) return;
             void fetch("/api/auth/providers")
               .then((r) => (r.ok ? r.json() : null))
               .then((d: { oidc?: { label?: string } | null } | null) => setProviderButton(d?.oidc?.label ?? null))
               .catch(() => {});
-          }
+          });
         })
     );
+    return () => {
+      unregister();
+      for (const resolve of [...waiting]) resolve(false);
+    };
   }, []);
 
   function settle(ok: boolean) {
@@ -147,7 +186,9 @@ export default function ReauthDialog() {
       const res = await fetch(signin ? "/api/login" : "/api/reauth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password, ...(code ? { totp: code } : {}) }),
+        // As whoever the page is for: without a name, it's the founding
+        // admin's password that's checked.
+        body: JSON.stringify({ ...(signin && signedIn ? { username: signedIn.id } : {}), password, ...(code ? { totp: code } : {}) }),
       });
       const data = (await res.json().catch(() => null)) as
         | { error?: string; totpRequired?: boolean }
@@ -166,9 +207,10 @@ export default function ReauthDialog() {
   }
 
   if (!pending) return null;
+  const demoted = pending.mode === "demoted";
   const signin = pending.mode === "signin";
   // An account a provider made has no password to confirm with (#504).
-  const withPassword = pending.options.password !== false;
+  const withPassword = !demoted && pending.options.password !== false;
   const withPasskey = !signin && pending.options.passkey === true && webAuthn;
   // The other ways in, named for the line under the heading: "with a
   // passkey, through Nextcloud or with your password".
@@ -199,10 +241,12 @@ export default function ReauthDialog() {
         className="glass-card flex flex-col gap-4 p-6 text-left [--surface-lift:0px]"
       >
         <h3 id="reauth-title" className="font-semibold">
-          {signin ? "Your session ended" : "Confirm it's you"}
+          {demoted ? "You're no longer an admin" : signin ? "Your session ended" : "Confirm it's you"}
         </h3>
         <p className="text-sm text-ink-60">
-          {signin
+          {demoted
+            ? "Your account is a member's now, so this can't be saved. What you were editing is still on the page: copy what you want to keep before you leave it."
+            : signin
             ? `Sign in again to keep working. What you were editing is still here and saves once you're back in${needsCode ? "; you'll need your authenticator code too" : ""}.`
             : withPasskey
               ? `This change needs you to confirm it's you, ${either}, so a session someone else got hold of can't make it.`
@@ -249,8 +293,8 @@ export default function ReauthDialog() {
               {busy ? (signin ? "Signing in…" : "Confirming…") : signin ? "Sign in" : "Confirm"}
             </Button>
           )}
-          <Button type="button" variant="ghost" onClick={() => settle(false)}>
-            Cancel
+          <Button type="button" variant={demoted ? undefined : "ghost"} autoFocus={demoted} onClick={() => settle(false)}>
+            {demoted ? "Close" : "Cancel"}
           </Button>
         </div>
       </form>

@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { log, errorReason } from "./log";
 import { globalSingleton } from "./singleton";
 import { addressPlace, clientIp, throttleBucket } from "./rate-limit";
-import { FOUNDING_ACCOUNT_ID } from "./schema/auth";
+import { FOUNDING_ACCOUNT_ID, type User } from "./schema/auth";
 
 // The security audit log (#368): sign-ins and failed bursts, sign-outs,
 // sessions ended, password and second-factor changes, step-up
@@ -310,6 +310,23 @@ export async function recordSecurityEvent(
   trim(store, now);
   await persist(store);
   return event;
+}
+
+// What an "Account changed" entry says (#1403): whose, and what changed of
+// what they can do, as it is now and as it was. Any other change (a name, a
+// requirement) is the account alone.
+type Standing = Pick<User, "id" | "role" | "enabled" | "groups">;
+export function accountChangeWords(before: Standing, after: Standing): string {
+  const role = { admin: "an admin", member: "a member" } as const;
+  const groups = (a: Standing) => (a.groups.length > 0 ? [...a.groups].sort().join(", ") : "none");
+  return [
+    after.id,
+    before.role !== after.role && `now ${role[after.role]} (was ${role[before.role]})`,
+    before.enabled !== after.enabled && (after.enabled ? "enabled" : "disabled"),
+    groups(before) !== groups(after) && `groups now ${groups(after)} (were ${groups(before)})`,
+  ]
+    .filter(Boolean)
+    .join("; ");
 }
 
 // The most recent events, newest first.

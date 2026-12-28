@@ -9,7 +9,7 @@ import { accountUpdateSchema, FOUNDING_ACCOUNT_ID } from "@/lib/schema";
 import { revokeSessions } from "@/lib/sessions";
 import { revokeAccountTokens } from "@/lib/api-tokens";
 import { revokeInvites, revokeInvitesBy } from "@/lib/invites";
-import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
+import { accountChangeWords, eventMeta, recordSecurityEvent } from "@/lib/security-events";
 import { notifySecurityEvent } from "@/lib/security-alerts";
 
 type Params = { params: Promise<{ id: string }> };
@@ -30,7 +30,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, { status: 400 });
   }
   const patch = parsed.data;
-  if (!findAccount(config.auth, id)) return NextResponse.json({ error: "No such account" }, { status: 404 });
+  const found = findAccount(config.auth, id);
+  if (!found) return NextResponse.json({ error: "No such account" }, { status: 404 });
   if (id === viewer.account.id && (patch.enabled === false || patch.role === "member")) {
     return NextResponse.json({ error: "You can't disable or demote your own account" }, { status: 400 });
   }
@@ -38,6 +39,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const recent = await requireRecentAuth(request, config.auth);
     if (!recent.ok) return recent.response;
   }
+  const before = { ...found };
   try {
     const account = await updateAccount(id, patch);
     // A disabled account's sessions end with it, and its links: one to
@@ -47,7 +49,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       await revokeInvites(id);
     }
     if (patch.enabled === false || patch.role === "member") await revokeInvitesBy(id);
-    await recordSecurityEvent("account.changed", eventMeta(request, viewer.account.id), id);
+    await recordSecurityEvent("account.changed", eventMeta(request, viewer.account.id), accountChangeWords(before, account));
     const { passwordHash: _h, passwordSalt: _s, totp, ...shown } = account;
     void _h; void _s;
     return NextResponse.json({ ...shown, totp: totp.enabled });

@@ -34,13 +34,13 @@ A new token lasts 90 days unless you choose otherwise when you make it. For some
   "checkedAt": 1796688000000,
   "nextCheckAt": 1796688300000,
   "results": [
-    { "id": "85b49535-e829-4356-8685-fef57bbeab56", "up": true, "status": 200, "ms": 41 },
-    { "id": "0079e6d2-da5d-406f-a206-08b422d5e7f6", "up": false, "status": null, "ms": 5002, "reason": "Timed out after 5s", "downSince": 1796684400000 }
+    { "id": "85b49535-e829-4356-8685-fef57bbeab56", "up": true, "status": 200, "ms": 41, "checkedAt": 1796688000000 },
+    { "id": "0079e6d2-da5d-406f-a206-08b422d5e7f6", "up": false, "status": null, "ms": 5002, "reason": "Timed out after 5s", "checkedAt": 1796688060000, "downSince": 1796684400000 }
   ]
 }
 ```
 
-`checkedAt` is when the oldest of these results came in, and `nextCheckAt` when the first of the apps is checked again, both in milliseconds. `id` matches the one in `/api/apps`. An app that's down has `downSince`, when its outage began, in milliseconds, once the background check has seen it go down.
+`checkedAt` is when the oldest of these results came in, and `nextCheckAt` when the first of the apps is checked again, both in milliseconds. A result's own `checkedAt` is when that app was checked; a push check has none. `id` matches the one in `/api/apps`. An app that's down has `downSince`, when its outage began, in milliseconds, once the background check has seen it go down.
 
 That's an admin's token. Anyone else's gets the answer in words, with no code or reason: `"status": null` and an `answer`, such as `Working`, `Not responding` or `Unreachable`.
 

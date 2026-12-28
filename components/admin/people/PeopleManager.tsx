@@ -494,6 +494,7 @@ export default function PeopleManager({
             id: "sees",
             label: "What they see",
             summary: seesSummary(newSeen),
+            summaryWraps: true,
             content: <WhatTheySeeSection account={null} seen={newSeen} enabled heldForTwoFactor={false} saved={false} sees={seesOf(d)} />,
           },
           {
@@ -623,6 +624,7 @@ export default function PeopleManager({
             id: "sees",
             label: "What they see",
             summary: seesSummary(seen),
+            summaryWraps: true,
             content: (
               <WhatTheySeeSection
                 account={{ id: a.id, label }}

@@ -4,6 +4,15 @@ import { readConfigInternal, updateAccount } from "@/lib/config";
 import { accountSelfUpdateSchema } from "@/lib/schema";
 import { eventMeta, recordSecurityEvent } from "@/lib/security-events";
 
+// Whom this browser is signed in as, and as what (#1403): a page that's
+// refused asks, to tell a session that ended from an account that's no
+// longer an admin's.
+export async function GET(request: NextRequest) {
+  const viewer = await viewerOf(request);
+  if (!viewer || viewer.token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  return NextResponse.json({ id: viewer.account.id, role: viewer.account.role }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
 // The signed-in account's own display name (#581): the one thing about an
 // account that is its own to change here. Its sign-in name is fixed, and
 // its role, groups and requirements are an admin's to set

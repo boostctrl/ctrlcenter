@@ -52,6 +52,21 @@ export function homeBoard<B extends Pick<Board, "id" | "visibility" | "audience"
   return (start ? visible.find((b) => b.id === start) : undefined) ?? visible[0];
 }
 
+// Whether every card on a board is for someone other than this viewer
+// (#1172), so it would open on nothing for them.
+type CardSource = NavSource & { mediaCards?: MediaCardAudiences };
+export function nothingFor(board: Pick<Board, "layout">, source: CardSource, access: Access): boolean {
+  return onlyForOthers(resolveLayout(board.layout.sections, source.widgets), source.widgets, access, source.mediaCards);
+}
+
+// The start board as it counts for its member (#1403): not one with nothing
+// left on it for them, which would greet them with that while the boards
+// menu leaves it out. The choice stays stored, for when it has something.
+export function startWorthOpening(source: CardSource, access: Access, start: string | null): string | null {
+  const board = start === null ? undefined : source.boards.find((b) => b.id === start);
+  return board && !nothingFor(board, source, access) ? start : null;
+}
+
 // A board link as the navigation shows it. The visitor's home board (the
 // first they can open, or the start board they chose) is at `/`, every
 // other at /b/<id>, in the site's order.
@@ -169,21 +184,13 @@ export type NavPages = {
 // A member with My board (#643) finds it after the site's boards.
 // `mediaCards`: who the Media page's cards are for (#1202), which the public
 // config carries.
-export function navPages(source: NavSource & { mediaCards?: MediaCardAudiences }, viewer: Viewing | null, access: Access, start: string | null = null, mine = false): NavPages {
+export function navPages(source: CardSource, viewer: Viewing | null, access: Access, start: string | null = null, mine = false): NavPages {
+  const empty = new Set(source.boards.filter((b) => nothingFor(b, source, access)).map((b) => b.id));
   return {
     boards: [
-      // Less a board whose every card is for someone else (#1172), which
-      // would open on nothing for them; never their home, which `/` opens.
-      ...navBoards(source.boards, viewer, start).filter(
-        (n) =>
-          n.href === "/" ||
-          !onlyForOthers(
-            resolveLayout(source.boards.find((b) => b.id === n.id)?.layout.sections ?? [], source.widgets),
-            source.widgets,
-            access,
-            source.mediaCards
-          )
-      ),
+      // Less a board with nothing on it for them; never their home, which
+      // `/` opens.
+      ...navBoards(source.boards, viewer, startWorthOpening(source, access, start)).filter((n) => n.href === "/" || !empty.has(n.id)),
       ...(mine ? [{ id: MY_BOARD_ID, name: MY_BOARD_NAME, href: MY_BOARD_HREF, icon: "", only: true }] : []),
     ],
     weather: source.settings.weather.enabled,

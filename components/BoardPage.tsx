@@ -9,7 +9,7 @@ import { areasUsed, inKnownAreas } from "@/lib/areas";
 import { phoneFor, phoneWidgets, resolveLayout, smallScreenTopGap } from "@/lib/layout";
 import { anyoneSignedIn, readConfigAs, readPublicConfig, type PublicConfig } from "@/lib/api-auth";
 import { emptyNote, forOthers, visibleTo } from "@/lib/visibility";
-import { boardsWithCards, homeBoard, navPages, pickBoard, visibleBoards } from "@/lib/nav";
+import { boardsWithCards, homeBoard, navPages, pickBoard, startWorthOpening, visibleBoards } from "@/lib/nav";
 import { dashboardOf } from "@/lib/account-prefs";
 import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME, myBoardChoices, myBoardSections } from "@/lib/my-board";
 import { boardApps, boardLayoutSchema, boardName, capReached, monitoredApps, type Board } from "@/lib/schema";
@@ -78,7 +78,7 @@ export default async function BoardPage({
   // place of the first, and My board is theirs alone.
   const dashboard = viewing ? null : await dashboardOf(viewer);
   const { who } = access;
-  const start = dashboard?.start ?? null;
+  const start = startWorthOpening(config, access, dashboard?.start ?? null);
   let board: Board;
   if (mine) {
     if (!dashboard?.mine) notFound();

@@ -305,6 +305,20 @@ describe("the status page's summary", () => {
     expect(await press()).toBe("The latest checks didn’t load. Try again in a moment.");
   });
 
+  // #1403: an outage under a minute old was on a page "Checked 3m ago", the
+  // time of an app checked less often.
+  it("says when anything was last checked, not the oldest of them", async () => {
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    const now = Date.now();
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).startsWith("/api/status/history")) return answer(url, init);
+      const result = (id: string, ago: number) => ({ id, up: true, status: 200, ms: 5, checkedAt: now - ago });
+      return Response.json({ checkedAt: now - 40 * 60_000, results: [result(APPS[0].id, 40 * 60_000), result("other", 2 * 60_000)] });
+    });
+    render(<StatusPage apps={APPS} defaultRange="d1" announcements={[]} />);
+    await screen.findByText("Checked 2m ago");
+  });
+
   it("puts the next check in words", () => {
     const now = 1_796_688_000_000;
     expect(upToDateWords(now + 4.6 * 60_000, now)).toBe("Up to date. The next check is in about 5 minutes.");

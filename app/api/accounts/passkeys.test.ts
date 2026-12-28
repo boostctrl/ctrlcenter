@@ -6,6 +6,7 @@ import { useScratchConfig, request, adminSession, memberSession, staleSession, l
 let removeKey: typeof import("./[id]/passkeys/[passkeyId]/route").DELETE;
 let listAccounts: typeof import("./route").GET;
 let rename: typeof import("../account/route").PATCH;
+let whoami: typeof import("../account/route").GET;
 let config: typeof import("@/lib/config");
 let admin: string;
 let sam: string;
@@ -18,7 +19,7 @@ beforeAll(async () => {
   vi.stubEnv("ADMIN_PASSWORD", "correct horse battery");
   ({ DELETE: removeKey } = await import("./[id]/passkeys/[passkeyId]/route"));
   ({ GET: listAccounts } = await import("./route"));
-  ({ PATCH: rename } = await import("../account/route"));
+  ({ PATCH: rename, GET: whoami } = await import("../account/route"));
   config = await import("@/lib/config");
   admin = await adminSession();
   sam = await memberSession("sam");
@@ -69,6 +70,19 @@ describe("DELETE /api/accounts/[id]/passkeys/[passkeyId] (#577)", () => {
     expect(own.status).toBe(400);
     expect(await json(own)).toEqual({ error: "Remove your own passkeys under My account → Sign-in" });
     expect(await keysOf("admin")).toEqual(["cred-admin"]);
+  });
+});
+
+// #1403: what a refused page asks, to tell a session that ended from an
+// account that's no longer an admin's.
+describe("GET /api/account", () => {
+  it("says who's signed in and as what, to them alone", async () => {
+    const ask = async (session?: string) => whoami(request("/api/account", session ? { session } : {}));
+    expect((await ask()).status).toBe(401);
+    const res = await ask(sam);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await json(res)).toEqual({ id: "sam", role: "member" });
+    expect(await json(await ask(admin))).toEqual({ id: "admin", role: "admin" });
   });
 });
 

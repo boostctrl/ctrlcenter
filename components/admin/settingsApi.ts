@@ -10,7 +10,7 @@ import type { WidgetEditContext } from "@/lib/config/widgets";
 import type { Arrangement, PageLayout } from "@/lib/layout-merge";
 import type { ListPatch } from "@/lib/list-patch";
 import { apiErrorMessage } from "./apiError";
-import { fetchWithReauth } from "./reauth";
+import { fetchWithReauth, refusedWords } from "./reauth";
 
 // Save a partial settings update. /api/settings merges it key by key, so a
 // caller sends only the sections it owns (the Bookmarks page its category
@@ -43,13 +43,9 @@ async function sendPut(url: string, body: unknown, fallback: string, keepalive?:
 async function stored(res: Response, fallback: string): Promise<void> {
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    throw new Error(res.status === 401 ? SIGNED_OUT : apiErrorMessage(data, fallback));
+    throw new Error(res.status === 401 ? refusedWords() : apiErrorMessage(data, fallback));
   }
 }
-
-// What a save reports when the session is gone and the admin declined to
-// sign in again (#399): the draft is still on the page.
-export const SIGNED_OUT = "You've been signed out. Sign in again to save your changes.";
 
 export async function saveSettingsPatch(
   // The PUT body as the API parses it, so fields the schema defaults may be
@@ -91,7 +87,7 @@ export async function createBoard(name: string, template: BoardTemplateId): Prom
     throw new Error("Couldn't add the board");
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(res.status === 401 ? SIGNED_OUT : apiErrorMessage(data, "Couldn't add the board"));
+  if (!res.ok) throw new Error(res.status === 401 ? refusedWords() : apiErrorMessage(data, "Couldn't add the board"));
   return data as { board: Board; widgets: WidgetInstance[] };
 }
 
@@ -167,7 +163,7 @@ export async function deleteBoardAndCards(id: string): Promise<string[]> {
     throw new Error("Couldn't delete the board");
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(res.status === 401 ? SIGNED_OUT : apiErrorMessage(data, "Couldn't delete the board"));
+  if (!res.ok) throw new Error(res.status === 401 ? refusedWords() : apiErrorMessage(data, "Couldn't delete the board"));
   return (data as { widgets: string[] }).widgets;
 }
 

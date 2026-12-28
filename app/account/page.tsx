@@ -12,7 +12,7 @@ import { listTokens } from "@/lib/api-tokens";
 import AccountPage, { type AccountView } from "@/components/account/AccountPage";
 import SiteBar from "@/components/site-bar/SiteBar";
 import { openingSection } from "@/lib/account-page";
-import { visibleBoards } from "@/lib/nav";
+import { nothingFor, visibleBoards } from "@/lib/nav";
 import { boardApps, boardName, monitoredApps } from "@/lib/schema";
 import { readMemberNotifications } from "@/lib/member-notifications";
 import { chosenZone, emailOffered, emailView } from "@/lib/member-email";
@@ -70,7 +70,9 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   // what it can open. A group the admin hid for everyone isn't one it can
   // show again, so it isn't named or counted (#660).
   // Held for two-factor, the boards show it what they'd show a visitor.
-  const boards = account ? visibleBoards(config.boards, viewer) : [];
+  // Nor is one with nothing on it for this account, which its menu leaves
+  // out (#1403); the first is where / goes without a choice.
+  const boards = account ? visibleBoards(config.boards, viewer).filter((b, i) => i === 0 || !nothingFor(b, config, pub.access)) : [];
   // Only what the boards show it is named here (#1202: a card set for others
   // was too), so each goes by what its card is headed: an integration's by
   // its integration ("Plex", not "Integration 2"), a calendar's "Upcoming"

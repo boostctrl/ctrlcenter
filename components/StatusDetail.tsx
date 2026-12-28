@@ -327,7 +327,9 @@ export default function StatusDetail({
         // admin (#1183).
         const mine = data.results.find((r) => r.id === app.id);
         setLive(mine && !isAdmin ? forHousehold(mine) : mine);
-        setCheckedAt(data.checkedAt);
+        // Its own check's time (#1403), not another app's; a push check is read
+        // as it stands now.
+        setCheckedAt(mine ? (mine.checkedAt ?? Date.now()) : data.checkedAt);
       }
       setFailing(!data);
       if (d) setDetail(isAdmin ? d.app : { ...d.app, outages: d.app.outages.map(outageForHousehold) });

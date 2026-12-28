@@ -11,7 +11,7 @@ import {
 } from "@/lib/help-topics";
 import { ADMIN_NAV, ADMIN_OVERVIEW } from "@/lib/admin-nav";
 import { TOPIC_BODIES } from "./topics";
-import { partsOf } from "./ui";
+import { partsOf, withoutLinks } from "./ui";
 import { searchHelp } from "./search";
 import { AdminGuideNote, ProjectLinks } from "./HelpChrome";
 
@@ -20,6 +20,22 @@ import { AdminGuideNote, ProjectLinks } from "./HelpChrome";
 const partIds = (id: string) => partsOf(TOPIC_BODIES[id]()).map((p) => p.id);
 
 describe("the help center's topics", () => {
+  // #1403: the calendar's link went nowhere for someone kept from it.
+  it("names a page its reader can't open without a link, the rest unchanged", () => {
+    const pages = (closed: string[]) => {
+      const { container, unmount } = render(<>{withoutLinks(TOPIC_BODIES.pages(), new Set(closed))}</>);
+      const links = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+      const text = container.textContent;
+      unmount();
+      return { links, text };
+    };
+    const all = pages([]);
+    const some = pages(["/calendar", "/media"]);
+    expect(all.links).toContain("/calendar");
+    expect(some.links).toEqual(all.links.filter((href) => href !== "/calendar" && href !== "/media"));
+    expect(some.text).toBe(all.text);
+  });
+
   it("each has its words, a group, and at least one part, with no anchor twice", () => {
     expect(new Set(HELP_TOPICS.map((t) => t.id)).size).toBe(HELP_TOPICS.length);
     expect(Object.keys(TOPIC_BODIES).sort()).toEqual(HELP_TOPICS.map((t) => t.id).sort());

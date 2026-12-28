@@ -88,6 +88,20 @@ export function partsOf(tree: ReactNode): { id: string; title: string; text: str
   return out;
 }
 
+// A topic's tree with the links to `closed` pages as plain words (#1403):
+// the Help names the calendar, Media and Reading pages to everyone, and
+// someone who can't open one was sent to a page that isn't there for them.
+export function withoutLinks(tree: ReactNode, closed: ReadonlySet<string>): ReactNode {
+  if (closed.size === 0) return tree;
+  const visit = (node: ReactNode): ReactNode => {
+    if (Array.isArray(node)) return React.Children.map(node, visit);
+    if (!React.isValidElement<{ href?: string; children?: ReactNode }>(node)) return node;
+    if (node.type === A && node.props.href && closed.has(node.props.href)) return <strong>{node.props.children}</strong>;
+    return node.props.children === undefined ? node : React.cloneElement(node, undefined, visit(node.props.children));
+  };
+  return visit(tree);
+}
+
 // The words in a tree: every string and number under it, as one line. A
 // space between its pieces (two paragraphs mustn't run together), then none
 // before a comma or a stop, which an inline <strong> would otherwise get.

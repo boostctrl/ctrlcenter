@@ -167,6 +167,12 @@ const SiteLookContext = createContext<(look: SiteLook) => void>(() => {});
 export const useShowSiteLook = () => useContext(SiteLookContext);
 
 const LocaleContext = createContext<LocaleValue | null>(null);
+// Whom this page was drawn for, to sign back in where it is and to tell when
+// they're no longer an admin (#1403); null for a visitor, or on its own in a
+// test.
+export type SignedInAs = { id: string; admin: boolean };
+const SignedInContext = createContext<SignedInAs | null>(null);
+export const useSignedInAs = (): SignedInAs | null => useContext(SignedInContext);
 const LookContext = createContext<LookPrefs | null>(null);
 const FavoritesContext = createContext<FavoritesValue | null>(null);
 const MyDashboardContext = createContext<MyDashboardValue | null>(null);
@@ -281,7 +287,7 @@ export function PrefsProvider({
   // The signed-in account (#637), whose preferences are kept with it: the
   // page brought its copy, and changes are sent back.
   // `mark`: what this browser's own-settings cookie calls it (#1394).
-  account?: { id: string; name: string; mark?: string } | null;
+  account?: { id: string; name: string; mark?: string; admin?: boolean } | null;
   // For a signed-in account, its own time zone, units and dashboard from
   // the copy the server read (#1030), which the first render shows.
   first?: FirstPrefs | null;
@@ -345,6 +351,8 @@ export function PrefsProvider({
   // For the next page's first paint (#1108), as the zone, clock and units
   // change.
   const mark = account?.mark ?? "";
+  const admin = account?.admin === true;
+  const signedIn = useMemo<SignedInAs | null>(() => (signedInAs ? { id: signedInAs, admin } : null), [signedInAs, admin]);
   useEffect(() => {
     if (signedInAs) tellOwnPrefs(signedInAs, mark);
   }, [signedInAs, mark, prefs]);
@@ -630,7 +638,9 @@ export function PrefsProvider({
       <LookContext.Provider value={lookValue}>
         <FavoritesContext.Provider value={favoritesValue}>
         <MyDashboardContext.Provider value={myDashboardValue}>
-          <AccountSyncContext.Provider value={syncStatus}>{children}</AccountSyncContext.Provider>
+          <SignedInContext.Provider value={signedIn}>
+            <AccountSyncContext.Provider value={syncStatus}>{children}</AccountSyncContext.Provider>
+          </SignedInContext.Provider>
           {sync.showTooLarge && sync.tooLarge && <PrefsTooLarge message={sync.tooLarge} onDismiss={sync.dismissTooLarge} />}
         </MyDashboardContext.Provider>
         </FavoritesContext.Provider>

@@ -26,6 +26,16 @@ type Prompt = (totpRequired: boolean, mode: ReauthMode, options: ReauthOptions) 
 let prompts: Prompt[] = [];
 let pending: Promise<boolean> | null = null;
 
+// Why the last refused save was refused, as the dialog found it (#1403), for
+// the words beside what it leaves unsaved, still on the page: signed out
+// (#399), or still signed in and no longer an admin.
+let notAdmin = false;
+export function noteNotAdmin(is: boolean): void {
+  notAdmin = is;
+}
+export const refusedWords = (): string =>
+  notAdmin ? "You're no longer an admin, so this can't be saved." : "You've been signed out. Sign in again to save your changes.";
+
 export function registerReauthPrompt(p: Prompt | null): () => void {
   if (!p) {
     prompts = [];

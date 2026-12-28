@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { activeCalendars, activeCountdowns, activeFeeds, boardsWithCards, homeBoard, navBoards, navPages, pickBoard, readingFeeds, visibleBoards } from "./nav";
+import { activeCalendars, activeCountdowns, activeFeeds, boardsWithCards, homeBoard, navBoards, navPages, pickBoard, readingFeeds, startWorthOpening, visibleBoards } from "./nav";
 import { boardsSchema, newInstance, settingsSchema } from "./schema";
 import { ADMIN_VIEW } from "./visibility";
 import { seenBy } from "./testing/access";
@@ -104,6 +104,23 @@ describe("a start board (#643)", () => {
     expect(homeBoard(boards, null, "infra")?.id).toBe("home");
     expect(homeBoard(boards, ADMIN_VIEW, "gone")?.id).toBe("home");
     expect(pickBoard(boards, "home", null, "infra")).toEqual({ kind: "home" });
+  });
+
+  // #1403: a member landed on "None of the cards on TV are shown to you."
+  it("falls back when nothing on the start board is theirs, and counts again once something is", () => {
+    const tile = (visibility: "members" | "admin") => ({ ...newInstance("integration", "tile"), visibility });
+    const tv = (visibility: "members" | "admin") => ({
+      ...site,
+      boards: boardsSchema.parse([{ id: "home", layout: { sections: [{ widget: "cal-public" }] } }, { id: "tv", layout: { sections: [{ widget: "tile" }] } }]),
+      widgets: [...widgets, tile(visibility)],
+    });
+    const sam = { account: { id: "sam", groups: [] }, isAdmin: false };
+    expect(startWorthOpening(tv("members"), seenBy(sam), "tv")).toBe("tv");
+    expect(startWorthOpening(tv("admin"), seenBy(sam), "tv")).toBeNull();
+    expect(startWorthOpening(tv("admin"), seenBy(ADMIN_VIEW), "tv")).toBe("tv");
+    expect(startWorthOpening(tv("members"), seenBy(sam), "gone")).toBeNull();
+    // The menu, which calls it Home and leaves the empty one out.
+    expect(navPages(tv("admin"), sam, seenBy(sam), "tv").boards.map((b) => [b.id, b.href])).toEqual([["home", "/"]]);
   });
 });
 
@@ -270,7 +287,7 @@ describe("a board whose cards are all for someone else (#1172)", () => {
     expect(menu(ADMIN_VIEW)).toEqual(["home", "household", "quiet"]);
   });
 
-  it("stays when it's their home, which / opens", () => {
-    expect(navPages(source, null, seenBy(null), "quiet").boards.map((b) => b.id)).toEqual(["home", "quiet"]);
+  it("stays when it's the site's first, which / opens", () => {
+    expect(navPages({ ...source, boards: [...source.boards].reverse() }, null, seenBy(null)).boards.map((b) => [b.id, b.href])).toContainEqual(["quiet", "/"]);
   });
 });

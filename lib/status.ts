@@ -101,13 +101,21 @@ export function isOutage(s: Pick<AppStatus, "up" | "maintenance">): boolean {
 }
 
 // A status keyed by the app id it belongs to.
-export type StatusResult = AppStatus & { id: string };
+// `checkedAt` is when it was checked, as apps are each at their own interval;
+// a push check has none, being worked out as it's asked for.
+export type StatusResult = AppStatus & { id: string; checkedAt?: number };
 
-// The /api/status payload. `checkedAt` is when the (cached) results were
-// produced, so clients can show an accurate "last checked" time.
+// The /api/status payload. `checkedAt` is when the oldest of the results came
+// in; `latestCheck` says when the newest did.
 // `nextCheckAt` is when the first of them is due again, for one who asks
 // before then (#1395); without it, none is on a schedule.
 export type StatusResponse = { checkedAt: number; nextCheckAt?: number; results: StatusResult[] };
+
+// When anything was last checked, for a page of them all: with the oldest, an
+// outage under a minute old was on a page "Checked 3m ago" (#1403).
+export function latestCheck(s: StatusResponse): number {
+  return Math.max(s.checkedAt, ...s.results.flatMap((r) => r.checkedAt ?? []));
+}
 
 // What asking again says, when the statuses are as they were (#1395): a
 // visitor's Refresh reads them again and starts no check.

@@ -95,8 +95,8 @@ describe("GET /api/status", () => {
     const body = await (await GET(request("/api/status", { session }))).json();
     expect(body.checkedAt).toBe(at);
     expect(body.results).toEqual([
-      { id: "public-app", up: false, status: 503, ms: 99 },
-      { id: "private-app", up: false, status: 503, ms: 99 },
+      { id: "public-app", up: false, status: 503, ms: 99, checkedAt: at },
+      { id: "private-app", up: false, status: 503, ms: 99, checkedAt: at },
     ]);
     expect(checkApp).not.toHaveBeenCalled();
   });
@@ -119,10 +119,10 @@ describe("GET /api/status", () => {
     ];
     publishChecks(round.map((result, i) => ({ result, at, signature: checkSignature(configured[i]) })), configured.map((a) => a.id));
     const seen = async (session?: string) => (await (await GET(request("/api/status", session ? { session } : {}))).json()).results;
-    expect(await seen(session)).toEqual(round);
-    const down = { id: "public-app", up: false, status: null, ms: 5000, answer: "Unreachable" };
+    expect(await seen(session)).toEqual(round.map((r) => ({ ...r, checkedAt: at })));
+    const down = { id: "public-app", up: false, status: null, ms: 5000, answer: "Unreachable", checkedAt: at };
     expect(await seen()).toEqual([down]);
-    expect(await seen(await memberSession("sam"))).toEqual([down, { id: "private-app", up: true, status: null, ms: 9, answer: "Working, at its own sign-in page" }]);
+    expect(await seen(await memberSession("sam"))).toEqual([down, { id: "private-app", up: true, status: null, ms: 9, answer: "Working, at its own sign-in page", checkedAt: at }]);
   });
 
   // #819: the wall and the Status page said what was down, not since when.
@@ -133,7 +133,7 @@ describe("GET /api/status", () => {
     const at = Date.now() - 60_000;
     pollerRound(at);
     const body = await (await GET(request("/api/status"))).json();
-    expect(body.results).toEqual([{ id: "public-app", up: false, status: null, ms: 99, answer: "Not working", downSince: went }]);
+    expect(body.results).toEqual([{ id: "public-app", up: false, status: null, ms: 99, answer: "Not working", downSince: went, checkedAt: at }]);
     recordResults([{ id: "public-app", up: true, status: 200, ms: 9 }], at);
   });
 
@@ -169,6 +169,10 @@ describe("GET /api/status", () => {
     const body = await (await GET(request("/api/status", { session }))).json();
     expect(checkApp).toHaveBeenCalledTimes(1);
     expect(body.results.map((r: { up: boolean }) => r.up)).toEqual([false, true]);
+    // Each with its own time (#1403).
+    const [polled, probed] = body.results.map((r: { checkedAt: number }) => r.checkedAt);
+    expect(polled).toBe(at);
+    expect(probed).toBeGreaterThan(at);
     expect(body.checkedAt).toBe(at);
   });
 

@@ -22,6 +22,7 @@ import { OWN_PREFS_COOKIE, readOwnPrefsCookie } from "@/lib/own-prefs-cookie";
 import { ownPrefsMark } from "@/lib/own-prefs-mark";
 import { readStoredPrefs, startBoardOf } from "@/lib/account-prefs";
 import { boardDefaultTheme, boardForPath } from "@/lib/board-theme";
+import { startWorthOpening } from "@/lib/nav";
 import { viewAsPath } from "@/lib/what-they-see";
 import { siteLookOf } from "@/components/prefs/siteLook";
 import { FONT_IDS } from "@/lib/fonts";
@@ -61,7 +62,7 @@ export default async function RootLayout({
   // The settings and, for the theming policy (#335), whether this is an
   // admin: admins are never limited, so the policy the page carries is the
   // effective one for this visitor.
-  const { config, isAdmin, viewer } = await readPublicConfig();
+  const { config, isAdmin, viewer, access } = await readPublicConfig();
   const settings = config.settings;
   const weather = settings.weather;
   const visitorTheming: VisitorTheming = isAdmin ? "all" : settings.visitorTheming;
@@ -88,7 +89,7 @@ export default async function RootLayout({
   const board =
     viewAs && as
       ? boardForPath(viewAs.path, as.config.boards, as.viewer, null)
-      : boardForPath(pathname, config.boards, viewer, await startBoardOf(viewer));
+      : boardForPath(pathname, config.boards, viewer, startWorthOpening(config, access, await startBoardOf(viewer)));
   const pinned = board?.theme ? boardDefaultTheme(settings.theme, board, gallery) : null;
 
   // Apply the effective theme before first paint — imperatively, so React never
@@ -127,7 +128,7 @@ export default async function RootLayout({
   // is the account's; a visitor's page puts back the visitor's own choices
   // if an account had been signed in here. A person's stored strings only
   // ever reach their own page, escaped like the defaults above.
-  const account = viewer && !viewer.token ? { id: viewer.account.id, name: viewer.account.name, mark: await ownPrefsMark(viewer.account.id) } : null;
+  const account = viewer && !viewer.token ? { id: viewer.account.id, name: viewer.account.name, mark: await ownPrefsMark(viewer.account.id), admin: isAdmin } : null;
   // A copy that couldn't be read (#654) isn't taken for none: the page
   // leaves this browser's alone and doesn't sync. With when each of its
   // keys last changed (#1055), so a change that waited here can tell it's

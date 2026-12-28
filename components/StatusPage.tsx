@@ -37,6 +37,7 @@ import {
   type LatencyWindows,
   forHousehold,
   inPlainWords,
+  latestCheck,
   CANT_CHECK_WORDS,
   WAITING_WORDS,
   uptimeWords,
@@ -130,7 +131,7 @@ export default function StatusPage({
         // As they're sent it already, but under View as, which asks as the
         // admin (#1183).
         setStatuses(new Map(data.results.map((d) => [d.id, isAdmin ? d : forHousehold(d)])));
-        setCheckedAt(data.checkedAt);
+        setCheckedAt(latestCheck(data));
         // What came of the checks and when the next is due. Not checkedAt: a
         // push check is read as it stands each time, so with one it's always
         // now.

@@ -61,7 +61,8 @@ export async function GET(request: NextRequest) {
       // Since when, for one that's down: what the history read gives the
       // same callers already (#819).
       const since = isOutage(r) ? currentOutageStart(a.id) : null;
-      const full = since !== null ? { ...r, downSince: since } : r;
+      const at = a.checkType === "push" ? null : (current.checkedAt.get(a.id) ?? current.probedAt);
+      const full = { ...r, ...(at !== null ? { checkedAt: at } : {}), ...(since !== null ? { downSince: since } : {}) };
       // The code and the reason are an admin's; anyone else gets words (#1183).
       return [viewer?.isAdmin ? full : forHousehold(full)];
     }),

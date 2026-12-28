@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import ReauthDialog from "./ReauthDialog";
-import { requestReauth } from "./reauth";
+import { refusedWords, requestReauth } from "./reauth";
+import { PrefsProvider } from "@/components/PrefsProvider";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
 // The "Confirm it's you" dialog for a session from a provider (#504): the
 // provider's button, the password only when the account has one, and the
@@ -136,5 +139,70 @@ describe("ReauthDialog with a passkey", () => {
     expect(screen.queryByRole("button", { name: "Confirm with a passkey" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     webAuthn.supported = true;
+  });
+});
+
+// #1403: a save refused with 401 opened "Your session ended" whoever they
+// were by then, and checked the founding admin's password.
+describe("ReauthDialog when a request is refused as signed out", () => {
+  // Who the browser turns out to be signed in as, and the page's dialog.
+  const page = (now: { id: string; role: string } | null, admin = true) => {
+    const asked = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) =>
+      url === "/api/account" ? Response.json(now ?? {}, { status: now ? 200 : 401 }) : url === "/api/login" ? Response.json({ ok: true }) : Response.json({ oidc: null })
+    );
+    vi.stubGlobal("fetch", asked);
+    const { unmount } = render(
+      <PrefsProvider
+        defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }}
+        weatherEnabled={false}
+        defaultTheme={{ mode: "dark", design: "glass", scene: "aurora", font: "jakarta", accentFrom: "#a5f3fc", accentTo: "#4ade80" }}
+        account={{ id: "sam", name: "Sam", admin }}
+      >
+        <ReauthDialog />
+      </PrefsProvider>
+    );
+    let settled!: Promise<boolean>;
+    act(() => void (settled = requestReauth(false, "signin")));
+    return { asked, settled, unmount };
+  };
+
+  it("says so to an admin made a member, with nothing to sign in with", async () => {
+    const { settled } = page({ id: "sam", role: "member" });
+    await screen.findByRole("dialog", { name: "You're no longer an admin" });
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(await settled).toBe(false);
+    // And beside what wasn't saved, where it said to sign in again.
+    expect(refusedWords()).toBe("You're no longer an admin, so this can't be saved.");
+  });
+
+  it("signs back in as the account the page is for, where nobody or someone else is signed in", async () => {
+    for (const now of [null, { id: "kim", role: "member" }]) {
+      const { asked, settled, unmount } = page(now);
+      await screen.findByRole("dialog", { name: "Your session ended" });
+      fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } });
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      expect(await settled).toBe(true);
+      const sent = asked.mock.calls.find(([url]) => url === "/api/login")?.[1]?.body;
+      expect(JSON.parse(String(sent))).toEqual({ username: "sam", password: "correct horse" });
+      expect(refusedWords()).toMatch(/^You've been signed out/);
+      unmount();
+    }
+  });
+
+  // A wrong two-factor code is a 401 too: it opened "Your session ended".
+  it("asks nothing of someone signed in as they were, whose answer says what was wrong", async () => {
+    for (const admin of [true, false]) {
+      const { settled, unmount } = page({ id: "sam", role: admin ? "admin" : "member" }, admin);
+      expect(await settled).toBe(false);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("lets go of what waits on it when it leaves the page", async () => {
+    const { settled, unmount } = page(null);
+    unmount();
+    expect(await settled).toBe(false);
   });
 });
