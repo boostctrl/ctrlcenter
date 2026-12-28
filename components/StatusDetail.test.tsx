@@ -182,6 +182,8 @@ describe("an outage still going on", () => {
         render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={isAdmin} />);
       const { unmount } = show(true);
       const link = await screen.findByRole("link", { name: "Post an incident" });
+      // Only a sign-in's answer has it (#1400).
+      expect(screen.queryByRole("link", { name: "Count that as up" })).toBeNull();
       expect(link.getAttribute("href")).toBe("/admin/announcements?add=incident");
       expect(link.closest("li")!.textContent).toContain("ongoing");
       unmount();

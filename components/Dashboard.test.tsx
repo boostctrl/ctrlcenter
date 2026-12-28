@@ -610,6 +610,31 @@ describe("Customize's banner, signed in", () => {
     expect(screen.queryByRole("group", { name: "Who sees your changes" })).toBeNull();
   });
 
+  // #1215: Escape did nothing, and Tab walked through a card that's hidden.
+  it("ends on Escape, and leaves a hidden card's Show as its only Tab stop", async () => {
+    const user = userEvent.setup();
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} account={{ id: "sam", name: "Sam" }}>
+        <EditModeProvider isAdmin={false}>
+          <CustomizeProvider>
+            <Menu />
+            <main>
+              <Dashboard boardId="home" isHome widgets={[{ id: "notes-1", type: "notes", span: 24, hidden: false }]} data={DATA} ownHome />
+            </main>
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    );
+    await choose(user, "Customize");
+    const card = () => screen.getByText("Be kind.").closest("[inert]");
+    expect(card()).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Hide House rules" }));
+    expect(card()).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Show House rules" }).closest("[inert]")).toBeNull();
+    escape();
+    expect(screen.queryByText("Customizing.")).toBeNull();
+  });
+
   it("points an admin to For everyone, and My board to My account (#1389's try-out)", async () => {
     const user = userEvent.setup();
     const { unmount } = mount();

@@ -42,6 +42,8 @@ describe("securityChecklist (#367)", () => {
     });
     // Every admin's own, not only the founding admin's (#1089).
     expect(row({ adminsWithoutTwoFactor: ["sam", "kim"] }, "totp").detail).toContain("Off for sam, kim:");
+    // "as each" of one admin made no sense (#1400).
+    expect(row({ adminsWithoutTwoFactor: ["admin"] }, "totp").detail).not.toContain("as each");
   });
 
   it("grades the admin password: stored, env-only, none", () => {

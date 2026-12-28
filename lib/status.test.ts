@@ -14,6 +14,7 @@ import {
   type StatusWords,
   summarize,
   matchesStatus,
+  downOnSignIn,
   passingOnGateway,
   gatewayWarning,
   formatBarLabel,
@@ -499,6 +500,19 @@ describe("formatSince", () => {
 });
 
 // #667: an "Any response" check that a reverse proxy's 502 or 504 kept green.
+// #1400: a 403 was down in red, with nothing leading to the choice that fits.
+describe("downOnSignIn", () => {
+  it("is an HTTP check down on a 401 or a 403, and nothing else", () => {
+    const http = { checkType: "http" };
+    expect(downOnSignIn(http, { up: false, status: 403 })).toBe(true);
+    expect(downOnSignIn({}, { up: false, status: 401 })).toBe(true);
+    expect(downOnSignIn(http, { up: true, status: 403 })).toBe(false);
+    expect(downOnSignIn(http, { up: false, status: 500 })).toBe(false);
+    expect(downOnSignIn({ checkType: "keyword" }, { up: false, status: 403 })).toBe(false);
+    expect(downOnSignIn(http, undefined)).toBe(false);
+  });
+});
+
 describe("passingOnGateway", () => {
   const anyHttp = { checkType: "http", expectStatus: "" };
   it("is an HTTP check on any response that got a 502 or 504", () => {

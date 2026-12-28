@@ -434,15 +434,16 @@ export default function Week({
                             <span
                               className={`min-w-0 [overflow-wrap:anywhere] text-ink-90 ${fit.long?.includes(`${i}:${from + n}`) ? "wall-wide:hyphens-auto" : "wall-wide:[overflow-wrap:normal]"} ${e.detail && lines === 1 ? "wall-tall:flex wall-tall:flex-1" : NAME_LINES[Math.min(lines, 3)]} ${lines === 1 ? "wall-wide:truncate" : ""}`}
                             >
-                              {/* On one line, it's the name that's cut, and
-                                  not what it is (#1248: "Salt and Signal,
-                                  physical re…"), in as few words as say
-                                  it: "digital release" left "Paper Har…".
-                                  A dot between them, as a cut leaves a gap
-                                  a comma can't follow. */}
+                              {/* On one line, what it is gives way first,
+                                  down to the room "S02E03" takes, and then
+                                  the name (#1400: "Rout… · maintenance").
+                                  In as few words as say it: "digital
+                                  release" left "Paper Har…" (#1248). A dot
+                                  between them, as a cut leaves a gap a
+                                  comma can't follow. */}
                               {e.detail && lines === 1 ? <span className="wall-tall:truncate">{e.summary}</span> : e.summary}
                               {e.detail && (
-                                <span className={`text-ink-60 ${lines === 1 ? "wall-tall:ml-[0.3em] wall-tall:max-w-[max(50%,7.2em)] wall-tall:shrink-0 wall-tall:truncate" : ""}`}>
+                                <span className={`text-ink-60 ${lines === 1 ? "wall-tall:ml-[0.3em] wall-tall:min-w-[4.5em] wall-tall:shrink-[99] wall-tall:truncate" : ""}`}>
                                   {lines === 1 ? " · " : ", "}
                                   {lines === 1 ? e.detail.replace("digital release", "digital") : e.detail}
                                 </span>

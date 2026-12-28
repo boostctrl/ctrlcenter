@@ -502,15 +502,6 @@ function Frame({
     };
     attempt();
   }, []);
-  const jumpTo = useCallback(
-    (href: string, card?: string) => {
-      if (!card) return;
-      if (href === window.location.pathname && !rereading) land(card);
-      else goingRef.current.card = { path: href, card };
-    },
-    [land, rereading, goingRef]
-  );
-  const onJump = useCallback((target: JumpTarget) => jumpTo(target.href, target.card), [jumpTo]);
   // A page followed from the list (#794): the keyboard goes to its heading,
   // where the page starts, as Skip to content takes it to the page. Left on
   // the link, the next Tab went on down the list, and Apps' New app was
@@ -532,6 +523,21 @@ function Frame({
     },
     [pathname, headingFocus, rereading, goingRef]
   );
+  const jumpTo = useCallback(
+    (href: string, card?: string) => {
+      // A page found by the search, or gone to from the site's menu, as one
+      // followed from the list (#1400): the first Tab went to the search.
+      // Not one opened on something (?edit=), which takes the keyboard.
+      if (!card) {
+        if (!href.includes("?")) onFollow(href);
+        return;
+      }
+      if (href === window.location.pathname && !rereading) land(card);
+      else goingRef.current.card = { path: href, card };
+    },
+    [land, rereading, goingRef, onFollow]
+  );
+  const onJump = useCallback((target: JumpTarget) => jumpTo(target.href, target.card), [jumpTo]);
   useEffect(() => {
     const want = goingRef.current.heading;
     // Not left yet: this is the frame put up anew.
@@ -569,7 +575,7 @@ function Frame({
       const away = to.pathname !== window.location.pathname || to.search !== window.location.search;
       if (away && guard && !guard(to.pathname + to.search)) return false;
       if (openAgain(href)) return false;
-      jumpTo(to.pathname, card);
+      jumpTo(card ? to.pathname : to.pathname + to.search + to.hash, card);
       return true;
     },
     [leaveGuardRef, jumpTo]

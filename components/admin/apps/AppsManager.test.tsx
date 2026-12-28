@@ -441,12 +441,12 @@ describe("Apps: adding (#585)", () => {
     expect(document.activeElement).toBe(within(editor).getByLabelText("Name"));
     await user.type(within(editor).getByLabelText("Name"), "Jellyfin");
     await user.type(within(editor).getByLabelText(/^URL/), "jf.lan:8096");
-    // Nothing is stored until Add.
+    // Nothing is stored until Add; the icon its name has is only looked up.
     await new Promise((r) => setTimeout(r, 800));
-    expect(sent).toHaveLength(0);
+    expect(sent.filter((r) => r.url !== "/api/setup/icons")).toHaveLength(0);
     await user.click(within(editor).getByRole("button", { name: "Add app" }));
     await screen.findByText("Application added");
-    expect(sent[0]).toMatchObject({ url: "/api/apps", method: "POST", body: { name: "Jellyfin", url: "http://jf.lan:8096" } });
+    expect(sent.find((r) => r.url === "/api/apps")).toMatchObject({ method: "POST", body: { name: "Jellyfin", url: "http://jf.lan:8096" } });
     expect(screen.queryByRole("region", { name: "New app" })).toBeNull();
     // The rows above it haven't moved, and it is last.
     expect(rowNames()).toEqual(["Plex", "NAS", "Wiki", "Jellyfin"]);

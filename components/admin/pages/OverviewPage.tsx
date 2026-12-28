@@ -1,5 +1,6 @@
 "use client";
 
+import SetupSkipped from "../SetupSkipped";
 import type { AppVersion } from "@/lib/version";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -228,6 +229,7 @@ export default function OverviewPage({
         )
       }
     >
+      <SetupSkipped />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-3.5">
         {stats.map((s) => (
           <Stat key={s.id} stat={s} />

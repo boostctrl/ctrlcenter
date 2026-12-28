@@ -223,7 +223,7 @@ function Flow({
   if (at === "pins") {
     return frame(
       "Pin what you use",
-      "Your favorites show in each board's Favorites card. Pin the apps you open most; you can reorder them later on My account.",
+      "The apps you open most, together on your dashboard under Favorites. You can change and reorder them later on My account.",
       <Pins apps={apps} />,
       onward(apps.some((a) => favorites.includes(a.id)))
     );

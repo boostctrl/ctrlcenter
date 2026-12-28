@@ -23,6 +23,7 @@ import {
   changedBars,
 } from "./StatusTimeline";
 import {
+  downOnSignIn,
   isOutage,  formatBarLabel,
   countsFrom,
   CHECK_TYPES,
@@ -429,6 +430,14 @@ export default function StatusDetail({
           >
             {liveDetail}
           </p>
+          {isAdmin && downOnSignIn({ checkType: check.type }, live) && (
+            <p className="mt-0.5 text-sm text-ink-60">
+              It answers, and asks for a sign-in.{" "}
+              <Link href={`/admin/apps?edit=${encodeURIComponent(app.id)}&section=monitoring`} className="underline underline-offset-2 hover:text-ink-90">
+                Count that as up
+              </Link>
+            </p>
+          )}
           {/* Under the state on a phone, which it squeezed into a narrow
               column beside it (#771). */}
           {checkedAt !== null && (

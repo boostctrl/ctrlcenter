@@ -67,7 +67,7 @@ describe("an app card's status", () => {
       // Never by color alone: the word is on the card, or the dot is hollow.
       expect(screen.queryAllByText("Down"), style).toHaveLength(style === "dot" ? 0 : 1);
       // What the dot says under a pointer, the card does.
-      expect(card().getAttribute("title"), style).toBe(style === "dot" ? null : "Not responding · Timed out after 5s");
+      expect(card().getAttribute("title"), style).toBe("Not responding · Timed out after 5s");
       unmount();
     }
   });

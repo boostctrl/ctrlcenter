@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import IconField from "./IconField";
 
 vi.mock("@/components/PrefsProvider", () => ({ useLookPrefs: () => ({ surfaceIsLight: false }) }));
@@ -38,5 +38,20 @@ describe("IconField", () => {
     expect(screen.getByRole("status").textContent).toBe("");
     rerender(<IconField value="" onChange={() => {}} name="Plex" />);
     expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  // #1400: renamed from "Cloud" to "Nextcloud", an app kept its letter.
+  it("offers the icon a new name has, and not over one that's chosen", async () => {
+    const asked = vi.fn(async (url: string) => Response.json(url === "/api/setup/icons" ? { icons: ["nextcloud"] } : {}));
+    vi.stubGlobal("fetch", asked);
+    const picked: string[] = [];
+    const field = (value: string, name: string) => <IconField value={value} onChange={(v) => picked.push(v)} name={name} />;
+    const { rerender } = render(field("", "Cloud"));
+    rerender(field("", "Nextcloud"));
+    const use = await screen.findByRole("button", { name: "Use Nextcloud's icon" });
+    fireEvent.click(use);
+    expect(picked).toEqual(["nextcloud"]);
+    rerender(field("plex", "Nextcloud"));
+    expect(screen.queryByRole("button", { name: "Use Nextcloud's icon" })).toBeNull();
   });
 });

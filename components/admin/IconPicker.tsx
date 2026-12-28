@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@/components/Icon";
-import { fetchIconSlugs } from "@/lib/icons";
+import { fetchIconSlugs, OWN_ICON } from "@/lib/icons";
 import { useConfirm } from "./Confirm";
 import { useFocusTrap } from "./useFocusTrap";
 import { controlClasses } from "./ui";
@@ -42,7 +42,6 @@ export function uploadedIconLabels(names: readonly string[]): Record<string, str
 }
 
 // CtrlCenter's own logo, and the words that find it.
-const OWN_ICON = "/icon.svg";
 const OWN_ICON_WORDS = ["ctrlcenter", "ctrl", "control", "dashboard"];
 
 // A grid of icons, one Tab stop for the lot (#795): the arrow keys move

@@ -8,6 +8,7 @@
 // (settings.setupStep), so a reload or a sign-out resumes there (#681).
 // Finishing or skipping records settings.setupComplete and the setup never
 // shows again.
+import { noteSkipped } from "./SetupSkipped";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { Settings } from "@/lib/schema";
@@ -64,6 +65,28 @@ type StepProps = {
   onImport: () => void;
 };
 
+// How this tab's steps were left, kept for a reload.
+const LEFT_KEY = "ctrlcenter:setup-left";
+
+function readLeft(): Record<number, "done" | "skipped"> | null {
+  try {
+    const kept: unknown = JSON.parse(window.sessionStorage.getItem(LEFT_KEY) ?? "null");
+    if (!kept || typeof kept !== "object") return null;
+    return Object.fromEntries(Object.entries(kept).filter(([, how]) => how === "done" || how === "skipped"));
+  } catch {
+    return null;
+  }
+}
+
+function keepLeft(left: Record<number, "done" | "skipped"> | null) {
+  try {
+    if (left) window.sessionStorage.setItem(LEFT_KEY, JSON.stringify(left));
+    else window.sessionStorage.removeItem(LEFT_KEY);
+  } catch {
+    // Blocked storage: the list says neither after a reload.
+  }
+}
+
 // The importer's card, on the Backup page.
 const IMPORTER = `${adminPage("backup").href}#${settingsCardId("Bring in from another dashboard")}`;
 
@@ -106,11 +129,24 @@ export default function SetupWizard({
     headingRef.current?.focus();
   }, [step]);
 
+  // The list's words outlast a reload in this tab (#1400).
+  useEffect(() => {
+    const kept = readLeft();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of browser storage after mount
+    if (kept) setLeft((was) => ({ ...kept, ...was }));
+  }, []);
+  useEffect(() => {
+    if (Object.keys(left).length > 0) keepLeft(left);
+  }, [left]);
+
   async function finish(to: string) {
     setSaving(true);
     setError(null);
     try {
       await saveSettingsPatch({ setupComplete: true }, { fallback: "Couldn't finish the setup" });
+      keepLeft(null);
+      // Skipped whole, the Overview offers the way back (#1400).
+      if (to === ADMIN_HOME) noteSkipped(reached.current ?? 0);
       router.push(to);
       router.refresh();
     } catch (e) {

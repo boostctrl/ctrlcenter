@@ -39,6 +39,9 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
   // The night's lift of the paler text, and the line that says why it's
   // dim: from the dimming's start until it has faded out in the morning.
   const [lifted, setLifted] = useState(false);
+  // Dim now, for the line that says so, and whether it was from the start.
+  const [dimmed, setDimmed] = useState(false);
+  const [atOnce, setAtOnce] = useState(false);
 
   // What was late is asked for again soon, and less soon each time it's
   // still missing, up to the ordinary ten minutes.
@@ -121,12 +124,21 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
   useEffect(() => {
     let up = false;
     let fading: ReturnType<typeof setTimeout> | undefined;
+    let dimming: ReturnType<typeof setTimeout> | undefined;
+    let first = true;
     const tick = () => {
       const dark = isNight(new Date().getHours());
       setNight(dark);
       if (dark) {
         clearTimeout(fading);
         fading = undefined;
+        // Opened at night, it's dim at once; as night comes, the line waits
+        // until the dimming has faded in (#1400: it stood over a screen that
+        // wasn't dim yet).
+        if (first) {
+          setAtOnce(true);
+          setDimmed(true);
+        } else if (!up) dimming = setTimeout(() => setDimmed(true), DIM_FADE_MS);
         up = true;
         setLifted(true);
       } else if (up && fading === undefined) {
@@ -134,8 +146,12 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
           up = false;
           fading = undefined;
           setLifted(false);
+          setDimmed(false);
         }, DIM_FADE_MS);
+        clearTimeout(dimming);
+        setAtOnce(false);
       }
+      first = false;
     };
     tick();
     const clock = setInterval(tick, 60_000);
@@ -144,6 +160,7 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
       clearInterval(clock);
       clearInterval(drift);
       clearTimeout(fading);
+      clearTimeout(dimming);
     };
   }, []);
   const [dx, dy] = driftAt(step);
@@ -214,7 +231,7 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
             margin every board keeps, drifting with the rest (#819). The
             dimming is for the eye alone, and so is this: outside the
             page's landmarks, it isn't read out. */}
-        {lifted && (
+        {dimmed && (
           <p
             aria-hidden
             data-kiosk-night
@@ -230,7 +247,7 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
         aria-hidden
         data-kiosk-dim
         className="pointer-events-none fixed inset-0 z-40 bg-black"
-        style={{ opacity: night ? 0.35 : 0, transition: `opacity ${DIM_FADE_MS}ms ease` }}
+        style={{ opacity: night ? 0.35 : 0, transition: atOnce ? "none" : `opacity ${DIM_FADE_MS}ms ease` }}
       />
       {/* One way out for a keyboard and a screen reader, the first corner;
           every corner for a finger and a mouse (#819: four buttons of the

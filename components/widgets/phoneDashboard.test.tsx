@@ -201,7 +201,7 @@ describe("the dashboard on a phone (#642)", () => {
   });
 
   // #1221: "Tools 3 apps" gave no sign that the NAS in it was down.
-  it("says when an app in a folded group is down, or in maintenance, and not once it's open", async () => {
+  it("says when an app in a folded group is down, or in maintenance, open or not (#1400)", async () => {
     const user = userEvent.setup();
     const asked = vi.spyOn(globalThis, "fetch");
     const answer = (results: object[]) => asked.mockImplementation(async () => Response.json({ checkedAt: Date.now(), results }));
@@ -220,7 +220,7 @@ describe("the dashboard on a phone (#642)", () => {
       const one = show();
       await waitFor(() => expect(said()).toBe("Tools3 apps · 1 down"));
       await user.click(screen.getByRole("button", { name: /^Tools/ }));
-      expect(said()).toBe("Tools3 apps");
+      expect(said()).toBe("Tools3 apps · 1 down");
       one.unmount();
 
       answer([{ ...plex, up: false }, { ...nas, maintenance: true }]);

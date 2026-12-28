@@ -10,7 +10,7 @@ import type { PublicApp } from "@/lib/widgets/public";
 // with Customize beside the title, which puts a pin on every app (#633).
 // There even before anything is pinned, since that is where pinning starts.
 export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[]; showTitle: boolean }) {
-  const { locked } = useCustomize();
+  const { on, locked } = useCustomize();
   const Heading = useInSection() ? "h3" : "h2";
   return (
     <div className="off-phone:hidden">
@@ -20,7 +20,7 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[];
       </div>
       {apps.length === 0 ? (
         <p className="on-page text-sm text-ink-60">{/* In a read-only View as, as long as what they read (#1206). */}
-          No favorites pinned. {locked ? "They're asked to press Customize, then the star on an app." : "Press Customize, then the star on an app."}</p>
+          No favorites pinned. {locked ? "They're asked to press Customize, then the star on an app." : on ? "Press the star on an app." : "Press Customize, then the star on an app."}</p>
       ) : (
         <ul className="grid grid-cols-4 gap-1">
           {apps.map((app) => (

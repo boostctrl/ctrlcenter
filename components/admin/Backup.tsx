@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { downloadJson } from "@/lib/download";
 import { Button, Card, Hint } from "./ui";
 import { useToast } from "./Toast";
@@ -21,6 +21,12 @@ export function backupName(at: Date, timeZone?: string): string {
   return `ctrlcenter-config-${day}.json`;
 }
 
+// What an import brought, for the page that comes back after it (#1400): the
+// word before the reload was gone within a second.
+const IMPORTED_KEY = "ctrlcenter:config-imported";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 // Export and import of the whole configuration, on a page of their own
 // (#584); they were two buttons in the old portal's header, the export
 // behind a dialog. A backup leaves secrets out unless asked (#366), and an
@@ -32,6 +38,16 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
   const confirm = useConfirm();
   const [exportSecrets, setExportSecrets] = useState(false);
   const [exporting, setExporting] = useState(false);
+  useEffect(() => {
+    try {
+      const said = window.sessionStorage.getItem(IMPORTED_KEY);
+      if (!said) return;
+      window.sessionStorage.removeItem(IMPORTED_KEY);
+      toast(said);
+    } catch {
+      // Blocked storage: the word before the reload was all.
+    }
+  }, [toast]);
 
   async function handleExport(e: FormEvent) {
     e.preventDefault();
@@ -80,7 +96,6 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
     const bookmarkCount = Array.isArray(c.bookmarks) ? c.bookmarks.length : 0;
     const settings = (c.settings ?? {}) as Record<string, unknown>;
     const title = typeof settings.title === "string" ? settings.title.trim() : "";
-    const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
     const titleClause = title ? ` and sets the title to “${title}”` : "";
     const noteCount = Array.isArray(c.outageNotes) ? c.outageNotes.length : 0;
     const notesClause = noteCount > 0 ? ` It also brings back ${plural(noteCount, "incident note")}.` : "";
@@ -116,6 +131,14 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
         return;
       }
       toast("Config imported — reloading…");
+      try {
+        window.sessionStorage.setItem(
+          IMPORTED_KEY,
+          `Imported ${file.name}: ${plural(appCount, "app")}, ${plural(bookmarkCount, "bookmark")} and the rest of its configuration. What was here before is in config.yaml.bak.`
+        );
+      } catch {
+        // As above.
+      }
       setTimeout(() => window.location.reload(), 700);
     } catch {
       // Read already, so it's the way there that failed.

@@ -110,6 +110,7 @@ function PasswordForm({
   // The password checked out and the server is asking for the second factor
   // (#198): swap the form to the code step, keeping the password to resend.
   const [needCode, setNeedCode] = useState(false);
+  const codeRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // Signing in with a passkey (#537): a button, and the browser's own
@@ -198,6 +199,7 @@ function PasswordForm({
         // surface an error once the admin has actually submitted a code.
         setNeedCode(true);
         setError(code.trim() === "" ? null : data?.error || "Invalid code");
+        retype(codeRef);
         return;
       }
       setError(data?.error || "Incorrect password");
@@ -285,6 +287,7 @@ function PasswordForm({
             // Its own key (#764): unkeyed, it would take over the password
             // field's input in place, and autoFocus only works on a new one.
             key="code"
+            ref={codeRef}
             label="Authentication code"
             autoFocus
             required
@@ -337,6 +340,14 @@ function PasswordForm({
   );
 }
 
+// After a wrong code the cursor is back in its field, with the code selected
+// (#1400): the next one typed takes its place, and a recovery code with a
+// slip in it can still be put right.
+function retype(field: { current: HTMLInputElement | null }) {
+  field.current?.focus();
+  field.current?.select();
+}
+
 // The second step of a provider sign-in (#504): the provider vouched for
 // who it is, and the account's own authenticator code (or a recovery code)
 // finishes it. In a popup, the page that opened it is told and the popup
@@ -346,6 +357,7 @@ function ProviderCodeForm({ fallback }: { fallback: string }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
+  const codeRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
@@ -362,6 +374,7 @@ function ProviderCodeForm({ fallback }: { fallback: string }) {
       if (!res.ok) {
         setExpired(data?.expired === true);
         setError(data?.error || "Invalid code");
+        retype(codeRef);
         return;
       }
       if (data?.popup) {
@@ -391,6 +404,7 @@ function ProviderCodeForm({ fallback }: { fallback: string }) {
         from your authenticator app, or a recovery code.
       </p>
       <TextField
+        ref={codeRef}
         label="Authentication code"
         autoFocus
         required

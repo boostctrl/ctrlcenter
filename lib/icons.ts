@@ -13,6 +13,9 @@
 // online activity.
 const ICON_PROXY_BASE = "/api/icons/cdn";
 
+// CtrlCenter's own icon, which it serves itself.
+export const OWN_ICON = "/icon.svg";
+
 // Lightweight index of every available icon slug (the repo's tree.json lists
 // the svg filenames). Fetched once and cached for the admin icon browser.
 const ICON_TREE_URL =

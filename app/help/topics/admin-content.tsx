@@ -15,7 +15,9 @@ export function AdminPortal() {
           your first apps, status checks and alerts, a second factor to
           protect the portal, and a theme. Skip any step you like, or the
           lot with <strong>Skip setup</strong>, which opens the Overview;
-          everything it sets is in the admin afterwards. Until it is
+          everything it sets is in the admin afterwards, and{" "}
+          <strong>Go back to setup</strong> there takes you back, in the
+          browser you skipped it in. Until it is
           finished or skipped, the admin opens on the setup again, at the
           furthest step it reached, and your home page shows you a line
           saying so, with <strong>Continue setup</strong> (or{" "}

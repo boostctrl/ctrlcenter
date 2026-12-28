@@ -171,8 +171,9 @@ describe("the Overview (#591)", () => {
         level: "bad",
         title: "Nginx Proxy Manager needs attention",
         detail: "A certificate has expired, and 2 proxy hosts are offline.",
-        action: "Open Integrations",
-        href: "/admin/integrations?show=problems",
+        // Its own page, as an app's or a channel's (#1400).
+        action: "Open integration",
+        href: "/admin/integrations/npm",
       }),
     ]);
     expect(o.stats[1]).toMatchObject({
@@ -181,6 +182,13 @@ describe("the Overview (#591)", () => {
       level: "bad",
     });
     expect(o.badges.integrations).toEqual({ text: "1 problem", level: "bad" });
+  });
+
+  it("leads a lighter one, which has no page, to the deck's problems", () => {
+    const o = buildOverview(
+      facts({ integrations: [{ id: "scrutiny", label: "Scrutiny", error: null, lite: true, trouble: [{ tone: "down", message: "1 drive failed" }] }] })
+    );
+    expect(o.attention[0]).toMatchObject({ action: "Open Integrations", href: "/admin/integrations?show=problems" });
   });
 
   it("puts every reason in one row, and an amber-only one as worth a look", () => {

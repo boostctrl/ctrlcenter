@@ -1,3 +1,4 @@
+import { OWN_ICON } from "./icons";
 import { SERVICE_META, serviceOfImage, type ServiceId } from "./services/ids";
 
 // Services found on the admin's servers (#542): the TrueNAS app list, and
@@ -215,10 +216,11 @@ export function imageNames(image: string): string[] {
 }
 
 // The first of the names the icon set has an icon for, or "".
+// CtrlCenter's own isn't in the set, and is served from here (#1400).
 export function guessIcon(names: string[], index: IconIndex | null): string {
-  if (!index) return "";
   for (const n of names) {
-    const hit = index.get(squash(n));
+    const name = squash(n);
+    const hit = name === "ctrlcenter" ? OWN_ICON : index?.get(name);
     if (hit) return hit;
   }
   return "";

@@ -99,6 +99,8 @@ describe("icons", () => {
     expect(guessIcon(["Surfshark VPN"], icons)).toBe("surfshark");
     expect(guessIcon(["nothing", "immich"], icons)).toBe("immich");
     expect(guessIcon(["immich"], null)).toBe("");
+    // CtrlCenter's own, which the set doesn't have (#1400).
+    expect(guessIcon(["CtrlCenter"], null)).toBe("/icon.svg");
   });
 
   // #759: cloud.home.lan, named Cloud, got Alibaba Cloud's logo by its

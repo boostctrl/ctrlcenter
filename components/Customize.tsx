@@ -12,6 +12,7 @@ import { useEditMode } from "./EditMode";
 import { dropEditorSession } from "./editorSession";
 import { FoldedApps, useFoldedApps } from "./FoldedApps";
 import { focusLost, focusSiteMenu, handFocus } from "./handFocus";
+import { useEscapeAround } from "./useEscapeAround";
 import type { Openers } from "@/lib/visibility";
 import type { PublicApp } from "@/lib/widgets/public";
 
@@ -298,12 +299,21 @@ export function CustomizeBanner({ cards = false, who = EVERYONE, onMyBoard = fal
             )}
           </span>
         </span>
+        <EndOnEscape end={() => set(false)} />
         <button type="button" onClick={() => set(false)} className="btn-accent min-h-11 shrink-0 rounded-[var(--control-radius)] px-4 font-bold">
           Done
         </button>
       </div>
     </div>
   );
+}
+
+// Escape ends Customize as its Done does (#1215), from anywhere on the page
+// but what answers Escape itself: there while Customize is on.
+const NOWHERE = { current: null };
+function EndOnEscape({ end }: { end: () => void }) {
+  useEscapeAround(NOWHERE, end);
+  return null;
 }
 
 // A section that folds on a phone (#642): its title is a button there,
@@ -334,8 +344,9 @@ export function PhoneFold({
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const id = useId();
-  const troubled = useFoldedApps(apps);
-  const said = open ? [] : troubled;
+  // Open too (#1400): a phone's tile marks one that's down with a dot or a
+  // ring, and opening the group took the words away.
+  const said = useFoldedApps(apps);
   return (
     <>
       {/* Folded, no room is kept for the content under it, and the next

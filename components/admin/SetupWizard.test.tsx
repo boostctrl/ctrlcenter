@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { default: SetupWizard } = await import("./SetupWizard");
+const { default: SetupSkipped } = await import("./SetupSkipped");
 
 const settings = configSchema.parse({}).settings;
 
@@ -22,7 +23,11 @@ const Page = ({ children }: { children: ReactNode }) => (
 );
 
 describe("SetupWizard", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+  });
 
   // #464: a retry after one add failed added the earlier apps again.
   it("retries the Apps step without adding the earlier apps twice", async () => {
@@ -375,6 +380,20 @@ describe("SetupWizard", () => {
     expect(screen.getAllByRole("listitem")[1].textContent).toBe("Your first apps (done)");
   });
 
+  // #1400: after a reload, a finished step no longer read "(done)".
+  it("still says how each step was left after a reload, and forgets once setup is over", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const first = render(<SetupWizard settings={{ ...settings, setupStep: 1 }} packs={[]} twoFactorEnabled={false} />, { wrapper: Page });
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    await screen.findByText("Step 3 of 5");
+    first.unmount();
+    render(<SetupWizard settings={{ ...settings, setupStep: 2 }} packs={[]} twoFactorEnabled={false} />, { wrapper: Page });
+    expect(screen.getAllByRole("listitem")[1].textContent).toBe("Your first apps (done)");
+    await user.click(screen.getByRole("button", { name: "Skip setup" }));
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
   // A step passed on an earlier visit isn't known to be either.
   it("says neither of a step passed before the setup was resumed", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
@@ -408,6 +427,32 @@ describe("SetupWizard", () => {
     render(<SetupWizard settings={settings} packs={[]} twoFactorEnabled={false} />, { wrapper: Page });
     await user.click(screen.getByRole("button", { name: "Skip setup" }));
     expect(push).toHaveBeenLastCalledWith("/admin");
+  });
+
+  // #1400: skipped by mistake, only config.yaml brought it back.
+  it("offers the way back from the Overview, at the step it was left", async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.body) sent.push(JSON.parse(String(init.body)));
+        return Response.json({});
+      })
+    );
+    const none = render(<SetupSkipped />, { wrapper: Page });
+    expect(screen.queryByRole("region", { name: "Setup skipped" })).toBeNull();
+    none.unmount();
+    const setup = render(<SetupWizard settings={{ ...settings, setupStep: 3 }} packs={[]} twoFactorEnabled={false} />, { wrapper: Page });
+    await user.click(screen.getByRole("button", { name: "Skip setup" }));
+    setup.unmount();
+    const note = render(<SetupSkipped />, { wrapper: Page });
+    await user.click(screen.getByRole("button", { name: "Go back to setup" }));
+    expect(sent.at(-1)).toEqual({ setupComplete: false, setupStep: 3 });
+    expect(push).toHaveBeenLastCalledWith("/admin/setup");
+    note.unmount();
+    render(<SetupSkipped />, { wrapper: Page });
+    expect(screen.queryByRole("region", { name: "Setup skipped" })).toBeNull();
   });
 
   // #740: someone moving from another dashboard finds the importer from the

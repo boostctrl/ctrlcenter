@@ -84,6 +84,26 @@ describe("LoginForm", () => {
     }
   });
 
+  // #1400: the cursor left the field, and the wrong digits stayed.
+  it("selects a wrong code, for the next to take its place", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ totpRequired: true, error: "Invalid code" }, { status: 401 })));
+    try {
+      render(<LoginForm passwordConfigured singleAccount />);
+      fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "pw" } });
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      const code = (await screen.findByLabelText("Authentication code")) as HTMLInputElement;
+      fireEvent.change(code, { target: { value: "123456" } });
+      const send = code.closest("form")!.querySelector<HTMLButtonElement>("button[type=submit]")!;
+      send.focus();
+      fireEvent.click(send);
+      await screen.findByText("Invalid code");
+      expect(document.activeElement).toBe(code);
+      expect([code.selectionStart, code.selectionEnd]).toEqual([0, 6]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("says so and lets the form be sent again when the server can't be reached (#462)", async () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     vi.stubGlobal("fetch", fetchMock);

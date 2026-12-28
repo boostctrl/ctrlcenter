@@ -1152,7 +1152,8 @@ export default function Dashboard({
         return (
           <div key={widget.id} className={`${cellClass} flex flex-col gap-2`} style={place} {...space} suppressHydrationWarning>
             <CardHide id={widget.id} name={data.names[widget.id] ?? labelFor(widget)} />
-            <Cell className={`${cardClass} ${cardHidden(widget) ? "opacity-50" : ""}`} style={heightStyle}>
+            {/* Hidden, only its Show is a stop for Tab (#1215). */}
+            <Cell className={`${cardClass} ${cardHidden(widget) ? "opacity-50" : ""}`} style={heightStyle} inert={cardHidden(widget)}>
               {content}
             </Cell>
           </div>

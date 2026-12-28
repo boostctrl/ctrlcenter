@@ -84,4 +84,22 @@ describe("Backup", () => {
     await user.upload(screen.getByLabelText("Import configuration file"), new File([JSON.stringify({ apps: [] })], "c.json", { type: "application/json" }));
     expect((await screen.findByRole("alertdialog")).textContent).toContain("as config.yaml.bak, in place of any copy kept there before");
   });
+
+  // #1400: "Config imported" was gone within a second, and the page that
+  // came back said nothing.
+  it("says what an import brought, once, on the page that comes back", async () => {
+    window.sessionStorage.setItem("ctrlcenter:config-imported", "Imported c.json: 2 apps");
+    const page = (
+      <ToastProvider>
+        <ConfirmProvider>
+          <Backup />
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+    render(page).unmount();
+    expect(window.sessionStorage.length).toBe(0);
+    window.sessionStorage.setItem("ctrlcenter:config-imported", "Imported c.json: 2 apps");
+    render(page);
+    await screen.findByText("Imported c.json: 2 apps");
+  });
 });

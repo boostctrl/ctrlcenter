@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useState, type ReactNode } from "react";
 import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type Group } from "@/lib/schema";
 import { alertDelay, delayWords, failuresNeeded } from "@/lib/alert-delay";
-import { countsFrom, CHECK_TYPES, DNS_PROBE_NAME, dnsNameProblem, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
+import { countsFrom, CHECK_TYPES, DNS_PROBE_NAME, dnsNameProblem, downOnSignIn, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
 import { DOCS_PLACES } from "@/lib/docs-site";
 import { DNS_REASONS, PING_REASONS, PORT_REFUSED } from "@/lib/check-failure";
 import { ChipGroup } from "@/components/ChipGroup";
@@ -533,7 +533,9 @@ export function AppMonitoring({
                     ? `Its last check got HTTP ${status!.status} from a proxy, which counts as up here, though the app behind the proxy isn't responding. Choose 2xx & 3xx to count this as down.`
                     : "Any reachable host counts as up, even a 4xx or 5xx, such as a proxy's 502 for an app that has stopped."
                   : d.upMode === "ok"
-                    ? "Up on a success or a redirect (2xx or 3xx)."
+                    ? downOnSignIn(d, status)
+                      ? `Its last check got HTTP ${status!.status}, which an app behind a sign-in answers. Choose 2xx & 3xx + sign-in to count that as up.`
+                      : "Up on a success or a redirect (2xx or 3xx)."
                     : d.upMode === "signin"
                       ? "Up on a success, a redirect, or a sign-in page (401 or 403): for an app behind a login or a proxy's access list."
                       : "Up only when the response code is in these codes or ranges, e.g. 200-299, 401."}

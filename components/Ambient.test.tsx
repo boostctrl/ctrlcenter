@@ -594,7 +594,8 @@ describe("Ambient: the week as seven days (#847)", () => {
       const film = { ...at("2026-12-05T21:00:00Z", "Salt and Signal"), detail: "on disc" };
       render(<Ambient data={data({ events: [...events.slice(0, 2), film], countdowns: [] })} apps={APPS} />);
       expect(screen.getByText("Salt and Signal").className.split(" ")).toContain("wall-tall:truncate");
-      expect(screen.getByText("· on disc").className.split(" ")).toContain("wall-tall:shrink-0");
+      // #1400: what it is gives way before the name does.
+      expect(screen.getByText("· on disc").className.split(" ")).toContain("wall-tall:shrink-[99]");
       expect(screen.getByText("Salt and Signal").parentElement!.className.split(" ")).not.toContain("wall-tall:truncate");
     } finally {
       scroll.mockRestore();

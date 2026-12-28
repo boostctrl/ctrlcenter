@@ -187,6 +187,12 @@ export function passingOnGateway(
   );
 }
 
+// An HTTP check down on a sign-in page's answer (401 or 403): the app is there,
+// and "2xx & 3xx + sign-in" counts it as up (#1400).
+export function downOnSignIn(app: { checkType?: string }, s: Pick<AppStatus, "up" | "status"> | null | undefined): boolean {
+  return s?.up === false && (app.checkType ?? "http") === "http" && (s.status === 401 || s.status === 403);
+}
+
 // The warning's words: shown on the status page and in the alert, so they say
 // what a visitor can follow and nothing about settings.
 export const gatewayWarning = (code: number): string => `Its proxy answered HTTP ${code}: the app behind it isn't responding`;

@@ -160,7 +160,7 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
           id: "totp",
           level: "bad",
           title: "Two-factor authentication",
-          detail: `Off for ${list(without)}: a password alone signs in as ${without.length === 1 ? "that admin" : "each of them"}. Turn it on under My account → Sign-in, as each, before exposing the portal.`,
+          detail: `Off for ${list(without)}: a password alone signs in as ${without.length === 1 ? "that admin" : "each of them"}. Turn it on under My account → Sign-in${without.length === 1 ? "" : ", signed in as each of them,"} before exposing the portal.`,
         }
   );
 

@@ -221,6 +221,23 @@ describe("the kiosk (#548)", () => {
     expect(screen.queryByText("Dimmed for the night")).toBeNull();
   });
 
+  // #1400: the line stood for minutes over a screen that wasn't dim yet.
+  it("says it's dimmed once it is, and is dim at once when opened at night", () => {
+    vi.setSystemTime(new Date(2026, 11, 17, 21, 59, 30));
+    const { unmount } = render(<Kiosk exit="/">board</Kiosk>);
+    act(() => void vi.advanceTimersByTime(60_000));
+    const dim = () => document.querySelector<HTMLElement>("[data-kiosk-dim]")!;
+    expect(dim().style.opacity).toBe("0.35");
+    expect(dim().style.transition).toContain(`${DIM_FADE_MS}ms`);
+    expect(screen.queryByText("Dimmed for the night")).toBeNull();
+    act(() => void vi.advanceTimersByTime(DIM_FADE_MS));
+    expect(screen.getByText("Dimmed for the night")).toBeTruthy();
+    unmount();
+    render(<Kiosk exit="/">board</Kiosk>);
+    expect(dim().style.transition).toBe("none");
+    expect(screen.getByText("Dimmed for the night")).toBeTruthy();
+  });
+
   it("lifts the text as the dimming starts at night, and keeps it if night comes back while it fades", () => {
     vi.setSystemTime(new Date(2026, 11, 17, 21, 59, 30));
     render(<Kiosk exit="/">board</Kiosk>);

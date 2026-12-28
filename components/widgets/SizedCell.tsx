@@ -63,6 +63,7 @@ export default function SizedCell({
 }: {
   className: string;
   style?: CSSProperties;
+  inert?: boolean;
   children: ReactNode;
   [data: `data-${string}`]: string | number | undefined;
 }) {

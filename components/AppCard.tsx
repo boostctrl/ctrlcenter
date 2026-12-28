@@ -34,9 +34,9 @@ export default function AppCard({ app, top = false, hideable = false }: { app: P
         top ? "outline-2 outline-offset-2 outline-[color:var(--scene-from)]" : ""
       } ${hidden ? "border-dashed" : ""} ${mark ? stateCard(mark.style, mark.state) : ""}`}
       data-hidden={hidden || undefined}
-      // What the dot says under a pointer, from anywhere on the tile where
-      // there's no dot to point at.
-      title={mark && mark.style !== "dot" ? mark.title : undefined}
+      // What its status says under a pointer, from anywhere on the tile: the
+      // name's link lies over all of it, the dot too (#1400).
+      title={mark?.title}
     >
       {/* Customize's corner badge for a member (#643): − hides the app from
           their dashboard, + on a hidden one shows it again. Small on the
