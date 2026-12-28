@@ -220,4 +220,6 @@ export const boardLayoutUpdateSchema = layoutUpdateSchema.extend({
   phone: z.array(phoneRowInputSchema).max(MAX_BOARD_ROWS).nullable().optional(),
   areas: areasInputSchema.optional(),
   was: hadLayoutsSchema,
+  // The page-level values as its page had them, likewise (#1374).
+  pageWas: z.array(layoutUpdateSchema).min(1).max(MAX_HAD).optional(),
 });

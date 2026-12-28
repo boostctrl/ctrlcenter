@@ -18,9 +18,10 @@ import { useConfirm } from "../Confirm";
 import { useAutosave, type SaveOptions, type SaveState } from "../useAutosave";
 import { settingsPatch } from "../settingsPatch";
 import { deleteBoardAndCards, saveBoards, saveIntegrations, saveSettingsPatch } from "../settingsApi";
-import { CARDS_GO_TOO, alsoTheirCards, deleteBoardTitle, onlyOn } from "../boards/boardView";
+import { CARDS_GO_TOO, alsoTheirCards, boardsNow, deleteBoardTitle, onlyOn } from "../boards/boardView";
 import { diffList } from "@/lib/list-patch";
 import { withoutWidgets } from "@/lib/layout";
+import { sameValue } from "@/lib/same-value";
 import { remapWidgetGroups } from "@/lib/groups";
 import type { GalleryChange } from "../useAdminData";
 import type { GroupMerges } from "../useGroups";
@@ -102,6 +103,10 @@ export function useSettingsDraft(
   // change goes out again with the next one.
   const [boards, setBoards] = useState<Board[]>(initialBoards);
   const savedBoards = useRef<Board[]>(initialBoards);
+  const latestBoards = useRef(boards);
+  useEffect(() => {
+    latestBoards.current = boards;
+  });
   // What a save that failed held: stored all the same, when only its answer
   // was lost.
   const unsureBoards = useRef<Board[]>([]);
@@ -115,16 +120,20 @@ export function useSettingsDraft(
     // it, with the one it was changed from, so a change made on the board
     // itself since isn't undone (#1314); the diff then keeps the boards this
     // form didn't touch out of the save (#396).
-    const item = (b: Board, withLayout: boolean) => ({
-      id: b.id,
-      name: b.name,
-      visibility: b.visibility,
+    const meta = ({ id, name, visibility, icon, theme, kiosk, audience }: Board) => ({
+      id,
+      name,
+      visibility,
       // Sent ("" for none) so clearing one here sticks; the audience (#423)
       // likewise, null for none.
-      icon: b.icon ?? "",
-      theme: b.theme ?? "",
-      kiosk: b.kiosk ?? "layout",
-      audience: b.audience ?? null,
+      icon: icon ?? "",
+      theme: theme ?? "",
+      kiosk: kiosk ?? "layout",
+      audience: audience ?? null,
+    });
+    const asSent = (b: Board) => ({ ...meta(b), layout: b.layout });
+    const item = (b: Board, withLayout: boolean) => ({
+      ...meta(b),
       ...(withLayout ? { layout: { sections: b.layout.sections, was: had(b.id) } } : {}),
     });
     const before = new Map(savedBoards.current.map((b) => [b.id, b]));
@@ -137,15 +146,21 @@ export function useSettingsDraft(
       next.map((b) => item(b, JSON.stringify(before.get(b.id)?.layout) !== JSON.stringify(b.layout)))
     );
     if (!patch) return;
+    let stored: Board[] | null;
     try {
-      await saveBoards(patch, { keepalive: opts?.keepalive });
+      stored = await saveBoards(patch, { keepalive: opts?.keepalive });
     } catch (e) {
       unsureBoards.current = next;
       throw e;
     }
     unsureBoards.current = [];
-    savedBoards.current = next;
-    setSavedBoardIds(new Set(next.map((b) => b.id)));
+    // And what was changed elsewhere (#1374), unless there's another change
+    // here by now: the next save's answer has it.
+    const now = stored && boardsNow(savedBoards.current, next, stored);
+    const taken = now && !sameValue(now.map(asSent), next.map(asSent)) && sameValue(latestBoards.current, next) ? now : null;
+    savedBoards.current = taken ?? next;
+    setSavedBoardIds(new Set(savedBoards.current.map((b) => b.id)));
+    if (taken) setBoards(taken);
   });
   const [integrations, setIntegrations] = useState<Integration[]>(initialIntegrations);
   const savedIntegrations = useRef<Integration[]>(initialIntegrations);

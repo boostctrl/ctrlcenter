@@ -28,7 +28,7 @@ import {
   type SpaceSide,
 } from "@/lib/layout";
 import { NEW_AREA_TITLE, areasUsed, gathered, inKnownAreas, joinedOnPhone, newAreaId, type Area } from "@/lib/areas";
-import { MAX_HAD, keepOver, mergeArrangements, over, type Arrangement } from "@/lib/layout-merge";
+import { MAX_HAD, PAGE_KEYS, keepOver, mergeArrangements, over, pageKept, pageNewer, pageOf, type Arrangement, type PageLayout } from "@/lib/layout-merge";
 import { sameValue } from "@/lib/same-value";
 import { isLargeNow, isPhoneNow, useIsLarge, useIsPhone } from "./useIsLarge";
 import { useAutosave, type SaveOptions } from "./admin/useAutosave";
@@ -113,7 +113,8 @@ async function saveLayout(boardId: string, loaded: EditableLayout, layout: Edita
   const arranges = ["sections", "phone", "areas"].some((key) => key in body);
   const was = [loaded, ...unsure].map((l) => ({ sections: toSections(l.sections), phone: l.phone, areas: l.areas }));
   try {
-    const answer = await saveBoardLayout(boardId, body, { keepalive: opts?.keepalive, ...(arranges && { was }) });
+    const pageWas = [loaded, ...unsure].map(pageOf);
+    const answer = await saveBoardLayout(boardId, body, { keepalive: opts?.keepalive, ...(arranges && { was }), ...(PAGE_KEYS.some((key) => key in body) && { pageWas }) });
     unsure.length = 0;
     return answer;
   } catch (e) {
@@ -122,6 +123,10 @@ async function saveLayout(boardId: string, loaded: EditableLayout, layout: Edita
     throw e;
   }
 }
+
+// What's stored now, of a board changed elsewhere: its arrangement, and the
+// site's scale and spacing.
+type Elsewhere = { layout: Arrangement; page: PageLayout };
 
 // A layout arranged another way, its scale and spacing as they were.
 const rearranged = (l: EditableLayout, { sections, phone, areas }: Arrangement): EditableLayout => ({ ...l, sections, phone, areas });
@@ -268,9 +273,9 @@ export function useLayoutEditor({
   // The board as it's stored, where it was changed elsewhere in a way this
   // editor's change can't be kept beside (#1314): that change waits, unsaved,
   // until one of them is chosen (takeNewer, keepMine).
-  const [newer, setNewer] = useState<Arrangement | null>(null);
-  const newerRef = useRef<Arrangement | null>(null);
-  const offer = (now: Arrangement | null) => {
+  const [newer, setNewer] = useState<Elsewhere | null>(null);
+  const newerRef = useRef<Elsewhere | null>(null);
+  const offer = (now: Elsewhere | null) => {
     newerRef.current = now;
     setNewer(now);
   };
@@ -294,14 +299,16 @@ export function useLayoutEditor({
   // and forward, so that none undoes it. Not while a card is held, or after
   // another change here: the next save is made to what was sent, and its
   // answer has it.
-  function takeIn(sent: EditableLayout, now: Arrangement) {
+  // `page` likewise, for the scale and spacing (#1374).
+  function takeIn(sent: EditableLayout, { layout: now, page }: Partial<Elsewhere>) {
     if (dragging.current || !sameValue(latestRef.current, sent)) return;
-    const was = over(sent, now);
+    const paged = (l: EditableLayout) => (page ? { ...l, ...pageKept(sent, l, page) } : l);
     const withIt = (l: EditableLayout) => {
-      const both = mergeArrangements(was, over(l, now), now);
-      return both && rearranged(l, both);
+      if (!now) return paged(l);
+      const both = mergeArrangements(over(sent, now), over(l, now), now);
+      return both && paged(rearranged(l, both));
     };
-    const next = rearranged(sent, now);
+    const next = paged(now ? rearranged(sent, now) : sent);
     loadedRef.current = next;
     latestRef.current = next;
     history.rewrite(withIt, next);
@@ -342,16 +349,16 @@ export function useLayoutEditor({
     if (answer?.refused && answer.layout) {
       // Sent before the choice, whose own save had nothing left to send then.
       if (chosen !== chosenRef.current) return persist(latestRef.current, opts);
-      offer(answer.layout);
+      offer({ layout: answer.layout, page: answer.page ?? pageOf(loadedRef.current) });
       // Left with Done just before: back, to where it's asked.
       setEditing(true);
       throw new Error("it was changed elsewhere");
     }
     loadedRef.current = value;
     // Back to what there was before a change that couldn't be saved.
-    const now = answer ? answer.layout : newerRef.current;
+    const now = answer ?? newerRef.current;
     offer(null);
-    if (now) takeIn(value, now);
+    if (now?.layout || now?.page) takeIn(value, now);
   }
   const { status: saveStatus, error: saveError, saveNow, rebase } = useAutosave(gestureStart ?? layout, persist);
   if (asked && saveStatus === "saved") setAsked(false);
@@ -444,27 +451,30 @@ export function useLayoutEditor({
     if (!newer) return;
     // Each step back is over the cards there are now: one made there is in
     // the tray, and one deleted is gone.
-    const overThem = (l: EditableLayout) => rearranged(l, over(l, newer));
+    const { layout: now, page } = newer;
+    const was = loadedRef.current;
+    const overThem = (l: EditableLayout) => rearranged(l, over(l, now));
+    const theirs = (l: EditableLayout) => ({ ...rearranged(l, now), ...pageNewer(was, l, page) });
     const mine = overThem(latestRef.current);
     history.rewrite(overThem, mine);
     history.record(mine);
-    choose(rearranged(mine, newer), rearranged(entryRef.current, newer), newer);
+    choose(theirs(mine), theirs(entryRef.current), newer);
   }
   // Or this editor's, over the one stored: on the screen it was made on, as a
   // phone's arrangement and the wide one's are apart (#828).
   function keepMine() {
     if (!newer) return;
     const was = loadedRef.current;
-    const kept = (l: EditableLayout) => rearranged(l, keepOver(was, l, newer));
+    const kept = (l: EditableLayout) => ({ ...rearranged(l, keepOver(was, l, newer.layout)), ...pageKept(was, l, newer.page) });
     const next = kept(latestRef.current);
     history.rewrite(kept, next);
     choose(next, kept(entryRef.current), newer);
     rebase(() => next);
     saveNow();
   }
-  function choose(next: EditableLayout, entry: EditableLayout, now: Arrangement) {
+  function choose(next: EditableLayout, entry: EditableLayout, now: Elsewhere) {
     chosenRef.current += 1;
-    loadedRef.current = rearranged(loadedRef.current, now);
+    loadedRef.current = { ...rearranged(loadedRef.current, now.layout), ...now.page };
     unsureRef.current = [];
     entryRef.current = entry;
     latestRef.current = next;

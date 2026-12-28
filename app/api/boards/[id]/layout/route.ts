@@ -25,11 +25,10 @@ export async function PUT(
     );
   }
   try {
-    const layout = await updateBoardLayout(id, parsed.data);
-    return NextResponse.json({ ok: true, layout });
+    return NextResponse.json({ ok: true, ...(await updateBoardLayout(id, parsed.data)) });
   } catch (e) {
     if (e instanceof BoardChangedError) {
-      return NextResponse.json({ error: "This board was changed elsewhere since you opened it here", layout: e.now }, { status: 409 });
+      return NextResponse.json({ error: "This board was changed elsewhere since you opened it here", layout: e.now, page: e.page }, { status: 409 });
     }
     if (e instanceof UnknownBoardError) {
       return NextResponse.json({ error: "No such board" }, { status: 404 });

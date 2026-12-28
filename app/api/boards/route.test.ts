@@ -180,6 +180,27 @@ describe("a board changed elsewhere since the editor had it (#1314)", () => {
     expect(await shown()).toEqual(["apps", "notes", "clock"]);
   });
 
+  // #1374: the later save's went in with nothing said.
+  it("holds for the site's scale and spacing, each of them one value", async () => {
+    const had = { scale: 100, gap: 24, topGap: 24 };
+    const layout = async () => (({ scale, gap, topGap }) => ({ scale, gap, topGap }))((await stored()).settings.layout);
+    expect((await putLayout("home", had)).status).toBe(200);
+    expect(await (await putLayout("home", { scale: 90, pageWas: [had] })).json()).toEqual({ ok: true });
+    // Another of them: both are kept, and the answer has the first.
+    expect(await (await putLayout("home", { gap: 32, pageWas: [had] })).json()).toEqual({ ok: true, page: { ...had, scale: 90, gap: 32 } });
+    // The same one: nothing is stored, the rows sent with it included.
+    const refused = await putLayout("home", { scale: 110, sections: [clock, apps, notes], was: [loaded], pageWas: [had] });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ page: { ...had, scale: 90, gap: 32 }, layout: { sections: expect.any(Array) } });
+    expect([await layout(), await shown()]).toEqual([{ ...had, scale: 90, gap: 32 }, ["apps", "notes", "clock"]]);
+    // Both made it the same, one of its own saves got no answer, or an older
+    // page says nothing of what it had: stored.
+    expect((await putLayout("home", { scale: 90, pageWas: [had] })).status).toBe(200);
+    expect((await putLayout("home", { scale: 110, pageWas: [had, { ...had, scale: 90 }] })).status).toBe(200);
+    expect((await putLayout("home", { scale: 100 })).status).toBe(200);
+    expect((await layout()).scale).toBe(100);
+  });
+
   it("isn't changed by a widget added or deleted elsewhere, or a file written by hand", async () => {
     const { addWidget, removeWidget } = await import("@/lib/config");
     // Rows as someone writes them: the widths are the widgets' own.

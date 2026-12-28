@@ -7,7 +7,7 @@ import type {
 import type { Board, ThemeEntryConfig, WidgetInstance } from "@/lib/schema";
 import type { BoardTemplateId } from "@/lib/board-templates";
 import type { WidgetEditContext } from "@/lib/config/widgets";
-import type { Arrangement } from "@/lib/layout-merge";
+import type { Arrangement, PageLayout } from "@/lib/layout-merge";
 import type { ListPatch } from "@/lib/list-patch";
 import { apiErrorMessage } from "./apiError";
 import { fetchWithReauth } from "./reauth";
@@ -65,12 +65,17 @@ export async function saveSettingsPatch(
 
 // Save what changed in the board list (#298, #396): the boards this form
 // touched (names, visibility, icon, theme, and a layout when it changed),
-// the ids it removed, the order when it changed.
+// the ids it removed, the order when it changed. Answers with them all as
+// they're stored then, changes made elsewhere included.
 export async function saveBoards(
   patch: ListPatch<z.input<typeof boardsUpdateSchema>[number]>,
   { keepalive }: { keepalive?: boolean } = {}
-): Promise<void> {
-  await putJson("/api/boards", patch, "Failed to save boards", keepalive);
+): Promise<Board[] | null> {
+  const fallback = "Failed to save boards";
+  const res = await sendPut("/api/boards", patch, fallback, keepalive);
+  await stored(res, fallback);
+  const list: unknown = await res.json().catch(() => null);
+  return Array.isArray(list) ? list : null;
 }
 
 // Add a board, empty or from a template with cards of its own (#827).
@@ -94,18 +99,20 @@ export async function createBoard(name: string, template: BoardTemplateId): Prom
 // scale and spacing. `was` is what it was changed from (#1314). Answers with
 // the board as it's stored when it was changed elsewhere since: with this
 // change in it too, or, `refused`, without it, as they can't both be kept.
+// `pageWas` and `page` are the same for the scale and spacing (#1374).
 type LayoutUpdate = z.input<typeof boardLayoutUpdateSchema>;
 export async function saveBoardLayout(
   boardId: string,
-  layout: Omit<LayoutUpdate, "was">,
-  { keepalive, was }: { keepalive?: boolean; was?: LayoutUpdate["was"] } = {}
-): Promise<{ layout?: Arrangement; refused?: boolean }> {
+  layout: Omit<LayoutUpdate, "was" | "pageWas">,
+  { keepalive, was, pageWas }: { keepalive?: boolean } & Pick<LayoutUpdate, "was" | "pageWas"> = {}
+): Promise<{ layout?: Arrangement; page?: PageLayout; refused?: boolean }> {
   const fallback = "Failed to save layout";
-  const res = await sendPut(`/api/boards/${encodeURIComponent(boardId)}/layout`, { ...layout, was }, fallback, keepalive);
-  const answer = (await res.clone().json().catch(() => null)) as { layout?: Arrangement } | null;
-  if (res.status === 409 && answer?.layout) return { layout: answer.layout, refused: true };
+  const res = await sendPut(`/api/boards/${encodeURIComponent(boardId)}/layout`, { ...layout, was, pageWas }, fallback, keepalive);
+  const answer = (await res.clone().json().catch(() => null)) as { layout?: Arrangement; page?: PageLayout } | null;
+  const now = { ...(answer?.layout && { layout: answer.layout }), ...(answer?.page && { page: answer.page }) };
+  if (res.status === 409 && answer?.layout) return { ...now, refused: true };
   await stored(res, fallback);
-  return { layout: answer?.layout };
+  return now;
 }
 
 // Save what changed in the integration list (#300, #396).

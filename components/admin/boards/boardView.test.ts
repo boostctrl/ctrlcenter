@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { configSchema, newInstance, type Board, type WidgetInstance } from "@/lib/schema";
 import type { ResolvedSets } from "@/lib/permissions";
-import { WIDTHS, boardRows, landing, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan } from "./boardView";
+import { WIDTHS, boardRows, boardsNow, landing, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan } from "./boardView";
 
 // A board as the Boards & widgets page lists it (#588).
 const config = configSchema.parse({});
@@ -192,5 +192,18 @@ describe("statusShows", () => {
     expect(statusShows(card({ filter: { group: "media", tag: "hd", apps: [] } }), [{ id: "media", name: "Media" }])).toBe("Media · #hd");
     expect(statusShows(card({ view: "list", filter: { group: "", tag: "", apps: ["plex"] } }))).toBe("list, uptime over 24 hours · one app");
     expect(statusShows(newInstance("notes", "n"))).toBeNull();
+  });
+});
+
+// #1374: what a save answers with, on the page that sent it.
+describe("the boards once a save is stored", () => {
+  const at = (id: string, more: Partial<Board> = {}): Board => ({ ...board(id, []), ...more });
+
+  it("have what was changed elsewhere, and what's typed here as it was typed", () => {
+    const was = [at("home", { name: "Home" }), at("media", { name: "Media" }), at("gone")];
+    const sent = [at("home", { name: "Our home " }), at("media", { name: "Media" }), at("gone")];
+    // The name was trimmed as it was stored, and its icon chosen elsewhere.
+    const stored = [at("made"), at("media", { name: "Films" }), at("home", { name: "Our home", icon: "plex" })];
+    expect(boardsNow(was, sent, stored)).toEqual([at("made"), at("media", { name: "Films" }), at("home", { name: "Our home ", icon: "plex" })]);
   });
 });

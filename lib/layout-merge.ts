@@ -117,3 +117,16 @@ export function keepOver(was: Arrangement, mine: Arrangement, now: Arrangement):
   const { sections, areas } = sameValue([have.sections, have.areas], [had.sections, had.areas]) ? now : have;
   return { sections, areas, phone: sameValue(have.phone, had.phone) ? now.phone : have.phone };
 }
+
+// The site's scale and spacing, which the editor's toolbar sets beside the
+// board's arrangement: each is one value, so of two changes to one it's asked
+// which to keep, as with a card (#1374).
+export const PAGE_KEYS = ["scale", "gap", "topGap"] as const;
+export type PageLayout = Record<(typeof PAGE_KEYS)[number], number>;
+export const pageOf = ({ scale, gap, topGap }: PageLayout): PageLayout => ({ scale, gap, topGap });
+
+const eachOf = (pick: (key: (typeof PAGE_KEYS)[number]) => number): PageLayout => ({ scale: pick("scale"), gap: pick("gap"), topGap: pick("topGap") });
+// `l`'s, with those stored since (`now`) for what it hasn't changed; or
+// theirs, with `l`'s for what nobody else has.
+export const pageKept = (was: PageLayout, l: PageLayout, now: PageLayout): PageLayout => eachOf((k) => (l[k] === was[k] ? now[k] : l[k]));
+export const pageNewer = (was: PageLayout, l: PageLayout, now: PageLayout): PageLayout => eachOf((k) => (now[k] === was[k] ? l[k] : now[k]));

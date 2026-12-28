@@ -3,6 +3,7 @@ import { type Board, type WidgetInstance } from "@/lib/schema";
 import { GRID_COLUMNS, WIDTH_PRESETS, defaultSpanFor, resolveLayout, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { NO_MEDIA_CARDS, isMediaCard, type MediaCardAudiences } from "@/lib/media-access";
 import { fewer, reachOf, type Reach, type ResolvedSets } from "@/lib/permissions";
+import { sameValue } from "@/lib/same-value";
 import { WIDGET_DEFS } from "@/lib/widgets/defs";
 import { cardRange } from "@/lib/status";
 
@@ -149,4 +150,19 @@ export function rowLine(w: LayoutWidget, label: string, elsewhere: readonly stri
     ? [kind, has, who, elsewhere.length > 0 ? `on ${elsewhere.join(", ")}` : (defOf(w.type)?.blurb ?? "not on this board")]
     : [kind, has, who, `${widthLabel(w.span).toLowerCase()} width`, section ? `in ${section}` : null, offPhones ? "not on phones" : null, elsewhere.length > 0 ? `also on ${elsewhere.join(", ")}` : null];
   return sentence(parts.filter(Boolean).join(" · "));
+}
+
+// The boards as a save of this page's left them stored, to show here: what
+// was changed elsewhere meanwhile, and what was changed here as it was typed,
+// a space at a name's end included. `was` is what this page had before, and
+// `sent` what it saved (#1374: both changes were stored, and the page went on
+// showing its own).
+export function boardsNow(was: readonly Board[], sent: readonly Board[], stored: readonly Board[]): Board[] {
+  return stored.map((now) => {
+    const mine = sent.find((b) => b.id === now.id);
+    if (!mine) return now;
+    const had = was.find((b) => b.id === now.id);
+    const here = Object.fromEntries((["name", "icon", "theme", "visibility", "audience", "kiosk"] as const).filter((k) => !sameValue(mine[k], had?.[k])).map((k) => [k, mine[k]]));
+    return { ...now, ...here };
+  });
 }

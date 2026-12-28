@@ -35,6 +35,7 @@ what you changed under Permissions doesn't carry back.
 - **A film out in cinemas and digitally on one day is on the Calendar page once** (#1387), as it is on a board's calendar.
 - **On a kiosk dimmed for the night, red words read clearly** (#1316), such as *Down for 5m* on a status card.
 - **A row dragged in Boards & widgets shows its line where it will land** (#1321), and none where it would go back.
+- **Two people arranging boards at once don't undo each other** (#1374): the site's scale and gaps changed in both places ask which to keep, as a card does, and Boards & widgets shows what was changed elsewhere as it saves.
 - **The icon picker counts CtrlCenter's own icon** (#1401). Found alone, it had "Showing 0 of 0" under it.
 - **The status feed's links open from anywhere** (#1399): they used the server's own address, which a feed reader elsewhere can't reach. The Status page now shows the address to add to your reader.
 

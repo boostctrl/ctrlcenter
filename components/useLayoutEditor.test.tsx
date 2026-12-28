@@ -683,7 +683,7 @@ describe("useLayoutEditor, a board changed elsewhere (#1314)", () => {
     // The spacing is no board's arrangement.
     act(() => result.current.setGap(16));
     await settleSave();
-    expect(sent().slice(1)).toEqual([{ gap: 16 }, {}]);
+    expect(sent().slice(1)).toEqual([{ gap: 16 }, { pageWas: [{ scale: initial.scale, gap: initial.gap, topGap: initial.topGap }] }]);
   });
 
   it("says what a save that got no answer held too, as it may be stored", async () => {
@@ -800,6 +800,56 @@ describe("useLayoutEditor, a board changed elsewhere (#1314)", () => {
     // Before the change here is the newer board.
     act(() => result.current.undoLast());
     expect(ids(result.current.layout)).toEqual(["apps-1", "notes-1"]);
+  });
+
+  // #1374: the site's scale and spacing were the later save's, with nothing
+  // said.
+  describe("and the site's scale and spacing with it", () => {
+    const had = { scale: initial.scale, gap: initial.gap, topGap: initial.topGap };
+    const page = (l: EditableLayout) => ({ scale: l.scale, gap: l.gap, topGap: l.topGap });
+
+    it("takes in one changed elsewhere, which no step back undoes", async () => {
+      const { result } = setup();
+      const now = { ...had, gap: had.gap + 8, scale: 90 };
+      vi.mocked(saveBoardLayout).mockResolvedValueOnce({ page: now });
+      act(() => result.current.setGap(now.gap));
+      await settleSave();
+      expect(page(result.current.layout)).toEqual(now);
+      expect(result.current.layout.sections).toEqual(initial.sections);
+      expect(vi.mocked(saveBoardLayout)).toHaveBeenCalledTimes(1);
+      act(() => result.current.undoLast());
+      expect(page(result.current.layout)).toEqual({ ...had, scale: 90 });
+    });
+
+    const clash = async () => {
+      const hook = setup();
+      const now = { ...had, scale: 90 };
+      vi.mocked(saveBoardLayout).mockResolvedValueOnce({ layout: change(initial.sections), page: now, refused: true });
+      act(() => hook.result.current.setScale(110));
+      act(() => hook.result.current.setGap(had.gap + 8));
+      await settleSave();
+      expect([hook.result.current.newer, hook.result.current.saveStatus]).toEqual([true, "error"]);
+      expect(hook.result.current.layout.scale).toBe(110);
+      return { ...hook, now };
+    };
+
+    it("shows the newer one when that's chosen, and saves what nobody else changed", async () => {
+      const { result, now } = await clash();
+      act(() => result.current.takeNewer());
+      expect(page(result.current.layout)).toEqual({ ...now, gap: had.gap + 8 });
+      await settleSave();
+      expect(sent().slice(1)).toEqual([{ gap: had.gap + 8 }, { pageWas: [now] }]);
+      act(() => result.current.undoLast());
+      expect(result.current.layout.scale).toBe(110);
+    });
+
+    it("saves its own over it when that's chosen", async () => {
+      const { result, now } = await clash();
+      await act(async () => result.current.keepMine());
+      expect(sent().slice(1)).toEqual([{ scale: 110, gap: had.gap + 8 }, { pageWas: [now] }]);
+      await settleSave();
+      expect([result.current.newer, result.current.saveStatus]).toEqual([false, "saved"]);
+    });
   });
 
   it("saves its own when that's chosen while a later change's save is still out", async () => {

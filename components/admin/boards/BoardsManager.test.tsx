@@ -352,6 +352,32 @@ describe("Boards & widgets: what a board shows (#588)", () => {
     expect(savedRows("media")).toBeUndefined();
   });
 
+  // #1374: both changes were stored, and the page went on showing its own.
+  it("shows what was changed elsewhere once it saves", async () => {
+    const user = userEvent.setup();
+    const [home, media] = config.boards;
+    respond = (url) => {
+      if (url !== "/api/boards") return Response.json({ ok: true });
+      const mine = savedRows("home")!;
+      return Response.json([
+        // Notes made wider there, and the other board named; one made there.
+        { ...home, layout: { sections: mine.map((r) => (r.widget === "notes" ? { ...r, span: 24 } : r)) } },
+        { ...media, name: "Films" },
+        { id: "lab", name: "Lab", visibility: "private", layout: { sections: [] } },
+      ]);
+    };
+    mount();
+    const width = (id: string) => document.querySelector<HTMLElement>(`[data-block="${id}"]`)!.style.gridColumn;
+    expect(width("notes")).toBe("span 8 / span 8");
+    await user.click(screen.getByRole("switch", { name: "Show Favorites on the Home board" }));
+    await waitFor(() => expect(width("notes")).toBe("span 24 / span 24"), { timeout: 2000 });
+    expect(blocks()).not.toContain("favorites");
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(expect.arrayContaining(["Films", "Lab"]));
+    // And it's no change of this page's to send.
+    await new Promise((r) => setTimeout(r, 900));
+    expect(to("/api/boards")).toHaveLength(1);
+  });
+
   // #831: its look is the widget's own, on every board; its heading is this
   // board's to hide.
   it("sets a widget's look, and hides its heading on this board", async () => {
