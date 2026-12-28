@@ -1,6 +1,7 @@
 import Icon from "./Icon";
 import IconTile from "./IconTile";
 import { useInSection } from "./SectionTitle";
+import { useAppLink } from "./useAppLink";
 import type { GroupColor } from "@/lib/schema";
 import type { PublicBookmark } from "@/lib/widgets/public";
 
@@ -21,6 +22,7 @@ export default function BookmarkGroup({
 }) {
   // A level under the card's own heading, which a section (#829) takes down one.
   const Heading = useInSection() ? "h4" : "h3";
+  const link = useAppLink();
   return (
     <div className="glass-card px-5 py-4">
       <Heading
@@ -38,8 +40,7 @@ export default function BookmarkGroup({
             <a
               data-bookmark
               href={b.url}
-              target="_blank"
-              rel="noreferrer"
+              {...link}
               // A finger's 44px on a phone (#819: 32px), and on a tablet.
               className={`flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm on-phone:min-h-11 pointer-coarse:min-h-11 text-ink-70 transition-colors hover:bg-fg/5 hover:text-fg ${
                 b.id === topId

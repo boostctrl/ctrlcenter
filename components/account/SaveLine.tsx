@@ -48,7 +48,7 @@ const REPLACED_NAMES: [string | null, string][] = [
 ];
 const replacedName = (key: string) => REPLACED_NAMES.find(([k]) => k === key)?.[1] ?? THEME_NAME;
 // The preferences are one value (#1110), named as the page labels them.
-const PREF_NAMES: Record<string, string> = { timezone: "Time zone", timeFormat: "Clock", units: "Units", location: "Weather location" };
+const PREF_NAMES: Record<string, string> = { timezone: "Time zone", timeFormat: "Clock", weekStart: "Weeks start on", openApps: "Open apps in", units: "Units", location: "Weather location" };
 
 const listed = (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 

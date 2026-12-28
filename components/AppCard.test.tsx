@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import type { AppItem } from "@/lib/schema";
+import type { OpenApps } from "@/lib/open-apps";
 import type { AppMark } from "./StatusProvider";
 import { BOARD_STATUS_STYLES } from "@/lib/status-style";
 
@@ -8,10 +10,12 @@ import { BOARD_STATUS_STYLES } from "@/lib/status-style";
 // search's top match is marked.
 const toggleFavorite = vi.fn();
 let favorites: string[] = [];
+let openApps: OpenApps = "new-tab";
 vi.mock("./PrefsProvider", () => ({
   useFavorites: () => ({ favorites, toggleFavorite }),
   useLookPrefs: () => ({ surfaceIsLight: false }),
   useMyDashboard: () => ({ canHide: false, hiddenApps: new Set(), hiddenGroups: new Set() }),
+  useOpenApps: () => openApps,
 }));
 
 let mark: AppMark | null = null;
@@ -22,6 +26,9 @@ let locked = false;
 vi.mock("./Customize", () => ({ useCustomize: () => ({ on: customizing, set: () => {}, locked }) }));
 
 const { default: AppCard } = await import("./AppCard");
+const { default: BookmarkGroup } = await import("./BookmarkGroup");
+const { default: PhoneFavorites } = await import("./widgets/PhoneFavorites");
+const { OnWall } = await import("./useAppLink");
 
 const app: AppItem = {
   id: "plex",
@@ -48,7 +55,42 @@ beforeEach(() => {
   toggleFavorite.mockClear();
   favorites = [];
   customizing = false;
+  openApps = "new-tab";
   mark = null;
+});
+
+// #1407: each list of links asks one place, so none differs.
+describe("where an app or a bookmark opens", () => {
+  const lists = (
+    <>
+      <AppCard app={app} />
+      <PhoneFavorites apps={[app]} showTitle />
+      <BookmarkGroup name="Docs" items={[{ id: "wiki", name: "Wiki", url: "https://wiki.example.com", icon: "", private: false, group: "" }]} />
+    </>
+  );
+  const links = () => screen.getAllByRole("link").map((a) => [a.getAttribute("target"), a.getAttribute("rel")]);
+
+  it("is a new tab, or this one where that's chosen, and never says where it was opened from", () => {
+    const { rerender } = render(lists);
+    expect(links()).toEqual(Array(3).fill(["_blank", "noreferrer"]));
+    openApps = "same-tab";
+    rerender(<div>{lists}</div>);
+    expect(links()).toEqual(Array(3).fill([null, "noreferrer"]));
+  });
+
+  it("is a new tab on a wall, whatever is chosen", () => {
+    openApps = "same-tab";
+    render(<OnWall>{lists}</OnWall>);
+    expect(links()).toEqual(Array(3).fill(["_blank", "noreferrer"]));
+  });
+
+  it("is asked of that one place by every list", () => {
+    for (const file of ["AppCard", "BookmarkGroup", "widgets/PhoneFavorites", "ambient/Favorites", "site-bar/Results"]) {
+      const source = readFileSync(`components/${file}.tsx`, "utf8");
+      expect(source, file).not.toContain("_blank");
+      expect(source, file).toMatch(/useApp(Link|sOpen)\(\)/);
+    }
+  });
 });
 
 // #833: the site chooses how a tile shows its status.

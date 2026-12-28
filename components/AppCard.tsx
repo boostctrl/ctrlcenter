@@ -5,6 +5,7 @@ import { TileMark, useAppMark } from "./StatusProvider";
 import { stateCard } from "@/lib/status-style";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
 import { useCustomize } from "./Customize";
+import { useAppLink } from "./useAppLink";
 import { nameLines } from "@/lib/name-lines";
 import type { PublicApp } from "@/lib/widgets/public";
 
@@ -15,6 +16,7 @@ export default function AppCard({ app, top = false, hideable = false }: { app: P
   const { favorites, toggleFavorite } = useFavorites();
   const { on: customizing, locked } = useCustomize();
   const { canHide, hiddenApps, hideApp, showApp } = useMyDashboard();
+  const link = useAppLink();
   const favorited = favorites.includes(app.id);
   // Only Customize shows a hidden app (#643), faded, to show it again.
   const hidden = hideable && hiddenApps.has(app.id);
@@ -71,8 +73,7 @@ export default function AppCard({ app, top = false, hideable = false }: { app: P
             except in Customize (#707). */}
         <a
           href={app.url}
-          target="_blank"
-          rel="noreferrer"
+          {...link}
           aria-keyshortcuts="P"
           onKeyDown={(e) => {
             if ((e.key === "p" || e.key === "P") && !locked && !e.ctrlKey && !e.metaKey && !e.altKey) {

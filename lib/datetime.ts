@@ -68,6 +68,12 @@ export type TimeFormat = (typeof TIME_FORMATS)[number];
 // What each is called where one is chosen.
 export const TIME_FORMAT_NAMES: Record<TimeFormat, string> = { "12h": "12-hour", "24h": "24-hour" };
 
+// The day a week starts on where one is drawn (#1408): the site's
+// (settings.weekStart), or the one a visitor chose in Preferences.
+export const WEEK_STARTS = ["sunday", "monday"] as const;
+export type WeekStart = (typeof WEEK_STARTS)[number];
+export const WEEK_START_NAMES: Record<WeekStart, string> = { sunday: "Sunday", monday: "Monday" };
+
 // Intl's options for a time of day, alone or beside a date's.
 export function timeOpts(format: TimeFormat = "12h"): Intl.DateTimeFormatOptions {
   return format === "24h" ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : { hour: "numeric", minute: "2-digit", hourCycle: "h12" };

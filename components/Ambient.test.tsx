@@ -16,6 +16,7 @@ vi.mock("./PrefsProvider", () => ({
   }),
   useFavorites: () => ({ favorites: prefs.favorites, loaded: prefs.loaded }),
   useMyDashboard: () => ({ hiddenApps: prefs.hidden }),
+  useOpenApps: () => "same-tab",
 }));
 const statuses = vi.hoisted(() => ({ map: new Map<string, AppStatus>(), incidents: [] as string[], health: { at: null as number | null, failing: false } }));
 vi.mock("./StatusProvider", () => ({

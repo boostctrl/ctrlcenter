@@ -7,7 +7,7 @@
 // Pure, for the server loader (lib/calendar-page-load.ts), the client views
 // and the tests. Nothing here fetches.
 import { DAY_MS, dayKeyAt, zonedToUtc, type CalendarEvent } from "./calendar";
-import { formatInZone, formatRangeInZone, isValidTimeZone, normalizeIntlSpaces, timeOpts, type TimeFormat } from "./datetime";
+import { formatInZone, formatRangeInZone, isValidTimeZone, normalizeIntlSpaces, timeOpts, type TimeFormat, type WeekStart } from "./datetime";
 import { episodeGroupDetail } from "./episode-group";
 import type { Units } from "./weather";
 import type { Openers } from "./visibility";
@@ -171,9 +171,16 @@ export function daysApart(from: string, to: string): number {
 // The weekday of a date, 0 for Sunday.
 export const weekdayOf = (iso: string) => new Date(utcOf(iso)).getUTCDay();
 
-// The Sunday-first week a date is in, as its seven dates.
-export function weekOf(iso: string): string[] {
-  const start = addDays(iso, -weekdayOf(iso));
+// How far into its week a weekday is (#1408).
+export const daysIn = (weekday: number, starts: WeekStart = "sunday") => (starts === "monday" ? (weekday + 6) % 7 : weekday);
+
+// The seven weekdays in the order a week has them, "Sunday" first or last.
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const weekdayNames = (starts: WeekStart = "sunday") => (starts === "monday" ? [...WEEKDAYS.slice(1), WEEKDAYS[0]] : WEEKDAYS);
+
+// The week a date is in, as its seven dates.
+export function weekOf(iso: string, starts: WeekStart = "sunday"): string[] {
+  const start = addDays(iso, -daysIn(weekdayOf(iso), starts));
   return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
 
@@ -184,13 +191,13 @@ export function monthStart(iso: string, months = 0): string {
   return `${Math.floor(at / 12)}-${pad((((at % 12) + 12) % 12) + 1)}-01`;
 }
 
-// The weeks a month's grid shows, Sunday first: the month `day` is in, with
-// the days of the months either side that fill its first and last weeks.
-export function monthWeeks(day: string): string[][] {
+// The weeks a month's grid shows: the month `day` is in, with the days of
+// the months either side that fill its first and last weeks.
+export function monthWeeks(day: string, starts: WeekStart = "sunday"): string[][] {
   const first = monthStart(day);
   const last = addDays(monthStart(day, 1), -1);
   const weeks: string[][] = [];
-  for (let start = weekOf(first)[0]; start <= last; start = addDays(start, 7)) weeks.push(weekOf(start));
+  for (let start = weekOf(first, starts)[0]; start <= last; start = addDays(start, 7)) weeks.push(weekOf(start, starts));
   return weeks;
 }
 
@@ -512,22 +519,23 @@ export type CalendarViewId = "month" | "week" | "agenda";
 export const CALENDAR_VIEWS: readonly CalendarViewId[] = ["month", "week", "agenda"];
 
 // The first and last months the page covers whole, by their first days, and
-// the first and last weeks, by their Sundays. The month and the week page
+// the first and last weeks, by the day each starts on. The month and the week page
 // no further, so neither shows a day that wasn't read as one with nothing
 // on it.
 function wholeMonths(from: string, to: string): [first: string, last: string] {
   return [from.endsWith("-01") ? from : monthStart(from, 1), addDays(to, 1).endsWith("-01") ? monthStart(to) : monthStart(to, -1)];
 }
-function wholeWeeks(from: string, to: string): [first: string, last: string] {
-  return [weekdayOf(from) === 0 ? from : addDays(weekOf(from)[0], 7), weekdayOf(to) === 6 ? weekOf(to)[0] : addDays(weekOf(to)[0], -7)];
+function wholeWeeks(from: string, to: string, starts: WeekStart): [first: string, last: string] {
+  const [a, b] = [weekOf(from, starts), weekOf(to, starts)];
+  return [a[0] === from ? from : addDays(a[0], 7), b[6] === to ? b[0] : addDays(b[0], -7)];
 }
 
 // Whether a view can be paged that way from `day`: the month and the week
 // to one the page covers whole, the agenda while there's a day further on.
-export function canPage(view: CalendarViewId, day: string, step: -1 | 1, from: string, to: string): boolean {
+export function canPage(view: CalendarViewId, day: string, step: -1 | 1, from: string, to: string, starts: WeekStart = "sunday"): boolean {
   if (view === "agenda") return step < 0 ? day > from : day < to;
-  const [first, last] = view === "month" ? wholeMonths(from, to) : wholeWeeks(from, to);
-  const next = view === "month" ? monthStart(day, step) : addDays(weekOf(day)[0], 7 * step);
+  const [first, last] = view === "month" ? wholeMonths(from, to) : wholeWeeks(from, to, starts);
+  const next = view === "month" ? monthStart(day, step) : addDays(weekOf(day, starts)[0], 7 * step);
   return next >= first && next <= last;
 }
 
@@ -535,28 +543,28 @@ export function canPage(view: CalendarViewId, day: string, step: -1 | 1, from: s
 // the months or the weeks the page covers whole, as paging is. A day the
 // agenda was paged to can be in neither, and the month or the week picked
 // next would show days that weren't read.
-export function viewDay(view: CalendarViewId, day: string, from: string, to: string): string {
+export function viewDay(view: CalendarViewId, day: string, from: string, to: string, starts: WeekStart = "sunday"): string {
   if (view === "agenda") return clampDay(day, from, to);
-  const [first, last] = view === "month" ? wholeMonths(from, to) : wholeWeeks(from, to);
-  const at = view === "month" ? monthStart(day) : weekOf(day)[0];
+  const [first, last] = view === "month" ? wholeMonths(from, to) : wholeWeeks(from, to, starts);
+  const at = view === "month" ? monthStart(day) : weekOf(day, starts)[0];
   return at < first ? first : at > last ? last : day;
 }
 
 // Where a view lands when it's paged from `day`: a month, a week, or a week
 // of the agenda on. Held inside what the page was sent: where it can't go
 // that way, it stays.
-export function pageDay(view: CalendarViewId, day: string, step: -1 | 1, from: string, to: string): string {
+export function pageDay(view: CalendarViewId, day: string, step: -1 | 1, from: string, to: string, starts: WeekStart = "sunday"): string {
   if (view === "agenda") return clampDay(addDays(day, 7 * step), from, to);
-  if (!canPage(view, day, step, from, to)) return day;
+  if (!canPage(view, day, step, from, to, starts)) return day;
   return view === "month" ? monthStart(day, step) : addDays(day, 7 * step);
 }
 
 // What a view is showing, as its heading says it: "December 2026",
 // "Dec 13 – 19, 2026", "From Thursday, December 17".
-export function viewLabel(view: CalendarViewId, day: string): string {
+export function viewLabel(view: CalendarViewId, day: string, starts: WeekStart = "sunday"): string {
   if (view === "month") return formatDay(day, { month: "long", year: "numeric" });
   if (view === "agenda") return `From ${formatDay(day)}`;
-  const week = weekOf(day);
+  const week = weekOf(day, starts);
   const [a, b] = [week[0], week[6]];
   const year = a.slice(0, 4) === b.slice(0, 4) ? {} : ({ year: "numeric" } as const);
   const to = a.slice(0, 7) === b.slice(0, 7) ? formatDay(b, { day: "numeric" }) : formatDay(b, { month: "short", day: "numeric" });

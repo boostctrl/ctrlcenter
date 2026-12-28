@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useLocalePrefs } from "@/components/PrefsProvider";
 import { formatDay, weekOf } from "@/lib/calendar-page";
 import { buttonClasses } from "@/lib/buttons";
 import { DayForecast, EntryRow, MoonMark, TodayAbove, shownOnly, useCalendar, useHeaderEntries, useSunTimes } from "./parts";
@@ -17,7 +18,8 @@ export default function WeekView({ day }: { day: string }) {
   const timesOn = useSunTimes();
   const listId = useId();
   const [earlier, setEarlier] = useState(false);
-  const week = weekOf(day);
+  const { weekStart } = useLocalePrefs();
+  const week = weekOf(day, weekStart);
   const zone = week.map((d) => timesOn(d)?.zone).find(Boolean);
   const behind = week.includes(today) ? week.filter((d) => d < today) : [];
   return (

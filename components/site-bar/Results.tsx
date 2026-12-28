@@ -5,6 +5,8 @@ import { useSiteNavigate } from "./navigate";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import IconTile from "@/components/IconTile";
 import { fetchWithReauth } from "@/components/admin/reauth";
+import { openApp } from "@/lib/open-apps";
+import { useAppsOpen } from "@/components/useAppLink";
 import { siteSearch, type SearchGroup, type SearchIndex, type SearchResult } from "@/lib/site-search";
 import type { PaletteAction } from "@/lib/palette";
 import { Glyph } from "./glyphs";
@@ -39,6 +41,7 @@ const ACTIONS_FRESH_MS = 30_000;
 export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) => void, refocus?: () => void) {
   const router = useRouter();
   const navigate = useSiteNavigate();
+  const appsOpen = useAppsOpen();
   const [query, setQueryState] = useState("");
   const [active, setActiveState] = useState(0);
   const [actions, setActions] = useState<PaletteAction[]>([]);
@@ -141,7 +144,7 @@ export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) =
     }
     setQuery("");
     done(r);
-    if (r.newTab) window.open(r.href, "_blank", "noopener,noreferrer");
+    if (r.newTab) openApp(r.href, appsOpen);
     else if (navigate) {
       if (navigate(r.href, r.card)) router.push(r.href);
     } else {

@@ -280,7 +280,7 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
       label: "Preferences",
       summary: prefsLine,
       title: "Preferences",
-      blurb: `Your greeting, time zone, clock, units and weather, ${kept}.`,
+      blurb: `Your greeting, times, units and weather, and where apps open, ${kept}.`,
       saves: true,
       body: (
         <PreferencesSection signedIn={Boolean(account)} accountId={account?.id} ownMark={ownMark} ownHere={ownHere} switched={switched} onProfile={() => choose("profile")} />

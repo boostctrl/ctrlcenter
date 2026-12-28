@@ -261,9 +261,24 @@ describe("My account: one page for your own settings (#638)", () => {
     await user.click(prefs.getByRole("button", { name: "24-hour" }));
     expect(pressed()).toBe("24-hour");
     expect(kept()).toBe("24h");
-    await user.click(prefs.getByRole("button", { name: "As the site" }));
+    await user.click(within(prefs.getAllByRole("group", { name: "Clock" })[0]).getByRole("button", { name: "As the site" }));
     expect(pressed()).toBe("As the site");
     expect(kept()).toBeUndefined();
+  });
+
+  it("keeps the site's weeks and where it opens apps until one is chosen (#1407, #1408)", async () => {
+    const user = userEvent.setup();
+    mount({ section: "preferences" });
+    const prefs = within(panel("Preferences"));
+    const kept = () => JSON.parse(localStorage.getItem("ctrlcenter:prefs") ?? "{}") as { weekStart?: string; openApps?: string };
+    prefs.getByText("The site has them start on Sunday.");
+    prefs.getByText(/The site opens them in a new tab\.$/);
+    await user.click(prefs.getByRole("button", { name: "Monday" }));
+    await user.click(prefs.getByRole("button", { name: "The same tab" }));
+    expect(kept()).toMatchObject({ weekStart: "monday", openApps: "same-tab" });
+    for (const name of ["Weeks start on", "Open apps in"]) await user.click(within(prefs.getAllByRole("group", { name })[0]).getByRole("button", { name: "As the site" }));
+    expect(kept()).not.toHaveProperty("weekStart");
+    expect(kept()).not.toHaveProperty("openApps");
   });
 
   it("gives the Look Mode buttons capitalized accessible names matching what is shown", () => {

@@ -2,13 +2,12 @@
 
 import { useRef, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
-import { canPage, formatDay, monthKeyDay, monthWeeks, type CalendarEntry } from "@/lib/calendar-page";
+import { canPage, formatDay, monthKeyDay, monthWeeks, weekdayNames, type CalendarEntry } from "@/lib/calendar-page";
 import { footPadding } from "@/components/inSight";
+import { useLocalePrefs } from "@/components/PrefsProvider";
 import { useRovingFocus } from "@/components/useRovingFocus";
 import DayPanel from "./DayPanel";
 import { DayForecast, MoonMark, SourceDot, useCalendar } from "./parts";
-
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 // Under the grid (a phone's, a narrow window's), the day picked can be out
 // of sight, or under a phone's bottom bar: it's brought into view, smoothly
@@ -49,7 +48,8 @@ export default function MonthView({
 }) {
   const { data, byDay, today, sources, open } = useCalendar();
   const rove = useRovingFocus<HTMLDivElement>({ grid: true, hint: "Arrow keys move between the days, Page Up and Page Down between months." });
-  const weeks = monthWeeks(month);
+  const { weekStart } = useLocalePrefs();
+  const weeks = monthWeeks(month, weekStart);
   const inMonth = (day: string) => day.slice(0, 7) === month.slice(0, 7);
   // The day in full: the one picked, else today when it's in this month,
   // else the month's first.
@@ -96,7 +96,7 @@ export default function MonthView({
       <div ref={grid} className="glass-card p-2 sm:p-4 xl:self-start">
         <div role="group" aria-label={formatDay(month, { month: "long", year: "numeric" })} {...rove.props} onKeyDown={onKeyDown} className="grid grid-cols-7 sm:gap-1">
           {rove.hint}
-          {WEEKDAYS.map((d) => (
+          {weekdayNames(weekStart).map((d) => (
             <div key={d} className="pb-1 text-center text-xs font-medium text-ink-55" aria-hidden>
               <span className="hidden sm:inline">{d.slice(0, 3)}</span>
               <span className="sm:hidden">{d[0]}</span>

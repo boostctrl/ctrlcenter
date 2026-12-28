@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { OnWall } from "./useAppLink";
 import { CORNER_CLEAR_PX, CORNER_PX, HOLD_MS, IDLE_MS, LEFT_WALL_KEY, WALL_KEY, driftAt, isNight } from "@/lib/kiosk";
 
 // How often the server-rendered parts (a calendar, a feed) are drawn again,
@@ -226,7 +227,7 @@ export default function Kiosk({ exit, wall, waiting, children }: { exit: string;
           { position: "relative", left: dx, top: dy, transition: "left 60s linear, top 60s linear", "--kiosk-clear": `${CORNER_CLEAR_PX}px` } as CSSProperties
         }
       >
-        {children}
+        <OnWall>{children}</OnWall>
         {/* Why the screen is dimmer: said once, quietly, at the top, in the
             margin every board keeps, drifting with the rest (#819). The
             dimming is for the eye alone, and so is this: outside the

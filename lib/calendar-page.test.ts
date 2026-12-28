@@ -23,6 +23,7 @@ import {
   viewDay,
   viewLabel,
   weekOf,
+  weekdayNames,
   type CalendarEntry,
   type CalendarSource,
   CALENDAR_COLORS,
@@ -52,6 +53,15 @@ describe("the calendar page's dates (#839)", () => {
     expect(weekOf("2027-01-01")[0]).toBe("2026-12-27");
   });
 
+  it("starts a week on Monday where that's chosen (#1408)", () => {
+    expect(weekOf("2026-12-17", "monday")).toEqual(["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"]);
+    // A Sunday ends its week, and a Monday starts one.
+    expect(weekOf("2026-12-13", "monday")[0]).toBe("2026-12-07");
+    expect(weekOf("2026-12-14", "monday")[0]).toBe("2026-12-14");
+    expect(weekdayNames("monday")).toEqual(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]);
+    expect(weekdayNames()[0]).toBe("Sunday");
+  });
+
   it("finds a month's first day, months on and back", () => {
     expect(monthStart("2026-12-17")).toBe("2026-12-01");
     expect(monthStart("2026-12-17", 1)).toBe("2027-01-01");
@@ -69,6 +79,12 @@ describe("the calendar page's dates (#839)", () => {
     // May 2026 starts on a Friday and runs into a sixth.
     expect(monthWeeks("2026-05-01")).toHaveLength(6);
     expect(monthWeeks("2026-05-01").flat()).toContain("2026-05-31");
+    // From Monday: February 2026, which starts on a Sunday, takes a fifth
+    // week, and June 2026, which starts on a Monday, has no day before it.
+    const february = monthWeeks("2026-02-10", "monday");
+    expect(february.map((w) => w[0])).toEqual(["2026-01-26", "2026-02-02", "2026-02-09", "2026-02-16", "2026-02-23"]);
+    expect(monthWeeks("2026-06-10", "monday")[0][0]).toBe("2026-06-01");
+    expect(monthWeeks("2026-06-10")[0][0]).toBe("2026-05-31");
   });
 
   it("writes a date out without a zone moving it", () => {
@@ -319,12 +335,20 @@ describe("paging the views (#839)", () => {
     expect(canPage("week", "2026-11-08", -1, first, last)).toBe(true);
     expect(canPage("week", "2027-01-20", 1, first, last)).toBe(true);
     expect(canPage("week", "2027-01-24", 1, first, last)).toBe(false);
+    // Weeks from Monday: the first whole one is November 2's, and the last
+    // January 18's.
+    expect(canPage("week", "2026-11-09", -1, first, last, "monday")).toBe(true);
+    expect(canPage("week", "2026-11-02", -1, first, last, "monday")).toBe(false);
+    expect(viewDay("week", "2026-11-01", first, last, "monday")).toBe("2026-11-02");
+    expect(viewDay("week", "2027-01-30", first, last, "monday")).toBe("2027-01-18");
+    expect(canPage("week", "2027-01-18", 1, first, last, "monday")).toBe(false);
   });
 
   it("heads each view with what it shows", () => {
     expect(viewLabel("month", "2026-12-17")).toBe("December 2026");
     expect(viewLabel("week", "2026-12-17")).toBe("Dec 13 – 19, 2026");
     expect(viewLabel("week", "2026-12-31")).toBe("Dec 27, 2026 – Jan 2, 2027");
+    expect(viewLabel("week", "2026-12-17", "monday")).toBe("Dec 14 – 20, 2026");
     expect(viewLabel("week", "2026-11-30")).toBe("Nov 29 – Dec 5, 2026");
     expect(viewLabel("agenda", "2026-12-17")).toBe("From Thursday, December 17");
   });

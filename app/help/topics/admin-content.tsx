@@ -91,7 +91,8 @@ export function AdminPortal() {
           site&apos;s as a whole, a card each: the <strong>Site</strong>{" "}
           (its name and icon in the browser&apos;s tab, the address
           CtrlCenter is opened at, the time zone its clocks and schedules
-          keep, and whether its times read 9:00 PM or 21:00); the <strong>Weather</strong>&apos;s place and
+          keep, whether its times read 9:00 PM or 21:00, the day its weeks
+          start on, and whether apps open in a new tab or the same one); the <strong>Weather</strong>&apos;s place and
           units, which a visitor starts from until they set their own; the{" "}
           <strong>Calendar page</strong>&apos;s holidays, in{" "}
           <A href="/help/calendar-feeds#the-calendar-page">The calendar page</A>; the{" "}

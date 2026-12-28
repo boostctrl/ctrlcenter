@@ -401,6 +401,17 @@ export function YourSettings() {
             follow it too.
           </li>
           <li>
+            <strong>Weeks start on.</strong> Sunday or Monday, on the
+            calendar page and a calendar&apos;s month on a board.
+          </li>
+          <li>
+            <strong>Open apps in.</strong> <em>A new tab</em> leaves the
+            dashboard open behind the app; <em>The same tab</em> puts the
+            app in its place, and the browser&apos;s Back returns here. It
+            covers apps, bookmarks and searches of the web, wherever you
+            open one. On a kiosk they always open in a new tab.
+          </li>
+          <li>
             <strong>Weather location and units.</strong> Search a city or
             tap <em>Use my location</em>, and switch between °F and °C (when the
             admin has weather on). On a first visit your browser asks

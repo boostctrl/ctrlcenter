@@ -53,7 +53,7 @@ const LATE_REDRAWS = 4;
 // screen on the month: until the page is up and knows which it's on, both
 // are laid out and the stylesheet shows one.
 export default function CalendarPageView({ data, admin }: { data: CalendarPageData; admin: boolean }) {
-  const { timezone, timeFormat, units } = useLocalePrefs();
+  const { timezone, timeFormat, weekStart, units } = useLocalePrefs();
   const router = useRouter();
   const [memory, remember] = useCalendarMemory();
   const phone = usePhone();
@@ -184,19 +184,19 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
 
   const body = (view: CalendarViewId) => {
     // The day the views are turned to, as this one can show it.
-    const day = viewDay(view, turnedTo, data.from, data.to);
+    const day = viewDay(view, turnedTo, data.from, data.to, weekStart);
     // The bar's own heading and buttons: until the page knows its screen,
     // it lays out two bars, one for a phone.
     const inBar = (e: MouseEvent<HTMLElement>, selector: string) => e.currentTarget.parentElement?.querySelector<HTMLElement>(selector)?.focus();
     // Paged as far as it goes, the button disables itself: the focus goes
     // to the one back, not to the page.
     const step = (dir: -1 | 1, e: MouseEvent<HTMLElement>) => {
-      const next = pageDay(view, day, dir, data.from, data.to);
+      const next = pageDay(view, day, dir, data.from, data.to, weekStart);
       flushSync(() => {
         setTurned(next);
         setPicked(null);
       });
-      if (!canPage(view, next, dir, data.from, data.to)) inBar(e, `[data-page="${dir < 0 ? "next" : "prev"}"]`);
+      if (!canPage(view, next, dir, data.from, data.to, weekStart)) inBar(e, `[data-page="${dir < 0 ? "next" : "prev"}"]`);
     };
     // As tall as the buttons beside them under a mouse, and a finger's size
     // under one (#1308).
@@ -220,13 +220,13 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
               aria-live="polite"
               suppressHydrationWarning
             >
-              {viewLabel(view, view === "month" ? monthStart(day) : day)}
+              {viewLabel(view, view === "month" ? monthStart(day) : day, weekStart)}
             </h2>
             <button
               type="button"
               data-page="prev"
               aria-label={`Previous ${STEP_NAMES[view]}`}
-              disabled={!canPage(view, day, -1, data.from, data.to)}
+              disabled={!canPage(view, day, -1, data.from, data.to, weekStart)}
               onClick={(e) => step(-1, e)}
               className={nav}
             >
@@ -236,7 +236,7 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
               type="button"
               data-page="next"
               aria-label={`Next ${STEP_NAMES[view]}`}
-              disabled={!canPage(view, day, 1, data.from, data.to)}
+              disabled={!canPage(view, day, 1, data.from, data.to, weekStart)}
               onClick={(e) => step(1, e)}
               className={nav}
             >
@@ -248,7 +248,7 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
                 view === "month"
                   ? monthStart(day) === monthStart(today) && (picked === null || picked === today)
                   : view === "week"
-                    ? weekOf(day)[0] === weekOf(today)[0]
+                    ? weekOf(day, weekStart)[0] === weekOf(today, weekStart)[0]
                     : day === today
               }
               // Back at today, the button disables itself: the focus goes to
@@ -268,10 +268,10 @@ export default function CalendarPageView({ data, admin }: { data: CalendarPageDa
         </div>
 
         {/* Why a button to page it is off. The agenda says so at its end. */}
-        {view !== "agenda" && !canPage(view, day, 1, data.from, data.to) && <p className="on-page text-sm text-ink-60">The calendar goes no further than this {view}.</p>}
-        {view !== "agenda" && !canPage(view, day, -1, data.from, data.to) && <p className="on-page text-sm text-ink-60">The calendar goes no further back than this {view}.</p>}
+        {view !== "agenda" && !canPage(view, day, 1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further than this {view}.</p>}
+        {view !== "agenda" && !canPage(view, day, -1, data.from, data.to, weekStart) && <p className="on-page text-sm text-ink-60">The calendar goes no further back than this {view}.</p>}
 
-        {view === "month" ? <MonthView month={monthStart(day)} picked={picked} onPick={setPicked} onTurn={turnTo} /> : view === "week" ? <WeekView key={weekOf(day)[0]} day={day} /> : <AgendaView key={day} from={day} />}
+        {view === "month" ? <MonthView month={monthStart(day)} picked={picked} onPick={setPicked} onTurn={turnTo} /> : view === "week" ? <WeekView key={weekOf(day, weekStart)[0]} day={day} /> : <AgendaView key={day} from={day} />}
       </div>
     );
   };

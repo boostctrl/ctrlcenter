@@ -27,7 +27,8 @@ import {
   type Units,
   type VisitorPrefs,
 } from "@/lib/prefs";
-import { isValidTimeZone, localZone, zoneTag, type TimeFormat } from "@/lib/datetime";
+import { isValidTimeZone, localZone, zoneTag, type TimeFormat, type WeekStart } from "@/lib/datetime";
+import type { OpenApps } from "@/lib/open-apps";
 import type { Mode, Theme } from "./prefs/themeApply";
 import { useLocationDetect } from "./prefs/useLocationDetect";
 import { useLook, type DefaultTheme, type LookValue } from "./prefs/useLook";
@@ -87,6 +88,13 @@ export type LocaleValue = {
   // The one chosen here, "" while it's the site's.
   chosenTimeFormat: TimeFormat | "";
   siteTimeFormat: TimeFormat;
+  // The day weeks start on (#1408), and where apps open (#1407), the same way.
+  weekStart: WeekStart;
+  chosenWeekStart: WeekStart | "";
+  siteWeekStart: WeekStart;
+  openApps: OpenApps;
+  chosenOpenApps: OpenApps | "";
+  siteOpenApps: OpenApps;
   units: Units;
   location: EffectiveLocation;
   detecting: boolean;
@@ -101,6 +109,8 @@ export type LocaleValue = {
   setTimezone: (tz: string) => void;
   // "" goes back to the site's.
   setTimeFormat: (format: TimeFormat | "") => void;
+  setWeekStart: (day: WeekStart | "") => void;
+  setOpenApps: (open: OpenApps | "") => void;
   setUnits: (units: Units) => void;
   setGreetingName: (name: string) => void;
   useMyLocation: () => void;
@@ -226,6 +236,9 @@ export function useViewerZone(): Pick<LocaleValue, "timezone" | "zoneTag" | "tim
   const locale = useContext(LocaleContext);
   return locale ? { timezone: locale.timezone, zoneTag: locale.zoneTag, timeFormat: locale.timeFormat } : { timezone: localZone(), zoneTag: "", timeFormat: "12h" };
 }
+// Where an app opens (#1407), for a list that's also drawn on its own in
+// tests: there, outside the provider, in a new tab.
+export const useOpenApps = (): OpenApps => useContext(LocaleContext)?.openApps ?? "new-tab";
 export const useLookPrefs = (): LookPrefs => useRequired(LookContext, "useLookPrefs");
 export const useFavorites = (): FavoritesValue => useRequired(FavoritesContext, "useFavorites");
 export const useMyDashboard = (): MyDashboardValue => useRequired(MyDashboardContext, "useMyDashboard");
@@ -243,6 +256,9 @@ type Defaults = {
   timezone: string;
   // The site's (#1225): 12 hours without one.
   timeFormat?: TimeFormat;
+  // And Sunday, and a new tab.
+  weekStart?: WeekStart;
+  openApps?: OpenApps;
   latitude: number;
   longitude: number;
   // The site location's name, when it has one (#741).
@@ -494,6 +510,16 @@ export function PrefsProvider({
     [prefs, persist]
   );
 
+  const setWeekStart = useCallback(
+    (weekStart: WeekStart | "") => persist({ ...prefs, weekStart: weekStart || undefined }),
+    [prefs, persist]
+  );
+
+  const setOpenApps = useCallback(
+    (openApps: OpenApps | "") => persist({ ...prefs, openApps: openApps || undefined }),
+    [prefs, persist]
+  );
+
   const setUnits = useCallback(
     (units: Units) => persist({ ...prefs, units }),
     [prefs, persist]
@@ -530,6 +556,8 @@ export function PrefsProvider({
         };
     const timezone = prefs.timezone || detectedTz || defaults.timezone;
     const siteTimeFormat = defaults.timeFormat ?? "12h";
+    const siteWeekStart = defaults.weekStart ?? "sunday";
+    const siteOpenApps = defaults.openApps ?? "new-tab";
     return {
       timezone,
       zoneTag: zoneTag(timezone, defaults.timezone),
@@ -539,6 +567,12 @@ export function PrefsProvider({
       timeFormat: prefs.timeFormat || siteTimeFormat,
       chosenTimeFormat: prefs.timeFormat ?? "",
       siteTimeFormat,
+      weekStart: prefs.weekStart || siteWeekStart,
+      chosenWeekStart: prefs.weekStart ?? "",
+      siteWeekStart,
+      openApps: prefs.openApps || siteOpenApps,
+      chosenOpenApps: prefs.openApps ?? "",
+      siteOpenApps,
       siteUnits: defaults.units,
       units: prefs.units || defaults.units,
       location,
@@ -551,6 +585,8 @@ export function PrefsProvider({
       accountName: account?.name ?? "",
       setTimezone,
       setTimeFormat,
+      setWeekStart,
+      setOpenApps,
       setUnits,
       setGreetingName,
       useMyLocation,
@@ -567,6 +603,8 @@ export function PrefsProvider({
     account,
     setTimezone,
     setTimeFormat,
+    setWeekStart,
+    setOpenApps,
     setUnits,
     setGreetingName,
     useMyLocation,

@@ -4,7 +4,8 @@ import { useConfirm } from "../Confirm";
 import Link from "next/link";
 import { useId, type CSSProperties } from "react";
 import type { ThemePack } from "@/lib/theme";
-import { TIME_FORMATS, TIME_FORMAT_NAMES, type TimeFormat } from "@/lib/datetime";
+import { TIME_FORMATS, TIME_FORMAT_NAMES, WEEK_STARTS, WEEK_START_NAMES, type TimeFormat } from "@/lib/datetime";
+import { OPEN_APPS, OPEN_APPS_NAMES } from "@/lib/open-apps";
 import { clockLabel } from "@/lib/quiet-hours";
 import type { Units } from "@/lib/weather";
 import { DEFAULT_DENSITY, DENSITIES, VISITOR_THEMING, newParts, packByRef, packKey, type Density } from "@/lib/theme";
@@ -192,7 +193,7 @@ export default function GeneralSection({
       {only === "site" && (
       <Card
         title="Site"
-        intro="The name and icon in the browser tab, the address CtrlCenter is opened at, the time zone its clocks and schedules keep, and how times are written."
+        intro="The name and icon in the browser tab, the address CtrlCenter is opened at, the time zone its clocks and schedules keep, how times are written, the day weeks start on, and where apps open."
       >
         <TextField
           label="Page title"
@@ -231,6 +232,22 @@ export default function GeneralSection({
             options={TIME_FORMATS.map((f) => ({ value: f, label: TIME_FORMAT_NAMES[f] }))}
             value={settings.timeFormat}
             onChange={(timeFormat) => setSettings({ ...settings, timeFormat })}
+          />
+        </ControlRow>
+        <ControlRow label="Weeks start on" hint="On the calendar. Each person can choose their own under Preferences.">
+          <ChipGroup
+            label="Weeks start on"
+            options={WEEK_STARTS.map((d) => ({ value: d, label: WEEK_START_NAMES[d] }))}
+            value={settings.weekStart}
+            onChange={(weekStart) => setSettings({ ...settings, weekStart })}
+          />
+        </ControlRow>
+        <ControlRow label="Open apps in" hint="Apps, bookmarks and searches of the web. Each person can choose their own under Preferences. A kiosk always uses a new tab.">
+          <ChipGroup
+            label="Open apps in"
+            options={OPEN_APPS.map((o) => ({ value: o, label: OPEN_APPS_NAMES[o] }))}
+            value={settings.openApps}
+            onChange={(openApps) => setSettings({ ...settings, openApps })}
           />
         </ControlRow>
       </Card>

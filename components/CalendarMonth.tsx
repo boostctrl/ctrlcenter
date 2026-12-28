@@ -3,9 +3,7 @@
 import { useMemo, type ReactNode } from "react";
 import { useLocalePrefs } from "./PrefsProvider";
 import { buildMonthGrid } from "@/lib/calendar";
-import { entriesByDay, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
-
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+import { entriesByDay, weekdayNames, type CalendarEntry, type CalendarSource } from "@/lib/calendar-page";
 
 // The day flags use the visitor's effective time zone, which starts as the
 // admin default so the first render matches SSR, then switches on mount (like
@@ -27,8 +25,8 @@ export function MiniMonth({
   now: number;
   hint?: ReactNode;
 }) {
-  const { timezone } = useLocalePrefs();
-  const grid = useMemo(() => buildMonthGrid(now, timezone, 0), [now, timezone]);
+  const { timezone, weekStart } = useLocalePrefs();
+  const grid = useMemo(() => buildMonthGrid(now, timezone, 0, weekStart), [now, timezone, weekStart]);
   // On each day it's on, so a week away marks all seven.
   const byDay = useMemo(() => {
     const cells = grid.weeks.flat();
@@ -47,7 +45,7 @@ export function MiniMonth({
         {hint}
       </div>
       <div className="grid grid-cols-7 gap-1">
-        {WEEKDAYS.map((d) => (
+        {weekdayNames(weekStart).map((d) => (
           <div
             key={d}
             className="text-center text-[0.65rem] font-medium tracking-wide text-ink-45 section-label"

@@ -19,6 +19,8 @@ what you changed under Permissions doesn't carry back.
 ### Added
 
 - **Choose what people see, not only who gets it** (#1183): *Permissions*, in Admin → Accounts & groups, says whether visitors, members or a group see a service's counts, its health, what's playing, and the calendar, reading and Media pages. Nothing changes until you change it.
+- **Weeks can start on Monday** (#1408), on the calendar page and a calendar's month: for the site, in Admin → General, and for yourself, in Preferences.
+- **Apps can open in the same tab** (#1407), with bookmarks and searches of the web: for the site, in Admin → General, and for yourself, in Preferences.
 
 ### Changed
 

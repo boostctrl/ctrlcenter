@@ -66,6 +66,8 @@ export type SearchResult = {
   icon?: string;
   // An alert channel's, drawn as a bell (#875).
   channel?: true;
+  // An app, a bookmark or a search of the web: away from the site, in a new
+  // tab unless they chose this one (#1407).
   newTab: boolean;
   // An action's (#546): what it runs, and whether it asks first.
   action?: PaletteAction;

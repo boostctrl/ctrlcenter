@@ -33,7 +33,8 @@ import { iconsEqual, sanitizeIcons, type IconStyle } from "./icon-style";
 import { TEXT_SIZE_IDS, sanitizeTypography, typographyEqual, type TextSize, type Typography } from "./typography";
 import { missingParts } from "./theme-missing";
 import { recordOwnType, type OwnType } from "./theme-schedule";
-import { TIME_FORMATS, isValidTimeZone, type TimeFormat } from "./datetime";
+import { TIME_FORMATS, WEEK_STARTS, isValidTimeZone, type TimeFormat, type WeekStart } from "./datetime";
+import { OPEN_APPS, type OpenApps } from "./open-apps";
 
 // A value chosen independently per resolved mode. Light and dark each carry their
 // own design/scene/font (and colors), so the two can be wholly different themes.
@@ -51,6 +52,8 @@ export type VisitorLocation = {
 export type VisitorPrefs = {
   timezone?: string;
   timeFormat?: TimeFormat;
+  weekStart?: WeekStart;
+  openApps?: OpenApps;
   units?: Units;
   location?: VisitorLocation;
   // The "Good evening, <name>!" greeting name. Per-visitor (there is no shared
@@ -90,6 +93,10 @@ export function sanitizePrefs(input: unknown): VisitorPrefs {
   if (TIME_FORMATS.some((f) => f === raw.timeFormat)) {
     prefs.timeFormat = raw.timeFormat as TimeFormat;
   }
+  const weekStart = WEEK_STARTS.find((d) => d === raw.weekStart);
+  if (weekStart) prefs.weekStart = weekStart;
+  const openApps = OPEN_APPS.find((o) => o === raw.openApps);
+  if (openApps) prefs.openApps = openApps;
   if (raw.dismissedAuto === true) {
     prefs.dismissedAuto = true;
   }
@@ -243,7 +250,7 @@ export function saveDashboard(d: DashboardPrefs): void {
 
 // What the first render shows of a signed-in account's own choices
 // (#1030), from the account's copy the server read for the page: its time
-// zone, clock and units, its favorites and the rest of its dashboard, so the page
+// zone, clock, weeks, where its apps open and units, its favorites and the rest of its dashboard, so the page
 // is first drawn with them rather than the site's, then jumps. The browser's
 // copy, read after mount, is the same but for a change still on its way
 // here, or a browser keeping its own look and settings (#1020), whose time
@@ -257,6 +264,16 @@ export function saveDashboard(d: DashboardPrefs): void {
 export type FirstLook = { mode?: "light" | "dark" | "system"; reduceMotion?: boolean; textSize?: TextSize };
 export type FirstPrefs = { prefs: VisitorPrefs; favorites: string[]; dashboard: DashboardPrefs; look: FirstLook };
 
+// Of the preferences, those the first render shows: also what a browser
+// keeping its own puts in its cookie.
+export const firstShown = ({ timezone, timeFormat, weekStart, openApps, units }: VisitorPrefs): VisitorPrefs => ({
+  ...(timezone ? { timezone } : {}),
+  ...(timeFormat ? { timeFormat } : {}),
+  ...(weekStart ? { weekStart } : {}),
+  ...(openApps ? { openApps } : {}),
+  ...(units ? { units } : {}),
+});
+
 export function firstPrefsOf(values: Readonly<Record<string, string | undefined>>, own: VisitorPrefs | null = null): FirstPrefs {
   const json = (s: string | undefined): unknown => {
     try {
@@ -265,12 +282,11 @@ export function firstPrefsOf(values: Readonly<Record<string, string | undefined>
       return null;
     }
   };
-  const { timezone, timeFormat, units } = sanitizePrefs(json(values[PREFS_KEY]));
   const favorites = json(values[FAVORITES_KEY]);
   const mode = values["ctrlcenter:theme"];
   const size = TEXT_SIZE_IDS.find((id) => id === values[TEXT_SIZE_KEY]);
   return {
-    prefs: own ?? { ...(timezone ? { timezone } : {}), ...(timeFormat ? { timeFormat } : {}), ...(units ? { units } : {}) },
+    prefs: own ?? firstShown(sanitizePrefs(json(values[PREFS_KEY]))),
     look: own
       ? {}
       : {

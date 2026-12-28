@@ -3,6 +3,7 @@
 import IconTile from "../IconTile";
 import { useCustomize } from "../Customize";
 import { useInSection } from "../SectionTitle";
+import { useAppLink } from "../useAppLink";
 import { nameLines } from "@/lib/name-lines";
 import type { PublicApp } from "@/lib/widgets/public";
 
@@ -12,6 +13,7 @@ import type { PublicApp } from "@/lib/widgets/public";
 export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[]; showTitle: boolean }) {
   const { on, locked } = useCustomize();
   const Heading = useInSection() ? "h3" : "h2";
+  const link = useAppLink();
   return (
     <div className="off-phone:hidden">
       <div className="on-page mb-1 flex min-h-11 items-center justify-between gap-3">
@@ -25,7 +27,7 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[];
         <ul className="grid grid-cols-4 gap-1">
           {apps.map((app) => (
             <li key={app.id}>
-              <a href={app.url} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-1.5 rounded-xl py-1.5 text-center text-xs font-semibold text-ink-90">
+              <a href={app.url} {...link} className="flex flex-col items-center gap-1.5 rounded-xl py-1.5 text-center text-xs font-semibold text-ink-90">
                 {/* No wider than its column on the narrowest phone. */}
                 <IconTile icon={app.icon} name={app.name} className="[--glyph:30px] [--tile-max:21vw] [--tile-radius:1rem] [--tile:calc(var(--spacing)*14)]" />
                 {/* "Home Assist…" on one line (#1102). */}

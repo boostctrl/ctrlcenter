@@ -8,6 +8,8 @@
 // BYDAY ordinals (e.g. "2nd Tuesday"), BYMONTHDAY/BYSETPOS, and other rarer
 // RFC 5545 recurrence parts.
 
+import type { WeekStart } from "./datetime";
+
 export type CalendarEvent = {
   summary: string;
   start: number; // epoch ms
@@ -667,7 +669,7 @@ export type MonthGrid = {
   year: number;
   month: number; // 1-12
   label: string; // e.g. "July 2026"
-  weeks: MonthCell[][]; // rows of 7, Sunday-first
+  weeks: MonthCell[][]; // rows of 7, from the day weeks start on
 };
 
 // The ISO day an event sits on for the viewer's zone. All-day events are anchored
@@ -682,15 +684,17 @@ export function dayKeyAt(ms: number, tz: string): string {
   return ymd(ms, validZone(tz) ? tz : "UTC");
 }
 
-// Build a Sunday-first month grid for the month containing `reference` (shifted
-// by `monthOffset` whole months), labelled in `tz`. A date's weekday and a
+// Build a month grid for the month containing `reference` (shifted by
+// `monthOffset` whole months), labelled in `tz`, its weeks from Sunday or, as
+// `starts` has it, Monday (#1408). A date's weekday and a
 // month's length don't depend on the zone, so the grid is computed from plain
 // calendar math (via UTC) and stays hydration-stable; only the today flag uses
 // the zone. Trailing/leading days fill each week from the neighbouring months.
 export function buildMonthGrid(
   reference: number,
   tz: string,
-  monthOffset = 0
+  monthOffset = 0,
+  starts: WeekStart = "sunday"
 ): MonthGrid {
   const zone = validZone(tz) ? tz : "UTC";
   const todayIso = ymd(reference, zone);
@@ -699,7 +703,8 @@ export function buildMonthGrid(
   const year = ty + Math.floor(base / 12);
   const month0 = ((base % 12) + 12) % 12;
   const daysInMonth = new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate();
-  const firstWeekday = new Date(Date.UTC(year, month0, 1)).getUTCDay(); // 0 = Sun
+  // How many days of its first week come before the month's first.
+  const before = (new Date(Date.UTC(year, month0, 1)).getUTCDay() + (starts === "monday" ? 6 : 0)) % 7;
   const label = new Intl.DateTimeFormat("en-US", {
     month: "long",
     year: "numeric",
@@ -715,11 +720,11 @@ export function buildMonthGrid(
 
   const cells: MonthCell[] = [];
   // Leading days from the previous month to reach the first weekday.
-  if (firstWeekday > 0) {
+  if (before > 0) {
     const prevDays = new Date(Date.UTC(year, month0, 0)).getUTCDate();
     const py = month0 === 0 ? year - 1 : year;
     const pm0 = (month0 + 11) % 12;
-    for (let i = firstWeekday; i > 0; i--) cells.push(makeCell(py, pm0, prevDays - i + 1, false));
+    for (let i = before; i > 0; i--) cells.push(makeCell(py, pm0, prevDays - i + 1, false));
   }
   // The month itself.
   for (let d = 1; d <= daysInMonth; d++) cells.push(makeCell(year, month0, d, true));

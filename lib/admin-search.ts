@@ -105,6 +105,8 @@ const SETTINGS: Row[] = [
   ["Site address", "general", "Site", "url domain link in alerts"],
   ["Default time zone", "general", "Site", "timezone clock"],
   ["Clock: 12 or 24 hours", "general", "Site", "time format 12h 24h military am pm seconds"],
+  ["Weeks start on", "general", "Site", "calendar week monday sunday first day"],
+  ["Open apps in", "general", "Site", "same tab new tab window links bookmarks"],
   ["Weather", "general", "Weather", "location city units celsius fahrenheit forecast"],
   ["Calendar page", "general", "Calendar page", "public holidays bank holidays country sunrise sunset moon upcoming episodes films movies releases"],
   ["Media page", "general", "Media page", "plex jellyfin sonarr radarr posters recently added coming soon household watch movies shows"],

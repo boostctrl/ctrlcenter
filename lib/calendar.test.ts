@@ -938,6 +938,17 @@ describe("buildMonthGrid", () => {
     expect(flat.filter((c) => c.inMonth).length).toBe(31);
   });
 
+  it("lays one out from Monday where weeks start on it (#1408)", () => {
+    // July 2026 starts on a Wednesday, March on a Sunday and June on a Monday.
+    const first = (month: number) => buildMonthGrid(Date.UTC(2026, month, 15, 12), "UTC", 0, "monday").weeks[0].map((c) => c.iso);
+    expect(first(6).slice(0, 3)).toEqual(["2026-06-29", "2026-06-30", "2026-07-01"]);
+    expect(first(2).slice(5)).toEqual(["2026-02-28", "2026-03-01"]);
+    expect(first(5)[0]).toBe("2026-06-01");
+    const march = buildMonthGrid(Date.UTC(2026, 2, 15, 12), "UTC", 0, "monday").weeks;
+    expect(march.every((w) => w.length === 7)).toBe(true);
+    expect(march.flat().filter((c) => c.inMonth)).toHaveLength(31);
+  });
+
   it("flags the viewer's today and shifts whole months (crossing years)", () => {
     expect(buildMonthGrid(ref, "UTC", 0).weeks.flat().find((c) => c.isToday)?.iso).toBe(
       "2026-07-15"

@@ -203,6 +203,8 @@ export default async function RootLayout({
           defaults={{
             timezone: settings.timezone || "UTC",
             timeFormat: settings.timeFormat,
+            weekStart: settings.weekStart,
+            openApps: settings.openApps,
             latitude: weather.latitude,
             longitude: weather.longitude,
             place: weatherPlace(weather),

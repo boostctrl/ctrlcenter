@@ -1,6 +1,7 @@
 // The whole `settings` section: stored shape and the admin PUT input.
 import { z } from "zod";
-import { TIME_FORMATS } from "../datetime";
+import { TIME_FORMATS, WEEK_STARTS } from "../datetime";
+import { OPEN_APPS } from "../open-apps";
 import { STATUS_RANGE_KEYS } from "../status";
 import { lenientArray } from "./shared";
 import { mergeRules, secretFields } from "./meta";
@@ -46,6 +47,10 @@ export const settingsSchema = z.object({
   // How times are written (#1225), here and in what's sent; each visitor
   // can choose their own.
   timeFormat: z.enum(TIME_FORMATS).default("12h"),
+  // The day the calendar's weeks start on (#1408), and where apps, bookmarks
+  // and searches of the web open (#1407); each visitor can choose their own.
+  weekStart: z.enum(WEEK_STARTS).catch("sunday").default("sunday"),
+  openApps: z.enum(OPEN_APPS).catch("new-tab").default("new-tab"),
   // Where people open the site (#539), e.g. https://home.example.com: what
   // an alert links to when it's about something on a board. The server
   // can't tell it from a background check, and a request's Host header is
@@ -137,6 +142,8 @@ export const settingsInputSchema = z.object({
   favicon: z.string().optional(),
   timezone: z.string().optional(),
   timeFormat: z.enum(TIME_FORMATS).optional(),
+  weekStart: z.enum(WEEK_STARTS).optional(),
+  openApps: z.enum(OPEN_APPS).optional(),
   siteUrl: z
     .string()
     .trim()

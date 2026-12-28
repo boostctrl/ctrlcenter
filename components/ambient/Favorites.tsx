@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type Key
 import IconTile from "../IconTile";
 import { useFavorites, useMyDashboard } from "../PrefsProvider";
 import { useStatuses } from "../StatusProvider";
+import { useAppLink } from "../useAppLink";
 import { evenPages } from "@/lib/ambient";
 import { boardApps } from "@/lib/schema";
 import { Dots, HOLD_MS, Hold, useReady, useTicked, useTicks, useTurning, whenFontsIn } from "./turns";
@@ -62,6 +63,7 @@ export default function Foot({
   mayTurn?: boolean;
   reading?: boolean;
 }) {
+  const link = useAppLink();
   const { favorites, loaded } = useFavorites();
   const { hiddenApps } = useMyDashboard();
   const statuses = useStatuses();
@@ -268,7 +270,7 @@ export default function Foot({
                     const state = status && !status.up ? (status.maintenance ? "under maintenance" : "down") : null;
                     return (
                       <li key={app.id} className="w-[var(--amb-fav)] wall:min-w-[var(--amb-fav-least)]">
-                        <a href={app.url} target="_blank" rel="noreferrer" className="flex w-full flex-col items-center gap-[0.8vmin] rounded-2xl p-1 text-center">
+                        <a href={app.url} {...link} className="flex w-full flex-col items-center gap-[0.8vmin] rounded-2xl p-1 text-center">
                           {/* One that's down has a ring round its tile (#905:
                               the "red ring" was a dot at its corner): whole
                               for down, with its icon greyed, and broken for

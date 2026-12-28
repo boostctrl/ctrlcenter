@@ -6,7 +6,8 @@ import { ChipGroup } from "@/components/ChipGroup";
 import CitySearch from "@/components/admin/CitySearch";
 import { useConfirm } from "@/components/admin/Confirm";
 import { supportedTimezones } from "@/lib/prefs";
-import { TIME_FORMATS, TIME_FORMAT_NAMES, greetingFor, hourIn, isValidTimeZone, timeOfDay } from "@/lib/datetime";
+import { TIME_FORMATS, TIME_FORMAT_NAMES, WEEK_STARTS, WEEK_START_NAMES, greetingFor, hourIn, isValidTimeZone, timeOfDay } from "@/lib/datetime";
+import { OPEN_APPS, OPEN_APPS_NAMES } from "@/lib/open-apps";
 import { buttonClasses } from "@/lib/buttons";
 import { placeLine } from "@/lib/weather";
 import { followAccountPrefs, keepOwnPrefsHere } from "@/lib/account-prefs-client";
@@ -31,8 +32,8 @@ export function takeSwitched(): "account" | "own" | null {
 const FIELD =
   "accent-focus w-full min-w-0 rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 text-sm text-fg outline-none transition-colors sm:w-72";
 
-// Your preferences (#638): the greeting, time zone, clock, units and weather
-// place, whether this browser follows the account or keeps its own (#1020),
+// Your preferences (#638): the greeting, time zone, clock, weeks, where apps
+// open, units and weather place, whether this browser follows the account or keeps its own (#1020),
 // and a way back to the site's defaults.
 export default function PreferencesSection({
   signedIn,
@@ -69,6 +70,12 @@ export default function PreferencesSection({
     chosenTimeFormat,
     siteTimeFormat,
     setTimeFormat,
+    chosenWeekStart,
+    siteWeekStart,
+    setWeekStart,
+    chosenOpenApps,
+    siteOpenApps,
+    setOpenApps,
     setUnits,
     setGreetingName,
     useMyLocation,
@@ -238,6 +245,29 @@ export default function PreferencesSection({
           onChange={setTimeFormat}
         />
       </Row>
+      <Row label="Weeks start on" hint={chosenWeekStart ? "Yours, whatever the site has." : `The site has them start on ${WEEK_START_NAMES[siteWeekStart]}.`}>
+        <ChipGroup
+          label="Weeks start on"
+          size="md"
+          fit
+          options={[{ value: "" as const, label: "As the site" }, ...WEEK_STARTS.map((d) => ({ value: d, label: WEEK_START_NAMES[d] }))]}
+          value={chosenWeekStart}
+          onChange={setWeekStart}
+        />
+      </Row>
+      <Row
+        label="Open apps in"
+        hint={`Apps, bookmarks and searches of the web. ${chosenOpenApps ? "Yours, whatever the site has." : `The site opens them in ${OPEN_APPS_NAMES[siteOpenApps].toLowerCase()}.`}`}
+      >
+        <ChipGroup
+          label="Open apps in"
+          size="md"
+          fit
+          options={[{ value: "" as const, label: "As the site" }, ...OPEN_APPS.map((o) => ({ value: o, label: OPEN_APPS_NAMES[o] }))]}
+          value={chosenOpenApps}
+          onChange={setOpenApps}
+        />
+      </Row>
       {weatherEnabled && (
         <>
           <Row label="Units">
@@ -320,7 +350,7 @@ export default function PreferencesSection({
               await confirm({
                 title: "Reset all settings?",
                 message:
-                  `Clears your greeting, time zone, clock, units, weather location, mode, and any theme changes, including one not saved as a theme, ${
+                  `Clears your greeting, time zone, clock, weeks, where apps open, units, weather location, mode, and any theme changes, including one not saved as a theme, ${
                     !signedIn || ownHere ? "in this browser only" : "on every device you sign in on"
                   }. Your saved themes and favorites are kept.`,
                 confirmLabel: "Reset everything",

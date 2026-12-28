@@ -9,21 +9,15 @@
 // look, which the page-load script paints. Signing out takes the cookie away
 // (clearSessionCookie). Plain module: the browser writes it, and the server
 // reads it.
-import { sanitizePrefs, type VisitorPrefs } from "./prefs";
+import { firstShown, sanitizePrefs, type VisitorPrefs } from "./prefs";
 
 export const OWN_PREFS_COOKIE = "ctrlcenter_own_prefs";
 const YEAR = 365 * 24 * 60 * 60;
 
-const shown = ({ timezone, timeFormat, units }: VisitorPrefs): VisitorPrefs => ({
-  ...(timezone ? { timezone } : {}),
-  ...(timeFormat ? { timeFormat } : {}),
-  ...(units ? { units } : {}),
-});
-
 // What `document.cookie` is set to: `prefs` for the account of that mark, or,
 // null, gone.
 export function ownPrefsCookie(mark: string, prefs: VisitorPrefs | null, secure: boolean): string {
-  const value = prefs ? encodeURIComponent(JSON.stringify({ for: mark, prefs: shown(prefs) })) : "";
+  const value = prefs ? encodeURIComponent(JSON.stringify({ for: mark, prefs: firstShown(prefs) })) : "";
   return `${OWN_PREFS_COOKIE}=${value}; Path=/; Max-Age=${prefs ? YEAR : 0}; SameSite=Lax${secure ? "; Secure" : ""}`;
 }
 
@@ -33,7 +27,7 @@ export function ownPrefsCookie(mark: string, prefs: VisitorPrefs | null, secure:
 export function readOwnPrefsCookie(raw: string | undefined, mark: string): VisitorPrefs | null {
   try {
     const o = JSON.parse(raw ?? "null") as { for?: unknown; prefs?: unknown } | null;
-    return o && o.for === mark ? shown(sanitizePrefs(o.prefs)) : null;
+    return o && o.for === mark ? firstShown(sanitizePrefs(o.prefs)) : null;
   } catch {
     return null;
   }

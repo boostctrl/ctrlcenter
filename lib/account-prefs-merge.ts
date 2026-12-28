@@ -162,7 +162,7 @@ export function droppedPrefs(base: string | null, mine: string | null, kept: str
   const here = fields(mine);
   const now = fields(kept);
   const text = (v: unknown) => JSON.stringify(v === undefined ? null : v);
-  return ["timezone", "timeFormat", "units", "location"].filter((k) => {
+  return ["timezone", "timeFormat", "weekStart", "openApps", "units", "location"].filter((k) => {
     // A place guessed from the connection is nobody's change.
     const guess = k === "location" && fields(text(here[k])).source === "ip";
     return !guess && text(here[k]) !== text(was[k]) && text(here[k]) !== text(now[k]);
