@@ -171,16 +171,21 @@ export function needsCandidate({ note = "", migrations = [], planned = [] }) {
 
 const REVIEWED = "origin/security-reviewed";
 
+// All a release's own commit changes (scripts/release.sh).
+const VERSION_FILES = ["CHANGELOG.md", "package.json", "package-lock.json"];
+
 // Of what `log` lists (commits as "\0<subject>\n<files>"), the files a
-// security review has yet to read: docs, tests, the site and the skills need
-// none, nor does a release's own commit, which changes only versions.
+// security review has yet to read: docs, tests, the site's pages and the
+// skills' text need none, nor does a release's own commit, as long as the
+// version files are all it changes (#1471). The hooks, the settings and the
+// scripts under .claude/ and site/ run, so they're read.
 export function unreviewed(log) {
   const files = log
     .split("\0")
     .map((c) => c.split("\n").filter(Boolean))
-    .filter(([subject]) => subject && !/^Release \d+\.\d+\.\d+/.test(subject))
+    .filter(([subject, ...changed]) => subject && !(/^Release \d+\.\d+\.\d+/.test(subject) && changed.every((f) => VERSION_FILES.includes(f))))
     .flatMap(([, ...changed]) => changed)
-    .filter((f) => !/^(docs|site|\.claude)\/|^[^/]+\.md$|(^|\/)__tests__\/|\.test\.\w+$/.test(f));
+    .filter((f) => !/^docs\/|^site\/src\/content\/.+\.mdx?$|^\.claude\/skills\/.+\.md$|^[^/]+\.md$|(^|\/)__tests__\/|\.test\.\w+$/.test(f));
   return [...new Set(files)].sort();
 }
 

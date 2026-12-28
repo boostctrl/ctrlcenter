@@ -175,7 +175,8 @@ git diff --stat origin/security-reviewed origin/develop
 ```
 
 - **Nothing in the app, the workflows, the scripts or the dependencies**
-  (docs, tests, a skill): read the list, and move the branch.
+  (docs, tests, a skill's text): read the list, and move the branch. The
+  hooks, the settings and any script under `.claude/` or `site/` are scripts.
 - **A small change**: read its diff yourself, against each surface step 2
   lists that it touches.
 - **A few hundred lines, or anything near signing in, sessions, who sees

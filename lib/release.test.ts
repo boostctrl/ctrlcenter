@@ -108,6 +108,24 @@ describe("what a security review hasn't read (#1280)", () => {
     expect(unreviewed(log)).toEqual([".github/workflows/ci.yml", "lib/clock.ts", "package-lock.json", "package.json"]);
     expect(unreviewed("")).toEqual([]);
   });
+
+  it("reads a release's commit that changes more than the version files (#1471)", () => {
+    const release = (...files: string[]) => `\0Release 3.10.0\n\n${files.join("\n")}`;
+    expect(unreviewed(release("CHANGELOG.md", "package.json", "package-lock.json"))).toEqual([]);
+    expect(unreviewed(release("CHANGELOG.md", "package.json", "lib/auth.ts"))).toEqual(["lib/auth.ts", "package.json"]);
+  });
+
+  it("reads what runs under .claude/ and site/, and leaves out only their text (#1471)", () => {
+    const log = "\0Change the runs\n\n.claude/settings.json\n.claude/hooks/session-start.sh\n.claude/skills/persona-audit/browse.mjs\n.claude/skills/land/SKILL.md\nsite/package-lock.json\nsite/scripts/generate.mjs\nsite/src/components/Head.astro\nsite/src/content/docs/index.mdx\nsite/src/content/docs/guide/backup.md";
+    expect(unreviewed(log)).toEqual([
+      ".claude/hooks/session-start.sh",
+      ".claude/settings.json",
+      ".claude/skills/persona-audit/browse.mjs",
+      "site/package-lock.json",
+      "site/scripts/generate.mjs",
+      "site/src/components/Head.astro",
+    ]);
+  });
 });
 
 describe("the plan in DIRECTION.md (#1010)", () => {
