@@ -1,0 +1,62 @@
+# Themes ahead of the weeks
+
+What CtrlCenter could take on after the weeks [DIRECTION.md](DIRECTION.md)
+has planned, a theme at a time. Each is a week's work or more, and says who
+it's for by the numbers in DIRECTION.md's "Who it's for": the operator (1),
+the household (2), someone moving in (3), a small office (4).
+
+- **Next** is ready to plan, and **Later** isn't yet. Both are in order, the
+  first one first, and only the maintainer orders them.
+- **Ideas** has no order. Anyone may add one, a run or an audit included,
+  with a line on why.
+- The weekly planning run takes the first theme in **Next** for the week it
+  plans, and removes it from here once the weeks table has it.
+
+A smaller idea is an issue, not a theme: #1080 lists those nobody has
+planned.
+
+## Next
+
+_Proposed on 2026-12-27; the maintainer hasn't put these in order yet._
+
+1. **Who sees each card.** Every card on a board gets its own audience
+   (Everyone, Members, Admins or a group), where only an integration's or an
+   API's has one today, so a household's own notes or camera needn't show to
+   a visitor. With it, a look at what a change of permissions does before
+   it's saved, and keeping a set of apps from one person. It follows
+   3.10.0's permission sets. For 1 and 2; a week. #1235, #1404, #970, #971.
+2. **The next services.** Another 15 to 20 lighter integrations, from what
+   home labs run most, and what the ones here still leave out: a "time since"
+   figure, their readings charted, more of what Seerr and Audiobookshelf can
+   say. For 1 and 3; a week, and worth repeating. #1166, #844, #817, #985,
+   #802.
+3. **Every NAS.** Synology and UGREEN as full integrations beside TrueNAS and
+   Unraid: storage, health, what's running. To settle first: how each is
+   checked, as a virtual Synology can't be run without breaching its licence.
+   For 1; a week or two.
+
+## Later
+
+1. **An outage, told to the people it affects.** A note on an outage while
+   it's still going, when an incident was posted, and the same words on the
+   status page, the home dashboard and an alert. For 2, then 1; half a week.
+   #783, #976.
+2. **Pages arranged to taste.** The weather, calendar, media and feed pages
+   let someone leave out a section or put them in another order, each in ways
+   its own design allows for, never as a free grid (the maintainer,
+   2026-12-24). For 2; a week. #842.
+3. **Moving in, again.** What a real Homepage or Docker setup loses on the way
+   over: groups side by side, a found service's proper name, a huge import's
+   home page. For 3; half a week. #901, #879, #1077.
+
+## Ideas
+
+- **Translations**: every word in the app and the Help in another language.
+  Waiting for someone to ask for one. For 2; two weeks or more. #652.
+- **An Unraid's containers, like a Docker host's**: offered on the Apps page,
+  with their logs. Why: people on Unraid run most of their apps there, and
+  adding each by hand is what the Docker hosts' list saves. For 1; a few days.
+  #1135.
+- **The ambient view, designed again**: what its rounds left open, once
+  boards and pages have settled. Why: it's the first thing a household with a
+  wall tablet sees. For 2; half a week. #1076.

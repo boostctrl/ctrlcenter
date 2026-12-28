@@ -1,5 +1,7 @@
 # CtrlCenter upgrade plan
 
+> **History.** This plan shipped in 2.10.0.
+
 _Analysis of `develop` @ `99f4111` (v2.9.0), 2026-10-07. All four phases
 landed on `develop` the same day and ship in 2.10.0; each phase below opens
 with its status._

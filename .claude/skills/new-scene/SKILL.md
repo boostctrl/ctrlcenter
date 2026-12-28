@@ -1,6 +1,6 @@
 ---
 name: new-scene
-description: Add a new scene (animated or still backdrop) to the theme builder, or change what an existing scene id renders. Walks every registry a scene touches (ids, component, swatch, CSS stilling lists, counts in tests/README/help), the motion and colour contracts, and the smoke coverage. Unscheduled ideas live in the backlog tracker, issue #284.
+description: Add a new scene (animated or still backdrop) to the theme builder, or change what an existing scene id renders. Walks every registry a scene touches (ids, component, swatch, CSS stilling lists, counts in tests/README/help), the motion and colour contracts, and the smoke coverage. Unscheduled ideas live in docs/THEMES.md and issue #1080.
 ---
 
 # Add a scene
@@ -154,5 +154,5 @@ states no pack count).
 
 - CHANGELOG entry under `## [Unreleased]`, written for end users (what the
   scene looks like), with the issue reference (`(#NN)`). File and label the
-  issue first if it doesn't exist; check the backlog tracker #284, and
-  check the idea off there with a link to its issue.
+  issue first if it doesn't exist. If the idea was on issue #1080 or in
+  [docs/THEMES.md](../../../docs/THEMES.md), tick or trim its line there.

@@ -103,7 +103,7 @@ Releases go out on Sundays. Each milestone is a full week's work, listed in
 the order it's taken on: what isn't done by Sunday moves to the next week
 rather than holding the release, and a week that runs ahead pulls work from
 the next. Anything a run should know for one week only goes in that week's
-line.
+line. What comes after these weeks is ranked in [THEMES.md](THEMES.md).
 
 The release run cuts exactly what the Release column has for the day, at
 10:23 in New York, and nothing on a day without a line or with one marked

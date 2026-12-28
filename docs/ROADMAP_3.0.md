@@ -1,7 +1,8 @@
 # CtrlCenter 3.0 roadmap
 
-> This plan has shipped. Where CtrlCenter goes next is in
-> [DIRECTION.md](DIRECTION.md).
+> **History.** This plan has shipped. Where CtrlCenter goes next is in
+> [DIRECTION.md](DIRECTION.md), and the ideas waiting in
+> [THEMES.md](THEMES.md).
 
 _Analysis of `develop` @ `7b30a69` (v2.10.1), 2026-10-09. Built from three
 audits: the codebase (architecture, complexity, flexibility), the rendered app
