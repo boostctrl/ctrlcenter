@@ -156,8 +156,8 @@ keep the surrounding deployment safe.
 - **Where a feed or a calendar redirects.** The server fetches a feed's or
   a calendar's address as the admin gave it, and follows a redirect on
   that same host. When the address is on your network (a private address,
-  a LAN name, or a name that resolves to private addresses), it follows
-  any redirect, as that's your network sending it around itself. When it's
+  a LAN name, or a name whose server it reaches at a private address), it
+  follows any redirect, as that's your network sending it around itself. When it's
   on the internet, a redirect to another host is held as a picture is: a
   public address on a standard port, checked as it connects. Either way,
   at most five redirects, and a calendar's sign-in is never sent past its

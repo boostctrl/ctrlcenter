@@ -1,7 +1,7 @@
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
-import { lookup } from "node:dns/promises";
+import { lookup, type LookupAddress } from "node:dns";
 import { Readable } from "node:stream";
 import { isPublicAddress, LAN_NAME, publicLookup, Refused } from "./feed-picture";
 import { timeoutSignal } from "./fetch-body";
@@ -15,9 +15,9 @@ import { timeoutSignal } from "./fetch-body";
 //   moving itself to https does) is followed as the address itself is:
 //   whoever runs that name already decides where the first request goes;
 // - so is any redirect when the admin's own address is on their network (a
-//   private IP address, a name only a LAN has, or a name that resolves to
-//   private addresses alone): that's the admin's network sending the server
-//   around itself;
+//   private IP address, a name only a LAN has, or another name when the
+//   server that sent the redirect was reached at a private address): that's
+//   the admin's network sending the server around itself;
 // - anywhere else, only a public address on a standard port, checked as the
 //   connection is made (lib/feed-picture.ts's check), over a connection of
 //   its own;
@@ -41,18 +41,25 @@ export const REDIRECT_REFUSED = "Redirected to an address it won't follow";
 
 const abortError = () => new DOMException("This operation was aborted", "AbortError");
 
-// Whether the admin's own address is on their network.
-export async function onTheirNetwork(host: string): Promise<boolean> {
+// Whether the admin's own address is on their network, as far as it says: a
+// name that could be either is null, and told by the server it reaches.
+export function onTheirNetwork(host: string): boolean | null {
   const bare = host.replace(/^\[|\]$/g, "");
   if (net.isIP(bare)) return !isPublicAddress(bare);
-  if (LAN_NAME.test(bare)) return true;
-  try {
-    const found = await lookup(bare, { all: true });
-    return found.length > 0 && found.every((a) => !isPublicAddress(a.address));
-  } catch {
-    return false;
-  }
+  return LAN_NAME.test(bare) ? true : null;
 }
+
+// dns.lookup, answering only with private addresses: publicLookup's other
+// half, so the check and the connection see the same address here too.
+const privateLookup: net.LookupFunction = (hostname, options, callback) => {
+  lookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (err) return callback(err, "", 4);
+    const list = addresses as LookupAddress[];
+    if (list.length === 0 || list.some((a) => isPublicAddress(a.address))) return callback(new Refused(`${hostname} is a public address`), "", 4);
+    if ((options as { all?: boolean }).all) (callback as unknown as (e: null, a: LookupAddress[]) => void)(null, list);
+    else callback(null, list[0].address, list[0].family);
+  });
+};
 
 // Whether a hop to `url` is followed as the admin's own address is (true),
 // or held to public addresses on standard ports (false).
@@ -77,18 +84,27 @@ export function asResponse(res: http.IncomingMessage): Response {
   return new Response(body, { status, statusText: res.statusMessage, headers });
 }
 
-// One GET held to public addresses on standard ports, as a Response, its
-// body streamed so the caller's readCapped still caps it.
-function guardedGet(url: URL, headers: Record<string, string>, signal: AbortSignal): Promise<Response> {
+// One GET held to public addresses on standard ports.
+async function guardedGet(url: URL, headers: Record<string, string>, signal: AbortSignal): Promise<Response> {
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (!STANDARD_PORTS.has(url.port)) throw new RedirectRefused("redirected to a port that isn't standard");
+  if (net.isIP(host) && !isPublicAddress(host)) throw new RedirectRefused("redirected to an address that isn't public");
+  try {
+    return await heldGet(url, headers, signal, publicLookup);
+  } catch (e) {
+    throw e instanceof Refused ? new RedirectRefused(e.message) : e;
+  }
+}
+
+// One GET to an address `held` allows, as a Response, its body streamed so
+// the caller's readCapped still caps it.
+function heldGet(url: URL, headers: Record<string, string>, signal: AbortSignal, held: net.LookupFunction): Promise<Response> {
   return new Promise((resolve, reject) => {
-    const host = url.hostname.replace(/^\[|\]$/g, "");
-    if (!STANDARD_PORTS.has(url.port)) return reject(new RedirectRefused("redirected to a port that isn't standard"));
-    if (net.isIP(host) && !isPublicAddress(host)) return reject(new RedirectRefused("redirected to an address that isn't public"));
     if (signal.aborted) return reject(abortError());
     const sent = { ...headers };
     if (!Object.keys(sent).some((name) => name.toLowerCase() === "user-agent")) sent["User-Agent"] = "CtrlCenter";
     const get = url.protocol === "https:" ? https.get : http.get;
-    const req = get(url, { headers: sent, agent: false, lookup: publicLookup }, (res) => {
+    const req = get(url, { headers: sent, agent: false, lookup: held }, (res) => {
       const stop = () => res.destroy(abortError());
       signal.addEventListener("abort", stop, { once: true });
       res.on("close", () => signal.removeEventListener("abort", stop));
@@ -102,13 +118,18 @@ function guardedGet(url: URL, headers: Record<string, string>, signal: AbortSign
     const stop = () => req.destroy(abortError());
     signal.addEventListener("abort", stop, { once: true });
     req.on("close", () => signal.removeEventListener("abort", stop));
-    req.on("error", (e) => reject(e instanceof Refused ? new RedirectRefused(e.message) : e));
+    req.on("error", reject);
   });
 }
 
+// Where `res`, from `url`, redirects to, if it does.
+function redirectOf(res: Response, url: URL): URL | null {
+  const location = REDIRECTS.has(res.status) ? res.headers.get("location") : null;
+  return location ? new URL(location, url) : null;
+}
+
 // GET `target`, following its redirects as above, within `timeoutMs` in all.
-// `ownOnTheirNetwork` is worked out from the address when it's not given
-// (the tests give it).
+// `ownOnTheirNetwork` is worked out when it's not given (the tests give it).
 export async function fetchFollowing(
   target: string,
   init: { headers?: HeadersInit },
@@ -121,22 +142,32 @@ export async function fetchFollowing(
   const given = init.headers;
   let headers: Record<string, string> =
     given instanceof Headers || Array.isArray(given) ? Object.fromEntries(new Headers(given)) : { ...given };
-  let ownOnTheirNetwork = opts.ownOnTheirNetwork;
+  let ownOnTheirNetwork = opts.ownOnTheirNetwork ?? onTheirNetwork(own.hostname);
   let url = own;
   for (let hop = 0; ; hop++) {
-    let trusted = hop === 0 || url.hostname === own.hostname;
-    if (!trusted) {
-      ownOnTheirNetwork ??= await onTheirNetwork(own.hostname);
-      trusted = trustedHop(url, own, ownOnTheirNetwork);
-    }
-    const res = trusted
+    let res = trustedHop(url, own, ownOnTheirNetwork ?? false)
       ? await fetch(hop === 0 ? target : url.href, { headers, signal, redirect: "manual" })
       : await guardedGet(url, headers, signal);
-    const location = REDIRECTS.has(res.status) ? res.headers.get("location") : null;
-    if (!location) return res;
+    let next = redirectOf(res, url);
+    if (next && next.hostname !== own.hostname && ownOnTheirNetwork === null) {
+      // The admin's own name sends the server elsewhere. Asked once more over
+      // a connection held to private addresses, it's their network's answer,
+      // and that answer is the one followed. A name reached at a public
+      // address isn't theirs.
+      const theirs = await heldGet(url, headers, signal, privateLookup).catch((e: unknown) => {
+        if (e instanceof Refused) return null;
+        throw e;
+      });
+      ownOnTheirNetwork = theirs !== null;
+      if (theirs) {
+        await res.body?.cancel();
+        res = theirs;
+        next = redirectOf(res, url);
+      }
+    }
+    if (!next) return res;
     await res.body?.cancel();
     if (hop >= MAX_REDIRECTS) throw new RedirectRefused("too many redirects");
-    const next = new URL(location, url);
     if (next.protocol !== "http:" && next.protocol !== "https:") throw new RedirectRefused("redirected away from http(s)");
     if (next.username || next.password) throw new RedirectRefused("redirected to an address with a sign-in");
     if (next.origin !== own.origin) {

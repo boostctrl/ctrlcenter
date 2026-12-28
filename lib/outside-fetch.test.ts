@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import dns from "node:dns";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
+import { syncBuiltinESMExports } from "node:module";
+import net, { type AddressInfo } from "node:net";
 import { asResponse, fetchFollowing, onTheirNetwork, RedirectRefused, trustedHop } from "./outside-fetch";
 
 // Two servers on this machine. The first is the admin's own address (a feed
@@ -148,15 +150,62 @@ describe("trustedHop", () => {
 });
 
 describe("onTheirNetwork", () => {
-  it("knows a private address and a name only a LAN has", async () => {
-    expect(await onTheirNetwork("192.168.1.5")).toBe(true);
-    expect(await onTheirNetwork("[fd00::1]")).toBe(true);
-    expect(await onTheirNetwork("nas.lan")).toBe(true);
-    expect(await onTheirNetwork("localhost")).toBe(true);
-    expect(await onTheirNetwork("8.8.8.8")).toBe(false);
+  it("knows an address and a name only a LAN has, and leaves any other name to the server it reaches", () => {
+    expect(onTheirNetwork("192.168.1.5")).toBe(true);
+    expect(onTheirNetwork("[fd00::1]")).toBe(true);
+    expect(onTheirNetwork("nas.lan")).toBe(true);
+    expect(onTheirNetwork("localhost")).toBe(true);
+    expect(onTheirNetwork("8.8.8.8")).toBe(false);
+    expect(onTheirNetwork("feeds.example.com")).toBeNull();
+  });
+});
+
+// A name of the admin's that could be anywhere, answered here by the test:
+// each lookup takes the next of `answers`, and the last one stays. Each test
+// has a name of its own, as fetch keeps a connection open to one it's used.
+describe("a name that says nothing of where it is", () => {
+  const real = dns.lookup;
+  let answers: string[] = [];
+  beforeAll(() => {
+    dns.lookup = ((host: string, options: dns.LookupOptions, callback: (e: Error | null, a: unknown, family?: number) => void) => {
+      if (!host.endsWith(".feeds.example.com")) return real(host, options, callback as never);
+      const address = answers.length > 1 ? answers.shift()! : answers[0];
+      const family = net.isIP(address);
+      process.nextTick(() => (options.all ? callback(null, [{ address, family }]) : callback(null, address, family)));
+    }) as typeof dns.lookup;
+    syncBuiltinESMExports();
+  });
+  afterAll(() => {
+    dns.lookup = real;
+    syncBuiltinESMExports();
+  });
+  const from = (name: string) => `http://${name}.feeds.example.com:${port}/to-other-host`;
+
+  it("is on their network when the server that redirects is", async () => {
+    answers = ["127.0.0.1"];
+    otherSeen.length = 0;
+    expect((await fetchFollowing(from("home"), {}, 3_000)).status).toBe(200);
+    expect(otherSeen).toHaveLength(1);
   });
 
-  it("says no of a name that doesn't resolve", async () => {
-    expect(await onTheirNetwork("nothing-here.invalid")).toBe(false);
+  it("isn't when it's reached at a public address", async () => {
+    answers = ["127.0.0.1", "93.184.216.34"];
+    otherSeen.length = 0;
+    expect(await refusal(fetchFollowing(from("outside"), {}, 3_000))).toBeInstanceOf(RedirectRefused);
+    expect(otherSeen).toHaveLength(0);
+  });
+
+  it("goes by the redirect of the server on their network, not of one the name reached before", async () => {
+    // The same port at ::1, where nothing redirects.
+    const device = http.createServer((_req, res) => void res.writeHead(200).end("a device"));
+    await new Promise<void>((resolve) => device.listen(port, "::1", resolve));
+    try {
+      answers = ["127.0.0.1", "::1"];
+      otherSeen.length = 0;
+      expect(await (await fetchFollowing(from("changing"), {}, 3_000)).text()).toBe("a device");
+      expect(otherSeen).toHaveLength(0);
+    } finally {
+      await new Promise<void>((resolve) => device.close(() => resolve()));
+    }
   });
 });
