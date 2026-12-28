@@ -60,7 +60,9 @@ beforeEach(() => {
       if (url === "/api/groups") return new Promise<Response>(() => {});
       if (method === "GET") return Response.json({});
       const body = init?.body ? JSON.parse(String(init.body)) : {};
-      sent.push({ url, method, body });
+      // The icon a new name is offered (#1400) is asked for once typing
+      // rests, which a busy machine reaches before the test's next step.
+      if (url !== "/api/setup/icons") sent.push({ url, method, body });
       const id = url === "/api/bookmarks" ? "new1" : url.split("/").pop()!;
       return Response.json({ id, name: body.name, url: body.url, icon: "", private: false, group: groupOf(body.groupName) });
     })
