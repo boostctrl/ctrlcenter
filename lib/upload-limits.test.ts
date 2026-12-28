@@ -5,7 +5,7 @@ import { MAX_ICON_BYTES, uploadSizeProblem } from "./upload-limits";
 // didn't say how big it was.
 describe("an upload's size", () => {
   it("says how big an image is against what's allowed", () => {
-    expect(uploadSizeProblem(6.1 * 1024 * 1024, MAX_ICON_BYTES, "an icon")).toBe(
+    expect(uploadSizeProblem(6.1e6, MAX_ICON_BYTES, "an icon")).toBe(
       "That image is 6.1 MB; an icon can be at most 512 KB. Use a smaller one."
     );
     expect(uploadSizeProblem(0, MAX_ICON_BYTES, "an icon")).toBe("That image is empty.");

@@ -531,6 +531,13 @@ export function Integrations() {
           count its free space and its containers.
         </P>
         <P>
+          Its sizes are in <strong>GB</strong> and <strong>TB</strong>, counted
+          in 1,000s as Unraid shows them, so an 18 TB disk reads 18 TB. Sizes
+          elsewhere are counted in 1,024s and say so, as{" "}
+          <strong>GiB</strong> and <strong>TiB</strong>, which is what
+          TrueNAS, Proxmox VE and qBittorrent show.
+        </P>
+        <P>
           A disk that&apos;s pulled, or drops off, isn&apos;t in Unraid&apos;s
           API&apos;s lists, so it isn&apos;t on its page. It reaches you
           through Unraid&apos;s own alert about it (&ldquo;Disk N in error

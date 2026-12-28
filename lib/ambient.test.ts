@@ -574,8 +574,8 @@ describe("large numbers", () => {
       // Each with what it's a share of (#905: the CPU alone said its
       // card's title there).
       { name: "CPU", value: "37", unit: "%", detail: "of the processor" },
-      { name: "Memory", value: "25", unit: "%", detail: "4.0 GB of 16 GB" },
-      { name: "Data", value: "25", unit: "%", detail: "50 GB of 200 GB" },
+      { name: "Memory", value: "25", unit: "%", detail: "4.0 GiB of 16 GiB" },
+      { name: "Data", value: "25", unit: "%", detail: "50 GiB of 200 GiB" },
     ]);
     // Not how many cores: a signed-out kiosk isn't told the server's size.
     const cpu = (cores: number) => statNumbers("This server", { source: "container", cpu: { percent: 5, cores }, memory: null, disks: [] })[0].detail;

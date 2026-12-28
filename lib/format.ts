@@ -2,21 +2,29 @@
 // System Stats, the Monitor tiles, and the board tiles built on the server,
 // #301). No React, no "use client", so a server module can call these.
 
-// "3.2 GB of 16 GB" style figures. Binary units (GiB semantics) shown with the
-// everyday labels, one decimal under 10.
-export function formatBytes(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+// A figure in the largest unit it's at least one of, once rounded (999.6 GB
+// is 1.0 TB, not 1000 GB), one decimal under 10.
+function inUnits(bytes: number, step: number, units: readonly string[]): string {
   let value = bytes;
   let u = 0;
-  while (value >= 1024 && u < units.length - 1) {
-    value /= 1024;
+  while (Math.round(value) >= step && u < units.length - 1) {
+    value /= step;
     u++;
   }
   const rounded = value >= 10 || u === 0 ? Math.round(value) : value.toFixed(1);
   return `${rounded} ${units[u]}`;
 }
 
-// "1.2 MB/s".
+// "3.2 GiB of 16 GiB": counted in 1,024s and named so, as qBittorrent, the
+// *arrs, Proxmox VE and TrueNAS show the same thing. They had GB's name, so
+// an 18 TB disk read 16 TB (#1134).
+export const formatBytes = (bytes: number): string => inUnits(bytes, 1024, ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]);
+
+// "18 TB": counted in 1,000s, for what's sold or shown so where it comes
+// from: Unraid's array and its disks, and a file as most computers list it.
+export const formatDecimalBytes = (bytes: number): string => inUnits(bytes, 1000, ["B", "KB", "MB", "GB", "TB", "PB"]);
+
+// "1.2 MiB/s".
 export function formatSpeed(bytesPerSecond: number): string {
   return `${formatBytes(bytesPerSecond)}/s`;
 }

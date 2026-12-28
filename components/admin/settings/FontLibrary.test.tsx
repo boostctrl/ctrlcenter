@@ -75,8 +75,8 @@ describe("the uploaded fonts card", () => {
     await show({ headingFont: A }, [pack({ font: A }), pack({ name: "Ledger", headingFontLight: "uploadffffffff" })]);
     const rows = screen.getAllByRole("listitem").map((r) => r.textContent);
     // By name, as the pickers have them.
-    expect(rows[1]).toMatch(/^Grand Hotel23 KB, one weight \(400\)Used by the site's look and the Tide theme/);
-    expect(rows[0]).toMatch(/^Fredoka Mine28 KB, weights 300 to 700Used by the Ledger theme/);
+    expect(rows[1]).toMatch(/^Grand Hotel24 KB, one weight \(400\)Used by the site's look and the Tide theme/);
+    expect(rows[0]).toMatch(/^Fredoka Mine29 KB, weights 300 to 700Used by the Ledger theme/);
     expect(rows[2]).toMatch(/^LostIts file is missing or damaged, so the standard font shows/);
     expect(screen.getByText(/Upload only a font you're allowed to use on a website, such as one under the SIL Open Font License/)).toBeTruthy();
   });

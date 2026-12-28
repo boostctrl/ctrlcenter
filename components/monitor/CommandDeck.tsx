@@ -7,7 +7,7 @@ import type { History } from "@/lib/monitor-history";
 import { usePolling } from "@/components/usePolling";
 import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import type { LiteSnapshot } from "@/lib/services/registry";
-import { formatBytes, formatSpeed } from "@/lib/format";
+import { formatBytes, formatDecimalBytes, formatSpeed } from "@/lib/format";
 import { INTEGRATIONS_PATH, integrationPath, STREAMS_PATH } from "@/lib/admin-nav";
 import { liteStreams, shadowedTautullis } from "@/lib/streams";
 import { guardVerdict } from "@/lib/vpn-guard";
@@ -259,7 +259,7 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
   const out: Vital[] = [];
   // A right-now total (streams, speeds) counts only what answered this
   // time, and says how many didn't (#1136): a SABnzbd that stopped
-  // answering kept adding its last "15 MB/s" to Downloads, and an Emby
+  // answering kept adding its last "15 MiB/s" to Downloads, and an Emby
   // that was down was left out of Streams without a word.
   const answered = <E extends MonitorEntry>(entries: E[]) => entries.filter((e) => e.error === null);
   const quiet = (types: readonly MonitorEntry["type"][]) =>
@@ -391,9 +391,11 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     const fullest = ratios.length ? Math.max(...ratios) : null;
     // "Fullest pool" with TrueNAS's alone, "Array" with one Unraid's.
     const what = arrays.length === 0 ? "Fullest pool" : pools.length === 0 && arrays.length === 1 ? "Array" : "Fullest";
+    // As its service shows it: Unraid's alone in TB, any of TrueNAS's in TiB.
+    const size = pools.length === 0 ? formatDecimalBytes : formatBytes;
     out.push({
       label: "Storage",
-      value: `${formatBytes(sum(pools.map((p) => p.free ?? 0)) + sum(arrays.map((a) => a.free ?? 0)))} free`,
+      value: `${size(sum(pools.map((p) => p.free ?? 0)) + sum(arrays.map((a) => a.free ?? 0)))} free`,
       sub:
         stopped > 0
           ? `${stopped === 1 ? "An array" : `${stopped} arrays`} not started`

@@ -32,7 +32,7 @@ export function Stat({
 }: {
   label: string;
   value: ReactNode;
-  // A unit set smaller beside the value ("MB/s", "%").
+  // A unit set smaller beside the value ("MiB/s", "%").
   unit?: string;
   hint?: ReactNode;
   // Colors the value: a count of errors in `down`, say.

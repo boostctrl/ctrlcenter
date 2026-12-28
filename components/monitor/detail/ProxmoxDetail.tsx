@@ -16,8 +16,8 @@ import { HistoryCharts } from "../kit/timeline";
 // stops a guest.
 
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
-// Kept on one line: "4.4 TB" broke between its figure and its unit on a
-// phone, "12d 4h" between its parts, "16 CPUs" and "2 GB of 8 GB" too.
+// Kept on one line: "4.4 TiB" broke between its figure and its unit on a
+// phone, "12d 4h" between its parts, "16 CPUs" and "2 GiB of 8 GiB" too.
 const NBSP = "\u00a0";
 const together = (s: string) => s.replace(/ /g, NBSP);
 // A row's facts, a line breaking after a dot rather than before one.

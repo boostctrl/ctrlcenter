@@ -56,7 +56,7 @@ describe("parseArrWebhook (Sonarr/Radarr)", () => {
       customFormatInfo: { customFormats: [{ id: 1, name: "WEB Tier 01" }], customFormatScore: 1250 },
     });
     expect(n?.title).toBe("Sonarr grabbed: The Bear S04E03");
-    expect(n?.body).toBe("WEBDL-1080p · 1.4 GB · NTb · NZBgeek");
+    expect(n?.body).toBe("WEBDL-1080p · 1.4 GiB · NTb · NZBgeek");
     expect(n?.url).toBe("https://sonarr.lan");
     expect(n?.report).toMatchObject({
       service: "sonarr",
@@ -108,7 +108,7 @@ describe("parseArrWebhook (Sonarr/Radarr)", () => {
       event: "Upgraded",
       level: "success",
       subtitle: "Season 4 · Episodes 3–4 · Aired Jun 25, 2025",
-      chips: ["WEBDL-1080p", "1.4 GB", "NTb", "NZBgeek", "was HDTV-720p"],
+      chips: ["WEBDL-1080p", "1.4 GiB", "NTb", "NZBgeek", "was HDTV-720p"],
     });
     expect(fact(n?.report, "Episodes")?.value).toBe('S04E03 "Scrap"\nS04E04 "Replicants"');
     expect(fact(n?.report, "Quality")?.value).toBe("WEBDL-1080p · 1920×1080 h264 · EAC3 5.1");
@@ -197,7 +197,7 @@ describe("parseArrWebhook (Sonarr/Radarr)", () => {
     expect(n?.report?.event).toBe("Imported");
     expect(labels(n?.report)).toEqual(["Episodes", "Files", "Quality", "Size", "Indexer"]);
     expect(fact(n?.report, "Files")?.value).toBe("3");
-    expect(fact(n?.report, "Size")?.value).toBe("3 GB");
+    expect(fact(n?.report, "Size")?.value).toBe("3 GiB");
     expect(fact(n?.report, "Episodes")?.value.split("\n")).toHaveLength(3);
   });
 
@@ -614,16 +614,16 @@ describe("parseSeerrWebhook", () => {
 
 describe("report helpers", () => {
   it("formats sizes in 1024-based units", () => {
-    expect(fmtBytes(1503238553)).toBe("1.4 GB");
-    expect(fmtBytes(851443712)).toBe("812 MB");
-    expect(fmtBytes(62599148339)).toBe("58.3 GB");
+    expect(fmtBytes(1503238553)).toBe("1.4 GiB");
+    expect(fmtBytes(851443712)).toBe("812 MiB");
+    expect(fmtBytes(62599148339)).toBe("58.3 GiB");
     expect(fmtBytes(512)).toBe("512 B");
     // A value that rounds to 1024 of a unit rolls over to the next.
-    expect(fmtBytes(1048575)).toBe("1 MB");
-    expect(fmtBytes(1073741823)).toBe("1 GB");
-    expect(fmtBytes(1073741824)).toBe("1 GB");
-    expect(fmtBytes(1099468678103)).toBe("1 TB");
-    expect(fmtBytes(1023 * 1024 ** 3)).toBe("1023 GB");
+    expect(fmtBytes(1048575)).toBe("1 MiB");
+    expect(fmtBytes(1073741823)).toBe("1 GiB");
+    expect(fmtBytes(1073741824)).toBe("1 GiB");
+    expect(fmtBytes(1099468678103)).toBe("1 TiB");
+    expect(fmtBytes(1023 * 1024 ** 3)).toBe("1023 GiB");
     expect(fmtBytes(0)).toBe("");
     expect(fmtBytes("1")).toBe("");
   });
@@ -1209,13 +1209,13 @@ describe("mergeDigest (#346)", () => {
       headline: "The Bear",
       subtitle: "8 episodes · Season 4",
       summary: "The Bear S04E01-E08",
-      chips: ["WEBDL-1080p", "8 GB", "NZBgeek"],
+      chips: ["WEBDL-1080p", "8 GiB", "NZBgeek"],
       image: { url: POSTER, alt: "The Bear poster" },
       link: { label: "Open in Sonarr", url: "https://sonarr.lan" },
     });
     expect(labels(m.report)).toEqual(["Episodes", "Quality", "Size", "Indexer", "Download client"]);
     expect(fact(m.report, "Episodes")?.value.split("\n")).toHaveLength(8);
-    expect(fact(m.report, "Size")?.value).toBe("8 GB");
+    expect(fact(m.report, "Size")?.value).toBe("8 GiB");
     expect(fact(m.report, "Download client")?.value).toBe("SABnzbd");
     expect(m.report?.message).toBeUndefined();
     // The ntfy Title header takes latin-1 only: the merged title is ASCII.
@@ -1430,7 +1430,7 @@ describe("mergeDigests (#359)", () => {
       release: { quality: "Bluray-2160p", indexer: "HDBits", size: 50 * 1024 ** 3 },
     })!;
     const mixed = mergeDigests([groupOf([imported(1)]), groupOf([single])]);
-    expect(fact(mixed.report, "Radarr · Grabbed")?.value).toBe("Dune (2026)\nBluray-2160p · 50 GB · HDBits");
+    expect(fact(mixed.report, "Radarr · Grabbed")?.value).toBe("Dune (2026)\nBluray-2160p · 50 GiB · HDBits");
     expect(JSON.stringify(mixed)).not.toContain("Spoilers");
     expect(buildSubject(m)).toBe("[Media] Digest: 3 updates from Sonarr, Radarr and Seerr");
     expect(buildSubject(m).length).toBeLessThanOrEqual(78);

@@ -188,7 +188,7 @@ describe("ArrDetail", () => {
     );
     const queue = screen.getByRole("region", { name: /Queue/ });
     expect(within(queue).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "SeveranceS02E03 · 2.0 GB · 14m leftDownloading62%",
+      "SeveranceS02E03 · 2.0 GiB · 14m leftDownloading62%",
       // No artwork: the title's initial stands in for the poster.
       "SSlow HorsesS04E02Needs a look100%",
     ]);
@@ -200,7 +200,7 @@ describe("ArrDetail", () => {
     expect(screen.getByText("Queue", { selector: "span.section-label" }).closest("div")?.textContent).toBe("Queue21 needs a look");
     const missing = screen.getByRole("region", { name: /Missing/ });
     expect(within(missing).getByRole("link", { name: /See them all/ }).getAttribute("href")).toBe("http://sonarr.lan/wanted/missing");
-    expect(within(screen.getByRole("region", { name: /Disk space/ })).getByRole("listitem").textContent).toBe("/tv2.0 TB free of 20 TB90% used");
+    expect(within(screen.getByRole("region", { name: /Disk space/ })).getByRole("listitem").textContent).toBe("/tv2.0 TiB free of 20 TiB90% used");
   });
 });
 

@@ -270,11 +270,11 @@ export function humanize(s: string): string {
   return spaced ? spaced[0].toUpperCase() + spaced.slice(1).toLowerCase() : s;
 }
 
-// "1.4 GB" / "58.3 GB" / "812 MB": 1024-based; one decimal from a gigabyte
-// up, where it tells a remux from an encode, whole numbers below.
+// "1.4 GiB" / "58.3 GiB" / "812 MiB", as the apps that send them show them;
+// one decimal from a gibibyte up, where it tells a remux from an encode, whole numbers below.
 export function fmtBytes(n: unknown): string {
   if (typeof n !== "number" || !(n > 0)) return "";
-  const units = ["B", "KB", "MB", "GB", "TB"];
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   let v = n;
   let i = 0;
   while (v >= 1024 && i < units.length - 1) {
@@ -282,8 +282,8 @@ export function fmtBytes(n: unknown): string {
     i += 1;
   }
   let s = i < 3 ? String(Math.round(v)) : v.toFixed(1).replace(/\.0$/, "");
-  // The unit is picked before rounding, so 1023.6 MB would print as "1024
-  // MB": a rounded 1024 rolls over to one of the next unit (never past TB).
+  // The unit is picked before rounding, so 1023.6 MiB would print as "1024
+  // MiB": a rounded 1024 rolls over to one of the next unit (never past TiB).
   if (Number(s) >= 1024 && i < units.length - 1) {
     i += 1;
     s = "1";

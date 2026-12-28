@@ -342,9 +342,9 @@ describe("buildNotificationEmail", () => {
     expect(html).toContain(">Episodes<");
     expect(html).toContain("S04E01 &quot;Ep 1&quot;<br>S04E02 &quot;Ep 2&quot;<br>");
     expect(html).toContain("S04E08 &quot;Ep 8&quot;</td>");
-    expect(html).toContain(">8 GB<");
+    expect(html).toContain(">8 GiB<");
     expect(text).toContain('Episodes          S04E01 "Ep 1"\n                  S04E02 "Ep 2"');
-    expect(text).toContain("Size              8 GB");
+    expect(text).toContain("Size              8 GiB");
     expect(text).toContain("Open in Sonarr: https://sonarr.lan/series/the-bear");
   });
 

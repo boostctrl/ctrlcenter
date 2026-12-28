@@ -60,7 +60,7 @@ export function LogModal({
   );
 }
 
-// "12 containers · 31 images · Docker 27.3.1 · 16 CPUs · 64 GB"
+// "12 containers · 31 images · Docker 27.3.1 · 16 CPUs · 64 GiB"
 function environmentLine(e: PortainerEndpoint, r: PortainerDetailData["resources"][number] | undefined): string {
   return [
     `${e.total} container${e.total === 1 ? "" : "s"}`,

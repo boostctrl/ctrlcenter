@@ -106,7 +106,7 @@ describe("/api/fonts", () => {
     expect(await why({ data: bytes("<script>alert(1)</script>") })).toMatch(/isn't a WOFF2 font, whatever its name says/);
     expect(await why({ data: woff2.slice(0, 5000) })).toMatch(/damaged or cut short/);
     expect(await why({ data: bytes("") })).toBe("That font is empty.");
-    expect(await why({ data: new Uint8Array(MAX_FONT_BYTES + 1) })).toMatch(/^That font is 2.0 MB; a font can be at most 2.0 MB/);
+    expect(await why({ data: new Uint8Array(MAX_FONT_BYTES + 1) })).toMatch(/^That font is 2.1 MB; a font can be at most 2 MB/);
     expect(await why({ name: null })).toBe("Give the font a name");
     expect(await why({ name: "   " })).toBe("Give the font a name");
     expect(await why({ name: "x".repeat(61) })).toMatch(/at most 60 characters/);

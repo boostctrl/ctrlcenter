@@ -25,7 +25,7 @@ const W = 600;
 const H = 160;
 
 // A round top for the scale: 1, 2 or 5 times a power of ten, in the units
-// shown, so a byte rate's scale reads 10 MB/s, not 9.5 (its units step by
+// shown, so a byte rate's scale reads 10 MiB/s, not 9.5 (its units step by
 // 1024).
 function niceMax(v: number, binary = false): number {
   if (v <= 0) return 1;

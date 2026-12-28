@@ -13,7 +13,7 @@ import {
   parityTimeLeft,
   unraidProblemList,
 } from "@/lib/services/unraid-health";
-import { formatBytes } from "@/lib/format";
+import { formatDecimalBytes } from "@/lib/format";
 import { useNow } from "@/components/useNow";
 import { useConfirm } from "@/components/admin/Confirm";
 import { useMonitorAction } from "../actions";
@@ -51,7 +51,7 @@ const plural = (n: number, w: string) => `${grouped(n)} ${w}${n === 1 ? "" : "s"
 // Kept on one line: "26h 0m" wrapped between its parts on a phone, and
 // "4.4 TB" between its figure and its unit.
 const NBSP = "\u00a0";
-const bytes = (n: number) => formatBytes(n).replace(" ", NBSP);
+const bytes = (n: number) => formatDecimalBytes(n).replace(" ", NBSP);
 // "9h ago", kept together the same way.
 const since = (at: number, now: number) => ago(at, now).replace(" ", NBSP);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -118,8 +118,8 @@ function DiskRow({ disk: d, parity }: { disk: UnraidDisk; parity: UnraidParity }
   const issue = diskIssue(d, parity);
   const state = diskState(d, parity);
   const usedRatio = d.fsSize && d.fsUsed !== null ? d.fsUsed / d.fsSize : null;
-  // The drive's size, then its file system's use: "931 GB SSD", "btrfs:
-  // 58% used, 391 GB free".
+  // The drive's size, then its file system's use: "1.0 TB SSD", "btrfs:
+  // 58% used, 420 GB free".
   const space =
     usedRatio !== null && d.fsSize
       ? `${d.fsType ? `${d.fsType}: ` : ""}${Math.round(usedRatio * 100)}% used${d.fsFree !== null ? `, ${bytes(d.fsFree)} free` : ""}`

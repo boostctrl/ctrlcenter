@@ -332,7 +332,7 @@ describe("a media server's streams", () => {
   it("keeps Tautulli to three lines, the bandwidth beside the count", () => {
     const d = { ...snapshot(streams), totalBandwidthKbps: 80_000 };
     const { lines, arc } = GLANCES.tautulli(d as never, NOW);
-    expect([...lines, arc]).toEqual(["Severance", "Alex · Direct Play", "1 of 3 transcoding · 9.5 MB/s"]);
+    expect([...lines, arc]).toEqual(["Severance", "Alex · Direct Play", "1 of 3 transcoding · 9.5 MiB/s"]);
   });
 });
 
@@ -416,7 +416,7 @@ describe("Unraid's glance", () => {
       ring: 0.6,
       alert: false,
       trouble: undefined,
-      lines: ["4.0 TB free · 2 data disks", "9/10 containers up", "1 update ready"],
+      lines: ["4.4 TB free · 2 data disks", "9/10 containers up", "1 update ready"],
     });
   });
 
@@ -428,20 +428,20 @@ describe("Unraid's glance", () => {
       }),
       NOW
     );
-    expect(g.lines).toEqual(["1 alert · 2 warnings", "4.0 TB free · 2 data disks", "Parity check 41%"]);
+    expect(g.lines).toEqual(["1 alert · 2 warnings", "4.4 TB free · 2 data disks", "Parity check 41%"]);
     // The deck lists the alerts, so they aren't the tile's trouble, and the
     // capacity isn't what's wrong: not drawn red.
     expect(g).toMatchObject({ alert: true, calm: true, trouble: undefined });
     // Warnings alone aren't red, and come after the space.
     expect(GLANCES.unraid(snap({ notifications: { unread: { alert: 0, warning: 2, info: 0, total: 2 }, notices: [], complete: true } }), NOW).lines).toEqual([
-      "4.0 TB free · 2 data disks",
+      "4.4 TB free · 2 data disks",
       "9/10 containers up",
       "2 warnings",
     ]);
     // With nothing unread, the containers the check put off.
     expect(
       GLANCES.unraid(snap({ parity: { status: "PAUSED", running: false, paused: true, operation: "rebuild", progress: 12, errors: null, startedAt: null, duration: null, speed: null } }), NOW).lines
-    ).toEqual(["4.0 TB free · 2 data disks", "Disk rebuild 12% · paused", "9/10 containers up"]);
+    ).toEqual(["4.4 TB free · 2 data disks", "Disk rebuild 12% · paused", "9/10 containers up"]);
   });
 
   it("makes a stopped array its headline, and says why in a line that fits", () => {
@@ -455,7 +455,7 @@ describe("Unraid's glance", () => {
   it("leads a red card with what's wrong, not drawing the capacity red for it", () => {
     const g = GLANCES.unraid(snap({ disks: [disk("disk1", "Disk 1", { status: "DISK_DSBL", problem: "disabled" }), disk("disk2", "Disk 2")] }), NOW);
     expect(g).toMatchObject({ center: "60%", alert: true, calm: true, trouble: "Disk 1 is disabled" });
-    expect(g.lines).toEqual(["Disk 1 is disabled", "4.0 TB free · 2 data disks", "9/10 containers up"]);
+    expect(g.lines).toEqual(["Disk 1 is disabled", "4.4 TB free · 2 data disks", "9/10 containers up"]);
     const parity = GLANCES.unraid(snap({ parity: { status: "COMPLETED", running: false, paused: false, operation: "check", progress: null, errors: 17, startedAt: null, duration: null, speed: null } }), NOW);
     expect(parity.lines[0]).toBe("Last check or sync: 17 errors");
     const many = GLANCES.unraid(snap({ disks: [disk("disk1", "Disk 1", { errors: 123456 }), disk("disk12", "Disk 12", { status: "DISK_NP_DSBL", problem: "disabled and missing" })] }), NOW);
@@ -497,7 +497,7 @@ describe("Unraid's glance", () => {
       calm: true,
       // One of its lines again, for the wall (#1138).
       wrong: "2 alerts",
-      lines: ["4.0 TB free", "9/10 containers up", "2 alerts"],
+      lines: ["4.4 TB free", "9/10 containers up", "2 alerts"],
     });
   });
 });

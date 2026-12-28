@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { fontVar, type FontId } from "@/lib/fonts";
 import { fontUsers, nameFromFile } from "@/lib/font-use";
-import { formatBytes } from "@/lib/format";
+import { formatDecimalBytes } from "@/lib/format";
 import { MAX_FONT_NAME, MAX_UPLOADED_FONTS, type UploadedFontConfig } from "@/lib/schema";
 import { listed } from "@/lib/reading";
 import { MAX_FONT_BYTES, NOT_WOFF2_NAME, uploadSizeProblem } from "@/lib/upload-limits";
@@ -218,7 +218,7 @@ function AddFont({ choose, here, onAdded }: { choose: RefObject<HTMLButtonElemen
           }}
         >
           <p className="text-xs [overflow-wrap:anywhere] text-ink-60">
-            {chosen.file.name}, {formatBytes(chosen.file.size)}
+            {chosen.file.name}, {formatDecimalBytes(chosen.file.size)}
           </p>
           {chosen.preview && (
             <p aria-hidden className="text-lg leading-snug [overflow-wrap:anywhere] text-ink-90" style={{ fontFamily: `"${PREVIEW_FAMILY}", var(--font-sans), system-ui, sans-serif` }}>
@@ -328,7 +328,7 @@ function FontRow({
             {font.name}
           </p>
           <p className="text-xs text-ink-60">
-            {font.size === null ? "Its file is missing or damaged, so the standard font shows. Delete it, upload it again, and choose it again where it was used." : `${formatBytes(font.size)}, ${weights}`}
+            {font.size === null ? "Its file is missing or damaged, so the standard font shows. Delete it, upload it again, and choose it again where it was used." : `${formatDecimalBytes(font.size)}, ${weights}`}
           </p>
           <p className="text-xs text-ink-60">{users.length ? `Used by ${listed(users)}` : "Not used by the site, its themes or any account"}</p>
         </div>

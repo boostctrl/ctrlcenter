@@ -201,7 +201,7 @@ const ARC_KEY: Record<ArcTone, string> = { down: "bg-status-down", warn: "bg-sta
 // What a dial's figure counts, under it: a caption that wraps at its
 // spaces rather than running past its column ("Mbps download", #878). In
 // its own case and at 10px (#1173): uppercased, a unit read "MB/S DOWN"
-// beside "Up 257 KB/s", and capitals fit the ring's 64px column only at
+// beside "Up 257 KiB/s", and capitals fit the ring's 64px column only at
 // the 7px nobody could read ("DOWNLOADING" takes 73px at 9px, 57 in its
 // own case at 10).
 // As wide as its longest word, so a wide font cuts none ("downloading" in
