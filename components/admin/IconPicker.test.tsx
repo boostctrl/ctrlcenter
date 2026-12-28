@@ -121,6 +121,30 @@ describe("CtrlCenter's own logo in the icon picker", () => {
     expect(picked).toEqual(["/icon.svg"]);
   });
 
+  // #1401: found alone, it had "Showing 0 of 0" under it.
+  it("is counted with the library's while it's shown", async () => {
+    iconList.load = async () => ["ctrl-alt", "plex", "radarr"];
+    const user = userEvent.setup();
+    render(<IconPicker onPick={() => {}} onClose={() => {}} />);
+    await screen.findByTitle("plex");
+    const count = () => screen.queryByText(/^Showing/)?.textContent;
+    expect(count()).toBe("Showing 4 of 4.");
+    const box = screen.getByRole("textbox");
+    await user.type(box, "ctrlcenter");
+    expect(count()).toBe("Showing 1 of 1.");
+    await user.clear(box);
+    await user.type(box, "ctrl");
+    expect(count()).toBe("Showing 2 of 2.");
+    await user.clear(box);
+    await user.type(box, "ple");
+    expect(count()).toBe("Showing 1 of 1.");
+    // Only one of your own: nothing of the library's to count.
+    await user.clear(box);
+    await user.type(box, "wide");
+    screen.getByTitle("wide-a5565051.png");
+    expect(count()).toBeUndefined();
+  });
+
   it("isn't offered for an image address, though it holds one of its words", async () => {
     const user = userEvent.setup();
     render(<IconPicker onPick={() => {}} onClose={() => {}} />);

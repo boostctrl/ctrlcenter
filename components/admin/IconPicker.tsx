@@ -391,13 +391,17 @@ export default function IconPicker({
                   </button>
                 ))}
               </IconGrid>
-              <p className="text-xs text-ink-40">
-                Showing {shown.length} of {results.length}
-                {results.length > MAX_RESULTS
-                  ? " — refine your search to narrow it down"
-                  : ""}
-                .
-              </p>
+              {/* CtrlCenter's own is counted while it's here: found alone, it
+                  had "Showing 0 of 0" under it (#1401). */}
+              {(own || results.length > 0) && (
+                <p className="text-xs text-ink-40">
+                  Showing {shown.length + (own ? 1 : 0)} of {results.length + (own ? 1 : 0)}
+                  {results.length > MAX_RESULTS
+                    ? " — refine your search to narrow it down"
+                    : ""}
+                  .
+                </p>
+              )}
             </div>
           )}
         </div>
