@@ -101,6 +101,7 @@ const appOf = (a: Record<string, unknown>, everyone = false) => {
     onBoards: a.onBoards,
     monitor: check.monitor,
     checkType: check.checkType,
+    checkUrl: check.checkUrl,
     port: check.port,
     keyword: check.keyword,
     dnsName: check.dnsName,

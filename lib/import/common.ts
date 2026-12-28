@@ -123,6 +123,19 @@ export function withRedirects(codes: string): string {
 export const UNCHECKED: ImportCheck = { monitor: false, checkType: "http" };
 export const HTTP_CHECK: ImportCheck = { monitor: true, checkType: "http" };
 
+// A check that asked an address of its own (#1406) keeps it, unless it's the
+// app's. A container's name, or the machine's own, was the other tool's to
+// reach, so the preview says CtrlCenter has to as well.
+export function checkedAt(check: ImportCheck, at: string, url: string, who: string): { check: ImportCheck; note?: string } {
+  if (at === url) return { check };
+  const name = hostOf(at);
+  const theirs = name === "127.0.0.1" || !/[.:]/.test(name);
+  return {
+    check: { ...check, checkUrl: at },
+    ...(theirs ? { note: `Its check asks ${at}, as ${who}'s did: CtrlCenter has to reach it there too.` } : {}),
+  };
+}
+
 // The same address, compared by host, port and path.
 export function sameAddress(a: string, b: string): boolean {
   const key = (u: string) => {

@@ -3,7 +3,7 @@ import { CHECK_TYPES, WAITING_WORDS, dnsNameProblem, isDnsName, type AppStatus, 
 import { STATE_WORDS, stateOf } from "@/lib/status-style";
 import { groupName } from "@/lib/groups";
 import { parseJsonQuery } from "@/lib/json-query";
-import { withHttpScheme } from "@/lib/urls";
+import { checkedUrl, isWebAddress, withHttpScheme } from "@/lib/urls";
 import { isIpv4, isMac, normalizeMac } from "@/lib/mac";
 import { NEW_ITEM_VISIBILITY, storedAudience, visibilityOf } from "../editor/visibility";
 import type { FoundService } from "@/lib/discovery";
@@ -54,6 +54,8 @@ export type AppDraft = {
   // Whether the check method was chosen by hand. Until it is, a new app's
   // method follows its URL (guessCheckType, #296).
   methodChosen: boolean;
+  // Where its check asks (#1406); "" for the app's own address.
+  checkUrl: string;
   port: string;
   keyword: string;
   // The name a DNS check asks for (#780); "" for example.com.
@@ -93,6 +95,7 @@ export const BLANK_APP: AppDraft = {
   upMode: "ok",
   checkType: "http",
   methodChosen: false,
+  checkUrl: "",
   port: "",
   keyword: "",
   dnsName: "",
@@ -145,6 +148,7 @@ export function draftOfApp(app: AppItem, groups: Group[]): AppDraft {
     upMode: modeFromExpect(app.expectStatus ?? ""),
     checkType: app.checkType ?? "http",
     methodChosen: true,
+    checkUrl: app.checkUrl ?? "",
     port: num(app.port),
     keyword: app.keyword ?? "",
     dnsName: app.dnsName ?? "",
@@ -186,7 +190,7 @@ export const isHttps = (url: string) => /^https:\/\//i.test(withHttpScheme(url))
 // Whether a field applies to the draft's check method.
 const applies = {
   port: (d: AppDraft) => d.checkType === "tcp" || d.checkType === "dns",
-  certWarnDays: (d: AppDraft) => d.checkType === "tls" || (watchesCert(d.checkType) && isHttps(d.url)),
+  certWarnDays: (d: AppDraft) => d.checkType === "tls" || (watchesCert(d.checkType) && isHttps(checkedUrl(d))),
   // A push check sends nothing, so it has nothing to time or retry, and its
   // editor doesn't ask (#873).
   attempts: (d: AppDraft) => d.checkType !== "push",
@@ -216,6 +220,9 @@ export function appPayload(d: AppDraft, editing: boolean) {
     onBoards: d.onBoards,
     monitor: d.monitor,
     checkType: d.checkType,
+    // One written by hand that isn't an address is left as stored while the
+    // check is off, as a DNS check's name is.
+    checkUrl: d.checkType === "push" || !d.checkUrl.trim() ? "" : isWebAddress(withHttpScheme(d.checkUrl)) ? withHttpScheme(d.checkUrl) : undefined,
     expectStatus: d.checkType === "http" ? d.expectStatus.trim() : "",
     keyword: d.checkType === "keyword" ? d.keyword : "",
     // A hand-edited name that isn't one is left as stored while the check
@@ -282,6 +289,9 @@ export function validateApp(d: AppDraft): string | null {
     if (address) return address;
   }
   if (d.monitor) {
+    if (d.checkType !== "push" && d.checkUrl.trim() && !isWebAddress(withHttpScheme(d.checkUrl))) {
+      return "The address to check isn't a web address (http:// or https://).";
+    }
     if (d.checkType === "dns" && d.dnsName.trim()) {
       const problem = dnsNameProblem(d.dnsName.trim());
       if (problem) return `Name to look up: ${problem}`;

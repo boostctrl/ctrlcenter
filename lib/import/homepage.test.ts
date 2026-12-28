@@ -114,8 +114,8 @@ describe("Homepage's files (#544)", () => {
         url: "https://sonarr.home.lan",
         icon: "sonarr",
         group: "Media",
-        check: { monitor: true, checkType: "http" },
-        note: "Homepage checked http://sonarr:8989; CtrlCenter checks its address.",
+        check: { monitor: true, checkType: "http", checkUrl: "http://sonarr:8989" },
+        note: "Its check asks http://sonarr:8989, as Homepage's did: CtrlCenter has to reach it there too.",
       },
       // A group inside a group is named for itself.
       expect.objectContaining({ name: "qBittorrent", group: "Downloads", icon: "qbittorrent", check: { monitor: true, checkType: "icmp" } }),

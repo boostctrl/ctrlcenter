@@ -38,7 +38,7 @@ const app: AppItem = {
   url: "https://plex.example.com",
   icon: "",
   expectStatus: "",
-  checkType: "http",
+  checkType: "http", checkUrl: "",
   keyword: "",
   private: false,
   monitor: true,

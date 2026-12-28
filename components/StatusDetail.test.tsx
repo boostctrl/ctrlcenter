@@ -16,15 +16,15 @@ describe("status detail check configuration (#898)", () => {
     ["dns", 5353, "127.0.0.1:5353"],
     ["tcp", 9000, "127.0.0.1:9000"],
   ] as const)("shows the configured %s port in the target, tooltip and Port row", (type, port, target) => {
-    render(<StatusDetail app={{ id: "resolver", name: "Resolver", icon: "", subtitle: "", url: "http://127.0.0.1:81" }} check={{ type, port, expectStatus: "" }} defaultRange="d1" isAdmin />);
+    render(<StatusDetail app={{ id: "resolver", name: "Resolver", icon: "", subtitle: "", url: "http://127.0.0.1:81" }} check={{ type, port, url: "http://127.0.0.1:81", expectStatus: "" }} defaultRange="d1" isAdmin />);
     expect(screen.getByText(target).getAttribute("title")).toBe(target);
     expect(screen.getByText("Port").nextElementSibling?.textContent).toBe(String(port));
   });
 });
 
 describe("status detail check configuration for every kind (#902)", () => {
-  const show = (check: { type: "icmp" | "json" | "tls" | "push" | "dns"; port?: number | null; expectStatus?: string; dnsName?: string }, url = "http://127.0.0.1:81") =>
-    render(<StatusDetail app={{ id: "x", name: "X", icon: "", subtitle: "", url }} check={{ port: null, expectStatus: "", ...check }} defaultRange="d1" isAdmin />);
+  const show = (check: { type: "icmp" | "json" | "tls" | "push" | "dns"; port?: number | null; expectStatus?: string; dnsName?: string; url?: string }, url = "http://127.0.0.1:81") =>
+    render(<StatusDetail app={{ id: "x", name: "X", icon: "", subtitle: "", url }} check={{ port: null, expectStatus: "", url, ...check }} defaultRange="d1" isAdmin />);
   const row = (term: string) => screen.getByText(term).nextElementSibling?.textContent;
 
   it("gives ping no port", () => {
@@ -41,6 +41,10 @@ describe("status detail check configuration for every kind (#902)", () => {
     expect(row("Target")).toBe("nas.lan:5001");
     expect(row("Port")).toBe("5001");
   });
+  it("gives a check with an address of its own that one (#1406)", () => {
+    show({ type: "json", url: "http://192.168.1.20:2283/api" }, "https://photos.example.com");
+    expect(row("Target")).toBe("http://192.168.1.20:2283/api");
+  });
   it("says a push check contacts nothing", () => {
     show({ type: "push" }, "http://nas.lan");
     expect(row("Target")).toBe("None: it waits to be pinged");
@@ -56,7 +60,7 @@ describe("status detail check configuration for every kind (#902)", () => {
 
 describe("status detail for the household (#803)", () => {
   it("leaves the check's configuration to an admin", () => {
-    render(<StatusDetail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", port: null, expectStatus: "200-399" }} defaultRange="d1" isAdmin={false} />);
+    render(<StatusDetail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", url: "http://nas.lan", port: null, expectStatus: "200-399" }} defaultRange="d1" isAdmin={false} />);
     expect(screen.queryByText("Check configuration")).toBeNull();
     expect(screen.queryByText("200-399")).toBeNull();
   });
@@ -64,7 +68,7 @@ describe("status detail for the household (#803)", () => {
   // #982: "Backups · 127.0.0.1:9" meant nothing to a member.
   it("gives the household the subtitle alone, and the admin the address beside it", () => {
     const app = { id: "old-nas", name: "Old NAS", icon: "", subtitle: "Backups", url: "http://127.0.0.1:9" };
-    const check = { type: "http" as const, port: null, expectStatus: "" };
+    const check = { type: "http" as const, url: app.url, port: null, expectStatus: "" };
     const { unmount } = render(<StatusDetail app={app} check={check} defaultRange="d1" isAdmin={false} />);
     expect(screen.getByText("Backups")).toBeTruthy();
     expect(screen.queryByText(/127\.0\.0\.1/)).toBeNull();
@@ -88,7 +92,7 @@ describe("status detail for an app waiting for its first check", () => {
     );
     try {
       const { default: Detail } = await import("./StatusDetail");
-      render(<Detail app={{ id: "job", name: "Backups", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "push", port: null, expectStatus: "" }} defaultRange="d1" isAdmin />);
+      render(<Detail app={{ id: "job", name: "Backups", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "push", url: "http://nas.lan", port: null, expectStatus: "" }} defaultRange="d1" isAdmin />);
       await screen.findByText("Waiting for its first check");
     } finally {
       vi.unstubAllGlobals();
@@ -102,7 +106,7 @@ describe("status detail for an app waiting for its first check", () => {
     const { default: Detail } = await import("./StatusDetail");
     const show = (answer: () => Response) => {
       vi.stubGlobal("fetch", vi.fn(async () => answer()));
-      return render(<Detail app={{ id: "job", name: "Backups", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "push", port: null, expectStatus: "" }} defaultRange="d1" isAdmin />);
+      return render(<Detail app={{ id: "job", name: "Backups", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "push", url: "http://nas.lan", port: null, expectStatus: "" }} defaultRange="d1" isAdmin />);
     };
     try {
       const { container, unmount } = show(() => Response.json({ checkedAt: Date.now(), results: [{ id: "job", up: false, status: null, ms: 0, pending: true }] }));
@@ -146,7 +150,7 @@ describe("status detail's figures", () => {
     );
     try {
       const { default: Detail } = await import("./StatusDetail");
-      render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={false} />);
+      render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", url: "http://nas.lan", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={false} />);
       await screen.findByText("Uptime over 24h");
       expect(screen.getAllByText("99.5%")).toHaveLength(1);
       expect(screen.getAllByText(/avg 15\s*ms · max 60\s*ms/)).toHaveLength(1);
@@ -179,7 +183,7 @@ describe("an outage still going on", () => {
     try {
       const { default: Detail } = await import("./StatusDetail");
       const show = (isAdmin: boolean) =>
-        render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={isAdmin} />);
+        render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", url: "http://nas.lan", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={isAdmin} />);
       const { unmount } = show(true);
       const link = await screen.findByRole("link", { name: "Post an incident" });
       // Only a sign-in's answer has it (#1400).
@@ -224,7 +228,7 @@ describe("an outage's note", () => {
     try {
       const user = userEvent.setup();
       const { default: Detail } = await import("./StatusDetail");
-      render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", port: null, expectStatus: "" }} defaultRange="d1" isAdmin />);
+      render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", url: "http://nas.lan", port: null, expectStatus: "" }} defaultRange="d1" isAdmin />);
       const focused = (name: string | RegExp) => waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name })));
       await user.click(await screen.findByRole("button", { name: "Add note" }));
       await user.keyboard("{Escape}");
@@ -257,7 +261,7 @@ describe("status detail in the Status page's style", () => {
       )
     );
     const { container } = render(
-      <Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={false} style={style} />
+      <Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", url: "http://nas.lan", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={false} style={style} />
     );
     await screen.findByText(/Not working/);
     return container;

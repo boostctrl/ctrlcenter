@@ -465,7 +465,8 @@ export function Backup() {
             <Code>docker.yaml</Code>.
             Services become apps in their groups, checked where Homepage
             checked them (<Code>siteMonitor</Code> over HTTP,{" "}
-            <Code>ping</Code> by ping). With more than one group, the
+            <Code>ping</Code> by ping), at that address when it isn&apos;t
+            the app&apos;s own. With more than one group, the
             preview offers{" "}
             <strong>Lay out the home page as Homepage had it</strong>: an
             Applications card for each group, in the file&apos;s order, in
@@ -492,7 +493,8 @@ export function Backup() {
           <li>
             <strong>Dashy</strong>: <Code>conf.yml</Code>. Each section&apos;s
             items become apps in a group of its name, checked where Dashy
-            checked them (<Code>statusCheck</Code>), with the codes it
+            checked them (<Code>statusCheck</Code>, at its{" "}
+            <Code>statusCheckUrl</Code> if it has one), with the codes it
             accepted. A page of a multi-page Dashy is a file of its own.
           </li>
           <li>

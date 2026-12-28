@@ -97,6 +97,15 @@ export function Checks() {
           </li>
         </ul>
         <P>
+          A check asks the app&apos;s own address. An app that opens through
+          a reverse proxy can be checked where it runs instead: under{" "}
+          <strong>Monitoring</strong>, set <strong>Address to check</strong>{" "}
+          to its address on your network, such as{" "}
+          <Code>http://192.168.1.20:2283</Code>. The check then says how the
+          app is, and not how the proxy is. Every kind of check but Push
+          takes one, and only admins ever see it.
+        </P>
+        <P>
           A background poller records history on its own schedule, so uptime
           accrues even when no one has the page open. Completed outages are
           recorded with the exact moment the check failed and the moment it

@@ -407,7 +407,8 @@ const hostOfAddress = (url: string): string | null => {
   }
 };
 
-type Comparable = { name: string; url: string; direct?: string; machine?: string };
+// An app checked at an address of its own (#1406) answers there too.
+type Comparable = { name: string; url: string; direct?: string; checkUrl?: string; machine?: string };
 
 // Whether an app already stands for the service: the same address, or the
 // same name on the same host (#658), so a Jellyfin on a second TrueNAS, or
@@ -418,9 +419,9 @@ type Comparable = { name: string; url: string; direct?: string; machine?: string
 // it answers at past the proxy: one added before the proxy was connected.
 export function isAdded(f: Comparable, apps: Comparable[]): boolean {
   const keys = (x: Comparable) =>
-    [x.url, x.direct].flatMap((u) => (u === undefined ? [] : [addressKey(u)])).filter((k): k is string => k !== null);
+    [x.url, x.direct, x.checkUrl].flatMap((u) => (u ? [addressKey(u)] : [])).filter((k): k is string => k !== null);
   const hosts = (x: Comparable) =>
-    [...[x.url, x.direct].flatMap((u) => (u === undefined ? [] : [hostOfAddress(u)])), x.machine?.toLowerCase()].filter(
+    [...[x.url, x.direct, x.checkUrl].flatMap((u) => (u ? [hostOfAddress(u)] : [])), x.machine?.toLowerCase()].filter(
       (h): h is string => Boolean(h)
     );
   const mine = keys(f);

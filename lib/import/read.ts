@@ -12,6 +12,7 @@ import { MAX_GROUPS, MAX_GROUP_NAME } from "../schema/groups";
 import { MAX_INTEGRATIONS } from "../schema/integrations";
 import { integrationName, sameAddress, type ReadContext } from "./common";
 import { CHECK_TYPES, intervalWords, type CheckType } from "../status";
+import { checkedUrl } from "../urls";
 import {
   MAX_IMPORT_APPS,
   MAX_IMPORT_BOOKMARKS,
@@ -157,7 +158,7 @@ const isEmpty = (items: ImportItems) =>
 export type Existing = {
   groups?: string[];
   // With how each is checked, so a check already set isn't asked for again.
-  apps: { id: string; name: string; url: string; checkType?: CheckType; port?: number; dnsName?: string; monitor?: boolean; interval?: number; onBoards?: boolean }[];
+  apps: { id: string; name: string; url: string; checkType?: CheckType; checkUrl?: string; port?: number; dnsName?: string; monitor?: boolean; interval?: number; onBoards?: boolean }[];
   // The site's own interval, in minutes, for an app without one.
   statusInterval?: number;
   bookmarks: { url: string }[];
@@ -358,9 +359,16 @@ function sameApp(a: { name: string; url: string; check?: ImportCheck }, b: { nam
   return sameName(a.name, b.name) || sameAddress(checkedAddress(a), checkedAddress(b));
 }
 
+// Whether a file's check is one of where an app is checked, rather than of
+// where it opens (#1406): put on it, it goes on asking there.
+const checksThere = (app: { checkUrl?: string }, a: ImportedApp): boolean =>
+  Boolean(app.checkUrl) && (sameAddress(app.checkUrl!, a.url) || sameAddress(app.checkUrl!, checkedAddress(a)));
+
 const checkLabel = (c: ImportCheck) => {
   const type = CHECK_TYPES.find((t) => t.key === c.checkType)?.label ?? c.checkType;
-  return `${type} check${c.interval ? ` (every ${intervalWords(c.interval)})` : ""}`;
+  // Where, when it has an address of its own (#1406), which may be all that
+  // tells it from the check it would replace.
+  return `${type} check${c.checkUrl ? ` of ${placeOf(c.checkUrl) || c.checkUrl}` : ""}${c.interval ? ` (every ${intervalWords(c.interval)})` : ""}`;
 };
 const withNote = <T extends { note?: string }>(item: T, note: string): T => ({ ...item, note: item.note ? `${item.note} ${note}` : note });
 
@@ -385,20 +393,21 @@ function foldApps(apps: ImportedApp[]): ImportedApp[] {
   const takeCheck = (board: ImportedApp, mon: ImportedApp) => {
     const instead = board.check.monitor ? `, in place of the ${checkLabel(board.check)} the other file gave it` : "";
     const kept = instead ? { ...board, note: undefined } : board;
-    return withNote({ ...kept, check: mon.check }, `Its ${checkLabel(mon.check)} comes from ${mon.name}${instead}.${mon.note ? ` ${mon.note}` : ""}`);
+    const check = checksThere(board.check, mon) ? { ...mon.check, checkUrl: board.check.checkUrl } : mon.check;
+    return withNote({ ...kept, check }, `Its ${checkLabel(mon.check)} comes from ${mon.name}${instead}.${mon.note ? ` ${mon.note}` : ""}`);
   };
   for (const app of apps) {
     if (app.onBoards !== false) {
       if (out.some((k) => k.onBoards !== false && sameName(k.name, app.name) && sameAddress(at(k), at(app)))) continue;
       // After a monitor at its address: the monitor's check comes onto it.
-      const m = out.findIndex((k, i) => k.onBoards === false && k.check.monitor && folds(k) && !holds.has(i) && sameAddress(at(k), at(app)));
+      const m = out.findIndex((k, i) => k.onBoards === false && k.check.monitor && folds(k) && !holds.has(i) && (sameAddress(at(k), at(app)) || checksThere(app.check, k)));
       if (m >= 0) {
         out[m] = takeCheck(app, out[m]);
         holds.add(m);
       } else out.push(app);
       continue;
     }
-    const b = app.check.monitor && folds(app) ? out.findIndex((k, i) => k.onBoards !== false && !holds.has(i) && sameAddress(at(k), at(app))) : -1;
+    const b = app.check.monitor && folds(app) ? out.findIndex((k, i) => k.onBoards !== false && !holds.has(i) && (sameAddress(at(k), at(app)) || checksThere(k.check, app))) : -1;
     if (b >= 0) {
       out[b] = takeCheck(out[b], app);
       holds.add(b);
@@ -433,13 +442,14 @@ function dedupe(items: ImportItems): ImportItems {
 
 type HereApp = Existing["apps"][number];
 // Whether an app here is checked as the file would check it: the same kind
-// of check, at the same port (#777), and for a DNS check, the same name
-// (#780).
+// of check, of the same address where either has one of its own (#1406), at
+// the same port (#777), and for a DNS check, the same name (#780).
 const checkedSo = (x: HereApp, a: ImportedApp): boolean =>
   x.monitor !== false &&
   x.checkType === a.check.checkType &&
+  ((!x.checkUrl && !a.check.checkUrl) || checksThere(x, a) || sameAddress(checkedUrl(x), a.check.checkUrl ?? a.url)) &&
   (a.check.checkType !== "dns" || (x.dnsName ?? "").trim().toLowerCase() === (a.check.dnsName ?? "").toLowerCase()) &&
-  (a.check.checkType !== "tcp" || !x.port || sameAddress(checkedAddress({ url: x.url, check: { monitor: true, checkType: "tcp", port: x.port } }), checkedAddress(a)));
+  (a.check.checkType !== "tcp" || !x.port || sameAddress(checkedAddress({ url: checkedUrl(x), check: { monitor: true, checkType: "tcp", port: x.port } }), checkedAddress(a)));
 
 // Each app of the file's against those here. Reading a second file after a
 // first goes as reading both together does (foldApps), so a check is never
@@ -451,10 +461,10 @@ const checkedSo = (x: HereApp, a: ImportedApp): boolean =>
 //   check for a name, comes in as a check of its own.
 function markApps(apps: ImportedApp[], have: Existing): ImportedApp[] {
   const found = apps.map((a) => {
-    const like = have.apps.filter((x) => sameApp(x, a));
+    const like = have.apps.filter((x) => sameApp(x, a) || checksThere(x, a));
     // A push monitor has no address to tell it by (#775): its name does, on
     // an app that waits for a job too.
-    const here = like.filter((x) => sameAddress(x.url, a.url) || sameAddress(x.url, checkedAddress(a)) || (a.url === "" && x.checkType === "push"));
+    const here = like.filter((x) => sameAddress(x.url, a.url) || sameAddress(x.url, checkedAddress(a)) || checksThere(x, a) || (a.url === "" && x.checkType === "push"));
     const pick = (list: HereApp[]) => list.find((x) => sameName(x.name, a.name)) ?? list[0];
     return { like, here, pick, same: pick(here.filter((x) => checkedSo(x, a))) };
   });
@@ -498,14 +508,15 @@ function markApps(apps: ImportedApp[], have: Existing): ImportedApp[] {
       const there = pick(here);
       if (a.onBoards === false) return { ...a, note: add(`${there.name} here is at its address, and this comes in as a check of its own.`), ref };
       const note = `It's here as ${there.name}, which has a check already: tick it to put this ${its} in its place.`;
-      return { ...a, note: add(note), ref, exists: true as const, onto: { id: there.id, name: there.name, instead: true } };
+      return { ...a, note: add(note), ref, exists: true as const, onto: { id: there.id, name: there.name, instead: true }, ...(checksThere(there, a) ? { check: { ...a.check, checkUrl: there.checkUrl } } : {}) };
     }
     taken.add(x.id);
+    const check = checksThere(x, a) ? { ...a.check, checkUrl: x.checkUrl } : a.check;
     const instead = x.monitor !== false;
     const note = instead
-      ? `It's here as ${x.name}, checked another way (${checkLabel({ monitor: true, checkType: x.checkType ?? "http", interval: x.interval })}): tick it to put this ${its} in its place.`
+      ? `It's here as ${x.name}, checked another way (${checkLabel({ monitor: true, checkType: x.checkType ?? "http", checkUrl: x.checkUrl, interval: x.interval })}): tick it to put this ${its} in its place.`
       : `It's here as ${x.name}, which isn't checked: this puts its ${its} on it.`;
-    return { ...a, note: add(note), ref, exists: true as const, onto: { id: x.id, name: x.name, ...(instead ? { instead } : {}) } };
+    return { ...a, check, note: add(note), ref, exists: true as const, onto: { id: x.id, name: x.name, ...(instead ? { instead } : {}) } };
   });
 }
 

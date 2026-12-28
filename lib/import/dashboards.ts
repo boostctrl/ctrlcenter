@@ -3,7 +3,7 @@
 // service CtrlCenter connects to integrations.
 import { SERVICE_META, type ServiceId } from "../services/ids";
 import { proxmoxToken } from "../services/proxmox";
-import { HTTP_CHECK, UNCHECKED, cutText, groupName, iconFor, isObject, text, webAddress, withRedirects, noteTwin, type ReadContext, PROXMOX_TLS_NOTE } from "./common";
+import { HTTP_CHECK, UNCHECKED, checkedAt, cutText, groupName, iconFor, isObject, text, webAddress, withRedirects, noteTwin, type ReadContext, PROXMOX_TLS_NOTE } from "./common";
 import { emptyItems, type ImportCheck, type ImportItems } from "./types";
 
 type Read = { as: string; items: ImportItems };
@@ -43,7 +43,7 @@ export function readDashy(doc: unknown, ctx: ReadContext): Read | null {
       const checked = item.statusCheck === true || (checkAll && item.statusCheck !== false);
       const codes = text(item.statusCheckAcceptCodes, 100);
       const checkUrl = webAddress(item.statusCheckUrl);
-      const check: ImportCheck = checked ? { ...HTTP_CHECK, ...(codes ? { expectStatus: `200-399, ${codes}` } : {}) } : UNCHECKED;
+      const own: ImportCheck = { ...HTTP_CHECK, ...(codes ? { expectStatus: `200-399, ${codes}` } : {}) };
       out.apps.push({
         ref: "",
         name,
@@ -51,8 +51,7 @@ export function readDashy(doc: unknown, ctx: ReadContext): Read | null {
         url,
         icon: dashboardIcon(item.icon, [name], ctx),
         group,
-        check,
-        ...(checked && checkUrl && checkUrl !== url ? { note: `Dashy checked ${checkUrl}; CtrlCenter checks its address.` } : {}),
+        ...(checked ? checkedAt(own, checkUrl ?? url, url, "Dashy") : { check: UNCHECKED }),
       });
     }
     if (Array.isArray(section.widgets) && section.widgets.length > 0) {

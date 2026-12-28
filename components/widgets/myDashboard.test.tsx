@@ -45,7 +45,7 @@ const app = (id: string, name: string, group: string): AppItem => ({
   url: `https://${id}.example`,
   icon: "",
   expectStatus: "",
-  checkType: "http",
+  checkType: "http", checkUrl: "",
   keyword: "",
   private: false,
   monitor: true,

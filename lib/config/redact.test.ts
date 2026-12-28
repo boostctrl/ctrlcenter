@@ -148,3 +148,13 @@ describe("an integration's own inbound webhook (#801)", () => {
     expect(restoreImportSecrets({ ...backup, auth: hooked().auth }, hooked()).integrations[0].webhook?.token).toBe("tok-own");
   });
 });
+
+// #1406: where an app is checked tells of the network behind the proxy.
+describe("a check's own address", () => {
+  const proxied = config({ apps: [{ id: "photos", name: "Photos", url: "https://photos.example.com", checkUrl: "http://192.168.1.20:2283" }] });
+
+  it("is an admin's alone, and in every backup", () => {
+    expect(JSON.stringify(stripSecrets(proxied))).not.toContain("192.168.1.20");
+    expect(stripExportSecrets(stripAuth(proxied)).apps[0].checkUrl).toBe("http://192.168.1.20:2283");
+  });
+});

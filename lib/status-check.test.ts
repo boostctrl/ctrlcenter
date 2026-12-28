@@ -404,6 +404,40 @@ describe("checkApp · dns with a name to look up (#780)", () => {
   });
 });
 
+describe("checkApp · an address of its own (#1406)", () => {
+  const app = { ...base, url: "https://photos.example.com", checkUrl: "http://192.168.1.20:2283/api/ping", checkType: "http" as const };
+
+  it("asks there, and not where the app opens", async () => {
+    mockFetch(200);
+    expect((await checkApp(app)).up).toBe(true);
+    expect(vi.mocked(fetch).mock.calls.map(([to]) => to)).toEqual([app.checkUrl]);
+  });
+
+  it("asks where the app opens without one, or for a push check", async () => {
+    mockFetch(200);
+    await checkApp({ ...app, checkUrl: " " });
+    expect(vi.mocked(fetch).mock.calls.map(([to]) => to)).toEqual([app.url]);
+    expect(checkSignature({ ...app, checkUrl: "" })).toBe(checkSignature({ ...base, url: app.url, checkType: "http" }));
+  });
+
+  it("takes one written without its scheme", async () => {
+    mockFetch(200);
+    await checkApp({ ...app, checkUrl: "192.168.1.20:2283" });
+    expect(vi.mocked(fetch).mock.calls.map(([to]) => to)).toEqual(["http://192.168.1.20:2283"]);
+  });
+
+  it("says one written by hand isn't an address, rather than ask the app's", async () => {
+    mockFetch(200);
+    expect(await checkApp({ ...app, checkUrl: "ftp://nas" })).toMatchObject({ up: false, reason: "Its address to check isn't one" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("is what the check depends on, wherever the app opens", () => {
+    expect(checkSignature(app)).not.toBe(checkSignature({ ...app, checkUrl: "" }));
+    expect(checkSignature({ ...app, url: "https://pictures.example.com" })).toBe(checkSignature(app));
+  });
+});
+
 describe("checkApp · per-app timeout and retries (#292)", () => {
   it("retries a failed check and reports the first success", async () => {
     vi.useFakeTimers();

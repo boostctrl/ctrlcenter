@@ -294,8 +294,9 @@ export default function StatusDetail({
 }: {
   app: StatusAppMeta;
   // Read-only check context: how this app's reachability is measured.
+  // `url`: the address it asks (#1406), an admin's alone.
   // `dnsName`: what a DNS check asks for (#780), "" for DNS_PROBE_NAME.
-  check: { type: CheckType; expectStatus: string; port: number | null; dnsName?: string };
+  check: { type: CheckType; url: string; expectStatus: string; port: number | null; dnsName?: string };
   defaultRange: StatusRangeKey;
   // Unlocks the incident-note editor on the outage log (#176). Presentation-
   // only trust decided server-side; the note API re-checks every write.
@@ -559,8 +560,8 @@ export default function StatusDetail({
             {check.type === "push" ? (
               <dd className="text-ink-80">None: it waits to be pinged</dd>
             ) : (
-              <dd className="truncate text-ink-80" title={checkTarget(app.url ?? "", check.type, check.port)}>
-                {checkTarget(app.url ?? "", check.type, check.port)}
+              <dd className="truncate text-ink-80" title={checkTarget(check.url, check.type, check.port)}>
+                {checkTarget(check.url, check.type, check.port)}
               </dd>
             )}
             {(check.type === "tcp" || check.type === "dns" || check.type === "tls") && check.port != null && (

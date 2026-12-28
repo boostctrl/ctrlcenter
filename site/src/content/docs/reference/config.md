@@ -79,6 +79,7 @@ These matter only when `statusChecks` is on.
 | --- | --- |
 | `monitor` | `false` doesn't check this app |
 | `checkType` | `http` (the default), `keyword`, `json`, `tcp`, `dns`, `icmp` (ping), `tls` or `push` |
+| `checkUrl` | Where the check asks, such as `http://192.168.1.20:2283`, when that isn't the app's `url`. Only admins see it. |
 | `expectStatus` | For `http`: the codes that mean up, such as `"200-299, 401"`. Empty means any answer does. |
 | `keyword` | For `keyword`: text the page must contain |
 | `jsonQuery` | For `json`: what must be true, such as `$.status == "ok"` |

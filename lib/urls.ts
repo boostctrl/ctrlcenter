@@ -9,6 +9,17 @@ export function withHttpScheme(input: string): string {
   return `http://${value.replace(/^\/+/, "")}`;
 }
 
+// Whether it's an address a browser or a web request can take.
+export function isWebAddress(value: string): boolean {
+  return /^https?:\/\//i.test(value.trim()) && URL.canParse(value.trim());
+}
+
+// Where an app's check asks (#1406): its own address for that, when it has
+// one, or else where the app opens.
+export function checkedUrl(app: { url: string; checkUrl?: string }): string {
+  return withHttpScheme(app.checkUrl ?? "") || app.url;
+}
+
 // A page of this site as a full address, for a message read away from it (an
 // alert, #539): `path` ("/", "/b/infra") under the site address the admin
 // gave (settings.siteUrl), or "" while there isn't one. A trailing slash on

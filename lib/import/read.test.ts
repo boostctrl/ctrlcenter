@@ -237,6 +237,48 @@ describe("readImport: what's here already", () => {
     expect([...again.values()].map((a) => [a.exists, a.onto, a.note])).toEqual(monitors.map(() => [true, undefined, undefined]));
   });
 
+  // #1406: an app opened through a proxy and checked on the LAN, and a
+  // monitor of that address.
+  describe("an app checked at an address of its own", () => {
+    const lan = "http://192.168.1.20:2283";
+    const monitor = (over: object = {}) => ({
+      name: "kuma.json",
+      text: JSON.stringify({ version: "1.23.16", notificationList: [], monitorList: [{ id: 1, name: "Photos", type: "http", url: lan, interval: 60, active: 1, ...over }] }),
+    });
+    const services = { name: "services.yaml", text: `- Media:\n    - Photos:\n        href: https://photos.example.com\n        siteMonitor: ${lan}\n` };
+    const photos = { id: "photos", name: "Photos", url: "https://photos.example.com", checkType: "http" as const, checkUrl: lan, monitor: true };
+    const one = (files: { name: string; text: string }[], apps: Existing["apps"] = []) => {
+      const p = readImport(files, { icons: null }, { ...nothing, apps });
+      expect(p.apps).toHaveLength(1);
+      return p.apps[0];
+    };
+
+    it("takes the monitor's check in the same import, at that address still", () => {
+      for (const files of [[services, monitor({ type: "keyword", keyword: "ok" })], [monitor({ type: "keyword", keyword: "ok" }), services]]) {
+        const a = one(files);
+        expect(a).toMatchObject({ url: "https://photos.example.com", check: { checkType: "keyword", checkUrl: lan } });
+        expect(a.note).toContain("in place of the HTTP check of 192.168.1.20:2283 the other file gave it.");
+      }
+    });
+
+    it("is here already, checked so", () => {
+      for (const file of [monitor(), services]) {
+        expect(one([file], [photos])).toMatchObject({ exists: true, note: undefined });
+        expect(one([file], [photos]).onto).toBeUndefined();
+      }
+    });
+
+    it("takes the monitor's check, at that address still, when it isn't checked", () => {
+      expect(one([monitor()], [{ ...photos, monitor: false }])).toMatchObject({ onto: { id: "photos" }, check: { checkType: "http", checkUrl: lan } });
+    });
+
+    it("is checked another way by a file that checks it elsewhere", () => {
+      const a = one([services], [{ ...photos, checkUrl: "" }]);
+      expect(a).toMatchObject({ onto: { id: "photos", instead: true }, check: { checkUrl: lan } });
+      expect(a.note).toBe("It's here as Photos, checked another way (HTTP check): tick it to put this HTTP check of 192.168.1.20:2283 in its place.");
+    });
+  });
+
   it("says a file of only comments is empty, not that it isn't YAML", () => {
     const p = readImport([{ name: "docker.yaml", text: "---\n# For configuration options and examples, please see:\n" }, { name: "blank.yaml", text: "  \n" }], { icons: null }, nothing);
     expect(p.files.map((f) => f.error)).toEqual([

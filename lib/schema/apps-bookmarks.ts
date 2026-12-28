@@ -9,6 +9,7 @@ import { parseJsonQuery } from "../json-query";
 import { secretFields } from "./meta";
 import { cleanTags, groupNameInput, tagsInput } from "./groups";
 import { isIpv4, isMac, normalizeMac } from "../mac";
+import { isWebAddress } from "../urls";
 
 // An app's address (#775): one it opens, or "" for a push check, which waits
 // for its job to call and may have no page to open. needsUrl is that rule.
@@ -46,6 +47,12 @@ export const appItemSchema = z.object({
   icon: z.string().default(""),
   expectStatus: z.string().default(""),
   checkType: z.enum(CHECK_TYPE_KEYS).catch("http").default("http"),
+  // Where its check asks (#1406), when that isn't where it opens: an app
+  // opened through a proxy, checked on the LAN. "" asks at `url`. Kept from
+  // anyone but an admin ("all"), but no secret, so every backup has it. A
+  // hand-edited one that isn't an address stays, and its check says so,
+  // rather than one of `url` passing for it.
+  checkUrl: z.string().trim().catch("").default("").register(secretFields, { redact: "all" }),
   port: z.number().int().min(1).max(65535).optional(),
   keyword: z.string().default(""),
   // The name a DNS check asks for (#780), such as home.lan; "" asks for
@@ -154,6 +161,11 @@ const macInput = z
   .string()
   .transform(normalizeMac)
   .refine((v) => v === "" || isMac(v), "A MAC address is six pairs of hex digits, like aa:bb:cc:dd:ee:ff");
+// A check's own address as typed (#1406): blank, or a web address.
+const checkUrlInput = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || isWebAddress(v), "The address to check has to start with http:// or https://");
 // A DNS check's name as typed (#780): blank, or a name like home.lan.
 const dnsNameInput = z
   .string()
@@ -184,6 +196,7 @@ export const appInputSchema = z
     icon: z.string().optional().default(""),
     expectStatus: z.string().optional().default(""),
     checkType: z.enum(CHECK_TYPE_KEYS).optional().default("http"),
+    checkUrl: checkUrlInput.optional().default(""),
     port: z.number().int().min(1).max(65535).optional(),
     keyword: z.string().optional().default(""),
     dnsName: dnsNameInput.optional().default(""),
@@ -228,6 +241,7 @@ export const appUpdateSchema = z.object({
   icon: z.string().optional(),
   expectStatus: z.string().optional(),
   checkType: z.enum(CHECK_TYPE_KEYS).optional(),
+  checkUrl: checkUrlInput.optional(),
   // null clears an optional setting back to its default (an omitted field
   // keeps the stored value, since updates merge).
   port: z.number().int().min(1).max(65535).nullable().optional(),

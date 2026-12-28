@@ -45,6 +45,13 @@ describe("upRule", () => {
     expect(upRule(app({ checkType: "tls", port: 5001 }))).toBe("Its certificate on port 5001 is valid, with 14 days' warning");
   });
 
+  it("goes by the check's own address, when it has one (#1406)", () => {
+    const own = { url: "https://photos.example.com", checkUrl: "http://192.168.1.20:2283" };
+    expect(upRule(app({ ...own, checkType: "icmp" }))).toBe("192.168.1.20 answers a ping");
+    expect(upRule(app({ ...own, checkType: "tcp" }))).toBe("Port 2283 accepts a connection");
+    expect(upRule(app({ ...own, certWarnDays: 14 }))).toBe("Any response");
+  });
+
   it("says when a check is missing what it looks for", () => {
     expect(upRule(app({ checkType: "keyword" }))).toBe("No keyword set yet");
     expect(upRule(app({ checkType: "json" }))).toBe("No query set yet");

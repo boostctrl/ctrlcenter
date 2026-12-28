@@ -21,6 +21,9 @@ export const DNS_NAME_REASONS = {
   invalid: "Not a name to look up",
 } as const;
 
+// A check whose own address (#1406), written by hand, isn't one.
+export const BAD_CHECK_URL = "Its address to check isn't one";
+
 // fetch refuses the ports browsers keep out of web requests (9, 25, 554, 6000
 // and the rest), before it connects (#974). The words stay plain here, because
 // a check's reason is shown for an app too, and a camera on 554 cannot change

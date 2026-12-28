@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { PublicConfig } from "@/lib/api-auth";
 import StatusDetail from "@/components/StatusDetail";
 import { SiteLink } from "@/components/SiteHref";
+import { checkedUrl } from "@/lib/urls";
 
 // Per-service status detail (#150): a large uptime graph, latency analytics,
 // the windowed percentages for every range, the outage log, and the check's
@@ -48,6 +49,7 @@ export default function StatusDetailPage({ pub, app, bar }: { pub: PublicConfig;
             check={{
               type: app.checkType,
               // For the admin's Check configuration alone (#902).
+              url: isAdmin ? checkedUrl(app) : "",
               expectStatus: isAdmin ? app.expectStatus : "",
               port: isAdmin ? (app.port ?? null) : null,
               dnsName: isAdmin ? (app.dnsName ?? "") : "",

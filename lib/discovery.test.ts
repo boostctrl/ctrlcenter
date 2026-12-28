@@ -266,6 +266,8 @@ describe("against what's there", () => {
     expect(isAdded(f({}), [{ name: "jellyfin ", url: "https://nas.lan:8920" }])).toBe(true);
     expect(isAdded(f({ machine: "nas.lan", url: "https://jf.home.lan" }), [{ name: "Jellyfin", url: "http://nas.lan:8096" }])).toBe(true);
     expect(isAdded(f({}), [{ name: "Plex", url: "http://nas.lan:32400" }])).toBe(false);
+    // One opened through a proxy and checked where the service is (#1406).
+    expect(isAdded(f({}), [{ name: "Films", url: "https://films.example.com", checkUrl: "http://nas.lan:30013" }])).toBe(true);
     // The name alone is no match (#658): a Jellyfin elsewhere is another.
     expect(isAdded(f({}), [{ name: "jellyfin ", url: "https://elsewhere" }])).toBe(false);
   });

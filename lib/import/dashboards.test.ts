@@ -101,8 +101,8 @@ describe("Dashy (#544)", () => {
       expect.objectContaining({
         name: "Sonarr",
         icon: "sonarr",
-        check: { monitor: true, checkType: "http", expectStatus: "200-399, 401" },
-        note: "Dashy checked http://sonarr:8989/ping; CtrlCenter checks its address.",
+        check: { monitor: true, checkType: "http", expectStatus: "200-399, 401", checkUrl: "http://sonarr:8989/ping" },
+        note: "Its check asks http://sonarr:8989/ping, as Dashy's did: CtrlCenter has to reach it there too.",
       }),
       expect.objectContaining({ name: "Jellyfin", icon: "https://example.com/jellyfin.svg", check: { monitor: false, checkType: "http" } }),
     ]);

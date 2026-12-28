@@ -11,6 +11,8 @@ import type { AdminPageId } from "../admin-nav";
 export type ImportCheck = {
   monitor: boolean;
   checkType: CheckType;
+  // Where it asks, when that isn't the app's own address (#1406).
+  checkUrl?: string;
   port?: number;
   keyword?: string;
   // The name a DNS check asks for (#780).

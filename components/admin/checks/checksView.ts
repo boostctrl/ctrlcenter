@@ -1,6 +1,6 @@
 import type { AppItem } from "@/lib/schema";
 import { CHECK_TYPES, intervalWords } from "@/lib/status";
-import { withHttpScheme } from "@/lib/urls";
+import { checkedUrl, withHttpScheme } from "@/lib/urls";
 import { addressPort, checkPort } from "@/lib/check-port";
 import { modeFromExpect } from "../apps/appDraft";
 
@@ -19,7 +19,7 @@ const hostOf = (url: string): string => {
 };
 
 // The port a check contacts, as the check itself picks it (#902).
-const portOf = (app: AppItem): number | null => checkPort(app.checkType, app.port, addressPort(withHttpScheme(app.url)));
+const portOf = (app: AppItem): number | null => checkPort(app.checkType, app.port, addressPort(withHttpScheme(checkedUrl(app))));
 
 // What has to hold for the app to count as up, in a few words, with the
 // certificate watch an https check adds (#779).
@@ -28,7 +28,7 @@ export function upRule(app: AppItem): string {
   const watched =
     app.certWarnDays != null &&
     ["http", "keyword", "json"].includes(app.checkType) &&
-    /^https:/i.test(app.url.trim());
+    /^https:/i.test(checkedUrl(app).trim());
   return watched ? `${rule}; certificate watched, ${app.certWarnDays} days' warning` : rule;
 }
 
@@ -59,11 +59,12 @@ function baseRule(app: AppItem): string {
       // read apart.
       const name = (app.dnsName ?? "").trim();
       const port = portOf(app);
-      const server = port !== 53 ? `${hostOf(app.url)}:${port}` : hostOf(app.url);
+      const at = hostOf(checkedUrl(app));
+      const server = port !== 53 ? `${at}:${port}` : at;
       return name ? `${server} resolves ${name}` : `${server} answers DNS`;
     }
     case "icmp":
-      return `${hostOf(app.url)} answers a ping`;
+      return `${hostOf(checkedUrl(app))} answers a ping`;
     case "push":
       return "Its heartbeat keeps arriving";
     case "tls": {

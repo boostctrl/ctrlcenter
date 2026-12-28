@@ -11,7 +11,7 @@ import { ChipGroup } from "@/components/ChipGroup";
 import { StateDot, StatusTimeline } from "@/components/StatusTimeline";
 import { useLocalePrefs } from "@/components/PrefsProvider";
 import { usePolling } from "@/components/usePolling";
-import { guessCheckType, withHttpScheme } from "@/lib/urls";
+import { checkedUrl, guessCheckType, withHttpScheme } from "@/lib/urls";
 import { parseJsonQuery } from "@/lib/json-query";
 import { Hint, NumberField, SelectField, TextField, ToggleRow, controlClasses, fieldLabelClasses } from "../ui";
 import IconField from "../IconField";
@@ -415,6 +415,20 @@ export function AppMonitoring({
             ))}
           </SelectField>
 
+          {d.checkType !== "push" && (
+            <TextField
+              label="Address to check"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder={withHttpScheme(d.url) || "The app's own"}
+              value={d.checkUrl}
+              onChange={(e) => set({ ...d, checkUrl: e.target.value })}
+              hint="Empty checks where the app opens. Behind a proxy, give the app's address on your network, such as http://192.168.1.20:2283, to check the app and not the proxy. Only admins see it."
+            />
+          )}
+
           {(d.checkType === "tcp" || d.checkType === "dns") && (
             <DraftNumber
               d={d}
@@ -587,7 +601,7 @@ export function AppMonitoring({
               {checksOn && confirmations !== null && (
                 <HeardAfter d={d} defaultInterval={defaultInterval} confirmations={confirmations} />
               )}
-              {watchesCert(d.checkType) && isHttps(d.url) && (
+              {watchesCert(d.checkType) && isHttps(checkedUrl(d)) && (
                 <DraftNumber
                   d={d}
                   set={set}

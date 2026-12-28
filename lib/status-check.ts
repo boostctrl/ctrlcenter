@@ -4,12 +4,13 @@ import dns from "node:dns/promises";
 import { execFile } from "node:child_process";
 import { DNS_PROBE_NAME, checkQuestion, gatewayWarning, isDnsName, matchesStatus, passingOnGateway, type AppStatus } from "./status";
 import { readCapped, timeoutSignal } from "./fetch-body";
-import { CONTENT_REASONS, DNS_NAME_REASONS, PING_REASONS, PUSH_REASONS, failureReason } from "./check-failure";
+import { BAD_CHECK_URL, CONTENT_REASONS, DNS_NAME_REASONS, PING_REASONS, PUSH_REASONS, failureReason } from "./check-failure";
 import { evaluateJsonQuery, parseJsonQuery } from "./json-query";
 import { firstCallDue, lastPushAt, pingedSinceStart, pushFailed, pushOverdue } from "./push";
 import { lastRead } from "./status-history";
 import type { AppItem } from "./schema";
 import { checkPort } from "./check-port";
+import { checkedUrl, isWebAddress } from "./urls";
 
 // A check's time budget when the app doesn't set its own `timeout` (#292).
 export const DEFAULT_TIMEOUT_MS = 5000;
@@ -29,7 +30,7 @@ type CheckInput = Pick<
   AppItem,
   "url" | "expectStatus" | "checkType" | "port" | "keyword" | "timeout" | "retries" | "interval"
 > &
-  Partial<Pick<AppItem, "jsonQuery" | "dnsName" | "id" | "certWarnDays">>;
+  Partial<Pick<AppItem, "jsonQuery" | "dnsName" | "id" | "certWarnDays" | "checkUrl">>;
 
 // What a check can't read off the app itself.
 export type CheckContext = {
@@ -67,9 +68,12 @@ export const CHECK_CONCURRENCY = 8;
 // A failed attempt is retried up to `retries` times (#292) before it counts:
 // the reported result is the first success, or the last failure. `ms` is that
 // attempt's own time, so a retry doesn't inflate the latency figures.
-export async function checkApp(app: CheckInput, ctx: CheckContext = {}): Promise<AppStatus> {
+export async function checkApp(stored: CheckInput, ctx: CheckContext = {}): Promise<AppStatus> {
   // A push check reads what has arrived, so there's nothing to retry.
-  if (app.checkType === "push") return checkPush(app, ctx);
+  if (stored.checkType === "push") return checkPush(stored, ctx);
+  // From here on, its address is the one its check asks (#1406).
+  const app = { ...stored, url: checkedUrl(stored) };
+  if (stored.checkUrl?.trim() && !isWebAddress(app.url)) return { up: false, status: null, ms: 0, reason: BAD_CHECK_URL };
   const attempts = 1 + (app.retries ?? 0);
   let result = await checkOnce(app);
   for (let i = 1; i < attempts && !result.up; i++) {

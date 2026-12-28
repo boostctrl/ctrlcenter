@@ -9,6 +9,7 @@ import { LITE_CATALOG } from "../services/catalog";
 import {
   HTTP_CHECK,
   UNCHECKED,
+  checkedAt,
   cutText,
   groupName,
   hasPlaceholder,
@@ -225,23 +226,21 @@ function service(name: string, group: string, s: Record<string, unknown>, out: I
 }
 
 // Homepage's checks: siteMonitor asks an address over HTTP, ping pings a
-// host. CtrlCenter checks the app's own address, so one aimed elsewhere
-// says so. Neither: Homepage didn't check it, and nor will CtrlCenter until
-// it's turned on.
+// host. One aimed elsewhere than the app's own address keeps its own (#1406).
+// Neither: Homepage didn't check it, and nor will CtrlCenter until it's
+// turned on.
 function checkOf(s: Record<string, unknown>, url: string): { check: ImportCheck; note?: string } {
   const monitor = text(s.siteMonitor, 2000);
   if (monitor) {
-    const at = webAddress(monitor);
-    const elsewhere = at && hostOf(at) !== hostOf(url);
-    return { check: HTTP_CHECK, ...(elsewhere ? { note: `Homepage checked ${at}; CtrlCenter checks its address.` } : {}) };
+    return checkedAt(HTTP_CHECK, webAddress(monitor) ?? url, url, "Homepage");
   }
   const ping = text(s.ping, 2000);
   if (ping) {
     const host = /^https?:\/\//i.test(ping) ? hostOf(ping) : ping.toLowerCase();
-    return {
-      check: { monitor: true, checkType: "icmp" },
-      ...(host && host !== hostOf(url) ? { note: `Homepage pinged ${host}; CtrlCenter pings its address's host.` } : {}),
-    };
+    const check: ImportCheck = { monitor: true, checkType: "icmp" };
+    if (!host || host === hostOf(url)) return { check };
+    const at = webAddress(`http://${host}`);
+    return at ? checkedAt(check, at, url, "Homepage") : { check, note: `Homepage pinged ${host}; CtrlCenter pings its address's host.` };
   }
   return { check: UNCHECKED };
 }

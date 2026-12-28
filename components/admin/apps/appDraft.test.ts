@@ -248,3 +248,26 @@ describe("a DNS check's name in the editor", () => {
     expect(appPayload({ ...dns, dnsName: "not a name", monitor: false }, true).dnsName).toBeUndefined();
   });
 });
+
+// #1406: an app opened through a proxy and checked on the LAN.
+describe("a check's own address in the editor", () => {
+  const photos = { ...BLANK_APP, name: "Photos", url: "https://photos.example.com", methodChosen: true };
+
+  it("is sent with its scheme, and cleared for a push check, which asks nothing", () => {
+    expect(appPayload({ ...photos, checkUrl: " 192.168.1.20:2283 " }, true).checkUrl).toBe("http://192.168.1.20:2283");
+    expect(appPayload(photos, true).checkUrl).toBe("");
+    expect(appPayload({ ...photos, checkType: "push", checkUrl: "http://192.168.1.20" }, true).checkUrl).toBe("");
+  });
+
+  it("asks for a fix while checked, and leaves a stored bad one alone while not", () => {
+    expect(validateApp({ ...photos, checkUrl: "ftp://nas" })).toMatch(/^The address to check isn't a web address/);
+    expect(validateApp({ ...photos, checkUrl: "ftp://nas", monitor: false })).toBeNull();
+    expect(appPayload({ ...photos, checkUrl: "ftp://nas", monitor: false }, true).checkUrl).toBeUndefined();
+  });
+
+  it("says whether there's a certificate to watch", () => {
+    const watched = { ...photos, certWarnDays: "14" };
+    expect(appPayload(watched, true).certWarnDays).toBe(14);
+    expect(appPayload({ ...watched, checkUrl: "http://192.168.1.20" }, true).certWarnDays).toBeNull();
+  });
+});

@@ -610,6 +610,11 @@ describe("checkQuestion", () => {
     expect(checkQuestion({ ...ping, url: "https://nas.lan/other" })).toBe(checkQuestion(ping));
     const dns = { ...app, checkType: "dns" as const };
     expect(checkQuestion({ ...dns, dnsName: "home.lan" })).not.toBe(checkQuestion(dns));
+    // An address of its own (#1406) is what it asks, wherever the app opens.
+    const own = { ...app, checkUrl: "http://10.0.0.2:5000" };
+    expect(checkQuestion(own)).not.toBe(checkQuestion(app));
+    expect(checkQuestion({ ...own, url: "https://moved.example.com" })).toBe(checkQuestion(own));
+    expect(checkQuestion({ ...app, checkUrl: "" })).toBe(checkQuestion(app));
     const push = { ...app, checkType: "push" as const };
     expect(checkQuestion({ ...push, url: "http://elsewhere.lan" })).toBe(checkQuestion(push));
   });

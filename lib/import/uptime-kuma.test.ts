@@ -406,7 +406,8 @@ describe("Uptime Kuma's monitors, said as they come in", () => {
     const p = read([{ id: 1, name: "Jellyfin", type: "http", url: "http://192.168.1.20:8096", active: 1 }], [{ name: "services.yaml", text: services }]);
     expect(p.apps).toHaveLength(1);
     expect(p.apps[0].check.checkType).toBe("http");
-    expect(p.apps[0].note).toMatch(/^Its HTTP check comes from Jellyfin, in place of the Ping \(ICMP\) check the other file gave it\./);
+    expect(p.apps[0].check.checkUrl).toBeUndefined();
+    expect(p.apps[0].note).toMatch(/^Its HTTP check comes from Jellyfin, in place of the Ping \(ICMP\) check of 192\.168\.1\.21 the other file gave it\./);
     expect(p.apps[0].note).not.toMatch(/pinged/);
   });
 });

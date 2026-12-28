@@ -30,7 +30,7 @@ import { withPushToken, type AppInput, type BookmarkInput } from "./items";
 
 // What an app is checked by: all a file's check brings to an app that's here
 // (#1396), its address and the rest staying as they are.
-export const CHECK_FIELDS = ["monitor", "checkType", "port", "keyword", "dnsName", "jsonQuery", "expectStatus", "interval", "timeout", "retries", "certWarnDays"] as const;
+export const CHECK_FIELDS = ["monitor", "checkType", "checkUrl", "port", "keyword", "dnsName", "jsonQuery", "expectStatus", "interval", "timeout", "retries", "certWarnDays"] as const;
 export type AppCheck = Pick<AppInput, (typeof CHECK_FIELDS)[number]>;
 
 export type ImportMerge = {

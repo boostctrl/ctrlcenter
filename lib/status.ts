@@ -5,6 +5,7 @@
 import { daysBetween, formatInZone, formatRangeInZone, isValidTimeZone, timeOpts, withZone, type TimeFormat } from "./datetime";
 import { addressPort, checkPort } from "./check-port";
 import { isHttpReason } from "./check-failure";
+import { checkedUrl } from "./urls";
 import type { AppItem } from "./schema";
 
 // One app's reachability: `up` is false only on a network error or timeout (a
@@ -48,10 +49,11 @@ export type AppStatus = {
 // checked from one that leaves it be (#895).
 export function checkSignature(
   app: Pick<AppItem, "url" | "expectStatus" | "checkType" | "port" | "keyword"> &
-    Partial<Pick<AppItem, "jsonQuery" | "dnsName" | "certWarnDays">>
+    Partial<Pick<AppItem, "jsonQuery" | "dnsName" | "certWarnDays" | "checkUrl">>
 ): string {
   return JSON.stringify([
-    app.url,
+    // An app that moved and is checked where it was is checked the same.
+    checkedUrl(app),
     app.expectStatus,
     app.checkType,
     app.port,
@@ -70,14 +72,15 @@ export function checkSignature(
 // so a new part goes in only when it's set: otherwise an upgrade would mark
 // every app.
 export function checkQuestion(
-  app: Pick<AppItem, "url"> & Partial<Pick<AppItem, "expectStatus" | "checkType" | "port" | "keyword" | "jsonQuery" | "dnsName">>
+  app: Pick<AppItem, "url"> & Partial<Pick<AppItem, "expectStatus" | "checkType" | "port" | "keyword" | "jsonQuery" | "dnsName" | "checkUrl">>
 ): string {
   const type = app.checkType ?? "http";
+  const address = checkedUrl(app).trim();
   // As the check reads them: a slash or a space more asks the same thing.
   if (type === "push") return JSON.stringify([type]);
   if (type === "http" || type === "keyword" || type === "json") {
     const looksFor = type === "keyword" ? app.keyword?.trim().toLowerCase() : type === "json" ? app.jsonQuery?.trim() : "";
-    let url = app.url.trim();
+    let url = address;
     try {
       url = new URL(url).href;
     } catch {
@@ -85,14 +88,14 @@ export function checkQuestion(
     }
     return JSON.stringify([type, url, (app.expectStatus ?? "").trim(), looksFor ?? ""]);
   }
-  let host = app.url.trim();
+  let host = address;
   try {
     host = new URL(host).hostname;
   } catch {
     // Not an address: as it's written.
   }
   const name = type === "dns" ? (app.dnsName ?? "").trim() : "";
-  return JSON.stringify([type, host, checkPort(type, app.port, addressPort(app.url)), ...(name ? [name] : [])]);
+  return JSON.stringify([type, host, checkPort(type, app.port, addressPort(address)), ...(name ? [name] : [])]);
 }
 
 // A real outage: down and not under maintenance.
