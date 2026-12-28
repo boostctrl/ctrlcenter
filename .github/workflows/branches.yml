@@ -5,7 +5,7 @@ name: Branches
 # - a gate/ branch, once develop has its commit (#1119), or each commit on it
 #   under another hash, as when it was rebased before landing (#1388);
 # - a wip/<issue> branch, once its issue is closed as completed and no open
-#   pull request uses it (daily-run skill, step 2).
+#   pull request uses it (daily-run skill, health.md).
 # Any other branch is never touched. The runs can't do this themselves: a
 # cloud session's GitHub proxy refuses to delete a branch. It runs each time
 # CI passes on develop, which is when a gate/ branch's commit lands. Run by

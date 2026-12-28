@@ -5,7 +5,7 @@ name: Gate
 # change stranded for two days. The maintainer agreed to it on December 23,
 # 2026: fast-forward only, and only for branches pushed from our own account.
 # Pushing a gate/ branch is therefore the decision to land it. Whatever this
-# leaves, its session rebases or pushes itself (daily-run skill, step 4).
+# leaves, its session rebases or pushes itself (land skill, step 8).
 # GitHub runs this from the default branch's copy (develop), so a change here
 # takes effect as it lands.
 on:
