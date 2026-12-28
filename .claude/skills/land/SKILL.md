@@ -16,8 +16,8 @@ the steps that get dropped at the end of a long, complex task.
 2. **Quality gate.** `npm run lint && npm run typecheck && npm test &&
    npm run build && npm run smoke` — identical to CI, so a local pass means a
    green push. In a cloud run, whose machine takes 16 minutes over the
-   smoke, CI runs it on a `gate/` branch before `develop` takes the commit
-   (daily-run skill, step 4; #1119). Don't skip typecheck: `next build`
+   smoke, CI runs it on a `gate/` branch, which lands by itself once it's
+   green (daily-run skill, step 4; #1119, #1279). A session may do the same. Don't skip typecheck: `next build`
    compiles without checking types (#135). The smoke run needs a Chromium
    for playwright-core (`npx playwright-core install chromium`, or set
    `CHROMIUM_PATH`).

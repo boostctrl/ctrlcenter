@@ -236,14 +236,24 @@ no tracker, the order the table names them), and for each:
      by side: about 6 minutes, where one shard here takes 16 (#1119).
      1. Push the commits to a branch named for the last one:
         `git push origin HEAD:refs/heads/gate/$(git rev-parse --short HEAD)`.
-     2. Wait for CI there: `node scripts/wait-ci.mjs --branch gate/<it>`.
-     3. Green: fast-forward `develop` to that same commit
-        (`git push origin HEAD:develop`). The Branches workflow deletes
-        the branch, and any earlier one of the same change, once CI passes
-        on `develop` (step 2). If `develop` moved in the meantime, the
-        push is refused: rebase onto it, and through the gate again.
+        **That lands them**: once CI passes there, the Gate workflow
+        (`gate-land.yml`) fast-forwards `develop` to that commit and
+        starts CI on it (#1279). So do everything that comes before
+        landing first, and to run CI on something that isn't to land,
+        push another branch and start `ci.yml` on it.
+     2. Go on to the next thing, on top of it. Don't wait.
+     3. Look back when the next change is ready, and before the run ends:
+        `git fetch origin && node scripts/branches.mjs` says of each
+        `gate/` branch whether `develop` has it, and `node
+        scripts/wait-ci.mjs <commit> --branch gate/<it>` how its CI went.
+        The Branches workflow deletes the ones that landed.
      4. Red: fix it, and push the new last commit to a new `gate/`
         branch. Never force-push one.
+     5. Green, and `develop` doesn't have it: `develop` had moved, so
+        rebase onto it and push a new `gate/` branch; or it changes a file
+        in `.github/workflows/`, which no workflow may land, so
+        fast-forward `develop` to it yourself
+        (`git push origin <commit>:develop`).
 
      Only our own commits go on a `gate/` branch, never an outside
      contributor's: CI there runs as our own push, which a pull
@@ -251,7 +261,7 @@ no tracker, the order the table names them), and for each:
      within a few minutes (`wait-ci.mjs` says so), or GitHub is down, run
      the smoke here instead, in the background with its output to a file
      (`npm run smoke > /tmp/smoke.log 2>&1`), read the file's end when it
-     wakes you, push to `develop` as before, and say why in the report.
+     wakes you, push to `develop` yourself, and say why in the report.
    - **Every commit pushed builds on its own.** The nightly, a release
      and a later bisect can land on any one of them. When a change spans
      several commits, `node scripts/check-commits.mjs` checks each in a
@@ -267,8 +277,7 @@ no tracker, the order the table names them), and for each:
    - **Nothing noticed is dropped**: what looked off in any picture is fixed
      or filed.
 
-   Then commit as CLAUDE.md says, push to `develop`, and wait for CI to go
-   green.
+   Then commit as CLAUDE.md says, and push it to its `gate/` branch.
    - **An issue labelled `design`** (how something looks: themes, fonts,
      scenes, layouts) is built by a subagent (the Agent tool, in the
      background, with `isolation: worktree`). Give it the issue, CLAUDE.md,
@@ -300,16 +309,15 @@ no tracker, the order the table names them), and for each:
        `wip/<issue>` branch (step 2). Say in the report which landed.
      Then review it yourself: the diff with the code-review skill, and the
      pictures. Fix what's wrong, and land it on `develop`.
-   - **Wait for CI in the foreground**:
-     `node scripts/wait-ci.mjs --branch <the branch>` waits up to 9
-     minutes (a command stops at 10) and exits 3 if CI is still going:
-     run it again. CI takes about 6. Not a background task: each time a
-     background task or subagent finishes, it wakes the run, which then
-     reads its whole context again, and that is a large share of a run's
-     usage. Once `develop` has taken a commit that passed on its `gate/`
-     branch, CI runs on it again there (the nightly and `release.sh` go
-     by that run). Go on without waiting for it, but see it green before
-     the run ends.
+   - **When there's nothing left to do but wait for CI, wait in the
+     foreground**: `node scripts/wait-ci.mjs --branch <the branch>` waits
+     up to 9 minutes (a command stops at 10) and exits 3 if CI is still
+     going: run it again. CI takes about 6. Not a background task: each
+     time a background task or subagent finishes, it wakes the run, which
+     then reads its whole context again, and that is a large share of a
+     run's usage. Once `develop` has taken a commit that passed on its
+     `gate/` branch, CI runs on it again there (the nightly and
+     `release.sh` go by that run): see it green before the run ends.
    - **A new integration is checked against the real service** (agreed
      2026-12-16), so a misreading of its documentation can't hide in both
      its definition and its sample data.
@@ -351,7 +359,7 @@ the week's candidate showed is needed, its issue in the week's milestone,
 tried before Sunday.
 
 Land each change as it's finished: a run can be cut off, and a change left
-uncommitted is lost. Before each push, `node scripts/claims.mjs --pulls`
+uncommitted is lost. Before each push to a `gate/` branch, `node scripts/claims.mjs --pulls`
 names the outside pull requests it would make conflict; say which in the
 report, so the contributions run brings them up to date (#1078). Keep going until the milestone is done or all that's
 left in it waits on someone, then pull from the next week's milestone,

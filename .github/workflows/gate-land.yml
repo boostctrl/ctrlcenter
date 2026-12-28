@@ -1,0 +1,64 @@
+name: Gate
+
+# A gate/ branch lands on develop by itself once CI has passed on it (#1279),
+# so the session that pushed it needn't wait: one that ended first left its
+# change stranded for two days. The maintainer agreed to it on December 23,
+# 2026: fast-forward only, and only for branches pushed from our own account.
+# Pushing a gate/ branch is therefore the decision to land it. Whatever this
+# leaves, its session rebases or pushes itself (daily-run skill, step 4).
+# GitHub runs this from the default branch's copy (develop), so a change here
+# takes effect as it lands.
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] nothing from the triggering run is checked out or run; see the job's checks
+    workflows: [CI]
+    types: [completed]
+    branches: ["gate/**"]
+
+permissions: {}
+
+jobs:
+  land:
+    # A push to a branch of this repository, by its owner. A pull request from
+    # a branch named gate/ in a fork is another event, from another repository.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login == github.repository_owner &&
+      startsWith(github.event.workflow_run.head_branch, 'gate/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # move develop
+      actions: write # start CI on develop afterwards
+    concurrency:
+      group: gate-land
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          left() { echo "::notice::Left $HEAD_BRANCH where it is: $1"; exit 0; }
+          # Still wanted: deleting the branch takes the change back.
+          now=$(gh api "repos/$GH_REPO/git/ref/heads/$HEAD_BRANCH" --jq .object.sha 2> /dev/null) || left "the branch is gone."
+          [ "$now" = "$HEAD_SHA" ] || left "it has moved since CI ran on ${HEAD_SHA:0:7}."
+          compared=$(gh api "repos/$GH_REPO/compare/develop...$HEAD_SHA")
+          case $(jq -r .status <<< "$compared") in
+            ahead) ;;
+            identical | behind) left "develop has it already." ;;
+            *) left "develop has moved. Rebase onto it and push a new gate/ branch." ;;
+          esac
+          # GitHub lets no workflow's token change a workflow.
+          if jq -e 'any(.files[]?; .filename | startswith(".github/workflows/"))' <<< "$compared" > /dev/null; then
+            left "it changes a workflow, which only its session's own push can land."
+          fi
+          # Refused if develop moved just now: never forced.
+          gh api -X PATCH "repos/$GH_REPO/git/refs/heads/develop" -f sha="$HEAD_SHA" -F force=false > /dev/null
+          # A push made with this workflow's token starts no workflow, so CI on
+          # develop is started here: the nightly and scripts/release.sh go by
+          # that run, and the Branches workflow follows it.
+          gh workflow run ci.yml --ref develop
+          echo "develop is at ${HEAD_SHA:0:7}, from $HEAD_BRANCH, and CI has started on it."

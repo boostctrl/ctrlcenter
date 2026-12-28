@@ -50,9 +50,11 @@ milestone, and on Sundays getting the release ready),
 the **contributions** skill every three hours, for outside contributors' pull
 requests (#1014, #1306), the **triage** skill every two hours, for what people
 outside the project opened or wrote, and the **security-pass** skill on
-Saturday evenings, for the week's release before it goes out. They push to `develop` only, by way
+Saturday evenings, for the week's release before it goes out. They land on `develop` only, by way
 of a `gate/` branch whose CI runs the smoke in parallel shards (#1119;
-agreed 2026-12-16), and a design build's `wip/` branch. On the
+agreed 2026-12-16) and which a workflow then fast-forwards `develop` to
+(#1279; agreed 2026-12-23): pushing one is the decision to land it. A
+design build keeps its own `wip/` branch. On the
 maintainer's machine, the **release** skill's release run on Sundays at
 10:23 in New York cuts exactly what DIRECTION.md's weeks table says (#1010).
 Each prompt is a short pointer to the repository: what a run should know is

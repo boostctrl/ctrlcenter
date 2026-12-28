@@ -232,7 +232,13 @@ any set but Admins'; the existing "who" settings become permissions one at
 a time, migrated so nothing anyone sees changes; and it's built in the
 week of December 28, with a candidate first.
 
-On 2026-12-23 the maintainer moved the pitch from "a home lab's front
+On 2026-12-23 the maintainer agreed that a workflow may move `develop` by
+itself (#1279): to a `gate/` branch's commit, once CI has passed on it,
+fast-forward only, and only for a branch pushed from our own account. It
+then starts CI on `develop`. Until then only a session's own push moved it,
+and a session that ended first left its change stranded.
+
+The same day the maintainer moved the pitch from "a home lab's front
 door", which a better-known app has started using in nearly the same words,
 to the control room that CtrlCenter's name suggests (How it's pitched,
 above).
