@@ -22,6 +22,9 @@ it points at the last commit on `develop` that has had one, and only ever
 moves forward. Move it when a review is finished, whatever it found, and
 never past what was read:
 `git push origin <commit>:refs/heads/security-reviewed`.
+**A final holds while something in it is past that branch** (the maintainer,
+2026-12-27), docs and tests aside: `scripts/release.sh` refuses it, so a
+pass that didn't finish holds the release unless Sunday's run finishes it.
 
 Nobody is watching, and the run remembers nothing of the last one.
 CLAUDE.md is the contract, and anything touching security is the
@@ -55,7 +58,7 @@ diff, so the review skills see exactly that:
 ```sh
 R=repos/boostctrl/ctrlcenter
 last=$(gh api "$R/releases/latest" --jq .tag_name)        # the last final release
-git fetch origin develop security-reviewed "refs/tags/$last:refs/tags/$last"
+git fetch origin develop "+refs/heads/security-reviewed:refs/remotes/origin/security-reviewed" "refs/tags/$last:refs/tags/$last"
 head=$(git rev-parse origin/develop)                      # what this pass reads up to
 git log --oneline origin/security-reviewed.."$head"       # what no review has read
 git checkout -B security-pass "$head"
@@ -156,7 +159,8 @@ The branch is a reading copy: nothing on it is committed or pushed.
    for each what you'd do about it.
 
 6. **Move `security-reviewed`** to `$head`. A pass cut off before this leaves
-   it where it was, which is how Sunday's run knows (sunday.md).
+   it where it was, and the release holds until Sunday's run or the
+   maintainer's session has read the rest.
 
 ## Each day
 
@@ -165,7 +169,7 @@ The daily run's part, after its last push. It reviews what landed on
 under the Limits above:
 
 ```sh
-git fetch origin develop security-reviewed
+git fetch origin develop "+refs/heads/security-reviewed:refs/remotes/origin/security-reviewed"
 git log --oneline origin/security-reviewed..origin/develop
 git diff --stat origin/security-reviewed origin/develop
 ```

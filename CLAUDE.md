@@ -174,6 +174,8 @@ week's work, and **release** to cut one.
   agent with only the release note and the running app. No result, no
   release. A release candidate is exempt from this and from the 24 hours:
   trying things is what it's for.
+- **A security review has read all of a final**, or it holds (#1280): each
+  day's run reviews what landed, and Saturday's pass the rest.
 - **A fix that matters doesn't wait for the week** (#853):
   `node scripts/release-fixes.mjs` ships the last release plus every fix
   that's ready, by copying the commits whose changelog entries are all

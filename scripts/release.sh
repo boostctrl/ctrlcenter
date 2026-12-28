@@ -164,8 +164,9 @@ echo "  $plan"
 node scripts/release-checks.mjs --closed | sed 's/^/  /' || true
 
 # --- Its candidate, and have its features been tried and had a day? ---------
-# A final whose candidate had to go out first (#1010), and its features
-# (#848). A candidate is how they get tried.
+# A final whose candidate had to go out first (#1010), that a security review
+# hasn't read whole (#1280), and its features (#848). A candidate is how they
+# get tried.
 if [[ $version != *-* ]]; then
   node scripts/release-checks.mjs "$version" ${at:+--at "$at"} \
     || die "Not ready to release: see what's marked ✋ above."

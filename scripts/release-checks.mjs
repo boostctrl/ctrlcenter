@@ -22,7 +22,10 @@
 // that a candidate of it went out, if it needs one (#1010): when its notes
 // start with a word for whoever goes back (going back needs a step), when it
 // migrates the config, or when DIRECTION.md's plan has a candidate of it.
-// The features include a candidate's, which a final takes in.
+// The features include a candidate's, which a final takes in. And it checks
+// that a security review has read everything in it (#1280, the maintainer,
+// 2026-12-27): the reviews move the security-reviewed branch as far as they've
+// read, and a final holds while something past it isn't docs or a test.
 //
 //   node scripts/release-checks.mjs --plan X.Y.Z [--at <when>]
 //
@@ -162,6 +165,23 @@ export function needsCandidate({ note = "", migrations = [], planned = [] }) {
   if (migrations.length > 0) why.push(`it migrates the config: ${migrations.join(", ")} (lib/config-migrate.ts)`);
   for (const p of planned) why.push(`the plan has one: "${p}"`);
   return why;
+}
+
+// --- Read by a security review (#1280) ------------------------------------------
+
+const REVIEWED = "origin/security-reviewed";
+
+// Of what `log` lists (commits as "\0<subject>\n<files>"), the files a
+// security review has yet to read: docs, tests, the site and the skills need
+// none, nor does a release's own commit, which changes only versions.
+export function unreviewed(log) {
+  const files = log
+    .split("\0")
+    .map((c) => c.split("\n").filter(Boolean))
+    .filter(([subject]) => subject && !/^Release \d+\.\d+\.\d+/.test(subject))
+    .flatMap(([, ...changed]) => changed)
+    .filter((f) => !/^(docs|site|\.claude)\/|^[^/]+\.md$|(^|\/)__tests__\/|\.test\.\w+$/.test(f));
+  return [...new Set(files)].sort();
 }
 
 // The features that weren't in the changelog at the cutoff: by their issues,
@@ -321,6 +341,27 @@ function checkCandidate(version, at, changelog) {
   return 1;
 }
 
+// Whether a security review has read all of a final (#1280).
+function checkReviewed() {
+  let from;
+  let files;
+  try {
+    from = git("rev-parse", "--verify", "--quiet", REVIEWED);
+    files = unreviewed(git("log", "--first-parent", "-m", "--format=%x00%s", "--name-only", `${from}..HEAD`));
+  } catch {
+    console.log("✋ Can't tell whether a security review has read it: there's no security-reviewed branch here (git fetch origin).");
+    return 1;
+  }
+  if (files.length === 0) {
+    console.log("A security review has read all of it.");
+    return 0;
+  }
+  console.log(`✋ No security review has read ${files.length} file${files.length === 1 ? "" : "s"} changed since ${from.slice(0, 7)} (the security-pass skill, Each day):`);
+  for (const f of files.slice(0, 8)) console.log(`      ${f}`);
+  if (files.length > 8) console.log(`      and ${files.length - 8} more`);
+  return 1;
+}
+
 // The issues closed since the last release that the changelog doesn't name
 // (#810).
 function checkClosed() {
@@ -372,7 +413,7 @@ function main(args) {
     return 2;
   }
   const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
-  const first = version && !version.includes("-") ? checkCandidate(version, at, changelog) : 0;
+  const first = version && !version.includes("-") ? checkCandidate(version, at, changelog) | checkReviewed() : 0;
   return checkFeatures(changelog, at, version) | first;
 }
 

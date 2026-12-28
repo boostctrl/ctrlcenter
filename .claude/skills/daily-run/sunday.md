@@ -11,10 +11,7 @@ On a Sunday in America/New_York, start no new work. Instead:
    pass (the security-pass skill): its issues, and what the maintainer said on
    them. Make each fix they approved before anything else (a fix lands in the
    freeze), and leave the rest to them. A `hold` it added to the weeks table
-   stays until the maintainer deletes it. Then
-   `git log --oneline origin/security-reviewed..origin/develop`: when it lists
-   more than fixes, tests and docs, the pass didn't finish. Do its "Each day"
-   part for them now, and say so at the top of the report.
+   stays until the maintainer deletes it.
 3. **The changelog.** Compare `## [Unreleased]` in CHANGELOG.md with
    `git log v<last>..develop --oneline` and add what's missing. Fold into its
    feature's entry, or drop, any entry for a fix to something new this week.
@@ -44,5 +41,10 @@ On a Sunday in America/New_York, start no new work. Instead:
    while one is marked ✋.
 7. **The milestone**: move what's still open of its plan to the next one, and
    its findings to the pool (CLAUDE.md, Issues).
-8. **The dry run**: `scripts/release.sh X.Y.Z --dry-run --at "<the same time>"`
+8. **The security review, after your last push** (#1280): the security-pass
+   skill's "Each day", for what Saturday's pass didn't get to and what has
+   landed since. The release holds while anything in it hasn't been read
+   (`scripts/release.sh` checks), so if you can't finish it, say so at the top
+   of the report and send the maintainer a push notification.
+9. **The dry run**: `scripts/release.sh X.Y.Z --dry-run --at "<the same time>"`
    with the version the release skill would pick. Its plan goes in the report.

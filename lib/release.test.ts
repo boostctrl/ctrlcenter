@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fold } from "../scripts/changelog.mjs";
-import { migrates, needsCandidate, plan, planned, unmentioned } from "../scripts/release-checks.mjs";
+import { migrates, needsCandidate, plan, planned, unmentioned, unreviewed } from "../scripts/release-checks.mjs";
 
 // Every character a regular expression treats as its own, backslashes too.
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -99,6 +99,14 @@ ${OLDER}[Unreleased]: ${URL}/v3.6.0...HEAD
     expect(fold(apart, "3.7.0")).toBe(fold(changelog, "3.7.0"));
     expect(() => fold(changelog.replace("### Added\n\n", "### Added\n\nA word.\n"), "3.7.0")).toThrow(/\[3\.7\.0-rc\.1\] has something in it besides/);
     expect(() => fold(changelog.replace(/^\[3\.7\.0-rc\.1\]: .*\n/m, ""), "3.7.0")).toThrow(/no compare link for 3\.7\.0-rc\.1/);
+  });
+});
+
+describe("what a security review hasn't read (#1280)", () => {
+  it("leaves out docs, tests, the skills and a release's own commit", () => {
+    const log = "\0Fix the clock\n\nlib/clock.ts\nlib/clock.test.ts\nCHANGELOG.md\n\0Release 3.10.0-rc.1\n\npackage.json\nCHANGELOG.md\n\0Plan a week\n\ndocs/DIRECTION.md\n.claude/skills/land/SKILL.md\nsite/src/content/docs/index.mdx\n\0Bump zod\n\npackage.json\npackage-lock.json\n\0Set the clock\n\nlib/clock.ts\n.github/workflows/ci.yml";
+    expect(unreviewed(log)).toEqual([".github/workflows/ci.yml", "lib/clock.ts", "package-lock.json", "package.json"]);
+    expect(unreviewed("")).toEqual([]);
   });
 });
 
@@ -221,6 +229,11 @@ describe("release.sh (#1010, #810)", () => {
   const changelog = (unreleased: string, rest = "", links = `[Unreleased]: ${URL}/v3.6.0...HEAD\n`) =>
     `# Changelog\n\n## [Unreleased]\n${unreleased}\n${rest}## [3.6.0] - 2026-12-06\n\n### Added\n\n- **An ambient view.** (#649)\n\n${links}[3.6.0]: ${URL}/v3.5.0...v3.6.0\n`;
   const read = (ref: string, file: string) => git("show", `${ref}:${file}`);
+  // A security review has read develop as it is (#1280).
+  const reviewed = () => {
+    git("push", "--quiet", "origin", "HEAD:refs/heads/security-reviewed");
+    git("fetch", "--quiet", "origin");
+  };
   const atOrigin = () => git("ls-remote", "origin");
   // Where develop, main and a tag are at origin.
   const out = (tag: string) => ["refs/heads/develop", "refs/heads/main", `refs/tags/${tag}`].map((ref) => git("ls-remote", "origin", ref).split(/\s/)[0]);
@@ -284,6 +297,11 @@ describe("release.sh (#1010, #810)", () => {
       "CHANGELOG.md": read("HEAD", "CHANGELOG.md").replace("## [Unreleased]\n", `## [Unreleased]\n\n### Fixed\n\n${MENU}\n`),
       "docs/DIRECTION.md": direction(`candidate 3.7.0-rc.1, ${today} (out); final 3.7.0, ${today}, by hand`),
     });
+    // Nothing goes out that no security review has read (#1280).
+    git("push", "--quiet", "origin", "HEAD~1:refs/heads/security-reviewed");
+    commit("Read the dates", { "lib/dates.ts": "export {};\n" });
+    expect(() => release("3.7.0", "--dry-run")).toThrow(/Not ready to release/);
+    reviewed();
     const [before, there] = [git("for-each-ref"), atOrigin()];
     expect(() => release("3.7.0")).toThrow(/"final 3\.7\.0, \w+ \w+ \d+, by hand": the maintainer cuts it\. Without a terminal it pushes only/);
     // The dry run says so, and goes on.

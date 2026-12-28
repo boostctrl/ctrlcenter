@@ -54,6 +54,9 @@ release of fixes alone (agreed 2026-12-13, #1010).
      again once the release is out. Or, if the release can wait, wait.
    - The unattended run on the maintainer's machine can't try or revert
      anything: it stops and reports.
+   **And its security review**: a final holds while something in it hasn't
+   been read by one (#1280). Saturday's pass or Sunday's run does it; in a
+   session, do the security-pass skill's "Each day".
 6. A release candidate (`X.Y.Z-rc.N`) comes first when going back needs a
    manual step (the notes say so above their first heading) or the release
    migrates the config (a new step in `lib/config-migrate.ts`), and whenever
