@@ -27,6 +27,7 @@ const BASE = {
   apps: [
     { id: "plex", name: "Plex", url: "https://plex.example.com" },
     { id: "nas", name: "NAS", url: "https://nas.example.com", private: true },
+    { id: "backup", name: "Backup", url: "https://backup.example.com", onBoards: false },
   ],
 };
 
@@ -101,7 +102,7 @@ describe("POST /api/mcp", () => {
   });
 
   it("reads each app's status as the token's account sees it", async () => {
-    const sam = await call("app_status", {}, samToken);
+    const sam = await call("app_status", { name: "plex" }, samToken);
     expect(sam.isError).toBe(false);
     // In words for a member's token, as the pages have it (#1183).
     expect(sam.structuredContent.apps).toEqual([expect.objectContaining({ name: "Plex", state: "up", answer: "Working" })]);
@@ -109,6 +110,16 @@ describe("POST /api/mcp", () => {
     expect((await call("app_status", { name: "plex" }, adminToken)).structuredContent.apps).toEqual([expect.objectContaining({ httpStatus: 200 })]);
     const admin = await call("app_status", { name: "nas" }, adminToken);
     expect(admin.structuredContent.apps).toEqual([expect.objectContaining({ name: "NAS", state: "maintenance" })]);
+  });
+
+  it("gives an app's address as the pages do: a check alone's is an admin's", async () => {
+    const urls = async (token: string) =>
+      ((await call("app_status", {}, token)).structuredContent.apps as { name: string; url: string | null }[]).map((a) => [a.name, a.url]);
+    expect(await urls(samToken)).toEqual([
+      ["Plex", "https://plex.example.com"],
+      ["Backup", null],
+    ]);
+    expect(await urls(adminToken)).toContainEqual(["Backup", "https://backup.example.com"]);
   });
 
   it("reads the incidents, the maintenance windows and the banner", async () => {

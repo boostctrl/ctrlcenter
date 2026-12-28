@@ -10,6 +10,7 @@ import type { Viewer } from "./api-auth";
 import type { Config } from "./schema";
 import { checkMinutes, monitoredApps } from "./schema";
 import { visibleTo } from "./visibility";
+import { publicApp } from "./widgets/public";
 import { currentStatuses } from "./status-current";
 import { getAppDetail, getHistory, loadHistory } from "./status-history";
 import { visibleAnnouncements } from "./status-announcements";
@@ -102,7 +103,8 @@ const TOOLS: Tool[] = [
           return {
             name: a.name,
             group: groups.find((g) => g.id === a.group)?.name ?? null,
-            url: a.url || null,
+            // As the pages have it: a check alone's address is an admin's (#1190).
+            url: (ctx.viewer.isAdmin ? a : publicApp(a)).url || null,
             state,
             ...(s?.warning ? { warning: s.warning } : {}),
             ...(s && !s.up && s.reason ? { reason: s.reason } : {}),
