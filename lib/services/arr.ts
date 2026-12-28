@@ -706,11 +706,14 @@ export function mapLibrary(kind: ArrKind, raw: unknown): ArrLibrary | null {
 // (#531). Keyed by kind and address: a stale-while-revalidate entry, so a
 // failed refresh keeps the last library.
 const libraries = swrCache<ArrLibrary>("arrLibrary", 10 * 60_000);
+// The whole library at once: a series is about 4 KB of it, and a film, with
+// its file, more, so a thousand don't fit the usual 4 MB.
+const LIBRARY_MAX_BYTES = 32 * 1024 * 1024;
 async function libraryOf(kind: ArrKind, cfg: ArrConfig): Promise<ArrLibrary | null> {
   const key = `${kind}|${serviceBase(cfg.url)}`;
   const value = await libraries.get(key, async () => {
     try {
-      return mapLibrary(kind, await arrJson<unknown>(kind, cfg, kind === "sonarr" ? "/api/v3/series" : "/api/v3/movie")) ?? undefined;
+      return mapLibrary(kind, await arrJson<unknown>(kind, cfg, kind === "sonarr" ? "/api/v3/series" : "/api/v3/movie", LIBRARY_MAX_BYTES)) ?? undefined;
     } catch {
       return undefined;
     }

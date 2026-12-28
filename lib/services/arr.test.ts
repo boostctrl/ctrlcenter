@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  getArrDetail,
   getArrSnapshot,
   probeArr,
   mapSonarrCalendar,
@@ -476,6 +477,18 @@ describe("the detail page's extras (#522, #523)", () => {
       { path: "/tv", free: 10, total: 100 },
     ]);
     expect(mapDisks("nope")).toEqual([]);
+  });
+
+  // A thousand films with their files is 6 MB or so, past the usual cap: the
+  // page said "The service didn't report its library".
+  it("reads a library larger than the usual cap", async () => {
+    const film = { hasFile: true, sizeOnDisk: 10, overview: "x".repeat(6000) };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => Response.json(String(input).endsWith("/api/v3/movie") ? Array.from({ length: 1000 }, () => film) : []))
+    );
+    const { library } = await getArrDetail("radarr", { url: "http://large.lan", apiKey: "k" });
+    expect(library).toMatchObject({ count: 1000, size: 10_000 });
   });
 
   it("sums the library into the parts of a whole", () => {
