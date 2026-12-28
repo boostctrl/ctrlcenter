@@ -8,12 +8,13 @@ on:
     branches: [develop, main, "gate/**"]
   pull_request:
     branches: [develop, main]
-  # Started by dependabot-merge.yml after it merges (#812): its merge, made
-  # with the workflow's own token, doesn't start CI as a push would.
+  # Started by dependabot-merge.yml after it merges (#812) and gate-land.yml
+  # after it lands a branch (#1279): what they do with a workflow's own token
+  # doesn't start CI as a push would.
   workflow_dispatch:
 
 # Read-only: CI runs every dependency's install scripts, and nothing here
-# writes to the repository.
+# writes to the repository. The last job starts workflows, and installs nothing.
 permissions:
   contents: read
 
@@ -183,3 +184,26 @@ jobs:
           name: smoke-screenshots-webkit
           path: smoke-screenshots/
           if-no-files-found: ignore
+
+  # What waits on CI on develop, started from here when a workflow started CI
+  # (gate-land.yml, dependabot-merge.yml): GitHub starts nothing at the end of
+  # a run that a workflow's own token started, so the landed branches stayed
+  # and the nightly came hours late (#1472). A run a person started starts
+  # them a second time, which finds nothing left to do. It installs nothing
+  # and checks nothing out, as it's the one job here that may write: it starts
+  # workflows, and no more.
+  # lib/workflows.test.ts holds the two lists to what the workflows say.
+  landed:
+    needs: [verify, smoke, docs, workflows, smoke-webkit]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start the workflows that follow CI
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run branches.yml --ref develop -f delete=true
+          gh workflow run nightly.yml --ref develop -f after_ci=true

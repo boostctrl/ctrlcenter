@@ -60,7 +60,7 @@ jobs:
           gh api -X PATCH "repos/$GH_REPO/git/refs/heads/develop" -f sha="$HEAD_SHA" -F force=false > /dev/null
           # A push made with this workflow's token starts no workflow, so CI on
           # develop is started here: the nightly and scripts/release.sh go by
-          # that run, and the Branches workflow follows it.
+          # that run, whose last job starts what follows it (#1472).
           gh workflow run ci.yml --ref develop
           echo "develop is at ${HEAD_SHA:0:7}, from $HEAD_BRANCH, and CI has started on it."
           # Nor does GitHub act on the closing keywords of a commit landed this

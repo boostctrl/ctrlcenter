@@ -8,7 +8,8 @@ name: Branches
 #   pull request uses it (daily-run skill, health.md).
 # Any other branch is never touched. The runs can't do this themselves: a
 # cloud session's GitHub proxy refuses to delete a branch. It runs each time
-# CI passes on develop, which is when a gate/ branch's commit lands. Run by
+# CI passes on develop, which is when a gate/ branch's commit lands: CI's
+# last job starts it when the Gate workflow landed one (#1472). Run by
 # hand from the Actions tab, it only says what it would do unless "Delete" is
 # ticked.
 on:

@@ -40,3 +40,20 @@ it("builds a release from no cache another workflow could have written", () => {
   expect(lines).toHaveLength(2);
   for (const line of lines) expect(line).toContain("inputs.cache && ");
 });
+
+// GitHub starts no workflow at the end of a CI run that a workflow started, as
+// every branch that lands by itself has (#1472), so CI's last job does.
+it("starts all that waits on CI on develop after a branch lands by itself", () => {
+  type Workflow = { on: { workflow_run?: { workflows: string[]; branches?: string[] } }; jobs: Record<string, { needs?: string[]; steps?: { run?: string }[] }> };
+  const read = (file: string) => parse(readFileSync(`.github/workflows/${file}`, "utf8")) as Workflow;
+  const waiting = readdirSync(".github/workflows").filter((file) => {
+    const run = read(file).on.workflow_run;
+    return run?.workflows.includes("CI") && run.branches?.includes("develop");
+  });
+  const { jobs } = read("ci.yml");
+  const started = [...(jobs.landed.steps ?? []).map((s) => s.run ?? "").join("\n").matchAll(/gh workflow run (\S+) --ref develop/g)].map((m) => m[1]);
+  expect(waiting.length).toBeGreaterThan(0);
+  expect(started.sort()).toEqual(waiting.sort());
+  // After every other job, but for the one that only a push has.
+  expect(jobs.landed.needs?.toSorted()).toEqual(Object.keys(jobs).filter((name) => !["landed", "commit-rules"].includes(name)).sort());
+});

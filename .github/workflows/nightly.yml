@@ -9,7 +9,8 @@ name: Nightly
 # It starts when CI passes on develop, once a day: GitHub started the cron
 # 12 to 17 hours late in December 2026, so a day's nightly could carry the
 # next day's tag or none. The cron stays as a backup for a day develop
-# doesn't move.
+# doesn't move. After a branch lands by itself, CI's last job starts it
+# (after_ci), as GitHub doesn't (#1472).
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] nothing from the triggering run is checked out or run; see the job's checks
     workflows: [CI]
@@ -18,6 +19,11 @@ on:
   schedule:
     - cron: "0 8 * * *" # 08:00 UTC: 2 a.m. in the US's Central time
   workflow_dispatch:
+    inputs:
+      after_ci:
+        description: Only if today has no nightly yet, as after CI on develop
+        type: boolean
+        default: false
 
 # Each job is given only what it needs: only the build pushes images.
 permissions: {}
@@ -51,12 +57,12 @@ jobs:
           SHA: ${{ github.sha }}
           ACTOR: ${{ github.actor }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT: ${{ github.event_name }}
+          AFTER_CI: ${{ github.event_name == 'workflow_run' || inputs.after_ci }}
         run: |
           set -euo pipefail
           # From CI, one nightly a day: the first green develop of the UTC day.
           today="nightly-$(date -u +%Y%m%d)"
-          if [ "$EVENT" = "workflow_run" ] &&
+          if [ "$AFTER_CI" = "true" ] &&
             skopeo inspect --raw --creds "$ACTOR:$TOKEN" "docker://ghcr.io/boostctrl/ctrlcenter:$today" >/dev/null 2>&1; then
             echo "Today's nightly ($today) is already built."
             echo "build=false" >> "$GITHUB_OUTPUT"
@@ -66,8 +72,14 @@ jobs:
           # or the one started after Dependabot's group merges itself (#812).
           # Of CI's own runs, not every workflow's: the Assign workflow's
           # runs on develop's tip crowded CI's out of the first twenty.
-          ci=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=develop&per_page=20" \
-            --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and (.event == "push" or .event == "workflow_dispatch"))][0] | if . == null then "not found" else "\(.status) \(.conclusion // "")" end')
+          # Started by CI's own last job, that run ends a moment later: up to
+          # two minutes are given to it.
+          for try in $(seq 13); do
+            ci=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=develop&per_page=20" \
+              --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and (.event == "push" or .event == "workflow_dispatch"))][0] | if . == null then "not found" else "\(.status) \(.conclusion // "")" end')
+            if [ "$AFTER_CI" != "true" ] || [[ "$ci" == completed* ]] || [ "$try" = 13 ]; then break; fi
+            sleep 10
+          done
           if [ "$ci" != "completed success" ]; then
             echo "CI on ${SHA:0:7} is ${ci}: no nightly from it."
             echo "build=false" >> "$GITHUB_OUTPUT"
