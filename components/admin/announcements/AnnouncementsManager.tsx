@@ -26,6 +26,7 @@ import {
   bannerLine,
   blankAnnouncement,
   excerpt,
+  kindLine,
   newAnnouncementProblem,
   scheduleLine,
   type AnnouncementDraft,
@@ -224,7 +225,7 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
           {
             id: "message",
             label: "Message",
-            summary: `${STATUS_ANNOUNCEMENT_KIND_META[a.kind].label}${a.kind === "maintenance" && a.apps.length > 0 ? ` · ${a.apps.length} ${a.apps.length === 1 ? "app" : "apps"}` : ""}`,
+            summary: kindLine(a),
             content: (
               <>
                 <TextField label="Title" value={a.title} onChange={(e) => set({ title: e.target.value })} />
@@ -255,7 +256,11 @@ export default function AnnouncementsManager({ initialEdit, initialAdd }: { init
                       selected={a.apps}
                       onChange={(ids) => set({ apps: ids })}
                     />
-                    <Hint>While the window is on, these apps&apos; alerts are held and their downtime shows as maintenance, outside uptime.</Hint>
+                    <Hint>
+                      {a.apps.length === 0 && "Choose the apps it covers: with none, no alerts are held. "}
+                      While the window is on, these apps&apos; alerts are held and their downtime shows as maintenance, outside uptime. An
+                      integration&apos;s own alerts, such as a full pool on TrueNAS, still go out.
+                    </Hint>
                   </div>
                 )}
               </>

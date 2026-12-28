@@ -6,6 +6,7 @@ import {
   bannerLine,
   blankAnnouncement,
   excerpt,
+  kindLine,
   newAnnouncementProblem,
   scheduleLine,
 } from "./announcementView";
@@ -49,10 +50,20 @@ describe("an announcement's row", () => {
     expect(announcementLine(note({ title: "Outage", kind: "incident" }))).toBe("Incident");
   });
 
+  // #1397: one with no apps chosen looked like any other, and held nothing.
+  it("says when a maintenance window holds no alerts, until it's over", () => {
+    const window = note({ title: "NAS upgrade", kind: "maintenance", startsAt: "2020-01-01T22:00:00.000Z", endsAt: "2020-01-01T23:00:00.000Z" });
+    expect(announcementLine(note({ title: "NAS upgrade", kind: "maintenance" }))).toBe("Maintenance · No apps chosen, so no alerts are held");
+    expect(announcementLine(window, { state: "expired", timeZone: "UTC" })).toBe("Maintenance");
+    expect(kindLine(window)).toBe("Maintenance · no apps chosen");
+    expect(kindLine({ ...window, apps: ["nas"] })).toBe("Maintenance · 1 app");
+    expect(kindLine(note({ kind: "incident" }))).toBe("Incident");
+  });
+
   // #728: a scheduled one's row didn't say when it runs.
   it("says when it runs, in the form's zone", () => {
     const window = note({ title: "NAS upgrade", kind: "maintenance", startsAt: "2030-01-01T22:00:00.000Z", endsAt: "2030-01-01T23:00:00.000Z" });
-    expect(announcementLine(window, { state: "scheduled", timeZone: "UTC" })).toMatch(/^Maintenance · Tue, Jan 1, 10:00\s?–\s?11:00\s?PM$/);
+    expect(announcementLine(window, { state: "scheduled", timeZone: "UTC" })).toMatch(/^Maintenance · Tue, Jan 1, 10:00\s?–\s?11:00\s?PM · No apps chosen, so no alerts are held$/);
     expect(announcementLine(note({ startsAt: "2030-01-01T22:00:00.000Z", title: "T" }), { state: "scheduled", timeZone: "UTC" })).toMatch(
       /^Notice · Starts /
     );

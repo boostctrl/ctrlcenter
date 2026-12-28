@@ -77,7 +77,9 @@ const SETTINGS: Row[] = [
   // the notes on past outages, on the status page, where none is posted.
   ["Post an incident", "announcements", null, "outage down problem trouble note notice message announce tell visitors status page", "add=incident"],
   ["Coming up", "overview", null, "upcoming scheduled next maintenance certificates expiring soon"],
-  ["Incident notes", "status", null, "outage outages note explain what happened downtime incident history"],
+  // Not "Incident notes", which "incident" found above Post an incident
+  // (#1397): someone with an outage going on wants to post one.
+  ["Notes on past incidents", "status", null, "outage outages note explain what happened downtime incident history"],
   ["Report", "webhooks", "Report", "inbound webhook events email apprise chat push poster facts synopsis subject prefix"],
   ["Add a theme", "themes", null, "import colours palette palettes scene backdrop wallpaper", ADD],
   ["Default theme", "look", "Theme", "site look colours"],

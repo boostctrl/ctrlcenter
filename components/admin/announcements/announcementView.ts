@@ -36,8 +36,20 @@ export function bannerLine(b: AnnouncementConfig): string {
 // What an announcement is called: its title, else the start of its message.
 export const announcementName = (a: StatusAnnouncement): string => a.title.trim() || excerpt(a.body, 48) || "Untitled announcement";
 
-const appsCount = (a: StatusAnnouncement): string | null =>
-  a.kind === "maintenance" && a.apps.length > 0 ? `${a.apps.length} ${a.apps.length === 1 ? "app" : "apps"} under maintenance` : null;
+// A maintenance entry holds the alerts of the apps it names. With none, it
+// looked like any other and held nothing (#1397).
+const appsCount = (a: StatusAnnouncement, over: boolean): string | null =>
+  a.kind !== "maintenance" ? null : a.apps.length > 0 ? `${a.apps.length} ${a.apps.length === 1 ? "app" : "apps"} under maintenance` : over ? null : NO_APPS_HELD;
+export const NO_APPS_HELD = "No apps chosen, so no alerts are held";
+
+// The Message section's own line: its kind, and the apps a window covers.
+export const kindLine = (a: StatusAnnouncement): string =>
+  [
+    STATUS_ANNOUNCEMENT_KIND_META[a.kind].label,
+    a.kind !== "maintenance" ? "" : a.apps.length > 0 ? `${a.apps.length} ${a.apps.length === 1 ? "app" : "apps"}` : "no apps chosen",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 // One line for an announcement's row: what kind it is, when it runs (#728),
 // what it covers, and the start of what it says (when the title isn't
@@ -49,7 +61,7 @@ export function announcementLine(a: StatusAnnouncement, window?: { state: Announ
     window && window.state !== "expired" && windowProblem(a) === null
       ? withZone(announcementWindowLabel(a, window.state, window.timeZone, window.timeFormat), window.tag)
       : "";
-  return [STATUS_ANNOUNCEMENT_KIND_META[a.kind].label, when, appsCount(a), body].filter(Boolean).join(" · ");
+  return [STATUS_ANNOUNCEMENT_KIND_META[a.kind].label, when, appsCount(a, window?.state === "expired"), body].filter(Boolean).join(" · ");
 }
 
 // When it shows, in a few words, for the Schedule section.

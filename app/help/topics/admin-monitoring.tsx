@@ -1470,9 +1470,12 @@ export function Announcements() {
           <em>Under maintenance</em> in blue rather than as an outage: the
           timeline marks the time in blue too, and it doesn&apos;t count
           against uptime. An app still down when the window closes alerts as
-          usual. A window whose end comes before its start, or can&apos;t be
-          read, counts as over, so a typo can&apos;t hold alerts for good; the
-          entry shows a warning until it&apos;s fixed.
+          usual. With no apps chosen it only tells people: no alerts are held.
+          An integration&apos;s own alerts, such as a full pool on TrueNAS,
+          still go out during a window. A window whose end comes before its
+          start, or can&apos;t be read, counts as over, so a typo can&apos;t
+          hold alerts for good; the entry shows a warning until it&apos;s
+          fixed.
         </P>
       </Part>
       <Part title="Incident notes">
@@ -1486,8 +1489,9 @@ export function Announcements() {
           <Kbd>Enter</Kbd>; clearing the text deletes the note after a
           confirmation. Visitors see a note wherever they can see the
           service itself. An outage still going on has no note yet: to tell
-          people about it while it lasts, post an <strong>incident</strong>{" "}
-          under Status announcements, above.
+          people about it while it lasts, press{" "}
+          <strong>Post an incident</strong> under it, which opens a new
+          announcement of that kind.
         </P>
         <P>
           Notes are stored with the recorded uptime history, not the

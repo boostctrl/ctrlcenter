@@ -157,6 +157,43 @@ describe("status detail's figures", () => {
   });
 });
 
+// #1397: an admin came to say what was going on, and found nowhere to.
+describe("an outage still going on", () => {
+  it("leads an admin to post an incident, and no one else", async () => {
+    vi.doUnmock("./usePolling");
+    vi.resetModules();
+    const w = (v: number | null) => ({ h1: v, d1: v, d30: v, d90: v });
+    const start = Date.now() - 3_600_000;
+    const ended = { startMs: start - 86_400_000, endMs: start - 80_000_000, downMs: 6_400_000, recorded: true };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.startsWith("/api/status/history")
+          ? Response.json({
+              generatedAt: Date.now(),
+              app: { id: "nas", uptime: w(99), latency: w(null), series: { h1: [], d1: [], d30: [], d90: [] }, since: 0, downSince: start, outages: [{ startMs: start, endMs: null, downMs: 3_600_000, exact: true }, ended] },
+            })
+          : Response.json({ checkedAt: Date.now(), results: [{ id: "nas", up: false, status: 503, ms: 9 }] })
+      )
+    );
+    try {
+      const { default: Detail } = await import("./StatusDetail");
+      const show = (isAdmin: boolean) =>
+        render(<Detail app={{ id: "nas", name: "NAS", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "http", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={isAdmin} />);
+      const { unmount } = show(true);
+      const link = await screen.findByRole("link", { name: "Post an incident" });
+      expect(link.getAttribute("href")).toBe("/admin/announcements?add=incident");
+      expect(link.closest("li")!.textContent).toContain("ongoing");
+      unmount();
+      show(false);
+      await screen.findByText("ongoing");
+      expect(screen.queryByRole("link", { name: "Post an incident" })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 // #1197: focus was left on nothing once a note's field closed.
 describe("an outage's note", () => {
   // On a busy device, frames come before the row is drawn with what was saved.

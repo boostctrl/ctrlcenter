@@ -329,6 +329,7 @@ describe("the Overview (#591)", () => {
         announcements: [
           { id: "a", kind: "maintenance", title: "NAS firmware", body: "", startsAt: "2026-07-11T08:00:00Z", endsAt: "2026-07-11T10:00:00Z", apps: ["nas"] },
           { id: "b", kind: "info", title: "", body: "Hello", startsAt: "", endsAt: "", apps: [] },
+          { id: "d", kind: "maintenance", title: "Router", body: "", startsAt: "2026-07-12T08:00:00Z", endsAt: "2026-07-12T10:00:00Z", apps: [] },
           { id: "c", kind: "incident", title: "Old", body: "", startsAt: "", endsAt: "2026-07-01T00:00:00Z", apps: [] },
         ],
       })
@@ -354,6 +355,8 @@ describe("the Overview (#591)", () => {
         // For the page to word in the admin's own zone (#747).
         window: { startsAt: "2026-07-11T08:00:00Z", endsAt: "2026-07-11T10:00:00Z", state: "scheduled" },
       },
+      // #1397: with no apps, it holds nothing, and says so.
+      expect.objectContaining({ id: "announcement:d", detail: "Maintenance on the status page. No apps chosen, so no alerts are held." }),
     ]);
   });
 

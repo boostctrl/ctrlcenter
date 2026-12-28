@@ -498,7 +498,11 @@ export function buildOverview(f: OverviewFacts): Overview {
       id: `announcement:${a.id}`,
       level: "info",
       what: a.title.trim() || kind,
-      detail: holds ? `${kind}: holds alerts for ${plural(a.apps.length, "app")} while it runs.` : `${kind} on the status page.`,
+      detail: holds
+        ? `${kind}: holds alerts for ${plural(a.apps.length, "app")} while it runs.`
+        : a.kind === "maintenance"
+          ? `${kind} on the status page. No apps chosen, so no alerts are held.`
+          : `${kind} on the status page.`,
       when: announcementWindowLabel(a, state, f.timeZone, f.timeFormat) || (state === "active" ? "Showing now" : "Scheduled"),
       window: { startsAt: a.startsAt, endsAt: a.endsAt, state },
     });

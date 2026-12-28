@@ -47,7 +47,7 @@ describe("jump to a setting (#591)", () => {
 
   // #734: the everyday words an admin looked for and found nothing by.
   it("finds things by the everyday words for them", () => {
-    expect(searchJump("incident note")[0]).toMatchObject({ label: "Incident notes", where: "Status page", href: "/status" });
+    expect(searchJump("incident note")[0]).toMatchObject({ label: "Notes on past incidents", where: "Status page", href: "/status" });
     expect(searchJump("outage").map((t) => t.href)).toContain("/status");
     expect(labels("hide apps")[0]).toBe("Who sees an app");
     expect(labels("visibility")[0]).toBe("Who sees an app");
@@ -71,6 +71,8 @@ describe("jump to a setting (#591)", () => {
     // notes on past outages.
     expect(searchJump("post an incident")[0]).toMatchObject({ where: "Announcements", href: "/admin/announcements?add=incident" });
     for (const q of ["incident", "incident note", "outage"]) expect(labels(q), q).toContain("Post an incident");
+    // #1397: the notes came first, and only open the Status page.
+    expect(labels("incident")[0]).toBe("Post an incident");
     // A page is still the page.
     expect(searchJump("apps")[0]).toMatchObject({ label: "Apps", href: "/admin/apps" });
   });

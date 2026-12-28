@@ -29,6 +29,7 @@ what you changed under Permissions doesn't carry back.
 - **A message with a long name in it stays on a phone's screen** (#1096), rather than running off its edge.
 - **The Status page answers when you ask it** (#1395, #1222): Refresh says whether anything is newer and when the next check is, and a phone's list says since when an app's uptime counts.
 - **An import puts Uptime Kuma's checks on the apps you already have** (#1396). With Homepage's file read first, most were left behind, and the note after adding didn't say so.
+- **A maintenance window with no apps chosen says it holds no alerts** (#1397), and an outage still going on has *Post an incident* on its app's status page.
 - **The status feed's links open from anywhere** (#1399): they used the server's own address, which a feed reader elsewhere can't reach. The Status page now shows the address to add to your reader.
 
 ### Security

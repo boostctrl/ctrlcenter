@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import IconTile from "./IconTile";
 import { ChipGroup } from "./ChipGroup";
 import { ConfirmProvider, useConfirm } from "./admin/Confirm";
@@ -229,6 +230,16 @@ function OutageRow({
           down {ongoing ? downDuration(outage.startMs, now) : fmtDuration(outage.downMs)}
         </span>
       </div>
+      {/* Told as it goes on: a note is for one that has ended, and there was
+          nothing here to say so by (#1397). */}
+      {ongoing && isAdmin && (
+        <Link
+          href="/admin/announcements?add=incident"
+          className="inline-flex items-center text-xs text-ink-60 underline decoration-fg/20 underline-offset-2 hover:text-ink-90 pointer-coarse:min-h-11"
+        >
+          Post an incident
+        </Link>
+      )}
       {editing ? (
         <RenameField
           initialValue={outage.note ?? ""}
