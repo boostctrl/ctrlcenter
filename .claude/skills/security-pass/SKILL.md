@@ -1,6 +1,6 @@
 ---
 name: security-pass
-description: The week's security review, started by its own cloud scheduled task on Saturday evenings in New York, after the release cut-off and before Sunday's release. Reviews everything the week's release would ship for security, tells the maintainer what it found, and holds the release while a finding that blocks it is open. Use when the prompt asks for the security pass.
+description: The week's security review, started by its own cloud scheduled task on Saturday evenings in New York, after the release cut-off and before Sunday's release, and the daily run's smaller one of what landed since the last. Reviews what the week's release would ship for security, tells the maintainer what it found, and holds the release while a finding that blocks it is open. Use when the prompt asks for the security pass, and at the end of each daily run.
 ---
 
 # The security pass
@@ -13,8 +13,15 @@ New York:
 - about 15 hours before Sunday's 10:23 release, so the maintainer can
   decide on what it finds and a fix can land.
 
-The two-factor bug in 3.7.1's round (#1089) was found by a session's
-security review, not by the runs: this is that review, every week.
+Each daily run reviews what landed that day (Each day, below; #1280), so
+the pass reads in full only what came after the last of them, and then looks
+once across the whole release for what spans several days.
+
+**`security-reviewed`** is the branch that says how far the reviews have got:
+it points at the last commit on `develop` that has had one, and only ever
+moves forward. Move it when a review is finished, whatever it found, and
+never past what was read:
+`git push origin <commit>:refs/heads/security-reviewed`.
 
 Nobody is watching, and the run remembers nothing of the last one.
 CLAUDE.md is the contract, and anything touching security is the
@@ -36,22 +43,29 @@ checks and reports. It fixes nothing itself.
     aside), is filed as an issue, as #1089 was. It gets `security` and
     `needs-maintainer` and goes in the week's milestone. Say plainly what
     it is and where, without a recipe for using it.
-- It pushes one thing at most: the hold in DIRECTION.md (step 4).
+- It pushes two things at most: the hold in DIRECTION.md (step 4), and
+  `security-reviewed`.
 
 ## 1. Set up
 
 As the daily-run skill's step 1: the session's start set up Node, the
-whole history and `npm ci`. Then make the week's changes one pending
-diff, so the review skills see exactly what the release adds:
+whole history and `npm ci`. Then make what no review has read one pending
+diff, so the review skills see exactly that:
 
 ```sh
 R=repos/boostctrl/ctrlcenter
 last=$(gh api "$R/releases/latest" --jq .tag_name)        # the last final release
-git fetch origin develop "refs/tags/$last:refs/tags/$last"
-git checkout -B security-pass origin/develop
-git reset --soft "$last"                                  # the week's changes, staged
+git fetch origin develop security-reviewed "refs/tags/$last:refs/tags/$last"
+head=$(git rev-parse origin/develop)                      # what this pass reads up to
+git log --oneline origin/security-reviewed.."$head"       # what no review has read
+git checkout -B security-pass "$head"
+git reset --soft origin/security-reviewed                 # that, staged
 git diff --cached --stat
 ```
+
+If `security-reviewed` is behind `$last`, or isn't there, start from `$last`.
+If the Security line of a daily report on the tracker names a later commit (its
+push was refused), start from that.
 
 The branch is a reading copy: nothing on it is committed or pushed.
 
@@ -60,7 +74,10 @@ The branch is a reading copy: nothing on it is committed or pushed.
 1. The **security-review** skill on that pending diff.
 2. The **code-review** skill at `xhigh` on it, asked to look for security
    alone.
-3. Then go through each surface below for what changed in it this week,
+3. Then **once across the whole release**, for what no day's review could see
+   whole: `git diff --stat "$last" "$head"`, and in it each new route,
+   permission, setting, address the app reaches and dependency, read
+   together. Go through each surface below for what changed in it this week,
    whether or not the skills named it:
    - **Signing in**: passwords, two-factor, passkeys, OpenID providers,
      a proxy's headers, rate limits, "Confirm it's you".
@@ -111,8 +128,8 @@ The branch is a reading copy: nothing on it is committed or pushed.
      have it, and a hold with no issue behind it would tell anyone
      watching that there's one. It goes to the maintainer at once
      (step 3), for a release of fixes alone when they've decided.
-   - Leave the reading copy first, as its HEAD is the last release with
-     the week staged on it:
+   - Leave the reading copy first, as its HEAD isn't `develop` but what the
+     reviews had reached:
      `git reset -q --hard && git checkout -B hold origin/develop`.
    - In DIRECTION.md's weeks table, append an entry to this week's
      Release cell, after a semicolon:
@@ -137,6 +154,37 @@ The branch is a reading copy: nothing on it is committed or pushed.
 5. **The last message**, private to the maintainer, gives everything:
    each finding as step 2 noted it, blocking or not, filed or not, and
    for each what you'd do about it.
+
+6. **Move `security-reviewed`** to `$head`. A pass cut off before this leaves
+   it where it was, which is how Sunday's run knows (sunday.md).
+
+## Each day
+
+The daily run's part, after its last push. It reviews what landed on
+`develop` since the last review, the run's own changes and anyone else's,
+under the Limits above:
+
+```sh
+git fetch origin develop security-reviewed
+git log --oneline origin/security-reviewed..origin/develop
+git diff --stat origin/security-reviewed origin/develop
+```
+
+- **Nothing in the app, the workflows, the scripts or the dependencies**
+  (docs, tests, a skill): read the list, and move the branch.
+- **A small change**: read its diff yourself, against each surface step 2
+  lists that it touches.
+- **A few hundred lines, or anything near signing in, sessions, who sees
+  what, an integration's requests, `config.yaml` or the workflows**: the
+  security-review skill on it as one pending diff (Set up, above, in a
+  worktree), and then the surfaces it touches.
+
+Check each finding as step 2.4 says, sort it as step 3 does, and file or keep
+it private by the Limits. Tell the maintainer of a blocking one, and of any in
+released code, with a push notification (step 4.3). The run's report says only
+how far the review got and which issues it filed. Then move
+`security-reviewed` to the commit you read up to. If there's no usage left for
+it, leave the branch where it is: the next review takes the rest.
 
 ## On Sunday
 

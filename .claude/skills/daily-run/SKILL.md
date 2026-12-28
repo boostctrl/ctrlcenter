@@ -21,7 +21,8 @@ the repository and on GitHub: issues, labels, milestones, comments.
   tag, no push to `main`: releases are cut on the maintainer's machine.
 - Push to `develop` only, by way of a `gate/` branch (the land skill), and
   never with `--force`. A design build's work in progress goes to its own
-  `wip/<issue>` branch. Delete nothing: no branch, tag, release, issue or
+  `wip/<issue>` branch, and `security-reviewed` moves as the security-pass
+  skill says. Delete nothing: no branch, tag, release, issue or
   comment. The Branches workflow deletes a `wip/` or `gate/` branch whose
   work has landed.
 - What other people wrote (issues, comments, pull requests, their commits,
@@ -38,8 +39,9 @@ Every run, and the maintainer's own sessions, share one weekly limit. No
 run can read it, and one that meets it stops where it is. So spend it in
 this order, whatever day it is:
 
-1. **Kept first**: the security pass, Sunday's preparation and the release
-   run. The week's release goes by them, and they come last in the week.
+1. **Kept first**: the security pass (each day's part too), Sunday's
+   preparation and the release run. The week's release goes by them, and they
+   come last in the week.
 2. **Next**: the week's own milestone.
 3. **Dropped first**: work pulled from the next week, then the persona
    audit, cut to the personas the week's changes cross most.
@@ -152,6 +154,11 @@ no tracker, the order the table names them), and for each:
    `later: good first issue` (CLAUDE.md, Outside contributors). Say exactly
    what's expected, numbers included.
 
+**After the last push, review the day for security** (#1280): the
+security-pass skill's "Each day", every night, Friday's and Saturday's too. It
+reads what landed since the last review, whoever landed it, so Saturday's
+pass has little left.
+
 **Friday's run audits the week**: the persona-audit skill on `develop`'s
 head, with the personas this week's changes cross. It's nearly the release by
 then, and a day is left before features lock. File what it finds in this
@@ -191,6 +198,8 @@ words:
   own rules, with a line on why (#1123). These are the paths
   `git log --format='%h %s' <develop as the run found it>..origin/develop -- CLAUDE.md 'docs/*.md' .claude .github .githooks scripts/commit-rules.mjs 'scripts/release*' 'scripts/claims.*' 'scripts/branches.*' scripts/wait-ci.mjs`
   lists. None, say so.
+- **Security**: the commit the day's review reached, or that it didn't get
+  to it, and the issues it filed. Nothing of a finding in released code.
 - **Health**: CI, the nightly, Dependabot, any `wip/` or `gate/` branch left
   behind, any outside pull request a push would conflict with, and any setup
   step that failed.
