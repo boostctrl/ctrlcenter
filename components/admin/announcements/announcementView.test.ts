@@ -55,7 +55,7 @@ describe("an announcement's row", () => {
     const window = note({ title: "NAS upgrade", kind: "maintenance", startsAt: "2020-01-01T22:00:00.000Z", endsAt: "2020-01-01T23:00:00.000Z" });
     expect(announcementLine(note({ title: "NAS upgrade", kind: "maintenance" }))).toBe("Maintenance · No apps chosen, so no alerts are held");
     expect(announcementLine(window, { state: "expired", timeZone: "UTC" })).toBe("Maintenance");
-    expect(kindLine(window)).toBe("Maintenance · no apps chosen");
+    expect(kindLine(window)).toBe("Maintenance · no apps");
     expect(kindLine({ ...window, apps: ["nas"] })).toBe("Maintenance · 1 app");
     expect(kindLine(note({ kind: "incident" }))).toBe("Incident");
   });

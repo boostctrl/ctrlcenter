@@ -92,6 +92,9 @@ function detail(kind: Kind, item: ImportPreview[Kind][number]): string {
           c.certWarnDays ? "certificate watched" : "",
         ]
       : [];
+    // Its check alone goes on an app that's here, whose group and boards are
+    // its own (#1396).
+    if (a.onto) return [place(a.url), check, ...settings].filter(Boolean).join(" · ");
     return [place(a.url), a.group || "no group", check, ...settings, a.onBoards === false ? "not on boards" : ""].filter(Boolean).join(" · ");
   }
   if (kind === "bookmarks") {

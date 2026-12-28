@@ -69,7 +69,7 @@ describe("Bring in from another dashboard (#544)", () => {
     expect(within(apps).getAllByRole<HTMLInputElement>("checkbox").slice(1).map((c) => c.checked)).toEqual([true, false, false]);
     expect(within(apps).getAllByText("its check only")).toHaveLength(3);
     // None comes in as an app, on a board or off.
-    expect(within(apps).queryByText(/on no board/)).toBeNull();
+    expect(within(apps).queryByText(/on no board|not on boards/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Add 1 item" }));
     expect((sent[1].body as { apps: unknown[] }).apps).toEqual([previewed.apps[0]]);
     await screen.findByText("Added checks for 1 app you had. Reloading…");

@@ -46,7 +46,7 @@ export const NO_APPS_HELD = "No apps chosen, so no alerts are held";
 export const kindLine = (a: StatusAnnouncement): string =>
   [
     STATUS_ANNOUNCEMENT_KIND_META[a.kind].label,
-    a.kind !== "maintenance" ? "" : a.apps.length > 0 ? `${a.apps.length} ${a.apps.length === 1 ? "app" : "apps"}` : "no apps chosen",
+    a.kind !== "maintenance" ? "" : a.apps.length > 0 ? `${a.apps.length} ${a.apps.length === 1 ? "app" : "apps"}` : "no apps",
   ]
     .filter(Boolean)
     .join(" · ");
