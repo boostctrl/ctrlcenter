@@ -72,13 +72,22 @@ export function audits(findings) {
   return out.filter((a) => a.issues.length >= 5).map((a) => ({ day: new Date(a.from).toISOString().slice(0, 10), findings: a.issues.length, blocked: a.issues.filter(blocked).length }));
 }
 
-export function lines({ tracker, items, moved, bugs, last, integrations, audit, gone }) {
+// What try-outs left and nobody has planned or closed yet (the maintainer,
+// December 28): the open issues labelled follow-up, and the items still
+// unticked in them.
+export function followUps(open) {
+  const left = open.filter((i) => labelled(i, "follow-up"));
+  return { issues: left.length, items: left.reduce((n, i) => n + ((i.body ?? "").match(/^\s*[-*] \[ \]/gm) ?? []).length, 0) };
+}
+
+export function lines({ tracker, items, moved, bugs, follow = { issues: 0, items: 0 }, last, integrations, audit, gone }) {
   const done = items.filter((i) => i.done).length;
   const left = items.filter((i) => !i.done);
   return [
     tracker ? `- **Planned** (#${tracker.number}): ${done} of ${items.length} done${left.length ? `. Not done: ${left.map((i) => (i.issues.length ? i.issues.map((n) => `#${n}`).join(", ") : i.text)).join("; ")}` : ""}` : "- **Planned**: no open tracker",
     `- **Issues**: ${moved.opened} opened (${moved.outside} from outside), ${moved.closed} closed (${moved.closedPlanned} on the tracker, ${moved.closed - moved.closedPlanned} not)`,
     `- **Open bugs**: ${bugs}`,
+    `- **Open follow-ups**: ${follow.issues} issues, ${follow.items} items unticked`,
     last ? `- **Patches since ${last.version}**: ${last.patches.length ? last.patches.join(", ") : "none"}` : "- **Patches**: no release found",
     `- **Integrations**: ${integrations}`,
     audit.length
@@ -118,6 +127,7 @@ async function main(args) {
     items,
     moved: movement(pages(`issues?state=all&since=${new Date(since).toISOString()}`), planned, since),
     bugs: open.filter((i) => labelled(i, "bug")).length,
+    follow: followUps(open),
     last: patches(releases),
     integrations: module.SERVICE_IDS.length,
     audit: audits(pages("issues?state=all&labels=persona-audit").filter((i) => !i.pull_request)),

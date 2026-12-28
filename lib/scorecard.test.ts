@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audits, checklist, lines, movement, patches } from "../scripts/scorecard.mjs";
+import { audits, checklist, followUps, lines, movement, patches } from "../scripts/scorecard.mjs";
 
 const issue = (number: number, over: Record<string, unknown> = {}) => ({ number, created_at: "2026-12-22T10:00:00Z", closed_at: null, state_reason: null, author_association: "OWNER", user: { type: "User" }, labels: [], body: "", ...over });
 
@@ -57,5 +57,16 @@ describe("the scorecard", () => {
     expect(out[0]).toBe("- **Planned** (#837): 2 of 3 done. Not done: #823");
     expect(out[1]).toBe("- **Issues**: 9 opened (1 from outside), 7 closed (4 on the tracker, 3 not)");
     expect(out.at(-1)).toBe("- **Runs without a report**: Security pass, 2026-12-19");
+  });
+
+  it("counts what try-outs left that nobody has planned or closed", () => {
+    const open = [
+      { labels: [{ name: "follow-up" }], body: "- [ ] one\n- [x] done\n  - [ ] nested" },
+      { labels: [{ name: "follow-up" }], body: "Prose, no list." },
+      { labels: [{ name: "bug" }], body: "- [ ] not one" },
+    ];
+    expect(followUps(open)).toEqual({ issues: 2, items: 2 });
+    const out = lines({ tracker: null, items: [], moved: { opened: 0, outside: 0, closed: 0, closedPlanned: 0 }, bugs: 0, follow: followUps(open), last: null, integrations: 50, audit: [], gone: [] });
+    expect(out).toContain("- **Open follow-ups**: 2 issues, 2 items unticked");
   });
 });

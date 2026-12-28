@@ -40,8 +40,9 @@ nothing does.
 3. **Check what it says** in the instance, and open its pictures yourself.
 
 4. **Fix what it found** before the feature is pushed or released. What's
-   fine to ship with gets an issue, and what it saw of anything else goes in
-   the pool unless it blocks a person (CLAUDE.md, Issues). If what it found is that the feature
+   fine to ship with gets an issue labelled `follow-up`, and what it saw of
+   anything else goes in the pool unless it blocks a person (CLAUDE.md,
+   Issues). If what it found is that the feature
    isn't good enough, hold the feature: take it out of the release and move
    its issue to the next week's milestone.
    **A feature a person would call broken or pointless doesn't ship.**

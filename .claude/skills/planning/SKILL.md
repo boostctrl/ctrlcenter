@@ -69,9 +69,15 @@ that one in the plan.
 
 ## 5. How much fits
 
-- **What recent weeks shipped**: the scorecard at the top of each Sunday's
-  report, on the last three weeks' trackers. Go by the planned items they
-  finished, not by every issue closed.
+- **About 20 planned items, plus the pool's third** (the maintainer,
+  December 28: the weeks of December 21 and 28 had usage to spare, and
+  planned 46 and 51). Plan fewer when the scorecards at the top of the last
+  three Sunday reports show planned items left undone; go by those, not by
+  every issue closed. A week that finishes early takes the pool's bugs and
+  stops (the daily-run skill), so a plan too small costs nothing.
+- **The theme's follow-ups**: each open issue labelled `follow-up` about the
+  part of the app the theme is about goes into the week, or is closed with
+  the reason it won't be done (CLAUDE.md, Issues).
 - **About a third for the pool**, from its top, and more in a week planned as
   a cleanup (CLAUDE.md, Issues):
 

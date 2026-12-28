@@ -17,23 +17,25 @@ planned.
 
 ## Next
 
-_In the maintainer's order, 2026-12-27._
+_Ordered by the maintainer on 2026-12-28, after the three weeks from
+January 4 (DIRECTION.md)._
 
-1. **Who sees each card.** Every card on a board gets its own audience
-   (Everyone, Members, Admins or a group), where only an integration's or an
-   API's has one today, so a household's own notes or camera needn't show to
-   a visitor. With it, a look at what a change of permissions does before
-   it's saved, and keeping a set of apps from one person. It follows
-   3.10.0's permission sets. For 1 and 2; a week. #1235, #1404, #970, #971.
-2. **The next services.** Another 15 to 20 lighter integrations, from what
-   home labs run most, and what the ones here still leave out: a "time since"
-   figure, their readings charted, more of what Seerr and Audiobookshelf can
-   say. For 1 and 3; a week, and worth repeating. #1166, #844, #817, #985,
-   #802.
-3. **Every NAS.** Synology and UGREEN as full integrations beside TrueNAS and
+1. **The next services.** Another 15 to 20 lighter integrations, from what
+   home labs run most, and what the ones here still leave out: more of what
+   Seerr and Audiobookshelf can say. For 1 and 3; a week, and worth
+   repeating. #817, and #1420 if January 11 doesn't reach it.
+2. **Every NAS.** Synology and UGREEN as full integrations beside TrueNAS and
    Unraid: storage, health, what's running. To settle first: how each is
    checked, as a virtual Synology can't be run without breaching its licence.
    For 1; a week or two.
+3. **Who sees each card.** Every card on a board gets its own audience
+   (Everyone, Members, Admins or a group), where only an integration's or an
+   API's has one today, so a household's own notes or camera needn't show to
+   a visitor. With it, a look at what a change of permissions does before
+   it's saved, and keeping a set of apps from one person. It builds on
+   January 4's test of who gets what from every route, and is that week's
+   stretch: what it doesn't reach comes here. For 1 and 2; a week. #1235,
+   #1404, #970, #971.
 
 ## Later
 
@@ -47,7 +49,8 @@ _In the maintainer's order, 2026-12-27._
    2026-12-24). For 2; a week. #842.
 3. **Moving in, again.** What a real Homepage or Docker setup loses on the way
    over: groups side by side, a found service's proper name, a huge import's
-   home page. For 3; half a week. #901, #879, #1077.
+   home page; and a setup brought from Homarr. For 3; a week. #901, #879,
+   #1077, #1417.
 
 ## Ideas
 
@@ -62,6 +65,14 @@ _In the maintainer's order, 2026-12-27._
   breaks with each change to our pages. For 1 and 3; a few days.
 - **Adding apps from outside**, through the API or MCP. Why: some
   people script their whole setup. Ours only reads, by design (#547). For 1; a week.
+- **Release notes on a board**: what's new in the services the lab runs.
+  Why: Homarr and Glance have it. Not yet (the maintainer, 2026-12-28): it
+  reaches the internet in a new way. For 1; a few days.
+- **Lighter pages for visitors**: less script on the home page a signed-out
+  phone loads (674 KB, 493 KB of it script, on 2026-12-28). Why: the
+  household on a phone comes first among visitors. January 4's budget
+  guards today's size; making it smaller is the maintainer's call, once the
+  budget shows what visitors are sent. For 2; half a week.
 - **The ambient view, designed again**: what its rounds left open, once
   boards and pages have settled. Why: it's the first thing a household with a
   wall tablet sees. For 2; half a week. #1076.

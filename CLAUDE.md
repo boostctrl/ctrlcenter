@@ -258,10 +258,15 @@ from `develop` (`gh workflow run docs.yml --ref develop`).
   - `reach: some`: people who use one feature, integration or kind of device;
   - `reach: few`: an unusual setup, or a rare moment.
 
-  The runs don't take from the pool directly. Each week's plan takes about a
-  third of its work from the top of it, and more in a week planned as a
-  cleanup (the planning skill). A small one that suits a newcomer goes to
-  Backlog instead (Outside contributors).
+  The runs take from the pool by themselves only once the week's milestone
+  is done, and then its bugs alone (the daily-run skill). Each week's plan
+  takes about a third of its work from the top of it, and more in a week
+  planned as a cleanup (the planning skill). A small one that suits a
+  newcomer goes to Backlog instead (Outside contributors).
+- **What a try-out leaves** is labelled `follow-up` as it's filed. It goes
+  into the next week planned on its part of the app, or is closed with the
+  reason it won't be done, and the scorecard counts what's open (the
+  maintainer, December 28).
 - Closing keywords apply to one issue each and start their line: `Closes #12,
   Closes #34`, not `Closes #12, #34`. GitHub reads one anywhere, so "after
   #991 fixed #978" in a sentence closes #978.

@@ -43,13 +43,13 @@ this order, whatever day it is:
    preparation and the release run. The week's release goes by them, and they
    come last in the week.
 2. **Next**: the week's own milestone.
-3. **Dropped first**: work pulled from the next week, then the persona
-   audit, cut to the personas the week's changes cross most.
+3. **Dropped first**: the pool's bugs once the milestone is done, then the
+   persona audit, cut to the personas the week's changes cross most.
 
 **Friday's and Saturday's runs stay small**, so the weekend has room:
 
 - fixes, tests and docs only, new features waiting for Monday's run;
-- nothing from the next week's milestone, though this one's is done;
+- once the milestone is done, the pool's bugs alone, as on any day (step 4);
 - no subagent on Fable, and none at all for what you can do yourself.
   Friday's audit is the exception (step 4).
 
@@ -177,9 +177,12 @@ lands, tried before Sunday.
 
 Land each change as it's finished: a run can be cut off, and a change left
 uncommitted is lost. Keep going until the milestone is done or all that's
-left in it waits on someone, then pull from the next week's milestone,
-except on Friday and Saturday (When usage is short). Never end a run with
-`develop` red.
+left in it waits on someone. Then take the pool's open bugs, `security`
+first and those more people meet first, and stop when none is left. Never
+the next week's milestone, and never the pool's other issues, which wait
+for a week's plan: a week that finishes early leaves the rest of the usage
+for the maintainer's own sessions (the maintainer, December 28). Never end
+a run with `develop` red.
 
 ## 5. Sundays: get the release ready
 

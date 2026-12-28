@@ -162,6 +162,53 @@ cover what people outside write.
 - **What's written on GitHub doesn't compare us with other dashboards**, so
   that nobody takes the work for a copy of theirs. That was never the goal.
 
+## 2026-12-28
+
+With 3.10.0 ahead of its week, the maintainer asked for a deeper plan, named
+where the work should go (integration pages and depth, reading a story in
+the app, the home board's cards, security and bugs, the runs' own tooling,
+updates that lose nothing, and one feel across the app), and settled it
+over a review of each:
+
+- **Three weeks, not four, and smaller ones.** The weeks of December 21 and
+  28 had usage to spare and planned 46 and 51 items; a week now plans about
+  20, plus the pool's third. **A week that finishes early takes the pool's
+  open bugs and stops** rather than pulling the next week's work, as the
+  runs share a weekly limit with the maintainer's own sessions. 3.10.0 takes
+  no more features from that day.
+- **The weeks:** the household's board and reading in the app (January 4,
+  first as what visitors see most), integrations in depth (January 11, a
+  week of its own), and solid ground (January 18): one feel, safe updates,
+  security and the runs' checks. December 27's plan for January 4 was
+  spread over them by theme; its four answers (#1411 to #1414) stand.
+- **Integration pages within what CtrlCenter won't be:** a page and a day's
+  readings for every integration, and a week of readings at an hour each at
+  most; still no metrics store, dashboards of graphs to build, or long-term
+  storage.
+- **Reading in the app:** a tap opens a story in the app when its text is
+  there, and each person can choose the site instead. The feed's own full
+  text follows the Reading page's permission. The server may fetch an
+  article's page when the feed has none: opt-in per card, for members
+  unless an admin widens it, only when someone opens the story, pictures
+  through the server, under an honest `CtrlCenter` user agent. Fetched
+  articles stay with members, so an install open to the internet doesn't
+  republish other sites'.
+- **Cards held since #822:** a shared to-do list, yes; an embed card, yes,
+  set up by admins only with its address allowed by name in the
+  content-security policy; release notes, not yet, as they'd reach the
+  internet in a new way. Each card's own audience (#1235) is January 4's
+  stretch, after a test of who gets what from every route.
+- **Updates:** a save keeps the config keys its build doesn't know, so going
+  back loses nothing at the next save.
+- **The page-weight budget** guards today's size. Making pages lighter is a
+  later decision (THEMES.md, Ideas).
+- **Try-out follow-ups** are labelled `follow-up`, go into the next week
+  planned on their part of the app or are closed with a reason, and the
+  scorecard counts what's open: their issues were filed at 2, 4, 9 and 25 a
+  week over the four weeks before.
+- **THEMES.md's Next**, after these weeks: the next services, every NAS,
+  then each card's own audience if January 4 doesn't reach it.
+
 ## Where the rules in CLAUDE.md came from
 
 - 2026-12-06: who decides what, approving and merging outside pull requests
@@ -178,6 +225,9 @@ cover what people outside write.
 - 2026-12-23: nobody waits on us past four hours (#1306).
 - 2026-12-26: what the candidate shows is needed goes in the final, and the
   review run may start an outside pull request's first CI too.
+- 2026-12-28: once the week's milestone is done the runs take the pool's
+  bugs alone, and a try-out's follow-ups are labelled and planned with
+  their part of the app.
 
 ## The weeks that are over
 

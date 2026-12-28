@@ -88,8 +88,10 @@ but not sought.
   history in SQLite is the one exception (#278).
 - **A container or server manager.** It shows state and offers a few safe
   actions; Portainer, Proxmox and the NAS's own UI do the administering.
-- **A monitoring stack.** Checks and alerts sized for a home lab, not
-  metrics, dashboards of graphs or long-term storage.
+- **A monitoring stack.** Checks and alerts sized for a home lab, and each
+  integration's own page of what it reports, not a metrics store or
+  dashboards of graphs to build. No long-term storage: a week of readings
+  at most (the maintainer, December 28).
 - **A cloud service.** No account with us and no telemetry. An install and
   its visitors reach only what its features need (the weather and its
   location lookup, the icon index, the services it's connected to, alert
@@ -99,11 +101,14 @@ but not sought.
 
 ## The next weeks
 
-Releases go out on Sundays. Each milestone is a full week's work, listed in
-the order it's taken on: what isn't done by Sunday moves to the next week
-rather than holding the release, and a week that runs ahead pulls work from
-the next. Anything a run should know for one week only goes in that week's
-line. What comes after these weeks is ranked in [THEMES.md](THEMES.md).
+Releases go out on Sundays. Each milestone is a week's work of about 20
+items, plus a third from the pool, listed in the order it's taken on: what
+isn't done by Sunday moves to the next week rather than holding the
+release. A week that finishes early takes the pool's open bugs and stops,
+leaving the rest of the usage, rather than pulling work from the next (the
+maintainer, December 28). Anything a run should know for one week only goes
+in that week's line. What comes after these weeks is ranked in
+[THEMES.md](THEMES.md).
 
 The release run cuts exactly what the Release column has for the day, at
 10:23 in New York, and nothing on a day without a line or with one marked
@@ -117,11 +122,22 @@ scorecard read it), and then moves to DECISIONS.md.
 | Week of | Release | What's in it |
 | --- | --- | --- |
 | Dec 21 | candidate 3.9.0-rc.1, Sat Dec 26, by hand (out); final 3.9.0, Sun Dec 27 (out) | **Theming and the board editor** (tracker #837). A candidate goes out first, about an hour after features lock on Saturday (the maintainer, December 24). First, what the maintainer added on December 20: a review of the home board and its cards, which haven't kept up with the rest of the app, with the editor's audit (#822); the reading page made worth opening, across the whole width (#1147); the calendar page polished (#1150); and the Media page's rows as cards a board can hold (#1202). Then more of every part of a theme, fonts first (about 36, and how type is set); two or three looks for an office, with calm palettes and still backgrounds; board templates; and the editor's next round, from an audit of it: the phone view arranged on its own, a card's own look, sections, duplicating and moving several cards. Last, what the maintainer found in the candidate on December 26, which goes into the final: one Customize on a board, saying whether a change is just for you or for everyone (#1389), and a new theme started from a blank one (#1390). |
-| Dec 28 | candidate 3.10.0-rc.1, Wed Dec 30, by hand; final 3.10.0, Sun Jan 3 | **First, permission sets** (#1183, agreed December 19): Everyone, Members and Admins each with a set of its own, Admins' fixed, Everyone's and Members' put together from the safe permissions only, and custom groups given a set (never Admins'). The separate "who" settings move into the sets one at a time, each so nothing anyone sees changes on upgrade. The config migrates, so a candidate goes out first, cut by hand when the maintainer asks a session for it. **Then the cleanup** (the maintainer, December 20): every open bug, and the follow-ups that 3.7 to 3.9's try-outs and audits left, the ones people meet most first. The permission sets and the bugs were done before the week began, so five everyday settings came forward from the week of January 4 (#1406 to #1410): a check's own address, apps in the same tab, weeks that start on Monday, where a full integration opens, and three install guides. |
-| Jan 4 | final 3.11.0, Sun Jan 10 | **Everyday settings and the next services** (tracker #1424, approved December 27): private certificates, a notice when a newer version is out, secrets from variables and files, dated copies of the config, more icons and more of the system's figures; What's Up Docker, Gotify, Paperless-ngx, FreshRSS, Navidrome and PeaNUT; and the pool's share. |
+| Dec 28 | candidate 3.10.0-rc.1, Wed Dec 30, by hand; final 3.10.0, Sun Jan 3 | **First, permission sets** (#1183, agreed December 19): Everyone, Members and Admins each with a set of its own, Admins' fixed, Everyone's and Members' put together from the safe permissions only, and custom groups given a set (never Admins'). The separate "who" settings move into the sets one at a time, each so nothing anyone sees changes on upgrade. The config migrates, so a candidate goes out first, cut by hand when the maintainer asks a session for it. **Then the cleanup** (the maintainer, December 20): every open bug, and the follow-ups that 3.7 to 3.9's try-outs and audits left, the ones people meet most first. The permission sets and the bugs were done before the week began, so five everyday settings came forward from the week of January 4 (#1406 to #1410): a check's own address, apps in the same tab, weeks that start on Monday, where a full integration opens, and three install guides. On December 28 the maintainer stopped it there: it takes no more features, and once its own items are done the runs take the pool's open bugs and stop. |
+| Jan 4 | final 3.11.0, Sun Jan 10 | **The household's board and reading in the app** (tracker #1424, approved December 28 in place of December 27's plan, whose items went to the weeks of January 11 and 18). First one page shell and one empty and loading state, which the rest builds on. Then a story read in the app, from the feed's own full text and, where a card allows it, from the article's page; the cards caught up with their pages; a shared to-do list and an embed card. The pool's share starts with a page-weight budget and a test of who gets what from every route. Each card's own audience (#1235) is the stretch. |
+| Jan 11 | final 3.12.0, Sun Jan 17 | **Integrations in depth** (tracker #1469): a page, a day's readings and an alert for every integration, the lighter ones included; the NAS's own figures, each container's CPU and memory, streams' bandwidth and Seerr's approve; private certificates; and What's Up Docker, Gotify, Paperless-ngx, FreshRSS, Navidrome and PeaNUT. The pool's share starts with configs saved by each 3.x release, upgraded in a test. |
+| Jan 18 | final 3.13.0, Sun Jan 24 | **Solid ground** (tracker #1470): one feel across the app, with a ratchet so it stays that way; an update that loses nothing, tested from each release since 3.0 and run in CI from the last; a written threat model; secrets from variables and files, dated copies of the config, and a notice when a newer version is out; and a flake report. |
 
 ## How we'll know it's working
 
-- Integrations: 14 on December 6, 30 or more after 3.7.0, 50 or more after 3.8.0.
+- Every integration has a page, a day's readings and an alert where its
+  service can report trouble (December 28: 17 of 50 have a page).
+- An update from any release since 3.0 loses nothing, checked on every
+  push (December 28: only 2.x is checked).
+- The home page a signed-out phone loads stays within its budget (December
+  28: 674 KB, 493 KB of it script).
+- One-off styles only go down (December 28: 132 hand-styled buttons, 7
+  page widths, 12 greys).
+- Open try-out follow-ups fall each week (December 28: 25 issues, 124 items
+  unticked, on the scorecard).
 - Each persona audit finds fewer things, and none that block a person.
 - Weekly releases rarely need a patch for something they broke.
