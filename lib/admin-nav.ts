@@ -166,7 +166,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         id: "general",
         label: "General",
         href: "/admin/general",
-        blurb: "The site's name, icon, address, time zone and clock, and its calendar and Media pages.",
+        blurb: "The site's name, icon, address, time zone, clock and weeks, where apps open, and its calendar and Media pages.",
         icon: "M21 4h-7 M10 4H3 M21 12h-9 M8 12H3 M21 20h-5 M12 20H3 M14 2v4 M8 10v4 M16 18v4",
       },
       {

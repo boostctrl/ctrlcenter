@@ -45,6 +45,33 @@ export const WALL_KEY = "ctrlcenter:wall-screen";
 export const LEFT_WALL_KEY = "ctrlcenter:left-wall-screen";
 export const RETURN_MS = 10 * 60_000;
 
+// Whether this browser goes back to a wall screen: read in the browser, and
+// said again when it's forgotten (forgetWall), in this tab or another.
+export const hasWall = (): boolean => {
+  try {
+    return window.localStorage.getItem(WALL_KEY) !== null;
+  } catch {
+    return false;
+  }
+};
+const WALL_FORGOTTEN = "ctrlcenter:wall-forgotten";
+export function onWallChange(told: () => void): () => void {
+  window.addEventListener("storage", told);
+  window.addEventListener(WALL_FORGOTTEN, told);
+  return () => {
+    window.removeEventListener("storage", told);
+    window.removeEventListener(WALL_FORGOTTEN, told);
+  };
+}
+export function forgetWall(): void {
+  try {
+    window.localStorage.removeItem(WALL_KEY);
+  } catch {
+    // Storage refused: nothing was kept.
+  }
+  window.dispatchEvent(new Event(WALL_FORGOTTEN));
+}
+
 // The board id kept under WALL_KEY, or null. Before the way back was on
 // every board, it kept the board's address: `/b/<id>`, or `/` for the home
 // board a visitor opens, the first wall address the Help gives (`/?kiosk`),

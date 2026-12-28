@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type Context,
   type ReactNode,
 } from "react";
@@ -28,6 +29,7 @@ import {
   type VisitorPrefs,
 } from "@/lib/prefs";
 import { isValidTimeZone, localZone, zoneTag, type TimeFormat, type WeekStart } from "@/lib/datetime";
+import { hasWall, onWallChange } from "@/lib/kiosk";
 import type { OpenApps } from "@/lib/open-apps";
 import type { Mode, Theme } from "./prefs/themeApply";
 import { useLocationDetect } from "./prefs/useLocationDetect";
@@ -539,6 +541,10 @@ export function PrefsProvider({
     resetLook();
   }, [persist, resetLook]);
 
+  // A tablet that goes back to its wall screen by itself (#819), as one does
+  // with nobody signed in, keeps the page that takes it there (#1407).
+  const goesBack = useSyncExternalStore(onWallChange, hasWall, () => false) && !account;
+
   const locale = useMemo<LocaleValue>(() => {
     const location: EffectiveLocation = prefs.location
       ? {
@@ -570,7 +576,7 @@ export function PrefsProvider({
       weekStart: prefs.weekStart || siteWeekStart,
       chosenWeekStart: prefs.weekStart ?? "",
       siteWeekStart,
-      openApps: prefs.openApps || siteOpenApps,
+      openApps: goesBack ? "new-tab" : prefs.openApps || siteOpenApps,
       chosenOpenApps: prefs.openApps ?? "",
       siteOpenApps,
       siteUnits: defaults.units,
@@ -595,6 +601,7 @@ export function PrefsProvider({
     };
   }, [
     prefs,
+    goesBack,
     detectedTz,
     defaults,
     detecting,

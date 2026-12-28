@@ -63,8 +63,10 @@ export function Search() {
           Start typing and what matches shows under it, in groups: your
           apps and bookmarks (by name, subtitle, address, an app&apos;s tags
           and a bookmark&apos;s group), the boards and pages, and a search of
-          the web. An app or a bookmark opens in a new tab; a board or a page
-          in this one.
+          the web. An app or a bookmark opens where you&apos;ve said apps
+          open, under Preferences (a new tab, to begin with); a board or a
+          page in this one. Hold Ctrl or Shift, or press the middle button,
+          for a new tab whatever it is.
         </P>
         <ul className="flex flex-col gap-2 text-sm text-ink-70">
           <li className="flex items-baseline gap-3">
@@ -402,14 +404,18 @@ export function YourSettings() {
           </li>
           <li>
             <strong>Weeks start on.</strong> Sunday or Monday, on the
-            calendar page and a calendar&apos;s month on a board.
+            calendar page and on a board&apos;s calendar card that shows the
+            month (its <em>Home widget view</em>). <em>As the site</em>,
+            where it starts, follows what the admin set.
           </li>
           <li>
             <strong>Open apps in.</strong> <em>A new tab</em> leaves the
             dashboard open behind the app; <em>The same tab</em> puts the
             app in its place, and the browser&apos;s Back returns here. It
             covers apps, bookmarks and searches of the web, wherever you
-            open one. On a kiosk they always open in a new tab.
+            open one. A news story or a link in a note always opens in a new
+            tab, and so does everything on a kiosk, or on a tablet that goes
+            back to one by itself.
           </li>
           <li>
             <strong>Weather location and units.</strong> Search a city or

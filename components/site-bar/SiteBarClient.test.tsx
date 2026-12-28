@@ -113,6 +113,31 @@ describe("the site bar's search", () => {
     }
   });
 
+  // #1407's try-out: with apps opening in the same tab, Ctrl-click on a
+  // result left the page, and the middle button did nothing.
+  it("opens any result in a new tab with Ctrl, Shift or the middle button, as a link does", async () => {
+    const user = userEvent.setup();
+    render(<SiteBarClient {...base} />);
+    const press = async (key: string | null) => {
+      await user.type(field(), "status");
+      const row = screen.getByRole("option", { name: /Status/ });
+      if (key === null) return user.pointer({ keys: "[MouseMiddle]", target: row });
+      await user.keyboard(`{${key}>}`);
+      await user.click(row);
+      await user.keyboard(`{/${key}}`);
+    };
+    await press("Control");
+    await press("Shift");
+    await press(null);
+    await user.type(field(), "status");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    expect(opened).toEqual(["/status", "/status", "/status", "/status"]);
+    expect(push).not.toHaveBeenCalled();
+    // The keyboard stays in the field, emptied, in the tab that's left.
+    expect(document.activeElement).toBe(field());
+    expect((field() as HTMLInputElement).value).toBe("");
+  });
+
   it("moves through the results with the arrows, and goes to a page in this tab", async () => {
     const user = userEvent.setup();
     render(<SiteBarClient {...base} />);

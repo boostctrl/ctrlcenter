@@ -195,7 +195,7 @@ describe("a total of several", () => {
     const total = screen.getByRole("link", { name: /^DNS queries.*\(opens in a new tab\)$/ });
     expect(total.getAttribute("href")).toBe("/admin/integrations/pihole");
     expect(total.getAttribute("target")).toBe("_blank");
-    expect(total.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(total.getAttribute("rel")).toBe("noreferrer");
   });
 
   // #1116: Emby's streams, a lighter integration's, are in the one total.
@@ -247,6 +247,6 @@ describe("a total of several", () => {
     render(<CommandDeck snapshot={[pihole]} now={0} onShowSums={() => {}} />);
     const row = screen.getByRole("link", { name: /Blocking is off.*Pi-hole\s*\(opens in a new tab\)$/ });
     expect(row.getAttribute("target")).toBe("_blank");
-    expect(row.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(row.getAttribute("rel")).toBe("noreferrer");
   });
 });

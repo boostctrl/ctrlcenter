@@ -235,7 +235,7 @@ export default function PreferencesSection({
         </datalist>
       </Row>
       {/* The site's is a choice of its own, so there's a way back to it. */}
-      <Row label="Clock" hint={chosenTimeFormat ? "Yours, whatever the site has." : `The site has it as ${timeOfDay(21, 0, siteTimeFormat)}.`}>
+      <Row label="Clock" hint={`${chosenTimeFormat ? "Yours. " : ""}The site has it as ${timeOfDay(21, 0, siteTimeFormat)}.`}>
         <ChipGroup
           label="Clock"
           size="md"
@@ -245,7 +245,7 @@ export default function PreferencesSection({
           onChange={setTimeFormat}
         />
       </Row>
-      <Row label="Weeks start on" hint={chosenWeekStart ? "Yours, whatever the site has." : `The site has them start on ${WEEK_START_NAMES[siteWeekStart]}.`}>
+      <Row label="Weeks start on" hint={`${chosenWeekStart ? "Yours. " : ""}The site has them start on ${WEEK_START_NAMES[siteWeekStart]}.`}>
         <ChipGroup
           label="Weeks start on"
           size="md"
@@ -257,7 +257,7 @@ export default function PreferencesSection({
       </Row>
       <Row
         label="Open apps in"
-        hint={`Apps, bookmarks and searches of the web. ${chosenOpenApps ? "Yours, whatever the site has." : `The site opens them in ${OPEN_APPS_NAMES[siteOpenApps].toLowerCase()}.`}`}
+        hint={`Apps, bookmarks and searches of the web. ${chosenOpenApps ? "Yours. " : ""}The site opens them in ${OPEN_APPS_NAMES[siteOpenApps].toLowerCase()}.`}
       >
         <ChipGroup
           label="Open apps in"

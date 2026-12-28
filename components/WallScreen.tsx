@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { buttonClasses } from "@/lib/buttons";
-import { LEFT_WALL_KEY, RETURN_MS, WALL_KEY, wallBoardId } from "@/lib/kiosk";
+import { LEFT_WALL_KEY, RETURN_MS, WALL_KEY, forgetWall, wallBoardId } from "@/lib/kiosk";
 import { useCustomize } from "./Customize";
 import { useEditMode } from "./EditMode";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
@@ -100,11 +100,7 @@ export default function WallScreen({ boards, signedOut }: { boards: readonly Wal
   }, [href, signedOut]);
 
   const forget = () => {
-    try {
-      window.localStorage.removeItem(WALL_KEY);
-    } catch {
-      // As above.
-    }
+    forgetWall();
     setForgotten(true);
     // The button goes with what it forgot: the keyboard goes to the
     // board's heading.

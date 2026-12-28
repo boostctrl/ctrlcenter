@@ -19,6 +19,7 @@ import { arrWeek, tileContent } from "./glances";
 import { formatCount, Glyph, Sparkline, TONE_TEXT, type Tone } from "./kit";
 import { integrationTrouble, TROUBLE_ORDER, worthALook, type Trouble, type TroubleKind } from "./trouble";
 import { useViewerZone } from "@/components/PrefsProvider";
+import { useAppLink } from "@/components/useAppLink";
 
 // The Monitor's command deck (#520, after the health bar of #208 and #509):
 // the whole homelab read at once, before the eye reaches any one tile. A
@@ -640,6 +641,7 @@ export default function CommandDeck({
   onShowProblems?: () => void;
   onShowSums?: (label: string, ids: string[]) => void;
 }) {
+  const appLink = useAppLink();
   const entries = snapshot.map((e) => ({
     label: e.label,
     state: serviceState(e),
@@ -779,10 +781,11 @@ export default function CommandDeck({
                         {body}
                       </button>
                     ) : (
-                      // A lighter service's own address: a new tab, said so.
-                      <Link href={v.href} className={look} {...(v.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+                      // A lighter service's own address opens as an app
+                      // does (#1407), a new tab said so.
+                      <Link href={v.href} className={look} {...(v.newTab ? appLink : {})}>
                         {body}
-                        {v.newTab && <span className="sr-only"> (opens in a new tab)</span>}
+                        {v.newTab && appLink.target && <span className="sr-only"> (opens in a new tab)</span>}
                       </Link>
                     )}
                   </li>
@@ -800,7 +803,7 @@ export default function CommandDeck({
               <Link
                 href={p.href}
                 className="flex items-center gap-3 px-6 py-3 transition-colors -outline-offset-2 hover:bg-fg/[0.03] lg:px-8"
-                {...(p.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                {...(p.newTab ? appLink : {})}
               >
                 <span className={`shrink-0 ${TONE_TEXT[p.tone]}`}>
                   <Glyph name={p.tone === "down" ? "error" : "alert"} />
@@ -813,7 +816,7 @@ export default function CommandDeck({
                   </span>
                   <span className="block text-xs text-ink-50">
                     {p.source}
-                    {p.newTab && <span className="sr-only"> (opens in a new tab)</span>}
+                    {p.newTab && appLink.target && <span className="sr-only"> (opens in a new tab)</span>}
                   </span>
                 </span>
                 <span className="shrink-0 text-ink-40">

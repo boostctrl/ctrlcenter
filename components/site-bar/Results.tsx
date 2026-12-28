@@ -135,7 +135,9 @@ export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) =
     refocus?.();
   }
 
-  function go(r: SearchResult) {
+  // `apart`: in a new tab whatever it is, as Ctrl, Shift or the middle
+  // button asks of any link (#1407's try-out: they were ignored here).
+  function go(r: SearchResult, apart = false) {
     if (r.action) {
       if (running.current) return;
       if (r.action.destructive && confirming !== r.id) setConfirming(r.id);
@@ -143,8 +145,9 @@ export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) =
       return;
     }
     setQuery("");
-    done(r);
-    if (r.newTab) openApp(r.href, appsOpen);
+    done(apart ? { ...r, newTab: true } : r);
+    if (apart) openApp(r.card ? `${r.href}#${r.card}` : r.href, "new-tab");
+    else if (r.newTab) openApp(r.href, appsOpen);
     else if (navigate) {
       if (navigate(r.href, r.card)) router.push(r.href);
     } else {
@@ -167,7 +170,7 @@ export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) =
         // An action the search only offered isn't run by Enter as it
         // stands first: the arrows choose it (#656).
         if (activeResult.action && suggested.has(activeResult.id) && !chosen) return;
-        go(activeResult);
+        go(activeResult, wantsNewTab(e));
       }
     } else if (e.key === "Escape") {
       if (confirming) setConfirming(null);
@@ -178,6 +181,9 @@ export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) =
 
   return { query, setQuery, groups, results, activeResult, setActive, go, onKey, confirming, notice };
 }
+
+// Whether a press asks for a new tab, as it does on a link.
+const wantsNewTab = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => e.ctrlKey || e.metaKey || e.shiftKey;
 
 export const optionId = (listId: string, r: SearchResult) => `${listId}-${r.id}`;
 
@@ -198,7 +204,7 @@ export function ResultsList({
   results: SearchResult[];
   activeResult: SearchResult | undefined;
   setActive: (i: number) => void;
-  go: (r: SearchResult) => void;
+  go: (r: SearchResult, apart?: boolean) => void;
   className: string;
   // The destructive action waiting for a second Enter, and what the last
   // one did (#546).
@@ -247,7 +253,8 @@ export function ResultsList({
                   id={optionId(id, r)}
                   role="option"
                   aria-selected={on}
-                  onClick={() => go(r)}
+                  onClick={(e) => go(r, wantsNewTab(e))}
+                  onAuxClick={(e) => e.button === 1 && go(r, true)}
                   onMouseEnter={() => setActive(results.indexOf(r))}
                   className={`${ITEM} cursor-pointer ${on ? CURRENT : ""}`}
                 >
