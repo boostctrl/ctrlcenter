@@ -119,7 +119,9 @@ pull requests included).
 
 The week's milestone is the one DIRECTION.md's table gives for this week.
 When its line names more than one (a mid-week release of fixes first, say),
-take them in the order it gives, each until the day it says.
+take them in the order it gives, each until the day it says. With no line for
+this week, take the pool from its top (the planning skill, step 5, lists it),
+and say so at the top of the report.
 Take its open issues in the order its tracker issue lists them (or, with
 no tracker, the order the table names them), and for each:
 
@@ -149,10 +151,9 @@ no tracker, the order the table names them), and for each:
    typecheck and the tests, and land it with the **land** skill. An issue
    labelled `design` (how something looks) is built as
    [design.md](design.md) says.
-4. Anything found along the way and not fixed gets an issue. A small,
-   self-contained one that nothing this week needs goes to Backlog with
-   `later: good first issue` (CLAUDE.md, Outside contributors). Say exactly
-   what's expected, numbers included.
+4. Anything found along the way and not fixed gets an issue, in the pool
+   unless it blocks a person or is about a feature this week's release adds
+   (CLAUDE.md, Issues). Say exactly what's expected, numbers included.
 
 **After the last push, review the day for security** (#1280): the
 security-pass skill's "Each day", every night, Friday's and Saturday's too. It
@@ -161,9 +162,8 @@ pass has little left.
 
 **Friday's run audits the week**: the persona-audit skill on `develop`'s
 head, with the personas this week's changes cross. It's nearly the release by
-then, and a day is left before features lock. File what it finds in this
-week's milestone when it blocks a person, and fix those first; the rest goes
-to next week's.
+then, and a day is left before features lock. File what it finds as
+CLAUDE.md's Issues says, and fix what blocks a person first.
 
 **By the end of Thursday's run, try what's on `develop` untried**
 (`node scripts/release-checks.mjs` lists it), so there's time to fix what that

@@ -42,6 +42,7 @@ On a Sunday in America/New_York, start no new work. Instead:
    too late or doesn't hold up, reopen its issue in the next week's milestone,
    and say so in the report. The release run can do neither, and won't cut
    while one is marked ✋.
-7. **The milestone**: move what's still open in it to the next one.
+7. **The milestone**: move what's still open of its plan to the next one, and
+   its findings to the pool (CLAUDE.md, Issues).
 8. **The dry run**: `scripts/release.sh X.Y.Z --dry-run --at "<the same time>"`
    with the version the release skill would pick. Its plan goes in the report.

@@ -22,7 +22,9 @@ CtrlCenter locally, and what a pull request needs before it can be merged.
   or [`help wanted`](https://github.com/boostctrl/ctrlcenter/labels/help%20wanted)
   are good places to start, and
   [these](https://github.com/boostctrl/ctrlcenter/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee+-linked%3Apr)
-  are the good first issues nobody has claimed yet.
+  are the good first issues nobody has claimed yet. The
+  [Pool](https://github.com/boostctrl/ctrlcenter/milestone/71) holds what's
+  waiting for a week's plan, and any of those is free to claim too.
 - **How many at once:** you can hold up to five issues at a time, assigned
   to you or closed by your open pull requests, and up to ten once two of
   your pull requests have shipped in a release. Past that, `/assign` says

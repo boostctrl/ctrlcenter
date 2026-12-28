@@ -247,6 +247,19 @@ from `develop` (`gh workflow run docs.yml --ref develop`).
 - Before filing, search closed issues, and reopen a matching one instead of
   duplicating it. Label every issue on creation (`bug`, `enhancement`,
   `security`, …).
+- **Where a finding goes** (#1275), from a try-out, an audit, a review or
+  along the way. In the week's milestone only when it **blocks a person**
+  (they couldn't do what they came to do), or is about **a feature this
+  week's release adds**. Everything else goes in the **Pool** milestone, and
+  filed there counts as filed. It gets a label for how many people meet it:
+  - `reach: most`: anyone who opens the home dashboard, signs in or sets it up;
+  - `reach: some`: people who use one feature, integration or kind of device;
+  - `reach: few`: an unusual setup, or a rare moment.
+
+  The runs don't take from the pool directly. Each week's plan takes about a
+  third of its work from the top of it, and more in a week planned as a
+  cleanup (the planning skill). A small one that suits a newcomer goes to
+  Backlog instead (Outside contributors).
 - Closing keywords apply to one issue each and start their line: `Closes #12,
   Closes #34`, not `Closes #12, #34`. GitHub reads one anywhere, so "after
   #991 fixed #978" in a sentence closes #978.

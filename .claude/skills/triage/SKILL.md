@@ -106,8 +106,9 @@ triage."
 4. **Milestone**, from [docs/DIRECTION.md](../../../docs/DIRECTION.md):
    - a bug that stops people: this week's;
    - a new service to integrate: the milestone taking services;
-   - a feature within the direction: the week whose theme it fits,
-     otherwise Backlog;
+   - any other bug, or a feature within the direction: the week whose theme
+     it fits, otherwise the Pool milestone with a `reach:` label (CLAUDE.md,
+     Issues);
    - outside the direction ("What it won't be"): decline it, with a kind
      comment giving the reason from DIRECTION.md, and close it as not
      planned. Name it in the report: declining is decided and reported.

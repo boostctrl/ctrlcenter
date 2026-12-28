@@ -116,7 +116,7 @@ The branch is a reading copy: nothing on it is committed or pushed.
   - someone could reach a host they shouldn't through the app;
   - the release would ship a secret.
 - **Not blocking**: hardening, defence in depth, or needs unlikely
-  conditions. These go to next week's milestone.
+  conditions. These go in the pool (CLAUDE.md, Issues).
 
 ## 4. Report, and hold if it must
 

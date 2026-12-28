@@ -71,7 +71,8 @@ release of fixes alone (agreed 2026-12-13, #1010).
    hand on `develop` before the cut (its issue added to that entry then
    needs a try-out, #961).
 8. **Its milestone**: rename the week's to `X.Y.Z`, keeping its theme in its
-   description, and move what's still open in it to the next week's. The
+   description, and move what's still open of its plan to the next week's and
+   its findings to the pool (CLAUDE.md, Issues). The
    Release workflow closes it once the release is out (#810).
 
 ## Cut

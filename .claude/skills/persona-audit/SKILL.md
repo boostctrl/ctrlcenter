@@ -172,9 +172,11 @@ them by theme (setup, phone, keyboard, …).
 
 Then file every draft as CLAUDE.md asks, adding the `persona-audit` label
 so later reviews can count what audits find.
-- Bugs for the release under audit go on its milestone and are fixed
-  before it ships.
-- A small, self-contained finding nothing this week needs goes to Backlog
+- What blocks a person, and what's about a feature this release adds, go on
+  its milestone, and what blocks a person is fixed before it ships.
+- The rest goes in the pool, with its `reach:` label (CLAUDE.md, Issues):
+  which personas hit it is most of the answer.
+- A small, self-contained finding that suits a newcomer goes to Backlog
   with `later: good first issue`, never `good first issue` itself: triage
   turns it into one a day later, never on a release day, so it isn't
   taken before anyone has read it (#1015).
