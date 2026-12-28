@@ -22,9 +22,10 @@ release timer's in step.
 A run that a usage limit or a crash stops still reads as one that worked,
 so each that always posts a report on the week's tracker has a time it
 should be there by (#1277): the daily run by 6:00 in New York (10:00 on
-Sundays), the security pass by 23:00 on Saturday, and the release run by
-noon on a Sunday it has a release to cut. `node scripts/reports.mjs` names
-one that's missing, and triage tells the maintainer.
+Fridays, when it has the persona audit, and on Sundays), the security pass
+by 23:00 on Saturday, and the release run by noon on a Sunday it has a
+release to cut. `node scripts/reports.mjs` names one that's missing, and
+triage tells the maintainer.
 
 Sunday's daily run opens its report with the week's scorecard (#1276), from
 `node scripts/scorecard.mjs`: what was planned and shipped, and what came in.

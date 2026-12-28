@@ -36,6 +36,31 @@ the repository and on GitHub: issues, labels, milestones, comments.
 - Leave alone an issue assigned to anyone but `boostctrl` (an outside
   contributor has claimed it) and one labelled `needs-maintainer`.
 
+## When usage is short
+
+Every run, and the maintainer's own sessions, share one weekly limit. No
+run can read it, and one that meets it stops where it is. On Saturday,
+December 19, it was gone by evening and didn't start over until Tuesday:
+the security pass stopped three minutes in, and Sunday's audit covered two
+of its five personas (#1281). So spend it in this order, whatever day it is:
+
+1. **Kept first**: the security pass, Sunday's preparation and the release
+   run. The week's release goes by them, and they come last in the week.
+2. **Next**: the week's own milestone.
+3. **Dropped first**: work pulled from the next week, then the persona
+   audit, cut to the personas the week's changes cross most.
+
+**Friday's and Saturday's runs stay small**, so the weekend has room:
+
+- fixes, tests and docs only, new features waiting for Monday's run;
+- nothing from the next week's milestone, though this one's is done;
+- no subagent on Fable, and none at all for what you can do yourself.
+  Friday's audit is the exception (step 4).
+
+A run that meets a limit, its own or a subagent's, says so at the top of
+its report, with what it left. One stopped too soon to write it is named by
+`node scripts/reports.mjs` (#1277).
+
 ## 1. Set up
 
 - **In the cloud, the session's start did the setup**
@@ -309,6 +334,12 @@ no tracker, the order the table names them), and for each:
    turns it into one a day later (CLAUDE.md, Outside contributors; #1015).
    Say exactly what's expected, numbers included.
 
+**Friday's run audits the week** (#1281): the persona-audit skill on
+`develop`'s head, with the personas this week's changes cross. It's nearly
+the release by then, and a day is left before features lock. File what it
+finds in this week's milestone when it blocks a person, and fix those
+first; the rest goes to next week's.
+
 **By the end of Thursday's run, try what's on `develop` untried**
 (`node scripts/release-checks.mjs` lists it), so there's time to fix what that
 finds. **Saturday's run lands no new or changed feature after 10:00 in New
@@ -321,7 +352,8 @@ Land each change as it's finished: a run can be cut off, and a change left
 uncommitted is lost. Before each push, `node scripts/claims.mjs --pulls`
 names the outside pull requests it would make conflict; say which in the
 report, so the contributions run brings them up to date (#1078). Keep going until the milestone is done or all that's
-left in it waits on someone, then pull from the next week's milestone.
+left in it waits on someone, then pull from the next week's milestone,
+except on Friday and Saturday (When usage is short).
 Never end a run with `develop` red.
 
 ## 5. Sundays: get the release ready
@@ -351,9 +383,10 @@ On a Sunday in America/New_York, start no new work. Instead:
    the documentation (CLAUDE.md, Documentation), and is what's there still
    true? Pages that show an old screen get new pictures
    (`npm run screenshots`).
-3. Run the persona-audit skill on `develop`'s head with the personas this
-   week's changes cross, and file what it finds. Fix before the release
-   what blocks a person; the rest goes to next week.
+3. Check that Friday's run did its persona audit: its report on the tracker
+   says so. What it found that blocks a person is fixed before the release.
+   Run it now only if Friday's didn't, with the one or two personas the
+   week's changes cross most.
 4. Check the release's features, as of when it goes out:
 
    ```sh

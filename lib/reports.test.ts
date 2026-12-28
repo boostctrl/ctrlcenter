@@ -28,6 +28,12 @@ describe("the runs' reports", () => {
     expect(names([friday, saturday], "2026-12-19T11:30:00Z")).toEqual([]);
   });
 
+  it("gives Friday's run until 10, for its persona audit (#1281)", () => {
+    const thursday = said("2026-12-31T07:00:00Z", "## Daily run, December 31, 2026");
+    expect(names([thursday], "2027-01-01T14:30:00Z")).toEqual([]);
+    expect(names([thursday], "2027-01-01T15:30:00Z")).toEqual(["Daily run 2027-01-01 new"]);
+  });
+
   it("gives Sunday's run until 10, and waits for a release run only where one is planned", () => {
     const pass = said("2026-12-20T01:10:00Z", "Security pass, December 19");
     expect(names([saturday, pass], "2026-12-20T14:30:00Z")).toEqual([]);

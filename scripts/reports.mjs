@@ -23,10 +23,11 @@ const NEW = 3 * HOUR;
 const BACK = 36 * HOUR;
 
 // Hours in New York: when each starts, and when its report should be there.
-// Sunday's daily run gets the release ready, which takes longer.
+// Friday's daily run has the persona audit (#1281) and Sunday's gets the
+// release ready, which take longer.
 const RUNS = [
-  { name: "Daily run", days: [1, 2, 3, 4, 5, 6], from: 1, by: 6 },
-  { name: "Daily run", days: [0], from: 1, by: 10 },
+  { name: "Daily run", days: [1, 2, 3, 4, 6], from: 1, by: 6 },
+  { name: "Daily run", days: [0, 5], from: 1, by: 10 },
   { name: "Security pass", days: [6], from: 19, by: 23 },
   { name: "Release run", days: [0], from: 10, by: 12, planned: true },
 ];

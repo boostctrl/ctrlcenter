@@ -35,9 +35,9 @@ what done looks like, a time budget, and what to watch.
 | `media-stack.md` | Heavy Plex, Jellyfin and *arr user | `populated` | desktop, then phone |
 | `household.md` | The household, never signed in (#819) | `populated` | phone; and a wall tablet, `household-tablet` |
 
-Before each weekly release (the release skill), run the personas whose
-path the week's changes cross, on the build being released, and say which
-you picked and why. Run all seven on a release candidate, and at least once
+Before each weekly release, run the personas whose path the week's changes
+cross, on the build being released, and say which you picked and why:
+Friday's daily run does it (#1281). Run all seven on a release candidate, and at least once
 every four weeks whatever the changes: in each of the first two runs, every
 persona found things no other did.
 
