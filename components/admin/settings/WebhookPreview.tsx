@@ -4,6 +4,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import type { AlertConfig, Integration, WebhooksConfig } from "@/lib/schema";
 import { activeChannels, channelKind, channelNamer, sendsReports } from "@/lib/alert-channels";
 import type { TimeFormat } from "@/lib/datetime";
+import type { OpenableApp } from "@/lib/integration-open";
 import { buildNotificationEmail, buildPreheader, cleanHeader } from "@/lib/webhook-email";
 import { appriseNotification } from "@/lib/webhook-markdown";
 import {
@@ -55,6 +56,7 @@ const MARKDOWN_READERS: { label: string; reads: (ch: AlertConfig["channels"][num
 export default function WebhookPreview({
   webhooks,
   integrations = [],
+  apps = [],
   alerts,
   siteTitle,
   timeZone,
@@ -64,6 +66,7 @@ export default function WebhookPreview({
   webhooks: WebhooksConfig;
   // Whose Application URLs the samples link to (#801).
   integrations?: readonly Integration[];
+  apps?: readonly OpenableApp[];
   alerts: AlertConfig;
   siteTitle: string;
   timeZone: string;
@@ -88,7 +91,7 @@ export default function WebhookPreview({
   // The draft's Application URLs (#352) are the samples' "Open in …" button,
   // each its own service's, as a real event's would be (#436): the first
   // integration of each type with its webhook on (#801).
-  const urls = sampleUrls(webhooks, integrations);
+  const urls = sampleUrls(webhooks, integrations, apps);
   const urlKey = JSON.stringify(urls);
   const notification = useMemo(
     () => sampleNotification(shown, { ...grouping, posterUrl: POSTER_URL, urls }),

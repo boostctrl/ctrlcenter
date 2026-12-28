@@ -18,7 +18,7 @@ export async function GET(
   if (!viewer?.isAdmin) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const result = await getServiceDetail(id, config.integrations, mayRunActions(viewer.account, viewer.session));
+  const result = await getServiceDetail(id, config.integrations, mayRunActions(viewer.account, viewer.session), config.apps);
   // No such integration, or not configured — nothing to show.
   if (!result) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

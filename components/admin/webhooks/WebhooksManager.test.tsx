@@ -92,7 +92,7 @@ describe("Inbound webhooks (#589)", () => {
     // Blank, the link is the address it's connected at, which the hint
     // names: in the field, pale, it read as its value (#928).
     expect(appUrl.placeholder).toBe("https://");
-    expect(row("sonarr").textContent).toContain("Left blank, it leads to the address it's connected at, http://sonarr.lan:8989.");
+    expect(row("sonarr").textContent).toContain("Left blank, it leads where the integration opens, http://sonarr.lan:8989.");
     // Grouped by type, the two Sonarrs together; the type not connected is named.
     expect([...services.querySelectorAll("[data-integration]")].map((el) => el.getAttribute("data-integration"))).toEqual(["sonarr", "sonarr-4k", "radarr"]);
     within(services).getByText(/Seerr isn't connected/);

@@ -2,6 +2,7 @@ import { fewer, type Reach } from "@/lib/permissions";
 import { SECRET_PLACEHOLDER, mapIntegrationSecrets, type Board, type Integration, type WidgetInstance } from "@/lib/schema";
 import { SERVICE_META, alertAfterMinutes, type ServiceId } from "@/lib/services/ids";
 import { boardName } from "@/lib/schema";
+import { isWebAddress } from "@/lib/urls";
 
 // An integration as its in-place editor holds it (#586): the stored shape
 // itself, and what that needs around it. Plain functions, tested without a
@@ -56,7 +57,7 @@ export function envVariableExample(
 // is kept only while its switch is on and it differs from the type's own.
 export function integrationPayload(d: IntegrationDraft): Integration {
   const alertOn = [...(d.alertOn ?? [])].sort();
-  const { alertOn: _on, alertAfter: _after, guards, offlineAllowed, portsHost, ...rest } = d;
+  const { alertOn: _on, alertAfter: _after, guards, offlineAllowed, portsHost, openUrl, ...rest } = d;
   void _on;
   void _after;
   const alertAfter = Object.fromEntries(
@@ -70,6 +71,7 @@ export function integrationPayload(d: IntegrationDraft): Integration {
     ...rest,
     name: d.name.trim(),
     url: d.url.trim(),
+    ...(openUrl?.trim() ? { openUrl: openUrl.trim() } : {}),
     ...(alertOn.length > 0 ? { alertOn } : {}),
     ...(Object.keys(alertAfter).length > 0 ? { alertAfter } : {}),
     // Only a type that stands guard keeps what it guards.
@@ -87,15 +89,10 @@ export function integrationPayload(d: IntegrationDraft): Integration {
 // something.
 export function validateIntegration(d: IntegrationDraft, isNew: boolean): string | null {
   const url = d.url.trim();
-  if (!url) return isNew ? "It needs the service's address." : null;
-  if (isEnvReference(url)) return null;
-  try {
-    const u = new URL(url);
-    if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error();
-    return null;
-  } catch {
-    return "The address has to start with http:// or https://.";
-  }
+  if (!url && isNew) return "It needs the service's address.";
+  if (url && !isEnvReference(url) && !isWebAddress(url)) return "The address has to start with http:// or https://.";
+  const open = d.openUrl?.trim();
+  return open && !isEnvReference(open) && !isWebAddress(open) ? "The address to open has to start with http:// or https://." : null;
 }
 
 // A new integration's id: its type's while that is free (so the pre-3.0

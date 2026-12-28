@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { WEBHOOK_SERVICES, integrationLink, webhookServiceOf, type Integration, type IntegrationWebhook, type Settings, type WebhookService } from "@/lib/schema";
+import { WEBHOOK_SERVICES, webhookServiceOf, type Integration, type IntegrationWebhook, type Settings, type WebhookService } from "@/lib/schema";
 import { integrationLabels } from "@/lib/services/ids";
 import { activeChannels } from "@/lib/alert-channels";
 import { withHttpScheme } from "@/lib/urls";
+import { openAddress, type OpenableApp } from "@/lib/integration-open";
 import { ChipGroup } from "@/components/ChipGroup";
 import { Card, Hint, Switch, TextField, ToggleRow, fieldLabelClasses } from "../ui";
 import { WEBHOOK_LABELS, WebhookUrlRow } from "../settings/WebhookUrlRow";
@@ -12,6 +13,7 @@ import WebhookPreview from "../settings/WebhookPreview";
 import ButtonsCard from "./ButtonsCard";
 import { DIGEST_PRESETS, DIGEST_SCOPE_OPTIONS, digestPresetLabel } from "../settings/constants";
 import type { SettingsDraft } from "../settings/useSettingsDraft";
+import { useAdmin } from "../AdminContext";
 
 // Inbound webhooks (#589): the switch and how bursts are grouped; then a row
 // per service with its address and its token; then what the report carries,
@@ -19,9 +21,10 @@ import type { SettingsDraft } from "../settings/useSettingsDraft";
 // the settings' and saves with them.
 export default function WebhooksManager({ d }: { d: SettingsDraft }) {
   const { settings, alerts, status, webhooks, integrations, updateWebhooks, updateWebhookService, updateIntegration, genWebhookToken, confirm } = d;
+  const { items } = useAdmin();
   // A Send sample waits out a pending autosave so it never tests old values.
   const saving = status === "saving";
-  const rows = webhookRows(webhooks, integrations, { updateWebhookService, updateIntegration });
+  const rows = webhookRows(webhooks, integrations, items.apps, { updateWebhookService, updateIntegration });
   const on = rows.filter((r) => r.enabled).length;
   // The types with no row yet: nothing connected, nothing from before.
   const missing = WEBHOOK_SERVICES.filter((svc) => !rows.some((r) => r.service === svc)).map((svc) => WEBHOOK_LABELS[svc]);
@@ -192,7 +195,7 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
                         (row.service === "seerr"
                           ? `Where a report's “Open in ${row.label}” link leads. Seerr sends no address with its events.`
                           : `Where a report's “Open in ${row.label}” link leads when an event carries no address. ${WEBHOOK_LABELS[row.service]} sends its own once Settings → General → Application URL is set there.`) +
-                        (row.fallbackUrl ? ` Left blank, it leads to the address it's connected at, ${row.fallbackUrl}.` : "")
+                        (row.fallbackUrl ? ` Left blank, it leads where the integration opens, ${row.fallbackUrl}.` : "")
                       }
                       value={row.url}
                       onChange={(e) => row.set({ url: e.target.value })}
@@ -243,7 +246,7 @@ export default function WebhooksManager({ d }: { d: SettingsDraft }) {
             />
             {/* The preview renders the draft; its Send sample reads the
                 saved config, so it also waits out a failed save. */}
-            <WebhookPreview webhooks={webhooks} integrations={integrations} alerts={alerts} siteTitle={settings.title} timeZone={settings.timezone} timeFormat={settings.timeFormat} saving={saving || status === "error"} />
+            <WebhookPreview webhooks={webhooks} integrations={integrations} apps={items.apps} alerts={alerts} siteTitle={settings.title} timeZone={settings.timezone} timeFormat={settings.timeFormat} saving={saving || status === "error"} />
           </Card>
         </>
       )}
@@ -279,6 +282,7 @@ const BLANK_WEBHOOK: IntegrationWebhook = { enabled: false, token: "", url: "" }
 function webhookRows(
   webhooks: Settings["webhooks"],
   integrations: Integration[],
+  apps: readonly OpenableApp[],
   edit: Pick<SettingsDraft, "updateWebhookService" | "updateIntegration">
 ): WebhookRow[] {
   const labels = integrationLabels(integrations);
@@ -305,7 +309,7 @@ function webhookRows(
         enabled: w.enabled,
         token: w.token,
         url: w.url,
-        fallbackUrl: integrationLink(i.url),
+        fallbackUrl: openAddress(i, integrations, apps) ?? "",
         set: (patch) => edit.updateIntegration(i.id, { webhook: { ...w, ...patch } }),
       },
     ];

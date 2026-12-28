@@ -306,6 +306,7 @@ A grid of cards, such as `apps`, wears it on each card. The `greeting` has no ca
 | `name` | What you call it. Useful with two of a kind. |
 | `enabled` | `false` switches it off |
 | `url` | Its address, from CtrlCenter's server |
+| `openUrl` | Where its *Open* leads in a browser, such as `https://sonarr.example.com`. Left out, it's the matching app's address, or else `url`. |
 | `apiKey`, or `username` and `password` | How to sign in |
 | `alertOn` | Which problems to alert about |
 | `alertAfter` | Minutes to wait first, such as `{ stalled: 45 }` |

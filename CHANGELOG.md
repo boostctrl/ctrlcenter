@@ -25,6 +25,7 @@ what you changed under Permissions doesn't carry back.
 
 ### Changed
 
+- **An integration's Open leads to your app for it** (#1409), not the address CtrlCenter reads, which may be a container's name. *Address to open*, in its settings, sends it anywhere else.
 - **Choosing a role or group shows what it would give someone, and waits for a Save** (#1195): choosing Admin to see what they'd see used to make them one at once.
 - **Sizes say what they're counted in** (#1134): GiB and TiB where the figure is counted in 1,024s, as it always was, and Unraid's array and disks in GB and TB as Unraid shows them. An 18 TB disk read 16 TB there.
 

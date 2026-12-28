@@ -18,6 +18,7 @@ import { expandEnvRefs, resolveSecret } from "./secrets";
 import { readCappedBytes } from "./fetch-body";
 import { REDIRECTED_AWAY, ServiceError, serviceFetch } from "./services/http";
 import { siteLink } from "./urls";
+import type { OpenableApp } from "./integration-open";
 import { formatInZone, normalizeIntlSpaces, timeOpts, type TimeFormat } from "./datetime";
 import {
   POSTER_HOSTS,
@@ -1848,7 +1849,8 @@ export async function sendSampleNotification(
   settings: Pick<Settings, "alerts" | "webhooks" | "title" | "timezone" | "timeFormat">,
   sample: SampleId,
   channelId?: string,
-  integrations: readonly Integration[] = []
+  integrations: readonly Integration[] = [],
+  apps: readonly OpenableApp[] = []
 ): Promise<{ results: TestResult[] }> {
   const { alerts, webhooks } = settings;
   const channels =
@@ -1861,7 +1863,7 @@ export async function sendSampleNotification(
       digest: webhooks.digestSeconds > 0,
       scope: webhooks.digestScope,
       // An address from the environment as a real event's link has it.
-      urls: sampleUrls(webhooks, integrations.map((i) => ({ ...i, url: expandEnvRefs(i.url) }))),
+      urls: sampleUrls(webhooks, integrations, apps, expandEnvRefs),
     }),
     ctx: {
       at: Date.now(),

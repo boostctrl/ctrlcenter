@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { configSchema, integrationLink } from "./schema";
+import { configSchema } from "./schema";
 import { findWebhookSource } from "./webhook-sources";
 
 // Which integration a webhook token belongs to (#801).
@@ -23,6 +23,22 @@ describe("findWebhookSource", () => {
     expect(findWebhookSource(config(two.integrations, { enabled: false }), "sonarr", "one")).toBeNull();
   });
 
+  it("leads where the integration opens (#1409), unless its webhook names an address", () => {
+    const at = (over: object, apps: unknown[] = []) =>
+      findWebhookSource(
+        configSchema.parse({
+          settings: { webhooks: { enabled: true } },
+          integrations: [{ id: "sonarr", type: "sonarr", url: "http://sonarr:8989", webhook: { enabled: true, token: "one" }, ...over }],
+          apps,
+        }),
+        "sonarr",
+        "one"
+      )!.url;
+    expect(at({}, [{ id: "a", name: "Sonarr", url: "https://sonarr.example.com" }])).toBe("https://sonarr.example.com");
+    expect(at({ openUrl: "https://tv.example.com" })).toBe("https://tv.example.com");
+    expect(at({ openUrl: "https://tv.example.com", webhook: { enabled: true, token: "one", url: "https://4k.example.com" } })).toBe("https://4k.example.com");
+  });
+
   it("takes no token the key couldn't open, though its ciphertext is in the file (#889)", () => {
     const sealed = "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     const lost = config([{ id: "sonarr", type: "sonarr", webhook: { enabled: true, token: sealed } }]);
@@ -36,21 +52,12 @@ describe("findWebhookSource", () => {
   });
 
   it("links to the integration's address without the user and password in it", () => {
-    expect(findWebhookSource(two, "sonarr", "one")?.url).toBe("http://sonarr.lan:8989/");
+    expect(findWebhookSource(two, "sonarr", "one")?.url).toBe("http://sonarr.lan:8989");
   });
 
   it("answers for a type's webhook from before, as the type", () => {
     const legacy = config([], { seerr: { enabled: true, token: "s", url: "https://seerr.lan" } });
     expect(findWebhookSource(legacy, "seerr", "s")).toEqual({ url: "https://seerr.lan" });
     expect(findWebhookSource(config([], { seerr: { enabled: false, token: "s" } }), "seerr", "s")).toBeNull();
-  });
-});
-
-describe("integrationLink", () => {
-  it("is an http(s) address as typed, without credentials, or nothing", () => {
-    expect(integrationLink(" http://sonarr.lan:8989 ")).toBe("http://sonarr.lan:8989");
-    expect(integrationLink("https://u:p@host/x")).toBe("https://host/x");
-    expect(integrationLink("sonarr.lan:8989")).toBe("");
-    expect(integrationLink("${SONARR_URL}")).toBe("");
   });
 });

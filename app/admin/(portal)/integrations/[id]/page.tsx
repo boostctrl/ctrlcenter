@@ -10,7 +10,7 @@ import { integrationLabels } from "@/lib/services/ids";
 import MonitorDetail from "@/components/monitor/MonitorDetail";
 import IntegrationOff, { IntegrationPending } from "@/components/monitor/IntegrationOff";
 import { isServiceConfigured } from "@/lib/services/registry";
-import type { Integration } from "@/lib/schema";
+import type { AppItem, Integration } from "@/lib/schema";
 
 // One integration's own page (#208, by id since #300): the full lists, extra
 // fields, and actions its tile sheds. Gated as the Integrations page is, and
@@ -30,7 +30,8 @@ export default async function Page({ params }: Params) {
   const site = await getSiteConfig();
   // A lite integration (#755) has no page: its address leads to the
   // service.
-  const lite = liteIntegrationTarget(id, site.integrations, (await readConfigInternal()).apps);
+  const { apps } = await readConfigInternal();
+  const lite = liteIntegrationTarget(id, site.integrations, apps);
   if (lite) redirect(lite);
   // One turned off, or without an address, says so (#1138), where it
   // answered "Page not found"; an unknown id still does.
@@ -43,13 +44,13 @@ export default async function Page({ params }: Params) {
   // Its header at once, and the rest as the service answers (#1138).
   return (
     <Suspense fallback={<IntegrationPending label={label} service={integration.type} />}>
-      <Detail id={id} integrations={site.integrations} actions={mayRunActions(viewer.account, viewer.session)} />
+      <Detail id={id} integrations={site.integrations} apps={apps} actions={mayRunActions(viewer.account, viewer.session)} />
     </Suspense>
   );
 }
 
-async function Detail({ id, integrations, actions }: { id: string; integrations: Integration[]; actions: boolean }) {
-  const result = await getServiceDetail(id, integrations, actions);
+async function Detail({ id, integrations, apps, actions }: { id: string; integrations: Integration[]; apps: AppItem[]; actions: boolean }) {
+  const result = await getServiceDetail(id, integrations, actions, apps);
   if (!result) notFound();
   return <MonitorDetail initial={result} />;
 }

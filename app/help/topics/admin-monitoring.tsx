@@ -339,10 +339,7 @@ export function Integrations() {
           again with the new count; when one problem clears beside another,
           the message says what&apos;s still wrong. They have no page of their
           own: <strong>Open</strong> takes you to the service itself, in a
-          new tab, at your app&apos;s address for it when there&apos;s one
-          (the app at the same host and port, or named for it), since the address
-          CtrlCenter reads may be one a browser can&apos;t open. Caddy and
-          the node exporter have no page to open. The
+          new tab. Caddy and the node exporter have no page to open. The
           full integrations are the ones people live in, with a page, the
           detail and, for some, actions.
         </P>
@@ -364,6 +361,18 @@ export function Integrations() {
           , saying which service and what you&apos;d want to see from it:
           a lighter integration is a short description of where its numbers
           are, so a new one is quick to add.
+        </P>
+      </Part>
+      <Part title="Where Open leads">
+        <P>
+          The address CtrlCenter reads a service at may be one a browser
+          can&apos;t open, such as a container&apos;s name. So{" "}
+          <strong>Open</strong> takes you to your app&apos;s address for it,
+          when you have one: the app at the same host and port, or checked
+          there, or named for it. To send it somewhere else, set{" "}
+          <strong>Address to open</strong> under the integration&apos;s{" "}
+          <strong>Configure</strong>. A report from an inbound webhook that
+          names no address of its own leads there too.
         </P>
       </Part>
       <Part title="Each service's page">
@@ -1360,7 +1369,8 @@ export function InboundWebhooks() {
           the email&apos;s <em>Open in Seerr</em> button leads: Seerr sends
           no address with its events, and Sonarr and Radarr send their own,
           so for them it only fills in when that is blank. Left blank,
-          it&apos;s the address the integration is connected at.
+          it&apos;s where the integration&apos;s own <strong>Open</strong>{" "}
+          leads.
         </P>
       </Part>
       <Part title="Two of a kind">

@@ -101,7 +101,7 @@ export async function integrationTiles(
       ...(isAdmin ? { href: integrationPath(entry.id) } : {}),
       // Only while it has an address to lead to: without one its page sends
       // the admin to its settings, here (#1169's review).
-      ...(isAdmin && entry.configured && SERVICE_META[entry.type].lite && !SERVICE_META[entry.type].noWebUi ? { newTab: true as const } : {}),
+      ...(isAdmin && entry.configured && SERVICE_META[entry.type].lite && (!SERVICE_META[entry.type].noWebUi || integrations.find((i) => i.id === entry.id)?.openUrl) ? { newTab: true as const } : {}),
     };
   }
   return out;

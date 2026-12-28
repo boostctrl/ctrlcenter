@@ -12,7 +12,7 @@
 // form renders it in the browser on every keystroke.
 
 import { WEBHOOK_SERVICES } from "./schema/webhooks";
-import { integrationLink } from "./schema/integrations";
+import { openAddress, type OpenableApp } from "./integration-open";
 import type { DigestScope, Integration, WebhookService } from "./schema";
 import { mergeDigest, mergeDigests, parseWebhook, type DigestGroup, type WebhookNotification } from "./webhooks";
 
@@ -182,17 +182,19 @@ function burstOf(ns: WebhookNotification[]): DigestGroup {
 export type SampleUrls = Partial<Record<WebhookService, string>>;
 
 // The address each service's samples link to (#801): the first integration
-// of its type with its webhook on, its Application URL or else its own
-// address when that's a link; else what the type's webhook from before
+// of its type with its webhook on, its Application URL or else where it
+// opens (`read` as openAddress takes it); else what the type's webhook from before
 // integrations had their own keeps.
 export function sampleUrls(
   webhooks: Record<WebhookService, { url: string }>,
-  integrations: readonly Pick<Integration, "type" | "url" | "webhook">[]
+  integrations: readonly Pick<Integration, "id" | "type" | "name" | "url" | "openUrl" | "webhook">[],
+  apps: readonly OpenableApp[] = [],
+  read?: (address: string) => string
 ): SampleUrls {
   const out: SampleUrls = {};
   for (const service of WEBHOOK_SERVICES) {
     const i = integrations.find((x) => x.type === service && x.webhook?.enabled);
-    const own = i ? i.webhook?.url || integrationLink(i.url) : "";
+    const own = i ? i.webhook?.url || openAddress(i, integrations, apps, read) : "";
     out[service] = own || webhooks[service].url;
   }
   return out;

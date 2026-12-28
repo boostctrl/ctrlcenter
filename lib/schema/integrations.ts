@@ -47,6 +47,9 @@ export const integrationSchema = z.object({
   name: z.string().max(MAX_INTEGRATION_NAME).catch("").default(""),
   enabled: z.boolean().catch(true).default(true),
   url: z.string().catch("").default(""),
+  // Where it opens in a browser (#1409), when that's neither its address
+  // above, which CtrlCenter's server reads, nor its app's. Left out, those.
+  openUrl: z.string().max(2000).optional().catch(undefined),
   username: z.string().catch("").default(""),
   password: z.string().catch("").default(""),
   apiKey: z.string().catch("").default(""),
@@ -86,23 +89,6 @@ export const integrationSchema = z.object({
   webhook: integrationWebhookSchema.optional().catch(undefined),
 });
 export type Integration = z.infer<typeof integrationSchema>;
-
-// An integration's address as a report's "Open in …" link (#801): only an
-// http(s) one, and never with a user and password in it, since the report
-// goes out to email and chat services.
-export function integrationLink(url: string): string {
-  const t = url.trim();
-  if (!/^https?:\/\/\S+$/i.test(t)) return "";
-  try {
-    const u = new URL(t);
-    if (!u.username && !u.password) return t;
-    u.username = "";
-    u.password = "";
-    return u.toString();
-  } catch {
-    return "";
-  }
-}
 
 // Whether an integration's type takes inbound webhooks, and which route it
 // posts to.

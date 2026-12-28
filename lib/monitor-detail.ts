@@ -18,6 +18,8 @@ import { isServiceConfigured, serviceFingerprint, SERVICES, type DetailData, typ
 import { guardedBy, integrationLabels, SERVICE_META } from "./services/ids";
 import { getMonitorSnapshot, guardedClient } from "./monitor";
 import { resolveIntegration } from "./services/resolve";
+import { expandEnvRefs } from "./secrets";
+import { openAddress, type OpenableApp } from "./integration-open";
 import { ServiceError } from "./services/http";
 import { log, errorReason } from "./log";
 import { globalSingleton } from "./singleton";
@@ -36,8 +38,8 @@ export type DetailResultFor<K extends ServiceId> = {
   service: K;
   label: string;
   actionsAllowed: boolean;
-  // The service's own address, for "Open Sonarr" (#522); null when it isn't
-  // a usable one. Any credentials in it are left out.
+  // Where "Open Sonarr" leads (#522, #1409: lib/integration-open.ts); null
+  // when there's nowhere a browser can go. Any credentials in it are left out.
   openUrl: string | null;
   data: DetailData[K] | null;
   error: string | null;
@@ -53,82 +55,13 @@ export type DetailResult = {
 }[ServiceId];
 
 // Where a lite integration's page address leads (#755): it has no page of
-// its own, so to the service itself, or to the list when its address isn't
-// one a browser can open, to its settings there. Undefined when the id
-// isn't a lite integration.
-//
-// Its address is the one CtrlCenter's server reads, often a container's name
-// or an API path a browser can't open, so the app for the same service is
-// preferred when there's one: the app at the same host and port, or else the one app
-// named for it (#755's try-out: Open on Pi-hole showed {"error":
-// "Unauthorized"}).
-export function liteIntegrationTarget(
-  id: string,
-  integrations: Integration[],
-  apps: { name: string; url: string }[] = []
-): string | undefined {
+// its own, so to the service itself, or to the list when it has no address a
+// browser can open, to its settings there. Undefined when the id isn't a
+// lite integration.
+export function liteIntegrationTarget(id: string, integrations: Integration[], apps: OpenableApp[] = []): string | undefined {
   const integration = integrations.find((i) => i.id === id);
   if (!integration || !SERVICE_META[integration.type].lite) return undefined;
-  const url = resolveIntegration(integration).url;
-  // Its kind's name is its own only while it's the one of its kind, and an
-  // app at another integration's address is that one's (#1136: a second
-  // Pi-hole's Open went to the first).
-  const others = integrations.filter((i) => i.id !== id);
-  const names = [integration.name, ...(others.some((i) => i.type === integration.type) ? [] : [SERVICE_META[integration.type].label])];
-  const app = appFor(url, names, apps, others.map((i) => resolveIntegration(i).url));
-  // One with no page of its own (a node exporter) isn't sent to its metrics.
-  const own = SERVICE_META[integration.type].noWebUi ? null : openUrlOf(url);
-  return (app && openUrlOf(app.url)) ?? own ?? `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}`;
-}
-
-// Host and port: services often share a host on different ports.
-const hostOf = (url: string): string | null => {
-  try {
-    const u = new URL(url.trim());
-    return `${u.hostname.toLowerCase()}:${u.port || (u.protocol === "https:" ? "443" : "80")}`;
-  } catch {
-    return null;
-  }
-};
-// Whether two addresses are one place: the host and port, and where services
-// share those behind a proxy, a path in both (home.lan/sonarr isn't
-// home.lan/bazarr's).
-const samePlace = (a: string, b: string): boolean => {
-  const host = hostOf(a);
-  if (host === null || host !== hostOf(b)) return false;
-  const [x, y] = [a, b].map((url) => `${new URL(url.trim()).pathname.replace(/\/+$/, "")}/`);
-  return x.startsWith(y) || y.startsWith(x);
-};
-const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-// The one app at the integration's address, or at its host and port, or else
-// the one named as it is, of those not at another's.
-function appFor<A extends { name: string; url: string }>(url: string, names: string[], apps: A[], others: string[]): A | undefined {
-  const host = hostOf(url);
-  const one = (list: A[]) => (list.length === 1 ? list[0] : undefined);
-  const keys = names.map(nameKey).filter(Boolean);
-  // One with no address (#775) is a job that calls in, not the service.
-  apps = apps.filter((a) => a.url !== "");
-  return (
-    one(apps.filter((a) => samePlace(a.url, url))) ??
-    (host ? one(apps.filter((a) => hostOf(a.url) === host)) : undefined) ??
-    one(apps.filter((a) => keys.includes(nameKey(a.name)) && !others.some((o) => samePlace(a.url, o))))
-  );
-}
-
-function openUrlOf(url: string): string | null {
-  try {
-    const u = new URL(url.trim());
-    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-    u.username = "";
-    u.password = "";
-    // Only a bare address's slash goes: a page's stays, as some need it
-    // (Traefik's /dashboard/ is a 404 without, #818's try-out).
-    const shown = u.toString();
-    return u.pathname === "/" && !u.search && !u.hash ? shown.slice(0, -1) : shown;
-  } catch {
-    return null;
-  }
+  return openAddress(integration, integrations, apps, expandEnvRefs) ?? `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(id)}`;
 }
 
 // The last detail that came back from each integration, by its id, with the
@@ -147,7 +80,9 @@ export async function getServiceDetail(
   integrations: Integration[],
   // Whether the admin reading may run dashboard actions at all (their own
   // second factor, #367, #1089).
-  actionsEnabled: boolean
+  actionsEnabled: boolean,
+  // The apps, whose address its Open takes when one is the same service.
+  apps: OpenableApp[] = []
 ): Promise<DetailResult | null> {
   const integration = integrations.find((i) => i.id === id);
   // One disconnected or turned off since takes what was kept of it along.
@@ -162,7 +97,7 @@ export async function getServiceDetail(
     actionsAllowed: integration.allowActions === true && actionsEnabled,
   };
   const resolved = resolveIntegration(integration);
-  const base = { ...head, openUrl: SERVICE_META[integration.type].noWebUi ? null : openUrlOf(resolved.url) };
+  const base = { ...head, openUrl: openAddress(integration, integrations, apps, expandEnvRefs) };
   const fingerprint = serviceFingerprint(integration);
   const read = (data: unknown): DetailResult => {
     lastDetails.set(id, { fingerprint, data, at: Date.now() });

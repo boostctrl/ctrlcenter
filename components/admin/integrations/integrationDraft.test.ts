@@ -193,3 +193,17 @@ describe("the example variable a credential's hint gives", () => {
     expect(envVariableExample("Admin", "adguard", "userPass")).toBe("ADGUARD_HOME_ADMIN_PASSWORD");
   });
 });
+
+// #1409: where its Open leads, when that isn't its address or its app's.
+describe("an integration's address to open", () => {
+  const nas = { ...blankIntegration("truenas"), id: "nas", url: "https://nas.lan", apiKey: "k" };
+  it("is kept trimmed, and left out when it's blank", () => {
+    expect(integrationPayload({ ...nas, openUrl: " https://nas.example.com " }).openUrl).toBe("https://nas.example.com");
+    expect("openUrl" in integrationPayload({ ...nas, openUrl: " " })).toBe(false);
+  });
+  it("has to be a web address, or name a variable", () => {
+    expect(validateIntegration({ ...nas, openUrl: "ftp://nas" }, false)).toMatch(/^The address to open has to start with http/);
+    expect(validateIntegration({ ...nas, openUrl: "${NAS_URL}" }, false)).toBeNull();
+    expect(validateIntegration({ ...nas, openUrl: "https://nas.example.com" }, false)).toBeNull();
+  });
+});

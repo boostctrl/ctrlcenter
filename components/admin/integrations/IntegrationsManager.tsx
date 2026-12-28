@@ -25,6 +25,8 @@ import { MAX_OFFLINE_ALLOWED } from "@/lib/services/unifi-devices";
 import { lowerFirst } from "@/lib/services/catalog/schema";
 import { answeredElsewhere, answeredWrong, newAddressSaid, sayError, serviceTrouble, wasAsked } from "@/lib/service-errors";
 import { integrationPath } from "@/lib/admin-nav";
+import { openAddress } from "@/lib/integration-open";
+import { withHttpScheme } from "@/lib/urls";
 import { moveIntegration, orderIntegrations } from "@/lib/integration-order";
 import { settingsCardId } from "@/lib/nav";
 import { buttonClasses } from "@/lib/buttons";
@@ -304,11 +306,14 @@ export default function IntegrationsManager({
   initialAdd?: string;
   connect?: FoundConnection;
 }) {
-  const { draft: settings, twoFactorEnabled, permissions } = useAdmin();
+  const { draft: settings, items, twoFactorEnabled, permissions } = useAdmin();
   const { integrations, adoptIntegrations, storeSettings } = settings;
   const toast = useToast();
   const confirm = useConfirm();
   const labels = integrationLabels(integrations);
+  // Where Open leads (#1409), as far as a browser can tell: an address in
+  // the environment is the server's to read.
+  const leadsTo = (i: Integration) => openAddress(i, integrations, items.apps);
 
   const [snapshot, setSnapshot] = useState(initial);
   // When the shown snapshot last came back, for the freshness read: null on
@@ -821,6 +826,7 @@ export default function IntegrationsManager({
     const legacy = draft.id === draft.type ? meta.legacyEnv : null;
     // What this one stands guard over (Gluetun and the qBittorrent behind
     // it, #205): the candidates, and the one in effect.
+    const opensAt = leadsTo({ ...draft, openUrl: undefined });
     const guardable = meta.guards ? integrations.filter((i) => i.type === meta.guards) : [];
     const guarded = guardedBy(draft, integrations);
     // Sonarr's and Radarr's inbound webhooks pass on health issues too
@@ -1173,6 +1179,20 @@ export default function IntegrationsManager({
                 variable for the container.
                 {legacy && <> The {legacy} variable, if set, wins over this field.</>}
               </Hint>
+            )}
+            {!isNew && (
+              <TextField
+                label="Address to open"
+                inputMode="url"
+                autoCapitalize="off"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://"
+                hint={`Where Open leads. ${opensAt ? `Empty opens ${opensAt}.` : meta.noWebUi ? "Empty, there's nothing to open: it has no page of its own." : "Empty opens the address it's read at."}`}
+                value={draft.openUrl ?? ""}
+                onChange={(e) => set({ ...draft, openUrl: e.target.value })}
+                onBlur={(e) => !isEnvReference(e.target.value) && set({ ...draft, openUrl: withHttpScheme(e.target.value) })}
+              />
             )}
           </>
         ),
@@ -1553,7 +1573,7 @@ export default function IntegrationsManager({
                     <span className="flex-1" />
                     {/* Not for a lighter one with no page of its own (Caddy's
                         metrics, a node exporter): there's nothing to open. */}
-                    {entry?.configured && !(SERVICE_META[i.type].lite && SERVICE_META[i.type].noWebUi) && (
+                    {entry?.configured && !(SERVICE_META[i.type].lite && !leadsTo(i)) && (
                       <Link
                         href={integrationPath(i.id)}
                         aria-label={SERVICE_META[i.type].lite ? `Open ${label} (opens in a new tab)` : `Open ${label}`}

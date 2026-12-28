@@ -4,9 +4,10 @@
 // still answers while the type has no integration to move to
 // (lib/config-migrate-webhooks.ts), as the type itself.
 import { timingSafeEqual } from "node:crypto";
-import { integrationLink, webhookServiceOf, type Config, type Integration, type WebhookService } from "./schema";
+import { webhookServiceOf, type Config, type Integration, type WebhookService } from "./schema";
 import { expandEnvRefs } from "./secrets";
 import { isSealed } from "./config-crypto";
+import { openAddress } from "./integration-open";
 import { SERVICE_LABELS, integrationLabels } from "./services/ids";
 
 // Constant-time token comparison. Length is checked first (a length mismatch
@@ -50,7 +51,7 @@ export type WebhookSource = {
 // exist. Every candidate is compared, so the time taken doesn't say which
 // one matched.
 export function findWebhookSource(
-  config: Pick<Config, "settings" | "integrations">,
+  config: Pick<Config, "settings" | "integrations" | "apps">,
   service: WebhookService,
   token: string
 ): WebhookSource | null {
@@ -69,7 +70,7 @@ export function findWebhookSource(
         id: i.id,
         name: i.name.trim() ? label : undefined,
         label: label !== SERVICE_LABELS[i.type] ? label : undefined,
-        url: i.webhook.url || integrationLink(expandEnvRefs(i.url)),
+        url: i.webhook.url || (openAddress(i, config.integrations, config.apps, expandEnvRefs) ?? ""),
       };
     }
   }

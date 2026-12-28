@@ -114,6 +114,14 @@ describe("a detail read during an outage", () => {
 
 // A lighter integration has no page (#755): no detail read, and its address
 // leads to the service, or to its settings when that isn't one to open.
+describe("a full integration's Open (#1409)", () => {
+  it("leads to the matching app, over the address the server reads", async () => {
+    const at = async (apps?: { name: string; url: string }[]) => (await getServiceDetail("sonarr", list(), false, apps))!.openUrl;
+    expect(await at()).toBe("http://sonarr.local:8989");
+    expect(await at([{ name: "Sonarr", url: "https://sonarr.example.com" }])).toBe("https://sonarr.example.com");
+  });
+});
+
 describe("a lite integration", () => {
   const pihole = integrationSchema.parse({ id: "dns", type: "pihole", url: "http://pi.hole/", apiKey: "k" });
   it("has no detail, and leads to the service", async () => {
