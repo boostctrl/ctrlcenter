@@ -56,7 +56,9 @@ export function dropIndicatorClass(
 export function useReorder<T>(items: T[], onCommit: (next: T[], from: number, to: number) => void, lands: (from: number, to: number) => number = (_from, to) => to) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
-  const overIndex = dragIndex === null || hovered === null ? hovered : lands(dragIndex, hovered);
+  // Neither is a row any more once the list is shorter.
+  const lost = Math.max(dragIndex ?? 0, hovered ?? 0) >= items.length;
+  const overIndex = lost ? null : dragIndex === null || hovered === null ? hovered : lands(dragIndex, hovered);
   const [armedIndex, setArmedIndex] = useState<number | null>(null);
 
   // Disarm on the next window mouseup so a plain click on the grip (mousedown
@@ -103,7 +105,7 @@ export function useReorder<T>(items: T[], onCommit: (next: T[], from: number, to
       onDragEnd: reset,
       onDrop: (e: React.DragEvent) => {
         e.preventDefault();
-        const to = dragIndex === null ? null : lands(dragIndex, index);
+        const to = dragIndex === null || lost ? null : lands(dragIndex, index);
         reset();
         if (dragIndex === null || to === null || dragIndex === to) return;
         onCommit(reorder(items, dragIndex, to), dragIndex, to);

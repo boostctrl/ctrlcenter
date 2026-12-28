@@ -6,7 +6,7 @@ import StatusPage from "@/components/StatusPage";
 import StatusAnnouncements from "@/components/StatusAnnouncements";
 import { monitoredApps } from "@/lib/schema";
 import { groupName } from "@/lib/groups";
-import { originOf, siteOrigin } from "@/lib/public-origin";
+import { originOf } from "@/lib/public-origin";
 
 // `bar` is the site bar, or View as's (#948) with `pub` read as the member.
 export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig; bar: ReactNode }) {
@@ -26,7 +26,7 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
     group: groupName(config.groups, a.group),
   }));
 
-  const feed = `${siteOrigin(settings.siteUrl, originOf(await headers())).origin}/status/feed.xml`;
+  const feed = `${originOf(await headers())}/status/feed.xml`;
 
   return (
     <>

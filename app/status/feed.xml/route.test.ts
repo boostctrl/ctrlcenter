@@ -63,11 +63,11 @@ describe("GET /status/feed.xml", () => {
     const own = "private, max-age=300";
     expect(await links({ host: "192.168.1.5:3000" })).toEqual(["http://192.168.1.5:3000", own]);
     expect(await links({ host: "ctrlcenter:3000", "x-forwarded-host": "home.example.com", "x-forwarded-proto": "https" })).toEqual(["https://home.example.com", own]);
-    // The site's own address, where there's one, whatever was asked.
+    // The address in the settings may be a home network's: it isn't told.
     const given = config(true);
-    await fs.writeFile(configPath, YAML.dump({ ...given, settings: { ...given.settings, siteUrl: "https://lab.example.com/" } }), "utf8");
+    await fs.writeFile(configPath, YAML.dump({ ...given, settings: { ...given.settings, siteUrl: "http://192.168.1.9:3000/" } }), "utf8");
     try {
-      expect(await links({ host: "ctrlcenter:3000", "x-forwarded-host": "elsewhere.example" })).toEqual(["https://lab.example.com", "public, max-age=300"]);
+      expect(await links({ host: "ctrlcenter:3000", "x-forwarded-host": "home.example.com", "x-forwarded-proto": "https" })).toEqual(["https://home.example.com", own]);
     } finally {
       await fs.writeFile(configPath, YAML.dump(config(true)), "utf8");
     }

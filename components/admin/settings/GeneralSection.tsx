@@ -211,7 +211,7 @@ export default function GeneralSection({
           placeholder="https://home.example.com"
           value={settings.siteUrl}
           onChange={(e) => setSettings({ ...settings, siteUrl: e.target.value })}
-          hint="Where you open CtrlCenter. An alert about a widget links to its board here, and the status feed to its pages; leave blank for no link in alerts."
+          hint="Where you open CtrlCenter. An alert about a widget links to its board here; leave blank for no link."
         />
         <label className="flex flex-col gap-1.5 text-sm">
           <span className={fieldLabelClasses}>Default time zone</span>

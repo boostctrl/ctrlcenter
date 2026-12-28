@@ -67,6 +67,7 @@ function mount(edit?: string, board?: string, boards = config.boards, at = edit)
 type Sent = { url: string; method: string; body: Record<string, unknown> };
 let sent: Sent[];
 let respond: (url: string, method: string) => Response | Promise<Response>;
+let read: (url: string) => object;
 const to = (url: string, method = "PUT") => sent.filter((s) => s.url === url && s.method === method);
 const rows = () => [...document.querySelectorAll<HTMLElement>("[data-row]")].map((r) => r.getAttribute("data-row"));
 const blocks = () => [...document.querySelectorAll<HTMLElement>("[data-block]")].map((b) => b.getAttribute("data-block"));
@@ -80,6 +81,7 @@ const savedRows = (board: string) => {
 beforeEach(() => {
   sent = [];
   respond = () => Response.json({ ok: true });
+  read = () => ({});
   window.history.replaceState(null, "", "/admin/boards");
   vi.stubGlobal(
     "ResizeObserver",
@@ -97,7 +99,7 @@ beforeEach(() => {
       if (url === "/api/groups") return new Promise<Response>(() => {});
       // Nobody to share a private board with.
       if (url === "/api/accounts") return Response.json({ accounts: [], groups: [] });
-      if (method === "GET") return Response.json({});
+      if (method === "GET") return Response.json(read(url));
       sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : {} });
       return respond(url, method);
     })
@@ -360,18 +362,21 @@ describe("Boards & widgets: what a board shows (#588)", () => {
       if (url !== "/api/boards") return Response.json({ ok: true });
       const mine = savedRows("home")!;
       return Response.json([
-        // Notes made wider there, and the other board named; one made there.
-        { ...home, layout: { sections: mine.map((r) => (r.widget === "notes" ? { ...r, span: 24 } : r)) } },
+        // Notes made wider there with a card made before them, and the other
+        // board named; one made there.
+        { ...home, layout: { sections: mine.flatMap((r) => (r.widget === "notes" ? [{ widget: "made-1", span: 8, hidden: false }, { ...r, span: 24 }] : [r])) } },
         { ...media, name: "Films" },
         { id: "lab", name: "Lab", visibility: "private", layout: { sections: [] } },
       ]);
     };
+    read = (url) => (url === "/api/widgets/made-1" ? { widget: { ...newInstance("notes", "made-1"), title: "Made there" } } : {});
     mount();
     const width = (id: string) => document.querySelector<HTMLElement>(`[data-block="${id}"]`)!.style.gridColumn;
     expect(width("notes")).toBe("span 8 / span 8");
     await user.click(screen.getByRole("switch", { name: "Show Favorites on the Home board" }));
     await waitFor(() => expect(width("notes")).toBe("span 24 / span 24"), { timeout: 2000 });
     expect(blocks()).not.toContain("favorites");
+    await waitFor(() => expect(blocks()).toEqual(["greeting", "apps", "made-1", "notes"]));
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(expect.arrayContaining(["Films", "Lab"]));
     // And it's no change of this page's to send.
     await new Promise((r) => setTimeout(r, 900));

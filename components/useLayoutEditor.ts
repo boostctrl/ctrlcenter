@@ -450,10 +450,11 @@ export function useLayoutEditor({
   function takeNewer() {
     if (!newer) return;
     // Each step back is over the cards there are now: one made there is in
-    // the tray, and one deleted is gone.
+    // the tray, and one deleted is gone. And with the scale and spacing as
+    // they are now, where they weren't changed here.
     const { layout: now, page } = newer;
     const was = loadedRef.current;
-    const overThem = (l: EditableLayout) => rearranged(l, over(l, now));
+    const overThem = (l: EditableLayout) => ({ ...rearranged(l, over(l, now)), ...pageKept(was, l, page) });
     const theirs = (l: EditableLayout) => ({ ...rearranged(l, now), ...pageNewer(was, l, page) });
     const mine = overThem(latestRef.current);
     history.rewrite(overThem, mine);

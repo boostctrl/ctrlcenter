@@ -230,7 +230,7 @@ describe("OverviewPage", () => {
     main().getByText("Plex");
     main().getByText("Certificate expires in 6 days");
     main().getByText("Router swap");
-    main().getByText("Maintenance on the status page.");
+    main().getByText("Maintenance on the status page. No apps chosen, so no alerts are held.");
     expect(main().getByRole("link", { name: "Announcements" }).getAttribute("href")).toBe("/admin/announcements");
     // A certificate near its end is on its way, not something broken.
     main().getByText("All clear");

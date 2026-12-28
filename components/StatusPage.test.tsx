@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { statusAnnouncementSchema } from "@/lib/schema";
-import { upToDateWords } from "@/lib/status";
+import { upToDateWords, type StatusResponse } from "@/lib/status";
 
 // The status page on a phone (#645): a row an app, by group.
 vi.mock("./PrefsProvider", () => ({ useLocalePrefs: () => ({ timezone: "UTC" }), useViewerZone: () => ({ timezone: "UTC", zoneTag: "", timeFormat: "12h" }), useLookPrefs: () => ({ surfaceIsLight: false }) }));
@@ -275,7 +275,7 @@ describe("the status page's summary", () => {
   it("says what Refresh found: nothing newer and when to expect it, newer checks, or no answer", async () => {
     const answer = vi.mocked(fetch).getMockImplementation()!;
     const at = Date.now() - 4 * 60_000;
-    let times: { checkedAt: number; nextCheckAt?: number } | null = { checkedAt: at, nextCheckAt: at + 5 * 60_000 };
+    let times: Partial<StatusResponse> | null = { checkedAt: at, nextCheckAt: at + 5 * 60_000 };
     vi.mocked(fetch).mockImplementation(async (url, init) => {
       if (String(url).startsWith("/api/status/history")) return answer(url, init);
       return times ? Response.json({ ...(await (await answer(url, init)).json()), ...times }) : new Response("", { status: 502 });
@@ -294,6 +294,12 @@ describe("the status page's summary", () => {
     };
     expect(await press()).toBe("Up to date. The next check is in about 1 minute.");
     times = { checkedAt: at, nextCheckAt: at + 10 * 60_000 };
+    expect(await press()).toBe("Updated with the latest checks.");
+    // A push check is read as it stands each time: that's no newer check. One
+    // that's overdue since is, whenever the others are.
+    times = { checkedAt: at + 60_000, nextCheckAt: at + 10 * 60_000 };
+    expect(await press()).toMatch(/^Up to date\./);
+    times = { ...times, results: [{ id: APPS[0].id, up: false, status: null, ms: 0 }] };
     expect(await press()).toBe("Updated with the latest checks.");
     times = null;
     expect(await press()).toBe("The latest checks didn’t load. Try again in a moment.");

@@ -17,7 +17,7 @@ import { instanceLabels } from "@/lib/widgets/labels";
 import { useConfirm } from "../Confirm";
 import { useAutosave, type SaveOptions, type SaveState } from "../useAutosave";
 import { settingsPatch } from "../settingsPatch";
-import { deleteBoardAndCards, saveBoards, saveIntegrations, saveSettingsPatch } from "../settingsApi";
+import { deleteBoardAndCards, fetchWidgetForEditing, saveBoards, saveIntegrations, saveSettingsPatch } from "../settingsApi";
 import { CARDS_GO_TOO, alsoTheirCards, boardsNow, deleteBoardTitle, onlyOn } from "../boards/boardView";
 import { diffList } from "@/lib/list-patch";
 import { withoutWidgets } from "@/lib/layout";
@@ -104,6 +104,9 @@ export function useSettingsDraft(
   const [boards, setBoards] = useState<Board[]>(initialBoards);
   const savedBoards = useRef<Board[]>(initialBoards);
   const latestBoards = useRef(boards);
+  // A row is being dragged: its board isn't changed under it.
+  const boardsHeld = useRef(false);
+  const holdBoards = useCallback((on: boolean) => void (boardsHeld.current = on), []);
   useEffect(() => {
     latestBoards.current = boards;
   });
@@ -155,12 +158,21 @@ export function useSettingsDraft(
     }
     unsureBoards.current = [];
     // And what was changed elsewhere (#1374), unless there's another change
-    // here by now: the next save's answer has it.
+    // here by now, or one being made: the next save's answer has it.
     const now = stored && boardsNow(savedBoards.current, next, stored);
-    const taken = now && !sameValue(now.map(asSent), next.map(asSent)) && sameValue(latestBoards.current, next) ? now : null;
+    const taken = now && !sameValue(now.map(asSent), next.map(asSent)) && sameValue(latestBoards.current, next) && !boardsHeld.current ? now : null;
     savedBoards.current = taken ?? next;
     setSavedBoardIds(new Set(savedBoards.current.map((b) => b.id)));
-    if (taken) setBoards(taken);
+    if (!taken) return;
+    setBoards(taken);
+    // A card made elsewhere is on them before this page has it.
+    const known = new Set(widgets.map((w) => w.id));
+    const made = new Set(taken.flatMap((b) => b.layout.sections.map((r) => r.widget)).filter((id) => !known.has(id)));
+    for (const id of made)
+      void fetchWidgetForEditing(id)
+        .then(({ widget }) => setWidgets((ws) => (!widget || ws.some((w) => w.id === id) ? ws : [...ws, widget])))
+        // It's kept where it is (withPlace), and shows after a reload.
+        .catch(() => undefined);
   });
   const [integrations, setIntegrations] = useState<Integration[]>(initialIntegrations);
   const savedIntegrations = useRef<Integration[]>(initialIntegrations);
@@ -480,6 +492,7 @@ export function useSettingsDraft(
     updateAlerts,
     adoptWidgets,
     adoptBoards,
+    holdBoards,
     updateBoardRows,
     integrations,
     updateIntegration,

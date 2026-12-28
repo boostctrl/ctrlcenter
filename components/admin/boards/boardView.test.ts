@@ -75,6 +75,15 @@ describe("withPlace", () => {
     expect(order(withPlace(home.layout.sections, shown, "greeting", 2))).toEqual(["favorites", "apps", "greeting", "clock"]);
   });
 
+  // #1374: taken in from a save's answer, it went to the end of the board.
+  it("leaves a widget this page doesn't have where it is", () => {
+    const [greeting, clock, favorites, apps] = home.layout.sections;
+    const made = { widget: "made-since", span: 8, hidden: false };
+    const rows = [greeting, made, clock, favorites, apps];
+    expect(order(withPlace(rows, shown, "apps", 0))).toEqual(["apps", "greeting", "made-since", "favorites", "clock"]);
+    expect(order(withPlace(rows, shown, "greeting", 2))).toEqual(["made-since", "favorites", "apps", "greeting", "clock"]);
+  });
+
   it("leaves the rows alone for a move that goes nowhere", () => {
     expect(withPlace(home.layout.sections, shown, "apps", 2)).toBe(home.layout.sections);
     expect(withPlace(home.layout.sections, shown, "apps", 3)).toBe(home.layout.sections);

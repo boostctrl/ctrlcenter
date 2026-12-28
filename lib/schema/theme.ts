@@ -10,6 +10,7 @@ import {
   TUNE_FIELDS,
   WALLPAPER_FIT_IDS,
   isWallpaperSrc,
+  ownWallpaperPath,
 } from "../theme";
 import { DEFAULT_FONT } from "../fonts";
 import { HEADING_CASE_IDS, HEADING_SPACING_IDS, HEADING_WEIGHT_IDS, TEXT_SIZE_IDS } from "../typography";
@@ -40,7 +41,7 @@ export const semanticSchema = z.object(
 
 // A wallpaper (#333): an image behind the scene with blur, dim and fit.
 export const wallpaperSchema = z.object({
-  src: z.string().refine(isWallpaperSrc, "an https:// URL or a same-origin path"),
+  src: z.string().overwrite(ownWallpaperPath).refine(isWallpaperSrc, "an https:// URL or a same-origin path"),
   blur: z.number().int().min(0).max(MAX_WALLPAPER_BLUR).default(0),
   dim: z.number().int().min(0).max(100).default(0),
   fit: z.enum(WALLPAPER_FIT_IDS).default("cover"),

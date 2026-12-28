@@ -520,14 +520,21 @@ export function isWallpaperSrc(v: unknown): v is string {
   );
 }
 
+// One of this site's own pictures by its whole address, as its path. Over
+// plain http, as on a home network, it did load, and one kept so still does
+// (#1292). Told by its path, as no address of the site's is known here: on
+// any other site it never loaded.
+export const ownWallpaperPath = (src: string): string => src.replace(/^http:\/\/[^\s/"'()\\]+(?=\/(?:api\/icons|backgrounds)\/)/i, "");
+
 export function sanitizeWallpaper(input: unknown): Wallpaper | null {
   if (!input || typeof input !== "object") return null;
   const raw = input as Record<string, unknown>;
-  if (!isWallpaperSrc(raw.src)) return null;
+  const src = typeof raw.src === "string" ? ownWallpaperPath(raw.src) : raw.src;
+  if (!isWallpaperSrc(src)) return null;
   const num = (v: unknown, max: number, dflt: number) =>
     typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.round(v))) : dflt;
   const fit = (WALLPAPER_FIT_IDS as string[]).includes(raw.fit as string) ? (raw.fit as WallpaperFit) : "cover";
-  return { src: raw.src, blur: num(raw.blur, MAX_WALLPAPER_BLUR, 0), dim: num(raw.dim, 100, 0), fit };
+  return { src, blur: num(raw.blur, MAX_WALLPAPER_BLUR, 0), dim: num(raw.dim, 100, 0), fit };
 }
 
 export function wallpaperEqual(a: Wallpaper | null | undefined, b: Wallpaper | null | undefined): boolean {

@@ -979,9 +979,12 @@ export function makeThemePaint() {
     // The wallpaper: the stored per-mode one (a stored src of "" is the
     // visitor's "none", over an admin default), else the admin default.
     const wpOf = (o: unknown): PaintWallpaper | null => {
-      if (!isObj(o) || typeof o.src !== "string" || !WALLPAPER_SRC.test(o.src)) return null;
+      if (!isObj(o) || typeof o.src !== "string") return null;
+      // This site's own, as ownWallpaperPath has it (lib/theme.ts).
+      const src = o.src.replace(/^http:\/\/[^\s/"'()\\]+(?=\/(?:api\/icons|backgrounds)\/)/i, "");
+      if (!WALLPAPER_SRC.test(src)) return null;
       return {
-        src: o.src,
+        src,
         blur: typeof o.blur === "number" ? o.blur : 0,
         dim: typeof o.dim === "number" ? o.dim : 0,
         fit: typeof o.fit === "string" ? o.fit : "cover",

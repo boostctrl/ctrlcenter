@@ -60,7 +60,9 @@ export function landing(shown: readonly { area?: string }[], from: number, to: n
 }
 
 // Move a shown widget among the shown ones: `to` is its new place in page
-// order. Hidden rows keep their places after them.
+// order. Hidden rows keep their places after them. One shown on the board that
+// this page doesn't have yet, made elsewhere since, stays after the row it
+// follows.
 export function withPlace(rows: Row[], shown: readonly { id: string; area?: string }[], id: string, wanted: number): Row[] {
   const order = shown.map((w) => w.id);
   const from = order.indexOf(id);
@@ -70,7 +72,14 @@ export function withPlace(rows: Row[], shown: readonly { id: string; area?: stri
   order.splice(from, 1);
   order.splice(to, 0, id);
   const byId = new Map(rows.map((r) => [r.widget, r]));
-  return [...order.flatMap((w) => byId.get(w) ?? []), ...rows.filter((r) => !order.includes(r.widget))];
+  const known = new Set(order);
+  const next = order.flatMap((w) => byId.get(w) ?? []);
+  rows.forEach((r, i) => {
+    if (r.hidden || known.has(r.widget)) return;
+    const before = rows.slice(0, i).findLast((p) => !p.hidden && p.widget !== id);
+    next.splice(before ? next.indexOf(before) + 1 : 0, 0, r);
+  });
+  return [...next, ...rows.filter((r) => r.hidden && !known.has(r.widget))];
 }
 
 // The widths offered, as the board's own editor has them.

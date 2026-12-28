@@ -58,7 +58,7 @@ const NOTHING: Partial<Record<WidgetType, string>> = {
 
 export default function BoardsManager({ initialEdit, initialBoard }: { initialEdit?: string; initialBoard?: string }) {
   const { draft: d, groupsState, items, themePacks, permissions } = useAdmin();
-  const { boards, widgets, savedBoardIds, updateBoardRows, updateBoard, moveBoard, removeBoard, addBoard, adoptWidgets, adoptBoards } = d;
+  const { boards, widgets, savedBoardIds, updateBoardRows, updateBoard, moveBoard, removeBoard, addBoard, adoptWidgets, adoptBoards, holdBoards } = d;
   const toast = useToast();
   const confirm = useConfirm();
   const router = useRouter();
@@ -142,6 +142,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
   const place = (id: string, to: number) =>
     updateBoardRows(board.id, (list) => withPlace(list, shown, id, to));
   const { handlers, grip, dragIndex, overIndex, dropEdge } = useReorder(shown, (_next, from, to) => place(shown[from].id, to), (from, to) => landing(shown, from, to));
+  useEffect(() => holdBoards(dragIndex !== null), [dragIndex, holdBoards]);
   // A section (#829) has an end of its own, where its widgets stop.
   const canMove = (index: number, to: number) => to >= 0 && to < shown.length && landing(shown, index, to) !== index;
 

@@ -7,7 +7,6 @@
 // else; what else is built from this must reach no one but who asked (the
 // status feed keeps it out of shared caches).
 import type { NextRequest } from "next/server";
-import { siteLink } from "./urls";
 
 export function originOf(headers: Pick<Headers, "get">, asked = { protocol: "http:", host: "localhost" }): string {
   const first = (h: string | null) => h?.split(",")[0]?.trim() || "";
@@ -18,12 +17,4 @@ export function originOf(headers: Pick<Headers, "get">, asked = { protocol: "htt
 
 export function publicOrigin(request: NextRequest): string {
   return originOf(request.headers, request.nextUrl);
-}
-
-// The same for something read away from the browser that asked, as the status
-// feed is: the site's own address where the admin gave one, and `given` says
-// so.
-export function siteOrigin(siteUrl: string, asked: string): { origin: string; given: boolean } {
-  const site = siteLink(siteUrl, "/").replace(/\/$/, "");
-  return { origin: site || asked, given: site !== "" };
 }

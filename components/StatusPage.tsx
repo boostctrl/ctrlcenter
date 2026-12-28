@@ -101,7 +101,7 @@ export default function StatusPage({
   // its place.
   const [said, setSaid] = useState("");
   const asked = useRef(false);
-  const last = useRef<Pick<StatusResponse, "checkedAt" | "nextCheckAt"> | null>(null);
+  const last = useRef<string | null>(null);
   useEffect(() => {
     if (!said) return;
     const timer = setTimeout(() => setSaid(""), SAID_MS);
@@ -131,10 +131,12 @@ export default function StatusPage({
         // admin (#1183).
         setStatuses(new Map(data.results.map((d) => [d.id, isAdmin ? d : forHousehold(d)])));
         setCheckedAt(data.checkedAt);
-        // Each app has its own schedule, so the oldest can stand while
-        // another is newer: that one was due first.
-        const same = last.current?.checkedAt === data.checkedAt && last.current.nextCheckAt === data.nextCheckAt;
-        last.current = data;
+        // What came of the checks and when the next is due. Not checkedAt: a
+        // push check is read as it stands each time, so with one it's always
+        // now.
+        const found = JSON.stringify([data.nextCheckAt ?? null, data.results]);
+        const same = last.current === found;
+        last.current = found;
         answer(same ? upToDateWords(data.nextCheckAt, Date.now()) : "Updated with the latest checks.");
       } else answer(REFRESH_FAILED);
       setFailing(!data);

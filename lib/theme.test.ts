@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { isHidden } from "@/components/theme-builder/tuneNotes";
 import fs from "node:fs";
 import path from "node:path";
+import { wallpaperSchema } from "./schema/theme";
 import {
   BUNDLED_BACKGROUNDS,
   resolveThemePacks,
@@ -382,6 +383,11 @@ describe("wallpaper (#333)", () => {
       dim: 31,
       fit: "cover",
     });
+    // One of the site's own, by its whole address, did load over http (#1292).
+    const own = { src: "http://192.168.1.5:3000/api/icons/sea-1a2b3c4d.jpg", blur: 4, dim: 0, fit: "cover" };
+    expect(sanitizeWallpaper(own)).toEqual({ ...own, src: "/api/icons/sea-1a2b3c4d.jpg" });
+    expect(wallpaperSchema.parse(own)).toEqual({ ...own, src: "/api/icons/sea-1a2b3c4d.jpg" });
+    expect(wallpaperSchema.safeParse({ ...own, src: "http://pictures.example/sea.jpg" }).success).toBe(false);
     expect(sanitizeWallpaper({ src: "" })).toBeNull();
     expect(sanitizeWallpaper({ src: "ftp://x/a.jpg" })).toBeNull();
     expect(sanitizeWallpaper("https://x.y/a.jpg")).toBeNull();

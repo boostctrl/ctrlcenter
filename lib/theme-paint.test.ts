@@ -590,6 +590,9 @@ describe("wallpaper (#333)", () => {
     const http = { ...wp, src: "http://example.com/sea.jpg" };
     expect(themePaint.computePaint({ ...base, wallpaper: http }).vars["--wallpaper-image"]).toBeNull();
     expect(themePaint.readStored(storage({ "ctrlcenter:wallpaper": { dark: http, light: null } }), DT, IDS, true).wallpaper).toBeNull();
+    // This site's own, kept by its whole address: that one did load.
+    const own = { ...wp, src: "http://192.168.1.5:3000/api/icons/sea.jpg" };
+    expect(themePaint.readStored(storage({ "ctrlcenter:wallpaper": { dark: own, light: null } }), DT, IDS, true).wallpaper?.src).toBe("/api/icons/sea.jpg");
     const js = themePaint.computePaint({ ...base, wallpaper: { ...wp, src: "javascript:alert(1)" } });
     expect(js.vars["--wallpaper-image"]).toBeNull();
     const big = themePaint.computePaint({ ...base, wallpaper: { ...wp, blur: 500, dim: 150 } });

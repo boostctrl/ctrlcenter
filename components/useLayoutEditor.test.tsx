@@ -843,6 +843,18 @@ describe("useLayoutEditor, a board changed elsewhere (#1314)", () => {
       expect(result.current.layout.scale).toBe(110);
     });
 
+    it("keeps the other's scale when a card's change is brought back", async () => {
+      const { result } = setup();
+      vi.mocked(saveBoardLayout).mockResolvedValueOnce({ layout: change([{ ...notes, span: 6 }, apps]), page: { ...had, scale: 90 }, refused: true });
+      act(() => result.current.setWidgetSpan("notes-1", 20));
+      await settleSave();
+      act(() => result.current.takeNewer());
+      act(() => result.current.undoLast());
+      expect([spanOf(result.current.layout, "notes-1"), result.current.layout.scale]).toEqual([20, 90]);
+      await settleSave();
+      expect(sent()[1]).not.toHaveProperty("scale");
+    });
+
     it("saves its own over it when that's chosen", async () => {
       const { result, now } = await clash();
       await act(async () => result.current.keepMine());
