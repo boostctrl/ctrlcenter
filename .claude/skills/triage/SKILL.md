@@ -147,6 +147,16 @@ stands until it's closed, and `/unassign` is theirs to use. When our
 since, thank them and say that tonight's run settles it. Don't close the
 issue and don't unassign anyone.
 
+Write it so it can't read as their time wasted or their claim taken away.
+Start with what they did that mattered, named (the reproduction, the check
+against `develop`, holding back a duplicate pull request). Give the order of
+events plainly (ours landed on the 28th, before they'd pushed), with no
+"unfortunately", "duplicated effort" or "nothing left for you". Say that
+nothing closes without their having had the chance to add to it, and offer
+up to three of the
+[open `good first issue`s nobody has claimed](https://github.com/boostctrl/ctrlcenter/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee+-linked%3Apr).
+One person writing to another, short, not a template.
+
 When the answer needs the maintainer (a repository setting, a decision,
 anything under CLAUDE.md's "Asks first"), say in the comment that it's
 been passed on, label the issue `needs-maintainer`, and put the question
