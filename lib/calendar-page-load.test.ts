@@ -16,9 +16,9 @@ vi.mock("./config", async (importOriginal) => ({
 const fetchForecast = vi.hoisted(() => vi.fn());
 vi.mock("./weather", async (importOriginal) => ({ ...(await importOriginal<typeof import("./weather")>()), fetchForecast }));
 
-import { loadCalendarPage, readCalendarExtras, MAX_PAGE_ENTRIES, NOTES_BUDGET } from "./calendar-page-load";
+import { calendarColors, loadCalendarPage, readCalendarExtras, MAX_PAGE_ENTRIES, NOTES_BUDGET } from "./calendar-page-load";
 import { dayKeyAt } from "./calendar";
-import { entriesByDay, entryOver } from "./calendar-page";
+import { FEED_COLORS, entriesByDay, entryOver } from "./calendar-page";
 import { nextMoonPhase } from "./moon";
 import { accessOf } from "./permissions";
 
@@ -683,5 +683,73 @@ describe("what a calendar's card shows beside its calendar (#1224)", () => {
     setSite({ widgets: [], sections: {}, settings: { calendarPage: { holidays: "us" } } });
     expect(titles(await readCalendarExtras(["holidays"], await as(null), NOW))).not.toContain("Thanksgiving Day");
     expect(titles(await readCalendarExtras(["holidays"], await as(null), NOW, { backDays: 40 })).some((t) => t.startsWith("Thanksgiving"))).toBe(true);
+  });
+});
+
+describe("a calendar's colour (#1243)", () => {
+  const feedOf = (id: string) => `https://cal.example.test/${id}.ics`;
+  // Boards by who they're for, each with the calendars named.
+  const boards = (on: { everyone?: string[]; members?: string[]; sam?: string[]; admins?: string[] }) => {
+    const ids = Object.values(on).flat();
+    setSite({ widgets: [...new Set(ids)].map((id) => cal(id, feedOf(id))) });
+    const board = (id: string, widgets: string[] = [], over = {}) => ({ id, name: id, visibility: "private", ...over, layout: { sections: widgets.map((widget) => ({ widget })) } });
+    (site.current as { boards: unknown }).boards = boardsSchema.parse([
+      board("sams", on.sam, { audience: { users: ["sam"] } }),
+      board("admins", on.admins),
+      board("members", on.members, { audience: { members: true } }),
+      board("everyone", on.everyone, { visibility: "public" }),
+    ]);
+  };
+  const other = { account: { id: "alex", groups: [] }, isAdmin: false } as unknown as Viewer;
+  const seen = async (viewer: Viewer | null) => Object.fromEntries(await calendarColors(viewer));
+
+  it("is the same for everyone who sees it, on the cards and the page", async () => {
+    boards({ sam: ["sams"], admins: ["ops", "work"], members: ["house"], everyone: ["family", "school"] });
+    stubFetch();
+    const all = await seen(admin);
+    expect(new Set(Object.values(all)).size).toBe(6);
+    for (const viewer of [null, other, member]) expect(all).toMatchObject(await seen(viewer));
+    expect(Object.keys(await seen(member)).sort()).toEqual(["family", "house", "sams", "school"]);
+    const page = await loadCalendarPage(await as(member), NOW);
+    expect(Object.fromEntries(page.sources.map((s) => [s.id.slice("feed:".length), s.color]))).toEqual(await seen(member));
+  });
+
+  it("skips none of the colours for a visitor or a member, whatever they can't see", async () => {
+    boards({ sam: ["sams"], admins: ["ops", "work"], members: ["house"], everyone: ["family", "school"] });
+    expect(await seen(null)).toEqual({ family: FEED_COLORS[0], school: FEED_COLORS[1] });
+    expect(await seen(other)).toEqual({ family: FEED_COLORS[0], school: FEED_COLORS[1], house: FEED_COLORS[2] });
+  });
+
+  it("isn't changed for someone by a calendar added later that they can't see", async () => {
+    boards({ sam: ["sams"], everyone: ["family"] });
+    const before = await seen(member);
+    for (const more of [["a"], ["a", "b", "c"], ["a", "b", "c", "d", "e", "f", "g", "h", "i"]]) {
+      boards({ sam: ["sams"], admins: more, everyone: ["family"] });
+      expect(await seen(member)).toEqual(before);
+    }
+  });
+
+  it("is the same with a new password", async () => {
+    const signedIn = (password: string) => {
+      boards({ sam: ["sams", "band"], everyone: ["family"] });
+      const { widgets } = site.current as unknown as { widgets: { id: string }[] };
+      Object.assign(widgets.find((w) => w.id === "sams")!, { username: "sam", password });
+    };
+    signedIn("first");
+    const before = await seen(member);
+    for (const password of ["second", "third", "fourth", "fifth"]) {
+      signedIn(password);
+      expect(await seen(member)).toEqual(before);
+    }
+  });
+
+  it("isn't another's on a page of eight or fewer, however many the site has", async () => {
+    const many = Array.from({ length: 12 }, (_, i) => `ops${i}`);
+    const sams = ["one", "two", "three", "four", "five", "six"];
+    boards({ admins: many, sam: sams, everyone: ["family", "school"] });
+    expect(new Set(Object.values(await seen(member))).size).toBe(8);
+    // Every colour is used twice, or three times, before one is a fourth.
+    const count = Object.values(await seen(admin)).reduce((n, c) => n.set(c, (n.get(c) ?? 0) + 1), new Map<number, number>());
+    expect([...count.values()].sort()).toEqual([2, 2, 2, 2, 3, 3, 3, 3]);
   });
 });

@@ -50,9 +50,9 @@ export type CalendarSource = {
 export const CALENDAR_COLORS = 13;
 
 // The colour each built-in source keeps on every install, and the ones the
-// calendars take in turn, none of them a built-in kind's: no calendar looks
-// like the holidays or the episodes. Past eight calendars they repeat, among
-// the calendars only.
+// calendars have between them (lib/calendar-page-load.ts), none of them a
+// built-in kind's: no calendar looks like the holidays or the episodes. Past
+// eight calendars they repeat, among the calendars only.
 export const SOURCE_COLORS: Record<Exclude<CalendarSourceKind, "feed">, number> = {
   holidays: 4,
   notices: 3,

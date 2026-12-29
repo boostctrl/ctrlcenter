@@ -18,6 +18,7 @@
 //
 // What a source is read with (a calendar's address and sign-in, an
 // integration's address and key) stays here.
+import { createHash } from "node:crypto";
 import type { PublicConfig } from "./api-auth";
 import { calendarSpot, getSiteConfig, type SiteConfig } from "./config";
 import { ENV_CALENDAR_ID, asCalendar, readCalendarDetails } from "./calendar-fetch";
@@ -38,7 +39,7 @@ import { placeZoneOf, sunAndMoon } from "./sky-load";
 import { announcementState, STATUS_ANNOUNCEMENT_KIND_META } from "./status-announcements";
 import { fetchForecast } from "./weather";
 import { log, errorReason } from "./log";
-import { boardOpeners, type Viewing } from "./visibility";
+import { ADMIN_VIEW, boardOpeners, type Viewing } from "./visibility";
 import {
   FEED_COLORS,
   SOURCE_COLORS,
@@ -275,20 +276,65 @@ export async function readCalendarExtras(
 
 // One read for each address: the same calendar on two boards, or as an
 // agenda card and a month card, is one calendar on the page.
-function calendarsByAddress(site: SiteConfig, viewer: Viewing | null): ReturnType<typeof activeCalendars>[] {
+function calendarsByAddress(site: SiteConfig, viewer: Viewing | null): Map<string, ReturnType<typeof activeCalendars>> {
   const byAddress = new Map<string, ReturnType<typeof activeCalendars>>();
   for (const c of activeCalendars(site, viewer)) {
     const key = JSON.stringify([c.url.trim(), c.username, c.password]);
     byAddress.set(key, [...(byAddress.get(key) ?? []), c]);
   }
-  return [...byAddress.values()];
+  return byAddress;
 }
-const feedColor = (i: number) => FEED_COLORS[i % FEED_COLORS.length];
 
-// The colour each calendar has on this viewer's page, by its card's id, for
-// the card to have it too: every one was the first's blue (#1248).
+// Any account at all, in no group: it sees what every member does.
+const ANY_MEMBER: Viewing = { account: { id: "", groups: [] }, isAdmin: false };
+
+// The colour each of this viewer's calendars has, by its address: the same
+// for everyone who sees it (#1243), and nothing in it to say there are others.
+// Those everyone sees take the colours in turn, then those every member sees,
+// so nobody's page skips one. One for a few people or for admins would leave
+// a gap where the others' are, so it has one of the colours left, in an order
+// of its own that's worked out from its address, so adding another later leaves
+// it be, though taking one away may not. With all eight taken, the
+// rest have whichever is least used on the page they're on: that alone can
+// differ from one person to another, as two of one colour on a short list
+// would say there's a longer one.
+function colorsByAddress(site: SiteConfig, viewer: Viewing | null): Map<string, number> {
+  const colors = new Map<string, number>();
+  for (const who of [null, ANY_MEMBER]) {
+    for (const key of calendarsByAddress(site, who).keys()) if (!colors.has(key)) colors.set(key, FEED_COLORS[colors.size % FEED_COLORS.length]);
+  }
+  const ownOrder = (key: string) => {
+    // Not its password: a new one is no new calendar.
+    const address = JSON.stringify((JSON.parse(key) as unknown[]).slice(0, 2));
+    const rank = new Map(FEED_COLORS.map((c) => [c, createHash("sha256").update(`${c}\0${address}`).digest("hex")]));
+    return [...FEED_COLORS].sort((a, b) => (rank.get(a)! < rank.get(b)! ? -1 : 1));
+  };
+  const left = new Set(FEED_COLORS);
+  for (const c of colors.values()) left.delete(c);
+  for (const key of calendarsByAddress(site, ADMIN_VIEW).keys()) {
+    const color = colors.has(key) ? undefined : ownOrder(key).find((c) => left.has(c));
+    if (color === undefined) continue;
+    colors.set(key, color);
+    left.delete(color);
+  }
+  const theirs = [...calendarsByAddress(site, viewer).keys()];
+  const used = theirs.flatMap((key) => colors.get(key) ?? []);
+  for (const key of theirs) {
+    if (colors.has(key)) continue;
+    const times = (c: number) => used.filter((u) => u === c).length;
+    const color = ownOrder(key).reduce((best, c) => (times(c) < times(best) ? c : best));
+    colors.set(key, color);
+    used.push(color);
+  }
+  return new Map(theirs.map((key) => [key, colors.get(key)!]));
+}
+
+// The same by its card's id, for the card to have it too: every one was the
+// first's blue (#1248).
 export async function calendarColors(viewer: Viewing | null): Promise<Map<string, number>> {
-  return new Map(calendarsByAddress(await getSiteConfig(), viewer).flatMap((group, i) => group.map((c) => [c.id, feedColor(i)] as const)));
+  const site = await getSiteConfig();
+  const colors = colorsByAddress(site, viewer);
+  return new Map([...calendarsByAddress(site, viewer)].flatMap(([key, group]) => group.map((c) => [c.id, colors.get(key)!] as const)));
 }
 
 export async function loadCalendarPage(
@@ -311,7 +357,9 @@ export async function loadCalendarPage(
   const toMs = utc(to) + 2 * DAY_MS;
   const inRange = (start: number, end?: number) => (end ?? start) >= fromMs && start <= toMs;
 
-  const feeds = calendarsByAddress(site, viewer);
+  const byAddress = calendarsByAddress(site, viewer);
+  const feeds = [...byAddress.values()];
+  const feedColors = [...colorsByAddress(site, viewer).values()];
   const { weather } = settings;
 
   const [reads, releases, forecast] = await Promise.all([
@@ -362,7 +410,7 @@ export async function loadCalendarPage(
   feeds.forEach(([c], i) => {
     const id = `feed:${c.id}`;
     const read = reads[i];
-    sources.push({ id, kind: "feed", label: feedLabels[i], color: feedColor(i), ...(read === null ? { unread: true } : read === undefined ? { late: true } : {}) });
+    sources.push({ id, kind: "feed", label: feedLabels[i], color: feedColors[i], ...(read === null ? { unread: true } : read === undefined ? { late: true } : {}) });
     add(
       id,
       `f${i}-`,
