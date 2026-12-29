@@ -75,7 +75,8 @@ export default function AppsManager({
   // (?section=, from the Checks page).
   initialEdit?: string;
   initialSection?: string;
-  // ?add= (#735): the editor of a new one opens.
+  // ?add= (#735): the editor of a new one opens; ?add=check, on how it's
+  // checked, from Monitors (#1359).
   initialAdd?: string;
   // ?filter= (#1101): what the filter starts at.
   initialFilter?: string;
@@ -122,7 +123,7 @@ export default function AppsManager({
     basePath: "/admin/apps",
     initialEdit,
     initialSection,
-    initialAdd: initialAdd ? {} : undefined,
+    initialAdd: initialAdd ? (initialAdd === "check" ? { section: "monitoring" } : {}) : undefined,
     draftOf: (target) => {
       if (target.kind === "new") return BLANK_APP;
       const app = apps.find((a) => a.id === target.id);
@@ -130,6 +131,7 @@ export default function AppsManager({
     },
     stored: (d) => appPayload(d, true),
     validate: validateApp,
+    askedOn: (d) => (!d.name.trim() || (!d.url.trim() && d.checkType !== "push") ? "details" : null),
     save: async (id, d, opts) => {
       const saved = await send(`/api/apps/${id}`, "PUT", d, opts?.keepalive);
       const before = apps.find((a) => a.id === id);

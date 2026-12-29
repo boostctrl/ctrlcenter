@@ -417,6 +417,18 @@ describe("Apps: adding (#585)", () => {
     expect(window.history.length).toBe(before);
   });
 
+  // #1359: from Monitors, on how it's checked, and Add then goes to the name.
+  it("opens it on Monitoring for a new check, and asks for a name where one goes", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/admin/apps?add=check");
+    mount([plex, nas, wiki], undefined, undefined, "check");
+    const editor = within(editorOf("New app"));
+    await user.selectOptions(editor.getByRole("combobox", { name: "Check method" }), "push");
+    await user.click(editor.getByRole("button", { name: "Add app" }));
+    expect(editor.getByText(/It needs a name/)).toBeTruthy();
+    expect(document.activeElement).toBe(editor.getByRole("textbox", { name: "Name" }));
+  });
+
   it("opens it when a link on the page asks, too", () => {
     const view = mount();
     expect(screen.queryByRole("region", { name: "New app" })).toBeNull();

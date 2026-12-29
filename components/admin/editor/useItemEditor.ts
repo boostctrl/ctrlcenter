@@ -48,10 +48,13 @@ export type ItemEditorOptions<D> = {
   // The section that item opens on, when the address names one.
   initialSection?: string;
   // The address asks for a new item (?add=, #735): its editor opens, from
-  // this seed when there is one, unless the address names an item too.
-  initialAdd?: { seed?: D };
+  // this seed and on this section when there is one, unless the address names
+  // an item too.
+  initialAdd?: { seed?: D; section?: string };
   // An existing item's draft (null once the item is gone), or a new one's.
   draftOf: (target: Target) => D | null;
+  // The section with what a new one still needs, for Add to go to.
+  askedOn?: (draft: D) => string | null;
   // What would be stored of a draft: drafts that store alike are alike.
   stored: (draft: D) => unknown;
   // A new item's draft with nothing typed in it, though it differs from the
@@ -187,6 +190,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
   // Declared before dispatch, which runs effects that save, and can raise a
   // further event of its own.
   const saveNowRef = useRef<() => void>(() => {});
+  const sectionRef = useRef(section);
   const dispatchRef = useRef<(event: EditorEvent) => void>(() => {});
 
   const dispatch = useCallback(
@@ -305,6 +309,9 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     saveNowRef.current = saveNow;
     dispatchRef.current = dispatch;
   }, [saveNow, dispatch]);
+  useEffect(() => {
+    sectionRef.current = section;
+  }, [section]);
 
   // Change the draft: to a value, or by a function of the latest one, so two
   // changes batched in one tick compose instead of the second starting from
@@ -370,6 +377,15 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     const invalid = opts.current.validate(d, st.open);
     if (invalid) {
       dispatch({ type: "addRefused", invalid });
+      // To what it needs, where that's on another section (#1359): said beside
+      // Add, with no such field in sight.
+      // "" is the first, which is where it opened.
+      const at = opts.current.askedOn?.(d);
+      if (at && sectionRef.current && at !== sectionRef.current) {
+        setSection(at);
+        after.current = { focusEditor: true };
+        setDraws((n) => n + 1);
+      }
       return;
     }
     inFlight.current = true;
@@ -521,8 +537,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
         dispatch({ type: "leave", leave: { to: "open", target: { kind: "item", id } } });
       } else if (asked.has("add") && open?.kind !== "new") {
         pushed.current = false;
-        const from = opts.current.initialAdd?.seed;
-        seed.current = from === undefined ? null : { seed: from };
+        seed.current = opts.current.initialAdd ?? null;
         dispatch({ type: "leave", leave: { to: "open", target: { kind: "new" } } });
       } else if (asked.has("add")) {
         after.current = { reveal: true, focusEditor: true };
@@ -588,8 +603,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     // The editor that was open made the entry behind this one: going Back to
     // it would open it again in the new one's place.
     pushed.current = false;
-    const from = opts.current.initialAdd?.seed;
-    seed.current = from === undefined ? null : { seed: from };
+    seed.current = opts.current.initialAdd ?? null;
     dispatch({ type: "leave", leave: { to: "open", target: { kind: "new" } } });
   }, [wantsAdd, dispatch]);
 

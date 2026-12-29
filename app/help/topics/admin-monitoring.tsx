@@ -124,7 +124,8 @@ export function Checks() {
           <strong>Admin → Monitors</strong>, which also lists every
           app&apos;s check in one table: how it is checked, what counts as
           up, how often, and how it is doing now. Press an app there and its
-          editor opens on <strong>Monitoring</strong>. Under{" "}
+          editor opens on <strong>Monitoring</strong>;{" "}
+          <strong>Add a check</strong> opens a new app there. Under{" "}
           <strong>Advanced check settings</strong> in an app&apos;s{" "}
           <strong>Monitoring</strong> section you can
           give it its own interval, a longer timeout for a slow service, and a

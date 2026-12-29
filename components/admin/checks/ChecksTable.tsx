@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { AppItem } from "@/lib/schema";
+import { buttonClasses } from "@/lib/buttons";
 import type { PushReading } from "@/lib/push";
 import { isOutage, passingOnGateway, type AppStatus } from "@/lib/status";
 import { useNow } from "@/components/useNow";
@@ -46,17 +47,26 @@ export default function ChecksTable({
 
   return (
     <section aria-labelledby="checks-table-title" className="glass-card @container flex flex-col gap-3 p-4 [--surface-lift:0px]">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 id="checks-table-title" className="text-[15px] leading-snug font-semibold text-ink-90">
           Every app&apos;s check
         </h2>
-        <p className="text-xs text-ink-50">{summary}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <p className="text-xs text-ink-50">{summary}</p>
+          {/* A push check needs no tile, so this is where one is looked for
+              (#1359): it's an app all the same, opened on how it's checked. */}
+          {apps.length > 0 && (
+            <Link href="/admin/apps?add=check" className={buttonClasses("ghost", "sm")}>
+              Add a check
+            </Link>
+          )}
+        </div>
       </div>
       {apps.length === 0 ? (
         <p className="text-sm text-ink-70">
           No apps yet. Add one on{" "}
           {/* Straight to the new app's form (#735). */}
-          <Link href="/admin/apps?add=1" className="underline underline-offset-2 hover:text-fg">
+          <Link href="/admin/apps?add=check" className="underline underline-offset-2 hover:text-fg">
             Apps
           </Link>
           , and its check appears here.

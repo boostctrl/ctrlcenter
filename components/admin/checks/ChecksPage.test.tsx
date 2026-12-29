@@ -113,6 +113,12 @@ describe("Checks: every app's check (#589)", () => {
     expect(screen.getByRole("link", { name: "Wiki" }).getAttribute("href")).toBe("/admin/apps?edit=wiki&section=monitoring");
   });
 
+  // #1359: a push check with no tile was looked for here, with no way to add it.
+  it("leads to a new check", () => {
+    mount();
+    expect(screen.getByRole("link", { name: "Add a check" }).getAttribute("href")).toBe("/admin/apps?add=check");
+  });
+
   it("still lists the checks while they are off, without their state", () => {
     mount(false);
     expect([...row("plex").querySelectorAll("td")].map((c) => c.textContent)).toEqual([
