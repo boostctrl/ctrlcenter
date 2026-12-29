@@ -672,7 +672,9 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
     if (!todo) return;
     after.current = null;
     if (todo.focusOpener) {
-      const back = opener.current;
+      // One the address opened (a link from Monitors) goes back to the
+      // button that would have (#1359's try-out).
+      const back = opener.current ?? document.querySelector<HTMLElement>("[data-new-item]");
       opener.current = null;
       if (back?.isConnected) {
         back.focus({ preventScroll: true });

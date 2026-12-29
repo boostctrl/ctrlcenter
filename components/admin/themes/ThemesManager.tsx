@@ -697,7 +697,7 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
             Site look
           </Link>
         </p>
-        <button type="button" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+        <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
           New theme
         </button>
       </div>

@@ -1473,7 +1473,7 @@ export default function IntegrationsManager({
             ))}
           </div>
         )}
-        <button type="button" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+        <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
           Connect a service
         </button>
       </div>

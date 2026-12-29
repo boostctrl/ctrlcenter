@@ -11,7 +11,7 @@ export function PushTimes({ reading, now, className = "" }: { reading: PushReadi
   const { last, next, late } = pushWords(reading, now, timezone, timeFormat);
   return (
     <span className={`flex text-xs text-ink-60 ${className}`}>
-      <span>{last}</span>
+      {last && <span>{last}</span>}
       <span className={late ? "text-status-warning" : ""}>{next}</span>
     </span>
   );

@@ -403,7 +403,7 @@ export default function BookmarksManager({
         >
           Select
         </button>
-        <button type="button" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+        <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
           New bookmark
         </button>
       </div>

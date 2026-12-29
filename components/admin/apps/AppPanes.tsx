@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type Group } from "@/lib/schema";
 import { alertDelay, delayWords, failuresNeeded } from "@/lib/alert-delay";
 import { countsFrom, CHECK_TYPES, DNS_PROBE_NAME, dnsNameProblem, downOnSignIn, isDnsName, passingOnGateway, type AppStatus, type BarPoint, type CheckType } from "@/lib/status";
@@ -264,7 +264,7 @@ function pingNextStep(reason: string | undefined): string | null {
 
 // How the app stands now and how it has held up: the live state, and the
 // last 30 days as the status page draws them.
-function Uptime({ id, status, loaded, checkType }: { id: string; status: AppStatus | undefined; loaded: Loaded; checkType: CheckType }) {
+function Uptime({ id, status, loaded, checkType, asks }: { id: string; status: AppStatus | undefined; loaded: Loaded; checkType: CheckType; asks: string }) {
   const { timezone, zoneTag, timeFormat } = useLocalePrefs();
   const ping = usePushReadings(checkType === "push")[id];
   const now = useNow(15_000);
@@ -292,7 +292,17 @@ function Uptime({ id, status, loaded, checkType }: { id: string; status: AppStat
     },
     [id, timezone]
   );
-  usePolling(load, 60_000);
+  const refresh = usePolling(load, 60_000);
+  // Read again as its check is changed, which marks where, and once the new
+  // one has answered: the old one's figures stood beside the new one's state
+  // for up to a minute (#1342's try-out).
+  const shown = `${asks}\n${status !== undefined}`;
+  const read = useRef(shown);
+  useEffect(() => {
+    if (read.current === shown) return;
+    read.current = shown;
+    void refresh();
+  }, [shown, refresh]);
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-fg/10 bg-fg/[0.03] px-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
@@ -352,6 +362,7 @@ export function AppMonitoring({
   d,
   set,
   id,
+  asks = "",
   status,
   statusLoaded,
   pushToken,
@@ -363,6 +374,9 @@ export function AppMonitoring({
 }: PaneProps & {
   // The stored app's id, or null for one being added.
   id: string | null;
+  // What the stored app is checked for (checkSignature), for its history to
+  // be read again once that changes.
+  asks?: string;
   status: AppStatus | undefined;
   // Whether the statuses have come (#1074): until then, no state is
   // "Checking", not waiting for a first check.
@@ -400,7 +414,7 @@ export function AppMonitoring({
               .
             </p>
           ) : (
-            id && <Uptime id={id} status={status} loaded={statusLoaded} checkType={d.checkType} />
+            id && <Uptime id={id} asks={asks} status={status} loaded={statusLoaded} checkType={d.checkType} />
           )}
           <SelectField
             label="Check method"

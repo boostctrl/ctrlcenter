@@ -376,6 +376,7 @@ export default function AppsManager({
                 d={draft}
                 set={set}
                 id={openId}
+                asks={openApp ? checkSignature(openApp) : undefined}
                 status={openId ? statuses.get(openId) : undefined}
                 statusLoaded={statusesLoaded}
                 pushToken={openApp?.pushToken ?? ""}
@@ -450,7 +451,7 @@ export default function AppsManager({
         >
           Select
         </button>
-        <button type="button" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+        <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
           New app
         </button>
       </div>

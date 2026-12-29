@@ -228,7 +228,7 @@ export default function AlertsManager({ initialEdit, initialSection, initialAdd 
             {alerts.enabled ? "Where alerts are sent. Each channel hears only what you choose." : "Alerts are off: nothing is sent until they are switched on above."}
           </p>
         </div>
-        <button type="button" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+        <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
           New channel
         </button>
       </div>

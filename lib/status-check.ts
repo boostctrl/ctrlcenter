@@ -180,7 +180,6 @@ function certificateExpiry(app: CheckInput): Promise<{ expiresAt: number | null;
 // called it (#775's try-out).
 // Down says why (#873): no ping yet, the last one is overdue, or the job
 // called to say it had failed.
-const FIRST_PING_MS = 60 * 60_000;
 function checkPush(app: CheckInput, ctx: CheckContext): AppStatus {
   const id = app.id ?? "";
   const now = Date.now();
@@ -193,8 +192,7 @@ function checkPush(app: CheckInput, ctx: CheckContext): AppStatus {
   if (!pingedSinceStart(id)) {
     const was = lastRead(id, checkQuestion({ url: "", checkType: "push" }));
     if (!last && was === null) {
-      const waitMs = Math.max((every + 1) * 60_000, FIRST_PING_MS);
-      return now <= firstCallDue(id, waitMs, FIRST_PING_MS, now) ? { ...none, pending: true } : down(missed);
+      return now <= firstCallDue(id, every, now) ? { ...none, pending: true } : down(missed);
     }
     if (was && !was.up && was.at > last) return down(was.reason ?? missed);
   }

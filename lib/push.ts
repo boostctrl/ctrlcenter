@@ -150,27 +150,37 @@ export function notePushes(apps: readonly PushApp[], siteInterval: number, now: 
   return changed;
 }
 
-// A push check's last ping, and when its job is to call next (#1192).
-export type PushReading = { last: number; due: number };
+// A push check's last ping, null before the first, and when its job is to
+// call next (#1192), or by when it's to have called for the first time.
+export type PushReading = { last: number | null; due: number };
 
-// Those of the apps that have been pinged, by id.
+// Those of the apps that have been pinged, or are waiting to be, by id.
 export function pushReadings(
   apps: readonly (PushApp & { monitor: boolean })[],
   siteInterval: number
 ): Record<string, PushReading> {
   const out: Record<string, PushReading> = {};
   for (const app of apps) {
-    const last = app.monitor && app.checkType === "push" ? state.calls.get(app.id)?.at : undefined;
-    if (last !== undefined) out[app.id] = { last, due: pushDue(app.id, app.interval ?? siteInterval) };
+    const call = app.monitor && app.checkType === "push" ? state.calls.get(app.id) : undefined;
+    const every = app.interval ?? siteInterval;
+    if (call?.at !== undefined) out[app.id] = { last: call.at, due: pushDue(app.id, every) };
+    else if (call?.first !== undefined) out[app.id] = { last: null, due: firstBy(call.first, every) };
   }
   return out;
 }
 
-// How long an app nothing has ever called waits for its first call: from when
-// it was first checked, about when it was added (#766), whatever restarts come
-// in between. If that ran out while CtrlCenter was off, its job may have called
-// and got no answer, so it has `least` from the start.
-export function firstCallDue(appId: string, wait: number, least: number, now = Date.now()): number {
+// How long an app nothing has ever called waits for its first call: its
+// interval and a minute, and an hour at least, from when it was first checked,
+// about when it was added (#766), whatever restarts come in between. If that
+// ran out while CtrlCenter was off, its job may have called and got no answer,
+// so it has the hour from the start.
+const FIRST_PING_MS = 60 * MINUTE;
+function firstBy(first: number, intervalMinutes: number): number {
+  const by = first + Math.max((intervalMinutes + 1) * MINUTE, FIRST_PING_MS);
+  const started = startedAt();
+  return first < started ? Math.max(by, started + FIRST_PING_MS) : by;
+}
+export function firstCallDue(appId: string, intervalMinutes: number, now = Date.now()): number {
   const call = state.calls.get(appId);
   // One noted by a clock that has been put back since began now: it would
   // have waited until the clock got there again.
@@ -180,8 +190,7 @@ export function firstCallDue(appId: string, wait: number, least: number, now = D
     state.calls.set(appId, { ...call, first });
     state.fresh.add(appId);
   }
-  const started = startedAt();
-  return first < started ? Math.max(first + wait, started + least) : first + wait;
+  return firstBy(first, intervalMinutes);
 }
 
 // An app that isn't checked now isn't waiting for its first call either: the

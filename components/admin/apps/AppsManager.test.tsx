@@ -429,6 +429,15 @@ describe("Apps: adding (#585)", () => {
     expect(document.activeElement).toBe(editor.getByRole("textbox", { name: "Name" }));
   });
 
+  it("hands the keyboard to New app when one the address opened is closed", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/admin/apps?add=check");
+    mount([plex, nas, wiki], undefined, undefined, "check");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: "New app" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New app" }));
+  });
+
   it("opens it when a link on the page asks, too", () => {
     const view = mount();
     expect(screen.queryByRole("region", { name: "New app" })).toBeNull();
@@ -992,11 +1001,13 @@ describe("Apps: a saved change to how an app is checked", () => {
   it("drops the old check's state, says it waits for its first check, and asks again at once", async () => {
     const user = userEvent.setup();
     let polls = 0;
+    let histories = 0;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
         const method = init?.method ?? "GET";
         if (url === "/api/groups") return new Promise<Response>(() => {});
+        if (url.startsWith("/api/status/history/")) histories += 1;
         if (url === "/api/status") {
           polls += 1;
           // The new check's answer is on its way.
@@ -1019,9 +1030,12 @@ describe("Apps: a saved change to how an app is checked", () => {
     );
     const editor = await screen.findByRole("region", { name: "Edit Plex" });
     await within(editor).findAllByText(/HTTP 200 · 203 ms/);
+    const before = histories;
     await user.selectOptions(within(editor).getByLabelText(/^Check method/), "tcp");
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 2000 });
     await waitFor(() => expect(polls).toBe(2));
+    // Its history with it, which marks where the check changed (#1342).
+    expect(histories).toBe(before + 1);
     expect(within(editor).queryByText(/HTTP 200 · 203 ms/)).toBeNull();
     expect(within(editor).getAllByText(/Waiting for its first check/).length).toBeGreaterThan(0);
   });

@@ -94,6 +94,9 @@ describe("status detail for an app waiting for its first check", () => {
       const { default: Detail } = await import("./StatusDetail");
       render(<Detail app={{ id: "job", name: "Backups", icon: "", subtitle: "", url: "http://nas.lan" }} check={{ type: "push", url: "http://nas.lan", port: null, expectStatus: "" }} defaultRange="d1" isAdmin />);
       await screen.findByText("Waiting for its first check");
+      // Its history hasn't come, which isn't that there's none.
+      expect(screen.getAllByText("Loading its history…")).toHaveLength(2);
+      expect(screen.queryByText(/recorded history/)).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }

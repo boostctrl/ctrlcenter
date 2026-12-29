@@ -6,7 +6,7 @@ import { loadHistory } from "@/lib/status-history";
 
 // Admin-only: when each push check was last pinged and when the next ping is
 // due (#1192), by the app's id. Apart from /api/status, which anyone who sees
-// the app reads. An app nothing has pinged isn't in it: its state says so.
+// the app reads. One nothing has pinged yet says by when it's to be.
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {

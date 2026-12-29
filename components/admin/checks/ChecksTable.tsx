@@ -55,18 +55,16 @@ export default function ChecksTable({
           <p className="text-xs text-ink-50">{summary}</p>
           {/* A push check needs no tile, so this is where one is looked for
               (#1359): it's an app all the same, opened on how it's checked. */}
-          {apps.length > 0 && (
-            <Link href="/admin/apps?add=check" className={buttonClasses("ghost", "sm")}>
-              Add a check
-            </Link>
-          )}
+          <Link href="/admin/apps?add=check" className={buttonClasses("ghost", "sm")}>
+            Add a check
+          </Link>
         </div>
       </div>
       {apps.length === 0 ? (
         <p className="text-sm text-ink-70">
           No apps yet. Add one on{" "}
           {/* Straight to the new app's form (#735). */}
-          <Link href="/admin/apps?add=check" className="underline underline-offset-2 hover:text-fg">
+          <Link href="/admin/apps?add=1" className="underline underline-offset-2 hover:text-fg">
             Apps
           </Link>
           , and its check appears here.

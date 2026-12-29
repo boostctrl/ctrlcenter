@@ -815,7 +815,7 @@ export default function PeopleManager({
         </div>
         <span className="flex-1" />
         {view === "accounts" ? (
-          <button type="button" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
+          <button type="button" data-new-item="" onClick={(e) => open({ kind: "new" }, e.currentTarget)} className={buttonClasses("primary", "sm")}>
             New account
           </button>
         ) : view === "groups" ? (

@@ -784,13 +784,16 @@ function dueWhen(at: number, now: number, zone: string, format: TimeFormat): str
 
 // A push check's last ping and the next, for an admin (#1192): "Last ping
 // 2:00 AM" and "Next due Thursday, 2:00 AM", or once it's overdue, "Was due".
+// Before its first, "No ping yet" and when it counts as down; from then on its
+// state says the first.
 export function pushWords(
-  { last, due }: { last: number; due: number },
+  { last, due }: { last: number | null; due: number },
   now: number,
   zone: string,
   format: TimeFormat = "12h"
-): { last: string; next: string; late: boolean } {
+): { last: string | null; next: string; late: boolean } {
   const late = due < now;
+  if (last === null) return { last: late ? null : "No ping yet", next: `${late ? "Was due by" : "Counts as down after"} ${dueWhen(due, now, zone, format)}`, late };
   return { last: `Last ping ${dueWhen(last, now, zone, format)}`, next: `${late ? "Was due" : "Next due"} ${dueWhen(due, now, zone, format)}`, late };
 }
 

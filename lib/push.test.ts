@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useScratchConfig, adminSession, request } from "@/lib/testing/routes";
-import { pushReadings, recordPush, resetPushState } from "./push";
+import { firstCallDue, pushReadings, recordPush, resetPushState } from "./push";
 import { pushWords } from "./status";
 
 const MIN = 60_000;
@@ -21,6 +21,16 @@ describe("pushReadings", () => {
     });
   });
 
+  it("says by when one nothing has pinged is to be, once it's been checked", () => {
+    const daily = { id: "new", monitor: true, checkType: "push", interval: 1440 };
+    expect(pushReadings([daily], 5)).toEqual({});
+    const now = Date.now();
+    expect(firstCallDue("new", 1440, now)).toBe(now + 1441 * MIN);
+    expect(pushReadings([daily], 5)).toEqual({ new: { last: null, due: now + 1441 * MIN } });
+    // An hour at least, however often it runs.
+    expect(firstCallDue("often", 5, now)).toBe(now + 60 * MIN);
+  });
+
   it("goes to an admin alone", async () => {
     await useScratchConfig("apps:\n  - { id: backup, name: Backup, url: 'http://nas', monitor: true, checkType: push, interval: 60 }\n");
     vi.stubEnv("ADMIN_PASSWORD", "pw");
@@ -39,5 +49,9 @@ describe("pushWords", () => {
   it("says the time today, the day in the week ahead, and the date before", () => {
     expect(plain(pushWords({ last: at("2026-12-23T02:00:00Z"), due: at("2026-12-24T02:00:00Z") }, now, "UTC"))).toEqual(["Last ping 2:00 AM", "Next due Thursday, 2:00 AM", false]);
     expect(plain(pushWords({ last: at("2026-12-20T02:00:00Z"), due: at("2026-12-21T02:00:00Z") }, now, "UTC", "24h"))).toEqual(["Last ping Dec 20, 02:00", "Was due Dec 21, 02:00", true]);
+  });
+  it("says when one never pinged counts as down, and leaves why to its state from then on", () => {
+    expect(plain(pushWords({ last: null, due: at("2026-12-23T10:30:00Z") }, now, "UTC"))).toEqual(["No ping yet", "Counts as down after 10:30 AM", false]);
+    expect(plain(pushWords({ last: null, due: at("2026-12-23T08:30:00Z") }, now, "UTC"))).toEqual([null, "Was due by 8:30 AM", true]);
   });
 });

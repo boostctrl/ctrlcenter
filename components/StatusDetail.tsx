@@ -509,7 +509,7 @@ export default function StatusDetail({
             detail
           />
         ) : (
-          <p className="text-sm text-ink-40">No recorded history yet.</p>
+          <p className="text-sm text-ink-40">{detail ? "No recorded history yet." : failing ? "Can’t read its history right now." : "Loading its history…"}</p>
         )}
         {/* What the line is (#1196). */}
         {changedAt !== undefined && (
@@ -551,7 +551,7 @@ export default function StatusDetail({
             </ul>
           ) : (
             <p className="text-sm text-ink-40">
-              No outages in the recorded history.
+              {detail ? "No outages in the recorded history." : failing ? "Can’t read its history right now." : "Loading its history…"}
             </p>
           )}
         </div>
