@@ -7,12 +7,13 @@ import type { Viewing } from "./visibility";
 import type { Board } from "./schema";
 import { packByRef, type ThemePack } from "./theme";
 import { pickBoard } from "./nav";
+import { MY_BOARD_ID } from "./my-board-ids";
 import { themeWithPack, withOwnType, type OwnType } from "./theme-schedule";
 
 // The board a request path shows, if it is a board page: `/` is this
 // visitor's home board (the first they can open, or their start board,
 // #643), `/b/<id>` that board. Anything else (another page, a board they
-// can't open) is null.
+// can't open, their own My board, #1219) is null.
 export function boardForPath<B extends Pick<Board, "id" | "visibility" | "audience">>(
   pathname: string | null | undefined,
   boards: readonly B[],
@@ -21,8 +22,10 @@ export function boardForPath<B extends Pick<Board, "id" | "visibility" | "audien
 ): B | null {
   if (!pathname) return null;
   let id: string | null;
-  if (pathname === "/") id = null;
-  else {
+  if (pathname === "/") {
+    if (start === MY_BOARD_ID) return null;
+    id = null;
+  } else {
     const m = /^\/b\/([^/]+)\/?$/.exec(pathname);
     if (!m) return null;
     try {

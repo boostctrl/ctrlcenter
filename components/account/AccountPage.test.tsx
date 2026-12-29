@@ -979,6 +979,23 @@ describe("My account: one page for your own settings (#638)", () => {
     dash.getByRole("button", { name: "Make my board" });
   });
 
+  // #1219: the board they arranged wasn't one they could start on.
+  it("offers My board as the start board while there is one", async () => {
+    const user = userEvent.setup();
+    mount({ section: "dashboard" });
+    const dash = within(panel("Your dashboard"));
+    const start = () => dash.getByRole("combobox", { name: "Start board" });
+    const stored = () => JSON.parse(localStorage.getItem("ctrlcenter:dashboard") ?? "{}").start;
+    expect(within(start()).queryByRole("option", { name: /My board/ })).toBeNull();
+    await user.click(dash.getByRole("button", { name: "Make my board" }));
+    await user.selectOptions(start(), "My board (only you)");
+    expect(stored()).toBe("@mine");
+    await user.click(dash.getByRole("button", { name: "Remove my board" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove my board" }));
+    expect(stored()).toBeUndefined();
+    expect((start() as HTMLSelectElement).value).toBe("");
+  });
+
   // #1102: a group they've hidden shows nothing on My board either.
   it("leaves a hidden group out of what My board can add", async () => {
     localStorage.setItem("ctrlcenter:dashboard", JSON.stringify({ hiddenApps: [], hiddenGroups: ["tools"], mine: [] }));

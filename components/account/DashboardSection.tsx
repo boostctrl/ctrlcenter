@@ -8,7 +8,7 @@ import { ALL_BACK, useBackToSite } from "@/components/Customize";
 import { useConfirm } from "@/components/admin/Confirm";
 import Icon from "@/components/Icon";
 import { buttonClasses } from "@/lib/buttons";
-import { MY_BOARD_HREF } from "@/lib/my-board-ids";
+import { MY_BOARD_HREF, MY_BOARD_ID, MY_BOARD_NAME } from "@/lib/my-board-ids";
 import FavoritesSection, { Glyph, ICON_BUTTON, type AccountApp } from "./FavoritesSection";
 import { Row } from "./Row";
 
@@ -19,8 +19,9 @@ import { Row } from "./Row";
 export type AccountBoard = { id: string; name: string; cards?: { id: string; name: string }[] };
 
 // The cards on the board this account's / opens: its start board, else the
-// site's first it can open.
+// site's first it can open. My board's (#1219) are taken off it, not hidden.
 export function homeCards(boards: readonly AccountBoard[], start: string | null): { id: string; name: string }[] {
+  if (start === MY_BOARD_ID) return [];
   return (boards.find((b) => b.id === start) ?? boards[0])?.cards ?? [];
 }
 export type AccountGroup = { id: string; name: string };
@@ -73,7 +74,7 @@ export default function DashboardSection({
   groups: AccountGroup[];
   widgets: AccountWidget[];
 }) {
-  const { start, setStart, hiddenApps, hiddenGroups, showApp, showGroup } = useMyDashboard();
+  const { start, setStart, mine, hiddenApps, hiddenGroups, showApp, showGroup } = useMyDashboard();
   const all = useBackToSite();
   const startSave = useSaveNote();
   // Only what they can still see; a choice for something gone stays
@@ -82,11 +83,11 @@ export default function DashboardSection({
   const hiddenGroupList = groups.filter((g) => hiddenGroups.has(g.id));
   const hiddenCardList = homeCards(boards, start).filter((c) => hiddenGroups.has(c.id));
   const anyHidden = hiddenAppList.length + hiddenGroupList.length + hiddenCardList.length > 0;
-  const startId = start && boards.some((b) => b.id === start) ? start : "";
+  const startId = start && ((mine && start === MY_BOARD_ID) || boards.some((b) => b.id === start)) ? start : "";
 
   return (
     <>
-      {boards.length > 1 && (
+      {boards.length > 0 && (boards.length > 1 || mine) && (
         <Row label="Start board" hint="Where the site's address takes you. The others stay in the menu.">
           <select
             aria-label="Start board"
@@ -100,6 +101,7 @@ export default function DashboardSection({
                 {b.name}
               </option>
             ))}
+            {mine && <option value={MY_BOARD_ID}>{MY_BOARD_NAME} (only you)</option>}
           </select>
           <SaveNote note={startSave.note} />
         </Row>

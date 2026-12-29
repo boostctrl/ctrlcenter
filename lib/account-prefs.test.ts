@@ -44,6 +44,15 @@ describe("account preferences", () => {
     expect(await startBoardOf(sam)).toBeNull();
   });
 
+  it("counts My board as the start board while there is one (#1219)", async () => {
+    const sam = { account: { id: "sam" } };
+    const keep = (d: object) => replaceAccountPrefs("sam", { "ctrlcenter:dashboard": JSON.stringify({ hiddenApps: [], hiddenGroups: [], start: "@mine", ...d }) });
+    await keep({ mine: [] });
+    expect(await startBoardOf(sam)).toBe("@mine");
+    await keep({});
+    expect(await startBoardOf(sam)).toBeNull();
+  });
+
   it("names the look's mode key as the look does", () => {
     expect(MODE_KEY).toBe(THEME_KEY);
   });

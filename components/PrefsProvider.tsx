@@ -30,6 +30,7 @@ import {
 } from "@/lib/prefs";
 import { isValidTimeZone, localZone, zoneTag, type TimeFormat, type WeekStart } from "@/lib/datetime";
 import { hasWall, onWallChange } from "@/lib/kiosk";
+import { MY_BOARD_ID } from "@/lib/my-board-ids";
 import type { OpenApps } from "@/lib/open-apps";
 import type { Mode, Theme } from "./prefs/themeApply";
 import { useLocationDetect } from "./prefs/useLocationDetect";
@@ -501,7 +502,10 @@ export function PrefsProvider({
     (ids: string[] | null) => {
       const { mine: _drop, ...rest } = dashboard;
       void _drop;
-      return storeNow(ids ? { ...rest, mine: ids } : rest);
+      if (ids) return storeNow({ ...rest, mine: ids });
+      // Without it, the site's address is the site's first board again (#1219).
+      if (rest.start === MY_BOARD_ID) delete rest.start;
+      return storeNow(rest);
     },
     [dashboard, storeNow]
   );

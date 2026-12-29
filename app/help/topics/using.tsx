@@ -231,7 +231,8 @@ export function Favorites() {
         <P>
           Signed in, <strong>My account → Your dashboard</strong> sets your{" "}
           <strong>Start board</strong>: the board the site&apos;s address
-          opens for you, and where Home takes you. The site&apos;s first
+          opens for you, and where Home takes you, one of the site&apos;s or
+          My board, once you&apos;ve made it. The site&apos;s first
           board stays in the menu, at an address of its own. If nothing on
           the one you chose is for you any more, the site&apos;s first opens
           instead until something is. The same page

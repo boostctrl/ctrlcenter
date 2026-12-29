@@ -22,6 +22,7 @@ import { USER_ID_PATTERN } from "./schema/auth";
 import { MAX_ACCOUNT_PREFS_BYTES, isAccountPrefKey, type AccountPrefKey, type AccountPrefs, type PrefTimes } from "./account-prefs-keys";
 import { droppedChoices, mergeDashboardPref } from "./account-prefs-merge";
 import { DASHBOARD_KEY, FAVORITES_KEY, sanitizeDashboard, type DashboardPrefs } from "./prefs";
+import { MY_BOARD_ID } from "./my-board-ids";
 
 const DIR_NAME = "prefs";
 const FILE_VERSION = 1;
@@ -324,13 +325,17 @@ export function resetAccountPrefsCache(): void {
 // A signed-in account's own dashboard (#643), as the account keeps it:
 // never a visitor's or an API token's, which have none on the server.
 // Whether its boards and widgets are still theirs to open is the
-// caller's to check.
+// caller's to check. Starting on My board (#1219) counts while there is one.
 export async function dashboardOf(viewer: { account: { id: string }; token?: unknown } | null): Promise<DashboardPrefs | null> {
   if (!viewer || viewer.token) return null;
   const raw = (await readAccountPrefs(viewer.account.id).catch(() => null))?.[DASHBOARD_KEY];
   if (!raw) return null;
   try {
-    return sanitizeDashboard(JSON.parse(raw));
+    const kept = sanitizeDashboard(JSON.parse(raw));
+    if (kept?.start !== MY_BOARD_ID || kept.mine) return kept;
+    const { start: _none, ...rest } = kept;
+    void _none;
+    return rest;
   } catch {
     return null;
   }

@@ -42,7 +42,7 @@ import ViewAsFrame, { NotTheirs } from "@/components/ViewAsFrame";
 export default async function BoardPage({
   boardId,
   edit,
-  mine = false,
+  mine: atMine = false,
   kiosk = false,
   setupDone = false,
   viewAs,
@@ -75,10 +75,14 @@ export default async function BoardPage({
   const { settings, apps, bookmarks } = config;
 
   // A member's own dashboard (#643): their start board opens at `/` in
-  // place of the first, and My board is theirs alone.
+  // place of the first, and My board is theirs alone. One who starts on that
+  // (#1219) has it at `/`, its only address then.
   const dashboard = viewing ? null : await dashboardOf(viewer);
   const { who } = access;
   const start = startWorthOpening(config, access, dashboard?.start ?? null);
+  const startsOnMine = start === MY_BOARD_ID;
+  if (atMine && startsOnMine) redirect("/");
+  const mine = atMine || (boardId === null && startsOnMine);
   let board: Board;
   if (mine) {
     if (!dashboard?.mine) notFound();
@@ -143,7 +147,7 @@ export default async function BoardPage({
   const waiting = isAdmin ? setupWaiting(config) : null;
   const nav = navPages(config, viewer, access, start, Boolean(dashboard?.mine));
   // The site's address of this board; under View as, at its own (#948).
-  const sitePath = mine ? MY_BOARD_HREF : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
+  const sitePath = mine ? (startsOnMine ? "/" : MY_BOARD_HREF) : board.id === homeBoard(config.boards, viewer, start)?.id ? "/" : `/b/${board.id}`;
   const here = viewing ? viewAsHref(viewing.id, sitePath) : sitePath;
   // Their boards, at View as's addresses, so moving between them stays there.
   const boardLinks = viewing ? nav.boards.map((b) => ({ ...b, href: viewAsHref(viewing.id, b.href) })) : nav.boards;
@@ -287,7 +291,7 @@ export default async function BoardPage({
         here={here}
         boardId={board.id}
         isHome={!mine && board.id === config.boards[0].id}
-        ownHome={!viewing && here === "/"}
+        ownHome={!viewing && !mine && here === "/"}
         boardName={boardName(board)}
         widgets={inKnownAreas(widgets, areas)}
         phone={phone}

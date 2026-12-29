@@ -100,6 +100,19 @@ describe("a start board (#643)", () => {
     expect(navPages(site, ADMIN_VIEW, seenBy(ADMIN_VIEW)).boards.some((b) => b.only)).toBe(false);
   });
 
+  // #1219: the board they arranged wasn't one they could start on.
+  it("opens My board at /, every board of the site's keeping its own address", () => {
+    expect(homeBoard(boards, ADMIN_VIEW, "@mine")).toBeUndefined();
+    expect(pickBoard(boards, "home", ADMIN_VIEW, "@mine")).toEqual({ kind: "board", board: boards[0] });
+    expect(pickBoard(boards, "gone", ADMIN_VIEW, "@mine")).toEqual({ kind: "notFound" });
+    expect(navPages(site, ADMIN_VIEW, seenBy(ADMIN_VIEW), "@mine", true).boards.map((b) => [b.id, b.href])).toEqual([
+      ["home", "/b/home"],
+      ["infra", "/b/infra"],
+      ["media", "/b/media"],
+      ["@mine", "/"],
+    ]);
+  });
+
   it("falls back to the first board they can open when the start board is gone or closed to them", () => {
     expect(homeBoard(boards, null, "infra")?.id).toBe("home");
     expect(homeBoard(boards, ADMIN_VIEW, "gone")?.id).toBe("home");

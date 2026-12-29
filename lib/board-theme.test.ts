@@ -24,6 +24,9 @@ describe("boardForPath (#337)", () => {
     expect(boardForPath("/", boards, null, "infra")?.id).toBe("infra");
     expect(boardForPath("/b/home", boards, null, "infra")?.id).toBe("home");
     expect(boardForPath("/b/infra", boards, null, "infra")?.id).toBe("infra");
+    // My board (#1219) has no theme of its own, and the first keeps its.
+    expect(boardForPath("/", boards, null, "@mine")).toBeNull();
+    expect(boardForPath("/b/home", boards, null, "@mine")?.id).toBe("home");
     // One they can't open is no start board.
     expect(boardForPath("/", boards, null, "secret")?.id).toBe("home");
   });

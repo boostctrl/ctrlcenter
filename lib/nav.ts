@@ -49,13 +49,16 @@ export function waitsForCards(board: Placed, boards: readonly Placed[], widgets:
   return !hasCards(board, widgets) && boards.length > 1 && (board.visibility === "private" || !boardsWithCards(boards, widgets, null).some((b) => b.id === board.id));
 }
 
-// The board `/` opens for this visitor: their start board (#643), when
-// they chose one they can still open, else the first they can.
+// The site's board `/` opens for this visitor: their start board (#643), when
+// they chose one they can still open, else the first they can. None where
+// they chose their own (My board, #1219), which leaves every one of the
+// site's at its own address.
 export function homeBoard<B extends Pick<Board, "id" | "visibility" | "audience">>(
   boards: readonly B[],
   viewer: Viewing | null,
   start: string | null = null
 ): B | undefined {
+  if (start === MY_BOARD_ID) return undefined;
   const visible = visibleBoards(boards, viewer);
   return (start ? visible.find((b) => b.id === start) : undefined) ?? visible[0];
 }
@@ -70,7 +73,9 @@ export function nothingFor(board: Pick<Board, "layout">, source: CardSource, acc
 // The start board as it counts for its member (#1403): not one with nothing
 // left on it for them, which would greet them with that while the boards
 // menu leaves it out. The choice stays stored, for when it has something.
+// My board (#1219) is theirs, whatever is on it.
 export function startWorthOpening(source: CardSource, access: Access, start: string | null): string | null {
+  if (start === MY_BOARD_ID) return start;
   const board = start === null ? undefined : source.boards.find((b) => b.id === start);
   return board && !nothingFor(board, source, access) ? start : null;
 }
@@ -111,9 +116,9 @@ export function pickBoard<B extends Pick<Board, "id" | "visibility" | "audience"
   start: string | null = null
 ): BoardPick<B> {
   const visible = visibleBoards(boards, viewer);
+  if (visible.length === 0) return viewer ? { kind: "nothing" } : { kind: "signIn" };
   const home = homeBoard(boards, viewer, start);
-  if (!home) return viewer ? { kind: "nothing" } : { kind: "signIn" };
-  if (boardId === null) return { kind: "board", board: home };
+  if (boardId === null) return { kind: "board", board: home ?? visible[0] };
   const board = visible.find((b) => b.id === boardId);
   if (!board) return { kind: "notFound" };
   return board === home ? { kind: "home" } : { kind: "board", board };
@@ -189,7 +194,8 @@ export type NavPages = {
   // Monitor, which anyone else would only be bounced from.
   admin: boolean;
 };
-// A member with My board (#643) finds it after the site's boards.
+// A member with My board (#643) finds it after the site's boards, at `/` when
+// it's the one they start on (#1219).
 // `mediaCards`: who the Media page's cards are for (#1202), which the public
 // config carries.
 export function navPages(source: CardSource, viewer: Viewing | null, access: Access, start: string | null = null, mine = false): NavPages {
@@ -199,7 +205,7 @@ export function navPages(source: CardSource, viewer: Viewing | null, access: Acc
       // Less a board with nothing on it for them; never their home, which
       // `/` opens.
       ...navBoards(source.boards, viewer, startWorthOpening(source, access, start)).filter((n) => n.href === "/" || !empty.has(n.id)),
-      ...(mine ? [{ id: MY_BOARD_ID, name: MY_BOARD_NAME, href: MY_BOARD_HREF, icon: "", only: true }] : []),
+      ...(mine ? [{ id: MY_BOARD_ID, name: MY_BOARD_NAME, href: start === MY_BOARD_ID ? "/" : MY_BOARD_HREF, icon: "", only: true }] : []),
     ],
     weather: source.settings.weather.enabled,
     status: source.settings.statusChecks,

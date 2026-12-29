@@ -11,6 +11,7 @@ import ApiTokens from "@/components/admin/ApiTokens";
 import ProfileCard, { NAME_OFFLINE } from "@/components/account/ProfileCard";
 import { UNSAVED_WORDS } from "@/components/site-bar/Unsaved";
 import { buttonClasses } from "@/lib/buttons";
+import { MY_BOARD_ID, MY_BOARD_NAME } from "@/lib/my-board-ids";
 import { signOut } from "@/lib/sign-out";
 import { secondFactorSummary } from "@/lib/sign-in-summary";
 import { keepsOwnPrefs, waitsForSignIn } from "@/lib/account-prefs-client";
@@ -141,7 +142,7 @@ function Account({ account, ownHere: ownAtFirst = false, ownMark, section: asked
   // Which sections have a change that hasn't reached the account (#1043):
   // the list says so beside each, as the badge can't say where.
   const notSaved = unsavedSections(sync);
-  const saveLine = useSaveLine((id) => boards.find((b) => b.id === id)?.name);
+  const saveLine = useSaveLine((id) => (id === MY_BOARD_ID ? MY_BOARD_NAME : boards.find((b) => b.id === id)?.name));
 
   const lookLine = useLookLine(theme.packs);
 
