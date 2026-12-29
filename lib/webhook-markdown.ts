@@ -178,12 +178,14 @@ const size = (s: string) => Array.from(s).length;
 // again) and dropped once too short to be worth reading; then the facts, a
 // line at a time from the end, saying how many went. `render` puts the body
 // together from what is left, so nothing is cut through the middle of a
-// link or a tag. Shared by every renderer with a cap (#534).
+// link or a tag. Shared by every renderer with a cap (#534). `onCut` hears
+// that a fact went.
 export function fitReport(
   parts: { facts: string[]; message: string },
   render: (facts: string[], message: string) => string,
   max: number,
-  measure: (s: string) => number = size
+  measure: (s: string) => number = size,
+  onCut?: () => void
 ): string {
   let { facts, message } = parts;
   const body = () => render(facts, message);
@@ -195,6 +197,7 @@ export function fitReport(
   for (let kept = all.length - 1; kept >= 0 && measure(body()) > max; kept--) {
     facts = [...all.slice(0, kept), `…and ${all.length - kept} more`];
   }
+  if (facts !== all) onCut?.();
   return body();
 }
 
@@ -283,7 +286,8 @@ export function buildNotificationMarkdown(
     (facts, message) =>
       [head, block(facts), message ? quote(label, message) : "", link, page, footer].filter(Boolean).join("\n\n"),
     m.max ?? MARKDOWN_MAX,
-    m.size
+    m.size,
+    ctx.onCut
   );
 }
 

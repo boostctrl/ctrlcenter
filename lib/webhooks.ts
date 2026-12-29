@@ -178,6 +178,10 @@ export type NotificationContext = {
   timeFormat: TimeFormat;
   siteTitle: string;
   options?: ReportOptions;
+  // Called when a service's cap leaves some of the facts out, which is how
+  // what a channel missed finds what one message holds (#1364). Only for a
+  // message built to measure: never kept with one.
+  onCut?: () => void;
 };
 
 // The report options out of the webhooks settings (#347): the four keys the
@@ -1453,12 +1457,28 @@ const HELD_ROWS = 24;
 
 // Why they come as one, and when a row's event was, for a summary whose
 // events may be a day old.
-type HeldWords = { event: string; title: (n: number) => string; when?: (first: WebhookNotification) => string | undefined };
+// `every`: it names all of them, however long that makes it.
+type HeldWords = { event: string; title: (n: number) => string; every?: boolean; when?: (first: WebhookNotification) => string | undefined };
 const QUIET: HeldWords = { event: "Quiet hours", title: (n) => `${n} updates during quiet hours` };
 
-// What a channel couldn't take when it was sent, as one (#1364).
+// What a channel couldn't take when it was sent, as one (#1364). Each of
+// them is taken for told once it goes, so it names them all: how many go in
+// one is for its sender to see to (namesEach, and the channel's own cap).
 export const mergeLate = (groups: DigestGroup[], when: HeldWords["when"]): WebhookNotification =>
-  mergeHeld(groups, 0, { event: "Sent late", title: (n) => `${n} updates that couldn't be sent earlier`, when });
+  mergeHeld(groups, 0, { event: "Sent late", title: (n) => `${n} updates that couldn't be sent earlier`, every: true, when });
+
+// Whether such a message has a row for each of these, and room on a burst's
+// for each of its items.
+export const namesEach = (groups: readonly DigestGroup[]): boolean =>
+  groups.reduce((n, g) => n + (mergeDigest(g).held?.parts.length ?? 1), 0) <= HELD_ROWS &&
+  groups.every((g) => g.events === 1 || g.items.length + g.dropped <= FACT_LINES);
+
+// What an alert about several problems found, a line each: its headline
+// names the first and counts the rest.
+const problemLines = (made: ReportSheet | undefined): string =>
+  made && !made.summary.endsWith(made.headline.slice(1))
+    ? made.facts.map((f) => (f.value.includes("\n") ? f.value : `${f.label}: ${f.value}`)).join("\n")
+    : "";
 
 // Fold what a channel held through its quiet hours into the one notification
 // it gets when they end: a count over a row per event — whose it was and how
@@ -1487,12 +1507,13 @@ export function mergeHeld(groups: DigestGroup[], past = 0, words = QUIET): Webho
     // A relayed event by its summary over its list; an alert by what
     // happened, its subject being the row's label already.
     const head = r?.summary ?? made?.headline ?? s.title;
-    const rest = r?.facts.find((f) => nouns.has(f.label))?.value ?? r?.chips?.join(" · ") ?? "";
+    const rest = r?.facts.find((f) => nouns.has(f.label))?.value ?? r?.chips?.join(" · ") ?? (words.every ? problemLines(made) : "");
     const about = r ?? made;
     const link = about?.link?.url ?? s.url;
+    const value = rest && rest !== head ? `${head}\n${rest}` : head;
     return {
       label: clamp(about ? `${about.app} · ${about.event}` : "Notification", MAX_LABEL) + (when ? ` · ${when}` : ""),
-      value: clamp(rest && rest !== head ? `${head}\n${rest}` : head, MAX_FACT),
+      value: words.every ? value : clamp(value, MAX_FACT),
       // One line can be a link; a row with its list under it is not.
       ...(link && !(rest && rest !== head) ? { href: link } : {}),
     };
@@ -1503,13 +1524,12 @@ export function mergeHeld(groups: DigestGroup[], past = 0, words = QUIET): Webho
     return LEVEL_RANK[l] > LEVEL_RANK[worst] ? l : worst;
   }, "info");
   const title = words.title(n);
+  const titles = subs.map((s) => s.title);
   return {
     title,
-    body: lineList(
-      subs.map((s) => s.title),
-      n,
-      BODY_LINES
-    ),
+    body: words.every
+      ? [...titles.slice(0, HELD_ROWS), ...(n > rows.length ? [`and ${n - Math.min(subs.length, HELD_ROWS)} more`] : [])].join("\n")
+      : lineList(titles, n, BODY_LINES),
     sheet: {
       app: "CtrlCenter",
       event: words.event,

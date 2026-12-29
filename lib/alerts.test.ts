@@ -2257,6 +2257,107 @@ describe("trying failed deliveries again (#565)", () => {
       expect(outcome).toMatchObject({ One: "sent", Two: "sent", "Odd event": "dropped" });
     });
 
+    // What reached the channel since `from`, a message each, as its text.
+    const said = (from: number) =>
+      fetchMock.mock.calls.slice(from).map((c) => {
+        const body = String(c[1].body);
+        return body.startsWith("{") ? body : new URLSearchParams(body).get("message") ?? decodeURIComponent(body);
+      });
+
+    // The review of #1364: Pushover had room for nine of twelve, and a channel
+    // with Full report off named eight. All were settled as sent.
+    describe("names each of them, in as many messages as that takes", () => {
+      const names = Array.from({ length: 30 }, (_, i) => `Item${String(i + 1).padStart(2, "0")}`);
+      const found = (text: string) => names.filter((n) => text.includes(`${n} went wrong`));
+      const fill = async (cfg: ReturnType<typeof config>) => {
+        for (const n of names) await sendNotification(cfg, { title: `${n} went wrong on the second shelf` });
+      };
+      const token = { token: "T", chatId: "1", userKey: "U" };
+      const channels = [
+        { format: "discord" },
+        { format: "slack" },
+        { format: "ntfy" },
+        { type: "telegram", ...token },
+        { type: "gotify", ...token },
+        { type: "pushover", ...token },
+      ];
+      const every = [...channels.flatMap((c) => [c, { ...c, rich: false }]), { type: "apprise" }];
+
+      it.each(every.map((c) => [JSON.stringify({ ...c, token: undefined, chatId: undefined, userKey: undefined }), c] as const))("%s", async (_, over) => {
+        const cfg = config(over);
+        await fill(cfg);
+        fetchMock.mockImplementation(async () => new Response(null, { status: 200 }));
+        const from = fetchMock.mock.calls.length;
+        at(5);
+        await round(cfg);
+        const messages = said(from);
+        expect(messages.flatMap(found)).toEqual(names);
+        expect(messages.length).toBeLessThan(8);
+        for (const m of messages) expect(m).not.toMatch(/\d+ more/);
+        expect(await pendingDeliveries()).toEqual([]);
+      });
+
+      it("an email", async () => {
+        const cfg = config({ type: "email", smtp: { host: "mail.test", from: "a@test", to: "b@test" } });
+        sendMailMock.mockReset().mockRejectedValue(Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNECTION" }));
+        await fill(cfg);
+        sendMailMock.mockClear().mockResolvedValue({});
+        at(5);
+        await round(cfg);
+        const mails = sendMailMock.mock.calls.map((c) => c[0].text as string);
+        expect(mails.flatMap(found)).toEqual(names);
+        expect(mails).toHaveLength(2);
+      });
+    });
+
+    it("keeps what goes in the next message until that one is taken", async () => {
+      const cfg = config({ type: "pushover", token: "T", userKey: "U", rich: false });
+      const names = Array.from({ length: 30 }, (_, i) => `Item ${i + 1} went wrong on the second shelf`);
+      for (const title of names) await sendNotification(cfg, { title });
+      const from = fetchMock.mock.calls.length;
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 200 }));
+      at(5);
+      await round(cfg);
+      const [first, second] = said(from);
+      expect(said(from)).toHaveLength(2);
+      const inFirst = names.filter((n) => first.includes(n));
+      expect(second).toContain(names[inFirst.length]);
+      expect((await pendingDeliveries()).map((p) => p.title)).toEqual(names.slice(inFirst.length));
+    });
+
+    it("says each thing an alert about several found", async () => {
+      const cfg = config({ format: "discord" });
+      await down("a", cfg);
+      const facts = [{ label: "Problems", value: "pool one is DEGRADED\npool two is FAULTED\npool six is OFFLINE" }];
+      const event: AlertEvent = {
+        id: "nas|pool|",
+        type: "warning",
+        detail: "pool one is DEGRADED; pool two is FAULTED; pool six is OFFLINE",
+        headline: "pool one is DEGRADED and 2 more",
+        facts,
+      };
+      await dispatchAlerts(cfg, [{ event, subject: { kind: "integration", id: "nas", name: "NAS", url: "" } }], Date.now(), site);
+      answer(204);
+      at(5);
+      await round(cfg);
+      expect(embeds().at(-1)!.fields![1].value).toBe("Pool one is DEGRADED and 2 more\npool one is DEGRADED\npool two is FAULTED\npool six is OFFLINE");
+    });
+
+    it("sends alone only what was in the message that's refused", async () => {
+      const cfg = config({ type: "pushover", token: "T", userKey: "U", rich: false });
+      const names = Array.from({ length: 30 }, (_, i) => `Item ${i + 1} went wrong on the second shelf`);
+      for (const title of names) await sendNotification(cfg, { title });
+      const from = fetchMock.mock.calls.length;
+      fetchMock.mockImplementation(async (_url: string, init: RequestInit) => new Response(null, { status: String(init.body).includes("Item+2+") ? 400 : 200 }));
+      at(5);
+      await round(cfg);
+      const alone = said(from).filter((m) => !m.includes("\n"));
+      expect(alone.length).toBeGreaterThan(3);
+      expect(alone.length).toBeLessThan(names.length);
+      expect(alone).toEqual(names.slice(0, alone.length));
+      expect((await pendingDeliveries()).map((p) => p.title)).toEqual([names[1]]);
+    });
+
     it("leaves out what its quiet hours hold", async () => {
       const cfg = config({ format: "discord", quiet: { enabled: true, start: "15:04", end: "16:00", hold: ["outages"] } });
       await down("a", cfg);

@@ -23,6 +23,7 @@ import { formatInZone, normalizeIntlSpaces, timeOpts, type TimeFormat } from "./
 import {
   POSTER_HOSTS,
   mergeLate,
+  namesEach,
   reportOptions,
   type NotificationContext,
   type ReportFact,
@@ -370,10 +371,12 @@ const DISCORD_MAX_CONTENT = 2000;
 
 // `s` cut to at most `max` characters as the chat APIs count them (Unicode
 // code points, so a surrogate pair is never split), ending in an ellipsis
-// that fits inside the cap.
-function clipChars(s: string, max: number): string {
+// that fits inside the cap. `onCut` hears that it was.
+function clipChars(s: string, max: number, onCut?: () => void): string {
   const chars = Array.from(s);
-  return chars.length > max ? `${chars.slice(0, Math.max(max - 1, 0)).join("")}…` : s;
+  if (chars.length <= max) return s;
+  onCut?.();
+  return `${chars.slice(0, Math.max(max - 1, 0)).join("")}…`;
 }
 
 // Discord's payload for `words` and an optional `link`, shared by the uptime
@@ -382,24 +385,26 @@ function clipChars(s: string, max: number): string {
 // comment, or in a service's name, rang the admin's whole channel. Past the
 // cap the words are cut and the link kept whole, as Telegram's are (#425);
 // only a link too long to leave any room is cut with them.
-function discordPayload(words: string, link: string) {
+function discordPayload(words: string, link: string, onCut?: () => void) {
   const room = DISCORD_MAX_CONTENT - (link ? Array.from(link).length + 1 : 0);
   const content =
     link && room > 0
-      ? [clipChars(words, room), link].filter(Boolean).join("\n")
-      : clipChars([words, link].filter(Boolean).join("\n"), DISCORD_MAX_CONTENT);
+      ? [clipChars(words, room, onCut), link].filter(Boolean).join("\n")
+      : clipChars([words, link].filter(Boolean).join("\n"), DISCORD_MAX_CONTENT, onCut);
   return { content, allowed_mentions: { parse: [] } };
 }
 
 // Shape a notification into a request for the chosen channel — the counterpart
 // to buildAlertRequest for events that aren't uptime transitions. Reuses each
 // channel's body/header conventions so inbound events read like every other
-// alert. Pure (no IO), so it's unit-tested directly.
+// alert. Pure (no IO), so it's unit-tested directly. `onCut` hears that the
+// channel's cap left some of it out (#1364).
 export function buildNotificationRequest(
   type: AlertType,
   webhookUrl: string,
   c: NotificationContent,
-  urgency: Urgency = "info"
+  urgency: Urgency = "info",
+  onCut?: () => void
 ): AlertRequest {
   const detail = [c.body?.trim(), c.url?.trim()].filter(Boolean).join("\n");
   const text = [c.title, detail].filter(Boolean).join("\n");
@@ -410,7 +415,7 @@ export function buildNotificationRequest(
       // it reads as written: no "[label](url)" masking a link (#622).
       return jsonReq(
         webhookUrl,
-        discordPayload(escapeMarkdown([c.title, c.body?.trim()].filter(Boolean).join("\n")), c.url?.trim() ?? "")
+        discordPayload(escapeMarkdown([c.title, c.body?.trim()].filter(Boolean).join("\n")), c.url?.trim() ?? "", onCut)
       );
     case "slack":
       // Slack reads <…> as a link or a command — "<!channel>" pages everyone
@@ -422,6 +427,8 @@ export function buildNotificationRequest(
       // The title as a header fetch will take (see buildAlertRequest), and
       // an optional link in the Click header ntfy honors, encoded the same.
       const click = headerUrl(c.url?.trim());
+      // Not cut, but past this it arrives as a file.
+      if (bytes(detail) > NTFY_MAX_BYTES) onCut?.();
       return {
         url: webhookUrl,
         init: {
@@ -546,8 +553,9 @@ const TELEGRAM_MAX_TEXT = 4096;
 // `s` cut to at most `max` UTF-16 units, as Telegram counts, ending in an
 // ellipsis. The cut steps back off a high surrogate so an emoji is never
 // split in two (#433); clipChars is the same cut counted in characters.
-function clipUnits(s: string, max: number): string {
+function clipUnits(s: string, max: number, onCut?: () => void): string {
   if (s.length <= max) return s;
+  onCut?.();
   let end = Math.max(max - 1, 0);
   const last = s.charCodeAt(end - 1);
   if (last >= 0xd800 && last <= 0xdbff) end -= 1;
@@ -560,11 +568,11 @@ function clipUnits(s: string, max: number): string {
 // be cut to a fixed 3,500 units with the link appended after, and a link
 // near the 2,048-unit bound a relayed one may reach carried the message past
 // the cap. Only a link too long to leave any room is cut with the words.
-function telegramText(words: string, link: string): string {
+function telegramText(words: string, link: string, onCut?: () => void): string {
   const room = TELEGRAM_MAX_TEXT - (link ? link.length + 1 : 0);
   return link && room > 0
-    ? [clipUnits(words, room), link].filter(Boolean).join("\n")
-    : clipUnits([words, link].filter(Boolean).join("\n"), TELEGRAM_MAX_TEXT);
+    ? [clipUnits(words, room, onCut), link].filter(Boolean).join("\n")
+    : clipUnits([words, link].filter(Boolean).join("\n"), TELEGRAM_MAX_TEXT, onCut);
 }
 
 const withLink = (s: string, url?: string) => (url ? `${s}\n${url}` : s);
@@ -575,14 +583,14 @@ type ServiceChannel = Pick<AlertChannel, "url" | "token" | "chatId" | "userKey">
 };
 
 // Shape a message into the request one of the native services expects (#291).
-// Pure, so each service's payload is unit-tested.
-export function buildServiceRequest(ch: ServiceChannel, m: PlainMessage): AlertRequest {
+// Pure, so each service's payload is unit-tested. `onCut` as above.
+export function buildServiceRequest(ch: ServiceChannel, m: PlainMessage, onCut?: () => void): AlertRequest {
   switch (ch.type) {
     case "telegram":
       // Plain text: no parse_mode, so names with * or _ need no escaping.
       return jsonReq(`https://api.telegram.org/bot${ch.token.trim()}/sendMessage`, {
         chat_id: ch.chatId.trim(),
-        text: telegramText(m.text, m.url ?? ""),
+        text: telegramText(m.text, m.url ?? "", onCut),
         disable_web_page_preview: true,
       });
     case "gotify":
@@ -593,7 +601,7 @@ export function buildServiceRequest(ch: ServiceChannel, m: PlainMessage): AlertR
           headers: { "Content-Type": "application/json", "X-Gotify-Key": ch.token.trim() },
           body: JSON.stringify({
             title: m.title,
-            message: withLink(clipChars(m.body, MAX_TEXT), m.url),
+            message: withLink(clipChars(m.body, MAX_TEXT, onCut), m.url),
             priority: m.level === "down" ? 8 : m.level === "warning" ? 6 : 5,
           }),
         },
@@ -606,7 +614,7 @@ export function buildServiceRequest(ch: ServiceChannel, m: PlainMessage): AlertR
         token: ch.token.trim(),
         user: ch.userKey.trim(),
         title: clipChars(m.title, 250),
-        message: clipChars(m.body, 1024),
+        message: clipChars(m.body, 1024, onCut),
         priority: m.level === "down" ? "1" : "0",
       });
       if (m.url && /^https?:\/\//i.test(m.url)) form.set("url", m.url.slice(0, 512));
@@ -819,11 +827,13 @@ function reportOf(out: Outgoing): { content: NotificationContent; ctx: Notificat
 
 // The HTTP request for one channel and one message (every type but email,
 // which deliver() sends over SMTP). `image` is the poster deliver() fetched
-// for a Pushover channel.
-function requestFor(ch: AlertChannel, out: Outgoing, image?: PosterImage): AlertRequest {
+// for a Pushover channel; `onCut` hears that the channel's cap left some of
+// a notification out.
+function requestFor(ch: AlertChannel, out: Outgoing, image?: PosterImage, onCut?: () => void): AlertRequest {
   if (ch.type === "email") throw new Error("an email channel sends over SMTP");
   if (sendsReports(ch)) {
-    const { content, ctx, urgency } = reportOf(out);
+    const { content, urgency, ...of } = reportOf(out);
+    const ctx = onCut ? { ...of.ctx, onCut } : of.ctx;
     return ch.type === "apprise"
       ? buildAppriseRequest(ch.url, appriseNotification(content, ctx, { tmdbLink: ch.tmdbLink }))
       : buildReportRequest(ch, content, ctx, urgency, image);
@@ -833,14 +843,15 @@ function requestFor(ch: AlertChannel, out: Outgoing, image?: PosterImage): Alert
       const url = ch.url.trim();
       return out.kind === "alert"
         ? buildAlertRequest(ch.format, url, out.event, out.subject, out.at)
-        : buildNotificationRequest(ch.format, url, out.content, out.urgency);
+        : buildNotificationRequest(ch.format, url, out.content, out.urgency, onCut);
     }
     case "telegram":
     case "gotify":
     case "pushover":
       return buildServiceRequest(
         { ...ch, type: ch.type },
-        out.kind === "alert" ? plainAlert(out.event, out.subject) : plainNotification(out.content, out.urgency)
+        out.kind === "alert" ? plainAlert(out.event, out.subject) : plainNotification(out.content, out.urgency),
+        onCut
       );
     case "apprise":
       throw new Error("an Apprise channel always sends the report");
@@ -1364,9 +1375,10 @@ export async function countStops(intervalMinutes: number, now = Date.now()): Pro
 
 // What a channel missed, as one message (#1364) rather than up to twenty in
 // a minute: the summary quiet hours make of what they hold, each row with
-// when it happened, and as urgent as the most urgent in it.
+// when it happened, and as urgent as the most urgent in it. `whole`: the
+// channel's message says every one of them, going by the message itself.
 const URGENCIES: readonly Urgency[] = ["up", "info", "warning", "down"];
-function together(outs: Outgoing[], now: number): Outgoing {
+function together(ch: AlertChannel, outs: Outgoing[], now: number): { out: Outgoing; whole: boolean } {
   const parts = outs.map(reportOf);
   const { timeZone, timeFormat, siteTitle } = parts[parts.length - 1].ctx;
   const time = timeOpts(timeFormat);
@@ -1380,15 +1392,20 @@ function together(outs: Outgoing[], now: number): Outgoing {
       return [[content, words(ctx.at, words(ctx.at, day) === words(now, day) ? time : { ...day, ...time })] as const];
     })
   );
-  const content = mergeLate(likeTogether(parts.map((p) => p.content)), (first) => when.get(first));
+  const groups = likeTogether(parts.map((p) => p.content));
+  const content = mergeLate(groups, (first) => when.get(first));
   // Like events alone make a report of their own, which takes its options.
   const options = content.report && parts.find((p) => p.content.report)?.ctx.options;
-  return {
+  const out: Outgoing = {
     kind: "notification",
     content,
     ctx: { at: now, timeZone, timeFormat, siteTitle, ...(options ? { options } : {}) },
     urgency: URGENCIES[Math.max(...parts.map((p) => URGENCIES.indexOf(p.urgency)))],
   };
+  let whole = namesEach(groups);
+  // An email has no cap.
+  if (whole && ch.type !== "email") requestFor(ch, out, undefined, () => void (whole = false));
+  return { out, whole };
 }
 
 // Not to a webhook that takes JSON: what reads it is somebody's program,
@@ -1399,8 +1416,9 @@ const takesSummaries = (ch: AlertChannel): boolean => ch.type !== "webhook" || c
 // one-minute tick: each channel's oldest first, once the status-check
 // interval has passed since its last try, for up to an hour from when it was
 // first meant to go out. A channel's queue waits behind its oldest, so they
-// keep their order, and goes with it as one message (#1364). A channel
-// removed or switched off meanwhile takes its queue with it. Never throws.
+// keep their order, and goes with it as one message (#1364), or as few as
+// have room for each of them. A channel removed or switched off meanwhile
+// takes its queue with it. Never throws.
 let retrying = false;
 export async function retryDeliveries(
   config: AlertConfig,
@@ -1571,10 +1589,19 @@ export async function retryDeliveries(
     };
     const keptDue = (p: Pending | undefined): p is Pending => !!p?.kept && !!p.due && (p.out.kind !== "alert" || config.enabled);
 
-    // Everything the channel can be sent now, as one message (#1364). False
-    // when that's one or none, or when the message is refused, which may be
-    // over one thing in it: each then goes alone, below. So does one that has
-    // failed while others got through, before it's given up on.
+    // As many, from the oldest, as one message to the channel says in full.
+    const fitting = (ch: AlertChannel, waiting: [string, Pending][]): [string, Pending][] => {
+      let n = 1;
+      while (n < waiting.length && together(ch, waiting.slice(0, n + 1).map(([, p]) => p.out), now).whole) n++;
+      return waiting.slice(0, n);
+    };
+
+    // Everything the channel can be sent now, as one message (#1364), or as
+    // few as name them all: what's settled as sent was in one. When one is
+    // refused, which may be over one thing in it, each in it goes alone. So
+    // does one that has failed while others got through, before it's given up
+    // on, after the rest. What the channel can't take ends the round. False
+    // when there's one to send or none.
     const tryTogether = async (ch: AlertChannel): Promise<boolean> => {
       if (!takesSummaries(ch)) return false;
       const ready = new Set<string>();
@@ -1589,27 +1616,49 @@ export async function retryDeliveries(
         if (ready.size === 0 && notYet(p)) break;
         ready.add(key);
       }
+      const alone = new Set<string>();
       for (const [key] of keptOf(ch.id)) {
         const p = pendingBook().get(key);
-        if (keptDue(p) && (p.strikes ?? 0) < KEPT_TRIES - 1 && !(await setAside(ch, key, p))) ready.add(key);
+        if (!keptDue(p) || (await setAside(ch, key, p))) continue;
+        ready.add(key);
+        if ((p.strikes ?? 0) >= KEPT_TRIES - 1) alone.add(key);
       }
-      const batch = [...pendingBook()].filter(([key]) => ready.has(key)).sort(([, a], [, b]) => a.firstAt - b.firstAt);
-      if (batch.length < 2) return false;
-      const kept = batch.filter(([, p]) => p.kept);
-      tryingKept(kept);
-      const result = await deliver(ch, together(batch.map(([, p]) => p.out), now), batch[0][1].label);
-      if (result.refused) {
-        const book = pendingBook();
-        for (const [key, p] of kept) {
-          const held = book.get(key);
-          if (held) book.set(key, { ...held, due: held.due ?? p.due, tries: p.tries });
+      if (ready.size < 2) return false;
+      const order = [...pendingBook()]
+        .filter(([key]) => ready.has(key))
+        .sort(([x, a], [y, b]) => Number(alone.has(x)) - Number(alone.has(y)) || a.firstAt - b.firstAt)
+        .map(([key]) => key);
+      for (;;) {
+        // As they stand by now: one may have changed, or gone, meanwhile.
+        const waiting = order.flatMap((key): [string, Pending][] => {
+          const p = ready.has(key) ? pendingBook().get(key) : undefined;
+          return p ? [[key, p]] : [];
+        });
+        if (waiting.length === 0) return true;
+        const batch = alone.has(waiting[0][0]) ? waiting.slice(0, 1) : fitting(ch, waiting.filter(([key]) => !alone.has(key)));
+        const { label, out } = batch[0][1];
+        const kept = batch.filter(([, p]) => p.kept);
+        tryingKept(kept);
+        const result = await deliver(ch, batch.length > 1 ? together(ch, batch.map(([, p]) => p.out), now).out : out, label);
+        if (result.refused && batch.length > 1) {
+          const book = pendingBook();
+          for (const [key, p] of kept) {
+            const held = book.get(key);
+            if (held) book.set(key, { ...held, due: held.due ?? p.due, tries: p.tries });
+          }
+          writeBook("deliveries", book);
+          log.warn("alert summary refused by its channel; trying each alone", { channel: label, reason: result.detail });
+          for (const [key] of batch) alone.add(key);
+          continue;
         }
-        writeBook("deliveries", book);
-        log.warn("alert summary refused by its channel; trying each alone", { channel: batch[0][1].label, reason: result.detail });
-        return false;
+        let more = result.ok || result.refused === true;
+        for (const [key, p] of batch) {
+          ready.delete(key);
+          if (p.kept) await settleKept(key, p, result, batch.length - 1);
+          else if (!(await settleQueued(key, p, result, batch.length - 1))) more = false;
+        }
+        if (!more) return true;
       }
-      for (const [key, p] of batch) await (p.kept ? settleKept : settleQueued)(key, p, result, batch.length - 1);
-      return true;
     };
 
     // What's kept for a channel, one try each when it's due, oldest first.

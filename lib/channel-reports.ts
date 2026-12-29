@@ -33,10 +33,12 @@ function clip(s: string, max: number): string {
 }
 
 // A fact's value, a line each, kept under `max` characters by whole lines:
-// a line is never cut through a link, and the count of what went says so.
-function clipLines(lines: string[], max: number): string {
+// a line is never cut through a link, and the count of what went says so,
+// as `onCut` hears.
+function clipLines(lines: string[], max: number, onCut?: () => void): string {
   const whole = lines.join("\n");
   if (chars(whole) <= max) return whole;
+  onCut?.();
   for (let kept = lines.length - 1; kept >= 1; kept--) {
     const cut = [...lines.slice(0, kept), `…and ${lines.length - kept} more`].join("\n");
     if (chars(cut) <= max) return cut;
@@ -84,13 +86,14 @@ export function discordReport(c: WebhookNotification, ctx: NotificationContext):
   const author = clip(bandOf(r), DISCORD.author);
   const title = clip(escapeMarkdown(r.headline), DISCORD.title);
   const footer = clip(footerOf(c, ctx), DISCORD.footer);
-  let fields = shownFacts(r, o)
+  const facts = shownFacts(r, o);
+  let fields = facts
     .slice(0, DISCORD.fields)
     .map((f) => {
       const lines = valueLines(f);
       return {
         name: clip(escapeMarkdown(f.label), DISCORD.name),
-        value: clipLines(lines.map((l) => factValue(f, l)), DISCORD.value),
+        value: clipLines(lines.map((l) => factValue(f, l)), DISCORD.value, ctx.onCut),
         inline: lines.length === 1 && chars(lines[0]) <= INLINE_MAX,
       };
     });
@@ -99,6 +102,7 @@ export function discordReport(c: WebhookNotification, ctx: NotificationContext):
   const fixed = chars(author) + chars(title) + chars(description) + chars(footer);
   const total = () => fixed + fields.reduce((n, f) => n + chars(f.name) + chars(f.value), 0);
   while (fields.length && total() > DISCORD.total) fields = fields.slice(0, -1);
+  if (fields.length < facts.length) ctx.onCut?.();
   return {
     embeds: [
       {
@@ -171,11 +175,13 @@ export function slackReport(c: WebhookNotification, ctx: NotificationContext): R
       ...(poster ? { accessory: { type: "image", image_url: poster, alt_text: clip(r.image?.alt || "Poster", SLACK.alt) } } : {}),
     });
   }
-  const fields = shownFacts(r, o)
+  const facts = shownFacts(r, o);
+  if (facts.length > SLACK.fields * SLACK_FACT_SECTIONS) ctx.onCut?.();
+  const fields = facts
     .slice(0, SLACK.fields * SLACK_FACT_SECTIONS)
     .map((f) => {
       const label = `*${slackText(clip(f.label, 200))}*`;
-      return mrkdwn(`${label}\n${clipLines(valueLines(f).map((l) => slackValue(f, l)), SLACK.field - chars(label) - 1)}`);
+      return mrkdwn(`${label}\n${clipLines(valueLines(f).map((l) => slackValue(f, l)), SLACK.field - chars(label) - 1, ctx.onCut)}`);
     });
   for (let i = 0; i < fields.length; i += SLACK.fields) {
     blocks.push({ type: "section", fields: fields.slice(i, i + SLACK.fields) });
@@ -261,7 +267,8 @@ function reportHtml(c: WebhookNotification, ctx: NotificationContext, h: Html): 
         .filter(Boolean)
         .join("\n\n"),
     h.max,
-    h.measure
+    h.measure,
+    ctx.onCut
   );
 }
 

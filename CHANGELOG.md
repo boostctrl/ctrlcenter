@@ -40,7 +40,7 @@ what you changed under Permissions doesn't carry back.
 - **Emby and Audiobookshelf tiles say what's playing** (#1177) to those who get that on Plex, Jellyfin and Tautulli: the titles, never who's watching or listening. An admin's card says it too.
 - **An Unraid read over plain http is flagged** (#1357) on the Security checklist and the Overview, as a TrueNAS is: its API key crosses your network readable.
 - **The deck's *Downloads* shows its last hour** (#1357) for every download client, as its other totals do. It did with qBittorrent alone.
-- **What an alert channel missed goes out as one message** (#1364) once it works again, a line each with when it happened. A single alert still goes as itself, and a Generic JSON webhook still gets each alone.
+- **What an alert channel missed goes out as one message** (#1364) once it works again, or as few as hold it all, a line each with when it happened. A single alert still goes as itself, and a Generic JSON webhook still gets each alone.
 - **What needs a look comes first** (#1398): an errored or stalled torrent on qBittorrent's page, where a phone now shows the list above the charts, and a stuck download on Sonarr's and Radarr's.
 - **Choosing a role or group shows what it would give someone, and waits for a Save** (#1195): choosing Admin to see what they'd see used to make them one at once.
 - **Empty boards are easier to spot** (#1343): an admin's menu marks them, and those only admins see. A wall screen says so in the middle, an ambient one under the date, and a new My board says what goes on it.

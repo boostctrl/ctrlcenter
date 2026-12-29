@@ -1074,10 +1074,10 @@ export function Alerts() {
           turning down while it takes others is dropped.
         </P>
         <P>
-          Several that waited go out as one message, a line each with when it
-          happened; a single one goes as itself. A webhook whose format is
-          Generic JSON still gets each alone, for the program that reads
-          them. A channel&apos;s alerts keep the order they happened in, so a
+          Several that waited go out as one message, or as few as the channel
+          has room for, a line each with when it happened; a single one goes as
+          itself. A webhook whose format is Generic JSON still gets each alone,
+          for the program that reads them. A channel&apos;s alerts keep the order they happened in, so a
           down alert is never overtaken by its recovery, and when the app is
           back before its down alert got through, the channel gets one note
           instead: &ldquo;Plex was down from 10:02 AM to 10:07 AM&rdquo;.
