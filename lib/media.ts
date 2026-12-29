@@ -9,7 +9,7 @@
 // route (app/api/media/poster) fetches only what a token stands for, from
 // the integration it came from, with that integration's key: the browser
 // never names a path, a server or an address.
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import type { Integration, MediaSettings, MediaSource } from "./schema";
 import { swrCache, type SwrLoader } from "./swr-cache";
 import { within } from "./within";
@@ -172,7 +172,7 @@ export const posterHref = (token: string) => `/api/media/poster/${token}`;
 // out, so a changed key or address reads afresh, and nothing read before a
 // library was left out is shown, or served as a poster, after.
 function readingKey(f: MediaFeed): string {
-  return createHash("sha256").update(`${f.id}\n${f.type}\n${f.url}\n${f.username}\n${f.password}\n${f.apiKey}\n${(f.leftOut ?? []).join("\n")}`).digest("hex");
+  return sealed(`${f.id}\n${f.type}\n${f.url}\n${f.username}\n${f.password}\n${f.apiKey}\n${(f.leftOut ?? []).join("\n")}`, 64);
 }
 
 // What a feed lists, and how many more its cap left out (an *arr's).

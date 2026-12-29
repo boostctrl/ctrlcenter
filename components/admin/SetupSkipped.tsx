@@ -9,10 +9,12 @@ import { saveSettingsPatch } from "./settingsApi";
 // says Got it (#1400): pressed by mistake on a new home, only config.yaml
 // brought it back.
 const SKIPPED_KEY = "ctrlcenter:setup-skipped";
+// The steps as they're kept, which are the ones read back.
+const STEPS = ["0", "1", "2", "3", "4"];
 
 export function noteSkipped(step: number) {
   try {
-    window.localStorage.setItem(SKIPPED_KEY, String(step));
+    window.localStorage.setItem(SKIPPED_KEY, STEPS[step] ?? STEPS[0]);
   } catch {
     // Blocked storage: the Overview doesn't offer it.
   }
@@ -36,7 +38,7 @@ export default function SetupSkipped() {
     try {
       const kept = window.localStorage.getItem(SKIPPED_KEY);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of browser storage after mount
-      if (kept !== null) setStep(/^[0-4]$/.test(kept) ? Number(kept) : 0);
+      if (kept !== null) setStep(Math.max(0, STEPS.indexOf(kept)));
     } catch {
       // As above.
     }
