@@ -522,13 +522,15 @@ async function loadAttention(ctx: LoadContext): Promise<Loaded> {
   const cards = shownOf(ctx, "attention").filter((w) => levelShownTo(w.visibility, access.who));
   if (cards.length === 0) return {};
   const site = await getSiteConfig();
-  const integrations = attentionIntegrations(site, ctx.viewer ?? null, access);
+  // The page's apps don't say which integration they name.
+  const mine = new Set(ctx.apps.map((a) => a.id));
+  const { integrations, byApp } = attentionIntegrations(site, ctx.viewer ?? null, access, (await getFigureApps()).apps.filter((a) => mine.has(a.id)));
   const apps = ctx.settings.statusChecks ? monitoredApps(ctx.apps).map(({ id, name }) => ({ id, name })) : [];
   if (integrations.length === 0 && apps.length === 0) return {};
   // One that can't be worked out loses the card, not the board, as a tile's.
   const linesOf = (entries: MonitorEntry[], waiting: boolean): AttentionIntegrations | null => {
     try {
-      return { ...attentionLines(entries, { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" }), waiting };
+      return { ...attentionLines(entries, { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC", byApp }), waiting };
     } catch {
       return null;
     }

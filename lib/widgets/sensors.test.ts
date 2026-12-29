@@ -70,7 +70,10 @@ describe("sensorsView", () => {
     // Never read at all, since CtrlCenter started.
     const never = { ...read({ data: null, error: "Connection refused" }), readings: null };
     expect(sensorsView(card(), never, member)).toEqual({ rows: [], note: { says: "Can’t be read right now" } });
-    expect(sensorsView(card(), never, admin)).toEqual({ rows: [], note: { says: "Can’t read Home Assistant: Connection refused" } });
+    expect(sensorsView(card(), never, admin)).toEqual({
+      rows: [],
+      note: { says: "Can’t read Home Assistant: Connection refused", fix: { href: "/admin/integrations?edit=ha", label: "Open its settings" } },
+    });
     // By its own name, where there are two.
     const cabin = read({ error: "Connection refused", label: "Cabin by the lake" });
     expect(sensorsView(card(), cabin, admin)?.note?.says).toBe("Can’t read Cabin by the lake: Connection refused");

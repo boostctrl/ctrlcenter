@@ -134,20 +134,22 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
         <P>
           One list of what wants you, across your apps and integrations: a
           line each, with the worst of what&apos;s wrong and how much more
-          there is, or how long an app has been down. A service&apos;s own
-          alerts come first, such as a pool&apos;s or a drive&apos;s, then
-          what&apos;s down or broken, then an integration whose last reading is
+          there is, or how long an app has been down. A pool, a drive or
+          an alert a service calls critical comes first, then what&apos;s
+          down, then what&apos;s broken, then an integration whose last reading is
           all there is, then what&apos;s only worth a look. It&apos;s what{" "}
           <A href="/admin/integrations">Integrations</A> has in red or amber,
-          and your apps&apos; status checks. Press a line for its page, or for
-          its settings when it can&apos;t be read. It has 8 lines, and says how
+          and your apps&apos; status checks. Press a line for its page, for its
+          card on the Integrations page when it has none, or for its settings
+          when it can&apos;t be read. It has 8 lines, and says how
           many more there are; with nothing wrong it&apos;s one that says so.
         </P>
         <P>
           Only admins get it, until <strong>Who sees it</strong> in its
           settings says Members or Everyone. Each of them then sees the apps
-          they see on the Status page, and the integrations a board shows
-          them a tile of, in that tile&apos;s words, with no link. A
+          they see on the Status page, and the integrations whose tile a
+          board shows them, or whose figures are on an app&apos;s card of
+          theirs. It tells them no more than those do, with no link. A
           kiosk&apos;s <strong>Ambient view</strong> leaves the card out: the
           ring a Status card gives it says which apps are down.
         </P>

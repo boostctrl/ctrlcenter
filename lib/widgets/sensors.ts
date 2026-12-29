@@ -3,7 +3,7 @@
 // a tile share: a card costs Home Assistant nothing more. The reading has
 // every entity; what comes out of here has a name, and what it says, for each
 // one picked, and nothing of the rest, of the ids or of the address.
-import { INTEGRATIONS_PATH } from "../admin-nav";
+import { INTEGRATIONS_PATH, integrationSettings } from "../admin-nav";
 import { getMonitorSnapshot, type MonitorEntry } from "../monitor";
 import { MAX_SENSORS, type InstanceOf, type Integration } from "../schema";
 import { resolveIntegration } from "../services/resolve";
@@ -59,11 +59,8 @@ export function sensorsView(w: InstanceOf<"sensors">, read: SensorsRead | null, 
         : { says: "No Home Assistant is connected.", fix: { href: INTEGRATIONS_PATH, label: "Connect it" } }
     );
   const { entry, readings } = read;
-  if (!entry.configured)
-    return alone({
-      says: `${entry.label} ${entry.enabled ? "has no address yet" : "is turned off"}.`,
-      fix: { href: `${INTEGRATIONS_PATH}?edit=${encodeURIComponent(entry.id)}`, label: "Open its settings" },
-    });
+  const fix = { href: integrationSettings(entry.id), label: "Open its settings" };
+  if (!entry.configured) return alone({ says: `${entry.label} ${entry.enabled ? "has no address yet" : "is turned off"}.`, fix });
   const held = entry.data?.held;
   const wrong = troubleOf(read);
   const stands = readings !== null && held !== "recovery" && held !== "safe" && now - readings.at < CARRIED_MS;
@@ -79,7 +76,8 @@ export function sensorsView(w: InstanceOf<"sensors">, read: SensorsRead | null, 
       });
   if (wrong === null && stands) return rows.length > 0 ? { rows } : null;
   const says = admin && wrong ? wrong : held === "starting" || held === "stopping" ? "Home Assistant is restarting" : "Can’t be read right now";
-  return { rows, note: { says, ...(stands ? { from: readings.at } : {}) } };
+  // One that's starting, or in its safe mode, isn't put right here.
+  return { rows, note: { says, ...(stands ? { from: readings.at } : {}), ...(admin && wrong && !held ? { fix } : {}) } };
 }
 
 // The rows while they're read for the first time: their names, for as much of

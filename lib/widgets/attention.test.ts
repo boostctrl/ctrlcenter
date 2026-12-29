@@ -67,6 +67,15 @@ describe("attentionLines", () => {
     expect(line).toMatchObject({ level: "down", says: blinds.title, more: 4 + bare });
   });
 
+  it("puts a repair Home Assistant has in red after what can't be reached, and a pool before both", () => {
+    const blinds = { id: "b", domain: "automation", integration: "Automation", severity: "error", title: "Automation Morning blinds failed to set up", at: null, breaksIn: null };
+    const home = entry("homeassistant", { ...(SNAPSHOTS.homeassistant as object), repairs: [blinds], repairCounts: { red: 1, amber: 0 }, problems: [] });
+    const pool = entry("truenas", { ...(SNAPSHOTS.truenas as object), alerts: [{ level: "critical", message: "Pool tank is DEGRADED" }] });
+    const { lines } = told([home, cut, pool], asWho("admin"));
+    expect(lines.map((l) => [l.name, l.pressing])).toEqual([["truenas", true], ["plex", undefined], ["homeassistant", undefined]]);
+    expect(lines[2].says).toBe(blinds.title);
+  });
+
   it("puts one whose last reading is all there is after the red and before the amber", () => {
     const { lines } = told([entry("qbittorrent", torrents(1)), entry("jellyfin", { ...(SNAPSHOTS.jellyfin as object), streamCount: 0 }, "Timed out"), cut], asWho("admin"));
     expect(lines.map((l) => [l.level, l.name, l.says, l.more])).toEqual([
@@ -90,7 +99,7 @@ describe("attentionLines", () => {
     expect(where(entry("jellyfin", SNAPSHOTS.jellyfin, "Timed out"))).toBe("/admin/integrations?edit=jellyfin");
     expect(where(entry("qbittorrent", torrents(1)))).toBe("/admin/integrations/qbittorrent");
     const lite = everything.find((e) => SERVICE_META[e.type].lite && integrationTrouble(e, NOW).length > 0)!;
-    expect(where(lite)).toBe("/admin/integrations?show=problems");
+    expect(where(lite)).toBe(`/admin/integrations?show=problems&at=${lite.id}`);
   });
 
   it("marks a service's own alert, which goes ahead of an app that's down", () => {
@@ -137,6 +146,15 @@ describe("attentionLines", () => {
     ]);
     expect(told(amber, only("counts", "playing"))).toEqual({ lines: [], beyond: 0, of: 2 });
     expect(told(amber, asWho("visitor"))).toEqual({ lines: [], beyond: 0, of: 2 });
+  });
+
+  it("says of one they know by an app's dot alone what that dot does", () => {
+    const says = (e: MonitorEntry, access: Access) => attentionLines([e], { access, now: NOW, byApp: new Set([e.id]) }).lines.map((l) => `${l.level}: ${l.says}`);
+    expect(says(entry("sonarr", SNAPSHOTS.sonarr), asWho("member"))).toEqual(["down: Something needs fixing"]);
+    expect(says(entry("qbittorrent", torrents(2)), asWho("member"))).toEqual(["warn: 2 errored torrents"]);
+    expect(says(entry("sonarr", { ...(SNAPSHOTS.sonarr as object), health: [{ type: "warning", message: "No indexers available" }] }), asWho("member"))).toEqual(["warn: Worth a look"]);
+    expect(says(entry("qbittorrent", torrents(2)), asWho("visitor"))).toEqual([]);
+    expect(says(entry("plex", null, "HTTP 404"), asWho("visitor"))).toEqual(["down: Not available right now"]);
   });
 
   it("leaves out one that's turned off or not set up", () => {
@@ -233,6 +251,21 @@ describe("a Needs a look card on a board", () => {
     expect(new Set(getMonitorSnapshot.mock.calls.flatMap(([list]) => list.map((i: Integration) => i.id)))).toEqual(new Set(["sonarr", "qb"]));
     // Someone the lab is shared with sees its tile, so its line too.
     expect((await board("public", { account: { id: "alex", groups: [] }, isAdmin: false })).names).toEqual(["Shows", "Torrents", "Lab films"]);
+  });
+
+  // Two dots were amber on a member's board, and the card said nothing of them.
+  it("is about those whose figures an app of theirs has too, and no other app's", async () => {
+    const films = appItemSchema.parse({ id: "films", name: "Films", url: "https://films.example", monitor: false, integration: "lab-plex", figuresFor: "members" });
+    const nas = appItemSchema.parse({ id: "nas", name: "Files", url: "https://nas.example", monitor: false, integration: "nas" });
+    await config.replaceIntegrations(integrations);
+    for (const a of [app, films, nas]) await config.restoreApp(a, 9);
+    const apps = [app, films, nas];
+    // Vault's figures are an admin's, as they start.
+    expect((await board("public", sam, undefined, { apps })).names).toEqual(["Shows", "Torrents", "Lab films"]);
+    expect((await board("public", null, undefined, { apps })).names).toEqual(["Shows"]);
+    // One they can't see says nothing, nor do figures they may not have.
+    expect((await board("public", sam, undefined, { apps: [app, nas] })).names).toEqual(["Shows", "Torrents"]);
+    expect((await board("public", sam, only("health"), { apps })).names).toEqual([]);
   });
 
   it("tells those without Counts and states of no integration", async () => {

@@ -19,9 +19,9 @@ import { crashedVms, unraidPartsNotRead } from "@/lib/services/unraid-health";
 
 // Why it's on the list, which orders it there: a tripped VPN guard first,
 // then a service's own alerts (TrueNAS's, the notifications Unraid raised
-// at warning or alert that are still unread, Home Assistant's repairs and
+// at warning or alert that are still unread, Home Assistant's
 // notifications), what can't be reached, a red
-// tile's trouble, an *arr's warnings that stop downloads, and errored
+// tile's trouble or a repair Home Assistant has in red, an *arr's warnings that stop downloads, and errored
 // torrents last.
 export type TroubleKind = "guard" | "alert" | "offline" | "tile" | "health" | "errored";
 export const TROUBLE_ORDER: TroubleKind[] = ["guard", "alert", "offline", "tile", "health", "errored"];
@@ -145,10 +145,14 @@ export function integrationTrouble(e: MonitorEntry, now: number | null): Trouble
 // kind, each kind in the integrations' order. A failing drive or a critical
 // alert goes with a NAS's own alerts, ahead of what can't be reached: they
 // were in "and 14 more" (#1136). A board's Needs a look card is in this order
-// too (#1230).
+// too (#1230), whose try-out found an automation that wouldn't start above a
+// server that was down: a red repair comes after those.
+const orderedAs = (t: Trouble): TroubleKind => (t.pressing ? "alert" : t.word === "repair" && t.tone === "down" ? "tile" : t.kind);
+// Red, and ahead of what's down or can't be reached.
+export const isPressing = (t: Trouble): boolean => t.tone === "down" && TROUBLE_ORDER.indexOf(orderedAs(t)) < TROUBLE_ORDER.indexOf("offline");
 export function worstFirst<T extends Trouble>(found: readonly T[]): T[] {
   const red = (t: Trouble) => (t.tone === "down" ? 0 : 1);
-  const rank = (t: Trouble) => TROUBLE_ORDER.indexOf(t.pressing ? "alert" : t.kind);
+  const rank = (t: Trouble) => TROUBLE_ORDER.indexOf(orderedAs(t));
   return [...found].sort((a, b) => red(a) - red(b) || rank(a) - rank(b));
 }
 

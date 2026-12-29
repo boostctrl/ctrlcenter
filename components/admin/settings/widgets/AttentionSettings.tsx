@@ -8,8 +8,8 @@ import { onEachBoard, type InstanceEditorProps } from "./index";
 type Audience = (typeof TILE_VISIBILITIES)[number];
 const AUDIENCES: Record<Audience, { label: string; says: string }> = {
   admin: { label: "Admins only", says: "Only admins get this card, with every app and integration, the worst of what’s wrong with each and how much more there is." },
-  members: { label: "Members", says: "Anyone signed in gets this card, with the apps they see and the integrations a board shows them a tile of, in that tile’s words. An admin’s has everything." },
-  public: { label: "Everyone", says: "Everyone gets this card, with the apps they see and the integrations a board shows them a tile of, in that tile’s words. An admin’s has everything." },
+  members: { label: "Members", says: "Anyone signed in gets this card, with the apps they see and the integrations whose tile or figures they get. It tells them no more than those do, where an admin’s has everything." },
+  public: { label: "Everyone", says: "Everyone gets this card, with the apps they see and the integrations whose tile or figures they get. It tells them no more than those do, where an admin’s has everything." },
 };
 const link = "underline underline-offset-2 hover:text-ink-80";
 
