@@ -159,7 +159,7 @@ auth:
 | `calendarPage` | The calendar page | Everyone |
 | `readingPage` | The reading page | Everyone |
 | `mediaPage` | [The Media page](#the-media-page), its cards, and what's coming on the calendar | Members |
-| `playing` | What's playing on Plex, Jellyfin or Tautulli: the titles, never who's watching | Members |
+| `playing` | What's playing on Plex, Jellyfin, Emby, Tautulli or Audiobookshelf: the titles, never who's watching or listening | Members |
 | `health` | How many problems a service such as Sonarr reports, and amber on a tile with something worth a look. A few, such as Proxmox, have what's wrong among their `counts` | Members |
 
 Members have what everyone has too, and someone in several groups gets what any of them gives. An empty list, `[]`, gives nothing; a set you leave out is as the table says. Admins see everything, and no set can give anyone else a server's name or address, an error message, a setting or an action. A name CtrlCenter doesn't know gives nothing, and the admin's Overview says so.

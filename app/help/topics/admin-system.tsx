@@ -161,7 +161,7 @@ export function Accounts() {
           <strong>Counts and states</strong> are what an integration&apos;s
           tile says; without them, its tiles aren&apos;t shown.{" "}
           <strong>What&apos;s playing</strong> adds the titles on a Plex,
-          Jellyfin or Tautulli tile, and <strong>Health</strong> how many
+          Jellyfin, Emby, Tautulli or Audiobookshelf tile, and <strong>Health</strong> how many
           problems a service such as Sonarr reports, with its tile in amber
           for something worth a look, so neither does anything without
           Counts and states. Something broken turns a tile red for anyone

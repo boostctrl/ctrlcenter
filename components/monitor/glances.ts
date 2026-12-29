@@ -8,7 +8,7 @@
 
 import { formatCount } from "./kit/format";
 import { devicesDown } from "@/lib/services/unifi-devices";
-import { PLAYING_IDS, type ServiceId } from "@/lib/services/ids";
+import { PLAYING_IDS, isLiteType, type ServiceId } from "@/lib/services/ids";
 import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
 import { LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
 import { lowerFirst, namedRule } from "@/lib/services/catalog/schema";
@@ -539,7 +539,10 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   // Which ones, for an admin: beside what's wrong where that fits, else on a
   // line under it, as long as every problem has its own. The deck and the
   // Overview have the whole of them.
-  let room = 3 - said.length;
+  // And the first thing a media server plays, as the others' cards say it
+  // (#1177): an admin's tile says no less than a member's.
+  const first = admin && d.playing?.length ? [line(d.playing[0].title)] : [];
+  let room = 3 - said.length - first.length;
   const problems = told.flatMap((t) => {
     const own = isHead(t.text) ? [] : [line(t.text)];
     if (!admin || !t.names) return own;
@@ -549,7 +552,7 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     room -= 1;
     return [...own, line(t.names)];
   }).slice(0, 3);
-  const lines = [...problems, ...fitted(figures, 3 - problems.length)];
+  const lines = [...problems, ...first, ...fitted(figures, 3 - problems.length - first.length)];
   // The headline's unit goes to its caption, so the number fits its badge:
   // "912 Mbps" reads 912 over "Mbps download", and "8.7k/s" 8.7k over
   // "requests a second" (#818's try-out: "8.8k…").
@@ -1084,22 +1087,37 @@ export const PUBLIC_GLANCES: {
 // playing (#1170: a paused film was listed among what's playing).
 type Playing = { title: string; paused?: boolean; state?: string };
 const isPaused = (s: Playing): boolean => s.paused === true || s.state === "paused";
-function memberStreams(d: { streamCount: number; transcodeCount: number; sessions: Playing[] }): Glance {
-  if (d.streamCount === 0) return { center: "0", caption: "streams", lines: ["Nothing playing"] };
-  const titles = [...d.sessions]
+function titlesPlaying(sessions: Playing[], count: number): string[] {
+  const titles = [...sessions]
     .sort((a, b) => Number(isPaused(a)) - Number(isPaused(b)))
     .slice(0, 2)
     .map((s) => (isPaused(s) ? `${s.title} · paused` : s.title));
-  const more = d.streamCount - titles.length;
+  const more = count - titles.length;
+  // Tautulli can count streams it lists none of: no "and 2 more" alone.
+  return [...titles, ...(titles.length > 0 && more > 0 ? [`and ${more} more`] : [])];
+}
+function memberStreams(d: { streamCount: number; transcodeCount: number; sessions: Playing[] }): Glance {
+  if (d.streamCount === 0) return { center: "0", caption: "streams", lines: ["Nothing playing"] };
   const { lines, arc } = howStreamed(d);
   return {
     center: String(d.streamCount),
     caption: d.streamCount === 1 ? "stream" : "streams",
     ring: d.transcodeCount / d.streamCount,
-    // Tautulli can count streams it lists none of: no "and 2 more" alone.
-    lines: [...titles, ...(titles.length > 0 && more > 0 ? [`and ${more} more`] : []), ...lines],
+    lines: [...titlesPlaying(d.sessions, d.streamCount), ...lines],
     arc,
   };
+}
+// A lighter media server's the same way (#1177): Emby's as Jellyfin's is,
+// and Audiobookshelf's, which transcodes nothing worth saying, its titles
+// over its counts. With nothing playing, what a visitor sees: its headline
+// says that, and its counts are still worth having.
+function memberPlaying(d: LiteSnapshot): Glance {
+  const g = liteGlance(d, "member");
+  const count = d.fields[0].number ?? 0;
+  if (count === 0 || !d.playing?.length) return g;
+  const transcoding = d.fields.find((f) => f.label === "Transcoding");
+  if (transcoding) return memberStreams({ streamCount: count, transcodeCount: transcoding.number ?? 0, sessions: d.playing });
+  return { ...g, lines: [...titlesPlaying(d.playing, count), ...g.lines].slice(0, 3) };
 }
 
 // Sonarr's or Radarr's for anyone signed in: the public view, and how many
@@ -1115,7 +1133,7 @@ const arrMember = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
 const MEMBER_GLANCES: typeof PUBLIC_GLANCES = {
   ...PUBLIC_GLANCES,
   ...liteGlances("member"),
-  ...Object.fromEntries(PLAYING_IDS.map((id) => [id, memberStreams])),
+  ...Object.fromEntries(PLAYING_IDS.map((id) => [id, isLiteType(id) ? memberPlaying : memberStreams])),
   sonarr: arrMember,
   radarr: arrMember,
 };

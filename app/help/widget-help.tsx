@@ -267,8 +267,9 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           tile made only of counts and states — torrents downloading,
           streams playing, queries blocked — never a name, title, host, user
           or error message. Anyone signed in sees that with a few safe
-          details besides: a Plex, Jellyfin or Tautulli tile says what&apos;s
-          playing, without who&apos;s watching or the server&apos;s name; a
+          details besides: a Plex, Jellyfin, Emby, Tautulli or
+          Audiobookshelf tile says what&apos;s playing, without who&apos;s
+          watching or listening, or the server&apos;s name; a
           Sonarr or Radarr tile how many health problems it has; and it
           turns amber when something is worth a look, saying how many things
           (&ldquo;2 errored torrents&rdquo;) without naming them. An admin

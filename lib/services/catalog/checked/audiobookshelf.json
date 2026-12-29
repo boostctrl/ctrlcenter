@@ -3,23 +3,22 @@
   "version": "3.0.1",
   "image": "ghcr.io/advplyr/audiobookshelf:latest",
   "on": "container",
-  "date": "2026-12-25",
+  "date": "2026-12-29",
   "untried": [
-    "Listening",
     "Online"
   ],
   "replies": {
     "libraries": {
       "libraries": [
         {
-          "id": "cf2fd510-2dd2-4448-a1d2-55c7f82e7e9d",
+          "id": "92cfadd4-fe9b-46ff-aaef-c42bd25cc258",
           "name": "Audiobooks",
           "folders": [
             {
-              "id": "2ed2ef97-539d-4f36-ab68-a741ed394f95",
+              "id": "bf255db4-7df4-41e0-8ec5-0cc10eed0d0a",
               "fullPath": "/audiobooks",
-              "libraryId": "cf2fd510-2dd2-4448-a1d2-55c7f82e7e9d",
-              "addedAt": 1798182108822
+              "libraryId": "92cfadd4-fe9b-46ff-aaef-c42bd25cc258",
+              "addedAt": 1798510961935
             }
           ],
           "displayOrder": 1,
@@ -47,16 +46,71 @@
             "markAsFinishedPercentComplete": null,
             "markAsFinishedTimeRemaining": 10
           },
-          "lastScan": null,
-          "lastScanVersion": null,
-          "createdAt": 1798182108818,
-          "lastUpdate": 1798182108818
+          "lastScan": 1798510962039,
+          "lastScanVersion": "3.0.1",
+          "createdAt": 1798510961932,
+          "lastUpdate": 1798510962039
         }
       ]
     },
     "online": {
       "usersOnline": [],
-      "openSessions": []
+      "openSessions": [
+        {
+          "id": "c3cab1bb-942c-457f-badc-ec449fae92fd",
+          "userId": "a71b8096-6227-413b-aa30-d2e7b5eac1db",
+          "libraryId": "92cfadd4-fe9b-46ff-aaef-c42bd25cc258",
+          "libraryItemId": "520bc2e9-9e00-4ba5-b0f3-fc4c3d5d51a7",
+          "bookId": "f247644b-902b-4a0d-bece-9117e5e4816e",
+          "episodeId": null,
+          "mediaType": "book",
+          "mediaMetadata": {
+            "title": "The Time Machine",
+            "subtitle": null,
+            "authors": [
+              {
+                "id": "ab88ab58-817f-4fd0-acfe-e943c28591b3",
+                "name": "H. G. Wells"
+              }
+            ],
+            "narrators": [],
+            "series": [],
+            "genres": [],
+            "publishedYear": null,
+            "publishedDate": null,
+            "publisher": null,
+            "description": null,
+            "isbn": null,
+            "asin": null,
+            "language": null,
+            "explicit": false,
+            "abridged": false
+          },
+          "chapters": [],
+          "displayTitle": "The Time Machine",
+          "displayAuthor": "H. G. Wells",
+          "coverPath": null,
+          "duration": 60,
+          "playMethod": 0,
+          "mediaPlayer": "html5",
+          "deviceInfo": {
+            "id": "251a0158-3764-4ceb-b484-5371dcb3612f",
+            "userId": "a71b8096-6227-413b-aa30-d2e7b5eac1db",
+            "deviceId": "ctrlcenter-recipe",
+            "ipAddress": "::ffff:172.17.0.1",
+            "clientVersion": "3.0.1",
+            "clientName": "CtrlCenter recipe"
+          },
+          "serverVersion": "3.0.1",
+          "date": "2026-12-29",
+          "dayOfWeek": "Tuesday",
+          "timeListening": 0,
+          "startTime": 0,
+          "currentTime": 0,
+          "startedAt": 1798510963025,
+          "updatedAt": 1798510963025
+        }
+      ]
     }
   }
 }

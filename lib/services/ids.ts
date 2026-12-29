@@ -43,8 +43,9 @@ export type ServiceId = FullServiceId | LiteServiceId;
 export { LITE_IDS, type LiteServiceId };
 
 // The media servers whose board tile, set to Members, names what's playing
-// (#1165); any other type's members see its public view.
-export const PLAYING_IDS = ["plex", "jellyfin", "tautulli"] as const satisfies readonly ServiceId[];
+// (#1165), the lighter ones whose definition says how among them (#1177);
+// any other type's members see its public view.
+export const PLAYING_IDS: readonly ServiceId[] = ["plex", "jellyfin", "tautulli", ...LITE_IDS.filter((id) => LITE_CATALOG[id].playing)];
 
 // A health condition an integration can send alerts about (#540): its id in
 // the integration's `alertOn` list, and the switch's words. `after` makes it
@@ -803,7 +804,7 @@ export function tileChoices(integrations: readonly { id: string; type: ServiceId
     type: i.type,
     label: labels[i.id],
     lite: SERVICE_META[i.type].lite,
-    plays: (PLAYING_IDS as readonly ServiceId[]).includes(i.type),
+    plays: PLAYING_IDS.includes(i.type),
     health: i.type === "sonarr" || i.type === "radarr",
   }));
 }

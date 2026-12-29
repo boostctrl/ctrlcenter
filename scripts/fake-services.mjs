@@ -1494,8 +1494,8 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       if (bare === "/emby/System/Info") return { Version: "4.10.3.0", ServerName: "media-box", HasPendingRestart: false, HasUpdateAvailable: false, Id: "b0c1e5a7" };
       if (bare === "/emby/Sessions")
         return [
-          { Client: "Emby Theater", DeviceName: "Living Room TV", UserName: "sam", NowPlayingItem: { Name: "The Long Way Home", Type: "Episode" }, PlayState: { PlayMethod: "DirectPlay", IsPaused: false } },
-          { Client: "Emby for Android", DeviceName: "Pixel 9", UserName: "alex", NowPlayingItem: { Name: "Night of the Living Dead", Type: "Movie" }, PlayState: { PlayMethod: "Transcode", IsPaused: false } },
+          { Client: "Emby Theater", DeviceName: "Living Room TV", UserName: "sam", NowPlayingItem: { Name: "The Long Way Home", SeriesName: "Example Show", ParentIndexNumber: 1, IndexNumber: 4, Type: "Episode" }, PlayState: { PlayMethod: "DirectPlay", IsPaused: false } },
+          { Client: "Emby for Android", DeviceName: "Pixel 9", UserName: "alex", NowPlayingItem: { Name: "Night of the Living Dead", ProductionYear: 1968, Type: "Movie" }, PlayState: { PlayMethod: "Transcode", IsPaused: false } },
           { Client: "Emby Web", DeviceName: "Firefox", UserName: "sam", PlayState: { IsPaused: false } },
         ];
       if (bare === "/emby/Items/Counts")
@@ -1748,7 +1748,7 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       return undefined;
     case "audiobookshelf":
       if (bare === "/api/libraries") return { libraries: [{ id: "l1", name: "Audiobooks" }, { id: "l2", name: "Podcasts" }] };
-      if (bare === "/api/users/online") return { usersOnline: [{ id: "u1" }, { id: "u2" }], openSessions: [{ id: "s1" }] };
+      if (bare === "/api/users/online") return { usersOnline: [{ id: "u1" }, { id: "u2" }], openSessions: [{ id: "s1", userId: "u1", mediaType: "book", displayTitle: "The Time Machine", displayAuthor: "H. G. Wells" }] };
       return undefined;
   }
   return undefined;

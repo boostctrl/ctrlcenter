@@ -12,7 +12,7 @@ vi.mock("../monitor", () => ({ getMonitorSnapshot }));
 import { PUBLIC_GLANCES, GLANCES, tileContent } from "@/components/monitor/glances";
 import { integrationTiles, shownToGuests, tileShownTo, viewOf } from "./integration-tiles";
 import { integrationSchema, newInstance, type InstanceOf } from "../schema";
-import { LITE_IDS, SERVICE_IDS, type LiteServiceId, type ServiceId } from "../services/ids";
+import { LITE_IDS, PLAYING_IDS, SERVICE_IDS, type LiteServiceId, type ServiceId } from "../services/ids";
 import { LITE_CATALOG } from "../services/catalog";
 import { mapLiteSnapshot } from "../services/lite";
 import type { MonitorEntry } from "../monitor";
@@ -202,6 +202,8 @@ const SNAPSHOTS: Record<ServiceId, unknown> = {
         share: 0.125,
         // Which ones a rule found are the service's own names (#1160).
         trouble: [{ rule: 0, text: "2 servers are down", names: L("10.0.0.5:9100") }],
+        // And what a media server plays (#1177), for those who may know.
+        playing: [{ title: L("title") }],
       },
     ])
   ),
@@ -280,13 +282,17 @@ describe("members' views", () => {
     }
   });
 
-  it.each(["plex", "jellyfin", "tautulli"] as const)("%s shows the titles playing, and no one watching them", (type) => {
+  it("has a media server of each kind", () => {
+    expect([...PLAYING_IDS].sort()).toEqual(["audiobookshelf", "emby", "jellyfin", "plex", "tautulli"]);
+  });
+
+  it.each(PLAYING_IDS)("%s shows the titles playing, and no one watching them", (type) => {
     const view = JSON.stringify(tileContent(entry(type, SNAPSHOTS[type]), NOW, "member"));
     expect(view).toContain("LEAK-title");
     expect(view.replaceAll("LEAK-title", "")).not.toContain("LEAK");
   });
 
-  it.each(SERVICE_IDS.filter((t) => !["plex", "jellyfin", "tautulli", "sonarr", "radarr"].includes(t)))("%s shows what the public sees", (type) => {
+  it.each(SERVICE_IDS.filter((t) => !PLAYING_IDS.includes(t) && !["sonarr", "radarr"].includes(t)))("%s shows what the public sees", (type) => {
     expect(tileContent(entry(type, SNAPSHOTS[type]), NOW, "member")).toEqual(tileContent(entry(type, SNAPSHOTS[type]), NOW, "public"));
   });
 
@@ -308,6 +314,45 @@ describe("members' views", () => {
     expect(tileContent(entry("plex", { ...(SNAPSHOTS.plex as object), streamCount: 0, transcodeCount: 0, sessions: [] }), NOW, "member").lines).toEqual([
       "Nothing playing",
     ]);
+  });
+
+  // #1177: Emby and Audiobookshelf showed members only their counts. Read
+  // from the real ones' answers, where who's playing, on what and from where
+  // sits beside each title.
+  it("says what a real Emby and Audiobookshelf play, never who or where", () => {
+    const read = (type: "emby" | "audiobookshelf") => {
+      const { replies } = JSON.parse(readFileSync(path.join(process.cwd(), `lib/services/catalog/checked/${type}.json`), "utf8"));
+      const data = mapLiteSnapshot(LITE_CATALOG[type], replies);
+      expect(Object.keys(data.playing![0])).toEqual(["title"]);
+      return (view: Parameters<typeof tileContent>[2]) => tileContent(entry(type, data), NOW, view);
+    };
+    const emby = read("emby");
+    expect(emby("member")).toMatchObject({ center: "2", caption: "streams", ring: 0, lines: ["Example Show · S01E01 · Example Show - S01E01", "Night of the Living Dead (1968)", "Direct play"] });
+    expect(emby("playing").lines).toEqual(emby("member").lines);
+    const books = read("audiobookshelf");
+    expect(books("member")).toMatchObject({ center: "1", caption: "listening", lines: ["The Time Machine · H. G. Wells", "Libraries 1", "Online 0"] });
+    // An admin's says no less, and a set without What's playing nothing.
+    expect(books("admin").lines).toEqual(["The Time Machine · H. G. Wells", "Libraries 1", "Online 0"]);
+    expect(emby("admin").lines).toEqual(["Example Show · S01E01 · Example S…", "None transcoding", "Movies 2 · Shows 1"]);
+    for (const view of ["public", "health"] as const) {
+      expect(JSON.stringify(emby(view))).not.toMatch(/Example Show|Living Dead/);
+      expect(JSON.stringify(books(view))).not.toMatch(/Time Machine|Wells/);
+    }
+    for (const seen of [emby, books].flatMap((s) => [s("member"), s("admin")])) expect(JSON.stringify(seen)).not.toMatch(/admin|172\.17|recipe|second/);
+  });
+
+  it("keeps a lighter one's counts for a member while nothing plays, and says so of a paused one", () => {
+    const read = (sessions: unknown[]) =>
+      tileContent(entry("emby", mapLiteSnapshot(LITE_CATALOG.emby, { info: { Version: "4" }, sessions, counts: { MovieCount: 812, SeriesCount: 143 } })), NOW, "member");
+    expect(read([{ UserName: "sam", PlayState: { IsPaused: false } }])).toMatchObject({ center: "0", caption: "streams", lines: ["Movies 812", "Shows 143"] });
+    const session = (item: object, over: object = {}) => ({ UserName: "sam", NowPlayingItem: item, PlayState: { PlayMethod: "Transcode", ...over } });
+    const song = session({ Name: "First Song", AlbumArtist: "The Example Band", ProductionYear: 2020, Type: "Audio" });
+    expect(read([session({ Name: "Channel 4", Type: "TvChannel" }, { IsPaused: true }), song, session({ Name: "Special", SeriesName: "Example Show", Type: "Episode" })])).toMatchObject({
+      lines: ["The Example Band · First Song", "Example Show · Special", "and 1 more"],
+      arc: "3 of 3 transcoding",
+    });
+    expect(read([session({ Name: "Channel 4", Type: "TvChannel" }, { IsPaused: true })]).lines).toEqual(["Channel 4 · paused"]);
+    expect(read([session({})]).lines).toEqual(["(untitled)"]);
   });
 
   // #1170: a paused film was listed among what's playing, and a long title

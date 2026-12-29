@@ -142,9 +142,10 @@ const field = z.object({
 
 // What names each thing a rule counts (#1160), read from inside it: a path in
 // a counted value (`{labels.instance}`), or a label of a counted series
-// (`{service}`), several with what goes between them (`{group}/{name}`). Of
-// several patterns, the first whose every part is there.
-const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*\}[^{}]*)+$/, "a pattern of {parts}, e.g. {name}");
+// (`{service}`), several with what goes between them (`{group}/{name}`), a
+// number to two digits with `:2` (`S{season:2}E{episode:2}`). Of several
+// patterns, the first whose every part is there.
+const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*(:2)?\}[^{}]*)+$/, "a pattern of {parts}, e.g. {name}");
 
 // A health rule: when its test passes, the service needs a look, and `says`
 // is the sentence shown for it: "{n}" is the value read, and "{one|many}"
@@ -167,6 +168,19 @@ const health = z.object({
   warn: z.boolean().default(false),
   alerts: z.boolean().default(true),
   pressing: z.boolean().default(false),
+});
+
+// What a media server is playing (#1177): each thing at `path` that passes
+// `where`, by its `title` alone, and whether it's paused. An admin's tile
+// says the first, and a member's the first two, as Plex's does: what's
+// playing, never who. Nothing else about a stream is read, so nothing else
+// can be shown.
+const playing = z.object({
+  from: z.string().min(1),
+  path: jsonPath,
+  where: where.optional(),
+  title: z.array(nameParts).min(1).max(5),
+  paused: whereTest.optional(),
 });
 
 // Where the credentials go. `key` and `user`/`password` name the
@@ -290,6 +304,7 @@ export const liteDefinitionSchema = z
     // three lines, and a fifth is read beside it (Emby's paused streams,
     // for the Streams page, #1116).
     fields: z.array(field).min(1).max(5),
+    playing: playing.optional(),
     health: z.array(health).max(4).default([]),
     // How many minutes a problem lasts before its alert, where a reading can
     // catch one that passes by itself, such as a restart or a check that
@@ -312,6 +327,10 @@ export const liteDefinitionSchema = z
       }
     });
     d.health.forEach((h, i) => check(h.from, ["health", i, "from"]));
+    if (d.playing) check(d.playing.from, ["playing", "from"]);
+    // Whose view a tile is goes by what's playing or by health
+    // (components/monitor/glances.ts), not yet by both.
+    if (d.playing && d.health.length > 0) ctx.addIssue({ code: "custom", message: "one that says what's playing can't have health rules yet", path: ["playing"] });
     d.health.forEach((h, i) => {
       if (h.names !== undefined && h.reduce !== "count") ctx.addIssue({ code: "custom", message: "only a rule that counts can name what it found", path: ["health", i, "names"] });
     });

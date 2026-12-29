@@ -47,6 +47,9 @@ export type LiteSnapshot = {
   // which a tile shows anyone it's for (components/monitor/glances.ts).
   // `alerts: false`: shown, and never sent (#1081).
   trouble: { rule: number; text: string; names?: string; warn?: true; alerts?: false; level?: number; pressing?: true }[];
+  // What a media server is playing (#1177), by title; absent when it didn't
+  // say. Only an admin and those with What's playing are told it.
+  playing?: { title: string; paused?: true }[];
   // The health rules whose request didn't answer this time: neither
   // tripped nor clear.
   unread?: number[];
@@ -223,22 +226,43 @@ function readMetric(metric: string | string[], reduce: NonNullable<Source["reduc
 // be: one from the service is cut, and kept to a line.
 const NAMED = 3;
 const NAME_MAX = 100;
+// How many titles a snapshot keeps, past the two a tile has room for.
+const PLAYING_MAX = 10;
 
-// What names one thing a rule counted: the first pattern whose every part
-// it has, as text or a number.
+// What names one thing: the first pattern whose every part it has, as text
+// or a number, to two digits where the pattern says.
 function nameOf(patterns: string[], part: (path: string) => unknown): string | null {
   for (const pattern of patterns) {
     let whole = true;
-    const name = pattern.replace(/\{([^{}]+)\}/g, (_, path: string) => {
+    const name = pattern.replace(/\{([^{}:]+)(:2)?\}/g, (_, path: string, two?: string) => {
       const v = part(path);
       const text = typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
       if (!text) whole = false;
-      return text;
+      return two ? text.padStart(2, "0") : text;
     });
     const line = name.replace(/[\s\p{Cc}]+/gu, " ").trim();
     if (whole && line) return line.length > NAME_MAX ? `${line.slice(0, NAME_MAX - 1).trimEnd()}…` : line;
   }
   return null;
+}
+
+// A part of a value, by its path in it.
+const partOf = (value: unknown) => (part: string) => {
+  const inside = parseLitePath(`$.${part}`);
+  return "error" in inside ? undefined : readPath(value, inside)[0];
+};
+
+function readPlaying(def: LiteDefinition, replies: Record<string, unknown>): LiteSnapshot["playing"] {
+  const p = def.playing;
+  if (!p || !answered(p, replies)) return undefined;
+  const steps = parseLitePath(p.path);
+  const where = testsOf(p);
+  const paused = p.paused === undefined ? null : parseTest(p.paused);
+  if ("error" in steps || where === null) return undefined;
+  return readPath(replies[p.from], steps)
+    .filter((v) => where.every((t) => passes(t, v)))
+    .slice(0, PLAYING_MAX)
+    .map((v) => ({ title: nameOf(p.title, partOf(v)) ?? "(untitled)", ...(paused && !("error" in paused) && passes(paused, v) ? { paused: true as const } : {}) }));
 }
 
 // Which ones a counting rule found (#1160), the first few and how many more:
@@ -264,12 +288,7 @@ function readNames(rule: Measure & { names?: string | string[] }, replies: Recor
       const steps = parseLitePath(path);
       const values = "error" in steps ? [] : readPath(replies[rule.from], steps);
       if (values.length === 0) continue;
-      found = values.filter(passed).map((v) =>
-        nameOf(patterns, (part) => {
-          const inside = parseLitePath(`$.${part}`);
-          return "error" in inside ? undefined : readPath(v, inside)[0];
-        })
-      );
+      found = values.filter(passed).map((v) => nameOf(patterns, partOf(v)));
       break;
     }
   }
@@ -326,7 +345,8 @@ export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unk
     headNumber === null || (head.format !== "percent" && head.format !== "ratio")
       ? null
       : Math.min(1, Math.max(0, head.format === "percent" ? headNumber / 100 : headNumber));
-  return { fields, share, trouble, ...(unread.length > 0 ? { unread } : {}) };
+  const playing = readPlaying(def, replies);
+  return { fields, share, trouble, ...(playing ? { playing } : {}), ...(unread.length > 0 ? { unread } : {}) };
 }
 
 // --- Counters read as rates (#818) -----------------------------------------
@@ -881,7 +901,7 @@ function foundInstead(type: LiteServiceId, def: LiteDefinition, data: unknown): 
 // address (another app, a proxy's error) read as connected, its fields
 // empty or made up (#1131's try-out).
 async function readAll(type: LiteServiceId, def: LiteDefinition, cfg: LiteConfig): Promise<Record<string, unknown>> {
-  const measures = [...def.fields, ...def.health];
+  const measures = [...def.fields, ...def.health, ...(def.playing ? [def.playing as Measure] : [])];
   const used = new Set([def.probe.from, ...measures.map((m) => m.from), ...measures.flatMap((m) => (m.per?.from ? [m.per.from] : []))]);
   const names = Object.keys(def.requests).filter((n) => used.has(n));
   const holder = sharedHolder(type, def, cfg);

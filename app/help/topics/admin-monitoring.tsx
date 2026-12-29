@@ -742,8 +742,9 @@ export function Integrations() {
           <strong>Members</strong> or <strong>Everyone</strong>. Each who
           gets it sees it at their level: a visitor counts and states, with
           no names, titles, hosts or errors; anyone signed in the same, but
-          a Plex, Jellyfin or Tautulli tile also says what&apos;s playing,
-          without who&apos;s watching or the server&apos;s name, a Sonarr
+          a Plex, Jellyfin, Emby, Tautulli or Audiobookshelf tile also says
+          what&apos;s playing, without who&apos;s watching or listening, or
+          the server&apos;s name, a Sonarr
           or Radarr tile how many health problems it has, and an amber one
           how many things are worth a look, naming none; you, all of it.
           What visitors and members see of that is yours to change, under{" "}

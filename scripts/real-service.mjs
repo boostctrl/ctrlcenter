@@ -175,11 +175,24 @@ export const RECIPES = {
     ready: "/healthcheck",
     env: { PORT: "13378" },
     // Its first run makes the root user; signing in gives that user's token.
-    setup: async (_, url) => {
+    // Then a book of a minute's silence, made with the ffmpeg it comes with,
+    // being listened to.
+    setup: async (name, url) => {
       await post(`${url}/init`, { newRoot: { username: "root", password: PASS } });
       const signedIn = await post(`${url}/login`, { username: "root", password: PASS });
       const key = signedIn.user?.accessToken ?? signedIn.user?.token;
-      await post(`${url}/api/libraries`, { name: "Audiobooks", mediaType: "book", folders: [{ fullPath: "/audiobooks" }] }, { Authorization: `Bearer ${key}` });
+      const headers = { Authorization: `Bearer ${key}` };
+      const book = "/audiobooks/H. G. Wells/The Time Machine";
+      sh("docker", ["exec", name, "sh", "-c", `mkdir -p "${book}" && ffmpeg -loglevel error -f lavfi -i anullsrc -t 60 "${book}/01.mp3"`]);
+      const { id } = await post(`${url}/api/libraries`, { name: "Audiobooks", mediaType: "book", folders: [{ fullPath: "/audiobooks" }] }, headers);
+      await fetch(`${url}/api/libraries/${id}/scan`, { method: "POST", headers });
+      let item;
+      for (let i = 0; i < 60 && !item; i++) {
+        if (i > 0) await sleep(1_000);
+        item = (await call(`${url}/api/libraries/${id}/items?limit=1`, { headers })).results?.[0];
+      }
+      if (!item) throw new Error("Audiobookshelf's scan found no book");
+      await post(`${url}/api/items/${item.id}/play`, { deviceInfo: { deviceId: "ctrlcenter-recipe", clientName: "CtrlCenter recipe" }, mediaPlayer: "html5", supportedMimeTypes: ["audio/mpeg"] }, headers);
       return { key };
     },
   },
@@ -503,6 +516,13 @@ async function embySetup(name, url) {
     if (counts.SeriesCount > 0 && counts.SongCount > 0) break;
     await sleep(1000);
   }
+  // An episode on a second device, which doesn't say how it plays: Emby
+  // calls that DirectPlay (#1357).
+  const second = { "X-Emby-Authorization": 'Emby Client="CtrlCenter recipe", Device="second", DeviceId="ctrlcenter-second", Version="1.0"' };
+  const { AccessToken: other } = await call(`${api}/Users/AuthenticateByName`, json({ Username: "admin", Pw: PASS }, second));
+  const [episode] = (await call(`${api}/Items?IncludeItemTypes=Episode&Recursive=true&Limit=1&SortBy=SortName`, { headers: signedIn })).Items;
+  if (!episode) throw new Error("Emby's library scan found no episodes");
+  await call(`${api}/Sessions/Playing`, json({ ItemId: episode.Id, PlaySessionId: "ctrlcenter-second", PositionTicks: 0 }, { "X-Emby-Token": other }));
   return { key };
 }
 

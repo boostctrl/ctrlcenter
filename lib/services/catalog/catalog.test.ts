@@ -110,6 +110,14 @@ describe("the catalogue of lite integrations", () => {
     expect(SERVICE_META.prowlarr.alertConditions?.[0].hint).toMatch(/^It watches for any of these, and alerts once one has lasted the time you set: some indexers are failing; some health checks are failing\./);
   });
 
+  it("refuses what's playing beside a health rule, or from a request it doesn't make", () => {
+    const { playing, ...emby } = LITE_CATALOG.emby;
+    const rule = { from: "counts", path: "$.MovieCount", test: "== 0", says: "No films" };
+    expect(liteDefinitionSchema.safeParse({ ...emby, health: [rule] }).success).toBe(true);
+    expect(liteDefinitionSchema.safeParse({ ...emby, playing, health: [rule] }).success).toBe(false);
+    expect(liteDefinitionSchema.safeParse({ ...emby, playing: { ...playing, from: "nope" } }).success).toBe(false);
+  });
+
   it("counts Lidarr's week by the album, not by the track", () => {
     const week = ["grabbed", "downloadImported", "trackFileImported", "trackFileImported", "trackFileRenamed", "downloadFailed"].map((eventType) => ({ eventType }));
     const fields = (replies: Record<string, unknown>) => mapLiteSnapshot(LITE_CATALOG.lidarr, replies).fields.find((f) => f.label === "Activity this week");

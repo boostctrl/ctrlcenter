@@ -15,7 +15,9 @@ type Who = Extract<WidgetInstance, { type: "integration" }>["visibility"];
 function sees(can: readonly Permission[], chosen: Chosen): string | null {
   if (!can.includes("counts")) return null;
   if (chosen?.plays && can.includes("playing"))
-    return "what's playing, how many streams and whether they're transcoding, never who's watching or the server's name";
+    return chosen.lite
+      ? "what's playing and its counts, never who's watching or listening, or the server's name"
+      : "what's playing, how many streams and whether they're transcoding, never who's watching or the server's name";
   if (can.includes("health"))
     return chosen?.health ? "counts and states, and how many health problems, never what they are" : "counts and states, and how many things are worth a look, naming none";
   return "counts and states only — no names, titles, hosts or errors";

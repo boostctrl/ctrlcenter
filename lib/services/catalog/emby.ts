@@ -1,6 +1,7 @@
 // Emby: its REST API, which Jellyfin's grew from, with an API key in a
 // header. What's playing (sessions active in the last 16 minutes, as
-// Jellyfin's are read) and what its libraries hold.
+// Jellyfin's are read), called what Jellyfin's page calls it (#1177), and
+// what its libraries hold.
 import { defineLite } from "./schema";
 
 export const emby = defineLite({
@@ -23,6 +24,19 @@ export const emby = defineLite({
     counts: { path: "/emby/Items/Counts" },
   },
   probe: { from: "info", expect: "$.Version", version: "$.Version" },
+  playing: {
+    from: "sessions",
+    path: "$[*]",
+    where: ".NowPlayingItem != null",
+    title: [
+      "{NowPlayingItem.SeriesName} · S{NowPlayingItem.ParentIndexNumber:2}E{NowPlayingItem.IndexNumber:2} · {NowPlayingItem.Name}",
+      "{NowPlayingItem.SeriesName} · {NowPlayingItem.Name}",
+      "{NowPlayingItem.AlbumArtist} · {NowPlayingItem.Name}",
+      "{NowPlayingItem.Name} ({NowPlayingItem.ProductionYear})",
+      "{NowPlayingItem.Name}",
+    ],
+    paused: ".PlayState.IsPaused == true",
+  },
   fields: [
     { label: "Streams", one: "Stream", from: "sessions", path: "$[*].NowPlayingItem", reduce: "count", where: "!= null" },
     // Of the streams: a session that stopped keeps its last PlayMethod.

@@ -1,5 +1,7 @@
-// Audiobookshelf (#755): its libraries and who's listening, read with an
-// API token. A start on #817, which asks for more.
+// Audiobookshelf (#755): its libraries and how many are listening, read
+// with an API token, and to what (#1177): a book and its author, or an
+// episode and its podcast. It doesn't say which are paused. A start on
+// #817, which asks for more.
 import { defineLite } from "./schema";
 
 export const audiobookshelf = defineLite({
@@ -22,6 +24,7 @@ export const audiobookshelf = defineLite({
     online: { path: "/api/users/online", optional: true },
   },
   probe: { from: "libraries", expect: "$.libraries" },
+  playing: { from: "online", path: "$.openSessions[*]", title: ["{displayTitle} · {displayAuthor}", "{displayTitle}"] },
   fields: [
     { label: "Listening", from: "online", path: "$.openSessions[*]", reduce: "count" },
     { label: "Libraries", from: "libraries", path: "$.libraries[*]", reduce: "count" },
