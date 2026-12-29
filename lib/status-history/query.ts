@@ -55,7 +55,8 @@ function appHistory(
   timeZone: string,
   intervalMinutes: number,
   bars: number,
-  dayEdges: DayEdges
+  dayEdges: DayEdges,
+  asked?: string
 ): AppHistory {
   const nowHour = hourOf(now);
   const recentSince = now - RECENT_VIEW_MS;
@@ -66,7 +67,7 @@ function appHistory(
   // instant, which the client shows as a time range like the 24h bars.
   const dayLabel = (days: number) => (bars <= days ? dayAt : minuteStr);
   const { buckets, readings } = appData(id);
-  const changes = checkChanges(id);
+  const changes = checkChanges(id, now, asked);
   // The figures count from the last change to its check (#1196), and each bar
   // is one check's.
   const parts = stretches(buckets, readings, changes);
@@ -109,18 +110,20 @@ function appHistory(
 // Every strip is TIMELINE_BARS long — the 1h view resamples the raw ring, the
 // day-scale views resample the hourly buckets — so every range draws an
 // identically-sized heartbeat.
-// `intervalMinutes` may vary per app (#292).
+// `intervalMinutes` may vary per app (#292). `asked`: what each is checked for
+// now, for one changed since its last round (checkChanges).
 export function getHistory(
   ids: string[],
   timeZone = "UTC",
-  intervalMinutes: number | ((id: string) => number) = 5
+  intervalMinutes: number | ((id: string) => number) = 5,
+  asked?: (id: string) => string | undefined
 ): StatusHistory {
   const now = Date.now();
   const intervalOf = typeof intervalMinutes === "function" ? intervalMinutes : () => intervalMinutes;
   const dayEdges = dayEdgesFor(now, timeZone, TIMELINE_BARS);
   return {
     generatedAt: now,
-    apps: ids.map((id) => appHistory(id, now, timeZone, intervalOf(id), TIMELINE_BARS, dayEdges)),
+    apps: ids.map((id) => appHistory(id, now, timeZone, intervalOf(id), TIMELINE_BARS, dayEdges, asked?.(id))),
   };
 }
 
@@ -172,7 +175,8 @@ export function getUptime(ids: string[], range: CardRangeKey): StatusUptime {
 export function getAppDetail(
   id: string,
   timeZone = "UTC",
-  intervalMinutes = 5
+  intervalMinutes = 5,
+  asked?: string
 ): AppDetail {
   const now = Date.now();
   const { buckets, readings } = appData(id);
@@ -183,7 +187,8 @@ export function getAppDetail(
       timeZone,
       intervalMinutes,
       DETAIL_BARS,
-      dayEdgesFor(now, timeZone, DETAIL_BARS)
+      dayEdgesFor(now, timeZone, DETAIL_BARS),
+      asked
     ),
     outages: withOpenReason(
       extractOutages(recordedOutages(id), buckets, readings, currentOutageStart(id), now, intervalMinutes),

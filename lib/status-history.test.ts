@@ -610,6 +610,19 @@ describe("where an app's check changed (#1196)", () => {
     expect(getHistory(["new"]).apps[0].changed).toBeNull();
   });
 
+  // #1342: for up to a minute the old check's 0% stood beside the new one's dot.
+  it("marks a check changed since its last round at once, and keeps nothing of it", () => {
+    ask("wrong", now - 30 * MIN);
+    check(false, now - 30 * MIN);
+    const asked = (q: string) => getHistory(["a"], "UTC", 5, () => q).apps[0];
+    expect(asked("wrong")).toMatchObject({ changed: null, uptime: { d1: 0 } });
+    expect(asked("right")).toMatchObject({ changed: now, uptime: { h1: null, d1: null }, latency: { d1: null } });
+    expect(getAppDetail("a", "UTC", 5, "right")).toMatchObject({ changed: now, uptime: { d1: null } });
+    expect(asked("wrong").changed).toBeNull();
+    // One never checked yet has nothing to be told apart from.
+    expect(getHistory(["new"], "UTC", 5, () => "right").apps[0].changed).toBeNull();
+  });
+
   it("outlasts a restart, and a check changed while it was off is marked at the first round", async () => {
     mistaken();
     await restart();

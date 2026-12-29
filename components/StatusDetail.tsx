@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import IconTile from "./IconTile";
 import { ChipGroup } from "./ChipGroup";
@@ -49,6 +49,8 @@ import {
 import type { StatusAppMeta } from "./StatusPage";
 import { stateOf, type PageStatusStyle, type State } from "@/lib/status-style";
 import StateWord from "./StateWord";
+import { PushTimes } from "./admin/apps/PushTimes";
+import { usePushReadings } from "./admin/apps/usePushReadings";
 import { answerWithin } from "./StatusProvider";
 
 const POLL_MS = 30_000;
@@ -344,6 +346,9 @@ export default function StatusDetail({
   }, [app.id, timezone, isAdmin]);
   // The same 30s poll cadence as /status; reloads at once on a time-zone change.
   const refresh = usePolling(load, POLL_MS);
+  // A push check's last ping and when the next is due, as Monitors has them
+  // (#1359).
+  const ping = usePushReadings(isAdmin && check.type === "push")[app.id];
   // Ticks the relative times between polls; never behind the last check.
   const now = Math.max(useNow(10_000), checkedAt ?? 0);
 
@@ -402,6 +407,8 @@ export default function StatusDetail({
     return dur && since ? `Down since ${since}, for ${dur}${why}` : `Down${why}`;
   })();
   const state = stateOf(live);
+  // Newest first, so the first that began before the change heads the rest.
+  const firstBefore = detail?.changed != null ? detail.outages.findIndex((o) => o.startMs < detail.changed!) : -1;
   const rangeLabel = STATUS_RANGES.find((r) => r.key === range)!.label;
   const checkTypeLabel =
     CHECK_TYPES.find((c) => c.key === check.type)?.label ?? check.type;
@@ -431,6 +438,7 @@ export default function StatusDetail({
           >
             {liveDetail}
           </p>
+          {ping && <PushTimes reading={ping} now={now} className="mt-0.5 flex-wrap gap-x-4" />}
           {isAdmin && downOnSignIn({ checkType: check.type }, live) && (
             <p className="mt-0.5 text-sm text-ink-60">
               It answers, and asks for a sign-in.{" "}
@@ -527,16 +535,17 @@ export default function StatusDetail({
           <p className="mb-2 text-sm text-ink-70">Outages</p>
           {detail && detail.outages.length > 0 ? (
             <ul className="divide-y divide-fg/10">
-              {detail.outages.map((o) => (
-                <OutageRow
-                  key={`${o.startMs}`}
-                  outage={o}
-                  now={now}
-                  timeZone={timezone}
-                  zoneTag={zoneTag}
-                  isAdmin={isAdmin}
-                  onSaveNote={saveNote}
-                />
+              {detail.outages.map((o, i) => (
+                <Fragment key={`${o.startMs}`}>
+                  {/* Where those an earlier check found begin (#1342): the
+                      one it has now may never have failed. */}
+                  {i === firstBefore && (
+                    <li className="py-2.5 text-xs text-ink-55 first:pt-0">
+                      Its check changed {instantLabel(detail.changed!, timezone, zoneTag, timeFormat)}. {detail.outages.length - i === 1 ? "The outage" : "The outages"} below {detail.outages.length - i === 1 ? "is" : "are"} from before.
+                    </li>
+                  )}
+                  <OutageRow outage={o} now={now} timeZone={timezone} zoneTag={zoneTag} isAdmin={isAdmin} onSaveNote={saveNote} />
+                </Fragment>
               ))}
             </ul>
           ) : (

@@ -5,7 +5,7 @@ import { visibleTo } from "@/lib/visibility";
 import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { loadHistory, getHistory } from "@/lib/status-history";
 import { isValidTimeZone } from "@/lib/datetime";
-import type { StatusHistory } from "@/lib/status";
+import { checkQuestion, type StatusHistory } from "@/lib/status";
 
 // Public read of the recorded uptime history (per-app uptime % + daily timeline)
 // the /status page charts. The data is produced by the background poller; here we
@@ -32,11 +32,13 @@ export async function GET(request: NextRequest) {
   // timeline (its own interval, else the global one, #292). History
   // is recorded for every app; only the caller's visible ids are read out.
   const visible = visibleTo(monitoredApps(apps), await viewerOf(request, auth));
+  const byId = new Map(visible.map((a) => [a.id, a]));
   return NextResponse.json(
     getHistory(
       visible.map((a) => a.id),
       timeZone,
-      (id) => checkMinutes(visible.find((a) => a.id === id) ?? {}, settings.statusInterval)
+      (id) => checkMinutes(byId.get(id) ?? {}, settings.statusInterval),
+      (id) => checkQuestion(byId.get(id)!)
     ),
     { headers: NO_SHARED_CACHE }
   );

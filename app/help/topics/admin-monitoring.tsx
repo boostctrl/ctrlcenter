@@ -84,7 +84,7 @@ export function Checks() {
             <strong>Its job said it failed</strong> until its next call. A
             run that was due while CtrlCenter was off isn&apos;t counted as
             missed: its job has a whole interval more from when CtrlCenter is
-            back, twice in a row at most. Monitors
+            back, twice in a row at most. Monitors, its page under Status
             and the app&apos;s own editor say when its last ping came and
             when the next is due, to admins alone.
           </li>
@@ -117,7 +117,8 @@ export function Checks() {
           what it looks for) and its history marks it. The old results stay,
           the charts draw a line where it changed, and the uptime and the
           average response time count from there. Under them it says{" "}
-          <em>check changed</em> and when.
+          <em>check changed</em> and when, and an app&apos;s Outages say
+          which are from before.
         </P>
         <P>
           Every app is checked on the interval set in{" "}

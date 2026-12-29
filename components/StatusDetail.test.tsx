@@ -161,6 +161,47 @@ describe("status detail's figures", () => {
   });
 });
 
+// #1359, #1342.
+describe("a push check, and one that was changed", () => {
+  it("has a push check's last ping for an admin, and says where an earlier check's outages begin", async () => {
+    vi.doUnmock("./usePolling");
+    vi.resetModules();
+    const w = (v: number | null) => ({ h1: v, d1: v, d7: v, d30: v, d90: v });
+    const H = 3_600_000;
+    const now = Date.now();
+    const ended = (hoursAgo: number) => ({ startMs: now - hoursAgo * H, endMs: now - (hoursAgo - 1) * H, downMs: H, exact: true, recorded: true });
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        asked.push(url);
+        if (url === "/api/apps/pushes") return Response.json({ job: { last: now - H, due: now + 23 * H } });
+        if (url.startsWith("/api/status/history"))
+          return Response.json({ generatedAt: now, app: { id: "job", uptime: w(99), latency: w(null), series: { h1: [], d1: [], d7: [], d30: [], d90: [] }, since: 0, changed: now - 10 * H, downSince: null, outages: [ended(5), ended(20), ended(40)] } });
+        return Response.json({ checkedAt: now, results: [{ id: "job", up: true, status: 0, ms: 0 }] });
+      })
+    );
+    try {
+      const { default: Detail } = await import("./StatusDetail");
+      const show = (isAdmin: boolean) => render(<Detail app={{ id: "job", name: "Backup", icon: "", subtitle: "", url: null }} check={{ type: "push", url: "", port: null, expectStatus: "" }} defaultRange="d1" isAdmin={isAdmin} />);
+      const { unmount } = show(true);
+      await screen.findByText(/^Last ping/);
+      screen.getByText(/^Next due/);
+      const rows = () => within(screen.getByText("Outages").parentElement!).getAllByRole("listitem").map((li) => /^Its check changed .* The outages below are from before\.$/.test(li.textContent!));
+      expect(rows()).toEqual([false, true, false, false]);
+      unmount();
+      asked.length = 0;
+      show(false);
+      await waitFor(() => expect(rows()).toHaveLength(4));
+      // Admins alone may ask, and are told.
+      expect(asked).not.toContain("/api/apps/pushes");
+      expect(screen.queryByText(/^Last ping/)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 // #1397: an admin came to say what was going on, and found nowhere to.
 describe("an outage still going on", () => {
   it("leads an admin to post an incident, and no one else", async () => {

@@ -989,9 +989,13 @@ export function appData(id: string): { buckets: Bucket[]; readings: Reading[] } 
 }
 
 // Where what an app is checked for changed (#1196), oldest first, within the
-// history kept.
-export function checkChanges(id: string, now = Date.now()): CheckChange[] {
-  return (state.changes.get(id) ?? []).filter((c) => c.at >= now - RETENTION_HOURS * HOUR_MS);
+// history kept. `asked`: what it's checked for now (checkQuestion). One changed
+// since its last round is marked as of now (#1342): until the next, up to a
+// minute, the old check's figures stood beside the new one's state.
+export function checkChanges(id: string, now = Date.now(), asked?: string): CheckChange[] {
+  const kept = (state.changes.get(id) ?? []).filter((c) => c.at >= now - RETENTION_HOURS * HOUR_MS);
+  const before = state.checkedAs.get(id);
+  return asked === undefined || before === undefined || before === hashed(asked) || !hasHistory(id) ? kept : [...kept, { at: now, ...NO_CHECKS }];
 }
 
 // Start of an app's current outage, or null when it was up at the last poll.

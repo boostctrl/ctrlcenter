@@ -5,7 +5,7 @@ import { visibleTo } from "@/lib/visibility";
 import { checkMinutes, monitoredApps } from "@/lib/schema";
 import { loadHistory, getAppDetail } from "@/lib/status-history";
 import { isValidTimeZone } from "@/lib/datetime";
-import { outageForHousehold, type StatusDetailResponse } from "@/lib/status";
+import { checkQuestion, outageForHousehold, type StatusDetailResponse } from "@/lib/status";
 
 // Public read of one app's recorded history at the detail page's resolution
 // (#150): DETAIL_BARS-long series per range plus the derived outage log. The
@@ -26,7 +26,8 @@ export async function GET(
   const { settings, apps, auth } = await readConfigInternal();
   const viewer = await viewerOf(request, auth);
   const visible = settings.statusChecks ? visibleTo(monitoredApps(apps), viewer) : [];
-  if (!visible.some((a) => a.id === id)) {
+  const app = visible.find((a) => a.id === id);
+  if (!app) {
     return NextResponse.json(
       { error: "Not found" },
       { status: 404, headers: NO_SHARED_CACHE }
@@ -38,7 +39,8 @@ export async function GET(
   const detail = getAppDetail(
     id,
     timeZone,
-    checkMinutes(apps.find((a) => a.id === id) ?? {}, settings.statusInterval)
+    checkMinutes(app, settings.statusInterval),
+    checkQuestion(app)
   );
   // Why, in the household's words (#1183): the reason itself is an admin's.
   if (!viewer?.isAdmin) detail.outages = detail.outages.map(outageForHousehold);
