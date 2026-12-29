@@ -642,7 +642,7 @@ export function useLayoutEditor({
       selection.map((id) => {
         const w = latestRef.current.sections.find((x) => x.id === id);
         if (!w) return [id, {}];
-        if (kind === "span") return [id, { span: spanWithin(w.span + dir, w.span) }];
+        if (kind === "span") return [id, { span: spanWithin(w.span + dir, w.span, w.type) }];
         const from = (w.height ?? sizeOf(id)) / WIDGET_HEIGHT_STEP;
         const to = (dir > 0 ? Math.floor(from + 0.01) + 1 : Math.ceil(from - 0.01) - 1) * WIDGET_HEIGHT_STEP;
         return [id, { height: Math.min(MAX_WIDGET_HEIGHT, Math.max(MIN_WIDGET_HEIGHT, to)) }];
@@ -651,7 +651,7 @@ export function useLayoutEditor({
     mutateSections((sections) => sections.map((w) => ({ ...w, ...next.get(w.id) })));
   };
   const setWidgetSpan = (key: string, span: number) =>
-    editSelected(key, (w) => ({ ...w, span: spanWithin(span, w.span) }));
+    editSelected(key, (w) => ({ ...w, span: spanWithin(span, w.span, w.type) }));
   // Cards per row for the card-grid widgets; undefined returns to auto.
   const setWidgetCards = (key: string, cards: number | undefined) =>
     editWidget(key, (w) => withOptional(w, "cards", cards));

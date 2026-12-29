@@ -1106,7 +1106,7 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
     await waitFor(() => expect(editor()).toBeNull());
     expect(saves).toHaveLength(2);
     expect(screen.queryByText("Customizing.")).not.toBeNull();
-    expect(document.activeElement).toBe(sideButton("Just for me"));
+    await waitFor(() => expect(document.activeElement).toBe(sideButton("Just for me")));
     // With the editor's Undo kept for coming back, as without the retry.
     await user.click(sideButton("For everyone"));
     expect(screen.getByRole("button", { name: "Undo" })).toHaveProperty("disabled", false);

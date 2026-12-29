@@ -77,6 +77,26 @@ describe("useLayoutEditor", () => {
     expect(setEditing).toHaveBeenCalledWith(false);
   });
 
+  // #1386: each to what its own kind still reads at, however it's narrowed.
+  it("narrows no card past its kind's least, alone or with others", () => {
+    const greeting = { id: "greeting", type: "greeting" as const, span: 16, hidden: false };
+    const { result } = renderHook(() =>
+      useLayoutEditor({ boardId: "home", isHome: true, initial: { ...initial, sections: [greeting, ...initial.sections] }, editing: true, setEditing: () => {}, gridRef: { current: null } })
+    );
+    const spans = () => ["greeting", "notes-1"].map((id) => spanOf(result.current.layout, id));
+    act(() => result.current.setWidgetSpan("notes-1", 1));
+    expect(spans()[1]).toBe(6);
+    act(() => {
+      result.current.select("greeting");
+      result.current.toggleSelected("notes-1");
+    });
+    act(() => result.current.setWidgetSpan("notes-1", 1));
+    expect(spans()).toEqual([8, 6]);
+    act(() => result.current.stepSelected("span", 1, () => 0));
+    for (let i = 0; i < 3; i++) act(() => result.current.stepSelected("span", -1, () => 0));
+    expect(spans()).toEqual([8, 6]);
+  });
+
   it("ignores Escape while a resize drag or a held stepper is in progress (#400)", () => {
     const { result, setEditing } = setup();
     act(() => result.current.gesture.begin());

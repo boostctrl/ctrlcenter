@@ -28,6 +28,9 @@ export type WidgetDef = {
   // hidden.
   span: number;
   hidden: boolean;
+  // The least width the board's editor gives it, in columns (#1386), where
+  // that isn't LEAST_SPAN: what still reads on a 1024px screen.
+  least?: number;
   // A grid of cards: the layout editor offers a cards-per-row stepper.
   cards?: true;
   // Renders a section heading the layout editor can toggle off (hideLabel).
@@ -43,12 +46,18 @@ export type WidgetDef = {
   noStock?: true;
 };
 
+// The least width of a kind that doesn't say: a quarter of the board, where
+// rows of names and times still read.
+export const LEAST_SPAN = 6;
+
 export const WIDGET_DEFS = [
   {
     id: "greeting",
     label: "Greeting",
     blurb: "A good-morning headline, with the visitor’s name.",
     span: 16,
+    // Its words are large, and one doesn't break.
+    least: 8,
     hidden: false,
     align: "lg:self-center",
     // Always has content.
@@ -59,6 +68,7 @@ export const WIDGET_DEFS = [
     label: "Header card",
     blurb: "Clock, weather and status together in one card.",
     span: 8,
+    least: 4,
     hidden: false,
     align: "lg:self-center",
     empty:
@@ -71,6 +81,7 @@ export const WIDGET_DEFS = [
     label: "Clock",
     blurb: "The time and date.",
     span: 8,
+    least: 4,
     hidden: true,
     empty: "Date & clock is toggled off in the admin Layout settings.",
   },
@@ -79,6 +90,7 @@ export const WIDGET_DEFS = [
     label: "Weather",
     blurb: "The weather now, with the hours or days ahead if you like.",
     span: 8,
+    least: 4,
     hidden: true,
     sized: true,
     empty: "The weather is off for the site. Turn it on in Admin → General.",
@@ -196,6 +208,7 @@ export const WIDGET_DEFS = [
     label: "API",
     blurb: "A stat, gauge or list from any JSON endpoint.",
     span: 8,
+    least: 4,
     hidden: true,
     titled: true,
     noStock: true,

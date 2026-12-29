@@ -17,6 +17,7 @@ import {
   GRID_COLUMNS,
   WIDGET_LABELS,
   betweenRows,
+  leastSpan,
   phoneWidgets,
   tabletPlaces,
   type LayoutWidget,
@@ -929,12 +930,14 @@ export default function Dashboard({
     setAdding(on);
     if (on) announce("Press other cards to select them too");
   }
-  // The size of each selected card: whether they differ, and what one with
-  // no height set measures.
+  // The size of each selected card: whether they differ, whether any can go
+  // narrower or wider, and what one with no height set measures.
   const selectedLive = liveWidgets.filter(isSelected);
   const mixed = {
     span: selectedLive.some((w) => w.span !== selectedLive[0].span),
     height: selectedLive.some((w) => w.height !== selectedLive[0].height),
+    narrower: selectedLive.some((w) => w.span > leastSpan(w.span, w.type)),
+    wider: selectedLive.some((w) => w.span < GRID_COLUMNS),
   };
   const heightOf = (id: string) => gridRef.current?.querySelector(`[data-widget-id="${CSS.escape(id)}"] > [inert]`)?.getBoundingClientRect().height ?? 0;
   function selectCard(id: string, add = false) {

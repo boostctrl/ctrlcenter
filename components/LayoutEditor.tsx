@@ -448,9 +448,9 @@ export function WidgetFrame({
   // controls.
   together?: number;
   lead?: boolean;
-  // Whether those selected differ in width or height; and one step for each
-  // of them, from its own.
-  mixed?: { span: boolean; height: boolean };
+  // Whether those selected differ in width or height, and whether any can go
+  // narrower or wider; and one step for each of them, from its own.
+  mixed?: { span: boolean; height: boolean; narrower: boolean; wider: boolean };
   onStep?: (kind: "span" | "height", dir: 1 | -1) => void;
   // Whether a plain press adds to the selection, for a touch screen, which
   // has no Shift to hold.
@@ -547,7 +547,7 @@ export function WidgetFrame({
   type Say = (text: string) => void;
   const sayHeight: Say = (text) => onAnnounce(text, `height:${key}`);
   const spanTo = (n: number, say: Say = (text) => onAnnounce(text, `width:${key}`)) => {
-    const next = spanWithin(n, widget.span);
+    const next = spanWithin(n, widget.span, widget.type);
     if (next === widget.span && !mixed?.span) return;
     onSpan(key, next);
     say(`${who} width ${next} of ${GRID_COLUMNS} columns`);
@@ -559,6 +559,8 @@ export function WidgetFrame({
   // One step taller or shorter, from "Auto" by what's on screen, stopping
   // level with a card beside it (#1211). Below the least height that can be
   // set is a shorter card's own, automatic; past the range's ends, nothing.
+  const canStep = (dir: 1 | -1) =>
+    mixed ? (dir > 0 ? mixed.wider : mixed.narrower) : spanWithin(widget.span + dir, widget.span, widget.type) !== widget.span;
   const spanBy = (dir: 1 | -1, say?: Say) => {
     if (!many || !onStep) return spanTo(widget.span + dir, say);
     onStep("span", dir);
@@ -621,7 +623,7 @@ export function WidgetFrame({
         if (!onPhone) onAnnounce("Set widths on a larger screen");
         return;
       }
-      if (!many && spanWithin(widget.span + dir, widget.span) === widget.span) return;
+      if (!canStep(dir)) return;
       gesture.group(`span:${key}`);
       spanBy(dir, onAnnounce);
     } else {
@@ -692,8 +694,8 @@ export function WidgetFrame({
           incLabel={`Widen ${who}`}
           onDec={() => spanBy(-1)}
           onInc={() => spanBy(1)}
-          canDec={many || widget.span > leastSpan(widget.span)}
-          canInc={many || widget.span < GRID_COLUMNS}
+          canDec={canStep(-1)}
+          canInc={canStep(1)}
         />
       )}
       {/* The widths people arrange a board in, one press each (#1211):
@@ -706,6 +708,7 @@ export function WidgetFrame({
               type="button"
               aria-label={name}
               aria-pressed={widget.span === span && !mixed?.span}
+              disabled={!many && span < leastSpan(widget.span, widget.type)}
               title={span === GRID_COLUMNS ? "The board's full width" : `${name} of the board (${span}/${GRID_COLUMNS})`}
               onClick={() => spanTo(span)}
               className={`${stepBtn} aria-pressed:bg-fg/10 aria-pressed:text-fg`}
@@ -983,7 +986,7 @@ export function WidgetFrame({
           tabIndex={lead ? 0 : -1}
           aria-label={`${lead ? who : label} width`}
           aria-valuenow={widget.span}
-          aria-valuemin={leastSpan(widget.span)}
+          aria-valuemin={leastSpan(widget.span, widget.type)}
           aria-valuemax={GRID_COLUMNS}
           aria-valuetext={`${widget.span} of ${GRID_COLUMNS} columns`}
           onKeyDown={(e) => {
@@ -993,7 +996,7 @@ export function WidgetFrame({
                 : e.key === "ArrowLeft" || e.key === "ArrowDown"
                   ? widget.span - 1
                   : e.key === "Home"
-                    ? leastSpan(widget.span)
+                    ? leastSpan(widget.span, widget.type)
                     : e.key === "End"
                       ? GRID_COLUMNS
                       : null;
@@ -1053,7 +1056,8 @@ export function WidgetFrame({
             <span className={`${grip} size-2.5`} />
           </span>
         ))}
-      {drag && <ResizeFeedback drag={drag} />}
+      {/* As wide as it is, not where the pointer has gone past its least. */}
+      {drag && <ResizeFeedback drag={{ ...drag, span: widget.span }} />}
     </div>
   );
 }

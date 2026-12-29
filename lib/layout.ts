@@ -1,6 +1,6 @@
 import { areasUsed, gathered, type Area } from "./areas";
 import { sameValue } from "./same-value";
-import { WIDGET_DEFS, WIDGET_IDS, widgetsWith, type WidgetDef } from "./widgets/defs";
+import { LEAST_SPAN, WIDGET_DEFS, WIDGET_IDS, widgetDef, widgetsWith, type WidgetDef } from "./widgets/defs";
 
 // The home-page widgets the admin can arrange on the dashboard's 24-column flow
 // grid. Every widget has a position (its place in the ordered list), a column
@@ -46,12 +46,13 @@ export const WIDTH_PRESETS = [
   { span: 24, label: "Full", short: "Full" },
 ] as const;
 
-// The least the editor makes a card (#1386): an eighth of the board, as
-// nothing could be read in one a column wide. One stored narrower, as a board
-// may have it, keeps its width until it's changed.
-export const MIN_WIDGET_SPAN = 3;
-export const leastSpan = (span: number): number => Math.min(MIN_WIDGET_SPAN, span);
-export const spanWithin = (to: number, from: number): number => Math.min(GRID_COLUMNS, Math.max(leastSpan(from), to));
+// The least the editor makes a card (#1386): what its kind still reads at, as
+// a calendar an eighth of the board wide was a column of dots. One stored
+// narrower, as a board may have it, keeps its width until it's widened. Of a
+// card whose kind isn't said, as wide as any may be.
+const MIN_WIDGET_SPAN = Math.min(...WIDGET_DEFS.map((d: WidgetDef) => d.least ?? LEAST_SPAN));
+export const leastSpan = (span: number, type?: WidgetType): number => Math.min(type ? (widgetDef(type).least ?? LEAST_SPAN) : MIN_WIDGET_SPAN, span);
+export const spanWithin = (to: number, from: number, type?: WidgetType): number => Math.min(GRID_COLUMNS, Math.max(leastSpan(from, type), to));
 
 // Per-widget explicit height (px): the card is exactly this tall — taller than
 // its content (breathing room / a header band) or shorter (content scrolls or

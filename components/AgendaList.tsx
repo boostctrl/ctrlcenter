@@ -5,6 +5,8 @@ import { CARD_CALENDAR, aheadRows, dayHref, listPicks, rowWords, type CalendarEn
 import { SourceDot } from "./calendar/SourceDot";
 import { SiteLink } from "./SiteHref";
 
+const ROW = "flex items-baseline gap-4 @max-[13rem]:flex-col @max-[13rem]:items-stretch @max-[13rem]:gap-0.5";
+
 // The next `count` things on a calendar's card, each with its day and time.
 // Times are the visitor's own zone's (it starts as the admin default so
 // hydration matches SSR, then switches on mount, like TimeWeather), and so
@@ -47,8 +49,10 @@ export default function AgendaList({
           const said = [e.detail, e.where].filter(Boolean).join(" · ");
           const inside = (
             <>
-              <div className="w-24 shrink-0">
-                <span className="block text-sm font-medium text-ink-80" suppressHydrationWarning>
+              {/* On the narrowest card the day and time go over the title,
+                  which was down to a letter or two beside them (#1386). */}
+              <div className="w-24 shrink-0 @max-[13rem]:w-auto">
+                <span className="block text-sm font-medium text-ink-80 @max-[13rem]:mr-2 @max-[13rem]:inline" suppressHydrationWarning>
                   {day}
                 </span>
                 <span className="text-xs text-ink-45" suppressHydrationWarning>
@@ -68,10 +72,10 @@ export default function AgendaList({
             </>
           );
           return (
-            <li key={e.id} className={pageOpen ? "" : "flex items-baseline gap-4"}>
+            <li key={e.id} className={pageOpen ? "" : ROW}>
               {pageOpen ? (
                 // Its room reaches half of the gap to the next, for a finger.
-                <SiteLink href={dayHref(row.iso)} className="accent-focus -mx-2 -my-1.5 flex min-h-11 items-baseline gap-4 rounded-lg px-2 py-1.5 outline-none hover:bg-fg/[0.04]">
+                <SiteLink href={dayHref(row.iso)} className={`accent-focus -mx-2 -my-1.5 min-h-11 rounded-lg px-2 py-1.5 outline-none hover:bg-fg/[0.04] ${ROW}`}>
                   {inside}
                 </SiteLink>
               ) : (

@@ -183,7 +183,9 @@ export default function Complication({
 
 function StateWord({ ink, children }: { ink: string; children: string }) {
   return (
-    <span className={`relative shrink-0 pl-4 text-[11px] font-medium tracking-wide section-label ${ink}`}>
+    // Under the name on the narrowest tile it takes a second line, where its
+    // end was cut off (#1386).
+    <span className={`relative pl-4 text-[11px] font-medium tracking-wide section-label ${ink}`}>
       <span aria-hidden className="absolute inset-y-0 left-0 w-4 text-center text-ink-40">
         {" "}·
       </span>

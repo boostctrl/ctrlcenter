@@ -215,7 +215,8 @@ const SUMMARY_VARIANTS: Record<"row" | "card", string> = {
   // line of text and its padding, 45px, which a theme's small text would
   // take under the 44 a finger needs (#824): it's 44 at least.
   row: "card-part card-wash group flex min-h-11 items-center gap-2 border-t border-fg/10 px-6 py-3 text-sm text-ink-70 transition-colors hover:bg-fg/[0.03] hover:text-fg focus-visible:-outline-offset-2 @max-[16rem]:block @max-[16rem]:px-4 @max-[16rem]:text-right [--card-center:calc(50%_-_16.5rem)] @min-[36rem]:px-(--card-center)",
-  card: "group glass-card flex w-full items-center gap-2 px-6 py-4 text-sm text-ink-70 transition-colors hover:text-fg off-small:w-auto",
+  // On its own the card is what's narrow (toStatus).
+  card: "group glass-card @container flex w-full items-center gap-2 px-6 py-4 text-sm text-ink-70 transition-colors hover:text-fg off-small:w-auto",
 };
 
 // A summary's tone as a tile's state: an incident in force is a warning, as its

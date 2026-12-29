@@ -407,11 +407,11 @@ describe("WidgetFrame", () => {
     expect(props.onHeight).toHaveBeenCalled();
   });
 
-  // #1386: at a column wide nothing in a card could be read.
-  it("makes a card no narrower than an eighth of the board, and leaves one that is as it was", () => {
-    const at = (span: number) => {
+  // #1386: a calendar an eighth of the board wide was a column of dots.
+  it("makes a card no narrower than its kind reads at, and leaves one that is as it was", () => {
+    const at = (span: number, type: "notes" | "clock" = "notes") => {
       const onSpan = vi.fn<(key: string, to: number) => void>();
-      const { card } = frame({ selected: true, onSpan, widget: { id: "notes-1", type: "notes", span, hidden: false } });
+      const { card } = frame({ selected: true, onSpan, widget: { id: "notes-1", type, span, hidden: false } });
       const narrow = screen.getByRole("button", { name: "Narrow Notes" }) as HTMLButtonElement;
       const slider = screen.getByRole("slider", { name: "Notes width" });
       fireEvent.keyDown(card, { key: "ArrowLeft", shiftKey: true });
@@ -422,9 +422,30 @@ describe("WidgetFrame", () => {
       cleanup();
       return out;
     };
-    expect(at(4)).toEqual({ off: false, least: "3", stepped: [3], home: [3] });
+    expect(at(7)).toEqual({ off: false, least: "6", stepped: [6], home: [6] });
+    expect(at(6)).toEqual({ off: true, least: "6", stepped: [], home: [6] });
     expect(at(3)).toEqual({ off: true, least: "3", stepped: [], home: [3] });
-    expect(at(2)).toEqual({ off: true, least: "2", stepped: [], home: [2] });
+    expect(at(6, "clock")).toEqual({ off: false, least: "4", stepped: [5], home: [4] });
+  });
+
+  it("doesn't offer a greeting a quarter of the board, where its words run out of it", () => {
+    frame({ selected: true, widget: { id: "greeting", type: "greeting", span: 16, hidden: false } });
+    const widths = within(screen.getByRole("group", { name: /^Width of/ })).getAllByRole<HTMLButtonElement>("button");
+    expect(widths.filter((b) => b.disabled).map((b) => b.getAttribute("aria-label"))).toEqual(["A quarter"]);
+  });
+
+  it("turns Narrow off for several once none of them can go narrower, and Widen once none can go wider", () => {
+    const at = (narrower: boolean, wider: boolean) => {
+      const onStep = vi.fn();
+      const { card } = frame({ selected: true, together: 2, mixed: { span: true, height: false, narrower, wider }, onStep });
+      const off = ["Narrow 2 cards", "Widen 2 cards"].map((name) => screen.getByRole<HTMLButtonElement>("button", { name }).disabled);
+      for (const key of ["ArrowLeft", "ArrowRight"]) fireEvent.keyDown(card, { key, shiftKey: true });
+      cleanup();
+      return { off, stepped: onStep.mock.calls.map(([, dir]) => dir) };
+    };
+    expect(at(true, true)).toEqual({ off: [false, false], stepped: [-1, 1] });
+    expect(at(false, true)).toEqual({ off: [true, false], stepped: [1] });
+    expect(at(true, false)).toEqual({ off: [false, true], stepped: [-1] });
   });
 
   // #1173's try-out: on a tablet, Shift and the right arrow did nothing, and

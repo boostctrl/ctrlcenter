@@ -736,7 +736,9 @@ export function Boards() {
             <strong>width</strong> in columns (the columns show while you
             drag), its bottom edge to set its <strong>height</strong>, or any
             corner for both; <Kbd>Esc</Kbd> while you drag puts it back.
-            The narrowest a card goes is an eighth of the board.
+            A card goes no narrower than it still reads at: a third of the
+            board for a greeting, a sixth for a clock, the weather, the
+            header card or an API card, and a quarter for the rest.
             Heights snap to 20px steps, to end level with a card beside it
             (a line shows it), and back to automatic when you drag near the
             content&apos;s own height. A height is a number, so if the card
