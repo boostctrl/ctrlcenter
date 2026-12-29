@@ -5,6 +5,7 @@ import { clock, entryOver, headerEntries, entryTimeOn, type CalendarEntry, type 
 import { zoneTag, type TimeFormat } from "@/lib/datetime";
 import { MOON_PHASES } from "@/lib/moon";
 import { footPadding } from "@/components/inSight";
+import RainChance from "@/components/RainChance";
 import { temperatureIn, weatherCodeLabel, weatherCodeToIcon, type Units } from "@/lib/weather";
 import MoonGlyph from "./MoonGlyph";
 import { SourceDot, sourceColor } from "./SourceDot";
@@ -68,8 +69,8 @@ export function useDegrees(): (value: number) => string {
 }
 
 // A day's forecast, where the forecast reaches it: the sky and the high,
-// and the low where there's room.
-export function DayForecast({ day, low = false, className = "" }: { day: string; low?: boolean; className?: string }) {
+// and the low and the chance of rain where there's room.
+export function DayForecast({ day, low = false, rain = false, className = "" }: { day: string; low?: boolean; rain?: boolean; className?: string }) {
   const { data } = useCalendar();
   const degrees = useDegrees();
   const w = data.weather?.days[day];
@@ -85,6 +86,12 @@ export function DayForecast({ day, low = false, className = "" }: { day: string;
         <>
           <span className="sr-only">, low </span>
           <span className="text-ink-50">{degrees(w.min)}</span>
+        </>
+      )}
+      {rain && w.precip !== null && (
+        <>
+          <span className="sr-only">, </span>
+          <RainChance chance={w.precip} className="ms-1" />
         </>
       )}
     </span>

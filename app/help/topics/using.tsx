@@ -652,7 +652,8 @@ export function Pages() {
             boards, announcements and maintenance, countdowns, public
             holidays where the admin chose a country, and upcoming episodes
             and films where the admin shows them. The next seven days carry
-            their forecast, and the moon is marked at its quarters (in a phone&apos;s
+            their forecast, with the chance of rain or snow where there&apos;s
+            room, and the moon is marked at its quarters (in a phone&apos;s
             month, press the day for both). It&apos;s
             there with a calendar or without, unless the admin keeps it
             from you. Choose{" "}

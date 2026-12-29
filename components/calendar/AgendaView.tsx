@@ -72,7 +72,7 @@ export default function AgendaView({ from, picked }: { from: string; picked: str
                 </h3>
                 <span className="flex max-w-full shrink-0 flex-wrap items-center gap-x-2 text-xs empty:hidden">
                   <MoonMark day={d} named />
-                  <DayForecast day={d} low />
+                  <DayForecast day={d} low rain />
                 </span>
               </div>
               <div className="min-w-0">

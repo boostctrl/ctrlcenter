@@ -2,6 +2,7 @@
 
 import { SiteLink } from "../SiteHref";
 import CardScroll from "./CardScroll";
+import Rain from "../RainChance";
 import { useCardForecast } from "../useLiveWeather";
 import { useMinute } from "../useMinute";
 import { useLocalePrefs } from "../PrefsProvider";
@@ -199,17 +200,6 @@ function Hour({ time, temperature, code, isDay, precipProbability }: HourPoint) 
         <Rain chance={precipProbability} className="@max-[17rem]:gap-px @max-[17rem]:text-[length:calc(10px*var(--text-grow))] @min-[17rem]:text-[length:calc(11px*var(--text-grow))]" drop="@max-[17rem]:size-[7px]" />
       )}
     </li>
-  );
-}
-
-function Rain({ chance, className, drop = "" }: { chance: number; className: string; drop?: string }) {
-  return (
-    <span className={`flex items-center gap-0.5 tabular-nums text-ink-55 ${className}`}>
-      <svg className={`size-[9px] flex-none fill-sky-600 ${drop}`} viewBox="0 0 24 24" aria-hidden>
-        <path d="M12 2s7.5 8.6 7.5 13a7.5 7.5 0 0 1-15 0C4.5 10.6 12 2 12 2z" />
-      </svg>
-      {chance}%<span className="sr-only"> chance of rain or snow</span>
-    </span>
   );
 }
 

@@ -73,8 +73,9 @@ export default function WeekView({ day }: { day: string }) {
                 </h3>
                 <span className="flex min-w-0 items-center gap-2 text-xs lg:max-xl:h-5">
                   <MoonMark day={d} />
-                  {/* The low, too, where a day has the page's width. */}
-                  <DayForecast day={d} low className="lg:hidden" />
+                  {/* The low and the rain, too, where a day has the page's
+                      width. */}
+                  <DayForecast day={d} low rain className="lg:hidden" />
                   <DayForecast day={d} className="max-lg:hidden" />
                 </span>
               </div>

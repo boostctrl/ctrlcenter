@@ -143,6 +143,8 @@ describe("the views (#839)", () => {
     expect(rowsIn(day())).toEqual(["All day, All dayBin day, Family", "8:00 PM, 8:00 PMSeverance, S02E03 · Who Is Alive?, Episodes"]);
     expect(day().textContent).toContain("Sunrise, sunset1:13 PM – 10:21 PM");
     expect(day().textContent).toContain("Waxing gibbous, 55%");
+    // What the weather card says of its days too (#1476).
+    expect(day().textContent).toContain("Chance of rain or snow10%");
 
     await user.click(within(month).getByRole("button", { name: "Friday, December 25, 1 event" }));
     expect(views().getByRole("heading", { level: 3 }).textContent).toBe("Friday, December 25");
@@ -407,14 +409,16 @@ describe("the views (#839)", () => {
 
   it("lists the days the forecast reaches with their weather, with nothing on them too", async () => {
     screenIs(true);
-    const week = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [addDays(TODAY, i), { code: 3, max: 58 + i, min: 41, precip: 0 }]));
+    const week = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [addDays(TODAY, i), { code: 3, max: 58 + i, min: 41, precip: i === 5 ? null : 0 }]));
     render(<CalendarPageView data={page({ sources: [], entries: [], weather: { units: "imperial", now: null, days: week } })} admin={false} />);
     const days = views().getAllByRole("heading", { level: 3 });
     expect(days).toHaveLength(7);
     expect(days[6].textContent).toBe("Wednesday, December 23");
     const last = days[6].closest("li")!;
-    expect(last.textContent).toContain("Overcast, high 64°, low 41°");
+    expect(last.textContent).toContain("Overcast, high 64°, low 41°, 0% chance of rain or snow");
     expect(last.textContent).toContain("Nothing on.");
+    // One not forecast isn't a dry day.
+    expect(days[5].closest("li")!.textContent).not.toContain("chance of rain");
     expect(last.querySelector('[data-moon="Full moon"]')).toBeTruthy();
   });
 

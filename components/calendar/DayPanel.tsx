@@ -19,6 +19,7 @@ export default function DayPanel({ day, brief = false }: { day: string; brief?: 
   const sun = data.sun[day];
   const times = useSunTimes()(day);
   const moon = data.moon[day];
+  const rain = data.weather?.days[day]?.precip;
   const beside = relativeDay(day, today);
   const near = beside === "Today" || beside === "Tomorrow" || beside === "Yesterday";
 
@@ -51,6 +52,12 @@ export default function DayPanel({ day, brief = false }: { day: string; brief?: 
       )}
 
       <dl className="flex flex-col gap-1.5 border-t border-fg/10 pt-3 text-xs text-ink-60">
+        {rain != null && (
+          <div className="flex items-baseline justify-between gap-3">
+            <dt>Chance of rain or snow</dt>
+            <dd className="tabular-nums text-ink-80">{rain}%</dd>
+          </div>
+        )}
         {sun && (
           <div className="flex items-baseline justify-between gap-3">
             {/* Not "Sun", which reads as Sunday. */}
