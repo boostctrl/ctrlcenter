@@ -1022,6 +1022,27 @@ describe("Dashboard's editor, Done with a change that couldn't be saved", () => 
       expect(screen.queryByRole("alert")).toBeNull();
     });
 
+    // It stayed, with no word of why, and nothing to press.
+    it("asks by View as a visitor", async () => {
+      const { user, saves } = await failing(3);
+      await failed();
+      const view = async () => {
+        await user.click(screen.getByRole("button", { name: /^Board: / }));
+        await user.click(screen.getByRole("link", { name: "View as a visitor" }));
+      };
+      await view();
+      await screen.findByRole("alert");
+      expect(saves).toHaveLength(2);
+      // The menu's out of its way.
+      expect(screen.queryByRole("dialog", { name: "Boards" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Keep editing" }));
+      expect(editor()).not.toBeNull();
+      await view();
+      await user.click(await screen.findByRole("button", { name: "Leave without them" }));
+      // Come back to from there, without the steps to and from what's gone.
+      expect(JSON.parse(window.sessionStorage.getItem("ctrlcenter:editor-session")!).session).toMatchObject({ undo: [], redo: [] });
+    });
+
     it("asks by a result of the site's search", async () => {
       const push = vi.spyOn(router, "push");
       const { user } = await failing(2);

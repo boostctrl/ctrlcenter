@@ -858,12 +858,14 @@ export function useLayoutEditor({
     const next = made.length > 0 ? { ...stored, sections: [...stored.sections, ...made] } : stored;
     latestRef.current = next;
     setLayout(next);
+    // Its steps were to and from what's gone.
+    clearHistory();
     const go = goingRef.current;
     goingRef.current = null;
     if (!go) return void doneEditing();
     setAsked(false);
     go();
-  }, [doneEditing]);
+  }, [doneEditing, clearHistory]);
   const unsaved = editing && failing;
   useHeldPage(unsaved || (editing && (leaving || settingsHeld)), leaveFor);
   useEffect(() => {

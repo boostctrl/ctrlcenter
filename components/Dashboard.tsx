@@ -1260,7 +1260,7 @@ export default function Dashboard({
               {/* On a phone the Board menu, just below, has it. */}
               {openToVisitors && (
                 <span className="max-lg:hidden">
-                  <ViewAsVisitor boardId={boardId} save={saveStatus} saveNow={saveNow} onLeave={leave} />
+                  <ViewAsVisitor boardId={boardId} save={saveStatus} leaveFor={leaveFor} onLeave={leave} />
                 </span>
               )}
             </>
@@ -1816,7 +1816,7 @@ export default function Dashboard({
             onDone={doneEditing}
             leading={
               <>
-                {boards.length > 0 && <BoardsMenu boards={boards} currentId={boardId} packs={packs} save={saveStatus} saveNow={saveNow} onLeave={leave} onSwitch={switchBoard} leaveFor={leaveFor} mediaPage={!notOffered?.includes("mediaAdded")} own={layout.sections.filter((w) => !w.hidden && !elsewhere[w.id]).map((w) => w.id)} />}
+                {boards.length > 0 && <BoardsMenu boards={boards} currentId={boardId} packs={packs} save={saveStatus} onLeave={leave} onSwitch={switchBoard} leaveFor={leaveFor} mediaPage={!notOffered?.includes("mediaAdded")} own={layout.sections.filter((w) => !w.hidden && !elsewhere[w.id]).map((w) => w.id)} />}
                 <WidgetPalette onAdd={addWidget} full={full} notOffered={notOffered} className="shrink-0" />
               </>
             }

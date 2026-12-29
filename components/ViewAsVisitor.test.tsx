@@ -16,41 +16,50 @@ beforeEach(() => window.sessionStorage.clear());
 // #1206: from the layout editor to the board as a visitor gets it.
 describe("View as a visitor", () => {
   const leave = async (before: SaveState, settles: SaveState) => {
-    const [open, saveNow, onLeave] = [vi.fn(), vi.fn(), vi.fn()];
-    const props = { boardId: "media", open, saveNow, onLeave };
+    const [open, onLeave] = [vi.fn(), vi.fn()];
+    // The editor's own way out, which holds what couldn't be saved.
+    const leaveFor = vi.fn((go: () => void) => (settles === "error" ? false : (go(), true)));
+    const props = { boardId: "media", open, leaveFor, onLeave };
     const { rerender } = render(<ViewAsVisitor {...props} save={before} />);
     await userEvent.click(screen.getByRole("link", { name: "View as a visitor" }));
-    // Trying a failed one again has it saving in the same breath.
     rerender(<ViewAsVisitor {...props} save="saving" />);
     expect(open).not.toHaveBeenCalled();
     expect(onLeave).not.toHaveBeenCalled();
-    if (before === "saving") screen.getByRole("link", { name: "Saving first…" });
+    expect(leaveFor).not.toHaveBeenCalled();
+    screen.getByRole("link", { name: "Saving first…" });
     rerender(<ViewAsVisitor {...props} save={settles} />);
     screen.getByRole("link", { name: "View as a visitor" });
-    return { open, saveNow, onLeave };
+    return { open, leaveFor, onLeave };
   };
 
   it("waits for a change that's still being saved, so the page has it", async () => {
-    const { open, saveNow, onLeave } = await leave("saving", "saved");
+    const { open, onLeave } = await leave("saving", "saved");
     expect(open).toHaveBeenCalledExactlyOnceWith(at);
     expect(onLeave).toHaveBeenCalledOnce();
-    expect(saveNow).not.toHaveBeenCalled();
     expect(viewAsFrom()).toBe("/b/media?edit=1");
   });
 
-  it("stays in the editor when the change couldn't be saved", async () => {
-    expect((await leave("saving", "error")).open).not.toHaveBeenCalled();
+  // #1392: it stayed in the editor with no word of why.
+  it("leaves it to the editor to ask when the change couldn't be saved", async () => {
+    const { open, leaveFor, onLeave } = await leave("saving", "error");
+    expect(leaveFor).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
+    // Kept only as it's left, without the change.
+    expect(onLeave).not.toHaveBeenCalled();
+    leaveFor.mock.calls[0][0]();
+    expect(onLeave).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledExactlyOnceWith(at);
   });
 
   // The review of #1206: it left, and the change was gone.
-  it("tries a change that already failed to save again, and doesn't leave before it's in", () => {
-    const [open, saveNow] = [vi.fn(), vi.fn()];
-    render(<ViewAsVisitor boardId="media" save="error" open={open} saveNow={saveNow} />);
+  it("doesn't leave by itself with a change that already failed to save", () => {
+    const [open, leaveFor] = [vi.fn(), vi.fn(() => false)];
+    render(<ViewAsVisitor boardId="media" save="error" open={open} leaveFor={leaveFor} />);
     const link = screen.getByRole("link", { name: "View as a visitor" });
     const press = createEvent.click(link);
     fireEvent(link, press);
     expect(press.defaultPrevented).toBe(true);
-    expect(saveNow).toHaveBeenCalledOnce();
+    expect(leaveFor).toHaveBeenCalledOnce();
     expect(open).not.toHaveBeenCalled();
   });
 

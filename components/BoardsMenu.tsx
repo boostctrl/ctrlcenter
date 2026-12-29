@@ -61,7 +61,6 @@ export default function BoardsMenu({
   currentId,
   packs = [],
   save: layoutSave,
-  saveNow,
   onLeave,
   onSwitch,
   leaveFor = (go) => (go(), true),
@@ -72,10 +71,9 @@ export default function BoardsMenu({
   currentId: string;
   // The gallery's packs, to pin one as this board's theme (#337).
   packs?: PackChoice[];
-  // How the layout's own save stands, for View as a visitor to wait for;
-  // to try it again; and to keep the editor's Undo while it's away.
+  // How the layout's own save stands, for View as a visitor to wait for,
+  // and to keep the editor's Undo while it's away.
   save: SaveState;
-  saveNow?: () => void;
   onLeave?: () => void;
   // Another board's editor is opened from this one.
   onSwitch?: () => void;
@@ -405,7 +403,17 @@ export default function BoardsMenu({
               {current.visibility === "public" && (
                 <>
                   {/* A change made in this menu is waited for too. */}
-                  <ViewAsVisitor boardId={currentId} save={busy ? "saving" : layoutSave} saveNow={saveNow} onLeave={onLeave} />
+                  <ViewAsVisitor
+                    boardId={currentId}
+                    save={busy ? "saving" : layoutSave}
+                    onLeave={onLeave}
+                    // Out of the way of what's asked first (#1392).
+                    leaveFor={(go) => {
+                      const went = leaveFor(go);
+                      if (!went) setOpen(false);
+                      return went;
+                    }}
+                  />
                   <p className="text-xs text-ink-55">
                     This board as someone who isn&apos;t signed in gets it: without
                     your favorites, or anything only for members or admins.
