@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   serviceRequest,
+  linkBase,
   serviceBase,
   ServiceError,
   throwForStatus,
@@ -74,6 +75,17 @@ describe("serviceRequest body reading", () => {
     );
     const { text } = await serviceRequest("http://svc.local/x");
     expect(text).toBe("");
+  });
+});
+
+// #1409's try-out: with an address to open, a page's other links still went
+// to the one it's read at.
+describe("linkBase", () => {
+  it("is where Open leads, without a page's name, or else where it's read", () => {
+    const url = "http://sonarr:8989/";
+    expect(linkBase({ url })).toBe("http://sonarr:8989");
+    expect(linkBase({ url, openUrl: "https://home.example.com/sonarr/?tab=1#x" })).toBe("https://home.example.com/sonarr");
+    expect(linkBase({ url, openUrl: "nonsense" })).toBe("http://sonarr:8989");
   });
 });
 

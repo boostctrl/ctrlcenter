@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { guessCheckType, isPlainHttp, safeNextPath, siteLink, withHttpScheme } from "./urls";
+import { addressProblem, guessCheckType, isWebAddress, isPlainHttp, safeNextPath, siteLink, withHttpScheme } from "./urls";
 
 describe("isPlainHttp (#560)", () => {
   it("tells a plain http address from anything else", () => {
@@ -8,6 +8,24 @@ describe("isPlainHttp (#560)", () => {
     for (const no of ["https://truenas.lan", "", "truenas.lan", "${TRUENAS_URL}", "httpx://a"]) {
       expect(isPlainHttp(no)).toBe(false);
     }
+  });
+});
+
+// #1406's try-out: each was saved, or refused for what it wasn't.
+describe("an address someone typed", () => {
+  it("mends the slip in http//nas and http:/nas", () => {
+    expect(withHttpScheme("http//192.168.1.20")).toBe("http://192.168.1.20");
+    expect(withHttpScheme("https:/nas.lan/x")).toBe("https://nas.lan/x");
+    expect(withHttpScheme("http:8080")).toBe("http://http:8080");
+  });
+  it("says what's wrong with one, and nothing of one that's right", () => {
+    const said = (v: string) => addressProblem("The address", v);
+    for (const ok of ["nas", "nas.lan:8080", "http://nas/a b", "https://[::1]:8080/x?y#z", "http//nas"]) expect(said(ok), ok).toBeNull();
+    expect(said("http://192.168.1.20 :80")).toBe("The address has a space in it.");
+    expect(said("http://")).toBe("The address needs a name or number after http://.");
+    expect(said("ftp://nas")).toBe("The address has to start with http:// or https://.");
+    expect(said("http://nas:99999")).toBe("The address isn't one a browser can open.");
+    expect(isWebAddress("http://192.168.1.20 :80")).toBe(false);
   });
 });
 

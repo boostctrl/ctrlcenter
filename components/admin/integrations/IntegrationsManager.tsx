@@ -25,7 +25,7 @@ import { MAX_OFFLINE_ALLOWED } from "@/lib/services/unifi-devices";
 import { lowerFirst } from "@/lib/services/catalog/schema";
 import { answeredElsewhere, answeredWrong, newAddressSaid, sayError, serviceTrouble, wasAsked } from "@/lib/service-errors";
 import { integrationPath } from "@/lib/admin-nav";
-import { openAddress } from "@/lib/integration-open";
+import { openPlace } from "@/lib/integration-open";
 import { withHttpScheme } from "@/lib/urls";
 import { moveIntegration, orderIntegrations } from "@/lib/integration-order";
 import { settingsCardId } from "@/lib/nav";
@@ -73,6 +73,7 @@ import {
   typedSecret,
   validateIntegration,
   type IntegrationDraft,
+  openHint,
 } from "./integrationDraft";
 import { fetchConfirming } from "@/components/admin/reauth";
 
@@ -313,7 +314,8 @@ export default function IntegrationsManager({
   const labels = integrationLabels(integrations);
   // Where Open leads (#1409), as far as a browser can tell: an address in
   // the environment is the server's to read.
-  const leadsTo = (i: Integration) => openAddress(i, integrations, items.apps);
+  const placeOf = (i: Integration) => openPlace(i, integrations, items.apps);
+  const leadsTo = (i: Integration) => placeOf(i)?.url ?? null;
 
   const [snapshot, setSnapshot] = useState(initial);
   // When the shown snapshot last came back, for the freshness read: null on
@@ -826,7 +828,7 @@ export default function IntegrationsManager({
     const legacy = draft.id === draft.type ? meta.legacyEnv : null;
     // What this one stands guard over (Gluetun and the qBittorrent behind
     // it, #205): the candidates, and the one in effect.
-    const opensAt = leadsTo({ ...draft, openUrl: undefined });
+    const opensAt = placeOf({ ...draft, openUrl: undefined });
     const guardable = meta.guards ? integrations.filter((i) => i.type === meta.guards) : [];
     const guarded = guardedBy(draft, integrations);
     // Sonarr's and Radarr's inbound webhooks pass on health issues (#204),
@@ -1189,7 +1191,7 @@ export default function IntegrationsManager({
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="https://"
-                hint={`Where Open leads. ${opensAt ? `Empty opens ${opensAt}.` : meta.noWebUi ? "Empty, there's nothing to open: it has no page of its own." : "Empty opens the address it's read at."}`}
+                hint={openHint(meta, opensAt)}
                 value={draft.openUrl ?? ""}
                 onChange={(e) => set({ ...draft, openUrl: e.target.value })}
                 onBlur={(e) => !isEnvReference(e.target.value) && set({ ...draft, openUrl: withHttpScheme(e.target.value) })}

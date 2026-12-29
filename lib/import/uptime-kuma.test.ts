@@ -212,16 +212,40 @@ describe("Uptime Kuma's backup read with a Homepage file", () => {
 
   it("puts Kuma's check on the app at the same address, and says so", () => {
     const p = readImport(files, { icons }, nothing);
-    expect(p.apps.map((a) => a.name)).toEqual(["Plex", "Proxmox", "Plex", "Wiki", "Wiki words"]);
+    expect(p.apps.map((a) => a.name)).toEqual(["Plex", "Proxmox", "Wiki", "Wiki words"]);
     // The TCP monitor on Proxmox's host and port is Proxmox's check (#777).
     expect(p.apps[1].check).toMatchObject({ monitor: true, checkType: "tcp", port: 8006 });
     expect(p.apps[1].note).toMatch(/TCP port check comes from Proxmox port/);
-    // Kuma's Plex checks another address: its check isn't moved onto it.
-    expect(p.apps[0]).toMatchObject({ url: "https://plex.lan", check: { monitor: false } });
-    expect(p.apps[2]).toMatchObject({ url: "http://192.168.1.5:32400", onBoards: false, check: { interval: 1, retries: 2 } });
-    expect(p.apps[2].note).toMatch(/Plex in the other file is at another address/);
+    // Kuma's Plex is asked straight at the machine, where the app opens
+    // through a proxy: its check goes on it, with that address (#1406).
+    expect(p.apps[0]).toMatchObject({ url: "https://plex.lan", check: { monitor: true, checkUrl: "http://192.168.1.5:32400", interval: 1, retries: 2 } });
+    expect(p.apps[0].note).toMatch(/^Its HTTP check of 192\.168\.1\.5:32400 \(every 1 min\) comes from Plex\./);
     // Two monitors on one address stay two checks.
-    expect(p.apps.slice(3).map((a) => a.check.checkType)).toEqual(["http", "keyword"]);
+    expect(p.apps.slice(2).map((a) => a.check.checkType)).toEqual(["http", "keyword"]);
+  });
+
+  it("leaves two of one name on the network, or behind the proxy, as two (#1406)", () => {
+    const board = (url: string) => `- Hosts:\n    - Portainer:\n        href: ${url}\n`;
+    const mon = (...urls: string[]) => JSON.stringify({ version: "1.23.16", notificationList: [], monitorList: urls.map((url, id) => ({ id, name: "Portainer", type: "http", url, active: 1 })) });
+    const read = (app: string, ...urls: string[]) => readImport([{ name: "kuma.json", text: mon(...urls) }, { name: "services.yaml", text: board(app) }], { icons }, nothing).apps;
+    const apart = read("http://10.0.0.1:9000", "http://10.0.0.2:9000");
+    expect(apart.map((a) => a.url)).toEqual(["http://10.0.0.2:9000", "http://10.0.0.1:9000"]);
+    expect(apart[0].check.checkUrl).toBeUndefined();
+    expect(read("https://a.example.com", "https://b.example.com")).toHaveLength(2);
+    // One at its own address goes before one that shares its name.
+    const both = read("https://a.example.com", "http://10.0.0.2:9000", "https://a.example.com");
+    expect(both.map((a) => [a.url, a.check.checkUrl])).toEqual([["http://10.0.0.2:9000", undefined], ["https://a.example.com", undefined]]);
+  });
+
+  it("offers a second file's monitor to the app here that's named the same, behind a proxy (#1406)", () => {
+    const here = (over: object): Existing => ({ ...nothing, apps: [{ id: "plex", name: "Plex", url: "https://plex.example.com", ...over }] });
+    const plex = (over: object) => readImport([files[1]], { icons }, here(over)).apps.find((a) => a.name === "Plex")!;
+    expect(plex({ monitor: false })).toMatchObject({ exists: true, onto: { id: "plex" }, check: { checkUrl: "http://192.168.1.5:32400" }, note: expect.stringMatching(/^It's here as Plex, which isn't checked: this puts its HTTP check of 192\.168\.1\.5:32400 \(every 1 min\) on it\./) });
+    expect(plex({ monitor: true, checkType: "http" })).toMatchObject({ onto: { id: "plex", instead: true }, check: { checkUrl: "http://192.168.1.5:32400" } });
+    // Checked there already.
+    const again = plex({ monitor: true, checkType: "http", checkUrl: "http://192.168.1.5:32400" });
+    expect(again).toMatchObject({ exists: true });
+    expect(again.onto).toBeUndefined();
   });
 
   it("gives an app one monitor's check, keeping a second as its own", () => {

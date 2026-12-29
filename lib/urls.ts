@@ -4,14 +4,27 @@
 // (#277); assume http:// for those. Anything that already names a scheme is
 // left alone, so a wrong one ("ftp://…") still reaches the schema's message.
 export function withHttpScheme(input: string): string {
-  const value = input.trim();
+  // One slip from an address (#1406's try-out): "http//nas", "http:/nas".
+  const value = input.trim().replace(/^(https?)(?::\/|\/\/)(?=[^/])/i, "$1://");
   if (value === "" || /^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return value;
   return `http://${value.replace(/^\/+/, "")}`;
 }
 
 // Whether it's an address a browser or a web request can take.
 export function isWebAddress(value: string): boolean {
-  return /^https?:\/\//i.test(value.trim()) && URL.canParse(value.trim());
+  // A browser reads a space in the host as part of it, and the server refuses it.
+  const v = value.trim();
+  return /^https?:\/\/[^\s/]+(\/|\?|#|$)/i.test(v) && URL.canParse(v);
+}
+
+// What's wrong with an address someone typed, or null: "The address to open"
+// and what follows it. A bare host is one, as withHttpScheme makes it.
+export function addressProblem(name: string, value: string): string | null {
+  const v = withHttpScheme(value);
+  if (isWebAddress(v)) return null;
+  if (/^https?:\/*$/i.test(v)) return `${name} needs a name or number after http://.`;
+  if (/^[^/]*\/\/[^/]*\s/.test(v)) return `${name} has a space in it.`;
+  return /^https?:\/\//i.test(v) ? `${name} isn't one a browser can open.` : `${name} has to start with http:// or https://.`;
 }
 
 // Where an app's check asks (#1406): its own address for that, when it has

@@ -11,6 +11,7 @@ import { swrCache } from "../swr-cache";
 import { readCappedBytes } from "../fetch-body";
 import {
   ServiceError,
+  linkBase,
   serviceBase,
   serviceFetch,
   serviceRequest,
@@ -22,7 +23,7 @@ import {
 
 export type ArrKind = "sonarr" | "radarr";
 
-export type ArrConfig = { url: string; apiKey: string };
+export type ArrConfig = { url: string; apiKey: string; openUrl?: string };
 
 // One row of the "upcoming" list: a series/movie title, a short qualifier
 // (episode code, or the release kind for a movie), and when it airs/releases.
@@ -321,7 +322,7 @@ export async function getArrSnapshot(
   opts: { recentCap?: number; upcomingCap?: number; historyPageSize?: number; links?: boolean } = {}
 ): Promise<ArrSnapshot> {
   // Rows link into the service only on its own page (#522).
-  const base = opts.links ? serviceBase(cfg.url) : undefined;
+  const base = opts.links ? linkBase(cfg) : undefined;
   const recentCap = opts.recentCap ?? ARR_RECENT_CAP;
   const upcomingCap = opts.upcomingCap ?? ARR_UPCOMING_CAP;
   const historyPageSize = opts.historyPageSize ?? HISTORY_PAGE_SIZE;
@@ -725,7 +726,7 @@ async function libraryOf(kind: ArrKind, cfg: ArrConfig): Promise<ArrLibrary | nu
 // link into the service, plus the queue, what's missing and the disks. Each
 // extra is best effort: one that fails leaves its section empty.
 export async function getArrDetail(kind: ArrKind, cfg: ArrConfig): Promise<ArrDetail> {
-  const base = serviceBase(cfg.url);
+  const base = linkBase(cfg);
   const [snapshot, library, queueR, missingR, diskR] = await Promise.all([
     getArrSnapshot(kind, cfg, {
       recentCap: ARR_DETAIL_RECENT_CAP,

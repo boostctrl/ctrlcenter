@@ -232,7 +232,8 @@ function service(name: string, group: string, s: Record<string, unknown>, out: I
 function checkOf(s: Record<string, unknown>, url: string): { check: ImportCheck; note?: string } {
   const monitor = text(s.siteMonitor, 2000);
   if (monitor) {
-    return checkedAt(HTTP_CHECK, webAddress(monitor) ?? url, url, "Homepage");
+    const at = webAddress(monitor);
+    return at ? checkedAt(HTTP_CHECK, at, url, "Homepage") : { check: HTTP_CHECK, note: `Homepage's siteMonitor, ${cutText(monitor, 80)}, isn't a web address, so its own is checked.` };
   }
   const ping = text(s.ping, 2000);
   if (ping) {

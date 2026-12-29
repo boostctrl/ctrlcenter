@@ -11,6 +11,7 @@ import {
   integrationPayload,
   integrationSummaries,
   newIntegrationId,
+  openHint,
   shownSecret,
   typedSecret,
   validateIntegration,
@@ -200,6 +201,18 @@ describe("an integration's address to open", () => {
   it("is kept trimmed, and left out when it's blank", () => {
     expect(integrationPayload({ ...nas, openUrl: " https://nas.example.com " }).openUrl).toBe("https://nas.example.com");
     expect("openUrl" in integrationPayload({ ...nas, openUrl: " " })).toBe(false);
+  });
+  it("takes a bare host, and stores it as an address", () => {
+    expect(validateIntegration({ ...nas, openUrl: "nas.example.com" }, false)).toBeNull();
+    expect(integrationPayload({ ...nas, openUrl: "nas.example.com" }).openUrl).toBe("http://nas.example.com");
+    expect(validateIntegration({ ...nas, openUrl: "http://192.168.1.20 :80" }, false)).toBe("The address to open has a space in it.");
+  });
+  it("says which button it's for, and where that leads while it's empty", () => {
+    const sonarr = { label: "Sonarr" };
+    expect(openHint(sonarr, { url: "https://tv.example.com", app: "TV" })).toBe("Where Open Sonarr, on its page, leads. Empty opens your app TV, https://tv.example.com.");
+    expect(openHint({ label: "Mealie", lite: true }, { url: "http://192.168.1.9:9925" })).toBe("Where Open leads. Empty opens http://192.168.1.9:9925.");
+    expect(openHint(sonarr, { url: "http://sonarr:8989" })).toBe("Where Open Sonarr, on its page, leads. Empty opens http://sonarr:8989, which your browser may not reach: give the address you open it at.");
+    expect(openHint({ label: "Docker", noWebUi: true }, null)).toBe("Where Open Docker, on its page, leads. Empty, there's no such button: Docker has no website of its own.");
   });
   it("has to be a web address, or name a variable", () => {
     expect(validateIntegration({ ...nas, openUrl: "ftp://nas" }, false)).toMatch(/^The address to open has to start with http/);

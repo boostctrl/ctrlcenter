@@ -85,7 +85,7 @@ function detail(kind: Kind, item: ImportPreview[Kind][number]): string {
     // name are the ones it starts with, said too (#874).
     const settings = c.monitor
       ? [
-          c.checkUrl && c.checkUrl !== a.url ? `at ${c.checkUrl}` : "",
+          c.checkUrl && c.checkUrl !== a.url ? `at ${c.checkType === "icmp" ? c.checkUrl.replace(/^https?:\/\//, "") : c.checkUrl}` : "",
           c.expectStatus ? `up on ${c.expectStatus}` : CODED.has(c.checkType) ? `up on ${IMPORT_UP_OK}` : "",
           c.interval ? (c.checkType === "push" ? `expected every ${intervalWords(c.interval)}` : `every ${plural(c.interval, "min", "min")}`) : "",
           c.timeout ? `gives up after ${c.timeout} s` : "",

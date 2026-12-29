@@ -18,7 +18,7 @@ export default function MonitoringSection({ d, only }: { d: SettingsDraft; only:
       {only === "checks" && (
       <Card
         title="Status checks"
-        intro="Show whether each app is up, on the boards and the Status page, and record its uptime. The server checks each app at its URL, so leave this off if it can't reach them. A push check needs none: its job calls the server."
+        intro="Show whether each app is up, on the boards and the Status page, and record its uptime. The server checks each app at its address, or at its Address to check, so leave this off if it can't reach them. A push check needs none: its job calls the server."
         toggle={{
           checked: settings.statusChecks,
           onChange: (statusChecks) =>

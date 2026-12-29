@@ -52,6 +52,7 @@ export function readDashy(doc: unknown, ctx: ReadContext): Read | null {
         icon: dashboardIcon(item.icon, [name], ctx),
         group,
         ...(checked ? checkedAt(own, checkUrl ?? url, url, "Dashy") : { check: UNCHECKED }),
+        ...(checked && !checkUrl && text(item.statusCheckUrl, 80) ? { note: `Dashy's statusCheckUrl, ${text(item.statusCheckUrl, 80)}, isn't a web address, so its own is checked.` } : {}),
       });
     }
     if (Array.isArray(section.widgets) && section.widgets.length > 0) {

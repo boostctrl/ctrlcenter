@@ -10,7 +10,7 @@ import { readUptimeKuma } from "./uptime-kuma";
 import { FLAME_APPS, openFlame, readFlame } from "./flame";
 import { MAX_GROUPS, MAX_GROUP_NAME } from "../schema/groups";
 import { MAX_INTEGRATIONS } from "../schema/integrations";
-import { integrationName, sameAddress, type ReadContext } from "./common";
+import { hostOf, integrationName, sameAddress, type ReadContext } from "./common";
 import { CHECK_TYPES, intervalWords, type CheckType } from "../status";
 import { checkedUrl } from "../urls";
 import {
@@ -372,13 +372,48 @@ const checkLabel = (c: ImportCheck) => {
 };
 const withNote = <T extends { note?: string }>(item: T, note: string): T => ({ ...item, note: item.note ? `${item.note} ${note}` : note });
 
+// How an address is reached: by a number or a bare name on the network, or by
+// a name a proxy or a DNS server gives it.
+const direct = (url: string): boolean => {
+  const name = hostOf(url);
+  return /^[\d.]+$/.test(name) || !/[.]/.test(name);
+};
+
+// A monitor as the check of the app it's named for, when one is reached
+// through a proxy's name and the other straight at the machine (#1406's
+// try-out: Kuma's Bookshelf at 192.168.1.20:8080 was a second Bookshelf, not
+// the check of the one at books.example.com). Two on the network, or two
+// names, may be two of a service: those stay apart.
+function asCheckOf(mon: ImportedApp, app: { name: string; url: string }): ImportedApp | null {
+  if (!sameName(mon.name, app.name) || !mon.url || !app.url || direct(mon.url) === direct(app.url)) return null;
+  return { ...mon, url: app.url, check: { ...mon.check, checkUrl: mon.url } };
+}
+const isMonitor = (a: ImportedApp) => a.onBoards === false && a.check.monitor && !(a.check.checkType === "dns" && a.check.dnsName);
+
+// A file's monitors, each named for one app of the files' and at none's
+// address, as that app's check. One to an app, and none to an app that a
+// monitor is at the address of.
+function byName(apps: ImportedApp[]): ImportedApp[] {
+  const boards = apps.filter((a) => a.onBoards !== false);
+  const at = (b: ImportedApp, m: ImportedApp) => sameAddress(checkedAddress(b), checkedAddress(m)) || checksThere(b.check, m);
+  const held = new Set(boards.filter((b) => apps.some((m) => isMonitor(m) && at(b, m))));
+  return apps.map((m) => {
+    if (!isMonitor(m) || boards.some((b) => at(b, m))) return m;
+    const named = boards.filter((b) => sameName(b.name, m.name));
+    const as = named.length === 1 && !held.has(named[0]) ? asCheckOf(m, named[0]) : null;
+    if (as) held.add(named[0]);
+    return as ?? m;
+  });
+}
+
 // An app in both files (#776) comes once, with the check: a monitor's check
 // (one on no board) goes onto the board's app at the same address, one
 // monitor to an app. Two board apps are one only when both their name and
 // their address match (a service listed in two groups): two Portainers on
 // two hosts stay two. Two monitors are never one, as a monitor may check one
 // address two ways. A monitor that shares only a name keeps its own address
-// and comes in as a check of its own, said.
+// and comes in as a check of its own, said, unless it's the app's own server
+// behind its proxy (byName).
 function foldApps(apps: ImportedApp[]): ImportedApp[] {
   const out: ImportedApp[] = [];
   // The board apps that took a monitor's check already.
@@ -396,7 +431,7 @@ function foldApps(apps: ImportedApp[]): ImportedApp[] {
     const check = checksThere(board.check, mon) ? { ...mon.check, checkUrl: board.check.checkUrl } : mon.check;
     return withNote({ ...kept, check }, `Its ${checkLabel(mon.check)} comes from ${mon.name}${instead}.${mon.note ? ` ${mon.note}` : ""}`);
   };
-  for (const app of apps) {
+  for (const app of byName(apps)) {
     if (app.onBoards !== false) {
       if (out.some((k) => k.onBoards !== false && sameName(k.name, app.name) && sameAddress(at(k), at(app)))) continue;
       // After a monitor at its address: the monitor's check comes onto it.
@@ -459,7 +494,13 @@ const checkedSo = (x: HereApp, a: ImportedApp): boolean =>
 // - one checked another way keeps its own, unless the file's is ticked;
 // - an app takes one check, so a second monitor at its address, or a DNS
 //   check for a name, comes in as a check of its own.
-function markApps(apps: ImportedApp[], have: Existing): ImportedApp[] {
+function markApps(read: ImportedApp[], have: Existing): ImportedApp[] {
+  // A monitor named for one app here, and at none's address, is its check.
+  const apps = read.map((a) => {
+    if (!isMonitor(a) || have.apps.some((x) => sameAddress(checkedAddress(x), checkedAddress(a)) || sameAddress(x.url, a.url) || checksThere(x, a))) return a;
+    const named = have.apps.filter((x) => sameName(x.name, a.name));
+    return (named.length === 1 && asCheckOf(a, named[0])) || a;
+  });
   const found = apps.map((a) => {
     const like = have.apps.filter((x) => sameApp(x, a) || checksThere(x, a));
     // A push monitor has no address to tell it by (#775): its name does, on
@@ -506,7 +547,7 @@ function markApps(apps: ImportedApp[], have: Existing): ImportedApp[] {
     const its = checkLabel(a.check);
     if (!x) {
       const there = pick(here);
-      if (a.onBoards === false) return { ...a, note: add(`${there.name} here is at its address, and this comes in as a check of its own.`), ref };
+      if (a.onBoards === false) return { ...read[i], note: add(`${there.name} here is at its address, and this comes in as a check of its own.`), ref };
       const note = `It's here as ${there.name}, which has a check already: tick it to put this ${its} in its place.`;
       return { ...a, note: add(note), ref, exists: true as const, onto: { id: there.id, name: there.name, instead: true }, ...(checksThere(there, a) ? { check: { ...a.check, checkUrl: there.checkUrl } } : {}) };
     }

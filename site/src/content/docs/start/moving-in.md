@@ -10,7 +10,7 @@ CtrlCenter reads other dashboards' own files. Nothing you already have is replac
 3. Choose the files, or paste one, and press **Read**.
 4. Untick anything you don't want, and press **Add**.
 
-**Coming from two at once**, such as Homepage and Uptime Kuma? Choose both files together. An app that's in both comes in once, with Uptime Kuma's check on it. Read one after the other, Uptime Kuma's checks go on the apps you already have: ticked for one that isn't checked yet, and yours to tick for one checked another way.
+**Coming from two at once**, such as Homepage and Uptime Kuma? Choose both files together. An app that's in both comes in once, with Uptime Kuma's check on it. One you open through a proxy, and Uptime Kuma checks at the machine, keeps both addresses. Read one after the other, Uptime Kuma's checks go on the apps you already have: ticked for one that isn't checked yet, and yours to tick for one checked another way.
 
 | Coming from | The file | What comes in |
 | --- | --- | --- |

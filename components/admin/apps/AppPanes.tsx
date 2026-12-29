@@ -169,18 +169,18 @@ function checkTypeHint(t: CheckType): string {
     case "keyword":
       return "Fetches the page; up only if the text below appears in the response.";
     case "dns":
-      return "Asks the DNS server at the URL's host for a name. For DNS servers like Pi-hole, AdGuard Home or your router.";
+      return "Asks the DNS server at the address's host for a name. For DNS servers like Pi-hole, AdGuard Home or your router.";
     case "icmp":
-      return "Pings the URL's host. Docker allows it; elsewhere a container may need the ping_group_range sysctl.";
+      return "Pings the address's host. Docker allows it; elsewhere a container may need the ping_group_range sysctl.";
     case "json":
-      return "Fetches the URL as JSON; up only if the query below holds.";
+      return "Fetches the address as JSON; up only if the query below holds.";
     case "push":
       return "Your job calls a secret URL each time it runs; up while those calls keep arriving.";
     case "tls":
       return "Reads the site's TLS certificate; warns before it expires and is down once it has.";
     case "http":
     default:
-      return "Sends an HTTP request to the URL and checks the response code.";
+      return "Sends an HTTP request to the address and checks the response code.";
   }
 }
 
@@ -425,6 +425,7 @@ export function AppMonitoring({
               placeholder={withHttpScheme(d.url) || "The app's own"}
               value={d.checkUrl}
               onChange={(e) => set({ ...d, checkUrl: e.target.value })}
+              onBlur={(e) => e.target.value.trim() && set({ ...d, checkUrl: withHttpScheme(e.target.value) })}
               hint="Empty checks where the app opens. Behind a proxy, give the app's address on your network, such as http://192.168.1.20:2283, to check the app and not the proxy. Only admins see it."
             />
           )}
@@ -437,7 +438,7 @@ export function AppMonitoring({
               label="Port"
               min={1}
               max={65535}
-              placeholder={d.checkType === "dns" ? "53" : "Defaults to the URL's port (or 443/80)"}
+              placeholder={d.checkType === "dns" ? "53" : "The address's port, or 443 or 80"}
             />
           )}
 
@@ -473,7 +474,7 @@ export function AppMonitoring({
               min={1}
               max={365}
               placeholder="14 (default)"
-              hint="The app shows a warning this many days before its certificate expires. Uses the URL's port, or 443."
+              hint="The app shows a warning this many days before its certificate expires. Uses the address's port, or 443."
             />
           )}
 

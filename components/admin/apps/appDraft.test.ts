@@ -152,9 +152,9 @@ describe("an app's draft", () => {
     expect(validateApp(draft({ url: "" }))).toBe("It needs a URL, under Details. Only a push check can go without one.");
     // #775: a backup job has none, but one that's typed is still an address.
     expect(validateApp(draft({ url: " ", checkType: "push" }))).toBeNull();
-    expect(validateApp(draft({ url: "ftp://files.lan", checkType: "push" }))).toBe("The URL isn't a web address (http:// or https://).");
-    expect(validateApp(draft({ url: "ftp://files.lan" }))).toBe("The URL isn't a web address (http:// or https://).");
-    expect(validateApp(draft({ url: "http://" }))).toBe("The URL isn't a web address (http:// or https://).");
+    expect(validateApp(draft({ url: "ftp://files.lan", checkType: "push" }))).toBe("The URL has to start with http:// or https://.");
+    expect(validateApp(draft({ url: "ftp://files.lan" }))).toBe("The URL has to start with http:// or https://.");
+    expect(validateApp(draft({ url: "http://" }))).toBe("The URL needs a name or number after http://.");
     // A bare host is one: it gets its scheme when stored.
     expect(validateApp(draft({ url: "plex.lan:32400" }))).toBeNull();
     expect(validateApp(draft({ interval: "0" }))).toBe("Interval must be a whole number from 1 to 60.");
@@ -260,7 +260,7 @@ describe("a check's own address in the editor", () => {
   });
 
   it("asks for a fix while checked, and leaves a stored bad one alone while not", () => {
-    expect(validateApp({ ...photos, checkUrl: "ftp://nas" })).toMatch(/^The address to check isn't a web address/);
+    expect(validateApp({ ...photos, checkUrl: "ftp://nas" })).toMatch(/^The address to check has to start with http/);
     expect(validateApp({ ...photos, checkUrl: "ftp://nas", monitor: false })).toBeNull();
     expect(appPayload({ ...photos, checkUrl: "ftp://nas", monitor: false }, true).checkUrl).toBeUndefined();
   });

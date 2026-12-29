@@ -20,13 +20,13 @@ what you changed under Permissions doesn't carry back.
 
 - **Choose what people see, not only who gets it** (#1183): *Permissions*, in Admin → Accounts & groups, says whether visitors, members or a group see a service's counts, its health, what's playing, and the calendar, reading and Media pages. Nothing changes until you change it.
 - **Weeks can start on Monday** (#1408), on the calendar page and a calendar's month: for the site, in Admin → General, and for yourself, in Preferences.
-- **Check an app at an address of its own** (#1406): open it through your proxy, and check it where it runs. Set *Address to check* under an app's Monitoring; Homepage's and Dashy's come in with an import.
+- **Check an app at an address of its own** (#1406): open it through your proxy, and check it where it runs. Set *Address to check* under an app's Monitoring; Homepage's, Dashy's and Uptime Kuma's come in with an import.
 - **Apps can open in the same tab** (#1407), with bookmarks and searches of the web: for the site, in Admin → General, and for yourself, in Preferences.
 - **Hear when a download gets stuck** (#1398): Sonarr and Radarr can alert you to one that failed or can't be imported, once it has stayed that way for 15 minutes, or as long as you say.
 
 ### Changed
 
-- **An integration's Open leads to your app for it** (#1409), not the address CtrlCenter reads, which may be a container's name. *Address to open*, in its settings, sends it anywhere else.
+- **An integration's Open leads to your app for it** (#1409), and so do the links on its page, not to the address CtrlCenter reads, which may be a container's name. *Address to open*, in its settings, sends them anywhere else.
 - **What needs a look comes first** (#1398): an errored or stalled torrent on qBittorrent's page, where a phone now shows the list above the charts, and a stuck download on Sonarr's and Radarr's.
 - **Choosing a role or group shows what it would give someone, and waits for a Save** (#1195): choosing Admin to see what they'd see used to make them one at once.
 - **Sizes say what they're counted in** (#1134): GiB and TiB where the figure is counted in 1,024s, as it always was, and Unraid's array and disks in GB and TB as Unraid shows them. An 18 TB disk read 16 TB there.
@@ -57,6 +57,7 @@ what you changed under Permissions doesn't carry back.
 - **Deleting an uploaded font counts an account it can't read** (#1386) as using it, rather than leave it out.
 - **The calendar keeps your place and stays current** (#1244, #1386): Back returns to the day you left, an open page takes in what changed, a board's card lists a show's episodes as one, and an event's own link is in its notes.
 - **A backup says which images it left out** (#1386), as does restoring one: empty or too large to put back, they were only named in the server's log.
+- **With large text, the bar's buttons stay off the search box** (#1386) on an upright tablet.
 - **A light page no longer opens with a flash of black** (#1386) on a slow device or connection.
 - **An assistant reading `app_status` gets an app's address where its account's pages show one.**
 

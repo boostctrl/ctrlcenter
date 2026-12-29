@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { PublicConfig } from "@/lib/api-auth";
 import StatusPage from "@/components/StatusPage";
 import StatusAnnouncements from "@/components/StatusAnnouncements";
+import { checkAddresses } from "@/lib/check-address";
 import { monitoredApps } from "@/lib/schema";
 import { groupName } from "@/lib/groups";
 import { originOf } from "@/lib/public-origin";
@@ -14,6 +15,7 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
   // list for guests — same visibility rule as the home page.
   const { config, viewer } = pub;
   const { settings } = config;
+  const address = await checkAddresses(pub.isAdmin);
   // Only the apps that get checks have a row (#296); a phone lists them by
   // group (#645).
   const items = monitoredApps(config.apps).map((a) => ({
@@ -22,7 +24,7 @@ export default async function StatusRoutePage({ pub, bar }: { pub: PublicConfig;
     icon: a.icon,
     subtitle: a.subtitle,
     // Shown to the admin alone (#1190).
-    url: pub.isAdmin ? a.url : null,
+    url: address(a),
     group: groupName(config.groups, a.group),
   }));
 

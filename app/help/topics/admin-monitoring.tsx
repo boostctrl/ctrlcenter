@@ -186,7 +186,7 @@ export function Checks() {
         <P>
           A check looks its app&apos;s name up afresh each time, through the
           CtrlCenter container&apos;s DNS server, and connects to the same
-          address as the dashboard link. If your names resolve one way
+          address as the dashboard link, or to the app&apos;s <em>Address to check</em>. If your names resolve one way
           outside (a public record, perhaps behind Cloudflare) and another at
           home (a rewrite in AdGuard Home or Pi-hole pointing at your reverse
           proxy), the container must ask your local DNS server, or every check
@@ -368,8 +368,9 @@ export function Integrations() {
           The address CtrlCenter reads a service at may be one a browser
           can&apos;t open, such as a container&apos;s name. So{" "}
           <strong>Open</strong> takes you to your app&apos;s address for it,
-          when you have one: the app at the same host and port, or checked
-          there, or named for it. To send it somewhere else, set{" "}
+          when you have one: the app at the same address, or checked there, or
+          named as the integration is. The links on its page go there too. To
+          send them somewhere else, set{" "}
           <strong>Address to open</strong> under the integration&apos;s{" "}
           <strong>Configure</strong>. A report from an inbound webhook that
           names no address of its own leads there too.

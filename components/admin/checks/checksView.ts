@@ -18,13 +18,27 @@ const hostOf = (url: string): string => {
   }
 };
 
+// The same with its port, when the address gives one.
+const placeOf = (url: string): string => {
+  try {
+    return new URL(withHttpScheme(url)).host;
+  } catch {
+    return url.trim();
+  }
+};
+
 // The port a check contacts, as the check itself picks it (#902).
 const portOf = (app: AppItem): number | null => checkPort(app.checkType, app.port, addressPort(withHttpScheme(checkedUrl(app))));
 
 // What has to hold for the app to count as up, in a few words, with the
 // certificate watch an https check adds (#779).
 export function upRule(app: AppItem): string {
-  const rule = baseRule(app);
+  // An app checked elsewhere than where it opens (#1406) says where. The
+  // others' rules name the host asked already, but for a port's.
+  const at = checkedUrl(app);
+  const apart = Boolean(app.checkUrl?.trim()) && hostOf(at) !== hostOf(app.url);
+  const where = !apart ? "" : ["http", "keyword", "json"].includes(app.checkType) ? `, asked at ${placeOf(at)}` : ["tcp", "tls"].includes(app.checkType) ? `, on ${hostOf(at)}` : "";
+  const rule = `${baseRule(app)}${where}`;
   const watched =
     app.certWarnDays != null &&
     ["http", "keyword", "json"].includes(app.checkType) &&

@@ -244,6 +244,8 @@ describe("getSeerrDetail (#511)", () => {
       // A poster path that isn't one is left out.
       ["Severance", undefined, "http://seerr.local:5055/tv/95396"],
     ]);
+    // From where its Open leads, when that's elsewhere (#1409).
+    expect((await getSeerrDetail({ ...CFG, openUrl: "https://requests.example.com" })).requests[1].href).toBe("https://requests.example.com/tv/95396");
     // The tile's snapshot carries neither.
     const snapshot = await getSeerrSnapshot(CFG);
     expect(snapshot.requests[0]).not.toHaveProperty("href");

@@ -11,6 +11,7 @@
 // follow-up movie/tv lookup (bounded by the list cap, failures tolerated).
 
 import {
+  linkBase,
   serviceBase,
   serviceRequest,
   parseJson,
@@ -19,7 +20,7 @@ import {
   type ProbeResult,
 } from "./http";
 
-export type SeerrConfig = { url: string; apiKey: string };
+export type SeerrConfig = { url: string; apiKey: string; openUrl?: string };
 
 // A request's standing: its approval state, or — once approved — how far the
 // media has progressed toward being available.
@@ -226,7 +227,7 @@ export async function getSeerrDetail(cfg: SeerrConfig): Promise<SeerrDetail> {
       `/api/v1/request?take=${SEERR_DETAIL_WAITING}&skip=0&sort=added&filter=pending`
     ),
   ]);
-  const base = serviceBase(cfg.url);
+  const base = linkBase(cfg);
   const media = new Map<string, Promise<{ title: string; poster?: string }>>();
   const mediaOf = (raw: RawRequest) => {
     const key = `${raw.type === "tv" ? "tv" : "movie"}:${raw.media?.tmdbId ?? `request-${raw.id}`}`;

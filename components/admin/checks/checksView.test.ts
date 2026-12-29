@@ -48,8 +48,8 @@ describe("upRule", () => {
   it("goes by the check's own address, when it has one (#1406)", () => {
     const own = { url: "https://photos.example.com", checkUrl: "http://192.168.1.20:2283" };
     expect(upRule(app({ ...own, checkType: "icmp" }))).toBe("192.168.1.20 answers a ping");
-    expect(upRule(app({ ...own, checkType: "tcp" }))).toBe("Port 2283 accepts a connection");
-    expect(upRule(app({ ...own, certWarnDays: 14 }))).toBe("Any response");
+    expect(upRule(app({ ...own, checkType: "tcp" }))).toBe("Port 2283 accepts a connection, on 192.168.1.20");
+    expect(upRule(app({ ...own, certWarnDays: 14 }))).toBe("Any response, asked at 192.168.1.20:2283");
   });
 
   it("says when a check is missing what it looks for", () => {

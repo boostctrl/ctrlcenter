@@ -44,6 +44,14 @@ export function serviceBase(url: string): string {
   return base;
 }
 
+// What a page's links into the service start with: where its Open leads
+// (#1409), without the page of it that may name, or else where it's read.
+export function linkBase(cfg: { url: string; openUrl?: string }): string {
+  if (!cfg.openUrl || !URL.canParse(cfg.openUrl)) return serviceBase(cfg.url);
+  const u = new URL(cfg.openUrl);
+  return serviceBase(`${u.origin}${u.pathname}`);
+}
+
 // Redirects (#389). fetch follows them on its own, and on a hop to another
 // host undici drops only Authorization and Cookie: a service's X-Api-Key, an
 // API widget's headers and, on a 307/308, a login body would all go along to

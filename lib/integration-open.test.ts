@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { openAddress } from "./integration-open";
+import { openAddress, openPlace } from "./integration-open";
 import { integrationSchema, type Integration } from "./schema";
 
 // Where an integration opens in a browser (#1409). The matching by address
@@ -20,13 +20,38 @@ describe("openAddress", () => {
     const fourK = of({ id: "four-k", name: "Sonarr 4K", url: "http://sonarr4k:8989" });
     expect(openAddress(first, [first, fourK], APPS)).toBe("https://sonarr.example.com");
     expect(openAddress(fourK, [first, fourK], APPS)).toBe("http://sonarr4k:8989");
-    // Two unnamed: it can't be told whose it is.
+    // Two unnamed: the first is still "Sonarr", and the other "Sonarr 2".
     const second = { ...fourK, name: "" };
-    expect(openAddress(first, [first, second], APPS)).toBe("http://sonarr:8989");
+    expect(openAddress(first, [first, second], APPS)).toBe("https://sonarr.example.com");
+    expect(openAddress(second, [first, second], APPS)).toBe("http://sonarr4k:8989");
+    expect(openAddress(second, [first, second], [...APPS, { name: "Sonarr 2", url: "https://tv2.example.com" }])).toBe("https://tv2.example.com");
   });
 
   it("takes an app checked at the integration's address for the same service (#1406)", () => {
     expect(opens(of({}), [{ name: "TV shows", url: "https://tv.example.com", checkUrl: "http://sonarr:8989/ping" } as (typeof APPS)[number]])).toBe("https://tv.example.com");
+  });
+
+  // #1409's try-out: four services under paths of one address all opened the
+  // one app that was there.
+  it("never takes an app that's only on its host, nor one named for another", () => {
+    const at = (id: string, type: string, url: string) => of({ id, type, url });
+    const stats = { name: "Watch statistics", url: "https://stats.example.com", checkUrl: "http://10.0.0.5/tautulli" };
+    const all = [at("tautulli", "tautulli", "http://10.0.0.5/tautulli"), at("prowlarr", "prowlarr", "http://10.0.0.5/prowlarr"), at("radarr", "radarr", "http://10.0.0.5/radarr")];
+    expect(all.map((i) => openAddress(i, all, [stats, { name: "Radarr", url: "https://films.example.com" }]))).toEqual(["https://stats.example.com", "http://10.0.0.5/prowlarr", "https://films.example.com"]);
+    expect(openAddress(all[2], [all[2]], [{ name: "Sonarr", url: "http://10.0.0.5/sonarr" }])).toBe("http://10.0.0.5/radarr");
+    // Over it, it's the portal they share, or its own when it's alone.
+    const portal = [{ name: "Home server", url: "http://10.0.0.5" }];
+    expect(openAddress(all[1], all, portal)).toBe("http://10.0.0.5/prowlarr");
+    expect(openAddress(all[1], [all[1]], portal)).toBe("http://10.0.0.5");
+    // Under a proxy's own address is another's app.
+    const proxy = at("edge", "traefik", "http://10.0.0.5");
+    expect(openAddress(proxy, [proxy, at("tv", "sonarr", "http://sonarr:8989")], [{ name: "Sonarr", url: "http://10.0.0.5/sonarr" }])).toBe("http://10.0.0.5");
+  });
+
+  it("knows a service by the name people shorten it to, and says whose address it is", () => {
+    const pve = of({ type: "proxmox", url: "https://10.0.0.4:8006" });
+    expect(openPlace(pve, [pve], [{ name: "Proxmox", url: "https://pve.example.com" }])).toEqual({ url: "https://pve.example.com", app: "Proxmox" });
+    expect(openPlace(pve, [pve], [])).toEqual({ url: "https://10.0.0.4:8006" });
   });
 
   it("reads one that's in the environment, and passes over one that isn't an address", () => {

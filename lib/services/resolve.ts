@@ -16,6 +16,9 @@ export type ResolvedIntegration = {
   password: string;
   apiKey: string;
   allowInsecureTls: boolean;
+  // Where a browser opens it (#1409), for the links on its page: the address
+  // it's read at can be a container's name.
+  openUrl?: string;
   // The variables its username, password or key name that aren't set, so
   // a client can say so rather than that the field is empty.
   unset?: string[];

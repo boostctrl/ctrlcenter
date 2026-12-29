@@ -2,7 +2,7 @@ import { fewer, type Reach } from "@/lib/permissions";
 import { SECRET_PLACEHOLDER, mapIntegrationSecrets, type Board, type Integration, type WidgetInstance } from "@/lib/schema";
 import { SERVICE_META, alertAfterMinutes, type ServiceId } from "@/lib/services/ids";
 import { boardName } from "@/lib/schema";
-import { isWebAddress } from "@/lib/urls";
+import { addressProblem, isWebAddress, withHttpScheme } from "@/lib/urls";
 
 // An integration as its in-place editor holds it (#586): the stored shape
 // itself, and what that needs around it. Plain functions, tested without a
@@ -71,7 +71,7 @@ export function integrationPayload(d: IntegrationDraft): Integration {
     ...rest,
     name: d.name.trim(),
     url: d.url.trim(),
-    ...(openUrl?.trim() ? { openUrl: openUrl.trim() } : {}),
+    ...(openUrl?.trim() ? { openUrl: isEnvReference(openUrl.trim()) ? openUrl.trim() : withHttpScheme(openUrl) } : {}),
     ...(alertOn.length > 0 ? { alertOn } : {}),
     ...(Object.keys(alertAfter).length > 0 ? { alertAfter } : {}),
     // Only a type that stands guard keeps what it guards.
@@ -90,9 +90,26 @@ export function integrationPayload(d: IntegrationDraft): Integration {
 export function validateIntegration(d: IntegrationDraft, isNew: boolean): string | null {
   const url = d.url.trim();
   if (!url && isNew) return "It needs the service's address.";
-  if (url && !isEnvReference(url) && !isWebAddress(url)) return "The address has to start with http:// or https://.";
+  if (url && !isEnvReference(url) && !isWebAddress(url)) return addressProblem("The address", url) ?? "The address has to start with http:// or https://.";
   const open = d.openUrl?.trim();
-  return open && !isEnvReference(open) && !isWebAddress(open) ? "The address to open has to start with http:// or https://." : null;
+  return open && !isEnvReference(open) ? addressProblem("The address to open", open) : null;
+}
+
+// What *Address to open* says of itself (#1409): which button it's for, and
+// where that leads while it's empty, with whose address it is.
+export function openHint(meta: { label: string; lite?: boolean; noWebUi?: boolean }, at: { url: string; app?: string } | null): string {
+  const what = meta.lite ? "Where Open leads." : `Where Open ${meta.label}, on its page, leads.`;
+  if (!at) return `${what} ${meta.noWebUi ? `Empty, there's no such button: ${meta.label} has no website of its own.` : "Empty opens the address above."}`;
+  if (at.app) return `${what} Empty opens your app ${at.app}, ${at.url}.`;
+  let host = "";
+  try {
+    host = new URL(at.url).hostname;
+  } catch {
+    // Not one to say more of.
+  }
+  // A container's name, which only the server's network knows.
+  const inside = host !== "" && host !== "localhost" && !/[.:]/.test(host);
+  return `${what} Empty opens ${at.url}${inside ? ", which your browser may not reach: give the address you open it at" : ""}.`;
 }
 
 // A new integration's id: its type's while that is free (so the pre-3.0

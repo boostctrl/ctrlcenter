@@ -3,19 +3,20 @@ import type { ReactNode } from "react";
 import type { PublicConfig } from "@/lib/api-auth";
 import StatusDetail from "@/components/StatusDetail";
 import { SiteLink } from "@/components/SiteHref";
-import { checkedUrl } from "@/lib/urls";
+import { checkAddresses } from "@/lib/check-address";
 
 // Per-service status detail (#150): a large uptime graph, latency analytics,
 // the windowed percentages for every range, the outage log, and the check's
 // read-only configuration. Deep-linkable; the /status rows link here.
 // `app` is a monitored app the viewer can see; `bar` the site bar, or View
 // as's (#948) with `pub` read as the member.
-export default function StatusDetailPage({ pub, app, bar }: { pub: PublicConfig; app: PublicConfig["config"]["apps"][number]; bar: ReactNode }) {
+export default async function StatusDetailPage({ pub, app, bar }: { pub: PublicConfig; app: PublicConfig["config"]["apps"][number]; bar: ReactNode }) {
   // `isAdmin` only unlocks the incident-note editor UI (#176) — presentation-
   // only trust, same as the home-page layout editor; the note API re-checks
   // the session on every write.
   const { config, isAdmin } = pub;
   const { settings } = config;
+  const address = (await checkAddresses(isAdmin))(app);
 
   return (
     <>
@@ -44,12 +45,12 @@ export default function StatusDetailPage({ pub, app, bar }: { pub: PublicConfig;
               icon: app.icon,
               subtitle: app.subtitle,
               // For the admin's alone, as the list's (#982, #1190).
-              url: isAdmin ? app.url : null,
+              url: address,
             }}
             check={{
               type: app.checkType,
               // For the admin's Check configuration alone (#902).
-              url: isAdmin ? checkedUrl(app) : "",
+              url: address ?? "",
               expectStatus: isAdmin ? app.expectStatus : "",
               port: isAdmin ? (app.port ?? null) : null,
               dnsName: isAdmin ? (app.dnsName ?? "") : "",

@@ -315,6 +315,7 @@ export default function AppsManager({
               <span className="truncate">
                 {statusChecksEnabled && draft.monitor ? `${stateWord(statuses.get(target.id), statusesLoaded)} · ` : ""}
                 {whereabouts(draft.url)}
+                {draft.monitor && draft.checkType !== "push" && draft.checkUrl.trim() && whereabouts(draft.checkUrl) !== whereabouts(draft.url) ? `, checked at ${whereabouts(draft.checkUrl)}` : ""}
               </span>
             </>
           )

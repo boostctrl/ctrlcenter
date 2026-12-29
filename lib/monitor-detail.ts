@@ -96,8 +96,9 @@ export async function getServiceDetail(
     label: integrationLabels(integrations)[id],
     actionsAllowed: integration.allowActions === true && actionsEnabled,
   };
-  const resolved = resolveIntegration(integration);
-  const base = { ...head, openUrl: openAddress(integration, integrations, apps, expandEnvRefs) };
+  const openUrl = openAddress(integration, integrations, apps, expandEnvRefs);
+  const resolved = { ...resolveIntegration(integration), ...(openUrl ? { openUrl } : {}) };
+  const base = { ...head, openUrl };
   const fingerprint = serviceFingerprint(integration);
   const read = (data: unknown): DetailResult => {
     lastDetails.set(id, { fingerprint, data, at: Date.now() });

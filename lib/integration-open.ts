@@ -2,45 +2,59 @@
 // card and tile, and an "Open in Sonarr" in a report. One rule for them all
 // (#755, #1409). Safe on the client.
 import type { Integration } from "./schema";
-import { SERVICE_META } from "./services/ids";
+import { SERVICE_META, integrationLabels, type ServiceId } from "./services/ids";
 
 // An app as this reads it: what it's called, where it opens, and where its
 // check asks when that's elsewhere (#1406).
 export type OpenableApp = { name: string; url: string; checkUrl?: string };
 type Openable = Pick<Integration, "id" | "type" | "name" | "url" | "openUrl">;
 
+// What people call a service beside its full name, as an app is often named.
+const SHORT_NAMES: Partial<Record<ServiceId, string>> = {
+  adguard: "AdGuard",
+  npm: "NPM",
+  proxmox: "Proxmox",
+  speedtest: "Speedtest",
+  technitium: "Technitium",
+};
+
 // The address the admin gave it, else the matching app's, else its own; or
-// null, when none is one a browser can open.
+// null, when none is one a browser can open. `app`: the app's name, when it's
+// an app's.
 //
 // Its own address is the one CtrlCenter's server reads, often a container's
 // name or an API path a browser can't open, so the app for the same service
-// is preferred when there's one: the app at the same host and port, or else
-// the one app named for it (#755's try-out: Open on Pi-hole showed {"error":
+// is preferred when there's one: the app at the same address, or else the
+// one app named for it (#755's try-out: Open on Pi-hole showed {"error":
 // "Unauthorized"}).
 // `read`: an address as its server reads it, with what it names in the
 // environment filled in; a browser has only what's written.
-export function openAddress(
+export function openPlace(
   integration: Openable,
   integrations: readonly Openable[],
   apps: readonly OpenableApp[],
   read: (address: string) => string = (address) => address
-): string | null {
+): { url: string; app?: string } | null {
   const given = openable(read(integration.openUrl ?? ""));
-  if (given) return given;
+  if (given) return { url: given };
   const url = read(integration.url);
-  // Its kind's name is its own while it's the one of its kind, or the one
-  // left unnamed (a Sonarr beside a Sonarr 4K), and an app at another
-  // integration's address is that one's (#1136: a second Pi-hole's Open went
-  // to the first).
+  // Named as its card is ("Mealie", "Mealie 2"), so the first of two keeps
+  // the app with the plain name (#1409's try-out: connecting a second took it
+  // away). Its kind's names are its own only while it's the one of its kind.
+  const { label, noWebUi } = SERVICE_META[integration.type];
   const others = integrations.filter((i) => i.id !== integration.id);
-  const { label } = SERVICE_META[integration.type];
-  const kin = others.filter((i) => i.type === integration.type);
-  const plain = !integration.name.trim() && kin.every((i) => i.name.trim() && nameKey(i.name) !== nameKey(label));
-  const names = [integration.name, ...(kin.length === 0 || plain ? [label] : [])];
-  const app = appFor(url, names, apps, others.map((i) => read(i.url)));
+  const alone = !others.some((i) => i.type === integration.type);
+  const labels = integrationLabels([...integrations]);
+  const names = [labels[integration.id] ?? integration.name, ...(alone ? [label, SHORT_NAMES[integration.type] ?? ""] : [])];
+  const app = appFor(url, names, apps, others.map((i) => ({ url: read(i.url), name: labels[i.id] })));
+  const at = app && openable(app.url);
+  if (at) return { url: at, app: app.name };
   // One with no page of its own (a node exporter) isn't sent to its metrics.
-  return (app && openable(app.url)) ?? (SERVICE_META[integration.type].noWebUi ? null : openable(url));
+  const own = noWebUi ? null : openable(url);
+  return own ? { url: own } : null;
 }
+
+export const openAddress = (...of: Parameters<typeof openPlace>): string | null => openPlace(...of)?.url ?? null;
 
 // Host and port: services often share a host on different ports.
 const hostOf = (url: string): string | null => {
@@ -51,31 +65,41 @@ const hostOf = (url: string): string | null => {
     return null;
   }
 };
-// Whether two addresses are one place: the host and port, and where services
-// share those behind a proxy, a path in both (home.lan/sonarr isn't
-// home.lan/bazarr's).
-const samePlace = (a: string, b: string): boolean => {
+const pathOf = (url: string): string => `${new URL(url.trim()).pathname.replace(/\/+$/, "")}/`;
+// How `b` stands to `a`: at the same address, at a page under it
+// (pi.hole/admin of pi.hole), over it, or somewhere else. Services share a
+// host and port behind a proxy, so home.lan/sonarr isn't home.lan/bazarr.
+const standing = (a: string, b: string): "same" | "under" | "over" | null => {
   const host = hostOf(a);
-  if (host === null || host !== hostOf(b)) return false;
-  const [x, y] = [a, b].map((url) => `${new URL(url.trim()).pathname.replace(/\/+$/, "")}/`);
-  return x.startsWith(y) || y.startsWith(x);
+  if (host === null || host !== hostOf(b)) return null;
+  const [x, y] = [pathOf(a), pathOf(b)];
+  return x === y ? "same" : y.startsWith(x) ? "under" : x.startsWith(y) ? "over" : null;
 };
 const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 // Where an app is: where it opens, and where it's checked.
 const placesOf = (a: OpenableApp): string[] => [a.url, a.checkUrl ?? ""].filter(Boolean);
 
-// The one app at the integration's address, or at its host and port, or else
-// the one named as it is, of those not at another's.
-function appFor(url: string, names: string[], apps: readonly OpenableApp[], others: string[]): OpenableApp | undefined {
-  const host = hostOf(url);
+// The one app at the integration's address, else the one named as it is and
+// not at another's, else the one at a page under its address. One over it is
+// what they share, a proxy or a portal, unless nothing else is read there.
+// An app that's only on its host is another service's (#1409's try-out: four
+// services under paths of one address all opened the one app there).
+function appFor(url: string, names: string[], apps: readonly OpenableApp[], others: { url: string; name: string }[]): OpenableApp | undefined {
   const one = (list: OpenableApp[]) => (list.length === 1 ? list[0] : undefined);
   const keys = names.map(nameKey).filter(Boolean);
   // One with no address (#775) is a job that calls in, not the service.
   const open = apps.filter((a) => a.url !== "");
+  const at = (how: string) => open.filter((a) => placesOf(a).some((p) => standing(url, p) === how));
+  const named = (list: OpenableApp[]) => list.filter((a) => keys.includes(nameKey(a.name)));
+  const shared = others.some((o) => hostOf(o.url) === hostOf(url));
+  const theirs = others.map((o) => nameKey(o.name));
+  const free = (list: OpenableApp[]) => list.filter((a) => !theirs.includes(nameKey(a.name)));
   return (
-    one(open.filter((a) => placesOf(a).some((at) => samePlace(at, url)))) ??
-    (host ? one(open.filter((a) => placesOf(a).some((at) => hostOf(at) === host))) : undefined) ??
-    one(open.filter((a) => keys.includes(nameKey(a.name)) && !others.some((o) => placesOf(a).some((at) => samePlace(at, o)))))
+    one(at("same")) ??
+    one(named(at("same"))) ??
+    one(named(open).filter((a) => !others.some((o) => placesOf(a).some((p) => ["same", "under"].includes(standing(o.url, p) ?? ""))))) ??
+    one(free(at("under"))) ??
+    (shared ? undefined : one(free(at("over"))))
   );
 }
 

@@ -240,7 +240,9 @@ export default function SiteBarClient(given: SiteBarProps) {
             </div>
           )}
 
-          <div className={`flex items-center justify-end gap-2.5 ${editing ? "" : "min-w-0"} ${searchField && searchAlign !== "center" ? "flex-none" : "flex-1"}`}>
+          {/* As wide as what's in it at least: with large text the pill ran over
+              the search box (#1386). */}
+          <div className={`flex items-center justify-end gap-2.5 ${searchField && searchAlign !== "center" ? "flex-none" : "flex-1"}`}>
             {editing && (
               <Link href="/admin/general#settings-card-search" className="text-[0.8125rem] whitespace-nowrap text-[var(--accent-from)] underline-offset-2 hover:underline">
                 Search settings

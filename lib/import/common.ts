@@ -132,7 +132,7 @@ export function checkedAt(check: ImportCheck, at: string, url: string, who: stri
   const theirs = name === "127.0.0.1" || !/[.:]/.test(name);
   return {
     check: { ...check, checkUrl: at },
-    ...(theirs ? { note: `Its check asks ${at}, as ${who}'s did: CtrlCenter has to reach it there too.` } : {}),
+    ...(theirs ? { note: `CtrlCenter has to reach the address it's checked at, as ${who} did.` } : {}),
   };
 }
 

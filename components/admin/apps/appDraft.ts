@@ -3,7 +3,7 @@ import { CHECK_TYPES, WAITING_WORDS, dnsNameProblem, isDnsName, type AppStatus, 
 import { STATE_WORDS, stateOf } from "@/lib/status-style";
 import { groupName } from "@/lib/groups";
 import { parseJsonQuery } from "@/lib/json-query";
-import { checkedUrl, isWebAddress, withHttpScheme } from "@/lib/urls";
+import { addressProblem, checkedUrl, isWebAddress, withHttpScheme } from "@/lib/urls";
 import { isIpv4, isMac, normalizeMac } from "@/lib/mac";
 import { NEW_ITEM_VISIBILITY, storedAudience, visibilityOf } from "../editor/visibility";
 import type { FoundService } from "@/lib/discovery";
@@ -247,14 +247,7 @@ function numberProblem(label: string, v: string, min: number, max: number): stri
 }
 
 export function webAddressProblem(url: string): string | null {
-  if (!url.trim()) return "It needs a URL.";
-  try {
-    const u = new URL(withHttpScheme(url));
-    if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error();
-    return null;
-  } catch {
-    return "The URL isn't a web address (http:// or https://).";
-  }
+  return url.trim() ? addressProblem("The URL", url) : "It needs a URL.";
 }
 
 // How often a push check's job runs (#775), by its everyday names. A new one
@@ -289,9 +282,8 @@ export function validateApp(d: AppDraft): string | null {
     if (address) return address;
   }
   if (d.monitor) {
-    if (d.checkType !== "push" && d.checkUrl.trim() && !isWebAddress(withHttpScheme(d.checkUrl))) {
-      return "The address to check isn't a web address (http:// or https://).";
-    }
+    const checked = d.checkType !== "push" && d.checkUrl.trim() ? addressProblem("The address to check", d.checkUrl) : null;
+    if (checked) return checked;
     if (d.checkType === "dns" && d.dnsName.trim()) {
       const problem = dnsNameProblem(d.dnsName.trim());
       if (problem) return `Name to look up: ${problem}`;
