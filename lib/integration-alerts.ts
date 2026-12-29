@@ -31,7 +31,7 @@ import { listContainerStates, type ContainerState, type PortainerSnapshot } from
 import { arrayIssue, arraySetUp, arrayStateWords, diskIssue, diskState, grouped, kindOfName, parityIssue } from "./services/unraid-health";
 import { UNRAID_DISK_CAP, type UnraidDiskKind } from "./services/unraid";
 import { PROXMOX_HA_CAP } from "./services/proxmox";
-import { PROXMOX_FULL_CLEARS, backupOf, guestName, storageFull, storageName } from "./services/proxmox-health";
+import { PROXMOX_FULL_CLEARS, backupOf, backupsNotRead, guestName, storageFull, storageName } from "./services/proxmox-health";
 import { entryIssue } from "./services/homeassistant-health";
 import { HA_GONE_AFTER_MS, haEntityNow, haListed } from "./services/homeassistant";
 import { serviceTrouble } from "./service-errors";
@@ -450,6 +450,29 @@ const PROXMOX_READERS: Record<string, Reader<ServiceSnapshotMap["proxmox"]>> = {
         const [node, ended] = item.split("/");
         return held.has(node) && Number(ended) * 1000 >= from;
       },
+    };
+  },
+  // Whether any backup task ended in the last day (#1357), as one item: a
+  // job that was switched off, or never ran, fails nothing and so says
+  // nothing. The wait is for one that takes longer than the day before's.
+  // With none seen and a node not read, there may have been one.
+  noBackup: (d, ctx) => {
+    if (d.refused?.nodes) return null;
+    const ran = d.backups.length > 0;
+    const unsure = d.nodes.some((n) => n.online === false) || backupsNotRead(d).length > 0;
+    return {
+      items: new Map<string, ItemReading>([
+        [
+          "any",
+          ran
+            ? { bad: false, text: "a backup has run again", fact: { label: "Backups", value: "Running again" } }
+            : unsure
+              ? "hold"
+              : { bad: true, text: "no backup has run in the last day", fact: { label: "Backups", value: "None in the last day" } },
+        ],
+      ]),
+      gone: null,
+      holdMs: (ctx ? alertAfterMinutes(ctx.integration, "noBackup") : 0) * 60_000,
     };
   },
 };

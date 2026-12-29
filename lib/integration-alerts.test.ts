@@ -1523,6 +1523,50 @@ describe("checkIntegrationAlerts, the other types", () => {
       expect(await sent()).toEqual(["warning: a backup on pve2 failed: job errors"]);
     });
 
+    // #1357: a job switched off fails nothing, so nothing said so.
+    describe("a day with no backup", () => {
+      const watch = (alertAfter?: Record<string, number>) =>
+        config([{ id: "pve", type: "proxmox", url: "https://pve.lan:8006", username: "root@pam!ctrlcenter", apiKey: "k", alertOn: ["noBackup"], alertAfter }]);
+      const none = { backups: [] };
+
+      it("is said once it has lasted, and over when one runs", async () => {
+        await checkIntegrationAlerts(watch(), [snap(1)], 0);
+        await checkIntegrationAlerts(watch(), [snap(2, none)], MIN);
+        await checkIntegrationAlerts(watch(), [snap(3, none)], 180 * MIN);
+        expect(await sent()).toEqual([]);
+        await checkIntegrationAlerts(watch(), [snap(4, none)], 181 * MIN);
+        expect(await sent()).toEqual(["warning: no backup has run in the last day"]);
+        await checkIntegrationAlerts(watch(), [snap(5, none)], 2000 * MIN);
+        expect(await sent()).toEqual([]);
+        // One that failed did run: its own switch says so.
+        await checkIntegrationAlerts(watch(), [snap(6, { backups: [backup(JOB, "failed", "job errors")] })], 2001 * MIN);
+        expect(await sent()).toEqual(["cleared: a backup has run again"]);
+      });
+
+      it("isn't said of one that only took longer than the day before's", async () => {
+        await checkIntegrationAlerts(watch({ noBackup: 60 }), [snap(1, none)], 0);
+        await checkIntegrationAlerts(watch({ noBackup: 60 }), [snap(2, none)], 40 * MIN);
+        await checkIntegrationAlerts(watch({ noBackup: 60 }), [snap(3)], 50 * MIN);
+        await checkIntegrationAlerts(watch({ noBackup: 60 }), [snap(4)], 70 * MIN);
+        expect(await sent()).toEqual([]);
+      });
+
+      it("isn't judged while a node that may have run one can't be read", async () => {
+        const unknown: Partial<ProxmoxSnapshot>[] = [
+          { ...none, nodes: [node("pve1", true), node("pve2", false)] },
+          { ...none, unread: ["backups:pve2"] },
+          { ...none, backupsCut: ["pve1"] },
+          { ...none, refused: { nodes: "The token can't read the nodes' tasks" } },
+        ];
+        for (const over of unknown) {
+          await checkIntegrationAlerts(watch({ noBackup: 5 }), [snap(1, over)], 0);
+          await checkIntegrationAlerts(watch({ noBackup: 5 }), [snap(2, over)], 60 * MIN);
+          await checkIntegrationAlerts(watch({ noBackup: 5 }), [snap(3, over)], 120 * MIN);
+          expect(await sent()).toEqual([]);
+        }
+      });
+    });
+
     it("says nothing of a guest stopped, a node that says neither, or a part it couldn't read", async () => {
       const quiet: Partial<ProxmoxSnapshot> = {
         guests: { running: 0, total: 3, vms: 2, vmsRunning: 0, containers: 1, containersRunning: 0, templates: 0 },

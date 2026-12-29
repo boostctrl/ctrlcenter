@@ -28,6 +28,8 @@ Its card turns red, and says why, when the cluster loses quorum, a node is offli
 
 A backup task that failed stays red for a day after it failed, whatever runs after it, and its alert is sent once. Proxmox VE doesn't say which backup job a task ran for, so CtrlCenter doesn't guess whether a later one that succeeded was the same job. A node that ran more backups in two days than CtrlCenter reads of one (500) isn't read whole: a failure seen among those read is red, as "at least" that many, and with none seen the card is amber, worth a look, rather than saying they're all well.
 
+A day with no backup at all turns nothing red either, as many back up weekly, or with something else. Turn on **A day passes with no backup**, under Alerts, to be told of it.
+
 Its storage isn't in the Integrations page's Storage total: a storage Proxmox VE uses is often a TrueNAS or Unraid share counted there already, and two of its own, such as `local` and `local-zfs`, can sit on one disk.
 
 ## If it won't connect

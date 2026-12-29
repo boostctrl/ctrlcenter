@@ -1193,8 +1193,11 @@ export function Alerts() {
             its error state), a storage is over 90% full (cleared under
             88%), or a backup task fails (each failed task is sent once,
             and dropped a day after it failed: a later backup that succeeds
-            doesn&apos;t clear it). What&apos;s already wrong
-            when you turn a switch on is sent too. A guest you stop yourself
+            doesn&apos;t clear it), or a day passes with no backup, for a
+            job that was switched off or never ran: said three hours past
+            the day to begin with, as one night&apos;s backup may take
+            longer than the last, or as long as you set. What&apos;s
+            already wrong when you turn a switch on is sent too. A guest you stop yourself
             says nothing.
           </li>
           <li>

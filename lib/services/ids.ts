@@ -557,6 +557,12 @@ const FULL_META: Record<FullServiceId, ServiceMeta> = {
         label: "A backup fails",
         hint: "A backup task that failed in the last day, those that failed before you turn this on included. Each is sent once, and dropped a day after it failed: a later backup that succeeds doesn't clear it, as Proxmox VE doesn't say it was the same job. One that ends with warnings isn't a failure.",
       },
+      {
+        id: "noBackup",
+        label: "A day passes with no backup",
+        hint: "No backup task has run anywhere in the cluster for 24 hours, and then for as long as you set here, as one may take longer than the day before's. One that failed did run: the switch above is for it. Said once, and cleared when one runs. Not judged while a node is offline, or its tasks can't be read.",
+        after: { label: "And then for (minutes)", minutes: 180, min: 5, max: 10_080 },
+      },
     ],
   },
   homeassistant: {
