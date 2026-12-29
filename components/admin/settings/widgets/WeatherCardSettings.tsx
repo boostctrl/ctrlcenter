@@ -20,7 +20,7 @@ export default function WeatherCardSettings({ w, onChange }: InstanceEditorProps
         hint={
           w.show === "now"
             ? "With today's high and low, what it feels like and the humidity."
-            : "With room for the hours and the days, it shows both: at two thirds of the board or more on a large screen, and on most tablets."
+            : "Each with its chance of rain or snow. With room for the hours and the days, it shows both: at two thirds of the board or more on a large screen, and on most tablets."
         }
       >
         {Object.entries(SHOWS).map(([value, label]) => (

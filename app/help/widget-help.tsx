@@ -53,9 +53,9 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
         </P>
         <P>
           <strong>Shows</strong>, in its settings, adds what&apos;s ahead
-          under it: the next 6 or 12 hours, with the chance of rain or
-          snow, or 3, 5 or 7 days from today, each with its high and low.
-          Where the card is wide (two thirds of the board on a large screen,
+          under it: the next 6 or 12 hours, or 3, 5 or 7 days from today,
+          each day with its high and low. Both have the chance of rain or
+          snow. Where the card is wide (two thirds of the board on a large screen,
           or the whole width of most tablets) it has room for the hours and
           the days, and shows both. The hours are by the place&apos;s clock,
           so the time there is beside its name where that isn&apos;t yours.
