@@ -127,6 +127,19 @@ describe("members' views", () => {
     ]);
   });
 
+  // #1482: one title, cut, and nothing of the other two.
+  it("says as much of what a lighter server plays to an admin as to a member", () => {
+    const fields = [
+      { label: "Streams", value: "3", number: 3 },
+      { label: "Transcoding", of: "Streams", value: "1", number: 1 },
+      { label: "Movies", value: "40", number: 40 },
+    ];
+    const lines = (view: Parameters<typeof tileContent>[2]) =>
+      tileContent(entry("emby", { fields, share: null, trouble: [], playing: ["A", "B", "C"].map((title) => ({ title })) }), NOW, view).lines;
+    expect(lines("member")).toEqual(["A", "B", "and 1 more"]);
+    expect(lines("admin")).toEqual(["A", "B", "and 1 more", "1 of 3 transcoding · Movies 40"]);
+  });
+
   // #1177: Emby and Audiobookshelf showed members only their counts. Read
   // from the real ones' answers, where who's playing, on what and from where
   // sits beside each title.
@@ -144,7 +157,7 @@ describe("members' views", () => {
     expect(books("member")).toMatchObject({ center: "1", caption: "listening", lines: ["The Time Machine · H. G. Wells", "Libraries 1", "Online 0"] });
     // An admin's says no less, and a set without What's playing nothing.
     expect(books("admin").lines).toEqual(["The Time Machine · H. G. Wells", "Libraries 1", "Online 0"]);
-    expect(emby("admin").lines).toEqual(["Example Show · S01E01 · Example S…", "None transcoding", "Movies 2 · Shows 1"]);
+    expect(emby("admin").lines).toEqual(["Example Show · S01E01 · Example Show - S01E01", "Night of the Living Dead (1968)", "None transcoding · Movies 2"]);
     for (const view of ["public", "health"] as const) {
       expect(JSON.stringify(emby(view))).not.toMatch(/Example Show|Living Dead/);
       expect(JSON.stringify(books(view))).not.toMatch(/Time Machine|Wells/);

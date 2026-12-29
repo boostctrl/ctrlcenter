@@ -175,10 +175,9 @@ const health = z.object({
 });
 
 // What a media server is playing (#1177): each thing at `path` that passes
-// `where`, by its `title` alone, and whether it's paused. An admin's tile
-// says the first, and a member's the first two, as Plex's does: what's
-// playing, never who. Nothing else about a stream is read, so nothing else
-// can be shown.
+// `where`, by its `title` alone, and whether it's paused. Its tile says the
+// first two and how many more, as Plex's does: what's playing, never who.
+// Nothing else about a stream is read, so nothing else can be shown.
 const playing = z.object({
   from: z.string().min(1),
   path: jsonPath,

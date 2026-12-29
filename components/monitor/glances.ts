@@ -557,10 +557,11 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
   // Which ones, for an admin: beside what's wrong where that fits, else on a
   // line under it, as long as every problem has its own. The deck and the
   // Overview have the whole of them.
-  // And the first thing a media server plays, as the others' cards say it
-  // (#1177): an admin's tile says no less than a member's.
-  const first = admin && d.playing?.length ? [line(d.playing[0].title)] : [];
-  let room = 3 - said.length - first.length;
+  // And what a media server plays, as a member's tile says it (#1177), with
+  // its figures after: an admin's says no less (#1482). It has no health
+  // rules, so nothing comes before it.
+  const playing = admin && d.playing?.length ? titlesPlaying(d.playing, head?.number ?? 0) : [];
+  let room = 3 - said.length;
   const problems = told.flatMap((t) => {
     const own = isHead(t.text) ? [] : [line(t.text)];
     if (!admin || !t.names) return own;
@@ -574,7 +575,7 @@ export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "publ
     room -= 1;
     return [line(t.text), namesLine(t)];
   }).slice(0, 3);
-  const lines = [...problems, ...first, ...fitted(figures, 3 - problems.length - first.length)];
+  const lines = [...problems, ...playing, ...fitted(figures, Math.max(playing.length > 0 ? 1 : 0, 3 - problems.length - playing.length))];
   // The headline's unit goes to its caption, so the number fits its badge:
   // "912 Mbps" reads 912 over "Mbps download", and "8.7k/s" 8.7k over
   // "requests a second" (#818's try-out: "8.8k…").
