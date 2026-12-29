@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { EditModeProvider } from "@/components/EditMode";
+import { EditModeProvider, useEditMode } from "@/components/EditMode";
 import SiteBarClient, { type SiteBarProps } from "./SiteBarClient";
 import { SiteNavigateContext } from "./navigate";
 import { StoredSiteBarContext } from "./stored";
@@ -593,6 +593,44 @@ describe("the site bar's menu", () => {
     } finally {
       localStorage.clear();
     }
+  });
+
+  // #1392: the search found neither.
+  it("opens Customize from the search, for them or for everyone, and leads there off a board", async () => {
+    const user = userEvent.setup();
+    const Shown = () => {
+      const { on } = useCustomize();
+      const { editing } = useEditMode();
+      return <p>{on ? "Just for me" : editing ? "For everyone" : "Closed"}</p>;
+    };
+    const find = async (words: string, name: RegExp) => {
+      await user.type(screen.getAllByRole("combobox")[0], words);
+      await user.click(screen.getByRole("option", { name }));
+    };
+    const ui = (over: Partial<typeof base>) => (
+      <EditModeProvider isAdmin={Boolean(over.admin)}>
+        <CustomizeProvider>
+          <SiteBarClient {...base} {...over} index={{ ...base.index, ...(over.admin ? { admin: { first: false } } : {}) }} />
+          <Shown />
+        </CustomizeProvider>
+      </EditModeProvider>
+    );
+    localStorage.clear();
+    const { unmount } = render(ui({ you: null }));
+    await find("edit this", /^Customize/);
+    screen.getByText("Just for me");
+    unmount();
+    const admin = render(ui({ admin: true }));
+    await find("edit this", /^Layout editor/);
+    screen.getByText("For everyone");
+    await find("custom", /^Customize/);
+    screen.getByText("Just for me");
+    admin.unmount();
+    render(ui({ admin: true, onBoard: false }));
+    const before = push.mock.calls.length;
+    await find("layout", /^Layout editor/);
+    expect(push.mock.calls.slice(before)).toEqual([["/?edit=1"]]);
+    localStorage.clear();
   });
 
   it("leads an admin off a board to the home board's Customize, for everyone", async () => {

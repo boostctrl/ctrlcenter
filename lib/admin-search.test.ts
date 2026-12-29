@@ -94,7 +94,8 @@ describe("jump to a setting (#591)", () => {
     const slug = (t: string) => "settings-card-" + t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
     const cards = new Set([...titles].map(slug));
     for (const t of JUMP_TARGETS) {
-      if (!t.href.startsWith("/account") && t.href !== "/status") expect(adminPageAt(t.href.split("?")[0]), t.label).not.toBeNull();
+      // The layout editor is on the home board itself (#1392).
+      if (!t.href.startsWith("/account") && t.href !== "/status" && t.href !== "/?edit=1") expect(adminPageAt(t.href.split("?")[0]), t.label).not.toBeNull();
       if (t.card) expect(cards.has(t.card), `${t.label}: no card ${t.card}`).toBe(true);
     }
     expect(new Set(JUMP_TARGETS.map((t) => t.id)).size).toBe(JUMP_TARGETS.length);

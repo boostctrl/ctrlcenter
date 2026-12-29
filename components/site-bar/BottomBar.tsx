@@ -177,7 +177,8 @@ export default function BottomBar({
         opener.current = null;
       }
     },
-    () => inputRef.current?.focus()
+    () => inputRef.current?.focus(),
+    onBoard ? here : undefined
   );
 
   // Home is the board at `/`: the first, or a member's start board (#643).

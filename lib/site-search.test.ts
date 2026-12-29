@@ -80,6 +80,38 @@ describe("siteSearch", () => {
     expect(go("fjord", false)).toBeUndefined();
   });
 
+  // #1392: "customize", "edit this dashboard" and "layout" offered the web.
+  describe("on a board", () => {
+    const on = (q: string, edits: boolean, here = "/b/media") =>
+      siteSearch(q, { ...index, board: { here, edits }, ...(edits ? { admin: { first: false } } : {}) })
+        .flatMap((g) => g.results)
+        .filter((r) => r.side);
+    it("finds Customize by its name and by what it does", () => {
+      for (const q of ["custom", "Customize", "customise", "edit this dashboard", "edit dashboard", "layout", "arrange", "hide an app", "pin"])
+        expect(on(q, false), q).toEqual([{ id: "page:customize", kind: "page", label: "Customize", meta: "This board", side: "me", href: "/b/media", newTab: false }]);
+      // Everyday words, likelier an app's or the web's.
+      for (const q of ["card", "app", "in", "hid", "customize plex"]) expect(on(q, false), q).toEqual([]);
+    });
+    it("finds the layout editor too for an admin who can edit it, first for what's its own", () => {
+      expect(on("customize", true).map((r) => [r.label, r.side])).toEqual([
+        ["Customize", "me"],
+        ["Layout editor", "everyone"],
+      ]);
+      expect(on("customize", true)[1]).toMatchObject({ meta: "This board", href: "/b/media?edit=1" });
+      for (const q of ["edit this dashboard", "layout", "layout editor", "arrange"]) expect(on(q, true).map((r) => r.label), q).toEqual(["Layout editor"]);
+    });
+    it("comes before an app that only has the word somewhere", () => {
+      const apps = [{ id: "a", name: "Wallpapers", subtitle: "Customize your desktop", url: "https://a.example", icon: "", tags: [] }];
+      expect(siteSearch("customize", { ...index, apps, board: { here: "/", edits: false } }).map((g) => g.name)).toEqual(["Go to", "Apps", "The web"]);
+    });
+  });
+  it("finds the home board's layout editor off a board, for an admin alone (#1392)", () => {
+    const admin = siteSearch("edit this dashboard", { ...index, admin: { first: false } });
+    expect(admin[0].results[0]).toMatchObject({ label: "Layout editor", meta: "Home board", href: "/?edit=1" });
+    expect(admin[0].results[0].side).toBeUndefined();
+    expect(shape("customize")).toEqual([["The web", ["Search DuckDuckGo for “customize”"]]]);
+  });
+
   it("turns a bang into where it goes, your own and an app's included", () => {
     expect(shape("!yt cats")).toEqual([["Go to", ["Search YouTube for “cats”"]]]);
     expect(shape("!wiki tides")).toEqual([["Go to", ["Search wiki for “tides”"]]]);

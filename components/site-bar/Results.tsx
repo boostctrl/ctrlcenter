@@ -7,8 +7,10 @@ import IconTile from "@/components/IconTile";
 import { fetchWithReauth } from "@/components/admin/reauth";
 import { openApp } from "@/lib/open-apps";
 import { useAppsOpen } from "@/components/useAppLink";
+import { useCustomize } from "@/components/Customize";
 import { useEditMode } from "@/components/EditMode";
 import { siteSearch, type SearchGroup, type SearchIndex, type SearchResult } from "@/lib/site-search";
+import { LAYOUT_EDITOR } from "@/lib/admin-search";
 import type { PaletteAction } from "@/lib/palette";
 import { Glyph } from "./glyphs";
 import { CURRENT, GROUP, ITEM } from "./styles";
@@ -38,12 +40,16 @@ const ACTIONS_FRESH_MS = 30_000;
 // you" dialog takes the focus, which closes the results, and with them the
 // action's outcome (#656). `done` closes the search once a result is gone
 // to; one opened in a new tab leaves this one where it was, the keyboard
-// with it, which `done` is told (#794).
-export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) => void, refocus?: () => void) {
+// with it, which `done` is told (#794). `board`: the address of the board it's
+// on, whose Customize it finds (#1392).
+export function useSiteSearchState(site: SearchIndex, done: (r: SearchResult) => void, refocus?: () => void, board?: string) {
   const router = useRouter();
   const navigate = useSiteNavigate();
   const appsOpen = useAppsOpen();
   const { leaveFor } = useEditMode();
+  // Nothing is customized under View as.
+  const { canChoose, choose, on: customizing, locked } = useCustomize();
+  const index = useMemo(() => (board === undefined || locked ? site : { ...site, board: { here: board, edits: canChoose } }), [site, board, locked, canChoose]);
   const [query, setQueryState] = useState("");
   const [active, setActiveState] = useState(0);
   const [actions, setActions] = useState<PaletteAction[]>([]);
@@ -148,6 +154,12 @@ export function useSiteSearchState(index: SearchIndex, done: (r: SearchResult) =
     }
     setQuery("");
     done(apart ? { ...r, newTab: true } : r);
+    if (r.side && !apart) {
+      // Open already, it's its bar they're after.
+      if (r.side === "me" && customizing) document.querySelector<HTMLElement>("[data-customize-banner]")?.focus();
+      else choose(r.side);
+      return;
+    }
     if (apart) openApp(r.card ? `${r.href}#${r.card}` : r.href, "new-tab");
     else if (r.newTab) openApp(r.href, appsOpen);
     else if (navigate) {
@@ -267,17 +279,19 @@ export function ResultsList({
                       <Glyph
                         className="icon-glyph"
                         name={
-                          r.kind === "board"
-                            ? "board"
-                            : r.kind === "web"
-                              ? "search"
-                              : r.kind === "action"
-                                ? "action"
-                                : r.kind === "setting"
-                                  ? r.channel
-                                    ? "bell"
-                                    : "admin"
-                                  : "link"
+                          r.side || r.id === `admin:${LAYOUT_EDITOR}`
+                            ? "customize"
+                            : r.kind === "board"
+                              ? "board"
+                              : r.kind === "web"
+                                ? "search"
+                                : r.kind === "action"
+                                  ? "action"
+                                  : r.kind === "setting"
+                                    ? r.channel
+                                      ? "bell"
+                                      : "admin"
+                                    : "link"
                         }
                       />
                     </span>

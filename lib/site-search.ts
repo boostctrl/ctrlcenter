@@ -5,7 +5,7 @@
 // takes the place of the sidebar's "Jump to a setting". Pure, so the bar and
 // its tests share it.
 import { appBangMap, buildSearchUrl, engineLabel, parseBang, resolveBang, type SearchConfig } from "./search";
-import { JUMP_TARGETS, jumpHref, jumpMatches, jumpWhy, type JumpTarget } from "./admin-search";
+import { JUMP_TARGETS, LAYOUT_EDITOR, jumpHref, jumpMatches, jumpWhy, type JumpTarget } from "./admin-search";
 import type { PaletteAction } from "./palette";
 import { BASE_THEMES } from "./theme";
 
@@ -30,6 +30,17 @@ export const lookPlace = (all: boolean): SearchPlace => ({
   asked: ["text size", "motion", "animations", ...(all ? ["font", "fonts", "typeface", "heading font", "density", "scene", "scenes", "background", "card design", "icon style"] : [])],
 });
 
+// The menu's Customize, on a board (#1392): neither its name nor what people
+// call it found it. `edits`: the layout editor is there too, among an admin's
+// settings, and is what "edit" and "layout" mean for them.
+const customizePlace = (here: string, edits: boolean): SearchPlace => ({
+  id: "customize",
+  name: "Customize",
+  href: here,
+  words: `customise this dashboard board${edits ? "" : " edit layout arrange rearrange"}`,
+  asked: ["hide", "hide an app", "hide apps", "hide a card", "hide cards", "pin", "pin an app", "pin apps"],
+});
+
 export type SearchIndex = {
   apps: SearchApp[];
   bookmarks: SearchBookmark[];
@@ -42,6 +53,9 @@ export type SearchIndex = {
   // admin page, where they are what is looked for.
   // The admin's own integrations and channels (#784), by name.
   admin?: { first: boolean; own?: JumpTarget[] };
+  // The board it's on (#1392), at `here`: Customize, and where they can edit
+  // it, its layout editor.
+  board?: { here: string; edits: boolean };
 };
 
 // The search field's name (#875): an admin's finds settings too, which the
@@ -71,6 +85,9 @@ export type SearchResult = {
   newTab: boolean;
   // An action's (#546): what it runs, and whether it asks first.
   action?: PaletteAction;
+  // Opens Customize on the board it's on (#1392), at that side of it, with no
+  // page to go to. In a new tab, its address is `href`.
+  side?: "me" | "everyone";
 };
 // `suggested`: actions the search didn't name, offered; Enter runs one only
 // once it's been chosen (#656).
@@ -107,7 +124,7 @@ const ACTION_VERBS = new Set(["start", "stop", "restart", "pause", "resume", "re
 function placesFor(q: string, index: SearchIndex): SearchResult[] {
   return [
     ...index.boards.filter((b) => has(q, b.name)).map((b): SearchResult => ({ id: `board:${b.id}`, kind: "board", label: b.name, meta: "Board", href: b.href, icon: b.icon, newTab: false })),
-    ...index.pages.flatMap((p): SearchResult[] => {
+    ...[...index.pages, ...(index.board ? [customizePlace(index.board.here, index.board.edits)] : [])].flatMap((p): SearchResult[] => {
       const palette = p.words?.includes("palettes") ? paletteNamed(q) : undefined;
       if (!has(q, p.name) && !byWords(q, p.words) && !p.asked?.includes(q) && !palette) return [];
       return [
@@ -115,7 +132,7 @@ function placesFor(q: string, index: SearchIndex): SearchResult[] {
           id: `page:${p.id}`,
           kind: "page",
           label: p.name,
-          meta: "Page",
+          ...(p.id === "customize" ? { meta: "This board", side: "me" as const } : { meta: "Page" }),
           ...(palette ? { why: `${palette} is a palette: edit your theme, then Colors.` } : {}),
           href: p.href,
           newTab: false,
@@ -172,6 +189,8 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
         name: "Admin",
         results: found.list.map((t): SearchResult => {
           const why = jumpWhy(t, query);
+          if (t.id === LAYOUT_EDITOR && index.board?.edits)
+            return { id: `admin:${t.id}`, kind: "setting", label: t.label, meta: "This board", href: `${index.board.here}?edit=1`, newTab: false, side: "everyone" };
           return {
             id: `admin:${t.id}`,
             kind: "setting",
@@ -197,7 +216,7 @@ export function siteSearch(query: string, index: SearchIndex, actions: readonly 
   // somewhere else, its group, a tag or its address (#1146): "Reading" opened
   // the first bookmark of a group called that. An app or a bookmark with the
   // word in its own name still leads.
-  const exact = index.pages.some((p) => p.name.toLowerCase() === q) && !index.apps.some((a) => has(q, a.name)) && !index.bookmarks.some((b) => has(q, b.name));
+  const exact = (index.pages.some((p) => p.name.toLowerCase() === q) || (index.board !== undefined && q === "customize")) && !index.apps.some((a) => has(q, a.name)) && !index.bookmarks.some((b) => has(q, b.name));
   const places = placesFor(q, index);
   const placeGroup: SearchGroup | null = places.length ? { name: "Go to", results: exact ? [...places].sort((a, b) => named(b, q) - named(a, q)) : places } : null;
   if (placeGroup && exact) groups.push(placeGroup);

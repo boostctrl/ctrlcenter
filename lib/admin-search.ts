@@ -130,6 +130,11 @@ const SETTINGS: Row[] = [
   ["Your API tokens", "account", null, "personal access token script"],
 ];
 
+// The layout editor (#1392): on the board itself, not a page of the admin's,
+// so "edit this dashboard" and "layout" found nothing. The home board's, or
+// the one the search is on (siteSearch).
+export const LAYOUT_EDITOR = "layout-editor";
+
 export const JUMP_TARGETS: JumpTarget[] = [
   ...ADMIN_PAGES.map(
     (p): JumpTarget => ({
@@ -161,6 +166,14 @@ export const JUMP_TARGETS: JumpTarget[] = [
     words: "uptime history outages incidents what visitors see",
     about: "Uptime and outages as visitors see them, with notes on past ones.",
     kind: "page",
+  },
+  {
+    id: LAYOUT_EDITOR,
+    label: "Layout editor",
+    where: "Home board",
+    href: "/?edit=1",
+    words: "customize customise edit this dashboard board arrange rearrange move resize cards widgets for everyone",
+    kind: "setting",
   },
   ...SETTINGS.map(([label, page, card, words = "", query], i): JumpTarget => {
     const on =

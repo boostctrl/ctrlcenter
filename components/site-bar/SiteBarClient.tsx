@@ -95,7 +95,8 @@ export default function SiteBarClient(given: SiteBarProps) {
     (r) => {
       if (!r.newTab) inputRef.current?.blur();
     },
-    () => inputRef.current?.focus()
+    () => inputRef.current?.focus(),
+    onBoard ? here : undefined
   );
   const { query, setQuery, groups, results, activeResult, setActive, go, confirming, notice } = search;
   const open = focused && query.trim() !== "" && searchField;
