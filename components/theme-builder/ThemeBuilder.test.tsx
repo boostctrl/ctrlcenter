@@ -2379,6 +2379,19 @@ describe("ThemeBuilder: New theme (#1390)", () => {
       expect(within(screen.getByRole("group", { name: "Your themes" })).getByRole("button", { name: /^Harbour/ })).toBeTruthy();
     });
 
+    it.each(["Save it", "Discard it"])("goes on in the look being edited (%s)", async (answer) => {
+      const user = userEvent.setup();
+      const look = (mode: string) => within(screen.getAllByRole("group", { name: /^(Theme for|Editing): which look/ })[0]).getByRole("button", { name: mode });
+      mount();
+      await user.click(newTheme());
+      await user.click(look("light"));
+      await user.click(within(editor()).getByRole("button", { name: "Navy" }));
+      await user.click(mariana());
+      await user.click((await ask()).getByRole("button", { name: answer }));
+      await waitFor(() => screen.getByRole("region", { name: "Editing Mariana" }));
+      expect(look("light").getAttribute("aria-pressed")).toBe("true");
+    });
+
     it("says that an unsaved look from before it goes too", async () => {
       const user = userEvent.setup();
       mount();

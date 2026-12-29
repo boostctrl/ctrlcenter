@@ -124,6 +124,9 @@ describe("the in-place editor's rules (#585)", () => {
     expect(started.state.asking).toEqual({ leave: CLOSE, reason: NOT_ADDED });
     const invalid = run([leave(open(NEW)), edited("URL is required."), leave(CLOSE)]);
     expect(invalid.state.asking?.reason).toBe("URL is required.");
+    // Beside Add in the question, it says what's still missing.
+    expect(run([edited("Name is required.")], invalid.state).state.asking?.reason).toBe("Name is required.");
+    expect(run([edited()], invalid.state).state.asking).toEqual({ leave: CLOSE, reason: NOT_ADDED });
   });
 
   it("adding a new item closes its editor and reports the change", () => {

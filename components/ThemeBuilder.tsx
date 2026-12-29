@@ -190,11 +190,12 @@ export default function ThemeBuilder({
   const packsLabel = useId();
   const savedLabel = useId();
 
-  const close = () => {
+  // `goesOn`: another theme's editor takes its place, on the same look.
+  const close = (goesOn = false) => {
     setOpen(null);
     setJustSaved(null);
     // Back to the mode you chose, after looking at the other one.
-    d.setPreviewMode(null);
+    if (!goesOn) d.setPreviewMode(null);
   };
   const tileOf = (key: string) => [...(root.current?.querySelectorAll<HTMLElement>("[data-theme-tile]") ?? [])].find((el) => el.dataset.themeTile === key);
   const toTile = (key: string) => tileOf(key)?.querySelector<HTMLElement>("button");
@@ -261,12 +262,12 @@ export default function ThemeBuilder({
         d.say("Couldn't save it: your browser is blocking storage (private mode, or full).", true);
         return false;
       }
-      close();
+      close(!!next);
       d.say(`Saved “${kept.name}” as one of your themes.`);
       return true;
     }
     d.dropNew(open.kept);
-    close();
+    close(!!next);
     // Where nothing was asked, what's gone is said.
     const lost = modes.filter(gone);
     const names = [...new Set(lost.map(gone))];

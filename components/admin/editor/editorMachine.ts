@@ -131,7 +131,8 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
           error: null,
           // Back to what's stored, there's nothing left to lose, and so
           // nothing to ask about leaving (#975's Put back the key before).
-          asking: event.dirty ? state.asking : null,
+          // A new one's says what it's short of now, as Add is offered there.
+          asking: !event.dirty ? null : state.asking && state.open.kind === "new" ? { ...state.asking, reason: event.invalid ?? NOT_ADDED } : state.asking,
         },
         [],
       ];
