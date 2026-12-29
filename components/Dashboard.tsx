@@ -458,6 +458,10 @@ export default function Dashboard({
   const liveCells = cells.filter(({ widget, node }) => !widget.hidden && node !== null);
   const trayCells = cells.filter(({ widget, node }) => widget.hidden || node === null);
   const liveWidgets = liveCells.map(({ widget }) => widget);
+  // On the board, with nothing to show: a card just added said nothing was
+  // on it yet (#1392).
+  const waiting = trayCells.filter(({ widget }) => !widget.hidden).map(({ widget }) => widget);
+  const waits = waiting.length > 0 && `${waiting.length === 1 ? `${labelFor(waiting[0])} is` : `${waiting.length} cards are`} on ${boardName || "this board"}, waiting for something to show`;
   // Whether there's more on show than what heads every new home, so the page
   // under it isn't one with nothing on it yet (#1294).
   const hasCards = liveWidgets.some((w) => w.type !== "greeting" && w.type !== "headerCard");
@@ -1590,7 +1594,9 @@ export default function Dashboard({
           over the grid's script, which takes what follows it for the grid. */}
       {editing && !phoneView && displayCells.length === 0 && (
         <EmptyEditor>
-          Nothing on {boardName || "this board"} yet. {trayCells.length > 0 ? "Add a widget, or show one from the list below." : "Add a widget to start."}
+          {waits
+            ? `${waits}: the list below says what.`
+            : `Nothing on ${boardName || "this board"} yet. ${trayCells.length > 0 ? "Add a widget, or show one from the list below." : "Add a widget to start."}`}
         </EmptyEditor>
       )}
       {/* The grid's first layout, as its cards arrive, so they're painted
@@ -1610,7 +1616,7 @@ export default function Dashboard({
               (trayHere.length + trayAreas.length > 0 ? (
                 <p className="text-sm text-ink-60">Phones have no cards from this board. Show one, or drag it here.</p>
               ) : (
-                <EmptyEditor>This board has no cards to show. Add a widget, or show one under Wide screen.</EmptyEditor>
+                <EmptyEditor>{waits ? `${waits}.` : "This board has no cards to show. Add a widget, or show one under Wide screen."}</EmptyEditor>
               ))}
             {grid}
           </div>
@@ -1651,7 +1657,7 @@ export default function Dashboard({
           onlyAdmins={onlyAdmins}
           // Favorites with none pinned aren't one to fill in: every My board
           // starts with them.
-          blankCards={trayCells.filter(({ widget }) => !widget.hidden && widget.type !== "favorites").length}
+          blankCards={waiting.filter((w) => w.type !== "favorites").length}
           onCustomize={canEdit && !customizing ? () => choose("everyone") : undefined}
         />
       )}

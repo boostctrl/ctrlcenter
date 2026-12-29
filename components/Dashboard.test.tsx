@@ -2451,7 +2451,7 @@ describe("Just for me and For everyone, each about its own (#1392)", () => {
       apps,
       instances: { ...DATA.instances, favorites: { type: "favorites" }, apps: { type: "apps", title: "Media", filter: { group: "", tag: "", private: "show" } } },
     }) as unknown as HomeData;
-  type Row = { id: string; type: "favorites" | "apps" | "notes"; area?: string };
+  type Row = { id: string; type: "favorites" | "apps" | "notes" | "status"; area?: string };
   const show = (rows: Row[], { data = some(), ownHome = true, homeIsMine }: { data?: HomeData; ownHome?: boolean; homeIsMine?: boolean } = {}) =>
     render(
       <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME} account={{ id: "sam", name: "Sam" }}>
@@ -2560,6 +2560,19 @@ describe("Just for me and For everyone, each about its own (#1392)", () => {
     expect(empty()!.textContent).toContain("Add a widget, or show one from the list below.");
     // Not only visitors: the board may not be one they can open.
     screen.getByText(/^The page leaves these out: the hidden ones by choice/);
+  });
+
+  it("says a card with nothing to show yet is on the board, waiting", async () => {
+    const user = userEvent.setup();
+    const { unmount } = show([{ id: "status-1", type: "status" }], { ownHome: false });
+    await edit(user);
+    const empty = () => document.querySelector("[data-empty-editor] p")!.textContent;
+    expect(empty()).toBe("Status is on Kitchen, waiting for something to show: the list below says what.");
+    unmount();
+    window.localStorage.clear();
+    show([{ id: "status-1", type: "status" }, { id: "favorites-1", type: "favorites" }], { ownHome: false });
+    await edit(user);
+    expect(empty()).toBe("2 cards are on Kitchen, waiting for something to show: the list below says what.");
   });
 
   it("says an empty board is, without pointing to the switch beside it", async () => {
