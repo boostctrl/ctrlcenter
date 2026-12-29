@@ -59,10 +59,10 @@ describe("pushWords", () => {
   const now = at("2026-12-23T09:00:00Z");
   it("says the time today, the day in the week ahead, and the date before", () => {
     expect(plain(pushWords({ last: at("2026-12-23T02:00:00Z"), due: at("2026-12-24T02:00:00Z") }, now, "UTC"))).toEqual(["Last ping 2:00 AM", "Next due Thursday, 2:00 AM", false]);
-    expect(plain(pushWords({ last: at("2026-12-20T02:00:00Z"), due: at("2026-12-21T02:00:00Z") }, now, "UTC", "24h"))).toEqual(["Last ping Dec 20, 02:00", "Was due Dec 21, 02:00", true]);
+    expect(plain(pushWords({ last: at("2026-12-20T02:00:00Z"), due: at("2026-12-21T02:00:00Z") }, now, "UTC", "24h"))).toEqual(["Last ping Dec 20, 02:00", "Was due Dec 21, 02:00, with a minute’s grace", true]);
   });
   it("says when one never pinged counts as down, and leaves why to its state from then on", () => {
     expect(plain(pushWords({ last: null, due: at("2026-12-23T10:30:00Z") }, now, "UTC"))).toEqual(["No ping yet", "Counts as down after 10:30 AM", false]);
-    expect(plain(pushWords({ last: null, due: at("2026-12-23T08:30:00Z") }, now, "UTC"))).toEqual([null, "Was due by 8:30 AM", true]);
+    expect(plain(pushWords({ last: null, due: at("2026-12-23T08:30:00Z") }, now, "UTC"))).toEqual([null, "Was due by 8:30 AM, with a minute’s grace", true]);
   });
 });

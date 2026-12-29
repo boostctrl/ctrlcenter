@@ -72,7 +72,7 @@ what you changed under Permissions doesn't carry back.
 - **A card written by hand with too much in it, or an address that isn't one, no longer keeps other cards from being saved** in the admin.
 - **A Gluetun tile names the client it guards as the Integrations page does**: "qBittorrent 2", where a board without the first said "qBittorrent".
 - **Sonarr's and Radarr's cards count all that's coming up**, not the first six, and leave out the films you have. One whose history or calendar can't be read says so (#1081), where it was "0 this week".
-- **A push check's status page says when its last ping came** (#1359), and when the next is due, to admins, as Monitors does.
+- **A push check's status page says when its last ping came** (#1359, #1479), how long ago that was, and when the next is due, to admins, as Monitors does.
 - **A wall screen dims by the clock it shows** (#1152), not the tablet's own when another time zone was chosen on it, and the keyboard's way off it no longer covers the clock.
 - **A wall screen opened while you're signed in shows the site's 12- or 24-hour clock and units** (#1260), as the tablet will, not your own, and anyone's search finds Preferences by *clock* or *24-hour*.
 - **A wall tablet left on Help or its settings goes back to its board** (#1256) after ten minutes, as it does from the calendar and the Status page.

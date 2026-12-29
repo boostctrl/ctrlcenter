@@ -782,10 +782,13 @@ function dueWhen(at: number, now: number, zone: string, format: TimeFormat): str
   return `${day}, ${time}`;
 }
 
+const GRACE = ", with a minute’s grace";
+
 // A push check's last ping and the next, for an admin (#1192): "Last ping
 // 2:00 AM" and "Next due Thursday, 2:00 AM", or once it's overdue, "Was due".
 // Before its first, "No ping yet" and when it counts as down; from then on its
-// state says the first.
+// state says the first. An overdue one says it had a minute more (pushOverdue),
+// as "Was due 9:17" stood beside "Down since 9:19" (#1479).
 export function pushWords(
   { last, due }: { last: number | null; due: number },
   now: number,
@@ -793,8 +796,8 @@ export function pushWords(
   format: TimeFormat = "12h"
 ): { last: string | null; next: string; late: boolean } {
   const late = due < now;
-  if (last === null) return { last: late ? null : "No ping yet", next: `${late ? "Was due by" : "Counts as down after"} ${dueWhen(due, now, zone, format)}`, late };
-  return { last: `Last ping ${dueWhen(last, now, zone, format)}`, next: `${late ? "Was due" : "Next due"} ${dueWhen(due, now, zone, format)}`, late };
+  if (last === null) return { last: late ? null : "No ping yet", next: late ? `Was due by ${dueWhen(due, now, zone, format)}${GRACE}` : `Counts as down after ${dueWhen(due, now, zone, format)}`, late };
+  return { last: `Last ping ${dueWhen(last, now, zone, format)}`, next: late ? `Was due ${dueWhen(due, now, zone, format)}${GRACE}` : `Next due ${dueWhen(due, now, zone, format)}`, late };
 }
 
 // The wall's line under the ring's words (#819): "since 6:17 AM", "since
