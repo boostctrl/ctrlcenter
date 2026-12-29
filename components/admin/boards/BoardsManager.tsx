@@ -36,7 +36,7 @@ import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { editInAddress, useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
-import { WIDTHS, boardRows, landing, rowLine, shownElsewhere, typeLabel, statusShows, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan } from "./boardView";
+import { WIDTHS, boardRows, landing, rowLine, shownElsewhere, typeLabel, statusShows, visibilityOf, visitorsHome, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan } from "./boardView";
 
 // The Boards & widgets page (#588): a board at a time, as a small picture of
 // its layout over its widgets in page order. A widget's row opens into the
@@ -737,9 +737,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
           <div className="flex flex-wrap items-center gap-2">
             <p className="min-w-0 flex-1 basis-60 text-xs text-ink-50">
               {boardIndex === 0 ? "The home page, at /." : `At ${href}.`} Boards are offered in the corner menu in this order, and with the 1–9, [ and ] keys.
-              {board.visibility === "private" && boardIndex === 0 && boards.length > 1
-                ? " Visitors who aren't signed in get the first board open to everyone instead."
-                : ""}
+              {board.visibility === "private" && boardIndex === 0 && ` ${visitorsHome(boards)}`}
             </p>
             {boards.length > 1 && (
               <>

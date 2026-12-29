@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Audience } from "@/lib/schema/audience";
 
@@ -112,5 +112,29 @@ describe("BoardsMenu: who can open the board", () => {
     // #1250: nothing said why there was none.
     expect(screen.queryByRole("link", { name: "View as a visitor" })).toBeNull();
     expect(screen.getByText("A visitor can't open it, so there's no View as a visitor here.")).toBeTruthy();
+  });
+
+  // #1250: the list called one for members Private, and said visitors get
+  // another board where none is open to them.
+  it("names it so in the list too, and says where visitors land instead of the home board", async () => {
+    const user = userEvent.setup();
+    const boards = (lab: "public" | "private") => [
+      { id: "home", name: "Home", visibility: "private" as const },
+      { id: "den", name: "Den", visibility: "private" as const, audience: { members: true } },
+      { id: "lab", name: "Lab", visibility: lab },
+    ];
+    const ui = (lab: "public" | "private") => (
+      <ConfirmProvider>
+        <BoardsMenu boards={boards(lab)} currentId="home" save="idle" />
+      </ConfirmProvider>
+    );
+    const { rerender } = render(ui("private"));
+    await user.click(screen.getByRole("button", { name: "Board: Home" }));
+    const list = () => within(screen.getByRole("navigation", { name: "Edit another board" })).getAllByRole("link").map((a) => a.textContent);
+    expect(list()).toEqual(["HomeHome", "DenMembers", "LabPrivate"]);
+    screen.getByText("No board is open to everyone, so visitors who aren't signed in get the sign-in page.");
+    rerender(ui("public"));
+    expect(list()).toEqual(["HomeHome", "DenMembers", "Lab"]);
+    screen.getByText("Visitors who aren't signed in get the first board open to everyone instead.");
   });
 });

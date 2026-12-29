@@ -17,7 +17,7 @@ import { MaxLengthNote } from "./admin/ui";
 import { diffList } from "@/lib/list-patch";
 import { buttonClasses } from "@/lib/buttons";
 import ViewAsVisitor from "./ViewAsVisitor";
-import { CARDS_GO_TOO, alsoTheirCards, deleteBoardTitle } from "./admin/boards/boardView";
+import { CARDS_GO_TOO, alsoTheirCards, deleteBoardTitle, visitorsHome } from "./admin/boards/boardView";
 import type { SaveState } from "./admin/useAutosave";
 import type { Audience } from "@/lib/schema/audience";
 import { boardOpeners } from "@/lib/visibility";
@@ -313,7 +313,7 @@ export default function BoardsMenu({
                         {i === 0
                           ? "Home"
                           : b.visibility === "private"
-                            ? "Private"
+                            ? privateName(b)
                             : ""}
                       </span>
                     </Link>
@@ -398,12 +398,7 @@ export default function BoardsMenu({
                 <option value="private">{privateName(current)}</option>
                 <option value="public">Everyone</option>
               </select>
-              {current.visibility === "private" && index === 0 && boards.length > 1 && (
-                <p className="text-xs text-ink-55">
-                  Visitors who aren&apos;t signed in get the first board open to
-                  everyone instead.
-                </p>
-              )}
+              {current.visibility === "private" && index === 0 && <p className="text-xs text-ink-55">{visitorsHome(boards)}</p>}
               {current.visibility === "private" && <p className="text-xs text-ink-55">A visitor can&apos;t open it, so there&apos;s no View as a visitor here.</p>}
               {current.visibility === "public" && (
                 <>

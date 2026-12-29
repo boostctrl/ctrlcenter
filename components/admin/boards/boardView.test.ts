@@ -3,7 +3,7 @@ import { configSchema, newInstance, type Board, type WidgetInstance } from "@/li
 import type { ResolvedSets } from "@/lib/permissions";
 import type { Audience } from "@/lib/schema/audience";
 import type { Openers } from "@/lib/visibility";
-import { WIDTHS, boardRows, boardsNow, landing, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, keptBack } from "./boardView";
+import { WIDTHS, boardRows, boardsNow, landing, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, keptBack, visitorsHome } from "./boardView";
 
 // A board as the Boards & widgets page lists it (#588).
 const config = configSchema.parse({});
@@ -168,6 +168,13 @@ describe("the words for a row", () => {
     expect((["admin", "members", "public"] as const).map((visibility) => kept({ ...newInstance("integration", "p"), visibility }, "members"))).toEqual(["not for members", null, null]);
     expect((["admin", "public"] as const).map((visibility) => kept({ ...newInstance("api", "a"), visibility }))).toEqual(["not for visitors", null]);
     for (const level of ["some", "admins"] as const) expect([kept(apps({}), level), kept({ ...newInstance("integration", "p"), visibility: "admin" }, level)]).toEqual([null, null]);
+  });
+
+  // #1250: with no board open to everyone, they get none.
+  it("says where a visitor lands instead of a home board that's private", () => {
+    const at = (visibility: "public" | "private") => ({ visibility });
+    expect(visitorsHome([at("private"), at("public")])).toContain("get the first board open to everyone instead");
+    expect(visitorsHome([at("private"), at("private")])).toContain("get the sign-in page");
   });
 
   // #1183: set to Everyone, a tile still takes Counts and states to see.

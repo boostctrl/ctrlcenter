@@ -124,6 +124,13 @@ export function visibilityOf(w: WidgetInstance | undefined, media: MediaCardAudi
   return level(sets ? reachOf(sets, "mediaPage") : audience);
 }
 
+// Where a visitor lands instead of a home board that isn't open to everyone:
+// with none that is, at the sign-in page (#1250).
+export const visitorsHome = (boards: readonly Pick<Board, "visibility">[]): string =>
+  boards.some((b) => b.visibility === "public")
+    ? "Visitors who aren't signed in get the first board open to everyone instead."
+    : "No board is open to everyone, so visitors who aren't signed in get the sign-in page.";
+
 // The same for one widget, or nothing where there's nothing to choose, for
 // the layout editor's tray (#1182).
 export const forWhom = (w: { type: string; visibility?: string } | undefined): string | null =>

@@ -356,7 +356,7 @@ export function Boards() {
           visitors who aren&apos;t signed in get a &ldquo;not found&rdquo;
           page, and it never shows up in their menu. If the first board is
           private, signed-out visitors land on the first board open to
-          everyone instead.
+          everyone instead, or on the sign-in page while there&apos;s none.
         </P>
         <P>
           A board with nothing on it yet is only the admins&apos; to see,
