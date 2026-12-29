@@ -458,7 +458,7 @@ describe("this week on TV", () => {
   // Ten shows every night of the week, and eight seasons out at once.
   const busy = [
     ...Array.from({ length: 70 }, (_, i) => episode(1 + (i % 10), 1, 1 + Math.floor(i / 10), NOW + 8 * HOUR + Math.floor(i / 10) * DAY + (i % 10) * 60_000)),
-    ...Array.from({ length: 80 }, (_, i) => episode(100 + (i % 8), 1, 1 + Math.floor(i / 8), NOW + (1 + (i % 8) * 0.8) * DAY)),
+    ...Array.from({ length: 80 }, (_, i) => episode(100 + (i % 8), 1, 1 + Math.floor(i / 8), NOW + (1 + (i % 8) * 0.7) * DAY)),
   ];
   it("reads a busy week whole: 150 episodes, to the week's last day", () => {
     const listed = mapSonarrComing(busy);
@@ -467,6 +467,17 @@ describe("this week on TV", () => {
     expect(page.episodes.cards).toHaveLength(78);
     expect(page.episodes.more).toBe(0);
     expect(Math.max(...page.episodes.cards.map((c) => c.at ?? 0))).toBeGreaterThan(NOW + 6 * DAY);
+  });
+  // #1478: on a Monday it ran to the next Monday, eight days.
+  it("is today and the six days after it, by the site's days", () => {
+    const monday = Date.parse("2026-12-14T17:00:00Z");
+    const raw = [0, 6, 7].map((d) => episode(d + 1, 1, 1, Date.parse("2026-12-14T15:00:00Z") + d * DAY + 2 * HOUR));
+    const names = (zone: string) => mediaRows(feeds, reading(mapSonarrComing(raw)), monday, zone).episodes.cards.map((c) => c.name);
+    expect(names("UTC")).toEqual(["Show 1", "Show 7"]);
+    // Late on Sunday there is Monday in UTC, and is in the week.
+    const late = [episode(1, 1, 1, Date.parse("2026-12-21T03:00:00Z"))];
+    expect(mediaRows(feeds, reading(mapSonarrComing(late)), monday, "America/New_York").episodes.cards).toHaveLength(1);
+    expect(mediaRows(feeds, reading(mapSonarrComing(late)), monday, "UTC").episodes.cards).toHaveLength(0);
   });
   // #840's review: the *arrs' own caps came before grouping and before the
   // films Radarr has were left out, uncounted, so a downloaded film could

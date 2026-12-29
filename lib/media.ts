@@ -17,6 +17,7 @@ import { troubleLine } from "./service-errors";
 import { globalSingleton } from "./singleton";
 import { log, errorReason } from "./log";
 import { dayKeyAt } from "./calendar";
+import { addDays } from "./calendar-page";
 import { episodeGroupDetail } from "./episode-group";
 import { resolveIntegration } from "./services/resolve";
 import { integrationLabels, SERVICE_META } from "./services/ids";
@@ -373,10 +374,13 @@ export function mediaRows(
   // new episodes": a season out at once, or two back to back, is one
   // poster, not a row of the same one.
   // Still to come this week, or aired in the last day; soonest first. One
-  // with no air date isn't this week's (#840's second try-out).
+  // with no air date isn't this week's (#840's second try-out). The week is
+  // today and the six days after it: Sonarr is asked for seven times 24
+  // hours, which on a Monday had the next Monday's too (#1478).
+  const lastDay = addDays(dayKeyAt(now, zone), 6);
   const days = new Map<string, Coming[]>();
   for (const c of coming(["sonarr"])
-    .filter((c) => c.card.at !== null && c.card.at >= now - 86_400_000)
+    .filter((c) => c.card.at !== null && c.card.at >= now - 86_400_000 && dayKeyAt(c.card.at, zone) <= lastDay)
     .sort(soonest)) {
     const day = `${c.item.series ?? c.item.same}\n${c.card.at === null ? "" : dayKeyAt(c.card.at, zone)}`;
     days.set(day, [...(days.get(day) ?? []), c]);
