@@ -78,7 +78,7 @@ export async function readEntries(ids: Iterable<string>, integrations: Integrati
     }
   }
   const targets = integrations.filter((i) => wanted.has(i.id));
-  return targets.length > 0 ? getMonitorSnapshot(targets, false) : [];
+  return targets.length > 0 ? getMonitorSnapshot(targets, false, { all: integrations }) : [];
 }
 
 // What a card is for a viewer (#1232): the list it's set to be, if they get

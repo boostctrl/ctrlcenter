@@ -335,6 +335,8 @@ describe("integrationTiles", () => {
     const tiles = [tile("g", "vpn", "public")];
     await integrationTiles(tiles, [vpn, qbit], { access: asWho("admin"), now: NOW });
     expect(getMonitorSnapshot.mock.lastCall![0].map((i: { id: string }) => i.id)).toEqual(["vpn", "qb"]);
+    // Under the names they have among all there are: "qBittorrent 2".
+    expect(getMonitorSnapshot.mock.lastCall![2]).toEqual({ all: [vpn, qbit] });
     const admin = await integrationTiles(tiles, [vpn, qbit], { access: asWho("admin"), now: NOW });
     expect(Object.keys(admin)).toEqual(["g"]);
     await integrationTiles(tiles, [vpn, qbit], { access: asWho("visitor"), now: NOW });
