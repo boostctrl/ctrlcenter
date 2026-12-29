@@ -114,14 +114,17 @@ async function inTime<T>(key: string, read: () => Promise<T>, ms: number): Promi
 }
 
 // Which of the board's calendars can't be read, or are still being read, by
-// the names on their cards: "Bins", "Bins and Family" (#1248). By how many
-// where one has none, or there are more: "the calendar", or "one of the
-// calendars" where the rest have answered (#903: with one of two late, the
-// week listed the other's events over "Reading the calendar…").
-function calendarWords(which: readonly { name?: string }[], of: number): string | null {
+// the names on their cards: "Bins", "Bins and Family" (#1248), as many as
+// `named`. By how many where one has none, or there are more: "the calendar",
+// or "one of the calendars" where the rest have answered (#903: with one of
+// two late, the week listed the other's events over "Reading the calendar…").
+function calendarWords(which: readonly { name?: string }[], of: number, named: number): string | null {
   const names = which.map((c) => c.name?.trim() ?? "");
   if (names.length === 0) return null;
-  if (names.length <= 2 && names.every(Boolean)) return [...new Set(names)].join(" and ");
+  if (names.length <= named && names.every(Boolean)) {
+    const each = [...new Set(names)];
+    return each.length < 2 ? each[0] : `${each.slice(0, -1).join(", ")} and ${each.at(-1)}`;
+  }
   if (names.length === of) return of === 1 ? "the calendar" : "the calendars";
   return names.length === 1 ? "one of the calendars" : `${names.length} of the calendars`;
 }
@@ -308,10 +311,12 @@ export async function loadAmbient({
     if (events.length >= MAX_EVENTS) break;
   }
   const troubles: string[] = [];
-  const unread = calendarWords(calendars.filter((_, i) => lists[i]?.value === null), calendars.length);
+  // A line of the screen's own holds a few names (#1476: four that couldn't be
+  // read were "4 of the calendars"); a day's column in the week, two.
+  const unread = calendarWords(calendars.filter((_, i) => lists[i]?.value === null), calendars.length, 5);
   if (unread) troubles.push(`Can't read ${unread}`);
   for (const s of extras.sources) if (s.unread && RELEASE_WORDS[s.id]) troubles.push(`Can't read ${RELEASE_WORDS[s.id]}`);
-  const reading = calendarWords(calendars.filter((_, i) => lists[i] === undefined), calendars.length);
+  const reading = calendarWords(calendars.filter((_, i) => lists[i] === undefined), calendars.length, 2);
 
   const countdowns: AmbientCountdown[] = of("countdown", parts.countdowns).flatMap((c) => c.items.map(({ label, date }) => ({ label, date })));
   const clocks = of("worldClocks", parts.worldClocks)

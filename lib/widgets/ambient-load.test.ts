@@ -271,6 +271,10 @@ describe("loadAmbient", () => {
     // By its name, where it has one (#1248).
     const named = await load([row("home-cal", "calendar"), row("down-cal", "calendar")], { instances: [home, { ...down, name: "Bins" }] });
     expect(named.troubles).toEqual(["Can't read Bins"]);
+    // And several, each by its name (#1476).
+    const all = ["Bins", "Family", "School", "Work"].map((name, i) => ({ ...down, id: `down-${i}`, name }));
+    const four = await load([row("home-cal", "calendar"), ...all.map((c) => row(c.id, "calendar"))], { instances: [home, ...all] });
+    expect(four.troubles).toEqual(["Can't read Bins, Family, School and Work"]);
     // A week with nothing known on it isn't called quiet then.
     expect(beside.eventsUnsure).toBe(true);
     expect(alone.eventsUnsure).toBeUndefined();
