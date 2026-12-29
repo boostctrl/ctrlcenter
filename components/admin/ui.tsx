@@ -18,6 +18,7 @@ import {
   type ButtonVariant,
 } from "@/lib/buttons";
 import { settingsCardId } from "@/lib/nav";
+import { pressAway } from "../handFocus";
 import { useIsPhone } from "../useIsLarge";
 
 // The admin form chrome, in one place. The layout rules these primitives
@@ -576,7 +577,13 @@ export function RemoveButton({
   return (
     <button
       type="button"
-      onClick={onClick}
+      data-remove
+      onClick={(e) => {
+        // It goes with its row, and took the keyboard's place on the page
+        // along: the next row's has it, or with none left what comes after.
+        const after = [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea")].filter((el) => e.currentTarget.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+        pressAway(e.currentTarget, "[data-remove]", onClick, () => after.find((el) => el.isConnected && !el.matches(":disabled")));
+      }}
       aria-label={label}
       className="shrink-0 rounded-md px-2 py-1 text-ink-40 transition-colors hover:bg-fg/10 hover:text-status-down pointer-coarse:h-11 pointer-coarse:w-11"
     >
@@ -695,7 +702,7 @@ export function ListPanel({
   return (
     <div className="flex flex-col gap-1.5">
       {label && <span className={fieldLabelClasses}>{label}</span>}
-      <div className={`${subCardClasses} flex flex-col gap-2 p-3`}>
+      <div className={`${subCardClasses} flex flex-col gap-2 p-3`} data-rows>
         {children}
       </div>
     </div>
@@ -733,16 +740,31 @@ export function MoveButtons({
   // it, over any variant's.
   const btn =
     "flex h-6 w-6 items-center justify-center rounded not-pointer-coarse:text-[length:calc(10px*var(--text-grow))] leading-none text-ink-55 select-none hover:bg-fg/10 hover:text-fg disabled:pointer-events-none disabled:opacity-20 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:text-sm";
+  // At an end of the list the arrow that took it there goes off, and took the
+  // keyboard's place on the page along: the other has it.
+  const pressed = useRef<HTMLButtonElement | null>(null);
+  const prev = useRef<HTMLButtonElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const was = pressed.current;
+    pressed.current = null;
+    if (was?.disabled && (document.activeElement === was || document.activeElement === document.body)) (was === prev.current ? next : prev).current?.focus();
+  }, [index, count]);
+  const move = (button: HTMLButtonElement, to: number) => {
+    pressed.current = button;
+    onMove(index, to);
+  };
   const prevLabel = flow ? `Move ${label} earlier` : `Move ${label} up`;
   const nextLabel = flow ? `Move ${label} later` : `Move ${label} down`;
   return (
     <div className="flex shrink-0 gap-0.5">
       <button
         type="button"
+        ref={prev}
         aria-label={prevLabel}
         title={flow ? prevLabel : undefined}
         disabled={index === 0}
-        onClick={() => onMove(index, index - 1)}
+        onClick={(e) => move(e.currentTarget, index - 1)}
         className={btn}
       >
         {flow ? (
@@ -758,10 +780,11 @@ export function MoveButtons({
       </button>
       <button
         type="button"
+        ref={next}
         aria-label={nextLabel}
         title={flow ? nextLabel : undefined}
         disabled={index === count - 1}
-        onClick={() => onMove(index, index + 1)}
+        onClick={(e) => move(e.currentTarget, index + 1)}
         className={btn}
       >
         {flow ? (

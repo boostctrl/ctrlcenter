@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Hint, ListRow, MoveButtons, NumberField, NumberRow, RemoveButton, SelectField, TextArea, TextField } from "./ui";
+import { Hint, ListPanel, ListRow, MoveButtons, NumberField, NumberRow, RemoveButton, SelectField, TextArea, TextField } from "./ui";
 
 function Harness({ clampOnInput = false }: { clampOnInput?: boolean }) {
   const [value, setValue] = useState(10);
@@ -208,5 +208,56 @@ describe("a list's row", () => {
     act(() => turn());
     expect(order()[0]).toBe("Move clock up");
     expect(document.activeElement).toBe(field);
+  });
+});
+
+// What was pressed goes with its row, or off at an end of the list, and took
+// the keyboard's place on the page along (#1233's try-out).
+describe("a list from the keyboard", () => {
+  function List({ from }: { from: string[] }) {
+    const [rows, setRows] = useState(from);
+    const move = (a: number, b: number) => setRows((prev) => prev.map((x, i) => (i === a ? prev[b] : i === b ? prev[a] : x)));
+    return (
+      <>
+        {rows.length > 0 && (
+          <ListPanel>
+            {rows.map((r, i) => (
+              <ListRow
+                key={r}
+                move={rows.length > 1 && <MoveButtons index={i} count={rows.length} label={r} onMove={move} />}
+                first={<input aria-label={r} />}
+                remove={<RemoveButton label={`Remove ${r}`} onClick={() => setRows((prev) => prev.filter((x) => x !== r))} />}
+              />
+            ))}
+          </ListPanel>
+        )}
+        <button type="button">Add</button>
+      </>
+    );
+  }
+  const at = () => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent;
+  const press = async (name: string) => {
+    screen.getByRole("button", { name }).focus();
+    await userEvent.setup().keyboard("{Enter}");
+  };
+
+  it("goes to the next row's Remove, then the one before, then what's after the list", async () => {
+    render(<List from={["a", "b", "c"]} />);
+    await press("Remove b");
+    expect(at()).toBe("Remove c");
+    await press("Remove c");
+    expect(at()).toBe("Remove a");
+    await press("Remove a");
+    expect(at()).toBe("Add");
+  });
+
+  it("stays with a row that's moved, on the other arrow at an end of the list", async () => {
+    render(<List from={["a", "b", "c"]} />);
+    await press("Move c up");
+    expect(at()).toBe("Move c up");
+    await press("Move c up");
+    expect(at()).toBe("Move c down");
+    await press("Move a down");
+    expect(at()).toBe("Move a up");
   });
 });
