@@ -589,7 +589,7 @@ describe("loadHomeData: the weather", () => {
         { time: "2026-12-22T10:00", temperature: 54, code: 3, precipProbability: 0, isDay: true },
         { time: "2026-12-22T11:00", temperature: 55, code: 3, precipProbability: 5, isDay: true },
       ],
-      daily: [{ date: "2026-12-22", code: 3, max: 58, min: 41, precipProbabilityMax: 0 }],
+      daily: [{ date: "2026-12-22", code: 3, max: 58, min: 41, precipProbabilityMax: null }],
       utcOffsetSeconds: -21600,
     });
     expect(data.initialWeather).toEqual(current);

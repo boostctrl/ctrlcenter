@@ -104,7 +104,7 @@ export function eventEntries(events: readonly CalendarEvent[], source: string): 
 }
 
 // A day of the forecast, on its date at the site's place.
-export type DayWeather = { code: number; max: number; min: number; precip: number };
+export type DayWeather = { code: number; max: number; min: number; precip: number | null };
 
 // The sun on a date at the site's place: when it rises and sets (epoch ms),
 // or that it doesn't that day.
@@ -206,6 +206,9 @@ export function isDay(text: string): boolean {
   const at = /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(`${text}T00:00:00Z`) : NaN;
   return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === text;
 }
+
+// A day on the calendar page, which opens on it.
+export const dayHref = (iso: string): string => `/calendar?day=${iso}`;
 
 // A date held inside a range.
 export function clampDay(iso: string, from: string, to: string): string {

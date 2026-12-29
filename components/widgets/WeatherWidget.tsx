@@ -224,7 +224,7 @@ function Day({ date, code, max, min, precipProbabilityMax: rain, today, tight }:
         <span className={`text-xs whitespace-nowrap ${today ? "text-ink-90" : "text-ink-60"}`}>
           {today ? "Today" : formatInZone(new Date(`${date}T12:00:00Z`), "UTC", { weekday: "short" })}
         </span>
-        {rain > 0 && <Rain chance={rain} className={`text-[length:calc(11px*var(--text-grow))] ${tight ? "@min-[16.5rem]:order-last" : "@min-[14.5rem]:order-last"}`} />}
+        {rain !== null && <Rain chance={rain} className={`text-[length:calc(11px*var(--text-grow))] ${tight ? "@min-[16.5rem]:order-last" : "@min-[14.5rem]:order-last"}`} />}
       </span>
       <span className="wx-icon text-xl leading-7" aria-hidden>
         {weatherCodeToIcon(code)}

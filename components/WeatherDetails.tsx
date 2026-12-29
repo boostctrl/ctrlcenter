@@ -283,7 +283,7 @@ function Details({
         <StatTile
           label="Chance of precip"
           value={`${current.precipProbability}%`}
-          sub={today ? `${today.precipProbabilityMax}% today` : undefined}
+          sub={today && today.precipProbabilityMax !== null ? `${today.precipProbabilityMax}% today` : undefined}
         />
         <StatTile
           label="Precipitation"
@@ -380,7 +380,11 @@ function Details({
                     {weatherCodeToIcon(d.code)}
                   </span>
                   <span className="hidden min-w-[calc(2.5rem*var(--text-size))] text-right text-xs tabular-nums text-ink-45 sm:block">
-                    {d.precipProbabilityMax > 0 ? `${d.precipProbabilityMax}%` : ""}
+                    {d.precipProbabilityMax !== null && (
+                      <>
+                        {d.precipProbabilityMax}%<span className="sr-only"> chance of rain or snow</span>
+                      </>
+                    )}
                   </span>
                   <span className="text-right tabular-nums text-ink-40">
                     {Math.round(d.min)}°

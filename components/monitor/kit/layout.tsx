@@ -138,15 +138,16 @@ export function Row({
   // for a row whose line under runs to several on a phone.
   top?: boolean;
 }) {
-  const fit = wrap ? "[overflow-wrap:anywhere]" : "max-sm:[overflow-wrap:anywhere] sm:truncate";
+  const fit = wrap ? "[overflow-wrap:anywhere]" : "max-sm:[overflow-wrap:anywhere] sm:pointer-coarse:[overflow-wrap:anywhere] sm:not-pointer-coarse:truncate";
   return (
     <li className="px-5 py-3">
       <div className={`flex gap-3 ${top ? "items-start" : "items-center"}`}>
         {leading && <span className={`shrink-0 ${top ? "flex h-5 items-center" : ""}`}>{leading}</span>}
         <div className="min-w-0 flex-1">
           {/* A phone's row wraps a long name to a second line and its line
-              under in full, rather than cutting them (#772). */}
-          <p className={`text-sm text-ink-85 ${wrap ? fit : `max-sm:line-clamp-2 ${fit}`}`} title={title}>
+              under in full, rather than cutting them (#772), and so does a
+              tablet's, which never shows the tooltip with the rest (#1355). */}
+          <p className={`text-sm text-ink-85 ${wrap ? fit : `max-sm:line-clamp-2 sm:pointer-coarse:line-clamp-2 ${fit}`}`} title={title}>
             {href ? (
               <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">
                 {primary}

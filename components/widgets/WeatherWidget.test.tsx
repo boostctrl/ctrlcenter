@@ -23,7 +23,7 @@ const forecast: CardForecast = {
   current: { temperature: 50, humidity: 62, code: 3, isDay: true, feelsLike: 41 },
   hourly: Array.from({ length: 24 }, (_, i) => ({ time: new Date(Date.parse("2026-12-22T09:00Z") + i * 3_600_000).toISOString().slice(0, 16), temperature: 49 + i, code: 61, precipProbability: i < 2 ? 0 : i * 5 - 5, isDay: true })),
   // From a Tuesday.
-  daily: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-${22 + i}`, code: 0, max: 59 + i, min: 32 + i, precipProbabilityMax: i === 1 ? 40 : 0 })),
+  daily: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-${22 + i}`, code: 0, max: 59 + i, min: 32 + i, precipProbabilityMax: i === 2 ? null : i === 1 ? 40 : 0 })),
 };
 const mount = (p: Partial<Parameters<typeof WeatherWidget>[0]> = {}) => render(<WeatherWidget initial={forecast} initialNow={NOW} show="now" hours={6} days={5} {...p} />);
 const rows = (name: string) => within(screen.getByRole("list", { name })).getAllByRole("listitem");
@@ -76,7 +76,7 @@ describe("WeatherWidget", () => {
 
   it("has as many days as asked, from today, and the hours only where it's wide", () => {
     mount({ show: "days", days: 3 });
-    expect(rows("Days from today").map((d) => d.textContent)).toEqual(["Today☀️ClearHigh 59°Low 32°", "Wed40% chance of rain or snow☀️ClearHigh 60°Low 33°", "Thu☀️ClearHigh 61°Low 34°"]);
+    expect(rows("Days from today").map((d) => d.textContent)).toEqual(["Today0% chance of rain or snow☀️ClearHigh 59°Low 32°", "Wed40% chance of rain or snow☀️ClearHigh 60°Low 33°", "Thu☀️ClearHigh 61°Low 34°"]);
     // Today's high and low are said once (#1252), and beside the hours where
     // the days have no room.
     expect(screen.getByRole("link").textContent).not.toContain("High");
@@ -93,7 +93,7 @@ describe("WeatherWidget", () => {
       vi.setSystemTime(Date.parse("2026-12-23T06:05:00Z"));
       vi.runOnlyPendingTimers();
     });
-    expect(rows("Days from today").map((d) => d.textContent)).toEqual(["Today40% chance of rain or snow☀️ClearHigh 60°Low 33°", "Thu☀️ClearHigh 61°Low 34°", "Fri☀️ClearHigh 62°Low 35°"]);
+    expect(rows("Days from today").map((d) => d.textContent)).toEqual(["Today40% chance of rain or snow☀️ClearHigh 60°Low 33°", "Thu☀️ClearHigh 61°Low 34°", "Fri0% chance of rain or snow☀️ClearHigh 62°Low 35°"]);
     expect(rows("Next hours")[0].textContent).toMatch(/^1 AM/);
   });
 

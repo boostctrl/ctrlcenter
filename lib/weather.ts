@@ -122,7 +122,8 @@ export type DayPoint = {
   code: number;
   max: number;
   min: number;
-  precipProbabilityMax: number;
+  // Null where the forecast has none, which isn't a dry day.
+  precipProbabilityMax: number | null;
   uvIndexMax: number;
   windMax: number;
   sunrise: string;
@@ -275,7 +276,7 @@ export async function fetchForecast(
         code: d.weather_code[i],
         max: d.temperature_2m_max[i],
         min: d.temperature_2m_min[i],
-        precipProbabilityMax: num(d.precipitation_probability_max?.[i]),
+        precipProbabilityMax: d.precipitation_probability_max?.[i] ?? null,
         uvIndexMax: num(d.uv_index_max?.[i]),
         windMax: num(d.wind_speed_10m_max?.[i]),
         sunrise: d.sunrise?.[i] ?? "",
