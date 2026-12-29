@@ -35,6 +35,12 @@ describe("useLiveTiles", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  // #1231: a board of apps alone, one of them with its service's figures.
+  it("goes at the Monitor's pace for an app's figures too", () => {
+    expect(livePace(["apps"])).toBeNull();
+    expect(livePace(["apps"], true)).toBe(LIVE_TILE_MS);
+  });
+
   it("does nothing when it's off: no tiles, or the editor open", () => {
     const refresh = vi.fn();
     const { rerender, unmount } = renderHook(({ every }) => useLiveTiles(every, refresh), { initialProps: { every: null as number | null } });

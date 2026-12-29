@@ -257,7 +257,10 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
 
   // On a larger screen the pinned apps as cards; on a phone four across as
   // icons, first, with Customize to pin more (#642), even before any are.
-  favorites: (widget, { favoriteApps, hasApps, viewAs, editing, phoneView }) => {
+  // A favorite's mark is its app's own, integration included, so one app
+  // doesn't read green here and red in its group; its figures are left to
+  // the group (#1231).
+  favorites: (widget, { data, favoriteApps, hasApps, viewAs, editing, phoneView }) => {
     // With no apps on the board there's nothing to pin here (#726, #819).
     if (favoriteApps.length === 0 && !hasApps) return null;
     // View as (#786): the card keeps its place, and says whose pins aren't
@@ -287,7 +290,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
             <TilesBox className="on-phone:hidden">
               <div className={cardGridClass(widget, "gap-4")} data-rows>
                 {favoriteApps.map((app) => (
-                  <AppCard key={app.id} app={app} />
+                  <AppCard key={app.id} app={app} service={data.appFigures[app.id]} figures={false} />
                 ))}
               </div>
             </TilesBox>
@@ -317,7 +320,7 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
       <TilesBox id={box.id} className={`${box.className ?? ""} ${groupHidden ? "opacity-50" : ""}`}>
         <div className={appGridClass(widget, customizing)} data-rows>
           {list.map((app) => (
-            <AppCard key={app.id} app={app} hideable />
+            <AppCard key={app.id} app={app} hideable service={data.appFigures[app.id]} />
           ))}
         </div>
       </TilesBox>

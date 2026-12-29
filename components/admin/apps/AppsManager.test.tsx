@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { appItemSchema, type AppItem } from "@/lib/schema";
+import { appItemSchema, integrationSchema, type AppItem, type Integration } from "@/lib/schema";
 import { ToastProvider } from "../Toast";
 import { ConfirmProvider } from "../Confirm";
 import { useItems } from "../useAdminData";
@@ -30,7 +30,7 @@ const nas = app({ id: "nas", name: "NAS" });
 const wiki = app({ id: "wiki", name: "Wiki" });
 
 // The integrations set up, for the services found (#543).
-let integrations: { type: string; url: string }[] = [];
+let integrations: Integration[] = [];
 // The groups there, and whether status checks are on, for a test that needs
 // them.
 let groupsThere: { id: string; name: string }[] = [];
@@ -178,6 +178,7 @@ describe("Apps: editing in place (#585)", () => {
       "Detailsnas.example.com",
       "VisibilityEveryone",
       "MonitoringHTTP · checks are off",
+      "FiguresNone",
       "Wake-on-LANOff",
     ]);
     expect(within(editor).getByLabelText<HTMLInputElement>("Name").value).toBe("NAS");
@@ -936,7 +937,7 @@ describe("Apps: an integration for a service found (#543)", () => {
   });
 
   it("doesn't offer one already set up", async () => {
-    integrations = [{ type: "radarr", url: "http://10.0.0.5:7878" }];
+    integrations = [integrationSchema.parse({ id: "radarr", type: "radarr", url: "http://10.0.0.5:7878" })];
     mount();
     const card = await screen.findByRole("region", { name: /Found on your servers/ });
     await within(card).findByText("Sonarr");
@@ -1091,5 +1092,74 @@ describe("Apps: a saved change to how an app is checked", () => {
     await user.type(within(editor).getByLabelText("Name"), "!");
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 2000 });
     expect(polls).toBe(1);
+  });
+});
+
+// #1231: which integration's figures an app's card shows.
+describe("Apps: the figures on its card", () => {
+  const sonarr = integrationSchema.parse({ id: "sonarr", type: "sonarr", url: "https://tv.example.com", apiKey: "k" });
+  const pve = integrationSchema.parse({ id: "pve", type: "proxmox", name: "Rack", url: "https://pve.lan:8006" });
+  const tv = app({ id: "tv", name: "TV" });
+  const open = async (a: AppItem = tv) => {
+    window.history.replaceState(null, "", `/admin/apps?edit=${a.id}&section=figures`);
+    mount([a], a.id, "figures");
+    return screen.findByRole("region", { name: `Edit ${a.name}` });
+  };
+  const ticked = (editor: HTMLElement) => within(editor).getAllByRole<HTMLInputElement>("checkbox").filter((c) => c.checked).map((c) => c.closest("label")!.textContent);
+  const last = () => {
+    const { integration, figures, figuresFor } = puts().at(-1)!.body;
+    return { integration, figures, figuresFor };
+  };
+
+  it("offers the one at its address, and sets nothing until it's taken", async () => {
+    integrations = [sonarr, pve];
+    const user = userEvent.setup();
+    const editor = await open();
+    expect(within(editor).getByLabelText<HTMLSelectElement>("Integration").value).toBe("");
+    expect(within(editor).getByText("Sonarr looks like this app's service.")).toBeTruthy();
+    expect(sent).toHaveLength(0);
+    await user.click(within(editor).getByRole("button", { name: "Show its figures" }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    // The kind's own first few, which nothing is written for.
+    expect(last()).toEqual({ integration: "sonarr", figures: null, figuresFor: null });
+    expect(ticked(editor)).toEqual(["Grabbed or imported this week", "Upcoming", "Imported this week"]);
+    expect(within(editor).queryByRole("button", { name: "Show its figures" })).toBeNull();
+  });
+
+  it("offers nothing where none is at its address", async () => {
+    integrations = [pve];
+    expect(within(await open()).queryByRole("button", { name: "Show its figures" })).toBeNull();
+  });
+
+  it("keeps up to four, in the order they're ticked, and who they're for", async () => {
+    integrations = [sonarr];
+    checksOn = true;
+    const user = userEvent.setup();
+    const editor = await open({ ...tv, integration: "sonarr", figures: ["upcoming"] });
+    // The last of an integration's stays.
+    expect(within(editor).getByLabelText<HTMLInputElement>("Upcoming").disabled).toBe(true);
+    for (const name of ["Response time of its check", "Health errors", "Grabbed this week"]) await user.click(within(editor).getByLabelText(name));
+    await waitFor(() => expect(last().figures).toEqual(["upcoming", "response", "errors", "grabbed"]));
+    expect(within(editor).getByLabelText<HTMLInputElement>("Health warnings").disabled).toBe(true);
+    expect(within(editor).getByText(/On the card: upcoming, response, errors, grabbed\./)).toBeTruthy();
+    await user.selectOptions(within(editor).getByLabelText("Who sees them"), "members");
+    await waitFor(() => expect(last().figuresFor).toBe("members"));
+    expect(within(editor).getByText("Anyone signed in who sees the app gets them.")).toBeTruthy();
+    // None again: all three go.
+    await user.selectOptions(within(editor).getByLabelText("Integration"), "");
+    await waitFor(() => expect(last()).toEqual({ integration: null, figures: ["response"], figuresFor: "members" }));
+    await user.click(within(editor).getByLabelText("Response time of its check"));
+    await waitFor(() => expect(last()).toEqual({ integration: null, figures: null, figuresFor: null }));
+    checksOn = false;
+  });
+
+  it("keeps what another kind has too, and puts the response time beside its own", async () => {
+    integrations = [sonarr, pve];
+    const user = userEvent.setup();
+    const editor = await open({ ...tv, figures: ["response"] });
+    await user.selectOptions(within(editor).getByLabelText("Integration"), "pve");
+    await waitFor(() => expect(last()).toMatchObject({ integration: "pve", figures: ["guests", "nodes", "cpu", "response"] }));
+    await user.selectOptions(within(editor).getByLabelText("Integration"), "sonarr");
+    await waitFor(() => expect(last()).toMatchObject({ integration: "sonarr", figures: ["week", "upcoming", "imported", "response"] }));
   });
 });

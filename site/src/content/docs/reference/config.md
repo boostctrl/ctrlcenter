@@ -69,7 +69,32 @@ apps:
 | `private` | `true` hides it from people who aren't signed in |
 | `audience` | Who sees it when it's private. [See below](#who-sees-what). |
 | `onBoards` | `false` checks it without showing a tile |
+| `integration`, `figures`, `figuresFor` | The figures its card shows. [See below](#figures-on-its-card). |
 | `mac`, `wakeAddress` | For [Wake-on-LAN](/guide/apps/#wake-on-lan) |
+
+### Figures on its card
+
+An app's card can show a row of figures from the [integration](#integrations) that reads the same service.
+
+```yaml title="config.yaml"
+apps:
+  - id: movies
+    name: Movies
+    url: "https://movies.example.com"
+    integration: radarr
+    figures: [upcoming, imported, response]
+    figuresFor: members
+```
+
+| Setting | What it does |
+| --- | --- |
+| `integration` | The `id` of an integration. Disconnecting it takes these settings off the app. |
+| `figures` | Up to four, in the order they show. Leave it out for the kind's first three. |
+| `figuresFor` | `admin` (the default), `members` or `public`. What each of them is shown also depends on [their permissions](#what-they-see-on-it). |
+
+`response` is how long the app's own check took. It works with every kind, or with no `integration` at all, and visitors never get it. The rest depend on the kind: [its integration's page](/integrations/) lists them, under *On an app's card*.
+
+The card's dot takes the integration's red or amber too, for those its figures are for. The status page, uptime and alerts stay about the app's own check.
 
 ### How it's checked
 
@@ -155,7 +180,7 @@ auth:
 
 | Permission | What it gives | Who has it unless you change it |
 | --- | --- | --- |
-| `counts` | A service's counts and states, on an integration tile or a card of Home Assistant's sensors they get | Everyone |
+| `counts` | A service's counts and states, on an integration tile or a card of Home Assistant's sensors they get, and an app's card with [figures](#figures-on-its-card) for them | Everyone |
 | `calendarPage` | The calendar page | Everyone |
 | `readingPage` | The reading page | Everyone |
 | `mediaPage` | [The Media page](#the-media-page), its cards, and what's coming on the calendar | Members |

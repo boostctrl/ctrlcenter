@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { openAddress, openPlace } from "./integration-open";
+import { integrationOf, openAddress, openPlace } from "./integration-open";
 import { integrationSchema, type Integration } from "./schema";
 
 // Where an integration opens in a browser (#1409). The matching by address
@@ -7,6 +7,26 @@ import { integrationSchema, type Integration } from "./schema";
 const of = (over: object): Integration => integrationSchema.parse({ id: "photos", type: "sonarr", url: "http://sonarr:8989", ...over });
 const APPS = [{ name: "Sonarr", url: "https://sonarr.example.com" }];
 const opens = (i: Integration, apps = APPS, read?: (v: string) => string) => openAddress(i, [i], apps, read);
+
+// #1231: what an app's editor offers, by the same match the other way round.
+describe("integrationOf", () => {
+  const sonarr = of({ id: "sonarr" });
+  const at = (url: string, over: object = {}) => ({ name: "TV", url, ...over });
+
+  it("is the one at the app's address, where it opens or where it's checked, or named as it is", () => {
+    expect(integrationOf(at("http://sonarr:8989"), [sonarr])).toBe(sonarr);
+    expect(integrationOf(at("https://tv.example.com", { checkUrl: "http://sonarr:8989/ping" }), [sonarr])).toBe(sonarr);
+    expect(integrationOf(at("https://tv.example.com", { name: "Sonarr" }), [sonarr])).toBe(sonarr);
+    expect(integrationOf(at("https://tv.example.com"), [sonarr])).toBeNull();
+    expect(integrationOf(at("http://sonarr:8989"), [])).toBeNull();
+  });
+
+  it("is none that's another app's, nor a guess between two", () => {
+    expect(integrationOf(at("http://sonarr:8989/calendar"), [sonarr], [{ name: "Sonarr", url: "http://sonarr:8989" }])).toBeNull();
+    const twin = of({ id: "twin", name: "Sonarr twin" });
+    expect(integrationOf(at("http://sonarr:8989"), [sonarr, twin])).toBeNull();
+  });
+});
 
 describe("openAddress", () => {
   it("is the address given, else the matching app's, else its own", () => {

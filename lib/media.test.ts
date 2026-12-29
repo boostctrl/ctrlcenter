@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import { startFakeServices, FAKE_KEY } from "../scripts/fake-services.mjs";
-import { integrationSchema, mediaSchema, settingsSchema, type Integration, type MediaSettings } from "./schema";
+import { appItemSchema, integrationSchema, mediaSchema, settingsSchema, type Integration, type MediaSettings } from "./schema";
 import { canSeeMedia, fetchPoster, forgetMedia, MEDIA_ROW_CAP, mediaFeeds, mediaForViewer, mediaLibraries, mediaOpenTo, mediaRows, posterRef, readMediaPage } from "./media";
 import { forgetPlexReadings, mapPlexShelf } from "./services/plex";
 import { mapJellyfinShelf } from "./services/jellyfin";
@@ -110,6 +110,24 @@ describe("a removed integration", () => {
     };
     keepIntegrationRefs(config);
     expect(config.settings.integrationOrder).toEqual(["radarr", "sonarr"]);
+  });
+});
+
+// #1231: a new integration given the id would show its counts on the card.
+describe("an app whose integration is removed", () => {
+  const apps = (over: object) => [appItemSchema.parse({ id: "tv", name: "TV", url: "http://tv", integration: "sonarr", ...over })];
+  const after = (over: object, ids: string[] = []) => {
+    const config = { settings: settingsSchema.parse({}), integrations: ids.map((id) => integration({ id, type: "sonarr" })), apps: apps(over) };
+    keepIntegrationRefs(config);
+    const { integration: of, figures, figuresFor } = config.apps[0];
+    return { of, figures, figuresFor };
+  };
+
+  it("is an ordinary app again, keeping only its own response time", () => {
+    const set = { figures: ["week", "response"], figuresFor: "members" };
+    expect(after(set, ["sonarr"])).toEqual({ of: "sonarr", ...set });
+    expect(after(set)).toEqual({ of: undefined, figures: ["response"], figuresFor: "members" });
+    expect(after({ figures: ["week"], figuresFor: "public" })).toEqual({ of: undefined, figures: undefined, figuresFor: undefined });
   });
 });
 

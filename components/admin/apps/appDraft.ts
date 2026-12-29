@@ -1,4 +1,6 @@
-import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, type AppItem, type Audience, type Group } from "@/lib/schema";
+import { CHECK_MAX_MINUTES, PUSH_MAX_MINUTES, RESPONSE_FIGURE, type AppItem, type Audience, type Group } from "@/lib/schema";
+import { shownKeys } from "@/components/monitor/figures";
+import type { TileChoice } from "@/lib/services/ids";
 import { CHECK_TYPES, WAITING_WORDS, dnsNameProblem, isDnsName, type AppStatus, type CheckType } from "@/lib/status";
 import { STATE_WORDS, stateOf } from "@/lib/status-style";
 import { groupName } from "@/lib/groups";
@@ -76,6 +78,11 @@ export type AppDraft = {
   // packet goes to, "" for none and for the local one.
   mac: string;
   wakeAddress: string;
+  // The integration its card shows figures of (#1231), "" for none; which
+  // ones, none being the kind's own first few; and who gets them.
+  integration: string;
+  figures: string[];
+  figuresFor: "admin" | "members" | "public";
 };
 
 export const BLANK_APP: AppDraft = {
@@ -107,6 +114,9 @@ export const BLANK_APP: AppDraft = {
   retries: "",
   mac: "",
   wakeAddress: "",
+  integration: "",
+  figures: [],
+  figuresFor: "admin",
 };
 
 export function modeFromExpect(v: string): UpMode {
@@ -160,6 +170,9 @@ export function draftOfApp(app: AppItem, groups: Group[]): AppDraft {
     retries: num(app.retries),
     mac: app.mac ?? "",
     wakeAddress: app.wakeAddress ?? "",
+    integration: app.integration ?? "",
+    figures: app.figures ?? [],
+    figuresFor: app.figuresFor ?? "admin",
   };
 }
 
@@ -237,8 +250,19 @@ export function appPayload(d: AppDraft, editing: boolean) {
     retries: optional(d.retries, applies.attempts(d)),
     mac: d.mac.trim(),
     wakeAddress: d.wakeAddress.trim(),
+    // Left out where there's nothing to say, so an app without figures has
+    // none of the three in config.yaml.
+    integration: d.integration || (editing ? null : undefined),
+    figures: d.figures.length > 0 ? d.figures : editing ? null : undefined,
+    figuresFor: hasFigures(d) && d.figuresFor !== "admin" ? d.figuresFor : editing ? null : undefined,
   };
 }
+
+// Whether a card of it has any: of an integration, or its own response time.
+export const hasFigures = (d: Pick<AppDraft, "integration" | "figures">): boolean => d.integration !== "" || d.figures.includes(RESPONSE_FIGURE);
+
+// Whether its check has a time to show: a push check asks nothing.
+export const isTimed = (d: Pick<AppDraft, "monitor" | "checkType">, checksOn: boolean): boolean => checksOn && d.monitor && d.checkType !== "push";
 
 function numberProblem(label: string, v: string, min: number, max: number): string | null {
   if (!v.trim()) return null;
@@ -353,7 +377,7 @@ export function stateDetail(status: AppStatus | undefined): string {
 }
 
 // The line under each section's name: what it holds as it stands.
-export function appSummaries(d: AppDraft, checksOn: boolean, status: AppStatus | undefined, loaded: Loaded = false) {
+export function appSummaries(d: AppDraft, checksOn: boolean, status: AppStatus | undefined, loaded: Loaded = false, integrations: readonly TileChoice[] = []) {
   const details = [d.subtitle.trim(), d.groupName.trim()].filter(Boolean).join(" · ") || host(d.url) || "Name and address";
   const monitoring = !d.monitor
     ? "Not checked"
@@ -361,5 +385,9 @@ export function appSummaries(d: AppDraft, checksOn: boolean, status: AppStatus |
       ? `${checkLabel(d.checkType)} · checks are off`
       : `${checkLabel(d.checkType)} · ${stateWord(status, loaded).toLowerCase()}`;
   const wake = d.mac.trim() ? normalizeMac(d.mac) : "Off";
-  return { details, monitoring, wake };
+  const of = integrations.find((i) => i.id === d.integration);
+  const keys = shownKeys(of?.type ?? null, d.figures);
+  const count = `${keys.length} figure${keys.length === 1 ? "" : "s"}`;
+  const figures = of ? `${of.label} · ${count}` : keys.length > 0 ? "Its response time" : "None";
+  return { details, monitoring, wake, figures };
 }

@@ -38,20 +38,33 @@ export function openPlace(
   const given = openable(read(integration.openUrl ?? ""));
   if (given) return { url: given };
   const url = read(integration.url);
-  // Named as its card is ("Mealie", "Mealie 2"), so the first of two keeps
-  // the app with the plain name (#1409's try-out: connecting a second took it
-  // away). Its kind's names are its own only while it's the one of its kind.
-  const { label, noWebUi } = SERVICE_META[integration.type];
-  const others = integrations.filter((i) => i.id !== integration.id);
-  const alone = !others.some((i) => i.type === integration.type);
-  const labels = integrationLabels([...integrations]);
-  const names = [labels[integration.id] ?? integration.name, ...(alone ? [label, SHORT_NAMES[integration.type] ?? ""] : [])];
-  const app = appFor(url, names, apps, others.map((i) => ({ url: read(i.url), name: labels[i.id] })));
+  const { noWebUi } = SERVICE_META[integration.type];
+  const app = itsApp(integration, integrations, apps, read);
   const at = app && openable(app.url);
   if (at) return { url: at, app: app.name };
   // One with no page of its own (a node exporter) isn't sent to its metrics.
   const own = noWebUi ? null : openable(url);
   return own ? { url: own } : null;
+}
+
+// The app that's an integration's. Named as its card is ("Mealie", "Mealie
+// 2"), so the first of two keeps the app with the plain name (#1409's
+// try-out: connecting a second took it away). Its kind's names are its own
+// only while it's the one of its kind.
+function itsApp(integration: Openable, integrations: readonly Openable[], apps: readonly OpenableApp[], read: (address: string) => string = (address) => address): OpenableApp | undefined {
+  const others = integrations.filter((i) => i.id !== integration.id);
+  const alone = !others.some((i) => i.type === integration.type);
+  const labels = integrationLabels([...integrations]);
+  const names = [labels[integration.id] ?? integration.name, ...(alone ? [SERVICE_META[integration.type].label, SHORT_NAMES[integration.type] ?? ""] : [])];
+  return appFor(read(integration.url), names, apps, others.map((i) => ({ url: read(i.url), name: labels[i.id] })));
+}
+
+// The integration that reads an app's service, by the same match the other
+// way round, for its editor to offer (#1231): one whose app it is, and which
+// no other app is as well. Null when it's none, or more than one's.
+export function integrationOf<T extends Openable>(app: OpenableApp, integrations: readonly T[], others: readonly OpenableApp[] = []): T | null {
+  const mine = integrations.filter((i) => itsApp(i, integrations, [app, ...others]) === app);
+  return mine.length === 1 ? mine[0] : null;
 }
 
 export const openAddress = (...of: Parameters<typeof openPlace>): string | null => openPlace(...of)?.url ?? null;

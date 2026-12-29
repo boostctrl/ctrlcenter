@@ -179,7 +179,7 @@ function readText(raw: string, asWritten = false): { config: Config; changed: bo
   return { config, changed, unread };
 }
 
-// Whether the Media page's feeds or the cards' order name an integration whose
+// Whether the Media page's feeds, the cards' order or an app names an integration whose
 // row is in the file but couldn't be read (a typo in its type, say): its id is
 // no leftover, so a save leaves those lists as they're written.
 function namesUnread(file: unknown, config: Config): boolean {
@@ -187,7 +187,7 @@ function namesUnread(file: unknown, config: Config): boolean {
   if (!Array.isArray(rows)) return false;
   const read = new Set<unknown>(config.integrations.map((i) => i.id));
   const unread = new Set(rows.map((r) => (r as { id?: unknown } | null)?.id).filter((id) => !read.has(id)));
-  return [...config.settings.media.integrations, ...config.settings.integrationOrder].some((id) => unread.has(id));
+  return [...config.settings.media.integrations, ...config.settings.integrationOrder, ...config.apps.flatMap((a) => a.integration ?? [])].some((id) => unread.has(id));
 }
 
 function logUnread(unread: UnreadEntry[]): void {

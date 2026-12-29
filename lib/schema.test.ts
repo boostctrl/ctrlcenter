@@ -4,6 +4,7 @@ import {
   configReadSchema,
   settingsSchema,
   appInputSchema,
+  appUpdateSchema,
   bookmarkInputSchema,
   settingsInputSchema,
   weatherUpdateSchema,
@@ -765,5 +766,29 @@ describe("a push check's interval", () => {
     expect(checkMinutes({ checkType: "http", interval: 1440 }, 5)).toBe(60);
     expect(checkMinutes({ checkType: "http", interval: 15 }, 5)).toBe(15);
     expect(checkMinutes({}, undefined)).toBe(5);
+  });
+});
+
+// An app's figures (#1231): which integration, which of its figures, for whom.
+describe("an app's figures", () => {
+  const read = (over: object) => appItemSchema.parse({ id: "a", name: "A", url: "https://a.example", ...over });
+  const typed = (over: object) => appInputSchema.safeParse({ name: "A", url: "https://a.example", ...over });
+
+  it("adds nothing to an app without them, and drops what isn't one rather than the app", () => {
+    expect(Object.keys(read({}))).not.toEqual(expect.arrayContaining(["integration"]));
+    for (const key of ["integration", "figures", "figuresFor"]) expect(key in read({}), key).toBe(false);
+    const set = { integration: "sonarr", figures: ["week", "response"], figuresFor: "members" as const };
+    expect(read(set)).toMatchObject(set);
+    const odd = read({ integration: 7, figures: "week", figuresFor: "nobody" });
+    expect([odd.name, odd.integration, odd.figures, odd.figuresFor]).toEqual(["A", undefined, undefined, undefined]);
+    // A long list, one twice, and a line that's no key.
+    expect(read({ figures: ["a", "a", 3, "b", "c", "d", "e"] }).figures).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("refuses the same from a form", () => {
+    expect(typed({ integration: "sonarr", figures: ["week"], figuresFor: "public" }).success).toBe(true);
+    expect(typed({ figures: ["a", "b", "c", "d", "e"] }).error?.issues[0].message).toBe("A card shows up to 4 figures");
+    expect(typed({ figuresFor: "nobody" }).success).toBe(false);
+    expect(appUpdateSchema.parse({ integration: null, figures: null, figuresFor: null })).toEqual({ integration: null, figures: null, figuresFor: null });
   });
 });

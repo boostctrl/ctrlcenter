@@ -1,0 +1,175 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// The figures on an app's card (#1231). What a board carries of a service for
+// each viewer: the figures its tile would show them, in words, and nothing
+// at all, not even that there is one, of what it wouldn't.
+const { getMonitorSnapshot } = vi.hoisted(() => ({ getMonitorSnapshot: vi.fn() }));
+vi.mock("../monitor", () => ({ getMonitorSnapshot }));
+
+import { figuresOf } from "@/components/monitor/figures";
+import { integrationSchema, MAX_FIGURES, RESPONSE_FIGURE, type Integration } from "../schema";
+import { SERVICE_IDS } from "../services/ids";
+import type { MonitorEntry } from "../monitor";
+import { accessOf, type Permission } from "../permissions";
+import { asWho } from "../testing/access";
+import { L, NOW, SNAPSHOTS } from "../testing/leak-snapshots";
+import { loadAppFigures, type AppFiguresRead } from "./app-figures";
+
+type App = Parameters<typeof loadAppFigures>[0][number];
+const of = (type: Integration["type"], over: object = {}) => integrationSchema.parse({ id: type, type, url: "http://s", apiKey: "k", ...over });
+const app = (over: Partial<App> = {}): App => ({ id: "a", monitor: true, checkType: "http", integration: "sonarr", ...over });
+const entry = (i: Integration, over: object = {}) =>
+  ({ id: i.id, type: i.type, label: "x", configured: true, enabled: true, urlSet: true, actionsAllowed: false, data: SNAPSHOTS[i.type], error: null, at: NOW, ...over }) as MonitorEntry;
+const answer = (over: object = {}) => getMonitorSnapshot.mockImplementation(async (list: Integration[]) => list.map((i) => entry(i, over)));
+
+const load = (apps: App[], integrations: Integration[], who: "admin" | "member" | "visitor" | ReturnType<typeof asWho>, over: object = {}) =>
+  loadAppFigures(apps, integrations, { access: typeof who === "string" ? asWho(who) : who, now: NOW, checksOn: true, wait: 1000, ...over });
+const sonarr = of("sonarr");
+const keys = (read: AppFiguresRead | undefined) => read?.figures.map((f) => f.key);
+
+afterEach(() => vi.clearAllMocks());
+
+describe("who gets an app's figures", () => {
+  it("is admins alone until it's set, and nobody else learns there are any", async () => {
+    answer();
+    expect(keys((await load([app()], [sonarr], "admin")).a)).toEqual(["week", "upcoming", "imported"]);
+    getMonitorSnapshot.mockClear();
+    for (const who of ["member", "visitor"] as const) expect(await load([app()], [sonarr], who)).toEqual({});
+    // Nor is the service asked on their account.
+    expect(getMonitorSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("follows a tile's Who sees it: members, then everyone", async () => {
+    answer();
+    const seen = async (figuresFor: App["figuresFor"]) => {
+      const out: string[] = [];
+      for (const who of ["admin", "member", "visitor"] as const) if ((await load([app({ figuresFor })], [sonarr], who)).a) out.push(who);
+      return out;
+    };
+    expect(await seen("admin")).toEqual(["admin"]);
+    expect(await seen("members")).toEqual(["admin", "member"]);
+    expect(await seen("public")).toEqual(["admin", "member", "visitor"]);
+    // And takes Counts and states, as a tile does (#1183).
+    const without: Permission[] = ["readingPage"];
+    const none = accessOf({ auth: { permissions: { everyone: without, members: without } }, settings: { media: { who: "members" } } }, null);
+    expect(await load([app({ figuresFor: "public" })], [sonarr], none)).toEqual({});
+  });
+
+  it.each(SERVICE_IDS)("%s: sends a visitor and a member no name, address or message, whatever is picked", async (type) => {
+    answer();
+    const all = figuresOf(type).map((f) => f.key);
+    for (let at = 0; at < all.length; at += MAX_FIGURES) {
+      const apps = [app({ integration: type, figures: all.slice(at, at + MAX_FIGURES), figuresFor: "public" })];
+      const list = [of(type)];
+      const [visitor, member, admin] = [await load(apps, list, "visitor"), await load(apps, list, "member"), await load(apps, list, "admin")];
+      expect(JSON.stringify([visitor, member])).not.toContain("LEAK");
+      // They nest: each has at least what the one before it does.
+      const [v, m, a] = [visitor, member, admin].map((x) => keys(x.a) ?? []);
+      expect(m).toEqual(expect.arrayContaining(v));
+      expect(a).toEqual(expect.arrayContaining(m));
+    }
+  });
+
+  it("leaves out a figure they may not see without a sign of it", async () => {
+    answer();
+    const apps = [app({ integration: "proxmox", figures: ["cpu", "guests", "memory"], figuresFor: "public" }), app({ id: "b", integration: "proxmox", figures: ["cpu"], figuresFor: "public" })];
+    for (const who of ["visitor", "member"] as const) {
+      const out = await load(apps, [of("proxmox")], who);
+      expect(out.a.figures).toEqual([{ key: "guests", label: "guests", value: "3" }]);
+      // Only admins' figures: they'd get a card whose dot spoke for a service
+      // nothing on it names, so there's no entry.
+      expect(out.b).toBeUndefined();
+    }
+  });
+
+  it("has the app's own response time for anyone signed in, and never a visitor (#1191)", async () => {
+    answer();
+    const apps = [app({ figures: ["week", RESPONSE_FIGURE], figuresFor: "public" }), app({ id: "alone", integration: undefined, figures: [RESPONSE_FIGURE], figuresFor: "public" })];
+    const member = await load(apps, [sonarr], "member");
+    // The card fills it in from the checks: no value is sent.
+    expect(member.a.figures).toEqual([{ key: "week", label: "this week", value: "1" }, { key: RESPONSE_FIGURE, label: "response", value: null }]);
+    expect(keys(member.alone)).toEqual([RESPONSE_FIGURE]);
+    const visitor = await load(apps, [sonarr], "visitor");
+    expect(keys(visitor.a)).toEqual(["week"]);
+    expect(visitor.alone).toBeUndefined();
+    // Nor where nothing times it.
+    expect(keys((await load(apps, [sonarr], "admin", { checksOn: false })).a)).toEqual(["week"]);
+    for (const over of [{ monitor: false }, { checkType: "push" as const }]) expect((await load([{ ...apps[1], ...over }], [sonarr], "admin")).alone).toBeUndefined();
+  });
+});
+
+describe("the card's own mark", () => {
+  const amber = { data: { upcoming: [], recent: [], health: [{ type: "warning", message: L("Indexers unavailable due to failures: Nyaa") }] } };
+  const mark = async (who: "admin" | "member" | "visitor") => (await load([app({ figuresFor: "public" })], [sonarr], who)).a.mark;
+
+  it("is the integration's red for whoever its tile is red for, saying which it is, and what only to an admin", async () => {
+    answer();
+    expect(await mark("admin")).toEqual({ state: "down", word: "Needs fixing", title: `Sonarr: ${L("health")}` });
+    for (const who of ["member", "visitor"] as const) expect(await mark(who)).toEqual({ state: "down", word: "Needs fixing", title: "Sonarr: needs fixing" });
+  });
+
+  it("is its amber for those with Health alone", async () => {
+    answer(amber);
+    expect(await mark("admin")).toMatchObject({ state: "warning", word: "Worth a look", title: expect.stringContaining("LEAK") });
+    expect(await mark("member")).toEqual({ state: "warning", word: "Worth a look", title: "Sonarr: worth a look" });
+    expect(await mark("visitor")).toBeUndefined();
+  });
+
+  it("is amber on its last reading, whose figures stay", async () => {
+    answer({ error: L("http://10.0.0.5 refused") });
+    const out = await load([app({ figuresFor: "public" })], [sonarr], "visitor");
+    expect(out.a.figures[0]).toEqual({ key: "week", label: "this week", value: "1" });
+    expect(out.a.mark).toMatchObject({ state: "warning", word: "Stale" });
+    expect(JSON.stringify(out)).not.toContain("LEAK");
+  });
+});
+
+describe("an integration that can't say anything", () => {
+  const apps = [app({ figures: ["week", RESPONSE_FIGURE], figuresFor: "public" })];
+
+  it("leaves an ordinary card, and tells the admin why", async () => {
+    answer({ data: null, error: "Couldn't connect" });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({
+      figures: [],
+      note: "Sonarr can't be reached",
+      mark: { state: "down", word: "Needs fixing", title: "Sonarr: Can't reach it" },
+    });
+    // The app's own time is still the app's.
+    expect((await load(apps, [sonarr], "member")).a).toEqual({ figures: [{ key: RESPONSE_FIGURE, label: "response", value: null }] });
+    expect((await load(apps, [sonarr], "visitor")).a).toEqual({ figures: [] });
+  });
+
+  it("says one turned off, or not connected, to the admin alone", async () => {
+    answer({ data: null, configured: false, enabled: false });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr is turned off" });
+    expect((await load(apps, [sonarr], "visitor")).a).toEqual({ figures: [] });
+    answer({ data: null, configured: false, urlSet: false });
+    expect((await load(apps, [sonarr], "admin")).a).toEqual({ figures: [], note: "Sonarr isn't connected yet" });
+  });
+
+  it("is an ordinary card when it's gone, or its read breaks", async () => {
+    expect(await load([app()], [], "admin")).toEqual({});
+    expect(getMonitorSnapshot).not.toHaveBeenCalled();
+    getMonitorSnapshot.mockRejectedValue(new Error("boom"));
+    expect((await load([app()], [sonarr], "admin")).a).toEqual({ figures: [] });
+  });
+});
+
+describe("a slow service", () => {
+  it("holds the row's room with its labels, and fills it in when it answers", async () => {
+    let go = () => {};
+    getMonitorSnapshot.mockImplementation((list: Integration[]) => new Promise((resolve) => (go = () => resolve(list.map((i) => entry(i))))));
+    const { a } = await load([app({ figures: ["week", "upcoming"] })], [sonarr], "admin", { wait: 5 });
+    expect(a.figures).toEqual([{ key: "week", label: "this week", value: null }, { key: "upcoming", label: "upcoming", value: null }]);
+    go();
+    expect((await a.late)?.figures.map((f) => f.value)).toEqual(["1", "1"]);
+  });
+
+  it("is read once for the apps that share it", async () => {
+    answer();
+    const out = await load([app(), app({ id: "b", figures: ["upcoming"] })], [sonarr, of("plex")], "admin");
+    expect(Object.keys(out).sort()).toEqual(["a", "b"]);
+    expect(getMonitorSnapshot).toHaveBeenCalledTimes(1);
+    expect(getMonitorSnapshot.mock.calls[0][0].map((i: Integration) => i.id)).toEqual(["sonarr"]);
+  });
+});

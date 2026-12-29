@@ -57,7 +57,7 @@ const DATA = {
   names: { "notes-1": "House rules" },
   nodes: {},
   systemStats: {},
-  integrationTiles: {},
+  integrationTiles: {}, appFigures: {},
   apiViews: {},
 } as unknown as HomeData;
 

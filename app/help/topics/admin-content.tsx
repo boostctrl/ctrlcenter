@@ -300,6 +300,46 @@ export function Apps() {
           </li>
         </ul>
       </Part>
+      <Part title="Figures on an app's card">
+        <P>
+          An app&apos;s card can show a row of figures from the integration
+          that reads the same service: a Sonarr&apos;s episodes this week, a
+          Pi-hole&apos;s share of queries blocked. Open the app under{" "}
+          <strong>Admin → Apps</strong>, then its <strong>Figures</strong>{" "}
+          section. An integration that looks like this app&apos;s, by its
+          address or name, is offered there with{" "}
+          <strong>Show its figures</strong>, or choose one yourself.
+        </P>
+        <ul className={LIST_CLASS}>
+          <li>
+            The kind&apos;s first few show unless you tick others, up to
+            four, in the order you tick them. A narrow card shows as many as
+            fit on one line.
+          </li>
+          <li>
+            <strong>Response time of its check</strong> is the app&apos;s
+            own, for any app that&apos;s checked, with an integration or
+            without. Visitors never get it.
+          </li>
+          <li>
+            <strong>Who sees them</strong> is admins only until you change
+            it. As on an integration tile, members and visitors get what{" "}
+            <strong>Permissions</strong>, in{" "}
+            <strong>Admin → Accounts &amp; groups</strong>, gives them, and
+            nothing tells them of the rest.
+          </li>
+          <li>
+            The card&apos;s dot turns red or amber when the integration has
+            something to fix or worth a look, for those who can see its
+            figures; hover over it to read which. The status page, uptime
+            and alerts stay about the app&apos;s own check.
+          </li>
+          <li>
+            When the integration is off or can&apos;t be reached, the card
+            says so to you, and is an ordinary app&apos;s to anyone else.
+          </li>
+        </ul>
+      </Part>
       <Part title="Wake-on-LAN">
         <P>
           An app&apos;s <strong>Wake-on-LAN</strong> section takes the MAC

@@ -726,7 +726,7 @@ function homeAssistantGlance(d: ServiceSnapshotMap["homeassistant"]): Glance {
 }
 
 // The entities counted on the card: "1,952", and "12.3k" past what fits.
-const entitiesCenter = (n: number) => (n < 10_000 ? grouped(n) : formatCount(n));
+export const entitiesCenter = (n: number) => (n < 10_000 ? grouped(n) : formatCount(n));
 
 // A Docker host's containers (#650): running against the total, the same
 // on the Monitor and on a public tile, as the counts are all it shows.
@@ -1163,7 +1163,7 @@ export type TileContent = Glance & { state: ServiceState; warn?: boolean };
 // is, or both, which is what Members have ("member") until that's changed.
 export type TileView = "admin" | "member" | "playing" | "health" | "public";
 const seesPlaying = (view: TileView): boolean => view === "member" || view === "playing";
-const seesHealth = (view: TileView): boolean => view === "member" || view === "health";
+export const seesHealth = (view: TileView): boolean => view === "member" || view === "health";
 
 // One integration's tile for an audience: "admin" gets the Monitor's glance
 // (and an error message when it can't connect), "public" the type's public

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import type { AppItem } from "@/lib/schema";
 import type { OpenApps } from "@/lib/open-apps";
 import type { AppMark } from "./StatusProvider";
@@ -19,7 +19,8 @@ vi.mock("./PrefsProvider", () => ({
 }));
 
 let mark: AppMark | null = null;
-vi.mock("./StatusProvider", async (original) => ({ ...(await original<typeof import("./StatusProvider")>()), useAppMark: () => mark }));
+let response: string | null = null;
+vi.mock("./StatusProvider", async (original) => ({ ...(await original<typeof import("./StatusProvider")>()), useAppMark: () => mark, useResponse: () => response }));
 
 let customizing = false;
 let locked = false;
@@ -57,6 +58,7 @@ beforeEach(() => {
   customizing = false;
   openApps = "new-tab";
   mark = null;
+  response = null;
 });
 
 // #1407: each list of links asks one place, so none differs.
@@ -131,6 +133,79 @@ describe("an app card's status", () => {
     mark = down("border");
     render(<AppCard app={app} />);
     expect(card().className).not.toContain("state-is-");
+    expect(screen.queryByText("Down")).toBeNull();
+  });
+});
+
+// #1231: a row of its integration's figures, and the integration's trouble on
+// the card's own mark.
+describe("an app card's figures", () => {
+  const figures = [{ key: "streams", label: "streams", value: "3" }, { key: "response", label: "response", value: null }];
+  const card = () => document.querySelector(".glass-card")!;
+  const row = () => [...document.querySelectorAll("dl > div")].map((d) => `${d.querySelector("dd")!.textContent} ${d.querySelector("dt")!.textContent}`);
+
+  it("are a list after the name, the response time filled in from the checks", () => {
+    const { rerender } = render(<AppCard app={app} service={{ figures }} />);
+    // Its room is held till the check answers.
+    expect(row()).toEqual(["3 streams", "– response"]);
+    response = "42 ms";
+    rerender(<AppCard app={app} service={{ figures }} />);
+    expect(row()).toEqual(["3 streams", "42 ms response"]);
+    expect(screen.getByRole("link").compareDocumentPosition(document.querySelector("dl")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("leaves a card with none exactly as it was", () => {
+    const plain = render(<AppCard app={app} />).container.innerHTML;
+    for (const service of [{ figures: [] }, { figures }]) {
+      const { container, unmount } = render(<AppCard app={app} service={service} figures={service.figures.length === 0} />);
+      expect(container.innerHTML).toBe(plain);
+      unmount();
+    }
+    expect(plain).not.toMatch(/flex-wrap/);
+  });
+
+  it("says to the admin why there are none", () => {
+    render(<AppCard app={app} service={{ figures: [], note: "Plex is turned off" }} />);
+    expect(screen.getByText("Plex is turned off")).toBeTruthy();
+    expect(document.querySelector("dl")).toBeNull();
+  });
+
+  it("fills a late service's in when it answers, and keeps the last there were while the next is late", async () => {
+    let go: (value: { figures: typeof figures }) => void = () => {};
+    const late = () => ({ figures: [{ key: "streams", label: "streams", value: null }], late: new Promise<{ figures: typeof figures }>((r) => (go = r)) });
+    const first = late();
+    const { rerender } = render(<AppCard app={app} service={first} />);
+    expect(row()).toEqual(["– streams"]);
+    await act(async () => go({ figures: [{ key: "streams", label: "streams", value: "3" }] } as never));
+    expect(row()).toEqual(["3 streams"]);
+    const second = late();
+    rerender(<AppCard app={app} service={second} />);
+    expect(row()).toEqual(["3 streams"]);
+    await act(async () => go({ figures: [{ key: "streams", label: "streams", value: "4" }] } as never));
+    expect(row()).toEqual(["4 streams"]);
+  });
+
+  it("shows the worse of the check and the integration, and says both", () => {
+    const up: AppMark = { style: "dot", state: "up", label: "Working", title: "Working · 20ms" };
+    const red = { state: "down" as const, word: "Needs fixing", title: "Plex: Its one stream is transcoding" };
+    const amber = { state: "warning" as const, word: "Worth a look", title: "Plex: worth a look" };
+    const says = (own: AppMark | null, theirs: typeof red | typeof amber) => {
+      mark = own;
+      const { unmount } = render(<AppCard app={app} service={{ figures, mark: theirs }} />);
+      const out = [card().getAttribute("title"), screen.getByRole("img").getAttribute("aria-label")];
+      unmount();
+      return out;
+    };
+    expect(says(up, red)).toEqual(["Plex: Its one stream is transcoding\nWorking · 20ms", "Plex: Its one stream is transcoding. Working"]);
+    // The app being down is said first, whatever its integration says.
+    expect(says({ ...up, state: "down", label: "Not responding", title: "Not responding" }, red)).toEqual(["Not responding\nPlex: Its one stream is transcoding", "Not responding. Plex: Its one stream is transcoding"]);
+    expect(says({ ...up, state: "maintenance", label: "Under maintenance", title: "Under maintenance" }, amber)[0]).toBe("Under maintenance\nPlex: worth a look");
+    // One that isn't checked has a mark only for this.
+    expect(says(null, amber)).toEqual(["Plex: worth a look", "Plex: worth a look"]);
+    // In the integration's word where a style has one, never "Down".
+    mark = { ...up, style: "pill" };
+    render(<AppCard app={app} service={{ figures, mark: red }} />);
+    expect(screen.getByText("Needs fixing")).toBeTruthy();
     expect(screen.queryByText("Down")).toBeNull();
   });
 });

@@ -28,17 +28,18 @@ import { cardForecast, fetchForecast, fetchWeather } from "../weather";
 import { readSky } from "../sky-load";
 import { collectSystemStats, type SystemStats } from "../system-stats";
 import { greetingFor, hourIn, shortDate } from "../datetime";
-import { getCalendarAuth, getSiteConfig } from "../config";
+import { getCalendarAuth, getFigureApps, getSiteConfig } from "../config";
 import { attentionIntegrations, attentionLines, readForAttention } from "./attention";
 import type { AttentionIntegrations } from "./attention-shape";
 import { integrationTiles, tileShownTo, type IntegrationTile } from "./integration-tiles";
 import { homeAssistantOf, readSensors, sensorsView, sensorsWaiting, type SensorsView } from "./sensors";
+import { loadAppFigures } from "./app-figures";
 import type { Access } from "../permissions";
 import Complication from "@/components/monitor/Complication";
 import { integrationLabels } from "../services/ids";
 import { getApiView, type ApiResult } from "../api-widget";
 import { hasSomeOf } from "../board-rows";
-import { statusMatches } from "../groups";
+import { appMatches, statusMatches } from "../groups";
 import {
   feedUrls,
   monitoredApps,
@@ -372,6 +373,7 @@ const LOADERS: Loader[] = [
   loadAttention,
   loadSensors,
   loadMediaCards,
+  loadCardFigures,
 ];
 
 // These three are also what a kiosk's ambient view reads its numbers with
@@ -625,6 +627,29 @@ async function loadMediaCards(ctx: NumbersContext): Promise<Partial<HomeData>> {
   return { nodes };
 }
 
+// The figures on the apps' cards (#1231), for the apps an Applications card
+// here shows. Favorites are each viewer's own, kept in their browser, so a
+// board with that card reads them for every app it could show. Which
+// integration an app names isn't in the public config the page renders from.
+async function loadCardFigures(ctx: LoadContext): Promise<Partial<HomeData>> {
+  const cards = shownOf(ctx, "apps");
+  const favorites = shownOf(ctx, "favorites").length > 0;
+  const shown = new Set(ctx.apps.filter((a) => favorites || cards.some((w) => appMatches(a, w.filter))).map((a) => a.id));
+  if (shown.size === 0) return {};
+  const { apps, integrations } = await getFigureApps();
+  const named = apps.filter((a) => shown.has(a.id));
+  if (named.length === 0) return {};
+  return {
+    appFigures: await loadAppFigures(named, integrations, {
+      access: ctx.access,
+      now: ctx.now.getTime(),
+      timeZone: ctx.settings.timezone || "UTC",
+      checksOn: ctx.settings.statusChecks,
+      wait: BOARD_WAIT_MS,
+    }),
+  };
+}
+
 // The checked apps each status card is about (#1227), of the viewer's own.
 export function statusAppsOf(instances: readonly WidgetInstance[], apps: AppItem[]): Record<string, string[]> {
   const checked = monitoredApps(apps);
@@ -666,6 +691,7 @@ export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
     nodes: {},
     systemStats: {},
     integrationTiles: {},
+    appFigures: {},
     apiViews: {},
   };
   const parts = await Promise.all(LOADERS.map((load) => load(ctx)));

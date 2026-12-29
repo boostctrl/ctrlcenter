@@ -4,7 +4,7 @@ import type { MonitorEntry, MonitorSnapshot } from "@/lib/monitor";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SECRET_PLACEHOLDER, configSchema, integrationSchema, type Integration } from "@/lib/schema";
+import { SECRET_PLACEHOLDER, configSchema, integrationSchema, type AppItem, type Integration } from "@/lib/schema";
 import { INTEGRATIONS_FULL, MAX_INTEGRATIONS } from "@/lib/schema/integrations";
 
 vi.mock("@/components/PrefsProvider", async (original) => ({
@@ -39,11 +39,11 @@ const SNAPSHOT = [
   },
 ] as MonitorEntry[] as MonitorSnapshot;
 
-function mount(integrations: Integration[] = [sonarr, nas], page: ReactNode = <IntegrationsPage snapshot={SNAPSHOT} />) {
+function mount(integrations: Integration[] = [sonarr, nas], page: ReactNode = <IntegrationsPage snapshot={SNAPSHOT} />, apps: AppItem[] = []) {
   return render(
     <AdminShell
       initial={{
-        apps: [],
+        apps,
         bookmarks: [],
         settings: config.settings,
         widgets: config.widgets,
@@ -1141,6 +1141,22 @@ describe("Integrations: configuring (#586)", () => {
     expect(saves).toEqual([{ remove: ["sonarr-4k"] }]);
     expect(cards()).toEqual(["NAS"]);
     expect(screen.queryByRole("region", { name: "Configure Sonarr 4K" })).toBeNull();
+  });
+
+  // #1231
+  it("says an app's card loses its figures with it", async () => {
+    const user = userEvent.setup();
+    const { apps } = configSchema.parse({ apps: [{ id: "series", name: "Series", url: "http://sonarr.lan", integration: "sonarr-4k" }] });
+    mount(undefined, undefined, apps);
+    const asked = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: `Configure ${name}` }));
+      await user.click(within(editorOf(`Configure ${name}`)).getByRole("button", { name: "Disconnect" }));
+      const text = screen.getByRole("alertdialog").textContent;
+      await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+      return text;
+    };
+    expect(await asked("Sonarr 4K")).toContain("Its figures go from your apps' cards.");
+    expect(await asked("NAS")).not.toContain("figures");
   });
 });
 

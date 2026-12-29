@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { shownKeys } from "@/components/monitor/figures";
 import { startFakeServices, fakeSources } from "../scripts/fake-services.mjs";
 import { populatedConfig } from "../.claude/skills/persona-audit/populated.mjs";
 import { fetchCalendarRange } from "./calendar-fetch";
@@ -82,6 +83,17 @@ describe("the sample home lab (#848)", () => {
     expect(config.integrations.map((i) => i.id)).toContain(tile?.type === "integration" ? tile.integration : "");
     const api = config.widgets.find((w) => w.type === "api");
     expect((await fetch(api?.type === "api" ? api.url : "")).ok).toBe(true);
+  });
+
+  it("has apps with figures on their cards, for each of those who can have them (#1231)", () => {
+    const figured = config.apps.filter((a) => a.integration || a.figures);
+    expect(new Set(figured.map((a) => a.figuresFor ?? "admin"))).toEqual(new Set(["public", "members", "admin"]));
+    for (const app of figured) {
+      const type = app.integration ? config.integrations.find((i) => i.id === app.integration)!.type : null;
+      if (app.figures) expect(shownKeys(type, app.figures), app.id).toEqual(app.figures);
+      else expect(type, app.id).not.toBeNull();
+    }
+    expect(figured.length).toBeLessThan(config.apps.length);
   });
 
   it("has a calendar and a feed in each state a person can meet", async () => {

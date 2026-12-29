@@ -54,19 +54,18 @@ export const opensService = (e: Pick<MonitorEntry, "id" | "type" | "configured">
 // Whether a signed-out visitor may receive this widget at all.
 export const shownToGuests = (w: InstanceOf<"integration">): boolean => w.visibility === "public";
 
-export async function integrationTiles(
-  widgets: InstanceOf<"integration">[],
-  integrations: Integration[],
-  { access, now, timeZone }: { access: Access; now: number; timeZone?: string }
-): Promise<Record<string, IntegrationTile>> {
-  const isAdmin = access.who === "admin";
-  const visible = widgets.filter((w) => tileShownTo(w, access));
-  const wanted = new Set(visible.map((w) => w.integration));
-  // The admin's Gluetun tile says what the client it guards is doing, which
-  // the Monitor reads beside it: read with it, now that each of a board's
-  // tiles is read alone (#1171's review). Not for anyone else, whose
-  // Gluetun says only whether the tunnel's up, and who isn't to have a
-  // service they don't get a tile of read for them.
+// The integrations with these ids as the Monitor reads them, through its
+// shared cache, so a board and the Monitor cost a service one fetch per
+// window between them. Read-only: a board has no action controls, whatever
+// the opt-in.
+//
+// The admin's Gluetun says what the client it guards is doing, which the
+// Monitor reads beside it: read with it, now that each of a board's tiles is
+// read alone (#1171's review). Not for anyone else, whose Gluetun says only
+// whether the tunnel's up, and who isn't to have a service they don't get a
+// tile of read for them.
+export async function readEntries(ids: Iterable<string>, integrations: Integration[], isAdmin: boolean): Promise<MonitorEntry[]> {
+  const wanted = new Set(ids);
   if (isAdmin) {
     for (const i of integrations) {
       const behind = wanted.has(i.id) ? guardedBy(i, integrations) : null;
@@ -74,12 +73,19 @@ export async function integrationTiles(
     }
   }
   const targets = integrations.filter((i) => wanted.has(i.id));
-  if (targets.length === 0) return {};
-  // Through the Monitor's shared cache, so a board and the Monitor cost the
-  // service one fetch per window between them. Labels come from the whole
-  // list, so "Sonarr 2" reads the same here as on the Monitor.
-  // Home-grid tiles are read-only: no action controls, whatever the opt-in.
-  const entries = await getMonitorSnapshot(targets, false);
+  return targets.length > 0 ? getMonitorSnapshot(targets, false) : [];
+}
+
+export async function integrationTiles(
+  widgets: InstanceOf<"integration">[],
+  integrations: Integration[],
+  { access, now, timeZone }: { access: Access; now: number; timeZone?: string }
+): Promise<Record<string, IntegrationTile>> {
+  const isAdmin = access.who === "admin";
+  const visible = widgets.filter((w) => tileShownTo(w, access));
+  const entries = await readEntries(visible.map((w) => w.integration), integrations, isAdmin);
+  // Labels come from the whole list, so "Sonarr 2" reads the same here as on
+  // the Monitor.
   const labels = integrationLabels(integrations);
   const out: Record<string, IntegrationTile> = {};
   for (const w of visible) {

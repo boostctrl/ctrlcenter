@@ -14,7 +14,9 @@ export const mergeRules = z.registry<{ merge: "replace" }>();
 // string; "all" neutralizes a whole section — every string blanked, every
 // boolean off — for sections where even which parts are switched on is
 // private (the inbound webhooks; the integrations are kept from visitors by
-// hand, in lib/config/redact.ts). Applied by stripSecrets. A backup
+// hand, in lib/config/redact.ts). "omit" leaves an optional field out, where
+// even its being set says something (an app's integration, #1231). Applied by
+// stripSecrets. A backup
 // without secrets (redactForExport) goes by the "blank" marks alone: the
 // secrets inside an "all" section carry their own, and the rest of it — the
 // inbound webhooks' switches, Application URLs and subject prefix — is kept
@@ -37,7 +39,7 @@ export const mergeRules = z.registry<{ merge: "replace" }>();
 // a push check's token, which its address is made of, and a calendar's
 // address, which is all a "secret address" needs to be read (#889).
 export const secretFields = z.registry<{
-  redact: "blank" | "all";
+  redact: "blank" | "all" | "omit";
   exportOnly?: true;
   credential?: true;
   atRest?: true;
@@ -99,8 +101,9 @@ export function redactSecrets<T>(schema: z.ZodType, value: T): T {
   }
   if (base instanceof z.ZodObject && isPlainObject(value)) {
     const shape = base.shape as Record<string, z.ZodType>;
+    const omitted = (k: string) => shape[k] !== undefined && layers(shape[k]).some((l) => secretFields.get(l)?.redact === "omit");
     return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [k, shape[k] ? redactSecrets(shape[k], v) : v])
+      Object.entries(value).filter(([k]) => !omitted(k)).map(([k, v]) => [k, shape[k] ? redactSecrets(shape[k], v) : v])
     ) as T;
   }
   return value;

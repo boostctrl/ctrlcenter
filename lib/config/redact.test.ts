@@ -158,3 +158,17 @@ describe("a check's own address", () => {
     expect(stripExportSecrets(stripAuth(proxied)).apps[0].checkUrl).toBe("http://192.168.1.20:2283");
   });
 });
+
+// #1231: which integration reads an app, and who gets its figures, is the
+// admin's to know; the board is given only the finished figures.
+describe("an app's integration and figures", () => {
+  const app = { id: "movies", name: "Movies", url: "https://movies.example.com", integration: "radarr", figures: ["week", "response"], figuresFor: "members" as const };
+
+  it("are kept from every page's config, and are in every backup", () => {
+    const stored = config({ apps: [app], integrations: [{ id: "radarr", type: "radarr", url: "http://media.lan", apiKey: "k" }] });
+    expect(stored.apps[0]).toMatchObject(app);
+    const sent = stripSecrets(stored).apps[0];
+    for (const key of ["integration", "figures", "figuresFor"]) expect(sent).not.toHaveProperty(key);
+    expect(stripExportSecrets(stripAuth(stored)).apps[0]).toMatchObject({ integration: "radarr", figures: ["week", "response"], figuresFor: "members" });
+  });
+});

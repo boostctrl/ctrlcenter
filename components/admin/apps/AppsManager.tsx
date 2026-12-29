@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { onABoard, type AppItem, type Group, type WidgetInstance } from "@/lib/schema";
+import { onABoard, type AppItem, type Group, type Integration, type WidgetInstance } from "@/lib/schema";
+import type { ResolvedSets } from "@/lib/permissions";
+import { tileChoices } from "@/lib/services/ids";
 import { checkSignature } from "@/lib/status";
 import Icon from "@/components/Icon";
 import { StateDot } from "@/components/StatusTimeline";
@@ -26,6 +28,7 @@ import { VisibilityFields } from "../editor/fields";
 import { finds, visibilityOf, visibilitySummary } from "../editor/visibility";
 import type { Target } from "../editor/editorMachine";
 import { AppDetails, AppMonitoring, AppWake } from "./AppPanes";
+import AppFiguresPane from "./AppFiguresPane";
 import { BLANK_APP, appPayload, appSummaries, draftOfApp, draftOfFound, isBare, stateWord, validateApp, whereabouts, type AppDraft } from "./appDraft";
 import FoundCard from "./FoundCard";
 import { useRovingFocus } from "@/components/useRovingFocus";
@@ -52,6 +55,7 @@ export default function AppsManager({
   confirmations,
   widgets = [],
   integrations = [],
+  permissions,
   initialEdit,
   initialSection,
   initialAdd,
@@ -70,7 +74,10 @@ export default function AppsManager({
   widgets?: WidgetInstance[];
   // The integrations set up, so the services found aren't offered one twice
   // (#543).
-  integrations?: { type: string; url: string }[];
+  integrations?: Integration[];
+  // What everyone, members and each group see (#1183), for who gets an
+  // app's figures (#1231).
+  permissions?: ResolvedSets | null;
   // The app the address named (?edit=<id>), and the section to open it on
   // (?section=, from the Checks page).
   initialEdit?: string;
@@ -299,6 +306,7 @@ export default function AppsManager({
   // Rows can be dragged when the list is whole and nothing is being edited.
   const canDrag = !filtering && !editing && !selecting;
 
+  const choices = useMemo(() => tileChoices(integrations), [integrations]);
   const openApp = openId ? apps.find((a) => a.id === openId) : undefined;
   const set = editor.update;
 
@@ -385,6 +393,22 @@ export default function AppsManager({
                 confirmations={confirmations}
                 advancedOpen={advancedOpen}
                 onAdvancedOpen={setAdvancedOpen}
+              />
+            ),
+          },
+          {
+            id: "figures",
+            label: "Figures",
+            summary: appSummaries(draft, statusChecksEnabled, undefined, false, choices).figures,
+            content: (
+              <AppFiguresPane
+                d={draft}
+                set={set}
+                integrations={integrations}
+                choices={choices}
+                others={apps.filter((a) => a.id !== openId)}
+                checksOn={statusChecksEnabled}
+                permissions={permissions}
               />
             ),
           },

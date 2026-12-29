@@ -1,19 +1,35 @@
 "use client";
 
 import IconTile from "./IconTile";
+import AppFigures, { useAppFigures } from "./AppFigures";
 import { PinStar } from "./PinStar";
-import { TileMark, useAppMark } from "./StatusProvider";
+import { TileMark, useAppMark, useBoardStatusStyle, withIntegration } from "./StatusProvider";
 import { stateCard } from "@/lib/status-style";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
 import { useCustomize } from "./Customize";
 import { useAppLink } from "./useAppLink";
 import { nameLines } from "@/lib/name-lines";
 import type { PublicApp } from "@/lib/widgets/public";
+import type { AppFiguresRead } from "@/lib/widgets/app-figures";
 
 // `top` marks the search's top match — the card Enter opens — with the same
 // ring keyboard focus uses (#274). `hideable` gives it Customize's hide badge
 // (#643): an apps group's cards; the favorites' have their star for that.
-export default function AppCard({ app, top = false, hideable = false }: { app: PublicApp; top?: boolean; hideable?: boolean }) {
+// `service` is what its integration says (#1231), for its mark and a row of
+// figures; `figures` false leaves the row out.
+export default function AppCard({
+  app,
+  top = false,
+  hideable = false,
+  service: read,
+  figures = true,
+}: {
+  app: PublicApp;
+  top?: boolean;
+  hideable?: boolean;
+  service?: AppFiguresRead;
+  figures?: boolean;
+}) {
   const { favorites, toggleFavorite } = useFavorites();
   const { on: customizing, locked } = useCustomize();
   const { canHide, hiddenApps, hideApp, showApp } = useMyDashboard();
@@ -25,8 +41,11 @@ export default function AppCard({ app, top = false, hideable = false }: { app: P
   const hidden = hideable && customizing && hiddenApps.has(app.id);
   // How the site shows its status (#833). While customizing there's none: the
   // pin takes the dot's corner (#642), and a dashed line is a hidden app's.
-  const status = useAppMark(app.id);
+  const checked = useAppMark(app.id);
+  const service = useAppFigures(read);
+  const status = withIntegration(checked, service?.mark, useBoardStatusStyle());
   const mark = customizing ? null : status;
+  const row = figures && service && (service.note !== undefined || service.figures.length > 0) ? service : null;
 
   return (
     // The whole card is clickable via a "stretched link" (the name's <a> with an
@@ -35,7 +54,9 @@ export default function AppCard({ app, top = false, hideable = false }: { app: P
     <div
       // A compact tile on a phone, two across (#642): the icon, the name,
       // what it's for and the status dot.
-      className={`glass-card group relative flex [--app-icon:calc(var(--tile)*var(--icon-scale,1))] [--app-text:calc(var(--app-icon)+var(--spacing)*4)] on-phone:[--app-text:calc(var(--app-icon)+var(--spacing)*2.5)] [--tile:2.75rem] on-phone:[--tile:2rem] on-phone:[--state-bar-at:0.25rem] on-phone:[--state-bar-width:0.1875rem] items-center gap-4 px-5 py-4 on-phone:min-h-14 on-phone:gap-2.5 on-phone:px-3 on-phone:py-2 ${
+      // With figures the name and icon are the first line of it and they're the
+      // second, at its foot, level with those of the cards beside it (#1231).
+      className={`glass-card group relative flex ${row ? "flex-wrap content-between gap-y-3 on-phone:gap-y-2" : ""} [--app-icon:calc(var(--tile)*var(--icon-scale,1))] [--app-text:calc(var(--app-icon)+var(--spacing)*4)] on-phone:[--app-text:calc(var(--app-icon)+var(--spacing)*2.5)] [--tile:2.75rem] on-phone:[--tile:2rem] on-phone:[--state-bar-at:0.25rem] on-phone:[--state-bar-width:0.1875rem] items-center gap-4 px-5 py-4 on-phone:min-h-14 on-phone:gap-2.5 on-phone:px-3 on-phone:py-2 ${
         top ? "outline-2 outline-offset-2 outline-[color:var(--scene-from)]" : ""
       } ${hidden ? "border-dashed" : ""} ${mark ? stateCard(mark.style, mark.state) : ""}`}
       data-hidden={hidden || undefined}
@@ -129,6 +150,7 @@ export default function AppCard({ app, top = false, hideable = false }: { app: P
           <PinStar filled={favorited} />
         </button>
       )}
+      {row && <AppFigures app={app} service={row} faded={hidden} />}
     </div>
   );
 }

@@ -59,6 +59,7 @@ const data = {
   apps,
   bookmarks: [],
   groups: [],
+  appFigures: {},
   instances: {
     media: { ...newInstance("apps", "media"), title: "Media" },
     tools: { ...newInstance("apps", "tools"), title: "Tools" },

@@ -136,7 +136,29 @@ export function useStatuses(): Map<string, AppStatus> | null {
 
 // What an app's tile shows of its status (#833): its state, what a screen
 // reader is told, and what it says under a pointer.
-export type AppMark = { style: BoardStatusStyle; state: State; label: string; title: string };
+// `word`: the state in a word, where it isn't its own check's.
+export type AppMark = { style: BoardStatusStyle; state: State; word?: string; label: string; title: string };
+
+// The mark with what the app's integration says of itself (#1231): the worse
+// of the two is what shows. A check that failed comes first, and planned
+// maintenance over what's only worth a look; what it says names both, the
+// one that shows first. An app that isn't checked has a mark only while its
+// integration has something wrong.
+const WORSE: Record<State, number> = { up: 0, warning: 1, maintenance: 2, down: 3 };
+export function withIntegration(own: AppMark | null, service: { state: "down" | "warning"; word: string; title: string } | undefined, style: BoardStatusStyle): AppMark | null {
+  if (!service) return own;
+  const theirs = { style: own?.style ?? style, ...service, label: service.title };
+  if (!own) return theirs;
+  const [first, second] = WORSE[service.state] > WORSE[own.state] ? [theirs, own] : [own, theirs];
+  return { ...first, label: `${first.label}. ${second.label}`, title: `${first.title}\n${second.title}` };
+}
+
+// How long an app's last check took (#1231), "142 ms"; null before the first
+// has come, or while it's down.
+export function useResponse(id: string): string | null {
+  const status = useContext(StatusContext)?.get(id);
+  return status?.up && !status.pending && !status.untimed ? `${status.ms} ms` : null;
+}
 
 // An app's, or null when status checks are disabled (no provider), when it
 // isn't checked, or before the first poll resolves. It says the state in the
@@ -182,7 +204,7 @@ export function useAppMark(id: string): AppMark | null {
 // card's edge, as every state does in the pill style, and the tile says the
 // rest under a pointer.
 export function TileMark({ mark }: { mark: AppMark }) {
-  const { style, state, label, title } = mark;
+  const { style, state, word, label, title } = mark;
   if (style === "dot")
     return (
       // Smaller on a phone's tile, and above the name, whose first line runs
@@ -195,7 +217,7 @@ export function TileMark({ mark }: { mark: AppMark }) {
   return (
     <>
       <span role="img" aria-label={label} className="sr-only" />
-      {(style === "pill" || state !== "up") && <StateWord state={state} tag />}
+      {(style === "pill" || state !== "up") && <StateWord state={state} word={word} tag />}
     </>
   );
 }

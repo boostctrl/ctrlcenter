@@ -8,7 +8,7 @@
 // rows state what the app can see and let the admin judge.
 
 import { feedsMedia, mediaOpenTo } from "./media-access";
-import { accessOf } from "./permissions";
+import { accessOf, type Access } from "./permissions";
 import { accountsOf, foundingAccount, passwordConfigured } from "./accounts";
 import { boardName, type Config } from "./schema";
 import { integrationLabels } from "./services/ids";
@@ -117,7 +117,8 @@ export type SecurityFacts = {
   // integration; `releases`: and one of those is a Sonarr or Radarr, whose
   // episodes and films the calendar page (#839) lists for them too, where
   // that's theirs to open (`calendar`). `tiles`: what a tile they get says
-  // besides counts, which their permission set gives (#1183).
+  // besides counts, which their permission set gives (#1183); the health is
+  // on an app's card too, when its figures are for them (#1231).
   everyone?: { apps: number; bookmarks: number; boards: { id: string; name: string }[]; media?: boolean; releases?: boolean; calendar?: boolean; tiles?: ("playing" | "health")[] };
 };
 
@@ -495,9 +496,9 @@ export function securityChecklist(f: SecurityFacts): ChecklistRow[] {
       });
     if (tiles.length > 0)
       places.push({
-        title: "More than counts on integration tiles",
+        title: "More than counts from integrations",
         href: "/admin/people?view=permissions",
-        detail: `A tile for everyone also says ${tiles.map((t) => (t === "playing" ? "what's playing" : "how healthy a service says it is")).join(" and ")}. To keep that for members, untick it for everyone.`,
+        detail: `A tile${tiles.includes("health") ? " or an app's figures" : ""} for everyone also says ${tiles.map((t) => (t === "playing" ? "what's playing" : "how healthy a service says it is")).join(" and ")}. To keep that for members, untick it for everyone.`,
       });
     const outside = f.sessions.some((s) => !isPrivateIp(s.ip));
     rows.push({
@@ -720,12 +721,17 @@ export async function collectSecurityFacts(
             boards: visibleTo(boardsWithCards(config.boards, config.widgets, null), null).map((b) => ({ id: b.id, name: boardName(b) })),
             ...publicMedia(config),
             calendar: accessOf(config, null).can.has("calendarPage"),
-            tiles: config.widgets.some((w) => w.type === "integration" && tileShownTo(w, accessOf(config, null)))
-              ? (["playing", "health"] as const).filter((p) => accessOf(config, null).can.has(p))
-              : [],
+            tiles: beyondCounts(config.widgets, config.apps, accessOf(config, null)),
           }
         : undefined,
   };
+}
+
+// What a visitor's tiles, and their apps' figures, say besides counts.
+function beyondCounts(widgets: Config["widgets"], apps: Config["apps"], access: Access): ("playing" | "health")[] {
+  const tile = widgets.some((w) => w.type === "integration" && tileShownTo(w, access));
+  const figures = visibleTo(apps, null).some((a) => a.integration !== undefined && tileShownTo({ visibility: a.figuresFor ?? "admin" }, access));
+  return (["playing", "health"] as const).filter((p) => access.can.has(p) && (tile || (figures && p === "health")));
 }
 
 // Which ways in the enabled admin accounts have between them that need

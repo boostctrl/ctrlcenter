@@ -448,10 +448,21 @@ describe("securityChecklist: signed-out visitors (#785)", () => {
     expect(await seen(["counts", "calendarPage", "mediaPage", "health"])).toMatchObject({ media: true, releases: true, tiles: ["health"] });
     expect(await seen(["mediaPage", "playing"])).toMatchObject({ media: true, releases: false, calendar: false, tiles: [] });
     expect(await seen(["counts", "playing"], [])).toMatchObject({ tiles: [] });
+    // An app's figures for everyone say its integration's health too (#1231),
+    // never what's playing.
+    const card = (figuresFor?: string, app = {}) => configSchema.parse({ apps: [{ id: "movies", name: "Movies", url: "http://media.lan", integration: "radarr", figuresFor, ...app }] }).apps;
+    const figured = async (apps: ReturnType<typeof card>) => {
+      const config = { auth: { ...auth, permissions: { everyone: ["counts", "playing", "health"] } } as typeof auth, settings, integrations, widgets: [], boards, apps, bookmarks: [] };
+      return (await collectSecurityFacts(config, { sessions: false })).everyone?.tiles;
+    };
+    expect(await figured(card("public"))).toEqual(["health"]);
+    expect(await figured(card())).toEqual([]);
+    expect(await figured(card("public", { private: true }))).toEqual([]);
+    expect(place({ tiles: ["playing"] })?.detail).toContain("A tile for everyone also says what's playing.");
     expect(place({ tiles: ["playing", "health"] })).toEqual({
-      title: "More than counts on integration tiles",
+      title: "More than counts from integrations",
       href: "/admin/people?view=permissions",
-      detail: "A tile for everyone also says what's playing and how healthy a service says it is. To keep that for members, untick it for everyone.",
+      detail: "A tile or an app's figures for everyone also says what's playing and how healthy a service says it is. To keep that for members, untick it for everyone.",
     });
     expect(everyone({ calendar: false }).detail).toContain("Other pages, such as Status, still open for them");
   });

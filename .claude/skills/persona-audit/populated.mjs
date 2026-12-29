@@ -71,6 +71,23 @@ export function populatedConfig(base) {
     group: "infrastructure",
   });
 
+  // Figures on some apps' cards (#1231), beside cards with none: for
+  // everyone, for members and for the admin, a kind's own few and picked
+  // ones, a long name, and one with only its check's time.
+  const figures = {
+    jellyfin: { integration: "jellyfin", figuresFor: "public" },
+    immich: { integration: "immich", figuresFor: "public" },
+    seerr: { integration: "seerr", figuresFor: "members" },
+    sonarr: { integration: "sonarr", figuresFor: "public" },
+    radarr: { integration: "radarr", figuresFor: "members", figures: ["upcoming", "imported", "warnings", "response"] },
+    proxmox: { integration: "proxmox", figures: ["guests", "cpu", "memory", "response"] },
+    portainer: { integration: "portainer", figuresFor: "members" },
+    "home-assistant": { integration: "homeassistant", figuresFor: "members" },
+    "pi-hole": { integration: "pihole", figuresFor: "public" },
+    nextcloud: { figures: ["response"], figuresFor: "members" },
+  };
+  for (const app of config.apps) Object.assign(app, figures[app.id]);
+
   // The admin's own, for their board alone.
   const admins = [
     { id: "server-notes", type: "notes", title: "Server chores", content: chores },

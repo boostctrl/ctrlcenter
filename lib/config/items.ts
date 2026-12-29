@@ -52,7 +52,7 @@ export async function createApp(input: AppInput): Promise<AppItem> {
 }
 
 // The optional app fields an update can clear by sending null.
-type Clearable = "port" | "interval" | "timeout" | "retries" | "certWarnDays";
+type Clearable = "port" | "interval" | "timeout" | "retries" | "certWarnDays" | "integration" | "figures" | "figuresFor";
 export type AppUpdate = Partial<Omit<AppItem, "id" | "pushToken" | "group" | "audience" | Clearable>> & {
   [K in Clearable]?: AppItem[K] | null;
 } & { groupName?: string; audience?: Audience | null };

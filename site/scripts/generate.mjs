@@ -150,6 +150,22 @@ function integrationPage(id) {
     out.push(checkedLine(id, m.label), "");
   }
 
+  // The keys an app's `figures` takes, with who gets each: a table of the
+  // app's own list, so it can't fall behind.
+  const who = { health: "Those with *Health*", admin: "Admins" };
+  const figures = app.figuresOf(id);
+  const first = figures.length > app.DEFAULT_COUNT ? `The first ${app.DEFAULT_COUNT} are what it shows` : figures.length > 1 ? "It shows them all" : "It shows it";
+  out.push(
+    "## On an app's card",
+    "",
+    `An app can show up to ${app.MAX_FIGURES} of these on its card, by [its settings](/reference/config/#figures-on-its-card) or under **Figures** in its editor. ${first} unless you pick:`,
+    "",
+    "| Key | Figure | Who can be shown it |",
+    "| --- | --- | --- |",
+    ...figures.map((f) => `| \`${f.key}\` | ${f.label} | ${who[f.for] ?? "Anyone its figures are for"} |`),
+    ""
+  );
+
   if (m.alertConditions?.length) {
     out.push("## Alerts", "", "Off until you turn them on, under **Alerts** in the integration's settings:", "");
     for (const c of m.alertConditions) {

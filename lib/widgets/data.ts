@@ -9,6 +9,7 @@ import type { CardForecast, CurrentWeather } from "../weather";
 import type { SkyData } from "../sky";
 import type { SystemStats } from "../system-stats";
 import type { IntegrationTile } from "./integration-tiles";
+import type { AppFiguresRead } from "./app-figures";
 import type { ApiResult } from "../api-widget";
 import type { PublicApp, PublicBookmark, PublicInstance } from "./public";
 
@@ -61,6 +62,9 @@ export type HomeData = {
   // Integration tiles by instance id (#301), built on the server: only the
   // tile's content, never the service's snapshot. Missing = nothing to show.
   integrationTiles: Record<string, IntegrationTile>;
+  // What an app's card shows of its integration, by app id (#1231). An app
+  // whose figures aren't for this viewer isn't in it.
+  appFigures: Record<string, AppFiguresRead>;
   // API widgets' views by instance id (#302): the mapped values only, never
   // the raw response.
   apiViews: Record<string, ApiResult>;

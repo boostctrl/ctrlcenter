@@ -5,7 +5,7 @@ import AdminPageFrame from "../AdminPageFrame";
 import AppsManager from "../apps/AppsManager";
 
 export default function AppsPage({ edit, section, add, filter }: { edit?: string; section?: string; add?: string; filter?: string }) {
-  const { items, groupsState, draft } = useAdmin();
+  const { items, groupsState, draft, permissions } = useAdmin();
   return (
     <AdminPageFrame page="apps">
       <AppsManager
@@ -17,6 +17,7 @@ export default function AppsPage({ edit, section, add, filter }: { edit?: string
         confirmations={draft.alerts.enabled || draft.alerts.members.enabled ? draft.alerts.confirmations : null}
         widgets={draft.widgets}
         integrations={draft.integrations}
+        permissions={permissions}
         initialEdit={edit}
         initialSection={section}
         initialAdd={add}

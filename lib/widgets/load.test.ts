@@ -670,3 +670,40 @@ describe("loadHomeData: a card with nothing on it for the viewer", () => {
     expect((await as(true)).instances.a).toMatchObject({ title: "Therapy" });
   });
 });
+
+// #1231: which integration an app names, and what it says, for each viewer.
+describe("loadHomeData: an app's figures", () => {
+  it("reach whoever they're for, as words, and leave no trace in anyone else's page", async () => {
+    const config = await import("@/lib/config");
+    const { appItemSchema, integrationSchema } = await import("@/lib/schema");
+    await config.replaceIntegrations([integrationSchema.parse({ id: "holiday-photos", type: "immich", url: "http://10.9.8.7:2283", apiKey: "key-5e1f" })]);
+    const made = await config.createApp({ ...appItemSchema.parse({ id: "x", name: "Photos", url: "https://photos.example", integration: "holiday-photos", figures: ["photos"], figuresFor: "members" }), groupName: "", private: false });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(String(url).includes("statistics") ? { photos: 48211, videos: 3, usage: 1, usageByUser: [] } : { version: "v1" })));
+    const stored = config.stripSecrets(await config.readConfigInternal());
+    // The page's own copy of the config names no integration, the admin's too.
+    expect(JSON.stringify(stored.apps)).not.toContain("holiday-photos");
+    const as = async (who: "admin" | "member" | "visitor") => {
+      const data = await loadHomeData({
+        settings: { ...stored.settings, weather: { ...stored.settings.weather, enabled: false } },
+        instances: [newInstance("apps", "apps")],
+        apps: stored.apps,
+        bookmarks: [],
+        groups: [],
+        widgets: [{ id: "apps", type: "apps", span: 24, hidden: false }],
+        isAdmin: who === "admin",
+        access: asWho(who),
+        now: new Date(),
+      });
+      const text = JSON.stringify(data);
+      expect(text, who).not.toMatch(/holiday-photos|10\.9\.8\.7|key-5e1f/);
+      return { read: data.appFigures[made.id], text };
+    };
+    for (const who of ["admin", "member"] as const) expect((await as(who)).read.figures).toEqual([{ key: "photos", label: "photos", value: "48k" }]);
+    const visitor = await as("visitor");
+    expect(visitor.read).toBeUndefined();
+    expect(visitor.text).not.toMatch(/48k|immich|figuresFor/i);
+    // Cleared, there's nothing left of them in the file.
+    await config.updateApp(made.id, { integration: null, figures: null, figuresFor: null });
+    expect(JSON.stringify((await config.readConfigInternal()).apps)).not.toMatch(/integration|figures/);
+  });
+});

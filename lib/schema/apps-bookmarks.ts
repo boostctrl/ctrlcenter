@@ -5,6 +5,7 @@ import { MEMBERS, audienceInputSchema, audienceSchema, type Audience } from "./a
 import { z } from "zod";
 import { CHECK_TYPE_KEYS, dnsNameProblem } from "../status";
 import { httpUrl } from "./shared";
+import { TILE_VISIBILITIES } from "./instances";
 import { parseJsonQuery } from "../json-query";
 import { secretFields } from "./meta";
 import { cleanTags, groupNameInput, tagsInput } from "./groups";
@@ -29,6 +30,16 @@ export const PUSH_MAX_MINUTES = 7 * 24 * 60;
 const jsonQuery = z.string().refine((q) => q.trim() === "" || !("error" in parseJsonQuery(q)), {
   message: "That JSON query doesn't parse — e.g. $.status == \"ok\"",
 });
+
+// The figures an app's card shows of its integration (#1231), by key
+// (components/monitor/figures.ts names each kind's), in the order they show.
+export const MAX_FIGURES = 4;
+// The one that's the app's own: how long its check took.
+export const RESPONSE_FIGURE = "response";
+const figureKey = z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/);
+const cleanFigures = (v: unknown[]): string[] => [...new Set(v.filter((k): k is string => figureKey.safeParse(k).success))].slice(0, MAX_FIGURES);
+const figuresInput = z.array(figureKey).max(MAX_FIGURES, `A card shows up to ${MAX_FIGURES} figures`).transform((v) => [...new Set(v)]);
+const integrationRef = z.string().trim().min(1).max(64);
 
 // `expectStatus` is an optional comma list of HTTP codes/ranges (e.g.
 // "200-299, 401") that count as "up" for the status check. Empty = any reachable
@@ -107,6 +118,15 @@ export const appItemSchema = z.object({
   // reaches a visitor, and a backup without secrets leaves them out.
   mac: z.string().catch("").default("").register(secretFields, { redact: "blank" }),
   wakeAddress: z.string().catch("").default("").register(secretFields, { redact: "blank" }),
+  // The integration that reads this app's service (#1231), by id, for its
+  // card to show some of the figures its tile has; which ones, none being
+  // the kind's own first few; and who gets them, in the words of a tile's
+  // `visibility`, admins alone unless it's set. Left out, there are none. No
+  // page's config has any of the three, nor that they're set ("omit"), and
+  // every backup does.
+  integration: integrationRef.optional().catch(undefined).register(secretFields, { redact: "omit" }),
+  figures: z.array(z.unknown()).transform(cleanFigures).optional().catch(undefined).register(secretFields, { redact: "omit" }),
+  figuresFor: z.enum(TILE_VISIBILITIES).optional().catch(undefined).register(secretFields, { redact: "omit" }),
 }).refine((a) => !needsUrl(a), { message: NEEDS_URL, path: ["url"] });
 
 export const bookmarkItemSchema = z.object({
@@ -213,6 +233,9 @@ export const appInputSchema = z
     tags: tagsInput.optional().default([]),
     mac: macInput.optional().default(""),
     wakeAddress: wakeAddressInput.optional().default(""),
+    integration: integrationRef.optional(),
+    figures: figuresInput.optional(),
+    figuresFor: z.enum(TILE_VISIBILITIES).optional(),
   })
   // Only a push check's interval (how often its job runs) goes past an hour.
   .refine((v) => v.checkType === "push" || v.interval === undefined || v.interval <= CHECK_MAX_MINUTES, {
@@ -261,6 +284,9 @@ export const appUpdateSchema = z.object({
   tags: tagsInput.optional(),
   mac: macInput.optional(),
   wakeAddress: wakeAddressInput.optional(),
+  integration: integrationRef.nullable().optional(),
+  figures: figuresInput.nullable().optional(),
+  figuresFor: z.enum(TILE_VISIBILITIES).nullable().optional(),
 });
 
 export const bookmarkUpdateSchema = z.object({

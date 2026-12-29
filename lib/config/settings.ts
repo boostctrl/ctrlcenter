@@ -3,6 +3,7 @@ import type { z } from "zod";
 import {
   settingsSchema,
   mergeRules,
+  type Config,
   type Settings,
   type Board,
   type Integration,
@@ -30,6 +31,14 @@ export type SiteConfig = {
 export async function getSiteConfig(): Promise<SiteConfig> {
   const { settings, boards, widgets, integrations } = await readConfigInternal();
   return { settings, boards, widgets, integrations };
+}
+
+// Server-only: the apps whose cards show their service's figures (#1231),
+// with the integrations that read them. Which one an app names is kept out of
+// the config a page is given (stripSecrets), the admin's too.
+export async function getFigureApps(): Promise<Pick<Config, "apps" | "integrations">> {
+  const { apps, integrations } = await readConfigInternal();
+  return { apps: apps.filter((a) => a.integration !== undefined || a.figures?.length), integrations };
 }
 
 // Server-only accessor for the calendar Basic-auth credentials. readPublicConfig

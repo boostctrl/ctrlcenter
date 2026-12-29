@@ -761,7 +761,7 @@ export default function Dashboard({
   // drawn again while it's open (#1171, #822), but not under the admin's
   // editor or while someone is customizing it.
   const redraw = useCallback(() => router.refresh(), [router]);
-  useLiveTiles(editing || customizing ? null : livePace(layout.sections.filter((w) => !w.hidden).map((w) => w.type)), redraw);
+  useLiveTiles(editing || customizing ? null : livePace(layout.sections.filter((w) => !w.hidden).map((w) => w.type), Object.keys(data.appFigures).length > 0), redraw);
   // The look being chosen in the settings (#831), which the card wears at
   // once, before the choice is saved and the page's data comes back with it.
   // One that couldn't be saved goes with the panel, as what it says of it

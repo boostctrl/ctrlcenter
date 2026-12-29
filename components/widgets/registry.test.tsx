@@ -91,7 +91,7 @@ const data = {
   systemStats: {
     systemStats: { source: "container", cpu: { percent: 12, cores: 4 }, memory: null, disks: [] },
   },
-  integrationTiles: {},
+  integrationTiles: {}, appFigures: {},
   apiViews: {},
   initialNow: "2026-10-11T06:00:00.000Z",
   sky: { place: "", placeZone: "UTC", southern: false, sun: { "2026-10-11": "up" }, moon: {}, moons: [], holidays: [] },
