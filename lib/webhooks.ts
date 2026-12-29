@@ -142,6 +142,9 @@ export type WebhookNotification = {
   report?: WebhookReport;
   sheet?: ReportSheet;
   digest?: WebhookDigest;
+  // What a summary made here is of, and how many more it only counts, so one
+  // that's sent late with others can hand them on (mergeLate).
+  held?: { parts: WebhookNotification[]; more: number };
 };
 
 // A burst as the digest store hands it to mergeDigest(): the first event
@@ -1448,6 +1451,15 @@ export function mergeDigests(groups: DigestGroup[]): WebhookNotification {
 // How many of the held events the summary gives a row; the rest are counted.
 const HELD_ROWS = 24;
 
+// Why they come as one, and when a row's event was, for a summary whose
+// events may be a day old.
+type HeldWords = { event: string; title: (n: number) => string; when?: (first: WebhookNotification) => string | undefined };
+const QUIET: HeldWords = { event: "Quiet hours", title: (n) => `${n} updates during quiet hours` };
+
+// What a channel couldn't take when it was sent, as one (#1364).
+export const mergeLate = (groups: DigestGroup[], when: HeldWords["when"]): WebhookNotification =>
+  mergeHeld(groups, 0, { event: "Sent late", title: (n) => `${n} updates that couldn't be sent earlier`, when });
+
 // Fold what a channel held through its quiet hours into the one notification
 // it gets when they end: a count over a row per event — whose it was and how
 // it stood ("Sonarr · Imported", "TrueNAS · Warning") beside what happened,
@@ -1455,12 +1467,21 @@ const HELD_ROWS = 24;
 // have already merged (mergeDigest), so a season imported overnight is one
 // row. A single held event goes out as itself: its own report says more than
 // a count of one. `more` is how many came past what was kept. Pure.
-export function mergeHeld(groups: DigestGroup[], more = 0): WebhookNotification {
-  const subs = groups.map(mergeDigest);
+export function mergeHeld(groups: DigestGroup[], past = 0, words = QUIET): WebhookNotification {
+  // A quiet night's summary that's sent late with others gives them its rows
+  // (#1364), or it would be one that only counts them.
+  let more = past;
+  const each = groups.flatMap((g) => {
+    const s = mergeDigest(g);
+    if (!s.held) return [{ s, when: words.when?.(g.first) }];
+    more += s.held.more;
+    return s.held.parts.map((part) => ({ s: part, when: undefined }));
+  });
+  const subs = each.map(({ s }) => s);
   if (subs.length === 1 && more === 0) return subs[0];
   const n = subs.length + more;
   const nouns = new Set(Object.values(NOUN_LABELS));
-  const rows: ReportFact[] = subs.slice(0, HELD_ROWS).map((s) => {
+  const rows: ReportFact[] = each.slice(0, HELD_ROWS).map(({ s, when }) => {
     const r = s.report;
     const made = s.sheet;
     // A relayed event by its summary over its list; an alert by what
@@ -1470,7 +1491,7 @@ export function mergeHeld(groups: DigestGroup[], more = 0): WebhookNotification 
     const about = r ?? made;
     const link = about?.link?.url ?? s.url;
     return {
-      label: clamp(about ? `${about.app} · ${about.event}` : "Notification", MAX_LABEL),
+      label: clamp(about ? `${about.app} · ${about.event}` : "Notification", MAX_LABEL) + (when ? ` · ${when}` : ""),
       value: clamp(rest && rest !== head ? `${head}\n${rest}` : head, MAX_FACT),
       // One line can be a link; a row with its list under it is not.
       ...(link && !(rest && rest !== head) ? { href: link } : {}),
@@ -1481,7 +1502,7 @@ export function mergeHeld(groups: DigestGroup[], more = 0): WebhookNotification 
     const l = (s.report ?? s.sheet)?.level ?? "info";
     return LEVEL_RANK[l] > LEVEL_RANK[worst] ? l : worst;
   }, "info");
-  const title = `${n} updates during quiet hours`;
+  const title = words.title(n);
   return {
     title,
     body: lineList(
@@ -1491,12 +1512,13 @@ export function mergeHeld(groups: DigestGroup[], more = 0): WebhookNotification 
     ),
     sheet: {
       app: "CtrlCenter",
-      event: "Quiet hours",
+      event: words.event,
       level,
       headline: title,
       summary: title,
       facts: rows,
     },
+    held: { parts: subs.slice(0, HELD_ROWS), more: n - Math.min(subs.length, HELD_ROWS) },
   };
 }
 

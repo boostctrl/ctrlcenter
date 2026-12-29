@@ -12,7 +12,7 @@ import {
   restoreWebhookDigests,
   webhookDigestSpooled,
 } from "./webhook-digest";
-import { keyForLog, mergeHeld, parseArrWebhook, type WebhookNotification } from "./webhooks";
+import { keyForLog, mergeHeld, mergeLate, parseArrWebhook, type WebhookNotification } from "./webhooks";
 import { log } from "./log";
 
 // The burst store (#346) on fake timers: when a group goes out, what it
@@ -863,5 +863,19 @@ describe("mergeHeld (#541)", () => {
     ]);
     // It is a report made here: nothing says it was relayed from an app.
     expect(merged.report).toBeUndefined();
+  });
+
+  // #1364: a night's summary the channel couldn't take in the morning.
+  it("gives a late message its rows, where it would be one that counts them", () => {
+    const night = mergeHeld([group({ title: "Backup finished" }), group(movie(1))], 3);
+    const late = mergeLate([group(night), group({ title: "Disk replaced" })], () => "7:05 AM");
+    expect(late.title).toBe("6 updates that couldn't be sent earlier");
+    expect(late.sheet).toMatchObject({ event: "Sent late", level: "info" });
+    expect(late.sheet?.facts).toEqual([
+      { label: "Notification", value: "Backup finished" },
+      { label: "Radarr · Grabbed", value: "Movie 1 (2026)" },
+      { label: "Notification · 7:05 AM", value: "Disk replaced" },
+      { label: "Not listed", value: "3 more" },
+    ]);
   });
 });

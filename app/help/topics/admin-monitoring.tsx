@@ -1070,14 +1070,19 @@ export function Alerts() {
           with a wrong address or a rejected token: the last 20 go out once a
           test, or any other alert, gets through, unless they&apos;re no
           longer so, such as a warning that has cleared. One the channel keeps
-          turning down while it takes others is dropped. A channel&apos;s
-          alerts go out in the order they happened, so a down alert is never
-          overtaken by its recovery, and when the app is back before its down
-          alert got through, the channel gets one note instead: &ldquo;Plex
-          was down from 10:02 AM to 10:07 AM&rdquo;. Inbound webhook events and security notices
-          are tried again the same way. An Apprise server&apos;s answer that
-          some of its services already have the message ends it. What is
-          waiting survives a restart.
+          turning down while it takes others is dropped.
+        </P>
+        <P>
+          Several that waited go out as one message, a line each with when it
+          happened; a single one goes as itself. A webhook whose format is
+          Generic JSON still gets each alone, for the program that reads
+          them. A channel&apos;s alerts keep the order they happened in, so a
+          down alert is never overtaken by its recovery, and when the app is
+          back before its down alert got through, the channel gets one note
+          instead: &ldquo;Plex was down from 10:02 AM to 10:07 AM&rdquo;.
+          Inbound webhook events and security notices are tried again the same
+          way. An Apprise server&apos;s answer that some of its services
+          already have the message ends it. What is waiting survives a restart.
         </P>
       </Part>
       <Part title="Members' notifications">

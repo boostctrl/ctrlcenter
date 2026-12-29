@@ -172,7 +172,7 @@ function armAt(g: Group, due: number, now: number): void {
 // the first of a new one — unless the group already holds `max` bursts,
 // when nothing is added and null says so. A later event about a kept item
 // (same id) replaces it in place.
-function gather(g: Group, key: string, n: WebhookNotification, max: number): Burst | null {
+function gather(g: Pick<Group, "bursts">, key: string, n: WebhookNotification, max: number): Burst | null {
   let b = g.bursts.get(key);
   if (b) {
     b.events += 1;
@@ -301,6 +301,23 @@ function fold(gkey: string, key: string, imports: Burst): void {
   if (left.length && stale(b.last)) b.last = left[left.length - 1];
 }
 
+const groupsOf = (g: Pick<Group, "bursts">): DigestGroup[] =>
+  [...g.bursts.values()].map((b) => ({
+    first: b.first,
+    last: b.last,
+    events: b.events,
+    items: [...b.items.values()],
+    dropped: b.dropped,
+  }));
+
+// Events that waited together somewhere else (#1364), with like ones joined
+// as they'd be in a group held here.
+export function likeTogether(events: readonly WebhookNotification[]): DigestGroup[] {
+  const g = { bursts: new Map<string, Burst>() };
+  events.forEach((n, i) => gather(g, n.digest?.key ?? `#${i}`, n, Infinity));
+  return groupsOf(g);
+}
+
 // Send a group and forget it. The group leaves the map (and the spool)
 // before the send, so an event arriving during a slow delivery opens a
 // fresh group rather than joining one already on its way out. A failed send
@@ -310,13 +327,7 @@ async function flush(key: string): Promise<void> {
   if (!g) return;
   state.groups.delete(key);
   persist();
-  const bursts: DigestGroup[] = [...g.bursts.values()].map((b) => ({
-    first: b.first,
-    last: b.last,
-    events: b.events,
-    items: [...b.items.values()],
-    dropped: b.dropped,
-  }));
+  const bursts = groupsOf(g);
   const events = bursts.reduce((sum, b) => sum + b.events, 0);
   const items = bursts.reduce((sum, b) => sum + b.items.length + b.dropped, 0);
   // The key's segments are payload text: a log line gets its short form.

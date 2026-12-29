@@ -2124,6 +2124,165 @@ describe("trying failed deliveries again (#565)", () => {
     expect(await pendingDeliveries()).toEqual([]);
   });
 
+  // #1364: up to twenty went out one by one within a minute.
+  describe("what a channel missed, as one message", () => {
+    type Embed = { title?: string; color?: number; fields?: { name: string; value: string }[]; description?: string };
+    const START = Date.UTC(2026, 11, 14, 15, 0);
+    const site = { title: "Home", timeZone: "UTC", timeFormat: "24h" as const };
+    const at = (min: number) => vi.setSystemTime(START + min * MIN);
+    const embeds = () => fetchMock.mock.calls.map((c) => JSON.parse(c[1].body).embeds[0] as Embed);
+    const down = (id: string, cfg: ReturnType<typeof config>) => processAlerts([{ id, up: false }], apps, cfg, prior, site);
+    const round = (cfg: ReturnType<typeof config>) => retryDeliveries(cfg, 5, Date.now());
+    const lines = async () => (await deliveryLogs(["hook"])).hook.recent.map((l) => [l.what, l.outcome, l.detail]);
+
+    beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: START }));
+    afterEach(() => void vi.useRealTimers());
+
+    it("sends what waited together, with when each happened, and says so on each one's line", async () => {
+      const cfg = config({ format: "discord" });
+      await down("a", cfg);
+      at(2);
+      await down("b", cfg);
+      await sendNotification(cfg, { title: "Backup finished" }, { at: Date.now(), timeZone: "UTC", timeFormat: "24h", siteTitle: "Home" });
+      // Still failing: one try for them all.
+      at(5);
+      await round(cfg);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(await pendingDeliveries()).toHaveLength(3);
+      // Not before the interval has passed for the three of them.
+      answer(204);
+      at(7);
+      await round(cfg);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      at(10);
+      await round(cfg);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      const [, , one] = embeds();
+      expect(JSON.stringify(one)).toContain("3 updates that couldn't be sent earlier");
+      expect(one.fields).toMatchObject([
+        { name: "Alpha · Service down · 15:00", value: "Alpha is down" },
+        { name: "Beta · Service down · 15:02", value: "Beta is down" },
+        { name: "Notification · 15:02", value: "Backup finished" },
+      ]);
+      expect(await pendingDeliveries()).toEqual([]);
+      expect(await lines()).toEqual([
+        ["Backup finished", "sent", "HTTP 204 on try 2, 8 min late, with 2 others"],
+        ["🔴 Beta is down", "sent", "HTTP 204 on try 2, 8 min late, with 2 others"],
+        ["🔴 Alpha is down", "sent", "HTTP 204 on try 3, 10 min late, with 2 others"],
+      ]);
+    });
+
+    it("sends a single one as itself", async () => {
+      const cfg = config({ format: "discord" });
+      await down("a", cfg);
+      answer(204);
+      at(5);
+      await round(cfg);
+      const [first, again] = embeds();
+      expect(again).toEqual(first);
+      expect(await lines()).toEqual([["🔴 Alpha is down", "sent", "HTTP 204 on try 2, 5 min late"]]);
+    });
+
+    it("sends what was kept for it once a test gets through, dated when that was yesterday", async () => {
+      const cfg = config({ format: "discord" });
+      answer(404);
+      await down("a", cfg);
+      at(12 * 60);
+      await down("b", cfg);
+      answer(204);
+      await sendTestAlert(cfg, "hook", site);
+      at(12 * 60 + 1);
+      await round(cfg);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(embeds().at(-1)!.fields!.map((f) => f.name)).toEqual(["Alpha · Service down · Dec 14, 15:00", "Beta · Service down · 03:00"]);
+      expect(await pendingDeliveries()).toEqual([]);
+    });
+
+    it("is as urgent as the most urgent in it", async () => {
+      for (const rich of [true, false]) {
+        const cfg = config({ format: "ntfy", rich });
+        const priority = () => (fetchMock.mock.calls.at(-1)![1].headers as Record<string, string>).Priority ?? "default";
+        answer(503);
+        await sendNotification(cfg, { title: "One" });
+        await sendNotification(cfg, { title: "Two" });
+        answer(200);
+        await round(cfg);
+        vi.setSystemTime(Date.now() + 5 * MIN);
+        await round(cfg);
+        expect(fetchMock.mock.calls.at(-1)![1].body).toContain("Two");
+        expect(priority()).toBe("default");
+        answer(503);
+        await down(rich ? "a" : "b", cfg);
+        await sendNotification(cfg, { title: "Three" });
+        answer(200);
+        vi.setSystemTime(Date.now() + 5 * MIN);
+        await round(cfg);
+        expect(fetchMock.mock.calls.at(-1)![1].body).toContain("Three");
+        expect(priority()).toBe("high");
+        expect(await pendingDeliveries()).toEqual([]);
+      }
+    });
+
+    it("sends each alone when the summary is refused, so one the channel won't take costs the others nothing", async () => {
+      const cfg = config({ format: "discord" });
+      for (const title of ["One", "Odd event", "Two"]) await sendNotification(cfg, { title });
+      fetchMock.mockClear();
+      fetchMock.mockImplementation(async (_url: string, init: RequestInit) => new Response(null, { status: String(init.body).includes("Odd event") ? 400 : 204 }));
+      at(5);
+      await round(cfg);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(await pendingDeliveries()).toEqual([{ channel: "hook", title: "Odd event", tries: 1, kept: true }]);
+      expect((await lines()).map(([what, outcome]) => [what, outcome])).toEqual([
+        ["Two", "sent"],
+        ["Odd event", "failed"],
+        ["One", "sent"],
+      ]);
+    });
+
+    it("lets go of the good ones when one the server fails on is kept among them", async () => {
+      const cfg = config({ format: "discord" });
+      answer(404);
+      for (const title of ["One", "Odd event", "Two"]) await sendNotification(cfg, { title });
+      fetchMock.mockImplementation(async (_url: string, init: RequestInit) => new Response(null, { status: String(init.body).includes("Odd event") ? 500 : 204 }));
+      for (let i = 1; i <= 12; i++) {
+        at(10 * i);
+        await sendNotification(cfg, { title: `News ${i}` });
+        for (const min of [1, 2, 3]) {
+          at(10 * i + min);
+          await round(cfg);
+        }
+      }
+      expect(await pendingDeliveries()).toEqual([]);
+      const outcome = Object.fromEntries((await lines()).map(([what, how]) => [what, how]));
+      expect(outcome).toMatchObject({ One: "sent", Two: "sent", "Odd event": "dropped" });
+    });
+
+    it("leaves out what its quiet hours hold", async () => {
+      const cfg = config({ format: "discord", quiet: { enabled: true, start: "15:04", end: "16:00", hold: ["outages"] } });
+      await down("a", cfg);
+      await down("b", cfg);
+      await sendNotification(cfg, { title: "One" });
+      await sendNotification(cfg, { title: "Two" });
+      answer(204);
+      at(5);
+      await round(cfg);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(embeds()[1].fields).toMatchObject([{ value: "One" }, { value: "Two" }]);
+      expect((await lines()).filter(([, how]) => how === "held").map(([what]) => what)).toEqual(["🔴 Beta is down", "🔴 Alpha is down"]);
+      resetWebhookDigest();
+    });
+
+    it("still sends a webhook that takes JSON each alert, for the program that reads them", async () => {
+      const cfg = config();
+      await down("a", cfg);
+      await down("b", cfg);
+      answer(200);
+      at(5);
+      await round(cfg);
+      expect(sent().slice(1)).toEqual(["🔴 Alpha is down", "🔴 Beta is down"]);
+    });
+  });
+
   // The review of #875's change, each as it was run.
   describe("what's kept, let go", () => {
     const off = (c: ReturnType<typeof config>) => ({ ...c, channels: c.channels.map((x) => ({ ...x, enabled: false })) });
