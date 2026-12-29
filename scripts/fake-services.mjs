@@ -998,13 +998,14 @@ function truenas(path) {
     return { sda: 36, sdb: 37, sdc: 41, sdd: 38, sde: 47, sdf: 39, sdg: 52, sdh: 44, nvme0n1: 49, nvme1n1: 46 };
   }
   if (path.startsWith("/api/v2.0/disk")) {
+    // A disk is sold by the 1,000: an 8 TB one is 7.3 TiB (#1484).
     return [
-      ...["sda", "sdb", "sdc", "sdd", "sde", "sdf"].map((name) => ({ name, model: "WDC WD80EFPX-68C4ZN0", size: 8 * TB, type: "HDD" })),
-      { name: "sdg", model: "ST12000VN0008-2YS101", size: 12 * TB, type: "HDD" },
-      { name: "sdh", model: "ST12000VN0008-2YS101", size: 12 * TB, type: "HDD" },
-      { name: "nvme0n1", model: "Samsung SSD 990 PRO 2TB", size: 2 * TB, type: "SSD" },
-      { name: "nvme1n1", model: "Samsung SSD 990 PRO 2TB", size: 2 * TB, type: "SSD" },
-      { name: "sdi", model: "Kingston DataTraveler (boot)", size: 64 * GB, type: "SSD" },
+      ...["sda", "sdb", "sdc", "sdd", "sde", "sdf"].map((name) => ({ name, model: "WDC WD80EFPX-68C4ZN0", size: 8e12, type: "HDD" })),
+      { name: "sdg", model: "ST12000VN0008-2YS101", size: 12e12, type: "HDD" },
+      { name: "sdh", model: "ST12000VN0008-2YS101", size: 12e12, type: "HDD" },
+      { name: "nvme0n1", model: "Samsung SSD 990 PRO 2TB", size: 2e12, type: "SSD" },
+      { name: "nvme1n1", model: "Samsung SSD 990 PRO 2TB", size: 2e12, type: "SSD" },
+      { name: "sdi", model: "Kingston DataTraveler (boot)", size: 64e9, type: "SSD" },
     ];
   }
   // The NAS's network (#665): it answers at 192.168.1.10 and on a storage
