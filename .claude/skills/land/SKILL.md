@@ -51,8 +51,10 @@ the steps that get dropped at the end of a long, complex task.
    A change written for one issue can fix another's: search the open issues
    for what yours does, and close that one too, unless someone outside holds
    it (`node scripts/claims.mjs N`), since a keyword would end their claim
-   unannounced. Comment there instead, saying which commit fixes it: the
-   daily run confirms it against a build and closes it (its step 3, #1492).
+   unannounced. Comment there the same day, saying which commit fixes it, so
+   they hear before they've spent more time on it: the daily run confirms it
+   against a build and closes it (its step 3, #1492), and writes to them as
+   that step says.
    **Every commit pushed builds on its own**, as the nightly, a release and a
    later bisect can land on any of them. When a change spans several,
    `node scripts/check-commits.mjs` checks each in a worktree of its own (it
