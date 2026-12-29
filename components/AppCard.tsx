@@ -7,6 +7,7 @@ import { TileMark, useAppMark, useBoardStatusStyle, withIntegration } from "./St
 import { stateCard } from "@/lib/status-style";
 import { useFavorites, useMyDashboard } from "./PrefsProvider";
 import { useCustomize } from "./Customize";
+import { pressAway } from "./handFocus";
 import { useAppLink } from "./useAppLink";
 import { nameLines } from "@/lib/name-lines";
 import type { PublicApp } from "@/lib/widgets/public";
@@ -102,7 +103,7 @@ export default function AppCard({
           onKeyDown={(e) => {
             if ((e.key === "p" || e.key === "P") && !locked && !e.ctrlKey && !e.metaKey && !e.altKey) {
               e.preventDefault();
-              toggleFavorite(app.id);
+              pressAway(e.currentTarget, 'a[aria-keyshortcuts="P"]', () => toggleFavorite(app.id));
             }
           }}
           className={`${nameLines(app.name)} font-semibold text-ink-90 outline-none on-phone:text-sm after:absolute after:inset-0 after:rounded-[var(--surface-radius)] group-hover:text-fg focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-[color:var(--scene-from)]`}
@@ -129,7 +130,7 @@ export default function AppCard({
           // card (#274); in Customize, where pinning is the point, a stop of
           // its own (#707).
           tabIndex={customizing ? 0 : -1}
-          onClick={() => toggleFavorite(app.id)}
+          onClick={(e) => pressAway(e.currentTarget, 'button[aria-label^="Unpin "]', () => toggleFavorite(app.id))}
           aria-pressed={favorited}
           aria-label={favorited ? `Unpin ${app.name}` : `Pin ${app.name} to favorites`}
           title={favorited ? "Unpin" : "Pin to favorites"}

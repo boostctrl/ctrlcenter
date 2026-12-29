@@ -13,6 +13,7 @@ import { CustomizeToggle } from "./widgets/PhoneFavorites";
 import { FOLDS_KEY } from "./areaFolds";
 import { HeldBack } from "./useHeldPage";
 import { StatusProvider } from "./StatusProvider";
+import { newInstance } from "@/lib/schema";
 import type { HomeData } from "@/lib/widgets/data";
 import type { Audience } from "@/lib/schema/audience";
 
@@ -630,6 +631,47 @@ describe("Dashboard's favorites", () => {
       expect(r.textContent).toContain("Jellyfin");
       expect(r.textContent).not.toContain("Plex");
     }
+  });
+});
+
+// The button pressed goes with its app, and took the keyboard's place on the
+// page along: from the top again for each app unpinned.
+describe("Dashboard's favorites, unpinned from the keyboard", () => {
+  const app = (id: string, name: string) => ({ id, name, subtitle: "", url: `https://${id}.lan`, icon: "", onBoards: true, group: "media", tags: [] });
+  // Both screens' lists are in a test's document: `at`, a phone's or a larger one's.
+  const mountAt = (at: 0 | 1) => {
+    window.localStorage.setItem("ctrlcenter:favorites", JSON.stringify(["plex", "jellyfin", "sonarr"]));
+    render(
+      <PrefsProvider defaults={{ timezone: "UTC", latitude: 0, longitude: 0, units: "metric" }} weatherEnabled={false} defaultTheme={DEFAULT_THEME}>
+        <EditModeProvider isAdmin={false}>
+          <CustomizeProvider initial>
+            <Dashboard
+              boardId="home"
+              isHome
+              widgets={[{ id: "favorites", type: "favorites", span: 24, hidden: false }, { id: "apps", type: "apps", span: 24, hidden: false }]}
+              data={{ ...DATA, instances: { apps: newInstance("apps", "apps") }, apps: [app("plex", "Plex"), app("jellyfin", "Jellyfin"), app("sonarr", "Sonarr")] } as unknown as HomeData}
+            />
+          </CustomizeProvider>
+        </EditModeProvider>
+      </PrefsProvider>
+    );
+    return (name: string) => screen.getAllByRole("button", { name: `Unpin ${name}` })[at];
+  };
+
+  it.each([["a phone", 0], ["a larger screen", 1]] as const)("goes to the next one's on %s, then the one before, then Customize", async (_, at) => {
+    window.history.replaceState(null, "", "/?customize=1");
+    const user = userEvent.setup();
+    const unpin = mountAt(at);
+    const press = async (name: string) => {
+      unpin(name).focus();
+      await user.keyboard("{Enter}");
+    };
+    await press("Jellyfin");
+    expect(document.activeElement).toBe(unpin("Sonarr"));
+    await press("Sonarr");
+    expect(document.activeElement).toBe(unpin("Plex"));
+    await press("Plex");
+    expect(document.activeElement).toBe(at === 0 ? screen.getAllByRole("button", { name: "Customize" })[0] : document.querySelector("[data-customize-banner]"));
   });
 });
 

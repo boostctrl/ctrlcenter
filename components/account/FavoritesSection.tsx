@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { pressAway } from "@/components/handFocus";
 import { useFavorites, useMyDashboard } from "@/components/PrefsProvider";
 import Icon from "@/components/Icon";
 import { buttonClasses } from "@/lib/buttons";
@@ -10,6 +11,8 @@ export type AccountApp = { id: string; name: string; subtitle: string; icon: str
 
 export const ICON_BUTTON =
   "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-fg/10 text-ink-70 transition-colors hover:bg-fg/10 hover:text-fg disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:h-11 pointer-coarse:w-11";
+
+const ADD = "add-favorite";
 
 export function Glyph({ d }: { d: string }) {
   return (
@@ -75,7 +78,7 @@ export default function FavoritesSection({ apps, label = "Favorites" }: { apps: 
                   >
                     <Glyph d="M12 5v14M19 12l-7 7-7-7" />
                   </button>
-                  <button type="button" aria-label={`Unpin ${app.name}`} onClick={() => toggleFavorite(id)} className={ICON_BUTTON}>
+                  <button type="button" aria-label={`Unpin ${app.name}`} onClick={(e) => pressAway(e.currentTarget, 'button[aria-label^="Unpin "]', () => toggleFavorite(id), () => document.getElementById(ADD))} className={ICON_BUTTON}>
                     <Glyph d="M18 6 6 18M6 6l12 12" />
                   </button>
                 </li>
@@ -96,6 +99,7 @@ export default function FavoritesSection({ apps, label = "Favorites" }: { apps: 
             }}
           >
             <select
+              id={ADD}
               aria-label="App to add to your favorites"
               value={adding}
               onChange={(e) => setAdding(e.target.value)}

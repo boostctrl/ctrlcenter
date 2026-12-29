@@ -6,6 +6,7 @@ import { useFavorites } from "../PrefsProvider";
 import { PinStar } from "../PinStar";
 import { useEditMode } from "../EditMode";
 import { useInSection } from "../SectionTitle";
+import { pressAway } from "../handFocus";
 import { useAppLink } from "../useAppLink";
 import { nameLines } from "@/lib/name-lines";
 import type { PublicApp } from "@/lib/widgets/public";
@@ -42,7 +43,10 @@ export default function PhoneFavorites({ apps, showTitle }: { apps: PublicApp[];
               {on && (
                 <button
                   type="button"
-                  onClick={() => toggleFavorite(app.id)}
+                  onClick={(e) => {
+                    const section = e.currentTarget.closest(".phone-favorites");
+                    pressAway(e.currentTarget, 'button[aria-label^="Unpin "]', () => toggleFavorite(app.id), () => section?.querySelector<HTMLElement>("button"));
+                  }}
                   aria-pressed
                   aria-label={`Unpin ${app.name}`}
                   title="Unpin"
