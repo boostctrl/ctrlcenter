@@ -12,6 +12,13 @@ here.
 
 ## [Unreleased]
 
+This week is about who sees what, and seeing at a glance what needs you.
+*Permissions* says what visitors, members and each group get to see. A new card
+lists whatever is down or worth a look, an app's card can show its service's
+figures, and Home Assistant's sensors go on a board. An app can be checked at an
+address of its own, Proxmox VE can tell you when a day passes with no backup,
+and Sonarr and Radarr when a download gets stuck.
+
 Before going back to 3.9 from here, see
 [Upgrading](https://boostctrl.github.io/ctrlcenter/start/upgrading/#going-back):
 what you changed under Permissions doesn't carry back.
