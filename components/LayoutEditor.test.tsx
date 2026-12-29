@@ -397,6 +397,49 @@ describe("WidgetFrame", () => {
       expect(others(rect(600, 180, 400, 100)).style.top).toBe("");
     });
 
+    // #1250: after Undo they were behind it, with a card taller than what the
+    // bar leaves of the screen.
+    it("over the card's top where it would be under the editor's bar", () => {
+      const placed = (card: DOMRect, foot: number) => {
+        const own = rect(20, card.bottom + 12, 500, 60);
+        const bar = at({ "[role=toolbar]": own, "[data-editor-bar]": rect(0, foot, 700, 52), "[data-widget-id]": card }, (f) => (
+          <>
+            {f}
+            <div data-editor-bar />
+          </>
+        ));
+        const was = [bar.style.top, bar.dataset.below];
+        cleanup();
+        return was;
+      };
+      // 8px from the screen's top, whichever way the card is past it.
+      expect(placed(rect(20, 40, 600, 620), 700)[0]).toBe("-32px");
+      expect(placed(rect(20, -200, 600, 860), 700)[0]).toBe("208px");
+      // Below the card, with room there.
+      expect(placed(rect(20, 40, 600, 300), 700)).toEqual(["", "true"]);
+    });
+
+    // #1250: measured where it had been held, it reached past the screen, which
+    // widened the page and lost a tablet the tap on Undo.
+    it("is measured off the page, which it can't widen", () => {
+      const held: string[] = [];
+      const bar = at({ "[data-widget-id]": rect(550, 300, 400, 100) }, (f) => f);
+      bar.getBoundingClientRect = () => {
+        if (bar.style.position !== "fixed") held.push(bar.style.left);
+        return rect(400, 236, 500, 40);
+      };
+      fireEvent.pointerDown(within(bar).getByRole("button", { name: "Half" }));
+      fireEvent(window, new Event("resize"));
+      expect([bar.style.position, bar.style.left]).toEqual(["fixed", "400px"]);
+      held.length = 0;
+      fireEvent.pointerDown(document.body);
+      expect(bar.style.position).toBe("");
+      // Asked where it is only once it's at its place there.
+      expect(held.length).toBeGreaterThan(0);
+      expect(new Set(held)).toEqual(new Set([bar.style.left]));
+      expect(550 + parseFloat(bar.style.left) + 500).toBeLessThanOrEqual(1024);
+    });
+
     // #1313: over the picture of a phone it covered the cards under it.
     it("beside the picture of a phone where there's room", () => {
       const beside = (left: number) => at({ "[role=toolbar]": rect(0, 0, 250, 80), "[data-phone-outline]": rect(left, 100, 390, 900), "[data-widget-id]": rect(left + 24, 300, 342, 100) }, (f) => <div data-phone-outline>{f}</div>);

@@ -1132,6 +1132,9 @@ export const toggleBtn = `${toolBtn} aria-pressed:border-fg/40 aria-pressed:bg-f
 // less, and each would have a row of its own.
 const MIN_BESIDE = 176;
 
+// The toolbar below before it's placed: out of the page, which it can't widen.
+const UNPLACED = { position: "fixed", left: "0", top: "0", bottom: "auto", margin: "0" } as const;
+
 // The selected card's toolbar. On large screens it floats over the page just
 // above the card — below it when there's no room above, and in the first row
 // of a section, whose own bar is there (#829) — and lines up with
@@ -1180,19 +1183,21 @@ function FrameToolbar({
       Object.assign(bar.style, { position: "fixed", left: `${Math.max(8, Math.min(left, window.innerWidth - 8 - b.width))}px`, top: `${top}px`, bottom: "auto", margin: "0" });
       return;
     }
-    Object.assign(bar.style, { position: "", top: "", bottom: "", margin: "", maxWidth: "" });
-    bar.dataset.beside = "false";
+    // Measured off the page: from where it was, or at the card's left, it could
+    // reach past the screen, which made the page wider for a moment, and a
+    // tablet lost the tap that did it (#1250).
+    Object.assign(bar.style, UNPLACED, { maxWidth: "" });
+    const put = (at: Partial<CSSStyleDeclaration>) => Object.assign(bar.style, { position: "", top: "", bottom: "", margin: "" }, at);
     const b = bar.getBoundingClientRect();
     const f = frame.getBoundingClientRect();
     const panel = document.querySelector("[data-widget-panel]");
     const foot = document.querySelector("[data-editor-bar]")?.getBoundingClientRect().top ?? window.innerHeight;
     const phone = frame.closest("[data-phone-outline]")?.getBoundingClientRect();
     if (phone && phone.left - 20 >= MIN_BESIDE) {
-      bar.dataset.beside = "true";
       bar.style.maxWidth = `${phone.left - 20}px`;
       const own = bar.getBoundingClientRect();
       const at = Math.max(8, Math.min(f.top, foot - 12 - own.height));
-      Object.assign(bar.style, { left: `${phone.left - 12 - own.width - f.left}px`, top: `${at - f.top}px`, bottom: "auto", margin: "0" });
+      put({ left: `${phone.left - 12 - own.width - f.left}px`, top: `${at - f.top}px`, bottom: "auto", margin: "0" });
       return;
     }
     // By the card's right edge where it would run off the right, and never
@@ -1205,7 +1210,7 @@ function FrameToolbar({
     const room = bar.querySelector("[data-fill-row]") ? 0 : 5 * parseFloat(getComputedStyle(document.documentElement).fontSize || "16");
     const left = f.left > most ? f.right - b.width : f.left;
     const x = Math.max(8, Math.min(left, most - room));
-    bar.style.left = `${x - f.left}px`;
+    put({ left: `${x - f.left}px` });
     const top = f.top - b.height - 24;
     // What a card of the first row has above it: its section's bar, or the
     // board's switch to the phone's view, which the controls had covered.
@@ -1217,6 +1222,13 @@ function FrameToolbar({
     const over = header !== undefined && top < header.bottom;
     bar.dataset.below = top < 0 || (over && fits) ? "true" : "false";
     if (over && !fits && header.top - b.height - 12 >= 0) bar.style.marginBottom = `${f.top - header.top + 12}px`;
+    // Neither has room for it, by a card taller than the screen leaves: over
+    // the card's top, not under the editor's bar (#1250).
+    const own = bar.getBoundingClientRect();
+    if (f.top < foot && own.bottom > foot - 4) {
+      put({ left: `${x - f.left}px`, top: `${8 - f.top}px`, bottom: "auto", margin: "0" });
+      return;
+    }
     // Clear of the others selected, their tags and the section's own bar.
     const others = [...document.querySelectorAll<HTMLElement>("[data-selected]")].filter((el) => el !== frame).map((el) => el.getBoundingClientRect());
     if (others.length === 0) return;
@@ -1225,18 +1237,28 @@ function FrameToolbar({
     if (clear(bar.getBoundingClientRect().top)) return;
     const all = [f, ...others];
     const to = [top, f.bottom + 12, Math.min(...all.map((o) => o.top)) - b.height - 24, Math.max(...all.map((o) => o.bottom)) + 12].find((y) => y >= 8 && y + b.height <= foot - 8 && clear(y));
-    if (to !== undefined) Object.assign(bar.style, { top: `${to - f.top}px`, bottom: "auto", margin: "0" });
+    if (to !== undefined) put({ left: `${x - f.left}px`, top: `${to - f.top}px`, bottom: "auto", margin: "0" });
   };
   useLayoutEffect(place);
   // Beside the picture of a phone it goes by where that is, which the window's
-  // width decides, with nothing here drawn again.
+  // width decides, with nothing here drawn again. And by how much of its card
+  // is in sight, once a scroll has come to rest: Undo and a new size bring the
+  // card into sight, which left its controls under the editor's bar (#1250).
   useEffect(() => {
     const again = () => place();
+    let rest: number | undefined;
+    const scrolled = () => {
+      window.clearTimeout(rest);
+      rest = window.setTimeout(again, 120);
+    };
     window.addEventListener("resize", again);
     window.addEventListener(BOARD_SHIFTED, again);
+    window.addEventListener("scroll", scrolled, { passive: true });
     return () => {
+      window.clearTimeout(rest);
       window.removeEventListener("resize", again);
       window.removeEventListener(BOARD_SHIFTED, again);
+      window.removeEventListener("scroll", scrolled);
     };
   });
   const hold = () => {
@@ -1274,6 +1296,7 @@ function FrameToolbar({
       onPointerDown={hold}
       role="toolbar"
       aria-label={`${label} controls`}
+      style={docked ? undefined : UNPLACED}
       className={
         docked
           ? "flex flex-col gap-1.5 text-xs text-ink-60"
