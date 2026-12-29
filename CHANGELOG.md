@@ -67,6 +67,7 @@ what you changed under Permissions doesn't carry back.
 - **The icon picker counts CtrlCenter's own icon** (#1401). Found alone, it had "Showing 0 of 0" under it.
 - **An admin other than the first can sign back in where their session ended** (#1403): the first admin's password was the one checked. And a mistyped two-factor code says so, not that your session ended.
 - **Losing access is said, not left to be found** (#1403): a start board with nothing left on it for its member gives way to the site's first, an admin made a member while editing is told so, and the security log names the change.
+- **An Emby stream that has stopped isn't counted as transcoding** or paused, on its card, the deck and the Streams page.
 - **The status feed's links open from anywhere** (#1399, #1386): they used the server's own address, which a feed reader elsewhere can't reach. Its times are in your site's time zone. The Status page now shows the address to add to your reader.
 - **Escape ends Customize** (#1215), as Done does, and Tab skips what's in a card you've hidden, stopping only at its Show.
 - **Setup can be gone back to** (#1400): the Overview offers it after *Skip setup*. A finished step still says so after a reload, an app called CtrlCenter gets its icon, and a wrong two-factor code is selected for the next to replace.

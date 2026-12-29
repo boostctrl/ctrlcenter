@@ -119,8 +119,10 @@ export function passes(test: Test, value: unknown): boolean {
   let v = value;
   if (test.sub) {
     const found = readPath(value, test.sub);
-    // Without the path, only "isn't" holds.
-    if (found.length === 0) return test.kind === "compare" && test.query.op === "!=";
+    // Without the path, only "isn't" holds, and not of null, which nothing
+    // there is as good as: an Emby session with nothing playing has no
+    // NowPlayingItem at all, and was counted as if it had one.
+    if (found.length === 0) return test.kind === "compare" && test.query.op === "!=" && test.query.value !== null;
     v = found[0];
   }
   if (test.kind === "mask") {

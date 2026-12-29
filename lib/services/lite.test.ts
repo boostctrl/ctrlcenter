@@ -706,6 +706,16 @@ describe("tests on values", () => {
     expect([{ archived: true }, { archived: false }, {}].filter((v) => passes(kept, v))).toHaveLength(2);
   });
 
+  // A stream that had stopped, its last play method still said, was counted
+  // as transcoding.
+  it("take what isn't there for null, and for nothing else", () => {
+    const playing = parseTest(".item != null");
+    const other = parseTest(".item != 3");
+    if ("error" in playing || "error" in other) throw new Error("parse");
+    expect([{ item: {} }, { item: null }, {}].map((v) => passes(playing, v))).toEqual([true, false, false]);
+    expect(passes(other, {})).toBe(true);
+  });
+
   // #1081: Lidarr's checks that stop its downloads, by their source.
   it("read one of several values, exactly", () => {
     const source = parseTest('.source in ["IndexerRssCheck", "DownloadClientCheck", 3]');
