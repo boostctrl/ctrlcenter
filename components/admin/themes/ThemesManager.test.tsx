@@ -888,6 +888,10 @@ describe("Themes: adding and the rest (#587)", () => {
 
     // A new one is still the draft, to add once it can be.
     await user.click(screen.getByRole("button", { name: "New theme" }));
+    // Not before it has a name (#1393).
+    await user.click(within(editorOf("New theme")).getByRole("button", { name: "Add theme" }));
+    within(editorOf("New theme")).getByText(/It needs a name\./);
+    await user.type(within(editorOf("New theme")).getByRole("textbox", { name: "Name" }), "Harbour");
     await user.click(within(editorOf("New theme")).getByRole("button", { name: "Add theme" }));
     await waitFor(() => expect(tiles()).toEqual(shipped.map((r) => r.pack.name)));
     editorOf("New theme");
@@ -926,13 +930,14 @@ describe("Themes: adding and the rest (#587)", () => {
 
     await user.click(screen.getByRole("button", { name: "New theme" }));
     const add = () => user.click(within(editorOf("New theme")).getByRole("button", { name: "Add theme" }));
+    await user.type(within(editorOf("New theme")).getByRole("textbox", { name: "Name" }), "Harbour");
     vi.mocked(fetch).mockImplementationOnce(lostAnswer);
     await add();
-    await waitFor(() => expect(named("Untitled theme")).toEqual(["Untitled theme"]));
-    await waitFor(() => expect(tiles()).not.toContain("Untitled theme"));
+    await waitFor(() => expect(named("Harbour")).toEqual(["Harbour"]));
+    await waitFor(() => expect(tiles()).not.toContain("Harbour"));
     await add();
     await screen.findByText("Theme added");
-    expect(named("Untitled theme")).toEqual(["Untitled theme"]);
+    expect(named("Harbour")).toEqual(["Harbour"]);
   });
 
   // #1346: the whole gallery went with every edit, as this page had it.

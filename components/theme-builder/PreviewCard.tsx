@@ -66,8 +66,10 @@ export function PreviewCard({ mode, textSize, icons, tones }: { mode: Mode; text
         <span className="shrink-0 text-sm font-semibold text-ink-80 tabular-nums">99.98%</span>
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <span className={`${buttonClasses("primary", "sm")} pointer-events-none`}>Save</span>
-        <span className={`${buttonClasses("ghost", "sm")} pointer-events-none`}>Cancel</span>
+        {/* Named for what they are: as Save and Cancel, above an editor's
+            own, they were pressed (#1393). */}
+        <span className={`${buttonClasses("primary", "sm")} pointer-events-none`}>Main button</span>
+        <span className={`${buttonClasses("ghost", "sm")} pointer-events-none`}>Other</span>
       </div>
       <p className="mt-2 text-xs leading-snug">
         <span className="text-ink-90">Primary text, </span>

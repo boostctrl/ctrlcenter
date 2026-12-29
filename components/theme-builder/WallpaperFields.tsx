@@ -72,6 +72,22 @@ export function WallpaperFields({
     }
   }, [outside]);
 
+  // One whose picture can't be fetched shows nothing, and nothing said so
+  // (#1393): a wrong address, a site that's gone, one that isn't an image.
+  // Asked for as the page itself asks for it.
+  const [dead, setDead] = useState<string | null>(null);
+  useEffect(() => {
+    if (!outside) return;
+    const picture = new Image();
+    picture.onload = () => setDead(null);
+    picture.onerror = () => setDead(outside);
+    picture.src = outside;
+    return () => {
+      picture.onload = picture.onerror = null;
+    };
+  }, [outside]);
+  const notLoading = !!outside && dead === outside;
+
   const wp: Wallpaper = value ?? { src: "", blur: 0, dim: 0, fit: "cover" };
   const commitSrc = () => {
     const next = onThisSite(src.trim());
@@ -137,7 +153,7 @@ export function WallpaperFields({
   const bundled = BUNDLED_BACKGROUNDS.find((b) => b.src === value?.src);
   const srcId = `${idPrefix}-src`;
   return (
-    <div className={compact ? "space-y-2" : "grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2"}>
+    <div className={compact ? "space-y-2" : "grid grid-cols-1 gap-x-6 gap-y-3 @[28rem]:grid-cols-2"}>
       {/* None and the bundled backgrounds (#348): patterns shipped with the
           app, so a wallpaper needs no address or upload. The row is sized by
           its own width, not the viewport: the tile's name is its only
@@ -145,7 +161,7 @@ export function WallpaperFields({
           42rem for the names to fit, three across about 18rem, so inside a
           narrower box — a pack card in the Themes tab — the six wrap as two
           rows of three (or three of two) instead of truncating. */}
-      <div className={`@container ${compact ? "space-y-1" : "space-y-1 sm:col-span-2"}`}>
+      <div className={`@container ${compact ? "space-y-1" : "space-y-1 @[28rem]:col-span-2"}`}>
         <span id={`${idPrefix}-bundled`} className={`block ${labelClass}`}>
           Pattern
         </span>
@@ -182,7 +198,7 @@ export function WallpaperFields({
           ))}
         </OptionGrid>
       </div>
-      <div className={compact ? "space-y-1" : "space-y-1 sm:col-span-2"}>
+      <div className={compact ? "space-y-1" : "space-y-1 @[28rem]:col-span-2"}>
         <label htmlFor={srcId} className={labelClass}>
           Your own image
         </label>
@@ -207,7 +223,7 @@ export function WallpaperFields({
             // (whenFree.ts).
             data-text-kept={src.trim() !== ownSrc(value) ? "false" : undefined}
             aria-invalid={srcError ? true : undefined}
-            aria-describedby={srcError ? `${srcId}-error` : `${srcId}-desc`}
+            aria-describedby={srcError ? `${srcId}-error` : notLoading ? `${srcId}-dead` : `${srcId}-desc`}
             className="accent-focus min-w-0 flex-1 rounded-lg border border-fg/10 bg-fg/5 px-2.5 py-1.5 text-xs text-fg outline-none transition-colors placeholder:text-ink-40"
           />
           {canUpload && (
@@ -243,6 +259,10 @@ export function WallpaperFields({
         ) : uploadError ? (
           <p role="alert" className="text-[10px] text-status-down">
             {uploadError}
+          </p>
+        ) : notLoading ? (
+          <p id={`${srcId}-dead`} role="alert" className="text-xs text-status-warning-text">
+            No picture loads from that address, so there&apos;s none behind the page. Check it, or that the site is up.
           </p>
         ) : (
           !compact && (
@@ -294,7 +314,7 @@ export function WallpaperFields({
               <p className="text-[10px] text-ink-40">Fades the image toward the page color so cards stay readable.</p>
             )}
           </div>
-          <div className={compact ? "space-y-1" : "space-y-1 sm:col-span-2"}>
+          <div className={compact ? "space-y-1" : "space-y-1 @[28rem]:col-span-2"}>
             <span id={`${idPrefix}-fit`} className={`block ${labelClass}`}>
               Fit
             </span>

@@ -21,6 +21,9 @@ type ConfirmOptions = {
   // A choice that goes with it, off until it's ticked; `set` hears of it, and
   // `message` is what's asked instead while it's on.
   also?: { label: string; message?: string; set: (on: boolean) => void };
+  // A third answer, between Cancel and yes, such as saving what yes lets go
+  // (#1393): `choose` hears of it, and the question resolves false.
+  instead?: { label: string; choose: () => void };
 };
 
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
@@ -148,7 +151,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                   {pending.also.label}
                 </label>
               )}
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <Button
                   ref={cancelRef}
                   variant="ghost"
@@ -157,6 +160,18 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 >
                   Cancel
                 </Button>
+                {pending.instead && (
+                  <Button
+                    variant="primary"
+                    type="button"
+                    onClick={() => {
+                      pending.instead?.choose();
+                      settle(false);
+                    }}
+                  >
+                    {pending.instead.label}
+                  </Button>
+                )}
                 <Button
                   ref={acceptRef}
                   variant={pending.danger ? "danger" : "primary"}

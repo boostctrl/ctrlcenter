@@ -75,7 +75,7 @@ export function PaletteTiles({
             </span>
             <span className="text-xs text-ink-40 md:text-[length:calc(11px*var(--text-grow))]">{words?.[row.id] ?? row.description}</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 @[16rem]:grid-cols-3 @[30rem]:grid-cols-5 @[44rem]:grid-cols-7">
+          <div className="grid grid-cols-2 gap-2 @[16rem]:grid-cols-3 @[24rem]:grid-cols-4 @[30rem]:grid-cols-5 @[44rem]:grid-cols-7">
             {row.palettes.map((t) => (
               <OptionCard key={t.name} onClick={() => onPick(t)} selected={selected(t)} name={t.name} title={t.name}>
                 <PaletteSwatch look={look(t)} />

@@ -4,7 +4,7 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "re
 import { useRouter } from "next/navigation";
 import { DENSITIES, isRenewed, newParts, packBefore, packDesign, packKey, packScene, roleBefore, uniquePackName, type ThemePack, type VisitorTheming } from "@/lib/theme";
 import type { SiteThemeTile } from "@/lib/site-theme";
-import { THEME_NAME_MAX, type CustomTheme, type Promote } from "@/lib/prefs";
+import { THEME_NAME_MAX, themeName, type CustomTheme, type Promote } from "@/lib/prefs";
 import { ACCOUNT_MARK_KEY } from "@/lib/account-prefs-keys";
 import { buttonClasses } from "@/lib/buttons";
 import { DESIGN_NAMES } from "./theme-builder/constants";
@@ -31,8 +31,15 @@ import type { Mode } from "./prefs/themeApply";
 // `own` is the look on screen when no theme holds it (#760), and `new` a
 // theme started from the blank one, by the name it's offered (#1390), with
 // what each look had on before, kept whole, and what that's called: closed
-// unsaved, it goes back to that.
-type Open = { kind: "pack"; key: string } | { kind: "saved"; id: string } | { kind: "own" } | { kind: "new"; name: string; kept: KeptLook; was: Record<Mode, string> };
+// unsaved, it goes back to that. `typed`: the name it's been given since, and
+// `own` the looks that were no theme's before it, which go once it's saved.
+// `above`: one of yours that was a new one when its editor was opened, which
+// stays where it is (#1393): it went to its tile, 1,000px down the page.
+type Open =
+  | { kind: "pack"; key: string }
+  | { kind: "saved"; id: string; above?: boolean }
+  | { kind: "own" }
+  | { kind: "new"; name: string; typed?: string; kept: KeptLook; was: Record<Mode, string>; own?: Mode[] };
 const tileKey = (o: Open) => (o.kind === "pack" ? `pack:${o.key}` : o.kind === "saved" ? `saved:${o.id}` : o.kind);
 
 // A new theme being made (#1390), kept in this browser while its editor is
@@ -212,26 +219,50 @@ export default function ThemeBuilder({
   // A new theme closed unsaved is let go (#1390), and each look that has it
   // on goes back to what it had on before, or to the site's where that was a
   // theme of yours that's been deleted since. Asked first where what was made
-  // of it would be lost, as it is before another theme replaces it: not as it
-  // started. True once it's closed.
-  const dropNew = async (): Promise<boolean> => {
+  // of it would be lost: not as it started. It can be saved there and then
+  // (#1393): Save was at the far end of its editor. True once it's closed.
+  //
+  // `next`: another theme, pressed while it's open, and the looks it goes on.
+  // The other look goes back all the same, where it stayed the blank one's.
+  const dropNew = async (next?: { name: string; on: readonly Mode[] }): Promise<boolean> => {
     if (open?.kind !== "new") return true;
     const modes = BOTH.filter(d.isNew);
     const gone = (mode: Mode) => d.goneSince(open.kept, mode)?.name;
     const back = (mode: Mode) => (gone(mode) ? `the site's look, as ${gone(mode)} has been deleted since` : open.was[mode]);
-    const [first, second] = modes;
+    const [first, second] = modes.filter((m) => !next?.on.includes(m));
+    const goesOn = next ? ` ${next.name} goes on ${next.on.length === 2 ? "in dark and light" : `in ${next.on[0]}`}.` : "";
     const to = !first ? "" : !second || back(first) === back(second) ? ` Your ${second ? "" : `${first} `}look goes back to ${back(first)}.` : ` Your dark look goes back to ${back("dark")}, and your light look to ${back("light")}.`;
-    const asked = d.wouldLose(modes) !== null || modes.some(d.changedNew);
-    if (
-      asked &&
-      !(await d.confirm({
-        title: "Discard the new theme?",
-        message: `It isn't saved as a theme, so it can't be recovered once it's gone.${to}`,
-        confirmLabel: "Discard it",
+    // What was on before it, where that was no theme's, and won't be back.
+    const before = (open.own ?? []).filter((m) => next?.on.includes(m) && d.isNew(m));
+    const changed = modes.some(d.changedNew);
+    const asked = changed || before.length > 0;
+    let save = false;
+    if (asked) {
+      const ok = await d.confirm({
+        title: changed ? "Discard the new theme?" : `Use ${next!.name}?`,
+        message: [
+          changed && "It isn't saved as a theme, so it can't be recovered once it's gone.",
+          before.length > 0 && `The ${before.length === 2 ? "look" : `${before[0]} look`} you had before the new theme isn't saved as one, so it goes too.`,
+          `${goesOn}${to}`.trim(),
+        ]
+          .filter(Boolean)
+          .join(" "),
+        confirmLabel: changed ? "Discard it" : "Use it",
         danger: true,
-      }))
-    )
-      return false;
+        ...(changed ? { instead: { label: "Save it", choose: () => (save = true) } } : {}),
+      });
+      if (!ok && !save) return false;
+    }
+    if (save) {
+      const kept = d.saveNamedTheme(uniquePackName(themeName(open.typed ?? "") || open.name, customThemes.map((t) => t.name), THEME_NAME_MAX));
+      if (!kept) {
+        d.say("Couldn't save it: your browser is blocking storage (private mode, or full).", true);
+        return false;
+      }
+      close();
+      d.say(`Saved “${kept.name}” as one of your themes.`);
+      return true;
+    }
     d.dropNew(open.kept);
     close();
     // Where nothing was asked, what's gone is said.
@@ -241,15 +272,26 @@ export default function ThemeBuilder({
       d.say(`${names.map((n) => `“${n}”`).join(" and ")} ${names.length === 1 ? "has" : "have"} been deleted since you started the new theme, so your ${lost.length === 1 ? `${lost[0]} look is` : "looks are"} the site's.`);
     return true;
   };
-  // New theme (#1390): the blank one on both looks, asked first as for one
-  // of yours, and its editor where your themes are, on its Colors. Pressed
-  // again, it's closed as from inside.
+  // New theme (#1390): the blank one on both looks, and its editor above the
+  // themes, on its Colors. Over a look that's no theme's it says first what
+  // becomes of that (#1393: it said it couldn't be recovered, and closing the
+  // new one had it back). Pressed again, it's closed as from inside.
   const startNew = async () => {
     if (open?.kind === "new") return void dropNew();
     const name = uniquePackName("My theme", customThemes.map((t) => t.name), THEME_NAME_MAX);
-    if (!(await askFirst("a new theme", true, "", "", { title: "Start a new theme?", confirmLabel: "Start it" }))) return;
+    const risk = d.wouldLose(BOTH);
+    const it = risk && risk.lost.length === 2 && !risk.one ? "them" : "it";
+    if (
+      risk &&
+      !(await d.confirm({
+        title: "Start a new theme?",
+        message: `${risk.is} Close the new theme without saving it and you have ${it} back. Once it's saved, or another theme is on, ${it === "it" ? "it's" : "they're"} gone. ${toKeep(risk)}`,
+        confirmLabel: "Start it",
+      }))
+    )
+      return;
     const was = { dark: wornName(d, "dark"), light: wornName(d, "light") };
-    setOpen({ kind: "new", name, kept: d.startNew(), was });
+    setOpen({ kind: "new", name, kept: d.startNew(), was, own: risk?.lost ?? [] });
     setJustSaved(null);
     setTab("colors");
     toEditor();
@@ -270,8 +312,11 @@ export default function ThemeBuilder({
         ? open.kind === "saved" && open.id === o.id
         : open.kind === o.kind);
 
-  // Once where it's the same in both (#1353): a long name was there twice.
-  const [inDark, inLight] = [wornName(d, "dark"), wornName(d, "light")];
+  // Once where it's the same in both (#1353): a long name was there twice. A
+  // new theme goes by its name here too (#1393), not "your own look".
+  const madeName = open?.kind === "new" ? themeName(open.typed ?? "") || open.name : null;
+  const inLook = (mode: Mode) => (madeName && d.isNew(mode) ? `${madeName}, not saved yet` : wornName(d, mode));
+  const [inDark, inLight] = [inLook("dark"), inLook("light")];
   const names = inDark === inLight ? `Dark and light: ${inDark}` : `Dark: ${inDark} · Light: ${inLight}`;
   // A name 3.8.0 cut ends the sentence with its own "…".
   const line = names.endsWith("…") ? names : `${names}.`;
@@ -280,13 +325,18 @@ export default function ThemeBuilder({
   // into or go back to; else, a look of your own that came from none, that
   // look itself (#760), to save as a theme. The site's look is one too where
   // the admin made it, so nobody's left without Edit (#1285).
+  // How to keep looks that would go.
+  const toKeep = ({ lost, one }: { lost: readonly Mode[]; one: boolean }): string => {
+    const over = lost.includes(editMode) ? "" : `switch to ${lost[0] === "dark" ? "Dark" : "Light"}, `;
+    return `To keep ${one ? "it" : "them"}, close this, ${over}then ${open ? "save" : "press Edit and save"} ${one ? "it" : "them"} as a theme.`;
+  };
   const nameOf = (o: Open) =>
     o.kind === "pack"
       ? packs.find((p) => packKey(p) === o.key)?.name
       : o.kind === "saved"
         ? customThemes.find((t) => t.id === o.id)?.name
         : o.kind === "new"
-          ? o.name
+          ? (madeName ?? o.name)
           : lookName(d, editMode);
   const wearing = d.worn(editMode);
   const from = d.base(editMode);
@@ -313,21 +363,23 @@ export default function ThemeBuilder({
   const worn: { open: Open; name: string } | null =
     open && openName ? { open, name: openName } : d.hydrated || on.kind !== "own" ? { open: on, name: nameOf(on) ?? lookName(d, editMode) } : null;
 
-  // The look saved as one of yours: the editor follows it there. A new one's
-  // tile is gone to, as it's new on the page (#1390).
+  // The look saved as one of yours: the editor follows it there, but for a
+  // new one's, which stays where it is.
   const saved = (t: CustomTheme, says = "Saved as one of your themes") => {
-    setOpen({ kind: "saved", id: t.id });
+    setOpen({ kind: "saved", id: t.id, ...(open?.kind === "new" || (open?.kind === "saved" && open.above) ? { above: true } : {}) });
     setJustSaved({ id: t.id, says });
-    if (open?.kind === "new") focusWhereLost(() => toTile(`saved:${t.id}`));
-    else toEditor();
+    toEditor();
   };
+  // Your own look's editor, a new theme's, and that one's once it's saved,
+  // are above the themes.
+  const above = open !== null && (open.kind === "own" || open.kind === "new" || (open.kind === "saved" && !!open.above));
   const editorFor = (o: Open) => {
     if (packsOnly) return null;
-    const editor = (of: { pack?: ThemePack; theme?: CustomTheme; fresh?: string }) => (
-      <ThemeEditor id={editorId} d={d} {...of} promote={promote} tab={tab} onTab={setTab} justSaved={of.theme && of.theme.id === justSaved?.id ? justSaved.says : undefined} onClose={() => void leave()} onSaved={saved} />
+    const editor = (of: { pack?: ThemePack; theme?: CustomTheme; fresh?: { offered: string; typed?: string; onType: (typed: string) => void } }) => (
+      <ThemeEditor key={tileKey(o)} id={editorId} d={d} {...of} promote={promote} tab={tab} onTab={setTab} justSaved={of.theme && of.theme.id === justSaved?.id ? justSaved.says : undefined} onClose={() => void leave()} onSaved={saved} />
     );
     if (o.kind === "own") return editor({});
-    if (o.kind === "new") return editor({ fresh: o.name });
+    if (o.kind === "new") return editor({ fresh: { offered: o.name, typed: o.typed, onType: (typed) => setOpen((now) => (now?.kind === "new" ? { ...now, typed } : now)) } });
     if (o.kind === "pack") {
       const pack = packs.find((p) => packKey(p) === o.key);
       return pack ? editor({ pack }) : null;
@@ -346,7 +398,12 @@ export default function ThemeBuilder({
     // Over changes made to it as it was before an update, it's more than those
     // that go: it comes with the update's cards (#1371).
     const newer = o.kind === "pack" && from?.before && packKey(from.pack!) === o.key ? ` ${from.pack!.name} now comes with ${newParts(from.pack!)}.` : "";
-    if (!(await askFirst(nameOf(o) ?? "this theme", bothLooks || o.kind === "saved", "", newer))) return;
+    const both = bothLooks || o.kind === "saved";
+    // Over a new theme, that's let go first (#1393): it was replaced with
+    // nothing asked where only a palette had been picked for it.
+    if (open?.kind === "new") {
+      if (!(await dropNew({ name: nameOf(o) ?? "This theme", on: both ? BOTH : [editMode] }))) return;
+    } else if (!(await askFirst(nameOf(o) ?? "this theme", both, "", newer))) return;
     const tile = tileOf(tileKey(o));
     if (tile) holdInPlace(tile);
     apply();
@@ -361,17 +418,11 @@ export default function ThemeBuilder({
   // (#1197): each was lost without a word. `note`: something else to say
   // first, which is asked about by itself too. `also`: what's only said where
   // there's a question.
-  // `ask`: the question's title and its yes, where it isn't a theme put on.
-  const askFirst = async (name: string, both: boolean, note = "", also = "", ask = { title: `Use ${name}?`, confirmLabel: "Use it" }): Promise<boolean> => {
+  const askFirst = async (name: string, both: boolean, note = "", also = ""): Promise<boolean> => {
+    const ask = { title: `Use ${name}?`, confirmLabel: "Use it" };
     const risk = d.wouldLose(both ? BOTH : [editMode]);
     if (!risk) return !note || d.confirm({ ...ask, message: note.trim() });
-    const { lost, one, says } = risk;
-    const over = lost.includes(editMode) ? "" : `switch to ${lost[0] === "dark" ? "Dark" : "Light"}, `;
-    return d.confirm({
-      ...ask,
-      message: says + (packsOnly ? "" : ` To keep ${one ? "it" : "them"}, close this, ${over}then ${open ? "save" : "press Edit and save"} ${one ? "it" : "them"} as a theme.`) + note + also,
-      danger: true,
-    });
+    return d.confirm({ ...ask, message: risk.says + (packsOnly ? "" : ` ${toKeep(risk)}`) + note + also, danger: true });
   };
   // A pasted code's theme, put on: the editor open on another follows it, as
   // for a press, and focus goes to its tile.
@@ -393,7 +444,7 @@ export default function ThemeBuilder({
         <div className="min-w-0 flex-[1_1_16rem] space-y-1">
           <h2 className="text-sm font-semibold text-ink-90">Theme</h2>
           <p className="text-[0.8125rem] leading-relaxed [overflow-wrap:anywhere] text-ink-60">
-            {bothLooks ? "Press a theme to use it, in light and dark alike. My account can give each its own." : <>{line} {before && `Press ${before.name} again for its ${newParts(before)}${bothBefore ? ", in dark and light" : ""}. `}{packsOnly ? `Press a theme to use it for your ${editMode} look.` : "Press a theme to use it, Edit to change it, or New theme to start one from blank."}</>}
+            {bothLooks ? "Press a theme to use it, in light and dark alike. My account can give each its own." : <>{line} {before && `Press ${before.name} again for its ${newParts(before)}${bothBefore ? ", in dark and light" : ""}. `}{packsOnly ? `Press a theme to use it for your ${editMode} look. Making one of your own is off on this site.` : "Press a theme to use it, Edit to change it, or New theme to start one from blank."}</>}
           </p>
           {earlier && (
             <button
@@ -420,14 +471,16 @@ export default function ThemeBuilder({
             gallery (#1390's try-out). The two stay together. */}
         {!packsOnly && (
           <div className="flex max-w-full flex-wrap items-center gap-2">
-            {worn && (
+            {/* Not beside a new one's: New theme closes that, and both said
+                they had it open (#1393). */}
+            {worn && worn.open.kind !== "new" && (
               <button
                 type="button"
                 data-edit
                 aria-expanded={isOpen(worn.open)}
                 aria-controls={editorId}
                 onClick={() => {
-                  if (isOpen(worn.open)) return worn.open.kind === "new" ? void dropNew() : close();
+                  if (isOpen(worn.open)) return close();
                   setOpen(worn.open);
                   setTab("colors");
                   toEditor();
@@ -447,7 +500,7 @@ export default function ThemeBuilder({
 
       {/* Your own look's editor, and a new theme's, above the themes, as no
           tile holds them: a new one's goes to its tile once it's saved. */}
-      {(open?.kind === "own" || open?.kind === "new") && editorFor(open)}
+      {above && open && editorFor(open)}
 
       <div className="flex flex-col gap-2">
         {/* What came of a link, where there are no themes of yours to say it
@@ -504,7 +557,7 @@ export default function ThemeBuilder({
           isOpen={isOpen}
           press={press}
           paste={paste}
-          editorFor={editorFor}
+          editorFor={(o) => (above ? null : editorFor(o))}
           madeInto={from?.theme && madeInto ? { id: from.theme.id, how: madeInto } : null}
           fresh={open?.kind === "new"}
         />
@@ -667,12 +720,11 @@ function YourThemes({
         </>
       )}
       {customThemes.length === 0 ? (
-        // Not while one is being started.
-        !fresh && (
-          <p className="text-[0.8125rem] text-ink-60">
-            None yet. Start one with New theme, change one above and save it as yours, paste a code, or import a file.
-          </p>
-        )
+        // While one is being started, that it goes here: the heading stood
+        // over nothing (#1393).
+        <p className="text-[0.8125rem] text-ink-60">
+          {fresh ? "None yet. The new one goes here once you save it." : "None yet. Start one with New theme, change one above and save it as yours, paste a code, or import a file."}
+        </p>
       ) : (
         <OptionGrid labelledBy={labelId}>
         <ul className={grid}>

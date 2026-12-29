@@ -133,9 +133,10 @@ export default function ThemeEditor({
   d: ThemeDraft;
   pack?: ThemePack;
   theme?: CustomTheme;
-  // A new theme, started from the blank one (#1390): the name it's offered.
-  // The look on screen is it, as for your own look.
-  fresh?: string;
+  // A new theme, started from the blank one (#1390): the name it's offered,
+  // and the one typed since, which is told as it's typed, so it goes by it
+  // everywhere (#1393). The look on screen is it, as for your own look.
+  fresh?: { offered: string; typed?: string; onType: (typed: string) => void };
   promote?: Promote;
   // The part that's open, which outlives this editor: saving a look as a
   // theme goes on in that theme's (#1270).
@@ -153,12 +154,16 @@ export default function ThemeEditor({
   const own = !pack && !theme;
   const mode = d.editMode;
   const { textSize: ownTextSize } = useLookPrefs();
-  const offered = fresh ?? (pack ? themeName(`My ${pack.name}`) : "My look");
-  const [saveName, setSaveName] = useState(offered);
+  const offered = fresh?.offered ?? (pack ? themeName(`My ${pack.name}`) : "My look");
+  const [saveName, setSaveNameHere] = useState(fresh?.typed ?? offered);
+  const setSaveName = (typed: string) => {
+    setSaveNameHere(typed);
+    fresh?.onType(typed);
+  };
   const [renaming, setRenaming] = useState(false);
   // The name as it's being typed, for what's wrong with it.
   const [typing, setTyping] = useState("");
-  const name = theme?.name ?? pack?.name ?? fresh ?? lookName(d, mode);
+  const name = theme?.name ?? pack?.name ?? (fresh ? themeName(saveName) || offered : lookName(d, mode));
   // One of yours is in both looks, but each can have another theme on: what's
   // changed is the look that was made from this one, and Undo and Save are
   // for that alone (#1353). A site theme on dark was called a change to
@@ -421,7 +426,8 @@ export default function ThemeEditor({
         e.preventDefault();
         onClose();
       }}
-      className="@container flex flex-col gap-4 rounded-2xl border border-[color-mix(in_srgb,var(--accent-from)_35%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_6%,transparent)] p-4 sm:p-5"
+      // Clear of the window's edge once it's gone to (#1393).
+      className="@container flex scroll-my-4 flex-col gap-4 rounded-2xl border border-[color-mix(in_srgb,var(--accent-from)_35%,transparent)] bg-[color-mix(in_srgb,var(--accent-from)_6%,transparent)] p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-[1_1_14rem] space-y-1">
@@ -488,7 +494,7 @@ export default function ThemeEditor({
         ))}
       </div>
 
-      <div className="grid gap-5 @[44rem]:grid-cols-[minmax(0,1fr)_15rem] @[44rem]:items-start">
+      <div className="grid gap-5 @[40rem]:grid-cols-[minmax(0,1fr)_15rem] @[40rem]:items-start">
         {/* Its own width, which the tabs lay out by: by the screen's, an
             upright tablet's page, which gives the editor half of it, cut
             their colors' names and printed one line over another (#1390's
@@ -501,9 +507,10 @@ export default function ThemeEditor({
           {tab === "font" && <FontTab d={d} canUpload={!!promote} />}
           {tab === "icons" && <IconsTab d={d} />}
         </div>
-        {/* The look as it stands, beside the controls where there's room;
+        {/* The look as it stands, beside the controls where there's room, at
+            any density on a desktop (#1393: it was there at Compact alone);
             on a phone the page itself is the preview. */}
-        <div className="hidden @[44rem]:sticky @[44rem]:top-4 @[44rem]:block">
+        <div className="hidden @[40rem]:sticky @[40rem]:top-4 @[40rem]:block">
           {/* At the theme's text size where the reader has their own
               (#824), which the page is drawn at. */}
           <PreviewCard mode={d.editMode} textSize={ownTextSize ? (d.typographyFor(d.editMode)?.textSize ?? "standard") : undefined} />

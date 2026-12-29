@@ -182,7 +182,7 @@ export default function SceneTab({ d, canUpload = false }: { d: ThemeDraft; canU
           selected={scene}
           onPick={(id) => setScene(id, editMode)}
           ink={ink}
-          columns="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+          columns="grid grid-cols-2 gap-2 @[24rem]:grid-cols-3 @[34rem]:grid-cols-4 @[46rem]:grid-cols-6"
         />
       </section>
 

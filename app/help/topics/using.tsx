@@ -448,8 +448,10 @@ export function YourSettings() {
           applies live, and the theme in use is marked. <em>New theme</em>,
           beside <em>Edit</em>, starts one from blank (Mono&apos;s grays, Soft
           cards and no scene, in dark and light). Until it&apos;s saved it
-          stays open, in this browser, wherever you go and come back from,
-          and closing it unsaved puts back the look you had. A site theme is kept
+          stays open, in this browser, wherever you go and come back from.
+          Closing it unsaved, or pressing another theme, asks first once
+          you&apos;ve changed it, and a look the other theme isn&apos;t for goes back to
+          what it was. A site theme is kept
           as it is: change it and <em>Save as my theme</em> keeps your
           version among your own, where <em>Save</em> updates it, and{" "}
           <em>Undo the changes</em> goes back to the theme as it was. Both
@@ -467,7 +469,7 @@ export function YourSettings() {
           and pressing its tile again has the new ones. With those on,{" "}
           <em>Use its look from before 3.9</em>, above the themes, goes back.
           Where the site lets you pick a theme and nothing more, it has the
-          new ones at once.
+          new ones at once, and there&apos;s no <em>New theme</em> or <em>Edit</em>.
         </P>
         <ul className={LIST_CLASS}>
           <li>

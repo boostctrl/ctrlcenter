@@ -1,6 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { useState } from "react";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WallpaperFields } from "./WallpaperFields";
 import type { Wallpaper } from "@/lib/theme";
@@ -19,6 +19,8 @@ function Fields() {
 }
 
 describe("WallpaperFields' own image", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("is a draft a load would lose until what's typed is taken", async () => {
     const user = userEvent.setup();
     render(<Fields />);
@@ -49,5 +51,37 @@ describe("WallpaperFields' own image", () => {
     await user.tab();
     expect(screen.queryByText(/^Use an https/)).toBeNull();
     expect(box.value).toBe("/api/icons/sky.jpg");
+  });
+
+  // #1393: one that didn't load showed nothing, with nothing said.
+  it("says when no picture loads from the address, and stops once one does", async () => {
+    const asked: { src: string; onload: (() => void) | null; onerror: (() => void) | null }[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = "";
+        onload = null;
+        onerror = null;
+        constructor() {
+          asked.push(this);
+        }
+      }
+    );
+    const user = userEvent.setup();
+    render(<Fields />);
+    const box = screen.getByLabelText<HTMLInputElement>("Your own image");
+    await user.type(box, "https://img.example/gone.jpg");
+    await user.tab();
+    expect(asked.at(-1)!.src).toBe("https://img.example/gone.jpg");
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => asked.at(-1)!.onerror!());
+    expect(screen.getByRole("alert").textContent).toMatch(/^No picture loads from that address/);
+    expect(box.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+    await user.clear(box);
+    await user.type(box, "https://img.example/sky.jpg");
+    await user.tab();
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => asked.at(-1)!.onload!());
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

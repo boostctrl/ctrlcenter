@@ -166,7 +166,7 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
       if (target.kind === "new") {
         // What the last one had isn't this one's.
         dropOwnColors("new");
-        return newThemeDraft(gallery);
+        return newThemeDraft();
       }
       const r = gallery.find((x) => x.key === target.id);
       return r ? draftOfTheme(r) : null;
@@ -420,7 +420,13 @@ export default function ThemesManager({ initialEdit, initialAdd }: { initialEdit
                   maxLength={40}
                   value={pack.name}
                   aria-invalid={taken || undefined}
-                  hint={taken ? <span className="text-status-warning">Another theme has this name, so it isn&apos;t saved.</span> : undefined}
+                  hint={
+                    taken ? (
+                      <span className="text-status-warning">Another theme has this name, so it isn&apos;t saved.</span>
+                    ) : pack.name.length >= 40 ? (
+                      "That's the 40 characters a name can have here."
+                    ) : undefined
+                  }
                   onChange={(e) => field({ name: e.target.value.slice(0, 40) })}
                 />
                 {/* Design and scene for the look being edited: light can

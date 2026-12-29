@@ -72,13 +72,10 @@ export function withTheme(list: ThemeEntryConfig[], key: string, d: ThemeDraft):
   });
 }
 
-// A new theme: the blank one (#1390), where it was a copy of Default, under a
-// name of its own, until the admin makes it something else.
-export function newThemeDraft(gallery: ResolvedThemeEntry[]): ThemeDraft {
-  // Not "New theme": in the gallery, beside My account's New theme, a tile
-  // and the button that starts one had one name (#1390's try-out).
-  return { pack: blankTheme(uniquePackName("Untitled theme", gallery.map((x) => x.pack.name))), hidden: false };
-}
+// A new theme: the blank one (#1390), where it was a copy of Default. It has
+// no name until it's given one (#1393): Add put an "Untitled theme" before
+// every visitor.
+export const newThemeDraft = (): ThemeDraft => ({ pack: blankTheme(""), hidden: false });
 
 // The gallery with a new theme at its end, under `key`.
 export function withNewTheme(list: ThemeEntryConfig[], key: string, d: ThemeDraft): ThemeEntryConfig[] {

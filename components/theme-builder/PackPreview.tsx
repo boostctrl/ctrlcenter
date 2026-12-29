@@ -109,7 +109,7 @@ function PreviewStrip({ mode, icons, tones }: { mode: Mode; icons: IconStyle | n
             Movies, up <span className="tabular-nums">99.98%</span>
           </span>
         </span>
-        <span className={`${buttonClasses("primary", "sm")} shrink-0 pointer-events-none max-md:py-1.5`}>Save</span>
+        <span className={`${buttonClasses("primary", "sm")} shrink-0 pointer-events-none max-md:py-1.5`}>Button</span>
       </div>
     </div>
   );

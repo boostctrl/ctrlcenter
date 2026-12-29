@@ -420,15 +420,9 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
   // Whether a mode has a new theme on (#1390), not saved yet.
   const isNew = (mode: Mode) => look.putOn[mode] === NEW_REF;
   // And changed from the blank one it started as, a palette too: closed, a
-  // palette picked went with nothing asked (its second try-out).
-  const changedNew = (mode: Mode) => isNew(mode) && !(wearsPack(look, BLANK, mode) && !look.densitySetInLook(mode));
-  // A new theme's look, or where a palette is over it that's as it went on,
-  // the look under that: the palette has the rest back.
-  const bareNew = (mode: Mode): typeof look => {
-    const [known, now] = [under[mode], colorPartsFor(mode)];
-    return known && (["colors", "accent", "sceneFx", "status"] as const).every((part) => alike(now[part], known.put[part])) ? beforePalette(mode) : look;
-  };
-
+  // palette picked went with nothing asked (its second try-out). One that
+  // has the blank's colors, over others picked by hand, is a change as well.
+  const changedNew = (mode: Mode) => isNew(mode) && !(wearsPack(look, BLANK, mode) && !look.densitySetInLook(mode) && !(under[mode] && !alike(under[mode].was.colors, BLANK[mode])));
   // Whether a mode's look is one that's lost once another is put over it:
   // yours, and no theme's here, on screen or under a palette that Undo
   // takes off (#937). Not the look of a theme that's here by its name, but
@@ -436,14 +430,10 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
   // deleted theme left: that was asked when it was deleted (#1353).
   const ownLook = (mode: Mode) => {
     if (!chosenFor(mode)) return false;
-    // A new theme (#1390) is yours whatever it's like, but as it started, or
-    // with a palette over that, New theme has it back. Its density is the
-    // reader's own or the site's, as the blank one has none. Changed by hand
-    // under a palette that has the blank's colors, it's the changes.
-    if (isNew(mode)) {
-      const bare = bareNew(mode);
-      return !(wearsPack(bare, BLANK, mode) && !look.densitySetInLook(mode)) && !heldByAny(bare, packs, mode);
-    }
+    // A new theme (#1390) is yours whatever it's like, once it isn't as it
+    // started, as New theme has that back. A palette picked for it counts
+    // (#1393): closing it asked, and another theme pressed didn't.
+    if (isNew(mode)) return changedNew(mode);
     if (under[mode]?.theme === null) return !heldByAny(beforePalette(mode), packs, mode);
     if (under[mode]) return themeRef(look, packs, mode) === null && recoloredIn(mode) === null && !heldByAny(look, packs, mode);
     // The site's, with a density of the reader's own beside it at most: Use
@@ -476,7 +466,8 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
   // Which of these modes' looks would be lost, and that said, or null where
   // none would. A theme another browser keeps (#1051) isn't one this browser
   // can put back either. Both looks are said as one where they're the same.
-  function wouldLose(modes: readonly Mode[]): { lost: Mode[]; one: boolean; says: string } | null {
+  // `is`: what they are, without that they go.
+  function wouldLose(modes: readonly Mode[]): { lost: Mode[]; one: boolean; is: string; says: string } | null {
     const lost = hydrated ? modes.filter(ownLook) : [];
     if (lost.length === 0) return null;
     const from = lost.map((mode) => nameFromElsewhere(lookNames, mode, customThemes));
@@ -485,9 +476,11 @@ export function useThemeDraft(promote?: Promote, packs: readonly ThemePack[] = [
       return name ? `${name}, a theme saved in another browser, not this one,` : made ? `${made} with changes that aren't saved as a theme,` : "your own, not saved as a theme,";
     });
     const one = is.every((x) => x === is[0]);
+    const bare = is.map((x) => x.replace(/,$/, ""));
     return {
       lost,
       one,
+      is: one ? `Your ${lost.length === 2 ? "" : `${lost[0]} `}look is ${bare[0]}.` : `Your ${lost[0]} look is ${bare[0]}, and your ${lost[1]} look is ${bare[1]}.`,
       says: one
         ? `Your ${lost.length === 2 ? "" : `${lost[0]} `}look is ${is[0]} ${from[0] ? "so here it" : "and"} can't be recovered once replaced.`
         : `Your ${lost[0]} look is ${is[0]} and your ${lost[1]} look is ${is[1]} so here they can't be recovered once replaced.`,

@@ -36,7 +36,7 @@ export default function DesignTab({ d }: { d: ThemeDraft }) {
               </span>
               <span className="text-xs text-ink-40 md:text-[length:calc(11px*var(--text-grow))]">{row.description}</span>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 @[24rem]:grid-cols-3 @[34rem]:grid-cols-4 @[46rem]:grid-cols-6">
               {row.designs.map((d) => (
                 <OptionCard
                   key={d.id}

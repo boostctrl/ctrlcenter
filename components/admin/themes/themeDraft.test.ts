@@ -62,20 +62,21 @@ describe("the theme gallery", () => {
     expect(resolveThemeGallery(configSchema.parse({ themes: themesInputSchema.parse(light) }).themes).find((r) => r.key === mariana.key)!.pack).toMatchObject({ typographyLight: {} });
   });
 
-  it("adds a new theme at the end, under a name of its own", () => {
-    const draft = newThemeDraft(shipped);
-    // Not called New theme, as the button that starts one is (#1390's
-    // try-out).
-    expect(draft.pack.name).toBe("Untitled theme");
+  it("adds a new theme at the end, once it has a name", () => {
     // Blank (#1390), as My account's New theme is: not a copy of Default.
-    expect(draft).toEqual({ pack: blankTheme("Untitled theme"), hidden: false });
+    // And not called anything (#1393): Add put an "Untitled theme" before
+    // every visitor.
+    const blank = newThemeDraft();
+    expect(blank).toEqual({ pack: blankTheme(""), hidden: false });
+    expect(validateTheme(blank)).toBe("It needs a name.");
+    expect(validateTheme({ ...blank, pack: { ...blank.pack, name: "  " } })).toBe("It needs a name.");
+    const draft = { ...blank, pack: { ...blank.pack, name: "Harbour" } };
+    expect(validateTheme(draft)).toBeNull();
     const list = withNewTheme([], "custom-1", draft);
-    expect(names(list).at(-1)).toBe("Untitled theme");
+    expect(names(list).at(-1)).toBe("Harbour");
     expect(names(list).slice(0, -1)).toEqual(shipped.map((r) => r.pack.name));
     // A second one doesn't share the name.
-    expect(newThemeDraft(resolveThemeGallery(list)).pack.name).toBe("Untitled theme 2");
-    expect(validateTheme({ ...draft, pack: { ...draft.pack, name: "  " } })).toBe("It needs a name.");
-    expect(validateTheme(draft)).toBeNull();
+    expect(names(withNewTheme(list, "custom-2", draft)).at(-1)).toBe("Harbour 2");
   });
 
   // #1353: two themes could go by one name, and couldn't be told apart.

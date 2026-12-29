@@ -28,7 +28,7 @@ export function TuneFields({
     onChange(isDefaultTune(next) ? null : next);
   };
   return (
-    <div className={compact ? "space-y-2" : "grid gap-x-6 gap-y-3 sm:grid-cols-2"}>
+    <div className={compact ? "space-y-2" : "grid gap-x-6 gap-y-3 @[28rem]:grid-cols-2"}>
       {TUNE_FIELDS.map((f) => {
         const id = `${idPrefix}-${f.key}`;
         const said = notes?.[f.key] ?? (compact ? null : f.description);
@@ -60,7 +60,7 @@ export function TuneFields({
         );
       })}
       {value && (
-        <div className={compact ? "" : "sm:col-span-2"}>
+        <div className={compact ? "" : "@[28rem]:col-span-2"}>
           <button type="button" onClick={() => onChange(null)} className={buttonClasses("ghost", "sm")}>
             Reset to the design
           </button>
