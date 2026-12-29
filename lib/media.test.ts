@@ -776,7 +776,7 @@ describe("against the sample services", () => {
 
     // #840's second try-out: a poster whose server never answered held its
     // tile grey for six seconds on every load.
-    it("asks for a poster that failed only once in five minutes, and for one asked twice at once only once", async () => {
+    it("asks for a poster that failed again in half a minute, then only once in five, and for one asked twice at once only once", async () => {
       const page = await readMediaPage(all, integrations);
       const token = page.movies.cards[0].poster!.split("/").pop()!;
       const found = (await posterRef(all, integrations, token))!;
@@ -799,9 +799,19 @@ describe("against the sample services", () => {
       await expect(fetchPoster(token, found.feed, found.ref)).rejects.toBeTruthy();
       await expect(fetchPoster(token, found.feed, found.ref)).rejects.toThrow("Couldn't be had lately");
       expect(asked).toBe(2);
-      vi.useFakeTimers({ now: Date.now() + 6 * 60_000, toFake: ["Date"] });
+      const start = Date.now();
+      const after = (seconds: number) => vi.useFakeTimers({ now: start + seconds * 1000, toFake: ["Date"] });
+      after(40);
       await expect(fetchPoster(token, found.feed, found.ref)).rejects.toBeTruthy();
       expect(asked).toBe(3);
+      // Failed twice over: five minutes from here.
+      after(100);
+      await expect(fetchPoster(token, found.feed, found.ref)).rejects.toThrow("Couldn't be had lately");
+      expect(asked).toBe(3);
+      down = false;
+      after(400);
+      await fetchPoster(token, found.feed, found.ref);
+      expect(asked).toBe(4);
     });
 
     it("draws the page without a slow one, saying so, rather than waiting for it", async () => {

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import type { MediaCard, MediaTrouble } from "@/lib/media";
 import { useViewerZone } from "@/components/PrefsProvider";
 import { useMounted } from "@/components/monitor/kit/time";
 import { ROW_ANCHORS, mediaDetail, mediaWhen, releaseWords, type ShelfKind } from "./when";
 import { useNow } from "@/components/useNow";
+import { usePolling } from "@/components/usePolling";
 
 // A row of the Media page (#840): posters with their titles, as streaming
 // apps show them. On a phone or a tablet held upright it scrolls sideways,
@@ -173,6 +174,25 @@ function Card({ card, kind, now }: { card: MediaCard; kind: ShelfKind; now: numb
 export function Poster({ src, name }: { src: string | null; name: string }) {
   // Which one failed: another takes its place as the page draws itself again.
   const [failed, setFailed] = useState<string | null>(null);
+  // It's asked for again while the page is open, out of sight, so the letter
+  // stays until there's a poster to draw (#1478): soon after the first
+  // failure, then a little less often than the server asks its service, which
+  // it doesn't for five minutes from the last answer.
+  const [tried, setTried] = useState(0);
+  const again = useCallback(
+    () => {
+      if (!src) return;
+      const img = new Image();
+      img.onload = () => {
+        setFailed(null);
+        setTried(0);
+      };
+      img.onerror = () => setTried((n) => n + 1);
+      img.src = src;
+    },
+    [src]
+  );
+  usePolling(again, tried === 0 ? 45_000 : 5.5 * 60_000, { enabled: src !== null && failed === src, immediate: false });
   return (
     <div className="flex aspect-[2/3] w-full items-center justify-center overflow-hidden poster-frame bg-fg/[0.08] shadow-sm ring-1 ring-fg/10">
       {src && failed !== src ? (

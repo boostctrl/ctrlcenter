@@ -566,9 +566,12 @@ function hold(token: string, poster: HeldPoster) {
 // server never answered held its card's tile grey for six seconds on every
 // load, each time asked afresh (#840's second try-out). And a poster asked
 // for twice at once (a show's episodes share one) is fetched once.
+// The first time it's only half a minute: a server that was restarting, or
+// slow the once, left letters for posters for the whole five (#1478).
 const POSTER_FAILURE_MS = 5 * 60_000;
+const POSTER_FIRST_FAILURE_MS = 30_000;
 const MAX_POSTER_FAILURES = 1_000;
-const posterFailures = globalSingleton<Map<string, number>>("__ctrlcenterMediaPosterFailures", () => new Map());
+const posterFailures = globalSingleton<Map<string, { at: number; again: boolean }>>("__ctrlcenterMediaPosterFailures", () => new Map());
 const posterFetches = globalSingleton<Map<string, Promise<{ type: string; body: Uint8Array<ArrayBuffer> }>>>("__ctrlcenterMediaPosterFetches", () => new Map());
 
 // For the tests: forget what's held.
@@ -584,7 +587,7 @@ export async function fetchPoster(token: string, feed: MediaFeed, ref: PosterRef
   const held = posterCache.get(token);
   if (held && Date.now() - held.at < POSTER_CACHE_MS) return held;
   const failed = posterFailures.get(token);
-  if (failed !== undefined && Date.now() - failed < POSTER_FAILURE_MS) throw new ServiceError("Couldn't be had lately");
+  if (failed && Date.now() - failed.at < (failed.again ? POSTER_FAILURE_MS : POSTER_FIRST_FAILURE_MS)) throw new ServiceError("Couldn't be had lately");
   let pending = posterFetches.get(token);
   if (!pending) {
     pending = downloadPoster(feed, ref)
@@ -597,7 +600,8 @@ export async function fetchPoster(token: string, feed: MediaFeed, ref: PosterRef
         (e: unknown) => {
           posterFailures.delete(token);
           if (posterFailures.size >= MAX_POSTER_FAILURES) posterFailures.delete(posterFailures.keys().next().value!);
-          posterFailures.set(token, Date.now());
+          const again = failed !== undefined && Date.now() - failed.at < 2 * POSTER_FAILURE_MS;
+          posterFailures.set(token, { at: Date.now(), again });
           throw e;
         }
       )

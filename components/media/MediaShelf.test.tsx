@@ -86,6 +86,41 @@ describe("a poster that can't be had", () => {
       expect(letter("Conclave")).toBe("C");
     });
   });
+  it("is asked for again, and drawn once it's there", () => {
+    vi.useFakeTimers({ now: NOW });
+    const asked: { onload?: () => void; onerror?: () => void; src?: string }[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        constructor() {
+          asked.push(this);
+        }
+      }
+    );
+    try {
+      render(<MediaShelf title="Recently added" kind="added" empty="" cards={[card({ name: "Conclave", poster })]} />);
+      act(() => void vi.advanceTimersByTime(10 * 60_000));
+      expect(asked).toHaveLength(0);
+      Object.defineProperty(shown()!, "complete", { value: false, configurable: true });
+      act(() => void shown()!.dispatchEvent(new Event("error")));
+      act(() => void vi.advanceTimersByTime(45_000));
+      expect(asked.map((i) => i.src)).toEqual([poster]);
+      // Still not there: the letter stays, and the next is once the server's
+      // five minutes are over.
+      act(() => asked[0].onerror!());
+      expect(letter("Conclave")).toBe("C");
+      act(() => void vi.advanceTimersByTime(5 * 60_000));
+      expect(asked).toHaveLength(1);
+      act(() => void vi.advanceTimersByTime(30_000));
+      expect(asked).toHaveLength(2);
+      act(() => asked[1].onload!());
+      expect(shown()?.getAttribute("src")).toBe(poster);
+      act(() => void vi.advanceTimersByTime(10 * 60_000));
+      expect(asked).toHaveLength(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("finds one that failed before the page came to life", () => {
     // Done, with nothing to draw: what a failed load leaves.
     const complete = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "complete");
