@@ -48,6 +48,7 @@ export type LeaveSettings = (go: () => boolean) => boolean;
 export default function WidgetPanel({
   id,
   label,
+  kept = null,
   heading,
   onLook,
   leaveRef: ofBoard,
@@ -61,6 +62,9 @@ export default function WidgetPanel({
 }: {
   id: string;
   label: string;
+  // What of the card isn't for those the board is open to, which its own tag
+  // can say behind this panel (#1250).
+  kept?: string | null;
   // Whether this board shows its heading, which is the board's to change
   // (#831).
   heading?: HeadingOnBoard;
@@ -167,17 +171,21 @@ export default function WidgetPanel({
         data-saves-here
         role="dialog"
         aria-labelledby="widget-panel-title"
+        aria-describedby={kept ? "widget-panel-kept" : undefined}
         className="fixed inset-x-0 bottom-0 z-[48] flex max-h-[72vh] flex-col rounded-t-2xl border-t border-fg/10 bg-[var(--background)] shadow-2xl lg:inset-x-auto lg:top-0 lg:right-0 lg:max-h-none lg:w-[26rem] lg:rounded-none lg:border-t-0 lg:border-l"
       >
         <div className="flex items-center gap-3 border-b border-fg/10 px-4 py-3">
-          <h2
-            id="widget-panel-title"
-            ref={headingRef}
-            tabIndex={-1}
-            className="min-w-0 flex-1 truncate text-sm font-semibold outline-none"
-          >
-            {label}
-          </h2>
+          <div className="min-w-0 flex-1">
+            <h2
+              id="widget-panel-title"
+              ref={headingRef}
+              tabIndex={-1}
+              className="truncate text-sm font-semibold outline-none"
+            >
+              {label}
+            </h2>
+            {kept && <p id="widget-panel-kept" className="truncate text-xs text-ink-60">{kept.charAt(0).toUpperCase() + kept.slice(1)}</p>}
+          </div>
           <button
             type="button"
             data-done

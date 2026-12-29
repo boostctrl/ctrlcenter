@@ -18,11 +18,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function setup() {
+function setup(kept?: string) {
   const onRemoved = vi.fn();
   const ui = () => (
     <ConfirmProvider>
-      <WidgetPanel id="notes-2" label="Notes 2" onClose={vi.fn()} onSaved={vi.fn()} onRemoved={onRemoved} />
+      <WidgetPanel id="notes-2" label="Notes 2" kept={kept} onClose={vi.fn()} onSaved={vi.fn()} onRemoved={onRemoved} />
     </ConfirmProvider>
   );
   const { unmount, rerender } = render(ui());
@@ -124,6 +124,21 @@ describe("WidgetPanel and its card", () => {
     expect(shift()).toBe("160px");
     close();
     expect(shift()).toBe("");
+  });
+});
+
+// #1250: a card as wide as the board has its tag behind the panel.
+describe("WidgetPanel's head", () => {
+  it("says what of the card isn't for those the board is open to, under its name", () => {
+    setup("2 not for visitors");
+    const dialog = screen.getByRole("dialog", { name: "Notes 2" });
+    expect(document.getElementById(dialog.getAttribute("aria-describedby")!)!.textContent).toBe("2 not for visitors");
+    expect(dialog.textContent).toContain("Notes 22 not for visitors");
+  });
+
+  it("says nothing where they get all of it", () => {
+    setup();
+    expect(screen.getByRole("dialog", { name: "Notes 2" }).hasAttribute("aria-describedby")).toBe(false);
   });
 });
 

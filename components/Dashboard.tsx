@@ -1676,6 +1676,7 @@ export default function Dashboard({
             key={panelWidget.id}
             id={panelWidget.id}
             label={labelFor(panelWidget)}
+            kept={panelWidget.hidden ? null : keptOf(panelWidget)}
             leaveRef={leaveRef}
             onHeld={setPanelHeld}
             onStay={stayInCustomize}

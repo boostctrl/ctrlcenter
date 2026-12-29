@@ -831,9 +831,9 @@ export function Boards() {
           each person&apos;s own, with no row on a larger screen for someone
           who hasn&apos;t pinned any, and a card or an app that&apos;s only
           for members or admins isn&apos;t there for a visitor: the
-          card&apos;s name tag says so (&ldquo;2 not for visitors&rdquo;). On
-          a board for members it counts what they don&apos;t get (&ldquo;2 not
-          for members&rdquo;).
+          card&apos;s name tag says so (&ldquo;2 not for visitors&rdquo;), as
+          does the top of its settings. On a board for members it counts what
+          they don&apos;t get (&ldquo;2 not for members&rdquo;).
           What&apos;s below then moves up to fill the gap, at times in another column, so
           check a board open to everyone with{" "}
           <strong>View as a visitor</strong>.
