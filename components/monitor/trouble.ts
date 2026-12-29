@@ -12,6 +12,7 @@ import { guardVerdict } from "@/lib/vpn-guard";
 import { tileContent } from "./glances";
 import { LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
 import { SERVICE_META } from "@/lib/services/ids";
+import { namedRule } from "@/lib/services/catalog/schema";
 import { proxmoxBackupsUnsure, proxmoxPartsNotRead } from "@/lib/services/proxmox-health";
 import { haProblemList } from "@/lib/services/homeassistant-health";
 import { crashedVms, unraidPartsNotRead } from "@/lib/services/unraid-health";
@@ -128,8 +129,9 @@ export function integrationTrouble(e: MonitorEntry, now: number | null): Trouble
     if (unsure) out.push({ kind: "health", tone: "warn", message: unsure });
   }
   // A lighter integration's amber rules (#1131's try-out): downloads
-  // paused, a provider resting. Its red ones turn its tile red, below.
-  if (isLite(e)) for (const t of e.data.trouble) if (t.warn) out.push({ kind: "health", tone: "warn", message: t.text });
+  // paused, a provider resting. Its red ones turn its tile red, below. Only
+  // an admin reads these, so they say which ones (#1160).
+  if (isLite(e)) for (const t of e.data.trouble) if (t.warn) out.push({ kind: "health", tone: "warn", message: namedRule(t) });
   // Whatever else turned its tile red, in its own words.
   const tile = tileContent(e, now, "admin");
   if (tile.alert && tile.trouble) {

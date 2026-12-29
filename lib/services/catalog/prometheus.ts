@@ -35,7 +35,15 @@ export const prometheus = defineLite({
   // A target that misses one scrape is down until the next.
   alertAfter: 2,
   health: [
-    { from: "targets", path: "$.data.activeTargets[*].health", reduce: "count", where: '== "down"', test: "> 0", says: "{n} {target is|targets are} down" },
+    {
+      from: "targets",
+      path: "$.data.activeTargets[*]",
+      reduce: "count",
+      where: '.health == "down"',
+      test: "> 0",
+      says: "{n} {target is|targets are} down",
+      names: ["{labels.instance}", "{scrapeUrl}"],
+    },
     {
       from: "alerts",
       path: "$.data.alerts[*]",
@@ -43,6 +51,7 @@ export const prometheus = defineLite({
       where: ['.state == "firing"', '.labels.severity == "critical"'],
       test: "> 0",
       says: "{n} critical {alert is|alerts are} firing",
+      names: "{labels.alertname}",
       pressing: true,
     },
     {
@@ -54,6 +63,7 @@ export const prometheus = defineLite({
       where: ['.state == "firing"', '.labels.severity != "critical"', '.labels.severity != "none"', '.labels.severity != "info"'],
       test: "> 0",
       says: "{n} {warning is|warnings are} firing",
+      names: "{labels.alertname}",
       warn: true,
     },
   ],

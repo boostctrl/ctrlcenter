@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { ArrHealthItem } from "@/lib/services/arr";
 import { GLANCES, PUBLIC_GLANCES, arrWeek, liteGlance } from "./glances";
+import type { LiteSnapshot } from "@/lib/services/registry";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
 
@@ -250,6 +251,25 @@ describe("a lighter integration's tile", () => {
     expect(both.calm).toBeUndefined();
     const failing = [{ label: "Failing", value: "2", number: 2 }, { label: "Drives", value: "6", number: 6 }];
     expect(liteGlance({ fields: failing, share: null, trouble: [{ rule: 0, text: "2 drives are failing SMART checks" }] }).lines).toEqual(["Drives 6"]);
+  });
+  // #1160: "20 servers are down behind it", and nothing said which.
+  it("says which ones to an admin, beside the problem or under it, and to nobody else", () => {
+    const down = (names: string) => ({ rule: 0, text: "2 servers are down behind it", names });
+    const lines = (trouble: LiteSnapshot["trouble"], audience?: "admin" | "member" | "public") => liteGlance({ fields, share: null, trouble }, audience).lines;
+    expect(lines([down("api@file, web@docker")], "admin")).toEqual(["2 servers are down behind it", "api@file, web@docker", "Down 1"]);
+    expect(lines([{ rule: 0, text: "1 check is down", names: "Backup" }], "admin")).toEqual(["1 check is down: Backup"]);
+    // Each problem keeps its own line; the names take what's left.
+    const two = [down("api@file, web@docker"), { rule: 1, text: "Its last config reload failed" }];
+    expect(lines(two, "admin")).toEqual(["2 servers are down behind it", "api@file, web@docker", "Its last config reload failed"]);
+    expect(lines([...two, { rule: 2, text: "Blocking is off" }], "admin")).toEqual(["2 servers are down behind it", "Its last config reload failed", "Blocking is off"]);
+    // In full on the deck and the Overview.
+    expect(liteGlance({ fields, share: null, trouble: two }, "admin").trouble).toBe("2 servers are down behind it: api@file, web@docker; its last config reload failed");
+    // A headline that says the problem already is followed by which.
+    const failing = [{ label: "Failing", value: "2", number: 2 }, { label: "Drives", value: "6", number: 6 }];
+    expect(liteGlance({ fields: failing, share: null, trouble: [{ rule: 0, text: "2 drives are failing SMART checks", names: "sda, sdc" }] }, "admin").lines).toEqual(["sda, sdc", "Drives 6"]);
+    for (const audience of ["member", "public", undefined] as const) {
+      expect(JSON.stringify(liteGlance({ fields, share: null, trouble: two }, audience))).not.toMatch(/api@file|web@docker/);
+    }
   });
   // #1116's try-out: "1 target is down (and 1 more)" hid a critical alert.
   it("says two red problems in full, and counts the rest", () => {

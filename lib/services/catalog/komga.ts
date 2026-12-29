@@ -28,6 +28,6 @@ export const komga = defineLite({
     { label: "Libraries", from: "libraries", path: "$[*]", reduce: "count" },
   ],
   health: [
-    { from: "libraries", path: "$[*].unavailable", reduce: "count", where: "== true", test: "> 0", says: "{n} {library is|libraries are} out of reach" },
+    { from: "libraries", path: "$[*]", reduce: "count", where: ".unavailable == true", test: "> 0", says: "{n} {library is|libraries are} out of reach", names: "{name}" },
   ],
 });

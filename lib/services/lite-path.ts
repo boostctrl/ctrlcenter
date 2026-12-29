@@ -76,13 +76,15 @@ export const hasWildcard = (steps: readonly PathStep[]) => steps.includes(EVERY)
 // A test written as an operator and a value (`> 0`, `== "error"`), parsed
 // once into lib/json-query's comparison on the value itself; or `& 3`, any
 // of those bits set (a status made of flags). A `.path` before it tests
-// that path inside the value (`.device.archived != true`, for `where`).
+// that path inside the value (`.device.archived != true`, for `where`),
+// an item of a list in it included (`.results[-1].success == false`).
 export type Test = { sub: PathStep[] | null } & ({ kind: "compare"; query: JsonQuery } | { kind: "mask"; bits: number });
 
+export const INSIDE = /^\.[A-Za-z0-9_$-]+(?:\.[A-Za-z0-9_$-]+|\[-?\d+\])*/;
 export function parseTest(source: string): Test | { error: string } {
   let rest = source.trim();
   let sub: PathStep[] | null = null;
-  const at = /^\.[A-Za-z0-9_$.-]+/.exec(rest);
+  const at = INSIDE.exec(rest);
   if (at) {
     const steps = parseLitePath(`$${at[0]}`);
     if ("error" in steps) return steps;

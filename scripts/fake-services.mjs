@@ -1351,6 +1351,8 @@ function nodeExporterMetrics(now) {
   return prom([
     "# TYPE node_exporter_build_info gauge",
     'node_exporter_build_info{branch="HEAD",goversion="go1.25.3",revision="unknown",tags="unknown",version="1.10.2"} 1',
+    "# TYPE node_uname_info gauge",
+    'node_uname_info{domainname="(none)",machine="x86_64",nodename="garage",release="6.12.0",sysname="Linux",version="#1 SMP"} 1',
     "# TYPE node_cpu_seconds_total counter",
     ...Array.from({ length: 8 }, (_, cpu) => Object.entries(modes).map(([mode, share]) => `node_cpu_seconds_total{cpu="${cpu}",mode="${mode}"} ${(t * share).toFixed(2)}`)).flat(),
     "# TYPE node_memory_MemTotal_bytes gauge",
@@ -1457,7 +1459,8 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
       if (bare !== "/api/v1/watch") return undefined;
       const watches = {};
       for (let i = 0; i < 14; i++) {
-        watches[`watch-${i}`] = { viewed: i > 1, last_changed: i < 6 ? Math.floor(now / 1000) - i * HOUR / 1000 : 0, last_error: i === 9 ? "Timed out after 45 seconds" : false };
+        const url = `https://shop.example/item-${i}`;
+        watches[`watch-${i}`] = { title: i === 9 ? "Coffee grinder" : null, page_title: null, url, viewed: i > 1, last_changed: i < 6 ? Math.floor(now / 1000) - i * HOUR / 1000 : 0, last_error: i === 9 ? "Timed out after 45 seconds" : false };
       }
       return watches;
     }

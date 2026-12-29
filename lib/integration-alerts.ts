@@ -25,6 +25,7 @@ import type { MonitorEntry, MonitorSnapshot } from "./monitor";
 import type { LiteSnapshot, ServiceId, ServiceSnapshotMap } from "./services/registry";
 import { alertAfterMinutes, alertConditionsOn, LITE_HEALTH_CONDITION, LITE_IDS, SERVICE_META, type LiteServiceId } from "./services/ids";
 import { LITE_CATALOG } from "./services/catalog";
+import { namedRule } from "./services/catalog/schema";
 import { getArrStuck, type ArrKind, type ArrStuckDownload, type ArrStuckQueue } from "./services/arr";
 import { listContainerStates, type ContainerState, type PortainerSnapshot } from "./services/portainer";
 import { arrayIssue, arraySetUp, arrayStateWords, diskIssue, diskState, grouped, kindOfName, parityIssue } from "./services/unraid-health";
@@ -211,12 +212,13 @@ export const liteHealth: Reader<LiteSnapshot> = (d, ctx) => {
   // A rule that clears beside one still tripped says so: "resolved: 1
   // check is late" alone read as all clear, of a check that had gone down
   // (#1163).
-  const though = d.trouble.length > 0 ? `, though ${d.trouble.map((t) => lowerFirst(t.text)).join("; ")}` : "";
+  const though = d.trouble.length > 0 ? `, though ${d.trouble.map((t) => lowerFirst(namedRule(t))).join("; ")}` : "";
   return {
     items: new Map(
       d.trouble.map((t): [string, ItemReading] => [
         `rule-${t.rule}`,
-        { bad: true, text: t.text, ...(t.level !== undefined ? { level: t.level } : {}), ...(t.pressing ? { holdMs: 0 } : {}) },
+        // Which ones it found, too: alerts are an admin's (#1160).
+        { bad: true, text: namedRule(t), ...(t.level !== undefined ? { level: t.level } : {}), ...(t.pressing ? { holdMs: 0 } : {}) },
       ])
     ),
     gone: (warned) => `${RESOLVED}${warned}${though}`,

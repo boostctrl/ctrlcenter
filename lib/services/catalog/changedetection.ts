@@ -27,6 +27,15 @@ export const changedetection = defineLite({
     { label: "Changed", from: "watches", path: "$.*", reduce: "count", where: [".viewed == false", ".last_changed > 0"] },
   ],
   health: [
-    { from: "watches", path: "$.*", reduce: "count", where: ".last_error != false", test: "> 0", says: "{n} {watch is|watches are} failing", warn: true },
+    {
+      from: "watches",
+      path: "$.*",
+      reduce: "count",
+      where: ".last_error != false",
+      test: "> 0",
+      says: "{n} {watch is|watches are} failing",
+      names: ["{title}", "{page_title}", "{url}"],
+      warn: true,
+    },
   ],
 });

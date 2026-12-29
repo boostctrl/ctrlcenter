@@ -72,6 +72,8 @@ export function forRecording(def: LiteDefinition, replies: Record<string, unknow
     note(m.from, m.metric);
     if (m.per) note(m.per.from ?? m.from, m.per.metric);
   }
+  // What names the machine isn't kept: the rest of node_uname_info is about
+  // whichever one the recording was made on (#1160).
   const { expect, version } = def.probe;
   if (typeof expect === "string" && !expect.startsWith("$")) note(def.probe.from, expect);
   if (typeof version === "object") note(def.probe.from, version.metric);

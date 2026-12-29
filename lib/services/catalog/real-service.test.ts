@@ -35,6 +35,8 @@ describe.skipIf(!id)("a catalogue service, run for real", () => {
     const snapshot = mapLiteSnapshot(def, replies, liteRateBook("real"));
     console.log(`REAL ${JSON.stringify({ probe, snapshot })}`);
     expect(probe.ok, JSON.stringify(probe)).toBe(true);
+    if (def.probe.host) expect(probe.detail, "Test connection names the machine").toMatch(/ on nas$/);
+    expect(probe.warning).toBeUndefined();
     // A wrong key, or password, is told apart from the right one (#1368).
     if ((cfg.apiKey || cfg.password) && !process.env.REAL_OPEN) {
       const wrong = await probeLite(id!, { ...cfg, id: "wrong", apiKey: cfg.apiKey && `${cfg.apiKey.slice(0, -4)}0000`, password: cfg.password && "not-the-password" });
@@ -63,7 +65,7 @@ describe.skipIf(!id)("a catalogue service, run for real", () => {
 
     const out = process.env.REAL_RECORD;
     if (out) {
-      const said = probe.ok && probe.detail ? probe.detail.slice(def.label.length).trim() : "";
+      const said = probe.ok && probe.detail ? probe.detail.slice(def.label.length).replace(/ on nas$/, "").trim() : "";
       const version = said || process.env.REAL_IMAGE_VERSION || "";
       mkdirSync(path.dirname(out), { recursive: true });
       writeFileSync(

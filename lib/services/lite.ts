@@ -41,7 +41,11 @@ export type LiteSnapshot = {
   // `warn`: an amber rule's (the definition's `warn`), worth a look.
   // `level`: how many a counting rule found, so an alert can say when it
   // grows (#1163). `pressing`: one that can't wait (the definition's).
-  trouble: { rule: number; text: string; warn?: true; level?: number; pressing?: true }[];
+  // `names`: which ones, "api@file, web@docker and 3 more", where the
+  // definition reads them (#1160). They come from the service, and can be
+  // internal addresses: an admin's alone, so they're kept out of `text`,
+  // which a tile shows anyone it's for (components/monitor/glances.ts).
+  trouble: { rule: number; text: string; names?: string; warn?: true; level?: number; pressing?: true }[];
   // The health rules whose request didn't answer this time: neither
   // tripped nor clear.
   unread?: number[];
@@ -162,14 +166,21 @@ export function readMeasure(m: Measure, replies: Record<string, unknown>, rates?
 
 const rateKey = (m: Source & { from: string }) => JSON.stringify([m.from, m.metric ?? m.path, m.where ?? null, m.reduce ?? null]);
 
-function readSource(m: Source & { from: string }, replies: Record<string, unknown>): unknown {
-  if (!answered(m, replies)) return undefined;
+// The tests a measure's values have to pass; null when one can't be read.
+function testsOf(m: Source): Test[] | null {
   const where: Test[] = [];
-  for (const source of m.where === undefined ? [] : Array.isArray(m.where) ? m.where : [m.where]) {
+  for (const source of m.where === undefined ? [] : [m.where].flat()) {
     const test = parseTest(source);
-    if ("error" in test) return undefined;
+    if ("error" in test) return null;
     where.push(test);
   }
+  return where;
+}
+
+function readSource(m: Source & { from: string }, replies: Record<string, unknown>): unknown {
+  if (!answered(m, replies)) return undefined;
+  const where = testsOf(m);
+  if (where === null) return undefined;
   if (m.metric !== undefined) return readMetric(m.metric, m.reduce ?? "sum", where, replies[m.from]);
   const paths = m.path === undefined ? [] : Array.isArray(m.path) ? m.path : [m.path];
   let steps: PathStep[] = [];
@@ -207,6 +218,65 @@ function readMetric(metric: string | string[], reduce: NonNullable<Source["reduc
   return reported && (reduce === "sum" || reduce === "count") ? 0 : undefined;
 }
 
+// How many a rule names before it counts the rest, and how long a name may
+// be: one from the service is cut, and kept to a line.
+const NAMED = 3;
+const NAME_MAX = 60;
+
+// What names one thing a rule counted: the first pattern whose every part
+// it has, as text or a number.
+function nameOf(patterns: string[], part: (path: string) => unknown): string | null {
+  for (const pattern of patterns) {
+    let whole = true;
+    const name = pattern.replace(/\{([^{}]+)\}/g, (_, path: string) => {
+      const v = part(path);
+      const text = typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
+      if (!text) whole = false;
+      return text;
+    });
+    const line = name.replace(/[\s\p{Cc}]+/gu, " ").trim();
+    if (whole && line) return line.length > NAME_MAX ? `${line.slice(0, NAME_MAX - 1).trimEnd()}…` : line;
+  }
+  return null;
+}
+
+// Which ones a counting rule found (#1160), the first few and how many more:
+// "api@file, web@docker and 3 more". Several of one name (a service's
+// servers) are named once. Undefined when none has a name.
+function readNames(rule: Measure & { names?: string | string[] }, replies: Record<string, unknown>): string | undefined {
+  const where = testsOf(rule);
+  if (rule.names === undefined || where === null || !answered(rule, replies)) return undefined;
+  const patterns = [rule.names].flat();
+  const passed = (v: unknown) => where.every((t) => passes(t, v));
+  let found: (string | null)[] = [];
+  if (rule.metric !== undefined) {
+    for (const source of [rule.metric].flat()) {
+      const selector = parseSelector(source);
+      const series = "error" in selector ? [] : (selectSeries(replies[rule.from], selector) ?? []);
+      if (series.length === 0) continue;
+      found = series.filter((s) => passed(s.value)).map((s) => nameOf(patterns, (label) => (Object.hasOwn(s.labels, label) ? s.labels[label] : undefined)));
+      break;
+    }
+  } else {
+    for (const path of rule.path === undefined ? [] : [rule.path].flat()) {
+      const steps = parseLitePath(path);
+      const values = "error" in steps ? [] : readPath(replies[rule.from], steps);
+      if (values.length === 0) continue;
+      found = values.filter(passed).map((v) =>
+        nameOf(patterns, (part) => {
+          const inside = parseLitePath(`$.${part}`);
+          return "error" in inside ? undefined : readPath(v, inside)[0];
+        })
+      );
+      break;
+    }
+  }
+  const named = [...new Set(found.filter((n): n is string => n !== null))].slice(0, NAMED);
+  if (named.length === 0) return undefined;
+  const rest = found.filter((n) => n === null || !named.includes(n)).length;
+  return `${named.join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+}
+
 // Fold the replies (by request name; undefined for an optional one that
 // failed) into the snapshot. Exported for the unit tests. A field or rule
 // read as a rate reads nothing without a book of earlier readings.
@@ -237,9 +307,11 @@ export function mapLiteSnapshot(def: LiteDefinition, replies: Record<string, unk
     const test = parseTest(rule.test);
     if ("error" in test || !passes(test, value)) continue;
     const n = asNumber(value);
+    const names = readNames(rule, replies);
     trouble.push({
       rule: index,
       text: sayRule(rule.says, n !== null ? grouped.format(n) : String(value)),
+      ...(names ? { names } : {}),
       ...(rule.warn ? { warn: true as const } : {}),
       ...(rule.pressing ? { pressing: true as const } : {}),
       ...(rule.reduce === "count" && n !== null ? { level: n } : {}),
@@ -758,15 +830,27 @@ function probeMeasure(def: LiteDefinition, from: string): Measure {
   return typeof expect === "string" && !expect.trimStart().startsWith("$") ? { from, metric: expect, reduce: "first" } : { from, path: expect };
 }
 
+function firstSeries(metric: string, data: unknown) {
+  const selector = parseSelector(metric);
+  return "error" in selector ? undefined : selectSeries(data, selector)?.[0];
+}
+
 // The version Test connection names: at a path, or in a label of a metric.
 function probeVersion(def: LiteDefinition, data: unknown): unknown {
   const { version } = def.probe;
   if (version === undefined) return undefined;
   if (typeof version === "string") return readMeasure({ from: "p", path: version }, { p: data });
-  const selector = parseSelector(version.metric);
-  if ("error" in selector) return undefined;
-  const [first] = selectSeries(data, selector) ?? [];
+  const first = firstSeries(version.metric, data);
   return first && Object.hasOwn(first.labels, version.label) ? first.labels[version.label] : undefined;
+}
+
+// The machine it's about (#1160): " on nas". One in a container of its own
+// network gives the container's id, which names no machine.
+function probeHost(def: LiteDefinition, data: unknown): string {
+  const { host } = def.probe;
+  const labels = host && firstSeries(host.metric, data)?.labels;
+  const name = labels && Object.hasOwn(labels, host.label) ? labels[host.label].trim() : "";
+  return name === "" || /^[0-9a-f]{12}$/.test(name) ? "" : ` on ${name.slice(0, 64)}`;
 }
 
 // What Test connection says of an address whose answer isn't the
@@ -848,8 +932,9 @@ export async function getLiteSnapshot(type: LiteServiceId, cfg: LiteConfig): Pro
 export async function probeLite(type: LiteServiceId, cfg: LiteConfig): Promise<ProbeResult> {
   const def = LITE_CATALOG[type];
   const holder = probeHolder(def, cfg);
+  let caution: string | undefined;
   try {
-    return await runProbe(type, async () => {
+    const result = await runProbe(type, async () => {
       const data = await fetchRequest(def, cfg, def.probe.from, holder);
       if (readMeasure(probeMeasure(def, "p"), { p: data }) === undefined) {
         throw new ServiceError(notTheService(def) + foundInstead(type, def, data));
@@ -857,8 +942,11 @@ export async function probeLite(type: LiteServiceId, cfg: LiteConfig): Promise<P
       if (def.probe.signedIn) await fetchRequest(def, cfg, def.probe.signedIn, holder);
       const version = probeVersion(def, data);
       // Without a tag's "v", as the others read: "autobrr 1.93.0".
-      return typeof version === "string" && version !== "" ? `${def.label} ${version.replace(/^v(?=\d)/, "").slice(0, 32)}` : def.label;
+      const named = typeof version === "string" && version !== "" ? `${def.label} ${version.replace(/^v(?=\d)/, "").slice(0, 32)}` : def.label;
+      if (def.probe.caution?.metric.some((m) => firstSeries(m, data))) caution = def.probe.caution.says;
+      return named + probeHost(def, data);
     });
+    return result.ok && caution ? { ...result, warning: caution } : result;
   } finally {
     // Its own session, which nothing else uses: ended at once.
     await holder.session?.end?.();

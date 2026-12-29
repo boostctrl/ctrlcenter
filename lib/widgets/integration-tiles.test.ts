@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Board tiles for integrations (#301). The security property: a tile set to
@@ -10,7 +12,9 @@ vi.mock("../monitor", () => ({ getMonitorSnapshot }));
 import { PUBLIC_GLANCES, GLANCES, tileContent } from "@/components/monitor/glances";
 import { integrationTiles, shownToGuests, tileShownTo, viewOf } from "./integration-tiles";
 import { integrationSchema, newInstance, type InstanceOf } from "../schema";
-import { LITE_IDS, SERVICE_IDS, type ServiceId } from "../services/ids";
+import { LITE_IDS, SERVICE_IDS, type LiteServiceId, type ServiceId } from "../services/ids";
+import { LITE_CATALOG } from "../services/catalog";
+import { mapLiteSnapshot } from "../services/lite";
 import type { MonitorEntry } from "../monitor";
 import type { Permission } from "@/lib/permissions";
 import { asWho } from "../testing/access";
@@ -186,7 +190,7 @@ const SNAPSHOTS: Record<ServiceId, unknown> = {
     guarding: { id: "qb", label: L("client"), transferring: true, active: 2, address: { v4: L("home-ip"), v6: null } },
   },
   // A lite integration's snapshot (#755) is numbers under its definition's
-  // labels, and its rules' own sentences: nothing the service named.
+  // labels, its rules' own sentences, and which ones they found.
   ...Object.fromEntries(
     LITE_IDS.map((id) => [
       id,
@@ -196,7 +200,8 @@ const SNAPSHOTS: Record<ServiceId, unknown> = {
           { label: "Clients", value: "8", number: 8 },
         ],
         share: 0.125,
-        trouble: [{ rule: 0, text: "Blocking is off" }],
+        // Which ones a rule found are the service's own names (#1160).
+        trouble: [{ rule: 0, text: "2 servers are down", names: L("10.0.0.5:9100") }],
       },
     ])
   ),
@@ -515,6 +520,31 @@ describe("integrationTiles", () => {
     expect(tileContent(deluge(true), NOW, "public").lines).toEqual(["Connected"]);
     expect(tileContent(deluge(true), NOW, "member").lines).toEqual(["1 torrent has errored"]);
     expect(tileContent(deluge(false), NOW, "public")).toMatchObject({ alert: true, lines: ["1 torrent has errored"] });
+  });
+
+  // #1160: a rule's names can be internal addresses. What each lighter
+  // service really answered, its names swapped for markers, reaches nobody
+  // but an admin, on a tile set to anyone.
+  it("tells only an admin which server, check or target a lighter one is about", async () => {
+    const dir = path.join(process.cwd(), "lib/services/catalog/checked");
+    const snaps = new Map(
+      LITE_IDS.flatMap((id) => {
+        const { replies } = JSON.parse(readFileSync(path.join(dir, `${id}.json`), "utf8"));
+        const data = mapLiteSnapshot(LITE_CATALOG[id], replies);
+        return data.trouble.some((t) => t.names) ? [[id, { ...data, trouble: data.trouble.map((t) => (t.names ? { ...t, names: L(t.names) } : t)) }] as const] : [];
+      })
+    );
+    expect([...snaps.keys()].sort()).toEqual(["autobrr", "beszel", "caddy", "gatus", "grafana", "healthchecks", "prometheus", "traefik"]);
+    const list = [...snaps.keys()].map((type) => integrationSchema.parse({ id: type, type, url: "http://x", apiKey: "k" }));
+    getMonitorSnapshot.mockImplementation(async (wanted: typeof list) => wanted.map((i) => ({ ...entry(i as typeof sonarr), data: snaps.get(i.type as LiteServiceId) })));
+    const tiles = list.flatMap((i) => (["public", "members"] as const).map((v) => tile(`${i.id}-${v}`, i.id, v)));
+    const visitor = await integrationTiles(tiles, list, { access: asWho("visitor"), now: NOW });
+    const member = await integrationTiles(tiles, list, { access: asWho("member"), now: NOW });
+    expect(Object.keys(visitor)).toHaveLength(list.length);
+    expect(Object.keys(member)).toHaveLength(tiles.length);
+    expect(JSON.stringify([visitor, member])).not.toContain("LEAK");
+    const admin = await integrationTiles(tiles, list, { access: asWho("admin"), now: NOW });
+    for (const i of list) expect(JSON.stringify(admin[`${i.id}-public`]), i.id).toContain("LEAK");
   });
 
   it("skips a tile with no integration picked, or a gone one, without polling", async () => {

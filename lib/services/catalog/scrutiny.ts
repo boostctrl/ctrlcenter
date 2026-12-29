@@ -40,6 +40,8 @@ export const scrutiny = defineLite({
       where: FAILING,
       test: "> 0",
       says: "{n} {drive is|drives are} failing SMART checks",
+      // What it's called in Scrutiny, else its device's name (sda).
+      names: ["{friendly_name}", "{label}", "{device_name}"],
       pressing: true,
     },
   ],

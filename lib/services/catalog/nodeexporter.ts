@@ -4,6 +4,8 @@
 // what isn't available of all there is; the root disk, what isn't free of
 // "/", which node exporter in a container reports only when it's run as its
 // documentation says (the host's root at /host, --path.rootfs=/host).
+// Without that it leaves "/" out, or gives the container's own (#1160): the
+// files a container's engine mounts in it are how that shows, or its overlay.
 import { defineLite } from "./schema";
 
 const ROOT_USED = {
@@ -29,7 +31,16 @@ export const nodeexporter = defineLite({
   liveMs: 15_000,
   auth: { type: "basic" },
   requests: { metrics: { path: "/metrics", format: "prometheus" } },
-  probe: { from: "metrics", expect: "node_exporter_build_info", version: { metric: "node_exporter_build_info", label: "version" } },
+  probe: {
+    from: "metrics",
+    expect: "node_exporter_build_info",
+    version: { metric: "node_exporter_build_info", label: "version" },
+    host: { metric: "node_uname_info", label: "nodename" },
+    caution: {
+      metric: ['node_filesystem_size_bytes{mountpoint=~"/etc/hostname|/etc/hosts"}', 'node_filesystem_size_bytes{mountpoint="/",fstype="overlay"}'],
+      says: "It runs in a container and can't see the host's root disk: mount the host's root at /host and start it with --path.rootfs=/host",
+    },
+  },
   fields: [
     {
       label: "CPU",

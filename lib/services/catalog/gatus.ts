@@ -30,6 +30,14 @@ export const gatus = defineLite({
   // A check that fails once is often fine at the next.
   alertAfter: 2,
   health: [
-    { from: "statuses", path: "$[*].results[-1].success", reduce: "count", where: "== false", test: "> 0", says: "{n} {endpoint is|endpoints are} failing" },
+    {
+      from: "statuses",
+      path: "$[*]",
+      reduce: "count",
+      where: ".results[-1].success == false",
+      test: "> 0",
+      says: "{n} {endpoint is|endpoints are} failing",
+      names: ["{group}/{name}", "{name}"],
+    },
   ],
 });

@@ -46,6 +46,6 @@ export const caddy = defineLite({
   alertAfter: 2,
   health: [
     { from: "metrics", metric: "caddy_config_last_reload_successful", test: "== 0", says: "Its last config reload failed" },
-    { ...UPSTREAMS_DOWN, test: "> 0", says: "{n} {upstream is|upstreams are} down" },
+    { ...UPSTREAMS_DOWN, test: "> 0", says: "{n} {upstream is|upstreams are} down", names: "{upstream}" },
   ],
 });

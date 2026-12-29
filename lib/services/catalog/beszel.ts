@@ -39,6 +39,6 @@ export const beszel = defineLite({
   // A system that restarts is down until its agent is back.
   alertAfter: 2,
   health: [
-    { from: "systems", path: "$.items[*].status", reduce: "count", where: '== "down"', test: "> 0", says: "{n} {system is|systems are} down" },
+    { from: "systems", path: "$.items[*]", reduce: "count", where: '.status == "down"', test: "> 0", says: "{n} {system is|systems are} down", names: "{name}" },
   ],
 });

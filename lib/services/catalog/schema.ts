@@ -10,6 +10,7 @@
 // Definitions ship with the app only; nobody supplies their own.
 
 import { z } from "zod";
+import { INSIDE } from "../lite-path";
 import { parseSelector } from "../prometheus";
 
 // A path into a JSON reply, a small JSONPath subset (lib/services/lite-path.ts):
@@ -55,7 +56,7 @@ const test = z.string().regex(TEST, "a test is an operator and a value, e.g. > 0
 // (`[".archived != true", ".device_status & 3"]`).
 const whereTest = z
   .string()
-  .refine((s) => TEST.test(s.replace(/^\s*\.[A-Za-z0-9_$.-]+/, "")), "a test, optionally after a .path, e.g. .status == \"up\"");
+  .refine((s) => TEST.test(s.trimStart().replace(INSIDE, "")), "a test, optionally after a .path, e.g. .status == \"up\"");
 const where = z.union([whereTest, z.array(whereTest).min(1).max(4)]);
 
 // A metric in a Prometheus reply (#818), picked as PromQL picks one: its
@@ -137,6 +138,12 @@ const field = z.object({
   decimals: z.number().int().min(0).max(3).optional(),
 });
 
+// What names each thing a rule counts (#1160), read from inside it: a path in
+// a counted value (`{labels.instance}`), or a label of a counted series
+// (`{service}`), several with what goes between them (`{group}/{name}`). Of
+// several patterns, the first whose every part is there.
+const nameParts = z.string().regex(/^[^{}]*(\{[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*\}[^{}]*)+$/, "a pattern of {parts}, e.g. {name}");
+
 // A health rule: when its test passes, the service needs a look, and `says`
 // is the sentence shown for it: "{n}" is the value read, and "{one|many}"
 // picks by it ("{n} {drive is|drives are} failing"). `warn` makes it amber,
@@ -144,11 +151,15 @@ const field = z.object({
 // passes by itself (downloads paused, a provider resting), as an *arr's
 // warnings are (#1131's try-out). Its alert goes out the same. `pressing`
 // puts a red one first on the deck's list, with a NAS's own alerts: a drive
-// failing, an alert the service calls critical (#1136).
+// failing, an alert the service calls critical (#1136). `names` says which
+// ones a counting rule found, "2 servers are down behind it: api@file,
+// web@docker". They can be internal addresses, so only an admin is told them
+// (#1160): `says` stays a count, which is all a tile for anyone else shows.
 const health = z.object({
   ...measure,
   test,
   says: z.string().min(1).max(80),
+  names: z.union([nameParts, z.array(nameParts).min(1).max(3)]).optional(),
   warn: z.boolean().default(false),
   pressing: z.boolean().default(false),
 });
@@ -259,11 +270,16 @@ export const liteDefinitionSchema = z
     // a label of one (node_exporter_build_info's `version`). `signedIn`:
     // another request that must be answered too, where the service answers
     // `from` to anyone, a wrong key's owner included (Tdarr's status, #1368).
+    // `host`: a label naming the machine it's about, said beside the version
+    // (#1160). `caution`: a metric it reports only when it's been set up so
+    // that a figure is missing or not what it seems, and what to do about it.
     probe: z.object({
       from: z.string(),
       expect: z.union([jsonPath, z.array(jsonPath).min(1).max(3), metricSelector]),
       version: z.union([jsonPath, z.object({ metric: metricSelector, label: z.string().min(1) })]).optional(),
       signedIn: z.string().optional(),
+      host: z.object({ metric: metricSelector, label: z.string().min(1) }).optional(),
+      caution: z.object({ metric: z.array(metricSelector).min(1).max(3), says: z.string().min(1).max(200) }).optional(),
     }),
     // Up to five, the first the tile's headline: its card shows that and
     // three lines, and a fifth is read beside it (Emby's paused streams,
@@ -291,6 +307,9 @@ export const liteDefinitionSchema = z
       }
     });
     d.health.forEach((h, i) => check(h.from, ["health", i, "from"]));
+    d.health.forEach((h, i) => {
+      if (h.names !== undefined && h.reduce !== "count") ctx.addIssue({ code: "custom", message: "only a rule that counts can name what it found", path: ["health", i, "names"] });
+    });
     if (d.alertAfter !== undefined && !d.health.some((h) => !h.pressing)) {
       ctx.addIssue({ code: "custom", message: "alertAfter needs a health rule that waits", path: ["alertAfter"] });
     }
@@ -318,6 +337,9 @@ export const liteDefinitionSchema = z
     }
     if (d.probe.version !== undefined && (typeof d.probe.version === "object") !== probeIsMetric) {
       ctx.addIssue({ code: "custom", message: "the probe's version is read the way its expect is", path: ["probe", "version"] });
+    }
+    if ((d.probe.host || d.probe.caution) && !probeIsMetric) {
+      ctx.addIssue({ code: "custom", message: "the probe's host and caution are read from metrics", path: ["probe"] });
     }
     if (d.requests[d.probe.from]?.optional) {
       ctx.addIssue({ code: "custom", message: "the probe's request can't be optional", path: ["probe", "from"] });
@@ -354,6 +376,10 @@ export function sayRule(says: string, n: string | number | null): string {
   const general = text.replace(/\s*\([^()]*\{n\}[^()]*\)/g, "").replaceAll("{n}", "some");
   return general.charAt(0).toUpperCase() + general.slice(1);
 }
+
+// What a rule found, with which ones, for an admin alone (#1160): "2 servers
+// are down behind it: api@file, web@docker".
+export const namedRule = (t: { text: string; names?: string }): string => (t.names ? `${t.text}: ${t.names}` : t.text);
 
 // A label inside a sentence: its first letter lowered, unless its first
 // word is an initialism ("API key", "CPU" stay; "Busiest CPU" becomes

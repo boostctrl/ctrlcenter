@@ -95,6 +95,14 @@ describe("a lite integration's health", () => {
     expect(partial.unread?.("rule-0")).toBe(false);
   });
 
+  // #1160: "1 server is down behind it" of twenty.
+  it("says which ones it found, and which are still wrong", () => {
+    const down = { rule: 0, text: "2 servers are down behind it", names: "api@file, web@docker", level: 2 };
+    const reading = read(snap({ trouble: [down] }), ctx)!;
+    expect(reading.items.get("rule-0")).toMatchObject({ text: "2 servers are down behind it: api@file, web@docker" });
+    expect(reading.gone!("1 check is late: Backup")).toBe("resolved: 1 check is late: Backup, though 2 servers are down behind it: api@file, web@docker");
+  });
+
   it("is no reading when none of its rules could be read", () => {
     expect(read(snap({ unread: [0, 1] }), ctx)).toBeNull();
   });
@@ -1110,7 +1118,7 @@ describe("checkIntegrationAlerts, the other types", () => {
     const row = (over: Record<string, unknown> = {}) => config([{ id: "irc", type: "autobrr", url: "http://autobrr.lan", apiKey: "k", alertOn: ["health"], ...over }]);
     const snap = (at: number, healthy: boolean[], errors = 0): MonitorEntry =>
       entry("irc", "autobrr", at, mapLiteSnapshot(LITE_CATALOG.autobrr, {
-        irc: healthy.map((h) => ({ enabled: true, healthy: h, connected: h })),
+        irc: healthy.map((h, i) => ({ name: ["Alpha", "Beta"][i], enabled: true, healthy: h, connected: h })),
         activity: { daily: [{ push_approved_count: 1, push_error_count: errors }] },
         filters: [],
       }));
@@ -1126,9 +1134,9 @@ describe("checkIntegrationAlerts, the other types", () => {
       await check(4, [false]);
       expect(await sent()).toEqual([]);
       await check(5, [false]);
-      expect(await sent()).toEqual(["warning: 1 IRC network is down"]);
+      expect(await sent()).toEqual(["warning: 1 IRC network is down: Alpha"]);
       await check(6, [true]);
-      expect(await sent()).toEqual(["cleared: resolved: 1 IRC network is down"]);
+      expect(await sent()).toEqual(["cleared: resolved: 1 IRC network is down: Alpha"]);
     });
 
     it("waits as long as the admin says", async () => {
@@ -1136,12 +1144,12 @@ describe("checkIntegrationAlerts, the other types", () => {
       for (const m of [0, 2, 9]) await check(m, [false], slow);
       expect(await sent()).toEqual([]);
       await check(10, [false], slow);
-      expect(await sent()).toEqual(["warning: 1 IRC network is down"]);
+      expect(await sent()).toEqual(["warning: 1 IRC network is down: Alpha"]);
     });
 
     it("waits as long for a second one, and forgets one that passes", async () => {
       for (const m of [0, 1, 2]) await check(m, [false, true]);
-      expect(await sent()).toEqual(["warning: 1 IRC network is down"]);
+      expect(await sent()).toEqual(["warning: 1 IRC network is down: Alpha"]);
       await check(3, [false, false]);
       await check(4, [false, true]);
       await check(5, [false, false]);
@@ -1150,7 +1158,7 @@ describe("checkIntegrationAlerts, the other types", () => {
       // Across a restart, the time it has been two still counts.
       await restart();
       await check(7, [false, false]);
-      expect(await sent()).toEqual(["warning: 2 IRC networks are down"]);
+      expect(await sent()).toEqual(["warning: 2 IRC networks are down: Alpha, Beta"]);
       await check(8, [false, false]);
       expect(await sent()).toEqual([]);
     });

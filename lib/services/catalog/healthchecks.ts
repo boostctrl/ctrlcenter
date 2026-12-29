@@ -32,7 +32,7 @@ export const healthchecks = defineLite({
   // A check whose ping comes a little late is late until it does.
   alertAfter: 2,
   health: [
-    { from: "checks", path: "$.checks[*].status", reduce: "count", where: '== "down"', test: "> 0", says: "{n} {check is|checks are} down" },
-    { from: "checks", path: "$.checks[*].status", reduce: "count", where: '== "grace"', test: "> 0", says: "{n} {check is|checks are} late", warn: true },
+    { from: "checks", path: "$.checks[*]", reduce: "count", where: '.status == "down"', test: "> 0", says: "{n} {check is|checks are} down", names: "{name}" },
+    { from: "checks", path: "$.checks[*]", reduce: "count", where: '.status == "grace"', test: "> 0", says: "{n} {check is|checks are} late", names: "{name}", warn: true },
   ],
 });

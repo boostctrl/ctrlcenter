@@ -396,12 +396,13 @@ Object.assign(RECIPES, {
     },
   },
   // Its host's root as node-exporter's documented run mounts it, here a
-  // small tmpfs of its own rather than this machine's disk.
+  // small tmpfs of its own rather than this machine's disk, and a host name
+  // for Test connection to give.
   nodeexporter: {
     image: "quay.io/prometheus/node-exporter:latest",
     port: 9100,
     ready: "/metrics",
-    flags: ["--tmpfs", "/host:size=64m"],
+    flags: ["--hostname", "nas", "--tmpfs", "/host:size=64m"],
     args: ["--path.rootfs=/host"],
     setup: () => ({}),
   },

@@ -361,6 +361,52 @@ describe("reading values", () => {
 });
 
 // Review fixes on #755.
+// #1160: "20 servers are down behind it", and which ones only in Traefik.
+describe("naming what a rule found", () => {
+  const rule = (over: Partial<NonNullable<LiteDefinitionInput["health"]>[number]> = {}) =>
+    def({ health: [{ from: "main", path: "$[*]", reduce: "count", where: ".up == false", test: "> 0", says: "{n} {thing is|things are} down", names: "{name}", ...over }] });
+  const names = (d: LiteDefinition, a: unknown) => mapLiteSnapshot(d, { main: a }).trouble[0]?.names;
+  const down = (...list: unknown[]) => list.map((name) => ({ up: false, name }));
+
+  it("gives the first few, and how many more, apart from the count anyone may see", () => {
+    expect(mapLiteSnapshot(rule(), { main: [...down("api", "web"), { up: true, name: "db" }] }).trouble).toEqual([
+      { rule: 0, text: "2 things are down", names: "api, web", level: 2 },
+    ]);
+    expect(names(rule(), down("a", "b", "c"))).toBe("a, b, c");
+    expect(names(rule(), down("a", "b", "c", "d", "e", "f"))).toBe("a, b, c and 3 more");
+  });
+
+  it("names a name once, counts one it can't name, and says nothing with none", () => {
+    expect(names(rule(), down("web", "web", "api"))).toBe("web, api");
+    expect(names(rule(), down("a", "a", "b", "c", "d", "d"))).toBe("a, b, c and 2 more");
+    expect(names(rule(), down("api", null, "", { nested: 1 }))).toBe("api and 3 more");
+    expect(names(rule(), down(null, undefined))).toBeUndefined();
+    expect(names(rule(), [])).toBeUndefined();
+  });
+
+  it("takes the first pattern whose every part is there, on one line of a fair length", () => {
+    const d = rule({ names: ["{group.name}/{name}", "{name}", "{id}"] });
+    expect(names(d, [{ up: false, name: "api", group: { name: "Lab" } }, { up: false, name: "web" }, { up: false, id: 7 }])).toBe("Lab/api, web, 7");
+    expect(names(rule(), down("two\nlines\u0007here", "x".repeat(200)))).toBe(`two lines here, ${"x".repeat(59)}…`);
+  });
+
+  it("reads a metric's labels, of the series its test counts", () => {
+    const d = def({
+      requests: { main: { path: "/metrics", format: "prometheus" } },
+      probe: { from: "main", expect: "up" },
+      fields: [{ label: "Up", from: "main", metric: "up" }],
+      health: [{ from: "main", metric: ["gone", "up"], where: "== 0", reduce: "count", test: "> 0", says: "{n} down", names: ["{service}", "{job}"] }],
+    });
+    expect(names(d, parsePrometheus('up{service="api@file"} 0\nup{service="web@docker"} 1\nup{job="node"} 0\n'))).toBe("api@file, node");
+  });
+
+  it("is refused of a rule that counts nothing, or a pattern without a part", () => {
+    expect(() => rule({ reduce: "sum" })).toThrow(/only a rule that counts/);
+    expect(() => rule({ names: "name" })).toThrow(/a pattern of/);
+    expect(() => rule({ names: "{name" })).toThrow(/a pattern of/);
+  });
+});
+
 describe("sign-in bodies", () => {
   it("fill credentials in one pass, as typed", () => {
     const filled = fillBody({ a: "{username}:{password}", b: ["{apiKey}"] }, { ...cfg, username: "u{password}", password: "pa$$w{apiKey}$&", apiKey: "$1" });
@@ -649,6 +695,15 @@ describe("tests on values", () => {
   });
 
   // #854: a failed drive that was pulled and archived kept Scrutiny red.
+  // Gatus's latest result, for a rule that names its endpoint (#1160).
+  it("read an item of a list inside each value", () => {
+    const last = parseTest(".results[-1].success == false");
+    if ("error" in last) throw new Error(last.error);
+    expect(passes(last, { results: [{ success: true }, { success: false }] })).toBe(true);
+    expect(passes(last, { results: [{ success: false }, { success: true }] })).toBe(false);
+    expect(passes(last, { results: [] })).toBe(false);
+  });
+
   it("count a value only when it passes every test", () => {
     const drive = (device_status: number, archived: boolean) => ({ device: { device_status, archived }, smart: { temp: 30 } });
     const summary = { data: { summary: { a: drive(1, true), b: drive(0, false), c: drive(2, false) } } };
@@ -857,6 +912,28 @@ app_build_info{version="1.8.2"} 1
     expect(await probeLite("traefik", cfg)).toEqual({ ok: false, error: "Is the URL a Traefik? It reports metrics, but not a Traefik's." });
     answer = () => new Response("<!doctype html><html><body>Sign in</body></html>", { headers: { "Content-Type": "text/html" } });
     expect(await probeLite("caddy", cfg)).toEqual({ ok: false, error: "Is the URL a Caddy? Nothing there reads as metrics." });
+  });
+
+  // #1160: four exporters could be told apart only by the names they had
+  // here, and one in a container gave no root disk and no word on why. The
+  // lines are a real 1.13.1's, run each way.
+  it("names a node exporter's machine, and says when it can't see its disk", async () => {
+    const exporter = (nodename: string, ...disks: string[]) => {
+      const text = [
+        'node_exporter_build_info{version="1.13.1"} 1',
+        `node_uname_info{domainname="(none)",machine="x86_64",nodename="${nodename}",release="6.12.0",sysname="Linux",version="#1 SMP"} 1`,
+        ...disks.map((d) => `node_filesystem_size_bytes{${d}} 1.006662414336e+12`),
+      ].join("\n");
+      answer = () => new Response(text, { headers: { "Content-Type": "text/plain" } });
+      return probeLite("nodeexporter", cfg);
+    };
+    const root = 'device="/dev/sda2",device_error="",fstype="ext4",mountpoint="/"';
+    const inContainer = 'device="/dev/sda2",device_error="",fstype="ext4",mountpoint="/etc/hostname"';
+    const warning = "It runs in a container and can't see the host's root disk: mount the host's root at /host and start it with --path.rootfs=/host";
+    expect(await exporter("nas", root)).toEqual({ ok: true, detail: "Node exporter 1.13.1 on nas" });
+    // A container's own id isn't a machine's name.
+    expect(await exporter("3f2a91bc04de", inContainer)).toEqual({ ok: true, detail: "Node exporter 1.13.1", warning });
+    expect(await exporter("nas", 'device="overlay",fstype="overlay",mountpoint="/"')).toEqual({ ok: true, detail: "Node exporter 1.13.1 on nas", warning });
   });
 
   it("says a metrics page that isn't there may be turned off", async () => {

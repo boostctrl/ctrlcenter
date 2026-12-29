@@ -44,5 +44,5 @@ export const traefik = defineLite({
   ],
   // A server that restarts is down until its next health check.
   alertAfter: 2,
-  health: [{ ...DOWN, test: "> 0", says: "{n} {server is|servers are} down behind it" }],
+  health: [{ ...DOWN, test: "> 0", says: "{n} {server is|servers are} down behind it", names: "{service}" }],
 });

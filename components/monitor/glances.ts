@@ -11,7 +11,7 @@ import { devicesDown } from "@/lib/services/unifi-devices";
 import { PLAYING_IDS, type ServiceId } from "@/lib/services/ids";
 import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
 import { LITE_IDS, type LiteServiceId } from "@/lib/services/catalog";
-import { lowerFirst } from "@/lib/services/catalog/schema";
+import { lowerFirst, namedRule } from "@/lib/services/catalog/schema";
 import type { MonitorEntry } from "@/lib/monitor";
 import { serviceState, type ServiceState } from "@/lib/monitor-state";
 import { sinceLabel } from "./state";
@@ -461,7 +461,7 @@ export const GLANCES: {
   },
   docker: dockerGlance,
   homeassistant: homeAssistantGlance,
-  ...liteGlances(),
+  ...liteGlances("admin"),
 };
 
 // Whether a problem's line gives a figure already: it opens with the value,
@@ -499,23 +499,29 @@ function fitted(figures: string[], room: number): string[] {
 // unless the headline is the trouble: it's often the good number ("7 up"
 // beside "1 monitor is down"), and drawn red it read as an alarm across a
 // room. An amber rule's
-// (`warn`) is a line here, and worth a look there (trouble.ts).
-export function liteGlance(d: LiteSnapshot, amber = true): Glance {
+// (`warn`) is a line here, and worth a look there (trouble.ts). Which ones
+// a rule found (`names`: a server, a check, often an internal address) is
+// an admin's to know, and leaves nothing in anyone else's (#1160).
+export function liteGlance(d: LiteSnapshot, audience: "admin" | "member" | "public" = "member"): Glance {
   const [head, ...rest] = d.fields;
-  const red = d.trouble.filter((t) => !t.warn).map((t) => t.text);
+  const admin = audience === "admin";
+  const reds = d.trouble.filter((t) => !t.warn);
+  const red = reds.map((t) => t.text);
   // Two said in full: "1 target is down (and 1 more)" read as a second
   // target, and hid the critical alert it was (#1116's try-out).
+  const full = reds.map((t) => (admin ? namedRule(t) : t.text));
   const trouble =
-    red.length === 0
+    full.length === 0
       ? undefined
-      : red.length <= 2
-        ? red.map((t, i) => (i === 0 ? t : lowerFirst(t))).join("; ")
-        : `${red[0]}, and ${red.length - 1} more problems`;
+      : full.length <= 2
+        ? full.map((t, i) => (i === 0 ? t : lowerFirst(t))).join("; ")
+        : `${full[0]}, and ${full.length - 1} more problems`;
   // The headline can be the problem itself: "1 critical alert" under
   // Netdata's "1 critical" said it twice (#1355), so its line goes, and the
   // headline is drawn red.
   const isHead = (text: string) => head?.value != null && saysFigure(text, head.value, head.label);
-  const said = d.trouble.filter((t) => (amber || !t.warn) && !isHead(t.text)).map((t) => t.text);
+  const told = d.trouble.filter((t) => audience !== "public" || !t.warn);
+  const said = told.filter((t) => !isHead(t.text)).map((t) => t.text);
   const wrong = red.find((text) => !isHead(text));
   // The three a card has room for; a fifth field is read beside them.
   const figures = rest.slice(0, 3).flatMap((f) => {
@@ -530,7 +536,20 @@ export function liteGlance(d: LiteSnapshot, amber = true): Glance {
     if (!whole?.value || whole.number === 0) return [];
     return [line(f.number === 0 ? `None ${lowerFirst(f.label)}` : `${f.value} of ${whole.value} ${lowerFirst(f.label)}`)];
   });
-  const lines = [...said.map(line).slice(0, 3), ...fitted(figures, 3 - said.length)];
+  // Which ones, for an admin: beside what's wrong where that fits, else on a
+  // line under it, as long as every problem has its own. The deck and the
+  // Overview have the whole of them.
+  let room = 3 - said.length;
+  const problems = told.flatMap((t) => {
+    const own = isHead(t.text) ? [] : [line(t.text)];
+    if (!admin || !t.names) return own;
+    const together = namedRule(t);
+    if (own.length > 0 && together === line(together)) return [together];
+    if (room <= 0) return own;
+    room -= 1;
+    return [...own, line(t.names)];
+  }).slice(0, 3);
+  const lines = [...problems, ...fitted(figures, 3 - problems.length)];
   // The headline's unit goes to its caption, so the number fits its badge:
   // "912 Mbps" reads 912 over "Mbps download", and "8.7k/s" 8.7k over
   // "requests a second" (#818's try-out: "8.8k…").
@@ -549,8 +568,8 @@ export function liteGlance(d: LiteSnapshot, amber = true): Glance {
   };
 }
 
-function liteGlances(amber = true): { [K in LiteServiceId]: (d: LiteSnapshot) => Glance } {
-  return Object.fromEntries(LITE_IDS.map((id) => [id, (d: LiteSnapshot) => liteGlance(d, amber)])) as {
+function liteGlances(audience: "admin" | "member" | "public"): { [K in LiteServiceId]: (d: LiteSnapshot) => Glance } {
+  return Object.fromEntries(LITE_IDS.map((id) => [id, (d: LiteSnapshot) => liteGlance(d, audience)])) as {
     [K in LiteServiceId]: (d: LiteSnapshot) => Glance;
   };
 }
@@ -1050,7 +1069,7 @@ export const PUBLIC_GLANCES: {
       lines: lines.length > 0 ? lines.slice(0, 3) : ["Connected"],
     };
   },
-  ...liteGlances(false),
+  ...liteGlances("public"),
 };
 
 // A media server's tile for anyone signed in (#1165): what's playing and
@@ -1095,7 +1114,7 @@ const arrMember = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
 // *arr apps' health, and a lighter one's amber lines.
 const MEMBER_GLANCES: typeof PUBLIC_GLANCES = {
   ...PUBLIC_GLANCES,
-  ...liteGlances(),
+  ...liteGlances("member"),
   ...Object.fromEntries(PLAYING_IDS.map((id) => [id, memberStreams])),
   sonarr: arrMember,
   radarr: arrMember,

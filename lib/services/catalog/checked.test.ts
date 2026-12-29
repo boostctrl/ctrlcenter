@@ -43,6 +43,21 @@ describe("the catalogue, checked against the real services", () => {
     expect(mapLiteSnapshot(def, r.replies).fields).toHaveLength(def.fields.length);
   });
 
+  // #1160: a rule names what it found from the same reply, so each name is
+  // where the real service put it.
+  it("names what a rule found, in the real services' own answers", () => {
+    const names = (id: LiteServiceId) => mapLiteSnapshot(LITE_CATALOG[id], recordings.find((r) => r.service === id).replies).trouble.map((t) => t.names);
+    expect(names("traefik")).toEqual(["down@file"]);
+    expect(names("caddy")).toEqual(["127.0.0.1:9"]);
+    expect(names("prometheus")).toEqual(["127.0.0.1:9999", "HostDown", "ManySeries"]);
+    expect(names("grafana")).toEqual(["Disk full", "Running warm"]);
+    expect(names("healthchecks")).toEqual(["Offsite copy", "Certificate renewal"]);
+    expect(names("gatus")).toEqual(["Lab/NAS"]);
+    // Its second counts pushes, which have no name.
+    expect(names("autobrr")).toEqual(["Offline network", undefined]);
+    expect(names("beszel")).toEqual(["nas"]);
+  });
+
   it("would catch a definition that reads from the wrong place", () => {
     const r = recordings.find((x) => x.service === "audiobookshelf");
     const def = LITE_CATALOG.audiobookshelf;

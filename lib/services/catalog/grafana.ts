@@ -45,6 +45,7 @@ export const grafana = defineLite({
       where: '.labels.severity == "critical"',
       test: "> 0",
       says: "{n} critical {alert is|alerts are} firing",
+      names: "{labels.alertname}",
       pressing: true,
     },
     // Not those that fire by design or only inform (severity none, as a
@@ -56,6 +57,7 @@ export const grafana = defineLite({
       where: ['.labels.severity != "critical"', '.labels.severity != "none"', '.labels.severity != "info"'],
       test: "> 0",
       says: "{n} {warning is|warnings are} firing",
+      names: "{labels.alertname}",
       warn: true,
     },
   ],

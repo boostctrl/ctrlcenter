@@ -44,6 +44,7 @@ export const autobrr = defineLite({
       where: [".enabled == true", ".healthy == false"],
       test: "> 0",
       says: "{n} IRC {network is|networks are} down",
+      names: "{name}",
     },
     {
       from: "activity",

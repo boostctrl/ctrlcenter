@@ -344,7 +344,11 @@ export function Integrations() {
           once. If it gets worse while the
           alert stands, as when a second check goes down, the alert is sent
           again with the new count; when one problem clears beside another,
-          the message says what&apos;s still wrong. They have no page of their
+          the message says what&apos;s still wrong. Where the service names
+          what&apos;s down (a server behind Traefik, a check, a drive), its
+          card, the deck and the alert name the first three and count the
+          rest, for admins alone: anyone else sees only how many, as a name
+          can be an address in your network. They have no page of their
           own: <strong>Open</strong> takes you to the service itself, in a
           new tab. Caddy and the node exporter have no page to open. The
           full integrations are the ones people live in, with a page, the
@@ -358,7 +362,9 @@ export function Integrations() {
           the documentation says how. Give the address the metrics are
           served at, with or without <Code>/metrics</Code>. A rate, such as
           requests a second, shows once CtrlCenter has read them twice, a
-          moment apart.
+          moment apart. Test connection names the machine a node exporter is
+          about, and says when it&apos;s in a container that can&apos;t see
+          the host&apos;s disk.
         </P>
         <P>
           Missing a service you run? Ask for it on{" "}
