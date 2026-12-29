@@ -506,3 +506,23 @@ describe("the ignored services in a backup (#663)", () => {
     expect(await fs.readFile(configPath, "utf8")).toContain("Before");
   });
 });
+
+describe("a restore of a backup without secrets", () => {
+  it("says which feed cards came back without their addresses", async () => {
+    const feed = (id: string, title: string) => ({ id, type: "feed", title, urls: ["https://blog.example/rss", "https://news.example/rss"] });
+    const board = (cards: string[]) => ({ id: "home", name: "Home", layout: { sections: cards.map((widget) => ({ widget })) } });
+    const write = (...feeds: ReturnType<typeof feed>[]) => fs.writeFile(configPath, YAML.dump({ settings: { title: "Before" }, widgets: feeds, boards: [board(feeds.map((f) => f.id))] }), "utf8");
+    await write(feed("a", "Blogs"), feed("b", "News"));
+    const backup = await (await route.GET(request("/api/config", { session }))).json();
+    expect(JSON.stringify(backup)).not.toContain("blog.example");
+    // Both cards here: nothing to say.
+    const whole = await (await importConfig(backup)).json();
+    expect(whole.leftOut).toBeUndefined();
+    expect(whole.widgets.map((w: { urls?: string[] }) => w.urls?.length)).toEqual([2, 2]);
+    // One gone since.
+    await write(feed("a", "Blogs"));
+    const back = await (await importConfig(backup)).json();
+    expect(back.leftOut).toBe("A feed card came back without addresses, as the backup leaves them out: News. Enter them again under Boards & widgets.");
+    expect(back.widgets.find((w: { id: string }) => w.id === "a").urls[0]).toBe("https://blog.example/rss");
+  });
+});

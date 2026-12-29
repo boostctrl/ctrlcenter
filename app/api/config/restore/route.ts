@@ -3,10 +3,11 @@ import { isAdminRequest } from "@/lib/api-auth";
 import { readConfigInternal, replaceConfig, stripAuth } from "@/lib/config";
 import { requireRecentAuth } from "@/lib/reauth";
 import { migrateConfig, NewerConfigError } from "@/lib/config-migrate";
-import { bundledOutageNotesSchema, configSchema, importListError, type AuthConfig } from "@/lib/schema";
+import { bundledOutageNotesSchema, configSchema, importListError, type AuthConfig, type WidgetInstance } from "@/lib/schema";
 import { flush, importOutageNotes, loadHistory } from "@/lib/status-history";
 import { bundledIconsProblem, leftOutWords, sanitizeBundledFonts, sanitizeBundledIcons, writeBundledFiles } from "@/lib/uploads";
 import { accountsOf } from "@/lib/accounts";
+import { instanceLabels } from "@/lib/widgets/labels";
 import { importAccountPrefs, parseBundledPrefs, pruneAccountPrefs } from "@/lib/account-prefs";
 import { importMemberNotifications, parseBundledNotifications, pruneMemberNotifications } from "@/lib/member-notifications";
 import { parseBundledIgnored, replaceIgnored } from "@/lib/discovery-server";
@@ -23,6 +24,16 @@ import { noteUnreadable } from "@/lib/unreadable-config";
 // front of the checks here, then: an admin, from this site's own pages, who
 // confirmed it's them lately, before any of the file is looked at.
 export const dynamic = "force-dynamic";
+
+// The feed cards that came back with no address: a backup without secrets
+// leaves the addresses blank, and one whose card is gone here has none to
+// take them from. "" when there's none.
+function feedsLeftBlank(widgets: WidgetInstance[]): string {
+  const labels = instanceLabels(widgets);
+  const blank = widgets.filter((w) => w.type === "feed" && w.urls.length > 0 && w.urls.every((u) => u === "")).map((w) => labels[w.id]);
+  if (blank.length === 0) return "";
+  return `${blank.length === 1 ? "A feed card" : `${blank.length} feed cards`} came back without addresses, as the backup leaves them out: ${blank.join(", ")}. Enter them again under Boards & widgets.`;
+}
 
 // A disk, or an account's share of one, with no room left.
 const FULL = new Set(["ENOSPC", "EDQUOT"]);
@@ -169,5 +180,6 @@ export async function POST(request: NextRequest) {
     importOutageNotes(notes.data);
     await flush();
   }
-  return NextResponse.json({ ...stripAuth(config), ...(left.length > 0 ? { leftOut: leftOutWords(left) } : {}) });
+  const leftOut = [leftOutWords(left), feedsLeftBlank(config.widgets)].filter(Boolean).join(" ");
+  return NextResponse.json({ ...stripAuth(config), ...(leftOut ? { leftOut } : {}) });
 }

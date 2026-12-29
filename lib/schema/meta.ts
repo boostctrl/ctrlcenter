@@ -27,6 +27,9 @@ export const mergeRules = z.registry<{ merge: "replace" }>();
 // the nav's calendar link need. stripSecrets leaves it, and a visitor's page
 // is kept clear of it by sending each widget's public shape instead
 // (lib/widgets/public.ts); a backup without secrets blanks it like any other.
+// On a list (a feed card's addresses) it's the whole list's: each of its
+// strings is blanked, and one left all blank is restored whole, as it may
+// have gained, lost or moved an address since.
 //
 // `credential` marks the subset the admin's own client doesn't get either
 // (#382): passwords, keys and tokens. redactForAdmin replaces a stored one
@@ -124,6 +127,7 @@ export function redactForExport<T>(schema: z.ZodType, value: T): T {
   const stack = layers(schema);
   for (const s of stack) {
     if (secretFields.get(s)?.redact === "blank") {
+      if (Array.isArray(value)) return value.map(() => "") as T;
       return (typeof value === "string" && !isEnvRef(value) ? "" : value) as T;
     }
   }
@@ -162,6 +166,10 @@ export function restoreSecrets<T>(schema: z.ZodType, incoming: T, stored: unknow
   const stack = layers(schema);
   for (const s of stack) {
     if (secretFields.get(s)?.redact === "blank") {
+      if (Array.isArray(incoming)) {
+        const blanked = incoming.length > 0 && incoming.every((v) => v === "");
+        return (blanked && Array.isArray(stored) ? stored : incoming) as T;
+      }
       return (incoming === "" && typeof stored === "string" ? stored : incoming) as T;
     }
   }

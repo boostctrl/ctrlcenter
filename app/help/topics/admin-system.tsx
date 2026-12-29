@@ -415,9 +415,10 @@ export function Backup() {
         <P>
           <strong>Treat a backup file as a secret.</strong> A default export
           leaves your credentials out: integration passwords and keys,
-          calendar addresses and their credentials, email credentials and
-          webhook tokens are blanked, and restoring that file onto this
-          instance keeps the ones stored here. Tick <em>Include secrets</em>{" "}
+          calendar addresses and their credentials, feed addresses, email
+          credentials and webhook tokens are blanked, and restoring that file
+          onto this instance keeps the ones stored here. A calendar or feed
+          card that&apos;s gone from it comes back without its addresses. Tick <em>Include secrets</em>{" "}
           for a complete copy, each account&apos;s password hash and
           two-factor secret included, which may ask you to confirm it&apos;s
           you first. Either

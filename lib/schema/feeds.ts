@@ -1,6 +1,7 @@
 // The feed (RSS/Atom/JSON Feed) widget's content; each card is a widget
 // instance (lib/schema/instances.ts).
 import { z } from "zod";
+import { secretFields } from "./meta";
 
 // Cap on how many feed URLs one widget can fan out to. Each is a separate
 // server-side fetch per home-page render (the page is force-dynamic), so the
@@ -26,8 +27,10 @@ export type FeedReading = (typeof FEED_READING)[number];
 export const feedSchema = z.object({
   // The feed URLs to merge, rendered newest-first. The pre-1.9.6 single `url`
   // is folded into this list by the one-time shape migration
-  // (lib/config-migrate.ts, ledger #152).
-  urls: z.array(z.string()).default([]),
+  // (lib/config-migrate.ts, ledger #152). One can carry a token, as a
+  // calendar's address does (#380), so a backup without secrets leaves the
+  // list blank and a restore keeps the one here.
+  urls: z.array(z.string()).register(secretFields, { redact: "blank", exportOnly: true }).default([]),
   count: z.number().int().min(1).max(15).default(6),
   // Card title override; empty uses the first feed's own title.
   title: z.string().default(""),

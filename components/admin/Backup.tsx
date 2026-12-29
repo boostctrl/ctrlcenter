@@ -187,7 +187,7 @@ export default function Backup({ checksOn = true, alertsOn = true }: { checksOn?
             <span className="text-ink-70">
               Include secrets
               <span className="block text-xs text-ink-45">
-                Integration passwords and keys, calendar addresses and credentials, email credentials, webhook
+                Integration passwords and keys, calendar addresses and credentials, feed addresses, email credentials, webhook
                 tokens, push checks&apos; addresses, and the accounts&apos; sign-in details. You may be asked to confirm it&apos;s you first. Store
                 the file as you would any secret.
               </span>

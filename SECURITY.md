@@ -194,8 +194,9 @@ keep the surrounding deployment safe.
   addresses. Keep secrets in environment variables where you can, and give
   each integration the least privilege its service allows (both above).
 - **Exports leave secrets out unless you ask.** `Export` writes a backup
-  without integration credentials, calendar and email credentials or webhook
-  tokens; restoring it onto the same instance keeps the ones stored there.
+  without integration credentials, calendar and email credentials, feed
+  addresses or webhook tokens; restoring it onto the same instance keeps the
+  ones stored there.
   Ticking **Include secrets** writes them in plaintext (after confirming your
   password), and with them each account's password hash and two-factor secret,
   so a full backup can be restored elsewhere — store that file, and

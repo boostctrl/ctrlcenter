@@ -172,3 +172,33 @@ describe("an app's integration and figures", () => {
     expect(stripExportSecrets(stripAuth(stored)).apps[0]).toMatchObject({ integration: "radarr", figures: ["week", "response"], figuresFor: "members" });
   });
 });
+
+describe("a feed card's addresses", () => {
+  const FEED = "https://git.example/user.atom?feed_token=tok-feed";
+  const feeds = (urls: string[]) => config({ widgets: [{ id: "news", type: "feed", urls }] });
+  const urls = (c: { widgets: Config["widgets"] }) => c.widgets.map((w) => (w.type === "feed" ? w.urls : null));
+  const backupOf = (c: Config) => stripExportSecrets(stripAuth(c));
+  const restored = (backup: Omit<Config, "auth">, here: Config) => urls(restoreImportSecrets({ ...backup, auth: here.auth }, here))[0];
+
+  it("are blank in a backup without secrets, and the instance's stay on a restore", () => {
+    const here = feeds([FEED, "https://blog.example/rss"]);
+    const backup = backupOf(here);
+    expect(urls(backup)).toEqual([["", ""]]);
+    expect(restored(backup, here)).toEqual([FEED, "https://blog.example/rss"]);
+    // Whatever the list here has gained, lost or moved since.
+    for (const now of [["https://new.example/rss", FEED, "https://blog.example/rss"], ["https://blog.example/rss"], ["https://blog.example/rss", FEED]])
+      expect(restored(backup, feeds(now))).toEqual(now);
+    // On another install, there are none to keep.
+    expect(restored(backup, config({ widgets: [] }))).toEqual(["", ""]);
+  });
+
+  it("are the file's own when it has them, or never had any", () => {
+    const here = feeds([FEED]);
+    expect(restored(feeds(["https://file.example/rss"]), here)).toEqual(["https://file.example/rss"]);
+    expect(restored(backupOf(feeds([])), here)).toEqual([]);
+  });
+
+  it("stay in the public config, for the server's own fetch", () => {
+    expect(urls(stripSecrets(stripAuth(feeds([FEED]))))).toEqual([[FEED]]);
+  });
+});
