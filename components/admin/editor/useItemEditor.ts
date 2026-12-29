@@ -299,7 +299,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
         const waiting = stateRef.current.pending !== null;
         // A refusal can end a hold (a key turned down isn't sent again).
         const held = now ? heldOf(now) : null;
-        settle({ type: "saveFailed", message: e instanceof Error ? e.message : "try again", dirty, held });
+        settle({ type: "saveFailed", message: e instanceof Error ? e.message : "", dirty, held });
         if (dirty && !waiting && !held && !typing.current && mounted.current && sameTarget(stateRef.current.open, target)) {
           if (timer.current) clearTimeout(timer.current);
           timer.current = setTimeout(() => saveNowRef.current(), SAVE_DELAY_MS);
@@ -430,7 +430,7 @@ export function useItemEditor<D>(options: ItemEditorOptions<D>) {
       // Changed while it was being added: the failure was the draft before's.
       const now = draftRef.current;
       const dirty = now !== null && keyOf(now) !== keyOf(d);
-      if (mounted.current) dispatch({ type: "saveFailed", message: e instanceof Error ? e.message : "try again", dirty });
+      if (mounted.current) dispatch({ type: "saveFailed", message: e instanceof Error ? e.message : "", dirty });
     } finally {
       if (mounted.current) setAdding(false);
     }

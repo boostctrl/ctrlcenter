@@ -4,6 +4,7 @@
 // new one is added by hand; and anything that would take the editor away
 // (Close, Esc, another row, Add, a link out of the page) is a "leave" that
 // saves what is pending first and asks before dropping what can't be saved.
+import { failedWhy } from "../useAutosave";
 
 // What an editor is open on. `at` places a new item's editor (the group a
 // new bookmark starts in).
@@ -186,8 +187,11 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
         if (state.open.kind === "item" && !state.invalid) return [next, [{ type: "flush" }]];
         return [{ ...next, pending: null, asking: { leave, reason: state.invalid ?? NOT_ADDED } }, []];
       }
-      const next: EditorState = { ...state, save: "error", error: event.message, pending: null, held: event.held ?? null };
-      return state.pending ? [{ ...next, asking: { leave: state.pending, reason: event.message } }, []] : [next, []];
+      // A save's own words for having failed are no reason (#1371): "Couldn't
+      // save: Failed to save boards".
+      const why = failedWhy(event.message) || "Try again in a moment.";
+      const next: EditorState = { ...state, save: "error", error: why, pending: null, held: event.held ?? null };
+      return state.pending ? [{ ...next, asking: { leave: state.pending, reason: why } }, []] : [next, []];
     }
     case "added":
       return state.open?.kind === "new" ? perform({ ...state, changed: true }, state.pending ?? { to: "close" }) : [state, []];
@@ -203,12 +207,12 @@ export function reduce(state: EditorState, event: EditorEvent): [EditorState, Ed
 export function saveLine(state: EditorState): { text: string; tone: "quiet" | "ok" | "warn" | "down" } {
   if (state.open?.kind === "new") {
     if (state.save === "saving") return { text: "Adding…", tone: "quiet" };
-    if (state.save === "error") return { text: `Couldn't add: ${state.error ?? "try again"}`, tone: "down" };
+    if (state.save === "error") return { text: `Couldn't add: ${state.error ?? "Try again in a moment."}`, tone: "down" };
     return state.invalid && state.tried ? { text: state.invalid, tone: "warn" } : { text: "", tone: "quiet" };
   }
   if (state.save === "saving") return { text: "Saving…", tone: "quiet" };
   if (state.dirty && state.invalid) return { text: `Not saved: ${state.invalid}`, tone: "warn" };
-  if (state.save === "error") return { text: `Couldn't save: ${state.error ?? "try again"}`, tone: "down" };
+  if (state.save === "error") return { text: `Couldn't save: ${state.error ?? "Try again in a moment."}`, tone: "down" };
   if (state.dirty && state.held) return { text: state.held, tone: "warn" };
   if (state.dirty) return { text: state.typing ? "Saves once you leave the field" : "Saving…", tone: "quiet" };
   if (state.save === "saved") return { text: "Saved", tone: "ok" };

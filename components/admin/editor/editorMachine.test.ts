@@ -223,6 +223,15 @@ describe("the in-place editor's rules (#585)", () => {
     expect(saveLine(run([...tried, leave(open(item("a"))), { type: "discard" }, leave(open(NEW))]).state).text).toBe("");
   });
 
+  // #1371: it read "Couldn't save: Failed to save boards".
+  it("says once that a save failed, and what to do where there's no reason", () => {
+    const words = (message: string) => saveLine(run([leave(open(item("a"))), edited(), { type: "saveStarted" }, { type: "saveFailed", message }]).state).text;
+    for (const message of ["Failed to save boards", "Failed to save the widget", "Failed to save", "Couldn't save the order", ""])
+      expect(words(message)).toBe("Couldn't save: Try again in a moment.");
+    const asked = run([leave(open(item("a"))), edited(), leave(CLOSE), { type: "saveStarted" }, { type: "saveFailed", message: "Failed to save integrations" }]);
+    expect(asked.state.asking?.reason).toBe("Try again in a moment.");
+  });
+
   // #1164: a draft waiting for Save now or Close says so, not "Saving…".
   it("says why a held draft waits, until it's saved or changed back", () => {
     const at = (events: EditorEvent[]) => saveLine(run([leave(open(item("a"))), ...events]).state);
