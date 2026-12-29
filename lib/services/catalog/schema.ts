@@ -291,7 +291,8 @@ export const liteDefinitionSchema = z
     // `from` to anyone, a wrong key's owner included (Tdarr's status, #1368).
     // `host`: a label naming the machine it's about, said beside the version
     // (#1160). `caution`: a metric it reports only when it's been set up so
-    // that a figure is missing or not what it seems, and what to do about it.
+    // that a figure is missing or not what it seems, and what to do about it,
+    // but for one that also reports `unless`, the figure itself.
     // `server`: the server's own id, so two integrations connected to one
     // media server count its streams once (lib/streams.ts, #1357).
     probe: z.object({
@@ -301,7 +302,7 @@ export const liteDefinitionSchema = z
       signedIn: z.string().optional(),
       server: jsonPath.optional(),
       host: z.object({ metric: metricSelector, label: z.string().min(1) }).optional(),
-      caution: z.object({ metric: z.array(metricSelector).min(1).max(3), says: z.string().min(1).max(200) }).optional(),
+      caution: z.object({ metric: z.array(metricSelector).min(1).max(3), unless: metricSelector, says: z.string().min(1).max(200) }).optional(),
     }),
     // Up to five, the first the tile's headline: its card shows that and
     // three lines, and a fifth is read beside it (Emby's paused streams,

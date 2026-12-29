@@ -973,6 +973,9 @@ app_build_info{version="1.8.2"} 1
     // A container's own id isn't a machine's name.
     expect(await exporter("3f2a91bc04de", inContainer)).toEqual({ ok: true, detail: "Node exporter 1.13.1", warning });
     expect(await exporter("nas", 'device="overlay",fstype="overlay",mountpoint="/"')).toEqual({ ok: true, detail: "Node exporter 1.13.1 on nas", warning });
+    // The host's root mounted, without its PIDs: the container's files show
+    // beside a root disk that is the host's.
+    expect(await exporter("nas", root, inContainer)).toEqual({ ok: true, detail: "Node exporter 1.13.1 on nas" });
   });
 
   it("says a metrics page that isn't there may be turned off", async () => {

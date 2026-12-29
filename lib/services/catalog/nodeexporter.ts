@@ -6,6 +6,8 @@
 // documentation says (the host's root at /host, --path.rootfs=/host).
 // Without that it leaves "/" out, or gives the container's own (#1160): the
 // files a container's engine mounts in it are how that shows, or its overlay.
+// Run so but without the host's PIDs (`pid: host`), it reports those files
+// and the host's "/" as well, and nothing is missing.
 import { defineLite } from "./schema";
 
 const ROOT_USED = {
@@ -38,6 +40,7 @@ export const nodeexporter = defineLite({
     host: { metric: "node_uname_info", label: "nodename" },
     caution: {
       metric: ['node_filesystem_size_bytes{mountpoint=~"/etc/hostname|/etc/hosts"}', 'node_filesystem_size_bytes{mountpoint="/",fstype="overlay"}'],
+      unless: 'node_filesystem_size_bytes{mountpoint="/",fstype!="overlay"}',
       says: "It runs in a container and can't see the host's root disk: mount the host's root at /host and start it with --path.rootfs=/host",
     },
   },

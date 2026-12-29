@@ -970,7 +970,8 @@ export async function probeLite(type: LiteServiceId, cfg: LiteConfig): Promise<P
       const version = probeVersion(def, data);
       // Without a tag's "v", as the others read: "autobrr 1.93.0".
       const named = typeof version === "string" && version !== "" ? `${def.label} ${version.replace(/^v(?=\d)/, "").slice(0, 32)}` : def.label;
-      if (def.probe.caution?.metric.some((m) => firstSeries(m, data))) caution = def.probe.caution.says;
+      const sign = def.probe.caution;
+      if (sign?.metric.some((m) => firstSeries(m, data)) && !firstSeries(sign.unless, data)) caution = sign.says;
       return named + probeHost(def, data);
     });
     return result.ok && caution ? { ...result, warning: caution } : result;
