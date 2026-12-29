@@ -792,14 +792,16 @@ function arrGlance(d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone
     };
   }
   // Nothing has landed recently — fall back to what's scheduled, if anything.
+  // Not nothing, when what landed couldn't be read.
+  const unread = d.unread?.includes("history");
   return {
-    center: "0",
+    center: unread ? "–" : "0",
     caption: "this week",
     alert: errors > 0,
     calm: true,
     trouble: arrTrouble(d),
     lines: [
-      d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "No recent activity",
+      unread ? "Couldn't read its history" : d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "No recent activity",
       ...arrHealthLine(d),
     ],
     visual,
@@ -860,14 +862,17 @@ const howStreamed = (d: { streamCount: number; transcodeCount: number }): { line
 
 const arrPublic = (d: ServiceSnapshotMap["sonarr"], now: number | null, timeZone?: string): Glance => {
   const { thisWeek, values, days, grabbed, imported } = arrWeek(d, now, timeZone);
+  const unread = d.unread?.includes("history");
   return {
-    center: String(thisWeek),
+    center: unread ? "–" : String(thisWeek),
     caption: "this week",
     alert: d.health.some((h) => h.type === "error"),
     calm: true,
     lines: [
       // The two that add up to the headline, not its figure again (#1187).
-      [imported > 0 ? `${imported} imported` : null, grabbed > 0 ? `${grabbed} grabbed` : null].filter(Boolean).join(" · ") || "Nothing grabbed or imported",
+      unread
+        ? "Couldn't read its history"
+        : [imported > 0 ? `${imported} imported` : null, grabbed > 0 ? `${grabbed} grabbed` : null].filter(Boolean).join(" · ") || "Nothing grabbed or imported",
       d.upcoming.length > 0 ? `${d.upcoming.length} upcoming` : "Nothing upcoming",
     ],
     counts: "grabbed or imported",

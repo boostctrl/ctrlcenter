@@ -66,8 +66,9 @@ export type ArrSnapshot = {
   // The lists this snapshot couldn't read, which are then empty here.
   // Absent when all were read. An unread list is no reading for the alert
   // that watches it: empty would look like every problem passing at once.
-  // Its page adds the queue and what's missing (#1398).
-  unread?: ("health" | "queue" | "missing")[];
+  // Its page adds the queue and what's missing (#1398). `history`: neither
+  // the week nor the list above, so what landed isn't known at all.
+  unread?: ("health" | "history" | "queue" | "missing")[];
 };
 
 export const ARR_UPCOMING_CAP = 6;
@@ -370,12 +371,14 @@ export async function getArrSnapshot(
   const recent =
     histR.status === "fulfilled" ? mapHistory(kind, histR.value, recentCap, base) : [];
   const health = healthR.status === "fulfilled" ? mapHealth(healthR.value) : [];
+  const week = weekR.status === "fulfilled" && Array.isArray(weekR.value) ? mapActivity(weekR.value) : null;
+  const unread = [...(healthR.status === "rejected" ? ["health" as const] : []), ...(histR.status === "rejected" && week === null ? ["history" as const] : [])];
   return {
     upcoming,
     recent,
-    ...(weekR.status === "fulfilled" && Array.isArray(weekR.value) ? { week: mapActivity(weekR.value) } : {}),
+    ...(week ? { week } : {}),
     health,
-    ...(healthR.status === "rejected" ? { unread: ["health" as const] } : {}),
+    ...(unread.length > 0 ? { unread } : {}),
   };
 }
 

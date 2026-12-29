@@ -199,6 +199,10 @@ describe("getArrSnapshot (sonarr)", () => {
     expect(snap.upcoming).toHaveLength(1);
     expect(snap.recent).toEqual([]);
     expect(snap.health).toHaveLength(1);
+    // And says what landed isn't known, unless either read of it answered.
+    expect(snap.unread).toEqual(["history"]);
+    stubEndpoints({ fail: (url) => (url.includes("/history?") || url.includes("/health") ? 500 : null) });
+    expect((await getArrSnapshot("sonarr", CFG)).unread).toEqual(["health"]);
   });
 
   it("throws when every endpoint fails (bad key / unreachable)", async () => {
@@ -228,7 +232,9 @@ describe("getArrSnapshot's week (#702)", () => {
 
   it("is left out when the service can't say, so the list's rows stand in", async () => {
     stubEndpoints({ fail: (url) => (url.includes("/history/since") ? 404 : null) });
-    expect((await getArrSnapshot("radarr", CFG)).week).toBeUndefined();
+    const snap = await getArrSnapshot("radarr", CFG);
+    expect(snap.week).toBeUndefined();
+    expect(snap.unread).toBeUndefined();
   });
 });
 

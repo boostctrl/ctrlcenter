@@ -182,12 +182,16 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
           value={next?.at != null && from !== null ? dayName(next.at, from, dayZone) : "—"}
           hint={next ? [next.title, next.subtitle].filter(Boolean).join(" · ") : "Nothing in the next two weeks"}
         />
-        <Stat
-          label="This week"
-          value={now === null ? "—" : week.thisWeek}
-          hint={now === null ? undefined : `${grabbed} grabbed · ${imported} imported`}
-          visual={<DayStrip values={week.values} className="h-6 gap-1" />}
-        />
+        {data.unread?.includes("history") ? (
+          <Stat label="This week" value="—" tone="warn" hint="Couldn't be read" />
+        ) : (
+          <Stat
+            label="This week"
+            value={now === null ? "—" : week.thisWeek}
+            hint={now === null ? undefined : `${grabbed} grabbed · ${imported} imported`}
+            visual={<DayStrip values={week.values} className="h-6 gap-1" />}
+          />
+        )}
         {data.unread?.includes("health") ? (
           // Not "Healthy": it isn't known (#1138).
           <Stat label="Health" value="—" tone="warn" hint="Couldn't be read" />
@@ -247,14 +251,18 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Section title="This week" description="What was grabbed and imported each day.">
-          <BarChart
-            label="Grabbed and imported over the last seven days"
-            slots={days}
-            series={[
-              { label: "Imported", color: 3 },
-              { label: "Grabbed", color: 1 },
-            ]}
-          />
+          {data.unread?.includes("history") ? (
+            <EmptyRow>Its history couldn&apos;t be read.</EmptyRow>
+          ) : (
+            <BarChart
+              label="Grabbed and imported over the last seven days"
+              slots={days}
+              series={[
+                { label: "Imported", color: 3 },
+                { label: "Grabbed", color: 1 },
+              ]}
+            />
+          )}
         </Section>
         <Section
           title="Library"
@@ -333,7 +341,7 @@ export default function ArrDetail({ kind, data }: { kind: "sonarr" | "radarr"; d
               ))}
             </List>
           ) : (
-            <EmptyRow>Nothing grabbed or imported lately.</EmptyRow>
+            <EmptyRow>{data.unread?.includes("history") ? "Its history couldn't be read." : "Nothing grabbed or imported lately."}</EmptyRow>
           )}
           {data.recent.length > RECENT_SHOWN && (
             <MoreButton expanded={allRecent} total={data.recent.length} onToggle={() => setAllRecent((v) => !v)} />

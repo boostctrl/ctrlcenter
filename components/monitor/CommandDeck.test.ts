@@ -475,6 +475,12 @@ describe("where a total leads", () => {
     expect(library([off])).toBeUndefined();
   });
 
+  it("says one that answered, but not for its week, isn't counted", () => {
+    const unsaid = { ...arr("radarr", "radarr"), data: { upcoming: [], recent: [], health: [], unread: ["history"] } } as unknown as MonitorEntry;
+    expect(library([arr("sonarr", "sonarr"), unsaid])).toMatchObject({ value: "0", sub: "grabbed or imported this week · 1 not counted", href: "/admin/integrations/sonarr" });
+    expect(library([unsaid])).toMatchObject({ value: "–", sub: "Couldn't read this week", href: "/admin/integrations/radarr" });
+  });
+
   // #1081: a lighter one's week is a number, already counted.
   it("counts Lidarr's week with the others', and opens Lidarr itself when it's alone", () => {
     const lidarr = (grabbed: number | null, imported: number | null) => {

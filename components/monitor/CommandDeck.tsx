@@ -444,13 +444,14 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
     return grabbed === null || imported === null ? null : grabbed + imported;
   };
   const ld = ofType("lidarr").filter((e) => lidarrWeek(e) !== null);
-  const arrs = [...ofType("sonarr"), ...ofType("radarr")];
+  const answering = [...ofType("sonarr"), ...ofType("radarr")];
+  const arrs = answering.filter((e) => !e.data!.unread?.includes("history"));
   const counted = [...arrs, ...ld];
   // The week's count keeps one's last reading, but one with none isn't in
   // it, and is said not to be (#1100: three Radarrs down, without a word).
   const unreadArrs = snapshot.filter((e) => (e.type === "sonarr" || e.type === "radarr" || e.type === "lidarr") && e.configured && e.data === null);
   // Nor is one that answered, but not for its week.
-  const uncounted = ofType("lidarr").filter((e) => lidarrWeek(e) === null);
+  const uncounted = [...answering.filter((e) => !arrs.includes(e)), ...ofType("lidarr").filter((e) => lidarrWeek(e) === null)];
   const missed = [...unreadArrs, ...uncounted];
   if (counted.length || missed.length) {
     const week = (at: number) => sum(arrs.map((e) => arrWeek(e.data!, at, timeZone).thisWeek)) + sum(ld.map((e) => lidarrWeek(e) ?? 0));

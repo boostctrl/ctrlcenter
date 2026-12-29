@@ -68,6 +68,15 @@ describe("ArrDetail", () => {
     screen.getByText("What's missing couldn't be read.");
   });
 
+  it("doesn't say nothing landed when its history couldn't be read", () => {
+    render(<ArrDetail kind="sonarr" data={{ ...data, recent: [], unread: ["history"] }} />);
+    expect(screen.getByText("This week", { selector: "span" }).parentElement!.textContent).toBe("This week—Couldn't be read");
+    // In place of a chart of nothing, and of the list.
+    expect(screen.getAllByText("Its history couldn't be read.")).toHaveLength(2);
+    expect(screen.queryByText("Grabbed", { exact: true })).toBeNull();
+    expect(screen.queryByText("Nothing grabbed or imported lately.")).toBeNull();
+  });
+
   it("shows eight of a long queue, and the rest when asked", () => {
     const queue = Array.from({ length: 40 }, (_, i) => ({ title: `Show ${i}`, subtitle: "S01E01", progress: 1, status: "warning", timeLeft: null, size: null }));
     render(<ArrDetail kind="sonarr" data={{ ...data, queue, queueTotal: 40 }} />);

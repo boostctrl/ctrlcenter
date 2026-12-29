@@ -42,6 +42,15 @@ describe("Sonarr and Radarr glance health line", () => {
   });
 });
 
+// Its history unread, it said "0 this week" and "No recent activity".
+it("doesn't say nothing landed in Sonarr or Radarr when their history couldn't be read", () => {
+  const d = { ...quiet(["warning"]), unread: ["history" as const] };
+  expect(GLANCES.sonarr(d, NOW)).toMatchObject({ center: "–", lines: ["Couldn't read its history", "1 warning"] });
+  expect(PUBLIC_GLANCES.radarr(d, NOW)).toMatchObject({ center: "–", lines: ["Couldn't read its history", "Nothing upcoming"] });
+  // Known to be none, it still says so.
+  expect(PUBLIC_GLANCES.radarr(quiet([]), NOW)).toMatchObject({ center: "0", lines: ["Nothing grabbed or imported", "Nothing upcoming"] });
+});
+
 // #205: the VPN guard's card.
 describe("Gluetun's glance", () => {
   const client = { id: "qb", label: "qBittorrent", transferring: true, active: 3, address: { v4: "203.0.113.42", v6: null } };
