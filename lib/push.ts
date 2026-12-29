@@ -155,16 +155,19 @@ export function notePushes(apps: readonly PushApp[], siteInterval: number, now: 
 export type PushReading = { last: number | null; due: number };
 
 // Those of the apps that have been pinged, or are waiting to be, by id.
+// `isDown`: one counted as down already stays so through a start, so it's not
+// given the hour from there.
 export function pushReadings(
   apps: readonly (PushApp & { monitor: boolean })[],
-  siteInterval: number
+  siteInterval: number,
+  isDown: (id: string) => boolean = () => false
 ): Record<string, PushReading> {
   const out: Record<string, PushReading> = {};
   for (const app of apps) {
     const call = app.monitor && app.checkType === "push" ? state.calls.get(app.id) : undefined;
     const every = app.interval ?? siteInterval;
     if (call?.at !== undefined) out[app.id] = { last: call.at, due: pushDue(app.id, every) };
-    else if (call?.first !== undefined) out[app.id] = { last: null, due: firstBy(call.first, every) };
+    else if (call?.first !== undefined) out[app.id] = { last: null, due: isDown(app.id) ? call.first + firstWait(every) : firstBy(call.first, every) };
   }
   return out;
 }
@@ -175,8 +178,9 @@ export function pushReadings(
 // ran out while CtrlCenter was off, its job may have called and got no answer,
 // so it has the hour from the start.
 const FIRST_PING_MS = 60 * MINUTE;
+const firstWait = (intervalMinutes: number): number => Math.max((intervalMinutes + 1) * MINUTE, FIRST_PING_MS);
 function firstBy(first: number, intervalMinutes: number): number {
-  const by = first + Math.max((intervalMinutes + 1) * MINUTE, FIRST_PING_MS);
+  const by = first + firstWait(intervalMinutes);
   const started = startedAt();
   return first < started ? Math.max(by, started + FIRST_PING_MS) : by;
 }

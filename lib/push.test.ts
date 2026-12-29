@@ -31,6 +31,17 @@ describe("pushReadings", () => {
     expect(firstCallDue("often", 5, now)).toBe(now + 60 * MIN);
   });
 
+  it("gives one that waited through a start the hour from there, unless it's down already", () => {
+    const now = Date.now();
+    const often = { id: "often", monitor: true, checkType: "push", interval: 5 };
+    firstCallDue("often", 5, now - 120 * MIN);
+    // Off when its hour ran out, and on again just now.
+    resetPushState(now);
+    firstCallDue("often", 5, now - 120 * MIN);
+    expect(pushReadings([often], 5).often.due).toBe(now + 60 * MIN);
+    expect(pushReadings([often], 5, (id) => id === "often").often.due).toBe(now - 60 * MIN);
+  });
+
   it("goes to an admin alone", async () => {
     await useScratchConfig("apps:\n  - { id: backup, name: Backup, url: 'http://nas', monitor: true, checkType: push, interval: 60 }\n");
     vi.stubEnv("ADMIN_PASSWORD", "pw");

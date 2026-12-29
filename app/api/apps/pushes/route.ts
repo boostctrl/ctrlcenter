@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/api-auth";
 import { readConfigInternal } from "@/lib/config";
 import { pushReadings } from "@/lib/push";
-import { loadHistory } from "@/lib/status-history";
+import { checkQuestion } from "@/lib/status";
+import { lastRead, loadHistory } from "@/lib/status-history";
 
 // Admin-only: when each push check was last pinged and when the next ping is
 // due (#1192), by the app's id. Apart from /api/status, which anyone who sees
@@ -15,5 +16,6 @@ export async function GET(request: NextRequest) {
   }
   await loadHistory();
   const { apps, settings } = await readConfigInternal();
-  return NextResponse.json(pushReadings(apps, settings.statusInterval), { headers: { "Cache-Control": "no-store" } });
+  const isDown = (id: string) => lastRead(id, checkQuestion({ url: "", checkType: "push" }))?.up === false;
+  return NextResponse.json(pushReadings(apps, settings.statusInterval, isDown), { headers: { "Cache-Control": "no-store" } });
 }
