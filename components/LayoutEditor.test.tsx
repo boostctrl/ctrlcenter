@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { ConfirmProvider } from "./admin/Confirm";
 import { EditToolbar, SELECTION_SLOT_ID, WidgetFrame, cardAcross } from "./LayoutEditor";
 import { levelHeights } from "./useDragResize";
+import { BOARD_SHIFTED } from "./inSight";
 
 // The edit-layout toolbar (#271): its controls and the guarded Reset.
 function setup(overrides: Partial<Parameters<typeof EditToolbar>[0]> = {}) {
@@ -333,6 +334,14 @@ describe("WidgetFrame", () => {
     fireEvent.pointerDown(within(bar).getByRole("button", { name: "Half" }), { pointerType: "mouse" });
     rerender(<WidgetFrame {...props} widget={{ ...props.widget, span: 12 }} />);
     expect([bar.style.position, bar.style.left, bar.style.top]).toEqual(["fixed", "300px", "90px"]);
+    // But not under the settings its Configure opens (#1250).
+    const panel = document.createElement("div");
+    panel.dataset.widgetPanel = "";
+    panel.getBoundingClientRect = () => ({ left: 700, right: 1024 }) as DOMRect;
+    document.body.append(panel);
+    window.dispatchEvent(new Event(BOARD_SHIFTED));
+    expect([bar.style.left, bar.style.top]).toEqual(["192px", "90px"]);
+    panel.remove();
     fireEvent(bar, Object.assign(new Event("pointerleave"), { pointerType: "mouse" }));
     expect(bar.style.position).toBe("");
   });

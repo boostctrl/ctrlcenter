@@ -14,8 +14,9 @@ export function showAbove(el: HTMLElement) {
   el.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
 }
 
-// Said on the window once the board has been slid, or put back: what's placed
-// by hand on it goes by where it is now.
+// Said on the window once the board has been slid, or put back, or a card's
+// settings have come beside it or gone: what's placed by hand on it goes by
+// where it is now, and by the room there is.
 export const BOARD_SHIFTED = "ctrlcenter:board-shifted";
 
 // Slide the board left by as much as a card is under the panel on a large

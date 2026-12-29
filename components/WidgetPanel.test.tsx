@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { newInstance, type WidgetInstance } from "@/lib/schema";
 import { ConfirmProvider } from "./admin/Confirm";
 import WidgetPanel from "./WidgetPanel";
+import { BOARD_SHIFTED } from "./inSight";
 
 // Removing a widget for good from its settings panel (#318).
 const notes = { ...newInstance("notes", "notes-2"), content: "hi" };
@@ -102,6 +103,17 @@ describe("WidgetPanel and its card", () => {
     expect(shift()).toBe("160px");
     close();
     expect(shift()).toBe("");
+  });
+
+  // The card's controls go by the room it leaves, whether or not that slid it.
+  it("says when it has come, and gone", () => {
+    const heard = vi.fn(() => document.documentElement.style.getPropertyValue("--editor-panel"));
+    window.addEventListener(BOARD_SHIFTED, heard);
+    const { close } = open(true, box(40, 600));
+    expect(heard.mock.results.at(-1)?.value).toBe("26rem");
+    close();
+    expect(heard.mock.results.at(-1)?.value).toBe("");
+    window.removeEventListener(BOARD_SHIFTED, heard);
   });
 
   it("moves nothing for a card that's clear of the panel, nor one as wide as the board past its start", () => {

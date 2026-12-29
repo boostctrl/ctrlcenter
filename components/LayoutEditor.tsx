@@ -1183,10 +1183,12 @@ function FrameToolbar({
     const bar = ref.current;
     const frame = frameRef.current;
     if (!bar || !frame || docked) return;
+    // Where a card's settings start, or the screen ends.
+    const end = Math.min(window.innerWidth, document.querySelector("[data-widget-panel]")?.getBoundingClientRect().left ?? Infinity);
     if (held.current) {
       const b = bar.getBoundingClientRect();
       const { left, top } = held.current;
-      Object.assign(bar.style, { position: "fixed", left: `${Math.max(8, Math.min(left, window.innerWidth - 8 - b.width))}px`, top: `${top}px`, bottom: "auto", margin: "0" });
+      Object.assign(bar.style, { position: "fixed", left: `${Math.max(8, Math.min(left, end - 8 - b.width))}px`, top: `${top}px`, bottom: "auto", margin: "0" });
       return;
     }
     // Measured off the page: from where it was, or at the card's left, it could
@@ -1196,7 +1198,6 @@ function FrameToolbar({
     const put = (at: Partial<CSSStyleDeclaration>) => Object.assign(bar.style, { position: "", top: "", bottom: "", margin: "" }, at);
     const b = bar.getBoundingClientRect();
     const f = frame.getBoundingClientRect();
-    const panel = document.querySelector("[data-widget-panel]");
     const foot = document.querySelector("[data-editor-bar]")?.getBoundingClientRect().top ?? window.innerHeight;
     const phone = frame.closest("[data-phone-outline]")?.getBoundingClientRect();
     if (phone && phone.left - 20 >= MIN_BESIDE) {
@@ -1212,7 +1213,7 @@ function FrameToolbar({
     // it, the bar's other buttons weren't where they'd been pressed.
     // Beside a card's settings, clear of them too: they covered its last
     // buttons (#1259).
-    const most = Math.min(window.innerWidth, panel?.getBoundingClientRect().left ?? Infinity) - 8 - b.width;
+    const most = end - 8 - b.width;
     const room = bar.querySelector("[data-fill-row]") ? 0 : 5 * parseFloat(getComputedStyle(document.documentElement).fontSize || "16");
     const left = f.left > most ? f.right - b.width : f.left;
     const x = Math.max(8, Math.min(left, most - room));

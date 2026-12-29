@@ -25,7 +25,7 @@ import CardLookSettings, { type HeadingOnBoard } from "./admin/settings/widgets/
 import { applyInstancePatch, type InstancePatch } from "./admin/settings/instancePatch";
 import { Hint } from "./admin/ui";
 import { LeaveWithout, TryAgain, useFailing } from "./Unsaved";
-import { keepBeside, showAbove } from "./inSight";
+import { BOARD_SHIFTED, keepBeside, showAbove } from "./inSight";
 import { isLargeNow } from "./useIsLarge";
 
 // A card of the Media page's (#1202) has the page's settings.
@@ -132,9 +132,11 @@ export default function WidgetPanel({
     const root = document.documentElement;
     root.style.setProperty("--editor-panel", "26rem");
     root.dataset.editorPanel = "";
+    window.dispatchEvent(new Event(BOARD_SHIFTED));
     return () => {
       root.style.removeProperty("--editor-panel");
       delete root.dataset.editorPanel;
+      window.dispatchEvent(new Event(BOARD_SHIFTED));
     };
   }, []);
 
