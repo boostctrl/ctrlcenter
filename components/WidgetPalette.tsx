@@ -94,9 +94,13 @@ export default function WidgetPalette({
           setOpen((o) => !o);
         }}
         data-editor-tools
-        className={`${buttonClasses("ghost", "sm")} shrink-0`}
+        title="Add widget"
+        className={`${buttonClasses("ghost", "sm")} shrink-0 whitespace-nowrap`}
       >
-        Add widget
+        <span className="bar-least:sr-only">Add widget</span>
+        <span aria-hidden className="hidden bar-least:inline">
+          +
+        </span>
       </button>
       {open &&
         createPortal(

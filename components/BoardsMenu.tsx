@@ -12,6 +12,7 @@ import { BOARD_TEMPLATES, blurbOf, nameForTemplate, templateOf, type BoardTempla
 import { createBoard, deleteBoardAndCards, saveBoards } from "./admin/settingsApi";
 import { useConfirm } from "./admin/Confirm";
 import { useFocusTrap } from "./admin/useFocusTrap";
+import { Glyph } from "./site-bar/glyphs";
 import { MaxLengthNote } from "./admin/ui";
 import { diffList } from "@/lib/list-patch";
 import { buttonClasses } from "@/lib/buttons";
@@ -250,7 +251,9 @@ export default function BoardsMenu({
   const small = `${buttonClasses("ghost", "sm")} shrink-0`;
 
   return (
-    <div ref={ref} className="relative shrink-0">
+    // In the editor's bar on a large screen, a long name is what gives way
+    // (#1250).
+    <div ref={ref} className="relative max-w-48 shrink-0 lg:min-w-16 lg:shrink bar-least:min-w-0 bar-least:shrink-0">
       <button
         ref={buttonRef}
         type="button"
@@ -262,9 +265,11 @@ export default function BoardsMenu({
           setError(null);
           setOpen((o) => !o);
         }}
-        className={`${buttonClasses("ghost", "sm")} max-w-48 truncate`}
+        title={`Board: ${nameOf(current)}`}
+        className={`${buttonClasses("ghost", "sm")} block max-w-full truncate`}
       >
-        Board: {nameOf(current)}
+        <span className="bar-least:sr-only">Board: {nameOf(current)}</span>
+        <Glyph name="board" className="hidden h-[1lh] w-4 bar-least:block" />
       </button>
       {open &&
         createPortal(

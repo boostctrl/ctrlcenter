@@ -3926,16 +3926,65 @@ html[data-kiosk] .skip-link:focus {
     }
   }
 }
-/* The layout editor's bar with too little room for its page steppers (#746):
-   from a tablet's width to 80rem, and as much more as a card's settings take
-   while they're open beside it (#1259: Done went onto a row of its own). */
-@custom-variant bar-tight {
-  @media (width >= 48rem) and (width < 80rem) {
-    @slot;
+/* How much of the layout editor's bar there's room for, on one line at every
+   width from lg up (#1250): by the bar's own room rather than the window's, as
+   a card's settings, Scale and large text all take from it (its container's em
+   is the size its words are read at). While a change can't be saved, which is
+   said in words, there's less for the rest. In order, what gives way: its own
+   name; Size and spacing, Revert and Reset, to a More menu; the words on Undo
+   and Redo, and the save's; the words on the rest but Done; and, with a change
+   that can't be saved, the rest. */
+@custom-variant bar-roomy {
+  @media (width >= 64rem) {
+    @container editorbar (width >= 88em) {
+      &:where(:not([data-failing] *)) {
+        @slot;
+      }
+    }
   }
-  @media (width >= 80rem) and (width < 106rem) {
-    &:where([data-editor-panel] *) {
+}
+@custom-variant bar-folds {
+  @media (width >= 64rem) {
+    @container editorbar (width < 75.5em) {
       @slot;
+    }
+    @container editorbar (width < 84em) {
+      &:where([data-failing] *) {
+        @slot;
+      }
+    }
+  }
+}
+@custom-variant bar-short {
+  @media (width >= 64rem) {
+    @container editorbar (width < 41em) {
+      @slot;
+    }
+    @container editorbar (width < 48em) {
+      &:where([data-failing] *) {
+        @slot;
+      }
+    }
+  }
+}
+@custom-variant bar-least {
+  @media (width >= 64rem) {
+    @container editorbar (width < 33em) {
+      @slot;
+    }
+    @container editorbar (width < 40em) {
+      &:where([data-failing] *) {
+        @slot;
+      }
+    }
+  }
+}
+@custom-variant bar-bare {
+  @media (width >= 64rem) {
+    @container editorbar (width < 35em) {
+      &:where([data-failing] *) {
+        @slot;
+      }
     }
   }
 }

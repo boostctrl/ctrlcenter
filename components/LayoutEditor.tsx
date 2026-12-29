@@ -37,7 +37,7 @@ import {
 import { buttonClasses } from "@/lib/buttons";
 import { MoveButtons } from "./admin/ui";
 import { useConfirm } from "./admin/Confirm";
-import { SaveStatus, type SaveState } from "./admin/useAutosave";
+import { SaveStatus, failedWhy, type SaveState } from "./admin/useAutosave";
 import { LeaveWithout, TryAgain } from "./Unsaved";
 import { BOARD_SHIFTED, bringIntoSight } from "./inSight";
 import { useSizedBox } from "./widgets/SizedCell";
@@ -1338,12 +1338,12 @@ function ToolbarStepper({
   canInc: boolean;
 }) {
   const btn =
-    "px-2.5 py-1 text-sm text-ink-60 transition-colors select-none touch-none hover:bg-fg/10 hover:text-fg disabled:pointer-events-none disabled:opacity-30 pointer-coarse:py-2.5 max-xl:pointer-coarse:min-h-11 max-xl:pointer-coarse:min-w-11";
+    "px-2.5 py-1 text-sm text-ink-60 transition-colors select-none touch-none hover:bg-fg/10 hover:text-fg disabled:pointer-events-none disabled:opacity-30 pointer-coarse:py-2.5 max-lg:pointer-coarse:min-h-11 max-lg:pointer-coarse:min-w-11 bar-folds:pointer-coarse:min-h-11 bar-folds:pointer-coarse:min-w-11";
   const holdDec = useHoldRepeat(onDec, canDec);
   const holdInc = useHoldRepeat(onInc, canInc);
   return (
     <div
-      className="flex items-center overflow-hidden rounded-full border border-fg/10"
+      className="flex shrink-0 items-center overflow-hidden rounded-full border border-fg/10"
       title={title}
     >
       {/* flex-1: stacked in the Size and spacing popover (#746), the
@@ -1376,15 +1376,9 @@ function ToolbarStepper({
   );
 }
 
-// The toolbar's three page steppers (UI scale, card gap, top gap). On a
-// phone they sit in the scrolling row and from xl up they flow into the pill,
-// as they always did. Between lg and xl, and wider while a card's settings are
-// open beside it (#1259), the pill can't hold them beside
-// everything else without pushing Done onto a row of its own (#746), so a
-// Size and spacing button opens them above it, with the app's popover
-// manners: an outside press or Escape closes it. One set of steppers serves
-// every width; only CSS tells them apart.
-function PageSteppers({ buttonClass, children }: { buttonClass: string; children: ReactNode }) {
+// Something in the bar that opens over it, with the app's popover manners: an
+// outside press or Escape closes it.
+function useBarPopover() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -1406,15 +1400,31 @@ function PageSteppers({ buttonClass, children }: { buttonClass: string; children
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+  // Put away by what was pressed in it, the keyboard back on its button.
+  const putAway = () => {
+    if (!open) return;
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+  return { open, setOpen, putAway, ref, buttonRef, id };
+}
+
+// The toolbar's three page steppers (UI scale, card gap, top gap). On a
+// phone they sit in the scrolling row, and on a large screen in the bar, or in
+// its More (BarMore). On a tablet held upright they pushed Revert off the
+// row's edge (#1392), so a Size and spacing button opens them above it. One
+// set of steppers serves every width; only CSS tells them apart.
+function PageSteppers({ buttonClass, children }: { buttonClass: string; children: ReactNode }) {
+  const { open, setOpen, ref, buttonRef, id } = useBarPopover();
   return (
-    <div ref={ref} className="contents bar-tight:relative bar-tight:block bar-tight:shrink-0">
+    <div ref={ref} className="contents md:max-lg:relative md:max-lg:block md:max-lg:shrink-0">
       <button
         ref={buttonRef}
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className={`${buttonClass} hidden whitespace-nowrap bar-tight:inline-block`}
+        className={`${buttonClass} hidden whitespace-nowrap md:max-lg:inline-block`}
       >
         Size and spacing
       </button>
@@ -1422,10 +1432,45 @@ function PageSteppers({ buttonClass, children }: { buttonClass: string; children
         id={id}
         // Marks it open for the editor's Escape, which leaves this one to it.
         data-editor-sizes={open ? "" : undefined}
-        className={`flex shrink-0 items-center gap-2 xl:contents ${
+        className={`flex shrink-0 items-center gap-2 lg:contents ${
           open
-            ? "bar-tight:absolute bar-tight:flex bar-tight:bottom-[calc(100%+1.25rem)] bar-tight:left-0 bar-tight:w-56 bar-tight:flex-col bar-tight:items-stretch bar-tight:rounded-2xl bar-tight:border bar-tight:border-fg/10 bar-tight:bg-[var(--background)] bar-tight:p-3 bar-tight:shadow-lg"
-            : "bar-tight:hidden"
+            ? "md:max-lg:absolute md:max-lg:bottom-[calc(100%+1.25rem)] md:max-lg:left-0 md:max-lg:w-56 md:max-lg:flex-col md:max-lg:items-stretch md:max-lg:rounded-2xl md:max-lg:border md:max-lg:border-fg/10 md:max-lg:bg-[var(--background)] md:max-lg:p-3 md:max-lg:shadow-lg"
+            : "md:max-lg:hidden"
+        }`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// What the bar on a large screen has no room for beside the rest (#1250): the
+// steppers, Revert and Reset, which a More button opens above it. With room
+// they're in the bar, and there's no such button.
+function BarMore({ popover, buttonClass, children }: { popover: ReturnType<typeof useBarPopover>; buttonClass: string; children: ReactNode }) {
+  const { open, setOpen, ref, buttonRef, id } = popover;
+  return (
+    <div ref={ref} className="contents bar-folds:relative bar-folds:block bar-folds:shrink-0 bar-bare:hidden">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label="More for the board"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+        title="Size and spacing, Revert and Reset"
+        className={`${buttonClass} hidden bar-folds:inline-block`}
+      >
+        <span aria-hidden className="bar-least:hidden">More</span>
+        <span aria-hidden className="hidden bar-least:inline">⋯</span>
+      </button>
+      <div
+        id={id}
+        data-editor-sizes={open ? "" : undefined}
+        className={`contents ${
+          open
+            ? "bar-folds:absolute bar-folds:bottom-[calc(100%+1.25rem)] bar-folds:left-0 bar-folds:flex bar-folds:w-56 bar-folds:flex-col bar-folds:items-stretch bar-folds:gap-2 bar-folds:rounded-2xl bar-folds:border bar-folds:border-fg/10 bar-folds:bg-[var(--background)] bar-folds:p-3 bar-folds:shadow-lg"
+            : "bar-folds:hidden"
         }`}
       >
         {children}
@@ -1456,11 +1501,23 @@ function pick(e: React.MouseEvent<HTMLButtonElement>, choose: () => void) {
 const ASKS =
   "flex flex-wrap items-center gap-2 text-sm text-ink-80 lg:absolute lg:bottom-[calc(100%+0.75rem)] lg:left-1/2 lg:w-max lg:max-w-full lg:-translate-x-1/2 lg:justify-center lg:rounded-2xl lg:border lg:border-fg/10 lg:bg-[var(--background)] lg:px-4 lg:py-3 lg:shadow-lg";
 
+// The save's word in the bar on a large screen, in a place as wide as the
+// longer of the two, there with neither: it's kept by the word itself, unseen,
+// in whatever font the site has.
+const KEPT =
+  "lg:grid lg:shrink-0 lg:whitespace-nowrap lg:before:invisible lg:before:h-0 lg:before:pl-3 lg:before:text-xs lg:before:content-['Saving…'] bar-short:min-w-3.5 bar-short:justify-items-center bar-short:before:hidden bar-short:[&_[data-save-word]]:sr-only";
+
+// What it says for a moment, just over it.
+const WORDS =
+  "pointer-events-none absolute bottom-[calc(100%+0.5rem)] left-1/2 w-max max-w-[min(36rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-xl border border-fg/10 bg-[var(--background)] px-3 py-1.5 text-center text-sm text-ink-80 shadow-lg [overflow-wrap:anywhere]";
+
 // The edit toolbar: the page-level steppers (UI scale, card gap, top gap),
 // autosave state, undo and redo, revert to how the layout looked when edit mode was
 // entered, reset to the stock arrangement, and done.
 //
-// Large screens get one floating pill. Small screens get a full-width bar
+// Large screens get one floating pill, on one line whatever it says (#1250):
+// what it has no room for folds away, by the room of the box around it (the
+// bar-* variants in app/globals.css). Small screens get a full-width bar
 // pinned to the bottom edge (#271): a centered pill that wraps turned into a
 // tall circle running off-screen, hiding Done. There, a row that scrolls
 // sideways on a phone holds the board, the steppers, Revert and Reset, and
@@ -1470,11 +1527,6 @@ const ASKS =
 // Tab order is the order on screen at every width (#796), where `lg:order-*`
 // had drawn Done last but left it third in Tab order. Only the label, which
 // takes no focus, is moved to the front.
-// `lg:w-max`: centered with left-1/2, a fixed box's shrink-to-fit width is
-// capped at the right half of the screen, which wrapped the pill in two.
-// Between md and xl the three steppers don't fit beside everything else
-// (#746): they open from a Size and spacing button instead. On a tablet held
-// upright they pushed Revert off the row's edge (#1392).
 // z-[45]: above the floating gear (z-40), which otherwise sat on the phone
 // bar's second row, and below dialogs (z-50).
 export function EditToolbar({
@@ -1546,166 +1598,200 @@ export function EditToolbar({
   // 44px each way for a finger and on a phone, as Board and Add widget
   // beside them are (#1309).
   const target = "max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+  const failing = status === "error" || retry !== null;
+  const why = failing && !elsewhere ? failedWhy(error) : "";
   const ghostBtn = `${target} shrink-0 rounded-full border border-fg/10 bg-fg/5 px-3 py-1.5 text-sm text-ink-80 transition-colors hover:bg-fg/10 disabled:pointer-events-none disabled:opacity-40`;
-  return (
-    <div
-      role="toolbar"
-      aria-label="Layout editor"
-      data-editor-keep
-      data-editor-bar
-      data-saves-here
-      className="fixed inset-x-0 bottom-0 z-[45] flex flex-col gap-2 border-t border-fg/10 bg-[var(--background)] px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur-xl lg:bg-[var(--background)]/90 lg:inset-x-auto lg:bottom-5 lg:left-[calc(50%-var(--editor-panel,0px)/2)] lg:w-max lg:max-w-[calc(100vw-2rem-var(--editor-panel,0px))] lg:-translate-x-1/2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-center lg:gap-x-3 lg:gap-y-1 lg:rounded-full lg:border lg:py-2 lg:pr-2 lg:pl-4"
+  const more = useBarPopover();
+  const revert = (
+    <button
+      type="button"
+      onClick={() => {
+        more.putAway();
+        onRevert();
+      }}
+      title="Go back to how the layout was when you started editing"
+      className={ghostBtn}
     >
-      {/* The live region says it, so it's for the eye alone here. */}
-      {words && (
-        <p
-          aria-hidden
-          data-editor-words
-          className="pointer-events-none absolute bottom-[calc(100%+0.5rem)] left-1/2 w-max max-w-[min(36rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-xl border border-fg/10 bg-[var(--background)] px-3 py-1.5 text-center text-sm text-ink-80 shadow-lg [overflow-wrap:anywhere]"
-        >
-          {words}
-        </p>
-      )}
-      {elsewhere && (
-        <div
-          role="alert"
-          data-changed-elsewhere
-          className={ASKS}
-        >
-          <p className="min-w-0 max-lg:basis-full">This board was changed elsewhere meanwhile, and both changes can&apos;t be kept. Yours isn&apos;t saved yet.</p>
-          <button type="button" onClick={(e) => pick(e, elsewhere.onNewer)} title="Undo brings your change back" className={buttonClasses("primary", "sm")}>
-            Show the newer one
+      Revert
+    </button>
+  );
+  return (
+    // The room there is for it, which is the settings' panel's too, on a large
+    // screen.
+    <div
+      // Whether it has more to say than a place is kept for.
+      data-failing={failing || undefined}
+      className="@container/editorbar pointer-events-none fixed inset-x-0 bottom-0 z-[45] text-[length:calc(1rem*var(--text-grow))] lg:right-[calc(0.75rem+var(--editor-panel,0px))] lg:bottom-5 lg:left-3"
+    >
+      <div
+        role="toolbar"
+        aria-label="Layout editor"
+        data-editor-keep
+        data-editor-bar
+        data-saves-here
+        className="pointer-events-auto relative flex flex-col gap-2 border-t border-fg/10 bg-[var(--background)] px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-base shadow-lg backdrop-blur-xl lg:mx-auto lg:w-max lg:max-w-full lg:flex-row lg:items-center lg:justify-center lg:gap-x-3 lg:gap-y-1 lg:rounded-full lg:border lg:bg-[var(--background)]/90 lg:py-2 lg:pr-2 lg:pl-4 bar-short:gap-x-1.5 bar-least:flex-wrap bar-least:pl-2 bar-bare:pr-1.5 bar-bare:pl-2.5"
+      >
+        {/* The live region says it, so it's for the eye alone here. And why a
+            change can't be saved, on a large screen, whose bar has no line for
+            it. */}
+        {words && (
+          <p aria-hidden data-editor-words className={WORDS}>
+            {words}
+          </p>
+        )}
+        {why && !words && !unsaved && (
+          <p aria-hidden className={`${WORDS} max-lg:hidden`}>
+            Couldn&apos;t save: {why}
+          </p>
+        )}
+        {elsewhere && (
+          <div
+            role="alert"
+            data-changed-elsewhere
+            className={ASKS}
+          >
+            <p className="min-w-0 max-lg:basis-full">This board was changed elsewhere meanwhile, and both changes can&apos;t be kept. Yours isn&apos;t saved yet.</p>
+            <button type="button" onClick={(e) => pick(e, elsewhere.onNewer)} title="Undo brings your change back" className={buttonClasses("primary", "sm")}>
+              Show the newer one
+            </button>
+            <button type="button" onClick={(e) => pick(e, elsewhere.onMine)} title="Save the board as you have it here, over the other change" className={buttonClasses("ghost", "sm")}>
+              Keep mine
+            </button>
+          </div>
+        )}
+        {unsaved && !elsewhere && (
+          <LeaveWithout onStay={unsaved.onStay} onLeave={unsaved.onLeave} leaveTitle="Put the board back as it was last saved, and leave" className={ASKS} />
+        )}
+        {/* Where the selected card's controls dock on small screens (#313). */}
+        <div id={SELECTION_SLOT_ID} className="empty:hidden lg:hidden" />
+        {/* A phone's own has few enough to show them all, wrapped where larger
+            text needs it (#1392: Revert was cut off at the edge). */}
+        <div className={`-mx-3 flex items-center gap-2 px-3 pb-0.5 lg:contents ${onPhone ? "max-lg:flex-wrap" : "max-md:overflow-x-auto md:max-lg:flex-wrap"}`}>
+          <div className="contents bar-bare:hidden">
+            {leading}
+            {onPhone && revert}
+          </div>
+          {!onPhone && (
+            <BarMore popover={more} buttonClass={ghostBtn}>
+              <PageSteppers buttonClass={ghostBtn}>
+                <ToolbarStepper
+                  label="Scale"
+                  title="UI scale — resizes every element, site-wide"
+                  display={`${scale}%`}
+                  decLabel="Smaller UI"
+                  incLabel="Larger UI"
+                  onDec={() => onScale(Math.max(MIN_UI_SCALE, scale - UI_SCALE_STEP))}
+                  onInc={() => onScale(Math.min(MAX_UI_SCALE, scale + UI_SCALE_STEP))}
+                  canDec={scale > MIN_UI_SCALE}
+                  canInc={scale < MAX_UI_SCALE}
+                />
+                <ToolbarStepper
+                  label="Card gap"
+                  title="Spacing between cards"
+                  display={`${gap}px`}
+                  decLabel="Less spacing between cards"
+                  incLabel="More spacing between cards"
+                  onDec={() => onGap(Math.max(MIN_GRID_GAP, gap - GRID_GAP_STEP))}
+                  onInc={() => onGap(Math.min(MAX_GRID_GAP, gap + GRID_GAP_STEP))}
+                  canDec={gap > MIN_GRID_GAP}
+                  canInc={gap < MAX_GRID_GAP}
+                />
+                <ToolbarStepper
+                  label="Top gap"
+                  title="Space above the first row of widgets — small screens cap it at 48px"
+                  display={`${topGap}px`}
+                  decLabel="Less space above the first row"
+                  incLabel="More space above the first row"
+                  onDec={() => onTopGap(Math.max(MIN_TOP_GAP, topGap - TOP_GAP_STEP))}
+                  onInc={() => onTopGap(Math.min(MAX_TOP_GAP, topGap + TOP_GAP_STEP))}
+                  canDec={topGap > MIN_TOP_GAP}
+                  canInc={topGap < MAX_TOP_GAP}
+                />
+              </PageSteppers>
+              {revert}
+              <button
+                type="button"
+                onClick={async () => {
+                  more.putAway();
+                  const and = `${sectionsToo ? " Its sections are taken apart." : ""}${phoneToo ? " A phone's own order goes too." : ""}`;
+                  const ok = await confirm({
+                    title: resetsToEmpty ? "Clear this board?" : "Reset the layout to its defaults?",
+                    message: resetsToEmpty
+                      ? `Every widget leaves this board for the tray below, and the UI scale and card spacing go back to their defaults.${and} Ctrl+Z can still undo this while you're editing.`
+                      : `Every widget returns to its stock position, size and visibility, and the UI scale and card spacing go back to their defaults.${and} Ctrl+Z can still undo this while you're editing.`,
+                    confirmLabel: resetsToEmpty ? "Clear board" : "Reset layout",
+                    danger: true,
+                  });
+                  if (ok) onReset();
+                }}
+                title={resetsToEmpty ? "Move every widget to the tray" : "Restore the stock arrangement"}
+                className={ghostBtn}
+              >
+                Reset
+              </button>
+            </BarMore>
+          )}
+        </div>
+        {/* What went wrong has a line of its own over the buttons on a small
+            screen, as anything does where there's no room beside them: with
+            larger text, Done ran off the edge (#1313). */}
+        <div className="@container flex items-center gap-2 max-lg:flex-wrap lg:contents">
+          {/* In the pill only where there's room to spare (#738): the toolbar's
+              own name says it, as it does on the narrowest phones. */}
+          <span className="text-sm font-medium whitespace-nowrap text-ink-80 max-lg:@max-[22.5rem]:hidden lg:order-first lg:hidden bar-roomy:inline">Editing layout</span>
+          {/* Its place is kept in the pill, so nothing moves as Saving… and
+              Saved come and go (#1250); a dot, with its words under a pointer
+              and for a screen reader, where they don't fit. What went wrong is
+              always in words, and why is over the bar. */}
+          <span
+            title={status === "saving" ? "Saving…" : status === "saved" ? "Saved" : undefined}
+            className={
+              failing
+                ? "flex items-center gap-2 max-lg:order-first max-lg:basis-full max-lg:justify-between lg:shrink-0 lg:whitespace-nowrap lg:[&_[data-save-why]]:sr-only"
+                : `${KEPT} ${status === "idle" ? "" : "max-lg:@max-[17rem]:order-first max-lg:@max-[17rem]:basis-full"}`
+            }
+          >
+            <SaveStatus status={status} error={elsewhere ? null : error} />
+            {retry && !elsewhere && <TryAgain saveNow={retry} className="bar-bare:px-2" />}
+          </span>
+          <span className="flex-1 lg:hidden" aria-hidden />
+          <button
+            type="button"
+            disabled={!canUndo}
+            data-history="undo"
+            // Undone to the start, the button disables itself: the focus goes
+            // to Redo, which has just woken, not to the page (#1209).
+            onClick={(e) => stepHistory(e, onUndo, "redo")}
+            title="Undo the last change (Ctrl+Z)"
+            className={ghostBtn}
+          >
+            <span aria-hidden className="hidden max-lg:inline bar-short:inline">
+              ↶
+            </span>
+            <span className="max-lg:sr-only bar-short:sr-only">Undo</span>
           </button>
-          <button type="button" onClick={(e) => pick(e, elsewhere.onMine)} title="Save the board as you have it here, over the other change" className={buttonClasses("ghost", "sm")}>
-            Keep mine
+          <button
+            type="button"
+            disabled={!canRedo}
+            data-history="redo"
+            onClick={(e) => stepHistory(e, onRedo, "undo")}
+            title="Redo what you undid (Ctrl+Shift+Z)"
+            className={ghostBtn}
+          >
+            <span aria-hidden className="hidden max-lg:inline bar-short:inline">
+              ↷
+            </span>
+            <span className="max-lg:sr-only bar-short:sr-only">Redo</span>
+          </button>
+          <button
+            type="button"
+            data-done
+            onClick={onDone}
+            className={`${target} btn-accent shrink-0 rounded-full px-4 py-1.5 text-sm font-medium bar-short:px-3`}
+          >
+            Done
           </button>
         </div>
-      )}
-      {unsaved && !elsewhere && (
-        <LeaveWithout onStay={unsaved.onStay} onLeave={unsaved.onLeave} leaveTitle="Put the board back as it was last saved, and leave" className={ASKS} />
-      )}
-      {/* Where the selected card's controls dock on small screens (#313). */}
-      <div id={SELECTION_SLOT_ID} className="empty:hidden lg:hidden" />
-      <div className="-mx-3 flex items-center gap-2 px-3 pb-0.5 max-md:overflow-x-auto md:max-lg:flex-wrap lg:contents">
-        {leading}
-        {!onPhone && (
-        <>
-        <PageSteppers buttonClass={ghostBtn}>
-          <ToolbarStepper
-            label="Scale"
-            title="UI scale — resizes every element, site-wide"
-            display={`${scale}%`}
-            decLabel="Smaller UI"
-            incLabel="Larger UI"
-            onDec={() => onScale(Math.max(MIN_UI_SCALE, scale - UI_SCALE_STEP))}
-            onInc={() => onScale(Math.min(MAX_UI_SCALE, scale + UI_SCALE_STEP))}
-            canDec={scale > MIN_UI_SCALE}
-            canInc={scale < MAX_UI_SCALE}
-          />
-          <ToolbarStepper
-            label="Card gap"
-            title="Spacing between cards"
-            display={`${gap}px`}
-            decLabel="Less spacing between cards"
-            incLabel="More spacing between cards"
-            onDec={() => onGap(Math.max(MIN_GRID_GAP, gap - GRID_GAP_STEP))}
-            onInc={() => onGap(Math.min(MAX_GRID_GAP, gap + GRID_GAP_STEP))}
-            canDec={gap > MIN_GRID_GAP}
-            canInc={gap < MAX_GRID_GAP}
-          />
-          <ToolbarStepper
-            label="Top gap"
-            title="Space above the first row of widgets — small screens cap it at 48px"
-            display={`${topGap}px`}
-            decLabel="Less space above the first row"
-            incLabel="More space above the first row"
-            onDec={() => onTopGap(Math.max(MIN_TOP_GAP, topGap - TOP_GAP_STEP))}
-            onInc={() => onTopGap(Math.min(MAX_TOP_GAP, topGap + TOP_GAP_STEP))}
-            canDec={topGap > MIN_TOP_GAP}
-            canInc={topGap < MAX_TOP_GAP}
-          />
-        </PageSteppers>
-        </>
-        )}
-        <button
-          type="button"
-          onClick={onRevert}
-          title="Go back to how the layout was when you started editing"
-          className={ghostBtn}
-        >
-          Revert
-        </button>
-        {!onPhone && (
-        <button
-          type="button"
-          onClick={async () => {
-            const and = `${sectionsToo ? " Its sections are taken apart." : ""}${phoneToo ? " A phone's own order goes too." : ""}`;
-            const ok = await confirm({
-              title: resetsToEmpty ? "Clear this board?" : "Reset the layout to its defaults?",
-              message: resetsToEmpty
-                ? `Every widget leaves this board for the tray below, and the UI scale and card spacing go back to their defaults.${and} Ctrl+Z can still undo this while you're editing.`
-                : `Every widget returns to its stock position, size and visibility, and the UI scale and card spacing go back to their defaults.${and} Ctrl+Z can still undo this while you're editing.`,
-              confirmLabel: resetsToEmpty ? "Clear board" : "Reset layout",
-              danger: true,
-            });
-            if (ok) onReset();
-          }}
-          title={resetsToEmpty ? "Move every widget to the tray" : "Restore the stock arrangement"}
-          className={ghostBtn}
-        >
-          Reset
-        </button>
-        )}
-      </div>
-      {/* What went wrong has a line of its own over the buttons on a small
-          screen, as anything does where there's no room beside them: with
-          larger text, Done ran off the edge (#1313). */}
-      <div className="@container flex items-center gap-2 max-lg:flex-wrap lg:contents">
-        {/* Left out of the pill below 2xl (#738): at 1280px it pushed Done
-            onto a row of its own once "Saved" showed. The toolbar's own
-            name says it, as it does on the narrowest phones. */}
-        <span className="text-sm font-medium whitespace-nowrap text-ink-80 max-lg:@max-[22.5rem]:hidden lg:order-first lg:max-2xl:hidden lg:max-[122rem]:in-[[data-editor-panel]]:hidden">Editing layout</span>
-        <span className={status === "idle" ? "" : status === "error" || retry ? "flex items-center gap-2 max-lg:order-first max-lg:basis-full max-lg:justify-between" : "max-lg:@max-[17rem]:order-first max-lg:@max-[17rem]:basis-full"}>
-          <SaveStatus status={status} error={elsewhere ? null : error} />
-          {retry && !elsewhere && <TryAgain saveNow={retry} />}
-        </span>
-        <span className="flex-1 lg:hidden" aria-hidden />
-        <button
-          type="button"
-          disabled={!canUndo}
-          data-history="undo"
-          // Undone to the start, the button disables itself: the focus goes
-          // to Redo, which has just woken, not to the page (#1209).
-          onClick={(e) => stepHistory(e, onUndo, "redo")}
-          title="Undo the last change (Ctrl+Z)"
-          className={ghostBtn}
-        >
-          <span aria-hidden className="lg:hidden">
-            ↶
-          </span>
-          <span className="max-lg:sr-only">Undo</span>
-        </button>
-        <button
-          type="button"
-          disabled={!canRedo}
-          data-history="redo"
-          onClick={(e) => stepHistory(e, onRedo, "undo")}
-          title="Redo what you undid (Ctrl+Shift+Z)"
-          className={ghostBtn}
-        >
-          <span aria-hidden className="lg:hidden">
-            ↷
-          </span>
-          <span className="max-lg:sr-only">Redo</span>
-        </button>
-        <button
-          type="button"
-          data-done
-          onClick={onDone}
-          className={`${target} btn-accent shrink-0 rounded-full px-4 py-1.5 text-sm font-medium`}
-        >
-          Done
-        </button>
       </div>
     </div>
   );

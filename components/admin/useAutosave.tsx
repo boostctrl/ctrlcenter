@@ -185,6 +185,10 @@ export function useAutosave<T>(
 }
 
 // A subtle inline indicator for the autosave state.
+// Why a save failed, where that's known. Its own words for having failed are
+// no reason: "Couldn't save — Failed to save layout" said it twice (#1392).
+export const failedWhy = (error: string | null): string => (error && !/^(Failed to|Couldn't) save/.test(error) ? error : "");
+
 export function SaveStatus({
   status,
   error,
@@ -193,15 +197,7 @@ export function SaveStatus({
   error: string | null;
 }) {
   if (status === "idle") return null;
-  // A save's own words for having failed are no reason: "Couldn't save —
-  // Failed to save layout" said it twice (#1392).
-  const why = error && !/^(Failed to|Couldn't) save/.test(error) ? ` — ${error}` : "";
-  const text =
-    status === "saving"
-      ? "Saving…"
-      : status === "saved"
-        ? "Saved"
-        : `Couldn't save${why}`;
+  const why = status === "error" ? failedWhy(error) : "";
   return (
     <span
       role="status"
@@ -219,7 +215,10 @@ export function SaveStatus({
         }`}
         aria-hidden
       />
-      {text}
+      <span data-save-word>
+        {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : "Couldn't save"}
+        {why && <span data-save-why> — {why}</span>}
+      </span>
     </span>
   );
 }

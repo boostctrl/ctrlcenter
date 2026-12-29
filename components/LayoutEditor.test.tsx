@@ -63,7 +63,7 @@ describe("EditToolbar", () => {
     expect(onScale.mock.calls.every(([v]) => v > 100)).toBe(true);
   });
 
-  it("opens the page steppers from Size and spacing, and closes them again (#746)", async () => {
+  it("opens the page steppers from Size and spacing on an upright tablet, and closes them again (#746)", async () => {
     const user = userEvent.setup();
     setup();
     // One set of steppers serves every width; only the button is extra.
@@ -72,10 +72,10 @@ describe("EditToolbar", () => {
     const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
     expect(panel?.contains(screen.getByRole("button", { name: "Larger UI" }))).toBe(true);
     expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(panel?.className).toMatch(/bar-tight:hidden/);
+    expect(panel?.className).toMatch(/md:max-lg:hidden/);
     await user.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(panel?.className).toMatch(/bar-tight:absolute/);
+    expect(panel?.className).toMatch(/md:max-lg:absolute/);
     // Using a stepper keeps it open; Escape closes it and returns focus.
     await user.click(screen.getByRole("button", { name: "Larger UI" }));
     expect(button.getAttribute("aria-expanded")).toBe("true");
@@ -86,6 +86,56 @@ describe("EditToolbar", () => {
     await user.click(button);
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  // #1250: what the bar has no room for on one line.
+  it("folds the steppers, Revert and Reset under one More, which what's pressed there puts away", async () => {
+    const user = userEvent.setup();
+    const { props, toolbar } = setup();
+    const more = within(toolbar).getByRole("button", { name: "More for the board" });
+    const fold = document.getElementById(more.getAttribute("aria-controls") ?? "")!;
+    const inside = (name: string) => within(fold).getByRole("button", { name });
+    expect(fold.className).toMatch(/bar-folds:hidden/);
+    // Undo, Redo and Done never go in it.
+    for (const name of ["Undo", "Redo", "Done"]) expect(within(fold).queryByRole("button", { name })).toBeNull();
+    await user.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    // The editor's own Escape leaves it to this.
+    expect(document.querySelector("[data-editor-sizes]")).toBe(fold);
+    await user.click(inside("Larger UI"));
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    await user.click(inside("Revert"));
+    expect(props.onRevert).toHaveBeenCalledOnce();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(more);
+    // The question's Cancel leaves the keyboard there too.
+    await user.click(more);
+    await user.click(inside("Reset"));
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(more);
+    await user.click(more);
+    await user.keyboard("{Escape}");
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  // #1250: "Saving…" and "Saved" moved the buttons after them as they came
+  // and went, and a failed save's words took a line more.
+  it("keeps a place for the save's word, and has why one failed over the bar", () => {
+    const { props, rerender } = setup();
+    const place = () => screen.getByRole("button", { name: "Undo" }).previousElementSibling!.previousElementSibling as HTMLElement;
+    const kept = place().className.trim();
+    expect(kept).toContain("content-['Saving…']");
+    for (const status of ["saving", "saved"] as const) {
+      rerender({ ...props, status });
+      expect(place().className).toContain(kept);
+      expect(place().title).toBe(place().textContent);
+    }
+    const failing = () => document.querySelector("[data-failing]") !== null;
+    expect(failing()).toBe(false);
+    rerender({ ...props, status: "error", error: "the disk is full", retry: vi.fn() });
+    expect(failing()).toBe(true);
+    screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "Couldn't save: the disk is full");
   });
 
   // #796: from lg up, CSS order drew Done last but left it third in Tab

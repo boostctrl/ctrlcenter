@@ -634,7 +634,7 @@ describe("Dashboard's editor, by keyboard", () => {
     await edit(user);
     const skip = screen.getByRole("button", { name: "Skip to the editor's tools" });
     await user.click(skip);
-    expect(document.activeElement?.textContent).toBe("Add widget");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add widget" }));
   });
 });
 

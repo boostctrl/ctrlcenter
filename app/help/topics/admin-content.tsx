@@ -807,8 +807,10 @@ export function Boards() {
             <strong>top gap</strong> above the first row, and the{" "}
             <strong>UI scale</strong> that sizes the whole dashboard up or
             down. Scaled down, the page keeps its full width. These apply to
-            every board. On a screen 768–1279px wide, such as a tablet, they
-            open from <strong>Size and spacing</strong>.
+            every board. Where the bar is short of room, they&apos;re
+            under its <strong>More</strong> with <strong>Revert</strong> and{" "}
+            <strong>Reset</strong>, or on an upright tablet under{" "}
+            <strong>Size and spacing</strong>.
           </li>
           <li>
             <strong>Undo any misstep.</strong> <strong>Undo</strong> (
