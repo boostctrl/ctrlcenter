@@ -144,15 +144,17 @@ function Card({ card, kind, now }: { card: MediaCard; kind: ShelfKind; now: numb
     // for). On the lines themselves, not the card: a title on the card
     // became its name, which a screen reader read before the heading's
     // same words. A word too long for the card breaks, and the "…" ends it. A
-    // finger can't hover, so there they have twice the lines (#1151).
+    // finger can't hover, so there they're whole (#1151). What's cut has room
+    // at its sides and over it, or the shadow that lifts it off the page was
+    // cut to a box.
     <article className="flex flex-col gap-2" data-media-card>
       <Poster src={card.poster} name={card.name} />
       <div className="on-page flex min-w-0 flex-col gap-0.5">
-        <h3 title={card.name} className="line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere] pointer-coarse:line-clamp-4">
+        <h3 title={card.name} className="-mx-2 -mt-2 line-clamp-2 px-2 pt-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere] pointer-coarse:line-clamp-none">
           {card.name}
         </h3>
         {sub && (
-          <p title={sub} className="line-clamp-2 text-xs text-ink-70 [overflow-wrap:anywhere] pointer-coarse:line-clamp-4">
+          <p title={sub} className="-mx-2 -mt-1 line-clamp-2 px-2 pt-1 text-xs text-ink-70 [overflow-wrap:anywhere] pointer-coarse:line-clamp-none">
             {sub}
           </p>
         )}

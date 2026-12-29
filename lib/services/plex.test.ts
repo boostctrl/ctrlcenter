@@ -5,6 +5,7 @@ import {
   ARTWORK_PATH,
   forgetPlexReadings,
   getPlexDetail,
+  getPlexShelf,
   getPlexSnapshot,
   itemTitle,
   mapPlexRecent,
@@ -114,6 +115,31 @@ describe("against the sample Plex", () => {
     expect(d.recent[2].image).toMatch(/^\/library\/metadata\/1180\/thumb\/\d+$/);
     expect(d.recent[0].image).toMatch(/^\/library\/metadata\/1201\/thumb\/\d+$/);
     expect(d.sessions.find((s) => s.user === "Priya")).toMatchObject({ title: "Dune: Part Two (2024)", playback: "transcode", remote: true });
+  });
+
+  // #1151's try-out: a holiday's clips, left out, were all of the newest 200,
+  // and the page said there was nothing new.
+  it("reads on past a library left out, for what else is new", async () => {
+    const all = [
+      ...Array.from({ length: 450 }, (_, i) => ({ ratingKey: String(i + 1), type: "movie", title: `Clip ${i}`, librarySectionID: 5 })),
+      { ratingKey: "900", type: "movie", title: "Conclave", librarySectionID: 1 },
+    ];
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | URL | Request) => {
+      const q = new URL(String(url)).searchParams;
+      const start = Number(q.get("X-Plex-Container-Start"));
+      asked.push(String(start));
+      return new Response(JSON.stringify({ MediaContainer: { Metadata: all.slice(start, start + Number(q.get("X-Plex-Container-Size"))) } }), { headers: { "content-type": "application/json" } });
+    });
+    try {
+      expect((await getPlexShelf(cfg, ["5"])).map((i) => i.name)).toEqual(["Conclave"]);
+      expect(asked).toEqual(["0", "200", "400"]);
+      asked.length = 0;
+      await getPlexShelf(cfg);
+      expect(asked).toEqual(["0"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   // As Jellyfin's (#659): the page polls every few seconds.

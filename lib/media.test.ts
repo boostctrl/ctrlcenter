@@ -316,7 +316,7 @@ describe("what a row says of a source it couldn't read", () => {
     const rows = page({ plex: failed([film]), jellyfin: "late" });
     expect(rows.recent.notes).toEqual([
       "Plex can't be read just now, so what's here from it is as it was when last read.",
-      "Jellyfin is slow to answer, so what's new on it isn't here yet. Reload the page in a moment to look again.",
+      "Jellyfin is slow to answer, so what's new on it isn't here yet. Looking again in a moment.",
     ]);
   });
   it("names no kind where two of it feed the row, nor one the cards don't name", () => {
@@ -324,7 +324,16 @@ describe("what a row says of a source it couldn't read", () => {
     expect(rows.episodes.notes).toEqual(["Some of this can't be read just now, so it may not be everything."]);
     expect(rows.episodes.partly).toBe(true);
     expect(page({ sonarr: failed([episode]), "sonarr-4k": failed([episode]) }).episodes.notes).toEqual(["Can't be read just now, so this is as it was when last read."]);
-    expect(page({ sonarr: "late", "sonarr-4k": "late" }).episodes).toMatchObject({ cards: [], notes: ["Slow to answer just now. Reload the page in a moment to look again."] });
+    expect(page({ sonarr: "late", "sonarr-4k": "late" }).episodes).toMatchObject({ cards: [], notes: ["Slow to answer just now. Looking again in a moment."] });
+  });
+  // #1151's try-out: the first visit in a while had the old list, and nothing
+  // drew it again.
+  it("says a list is from longer ago than it's kept, for the page to look again", () => {
+    const read = (readAt: number) => ({ ok: true, items: [film], cut: 0, readAt, error: null, posters: new Map() });
+    expect(page({ plex: read(NOW - 7 * 60_000) }).recent.stale).toBe(true);
+    expect(page({ plex: read(NOW - 30_000) }).recent.stale).toBeUndefined();
+    // One that failed just now has been looked at.
+    expect(page({ plex: failed([film]) }).recent.stale).toBeUndefined();
   });
   it("says only that it can't be read when no source can, with nothing from before", () => {
     expect(page({ sonarr: failed([]), "sonarr-4k": failed([], "Couldn't connect") }).episodes).toMatchObject({ cards: [], unread: true, notes: [] });
@@ -342,7 +351,7 @@ describe("what a row says of a source it couldn't read", () => {
     const admin = page(r, labels);
     expect(admin.recent.trouble).toEqual([{ name: "Basement server", line: "Refused the sign-in: Invalid API key", href: "/admin/integrations?edit=jellyfin" }]);
     expect(admin.episodes.trouble).toEqual([
-      { name: "Sonarr HD", line: "It took too long to answer. The page shows what it said before", href: "/admin/integrations?edit=sonarr" },
+      { name: "Sonarr HD", line: "It took too long to answer. What's here is what it said before", href: "/admin/integrations?edit=sonarr" },
       expect.objectContaining({ name: "Sonarr 4K", href: "/admin/integrations?edit=sonarr-4k", line: expect.stringMatching(/^Slow to answer/) }),
     ]);
     // Anyone else: no names, no ids, no reasons.
@@ -768,7 +777,7 @@ describe("against the sample services", () => {
       const page = await readMediaPage(all, integrations, { waitMs: 100 });
       expect(Date.now() - started).toBeLessThan(1_500);
       expect(page.recent.cards.length).toBeGreaterThan(2);
-      expect(page.episodes).toMatchObject({ cards: [], unread: false, notes: ["Slow to answer just now. Reload the page in a moment to look again."] });
+      expect(page.episodes).toMatchObject({ cards: [], unread: false, notes: ["Slow to answer just now. Looking again in a moment."] });
     });
   });
 });

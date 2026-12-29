@@ -111,6 +111,7 @@ export default function MediaSettings({ d, membersHave = true }: { d: SettingsDr
                     <MediaLibraries
                       integration={i.id}
                       name={labels[i.id]}
+                      never={i.type === "plex" ? "music and photos" : "music, photos and home videos"}
                       leftOut={media.leaveOut.filter((l) => l.integration === i.id)}
                       onChange={(own) => set({ leaveOut: [...media.leaveOut.filter((l) => l.integration !== i.id), ...own] })}
                     />

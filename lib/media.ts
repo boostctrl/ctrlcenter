@@ -81,6 +81,9 @@ export type MediaRow = {
   notes: string[];
   // Whether a source of it hadn't answered yet, so there may be more soon.
   late?: true;
+  // Whether a source of it is from longer ago than it's kept, with a newer
+  // reading on its way: the first visit in a while.
+  stale?: true;
   // Whether some of its sources could be read and some not.
   partly?: true;
   // The admin's alone: which integration it was, and why.
@@ -231,21 +234,21 @@ type Trouble = "unread" | "kept" | "late";
 const KIND_NOTE: Record<Trouble, (kind: string) => string> = {
   unread: (kind) => `${kind} can't be read just now, so what's new on it isn't here.`,
   kept: (kind) => `${kind} can't be read just now, so what's here from it is as it was when last read.`,
-  late: (kind) => `${kind} is slow to answer, so what's new on it isn't here yet. Reload the page in a moment to look again.`,
+  late: (kind) => `${kind} is slow to answer, so what's new on it isn't here yet. Looking again in a moment.`,
 };
 // Naming none: part of the row, or all of it.
 const SOME_NOTE: Record<Trouble, string> = {
   unread: "Some of this can't be read just now, so it may not be everything.",
   kept: "Some of this can't be read just now, so it may be out of date.",
-  late: "Some of this is slow to answer. Reload the page in a moment to look again.",
+  late: "Some of this is slow to answer. Looking again in a moment.",
 };
 const WHOLE_NOTE: Record<Trouble, string> = {
   unread: "Can't be read just now. Try again later.",
   kept: "Can't be read just now, so this is as it was when last read.",
-  late: "Slow to answer just now. Reload the page in a moment to look again.",
+  late: "Slow to answer just now. Looking again in a moment.",
 };
 // What an admin is told of a late one.
-const LATE_LINE = `Slow to answer: no reply within ${MEDIA_WAIT_MS / 1000} seconds, so the page was drawn without it`;
+const LATE_LINE = `Slow to answer: no reply within ${MEDIA_WAIT_MS / 1000} seconds, so this was drawn without it`;
 
 // What an admin is told of one chosen for the page that feeds nothing.
 const idleLine = (i: Pick<Integration, "enabled">) =>
@@ -276,6 +279,10 @@ export function mediaRows(
   const itemsOf = (f: MediaFeed) => {
     const read = r[f.id];
     return read === undefined || read === "late" ? [] : read.items;
+  };
+  const staleOf = (f: MediaFeed) => {
+    const read = r[f.id];
+    return read !== undefined && read !== "late" && read.ok && read.readAt !== null && now - read.readAt >= READING_MS;
   };
   const troubleOf = (f: MediaFeed): Trouble | null => {
     const read = r[f.id];
@@ -421,6 +428,7 @@ export function mediaRows(
       unread,
       notes: [...new Set(notes)],
       ...(troubled.some((x) => x.t === "late") ? { late: true as const } : {}),
+      ...(fs.some(staleOf) ? { stale: true as const } : {}),
       ...(troubled.length > 0 && troubled.length < fs.length ? { partly: true as const } : {}),
       ...(admin
         ? {
@@ -430,7 +438,7 @@ export function mediaRows(
                 const error = read === "late" || read === undefined ? null : read.error;
                 return {
                   name: admin.labels[f.id] ?? label(f.type),
-                  line: t === "late" ? LATE_LINE : `${troubleLine(error)}${t === "kept" ? ". The page shows what it said before" : ""}`,
+                  line: t === "late" ? LATE_LINE : `${troubleLine(error)}${t === "kept" ? ". What's here is what it said before" : ""}`,
                   href: `/admin/integrations?edit=${encodeURIComponent(f.id)}`,
                 };
               }),

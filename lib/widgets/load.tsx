@@ -514,6 +514,8 @@ async function loadMediaCards(ctx: NumbersContext): Promise<Partial<HomeData>> {
       unread={!row || row.unread}
       notes={row?.notes ?? []}
       trouble={row?.trouble ?? []}
+      late={row?.late || row?.stale ? type : undefined}
+      drawnAt={ctx.now.getTime()}
       {...(showTitle === undefined ? {} : { showTitle })}
     />
   );

@@ -6,6 +6,7 @@ import { readConfigInternal } from "@/lib/config";
 import { canSeeMedia, mediaOpenTo, readMediaPage, type MediaPage as MediaRows, type MediaRow } from "@/lib/media";
 import MediaShelf, { type ShelfKind } from "@/components/media/MediaShelf";
 import MediaRefresh from "@/components/media/MediaRefresh";
+import LateRedraw from "@/components/LateRedraw";
 
 // The household's Media page (#840): what's new on the media servers and
 // what's coming from the *arrs, for the people the admin chose. `rows` is
@@ -41,10 +42,13 @@ export default function MediaPage({
   // second try-out: its row was gone without a word).
   const fed = shelves.filter((s) => s.row.fed || (s.row.trouble?.length ?? 0) > 0);
   const anyFed = shelves.some((s) => s.row.fed);
+  // What's still being read, for the page to be drawn again with.
+  const late = shelves.filter((s) => s.row.late || s.row.stale).map((s) => s.kind).join(" ");
   return (
     <>
       {bar}
       {rows && anyFed && <MediaRefresh zone={zone} drawnAt={rows.at} />}
+      {rows && late && <LateRedraw late={late} drawnAt={rows.at} />}
       <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-8xl flex-col gap-10 px-6 pt-12 pb-24 sm:px-10 md:pt-7">
         <div>
           <h1 className="on-page-plain mt-3 text-3xl font-bold">Media</h1>

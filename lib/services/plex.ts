@@ -177,8 +177,10 @@ export function mapPlexRecent(raw: unknown): PlexRecent[] {
 // a longer page is read so that what's left still fills the row.
 export const PLEX_SHELF_CAP = 24;
 const PLEX_SHELF_READ = 60;
-// With a library left out, whose own may be most of what's new.
+// With a library left out, whose own may be all of what's new (a holiday's
+// clips), it's read on, a longer page at a time, till the row is full.
 const PLEX_SHELF_READ_PART = 200;
+const PLEX_SHELF_PARTS = 10;
 const SHELF_KINDS: Record<string, MediaShelfKind> = { movie: "movie", show: "show", episode: "episode", season: "season" };
 
 // `leftOut`: the libraries an admin left out, by id. An item that doesn't say
@@ -330,7 +332,15 @@ export async function getPlexDetail(cfg: PlexConfig): Promise<PlexDetail> {
 // (lib/media.ts): held here too, a new film took minutes more to show.
 export async function getPlexShelf(cfg: PlexConfig, leftOut: readonly string[] = []): Promise<ShelfItem[]> {
   const size = leftOut.length > 0 ? PLEX_SHELF_READ_PART : PLEX_SHELF_READ;
-  return mapPlexShelf(await plexJson<unknown>(cfg, `/library/recentlyAdded?X-Plex-Container-Start=0&X-Plex-Container-Size=${size}`), leftOut);
+  const read = (start: number) => plexJson<Container<unknown>>(cfg, `/library/recentlyAdded?X-Plex-Container-Start=${start}&X-Plex-Container-Size=${size}`);
+  const shelf: ShelfItem[] = [];
+  for (let part = 0; part < (leftOut.length > 0 ? PLEX_SHELF_PARTS : 1); part++) {
+    const page = await read(part * size);
+    const seen = new Set(shelf.map((i) => i.id));
+    shelf.push(...mapPlexShelf(page, leftOut).filter((i) => !seen.has(i.id)));
+    if (shelf.length >= PLEX_SHELF_CAP || items(page?.MediaContainer, "Metadata").length < size) break;
+  }
+  return shelf.slice(0, PLEX_SHELF_CAP);
 }
 
 // The libraries that feed it: films and shows, a home video's among them.
@@ -338,7 +348,7 @@ export async function getPlexLibraries(cfg: PlexConfig): Promise<ShelfLibrary[]>
   const raw = await plexJson<Container<unknown>>(cfg, "/library/sections");
   return items<RawSection>(raw?.MediaContainer, "Directory").flatMap((s) => {
     const id = str(s.key, 12);
-    return /^\d+$/.test(id) && ["movie", "show"].includes(str(s.type, 20)) ? [{ id, name: str(s.title, 60) || "Library" }] : [];
+    return /^\d+$/.test(id) && ["movie", "show"].includes(str(s.type, 20)) ? [{ id, name: str(s.title, 120) || "Library" }] : [];
   });
 }
 

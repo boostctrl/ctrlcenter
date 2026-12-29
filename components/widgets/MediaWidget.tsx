@@ -7,6 +7,7 @@ import type { MediaCardType } from "@/lib/media-access";
 import SectionTitle from "../SectionTitle";
 import { SiteLink } from "../SiteHref";
 import CardScroll from "./CardScroll";
+import LateRedraw from "../LateRedraw";
 import { useNow } from "../useNow";
 import { Poster, When, toEnds, useOverflows } from "../media/MediaShelf";
 import { ROW_ANCHORS, mediaDetail, type ShelfKind } from "../media/when";
@@ -34,6 +35,8 @@ export default function MediaWidget({
   unread = false,
   notes = [],
   trouble = [],
+  late,
+  drawnAt = 0,
   showTitle = true,
 }: {
   type: MediaCardType;
@@ -47,6 +50,9 @@ export default function MediaWidget({
   notes?: string[];
   // Which integration that was, and why, on an admin's page alone (#1246).
   trouble?: MediaTrouble[];
+  // What's still being read, and when the board was drawn, to draw it again.
+  late?: string;
+  drawnAt?: number;
   // The layout editor's label toggle; without the heading there's no link
   // to the page, as on a feed card.
   showTitle?: boolean;
@@ -78,7 +84,10 @@ export default function MediaWidget({
       )}
       <div className="glass-card @container p-6" data-media-widget={type}>
         <CardScroll>
-          {notes.length > 0 ? (
+          {late && <LateRedraw late={late} drawnAt={drawnAt} />}
+          {/* An admin is told which and why, under it: twice was most of a
+              short card. */}
+          {trouble.length > 0 ? null : notes.length > 0 ? (
             <div className={`flex flex-col gap-1 ${cards.length > 0 ? "mb-4" : ""}`}>
               {notes.map((n) => (
                 <p key={n} className="text-sm text-ink-60">
@@ -89,8 +98,9 @@ export default function MediaWidget({
           ) : (
             cards.length === 0 && <p className="text-sm text-ink-60">{unread ? "Can't be read just now. Try again later." : empty}</p>
           )}
+          {trouble.length > 0 && <p className="text-xs text-ink-60">Seen by admins only:</p>}
           {trouble.length > 0 && (
-            <ul aria-label="Seen by admins only" className={`flex flex-col gap-1 text-xs text-ink-60 ${cards.length > 0 ? "mb-4" : "mt-2"}`}>
+            <ul className={`flex flex-col gap-1 text-xs text-ink-60 ${cards.length > 0 ? "mb-4" : ""}`}>
               {trouble.map((t) => (
                 <li key={t.href} className="[overflow-wrap:anywhere]">
                   {t.name}: {t.line}.{" "}
@@ -145,7 +155,7 @@ function Title({ card, kind, now }: { card: MediaCard; kind: ShelfKind; now: num
       <div className="flex min-w-0 flex-col gap-0.5">
         {/* No heading, as a feed card's headlines aren't: with the card's
             own off, a tall card took its name from the first (SizedCell). */}
-        <p title={card.name} className="line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere] pointer-coarse:line-clamp-3">
+        <p title={card.name} className="line-clamp-2 text-sm leading-snug font-semibold [overflow-wrap:anywhere] pointer-coarse:line-clamp-none">
           {card.name}
         </p>
         {sub && (

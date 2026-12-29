@@ -15,6 +15,7 @@ function Choice({ from = [] }: { from?: LeftOutLibrary[] }) {
     <MediaLibraries
       integration="plex"
       name="Plex"
+      never="music and photos"
       leftOut={leftOut}
       onChange={(l) => {
         stored(l);
@@ -46,7 +47,11 @@ describe("MediaLibraries", () => {
     await user.click(screen.getByRole("button", { name: "Choose libraries on Plex" }));
     await user.click(await screen.findByRole("checkbox", { name: "Home videos" }));
     expect(stored).toHaveBeenLastCalledWith([{ integration: "plex", library: "5", name: "Home videos" }]);
-    expect(screen.getByText("All but Home videos.")).toBeTruthy();
+    expect(screen.getByText("Leaves out Home videos.")).toBeTruthy();
+    // With none left, it says so (#1151's try-out).
+    await user.click(screen.getByRole("checkbox", { name: "Movies" }));
+    expect(screen.getByText("None of its libraries, so nothing from it shows.")).toBeTruthy();
+    await user.click(screen.getByRole("checkbox", { name: "Movies" }));
     await user.click(screen.getByRole("checkbox", { name: "Home videos" }));
     expect(stored).toHaveBeenLastCalledWith([]);
     expect(fetching).toHaveBeenCalledTimes(1);
@@ -56,10 +61,10 @@ describe("MediaLibraries", () => {
     const user = userEvent.setup();
     answers([200, { libraries }]);
     render(<Choice from={[{ integration: "plex", library: "5", name: "Camcorder" }, { integration: "plex", library: "9", name: "Old films" }]} />);
-    expect(screen.getByText("All but Camcorder and Old films.")).toBeTruthy();
+    expect(screen.getByText("Leaves out Camcorder and Old films.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Choose libraries on Plex" }));
     await user.click(await screen.findByRole("checkbox", { name: "Old films (no longer there)" }));
-    expect(screen.getByText("All but Home videos.")).toBeTruthy();
+    expect(screen.getByText("Leaves out Home videos.")).toBeTruthy();
   });
 
   it("says why they couldn't be read, and asks again", async () => {

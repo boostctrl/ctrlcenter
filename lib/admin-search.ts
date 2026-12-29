@@ -117,7 +117,7 @@ const SETTINGS: Row[] = [
   ["Open apps in", "general", "Site", "same tab new tab window links bookmarks"],
   ["Weather", "general", "Weather", "location city units celsius fahrenheit forecast"],
   ["Calendar page", "general", "Calendar page", "public holidays bank holidays country sunrise sunset moon upcoming episodes films movies releases"],
-  ["Media page", "general", "Media page", "plex jellyfin sonarr radarr posters recently added coming soon household watch movies shows"],
+  ["Media page", "general", "Media page", "plex jellyfin sonarr radarr posters recently added coming soon household watch movies shows choose libraries library leave out home videos"],
   ["Security checklist", "security", "Checklist", "hardening https session secret safe to expose exposed internet facing public reverse proxy signed-out visitors what everyone sees"],
   ["Sessions", "security", "Sessions", "signed in devices sign out everywhere idle timeout"],
   ["Stored credentials", "security", "Stored credentials", "encryption key secrets rotate config file"],

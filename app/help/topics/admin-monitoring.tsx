@@ -791,7 +791,8 @@ export function Integrations() {
             chosen, it takes them all. A Plex or a Jellyfin has{" "}
             <strong>Choose libraries</strong> under it: untick one, such as
             home videos, and nothing from it is shown. A library you make
-            later is shown until you untick it.
+            later is shown until you untick it. Music and photos never are,
+            nor is a Jellyfin library of the home videos kind.
           </li>
         </ol>
         <P>

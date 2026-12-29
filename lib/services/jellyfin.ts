@@ -411,7 +411,7 @@ export async function getJellyfinLibraries(cfg: JellyfinConfig): Promise<ShelfLi
   const raw = await jellyfinJson<unknown>(cfg, "/Library/VirtualFolders");
   return (Array.isArray(raw) ? (raw as RawFolder[]) : []).slice(0, JELLYFIN_SHELF_LIBRARIES).flatMap((f) => {
     const id = itemId(f?.ItemId);
-    return id && ["movies", "tvshows", "mixed", ""].includes(str(f.CollectionType, 20)) ? [{ id, name: str(f.Name, 60) || "Library" }] : [];
+    return id && ["movies", "tvshows", "mixed", ""].includes(str(f.CollectionType, 20)) ? [{ id, name: str(f.Name, 120) || "Library" }] : [];
   });
 }
 
