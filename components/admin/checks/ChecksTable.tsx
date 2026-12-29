@@ -5,6 +5,7 @@ import type { AppItem } from "@/lib/schema";
 import { buttonClasses } from "@/lib/buttons";
 import type { PushReading } from "@/lib/push";
 import { isOutage, passingOnGateway, type AppStatus } from "@/lib/status";
+import { stateOf } from "@/lib/status-style";
 import { useNow } from "@/components/useNow";
 import { PushTimes } from "../apps/PushTimes";
 import { StateDot } from "@/components/StatusTimeline";
@@ -37,9 +38,13 @@ export default function ChecksTable({
     const s = statuses.get(a.id);
     return s ? isOutage(s) : false;
   }).length;
+  // One nothing has checked yet isn't checked (#1479). Until the statuses
+  // come there's no telling.
+  const waiting = checksOn && loaded === true ? checked.filter((a) => !stateOf(statuses.get(a.id))).length : 0;
   const summary = [
     `${apps.length} ${apps.length === 1 ? "app" : "apps"}`,
-    `${checked.length} checked`,
+    `${checked.length - waiting} checked`,
+    waiting > 0 ? `${waiting} waiting for ${waiting === 1 ? "its" : "their"} first check` : null,
     checksOn && down > 0 ? `${down} down` : null,
   ]
     .filter(Boolean)

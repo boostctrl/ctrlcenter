@@ -99,6 +99,19 @@ describe("Checks: every app's check (#589)", () => {
     screen.getByText("4 apps · 3 checked · 1 down");
   });
 
+  // #1479: "22 checked" counted them.
+  it("doesn't count an app still waiting for its first check as checked", async () => {
+    const checked = global.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) =>
+        url === "/api/status" ? Response.json({ results: [{ id: "plex", up: true, status: 200, ms: 41 }, { id: "nas", up: false, status: null, ms: 0 }] }) : checked(url, init)
+      )
+    );
+    mount();
+    await screen.findByText("4 apps · 2 checked · 1 waiting for its first check · 1 down");
+  });
+
   // #1074: before /api/status answers, every app read as never checked.
   it("says each app is being checked until the statuses come", async () => {
     vi.stubGlobal("fetch", vi.fn((url: string) => (url === "/api/status" ? new Promise<Response>(() => {}) : Promise.resolve(Response.json({ ok: true })))));
