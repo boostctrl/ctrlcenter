@@ -100,6 +100,12 @@ export function populatedConfig(base) {
         { label: "Server maintenance", date: day(14) },
       ],
     },
+    // The rest of the lists (#1232), at different widths.
+    { id: "nodes", type: "integration", integration: "proxmox", view: "list" },
+    { id: "disks", type: "integration", integration: "unraid", view: "list" },
+    { id: "boxes", type: "integration", integration: "docker", view: "list" },
+    { id: "boxes-elsewhere", type: "integration", integration: "portainer", view: "list" },
+    { id: "episodes-ahead", type: "integration", integration: "sonarr", view: "list" },
   ];
 
   // The widgets the screenshots do without.
@@ -142,6 +148,10 @@ export function populatedConfig(base) {
     { id: "sonarr-tile", type: "integration", integration: "sonarr", visibility: "public" },
     // What's playing, for anyone signed in (#1165).
     { id: "plex-tile", type: "integration", integration: "plex", visibility: "members" },
+    // Lists (#1232): what's playing for anyone signed in, and what's coming,
+    // which only the admin gets as one: everyone else gets its tile.
+    { id: "now-playing", type: "integration", integration: "jellyfin", visibility: "members", view: "list" },
+    { id: "coming-up", type: "integration", integration: "radarr", visibility: "public", view: "list" },
     {
       id: "power",
       type: "api",
@@ -164,7 +174,7 @@ export function populatedConfig(base) {
     { id: "media", title: "Media" },
     { id: "ahead", title: "The days ahead", collapsed: true },
   ];
-  const areaOf = { "added-lately": "media", episodes: "media", films: "media", "plex-tile": "media", "sonarr-tile": "media", forecast: "ahead", sky: "ahead" };
+  const areaOf = { "added-lately": "media", episodes: "media", films: "media", "plex-tile": "media", "sonarr-tile": "media", "now-playing": "media", "coming-up": "media", forecast: "ahead", sky: "ahead" };
   config.boards.push(
     // A wall tablet's board, opened with ?kiosk as its ambient view.
     {
@@ -197,7 +207,7 @@ export function populatedConfig(base) {
       id: "server-room",
       name: "Server room",
       visibility: "private",
-      layout: { sections: admins.map((w) => ({ widget: w.id, span: 12 })) },
+      layout: { sections: admins.map((w) => ({ widget: w.id, span: w.id === "disks" ? 24 : w.view === "list" && w.id !== "nodes" ? 8 : 12 })) },
     }
   );
   config.widgets.push(...admins);

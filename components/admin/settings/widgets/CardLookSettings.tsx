@@ -33,7 +33,7 @@ function accentHint(w: WidgetInstance, headingShows: boolean): string {
     case "headerCard":
       return `Colors the time and the temperature, and ${rest}.`;
     case "integration":
-      return `Colors its name, and ${rest}.`;
+      return `Colors its ${w.view === "list" ? "heading" : "name"}, and ${rest}.`;
     default:
       return headingShows
         ? `Colors its heading, and ${rest}.`

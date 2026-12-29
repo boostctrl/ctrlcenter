@@ -34,7 +34,8 @@ import { monitoredApps } from "@/lib/schema";
 import { skyShown } from "@/lib/sky";
 import type { HomeData } from "@/lib/widgets/data";
 import type { PublicInstanceOf } from "@/lib/widgets/public";
-import Complication from "@/components/monitor/Complication";
+import { LIST_SPAN } from "@/lib/widgets/list-span";
+import IntegrationCard, { WideEnough } from "./IntegrationCard";
 import ApiWidget from "./ApiWidget";
 import TilesBox from "./TilesBox";
 import PhoneFavorites, { CustomizeToggle } from "./PhoneFavorites";
@@ -229,16 +230,19 @@ export const WIDGET_RENDERERS: Record<WidgetType, Renderer> = {
 
   // An integration's tile (#301), built on the server (lib/widgets/
   // integration-tiles.ts): the same Complication the Monitor face shows,
-  // filling its cell. Nothing when there's no tile (none picked, or a guest
+  // filling its cell, or the list it's set to be where it's wide enough
+  // (#1232). Nothing when there's no tile (none picked, or a guest
   // and the tile is admin-only). One whose service was slow to answer
   // streams in after the board, in its place (#1171).
   integration: (widget, { data }) => {
-    const late = data.nodes[widget.id];
-    if (late) return late;
     const tile = data.integrationTiles[widget.id];
-    if (!tile) return null;
-    const { label, ...content } = tile;
-    return <Complication label={label} fill {...content} />;
+    const card = data.nodes[widget.id] ?? (tile ? <IntegrationCard tile={tile} now={Date.parse(data.initialNow)} /> : null);
+    if (!card) return null;
+    return (
+      <HeadingShown shown={!widget.hideLabel}>
+        <WideEnough value={widget.span >= LIST_SPAN}>{card}</WideEnough>
+      </HeadingShown>
+    );
   },
 
   // The generic API widget (#302): the server-mapped view.

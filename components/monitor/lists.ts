@@ -1,0 +1,404 @@
+// A board card's list (#1232): what an integration's page lists first, a few
+// rows of it, from the same snapshot its tile is made of. What's playing on a
+// media server, what's coming to Sonarr and Radarr, Proxmox VE's nodes and
+// busiest guests, Unraid's array, parity and disks, and the containers of a
+// Docker host or a Portainer that aren't running well.
+//
+// Rows have names in them, so who gets one goes by what the tile names to
+// them (glances.ts): what's playing to those with that permission, the titles
+// alone; the rest to an admin. Anyone else has no list (`listOf` is null) and
+// gets the tile. lists.test.ts and lib/widgets/integration-tiles.test.ts hold
+// every kind to that.
+//
+// No "use client": the server builds these, and only the rows reach a page.
+import type { MonitorEntry } from "@/lib/monitor";
+import { serviceState } from "@/lib/monitor-state";
+import { formatBytes, formatDecimalBytes } from "@/lib/format";
+import { LISTING_IDS, PLAYING_IDS, type ServiceId } from "@/lib/services/ids";
+import type { LiteSnapshot, ServiceSnapshotMap } from "@/lib/services/registry";
+import type { ProxmoxGuest, ProxmoxNode } from "@/lib/services/proxmox";
+import { guestId, haFailed, proxmoxPartsNotRead } from "@/lib/services/proxmox-health";
+import type { ContainerHealth } from "@/lib/services/portainer";
+import type { UnraidDisk } from "@/lib/services/unraid";
+import { OPERATION_NAMES, arrayIssue, arraySetUp, arrayStateWords, diskIssue, diskState, parityTimeLeft } from "@/lib/services/unraid-health";
+import { METHOD_LABELS, type StreamMethod } from "@/lib/stream-method";
+import { seesPlaying, tileContent, type TileView } from "./glances";
+import type { GlyphName } from "./kit/glyphs";
+import type { Tone } from "./kit/tone";
+import { integrationTrouble } from "./trouble";
+import { diskHeat, durationLabel, fullness, parityPill, stoppedAt } from "./unraid-words";
+
+export type ListRow = {
+  key: string;
+  title: string;
+  // The line under it, in parts.
+  facts: string[];
+  // What it starts with: a glyph in its tone, or the day of `at`.
+  lead: { glyph: GlyphName; tone: Tone } | "day";
+  // When it's out, told in the viewer's zone; `whole` for a film's, a day
+  // with no hour to it.
+  at?: number | null;
+  whole?: true;
+  pill?: { tone: Tone; label: string };
+  // At the row's end, under the pill: how far a stream has come.
+  end?: string;
+  bars?: { ratio: number; label?: string; tone?: Tone }[];
+  // Its page in the service itself.
+  href?: string;
+};
+export type ListContent = {
+  // What's wrong, or old, ahead of the rows.
+  notice?: { tone: "down" | "warn"; text: string };
+  rows: ListRow[];
+  // The line in the rows' place when there are none.
+  empty?: string;
+  // What the rows leave out, in a line under them.
+  foot?: string;
+};
+
+// What only the list takes, read for it (lib/monitor.ts's listedContainers):
+// the containers of a Portainer's environments that have one not running, by
+// the environment's id. Null for one it couldn't list.
+export type ListExtra = { containers?: Record<number, ListedContainer[] | null> };
+export type ListedContainer = { name: string; state: string; status: string; health: ContainerHealth; project?: string };
+
+export const STREAMS_LISTED = 5;
+export const UPCOMING_LISTED = 5;
+export const PROXMOX_LISTED = 8;
+export const DISKS_LISTED = 8;
+export const CONTAINERS_LISTED = 8;
+
+const PLAYS: ReadonlySet<ServiceId> = new Set(PLAYING_IDS);
+const LISTS: ReadonlySet<ServiceId> = new Set(LISTING_IDS);
+
+// Whether this viewer's card of this kind can be a list, or is its tile.
+export const seesList = (type: ServiceId, view: TileView): boolean => LISTS.has(type) && (view === "admin" || (PLAYS.has(type) && seesPlaying(view)));
+
+const NBSP = "\u00a0";
+const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
+const percent = (r: number) => `${Math.round(r * 100)}%`;
+const together = (s: string) => s.replace(/ /g, NBSP);
+const words = (parts: (string | null | false | undefined)[]): string[] => parts.filter((p): p is string => typeof p === "string" && p !== "");
+const line = (parts: (string | null | false | undefined)[]): string | undefined => words(parts).join(" · ") || undefined;
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function uptime(secs: number): string {
+  const d = Math.floor(secs / 86_400);
+  const h = Math.floor((secs % 86_400) / 3600);
+  return `up${NBSP}${d > 0 ? `${d}d${NBSP}${h}h` : `${h}h${NBSP}${Math.floor((secs % 3600) / 60)}m`}`;
+}
+function ago(at: number, now: number): string {
+  const hours = Math.max(0, Math.round((now - at) / 3_600_000));
+  if (hours < 1) return "just now";
+  if (hours < 24) return `${hours}h${NBSP}ago`;
+  const days = Math.round(hours / 24);
+  return days < 14 ? `${days}d${NBSP}ago` : `${Math.round(days / 7)}w${NBSP}ago`;
+}
+
+// --- What's playing ---
+
+type Stream = {
+  title: string;
+  user?: string;
+  paused?: boolean;
+  state?: string;
+  playback?: "direct" | "transcode";
+  method?: StreamMethod;
+  progress?: number;
+  player?: string;
+};
+const isPaused = (s: Stream) => s.paused === true || s.state === "paused";
+
+// Those playing first, then the paused ones, as the tile has them. Who's
+// watching, on what and how is an admin's to read, and leaves nothing in
+// anyone else's.
+function playing(sessions: Stream[], count: number, transcoding: number, admin: boolean, extra?: string | null): ListContent {
+  if (count === 0) return { rows: [], empty: "Nothing playing" };
+  const rows = [...sessions]
+    .sort((a, b) => Number(isPaused(a)) - Number(isPaused(b)))
+    .slice(0, STREAMS_LISTED)
+    .map((s, i): ListRow => {
+      const paused = isPaused(s);
+      const method = s.method ?? (s.playback === "transcode" ? "transcode" : "direct-play");
+      // Buffering, say: an admin's, as the titles alone are anyone else's.
+      const doing = admin && s.state && s.state !== "playing" && s.state !== "paused" ? capital(s.state) : paused ? "Paused" : "Playing";
+      return {
+        key: `${i}-${s.title}`,
+        title: s.title,
+        lead: { glyph: paused ? "pause" : "play", tone: paused ? "muted" : "up" },
+        facts: admin ? words([s.user, doing, s.player]) : [doing],
+        ...(admin && s.playback ? { pill: { tone: method === "transcode" ? "info" : "muted", label: METHOD_LABELS[method] } } : {}),
+        ...(admin && s.progress !== undefined ? { end: `${Math.round(s.progress)}%`, bars: [{ ratio: s.progress / 100, ...(paused ? { tone: "muted" as const } : {}) }] } : {}),
+      };
+    });
+  const more = count - rows.length;
+  return {
+    rows,
+    // A server that counts streams it names none of.
+    ...(rows.length === 0 ? { empty: `${plural(count, "stream")} playing` } : {}),
+    foot: line([rows.length > 0 && more > 0 && `and ${more} more`, transcoding > 0 && (count > 1 ? `${transcoding} of ${count} transcoding` : !admin && "Transcoding"), admin && extra]),
+  };
+}
+function lightPlaying(d: LiteSnapshot, admin: boolean): ListContent {
+  const transcoding = d.fields.find((f) => f.label === "Transcoding")?.number ?? 0;
+  return playing(d.playing ?? [], d.fields[0].number ?? 0, transcoding, admin);
+}
+
+// --- What's coming up ---
+
+function upcoming(d: ServiceSnapshotMap["sonarr"], film: boolean): ListContent {
+  return {
+    rows: d.upcoming.slice(0, UPCOMING_LISTED).map((u, i) => ({
+      key: `${i}-${u.title}-${u.subtitle}`,
+      title: u.title,
+      lead: "day",
+      facts: words([u.subtitle]),
+      at: u.at,
+      ...(film ? { whole: true } : {}),
+      ...(u.href ? { href: u.href } : {}),
+    })),
+    empty: "Nothing scheduled in the next two weeks",
+  };
+}
+
+// --- Machines and disks ---
+
+const memory = (d: Pick<ProxmoxNode, "mem" | "maxmem">) => (d.mem !== null && d.maxmem ? d.mem / d.maxmem : null);
+
+function nodeRow(n: ProxmoxNode): ListRow {
+  const mem = memory(n);
+  const off = n.online === false;
+  return {
+    key: `node-${n.name}`,
+    title: n.name,
+    lead: { glyph: "server", tone: off ? "down" : "muted" },
+    facts: off ? ["Its figures come back with it"] : words([n.uptime !== null && uptime(n.uptime), mem !== null && together(`${formatBytes(n.mem ?? 0)} of ${formatBytes(n.maxmem ?? 0)}`)]),
+    ...(n.online === true ? {} : { pill: { tone: off ? "down" : "muted", label: off ? "Offline" : "Unknown" } }),
+    ...(off
+      ? {}
+      : {
+          bars: [
+            ...(n.cpu !== null ? [{ ratio: n.cpu, label: `CPU ${percent(n.cpu)}`, tone: fullness(n.cpu) }] : []),
+            ...(mem !== null ? [{ ratio: mem, label: `Memory ${percent(mem)}`, tone: fullness(mem) }] : []),
+          ],
+        }),
+  };
+}
+function guestRow(g: ProxmoxGuest, nodes: number): ListRow {
+  const mem = memory(g);
+  const failed = haFailed(g);
+  return {
+    key: `guest-${g.id}`,
+    title: g.name,
+    lead: { glyph: "box", tone: failed ? "down" : g.running ? "up" : "muted" },
+    facts: words([together(guestId(g)), nodes > 1 && g.node, g.running && g.cpu !== null && `CPU${NBSP}${percent(g.cpu)}`, g.running && mem !== null && `memory${NBSP}${percent(mem)}`]),
+    ...(failed ? { pill: { tone: "down", label: "HA error" } } : g.running ? {} : { pill: { tone: "muted", label: capital(g.status) } }),
+  };
+}
+// The nodes, an offline one first, then as many of the busiest guests as
+// there's room for: at least three, where a cluster has more nodes than fit.
+function machines(d: ServiceSnapshotMap["proxmox"]): ListContent {
+  const busy = d.busiest ?? [];
+  const nodes = [...d.nodes].sort((a, b) => Number(b.online === false) - Number(a.online === false));
+  const shown = nodes.slice(0, PROXMOX_LISTED - Math.min(busy.length, 3));
+  const guests = busy.slice(0, PROXMOX_LISTED - shown.length);
+  const running = d.guests.running - guests.filter((g) => g.running).length;
+  const stopped = d.guests.total - d.guests.running - guests.filter((g) => !g.running).length;
+  const unread = d.unread?.includes("guests") === true;
+  return {
+    rows: [...shown.map(nodeRow), ...guests.map((g) => guestRow(g, d.nodes.length))],
+    foot: line([
+      nodes.length > shown.length && `${plural(nodes.length - shown.length, "more node")}`,
+      unread ? proxmoxPartsNotRead(d).find((p) => /guest|VM/i.test(p.line))?.line ?? "Its guests weren't read" : running > 0 && `${running} more running`,
+      !unread && stopped > 0 && `${stopped} stopped`,
+      !unread && d.guests.total === 0 && "No guests",
+    ]),
+  };
+}
+
+function diskRow(d: UnraidDisk, parity: ServiceSnapshotMap["unraid"]["parity"]): ListRow {
+  const heat = diskHeat(d);
+  const issue = diskIssue(d, parity) !== null;
+  const state = diskState(d, parity);
+  const used = d.fsSize && d.fsUsed !== null ? d.fsUsed / d.fsSize : null;
+  return {
+    key: `disk-${d.id || d.name}`,
+    title: d.label,
+    lead: { glyph: "disk", tone: issue ? "down" : (heat.tone ?? "muted") },
+    facts: words([
+      used !== null ? `${percent(used)} used${d.fsFree !== null ? `, ${together(formatDecimalBytes(d.fsFree))} free` : ""}` : d.size !== null && together(`${formatDecimalBytes(d.size)} ${d.ssd ? "SSD" : "HDD"}`),
+      d.temperature !== null ? `${d.temperature}°C` : d.spunDown && d.device ? "spun down" : null,
+    ]),
+    ...(state ? { pill: { tone: "down", label: state.pill } } : d.errors > 0 ? { pill: { tone: "down", label: plural(d.errors, "error") } } : heat.tone ? { pill: { tone: heat.tone, label: heat.tone === "down" ? "Hot" : "Warm" } } : {}),
+    ...(used !== null ? { bars: [{ ratio: used, tone: fullness(used) }] } : {}),
+  };
+}
+
+// The array, its parity, then each disk with files on it, those in trouble
+// first. A parity disk has a row of its own only when something's wrong
+// with it: the parity's says the rest.
+function storage(d: ServiceSnapshotMap["unraid"], now: number): ListContent {
+  const { array: a, parity: p } = d;
+  const unread = (part: string) => (d.unread as string[] | undefined)?.includes(part) === true;
+  const parities = d.disks.filter((x) => x.kind === "parity");
+  const going = p.running || p.paused;
+  const setUp = arraySetUp(d);
+  const array: ListRow = {
+    key: "array",
+    title: "Array",
+    lead: { glyph: "server", tone: arrayIssue(d) || fullness(a.usedRatio ?? 0) === "down" ? "down" : "muted" },
+    facts: a.started
+      ? words([a.used !== null && a.size !== null && together(`${formatDecimalBytes(a.used)} of ${formatDecimalBytes(a.size)}`), a.free !== null && together(`${formatDecimalBytes(a.free)} free`)])
+      : [arrayStateWords(a.state)],
+    ...(a.started ? (a.usedRatio !== null ? { end: percent(a.usedRatio), bars: [{ ratio: a.usedRatio, tone: fullness(a.usedRatio) }] } : {}) : { pill: { tone: setUp ? ("down" as const) : ("muted" as const), label: setUp ? "Stopped" : "Not set up" } }),
+  };
+  const pill = parityPill(p);
+  const ended = stoppedAt(p);
+  const last = p.startedAt !== null ? ago(p.startedAt, now) : null;
+  const parity: ListRow = {
+    key: "parity",
+    title: going ? OPERATION_NAMES[p.operation] : "Parity",
+    lead: { glyph: "check", tone: pill.tone === "down" ? "down" : "muted" },
+    facts: unread("parity")
+      ? ["Couldn't be read"]
+      : going
+        ? words([`${p.progress ?? 0}%`, parityTimeLeft(p, d.disks)?.replaceAll(" ", NBSP), p.speed !== null && p.running && together(`${p.speed} MB/s`)])
+        : [ended ? `${ended}${last ? `, ${last}` : ""}` : last ? `Checked ${last}${p.duration ? `, took ${durationLabel(p.duration)}` : ""}` : "Never checked"],
+    ...(unread("parity") ? {} : { pill }),
+    ...(going ? { bars: [{ ratio: (p.progress ?? 0) / 100, tone: "info" as const }] } : {}),
+  };
+  const none = parities.length === 0 && !unread("disks:parity");
+  const troubled = (x: UnraidDisk) => diskIssue(x, p) !== null;
+  const disks = d.disks.filter((x) => x.kind !== "parity" || troubled(x)).sort((x, y) => Number(troubled(y)) - Number(troubled(x)));
+  const shown = disks.slice(0, DISKS_LISTED);
+  return {
+    rows: [array, ...(none && !going ? (setUp ? [{ key: "parity", title: "Parity", lead: { glyph: "check", tone: "muted" }, facts: ["No parity disk protects the array"] } satisfies ListRow] : []) : [parity]), ...shown.map((x) => diskRow(x, p))],
+    foot: line([disks.length > shown.length && `and ${plural(disks.length - shown.length, "more disk")}`]),
+  };
+}
+
+// --- Containers ---
+
+// What stands in the way of "all running", the worst first: failing its
+// health check, stopped by something going wrong, neither running nor
+// stopped, then stopped cleanly.
+const STOPPED = new Set(["exited", "dead", "created"]);
+const rankOf = (c: ListedContainer): number => (c.health === "unhealthy" ? 0 : c.health === "stopped" ? 1 : STOPPED.has(c.state) ? 3 : 2);
+const well = (c: ListedContainer) => c.state === "running" && c.health !== "unhealthy";
+
+function containerRow(c: ListedContainer & { where?: string }, i: number): ListRow {
+  const pill: ListRow["pill"] =
+    c.health === "unhealthy"
+      ? { tone: "down", label: "Unhealthy" }
+      : STOPPED.has(c.state)
+        ? { tone: c.health === "stopped" ? "warn" : "muted", label: "Stopped" }
+        : { tone: "warn", label: capital(c.state || "Unknown") };
+  return { key: `${i}-${c.name}`, title: c.name, lead: { glyph: "box", tone: pill.tone }, facts: words([c.where, c.project, c.status]), pill };
+}
+// `rest`: rows for what couldn't be listed. `silent`: what else there's no
+// reading of, for the foot or beside the line that all are running.
+function containers(all: (ListedContainer & { where?: string })[], totals: { running: number; total: number }, rest: ListRow[] = [], silent?: string): ListContent {
+  const also = silent ? { foot: silent } : {};
+  if (totals.total === 0) return { rows: [], empty: "No containers", ...also };
+  const unwell = all.filter((c) => !well(c)).sort((a, b) => rankOf(a) - rankOf(b) || a.name.localeCompare(b.name));
+  const rows = [...unwell.slice(0, CONTAINERS_LISTED).map(containerRow), ...rest];
+  const more = unwell.length - Math.min(unwell.length, CONTAINERS_LISTED);
+  if (rows.length === 0)
+    return {
+      rows,
+      empty: totals.running >= totals.total ? (totals.total === 1 ? "Its one container is running" : `All ${totals.total} containers are running`) : `${totals.running} of ${plural(totals.total, "container")} running`,
+      ...also,
+    };
+  return { rows, foot: line([more > 0 && `and ${more} more`, `${totals.running} running`, silent]) };
+}
+// Whether a Portainer's environment has a container that isn't running well,
+// by its counts: those are listed.
+export const hasUnwell = (e: ServiceSnapshotMap["portainer"]["endpoints"][number]): boolean => e.hasSnapshot && e.id > 0 && (e.unhealthy > 0 || e.total > e.running);
+// A Portainer's, from each environment listed; one with trouble that couldn't
+// be is a row of its own, by its counts.
+function environments(d: ServiceSnapshotMap["portainer"], lists: NonNullable<ListExtra["containers"]>): ListContent {
+  const several = d.endpoints.length > 1;
+  const read = d.endpoints.flatMap((e) => (lists[e.id] ? [{ e, list: lists[e.id]! }] : []));
+  const unread = d.endpoints.filter((e) => hasUnwell(e) && !lists[e.id]);
+  const silent = d.endpoints.filter((e) => !e.hasSnapshot).length;
+  const all = read.flatMap(({ e, list }) => list.map((c) => ({ ...c, ...(several ? { where: e.name } : {}) })));
+  // Those listed are counted from their lists: Portainer's own counts are
+  // some minutes old.
+  const before = read.reduce((t, { e }) => ({ running: t.running + e.running, total: t.total + e.total }), { running: 0, total: 0 });
+  const totals = {
+    running: d.totals.running - before.running + all.filter((c) => c.state === "running").length,
+    total: d.totals.total - before.total + all.length,
+  };
+  return containers(
+    all,
+    totals,
+    unread.map((e) => ({
+      key: `environment-${e.id}`,
+      title: e.name,
+      lead: { glyph: "server", tone: e.unhealthy > 0 ? "down" : "warn" },
+      facts: words([e.stopped > 0 && `${e.stopped} stopped`, e.unhealthy > 0 && `${e.unhealthy} unhealthy`, "its containers couldn't be listed"]),
+    })),
+    silent > 0 ? `${plural(silent, "environment")} not reporting` : undefined
+  );
+}
+
+// --- One integration's ---
+
+function bodyOf(entry: MonitorEntry & { data: unknown }, now: number, admin: boolean, extra: ListExtra): ListContent {
+  switch (entry.type) {
+    case "plex":
+    case "jellyfin": {
+      const d = entry.data as ServiceSnapshotMap["plex"];
+      return playing(d.sessions, d.streamCount, d.transcodeCount, admin);
+    }
+    case "tautulli": {
+      const d = entry.data as ServiceSnapshotMap["tautulli"];
+      const kbps = d.totalBandwidthKbps;
+      return playing(d.sessions, d.streamCount, d.transcodeCount, admin, kbps ? together(`${(kbps / 1000).toFixed(kbps >= 10_000 ? 0 : 1)} Mbps`) : null);
+    }
+    case "sonarr":
+    case "radarr":
+      return upcoming(entry.data as ServiceSnapshotMap["sonarr"], entry.type === "radarr");
+    case "proxmox":
+      return machines(entry.data as ServiceSnapshotMap["proxmox"]);
+    case "unraid":
+      return storage(entry.data as ServiceSnapshotMap["unraid"], now);
+    case "docker": {
+      const d = entry.data as ServiceSnapshotMap["docker"];
+      return containers(d.containers, d.totals);
+    }
+    case "portainer":
+      return environments(entry.data as ServiceSnapshotMap["portainer"], extra.containers ?? {});
+    default:
+      return lightPlaying(entry.data as LiteSnapshot, admin);
+  }
+}
+
+// What's wrong that no row says, for the admin: red before amber.
+function noticeOf(entry: MonitorEntry, now: number): ListContent["notice"] {
+  if (entry.type === "docker" || entry.type === "portainer") return undefined;
+  // What turns Unraid's tile red is its array's, its parity's or a disk's,
+  // each a row here.
+  const list = integrationTrouble(entry, now).filter((t) => !(entry.type === "unraid" && t.kind === "tile"));
+  const first = list.find((t) => t.tone === "down") ?? list[0];
+  if (!first) return undefined;
+  return { tone: first.tone, text: list.length > 1 ? `${first.message} (and ${list.length - 1} more)` : first.message };
+}
+
+// The list for a viewer, or null where theirs is the tile. What it says when
+// the service can't be read is what the tile says of it to them.
+export function listOf(entry: MonitorEntry, now: number, view: TileView, extra: ListExtra = {}): ListContent | null {
+  if (!seesList(entry.type, view)) return null;
+  const state = serviceState(entry);
+  if (state !== "live" && state !== "stale") {
+    const tile = tileContent(entry, now, view);
+    return tile.alert ? { rows: [], notice: { tone: "down", text: tile.lines[0] } } : { rows: [], empty: tile.lines[0] };
+  }
+  const admin = view === "admin";
+  const body = bodyOf(entry as MonitorEntry & { data: unknown }, now, admin, extra);
+  const notice: ListContent["notice"] =
+    state === "stale" ? { tone: "warn", text: admin ? tileContent(entry, now, view).lines[0] : "Its last reading, not up to date" } : admin ? noticeOf(entry, now) : undefined;
+  // `empty` only where there's nothing to list.
+  const { empty, foot, rows } = body;
+  return { rows, ...(notice ? { notice } : {}), ...(rows.length === 0 && empty ? { empty } : {}), ...(foot ? { foot } : {}) };
+}

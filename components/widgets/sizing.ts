@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import type { LayoutWidget } from "@/lib/layout";
 import { SIZED_WIDGET_TYPES, TITLED_WIDGET_TYPES } from "@/lib/layout";
 import { isMediaCard } from "@/lib/media-access";
+import { LIST_SPAN } from "@/lib/widgets/list-span";
 import type { PublicInstance } from "@/lib/widgets/public";
 
 // How a grid cell takes a widget's explicit height (#353), shared by the live
@@ -24,14 +25,18 @@ import type { PublicInstance } from "@/lib/widgets/public";
 // cell edge in any engine — an inner box, not overflow-clip-margin, which
 // Safari lacks (#354).
 // A status card is one or the other (#1227): a line, centered as it always
-// was, or a list, which scrolls.
+// was, or a list, which scrolls. So is an integration's (#1232): its tile, or
+// where the card is wide enough for one, a list. `span`: how wide it is on
+// the board; wide enough when it's not said.
 // `scrolls`: the cell's own box scrolls (SizedCell).
-const isStatusList = (w: PublicInstance | undefined): boolean => w?.type === "status" && w.view === "list";
+const isList = (w: PublicInstance | undefined, span: number = LIST_SPAN): boolean =>
+  (w?.type === "status" && w.view === "list") || (w?.type === "integration" && w.view === "list" && span >= LIST_SPAN);
 
 // Whether a widget has a heading to hide or show: a status card where it's a
-// list, or its line has been given one.
-export function hasHeading(type: LayoutWidget["type"], instance?: PublicInstance): boolean {
-  if (type === "status") return isStatusList(instance) || (instance?.type === "status" && instance.title.trim() !== "");
+// list, or its line has been given one; an integration's where it's a list.
+export function hasHeading(type: LayoutWidget["type"], instance?: PublicInstance, span?: number): boolean {
+  if (type === "status") return isList(instance) || (instance?.type === "status" && instance.title.trim() !== "");
+  if (type === "integration") return isList(instance, span);
   return TITLED_WIDGET_TYPES.includes(type);
 }
 
@@ -43,16 +48,17 @@ export type CellSizing = { className: string; style?: CSSProperties; clip?: bool
 
 // Whether a card's height is kept below lg, where its editor offers one: a
 // greeting's buttons said "120px" on a phone, and nothing moved (#1211).
-export function sizedOnPhones(type: LayoutWidget["type"], instance?: PublicInstance): boolean {
-  return type !== "weather" && type !== "sky" && (SIZED_WIDGET_TYPES.includes(type) || isStatusList(instance));
+export function sizedOnPhones(type: LayoutWidget["type"], instance?: PublicInstance, span?: number): boolean {
+  return type !== "weather" && type !== "sky" && (SIZED_WIDGET_TYPES.includes(type) || isList(instance, span));
 }
 
 // `onPhone`: as below lg, on a screen that isn't: the editor's picture of a
 // phone (#828).
-export function cellSizing(widget: Pick<LayoutWidget, "type" | "height">, instance?: PublicInstance, onPhone = false): CellSizing {
-  if (!widget.height || (onPhone && !sizedOnPhones(widget.type, instance))) return { className: "" };
-  if (SIZED_WIDGET_TYPES.includes(widget.type) || isStatusList(instance)) {
-    if (!sizedOnPhones(widget.type, instance)) {
+export function cellSizing(widget: Pick<LayoutWidget, "type" | "height"> & { span?: number }, instance?: PublicInstance, onPhone = false): CellSizing {
+  const onPhones = sizedOnPhones(widget.type, instance, widget.span);
+  if (!widget.height || (onPhone && !onPhones)) return { className: "" };
+  if (SIZED_WIDGET_TYPES.includes(widget.type) || isList(instance, widget.span)) {
+    if (!onPhones) {
       return {
         className: "widget-sized lg:h-[var(--widget-height)]",
         style: { "--widget-height": `${widget.height}px` } as CSSProperties,

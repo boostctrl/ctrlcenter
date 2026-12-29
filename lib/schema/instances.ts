@@ -64,16 +64,17 @@ const bookmarksContent = {
 };
 
 // An integration tile (#301): which integration (an id from the top-level
-// `integrations`), the view (the glance tile; type-specific views can join
-// the enum later), and who sees it. Admin-only unless set to members or
+// `integrations`), the view (the glance tile, or the list a wide card of some
+// kinds can show instead, #1232), and who sees it. Admin-only unless set to members or
 // public: a public tile shows only the type's public view (counts and
 // states), and a members' one (#1165) the same to anyone signed in, and
 // what a media server plays. A version that doesn't know `members` reads
 // it as admin-only.
 export const TILE_VISIBILITIES = ["admin", "members", "public"] as const;
+export const TILE_VIEWS = ["glance", "list"] as const;
 const integrationContent = {
   integration: z.string().max(64).catch("").default(""),
-  view: z.enum(["glance"]).catch("glance").default("glance"),
+  view: z.enum(TILE_VIEWS).catch("glance").default("glance"),
   visibility: z.enum(TILE_VISIBILITIES).catch("admin").default("admin"),
 };
 

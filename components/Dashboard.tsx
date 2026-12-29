@@ -769,8 +769,8 @@ export default function Dashboard({
   const [choosing, setChoosing] = useState<{ id: string; look: CardLook | undefined; failed?: boolean } | null>(null);
   const lookOf = (widget: LayoutWidget) =>
     editing && choosing?.id === widget.id && !(choosing.failed && panelId !== widget.id)
-      ? lookClass(widget.type, data.instances[widget.id], choosing.look ?? {})
-      : lookClass(widget.type, data.instances[widget.id]);
+      ? lookClass(widget.type, data.instances[widget.id], choosing.look ?? {}, widget.span)
+      : lookClass(widget.type, data.instances[widget.id], undefined, widget.span);
   const configure = (id: string) => {
     const open = () => {
       copies.keep(id);
@@ -1254,8 +1254,8 @@ export default function Dashboard({
             ? cardsFor(widget)
             : undefined
         }
-        titled={hasHeading(widget.type, data.instances[widget.id])}
-        sizedOnPhones={sizedOnPhones(widget.type, data.instances[widget.id])}
+        titled={hasHeading(widget.type, data.instances[widget.id], widget.span)}
+        sizedOnPhones={sizedOnPhones(widget.type, data.instances[widget.id], widget.span)}
         onPhone={phoneView}
         offPhone={!phoneView && onPhone.get(widget.id)?.hidden}
         kept={keptOf(widget)}

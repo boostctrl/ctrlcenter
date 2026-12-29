@@ -3,7 +3,7 @@ import { configSchema, newInstance, type Board, type WidgetInstance } from "@/li
 import type { ResolvedSets } from "@/lib/permissions";
 import type { Audience } from "@/lib/schema/audience";
 import type { Openers } from "@/lib/visibility";
-import { WIDTHS, boardRows, boardsNow, landing, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, keptBack, visitorsHome } from "./boardView";
+import { WIDTHS, boardRows, boardsNow, landing, listShows, rowLine, shownElsewhere, statusShows, typeLabel, visibilityOf, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan, keptBack, visitorsHome } from "./boardView";
 
 // A board as the Boards & widgets page lists it (#588).
 const config = configSchema.parse({});
@@ -134,6 +134,10 @@ describe("the words for a row", () => {
     expect(rowLine({ ...tile, hidden: true }, "Plex 2", ["Media"], "public")).toBe("Integration · for everyone · on Media");
     // Admins only, the default, goes unsaid.
     expect(rowLine(tile, "Plex 3", [], "admin")).toBe("Integration · a third width");
+    // #1232: and that it's a list, or would be with room for one.
+    const list = { ...newInstance("integration", "p"), view: "list" as const };
+    expect([8, 6].map((span) => listShows(list, { ...tile, span }))).toEqual(["list", "too narrow for its list"]);
+    expect([listShows(newInstance("integration", "p"), tile), listShows(newInstance("status", "s"), tile), listShows(undefined, tile)]).toEqual([null, null, null]);
     expect(visibilityOf({ ...newInstance("integration", "p"), visibility: "public" })).toBe("public");
     expect(visibilityOf({ ...newInstance("api", "a"), visibility: "admin" })).toBe("admin");
     expect(visibilityOf({ ...newInstance("attention", "l"), visibility: "members" })).toBe("members");

@@ -6,13 +6,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // "Everyone" is built only from counts and states, so nothing identifying in
 // a service's snapshot — names, titles, hosts, users, domains, messages —
 // ever reaches a public board.
-const { getMonitorSnapshot } = vi.hoisted(() => ({ getMonitorSnapshot: vi.fn() }));
-vi.mock("../monitor", () => ({ getMonitorSnapshot }));
+const { getMonitorSnapshot, listedContainers } = vi.hoisted(() => ({ getMonitorSnapshot: vi.fn(), listedContainers: vi.fn() }));
+vi.mock("../monitor", () => ({ getMonitorSnapshot, listedContainers }));
 
 import { PUBLIC_GLANCES, GLANCES, tileContent } from "@/components/monitor/glances";
-import { integrationTiles, shownToGuests, tileShownTo, viewOf } from "./integration-tiles";
+import { integrationTiles, shownToGuests, tileShownTo, viewFor, viewOf } from "./integration-tiles";
 import { integrationSchema, newInstance, type InstanceOf } from "../schema";
-import { LITE_IDS, PLAYING_IDS, SERVICE_IDS, type LiteServiceId, type ServiceId } from "../services/ids";
+import { LISTING_IDS, LITE_IDS, PLAYING_IDS, SERVICE_IDS, type LiteServiceId, type ServiceId } from "../services/ids";
 import { LITE_CATALOG } from "../services/catalog";
 import { mapLiteSnapshot } from "../services/lite";
 import type { MonitorEntry } from "../monitor";
@@ -262,6 +262,69 @@ describe("integrationTiles", () => {
     expect(out.pub).toMatchObject({ href: "/admin/integrations/sonarr" });
     expect(JSON.stringify(out.pub)).toContain("LEAK");
     expect(out.pub.newTab).toBeUndefined();
+  });
+
+  // #1232: a card set to be a list is one only for those who may read its
+  // names. Everyone else's has nothing of it, nor a sign that there is one.
+  it("gives a list to whoever may read its names, and the tile to the rest", async () => {
+    listedContainers.mockResolvedValue({ 1: [{ name: L("boxed"), state: "exited", status: "Exited (1)", health: "stopped" }] });
+    getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map(entry));
+    const all = LISTING_IDS.map((type) => integrationSchema.parse({ id: type, type, url: "http://s" }));
+    const cards = all.map((i) => ({ ...tile(`${i.id}-card`, i.id, "public"), view: "list" as const }));
+    const given = async (access: ReturnType<typeof asWho>) => integrationTiles(cards, all, { access, now: NOW, lists: true });
+    const listed = (out: Awaited<ReturnType<typeof given>>) => all.filter((i) => out[`${i.id}-card`].list).map((i) => i.id);
+
+    const admin = await given(asWho("admin"));
+    expect(listed(admin)).toEqual(LISTING_IDS);
+    expect(admin["portainer-card"].list!.rows[0].title).toBe(L("boxed"));
+    expect(listedContainers).toHaveBeenCalledTimes(1);
+
+    const member = await given(asWho("member"));
+    expect(listed(member)).toEqual(PLAYING_IDS);
+    const playing = await given({ who: "member", can: new Set<Permission>(["counts", "playing"]) });
+    expect(listed(playing)).toEqual(PLAYING_IDS);
+    for (const out of [member, playing]) for (const i of all) expect([...new Set(JSON.stringify(out[`${i.id}-card`]).match(/LEAK-[\w-]+/g) ?? [])].filter((x) => x !== L("title"))).toEqual([]);
+
+    for (const access of [asWho("visitor"), { who: "member" as const, can: new Set<Permission>(["counts", "health"]) }]) {
+      const out = await given(access);
+      expect(listed(out)).toEqual([]);
+      expect(JSON.stringify(out)).not.toMatch(/LEAK|"list"/);
+      for (const c of cards) expect(viewFor(c, all, access)).toBe("glance");
+    }
+    // Portainer was never asked for its containers' names for any of them.
+    expect(listedContainers).toHaveBeenCalledTimes(1);
+  });
+
+  it("builds a list only where it's asked for, for a card set to be one of a kind that has one", async () => {
+    getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map(entry));
+    const docker = integrationSchema.parse({ id: "d", type: "docker", url: "http://d" });
+    const pihole = integrationSchema.parse({ id: "a", type: "adguard", url: "http://a" });
+    const cards = [tile("t", "d", "admin"), { ...tile("l", "d", "admin"), view: "list" as const }, { ...tile("n", "a", "admin"), view: "list" as const }];
+    const opts = { access: asWho("admin"), now: NOW };
+    const lists = (out: Awaited<ReturnType<typeof integrationTiles>>) => Object.keys(out).filter((id) => out[id].list);
+    expect(lists(await integrationTiles(cards, [docker, pihole], { ...opts, lists: true }))).toEqual(["l"]);
+    // An ambient kiosk's are tiles.
+    expect(lists(await integrationTiles(cards, [docker, pihole], opts))).toEqual([]);
+    expect(cards.map((c) => viewFor(c, [docker, pihole], opts.access))).toEqual(["glance", "list", "glance"]);
+    expect(viewFor({ integration: "gone", view: "list", visibility: "admin" }, [docker], opts.access)).toBe("glance");
+    // Nor does one that isn't theirs say it's a list.
+    const plex = integrationSchema.parse({ id: "p", type: "plex", url: "http://p" });
+    const card = (visibility: "admin" | "members") => ({ integration: "p", view: "list" as const, visibility });
+    expect(viewFor(card("members"), [plex], asWho("member"))).toBe("list");
+    expect(viewFor(card("admin"), [plex], asWho("member"))).toBe("glance");
+  });
+
+  it("doesn't ask a Portainer that isn't answering, or whose containers all run, for their names", async () => {
+    const portainer = integrationSchema.parse({ id: "p", type: "portainer", url: "http://p" });
+    const card = { ...tile("p", "p", "admin"), view: "list" as const };
+    const read = async (over: object) => {
+      getMonitorSnapshot.mockImplementation(async (list: (typeof sonarr)[]) => list.map((i) => ({ ...entry(i), ...over })));
+      return (await integrationTiles([card], [portainer], { access: asWho("admin"), now: NOW, lists: true })).p.list;
+    };
+    expect((await read({ error: "Couldn't connect" }))!.rows[0]).toMatchObject({ title: L("endpoint"), facts: ["1 stopped", "its containers couldn't be listed"] });
+    const env = { id: 1, name: "den", running: 4, stopped: 0, unhealthy: 0, total: 4, hasSnapshot: true };
+    expect(await read({ data: { endpoints: [env], totals: env } })).toEqual({ rows: [], empty: "All 4 containers are running" });
+    expect(listedContainers).not.toHaveBeenCalled();
   });
 
   // #1171's review: each of a board's tiles is read alone, and a Gluetun's

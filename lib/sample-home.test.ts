@@ -8,6 +8,7 @@ import { fetchFeeds } from "./feed";
 import { phoneWidgets, resolveLayout } from "./layout";
 import { configSchema } from "./schema";
 import { WIDGET_DEFS } from "./widgets/defs";
+import { LIST_SPAN } from "./widgets/list-span";
 
 // The sample home lab that audits, try-outs and `npm run look` use (#848). A
 // kind of widget it doesn't show is one nobody looks at before a release:
@@ -50,7 +51,7 @@ describe("the sample home lab (#848)", () => {
     const { layout } = config.boards.find((b) => b.id === "everything")!;
     const cards = resolveLayout(layout.sections, config.widgets, layout.areas);
     expect(layout.areas?.map((a) => [a.title, !!a.collapsed, cards.filter((w) => w.area === a.id && !w.hidden).length])).toEqual([
-      ["Media", false, 5],
+      ["Media", false, 7],
       ["The days ahead", true, 2],
     ]);
   });
@@ -83,6 +84,16 @@ describe("the sample home lab (#848)", () => {
     expect(config.integrations.map((i) => i.id)).toContain(tile?.type === "integration" ? tile.integration : "");
     const api = config.widgets.find((w) => w.type === "api");
     expect((await fetch(api?.type === "api" ? api.url : "")).ok).toBe(true);
+  });
+
+  it("has a list of each kind an integration's card can be, wide enough for one (#1232)", () => {
+    const kinds = config.widgets.flatMap((w) => {
+      if (w.type !== "integration" || w.view !== "list") return [];
+      const spans = config.boards.flatMap((b) => b.layout.sections.filter((r) => r.widget === w.id).map((r) => r.span ?? 0));
+      expect(Math.min(...spans), w.id).toBeGreaterThanOrEqual(LIST_SPAN);
+      return config.integrations.filter((i) => i.id === w.integration).map((i) => i.type);
+    });
+    expect(kinds).toEqual(expect.arrayContaining(["jellyfin", "radarr", "sonarr", "proxmox", "unraid", "docker", "portainer"]));
   });
 
   it("has apps with figures on their cards, for each of those who can have them (#1231)", () => {

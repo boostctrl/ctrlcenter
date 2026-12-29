@@ -8,9 +8,11 @@
 // anyone signed in the members' view, an admin the Monitor's.
 import { integrationPath } from "@/lib/admin-nav";
 import type { InstanceOf, Integration } from "../schema";
-import { getMonitorSnapshot, type MonitorEntry } from "../monitor";
+import { getMonitorSnapshot, listedContainers, type MonitorEntry } from "../monitor";
+import { serviceState } from "../monitor-state";
 import { guardedBy, integrationLabels, SERVICE_META } from "../services/ids";
 import { tileContent, type TileContent, type TileView } from "@/components/monitor/glances";
+import { hasUnwell, listOf, seesList, type ListContent, type ListExtra } from "@/components/monitor/lists";
 import { amberCounts, worthALook } from "@/components/monitor/trouble";
 
 export type IntegrationTile = TileContent & {
@@ -22,6 +24,9 @@ export type IntegrationTile = TileContent & {
   // lighter integration's, which has no page here (#755), as its card's
   // Open does (#1169).
   newTab?: true;
+  // The rows it is instead where the card is wide enough (#1232), for one set
+  // to be a list whose viewer may read them.
+  list?: ListContent;
 };
 
 // Who's looking, and whether they may receive a tile: lib/visibility's, so
@@ -76,10 +81,29 @@ export async function readEntries(ids: Iterable<string>, integrations: Integrati
   return targets.length > 0 ? getMonitorSnapshot(targets, false) : [];
 }
 
+// What a card is for a viewer (#1232): the list it's set to be, if they get
+// the card, it's of a kind that has one and they may read it, else the tile.
+export function viewFor(w: Pick<InstanceOf<"integration">, "integration" | "view" | "visibility">, integrations: Integration[], access: Access): InstanceOf<"integration">["view"] {
+  const type = integrations.find((i) => i.id === w.integration)?.type;
+  return w.view === "list" && type && tileShownTo(w, access) && seesList(type, viewOf(access)) ? "list" : "glance";
+}
+
+// Portainer counts its containers and names none of them, so the
+// environments with one not running are asked for theirs: for an admin's
+// list alone, and not while the service isn't answering.
+async function extraFor(entry: MonitorEntry, integrations: Integration[]): Promise<ListExtra> {
+  const integration = integrations.find((i) => i.id === entry.id);
+  if (entry.type !== "portainer" || !entry.data || !integration || serviceState(entry) !== "live") return {};
+  const ids = entry.data.endpoints.filter(hasUnwell).map((e) => e.id);
+  return ids.length > 0 ? { containers: await listedContainers(integration, ids) } : {};
+}
+
+// `lists`: build the lists of the cards set to be one (a board's; the kiosk's
+// ambient view shows tiles alone).
 export async function integrationTiles(
   widgets: InstanceOf<"integration">[],
   integrations: Integration[],
-  { access, now, timeZone }: { access: Access; now: number; timeZone?: string }
+  { access, now, timeZone, lists = false }: { access: Access; now: number; timeZone?: string; lists?: boolean }
 ): Promise<Record<string, IntegrationTile>> {
   const isAdmin = access.who === "admin";
   const visible = widgets.filter((w) => tileShownTo(w, access));
@@ -106,8 +130,10 @@ export async function integrationTiles(
     // For a member, with why by count first: their lines are mostly the
     // public's, which don't say (#1165's second try-out).
     const why = warn && !isAdmin ? amberCounts(entry, now) : null;
+    const list = lists && viewFor(w, integrations, access) === "list" ? listOf(entry, now, view, await extraFor(entry, integrations)) : null;
     out[w.id] = {
       ...content,
+      ...(list ? { list } : {}),
       ...(why ? { lines: [why, ...content.lines].slice(0, 3) } : {}),
       ...(warn ? { warn: true } : {}),
       label: labels[entry.id],

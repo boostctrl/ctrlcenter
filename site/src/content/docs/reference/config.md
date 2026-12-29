@@ -302,11 +302,30 @@ widgets:
 | `worldClocks` | `title`, `items` with a `label` and a `timeZone`, `seconds` |
 | `systemStats` | `title`, `disks` with a `label` and a `path` |
 | `mediaAdded`, `mediaEpisodes`, `mediaFilms` ([the Media page's](#the-media-page) rows as cards) | None |
-| `integration` | `integration` (its `id`), `visibility` (`admin`, `members` or `public`) |
+| `integration` | `integration` (its `id`), `visibility` (`admin`, `members` or `public`), `view` (`glance`, its tile, or [`list`](#an-integrations-list)) |
 | `sensors` (what entities of a Home Assistant say) | `title`, `integration` (its `id`), `entities` (up to 12, in order: each an `id`, such as `lock.front_door`, and a `name` of your own if you like), `visibility` (`admin`, unless you say `members` or `public`: whoever sees the card sees every state on it, a lock's too) |
 | `api` | `title`, `url`, `method`, `headers`, `body`, `display` (`stat`, `gauge`, `kv` or `list`), `fields`, `list`, `max`, `refresh`, `thresholds`, `alerts`, `visibility` |
 
 A `title` can be 60 characters on `sky`, `status`, `attention`, `sensors`, `apps`, `bookmarks` and `api`, and so can a sensor's `name`: a longer one is left out, and the log says so. A calendar's `name` is cut at 40.
+
+### An integration's list
+
+With `view: list`, an `integration` card at least 8 columns wide (a third of the board) is a list under a heading. A narrower one, or another kind of integration's, is its tile.
+
+```yaml title="config.yaml"
+widgets:
+  - { id: playing, type: integration, integration: jellyfin, visibility: members, view: list }
+```
+
+| Integration | Its list | Who gets it |
+| --- | --- | --- |
+| Plex, Jellyfin, Emby, Tautulli, Audiobookshelf | What's playing, up to 5. Who's watching, on what and how far they are, for admins. | Whoever has [`playing`](#what-they-see-on-it) |
+| Sonarr, Radarr | The next 5 in the coming two weeks | Admins |
+| Proxmox VE | Its nodes, then the guests using the most CPU, up to 8 in all | Admins |
+| Unraid | The array, parity, and up to 8 disks, those with a problem first | Admins |
+| Docker, Portainer | Up to 8 containers that are stopped, paused or unhealthy, or a line saying all are running | Admins |
+
+Anyone else the card is for gets the tile.
 
 ### A card's look
 

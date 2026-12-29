@@ -21,6 +21,7 @@ import {
 } from "./services/registry";
 import { guardedBy, integrationLabels, SERVICE_META } from "./services/ids";
 import type { GuardedClient } from "./services/gluetun";
+import { listContainers, type PortainerContainer } from "./services/portainer";
 import { resolveIntegration } from "./services/resolve";
 import { ServiceError } from "./services/http";
 import { log, errorReason } from "./log";
@@ -85,6 +86,7 @@ export const freshFor = (liveMs: number): number => (liveMs >= 60_000 ? liveMs -
 // refresh keeps serving the last good snapshot (stale-on-failure) and says why.
 type MonitorValue = { data: unknown; error: string | null; readAt?: number | null };
 const snapshots = swrCache<MonitorValue>("monitor", MONITOR_TTL_MS);
+const environmentLists = swrCache<PortainerContainer[] | null>("portainer-containers", MONITOR_TTL_MS);
 
 const servicePrefix = (id: string) => `${id}|`;
 
@@ -94,6 +96,31 @@ const servicePrefix = (id: string) => `${id}|`;
 // (#211).
 function forgetService(id: string, keep?: string): void {
   snapshots.deleteWhere((k) => k.startsWith(servicePrefix(id)) && k !== keep);
+  environmentLists.deleteWhere((k) => k.startsWith(servicePrefix(id)) && !(keep && k.startsWith(`${keep}|`)));
+}
+
+// The containers of a Portainer's environments by name, for a board's list of
+// those not running (#1232): its snapshot only counts them. Asked for when a
+// board has one, kept as long as the snapshot is and dropped with it. Null
+// for an environment that couldn't be listed.
+export async function listedContainers(integration: Integration, environments: readonly number[]): Promise<Record<number, PortainerContainer[] | null>> {
+  const cfg = resolveIntegration(integration);
+  const key = servicePrefix(integration.id) + serviceFingerprint(integration);
+  const lists = await Promise.all(
+    environments.map(async (e) => {
+      const list = await environmentLists.get(
+        `${key}|${e}`,
+        () =>
+          listContainers(cfg, e).catch((err: unknown) => {
+            if (!(err instanceof ServiceError)) log.warn("container list error", { integration: integration.id, environment: e, reason: errorReason(err) });
+            return null;
+          }),
+        freshFor(SERVICE_META.portainer.liveMs)
+      );
+      return [e, list ?? null] as const;
+    })
+  );
+  return Object.fromEntries(lists);
 }
 
 async function loadSnapshot(

@@ -11,6 +11,7 @@ import AttentionWidget from "./AttentionWidget";
 import SensorsWidget from "./SensorsWidget";
 import FeedWidget from "./FeedWidget";
 import MediaWidget from "./MediaWidget";
+import IntegrationCard, { IntegrationPending, WideEnough } from "./IntegrationCard";
 
 // The visitor prefs the cards read, without a PrefsProvider around them.
 vi.mock("../PrefsProvider", async (importOriginal) => ({
@@ -152,6 +153,50 @@ describe("a server-drawn card's heading", () => {
     expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText("Dentist")).toBeTruthy();
+  });
+});
+
+// #1232: an integration's card is its tile, or the list it's set to be where
+// it's wide enough, whether the server had it in time or streams it in.
+describe("an integration's card", () => {
+  const tile = { label: "Docker", state: "live" as const, center: "13", caption: "running", lines: ["1 stopped"], href: "/admin/integrations/docker" };
+  const list = { rows: [{ key: "a", title: "backup", facts: ["Exited (1)"], lead: { glyph: "box" as const, tone: "warn" as const } }], foot: "13 running" };
+  const draw = (over: Partial<LayoutWidget>, withList = true, late = false) => {
+    const full = withList ? { ...tile, list } : tile;
+    const drawn = { ...ctx, data: { ...data, ...(late ? { nodes: { d: <IntegrationCard tile={full} now={0} /> } } : { integrationTiles: { d: full } }) } } as unknown as typeof ctx;
+    return render(<>{WIDGET_RENDERERS.integration({ id: "d", type: "integration", span: 8, hidden: false, ...over }, drawn)}</>);
+  };
+  it.each([false, true])("is a list under a heading the board can hide, a third wide or more (late: %s)", (late) => {
+    const { unmount } = draw({}, true, late);
+    expect(screen.getByRole("heading", { name: "Docker" })).toBeTruthy();
+    expect(screen.getByRole("listitem").textContent).toContain("backup");
+    expect(screen.getByRole("link", { name: "Details of Docker" }).getAttribute("href")).toBe("/admin/integrations/docker");
+    unmount();
+    draw({ hideLabel: true }, true, late);
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getByRole("region", { name: "Docker" }).textContent).toContain("backup");
+  });
+  it("is the tile on a narrower card, and for whoever has no list", () => {
+    const { unmount } = draw({ span: 7 });
+    expect(screen.queryByRole("listitem")).toBeNull();
+    expect(screen.getByText("running")).toBeTruthy();
+    unmount();
+    draw({}, false);
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getByText("running")).toBeTruthy();
+  });
+  it("is a section ending in its card, as one with a height has to be", () => {
+    const root = draw({}).container.firstElementChild!;
+    expect([root.tagName, root.lastElementChild!.classList.contains("glass-card")]).toEqual(["SECTION", true]);
+  });
+  it("keeps its place while it's read", () => {
+    render(
+      <WideEnough value>
+        <IntegrationPending label="Docker" list />
+      </WideEnough>
+    );
+    expect(screen.getByRole("heading", { name: "Docker" })).toBeTruthy();
+    expect(screen.getByText("Loading…")).toBeTruthy();
   });
 });
 

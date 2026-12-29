@@ -33,7 +33,7 @@ From 3.7 to 3.6, some things don't carry back if you keep 3.7's `config.yaml`. 3
 
 From 3.9 to 3.8, a push check with no URL is left out, and **Admin → Overview** says so. Its entry stays in the file, so it's back once you are.
 
-From 3.10 to 3.9, if you keep 3.10's `config.yaml`, everyone sees again what they did before you changed anything under **Permissions**: 3.9 doesn't have them, and takes them out of the file the next time it saves. If you took something away from visitors or members, change who gets those tiles, or turn the page off, before you go back. Who opens the Media page carries over.
+From 3.10 to 3.9, if you keep 3.10's `config.yaml`, everyone sees again what they did before you changed anything under **Permissions**: 3.9 doesn't have them, and takes them out of the file the next time it saves. If you took something away from visitors or members, change who gets those tiles, or turn the page off, before you go back. Who opens the Media page carries over. An app loses the figures on its card, and an integration's list is its tile again.
 
 ## From 2.x to 3.0
 

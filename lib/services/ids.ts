@@ -47,6 +47,10 @@ export { LITE_IDS, type LiteServiceId };
 // any other type's members see its public view.
 export const PLAYING_IDS: readonly ServiceId[] = ["plex", "jellyfin", "tautulli", ...LITE_IDS.filter((id) => LITE_CATALOG[id].playing)];
 
+// The kinds whose card can be a list (#1232): what's playing, what's coming
+// up, or the machines, disks and containers its page lists.
+export const LISTING_IDS: readonly ServiceId[] = [...PLAYING_IDS, "sonarr", "radarr", "proxmox", "unraid", "docker", "portainer"];
+
 // A health condition an integration can send alerts about (#540): its id in
 // the integration's `alertOn` list, and the switch's words. `after` makes it
 // a condition about time: it alerts once it has lasted that many minutes,
@@ -801,10 +805,11 @@ export function integrationLabels(
 
 // The integrations as an integration tile's editor offers them, by name:
 // whether it's a lighter one, whose tile opens the service itself (#916),
-// whether its tile tells members what's playing (#1165), and whether it
-// counts its health problems for them (Sonarr's and Radarr's). Admin →
+// whether its tile tells members what's playing (#1165), whether it counts
+// its health problems for them (Sonarr's and Radarr's), and whether it can be
+// a list (#1232). Admin →
 // Boards & widgets and a board's own edit mode both list them so.
-export type TileChoice = { id: string; type: ServiceId; label: string; lite?: boolean; plays?: boolean; health?: boolean };
+export type TileChoice = { id: string; type: ServiceId; label: string; lite?: boolean; plays?: boolean; health?: boolean; lists?: boolean };
 export function tileChoices(integrations: readonly { id: string; type: ServiceId; name: string }[]): TileChoice[] {
   const labels = integrationLabels(integrations);
   return integrations.map((i) => ({
@@ -814,6 +819,7 @@ export function tileChoices(integrations: readonly { id: string; type: ServiceId
     lite: SERVICE_META[i.type].lite,
     plays: PLAYING_IDS.includes(i.type),
     health: i.type === "sonarr" || i.type === "radarr",
+    lists: LISTING_IDS.includes(i.type),
   }));
 }
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { freshFor, getMonitorSnapshot, invalidateService, withAllowances } from "./monitor";
+import { freshFor, getMonitorSnapshot, invalidateService, listedContainers, withAllowances } from "./monitor";
 import { swrCache } from "./swr-cache";
 import { integrationSchema, type Integration } from "./schema";
 import { SERVICE_IDS, type ServiceId } from "./services/ids";
@@ -448,5 +448,28 @@ describe("UniFi's devices allowed offline", () => {
     const [home, lab] = withAllowances([entry("home"), entry("lab")], integrations);
     expect(home.type === "unifi" && home.data?.devices.allowed).toBe(2);
     expect(lab.type === "unifi" && lab.data?.devices.allowed).toBe(0);
+  });
+});
+
+// #1232: the containers a board's list names, which Portainer's snapshot only
+// counts.
+describe("listedContainers", () => {
+  beforeEach(() => swrCache("portainer-containers", 0).deleteWhere(() => true));
+  const portainer = integrationSchema.parse({ id: "p", type: "portainer", url: "http://portainer.local", apiKey: "k" });
+  it("lists each environment asked for, once while it's fresh, and null for one that can't be", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("/endpoints/2/") ? new Response("no", { status: 500 }) : Response.json([{ Id: "a", Names: ["/backup"], State: "exited", Status: "Exited (1) 4 minutes ago" }])
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const lists = await listedContainers(portainer, [1, 2]);
+    expect(lists[1]).toMatchObject([{ name: "backup", state: "exited", health: "stopped" }]);
+    expect(lists[2]).toBeNull();
+    const asked = fetchMock.mock.calls.length;
+    await listedContainers(portainer, [1]);
+    expect(fetchMock.mock.calls.length).toBe(asked);
+    // Dropped with the snapshot, after an action on one of them.
+    invalidateService("p");
+    await listedContainers(portainer, [1]);
+    expect(fetchMock.mock.calls.length).toBe(asked + 1);
   });
 });

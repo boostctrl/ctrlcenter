@@ -172,6 +172,9 @@ export type ProxmoxSnapshot = {
   guests: ProxmoxGuestTotals;
   // The guests in HA's error state, the first of them.
   haErrors: ProxmoxGuestRef[];
+  // Those, then the running ones by the CPU they use, for a board's list
+  // (#1232); the first PROXMOX_BUSIEST_CAP.
+  busiest?: ProxmoxGuest[];
   storages: ProxmoxStorage[];
   // How many there are, past the ones listed.
   storageCount: number;
@@ -211,6 +214,7 @@ export const PROXMOX_NODE_CAP = 64;
 export const PROXMOX_STORAGE_CAP = 200;
 export const PROXMOX_GUEST_CAP = 200;
 export const PROXMOX_HA_CAP = 20;
+export const PROXMOX_BUSIEST_CAP = 8;
 // The failed backups kept, and the rest listed beside them.
 export const PROXMOX_BACKUP_CAP = 200;
 export const PROXMOX_BACKUP_SHOWN = 50;
@@ -540,6 +544,17 @@ export function sortGuests(guests: readonly ProxmoxGuest[]): ProxmoxGuest[] {
     .slice(0, PROXMOX_GUEST_CAP);
 }
 
+// The guests a board's list has room for: those in HA's error state, then
+// the running ones, the most CPU first. By the nearest 5%, and by name
+// within it, so idle ones don't change places at every reading.
+export function busiestGuests(guests: readonly ProxmoxGuest[]): ProxmoxGuest[] {
+  const load = (g: ProxmoxGuest) => Math.round((g.cpu ?? 0) * 20);
+  return guests
+    .filter((g) => g.running || haFailed(g))
+    .sort((a, b) => Number(haFailed(b)) - Number(haFailed(a)) || load(b) - load(a) || natural(a.name, b.name) || a.vmid - b.vmid)
+    .slice(0, PROXMOX_BUSIEST_CAP);
+}
+
 // Exported for the unit tests: the storages /cluster/resources lists, a
 // shared one once (it's listed under each node that uses it), the fullest
 // first. Where Proxmox VE doesn't say a storage is shared, it's taken as
@@ -760,6 +775,7 @@ async function readAll(cfg: ProxmoxConfig): Promise<Read> {
       .sort((a, b) => natural(a.name, b.name))
       .slice(0, PROXMOX_HA_CAP)
       .map(({ vmid, kind, name, node }) => ({ vmid, kind, name, node })),
+    busiest: busiestGuests(guests),
     storages,
     storageCount: count,
     backups,

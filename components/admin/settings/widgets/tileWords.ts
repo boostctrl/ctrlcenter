@@ -8,6 +8,7 @@ import type { TileChoice } from "@/lib/services/ids";
 // tested without a browser.
 
 type Chosen = Pick<TileChoice, "label" | "lite" | "plays" | "health"> | undefined;
+type Lister = Pick<TileChoice, "type" | "plays">;
 type Who = Extract<WidgetInstance, { type: "integration" }>["visibility"];
 
 // Someone with this set, or null when the tile isn't theirs at all: it's
@@ -34,4 +35,21 @@ export function tileWords(who: Who, chosen: Chosen, sets: ResolvedSets): string 
   if (member) return `Anyone signed in gets this tile: ${member}. An admin sees all of it; a visitor doesn't get it${who === "public" ? ", as only members have Counts and states" : ""}.`;
   const some = Object.values(sets.groups).some((g) => Array.isArray(g) && g.includes("counts"));
   return some ? "Only admins and the groups with Counts and states get this tile: members don't have it." : "Only admins get this tile for now: nobody else has Counts and states.";
+}
+
+// What a kind's list has in it (#1232), as its editor offers it.
+export function listOffer({ type, plays }: Lister): string {
+  if (plays) return "A list of what’s playing";
+  if (type === "sonarr" || type === "radarr") return "A list of what’s coming up";
+  if (type === "proxmox") return "A list of nodes and guests";
+  if (type === "unraid") return "The array, parity and disks";
+  return "Containers that aren’t running well";
+}
+
+// Under that choice: how wide the card has to be, and who gets the list,
+// where the tile isn't for admins alone.
+export function listWords(who: Who, { plays }: Lister): string {
+  const wide = "Where the card is a third of the board wide or more; on a narrower one, and an ambient kiosk, it’s the tile.";
+  if (who === "admin") return wide;
+  return `${wide} ${plays ? "Whoever may see what’s playing gets the titles, an admin the rest of each row too; anyone else gets the tile." : "Its rows are names, so only admins get the list; anyone else gets the tile."}`;
 }

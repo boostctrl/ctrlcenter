@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { newInstance, type InstanceOf } from "@/lib/schema";
 import type { ResolvedSets } from "@/lib/permissions";
 import IntegrationTileSettings from "./IntegrationTileSettings";
-import { tileWords } from "./tileWords";
+import { listOffer, listWords, tileWords } from "./tileWords";
+import { LISTING_IDS, tileChoices } from "@/lib/services/ids";
 
 const tile = (integration: string, visibility: InstanceOf<"integration">["visibility"]): InstanceOf<"integration"> => ({
   ...newInstance("integration", "tile-1"),
@@ -97,6 +98,46 @@ describe("an integration tile's editor", () => {
         "Everyone gets this tile, each at their level: a visitor counts and states only — no names, titles, hosts or errors; anyone signed in what's playing, how many streams and whether they're transcoding, never who's watching or the server's name; an admin all of it."
       )
     ).toBeTruthy();
+  });
+
+  // #1232: a list in place of the tile, for the kinds that have one.
+  it("offers a list where the service has one, and drops it for one that hasn't", () => {
+    const onChange = vi.fn();
+    const integrations = tileChoices([{ id: "sonarr", type: "sonarr", name: "" }, { id: "immich", type: "immich", name: "" }, { id: "docker", type: "docker", name: "" }]);
+    const edit = (w: Partial<InstanceOf<"integration">>) => (
+      <IntegrationTileSettings w={{ ...tile("sonarr", "admin"), ...w }} label="Tile" onChange={onChange} groups={[]} tags={[]} integrations={integrations} />
+    );
+    const { rerender } = render(edit({}));
+    fireEvent.change(screen.getByLabelText("Shows"), { target: { value: "list" } });
+    expect(onChange).toHaveBeenLastCalledWith({ view: "list" });
+    rerender(edit({ view: "list" }));
+    expect(screen.getByText(/^Where the card is a third of the board wide or more/)).toBeTruthy();
+    // Another kind with a list stays one; one without is its tile.
+    fireEvent.change(screen.getByLabelText("Integration"), { target: { value: "docker" } });
+    expect(onChange).toHaveBeenLastCalledWith({ integration: "docker" });
+    fireEvent.change(screen.getByLabelText("Integration"), { target: { value: "immich" } });
+    expect(onChange).toHaveBeenLastCalledWith({ integration: "immich", view: "glance" });
+    rerender(edit({ integration: "immich" }));
+    expect(screen.queryByLabelText("Shows")).toBeNull();
+  });
+  it("says what each kind lists, and who gets it", () => {
+    const offers = tileChoices(LISTING_IDS.map((type) => ({ id: type, type, name: "" }))).map((c) => [c.type, listOffer(c)]);
+    expect(Object.fromEntries(offers)).toEqual({
+      plex: "A list of what’s playing",
+      jellyfin: "A list of what’s playing",
+      tautulli: "A list of what’s playing",
+      emby: "A list of what’s playing",
+      audiobookshelf: "A list of what’s playing",
+      sonarr: "A list of what’s coming up",
+      radarr: "A list of what’s coming up",
+      proxmox: "A list of nodes and guests",
+      unraid: "The array, parity and disks",
+      docker: "Containers that aren’t running well",
+      portainer: "Containers that aren’t running well",
+    });
+    expect(listWords("members", { type: "docker" })).toContain("only admins get the list; anyone else gets the tile.");
+    expect(listWords("public", { type: "plex", plays: true })).toContain("Whoever may see what’s playing gets the titles");
+    expect(listWords("admin", { type: "docker" })).not.toContain("anyone else");
   });
 
   // #1183: what each sees is the admin's to change, and the words follow.

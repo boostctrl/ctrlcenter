@@ -103,8 +103,20 @@ export function Section({
 
 // --- Lists ---
 
-export function List({ children }: { children: ReactNode }) {
-  return <ul className="divide-y divide-fg/[0.07]">{children}</ul>;
+// `columns`: two side by side where the card (a @container) is as wide as a
+// large screen's board (#1232).
+export function List({ children, columns = false }: { children: ReactNode; columns?: boolean }) {
+  return (
+    <ul
+      className={
+        columns
+          ? "grid grid-cols-1 @4xl:grid-cols-2 [&>li]:border-t [&>li]:border-fg/[0.07] [&>li:first-child]:border-t-transparent @4xl:[&>li:nth-child(2)]:border-t-transparent"
+          : "divide-y divide-fg/[0.07]"
+      }
+    >
+      {children}
+    </ul>
+  );
 }
 
 // One row: an optional marker, the name and a line under it, and what sits
@@ -121,6 +133,7 @@ export function Row({
   href,
   wrap = false,
   top = false,
+  cover = false,
 }: {
   // Where the row's item opens in the service itself, in a new tab (#522).
   href?: string;
@@ -139,10 +152,13 @@ export function Row({
   // The marker and the chips beside the name's line, not the row's middle,
   // for a row whose line under runs to several on a phone.
   top?: boolean;
+  // Pressing anywhere on the row opens `href`: on a board, where the row does
+  // nothing else and a finger wants more than the name's own line (#1232).
+  cover?: boolean;
 }) {
   const fit = wrap ? "[overflow-wrap:anywhere]" : "max-sm:[overflow-wrap:anywhere] sm:pointer-coarse:[overflow-wrap:anywhere] sm:not-pointer-coarse:truncate";
   return (
-    <li className="px-5 py-3">
+    <li className={`px-5 py-3 ${cover && href ? "relative transition-colors hover:bg-fg/[0.04]" : ""}`}>
       <div className={`flex gap-3 ${top ? "items-start" : "items-center"}`}>
         {leading && <span className={`shrink-0 ${top ? "flex h-5 items-center" : ""}`}>{leading}</span>}
         <div className="min-w-0 flex-1">
@@ -151,7 +167,12 @@ export function Row({
               tablet's, which never shows the tooltip with the rest (#1355). */}
           <p className={`text-sm text-ink-85 ${wrap ? fit : `max-sm:line-clamp-2 sm:pointer-coarse:line-clamp-2 ${fit}`}`} title={title}>
             {href ? (
-              <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cover ? "outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-[var(--accent-to)] focus-visible:after:ring-inset" : "hover:underline"}
+              >
                 {primary}
               </a>
             ) : (

@@ -71,14 +71,14 @@ describe("keepNumberedNames", () => {
 // The integrations as a tile's editor lists them, in Admin → Boards &
 // widgets and a board's edit mode alike (#916, #1165).
 describe("tileChoices", () => {
-  it("says which is a lighter one, which tells members what's playing, and which counts its health", () => {
+  it("says which is a lighter one, which tells members what's playing, which counts its health and which can be a list", () => {
     const named = (id: string, type: ServiceId, name = "") => ({ id, type, name });
     expect(tileChoices([named("plex", "plex"), named("tv", "tautulli", "TV"), named("photos", "immich"), named("s", "sonarr"), named("e", "emby")])).toEqual([
-      { id: "plex", type: "plex", label: "Plex", lite: undefined, plays: true, health: false },
-      { id: "tv", type: "tautulli", label: "TV", lite: undefined, plays: true, health: false },
-      { id: "photos", type: "immich", label: "Immich", lite: true, plays: false, health: false },
-      { id: "s", type: "sonarr", label: "Sonarr", lite: undefined, plays: false, health: true },
-      { id: "e", type: "emby", label: "Emby", lite: true, plays: true, health: false },
+      { id: "plex", type: "plex", label: "Plex", lite: undefined, plays: true, health: false, lists: true },
+      { id: "tv", type: "tautulli", label: "TV", lite: undefined, plays: true, health: false, lists: true },
+      { id: "photos", type: "immich", label: "Immich", lite: true, plays: false, health: false, lists: false },
+      { id: "s", type: "sonarr", label: "Sonarr", lite: undefined, plays: false, health: true, lists: true },
+      { id: "e", type: "emby", label: "Emby", lite: true, plays: true, health: false, lists: true },
     ]);
   });
 });

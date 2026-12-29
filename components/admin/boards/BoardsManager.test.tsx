@@ -284,11 +284,11 @@ describe("Boards & widgets: a widget's editor (#588)", () => {
   });
 
   // #1173: an integration tile's editor showed "I", for Integration.
-  it("heads an integration tile's editor with its service's icon", () => {
+  const editTile = (tile: object, span: number) => {
     const withTile = configSchema.parse({
       integrations: [{ id: "sonarr", type: "sonarr", url: "http://sonarr.lan" }],
-      widgets: [{ id: "tile", type: "integration", integration: "sonarr" }],
-      boards: [{ id: "home", name: "Home", layout: { sections: [{ widget: "tile", span: 8 }] } }],
+      widgets: [{ id: "tile", type: "integration", integration: "sonarr", ...tile }],
+      boards: [{ id: "home", name: "Home", layout: { sections: [{ widget: "tile", span }] } }],
     });
     window.history.replaceState(null, "", "/admin/boards?edit=tile");
     render(
@@ -309,10 +309,25 @@ describe("Boards & widgets: a widget's editor (#588)", () => {
         <BoardsPage edit="tile" />
       </AdminShell>
     );
-    const editor = editorOf("Edit Sonarr");
+    return editorOf("Edit Sonarr");
+  };
+  it("heads an integration tile's editor with its service's icon", () => {
+    const editor = editTile({}, 8);
     expect(editor.querySelector("[data-icon]")?.getAttribute("data-icon")).toBe("sonarr");
     // Its line under the name wraps on a phone, where it stopped mid-list.
     expect(within(editor).getByText("Integration · a third width").className).toContain("max-sm:line-clamp-3");
+  });
+
+  // #1232: a tile is a quarter of the board wide as it's added, so one set to
+  // be a list went on being its tile.
+  it("offers a card too narrow for its list the width it needs", async () => {
+    const user = userEvent.setup();
+    const editor = editTile({ view: "list" }, 6);
+    expect(within(editor).getByText("Integration · too narrow for its list · a quarter width")).toBeTruthy();
+    expect(editor.textContent).toContain("On Home it's too narrow for a list, so it shows its tile there.");
+    await user.click(within(editor).getByRole("button", { name: "Make it a third wide" }));
+    expect(within(editor).getByText("Integration · list · a third width")).toBeTruthy();
+    expect(editor.textContent).not.toContain("too narrow");
   });
 
   it("says where a widget with nothing of its own is set up", () => {

@@ -1162,7 +1162,7 @@ export type TileContent = Glance & { state: ServiceState; warn?: boolean };
 // by the viewer's permission set (#1183): what's playing, how healthy it
 // is, or both, which is what Members have ("member") until that's changed.
 export type TileView = "admin" | "member" | "playing" | "health" | "public";
-const seesPlaying = (view: TileView): boolean => view === "member" || view === "playing";
+export const seesPlaying = (view: TileView): boolean => view === "member" || view === "playing";
 export const seesHealth = (view: TileView): boolean => view === "member" || view === "health";
 
 // One integration's tile for an audience: "admin" gets the Monitor's glance

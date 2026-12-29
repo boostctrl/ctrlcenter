@@ -16,6 +16,7 @@ import {
 import { formatDecimalBytes } from "@/lib/format";
 import { useNow } from "@/components/useNow";
 import { useConfirm } from "@/components/admin/Confirm";
+import { diskHeat, durationLabel, fullness, parityPill, stoppedAt } from "../unraid-words";
 import { useMonitorAction } from "../actions";
 import {
   Donut,
@@ -56,28 +57,10 @@ const bytes = (n: number) => formatDecimalBytes(n).replace(" ", NBSP);
 const since = (at: number, now: number) => ago(at, now).replace(" ", NBSP);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// How full, as a tone: past 90% it's urgent, past 80% it needs a look.
-const fullness = (ratio: number): Tone | undefined => (ratio >= 0.9 ? "down" : ratio >= 0.8 ? "warn" : undefined);
-
-// A disk's temperature against where it gets uncomfortable: hard drives
-// warm past 45°C and run hot past 55°C, as Unraid warns by default;
-// solid-state drives past 60 and 70.
-function heat(d: UnraidDisk): { tone: Tone | undefined; ratio: number } {
-  const t = d.temperature ?? 0;
-  const [warn, hot, top] = d.ssd ? [60, 70, 85] : [45, 55, 65];
-  return { tone: t >= hot ? "down" : t >= warn ? "warn" : undefined, ratio: Math.min(1, t / top) };
-}
-
 function uptimeLabel(secs: number): string {
   const d = Math.floor(secs / 86400);
   const h = Math.floor((secs % 86400) / 3600);
   return d > 0 ? `${d}d${NBSP}${h}h` : `${h}h${NBSP}${Math.floor((secs % 3600) / 60)}m`;
-}
-
-function durationLabel(secs: number): string {
-  const h = Math.floor(secs / 3600);
-  const m = Math.round((secs % 3600) / 60);
-  return h > 0 ? `${h}h${NBSP}${m}m` : `${m}m`;
 }
 
 const VM_STATES: Record<string, { tone: Tone; label: string }> = {
@@ -97,24 +80,8 @@ const KIND_HEADINGS: Record<UnraidDiskKind, string> = { parity: "Parity", data: 
 // The notifications listed: the rest are counted, and read in Unraid.
 const NOTICES_SHOWN = 10;
 
-// The parity check in words: what it's doing or last did, how it went.
-function parityPill(p: UnraidParity): { tone: Tone; label: string } {
-  if (p.running) return { tone: "info", label: "Running" };
-  if (p.paused) return { tone: "warn", label: "Paused" };
-  if (parityIssue(p)) return { tone: "down", label: p.errors ? plural(p.errors, "error") : "Failed" };
-  if (p.status === "COMPLETED") return { tone: "up", label: "No errors" };
-  if (p.status === "CANCELLED") return { tone: "muted", label: "Cancelled" };
-  return { tone: "muted", label: "Never run" };
-}
-
-// How the last one ended, where it ended early: "Cancelled at 52%".
-function stoppedAt(p: UnraidParity): string | null {
-  const at = p.progress !== null ? ` at ${p.progress}%` : "";
-  return p.status === "CANCELLED" ? `Cancelled${at}` : p.status === "FAILED" ? `Failed${at}` : null;
-}
-
 function DiskRow({ disk: d, parity }: { disk: UnraidDisk; parity: UnraidParity }) {
-  const h = heat(d);
+  const h = diskHeat(d);
   const issue = diskIssue(d, parity);
   const state = diskState(d, parity);
   const usedRatio = d.fsSize && d.fsUsed !== null ? d.fsUsed / d.fsSize : null;
@@ -475,10 +442,10 @@ export default function UnraidDetail({
             })}
             {hottest && (
               <Row
-                leading={<GlyphBubble name="disk" tone={heat(hottest).tone ?? "muted"} />}
+                leading={<GlyphBubble name="disk" tone={diskHeat(hottest).tone ?? "muted"} />}
                 primary="Hottest disk"
                 secondary={`${hottest.label}${hottest.device ? ` (${hottest.device})` : ""}`}
-                trailing={<Pill tone={heat(hottest).tone ?? "muted"}>{hottest.temperature}°C</Pill>}
+                trailing={<Pill tone={diskHeat(hottest).tone ?? "muted"}>{hottest.temperature}°C</Pill>}
               />
             )}
           </List>

@@ -320,6 +320,17 @@ export const WIDGET_HELP: Partial<Record<WidgetType, { title: string; body: Reac
           their account; as a visitor does, <strong>View as a visitor</strong>{" "}
           in the layout editor&apos;s <strong>Board</strong> menu.
         </P>
+        <P>
+          Some can be a list instead of a tile, under <strong>Shows</strong> in
+          the card&apos;s editor: what&apos;s playing on a media server or
+          Tautulli, what&apos;s coming up on Sonarr or Radarr, Proxmox
+          VE&apos;s nodes and busiest guests, Unraid&apos;s array, parity and
+          disks, and the containers that aren&apos;t running well on Docker or
+          Portainer. It takes a card a third of the board wide or more; a
+          narrower one stays a tile. Its rows are names, so only admins get
+          the list, but for what&apos;s playing: whoever may see that gets the
+          titles. Anyone else gets the tile.
+        </P>
       </>
     ),
   },

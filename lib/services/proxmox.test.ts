@@ -32,6 +32,7 @@ import {
   proxmoxToken,
   proxmoxBase,
   redirectedTo,
+  busiestGuests,
   sortGuests,
   taskOutcome,
   type ProxmoxSnapshot,
@@ -175,6 +176,20 @@ describe("reading the cluster", () => {
       [200, "lxc", false, "error"],
     ]);
     expect(sortGuests(guests).map((g) => g.name)).toEqual(["dns", "web", "db"]);
+  });
+
+  // #1232: for a board's list, which has room for a few.
+  it("puts the busiest guests first, those in HA's error state before them, and leaves out the stopped", () => {
+    const { guests } = mapProxmoxGuests([
+      guest(101, "qemu", "web", { cpu: 0.11 }),
+      guest(102, "qemu", "app", { cpu: 0.09 }),
+      guest(103, "qemu", "db", { cpu: 0.6 }),
+      guest(104, "qemu", "off", { status: "stopped", cpu: 0 }),
+      guest(200, "lxc", "dns", { hastate: "error", status: "stopped", cpu: 0 }),
+    ]);
+    // web and app are as busy as each other, to the nearest 5%: by name.
+    expect(busiestGuests(guests).map((g) => g.name)).toEqual(["dns", "db", "app", "web"]);
+    expect(busiestGuests(Array.from({ length: 12 }, (_, i) => guests[i % 3]))).toHaveLength(8);
   });
 
   it("lists a shared storage once, with the figures of a node that reports them", () => {

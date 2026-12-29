@@ -39,6 +39,18 @@ describe("cellSizing", () => {
     expect([hasHeading("notes"), hasHeading("clock")]).toEqual([true, false]);
   });
 
+  // #1232: and an integration's is its tile, or a list where it's wide enough.
+  it("scrolls an integration's list, and centers its tile", () => {
+    const tile = newInstance("integration", "i");
+    const list = { ...tile, view: "list" as const };
+    const at = (span: number, w: typeof tile = list) => [cellSizing({ type: "integration", height: 160, span }, w).scrolls ?? false, hasHeading("integration", w, span), sizedOnPhones("integration", w, span)];
+    expect(at(8)).toEqual([true, true, true]);
+    expect(at(7)).toEqual([false, false, false]);
+    expect(at(24, tile)).toEqual([false, false, false]);
+    // Where nobody says how wide, as in its settings, it's what it's set to be.
+    expect([hasHeading("integration", list), hasHeading("integration")]).toEqual([true, false]);
+  });
+
   // #1211: the editor offers a height on a phone only where it's kept there.
   it("says which cards keep a height on a small screen", () => {
     const status = newInstance("status", "s");

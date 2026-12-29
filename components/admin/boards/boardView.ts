@@ -1,5 +1,6 @@
 export { onlyOn, shownElsewhere } from "@/lib/board-widgets";
 import { type AppItem, type Board, type BookmarkItem, type WidgetInstance } from "@/lib/schema";
+import { LIST_SPAN } from "@/lib/widgets/list-span";
 import { GRID_COLUMNS, WIDTH_PRESETS, defaultSpanFor, resolveLayout, type LayoutWidget, type WidgetType } from "@/lib/layout";
 import { NO_MEDIA_CARDS, isMediaCard, type MediaCardAudiences } from "@/lib/media-access";
 import { fewer, reachOf, type Reach, type ResolvedSets } from "@/lib/permissions";
@@ -189,6 +190,13 @@ export function statusShows(w: WidgetInstance | undefined, groups: readonly { id
   const parts = [w.view === "list" ? `list, uptime over ${cardRange(w.range).label}` : null, ...about];
   return parts.filter(Boolean).join(" · ") || null;
 }
+
+// Whether an integration's card is set to be a list (#1232) and too narrow
+// on this board to be one, so it's its tile here.
+export const listTooNarrow = (w: WidgetInstance | undefined, row: LayoutWidget): boolean => w?.type === "integration" && w.view === "list" && !row.hidden && row.span < LIST_SPAN;
+// And what its row says of it.
+export const listShows = (w: WidgetInstance | undefined, row: LayoutWidget): string | null =>
+  w?.type === "integration" && w.view === "list" ? (listTooNarrow(w, row) ? "too narrow for its list" : "list") : null;
 
 // One line for a widget's row: what kind it is (when its name doesn't already
 // say), what's in it (`has`), who it's for when that's more than admins, and how it sits on the

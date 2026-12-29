@@ -15,18 +15,19 @@ const TITLE_ONLY: readonly WidgetType[] = ["notes", "countdown", "worldClocks", 
 
 export type LookParts = { fill: boolean; border: boolean; accent: boolean; title: boolean };
 
-export function lookParts(type: WidgetType, instance?: PublicInstance): LookParts {
+export function lookParts(type: WidgetType, instance?: PublicInstance, span?: number): LookParts {
   // The greeting is words on the page: nothing to fill or to draw a border on.
   const card = type !== "greeting";
   const untitled = TITLE_ONLY.includes(type) && (!instance || !("title" in instance) || instance.title.trim() === "");
-  return { fill: card, border: card, accent: true, title: hasHeading(type, instance) && !untitled };
+  return { fill: card, border: card, accent: true, title: hasHeading(type, instance, span) && !untitled };
 }
 
 // `look`: the instance's own, unless it's being chosen (the layout editor's
-// panel shows a choice before it's saved).
-export function lookClass(type: WidgetType, instance?: PublicInstance, look: CardLook | undefined = instance?.look): string {
+// panel shows a choice before it's saved). `span`: how wide it is, where that
+// decides what it is (sizing.ts).
+export function lookClass(type: WidgetType, instance?: PublicInstance, look: CardLook | undefined = instance?.look, span?: number): string {
   if (!look) return "";
-  const has = lookParts(type, instance);
+  const has = lookParts(type, instance, span);
   const classes = [
     has.fill && look.fill && `look-fill-${look.fill}`,
     has.border && look.border === "none" && "look-borderless",

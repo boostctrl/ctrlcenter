@@ -36,7 +36,8 @@ import InPlaceEditor from "../editor/InPlaceEditor";
 import RowMenu from "../editor/RowMenu";
 import { editInAddress, useItemEditor } from "../editor/useItemEditor";
 import type { Target } from "../editor/editorMachine";
-import { WIDTHS, boardRows, landing, rowLine, shownElsewhere, typeLabel, statusShows, visibilityOf, visitorsHome, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan } from "./boardView";
+import { LIST_SPAN } from "@/lib/widgets/list-span";
+import { WIDTHS, boardRows, landing, listShows, listTooNarrow, rowLine, shownElsewhere, typeLabel, statusShows, visibilityOf, visitorsHome, weatherAhead, widthLabel, withHeading, withPlace, withShown, withSpan } from "./boardView";
 
 // The Boards & widgets page (#588): a board at a time, as a small picture of
 // its layout over its widgets in page order. A widget's row opens into the
@@ -246,7 +247,7 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
       widgetLabels[w.id] ?? typeLabel(w.type),
       shownElsewhere(w.id, boards, board.id),
       visibilityOf(instance, mediaCards, permissions),
-      weatherAhead(instance) ?? statusShows(instance, groupsState.groups),
+      weatherAhead(instance) ?? statusShows(instance, groupsState.groups) ?? listShows(instance, w),
       board.layout.phone?.some((r) => r.widget === w.id && r.hidden),
       section && `${section.title}${section.collapsed ? ", which starts closed" : ""}`
     );
@@ -359,6 +360,18 @@ export default function BoardsManager({ initialEdit, initialBoard }: { initialEd
                   permissions={permissions}
                   boards={shownElsewhere(w.id, boards, "")}
                 />
+                {listTooNarrow(w, row) && (
+                  <p className="text-sm text-ink-70">
+                    On {name} it&apos;s too narrow for a list, so it shows its tile there.{" "}
+                    <button
+                      type="button"
+                      onClick={() => updateBoardRows(board.id, (list) => withSpan(list, row.id, row.type, LIST_SPAN))}
+                      className="underline underline-offset-2 hover:text-fg pointer-coarse:min-h-11"
+                    >
+                      Make it a third wide
+                    </button>
+                  </p>
+                )}
               </>
             ) : (
               <p className="text-sm text-ink-70">

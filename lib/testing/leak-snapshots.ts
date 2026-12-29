@@ -72,7 +72,7 @@ export const SNAPSHOTS: Record<ServiceId, unknown> = {
     requests: [{ id: 1, title: L("request"), requester: L("requester"), status: "processing" }],
   },
   portainer: {
-    endpoints: [{ id: 1, name: L("endpoint"), running: 3, stopped: 1, unhealthy: 0, total: 4 }],
+    endpoints: [{ id: 1, name: L("endpoint"), running: 3, stopped: 1, unhealthy: 0, total: 4, hasSnapshot: true }],
     totals: { running: 3, stopped: 1, unhealthy: 0, total: 4 },
   },
   docker: {
@@ -127,6 +127,10 @@ export const SNAPSHOTS: Record<ServiceId, unknown> = {
     ],
     guests: { running: 3, total: 5, vms: 2, vmsRunning: 1, containers: 3, containersRunning: 2, templates: 1 },
     haErrors: [{ vmid: 101, kind: "qemu", name: L("guest"), node: L("node") }],
+    busiest: [
+      { id: "qemu/101", vmid: 101, kind: "qemu", name: L("guest"), node: L("node"), status: "stopped", running: false, ha: "error", cpu: null, cpus: 2, mem: null, maxmem: 4e9, uptime: null },
+      { id: "lxc/102", vmid: 102, kind: "lxc", name: L("guest-2"), node: L("node"), status: "running", running: true, ha: null, cpu: 0.3, cpus: 2, mem: 1e9, maxmem: 4e9, uptime: 60 },
+    ],
     storages: [{ key: L("storage-key"), name: L("storage"), node: L("node"), shared: false, type: L("type"), status: L("status"), used: 95, size: 100, usedRatio: 0.95 }],
     storageCount: 1,
     backupsFrom: NOW - 86_400_000,

@@ -16,6 +16,7 @@ import CalendarWidget from "@/components/CalendarWidget";
 import AttentionWidget from "@/components/widgets/AttentionWidget";
 import SensorsWidget from "@/components/widgets/SensorsWidget";
 import FeedWidget from "@/components/widgets/FeedWidget";
+import IntegrationCard, { IntegrationPending } from "@/components/widgets/IntegrationCard";
 import MediaWidget, { MediaWidgetOff } from "@/components/widgets/MediaWidget";
 import SectionTitle from "@/components/SectionTitle";
 import { asCalendar, lastReadFailed, readCalendar, readCalendarRange } from "../calendar-fetch";
@@ -31,11 +32,10 @@ import { greetingFor, hourIn, shortDate } from "../datetime";
 import { getCalendarAuth, getFigureApps, getSiteConfig } from "../config";
 import { attentionIntegrations, attentionLines, readForAttention } from "./attention";
 import type { AttentionIntegrations } from "./attention-shape";
-import { integrationTiles, tileShownTo, type IntegrationTile } from "./integration-tiles";
+import { integrationTiles, tileShownTo, viewFor, type IntegrationTile } from "./integration-tiles";
 import { homeAssistantOf, readSensors, sensorsView, sensorsWaiting, type SensorsView } from "./sensors";
 import { loadAppFigures } from "./app-figures";
 import type { Access } from "../permissions";
-import Complication from "@/components/monitor/Complication";
 import { integrationLabels } from "../services/ids";
 import { getApiView, type ApiResult } from "../api-widget";
 import { hasSomeOf } from "../board-rows";
@@ -430,27 +430,6 @@ export async function loadIntegrationTiles(ctx: NumbersContext): Promise<{ integ
   };
 }
 
-// A tile is the integration's own Complication, filling its cell, as the
-// board's registry draws one that came in time.
-const tileOf = (tile: IntegrationTile) => {
-  const { label, ...content } = tile;
-  return <Complication label={label} fill {...content} />;
-};
-
-// Its place while its service answers: the tile's name and size, saying
-// it's coming. Not role="status", as Pending isn't.
-function PendingTile({ label }: { label: string }) {
-  return (
-    <div role="group" aria-label={label} aria-busy="true" className="glass-card flex min-h-[7rem] w-full items-center gap-4 p-4">
-      <span aria-hidden className="h-16 w-16 shrink-0 rounded-full border-[2.5px] border-fg/10" />
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-[11px] font-medium tracking-wide text-ink-40 section-label">{label}</span>
-        <span className="text-sm text-ink-50">Loading…</span>
-      </span>
-    </div>
-  );
-}
-
 // The board's integration tiles, each as its service answers: in time,
 // with the board; a slow one streamed into its place after it, as a late
 // feed is (#1171: a service that didn't answer held every card on the
@@ -464,7 +443,7 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Loaded> {
   if (widgets.length === 0) return {};
   const { integrations } = await getSiteConfig();
   const names = integrationLabels(integrations);
-  const opts = { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC" };
+  const opts = { access, now: ctx.now.getTime(), timeZone: ctx.settings.timezone || "UTC", lists: true };
   const tiles: Record<string, IntegrationTile> = {};
   const nodes: Record<string, ReactNode> = {};
   const tileNames: Record<string, string> = {};
@@ -486,8 +465,8 @@ async function loadBoardIntegrationTiles(ctx: NumbersContext): Promise<Loaded> {
       if (label === undefined) return;
       tileNames[w.id] = label;
       nodes[w.id] = (
-        <Suspense fallback={<PendingTile label={label} />}>
-          <Arrives read={read}>{(tile) => (tile ? tileOf(tile) : null)}</Arrives>
+        <Suspense fallback={<IntegrationPending label={label} list={viewFor(w, integrations, access) === "list"} />}>
+          <Arrives read={read}>{(tile) => (tile ? <IntegrationCard tile={tile} now={opts.now} /> : null)}</Arrives>
         </Suspense>
       );
     })
@@ -658,8 +637,18 @@ export function statusAppsOf(instances: readonly WidgetInstance[], apps: AppItem
   );
 }
 
+// The cards as they are for whoever's looking: an integration's says it's a
+// list only where it's one for them (#1232), as its heading, its look and its
+// height go by that.
+async function asSeen({ instances, access }: Pick<LoadContext, "instances" | "access">): Promise<WidgetInstance[]> {
+  if (!instances.some((w) => w.type === "integration" && w.view === "list")) return instances;
+  const { integrations } = await getSiteConfig();
+  return instances.map((w) => (w.type === "integration" ? { ...w, view: viewFor(w, integrations, access) } : w));
+}
+
 export async function loadHomeData(ctx: LoadContext): Promise<HomeData> {
-  const { settings, apps, bookmarks, instances, now } = ctx;
+  const { settings, apps, bookmarks, now } = ctx;
+  const instances = await asSeen(ctx);
   // The cards by what they may be called on this page (lib/widgets/public.ts).
   const named = ctx.isAdmin ? instances : instances.map((w) => (hasSomeOf(w, apps, bookmarks) ? w : withoutNames(w)));
   // Server-computed seeds (admin default tz/location) so the SSR'd widgets

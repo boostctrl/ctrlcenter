@@ -45,8 +45,10 @@ export const PUBLIC_FIELDS = {
   worldClocks: ["title", "items", "seconds"],
   // The numbers come from data.systemStats, each disk by its label only.
   systemStats: ["title"],
-  // The tile comes from data.integrationTiles.
-  integration: [],
+  // The tile comes from data.integrationTiles, and so does the list it may be
+  // instead (#1232): `view` says which, as it is for whoever's looking
+  // (integration-tiles.ts's viewFor).
+  integration: ["view"],
   // Rendered on the server (data.nodes): what's picked says what's read.
   sensors: [],
   // The values come from data.apiViews; the request stays on the server.

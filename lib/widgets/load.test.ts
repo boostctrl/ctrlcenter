@@ -545,9 +545,59 @@ describe("loadHomeData: a slow integration's tile (#1171)", () => {
     expect(data.nodes.admintile).toBeUndefined();
     release();
     const child = late.props.children;
-    const out = await (child.type as (p: unknown) => Promise<ReactElement<{ children: ReactElement<Record<string, unknown>> }>>)(child.props);
-    expect(out.props.children.props).toMatchObject({ label: "Den Sonarr", fill: true });
-    expect(typeof out.props.children.props.state).toBe("string");
+    const out = await (child.type as (p: unknown) => Promise<ReactElement<{ children: ReactElement<{ tile: Record<string, unknown> }> }>>)(child.props);
+    expect(out.props.children.props.tile).toMatchObject({ label: "Den Sonarr" });
+    expect(typeof out.props.children.props.tile.state).toBe("string");
+  });
+});
+
+// #1232: the page draws the card by its `view`, so it says what it is for
+// whoever's looking, and nobody without the list learns that there's one.
+describe("loadHomeData: an integration's list", () => {
+  let before: { widgets: WidgetInstance[]; integrations: import("@/lib/schema").Integration[] };
+  beforeAll(async () => {
+    const config = await import("@/lib/config");
+    const { integrationSchema } = await import("@/lib/schema");
+    const now = await config.readConfigInternal();
+    before = { widgets: now.widgets, integrations: now.integrations };
+    await config.replaceIntegrations([
+      ...now.integrations,
+      integrationSchema.parse({ id: "boxes", type: "docker", name: "Boxes", url: "http://docker.list.test" }),
+      integrationSchema.parse({ id: "films", type: "emby", name: "Films", url: "http://emby.list.test", apiKey: "k" }),
+    ]);
+    await config.replaceWidgets([
+      ...now.widgets,
+      { ...newInstance("integration", "boxes-card"), integration: "boxes", visibility: "public", view: "list" },
+      { ...newInstance("integration", "films-card"), integration: "films", visibility: "public", view: "list" },
+    ]);
+  });
+  afterAll(async () => {
+    const config = await import("@/lib/config");
+    await config.replaceWidgets(before.widgets);
+    await config.replaceIntegrations(before.integrations);
+  });
+
+  it("is one only for whoever gets it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
+    const { stripSecrets, readConfigInternal } = await import("@/lib/config");
+    const config = stripSecrets(await readConfigInternal());
+    const seen = async (who: "admin" | "member" | "visitor") => {
+      const data = await loadHomeData({
+        settings: config.settings,
+        instances: config.widgets,
+        apps: [],
+        bookmarks: [],
+        groups: [],
+        widgets: ["boxes-card", "films-card"].map((id) => ({ id, type: "integration", span: 8, hidden: false })),
+        isAdmin: who === "admin",
+        access: asWho(who),
+        now: new Date(),
+      });
+      return ["boxes-card", "films-card"].map((id) => [(data.instances[id] as { view?: string }).view, "list" in (data.integrationTiles[id] ?? {})]);
+    };
+    expect(await seen("admin")).toEqual([["list", true], ["list", true]]);
+    expect(await seen("member")).toEqual([["glance", false], ["list", true]]);
+    expect(await seen("visitor")).toEqual([["glance", false], ["glance", false]]);
   });
 });
 
