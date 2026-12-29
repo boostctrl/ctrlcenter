@@ -195,7 +195,8 @@ export function TextArea({
 // maximum, which more digits only push further out, stops at the maximum as
 // it's typed.
 // Leaving the field (or Enter) settles it: an out-of-range number moves to
-// the nearest limit, a blank or unreadable one goes back to the stored value.
+// the nearest limit, a blank or unreadable one goes back to the stored value,
+// and either is said.
 type NumberSpec = {
   min?: number;
   max?: number;
@@ -324,6 +325,8 @@ function useNumberInput(props: NumberProps) {
       const taken = n === null || Number.isNaN(n) ? null : settle(n, spec);
       if (taken !== null && taken !== value) emit(taken);
       if (n !== null && taken !== null && taken !== n) setSettled({ text: settledMessage(n, taken, spec), value: taken });
+      // Emptied, it's the one before again (#1475).
+      else if (taken === null && value !== null) setSettled({ text: `Still ${value}, as it needs a number${positive ? " greater than 0" : ""}.`, value });
     }
     setDraft(null);
   };

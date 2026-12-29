@@ -36,6 +36,23 @@ describe("a number out of range", () => {
     await user.tab();
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  // #1475: emptied, it was the one before again without a word.
+  it("says what it still is when it's left empty", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const field = screen.getByRole<HTMLInputElement>("spinbutton");
+    await user.clear(field);
+    await user.tab();
+    expect(field.value).toBe("10");
+    expect(screen.getByRole("status").textContent).toBe("Still 10, as it needs a number.");
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(screen.getByRole("status")).toBeTruthy();
+    await user.clear(field);
+    await user.type(field, "7");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });
 
 describe("NumberField At most announcement", () => {
