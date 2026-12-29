@@ -331,7 +331,13 @@ export const widgetInstanceUpdateSchema = wholeOf(widgetInstanceSchema);
 // edit it and trim it down, and only a save adding another is refused,
 // naming the cap. Without one every cap holds outright, which is what an
 // import is held to (lib/schema/config.ts).
+//
+// So are the rules for what's in a card: one written by hand with more
+// sensors than fit, or an address that isn't one, saves as it is or trimmed,
+// and doesn't keep the other cards from being saved.
 export function widgetInstancesUpdateSchemaFor(stored: readonly { type: string }[] = []) {
+  const before = new Map((stored as readonly WidgetInstance[]).map((w) => [w.id, w]));
+  const past = (count: number, max: number, had = 0) => count > Math.max(max, had);
   const countOf = (list: readonly { type: string }[], type: string) => list.filter((w) => w.type === type).length;
   return z
     .array(widgetInstanceUpdateSchema)
@@ -343,19 +349,21 @@ export function widgetInstancesUpdateSchemaFor(stored: readonly { type: string }
       list.forEach((w, i) => {
         if (ids.has(w.id)) ctx.addIssue({ code: "custom", message: "Duplicate widget id", path: [i, "id"] });
         ids.add(w.id);
-        if (w.type === "status" && w.filter.apps.length > MAX_STATUS_PICKS)
+        const was = before.get(w.id);
+        if (w.type === "status" && past(w.filter.apps.length, MAX_STATUS_PICKS, was?.type === "status" ? was.filter.apps.length : 0))
           ctx.addIssue({ code: "custom", message: "Too many apps picked", path: [i, "filter", "apps"] });
-        if (w.type === "sensors" && w.entities.length > MAX_SENSORS)
+        if (w.type === "sensors" && past(w.entities.length, MAX_SENSORS, was?.type === "sensors" ? was.entities.length : 0))
           ctx.addIssue({ code: "custom", message: `At most ${MAX_SENSORS} sensors on a card`, path: [i, "entities"] });
         if (w.type === "feed") {
-          if (w.urls.length > MAX_FEED_URLS)
+          const had = was?.type === "feed" ? was.urls : [];
+          if (past(w.urls.length, MAX_FEED_URLS, had.length))
             ctx.addIssue({ code: "custom", message: "Too many feed URLs", path: [i, "urls"] });
-          if (!w.urls.every(httpOrBlank))
+          if (!w.urls.every((u) => httpOrBlank(u) || had.includes(u)))
             ctx.addIssue({ code: "custom", message: "Every feed URL must start with http(s)", path: [i, "urls"] });
         }
-        if (w.type === "calendar" && !(w.url.trim() === "" || /^(https?|webcal):\/\//i.test(w.url.trim())))
+        if (w.type === "calendar" && !(w.url.trim() === "" || /^(https?|webcal):\/\//i.test(w.url.trim()) || (was?.type === "calendar" && was.url === w.url)))
           ctx.addIssue({ code: "custom", message: "Calendar URL must start with http(s) or webcal", path: [i, "url"] });
-        if (w.type === "systemStats" && w.disks.length > MAX_STAT_DISKS)
+        if (w.type === "systemStats" && past(w.disks.length, MAX_STAT_DISKS, was?.type === "systemStats" ? was.disks.length : 0))
           ctx.addIssue({ code: "custom", message: "Too many disks", path: [i, "disks"] });
       });
       for (const { type, max, label } of WIDGET_CAPS) {
@@ -363,7 +371,8 @@ export function widgetInstancesUpdateSchemaFor(stored: readonly { type: string }
           ctx.addIssue({ code: "custom", message: `At most ${max} ${label}` });
       }
       list.forEach((w, i) => {
-        if (w.type === "api" && !httpOrBlank(w.url))
+        const was = before.get(w.id);
+        if (w.type === "api" && !httpOrBlank(w.url) && !(was?.type === "api" && was.url === w.url))
           ctx.addIssue({ code: "custom", message: "An API widget's URL must start with http(s)", path: [i, "url"] });
       });
     });

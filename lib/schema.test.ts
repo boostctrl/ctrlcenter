@@ -84,6 +84,27 @@ describe("widgetInstancesUpdateSchema (#297)", () => {
     expect(ok(over)).toBe(false);
   });
 
+  it("holds a card written past its own limits only to what's stored, so the others save", () => {
+    const entities = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `sensor.s${i}`, name: "" }));
+    const many = { ...newInstance("sensors", "s"), entities: entities(13) };
+    const byHand = [
+      many,
+      feed({ id: "f", urls: ["news.example.com/feed"] }),
+      { ...newInstance("calendar", "c"), url: "cal.example.com/a.ics" },
+      { ...newInstance("api", "a"), url: "api.example.com" },
+    ];
+    const against = (list: unknown) => widgetInstancesUpdateSchemaFor(byHand).safeParse(list).success;
+    expect(against([...byHand, newInstance("notes", "n")])).toBe(true);
+    expect(against([{ ...many, entities: entities(12) }])).toBe(true);
+    // Not one more, nor in another card, nor another address that isn't one.
+    expect(against([{ ...many, entities: entities(14) }])).toBe(false);
+    expect(against([{ ...many, id: "other" }])).toBe(false);
+    expect(against([feed({ id: "f", urls: ["news.example.com/feed", "other.example.com/feed"] })])).toBe(false);
+    expect(against([{ ...newInstance("calendar", "c"), url: "other.example.com/a.ics" }])).toBe(false);
+    expect(against([{ ...newInstance("api", "a"), url: "other.example.com" }])).toBe(false);
+    for (const w of byHand) expect(ok([w])).toBe(false);
+  });
+
   it("holds a list already past the cap on the whole list only to what's stored (#438)", () => {
     const over = Array.from({ length: MAX_WIDGET_INSTANCES + 2 }, (_, i) => newInstance("notes", `n${i}`));
     const against = (stored: typeof over, list: unknown) => widgetInstancesUpdateSchemaFor(stored).safeParse(list);

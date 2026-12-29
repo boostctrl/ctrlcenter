@@ -173,6 +173,10 @@ describe("PUT /api/widgets over a cap (#426)", () => {
     await replaceWidgets(feeds);
     expect((await put({ upsert: [{ ...feeds[0], count: 3 }] })).status).toBe(200);
     expect((await put({ remove: ["f1"] })).status).toBe(200);
+    // A card of another kind is added as ever.
+    const other = await route.POST(request("/api/widgets", { method: "POST", body: { type: "notes" }, session }));
+    expect(other.status).toBe(201);
+    expect((await put({ remove: [(await other.json()).id] })).status).toBe(200);
     const res = await put({ upsert: [{ ...newInstance("feed", "f-more"), urls: ["https://b.example/feed"] }] });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe(`At most ${MAX_FEED_CARDS} RSS feed cards`);

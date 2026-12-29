@@ -9,7 +9,6 @@ import {
   monitoredApps,
   newInstance,
   setLook,
-  widgetInstancesUpdateSchema,
   widgetInstancesUpdateSchemaFor,
   type AppItem,
   type Board,
@@ -146,7 +145,7 @@ export async function addWidget(type: WidgetType, integration?: string): Promise
     if (integration !== undefined && !config.integrations.some((i) => i.id === integration)) throw new InvalidWidgetsError("That integration isn't there any more");
     const widget =
       created.type === "feed" ? { ...created, urls: [""] } : created.type === "integration" && integration !== undefined ? { ...created, integration } : created;
-    const parsed = widgetInstancesUpdateSchema.safeParse([...config.widgets, widget]);
+    const parsed = widgetInstancesUpdateSchemaFor(config.widgets).safeParse([...config.widgets, widget]);
     if (!parsed.success) throw new InvalidWidgetsError(parsed.error.issues[0]?.message ?? "Can't add that widget");
     config.widgets.push(widget);
     return widget;

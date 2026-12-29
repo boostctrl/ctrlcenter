@@ -60,6 +60,7 @@ what you changed under Permissions doesn't carry back.
 - **A changed check is marked at once** (#1342), on the Status page, a status card and a badge, where the old one's figures stayed beside the new one's state until it was next checked. An app's Outages say which an earlier check found.
 - **Unpinning from the keyboard keeps your place**: in Favorites and in My account's list, the next app has it, rather than the top of the page.
 - **A stream being transcoded is no longer something wrong**: Plex, Jellyfin and Tautulli turned red, and led *Attention needed*, whenever every stream playing was.
+- **A card written by hand with too much in it, or an address that isn't one, no longer keeps other cards from being saved** in the admin.
 - **A Gluetun tile names the client it guards as the Integrations page does**: "qBittorrent 2", where a board without the first said "qBittorrent".
 - **A Sonarr or Radarr whose history or calendar can't be read says so** (#1081), on its card and its page, where it was "0 this week", and its card counts everything that's coming up, not the first six.
 - **A push check's status page says when its last ping came** (#1359), and when the next is due, to admins, as Monitors does.
