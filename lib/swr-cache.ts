@@ -34,8 +34,9 @@ export type SwrCache<V> = {
   // The value for `key`, loading it if needed (see the semantics above).
   // Undefined only when nothing has ever loaded. Never rejects. `ttlMs`
   // overrides the cache's own for this read, for keys that go stale at
-  // different rates (the Monitor's services, #531).
-  get(key: string, load: SwrLoader<V>, ttlMs?: number): Promise<V | undefined>;
+  // different rates (the Monitor's services, #531). `waitMs`: how long to
+  // wait for a stale one's refresh, by a reader that acts on what it's told.
+  get(key: string, load: SwrLoader<V>, ttlMs?: number, waitMs?: number): Promise<V | undefined>;
   // The current entry without loading anything.
   peek(key: string): SwrEntry<V> | undefined;
   // Drop one key (and fence off its in-flight refresh).
@@ -80,12 +81,17 @@ export function swrCache<V>(name: string, ttlMs: number): SwrCache<V> {
   }
 
   return {
-    async get(key, load, ttl = ttlMs) {
+    async get(key, load, ttl = ttlMs, waitMs = 0) {
       const cached = state.entries.get(key);
       if (!cached) {
         await refresh(key, load);
       } else if (Date.now() - cached.at >= ttl) {
-        void refresh(key, load);
+        const run = refresh(key, load);
+        if (waitMs > 0) {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          await Promise.race([run, new Promise<void>((done) => (timer = setTimeout(done, waitMs)))]);
+          clearTimeout(timer);
+        }
       }
       return (state.entries.get(key) ?? cached)?.value;
     },

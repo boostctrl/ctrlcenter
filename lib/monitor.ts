@@ -122,7 +122,8 @@ async function serviceStatus<T>(
   actionsAllowed: boolean,
   key: string,
   fetcher: () => Promise<T>,
-  ttlMs?: number
+  ttlMs?: number,
+  waitMs?: number
 ): Promise<ServiceStatus<T>> {
   if (!configured) {
     forgetService(id);
@@ -139,7 +140,7 @@ async function serviceStatus<T>(
   const cacheKey = servicePrefix(id) + key;
   // A previous config's snapshots are the wrong target's now.
   forgetService(id, cacheKey);
-  const now = await snapshots.get(cacheKey, (prev) => loadSnapshot(id, fetcher, prev), ttlMs);
+  const now = await snapshots.get(cacheKey, (prev) => loadSnapshot(id, fetcher, prev), ttlMs, waitMs);
   return {
     configured: true,
     enabled,
@@ -153,7 +154,7 @@ async function serviceStatus<T>(
 }
 
 // One integration's status via its type's registry entry.
-function statusFor(integration: Integration, actionsEnabled: boolean): Promise<ServiceStatus<unknown>> {
+function statusFor(integration: Integration, actionsEnabled: boolean, waitMs: number): Promise<ServiceStatus<unknown>> {
   const configured = isServiceConfigured(integration);
   return serviceStatus(
     integration.id,
@@ -174,7 +175,8 @@ function statusFor(integration: Integration, actionsEnabled: boolean): Promise<S
       recordSnapshot(integration.id, integration.type, data);
       return data;
     },
-    freshFor(SERVICE_META[integration.type].liveMs)
+    freshFor(SERVICE_META[integration.type].liveMs),
+    waitMs
   );
 }
 
@@ -235,9 +237,13 @@ export function withAllowances(entries: MonitorEntry[], integrations: Integratio
   });
 }
 
+// `waitMs`: how long to wait for one that's due, for the sampler, whose
+// alerts were otherwise a minute behind while nobody had a page open. A page
+// has what's at hand at once, and the new one the next time it asks.
 export async function getMonitorSnapshot(
   integrations: Integration[],
-  actionsEnabled: boolean
+  actionsEnabled: boolean,
+  waitMs = 0
 ): Promise<MonitorSnapshot> {
   const labels = integrationLabels(integrations);
   // The type and its status are correlated by construction (statusFor runs
@@ -245,7 +251,7 @@ export async function getMonitorSnapshot(
   const entries = await Promise.all(
     integrations.map(
       async (i) =>
-        ({ id: i.id, type: i.type, label: labels[i.id], ...(await statusFor(i, actionsEnabled)) }) as MonitorEntry
+        ({ id: i.id, type: i.type, label: labels[i.id], ...(await statusFor(i, actionsEnabled, waitMs)) }) as MonitorEntry
     )
   );
   return withAllowances(withGuards(entries, integrations), integrations);

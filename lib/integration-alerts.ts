@@ -934,6 +934,12 @@ export const healthKey = (integration: string, condition: string, item: string) 
 
 const TEXT_MAX = 300;
 
+// Whether a problem has gone on as long as its wait says. A look comes once
+// a minute, give or take how long the services take to answer: two minutes
+// later it's as often a moment short of two, and went on for a third.
+const LOOK_SLACK_MS = 15_000;
+const lasted = (since: number, now: number, holdMs: number) => now - since >= holdMs - LOOK_SLACK_MS;
+
 // A wait counts the time a problem was read, not the time nothing was: bad
 // once, out of reach for half an hour and bad once more is two readings of
 // it. So it stops at the first reading that fails, and goes on from the next
@@ -980,7 +986,7 @@ function freshOf(
       const [since, streak] = before(key) ?? [now, 0];
       return [key, [since, Math.min(need, streak + 1)]];
     });
-  const due = new Set(fresh.filter(([, [since, streak]]) => streak >= need && now - since >= holdMs).map(([key]) => key));
+  const due = new Set(fresh.filter(([, [since, streak]]) => streak >= need && lasted(since, now, holdMs)).map(([key]) => key));
   // The warning says all there are, not only those that are due.
   if (due.size > 0) return { due, told: [...new Set([...which, ...told])].slice(0, TOLD_MAX), fresh: {} };
   return { due, told, fresh: Object.fromEntries(fresh) };
@@ -1015,7 +1021,7 @@ export function evaluateHealth(
         const streak = Math.min(need, (cur?.streak ?? 0) + 1);
         const since = cur?.since ?? now;
         const each = r.which && freshOf(cur, r, r.which, need, holdMs, now);
-        const warned = cur?.warned === true || (each ? each.due.size > 0 : streak >= need && now - since >= holdMs);
+        const warned = cur?.warned === true || (each ? each.due.size > 0 : streak >= need && lasted(since, now, holdMs));
         // Grown past what its warning said: said again (#1163), once for
         // each new high, so a count that goes up and down isn't news each
         // time it's back up. In a condition about time, once it has stayed
@@ -1024,7 +1030,7 @@ export function evaluateHealth(
         // are, one it hasn't told of is said, whatever the count.
         const above = !each && cur?.warned === true && r.level !== undefined && cur.peak !== undefined && r.level > cur.peak;
         const grewSince = above ? (cur.grewSince ?? now) : undefined;
-        const grew = each ? each.due.size > 0 : grewSince !== undefined && now - grewSince >= holdMs;
+        const grew = each ? each.due.size > 0 : grewSince !== undefined && lasted(grewSince, now, holdMs);
         if ((warned && !cur?.warned) || grew)
           events.push({ key, integration, condition, type: "warning", detail: (each && r.saying?.(each.due)) ?? r.text, ...(r.fact ? { facts: [r.fact] } : {}), ...(r.rank !== undefined ? { rank: r.rank } : {}), ...(reading.many ? { many: reading.many } : {}) });
         const growing = grewSince !== undefined && !grew;

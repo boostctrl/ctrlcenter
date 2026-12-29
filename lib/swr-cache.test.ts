@@ -47,6 +47,25 @@ describe("swrCache", () => {
     expect(await cache.get("k", load)).toBe("new");
   });
 
+  it("waits for a stale value's refresh where it's asked to, and no longer than that", async () => {
+    const cache = fresh<string>();
+    await cache.get("k", async () => "old");
+    vi.advanceTimersByTime(1000);
+    const { load, resolveNext } = deferredLoader<string>();
+    const quick = cache.get("k", load, undefined, 10_000);
+    await vi.advanceTimersByTimeAsync(9_000);
+    resolveNext("new");
+    expect(await quick).toBe("new");
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(1000);
+    const slow = cache.get("k", load, undefined, 10_000);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await slow).toBe("new");
+    resolveNext("newer");
+    await vi.runAllTimersAsync();
+    expect(await cache.get("k", load)).toBe("newer");
+  });
+
   it("takes a read's own TTL over the cache's (#531)", async () => {
     const cache = fresh<string>(30_000);
     const load = vi.fn(async () => "v");

@@ -1148,6 +1148,14 @@ describe("checkIntegrationAlerts, the other types", () => {
       expect(await sent()).toEqual(["cleared: resolved: 1 IRC network is down: Alpha"]);
     });
 
+    // Its looks are a minute apart, give or take: at two minutes it was as
+    // often a moment under, and waited for a third.
+    it("alerts at the look nearest to the time set", async () => {
+      const at = (ms: number) => checkIntegrationAlerts(row(), [snap(ms, [false])], ms);
+      for (const ms of [1, MIN + 40, 2 * MIN - 900]) await at(ms);
+      expect(await sent()).toEqual(["warning: 1 IRC network is down: Alpha"]);
+    });
+
     it("waits as long as the admin says", async () => {
       const slow = row({ alertAfter: { health: 10 } });
       for (const m of [0, 2, 9]) await check(m, [false], slow);
