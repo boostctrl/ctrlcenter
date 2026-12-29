@@ -437,22 +437,33 @@ export function vitalsOf(snapshot: MonitorSnapshot, now: number | null, trends: 
       trend: trends.seerr,
     });
   }
-  // Lidarr's too (#1081), once it has told its week: a lighter one, whose
-  // count is its service's last seven days rather than the viewer's.
-  const ld = ofType("lidarr").filter((e) => liteNumber(e.data!, "Activity this week") !== null);
+  // Lidarr's too (#1081), a lighter one, whose count is its service's last
+  // seven days rather than the viewer's.
+  const lidarrWeek = (e: ReturnType<typeof ofType<"lidarr">>[number]) => {
+    const [grabbed, imported] = ["Grabbed this week", "Imported this week"].map((label) => liteNumber(e.data!, label));
+    return grabbed === null || imported === null ? null : grabbed + imported;
+  };
+  const ld = ofType("lidarr").filter((e) => lidarrWeek(e) !== null);
   const arrs = [...ofType("sonarr"), ...ofType("radarr")];
   const counted = [...arrs, ...ld];
   // The week's count keeps one's last reading, but one with none isn't in
   // it, and is said not to be (#1100: three Radarrs down, without a word).
   const unreadArrs = snapshot.filter((e) => (e.type === "sonarr" || e.type === "radarr" || e.type === "lidarr") && e.configured && e.data === null);
-  if (counted.length || unreadArrs.length) {
-    const week = (at: number) => sum(arrs.map((e) => arrWeek(e.data!, at, timeZone).thisWeek)) + sum(ld.map((e) => liteNumber(e.data!, "Activity this week") ?? 0));
+  // Nor is one that answered, but not for its week.
+  const uncounted = ofType("lidarr").filter((e) => lidarrWeek(e) === null);
+  const missed = [...unreadArrs, ...uncounted];
+  if (counted.length || missed.length) {
+    const week = (at: number) => sum(arrs.map((e) => arrWeek(e.data!, at, timeZone).thisWeek)) + sum(ld.map((e) => lidarrWeek(e) ?? 0));
     out.push({
       label: "Library",
       // Empty until mounted: the week is counted in the viewer's zone.
       value: counted.length === 0 || now === null ? "–" : String(week(now)),
-      sub: counted.length === 0 ? "Not answering" : `grabbed or imported this week${unanswered(unreadArrs.length)}`,
-      ...opens(counted.length ? counted : unreadArrs),
+      sub: counted.length
+        ? `grabbed or imported this week${unanswered(unreadArrs.length)}${uncounted.length ? ` · ${uncounted.length} not counted` : ""}`
+        : uncounted.length
+          ? "Couldn't read this week"
+          : "Not answering",
+      ...opens(counted.length ? counted : missed),
     });
   }
   // Last, as downloads are among the cards (#876). qBittorrent's,

@@ -28,16 +28,19 @@ export const servarr = {
     queue: { path: "/api/v1/queue?pageSize=1" },
     missing: { path: "/api/v1/wanted/missing?pageSize=1", optional: true },
     health: { path: "/api/v1/health" },
-    week: { path: "/api/v1/history/since?date={weekAgo}", optional: true },
+    // A kind of event at a time: all of a busy week's, an import listed again
+    // for every track, came to more than an answer may be (#1081).
+    grabbed: { path: "/api/v1/history/since?date={weekAgo}&eventType=grabbed", optional: true },
+    imported: { path: "/api/v1/history/since?date={weekAgo}&eventType=downloadImported", optional: true },
   },
   probe: { from: "status", expect: "$.version", version: "$.version" },
   fields: [
     { label: "In the queue", from: "queue", path: "$.totalRecords" },
     { label: "Missing", from: "missing", path: "$.totalRecords" },
     { label: "Warnings", from: "health", path: "$[*].type", reduce: "count", where: '!= "ok"' },
-    // Albums grabbed and albums imported, for the deck's Library (#1081): an
-    // import is also listed track by track, which isn't counted.
-    { label: "Activity this week", from: "week", path: "$[*]", reduce: "count", where: '.eventType in ["grabbed", "downloadImported"]' },
+    // Albums, for the deck's Library (#1081), which adds the two up.
+    { label: "Imported this week", from: "imported", path: "$[*]", reduce: "count", where: '.eventType == "downloadImported"' },
+    { label: "Grabbed this week", from: "grabbed", path: "$[*]", reduce: "count", where: '.eventType == "grabbed"' },
   ],
   health: [
     { from: "health", path: "$[*]", reduce: "count", where: '.type == "error"', test: "> 0", says: "{n} health {check is|checks are} failing", names: "{message}" },

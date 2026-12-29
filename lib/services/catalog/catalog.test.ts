@@ -97,7 +97,7 @@ describe("the catalogue of lite integrations", () => {
   // whatever language it's set to.
   it("tells Lidarr's warnings that stop downloads from its routine ones, and never sends them", () => {
     const read = (health: unknown[]) =>
-      mapLiteSnapshot(LITE_CATALOG.lidarr, { status: { version: "3" }, queue: { totalRecords: 0 }, missing: { totalRecords: 0 }, health, week: [] }).trouble;
+      mapLiteSnapshot(LITE_CATALOG.lidarr, { status: { version: "3" }, queue: { totalRecords: 0 }, missing: { totalRecords: 0 }, health, grabbed: [], imported: [] }).trouble;
     const check = (source: string, type = "warning") => ({ source, type, message: `${source} says so` });
     expect(read([check("IndexerRssCheck"), check("UpdateCheck"), check("DownloadClientSortingCheck")])).toEqual([
       { rule: 1, text: "Downloads may be held up", names: "IndexerRssCheck says so", found: ["IndexerRssCheck says so"], warn: true, alerts: false, level: 1 },
@@ -118,11 +118,16 @@ describe("the catalogue of lite integrations", () => {
     expect(liteDefinitionSchema.safeParse({ ...emby, playing: { ...playing, from: "nope" } }).success).toBe(false);
   });
 
-  it("counts Lidarr's week by the album, not by the track", () => {
-    const week = ["grabbed", "downloadImported", "trackFileImported", "trackFileImported", "trackFileRenamed", "downloadFailed"].map((eventType) => ({ eventType }));
-    const fields = (replies: Record<string, unknown>) => mapLiteSnapshot(LITE_CATALOG.lidarr, replies).fields.find((f) => f.label === "Activity this week");
-    expect(fields({ week })).toMatchObject({ value: "2", number: 2 });
-    expect(fields({ week: undefined })).toMatchObject({ value: null, number: null });
+  // A busy week's whole history was over the most an answer may be, for its
+  // tracks: 4.6 MB for 300 albums, of a Lidarr filled for the purpose.
+  it("counts Lidarr's week by the album, and never asks for its tracks", () => {
+    const events = (...types: string[]) => types.map((eventType) => ({ eventType }));
+    const fields = (replies: Record<string, unknown>) =>
+      Object.fromEntries(mapLiteSnapshot(LITE_CATALOG.lidarr, replies).fields.map((f) => [f.label, f.number]));
+    expect(fields({ grabbed: events("grabbed", "grabbed"), imported: events("downloadImported") })).toMatchObject({ "Grabbed this week": 2, "Imported this week": 1 });
+    expect(fields({ imported: [] })).toMatchObject({ "Grabbed this week": null, "Imported this week": 0 });
+    const history = Object.values(LITE_CATALOG.lidarr.requests).flatMap(({ path }) => (path.includes("/history") ? [new URL(path, "http://l.lan").searchParams.get("eventType")] : []));
+    expect(history.sort()).toEqual(["downloadImported", "grabbed"]);
   });
 
   it("refuses a definition that reads from a request it doesn't make, or sends a key it doesn't take", () => {

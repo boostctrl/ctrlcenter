@@ -477,14 +477,19 @@ describe("where a total leads", () => {
 
   // #1081: a lighter one's week is a number, already counted.
   it("counts Lidarr's week with the others', and opens Lidarr itself when it's alone", () => {
-    const lidarr = (number: number | null) =>
-      ({ id: "lidarr", type: "lidarr", label: "Lidarr", ...status, data: { fields: [{ label: "Activity this week", value: number === null ? null : String(number), number }], share: null, trouble: [] } }) as unknown as MonitorEntry;
+    const lidarr = (grabbed: number | null, imported: number | null) => {
+      const field = (label: string, number: number | null) => ({ label, value: number === null ? null : String(number), number });
+      return { id: "lidarr", type: "lidarr", label: "Lidarr", ...status, data: { fields: [field("Imported this week", imported), field("Grabbed this week", grabbed)], share: null, trouble: [] } } as unknown as MonitorEntry;
+    };
     const grabbed = { ...arr("sonarr", "sonarr"), data: { upcoming: [], recent: [], health: [], week: [{ event: "grabbed", at: 0 }] } } as unknown as MonitorEntry;
-    expect(library([grabbed, lidarr(5)])).toMatchObject({ value: "6", sums: ["sonarr", "lidarr"] });
-    expect(library([lidarr(5)])).toMatchObject({ value: "5", newTab: true, sub: "grabbed or imported this week" });
-    // One that didn't say isn't in it, and isn't said to be.
-    expect(library([grabbed, lidarr(null)])).toMatchObject({ value: "1", href: "/admin/integrations/sonarr" });
-    expect(library([lidarr(null)])).toBeUndefined();
+    expect(library([grabbed, lidarr(2, 3)])).toMatchObject({ value: "6", sums: ["sonarr", "lidarr"] });
+    expect(library([lidarr(2, 3)])).toMatchObject({ value: "5", newTab: true, sub: "grabbed or imported this week" });
+    expect(library([lidarr(0, 0)])).toMatchObject({ value: "0", sub: "grabbed or imported this week" });
+    // One that answered, but not for its week, isn't left out without a word.
+    for (const unsaid of [lidarr(null, null), lidarr(2, null), lidarr(null, 3)]) {
+      expect(library([grabbed, unsaid])).toMatchObject({ value: "1", sub: "grabbed or imported this week · 1 not counted", href: "/admin/integrations/sonarr" });
+    }
+    expect(library([lidarr(null, null)])).toMatchObject({ value: "–", sub: "Couldn't read this week", newTab: true });
   });
 });
 

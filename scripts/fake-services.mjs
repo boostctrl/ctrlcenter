@@ -1410,7 +1410,7 @@ function liteBody(service, bare, json, now, query = new URLSearchParams()) {
         return since(
           `${bare}?${query}`,
           Array.from({ length: 24 }, (_, i) => ({ id: 900 - i, albumId: 40 + (i >> 3), eventType: ["downloadImported", "trackFileImported", "trackFileImported", "grabbed"][i % 4], date: iso(now - (i * 9 + 2) * HOUR) }))
-        );
+        ).filter((r) => !query.get("eventType") || r.eventType === query.get("eventType"));
       return servarrLite(bare, "3.1.6.5079", 3, 128, [
         { id: 1, source: "IndexerRssCheck", type: "warning", message: "All rss-capable indexers are temporarily unavailable due to recent indexer errors", wikiUrl: "https://wiki.servarr.com/lidarr/system#indexers-are-unavailable-due-to-failures" },
         { id: 2, source: "UpdateCheck", type: "warning", message: "New update is available: 3.2.0.5120", wikiUrl: "https://wiki.servarr.com/lidarr/system#new-update-is-available" },
