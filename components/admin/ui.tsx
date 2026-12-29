@@ -417,7 +417,8 @@ export function NumberRow({
         <input
           {...input}
           aria-describedby={describedBy(error && errorId, hint ? hintId : null)}
-          className={`${controlClasses} w-20 shrink-0 text-center`}
+          // Room for all its digits: a week is 10080 minutes.
+          className={`${controlClasses} ${String(props.max ?? "").length > 4 ? "w-24" : "w-20"} shrink-0 text-center`}
         />
       </div>
       {error && (
