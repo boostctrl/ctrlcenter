@@ -112,6 +112,7 @@ what you changed under Permissions doesn't carry back.
 - **The Media page's cards keep their words** (#1246) on a card that's short or narrow, and tell an admin which service couldn't be read.
 - **The sign-in page has no *Back to dashboard* where a visitor has none** (#1250).
 - **The board editor asks before you lose a change that couldn't be saved** (#1392, #1386), a card's settings included, whichever way you leave, and has *Try again* beside where it says so.
+- **Removing a card you've just added names the board it comes off** (#1230), where it said it wasn't on any.
 - **The search finds Customize and the layout editor** (#1392), on any page, by “customize”, “layout” or “edit this dashboard”.
 - **The board editor fits an upright tablet, and starts an empty board** (#1392, #1386): its bar shows every button there, and *Add widget* is where the cards go. A card has one name on both sides of Customize, and stays as wide as its kind needs to be read.
 - **A calendar's settings say why a switch shows nothing** (#1248): no country for the holidays, the Media page off, or no Sonarr feeding it. A kiosk names the calendar it can't read, and what's slow to answer appears within seconds.

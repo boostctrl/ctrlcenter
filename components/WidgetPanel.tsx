@@ -464,11 +464,12 @@ function RemoveWidget({
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const where =
-    boards.length === 0
-      ? "It isn't on any board right now."
-      : `It comes off ${boards.length === 1 ? "the" : "these boards:"} ${boards.join(", ")}${boards.length === 1 ? " board" : ""}.`;
   async function remove() {
+    // Asked again: one just added wasn't on this board yet when its settings
+    // opened. The button stays as it is: turned off, it'd lose the keyboard's
+    // place, which the question gives back.
+    const on = await fetchWidgetForEditing(id).then((c) => c.boards, () => boards);
+    const where = on.length === 0 ? "It isn't on any board right now." : `It comes off ${on.length === 1 ? `the ${on[0]} board` : `these boards: ${on.join(", ")}`}.`;
     const ok = await confirm({
       title: `Remove ${label}?`,
       message: `${where} Its settings and content go with it, and Undo can't bring it back.`,

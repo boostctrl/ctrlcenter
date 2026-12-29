@@ -36,7 +36,7 @@ describe("WidgetPanel Remove", () => {
     const user = userEvent.setup();
     const { onRemoved } = setup();
     await user.click(await screen.findByRole("button", { name: "Remove widget" }));
-    const dialog = screen.getByRole("alertdialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(dialog.textContent).toContain("Home, Media");
     expect(dialog.textContent).toMatch(/Undo can't bring it back/);
     await user.click(within(dialog).getByRole("button", { name: "Remove widget" }));
@@ -44,11 +44,28 @@ describe("WidgetPanel Remove", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/widgets/notes-2", { method: "DELETE" });
   });
 
+  // #1230's try-out: one just added wasn't "on any board right now".
+  it("names the boards it's on by then, not when its settings opened", async () => {
+    const user = userEvent.setup();
+    let boards: string[] = [];
+    fetchMock.mockImplementation(async () => Response.json({ widget: notes, groups: [], tags: [], integrations: [], boards }));
+    setup();
+    const remove = await screen.findByRole("button", { name: "Remove widget" });
+    boards = ["Home"];
+    await user.click(remove);
+    expect((await screen.findByRole("alertdialog")).textContent).toContain("It comes off the Home board.");
+    // What it knew serves when it can't ask.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    fetchMock.mockImplementation(async () => new Response(null, { status: 503 }));
+    await user.click(remove);
+    expect((await screen.findByRole("alertdialog")).textContent).toContain("It isn't on any board right now.");
+  });
+
   it("does nothing when the confirmation is cancelled", async () => {
     const user = userEvent.setup();
     const { onRemoved } = setup();
     await user.click(await screen.findByRole("button", { name: "Remove widget" }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
     expect(onRemoved).not.toHaveBeenCalled();
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
   });
